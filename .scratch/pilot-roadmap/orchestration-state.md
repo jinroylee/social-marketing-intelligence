@@ -57,7 +57,7 @@ Sequential (one Implementor). Pilot build specs first in dependency order; live/
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | 1 | S01 stable-verification-clock | pilot-build | M single-pass | — | **COMPLETED** | done | 2 | f73d93f → 7a112c9 | PASS r2 |
 | 2 | S02 pilot-configuration | pilot-build | M single-pass | S01 | **COMPLETED** | done | 3 | 7a112c9 → 42fbe12 | PASS r3 |
-| 3 | S03 operator-commands | pilot-build | S single-pass | S02 | IN PROGRESS | review r1 | 0 | 10db0c4 → | |
+| 3 | S03 operator-commands | pilot-build | S single-pass | S02 | IN PROGRESS | validate r1 | 0 | 10db0c4 → | |
 | 4 | S04 client-foundation | pilot-build | M wayfinder | S01 | queued | | | | |
 | 5 | S06 automated-interpretation | pilot-build | M single-pass | S01 | queued | | | | |
 | 6 | S07 pilot-scale-retrieval | pilot-build | L wayfinder | S01 | queued | | | | |
@@ -149,7 +149,7 @@ Sequential (one Implementor). Pilot build specs first in dependency order; live/
 
 ### S03 operator-commands
 
-- Status: IN PROGRESS — review round 1
+- Status: IN PROGRESS — validation round 1
 - Orca: task `task_7a0f788122f8`, dispatch `ctx_e3324520fa03` (file-pointer workaround; preamble `dispatch/ctx_e3324520fa03-S03-implementor.md`), dispatched 20:03 KST
 - Baseline: `10db0c4` (product state = `42fbe12`)
 - Acceptance criteria: S03-A01..A04 (spec), refined in `issues/03-operator-commands.md` § Testable acceptance criteria + plan-gate refinements
@@ -159,6 +159,8 @@ Sequential (one Implementor). Pilot build specs first in dependency order; live/
 - 21:38 KST: Codex quota reset confirmed (no limit banner). Typed pointer to `msg_db8d9f1a38b7` sent; Implementor read the plan-gate answers, re-checked git state and started Phase 2.
 - 22:07 KST: worker_done `msg_fd72a4c95201` (outcome succeeded, acked). Implementation `5022f6d` (10 product files, +665/−7: `configuration/{settings,operator}.py`, `smi_ingestion/cli.py`, `tests/test_operator_commands.py`, 5 docs, AGENTS.md), evidence `3123432` (scratch only). Reported: focused 149 passed; shared check 1025 passed in 683s; one earlier shared run interrupted (not a pass). Report `implementor/S03-r0-report.md`.
 - Review r1: handoff `reviews/S03-r1-handoff.md`, evidence `reviews/S03-evidence/`, range `4861924..3123432` excluding `.scratch`. Reviewer `/clear` confirmed ("No changes this session"); started 22:14 KST as task `task_c38d55e8f34b` / dispatch `ctx_2a0c038ebbf6`.
+- Review r1 result (22:27 KST, worker_done `msg_c13098cf76ba`, acked): **PASS — No actionable findings** (BLOCKER 0 / MAJOR 0 / MINOR 0; 5 informational observations). Reviewer reproduced shared check: 1025 passed in 704.08s, exit 0; ~40 own probes. Report `reviews/S03-r1-review.md`. Reviewer modified no repository file other than its report.
+- Validation r1: Validator `/new` (current worktree) confirmed; started 22:29 KST as task `task_8acb242276cd` / dispatch `ctx_cc851ecde3dd`. Asked to confirm PASS independently, judge the observations, and run the full shared check once.
 
 ## Completed tickets
 
