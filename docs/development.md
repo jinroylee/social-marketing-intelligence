@@ -62,11 +62,13 @@ uv run --locked smi-ingest --config pilot.toml migrate
 uv run --locked smi-review --config pilot.toml
 ```
 
+`PilotComposition.db` exposes the shared database without creating payload storage. The `evidence` and `runner` properties initialize their configured storage graph on first explicit evidence/ingestion use; `task_worker()` creates a worker on the configured root only when requested. Server startup, readiness, inspection and migration do not require a writable unused payload directory. Actual ingestion, imports, replay/resume, evidence cleanup and workers retain their storage requirements.
+
 Readiness is available before startup succeeds. Migration remains the separate explicit operator command. `GET /readiness` on a successfully started server returns the same source-free projection with loopback Host checking and no-store headers. It reports each route's declared mode, enabled state, installed capability, named missing local prerequisites, configuration digest and unverified provider acceptance. There is no global live-ready flag. Missing database/schema, catalog, scope, binding, incompatible scope basis/rate, absent ceiling, inactive cost period and current accounting blockage do not cause automatic setup. Readiness uses public workspace-scoped reads and never creates operations, activates topics/schedules, collects evidence or calls a provider.
 
 ### TOML version 1
 
-All sections are optional except `version = 1`. Routes default to disabled and `simulated`. Paths resolve relative to the configuration file. Store only environment-variable **names**, never secret values or a literal database URL. The following declares a local simulated model; the operator must explicitly register `my-catalog` and configure `pilot-model` before dependent operations can run.
+All sections are optional except `version = 1`. Routes default to disabled and `simulated`. Paths resolve relative to the configuration file. Filesystem paths retain strict string, nonblank and control-character checks without the 200-character short-label cap; identifiers keep their existing bounds. Store only environment-variable **names**, never secret values or a literal database URL. The following declares a local simulated model; the operator must explicitly register `my-catalog` and configure `pilot-model` before dependent operations can run.
 
 ```toml
 version = 1
@@ -123,7 +125,7 @@ These model weights/bounds are an example synthetic contract, not provider rates
 | `routes.brightdata_profile` | Enabled simulated profile collection is uninstalled and rejected. Provider credentials feed the direct supplied-profile collector and approved task nickname supplementation; their existing scope/cost contracts remain distinct |
 | `routes.email` | Classification and optional secret reference only. Readiness reports `email_transport_uninstalled`; S02 sends no email |
 | `offline` | Optional `manifest`, `version = "offline-fixture-v1"`, `limits`, `supplementation`. Manifest commands can omit their repeated CLI flag when configured here |
-| `offline.limits` | Strict positive 64-bit integers `max_requests`, `max_pages`, `max_records`, `max_bytes`; the existing task owner enforces its smaller hard limits. Without explicit limits, task routes retain their legacy ten-record default; general ingestion retains its 100-record default |
+| `offline.limits` | Strict positive 64-bit integers `max_requests`, `max_pages`, `max_records`, `max_bytes`; the existing task owner enforces its smaller hard limits. Only supplied keys override each consumer. Omitted/empty fields retain task defaults (ten records) and general ingestion defaults (100 records); `max_requests = 3` leaves those record defaults unchanged |
 | `offline.supplementation` | Existing `SupplementationPolicy` keys only: `version`, `field`, `route`, `max_capture_age_seconds`, `expected_information_value`, `minimum_information_value`. Owner validation preserves nickname-only scope |
 | `monitoring` | Optional `volume` with `minimum_baseline_posts`, `minimum_increase_posts`, `minimum_ratio`; optional `controversy` with `minimum_concern_posts`, `minimum_counterposition_posts`. Existing owner bounds apply |
 | `defaults` | `topic_cadence_minutes = 60` (1–1440), `topic_window_minutes = 120` (1–10080), `topic_max_records = 50` (1–100), `topic_retention_hours = 24` (1–720), `runtime_interval_seconds = 60` (1–3600, retained for S09). Topic values populate only new topic forms. Continuous runtime is uninstalled |

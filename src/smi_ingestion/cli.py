@@ -14,7 +14,7 @@ from smi_campaigns import Brief, Selection
 from smi_tasks import EnrichmentProposal, TaskExecutionLost
 
 from .canonical import CanonicalReader
-from .contracts import ExternalKey, RunLimits, SourcePolicy
+from .contracts import ExternalKey, SourcePolicy
 from .db import Database
 from .evidence import EvidenceError
 from .evidence_sets import ActorContext, SnapshotImporter
@@ -184,7 +184,7 @@ def main(argv: list[str] | None = None) -> int:
             print(json.dumps(readiness(config, database=Database(dsn, config.database_schema) if dsn else None), sort_keys=True))
             return 0
         composed = compose(config, dsn=dsn, legacy_profile_credentials=not args.config)
-        app, db = composed.app, composed.evidence.db
+        app, db = composed.app, composed.db
         if args.command == "migrate":
             db.migrate()
             app.graph.migrate()
@@ -299,9 +299,8 @@ def main(argv: list[str] | None = None) -> int:
                 result = {"status": "reconciled", "purged_interpretations": knowledge.reconcile(
                     args.dataset_id, actor, include_synthetic=args.include_synthetic)}
         else:
-            evidence, runner = composed.evidence, composed.runner
             if args.command == "import-snapshot":
-                result = SnapshotImporter(evidence, config.workspace_id).import_snapshot(
+                result = SnapshotImporter(composed.evidence, config.workspace_id).import_snapshot(
                     args.manifest, ActorContext(config.workspace_id, args.actor, "human"),
                     SourcePolicy("local-development-snapshot", True, True, True),
                 )
@@ -311,13 +310,11 @@ def main(argv: list[str] | None = None) -> int:
                     purpose=args.purpose, include_synthetic=args.include_synthetic,
                 )
             elif args.command == "ingest":
-                result = runner.ingest(args.manifest, RunLimits(
-                    max_requests=args.max_requests, max_records=args.max_records, max_bytes=args.max_bytes
-                ))
+                result = composed.runner.ingest(args.manifest, config.limits)
             elif args.command == "resume":
-                result = runner.resume(args.run_id)
+                result = composed.runner.resume(args.run_id)
             elif args.command == "replay":
-                result = runner.replay(args.observation_id)
+                result = composed.runner.replay(args.observation_id)
             elif args.command == "inspect":
                 key = ExternalKey(args.platform, args.namespace, args.kind, args.native_id)
                 reader = CanonicalReader(db)
@@ -326,12 +323,12 @@ def main(argv: list[str] | None = None) -> int:
                     "metrics": reader.metrics(key, args.include_synthetic),
                 }
             elif args.command == "revoke":
-                evidence.revoke(args.observation_id)
+                composed.evidence.revoke(args.observation_id)
                 result = {"status": "revoked", "observation_id": args.observation_id}
             elif args.command == "reconcile":
-                result = {"status": "reconciled", "removed_orphan_files": evidence.reconcile_orphans()}
+                result = {"status": "reconciled", "removed_orphan_files": composed.evidence.reconcile_orphans()}
             else:
-                result = {"status": "expired", "count": evidence.expire()}
+                result = {"status": "expired", "count": composed.evidence.expire()}
         print(json.dumps(result, ensure_ascii=False, default=str))
         if not isinstance(result, dict):
             return 0

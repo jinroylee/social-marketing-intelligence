@@ -716,6 +716,11 @@ def test_long_filesystem_paths_reach_shipped_composition(tmp_path, monkeypatch, 
         assert config.route('x_recent').fixture == fixture
     if scenario.startswith('file-'):
         assert config.digest == PilotConfig.load(path).digest
+        if scenario == 'file-evidence':
+            doc['local']['evidence_dir'] = str(evidence.relative_to(tmp_path))
+        else:
+            doc['routes']['x_recent']['fixture'] = str(fixture.relative_to(tmp_path))
+        assert PilotConfig.from_document(doc, base=tmp_path).digest == config.digest
     else:
         assert config.digest != PilotConfig.load(path).digest
 
@@ -831,7 +836,7 @@ def test_ingestion_and_worker_use_configured_roots_and_preserve_admitted_limits(
     ingest_root, worker_root = tmp_path / 'configured-ingest', tmp_path / 'configured-worker'
     doc = {'version': 1, 'database': {'url_env': 'PILOT_TEST_DATABASE', 'schema': tasks.db.schema},
         'local': {'actor_id': TASK_HUMAN.actor_id, 'evidence_dir': str(ingest_root)},
-        'offline': {'manifest': str(manifest), 'limits': {'max_requests': 3}}}
+        'offline': {'manifest': str(manifest), 'limits': {'max_requests': 3, 'max_pages': 2}}}
     monkeypatch.setenv('PILOT_TEST_DATABASE', tasks.db.dsn)
     path = write_config(tmp_path, doc)
     composed = compose(PilotConfig.load(path))
@@ -840,8 +845,11 @@ def test_ingestion_and_worker_use_configured_roots_and_preserve_admitted_limits(
         brief_id=campaign['brief_id'], purpose='Configured bounded fixture', request_id='configured')
     saved = tasks.read(admitted['task_id'], TASK_HUMAN)
     assert saved['limits']['max_requests'] == 3 and saved['limits']['max_records'] == 10
+    assert saved['limits']['max_pages'] == 2
     assert ingest_main(['--config', str(path), 'ingest', str(manifest)]) == 0
-    assert json.loads(capsys.readouterr().out)['status'] == 'completed'
+    ingested = json.loads(capsys.readouterr().out)
+    assert ingested['status'] == 'completed'
+    assert composed.evidence.run(ingested['run_id'])['limits']['max_pages'] == 2
     assert any(p.is_file() for p in ingest_root.rglob('*'))
     successor = composed.config.override({'local': {'evidence_dir': str(worker_root)}, 'offline': {'limits': {'max_records': 7}}})
     worker_composition = compose(successor)

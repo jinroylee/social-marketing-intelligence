@@ -43,6 +43,15 @@ def text(value, name, *, optional=False):
     return value
 
 
+def path_text(value, name, *, optional=False):
+    """Validate a filesystem path without applying short-label length bounds."""
+    if optional and value is None:
+        return None
+    if not isinstance(value, str) or not value.strip() or any(ord(c) < 32 for c in value):
+        raise ConfigurationError('invalid_text', name)
+    return value
+
+
 def integer(value, name, minimum, maximum):
     if type(value) is not int or not minimum <= value <= maximum:
         raise ConfigurationError('invalid_bound', name)
@@ -90,7 +99,7 @@ class RouteSettings:
             raise ConfigurationError('invalid_mode', name)
         gates = {k: boolean(doc.get(k, False), name + '.' + k)
                  for k in ('enabled', 'operation_authorized', 'source_use_authorized')}
-        fixture = text(doc.get('fixture'), name + '.fixture', optional=True)
+        fixture = path_text(doc.get('fixture'), name + '.fixture', optional=True)
         if fixture is not None and mode != 'simulated':
             raise ConfigurationError('incompatible_fixture', name)
         return cls(mode, credential_env=reference(doc.get('credential_env'), name + '.credential_env'),
@@ -139,10 +148,13 @@ class PilotConfig:
             path = Path(path)
             with path.open('rb') as source:
                 raw = source.read(65537)
-            if len(raw) > 65536:
-                raise ConfigurationError('configuration_too_large')
+        except (OSError, UnicodeError):
+            raise ConfigurationError('configuration_unreadable') from None
+        if len(raw) > 65536:
+            raise ConfigurationError('configuration_too_large')
+        try:
             doc = tomllib.loads(raw.decode('utf-8'))
-        except (OSError, UnicodeError, tomllib.TOMLDecodeError, RecursionError):
+        except (ValueError, RecursionError):
             raise ConfigurationError('configuration_unreadable') from None
         return cls.from_document(doc, base=path.resolve().parent)
 
@@ -157,7 +169,7 @@ class PilotConfig:
         actor = text(local.get('actor_id', 'local-marketer'), 'local.actor_id')
         workspace = text(local.get('workspace_id', 'local'), 'local.workspace_id')
         catalog = text(local.get('catalog_id'), 'local.catalog_id', optional=True)
-        evidence = text(local.get('evidence_dir', '.evidence'), 'local.evidence_dir')
+        evidence = path_text(local.get('evidence_dir', '.evidence'), 'local.evidence_dir')
         database = table(doc.get('database', {}), ('url_env', 'schema'), 'database')
         env = reference(database.get('url_env'), 'database.url_env')
         schema = text(database.get('schema'), 'database.schema', optional=True)
@@ -209,17 +221,19 @@ class PilotConfig:
             parsed.append((name, setting))
         offline = table(doc.get('offline', {}), ('manifest', 'version', 'limits', 'supplementation'), 'offline')
         bounds = table(offline.get('limits', {}), RunLimits.__dataclass_fields__, 'offline.limits')
-        limits = RunLimits(**{k: integer(v, 'offline.limits.' + k, 1, 2**63 - 1) for k, v in bounds.items()})
+        supplied_limits = {k: integer(v, 'offline.limits.' + k, 1, 2**63 - 1) for k, v in bounds.items()}
+        limits = RunLimits(**supplied_limits)
         owner_validation(limits.validate, 'offline.limits')
         supplementation = offline.get('supplementation')
         policy = None
         if supplementation is not None:
             policy = owner_validation(lambda: SupplementationPolicy(**table(supplementation, SupplementationPolicy.__dataclass_fields__, 'offline.supplementation')), 'offline.supplementation')
             owner_validation(policy.validate, 'offline.supplementation')
-        manifest = text(offline.get('manifest'), 'offline.manifest', optional=True)
+        manifest = path_text(offline.get('manifest'), 'offline.manifest', optional=True)
         route_version = text(offline.get('version', 'offline-fixture-v1'), 'offline.version')
-        offline_route = OfflineRoute((base / manifest).resolve(), route_version, limits=limits if bounds else OfflineRoute.__dataclass_fields__['limits'].default, supplementation=policy) if manifest else None
+        offline_route = OfflineRoute((base / manifest).resolve(), route_version, supplementation=policy) if manifest else None
         if offline_route:
+            offline_route = replace(offline_route, limits=replace(offline_route.limits, **supplied_limits))
             owner_validation(offline_route.validate, 'offline')
         thresholds = table(doc.get('monitoring', {}), ('volume', 'controversy'), 'monitoring')
         volume, controversy = None, None
