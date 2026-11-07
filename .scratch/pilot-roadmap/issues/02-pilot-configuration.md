@@ -1,6 +1,6 @@
 # S02. Compose the local pilot from one validated configuration
 
-Status: claimed
+Status: resolved
 Assignee: Implementor, Agent 1
 Baseline: `7a112c9`
 Branch: `integration/pilot-roadmap`
@@ -187,3 +187,8 @@ Task `task_38b1dc852709`, dispatch `ctx_9795118a24cf`, starts from scratch-only 
 - Reproduce bounded parser recursion through the loader and both shipped entry points, then catch only `RecursionError` at the TOML parse boundary.
 - Reproduce ignored abbreviated scalar/gate/limit/connection overrides through the real parsers. Record explicit parsed destinations, including false values, and remove raw spelling scans while retaining legacy defaults and independent authority.
 - Run regression tests before the fix, then the focused configuration file and complete shared check sequentially against PostgreSQL. Commit only correction files and evidence with explicit paths. Independent review remains with the coordinator.
+
+
+Correction round 1 completion: S02-R1-F1 and the Validator-modified S02-R1-F2 are addressed by regression commit `222baa3ed61bcbf1814ab55d09e70c0d8a9866ff` and correction commit `380e50e1ed8f1e8d83c2ddd5d3fe2a26615f0114`. Parser recursion is sanitized at the existing bounded parse boundary. Explicitness now follows canonical parsed destinations, preserving full/abbreviated flags, explicit false values, global/subcommand overrides, independent gates and legacy defaults.
+
+Before implementation the targeted selection reproduced **11 failures / 3 passes**. The unchanged correction selection then passed **14 tests**, the complete configuration file passed **49 tests**, and `uv run --locked python tools/check.py` passed lint, documentation/ERD/instruction symlinks, real PostgreSQL preflight and **960 tests in 664.16 seconds**. Suites ran sequentially; no existing assertions were weakened or tests skipped/xfail-marked. The [round-1 fix report](../implementor/S02-r1-fix-report.md) records each finding, proof outputs, file statistics and commit identities. Independent review/validation remains the coordinator's next step.
