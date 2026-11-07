@@ -57,7 +57,7 @@ Sequential (one Implementor). Pilot build specs first in dependency order; live/
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | 1 | S01 stable-verification-clock | pilot-build | M single-pass | — | **COMPLETED** | done | 2 | f73d93f → 7a112c9 | PASS r2 |
 | 2 | S02 pilot-configuration | pilot-build | M single-pass | S01 | **COMPLETED** | done | 3 | 7a112c9 → 42fbe12 | PASS r3 |
-| 3 | S03 operator-commands | pilot-build | S single-pass | S02 | IN PROGRESS | validate r2 | 0 | 10db0c4 → | |
+| 3 | S03 operator-commands | pilot-build | S single-pass | S02 | IN PROGRESS | fix r2 | 0 | 10db0c4 → | |
 | 4 | S04 client-foundation | pilot-build | M wayfinder | S01 | queued | | | | |
 | 5 | S06 automated-interpretation | pilot-build | M single-pass | S01 | queued | | | | |
 | 6 | S07 pilot-scale-retrieval | pilot-build | L wayfinder | S01 | queued | | | | |
@@ -149,7 +149,7 @@ Sequential (one Implementor). Pilot build specs first in dependency order; live/
 
 ### S03 operator-commands
 
-- Status: IN PROGRESS — validation round 2
+- Status: IN PROGRESS — correction round 2 (F1 docs)
 - Orca: task `task_7a0f788122f8`, dispatch `ctx_e3324520fa03` (file-pointer workaround; preamble `dispatch/ctx_e3324520fa03-S03-implementor.md`), dispatched 20:03 KST
 - Baseline: `10db0c4` (product state = `42fbe12`)
 - Acceptance criteria: S03-A01..A04 (spec), refined in `issues/03-operator-commands.md` § Testable acceptance criteria + plan-gate refinements
@@ -168,6 +168,8 @@ Sequential (one Implementor). Pilot build specs first in dependency order; live/
 - Correction r1 result (02:03 KST, worker_done `msg_9f923d1febfc`, acked): fix `0085486`, evidence `be5c78d` (scratch). Report `implementor/S03-r1-fix-report.md`. Regression failed before / passed after; 28 operator tests; shared check 1026 passed in 697.18s, exit 0.
 - Review r2: handoff `reviews/S03-r2-handoff.md` (cumulative `4861924..be5c78d` excluding `.scratch`), evidence copies added to `reviews/S03-evidence/`. Reviewer `/clear` confirmed; started 02:05 KST as task `task_47e55a005d43` / dispatch `ctx_81ef1c7f14e2`.
 - Review r2 result (02:23 KST, worker_done `msg_6274c00aeb20`, acked): **PASS WITH MINOR FINDING** (BLOCKER 0 / MAJOR 0 / MINOR 1). S03-R2-F1 MINOR doc drift: `docs/development.md:168` and `docs/user-guide.md:891` still describe the S03 setup sequence as future work. Reviewer shared check 1026 passed, exit 0; focused 150 passed; 8 probes. Report `reviews/S03-r2-review.md`.
+- Validation r2: Validator `/new` (current worktree, fresh banner) confirmed; started 02:25 KST as task `task_29bd9b1b480d` / dispatch `ctx_df78bad08a0b`.
+- Validation r2 result (02:37 KST, worker_done `msg_3e9ab6f2ff98`, acked): **ACCEPTED FINDINGS: S03-R2-F1** (ACCEPT 0 / PARTIAL 1 / REJECT 0). Modified correction: replace exactly two doc sentences (`docs/development.md:168`, `docs/user-guide.md:891`) with given wording; no runtime change. No Validator finding. Validator shared check 1026 passed; 210-case identity probe; attribution audit. Report `reviews/S03-r2-validation.md`. → Round 2 outcome: RETRY (correction round 2; round 3 is the final review).
 
 ## Completed tickets
 
