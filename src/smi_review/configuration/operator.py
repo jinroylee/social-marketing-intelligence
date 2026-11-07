@@ -33,7 +33,7 @@ REASONS = frozenset({
     'monitoring_poll_worker_required', 'monitoring_operator_required',
     'monitoring_topic_not_found', 'monitoring_source_policy_not_found',
     'invalid_recent_x_version', 'invalid_recent_x_window', 'recent_x_timezone_required',
-    'recent_x_window_limit', 'recent_x_observation_limit', 'invalid_recent_x_request', 'invalid_recent_x_time',
+    'recent_x_window_limit', 'recent_x_observation_limit', 'recent_x_capture_conflict', 'invalid_recent_x_request', 'invalid_recent_x_time',
     'recent_x_collection_not_permitted', 'live_x_literal_query_required',
     'live_x_recent_time_limit', 'live_x_indexing_delay', 'live_x_request_byte_limit',
     'live_x_disabled', 'live_x_operation_authorization_required',

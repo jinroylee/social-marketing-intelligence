@@ -210,6 +210,42 @@ def test_bounded_due_passes_bind_real_route_and_persist_deactivation(operator, c
     assert SECRET not in caplog.text and HANDLE not in caplog.text
 
 
+def test_capture_conflict_preserves_owner_reason_and_fences_retry(operator, capsys, monkeypatch, caplog):
+    import io
+
+    path, doc = operator
+    setup_x(capsys, path)
+    first_end = (BASE - timedelta(minutes=5)).replace(second=0, microsecond=0).isoformat()
+    activate(capsys, path, first_end)
+    calls = []
+    texts = ('cushion source-text-' + SECRET, 'cushion source-text-' + HANDLE)
+
+    def conflicting_reply(opener, request, data=None, timeout=None):
+        calls.append(request)
+        published = parse_qs(urlparse(request.full_url).query)['start_time'][0]
+        records = [{'id': '12345', 'text': text, 'created_at': published, 'public_metrics': {}}
+                   for text in texts]
+        reply = io.BytesIO(json.dumps({'data': records, 'meta': {'result_count': 2}}).encode())
+        reply.status, reply.headers = 200, {}
+        return reply
+
+    monkeypatch.setattr(OpenerDirector, 'open', conflicting_reply)
+    result = invoke(capsys, path, 'run-x-due', '--once', expected=1)
+    reconstructed = compose(PilotConfig.load(path)).app
+    occurrences = reconstructed.recent_polling.read('cushion', reconstructed.actor)['occurrences']
+    assert len(occurrences) == 1
+    occurrence = occurrences[0]
+    assert occurrence['state'] == 'discarded' and occurrence['reason'] == 'recent_x_capture_conflict'
+    assert result['occurrence_id'] == occurrence['id']
+    assert invoke(capsys, path, 'run-x-due', '--once', expected=1) == result
+    assert len(calls) == 1
+    captured = capsys.readouterr()
+    diagnostics = captured.out + captured.err + caplog.text + json.dumps(result)
+    assert captured.err == ''
+    assert all(text not in diagnostics for text in (*texts, SECRET, HANDLE))
+    assert result['status'] == 'discarded' and result['reason'] == 'recent_x_capture_conflict'
+
+
 @pytest.mark.parametrize('lost', [False, True])
 def test_unknown_dispatch_retry_and_ceiling_update_never_redispatch_or_release(operator, capsys, monkeypatch, verification_clock, lost):
     path, doc = operator
