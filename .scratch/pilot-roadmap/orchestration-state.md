@@ -57,7 +57,7 @@ Sequential (one Implementor). Pilot build specs first in dependency order; live/
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | 1 | S01 stable-verification-clock | pilot-build | M single-pass | — | **COMPLETED** | done | 2 | f73d93f → 7a112c9 | PASS r2 |
 | 2 | S02 pilot-configuration | pilot-build | M single-pass | S01 | **COMPLETED** | done | 3 | 7a112c9 → 42fbe12 | PASS r3 |
-| 3 | S03 operator-commands | pilot-build | S single-pass | S02 | IN PROGRESS | review r3 | 0 | 10db0c4 → | |
+| 3 | S03 operator-commands | pilot-build | S single-pass | S02 | IN PROGRESS | validate r3 | 0 | 10db0c4 → | |
 | 4 | S04 client-foundation | pilot-build | M wayfinder | S01 | queued | | | | |
 | 5 | S06 automated-interpretation | pilot-build | M single-pass | S01 | queued | | | | |
 | 6 | S07 pilot-scale-retrieval | pilot-build | L wayfinder | S01 | queued | | | | |
@@ -149,7 +149,7 @@ Sequential (one Implementor). Pilot build specs first in dependency order; live/
 
 ### S03 operator-commands
 
-- Status: IN PROGRESS — review round 3 (final)
+- Status: IN PROGRESS — validation round 3 (final)
 - Orca: task `task_7a0f788122f8`, dispatch `ctx_e3324520fa03` (file-pointer workaround; preamble `dispatch/ctx_e3324520fa03-S03-implementor.md`), dispatched 20:03 KST
 - Baseline: `10db0c4` (product state = `42fbe12`)
 - Acceptance criteria: S03-A01..A04 (spec), refined in `issues/03-operator-commands.md` § Testable acceptance criteria + plan-gate refinements
@@ -172,7 +172,8 @@ Sequential (one Implementor). Pilot build specs first in dependency order; live/
 - Validation r2 result (02:37 KST, worker_done `msg_3e9ab6f2ff98`, acked): **ACCEPTED FINDINGS: S03-R2-F1** (ACCEPT 0 / PARTIAL 1 / REJECT 0). Modified correction: replace exactly two doc sentences (`docs/development.md:168`, `docs/user-guide.md:891`) with given wording; no runtime change. No Validator finding. Validator shared check 1026 passed; 210-case identity probe; attribution audit. Report `reviews/S03-r2-validation.md`. → Round 2 outcome: RETRY (correction round 2; round 3 is the final review).
 - Correction r2: dispatched 02:39 KST via file pointer as task `task_fe2094e777df` / dispatch `ctx_61cf81d55ab5` (preamble `dispatch/ctx_61cf81d55ab5-S03-r2-fix.md`); docs-only, product base `be5c78d`; proof = `tools/check.py --static`.
 - Correction r2 result (02:39 KST, worker_done `msg_30349c2aef8d`, acked): doc fix `5be40db` (2 sentences, Validator wording verbatim), evidence `612e146`. `check_docs.py` and `check.py --static` exit 0. Report `implementor/S03-r2-fix-report.md`.
-- Review r3 (final): handoff `reviews/S03-r3-handoff.md` (cumulative `4861924..612e146` excluding `.scratch`, 10 files +703/−9).
+- Review r3 (final): handoff `reviews/S03-r3-handoff.md` (cumulative `4861924..612e146` excluding `.scratch`, 10 files +703/−9). Reviewer `/clear` confirmed; started 02:43 KST as task `task_5664f2046b30` / dispatch `ctx_68fc66836520`.
+- Review r3 result (02:58 KST, worker_done `msg_39e0c3b987a6`, acked): **PASS — No actionable findings** (BLOCKER 0 / MAJOR 0 / MINOR 0; 5 non-finding notes). Reviewer shared check 1026 passed in 675s, exit 0; 28 operator + 122 S02/live-recent tests; ~40 probe commands. Report `reviews/S03-r3-review.md`.
 
 ## Completed tickets
 
