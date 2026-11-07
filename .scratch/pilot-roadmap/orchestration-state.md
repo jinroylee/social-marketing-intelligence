@@ -58,7 +58,7 @@ Sequential (one Implementor). Pilot build specs first in dependency order; live/
 | 1 | S01 stable-verification-clock | pilot-build | M single-pass | — | **COMPLETED** | done | 2 | f73d93f → 7a112c9 | PASS r2 |
 | 2 | S02 pilot-configuration | pilot-build | M single-pass | S01 | **COMPLETED** | done | 3 | 7a112c9 → 42fbe12 | PASS r3 |
 | 3 | S03 operator-commands | pilot-build | S single-pass | S02 | **COMPLETED** | done | 3 | 10db0c4 → 612e146 | PASS r3 |
-| 4 | S04 client-foundation | pilot-build | M wayfinder | S01 | queued | | | | |
+| 4 | S04 client-foundation | pilot-build | M wayfinder | S01 | IN PROGRESS | plan | 0 | 5daaa14 → | |
 | 5 | S06 automated-interpretation | pilot-build | M single-pass | S01 | queued | | | | |
 | 6 | S07 pilot-scale-retrieval | pilot-build | L wayfinder | S01 | queued | | | | |
 | 7 | S19 monitoring-depth-and-timing | pilot-build | M single-pass | S01 | queued | | | | |
@@ -182,6 +182,14 @@ Sequential (one Implementor). Pilot build specs first in dependency order; live/
   - Acceptance S03-A01..A04 VERIFIED by Reviewer r3 and confirmed by Validator r3.
   - Rounds: r1 RETRY (V1 MINOR accepted), r2 RETRY (F1 MINOR partially accepted), r3 PASS.
   - Not covered (separate gates): live provider authorization and credentials (U1), live X method enablement (W02), human usefulness.
+
+### S04 client-foundation
+
+- Status: IN PROGRESS — Phase 1 (plan gate, wayfinder)
+- Orca: task `task_26c670488daf`, dispatch `ctx_b1522531ff14` (file-pointer workaround; preamble `dispatch/ctx_b1522531ff14-S04-implementor.md`), dispatched 03:16 KST
+- Baseline: `5daaa14` (product state = `5be40db`)
+- Acceptance criteria: S04-A01..A04 (spec); Implementor-refined criteria: _pending plan gate_
+- Wayfinder decisions to chart at the plan gate: client module/routing/state conventions; /api/v1 adapter framework and envelope; i18n catalog format and completeness check; freshness bounds and fail-closed UX. Standing default U5 (no headless browser tests) passed to the Implementor.
 
 ## Completed tickets
 
