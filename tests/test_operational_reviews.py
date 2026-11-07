@@ -262,8 +262,11 @@ def test_cli_export_record_reopen_uses_named_actor_and_does_not_fill_human_field
 
 def test_packet_spans_belong_to_the_exact_interpreted_publication(stack):
     from dataclasses import replace
+    from smi_ingestion.support import SupportReference
+    from smi_knowledge import KnowledgePublications
     from smi_review.quality import OperationalReviews
     from test_graph import publish_product_mention
+    from test_publications import WORKER
     claim = publish_product_mention(stack, source_only_first=True)
     assistant, _, _ = configured(stack[0])
     assistant.model_route = replace(assistant.model_route, max_request_bytes=200000)
@@ -273,14 +276,26 @@ def test_packet_spans_belong_to_the_exact_interpreted_publication(stack):
     owner.migrate()
     packet = owner.export('answer', answer['answer_id'], HUMAN, request_id='spans')
     sources = [s for s in packet['sources'] if s['observation_id'] == claim['observation_id']]
-    assert len(sources) == 2
-    source_only = next(s for s in sources if not next(m for m in packet['dependencies']
-        if m['publication_id'] == s['publication_id'])['interpretation_ids'])
-    interpreted = next(s for s in sources if s is not source_only)
-    assert source_only['spans'] == []
+    publications = KnowledgePublications(stack[0])
+    selected = publications.find_request('product-mention', HUMAN)
+    source_only = publications.find_request('source-only-before-interpretation', HUMAN)
+    assert len(sources) == 1
+    interpreted = sources[0]
+    assert interpreted['publication_id'] == selected['publication_id']
+    assert all(m['publication_id'] != source_only['publication_id'] for m in packet['dependencies'])
     assert interpreted['spans'][0]['interpretation_id'] == claim['id']
     assert interpreted['spans'][0]['publication_id'] == interpreted['publication_id']
     assert interpreted['spans'][0]['source_subject_id'] == claim['subject_id']
+    support = tuple(SupportReference(s['observation_id'], s['derivation_id'], tuple(s['assertion_ids']), tuple(s['metric_ids']))
+                    for s in selected['support'])
+    successor = publications.publish(support, WORKER, request_id='source-only-successor')
+    latest_answer = assistant.ask('Which product was mentioned?', HUMAN, request_id='source-only-successor')
+    latest_packet = owner.export('answer', latest_answer['answer_id'], HUMAN, request_id='source-only-successor')
+    assert len(latest_packet['sources']) == 1
+    assert latest_packet['sources'][0]['publication_id'] == successor['publication_id']
+    assert latest_packet['sources'][0]['spans'] == []
+    assert all(m['interpretation_ids'] == [] for m in latest_packet['dependencies'])
+    assert owner.read(packet['packet_id'], HUMAN)['sources'] == packet['sources']
 
 
 def test_packet_publication_dates_belong_to_each_original_text_subject(stack):
