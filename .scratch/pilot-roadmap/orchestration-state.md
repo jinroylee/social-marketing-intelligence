@@ -194,6 +194,7 @@ Sequential (one Implementor). Pilot build specs first in dependency order; live/
 - 04:27 KST: worker_done `msg_d5a9b2f0a386` (succeeded, acked). Implementation `cb14b8b` (41 product files, +1945/−48), evidence `957a082` (scratch only). Reported: 49 Node tests, catalogs 40 keys/43 refs, focused 165 passed, negative proofs (broken client test → exit 1; missing Node → exit 1; restored → exit 0), shared check exit 0 with 1078 Python passed in 743.57s. Codex quota 40% at 04:04 (resets 07:38 KST). Report `implementor/S04-r0-report.md`.
 - Review r1: handoff `reviews/S04-r1-handoff.md`, evidence `reviews/S04-evidence/`, range `31c62dc..957a082` excluding `.scratch`. Reviewer `/clear` confirmed; started 04:31 KST as task `task_a98b54b9fb35` / dispatch `ctx_737314320c83`.
 - Review r1 result (04:47 KST, worker_done `msg_8f15513a1579`, acked): **PASS — No actionable findings** (BLOCKER 0 / MAJOR 0 / MINOR 0; 4 observations: entry.mjs has no executed test; server error projection cannot yet emit optional record/head fields; invalid page-level locale degrades shell to English fallback; CI workflow not run). Reviewer shared check exit 0 (1078 Python, 49 Node, 40 catalog keys); negative proofs reproduced in a copy (broken test, missing Node, missing KO key → exit 1). Report `reviews/S04-r1-review.md`.
+- Validation r1: Validator `/new` (current worktree) confirmed; started 04:49 KST as task `task_b54acae438bf` / dispatch `ctx_44dac4151899`. Codex quota <25% at start (resets 07:38 KST); if cut off, resume after reset.
 
 ## Completed tickets
 
