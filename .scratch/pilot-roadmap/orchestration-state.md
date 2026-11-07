@@ -56,7 +56,7 @@ Sequential (one Implementor). Pilot build specs first in dependency order; live/
 | # | Spec | Lane | Size/Mode | Blockers | Status | Phase | Round | Baseline → result rev | Notes |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | 1 | S01 stable-verification-clock | pilot-build | M single-pass | — | **COMPLETED** | done | 2 | f73d93f → 7a112c9 | PASS r2 |
-| 2 | S02 pilot-configuration | pilot-build | M single-pass | S01 | IN PROGRESS | review | 2 | 7a112c9 → ec98105 | |
+| 2 | S02 pilot-configuration | pilot-build | M single-pass | S01 | IN PROGRESS | review | 3 | 7a112c9 → 42fbe12 | final round |
 | 3 | S03 operator-commands | pilot-build | S single-pass | S02 | queued | | | | |
 | 4 | S04 client-foundation | pilot-build | M wayfinder | S01 | queued | | | | |
 | 5 | S06 automated-interpretation | pilot-build | M single-pass | S01 | queued | | | | |
@@ -122,7 +122,7 @@ Sequential (one Implementor). Pilot build specs first in dependency order; live/
 
 ### S02 pilot-configuration
 
-- Status: IN PROGRESS — Phase 3 (correction round 2; round 3 is the final review)
+- Status: IN PROGRESS — Phase 3 (review round 3, final)
 - Orca: task `task_96c69264e112`, dispatch `ctx_efba124bbc0b`
 - Baseline: `7a112c9`
 - Plan gate: question `msg_2ee8170e4864` → `answers/S02-plan-gate-question.md`; Answerer `task_d5686ade7305` / `ctx_550ea35d7c41`. Replied `msg_d47168cc8ff1` (16:53 KST): PLAN APPROVED WITH CONSTRAINTS, Phase 2 released, decisions to be copied into `issues/02-pilot-configuration.md`; diff base `7a112c9` (HEAD `8e09948` is a .scratch-only orchestration commit). Implementor nudged by typed pointer; turn started.
@@ -134,7 +134,9 @@ Sequential (one Implementor). Pilot build specs first in dependency order; live/
 - Validation round 1: Validator `task_01f9dbce366b` / `ctx_9f92d529f51e` (fresh `/new`) — ACCEPTED FINDINGS: S02-R1-F1 (ACCEPT), S02-R1-F2 (PARTIALLY ACCEPT: keep abbreviations, derive explicitness from parsed state across all override checks; do not set allow_abbrev=False) — 1 ACCEPT / 1 PARTIAL / 0 REJECT. Validator re-ran check.py 946 passed (660s). Report `reviews/S02-r1-validation.md`. Dispatch retained.
 - Correction round 1: Implementor `task_38b1dc852709` / `ctx_9795118a24cf` (file-pointer workaround; preamble `dispatch/ctx_9795118a24cf-S02-r1-fix.md`), base `2fc2f41` (product base `09d61d3`) — done (worker_done `msg_432660b5e7e6`): commits `222baa3` (failing regressions first), `380e50e` (RecursionError → configuration_unreadable; `PilotArgumentParser` records parsed destinations, raw-argv scan removed), `ec98105` (record). Reproducing selection 11 failed/3 passed → 14 passed; config tests 49 passed; check.py 960 passed (664s). Report `implementor/S02-r1-fix-report.md`. Dispatch retained.
 - Review round 2 (cumulative `7a112c9..ec98105`): handoff `reviews/S02-r2-handoff.md`; Reviewer `task_a394bdaec22a` / `ctx_114fce91beac` (fresh `/clear`) — CORRECTIONS RECOMMENDED 0 BLOCKER / 0 MAJOR / 4 MINOR (worker_done `msg_a4550ad9ef43`): F1 >4300-digit TOML int → raw ValueError (settings.py:144-146); F2 200-char text cap rejects long legacy --evidence-dir/--offline-manifest/default resolved paths (settings.py:41); F3 partial `[offline.limits]` raises task-route max_records 10→100 (settings.py:211-221); F4 compose() creates evidence dir for every command/server start (composition.py:95). All A01–A05 substantively verified; check.py 960 passed reproduced. Report `reviews/S02-r2-review.md`. Dispatch retained.
-- Validation round 2: Validator `task_df07dfe15aef` / `ctx_471b35bb76fd` (fresh `/new`) — ACCEPTED FINDINGS: S02-R2-F1..F4 (4 ACCEPT / 0 PARTIAL / 0 REJECT; check.py 960 passed). Report `reviews/S02-r2-validation.md`. Dispatch retained. Codex quota at dispatch: 45% left, resets 21:36 KST.
+- Validation round 2: Validator `task_df07dfe15aef` / `ctx_471b35bb76fd` (fresh `/new`) — ACCEPTED FINDINGS: S02-R2-F1..F4 (4 ACCEPT / 0 PARTIAL / 0 REJECT; check.py 960 passed). Report `reviews/S02-r2-validation.md`. Dispatch retained.
+- Correction round 2: Implementor `task_b9521c4590c7` / `ctx_65625dfe6f79` (file-pointer workaround; preamble `dispatch/ctx_65625dfe6f79-S02-r2-fix.md`), base `2df4e64` (product base `ec98105`) — done (worker_done `msg_da9a42a1d20e`): commits `84d300e` (failing regressions: 22 failed/16 passed), `6412bc5` (fix; 38 passed), `42fbe12` (record). Config tests 87 passed; check.py 998 passed (668s). Report `implementor/S02-r2-fix-report.md`. Dispatch retained.
+- Review round 3 (FINAL, cumulative `7a112c9..42fbe12`): handoff `reviews/S02-r3-handoff.md` — dispatching Codex quota at dispatch: 45% left, resets 21:36 KST.
 - Resource note: Implementor Codex 5h usage limit at 32% left at ~04:40Z, resets 16:34 KST (07:34Z). If rate-limited, resume the same session after reset.
 
 ## Completed tickets
