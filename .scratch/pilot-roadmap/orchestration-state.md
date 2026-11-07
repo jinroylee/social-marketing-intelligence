@@ -58,7 +58,7 @@ Sequential (one Implementor). Pilot build specs first in dependency order; live/
 | 1 | S01 stable-verification-clock | pilot-build | M single-pass | — | **COMPLETED** | done | 2 | f73d93f → 7a112c9 | PASS r2 |
 | 2 | S02 pilot-configuration | pilot-build | M single-pass | S01 | **COMPLETED** | done | 3 | 7a112c9 → 42fbe12 | PASS r3 |
 | 3 | S03 operator-commands | pilot-build | S single-pass | S02 | **COMPLETED** | done | 3 | 10db0c4 → 612e146 | PASS r3 |
-| 4 | S04 client-foundation | pilot-build | M wayfinder | S01 | IN PROGRESS | plan | 0 | 5daaa14 → | |
+| 4 | S04 client-foundation | pilot-build | M wayfinder | S01 | IN PROGRESS | implement | 0 | 5daaa14 → | |
 | 5 | S06 automated-interpretation | pilot-build | M single-pass | S01 | queued | | | | |
 | 6 | S07 pilot-scale-retrieval | pilot-build | L wayfinder | S01 | queued | | | | |
 | 7 | S19 monitoring-depth-and-timing | pilot-build | M single-pass | S01 | queued | | | | |
@@ -185,12 +185,12 @@ Sequential (one Implementor). Pilot build specs first in dependency order; live/
 
 ### S04 client-foundation
 
-- Status: IN PROGRESS — Phase 1 (plan gate, wayfinder)
+- Status: IN PROGRESS — Phase 2 implementing
 - Orca: task `task_26c670488daf`, dispatch `ctx_b1522531ff14` (file-pointer workaround; preamble `dispatch/ctx_b1522531ff14-S04-implementor.md`), dispatched 03:16 KST
 - Baseline: `5daaa14` (product state = `5be40db`)
-- Acceptance criteria: S04-A01..A04 (spec); Implementor-refined criteria: _pending plan gate_
+- Acceptance criteria: S04-A01..A04 (spec), refined in `issues/04-client-foundation.md` + plan-gate refinements table in `answers/S04-plan-gate.md`
 - Wayfinder decisions to chart at the plan gate: client module/routing/state conventions; /api/v1 adapter framework and envelope; i18n catalog format and completeness check; freshness bounds and fail-closed UX. Standing default U5 (no headless browser tests) passed to the Implementor.
-- Plan gate: question `msg_d2d7fed7cdbb` (03:26 KST; D1-D4 wayfinder chart + 8 decisions: shell scope/migration, in-page locale state, minimal /api/v1 routes (bootstrap/readiness only, no business command), v1 envelope/security/limits, ES-module EN/KO catalogs, 30s/15s freshness bounds, governed-lease obligation deferred to S10, Node + loopback HTTP proof under U5) → saved `answers/S04-plan-gate-question.md`, acked; routed to Answerer task `task_40aff0cdc32c` / `ctx_085215ceeab0` (03:28 KST).
+- Plan gate: question `msg_d2d7fed7cdbb` (03:26 KST; D1-D4 wayfinder chart + 8 decisions: shell scope/migration, in-page locale state, minimal /api/v1 routes (bootstrap/readiness only, no business command), v1 envelope/security/limits, ES-module EN/KO catalogs, 30s/15s freshness bounds, governed-lease obligation deferred to S10, Node + loopback HTTP proof under U5) → saved `answers/S04-plan-gate-question.md`, acked; routed to Answerer task `task_40aff0cdc32c` / `ctx_085215ceeab0` (03:28 KST). — **PLAN APPROVED WITH CONSTRAINTS** (03:32 KST, `answers/S04-plan-gate.md`, 108 lines; ESCALATE: none). Inherited contracts D1-D4 recorded there for S10/S12/S15/S18/S20/S21/S26/S29: layout A + four base colours; in-page en|ko locale only (S10 owns cross-navigation); GET /api/v1/bootstrap (+ readiness if consumed), no production command; v1 envelope with `content_state` source_free|governed|withheld and the six existing retry kinds; JSON nesting cap 32; `[review].display_max_age_seconds=30` / `revalidation_interval_seconds=15` as configurable engineering defaults (1..300); governed metadata ports owed by S10; Node + loopback HTTP proof under U5. Replied `msg_a6f660e3a260` 03:33 KST; Implementor had ended its turn, so nudged with a typed pointer (03:34 KST) and it started Phase 2.
 
 ## Completed tickets
 
