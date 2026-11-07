@@ -166,7 +166,7 @@ def test_publication_failure_never_answers_from_fetched_data_and_http_reports_ac
     queued = journey.approve(saved['journey_id'], HUMAN, scope_digest=saved['proposal']['scope_digest'], request_id='approve-fail', include_synthetic=True)
     pending_answers = []
     def withdraw_before_publication(progress):
-        if progress['progress']['phase'] == 'publication_prepared':
+        if progress['progress']['phase'] == 'interpretation_prepared':
             pending_answers.append(journey.assistant.ask(answer['question'], HUMAN, request_id='pending', include_synthetic=True))
             evidence.revoke(progress['attempts'][0]['publication_support'][0]['observation_id'])
     failed = OfflineTaskWorker(journey.tasks.db, evidence.root, on_progress=withdraw_before_publication).run_one(queued['task']['task_id'], WORKER)

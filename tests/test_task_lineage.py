@@ -155,7 +155,7 @@ def test_partial_ingestion_and_publication_failure_have_distinct_historical_path
     next_id = submit(tasks, campaign, request_id='publication-failure')['task_id']
 
     def deny_prepared(progress):
-        if progress['progress']['phase'] == 'publication_prepared':
+        if progress['progress']['phase'] == 'interpretation_prepared':
             evidence.revoke(progress['attempts'][0]['publication_support'][0]['observation_id'])
 
     failed = OfflineTaskWorker(tasks.db, evidence.root, on_progress=deny_prepared).run_one(next_id, WORKER)
