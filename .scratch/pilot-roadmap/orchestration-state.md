@@ -6,7 +6,7 @@ Source of truth for multi-agent execution of `implementation-roadmap/specs/`. Or
 - Initial baseline: `main` @ `f73d93f` (clean working tree)
 - Integration branch: `integration/pilot-roadmap` (created from `f73d93f` by the Implementor; local only, no pushes)
 - Orca run: `run_72c6e4008d8f` (coordinator `term_93bd34c1-c2ee-4a55-bc16-afe488054b04`)
-- Completed-ticket counter: **3** (next human checkpoint at 10)
+- Completed-ticket counter: **4** (next human checkpoint at 10)
 
 ## Agents
 
@@ -58,7 +58,7 @@ Sequential (one Implementor). Pilot build specs first in dependency order; live/
 | 1 | S01 stable-verification-clock | pilot-build | M single-pass | — | **COMPLETED** | done | 2 | f73d93f → 7a112c9 | PASS r2 |
 | 2 | S02 pilot-configuration | pilot-build | M single-pass | S01 | **COMPLETED** | done | 3 | 7a112c9 → 42fbe12 | PASS r3 |
 | 3 | S03 operator-commands | pilot-build | S single-pass | S02 | **COMPLETED** | done | 3 | 10db0c4 → 612e146 | PASS r3 |
-| 4 | S04 client-foundation | pilot-build | M wayfinder | S01 | IN PROGRESS | validate r1 | 1 | 5daaa14 → | |
+| 4 | S04 client-foundation | pilot-build | M wayfinder | S01 | **COMPLETED** | done | 1 | 5daaa14 → 957a082 | PASS r1 |
 | 5 | S06 automated-interpretation | pilot-build | M single-pass | S01 | queued | | | | |
 | 6 | S07 pilot-scale-retrieval | pilot-build | L wayfinder | S01 | queued | | | | |
 | 7 | S19 monitoring-depth-and-timing | pilot-build | M single-pass | S01 | queued | | | | |
@@ -185,7 +185,7 @@ Sequential (one Implementor). Pilot build specs first in dependency order; live/
 
 ### S04 client-foundation
 
-- Status: IN PROGRESS — validation round 1
+- Status: **COMPLETED** 2026-11-08 05:05 KST (review r1 PASS, validation r1 confirmed)
 - Orca: task `task_26c670488daf`, dispatch `ctx_b1522531ff14` (file-pointer workaround; preamble `dispatch/ctx_b1522531ff14-S04-implementor.md`), dispatched 03:16 KST
 - Baseline: `5daaa14` (product state = `5be40db`)
 - Acceptance criteria: S04-A01..A04 (spec), refined in `issues/04-client-foundation.md` + plan-gate refinements table in `answers/S04-plan-gate.md`
@@ -195,6 +195,13 @@ Sequential (one Implementor). Pilot build specs first in dependency order; live/
 - Review r1: handoff `reviews/S04-r1-handoff.md`, evidence `reviews/S04-evidence/`, range `31c62dc..957a082` excluding `.scratch`. Reviewer `/clear` confirmed; started 04:31 KST as task `task_a98b54b9fb35` / dispatch `ctx_737314320c83`.
 - Review r1 result (04:47 KST, worker_done `msg_8f15513a1579`, acked): **PASS — No actionable findings** (BLOCKER 0 / MAJOR 0 / MINOR 0; 4 observations: entry.mjs has no executed test; server error projection cannot yet emit optional record/head fields; invalid page-level locale degrades shell to English fallback; CI workflow not run). Reviewer shared check exit 0 (1078 Python, 49 Node, 40 catalog keys); negative proofs reproduced in a copy (broken test, missing Node, missing KO key → exit 1). Report `reviews/S04-r1-review.md`.
 - Validation r1: Validator `/new` (current worktree) confirmed; started 04:49 KST as task `task_b54acae438bf` / dispatch `ctx_44dac4151899`. Codex quota <25% at start (resets 07:38 KST); if cut off, resume after reset.
+- Validation r1 result (05:04 KST, worker_done `msg_05d16c0e30be`, acked): **NO ACCEPTED FINDINGS** (ACCEPT 0 / PARTIAL 0 / REJECT 0); all four observations non-actionable. Validator shared check exit 0: catalogs, 49 Node tests, 1078 Python passed in 742.29s; isolated negative gates (broken client test, missing Node, missing KO key) each failed as required and restored cleanly; product tree unchanged. Report `reviews/S04-r1-validation.md`, evidence `reviews/S04-evidence/S04-validation-*`.
+- **Verification record (S04):**
+  - Product commit `cb14b8b`; final Implementor commit `957a082`.
+  - Shared check `uv run --locked python tools/check.py` exit 0 on the final product tree, run independently by the Reviewer r1 (1078 Python + 49 Node) and the Validator r1 (1078 Python in 742.29s + 49 Node). Implementor reported 1078 in 743.57s.
+  - Acceptance S04-A01..A04 VERIFIED by Reviewer r1 and confirmed by Validator r1.
+  - Rounds: r1 PASS.
+  - Not covered (separate gates): hosted CI run (nothing pushed), rendered browser/layout/CJK/accessibility and EN/KO language quality (human S25/S35 checklist `docs/client-review-checklist.md`), governed source responses (S10 owner metadata obligation).
 
 ## Completed tickets
 
@@ -203,3 +210,4 @@ Sequential (one Implementor). Pilot build specs first in dependency order; live/
 | 1 | S01 stable-verification-clock | 2026-11-07 16:50 KST | `7a112c9` | 2 | `reviews/S01-r2-review.md`, `reviews/S01-r2-validation.md` |
 | 2 | S02 pilot-configuration | 2026-11-07 20:00 KST | `42fbe12` | 3 | `reviews/S02-r3-review.md`, `reviews/S02-r3-validation.md` |
 | 3 | S03 operator-commands | 2026-11-08 03:13 KST | `612e146` | 3 | `reviews/S03-r3-review.md`, `reviews/S03-r3-validation.md` |
+| 4 | S04 client-foundation | 2026-11-08 05:05 KST | `957a082` | 1 | `reviews/S04-r1-review.md`, `reviews/S04-r1-validation.md` |

@@ -1,0 +1,60 @@
+All checks passed!
+Documentation links, physical ERD coverage and instruction symlinks passed.
+Client catalogs passed: 40 keys in EN/KO; 43 references checked.
+✔ read/governed/withheld envelopes and all retry kinds parse without displaying server text (2.183625ms)
+✔ malformed envelope rejected: {"api_version":2} (0.1525ms)
+✔ malformed envelope rejected: {"kind":"unknown"} (0.06625ms)
+✔ malformed envelope rejected: {"content_state":"source_free","frontier":{"x":1}} (0.059708ms)
+✔ malformed envelope rejected: {"content_state":"governed"} (0.050666ms)
+✔ malformed envelope rejected: {"checked_at":"yesterday"} (0.0385ms)
+✔ malformed envelope rejected: {"correlation_id":"secret-handle"} (0.041042ms)
+✔ malformed envelope rejected: {"data":[]} (0.0365ms)
+✔ malformed envelope rejected: {"message":"server-secret"} (0.047333ms)
+✔ malformed envelope rejected: {"allowed_actions":["secret <script>"]} (0.111209ms)
+✔ malformed envelope rejected: {"request_id":"12345678-1234-1234-1234-123456789abc"} (0.061459ms)
+✔ malformed envelope rejected: {"receipt":{}} (0.487959ms)
+✔ new commands get independent IDs, exact retries retain frozen target/head/payload/ID (12.657709ms)
+✔ pre-dispatch command error can omit an unvalidated request ID (0.257917ms)
+✔ foreign destinations and redirects fail without raw text or an automatic retry (0.249125ms)
+✔ untrusted body becomes a fixed error (0.20325ms)
+✔ untrusted body becomes a fixed error (0.157666ms)
+✔ untrusted body becomes a fixed error (0.138667ms)
+✔ untrusted body becomes a fixed error (0.508292ms)
+✔ bounded response consumption cancels an oversized stream (0.513208ms)
+✔ timeout/lost command never reissues the operation (5.154083ms)
+✔ deadline clears rendered values despite failed revalidation and preserves human context (1.556459ms)
+✔ earlier actual expiry wins over poll interval (0.287083ms)
+✔ healthy slower reads coalesce instead of being aborted by the timer (0.265459ms)
+✔ delayed responses cannot acquire a fresh maximum-age allowance (0.224458ms)
+✔ old checked time cannot grant a lease even with a future deadline (0.579666ms)
+✔ backward wall changes never extend a monotonic deadline (0.241375ms)
+✔ invalid governed metadata withholds: {"frontier":null} (0.122792ms)
+✔ invalid governed metadata withholds: {"frontier":[]} (0.076ms)
+✔ invalid governed metadata withholds: {"frontier":{}} (0.071708ms)
+✔ invalid governed metadata withholds: {"display_valid_until":null} (0.093ms)
+✔ invalid governed metadata withholds: {"display_valid_until":"bad"} (0.059125ms)
+✔ invalid governed metadata withholds: {"checked_at":"2026-02-30T00:00:00Z"} (0.048375ms)
+✔ invalid governed metadata withholds: {"checked_at":"2026-11-08T00:00:01.000Z"} (0.039875ms)
+✔ invalid governed metadata withholds: {"content_state":"unknown"} (0.037083ms)
+✔ a newer tombstone defeats an earlier completion, even across pending reads (0.132666ms)
+✔ invalidation clears immediately and older values cannot replace a new successful read (0.100292ms)
+✔ focus, navigation, explicit and timer triggers use the real read port (0.182417ms)
+✔ pending work is finite; key changes and close ignore completions and dispose timers (0.306625ms)
+✔ close before read scheduling dispatches nothing (0.050459ms)
+✔ source-free status remains usable through errors and backward clocks (0.102583ms)
+✔ persisted page suspension clears copies and restoration resumes without disposing controls (0.148583ms)
+✔ locale changes do not renew a display allowance or lose safe selection/drafts (0.997042ms)
+✔ actual catalogs and all discovered production UI references are complete (16.775542ms)
+✔ missing KO, placeholders, missing-both used keys and empty values fail (0.350208ms)
+✔ placeholder sets permit natural repeated names and interpolation stays plain text (0.144667ms)
+✔ unknown/runtime catalog errors never render keys or raw server values (0.108666ms)
+✔ actual reference discovery accepts whitespace and rejects hidden dynamic calls (0.468083ms)
+✔ unknown keys in spaced attributes and literal marker assignments are discovered (0.16875ms)
+ℹ tests 49
+ℹ suites 0
+ℹ pass 49
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 72.72825

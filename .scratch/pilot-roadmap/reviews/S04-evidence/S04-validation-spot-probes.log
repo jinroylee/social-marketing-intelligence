@@ -1,0 +1,2 @@
+Independent clock: content visible at 1999 ms and withheld at the exact 2000 ms deadline.
+Independent race: a newer tombstone defeats an older otherwise-valid completion; timers disposed.

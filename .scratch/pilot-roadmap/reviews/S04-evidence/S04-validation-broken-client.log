@@ -1,0 +1,81 @@
+All checks passed!
+Documentation links, physical ERD coverage and instruction symlinks passed.
+Client catalogs passed: 40 keys in EN/KO; 43 references checked.
+✔ read/governed/withheld envelopes and all retry kinds parse without displaying server text (2.708959ms)
+✔ malformed envelope rejected: {"api_version":2} (0.185958ms)
+✔ malformed envelope rejected: {"kind":"unknown"} (0.065791ms)
+✔ malformed envelope rejected: {"content_state":"source_free","frontier":{"x":1}} (0.136208ms)
+✔ malformed envelope rejected: {"content_state":"governed"} (0.176375ms)
+✔ malformed envelope rejected: {"checked_at":"yesterday"} (0.095167ms)
+✔ malformed envelope rejected: {"correlation_id":"secret-handle"} (0.668083ms)
+✔ malformed envelope rejected: {"data":[]} (0.097958ms)
+✔ malformed envelope rejected: {"message":"server-secret"} (0.128041ms)
+✔ malformed envelope rejected: {"allowed_actions":["secret <script>"]} (0.430458ms)
+✔ malformed envelope rejected: {"request_id":"12345678-1234-1234-1234-123456789abc"} (0.185875ms)
+✔ malformed envelope rejected: {"receipt":{}} (0.250958ms)
+✔ new commands get independent IDs, exact retries retain frozen target/head/payload/ID (18.496167ms)
+✔ pre-dispatch command error can omit an unvalidated request ID (0.700666ms)
+✔ foreign destinations and redirects fail without raw text or an automatic retry (0.367375ms)
+✔ untrusted body becomes a fixed error (0.259708ms)
+✔ untrusted body becomes a fixed error (0.167166ms)
+✔ untrusted body becomes a fixed error (0.162625ms)
+✔ untrusted body becomes a fixed error (0.382375ms)
+✔ bounded response consumption cancels an oversized stream (0.469458ms)
+✔ timeout/lost command never reissues the operation (5.251209ms)
+✖ validator intentional failure (0.324084ms)
+✔ deadline clears rendered values despite failed revalidation and preserves human context (2.32825ms)
+✔ earlier actual expiry wins over poll interval (0.26025ms)
+✔ healthy slower reads coalesce instead of being aborted by the timer (0.248708ms)
+✔ delayed responses cannot acquire a fresh maximum-age allowance (0.311917ms)
+✔ old checked time cannot grant a lease even with a future deadline (0.138791ms)
+✔ backward wall changes never extend a monotonic deadline (1.332375ms)
+✔ invalid governed metadata withholds: {"frontier":null} (0.160583ms)
+✔ invalid governed metadata withholds: {"frontier":[]} (0.492958ms)
+✔ invalid governed metadata withholds: {"frontier":{}} (0.112291ms)
+✔ invalid governed metadata withholds: {"display_valid_until":null} (0.127083ms)
+✔ invalid governed metadata withholds: {"display_valid_until":"bad"} (0.0685ms)
+✔ invalid governed metadata withholds: {"checked_at":"2026-02-30T00:00:00Z"} (0.051292ms)
+✔ invalid governed metadata withholds: {"checked_at":"2026-11-08T00:00:01.000Z"} (0.045125ms)
+✔ invalid governed metadata withholds: {"content_state":"unknown"} (0.047ms)
+✔ a newer tombstone defeats an earlier completion, even across pending reads (0.28125ms)
+✔ invalidation clears immediately and older values cannot replace a new successful read (0.227792ms)
+✔ focus, navigation, explicit and timer triggers use the real read port (0.519ms)
+✔ pending work is finite; key changes and close ignore completions and dispose timers (0.621292ms)
+✔ close before read scheduling dispatches nothing (0.169958ms)
+✔ source-free status remains usable through errors and backward clocks (0.424875ms)
+✔ persisted page suspension clears copies and restoration resumes without disposing controls (0.547666ms)
+✔ locale changes do not renew a display allowance or lose safe selection/drafts (2.260792ms)
+✔ actual catalogs and all discovered production UI references are complete (36.364958ms)
+✔ missing KO, placeholders, missing-both used keys and empty values fail (0.487625ms)
+✔ placeholder sets permit natural repeated names and interpolation stays plain text (0.197958ms)
+✔ unknown/runtime catalog errors never render keys or raw server values (0.1675ms)
+✔ actual reference discovery accepts whitespace and rejects hidden dynamic calls (0.714292ms)
+✔ unknown keys in spaced attributes and literal marker assignments are discovered (0.243625ms)
+ℹ tests 50
+ℹ suites 0
+ℹ pass 49
+ℹ fail 1
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 100.449708
+
+✖ failing tests:
+
+test at tests/client/api.test.mjs:72:1
+✖ validator intentional failure (0.324084ms)
+  AssertionError [ERR_ASSERTION]: validator intentional failure
+      at TestContext.<anonymous> (file:///private/var/folders/k1/6clt98bn44v86twdnxh8cx180000gn/T/smi-s04-validator-ck8k6d5w/tests/client/api.test.mjs:72:52)
+      at Test.runInAsyncScope (node:async_hooks:213:14)
+      at Test.run (node:internal/test_runner/test:1106:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:788:18)
+      at Test.postRun (node:internal/test_runner/test:1235:19)
+      at Test.run (node:internal/test_runner/test:1163:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:788:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: undefined,
+    expected: undefined,
+    operator: 'fail',
+    diff: 'simple'
+  }
