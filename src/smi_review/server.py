@@ -13,7 +13,7 @@ from smi_ingestion.evidence import EvidenceError
 from .app import Response, ReviewApp
 from .views import request_error
 from .configuration import ConfigurationError, compose
-from .configuration.entrypoints import effective_config
+from .configuration.entrypoints import PilotArgumentParser, effective_config
 
 
 class ReviewServer(ThreadingHTTPServer):
@@ -104,7 +104,7 @@ def make_server(app: ReviewApp, port: int = 8765) -> ReviewServer:
 
 def main(argv: list[str] | None = None) -> int:
     """Serve existing local persistence; setup/import remain explicit operator actions."""
-    parser = argparse.ArgumentParser(prog="smi-review")
+    parser = PilotArgumentParser(prog="smi-review")
     parser.add_argument("--config", type=Path, help="Validated pilot TOML; explicit flags override its corresponding fields")
     parser.add_argument("--port", type=int, default=8765)
     parser.add_argument("--actor", default="local-marketer")
@@ -119,7 +119,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--offline-route-version", default="offline-fixture-v1")
     args = parser.parse_args(argv)
     try:
-        config, dsn = effective_config(args, argv)
+        config, dsn = effective_config(args)
         app = compose(config, dsn=dsn).app
         with make_server(app, config.port) as server:
             print(f"Local campaign review: {server.url} · reviewer: {app.actor.actor_id}", flush=True)

@@ -22,7 +22,8 @@ from .support import IngestedEvidence
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(prog="smi-ingest")
+    from smi_review.configuration.entrypoints import PilotArgumentParser, effective_config
+    parser = PilotArgumentParser(prog="smi-ingest")
     parser.add_argument("--config", type=Path, help="Validated pilot TOML; explicit flags override corresponding fields")
     parser.add_argument("--dsn", default=os.environ.get("SMI_DATABASE_URL", "postgresql://smi:local_only_change_me@127.0.0.1:6543/smi"))
     parser.add_argument("--schema", default=os.environ.get("SMI_DATABASE_SCHEMA"))
@@ -177,9 +178,8 @@ def main(argv: list[str] | None = None) -> int:
     proposal_submit.add_argument("--actor", default="local-assistant")
     args = parser.parse_args(argv)
     from smi_review.configuration import ConfigurationError, compose, readiness
-    from smi_review.configuration.entrypoints import effective_config
     try:
-        config, dsn = effective_config(args, argv)
+        config, dsn = effective_config(args)
         if args.command == 'readiness':
             print(json.dumps(readiness(config, database=Database(dsn, config.database_schema) if dsn else None), sort_keys=True))
             return 0

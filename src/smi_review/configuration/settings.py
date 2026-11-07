@@ -142,7 +142,7 @@ class PilotConfig:
             if len(raw) > 65536:
                 raise ConfigurationError('configuration_too_large')
             doc = tomllib.loads(raw.decode('utf-8'))
-        except (OSError, UnicodeError, tomllib.TOMLDecodeError):
+        except (OSError, UnicodeError, tomllib.TOMLDecodeError, RecursionError):
             raise ConfigurationError('configuration_unreadable') from None
         return cls.from_document(doc, base=path.resolve().parent)
 

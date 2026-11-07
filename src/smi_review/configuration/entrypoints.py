@@ -1,9 +1,9 @@
 """Translate explicit legacy flags into the shared validated settings boundary."""
 
+import argparse
 import json
 import os
 from pathlib import Path
-import sys
 
 import psycopg
 
@@ -13,11 +13,47 @@ from .credentials import LOCAL_DATABASE_URL
 from .settings import ConfigurationError, PilotConfig
 
 
-def effective_config(args, argv=None):
-    """Preserve legacy defaults; only explicitly supplied flags override a file."""
-    argv = sys.argv[1:] if argv is None else argv
+def _mark_explicit(namespace, destination):
+    setattr(namespace, '_explicit_' + destination, True)
+
+
+class _StoreArgument(argparse.Action):
+    def __call__(self, parser, namespace, values, option_string=None):
+        setattr(namespace, self.dest, values)
+        if option_string is not None:
+            _mark_explicit(namespace, self.dest)
+
+
+class _BooleanArgument(argparse.BooleanOptionalAction):
+    def __call__(self, parser, namespace, values, option_string=None):
+        super().__call__(parser, namespace, values, option_string)
+        _mark_explicit(namespace, self.dest)
+
+
+class PilotArgumentParser(argparse.ArgumentParser):
+    """Preserve defaults and record canonical destinations for explicitly parsed options."""
+
+    def add_argument(self, *args, **kwargs):
+        if kwargs.get('action') in (None, 'store'):
+            kwargs['action'] = _StoreArgument
+        elif kwargs.get('action') is argparse.BooleanOptionalAction:
+            kwargs['action'] = _BooleanArgument
+        return super().add_argument(*args, **kwargs)
+
+    def parse_args(self, args=None, namespace=None):
+        """Collect individual markers after argparse merges global and subcommand namespaces."""
+        result = super().parse_args(args, namespace)
+        result.explicit_options = frozenset(key.removeprefix('_explicit_') for key in vars(result)
+                                           if key.startswith('_explicit_'))
+        for destination in result.explicit_options:
+            delattr(result, '_explicit_' + destination)
+        return result
+
+
+def effective_config(args):
+    """Preserve legacy defaults; only explicitly parsed destinations override a file."""
     def explicit(name):
-        return any(a == name or a.startswith(name + '=') for a in argv)
+        return name in args.explicit_options
     config = PilotConfig.load(args.config) if args.config else PilotConfig.from_document({'version': 1})
     doc = json.loads(config._document)
 
@@ -30,7 +66,7 @@ def effective_config(args, argv=None):
                 ('monitoring_operator', 'review', 'monitoring_operator'),
                 ('offline_manifest', 'offline', 'manifest'), ('offline_route_version', 'offline', 'version')]
     for attr, section, key in mappings:
-        if hasattr(args, attr) and (not args.config or explicit('--' + attr.replace('_', '-')) or explicit('--no-' + attr.replace('_', '-'))):
+        if hasattr(args, attr) and (not args.config or explicit(attr)):
             value = getattr(args, attr)
             if value is not None:
                 assign(section, key, str(value.resolve()) if isinstance(value, Path) else value)
@@ -42,7 +78,7 @@ def effective_config(args, argv=None):
     if getattr(args, 'recent_x_fixture', None) is not None:
         doc.setdefault('routes', {})['x_recent'] = {'mode': 'simulated', 'enabled': True, 'fixture': str(args.recent_x_fixture.resolve())}
     for attr, key in (('enable_live_discovery', 'enabled'), ('authorize_live_operation', 'operation_authorized'), ('authorize_source_use', 'source_use_authorized')):
-        if hasattr(args, attr) and (explicit('--' + attr.replace('_', '-')) or explicit('--no-' + attr.replace('_', '-'))):
+        if hasattr(args, attr) and explicit(attr):
             route = doc.setdefault('routes', {}).setdefault('brightdata_keyword', {})
             route[key] = getattr(args, attr)
             route.setdefault('mode', 'provider')
@@ -52,10 +88,10 @@ def effective_config(args, argv=None):
                 doc.setdefault('routes', {}).setdefault('brightdata_keyword', {})['credential_env'] = 'BRIGHT_DATA_API_TOKEN'
     if getattr(args, 'command', None) == 'ingest':
         for attr in ('max_records', 'max_requests', 'max_bytes'):
-            if not args.config or explicit('--' + attr.replace('_', '-')):
+            if not args.config or explicit(attr):
                 doc.setdefault('offline', {}).setdefault('limits', {})[attr] = getattr(args, attr)
     config = PilotConfig.from_document(doc, base=config._base)
-    dsn = args.dsn if not args.config or explicit('--dsn') else None
+    dsn = args.dsn if not args.config or explicit('dsn') else None
     if dsn is None and not args.config:
         dsn = os.environ.get('SMI_DATABASE_URL', LOCAL_DATABASE_URL)
     if dsn is not None:

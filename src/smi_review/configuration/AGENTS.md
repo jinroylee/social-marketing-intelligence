@@ -9,3 +9,5 @@ Construct owners without migrations, source calls, cost setup, catalog registrat
 The fixture transport demonstrates composition only. It selects configured additive criteria and exact current-input IDs, uses synthetic accounting, and never calls a provider or falls back from provider failure. Keep unsupported semantic detection and language/recommendation quality visibly unavailable. Readiness distinguishes installed/local prerequisites from unverified live acceptance; no global ready flag or owner receipt belongs in its projection.
 
 Verify the shipped entry points and HTTP journeys against real PostgreSQL with simulated external boundaries. Update development, operator, architecture and local-review contracts alongside schema or composition changes. Continuous runtime, email sending and business setup commands belong to later tickets.
+
+Preserve argparse's accepted unambiguous abbreviations. Record explicit canonical destinations at parsing, including false values and both global/subcommand options; never infer presence by scanning raw option spelling. Keep recursion errors inside the bounded TOML parser diagnostic boundary.
