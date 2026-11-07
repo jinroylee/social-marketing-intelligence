@@ -1,0 +1,26 @@
+"""Response value shared by HTML, bundled assets and versioned JSON adapters."""
+
+from dataclasses import dataclass
+from pathlib import Path
+
+
+@dataclass(frozen=True)
+class Response:
+    """Bytes and fixed HTTP metadata; every transport response receives shared guards."""
+
+    status: int
+    body: bytes = b""
+    content_type: str = "text/html; charset=utf-8"
+    location: str | None = None
+
+
+BUNDLED_ASSETS = {'/static/review.css': ('review.css', 'text/css'),
+                  '/static/review.js': ('review.js', 'text/javascript'),
+                  **{'/static/client/' + name: ('client/' + name, 'text/javascript')
+                     for name in ('api.mjs', 'catalogs.mjs', 'i18n.mjs', 'freshness.mjs', 'shell.mjs', 'entry.mjs')}}
+
+
+def asset_response(path: str) -> Response:
+    """Serve only exact bundled assets; supplied paths never become filesystem paths."""
+    name, mime = BUNDLED_ASSETS[path]
+    return Response(200, (Path(__file__).parent / 'static' / name).read_bytes(), mime + '; charset=utf-8')

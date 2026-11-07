@@ -1,0 +1,154 @@
+{
+  "groups": [
+    {
+      "id": "primary",
+      "label_key": "shell.primary",
+      "fallback": "Workspace"
+    },
+    {
+      "id": "operations",
+      "label_key": "shell.operations",
+      "fallback": "Operations"
+    },
+    {
+      "id": "tools",
+      "label_key": "shell.tools",
+      "fallback": "More tools"
+    }
+  ],
+  "destinations": [
+    {
+      "id": "campaigns",
+      "href": "/",
+      "label_key": "nav.campaigns",
+      "fallback": "Campaigns",
+      "group": "primary",
+      "prefixes": [
+        "/campaigns",
+        "/comparisons",
+        "/shortlists"
+      ]
+    },
+    {
+      "id": "assistant",
+      "href": "/knowledge/questions",
+      "label_key": "nav.assistant",
+      "fallback": "Knowledge assistant",
+      "group": "primary",
+      "prefixes": [
+        "/knowledge/questions",
+        "/knowledge/answers"
+      ]
+    },
+    {
+      "id": "monitoring",
+      "href": "/monitoring/topics",
+      "label_key": "nav.monitoring",
+      "fallback": "Market monitoring",
+      "group": "primary",
+      "prefixes": [
+        "/monitoring"
+      ]
+    },
+    {
+      "id": "graph",
+      "href": "/knowledge/graph",
+      "label_key": "nav.graph",
+      "fallback": "Knowledge graph",
+      "group": "primary",
+      "prefixes": [
+        "/knowledge/graph"
+      ]
+    },
+    {
+      "id": "pipeline",
+      "href": "/tasks",
+      "label_key": "nav.pipeline",
+      "fallback": "Pipeline & lineage",
+      "group": "operations",
+      "prefixes": [
+        "/tasks"
+      ]
+    },
+    {
+      "id": "discovery",
+      "href": "/schedules",
+      "label_key": "nav.discovery",
+      "fallback": "Scheduled discovery",
+      "group": "operations",
+      "prefixes": [
+        "/schedules"
+      ]
+    },
+    {
+      "id": "spending",
+      "href": "/costs",
+      "label_key": "nav.spending",
+      "fallback": "Spending",
+      "group": "operations",
+      "prefixes": [
+        "/costs"
+      ]
+    },
+    {
+      "id": "inbox",
+      "href": "/inbox",
+      "label_key": "nav.inbox",
+      "fallback": "Inbox",
+      "group": "operations",
+      "prefixes": [
+        "/inbox"
+      ]
+    },
+    {
+      "id": "learning",
+      "href": "/",
+      "label_key": "nav.learning",
+      "fallback": "Measurement & learning",
+      "group": "operations",
+      "prefixes": [],
+      "help_key": "shell.learningHelp"
+    },
+    {
+      "id": "investigations",
+      "href": "/investigations",
+      "label_key": "nav.investigations",
+      "fallback": "Investigations",
+      "group": "tools",
+      "prefixes": [
+        "/investigations"
+      ]
+    },
+    {
+      "id": "search",
+      "href": "/knowledge/search",
+      "label_key": "nav.search",
+      "fallback": "Knowledge search",
+      "group": "tools",
+      "prefixes": [
+        "/knowledge/search",
+        "/knowledge/queries"
+      ]
+    },
+    {
+      "id": "publications",
+      "href": "/knowledge/publications",
+      "label_key": "nav.publications",
+      "fallback": "Knowledge publications",
+      "group": "tools",
+      "prefixes": [
+        "/knowledge/publications"
+      ]
+    },
+    {
+      "id": "proposals",
+      "href": "/proposals",
+      "label_key": "nav.proposals",
+      "fallback": "Proposals",
+      "group": "tools",
+      "prefixes": [
+        "/proposals"
+      ]
+    }
+  ]
+}

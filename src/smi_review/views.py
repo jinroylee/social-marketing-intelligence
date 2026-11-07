@@ -67,13 +67,30 @@ def options(items, current) -> str:
     return "".join(f'<option value="{e(key)}"{selected(key, current)}>{e(label)}</option>' for key, label in items)
 
 
-def page(title, content, actor_id) -> str:
+def page(title, content, actor_id, workspace_id="local") -> str:
     """Render the common shell without inline executable code or external resources."""
+    from .navigation import navigation
+    groups = []
+    registry = navigation()
+    for group in registry['groups']:
+        links = []
+        for item in registry['destinations']:
+            if item['group'] != group['id']:
+                continue
+            help_mark = f' data-i18n-title="{e(item["help_key"])}" title="Open a campaign to review measurement and learning."' if item.get('help_key') else ''
+            links.append(f'<a href="{e(item["href"])}" data-destination="{e(item["id"])}" data-i18n="{e(item["label_key"])}"{help_mark}>{e(item["fallback"])}</a>')
+        groups.append(f'<section><h2 data-i18n="{e(group["label_key"])}">{e(group["fallback"])}</h2><nav>{"".join(links)}</nav></section>')
     return f'''<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>{e(title)} · Social Marketing Intelligence</title><link rel="stylesheet" href="/static/review.css"><script defer src="/static/review.js"></script></head>
-<body><a class="skip" href="#main">Skip to content</a><header><a class="wordmark" href="/">SMI<span>Social Marketing Intelligence</span></a>
-<nav aria-label="Main"><a href="/">Campaigns</a><a href="/investigations">Investigations</a><a href="/monitoring/topics">Recent X</a><a href="/knowledge/questions">Ask knowledge</a><a href="/knowledge/search">Knowledge search</a><a href="/knowledge/graph">Graph</a><a href="/knowledge/publications">Knowledge</a><a href="/proposals">Proposals</a><a href="/tasks">Tasks</a><a href="/schedules">Keyword schedule</a><a href="/inbox">Inbox</a><a href="/costs">Costs</a></nav><div class="operator">Local workspace<br><strong>Reviewer: {e(actor_id)}</strong></div></header>
-<main id="main">{content}</main><footer>Evidence supports internal planning. Caption interpretations and original-language nuance remain provisional.</footer></body></html>'''
+<title>{e(title)} · Social Marketing Intelligence</title><link rel="stylesheet" href="/static/review.css"><script defer src="/static/review.js"></script><script type="module" src="/static/client/entry.mjs"></script></head>
+<body><a class="skip" href="#main" data-i18n="shell.skip">Skip to content</a>
+<header class="workspace-header"><a class="wordmark" href="/">SMI<span>Social Marketing Intelligence</span></a>
+<div class="workspace-context"><span data-i18n="shell.workspace">Local workspace</span>: {e(workspace_id)}<br><span data-i18n="shell.reviewer">Reviewer:</span> <strong>{e(actor_id)}</strong></div>
+<div class="language-switch" role="group" aria-label="Interface language" data-i18n-label="shell.language"><button type="button" data-locale="en" lang="en">EN</button><button type="button" data-locale="ko" lang="ko">한국어</button></div>
+<a href="/inbox" data-i18n="nav.inbox">Inbox</a></header>
+<div class="app-shell"><aside class="workspace-nav" aria-label="Workspace destinations" data-i18n-label="shell.navigation">{"".join(groups)}</aside>
+<main id="main"><p class="legacy-notice" data-i18n="shell.legacyNote">This workflow is currently in English. Your original inputs and source text stay unchanged.</p><p data-client-status role="status" data-i18n="shell.loading">Loading interface</p><div class="legacy-content" lang="en">{content}</div></main>
+<aside class="evidence-inspector" aria-label="Evidence" data-i18n-label="shell.inspector"><h2 data-i18n="shell.inspector">Evidence</h2><p data-i18n="shell.emptyInspector">Select a result to inspect its evidence when the workspace supports it.</p></aside></div>
+<footer data-i18n="shell.footer">Evidence supports internal planning. Source language and interpretations remain provisional.</footer></body></html>'''
 
 
 def request_error(message: str, local_url: str) -> str:

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import os
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -32,6 +33,25 @@ def main() -> int:
     root = Path(__file__).resolve().parents[1]
     for command in ([sys.executable, "-m", "ruff", "check", "src", "tests", "tools"],
                     [sys.executable, str(root / "tools/check_docs.py")]):
+        result = subprocess.run(command, cwd=root, check=False)
+        if result.returncode:
+            return result.returncode
+    node = shutil.which('node')
+    if node is None:
+        print('Node.js 22 or newer is required. Install Node and rerun the shared check.', file=sys.stderr)
+        return 1
+    try:
+        version = subprocess.run([node, '--version'], capture_output=True, text=True, check=True)
+        if int(version.stdout.strip().removeprefix('v').split('.')[0]) < 22:
+            raise ValueError('unsupported Node')
+    except (OSError, ValueError, subprocess.CalledProcessError):
+        print('Node.js 22 or newer is required. Check the local Node installation.', file=sys.stderr)
+        return 1
+    tests = sorted(str(path) for path in (root / 'tests/client').glob('*.test.mjs'))
+    if not tests:
+        print('Client module tests are missing.', file=sys.stderr)
+        return 1
+    for command in ([node, str(root / 'tools/check_client.mjs')], [node, '--test', *tests]):
         result = subprocess.run(command, cwd=root, check=False)
         if result.returncode:
             return result.returncode

@@ -10,7 +10,7 @@ permissions:
 jobs:
   checks:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 20
     services:
       postgres:
         image: postgres:16
@@ -33,5 +33,9 @@ jobs:
         with:
           version: "0.9.10"
           python-version: "3.13"
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '25.2.1'
+          package-manager-cache: false
       - run: uv sync --locked
       - run: uv run --locked python tools/check.py

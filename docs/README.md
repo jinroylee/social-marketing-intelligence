@@ -29,6 +29,7 @@ Start with the [complete user and operator guide](user-guide.md) for setup, ever
 | Browser routes, protected forms and configuration | [Local review](local-review.md) |
 | Source capability, provenance and live prerequisites | [Source integrations](source-integrations.md) |
 | Human review rules and exact operational packets | [Evaluation](evaluation.md) |
+| Human client review | [S25/S35 browser and language checklist](client-review-checklist.md), not an automated acceptance record |
 | Local/CI checks | [Development](development.md) |
 
 ## Design decisions

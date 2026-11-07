@@ -1,0 +1,16 @@
+# Human client review checklist
+
+This checklist belongs to S25/S35 and later screen reviews. It has not been executed by an agent. U5 declines browser automation. Node modules, element contracts and HTTP headers do not establish rendered, accessibility, language or browser-security acceptance.
+
+Use the [local setup guide](user-guide.md), an explicitly migrated development workspace and registered catalog. Start the file-configured review server, then open its loopback URL in a human-operated browser. Use permitted local data and keep actual provider/model execution disabled unless separately authorized. Record the revision, browser, viewport, locale, reviewer and observed result for each case. Do not manufacture an acceptance receipt.
+
+1. Open a new campaign brief. Confirm persistent desktop destinations, central English workflow, truthful empty inspector and workspace/language/inbox header. Confirm all existing destinations remain reachable without fixture campaigns or invented counts.
+2. Enter original Korean/Japanese prose and choose semantic values. Switch EN/KO repeatedly. Confirm shell labels, accessibility names and document language change, while controls, input text, selection and request identity remain intact. The legacy body stays identified as English and source text keeps its original language. Loading status must not reappear after a successful switch.
+3. Use keyboard navigation and the skip link. Confirm visible 3px focus, logical focus order and no trap. Check controls with a screen reader and confirm known source-language annotations remain correct.
+4. Review at desktop and narrow 650px/375px widths with long Korean/Japanese labels. Check wrapping, table scroll, form usability, inspector placement and text contrast. Confirm Signal/Petal/Graphite/White and local CJK fonts. Enable reduced motion; no idle animation is needed.
+5. Navigate away and back using browser history. Confirm restored presentation controls work and any governed consumer clears old copies before revalidation. S04 preserves in-page locale; S10 owns cross-navigation locale continuity.
+6. After a source-bearing consumer implements the public metadata contract, keep it open through a known invalidation, dependency expiry and failed/offline revalidation. Confirm every dependent label, tooltip, explanation, chart/graph copy clears by its deadline while selected IDs/original drafts remain. A late response must not restore a newer tombstone. Check genuinely source-free status independently.
+7. Inspect browser network/security behavior on loopback. Confirm local modules/API only, no source URL fetching, redirects or CDN/font downloads. Verify no-store and restrictive CSP enforcement, failed foreign-origin writes and CSRF recovery without exposing raw server/provider text.
+8. For each completed screen, review EN/KO wording and CJK layout with the intended user. Original evidence is not automatically translated. Record quality limits separately from software test results.
+
+Each S10/S12/S15/S18/S20/S21/S26/S29 consumer adds its own interaction and governed-copy cases. A missing owner expiry/frontier port is a blocker for that source-bearing response, not permission to invent a lease. [Shared contract](local-review.md#shared-client-foundation).

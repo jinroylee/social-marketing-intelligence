@@ -7,8 +7,6 @@ import re
 from collections.abc import Callable
 from datetime import datetime
 import secrets
-from dataclasses import dataclass
-from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
 import psycopg
@@ -38,16 +36,8 @@ from smi_tasks import AcquisitionTasks, TaskLineage, CampaignRecommendations, Co
 
 from . import lineage_views, context_views, semantic_views, alert_views, recent_views, enrichment_views, answer_views, cost_views, inbox_views, monitoring_views, planning_views, proposal_views, publication_views, query_views, schedule_views, task_views, views
 from .forms import identifier, one
-
-
-@dataclass(frozen=True)
-class Response:
-    """A rendered page, fixed asset or redirect for the HTTP boundary."""
-
-    status: int
-    body: bytes = b""
-    content_type: str = "text/html; charset=utf-8"
-    location: str | None = None
+from .http import Response, BUNDLED_ASSETS, asset_response
+from .api import ApiRouter, PresentationSettings, is_api_target
 
 
 def brief_from_form(form: dict[str, list[str]]) -> Brief:
@@ -110,7 +100,8 @@ class ReviewApp:
     def __init__(self, db: Database, actor_id: str = "local-marketer", workspace_id: str = "local", *, offline_route: OfflineRoute | None = None,
                  live_discovery_enabled: bool = False, schedule_operator: bool = False, schedule_clock: Callable[[], datetime] | None = None,
                  recent_x_route: OfflineXRoute | None = None, monitoring_operator: bool = False, monitoring_clock: Callable[[], datetime] | None = None, monitoring_threshold: VolumeThreshold | None = None, monitoring_controversy_threshold: ControversyThreshold | None = None,
-                 model_route: ResponsesRoute | None = None, model_transport: ResponsesTransport | None = None, model_credential: str | None = None, default_catalog_id: str | None = None, topic_defaults: dict | None = None, semantic_model_enabled: bool = True):
+                 model_route: ResponsesRoute | None = None, model_transport: ResponsesTransport | None = None, model_credential: str | None = None, default_catalog_id: str | None = None, topic_defaults: dict | None = None, semantic_model_enabled: bool = True,
+                 display_max_age_seconds: int = 30, revalidation_interval_seconds: int = 15):
         self.default_catalog_id = default_catalog_id
         self.topic_defaults = topic_defaults
         self.readiness_reader = None
@@ -144,9 +135,13 @@ class ReviewApp:
         self.lineage = TaskLineage(db, workspace_id)
         self.costs = UsageAccounting(db, workspace_id, task_attribution=self.tasks.resolve_cost_attribution)
         self.csrf = secrets.token_urlsafe(32)
+        self.api = ApiRouter(actor=self.actor, csrf=self.csrf,
+            capabilities=frozenset(name for name, enabled in (
+                ('schedule_operator', schedule_operator), ('monitoring_operator', monitoring_operator)) if enabled),
+            presentation=PresentationSettings(display_max_age_seconds, revalidation_interval_seconds))
 
     def page(self, title: str, content: str, status: int = 200) -> Response:
-        return Response(status, views.page(title, content, self.actor.actor_id).encode())
+        return Response(status, views.page(title, content, self.actor.actor_id, self.actor.workspace_id).encode())
 
     def _campaign(self, campaign_id: str):
         campaign = self.campaigns.read_campaign(campaign_id, self.actor)
@@ -226,6 +221,8 @@ class ReviewApp:
 
     def handle(self, method: str, target: str, form: dict[str, list[str]] | None = None) -> Response:
         """Route validated requests; surface sanitized errors and preserve recoverable edits."""
+        if is_api_target(target):
+            return self.api.handle(method, target)
         parsed = urlsplit(target)
         path, query = parsed.path, parse_qs(parsed.query, keep_blank_values=True)
         try:
@@ -469,9 +466,8 @@ class ReviewApp:
         match = re.fullmatch(r"/campaigns/([^/]+)/planning", path)
         if match:
             return self._planning_page(identifier(match[1]))
-        if path in {"/static/review.css", "/static/review.js"}:
-            asset = Path(__file__).with_name("static") / path.rsplit("/", 1)[1]
-            return Response(200, asset.read_bytes(), "text/css; charset=utf-8" if path.endswith(".css") else "text/javascript; charset=utf-8")
+        if path in BUNDLED_ASSETS:
+            return asset_response(path)
         if path == "/":
             return self.page("Campaign workspace", views.home(self.campaigns.list_campaigns(self.actor),
                                                               self.evidence.list_sets(self.actor), self.knowledge.list_catalogs(self.actor)))

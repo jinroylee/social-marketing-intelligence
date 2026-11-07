@@ -10,7 +10,9 @@ from urllib.parse import parse_qs
 
 from smi_ingestion.evidence import EvidenceError
 
-from .app import Response, ReviewApp
+from .app import ReviewApp
+from .http import Response
+from .api import is_api_target
 from .views import request_error
 from .configuration import ConfigurationError, compose
 from .configuration.entrypoints import PilotArgumentParser, effective_config
@@ -43,7 +45,7 @@ class ReviewHandler(BaseHTTPRequestHandler):
         self.send_header("Content-Length", str(len(response.body)))
         self.send_header("Cache-Control", "no-store")
         self.send_header("Content-Security-Policy", "default-src 'none'; style-src 'self'; script-src 'self'; "
-                         "form-action 'self'; frame-ancestors 'none'; base-uri 'none'")
+                         "form-action 'self'; frame-ancestors 'none'; base-uri 'none'; connect-src 'self'")
         self.send_header("X-Content-Type-Options", "nosniff")
         # Keep form POST origins intact while withholding referrers from external sites.
         self.send_header("Referrer-Policy", "same-origin")
@@ -53,6 +55,9 @@ class ReviewHandler(BaseHTTPRequestHandler):
         self.wfile.write(response.body)
 
     def _reject(self, status: int, message: str):
+        if is_api_target(self.path):
+            self._send(self.server.app.api.reject(status))
+            return
         content = request_error(message, self.server.url)
         self._send(self.server.app.page("Request unavailable", content, status))
 
@@ -83,13 +88,20 @@ class ReviewHandler(BaseHTTPRequestHandler):
             if not 0 < length <= 1_048_576:
                 self._reject(413, "The form is too large or empty")
                 return
-            if self.headers.get("Content-Type", "").split(";", 1)[0].strip() != "application/x-www-form-urlencoded":
+            api = is_api_target(self.path)
+            types = self.headers.get_all('Content-Type', [])
+            expected_type = 'application/json' if api else 'application/x-www-form-urlencoded'
+            if len(types) != 1 or types[0].split(';', 1)[0].strip() != expected_type:
                 self._reject(415, "Submit the browser form")
                 return
             self.connection.settimeout(10)
             payload = self.rfile.read(length)
             if len(payload) != length:
                 raise ValueError("incomplete form")
+            if api:
+                self._send(self.server.app.api.handle('POST', self.path, body=payload,
+                    csrf_tokens=self.headers.get_all('X-CSRF-Token', [])))
+                return
             form = parse_qs(payload.decode("utf-8"), keep_blank_values=True, max_num_fields=5000, errors="strict")
         except (ValueError, UnicodeError, TimeoutError):
             self._reject(400, "The form could not be read")

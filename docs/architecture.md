@@ -28,6 +28,12 @@ Both `smi-review` and `smi-ingest` consume `smi_review.configuration`. `PilotCon
 
 The `configuration.operator.OperatorCommands` facade adapts seven explicit CLI controls to the composed public accounting and polling ports. Named TOML cost definitions remain inert configuration until selected explicitly. Humans control scopes, bindings, ceilings and activation; only due work uses the composed allowed automation. Domain owners retain SQL, authorization, immutable request identities, uncertainty and locking. There is no new receipt/audit table, automatic setup, polling loop or source authority. The CLI projects selected accounting fields and generated IDs with fixed diagnostic vocabulary. [Operator contract](development.md#explicit-operator-commands).
 
+The installed client foundation uses the common server shell, one bundled navigation registry and `static/client/*.mjs`. English legacy feature bodies remain until their owning UI specs migrate them. Locale patches marked chrome without rebuilding controls. The approved four-colour layout has left destinations, central work and a truthful empty evidence region. API transport, catalog completeness and freshness scheduling are shared rather than screen-specific. [D1–D4 contracts and inherited obligations](local-review.md#shared-client-foundation).
+
+`api/` owns finite `/api/v1` method/path adapters, explicit DTO parsing, immutable trusted RequestContext and bounded JSON/error projection. Production installs only source-free bootstrap. Existing form routes remain separate. Both paths share loopback/Origin/no-store/CSP protections; API commands require header CSRF and cannot choose context or dispatch an owner method by name. Public owners retain SQL, business decisions and request semantics. No business table, receipt store or implicit setup is added.
+
+The governed controller uses local generations, public owner metadata, monotonic elapsed time and the earliest bounded deadline. Invalidations/expiry clear dependent copies; late responses cannot restore a newer tombstone. It retains no source-value snapshot. S04 does not invent leases over existing readers: S10 and paired owner work must expose complete expiry/frontier ports before the first source-bearing inspector response. Every subsequent consumer inherits that integration obligation. Actual rendered/CJK/browser/language acceptance remains with humans under U5.
+
 ## Module ownership and dependency direction
 
 | Owner | Public responsibility | Depends on |

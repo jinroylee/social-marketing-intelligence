@@ -119,6 +119,8 @@ class PilotConfig:
     database_schema: str | None
     evidence_dir: Path
     port: int
+    display_max_age_seconds: int
+    revalidation_interval_seconds: int
     schedule_operator: bool
     monitoring_operator: bool
     catalog_id: str | None
@@ -175,8 +177,12 @@ class PilotConfig:
         database = table(doc.get('database', {}), ('url_env', 'schema'), 'database')
         env = reference(database.get('url_env'), 'database.url_env')
         schema = text(database.get('schema'), 'database.schema', optional=True)
-        review = table(doc.get('review', {}), ('port', 'schedule_operator', 'monitoring_operator'), 'review')
+        review = table(doc.get('review', {}), ('port', 'schedule_operator', 'monitoring_operator', 'display_max_age_seconds', 'revalidation_interval_seconds'), 'review')
         port = integer(review.get('port', 8765), 'review.port', 0, 65535)
+        display_age = integer(review.get('display_max_age_seconds', 30), 'review.display_max_age_seconds', 1, 300)
+        revalidation = integer(review.get('revalidation_interval_seconds', 15), 'review.revalidation_interval_seconds', 1, 300)
+        if revalidation > display_age:
+            raise ConfigurationError('invalid_freshness_bounds', 'review')
         schedule = boolean(review.get('schedule_operator', False), 'review.schedule_operator')
         monitoring = boolean(review.get('monitoring_operator', False), 'review.monitoring_operator')
         routes = table(doc.get('routes', {}), ('model', 'x_recent', 'brightdata_keyword', 'brightdata_profile', 'email'), 'routes')
@@ -264,6 +270,7 @@ class PilotConfig:
         effective = {'actor': actor, 'workspace': workspace, 'database_url_env': env, 'schema': schema,
             'catalog': catalog, 'evidence_dir': str((base / evidence).resolve()), 'port': port,
             'schedule_operator': schedule, 'monitoring_operator': monitoring,
+            'display_max_age_seconds': display_age, 'revalidation_interval_seconds': revalidation,
             'routes': {name: asdict(setting) for name, setting in parsed},
             'cost_scopes': {name: scope.document() for name, scope in scopes},
             'model': asdict(model_route) if model_route else None, 'criteria': criteria,
@@ -271,7 +278,7 @@ class PilotConfig:
             'volume': asdict(volume) if volume else None, 'controversy': asdict(controversy) if controversy else None,
             'topic_defaults': topic, 'runtime_interval_seconds': interval, 'version': 1}
         digest = hashlib.sha256(json.dumps(effective, sort_keys=True, default=str, separators=(',', ':')).encode()).hexdigest()
-        return cls(digest, actor, workspace, env, schema, (base / evidence).resolve(), port, schedule, monitoring, catalog,
+        return cls(digest, actor, workspace, env, schema, (base / evidence).resolve(), port, display_age, revalidation, schedule, monitoring, catalog,
                    tuple(parsed), tuple(scopes), model_route, criteria, offline_route, limits, volume, controversy, topic, interval, canonical, base)
 
     def override(self, updates: dict[str, dict], *, database_identity=()) -> PilotConfig:

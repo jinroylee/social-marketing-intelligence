@@ -7,11 +7,11 @@ uv sync --locked
 uv run --locked python tools/check.py
 ```
 
-The command runs Ruff correctness/syntax lint, validates local product-document links, physical ERD table coverage and relative instruction symlinks, checks PostgreSQL connectivity once, then runs pytest with bounded failure output. Tests use temporary schemas and remove them after execution.
+The command runs Ruff correctness/syntax lint, validates local product-document links, physical ERD table coverage and relative instruction symlinks, runs Node catalogs/module tests, checks PostgreSQL connectivity once, then runs pytest with bounded failure output. Tests use temporary schemas and remove them after execution.
 
 Start the local database with `docker compose up -d --wait postgres`, or configure `SMI_TEST_DATABASE_URL` for another development/test PostgreSQL instance. Failed preflight produces one sanitized actionable message and stops before database-dependent tests.
 
-Use `uv run --locked python tools/check.py --static` for lint and documentation checks without PostgreSQL. Test prerequisites are deliberate; a missing database is a failed check rather than a silently skipped test suite.
+Use `uv run --locked python tools/check.py --static` for lint, documentation, catalog and Node module checks without PostgreSQL. Test prerequisites are deliberate; a missing database is a failed check rather than a silently skipped test suite.
 
 The [CI workflow](../.github/workflows/checks.yml) runs on pushes and pull requests, provides PostgreSQL 16 and invokes this same command with locked dependencies. The configured workflow becomes active when the change is pushed to the repository. Branch-protection requirements remain repository hosting configuration.
 
@@ -117,7 +117,7 @@ These model weights/bounds are an example synthetic contract, not provider rates
 | `database` | `url_env` (optional exact environment reference), `schema` (optional existing schema). With no URL reference or explicit DSN, use the documented local development connection |
 | `local` | `actor_id = "local-marketer"`, `workspace_id = "local"`, `evidence_dir = ".evidence"`, optional registered `catalog_id` |
 | `cost_scopes.NAME` | Optional named `CostScope` definition, validated even when unselected. Required strings `scope_id`, `provider`, `service`, `classification`, `currency`, `period_start`, `period_end`; metered definitions also require `unit`, `rate_version`, exact `unit_rate` string/integer. Optional `measurement_basis` defaults to `synthetic`. No unknown keys, floats or implicit application |
-| `review` | `port = 8765` (0–65535; zero selects a free local port), `schedule_operator = false`, `monitoring_operator = false` |
+| `review` | `port = 8765` (0–65535; zero selects a free local port), `schedule_operator = false`, `monitoring_operator = false`; `display_max_age_seconds = 30`, `revalidation_interval_seconds = 15` (strict 1..300, interval no greater than maximum age) |
 | `routes` | Exactly `model`, `x_recent`, `brightdata_keyword`, `brightdata_profile`, `email` |
 | Each route | `mode` is `simulated` or `provider`; `enabled`, `operation_authorized`, `source_use_authorized` are independent strict booleans defaulting false; optional `credential_env`, `scope_id`, `fixture` |
 | `routes.model` | Also `contract` with the existing `ResponsesRoute` fields except `execution_mode`, which comes from `mode`; `criteria` is 1–20 fully specified valid criteria for enabled fixture simulation. It requires the fixture model/revision names above |
@@ -179,3 +179,20 @@ The seven controls require `smi-ingest --config PATH COMMAND`. The effective fil
 The command facade is `OperatorCommands` in `smi_review.configuration.operator`; it delegates all validation, locking, retries and writes to the composed public owners. Operator controls use `app.actor`; `run-x-due --once` uses the allowed `app.worker` automation. No command selects a worker identity. Result projections contain fixed status/reasons, generated UUIDs and selected monetary metadata, without source records, request arguments, provider handles or raw exceptions. Configuration, database and unknown-owner failures have fixed codes. Failure exits 1, parse/uncertain exits 2, and no-work/waiting outcomes remain distinct statuses with exit 0. A waiting result is not successful dispatch.
 
 Run `uv run --locked pytest tests/test_operator_commands.py tests/test_pilot_configuration.py tests/test_live_recent.py -q` sequentially before the full shared check. These tests use real PostgreSQL, the shipped CLI parser and server, command-created accounting, counted fake HTTPS and the shared controlled clock. They establish local software behavior only; provider authorization and actual live acceptance remain separate.
+
+## Client and API verification
+
+The shared command now requires Node.js 22 or newer and runs the actual catalog checker plus `node --test` before its static-only return. The local tested baseline is Node `v25.2.1`; CI installs the same version with pinned [setup-node v7.1.0](https://github.com/actions/setup-node/releases/tag/v7.1.0), without package-manager caching or npm dependencies. CI permits twenty minutes for the complete shared checks. Runtime uses bundled plain ES modules and local API calls; no build, CDN or downloaded font is needed.
+
+```bash
+node --version
+node tools/check_client.mjs
+node --test tests/client/*.test.mjs
+uv run --locked python tools/check.py --static
+uv run --locked pytest tests/test_client_foundation.py tests/test_review.py tests/test_pilot_configuration.py -q
+uv run --locked python tools/check.py
+```
+
+Run PostgreSQL suites sequentially. `tests/test_client_foundation.py` starts a real loopback server with PostgreSQL owners, downloads shipped module assets, and executes those actual modules in Node against real bootstrap/command responses. Its element contracts are not a browser or DOM renderer. The successful command is explicitly test-composed and is not installed in production. Host/Origin/CSRF, unknown/duplicate fields, forged authority and bounded serialization are exercised over HTTP. Node controlled-clock tests prove displayed-value clearing, races, delays, invalid metadata, disposal and safe state preservation. A controlled broken Node test must make the shared static command fail; missing Node also fails explicitly. Neither check silently skips missing prerequisites.
+
+The strict `[review]` keys `display_max_age_seconds` (default 30) and `revalidation_interval_seconds` (default 15) accept integers 1..300 with interval no greater than maximum age. They enter the effective digest and bootstrap. They are engineering display defaults, not source-retention or capture-age policy. See the [D1–D4 client/adapter contracts](local-review.md#shared-client-foundation) and [human review checklist](client-review-checklist.md). No S04 check authorizes browser automation or claims actual rendered/language quality.
