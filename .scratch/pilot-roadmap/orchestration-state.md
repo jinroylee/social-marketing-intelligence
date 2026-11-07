@@ -122,7 +122,7 @@ Sequential (one Implementor). Pilot build specs first in dependency order; live/
 
 ### S02 pilot-configuration
 
-- Status: IN PROGRESS — Phase 3 (review round 2)
+- Status: IN PROGRESS — Phase 3 (correction round 2; round 3 is the final review)
 - Orca: task `task_96c69264e112`, dispatch `ctx_efba124bbc0b`
 - Baseline: `7a112c9`
 - Plan gate: question `msg_2ee8170e4864` → `answers/S02-plan-gate-question.md`; Answerer `task_d5686ade7305` / `ctx_550ea35d7c41`. Replied `msg_d47168cc8ff1` (16:53 KST): PLAN APPROVED WITH CONSTRAINTS, Phase 2 released, decisions to be copied into `issues/02-pilot-configuration.md`; diff base `7a112c9` (HEAD `8e09948` is a .scratch-only orchestration commit). Implementor nudged by typed pointer; turn started.
@@ -133,7 +133,8 @@ Sequential (one Implementor). Pilot build specs first in dependency order; live/
   - **Secret exposure disclosure:** Reviewer reported that a grep it ran printed the git-ignored local `.env` (holds a Bright Data token value) into its session; it did not use or persist it and made no provider calls. Mitigation: added a "Secrets rule" (never print `.env`/untracked secret files; use `git grep`) to the review and validate templates from S02 r1 validation onward. Reported to user.
 - Validation round 1: Validator `task_01f9dbce366b` / `ctx_9f92d529f51e` (fresh `/new`) — ACCEPTED FINDINGS: S02-R1-F1 (ACCEPT), S02-R1-F2 (PARTIALLY ACCEPT: keep abbreviations, derive explicitness from parsed state across all override checks; do not set allow_abbrev=False) — 1 ACCEPT / 1 PARTIAL / 0 REJECT. Validator re-ran check.py 946 passed (660s). Report `reviews/S02-r1-validation.md`. Dispatch retained.
 - Correction round 1: Implementor `task_38b1dc852709` / `ctx_9795118a24cf` (file-pointer workaround; preamble `dispatch/ctx_9795118a24cf-S02-r1-fix.md`), base `2fc2f41` (product base `09d61d3`) — done (worker_done `msg_432660b5e7e6`): commits `222baa3` (failing regressions first), `380e50e` (RecursionError → configuration_unreadable; `PilotArgumentParser` records parsed destinations, raw-argv scan removed), `ec98105` (record). Reproducing selection 11 failed/3 passed → 14 passed; config tests 49 passed; check.py 960 passed (664s). Report `implementor/S02-r1-fix-report.md`. Dispatch retained.
-- Review round 2 (cumulative `7a112c9..ec98105`): handoff `reviews/S02-r2-handoff.md` — dispatching
+- Review round 2 (cumulative `7a112c9..ec98105`): handoff `reviews/S02-r2-handoff.md`; Reviewer `task_a394bdaec22a` / `ctx_114fce91beac` (fresh `/clear`) — CORRECTIONS RECOMMENDED 0 BLOCKER / 0 MAJOR / 4 MINOR (worker_done `msg_a4550ad9ef43`): F1 >4300-digit TOML int → raw ValueError (settings.py:144-146); F2 200-char text cap rejects long legacy --evidence-dir/--offline-manifest/default resolved paths (settings.py:41); F3 partial `[offline.limits]` raises task-route max_records 10→100 (settings.py:211-221); F4 compose() creates evidence dir for every command/server start (composition.py:95). All A01–A05 substantively verified; check.py 960 passed reproduced. Report `reviews/S02-r2-review.md`. Dispatch retained.
+- Validation round 2: Validator `task_df07dfe15aef` / `ctx_471b35bb76fd` (fresh `/new`) — ACCEPTED FINDINGS: S02-R2-F1..F4 (4 ACCEPT / 0 PARTIAL / 0 REJECT; check.py 960 passed). Report `reviews/S02-r2-validation.md`. Dispatch retained. Codex quota at dispatch: 45% left, resets 21:36 KST.
 - Resource note: Implementor Codex 5h usage limit at 32% left at ~04:40Z, resets 16:34 KST (07:34Z). If rate-limited, resume the same session after reset.
 
 ## Completed tickets
