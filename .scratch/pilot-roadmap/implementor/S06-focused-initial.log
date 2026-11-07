@@ -1,0 +1,20 @@
+F............................F                                           [100%]
+=================================== FAILURES ===================================
+_ test_keyword_worker_publishes_exact_multicatalog_claims_for_query_graph_and_campaign _
+tests/test_automated_interpretation.py:101: in test_keyword_worker_publishes_exact_multicatalog_claims_for_query_graph_and_campaign
+    candidate = campaigns.read_comparison(comparison['comparison_id'], HUMAN)['candidates'][0]
+                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+src/smi_campaigns/store.py:644: in read_comparison
+    query = KnowledgeQueries(self.db, self.workspace_id).read(str(draft['knowledge_query_result_id']), actor,
+src/smi_knowledge/queries/store.py:229: in read
+    raise EvidenceError('synthetic_evidence_excluded')
+E   smi_ingestion.evidence.EvidenceError: synthetic_evidence_excluded
+___ test_task_http_coverage_contains_labels_and_counts_without_recovery_ids ____
+tests/test_automated_interpretation.py:345: in test_task_http_coverage_contains_labels_and_counts_without_recovery_ids
+    with running(ReviewApp(tasks.db, evidence_root=evidence.root, task_authority=tasks.authority)) as url:
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   TypeError: ReviewApp.__init__() got an unexpected keyword argument 'evidence_root'
+=========================== short test summary info ============================
+FAILED tests/test_automated_interpretation.py::test_keyword_worker_publishes_exact_multicatalog_claims_for_query_graph_and_campaign
+FAILED tests/test_automated_interpretation.py::test_task_http_coverage_contains_labels_and_counts_without_recovery_ids
+2 failed, 28 passed in 21.71s

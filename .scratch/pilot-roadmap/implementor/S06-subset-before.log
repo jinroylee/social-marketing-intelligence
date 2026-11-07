@@ -1,0 +1,16 @@
+F                                                                        [100%]
+=================================== FAILURES ===================================
+_ test_real_claim_subset_does_not_depend_on_unselected_synthetic_batch_member __
+tests/test_automated_interpretation.py:348: in test_real_claim_subset_does_not_depend_on_unselected_synthetic_batch_member
+    published = KnowledgePublications(tasks.db).publish(real_support, WORKER, request_id='real-subset', interpretation_ids=real_ids)
+                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+src/smi_knowledge/publications/store.py:62: in publish
+    interpretations = KnowledgeStore(self.db, self.workspace_id).read_interpretations(
+src/smi_knowledge/store.py:423: in read_interpretations
+    members = IngestedEvidence(self.db, self.workspace_id).read(
+src/smi_ingestion/support/reader.py:185: in read
+    raise EvidenceError('synthetic_evidence_excluded')
+E   smi_ingestion.evidence.EvidenceError: synthetic_evidence_excluded
+=========================== short test summary info ============================
+FAILED tests/test_automated_interpretation.py::test_real_claim_subset_does_not_depend_on_unselected_synthetic_batch_member
+1 failed in 1.08s

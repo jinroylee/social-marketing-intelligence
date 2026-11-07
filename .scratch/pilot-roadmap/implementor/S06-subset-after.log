@@ -1,0 +1,67 @@
+COMMAND uv run --locked pytest tests/test_automated_interpretation.py tests/test_knowledge.py tests/test_publications.py tests/test_knowledge_queries.py -q --tb=short
+........................................................................ [ 78%]
+....................                                                     [100%]
+92 passed in 56.75s
+EXIT 0
+COMMAND uv run --locked python tools/check.py --static
+All checks passed!
+Documentation links, physical ERD coverage and instruction symlinks passed.
+Client catalogs passed: 51 keys in EN/KO; 54 references checked.
+✔ read/governed/withheld envelopes and all retry kinds parse without displaying server text (2.297708ms)
+✔ malformed envelope rejected: {"api_version":2} (0.141416ms)
+✔ malformed envelope rejected: {"kind":"unknown"} (0.056ms)
+✔ malformed envelope rejected: {"content_state":"source_free","frontier":{"x":1}} (0.060166ms)
+✔ malformed envelope rejected: {"content_state":"governed"} (0.05425ms)
+✔ malformed envelope rejected: {"checked_at":"yesterday"} (0.037917ms)
+✔ malformed envelope rejected: {"correlation_id":"secret-handle"} (0.040041ms)
+✔ malformed envelope rejected: {"data":[]} (0.037125ms)
+✔ malformed envelope rejected: {"message":"server-secret"} (0.051458ms)
+✔ malformed envelope rejected: {"allowed_actions":["secret <script>"]} (0.102208ms)
+✔ malformed envelope rejected: {"request_id":"12345678-1234-1234-1234-123456789abc"} (0.06175ms)
+✔ malformed envelope rejected: {"receipt":{}} (0.618625ms)
+✔ new commands get independent IDs, exact retries retain frozen target/head/payload/ID (11.608416ms)
+✔ pre-dispatch command error can omit an unvalidated request ID (0.257708ms)
+✔ foreign destinations and redirects fail without raw text or an automatic retry (0.27825ms)
+✔ untrusted body becomes a fixed error (0.207292ms)
+✔ untrusted body becomes a fixed error (0.150875ms)
+✔ untrusted body becomes a fixed error (0.150166ms)
+✔ untrusted body becomes a fixed error (0.555625ms)
+✔ bounded response consumption cancels an oversized stream (0.416458ms)
+✔ timeout/lost command never reissues the operation (5.401542ms)
+✔ deadline clears rendered values despite failed revalidation and preserves human context (1.584708ms)
+✔ earlier actual expiry wins over poll interval (0.197708ms)
+✔ healthy slower reads coalesce instead of being aborted by the timer (0.229625ms)
+✔ delayed responses cannot acquire a fresh maximum-age allowance (0.223334ms)
+✔ old checked time cannot grant a lease even with a future deadline (0.100708ms)
+✔ backward wall changes never extend a monotonic deadline (0.183708ms)
+✔ invalid governed metadata withholds: {"frontier":null} (0.10425ms)
+✔ invalid governed metadata withholds: {"frontier":[]} (0.069208ms)
+✔ invalid governed metadata withholds: {"frontier":{}} (0.065125ms)
+✔ invalid governed metadata withholds: {"display_valid_until":null} (0.088667ms)
+✔ invalid governed metadata withholds: {"display_valid_until":"bad"} (0.063042ms)
+✔ invalid governed metadata withholds: {"checked_at":"2026-02-30T00:00:00Z"} (0.04475ms)
+✔ invalid governed metadata withholds: {"checked_at":"2026-11-08T00:00:01.000Z"} (0.03825ms)
+✔ invalid governed metadata withholds: {"content_state":"unknown"} (0.036667ms)
+✔ a newer tombstone defeats an earlier completion, even across pending reads (0.127084ms)
+✔ invalidation clears immediately and older values cannot replace a new successful read (0.096083ms)
+✔ focus, navigation, explicit and timer triggers use the real read port (0.168041ms)
+✔ pending work is finite; key changes and close ignore completions and dispose timers (0.280833ms)
+✔ close before read scheduling dispatches nothing (0.04725ms)
+✔ source-free status remains usable through errors and backward clocks (0.102375ms)
+✔ persisted page suspension clears copies and restoration resumes without disposing controls (0.1145ms)
+✔ locale changes do not renew a display allowance or lose safe selection/drafts (0.941375ms)
+✔ actual catalogs and all discovered production UI references are complete (18.515917ms)
+✔ missing KO, placeholders, missing-both used keys and empty values fail (0.386541ms)
+✔ placeholder sets permit natural repeated names and interpolation stays plain text (0.14825ms)
+✔ unknown/runtime catalog errors never render keys or raw server values (0.133792ms)
+✔ actual reference discovery accepts whitespace and rejects hidden dynamic calls (0.509625ms)
+✔ unknown keys in spaced attributes and literal marker assignments are discovered (0.472041ms)
+ℹ tests 49
+ℹ suites 0
+ℹ pass 49
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 73.867
+EXIT 0

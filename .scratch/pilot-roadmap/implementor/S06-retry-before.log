@@ -1,0 +1,10 @@
+F                                                                        [100%]
+=================================== FAILURES ===================================
+_ test_concurrent_support_preparation_conflicts_on_changed_input_and_preserves_caller_transaction _
+tests/test_automated_interpretation.py:310: in test_concurrent_support_preparation_conflicts_on_changed_input_and_preserves_caller_transaction
+    with pytest.raises(EvidenceError, match='knowledge_preparation_request_conflict'):
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   Failed: DID NOT RAISE EvidenceError
+=========================== short test summary info ============================
+FAILED tests/test_automated_interpretation.py::test_concurrent_support_preparation_conflicts_on_changed_input_and_preserves_caller_transaction
+1 failed in 0.93s

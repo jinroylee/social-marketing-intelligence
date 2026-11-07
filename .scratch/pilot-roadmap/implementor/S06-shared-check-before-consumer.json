@@ -1,0 +1,13 @@
+{
+  "command": [
+    "uv",
+    "run",
+    "--locked",
+    "python",
+    "tools/check.py"
+  ],
+  "revision": "8b763bd45d6150edfa60f040511eb3b7121a0d82",
+  "started_at": "2026-11-07T23:12:36.226373+00:00",
+  "exit_code": 1,
+  "finished_at": "2026-11-07T23:20:54.466672+00:00"
+}
