@@ -6,7 +6,7 @@ Source of truth for multi-agent execution of `implementation-roadmap/specs/`. Or
 - Initial baseline: `main` @ `f73d93f` (clean working tree)
 - Integration branch: `integration/pilot-roadmap` (created from `f73d93f` by the Implementor; local only, no pushes)
 - Orca run: `run_72c6e4008d8f` (coordinator `term_93bd34c1-c2ee-4a55-bc16-afe488054b04`)
-- Completed-ticket counter: **0** (next human checkpoint at 10)
+- Completed-ticket counter: **1** (next human checkpoint at 10)
 
 ## Agents
 
@@ -18,6 +18,10 @@ Source of truth for multi-agent execution of `implementation-roadmap/specs/`. Or
 | Validator | Codex GPT-6.1-Sol xhigh | 3026634c-c842-4b48-a816-54c307c2e555 | term_3095ac6c-2c86-43e5-b1c9-8cb238fa6c40 | fresh (`/new`) every round |
 
 Context-isolation limitation: all agents share one working tree. Reviewer/Validator isolation from Implementor reasoning is enforced by fresh sessions plus instruction (do not open `implementor/` or `answers/`), not by filesystem permissions.
+
+## Capacity constraint
+
+- All three Codex agents (Implementor, Answerer, Validator) share one ChatGPT account 5h usage window. First window exhausted 2026-11-07 ~14:55 KST after ~2.5h of work; reset 16:34 KST. Reviewer (Claude Max) is separate. Expect this to dominate throughput.
 
 ## Communication
 
@@ -51,8 +55,8 @@ Sequential (one Implementor). Pilot build specs first in dependency order; live/
 
 | # | Spec | Lane | Size/Mode | Blockers | Status | Phase | Round | Baseline → result rev | Notes |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| 1 | S01 stable-verification-clock | pilot-build | M single-pass | — | IN PROGRESS | fix r1 | 1 | f73d93f → 6db209f | |
-| 2 | S02 pilot-configuration | pilot-build | M single-pass | S01 | queued | | | | |
+| 1 | S01 stable-verification-clock | pilot-build | M single-pass | — | **COMPLETED** | done | 2 | f73d93f → 7a112c9 | PASS r2 |
+| 2 | S02 pilot-configuration | pilot-build | M single-pass | S01 | IN PROGRESS | implement | 0 | 7a112c9 → | plan approved; released 16:5x KST |
 | 3 | S03 operator-commands | pilot-build | S single-pass | S02 | queued | | | | |
 | 4 | S04 client-foundation | pilot-build | M wayfinder | S01 | queued | | | | |
 | 5 | S06 automated-interpretation | pilot-build | M single-pass | S01 | queued | | | | |
@@ -96,7 +100,7 @@ Sequential (one Implementor). Pilot build specs first in dependency order; live/
 
 ### S01 stable-verification-clock
 
-- Status: IN PROGRESS — Phase 3 (review round 1)
+- Status: **COMPLETED** (PASS, round 2) — 2026-11-07 16:50 KST
 - Orca: task `task_c87c11f85a1e`, dispatch `ctx_fd547a93d5da` (dispatched 02:42Z)
 - Baseline: `f73d93f`
 - Acceptance criteria: S01-A01..A05 (spec); Implementor-refined criteria: _pending_
@@ -106,9 +110,28 @@ Sequential (one Implementor). Pilot build specs first in dependency order; live/
 - Implementation r0: commits `8615415`, `6db209f` (report `implementor/S01-r0-report.md`). Reported: check.py exit 0 (911 passed); clock subset 332/332 at shift 0 and +90; src/ unchanged. Note: DB advisory locks are database-scoped → run suites sequentially only.
 - Review round 1: handoff `reviews/S01-r1-handoff.md`; Reviewer task `task_16b2166d6f3c` / `ctx_be7690571444` (fresh `/clear` session) — PASS WITH FINDINGS: 0 BLOCKER / 0 MAJOR / 1 MINOR (S01-R1-F1 stale doc references to removed fixture limitation: docs/user-guide.md:961, docs/roadmap.md:17, dead anchors in gap-analysis). Report `reviews/S01-r1-review.md`
 - Validation round 1: `task_6a3d355091bf` / `ctx_1d50cffe242e` (fresh `/new`) — ACCEPTED FINDINGS: S01-R1-F1 (ACCEPT 1 / PARTIAL 0 / REJECT 0). Validator re-ran check.py (911 passed) and focused normal/+90 checks. Report `reviews/S01-r1-validation.md`
-- Correction round 1: Implementor `task_f1790c4f4904` / `ctx_22b21334fdf7` (file-pointer workaround; `worker-start` refused again with agent-update-prompt, failed task `task_e432b6296ddc`) — in progress
-- Verification: _pending review/validation_
+- Correction round 1: Implementor `task_f1790c4f4904` / `ctx_22b21334fdf7` (file-pointer workaround; `worker-start` refused again with agent-update-prompt, failed task `task_e432b6296ddc`) — done: commit `7a112c9` fixed docs/user-guide, docs/roadmap, gap-analysis template + regenerated; check.py 911 passed; verify_plan --frontier passes
+- Review round 2 (cumulative f73d93f..7a112c9): handoff `reviews/S01-r2-handoff.md`; Reviewer `task_cc9649fa64fd` / `ctx_036b464cb887` (fresh `/clear`) — PASS — No actionable findings (all 5 AC verified; mutation probes on 8 src predicates fail their tests). Disclosure: a git show/grep printed .scratch filenames; not used. Report `reviews/S01-r2-review.md`
+- Validation round 2: Validator `task_8ee5b9f7c8cd` / `ctx_ca8c986ee2c2` (fresh `/new`) — INTERRUPTED 14:5xKST by Codex usage limit (turn ended without worker_done). Resume same session after 16:34 KST reset by typing a continue instruction; do not assume success. 16:36 KST: resumed with typed continue instruction. 16:50 KST worker_done `msg_b5751714aba6` — NO ACCEPTED FINDINGS (0 ACCEPT / 0 PARTIAL / 0 REJECT; no Validator findings). Report `reviews/S01-r2-validation.md`. Dispatch retained.
+- Verification (evidence, three independent check.py runs):
+  - Implementor: `tools/check.py` exit 0, 911 passed (621s); clock subset 332/332 at shift 0 and +90 (same node IDs, exact 90-day base offset); baseline inventory 1 failed / 902 passed, sole failure clock-aging.
+  - Reviewer r2: all S01-A01..A05 verified; mutation probes of 8 `src` predicates each fail their intended tests.
+  - Validator r2: `tools/check.py` exit 0, 911 passed (637s); reproduced the baseline failure from an isolated `f73d93f` archive; recollected 332/911 subset; 15 boundary cases pass at shift 0 and +90; `git diff --exit-code f73d93f..7a112c9 -- src tools` exit 0; no removed assertions or added skip/xfail; 16/16 `datetime.now` modules on explicit allowlist; `verify_plan.py --frontier` exit 0.
+  - Final commits: `8615415`, `6db209f`, `7a112c9`. Local issue `issues/01-stable-verification-clock.md` Status: resolved.
+  - Review rounds used: 2 of 3.
+
+### S02 pilot-configuration
+
+- Status: IN PROGRESS — Phase 1 (plan only; pipelined while S01 round 2 review runs; no code edits or DB tests until plan-gate reply)
+- Orca: task `task_96c69264e112`, dispatch `ctx_efba124bbc0b`
+- Baseline: `7a112c9`
+- Plan gate: question `msg_2ee8170e4864` → `answers/S02-plan-gate-question.md`; Answerer `task_d5686ade7305` / `ctx_550ea35d7c41`. **Reply pending** (must also release the S01 sequencing hold only after S01 PASS).
+- 14:59 KST: Implementor turn ended on Codex usage limit while blocked in ask `msg_2ee8170e4864`; resume after reset (reply + nudge).
+- 16:37 KST: Implementor idle at prompt (ask process gone). While held it repeatedly re-polled its ask, consuming shared quota. Lesson: do not pipeline a plan phase behind a long hold; instead let the worker end its turn and re-engage it with a pointer.
+- Resource note: Implementor Codex 5h usage limit at 32% left at ~04:40Z, resets 16:34 KST (07:34Z). If rate-limited, resume the same session after reset.
 
 ## Completed tickets
 
-_none_
+| # | Spec | Completed | Final commit | Rounds | Evidence |
+| --- | --- | --- | --- | --- | --- |
+| 1 | S01 stable-verification-clock | 2026-11-07 16:50 KST | `7a112c9` | 2 | `reviews/S01-r2-review.md`, `reviews/S01-r2-validation.md` |
