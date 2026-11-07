@@ -23,3 +23,5 @@ An optional trusted `dispatch_guard(connection)` runs after the allowance/reserv
 The `x-recent-search` binding requires provider `x`, service `recent-search`, provider-reported basis, `declared-post-bound` units and exactly ten declared units per single-page attempt. Preserve one-unit historical bindings. Compose the same deferred adapter/dispatch guard on the polling owner's actual ownership session. Returned records and soft daily provider deduplication cannot settle billing or permit reissue; retain `declared_source_commitment_only` and explicit final reconciliation.
 
 `task_operations` reopens the newest 100 exact task-attributed operations with explicit truncation and unknown/recorded-only coverage. Read immutable accounting attribution without task imports/resolvers; absence never establishes zero cost or complete coverage.
+
+`scope(scope_id, actor)` is a bounded immutable configuration read for trusted readiness composition. Keep SQL and workspace validation here; reading must create no operation, control, rate or migration. Callers project fixed diagnostics rather than returning scope receipts.

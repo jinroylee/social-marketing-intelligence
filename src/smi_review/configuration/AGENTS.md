@@ -1,0 +1,11 @@
+# Local pilot composition
+
+Own bounded TOML loading, immutable settings, explicit CLI overrides, shared owner composition, fixture model selection and source-free readiness. Public interfaces are `PilotConfig.load`, `compose` and `readiness`. Entry points depend on this module; domain stores and `ReviewApp` must not import its parser or CLI adapters.
+
+Loading is pure apart from reading the bounded local configuration file. Resolve every declared environment reference exactly at startup, including disabled routes. Keep transient credentials outside config, digests, representations and diagnostics. Emit fixed reasons with validated field/reference names, never raw parser, connection or provider exceptions. Hash effective non-secret settings and explicit overrides.
+
+Construct owners without migrations, source calls, cost setup, catalog registration, task admission or activation. Recorded topic/schedule/task authority and immutable admitted scope remain owner-controlled. The offline worker factory always strips live gates. Read prerequisites through public domain operations; foreign-owner SQL and private-method access are forbidden.
+
+The fixture transport demonstrates composition only. It selects configured additive criteria and exact current-input IDs, uses synthetic accounting, and never calls a provider or falls back from provider failure. Keep unsupported semantic detection and language/recommendation quality visibly unavailable. Readiness distinguishes installed/local prerequisites from unverified live acceptance; no global ready flag or owner receipt belongs in its projection.
+
+Verify the shipped entry points and HTTP journeys against real PostgreSQL with simulated external boundaries. Update development, operator, architecture and local-review contracts alongside schema or composition changes. Continuous runtime, email sending and business setup commands belong to later tickets.

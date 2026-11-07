@@ -1,0 +1,517 @@
+"""Pilot contracts through file loading, shipped entry points and public owners."""
+
+from contextlib import contextmanager
+from datetime import timedelta
+import json
+import os
+from pathlib import Path
+import re
+import select
+import subprocess
+import sys
+from urllib.request import OpenerDirector
+
+import pytest
+
+from smi_costs import CostScope, UsageAccounting
+from smi_ingestion.cli import main as ingest_main
+from smi_ingestion.db import Database
+from smi_monitoring import MonitoringStore
+from smi_review.configuration import ConfigurationError, PilotConfig, compose, readiness
+from smi_review.server import main as review_main
+from smi_tasks import AcquisitionTasks
+from smi_tasks.assistant import AssistantEnrichment
+from support.clock import BASE
+from test_current_comparisons import current_campaign
+from test_publications import HUMAN
+from test_review import form, request
+
+
+ROOT = Path(__file__).parents[1]
+CRITERION = {'id': 'fixture-topic', 'label': 'Simulated skincare preference', 'kind': 'topic_mention',
+             'value': 'skincare', 'required': False, 'operator': 'include', 'unknown_handling': 'acknowledge'}
+CONTRACT = {'model': 'pilot-fixture-responses-v1', 'model_version': 'pilot-fixture-v1',
+            'scope_id': 'pilot-model', 'rate_version': 'fixture-rates-v1', 'input_weight': '1',
+            'cached_weight': '1', 'cache_write_weight': '1', 'output_weight': '1',
+            'max_input_tokens': 1000, 'max_output_tokens': 1000, 'max_request_bytes': 200000,
+            'max_response_bytes': 200000, 'timeout_seconds': 2,
+            'measurement_policy': 'synthetic-transport-input-bound-v1'}
+
+
+def config_document(db=None, **sections):
+    doc = {'version': 1, 'local': {'actor_id': HUMAN.actor_id, 'catalog_id': 'local-brands-v1'},
+           'review': {'port': 0}, 'routes': {'model': {'enabled': True, 'mode': 'simulated',
+                                                       'contract': CONTRACT, 'criteria': [CRITERION]}}}
+    if db:
+        doc['database'] = {'url_env': 'PILOT_TEST_DATABASE', 'schema': db.schema}
+    doc.update(sections)
+    return doc
+
+
+def write_config(tmp_path, document):
+    def value(v):
+        if isinstance(v, dict):
+            return '{' + ', '.join(json.dumps(k) + ' = ' + value(x) for k, x in v.items()) + '}'
+        if isinstance(v, list):
+            return '[' + ', '.join(value(x) for x in v) + ']'
+        return json.dumps(v)
+    path = tmp_path / 'pilot.toml'
+    path.write_text('\n'.join(json.dumps(k) + ' = ' + value(v) for k, v in document.items()) + '\n')
+    return path
+
+
+def seed_model(db, *, basis='synthetic', rate_version='fixture-rates-v1', ceiling=True):
+    costs = UsageAccounting(db)
+    costs.migrate()
+    start, end = (BASE - timedelta(days=1)).isoformat(), (BASE + timedelta(days=1)).isoformat()
+    costs.configure_scope(CostScope('pilot-model', 'fixture-local', 'responses-fixture', 'metered', 'USD',
+        start, end, unit='weighted_token', rate_version=rate_version, unit_rate='0.001', measurement_basis=basis), HUMAN)
+    if ceiling:
+        costs.configure_ceiling('pilot-model', HUMAN, amount='100', currency='USD', period_start=start, period_end=end)
+    return costs
+
+
+@contextmanager
+def shipped_server(path, db):
+    env = {**os.environ, 'PILOT_TEST_DATABASE': db.dsn}
+    process = subprocess.Popen([sys.executable, '-m', 'smi_review', '--config', str(path)],
+                               cwd=ROOT, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+    try:
+        assert select.select([process.stdout], [], [], 15)[0], 'shipped server startup timed out'
+        line = process.stdout.readline()
+        match = re.search(r'http://127\.0\.0\.1:\d+', line)
+        assert match, line
+        yield match[0]
+    finally:
+        process.terminate()
+        process.communicate(timeout=10)
+
+
+@pytest.mark.parametrize('doc,reason', [
+    ({'version': 2}, 'unsupported_version'),
+    ({'version': True}, 'unsupported_version'),
+    ({'version': 1, 'unknown-sentinel': 'private-handle'}, 'unknown_key:configuration'),
+    ({'version': 1, 'routes': {'x_recent': {'max_records': 11}}}, 'unknown_key:routes.x_recent'),
+    ({'version': 1, 'routes': {'x_recent': {'enabled': 1}}}, 'invalid_boolean'),
+    ({'version': 1, 'routes': {'x_recent': {'mode': 'maybe'}}}, 'invalid_mode'),
+    ({'version': 1, 'review': {'port': True}}, 'invalid_bound'),
+    ({'version': 1, 'defaults': {'topic_retention_hours': 721}}, 'invalid_bound'),
+    ({'version': 1, 'routes': {'model': {'enabled': True}}}, 'model_contract_required'),
+    ({'version': 1, 'routes': {'brightdata_profile': {'enabled': True}}}, 'simulated_route_uninstalled'),
+    ({'version': 1, 'routes': {'x_recent': {'credential_env': 'secret value'}}}, 'invalid_secret_reference'),
+])
+def test_strict_bounded_file_rejects_invalid_effective_settings(tmp_path, doc, reason):
+    with pytest.raises(ConfigurationError, match=reason) as raised:
+        PilotConfig.load(write_config(tmp_path, doc))
+    assert 'private-handle' not in str(raised.value)
+
+
+def test_bounded_malformed_and_missing_secret_startup_are_named_and_redacted(tmp_path, capsys, monkeypatch):
+    path = tmp_path / 'pilot.toml'
+    for content, reason in [('secret-value = [', 'configuration_unreadable'), ('x' * 65537, 'configuration_too_large')]:
+        path.write_text(content)
+        assert review_main(['--config', str(path)]) == 1
+        output = capsys.readouterr().out
+        assert reason in output and content[:20] not in output
+    path = write_config(tmp_path, {'version': 1, 'routes': {'email': {'enabled': False, 'credential_env': 'PILOT_EMAIL_SECRET'}}})
+    monkeypatch.delenv('PILOT_EMAIL_SECRET', raising=False)
+    config = PilotConfig.load(path)
+    assert review_main(['--config', str(path)]) == 1
+    assert 'missing_secret:PILOT_EMAIL_SECRET' in capsys.readouterr().out
+    assert ingest_main(['--config', str(path), 'readiness']) == 0
+    assert 'missing_secret:PILOT_EMAIL_SECRET' in capsys.readouterr().out
+    monkeypatch.setenv('PILOT_EMAIL_SECRET', 'credential-sentinel')
+    assert 'credential-sentinel' not in repr(config) + json.dumps(readiness(config))
+    compose(config)
+
+
+@pytest.mark.process_clock
+def test_shipped_file_server_runs_three_simulated_journeys_with_exact_support(stack, tmp_path):
+    from test_assistant import publish
+    db = stack[0]
+    store, campaign = current_campaign(stack, original_input='Prefer skincare creators')
+    publication, observation = publish(stack, value='Known skincare creator', captured_at=BASE)
+    costs = seed_model(db)
+    MonitoringStore(db).migrate()
+    from smi_assistant import KnowledgeAssistant
+    AssistantEnrichment(KnowledgeAssistant(db), AcquisitionTasks(db)).migrate()
+    doc = config_document(db)
+    doc['local']['catalog_id'] = store.read_campaign(campaign['campaign_id'], HUMAN)['briefs'][0]['document']['catalog_id']
+    path = write_config(tmp_path, doc)
+    with shipped_server(path, db) as url:
+        base = '/campaigns/' + campaign['campaign_id']
+        status, _, page = request(url, path=base)
+        assert status == 200, page
+        interpretation_action = base + '/interpretations'
+        assert request(url, 'POST', interpretation_action, form(page, interpretation_action))[0] == 303
+        _, _, page = request(url, path=base)
+        history = store.read_campaign(campaign['campaign_id'], HUMAN)
+        interpretation = history['interpretations'][0]
+        assert interpretation['status'] == 'succeeded'
+        action = base + '/ranked-recommendations'
+        fields = form(page, action)
+        fields['interpretation_id'] = [interpretation['interpretation_id']]
+        status, headers, page = request(url, 'POST', action, fields)
+        assert status == 303, page
+        saved = store.read_shortlist(headers['Location'].rsplit('/', 1)[1], HUMAN)
+        assert saved['selected'] and saved['ranking_assessment']['configuration']['execution_mode'] == 'simulated'
+        assert saved['ranking_assessment']['configuration']['model'] == 'pilot-fixture-responses-v1'
+        assert saved['ranking_assessment']['candidates'][0]['input']['observations'] == [observation.id]
+        assert saved['ranking_assessment']['candidates'][0]['input']['support_manifest'][0]['publication_id'] == publication['publication_id']
+        comparison = store.read_comparison(saved['comparison_id'], HUMAN)
+        assert comparison['criteria_interpretation_id'] == interpretation['interpretation_id']
+        _, _, page = request(url, path='/knowledge/questions')
+        fields = form(page, '/knowledge/questions')
+        fields.update(question=['Which creator is known?'], request_id=['pilot-question'])
+        status, headers, page = request(url, 'POST', '/knowledge/questions', fields)
+        assert status == 303, page
+        _, _, page = request(url, path=headers['Location'])
+        assert 'Known skincare creator' in page and 'pilot-fixture-v1' in page
+        status, headers, body = request(url, path='/readiness')
+        assert status == 200 and headers['Cache-Control'] == 'no-store'
+        projection = json.loads(body)
+        assert projection['routes']['model']['state'] == 'local_prerequisites_satisfied'
+        assert request(url, path='/readiness', headers={'Host': 'evil.invalid'})[0] == 403
+    assert costs.allowance('pilot-model', HUMAN)['actual_amount'] == '0.006'
+    assert len(store.read_campaign(campaign['campaign_id'], HUMAN)['interpretations']) == 1
+
+
+def test_readiness_diagnoses_catalog_accounting_and_database_without_mutations(stack, tmp_path, monkeypatch):
+    db = stack[0]
+    current_campaign(stack)
+    doc = config_document(db)
+    doc['local']['catalog_id'] = 'missing-catalog'
+    monkeypatch.setenv('PILOT_TEST_DATABASE', db.dsn)
+    config = PilotConfig.load(write_config(tmp_path, doc))
+    UsageAccounting(db).migrate()
+    first = readiness(config)
+    missing = first['routes']['model']['missing_prerequisites']
+    assert 'catalog_not_registered' in missing and 'cost_scope_missing' in missing
+    assert readiness(config) == first
+    costs = seed_model(db, rate_version='wrong-version', ceiling=False)
+    before = costs.allowance('pilot-model', HUMAN)
+    operations_before = costs.list(HUMAN)
+    result = readiness(config)
+    assert {'cost_scope_contract_mismatch', 'cost_control_missing'} <= set(result['routes']['model']['missing_prerequisites'])
+    assert costs.allowance('pilot-model', HUMAN) == before
+    assert costs.list(HUMAN) == operations_before
+    assert readiness(config, database=Database(db.dsn, 'missing_schema'))['routes']['model']['missing_prerequisites'] == ['database_unavailable_or_unmigrated']
+    result = readiness(config, database=Database('postgresql://private:dsn-secret@127.0.0.1:1/private?connect_timeout=1'))
+    assert 'database_unavailable_or_unmigrated' in result['routes']['model']['missing_prerequisites']
+    assert not any(s in json.dumps(result) for s in ('dsn-secret', str(tmp_path), 'private:'))
+
+
+def test_live_x_config_and_edits_create_no_activation_or_requests(stack, tmp_path, monkeypatch):
+    from test_recent_monitoring import configured
+    db = stack[0]
+    recent = configured(stack, tmp_path)
+    from smi_monitoring.polling import RecentPolling
+    RecentPolling(recent).migrate()
+    UsageAccounting(db).migrate()
+    doc = {'version': 1, 'database': {'url_env': 'PILOT_TEST_DATABASE', 'schema': db.schema},
+           'routes': {'x_recent': {'mode': 'provider', 'enabled': True, 'operation_authorized': True,
+                                 'source_use_authorized': True, 'credential_env': 'PILOT_X_TOKEN', 'scope_id': 'absent'}}}
+    monkeypatch.setenv('PILOT_TEST_DATABASE', db.dsn)
+    monkeypatch.setenv('PILOT_X_TOKEN', 'x-credential-sentinel')
+    calls = []
+    monkeypatch.setattr(OpenerDirector, 'open', lambda *a, **k: calls.append(a) or pytest.fail('unexpected provider request'))
+    config = PilotConfig.load(write_config(tmp_path, doc))
+    first = compose(config)
+    before = first.app.recent_polling.read('cushion', first.app.actor)
+    assert first.app.recent_polling.run_due(first.app.worker) == {'status': 'not_due'}
+    for new in (config, config.override({'defaults': {'topic_cadence_minutes': 30}})):
+        composed = compose(new)
+        projection = composed.readiness()
+        assert 'cost_route_binding_missing' in projection['routes']['x_recent']['missing_prerequisites']
+        assert composed.app.recent_polling.read('cushion', composed.app.actor) == before
+        assert composed.app.recent_polling.run_due(composed.app.worker) == {'status': 'not_due'}
+        assert 'x-credential-sentinel' not in repr(composed) + repr(new) + json.dumps(projection)
+    assert calls == [] and before['activations'] == []
+    assert recent.read_topic('cushion', first.app.actor)['version'] == 1
+
+
+def test_offline_cli_ignores_configured_live_execution_and_preserves_admitted_scope(stack, tmp_path, monkeypatch, capsys):
+    from test_keyword_discovery import approved_task
+    from test_live_discovery import live_setup
+    tasks, evidence = live_setup(stack, tmp_path)
+    task_id = approved_task(tasks)
+    before = tasks.read(task_id, HUMAN)['scope']
+    doc = {'version': 1, 'database': {'url_env': 'PILOT_TEST_DATABASE', 'schema': tasks.db.schema},
+           'local': {'evidence_dir': str(evidence.root)}, 'routes': {'brightdata_keyword': {'mode': 'provider', 'enabled': True,
+               'operation_authorized': True, 'source_use_authorized': True, 'credential_env': 'PILOT_KEYWORD_TOKEN'}}}
+    monkeypatch.setenv('PILOT_TEST_DATABASE', tasks.db.dsn)
+    monkeypatch.setenv('PILOT_KEYWORD_TOKEN', 'keyword-sentinel')
+    sent = []
+    monkeypatch.setattr(OpenerDirector, 'open', lambda *a, **k: sent.append(a) or pytest.fail('offline command made HTTP request'))
+    path = write_config(tmp_path, doc)
+    assert ingest_main(['--config', str(path), 'run-offline-task', task_id]) == 0
+    assert json.loads(capsys.readouterr().out)['progress']['reason'] == 'live_discovery_disabled'
+    assert sent == []
+    changed = PilotConfig.load(path).override({'defaults': {'topic_retention_hours': 72},
+        'offline': {'manifest': str(ROOT / 'examples/synthetic/json-manifest.json'), 'version': 'changed-route-v2'}})
+    assert compose(changed).app.tasks.read(task_id, HUMAN)['scope'] == before
+
+
+def test_explicit_cli_overrides_and_omissions_share_validation_and_digest(tmp_path, monkeypatch, capsys):
+    doc = {'version': 1, 'local': {'actor_id': 'configured-reviewer'}, 'review': {'port': 0},
+           'routes': {'brightdata_keyword': {'mode': 'provider', 'enabled': True,
+              'operation_authorized': True, 'source_use_authorized': True, 'credential_env': 'PILOT_KEYWORD_TOKEN'}}}
+    path = write_config(tmp_path, doc)
+    monkeypatch.setenv('PILOT_KEYWORD_TOKEN', 'keyword-sentinel')
+    assert ingest_main(['--config', str(path), 'readiness']) == 0
+    original = json.loads(capsys.readouterr().out)
+    from smi_review.configuration.entrypoints import effective_config
+    import argparse
+    args = argparse.Namespace(config=path, dsn='unused-parser-default', schema=None, actor='parser-default',
+        enable_live_discovery=False, authorize_live_operation=False, authorize_source_use=False)
+    kept, dsn = effective_config(args, ['--config', str(path)])
+    assert dsn is None and kept.actor_id == 'configured-reviewer'
+    assert kept.route('brightdata_keyword').enabled and kept.route('brightdata_keyword').operation_authorized
+    args.actor = 'named-override'
+    args.enable_live_discovery = False
+    changed, _ = effective_config(args, ['--config', str(path), '--no-enable-live-discovery', '--actor', 'named-override'])
+    assert changed.actor_id == 'named-override'
+    assert not changed.route('brightdata_keyword').enabled and changed.route('brightdata_keyword').operation_authorized
+    assert changed.digest != kept.digest
+    assert original['configuration_digest'] == kept.digest
+    bad = {'version': 1, 'review': {'port': 0}}
+    path = write_config(tmp_path, bad)
+    assert review_main(['--config', str(path), '--port', '-1']) == 1
+    assert 'invalid_bound:review.port' in capsys.readouterr().out
+
+
+def test_file_manifest_and_actor_are_used_by_shipped_ingestion_and_legacy_flags_work(stack, tmp_path, monkeypatch, capsys):
+    from test_tasks import setup_task
+    tasks, campaign, evidence, manifest = setup_task(stack, tmp_path)
+    path = write_config(tmp_path, {'version': 1, 'database': {'url_env': 'PILOT_TEST_DATABASE', 'schema': tasks.db.schema},
+        'local': {'actor_id': 'task-marketer', 'evidence_dir': str(evidence.root)},
+        'offline': {'manifest': manifest.name}})
+    monkeypatch.setenv('PILOT_TEST_DATABASE', tasks.db.dsn)
+    argv = ['--config', str(path), 'submit-campaign-task', campaign['campaign_id'], '--brief-id', campaign['brief_id'],
+            '--purpose', 'Configured source-free task', '--request-id', 'configured-submit']
+    assert ingest_main(argv) == 0
+    first = json.loads(capsys.readouterr().out)
+    from test_tasks import HUMAN as TASK_HUMAN
+    assert tasks.read(first['task_id'], TASK_HUMAN)['scope']['route'] == 'fixture-json'
+    legacy = ['--dsn', tasks.db.dsn, '--schema', tasks.db.schema, 'inspect-task', first['task_id'], '--actor', 'task-marketer']
+    assert ingest_main(legacy) == 0
+    assert json.loads(capsys.readouterr().out)['task_id'] == first['task_id']
+    assert ingest_main(['--config', str(path), 'inspect-task', first['task_id'], '--actor', 'explicit-reviewer']) == 0
+    assert json.loads(capsys.readouterr().out)['task_id'] == first['task_id']
+
+
+def test_catalog_default_change_preserves_older_brief_and_new_form_defaults(stack, tmp_path, monkeypatch):
+    from smi_knowledge import Catalog, KnowledgeStore
+    from test_campaigns import BRIEF, CATALOG_PATH
+    from test_review import running
+    from test_assistant import publish
+    db = stack[0]
+    store, campaign = current_campaign(stack, original_input='Keep original valid catalog')
+    knowledge = KnowledgeStore(db)
+    document = Catalog.load(CATALOG_PATH).document
+    knowledge.register_catalog(Catalog.from_document({**document, 'catalog_id': 'new-default-catalog'}), HUMAN)
+    publish(stack, captured_at=BASE)
+    seed_model(db)
+    MonitoringStore(db).migrate()
+    doc = config_document(db)
+    doc['local']['catalog_id'] = 'new-default-catalog'
+    doc['review']['monitoring_operator'] = True
+    doc['defaults'] = {'topic_cadence_minutes': 17, 'topic_retention_hours': 72}
+    monkeypatch.setenv('PILOT_TEST_DATABASE', db.dsn)
+    composed = compose(PilotConfig.load(write_config(tmp_path, doc)))
+    with running(composed.app) as url:
+        assert 'new-default-catalog' in request(url, path='/campaigns/new')[2]
+        base = '/campaigns/' + campaign['campaign_id']
+        _, _, page = request(url, path=base)
+        action = base + '/interpretations'
+        assert request(url, 'POST', action, form(page, action))[0] == 303
+        assert store.read_campaign(campaign['campaign_id'], HUMAN)['briefs'][0]['document']['catalog_id'] == BRIEF.catalog_id
+        _, _, page = request(url, path='/monitoring/topics')
+        settings = json.loads(form(page, '/monitoring/topics')['settings'][0])
+        assert settings['cadence_minutes'] == 17 and settings['retention_hours'] == 72
+
+
+def test_distinct_keyword_and_profile_secrets_reach_only_their_http_boundary(stack, tmp_path, monkeypatch):
+    from test_supplementation import configured, boundary, target, profile
+    from test_keyword_discovery import approved_task, proposal
+    from test_live_discovery import post
+    from test_tasks import WORKER
+    tasks, evidence, _ = configured(stack, tmp_path)
+    task_id = approved_task(tasks, proposal(profile_supplement=target()))
+    doc = {'version': 1, 'database': {'url_env': 'PILOT_TEST_DATABASE', 'schema': tasks.db.schema},
+        'local': {'evidence_dir': str(evidence.root)}, 'routes': {
+            name: {'mode': 'provider', 'enabled': True, 'operation_authorized': True,
+                   'source_use_authorized': True, 'credential_env': env}
+            for name, env in [('brightdata_keyword', 'PILOT_KEYWORD_TOKEN'), ('brightdata_profile', 'PILOT_PROFILE_TOKEN')]}}
+    monkeypatch.setenv('PILOT_TEST_DATABASE', tasks.db.dsn)
+    monkeypatch.setenv('PILOT_KEYWORD_TOKEN', 'keyword-only-sentinel')
+    monkeypatch.setenv('PILOT_PROFILE_TOKEN', 'profile-only-sentinel')
+    monkeypatch.setenv('BRIGHTDATA_API_TOKEN', 'wrong-legacy-profile-sentinel')
+    calls = boundary(monkeypatch, [(200, [post()]), (200, [profile()])])
+    composed = compose(PilotConfig.load(write_config(tmp_path, doc)))
+    completed = composed.task_worker(live=True).run_one(task_id, WORKER)
+    assert completed['outcome'] == 'usable_update'
+    assert [r.get_header('Authorization') for r in calls] == ['Bearer keyword-only-sentinel', 'Bearer profile-only-sentinel']
+    assert not any(s in json.dumps(completed) + repr(composed.live_discovery) for s in ('keyword-only-sentinel', 'profile-only-sentinel'))
+    from test_bright_data import _manifest, _profile_response, _posts_response
+    responses = [json.loads(_profile_response().body), json.loads(_posts_response().body)]
+    calls = boundary(monkeypatch, [(200, r) for r in responses])
+    result = composed.runner.ingest(_manifest(tmp_path))
+    assert result['status'] == 'completed', result
+    assert len(calls) == 2 and all(r.get_header('Authorization') == 'Bearer profile-only-sentinel' for r in calls)
+    monkeypatch.delenv('PILOT_PROFILE_TOKEN')
+    with pytest.raises(ConfigurationError, match='missing_secret:PILOT_PROFILE_TOKEN'):
+        compose(composed.config)
+    assert len(calls) == 2
+
+
+def test_each_declared_secret_is_diagnosed_without_cross_route_substitution(tmp_path):
+    doc = {'version': 1, 'routes': {
+        'brightdata_keyword': {'mode': 'provider', 'credential_env': 'EXACT_KEYWORD'},
+        'brightdata_profile': {'mode': 'provider', 'credential_env': 'EXACT_PROFILE'}}}
+    config = PilotConfig.load(write_config(tmp_path, doc))
+    result = readiness(config, environ={'EXACT_KEYWORD': 'keyword-sentinel', 'BRIGHTDATA_API_TOKEN': 'wrong-alias'})
+    assert result['routes']['brightdata_keyword']['missing_prerequisites'] == []
+    assert result['routes']['brightdata_profile']['missing_prerequisites'] == ['missing_secret:EXACT_PROFILE']
+    invalid = readiness(config, environ={'EXACT_KEYWORD': 'keyword-sentinel', 'EXACT_PROFILE': 'invalid secret sentinel'})
+    assert invalid['routes']['brightdata_profile']['missing_prerequisites'] == ['invalid_secret:EXACT_PROFILE']
+    assert not any(s in json.dumps(invalid) for s in ('keyword-sentinel', 'invalid secret sentinel', 'wrong-alias'))
+    missing_database = config.override({'database': {'url_env': 'EXACT_DATABASE'}})
+    projection = readiness(missing_database, environ={})
+    assert 'missing_secret:EXACT_DATABASE' in projection['routes']['model']['missing_prerequisites']
+    with pytest.raises(ConfigurationError, match='missing_secret:EXACT_PROFILE'):
+        compose(config, environ={'EXACT_KEYWORD': 'keyword-sentinel', 'BRIGHTDATA_API_TOKEN': 'wrong-alias'})
+    assert config.digest == PilotConfig.load(tmp_path / 'pilot.toml').digest
+
+
+def test_accounting_basis_and_binding_mismatch_are_safe_local_diagnostics(stack, tmp_path, monkeypatch):
+    from smi_ingestion.evidence_sets import ActorContext
+    from smi_ingestion.evidence import EvidenceError
+    db = stack[0]
+    current_campaign(stack)
+    costs = seed_model(db, basis='provider_reported')
+    monkeypatch.setenv('PILOT_TEST_DATABASE', db.dsn)
+    doc = config_document(db)
+    config = PilotConfig.load(write_config(tmp_path, doc))
+    assert 'cost_scope_basis_mismatch' in readiness(config)['routes']['model']['missing_prerequisites']
+    with pytest.raises(EvidenceError, match='cost_scope_not_found'):
+        UsageAccounting(db, 'other-workspace').scope('pilot-model', ActorContext('other-workspace', 'reader', 'human'))
+    assert costs.scope('pilot-model', HUMAN)['scope_id'] == 'pilot-model'
+    start, end = (BASE - timedelta(days=1)).isoformat(), (BASE + timedelta(days=1)).isoformat()
+    for scope in ('bound-x', 'expected-x'):
+        costs.configure_scope(CostScope(scope, 'x', 'recent-search', 'metered', 'USD', start, end,
+            unit='declared-post-bound', unit_rate='1', rate_version='fixture-only', measurement_basis='provider_reported'), HUMAN)
+        costs.configure_ceiling(scope, HUMAN, amount=100, currency='USD', period_start=start, period_end=end)
+    costs.configure_route('x-recent-search', 'bound-x', HUMAN, max_units=10)
+    config = config.override({'routes': {'x_recent': {'mode': 'provider', 'enabled': True,
+        'scope_id': 'expected-x', 'credential_env': 'EXACT_X', 'operation_authorized': True, 'source_use_authorized': True}}})
+    before = costs.allowance('bound-x', HUMAN)
+    result = readiness(config, environ={'PILOT_TEST_DATABASE': db.dsn, 'EXACT_X': 'provider-handle-sentinel'})
+    assert 'cost_route_binding_mismatch' in result['routes']['x_recent']['missing_prerequisites']
+    assert result['routes']['x_recent']['live_acceptance'] == 'unverified'
+    assert not any(s in json.dumps(result) for s in ('bound-x', 'expected-x', 'provider-handle-sentinel'))
+    assert costs.allowance('bound-x', HUMAN) == before
+
+
+def test_simulated_source_configuration_uses_installed_fixtures_or_rejects(tmp_path):
+    config = PilotConfig.from_document({'version': 1, 'routes': {'brightdata_keyword': {'enabled': True}}})
+    assert 'offline_keyword_fixture_required' in readiness(config)['routes']['brightdata_keyword']['missing_prerequisites']
+    with pytest.raises(ConfigurationError, match='fixture_required:routes.brightdata_keyword'):
+        compose(config)
+    configured = PilotConfig.from_document({'version': 1, 'routes': {'brightdata_keyword': {'enabled': True}},
+        'offline': {'manifest': str(ROOT / 'examples/synthetic/keyword-discovery-manifest.json')}})
+    assert compose(configured).app.tasks.route.capability()['route'] == 'offline-keyword-json'
+    bad = tmp_path / 'bad-route.json'
+    bad.write_text((ROOT / 'examples/synthetic/json-manifest.json').read_text())
+    with pytest.raises(ConfigurationError, match='incompatible_route_mode'):
+        compose(configured.override({'offline': {'manifest': str(bad)}}))
+
+
+def test_digest_excludes_secret_values_and_includes_effective_paths_and_flags(tmp_path):
+    config = PilotConfig.from_document({'version': 1, 'routes': {'email': {'credential_env': 'EXACT_EMAIL'}}}, base=tmp_path)
+    assert compose(config, environ={'EXACT_EMAIL': 'secret-one'}).config.digest == compose(config, environ={'EXACT_EMAIL': 'secret-two'}).config.digest
+    moved = PilotConfig.from_document({'version': 1, 'routes': {'email': {'credential_env': 'EXACT_EMAIL'}}}, base=tmp_path / 'moved')
+    assert config.digest != moved.digest
+    assert config.digest != config.override({'review': {'monitoring_operator': True}}).digest
+    assert str(tmp_path) not in repr(config) + json.dumps(readiness(config, environ={'EXACT_EMAIL': 'secret-one'}))
+
+
+def test_configured_profile_without_reference_never_falls_back_to_keyword_secret(stack, tmp_path, monkeypatch):
+    from test_supplementation import configured, boundary, target
+    from test_keyword_discovery import approved_task, proposal
+    from test_live_discovery import post
+    from test_tasks import WORKER
+    tasks, evidence, _ = configured(stack, tmp_path)
+    task_id = approved_task(tasks, proposal(profile_supplement=target()))
+    doc = {'version': 1, 'database': {'url_env': 'PILOT_TEST_DATABASE', 'schema': tasks.db.schema},
+        'local': {'evidence_dir': str(evidence.root)}, 'routes': {
+            'brightdata_keyword': {'mode': 'provider', 'enabled': True, 'operation_authorized': True,
+                'source_use_authorized': True, 'credential_env': 'EXACT_KEYWORD'},
+            'brightdata_profile': {'mode': 'provider', 'enabled': True, 'operation_authorized': True,
+                'source_use_authorized': True}}}
+    monkeypatch.setenv('PILOT_TEST_DATABASE', tasks.db.dsn)
+    monkeypatch.setenv('EXACT_KEYWORD', 'keyword-only-sentinel')
+    calls = boundary(monkeypatch, [(200, [post()])])
+    composed = compose(PilotConfig.load(write_config(tmp_path, doc)))
+    result = composed.task_worker(live=True).run_one(task_id, WORKER)
+    assert result['supplementation']['reason'] == 'profile_supplementation_authorization_required'
+    assert len(calls) == 1 and calls[0].get_header('Authorization') == 'Bearer keyword-only-sentinel'
+    assert 'credential_reference_required' in composed.readiness()['routes']['brightdata_profile']['missing_prerequisites']
+
+
+@pytest.mark.parametrize('section,reason', [
+    ({'offline': {'version': 3}}, 'invalid_text:offline.version'),
+    ({'offline': {'limits': {'max_requests': True}}}, 'invalid_bound:offline.limits.max_requests'),
+    ({'monitoring': {'volume': {'minimum_baseline_posts': 1, 'minimum_increase_posts': 1, 'minimum_ratio': 1}}}, 'invalid_owner_configuration:monitoring.volume'),
+    ({'routes': {'x_recent': {'mode': 'provider', 'fixture': 'private-source-handle'}}}, 'incompatible_fixture:routes.x_recent'),
+    ({'routes': {'model': {'contract': {**CONTRACT, 'model_contract_version': ['invalid']}}}}, 'invalid_text:routes.model.contract.model_contract_version'),
+    ({'routes': {'model': {'contract': {**CONTRACT, 'max_input_tokens': 0}}}}, 'invalid_owner_configuration:routes.model.contract'),
+    ({'routes': {'model': {'criteria': [{**CRITERION, 'required': 1}]}}}, 'invalid_owner_configuration:routes.model.criteria'),
+    ({'routes': {'model': {'criteria': [CRITERION, CRITERION]}}}, 'invalid_simulation_criteria:routes.model'),
+])
+def test_nested_invalid_settings_fail_shipped_startup_before_io(tmp_path, capsys, section, reason):
+    path = write_config(tmp_path, {'version': 1, **section})
+    assert review_main(['--config', str(path)]) == 1
+    output = capsys.readouterr().out
+    assert reason in output and 'private-source-handle' not in output
+
+
+def test_accounting_allowance_is_a_local_readiness_prerequisite(stack, tmp_path, monkeypatch):
+    db = stack[0]
+    store, campaign = current_campaign(stack)
+    costs = seed_model(db)
+    scope = costs.scope('pilot-model', HUMAN)
+    costs.configure_ceiling('pilot-model', HUMAN, amount='0', currency='USD',
+        period_start=scope['period_start'], period_end=scope['period_end'])
+    doc = config_document(db)
+    doc['local']['catalog_id'] = store.read_campaign(campaign['campaign_id'], HUMAN)['briefs'][0]['document']['catalog_id']
+    monkeypatch.setenv('PILOT_TEST_DATABASE', db.dsn)
+    projection = readiness(PilotConfig.load(write_config(tmp_path, doc)))
+    assert projection['routes']['model']['missing_prerequisites'] == ['cost_allowance_exhausted']
+    assert costs.list(HUMAN) == []
+
+
+def test_file_edits_preserve_recorded_window_and_schedule_occurrence_scope(stack, tmp_path, monkeypatch):
+    from test_schedules import scheduled, config as schedule_settings
+    from test_tasks import HUMAN as TASK_HUMAN, WORKER
+    from test_recent_monitoring import configured, OPERATOR, END
+    owner, tasks, evidence, _ = scheduled(stack, tmp_path)
+    owner.configure(schedule_settings(), TASK_HUMAN, expected_version=0)
+    occurrence = owner.tick(WORKER)['created_occurrences'][0]
+    recorded = owner.read_occurrence(occurrence['occurrence_id'], TASK_HUMAN)
+    task_scope = tasks.read(occurrence['task_id'], TASK_HUMAN)['scope']
+    recent = configured(stack, tmp_path)
+    window = recent.poll('cushion', END, OPERATOR)
+    original = recent.read_window(window['window_id'], OPERATOR)
+    monkeypatch.setenv('PILOT_TEST_DATABASE', tasks.db.dsn)
+    doc = {'version': 1, 'database': {'url_env': 'PILOT_TEST_DATABASE', 'schema': tasks.db.schema},
+        'local': {'actor_id': TASK_HUMAN.actor_id, 'evidence_dir': str(evidence.root)},
+        'defaults': {'topic_cadence_minutes': 17, 'topic_retention_hours': 72},
+        'offline': {'manifest': str(ROOT / 'examples/synthetic/json-manifest.json'), 'version': 'successor-route'}}
+    composed = compose(PilotConfig.load(write_config(tmp_path, doc)))
+    assert composed.app.schedules.read_occurrence(occurrence['occurrence_id'], TASK_HUMAN)['context'] == recorded['context']
+    assert composed.app.tasks.read(occurrence['task_id'], TASK_HUMAN)['scope'] == task_scope
+    reopened = composed.app.recent.read_window(window['window_id'], OPERATOR)
+    for field in ('topic_revision_id', 'configuration', 'window_start', 'window_end', 'coverage', 'acquisition'):
+        assert reopened[field] == original[field]
+    assert composed.app.schedules.read(TASK_HUMAN)['version'] == 1

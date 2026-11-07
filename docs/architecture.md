@@ -22,6 +22,10 @@ flowchart LR
 
 The default development path imports frozen evidence and performs deterministic local work. Model operations require an explicitly configured Responses route. Live sources additionally require recorded authority, runtime enablement, source policy, credentials and cost configuration. Installed transport software has simulated verification; it supplies no current account-access or live acceptance receipt. See [source readiness](source-integrations.md).
 
+Both `smi-review` and `smi-ingest` consume `smi_review.configuration`. `PilotConfig.load` validates immutable TOML settings without environment/database/source lookup. `compose` resolves declared environment references and constructs one current owner graph, including explicit task-worker factories and polling. Entry points reuse those owners; the module imports no CLI entry point, and domain stores and the review app do not import the parser. Configuration-free flags adapt through this same boundary. The [schema and precedence](development.md#validated-pilot-configuration) define the installed contract.
+
+`readiness` and loopback `GET /readiness` use public catalog/accounting reads. They report route modes, local prerequisite states and digest without credentials, DSNs, paths, source payloads or provider handles. Provider acceptance stays unverified. Startup creates no schema, cost configuration, catalog, task, topic activation or schedule authority. File edits affect new composition and explicit future work, preserving recorded scopes/history. The local fixture Responses transport implements only configured additive criteria, deterministic input-ID ranking and first-support answer selection under synthetic admission; it provides no language/quality or semantic-detection evidence. Runtime supervision and email transport remain uninstalled.
+
 ## Module ownership and dependency direction
 
 | Owner | Public responsibility | Depends on |
@@ -38,6 +42,7 @@ The default development path imports frozen evidence and performs deterministic 
 | `smi_tasks.schedules` / `discovery` / `supplementation` | Keyword authority/day allowance, capture-based avoidance, one exact approved missing-field choice | Task composition and public source/canonical/cost ports |
 | `smi_costs` | Scope/rate configuration, usage, forecasts, commitments, admission, final reconciliation and meter recovery | PostgreSQL and injected task-attribution resolver |
 | `smi_monitoring` | Frozen investigations; separate recent X evidence, volume/provisional semantic alerts, KB context, promotion and gated periodic polling | Public knowledge/evidence, shared Responses/cost ports |
+| `smi_review.configuration` | Bounded versioned settings, explicit overrides, shared composition, fixture-model selection and source-free readiness | Public owner constructors/readers; no business SQL or activation |
 | `smi_review` / `quality` | Local forms and governed views; operational review packets and human annotations | Public owners; each keeps its own persistence |
 
 These are boundaries in one application/database, not separate deployments. Each owner writes its own tables. Downstream modules use public readers and caller-owned transactions rather than adapter schemas or cross-owner SQL. Tasks point toward campaigns and answers; those owners do not import task authority. Accounting uses an injected task resolver, with no task dependency. Monitoring promotion uses an ingestion-owned dependency port so ingestion never calls back into monitoring.

@@ -10,9 +10,9 @@ DEFAULT_SETTINGS = {'query': 'cushion', 'cadence_minutes': 60, 'window_minutes':
                     'retention_hours': 24, 'source_policy_id': 'offline-x'}
 
 
-def configuration(csrf, topic=None, submitted=None):
+def configuration(csrf, topic=None, submitted=None, defaults=None):
     key = topic['topic_key'] if topic else ''
-    settings = topic['revisions'][-1]['document'] if topic else DEFAULT_SETTINGS
+    settings = topic['revisions'][-1]['document'] if topic else {**DEFAULT_SETTINGS, **(defaults or {})}
     action = '/monitoring/topics/' + key if topic else '/monitoring/topics'
     return f'''<form method="post" action="{e(action)}">{hidden('csrf', csrf)}
 {hidden('request_id', value(submitted, 'request_id', str(uuid.uuid4())))}
@@ -23,13 +23,13 @@ def configuration(csrf, topic=None, submitted=None):
 <button type="submit">Save topic revision</button></form>'''
 
 
-def index(topics, csrf, operator, submitted=None, error=None):
+def index(topics, csrf, operator, submitted=None, error=None, defaults=None):
     content = '<h1>Recent X monitoring topics</h1><p>Bounded offline fixture evidence, independent of scheduled KB keywords and frozen snapshot investigations.</p>'
     if error:
         content += error_message(error)
     content += ''.join(f'<p><a href="/monitoring/topics/{e(t["topic_key"])}">{e(t["topic_key"])}</a> · revision {t["version"]}</p>' for t in topics)
     if operator:
-        content += '<section class="panel"><h2>Configure a topic</h2>' + configuration(csrf, submitted=submitted) + '</section>'
+        content += '<section class="panel"><h2>Configure a topic</h2>' + configuration(csrf, submitted=submitted, defaults=defaults) + '</section>'
     return content
 
 

@@ -72,3 +72,5 @@ Graph navigation composes `KnowledgeGraph.read` with explicit transient `GraphTr
 Render `/tasks/TASK_ID/lineage` through `TaskLineage.read`, with explicit boolean synthetic navigation and escaped content-free history. Keep historical completion separate from current source permission/retention/derivation health and exact cost coverage. GET never executes work, reads route/source files or resolves credentials.
 
 The separate `quality/` owner provides trusted Python export/record/reopen operations and `tools/operational_quality.py` for bounded operational quality packets. Follow its local instructions for persistence and annotation cleanup; the HTTP application does not manufacture review receipts.
+
+Entry points use the `configuration/` owner for strict files, explicit flag overrides and shared composition. Keep the app independent of its parser; inject only new-form defaults, semantic fixture availability and a safe readiness reader. `/readiness` emits the source-free projection through existing loopback/no-store protections and grants no authority. Preserve saved catalog/revision history when defaults change.

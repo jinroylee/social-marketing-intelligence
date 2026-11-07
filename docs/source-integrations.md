@@ -95,3 +95,7 @@ The primary-contract reviews used the provider-document captures below. The raw 
 | X developer policy | 29747 / `1287c6f859d19daaeb2a9b2e83c9306ebf147a3e945a06b69945b9f845e3fc7e` |
 | X query syntax | 8436 / `6b78864969548b0870d1b681c629fdf7b796f5405476610b69702de7c0fd60be` |
 | X pagination | 8794 / `b6c71381127b1bc2f4bc779d07902daa863c8c5d3e447e9bcd19d5575391874d` |
+
+## Pilot file credentials
+
+The shared [pilot configuration](development.md#exact-secret-references-and-legacy-precedence) accepts an exact `credential_env` name independently for model, X recent, Bright Data keyword/profile and future email routes. File-mode profile collection receives its own named credential through the existing direct collector seam and task nickname supplementation. A declared missing/invalid profile secret fails startup and never falls back to the keyword key. Legacy trusted construction with no distinct `profile_api_key` preserves its primary-key fallback; configuration-free direct/profile and keyword CLIs retain `BRIGHTDATA_API_TOKEN` and `BRIGHT_DATA_API_TOKEN`, respectively. Secret resolution supplies no source policy, topic/schedule activation, exact target approval or spending authority. Provider access/live acceptance remains unverified by configuration readiness.

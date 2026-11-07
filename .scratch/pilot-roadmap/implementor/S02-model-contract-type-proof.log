@@ -1,0 +1,2 @@
+Before fix: invalid list-valued model_contract_version was accepted.
+After fix: invalid_text:routes.model.contract.model_contract_version.

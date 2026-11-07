@@ -9,32 +9,27 @@ from pathlib import Path
 
 import psycopg
 
-from smi_knowledge import Catalog, KnowledgePublications, KnowledgeQueries, KnowledgeStore, QueryScope
-from smi_knowledge.graph import KnowledgeGraph
-from smi_campaigns import Brief, CampaignStore, Selection
-from smi_monitoring import MonitoringStore
-from smi_assistant import KnowledgeAssistant
-from smi_tasks.assistant import AssistantEnrichment
-from smi_costs import UsageAccounting
-from smi_tasks import AcquisitionTasks, CompletionInbox, EnrichmentProposal, LiveDiscoveryConfig, OfflineRoute, OfflineTaskWorker, TaskAuthority, TaskExecutionLost
+from smi_knowledge import Catalog, QueryScope
+from smi_campaigns import Brief, Selection
+from smi_tasks import EnrichmentProposal, TaskExecutionLost
 
-from .adapters.registry import default_registry
-from .canonical import CanonicalReader, CanonicalWriter
+from .canonical import CanonicalReader
 from .contracts import ExternalKey, RunLimits, SourcePolicy
 from .db import Database
-from .evidence import EvidenceError, EvidenceStore
-from .evidence_sets import ActorContext, EvidenceSetReader, SnapshotImporter
-from .runner import IngestionRunner
+from .evidence import EvidenceError
+from .evidence_sets import ActorContext, SnapshotImporter
 from .support import IngestedEvidence
 
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="smi-ingest")
+    parser.add_argument("--config", type=Path, help="Validated pilot TOML; explicit flags override corresponding fields")
     parser.add_argument("--dsn", default=os.environ.get("SMI_DATABASE_URL", "postgresql://smi:local_only_change_me@127.0.0.1:6543/smi"))
     parser.add_argument("--schema", default=os.environ.get("SMI_DATABASE_SCHEMA"))
     parser.add_argument("--evidence-dir", type=Path, default=Path(os.environ.get("SMI_EVIDENCE_DIR", ".evidence")))
     commands = parser.add_subparsers(dest="command", required=True)
     commands.add_parser("migrate")
+    commands.add_parser("readiness", help="Source-free configuration and local prerequisite diagnostics")
     ingest = commands.add_parser("ingest")
     ingest.add_argument("manifest", type=Path)
     ingest.add_argument("--max-records", type=int, default=100)
@@ -136,7 +131,7 @@ def main(argv: list[str] | None = None) -> int:
     task_submit.add_argument("--brief-id", required=True)
     task_submit.add_argument("--purpose", required=True)
     task_submit.add_argument("--request-id", required=True)
-    task_submit.add_argument("--offline-manifest", type=Path, required=True)
+    task_submit.add_argument("--offline-manifest", type=Path)
     task_submit.add_argument("--offline-route-version", default="offline-fixture-v1")
     task_submit.add_argument("--actor", default="local-marketer")
     task_run = commands.add_parser("run-offline-task", help="Execute or resume one fixture-json task; live collectors are unavailable")
@@ -145,9 +140,9 @@ def main(argv: list[str] | None = None) -> int:
     live_run = commands.add_parser("run-live-discovery-task", help="Resume one explicitly authorized bounded keyword task; defaults disable HTTP")
     live_run.add_argument("task_id")
     live_run.add_argument("--worker-id", default="local-live-discovery-worker")
-    live_run.add_argument("--enable-live-discovery", action="store_true")
-    live_run.add_argument("--authorize-live-operation", action="store_true")
-    live_run.add_argument("--authorize-source-use", action="store_true")
+    live_run.add_argument("--enable-live-discovery", action=argparse.BooleanOptionalAction, default=False)
+    live_run.add_argument("--authorize-live-operation", action=argparse.BooleanOptionalAction, default=False)
+    live_run.add_argument("--authorize-source-use", action=argparse.BooleanOptionalAction, default=False)
     task_inspect = commands.add_parser("inspect-task", help="Reopen durable phase/outcome, exact runs and publication links")
     task_inspect.add_argument("task_id")
     task_inspect.add_argument("--actor", default="local-marketer")
@@ -159,9 +154,9 @@ def main(argv: list[str] | None = None) -> int:
             inbox_action.add_argument("event_id")
     proposal_save = commands.add_parser("save-proposal", help="Save a supplied immutable proposal without approving or submitting work")
     proposal_save.add_argument("proposal", type=Path)
-    proposal_save.add_argument("--offline-manifest", type=Path, required=True)
+    proposal_save.add_argument("--offline-manifest", type=Path)
     proposal_save.add_argument("--offline-route-version", default="offline-fixture-v1")
-    proposal_save.add_argument("--enable-live-discovery", action="store_true")
+    proposal_save.add_argument("--enable-live-discovery", action=argparse.BooleanOptionalAction, default=False)
     proposal_save.add_argument("--request-id", required=True)
     proposal_save.add_argument("--actor", default="local-assistant")
     proposal_inspect = commands.add_parser("inspect-proposal", help="Review exact proposal scope, limits and human approval")
@@ -177,27 +172,35 @@ def main(argv: list[str] | None = None) -> int:
     proposal_submit.add_argument("proposal_id")
     proposal_submit.add_argument("--approval-id", required=True)
     proposal_submit.add_argument("--scope-digest", required=True)
-    proposal_submit.add_argument("--enable-live-discovery", action="store_true")
+    proposal_submit.add_argument("--enable-live-discovery", action=argparse.BooleanOptionalAction, default=False)
     proposal_submit.add_argument("--request-id", required=True)
     proposal_submit.add_argument("--actor", default="local-assistant")
     args = parser.parse_args(argv)
+    from smi_review.configuration import ConfigurationError, compose, readiness
+    from smi_review.configuration.entrypoints import effective_config
     try:
-        db = Database(args.dsn, args.schema)
+        config, dsn = effective_config(args, argv)
+        if args.command == 'readiness':
+            print(json.dumps(readiness(config, database=Database(dsn, config.database_schema) if dsn else None), sort_keys=True))
+            return 0
+        composed = compose(config, dsn=dsn, legacy_profile_credentials=not args.config)
+        app, db = composed.app, composed.evidence.db
         if args.command == "migrate":
             db.migrate()
-            KnowledgeGraph(db).migrate()
-            CampaignStore(db).migrate()
-            MonitoringStore(db).migrate()
-            AcquisitionTasks(db).migrate()
-            UsageAccounting(db).migrate()
-            AssistantEnrichment(KnowledgeAssistant(db), AcquisitionTasks(db)).migrate()
+            app.graph.migrate()
+            app.campaigns.migrate()
+            app.monitoring.migrate()
+            app.tasks.migrate()
+            app.costs.migrate()
+            app.enrichment.migrate()
             result = {"status": "migrated"}
         elif args.command in {"save-proposal", "inspect-proposal", "approve-proposal", "submit-approved-task"}:
-            route = OfflineRoute(args.offline_manifest, args.offline_route_version) if args.command == "save-proposal" else None
-            authority = TaskAuthority.for_human(args.actor) if args.command == "approve-proposal" else TaskAuthority()
-            tasks = AcquisitionTasks(db, route=route, authority=authority, live_discovery_enabled=getattr(args, 'enable_live_discovery', False))
+            route = config.offline_route if args.command == "save-proposal" else None
+            tasks = app.tasks
+            if args.command == "save-proposal" and route is None:
+                raise ConfigurationError("manifest_required", "offline")
             kind = "automation" if args.command in {"save-proposal", "submit-approved-task"} else "human"
-            actor = ActorContext("local", args.actor, kind)
+            actor = ActorContext(config.workspace_id, args.actor, kind)
             if args.command == "save-proposal":
                 proposal = EnrichmentProposal.from_document(json.loads(args.proposal.read_text()))
                 result = tasks.save_proposal(proposal, actor, request_id=args.request_id)
@@ -210,21 +213,20 @@ def main(argv: list[str] | None = None) -> int:
                                                scope_digest=args.scope_digest, request_id=args.request_id)
         elif args.command in {"submit-campaign-task", "run-offline-task", "run-live-discovery-task", "inspect-task"}:
             if args.command == "run-live-discovery-task":
-                config = LiveDiscoveryConfig(args.enable_live_discovery, args.authorize_live_operation,
-                    args.authorize_source_use, os.environ.get('BRIGHT_DATA_API_TOKEN')
-                    if args.enable_live_discovery and args.authorize_live_operation and args.authorize_source_use else None)
-                result = OfflineTaskWorker(db, args.evidence_dir, live_discovery=config).run_one(
-                    args.task_id, ActorContext('local', args.worker_id, 'automation'))
+                result = composed.task_worker(live=True).run_one(
+                    args.task_id, ActorContext(config.workspace_id, args.worker_id, 'automation'))
             elif args.command == "run-offline-task":
-                result = OfflineTaskWorker(db, args.evidence_dir).run_one(args.task_id, ActorContext("local", args.worker_id, "automation"))
+                result = composed.task_worker().run_one(args.task_id, ActorContext(config.workspace_id, args.worker_id, "automation"))
             elif args.command == "submit-campaign-task":
-                tasks = AcquisitionTasks(db, route=OfflineRoute(args.offline_manifest, args.offline_route_version), authority=TaskAuthority.for_human(args.actor))
-                result = tasks.submit_campaign(args.campaign_id, ActorContext("local", args.actor, "human"),
+                tasks = app.tasks
+                if config.offline_route is None:
+                    raise ConfigurationError("manifest_required", "offline")
+                result = tasks.submit_campaign(args.campaign_id, ActorContext(config.workspace_id, args.actor, "human"),
                                                brief_id=args.brief_id, purpose=args.purpose, request_id=args.request_id)
             else:
-                result = AcquisitionTasks(db).read(args.task_id, ActorContext("local", args.actor, "human"))
+                result = app.tasks.read(args.task_id, ActorContext(config.workspace_id, args.actor, "human"))
         elif args.command in {"list-inbox", "inspect-completion", "reconcile-completions"}:
-            inbox = CompletionInbox(db, args.workspace_id)
+            inbox = app.inbox
             actor = ActorContext(args.workspace_id, args.actor, "human")
             if args.command == "list-inbox":
                 result = inbox.list(actor)
@@ -233,8 +235,8 @@ def main(argv: list[str] | None = None) -> int:
             else:
                 result = inbox.reconcile(actor)
         elif args.command in {"search-knowledge", "inspect-query"}:
-            queries = KnowledgeQueries(db)
-            actor = ActorContext("local", args.actor, "human")
+            queries = app.queries
+            actor = ActorContext(config.workspace_id, args.actor, "human")
             if args.command == "search-knowledge":
                 scope = QueryScope(text=args.text, platforms=tuple(args.platform), subject_ids=tuple(args.subject_id),
                                    captured_from=args.captured_from, captured_to=args.captured_to,
@@ -243,10 +245,10 @@ def main(argv: list[str] | None = None) -> int:
             else:
                 result = queries.read(args.result_id, actor, purpose=args.purpose, include_synthetic=args.include_synthetic)
         elif args.command in {"publish-knowledge", "inspect-publication"}:
-            publications = KnowledgePublications(db)
-            actor = ActorContext("local", args.actor, "human")
+            publications = app.publications
+            actor = ActorContext(config.workspace_id, args.actor, "human")
             if args.command == "publish-knowledge":
-                support = IngestedEvidence(db).select_run(args.run_id, actor, include_synthetic=args.include_synthetic)
+                support = IngestedEvidence(db, config.workspace_id).select_run(args.run_id, actor, include_synthetic=args.include_synthetic)
                 if args.observation_id:
                     requested = set(args.observation_id)
                     if not requested <= {r.observation_id for r in support}:
@@ -258,8 +260,8 @@ def main(argv: list[str] | None = None) -> int:
                 result = publications.read(args.publication_id, actor, include_synthetic=args.include_synthetic)
         elif args.command in {"start-campaign", "revise-brief", "prepare-comparison", "save-shortlist",
                               "inspect-campaign", "inspect-comparison", "inspect-shortlist"}:
-            campaigns = CampaignStore(db)
-            actor = ActorContext("local", args.actor, "human")
+            campaigns = app.campaigns
+            actor = ActorContext(config.workspace_id, args.actor, "human")
             if args.command == "start-campaign":
                 result = campaigns.start(Brief.from_document(json.loads(args.brief.read_text())), actor, request_id=args.request_id)
             elif args.command == "revise-brief":
@@ -282,8 +284,8 @@ def main(argv: list[str] | None = None) -> int:
             else:
                 result = campaigns.read_shortlist(args.shortlist_id, actor, include_synthetic=args.include_synthetic)
         elif args.command in {"register-catalog", "prepare-knowledge", "inspect-knowledge", "review-packet", "reconcile-knowledge"}:
-            knowledge = KnowledgeStore(db)
-            actor = ActorContext("local", args.actor, "human")
+            knowledge = app.knowledge
+            actor = ActorContext(config.workspace_id, args.actor, "human")
             if args.command == "register-catalog":
                 result = knowledge.register_catalog(Catalog.load(args.path), actor)
             elif args.command == "prepare-knowledge":
@@ -297,16 +299,15 @@ def main(argv: list[str] | None = None) -> int:
                 result = {"status": "reconciled", "purged_interpretations": knowledge.reconcile(
                     args.dataset_id, actor, include_synthetic=args.include_synthetic)}
         else:
-            evidence = EvidenceStore(db, args.evidence_dir)
-            runner = IngestionRunner(evidence, CanonicalWriter(db), default_registry())
+            evidence, runner = composed.evidence, composed.runner
             if args.command == "import-snapshot":
-                result = SnapshotImporter(evidence).import_snapshot(
-                    args.manifest, ActorContext("local", args.actor, "human"),
+                result = SnapshotImporter(evidence, config.workspace_id).import_snapshot(
+                    args.manifest, ActorContext(config.workspace_id, args.actor, "human"),
                     SourcePolicy("local-development-snapshot", True, True, True),
                 )
             elif args.command == "inspect-set":
-                result = EvidenceSetReader(db).read(
-                    args.dataset_id, ActorContext("local", args.actor, "human"),
+                result = app.evidence.read(
+                    args.dataset_id, ActorContext(config.workspace_id, args.actor, "human"),
                     purpose=args.purpose, include_synthetic=args.include_synthetic,
                 )
             elif args.command == "ingest":
@@ -335,6 +336,9 @@ def main(argv: list[str] | None = None) -> int:
         if not isinstance(result, dict):
             return 0
         return 1 if result.get("outcome") == "failure" else 2 if result.get("status") == "partial" else 0
+    except ConfigurationError as error:
+        print(json.dumps({'status': 'failed', 'code': error.code, 'prerequisite': error.prerequisite}))
+        return 1
     except (EvidenceError, TaskExecutionLost, ValueError, OSError, KeyError, psycopg.Error) as error:
         code = error.code if isinstance(error, EvidenceError) else 'task_execution_lost' if isinstance(error, TaskExecutionLost) else "database_error" if isinstance(error, psycopg.Error) else "invalid_input"
         print(json.dumps({"status": "failed", "code": code}))

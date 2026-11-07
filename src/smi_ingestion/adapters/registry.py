@@ -26,12 +26,13 @@ class AdapterRegistry:
             raise ValueError("unsupported_adapter") from error
 
 
-def default_registry() -> AdapterRegistry:
+def default_registry(*, profile_token_provider=None) -> AdapterRegistry:
+    """Build installed adapters, optionally supplying the exact trusted profile credential."""
     registry = AdapterRegistry()
     registry.register("fixture-json", LocalFileCollector("fixture-json"), JsonFixtureMapper())
     registry.register("fixture-html", LocalFileCollector("fixture-html"), HtmlFixtureMapper())
     registry.register("tiktok-oembed", TikTokOEmbedCollector(), TikTokOEmbedMapper())
-    registry.register("brightdata-tiktok", BrightDataTikTokCollector(), BrightDataTikTokMapper())
+    registry.register("brightdata-tiktok", BrightDataTikTokCollector(token_provider=profile_token_provider), BrightDataTikTokMapper())
     registry.register("tiktok-web", TikTokWebCollector(), TikTokWebMapper())
     registry.register("snapshot-json", SnapshotImportOnlyCollector(), SnapshotMapper())
     return registry

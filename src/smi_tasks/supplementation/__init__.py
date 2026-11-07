@@ -178,7 +178,7 @@ class ProfileSupplementation:
             self._stop('shared_cost_configuration_required')
             return CollectedBatch((), checkpoint, True)
         identity = hashlib.sha256(json.dumps(checkpoint, sort_keys=True).encode()).hexdigest()
-        collector = BrightDataProfileFieldCollector(self.target, self.config.api_key, clock=self.clock)
+        collector = BrightDataProfileFieldCollector(self.target, self.config.profile_api_key if self.config.profile_api_key is not None else self.config.api_key, clock=self.clock)
         adapter = DeferredProviderOperationAdapter(self.costs, control['scope_id'], max_units=control['max_units'])
         result = adapter.execute(self.execution.actor,
             request_id=f'task:{self.execution.task_id}:profile:{identity}', method='brightdata-profile-nickname-http-v1',

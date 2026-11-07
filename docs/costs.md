@@ -136,3 +136,7 @@ Existing explicit provider-basis `reconcile_usage` and separate `recover_meter` 
 ## Task lineage attribution read
 
 `UsageAccounting.task_operations(task_id, actor)` returns the newest 100 workspace-owned operations for one exact normalized task UUID, with `limit`, `truncated` and explicit `recorded_attribution_only`/`unknown` coverage. It uses existing immutable accounting attribution and needs no task resolver or task import for reads. Operation details retain their original actual/forecast/commitment/uncertainty, provenance and accounting limits. The [task lineage projection](tasks.md#read-only-task-pipeline-lineage) composes this public port with task/source/publication reads; absent or truncated attribution establishes neither zero cost nor complete billing coverage. It creates no second accounting store or aggregate across different scopes.
+
+## Configuration prerequisite reads
+
+`UsageAccounting.scope(scope_id, actor)` returns one immutable workspace-scoped configuration plus its existing attribution. It creates no operation, control or entry. The shared [pilot readiness](development.md#validated-pilot-configuration) combines this public read with `route_control` and `allowance`, then emits fixed prerequisite reasons rather than scope records or provider receipts. Model configuration must match scope measurement basis, unit and rate version. Provider route bindings and shared keyword/profile scope remain operator-owned immutable accounting configuration; loading a file cannot create or replace them.

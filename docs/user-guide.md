@@ -643,7 +643,7 @@ Pass `None` as baseline to record its absence. Capture `assessment_id`, outcome/
 
 ### 17.2 Provisional quality-controversy positions
 
-**Prerequisites/action.** A currently permitted recent window with bounded usable text (at most 20 captures), explicit `ControversyThreshold(minimum_concern_posts, minimum_counterposition_posts)` and model setup from section 24. Each threshold is 1–20 and their sum at most 20. CLI startup has **no semantic model/threshold flag**; use trusted Python construction:
+**Prerequisites/action.** A currently permitted recent window with bounded usable text (at most 20 captures), explicit `ControversyThreshold(minimum_concern_posts, minimum_counterposition_posts)` and model setup from section 24. Each threshold is 1–20 and their sum at most 20. The file configuration accepts `monitoring.controversy` and a provider model contract. There is no standalone semantic model/threshold flag; trusted Python construction is also available:
 
 ```python
 from smi_monitoring.semantic import SemanticAlerts, ControversyThreshold
@@ -834,9 +834,24 @@ For the older same-corpus manual-before-assisted evaluation, use `tools/pilot_ev
 
 ## 24. Configure model and live-source operations
 
+### File configuration and readiness
+
+Use one validated local file for the server and CLI. The [version-1 schema, full key table and override rules](development.md#toml-version-1) describe every accepted field. The [exact secret-reference rules](development.md#exact-secret-references-and-legacy-precedence) distinguish model `OPENAI_API_KEY`, X `X_BEARER_TOKEN`, keyword `BRIGHT_DATA_API_TOKEN`, profile `BRIGHTDATA_API_TOKEN`, email `SMTP_PASSWORD` and database `SMI_DATABASE_URL` examples. Each name is explicitly chosen in the file. No file-mode alias substitutes one route's credential for another, and unused references can be omitted.
+
+```bash
+uv run --locked smi-ingest --config pilot.toml readiness
+uv run --locked smi-review --config pilot.toml
+```
+
+Readiness diagnoses local prerequisites before startup, without collection or setup. A running loopback server exposes the same JSON at `/readiness`. Read each route's mode, enabled/installed state and named missing prerequisites; provider acceptance remains unverified even when local prerequisites pass. Invalid keys/types/bounds/version and missing declared secrets fail startup with sanitized named reasons. Missing cost/catalog/business setup remains an owner-guarded no-call prerequisite. Explicit migration, catalog registration and public accounting scope/ceiling/binding operations remain necessary; S03 owns the fuller shipped setup sequence.
+
+Explicit flags override corresponding file fields and update its effective non-secret digest; omitted defaults preserve the file. Negative live-gate flags disable only their corresponding gate. `run-offline-task` always remains offline. New topic form defaults and new campaign/investigation catalog defaults do not rewrite existing revisions, briefs or admitted work. Neither file settings nor environment references activate live topics/schedules or approve assistant scope.
+
+The shipped fixture model demonstrates three local workflows with published support and synthetic accounting. It returns operator-configured additive criteria, preserves deterministic candidate order and selects the first exact support ID. Treat these as composition checks, not language understanding, recommendation quality or a useful semantic answer. Existing independent validators, source policy and explicit interpretation selection remain authoritative. Email sending and a continuous runtime remain uninstalled.
+
 ### 24.1 Explicit local simulated model setup
 
-The installed normal `smi-review` CLI has no model/key/rate flags and never discovers a model key from the environment. Model criteria, ranked shortlists, nonempty extractive answers and semantic X assessments require trusted Python constructor arguments. This completely local setup demonstrates the shared public transport port with an explicitly scripted output; it performs **no network I/O**. Run in the Python session from section 6 after migration. The rates/weights/token contract/model IDs below are fictional test configuration, not current commercial pricing or quality evidence.
+The installed `smi-review --config pilot.toml` path supplies validated model/source configuration and exact environment references. Without a file or trusted constructor arguments, the CLI has no implicit model route and discovers no model key. The [file schema](development.md#validated-pilot-configuration) supports criteria, ranked shortlists and nonempty extractive answers through an explicitly simulated fixture model or the existing verified provider contract. Semantic X assessments require provider model composition or trusted Python construction; the fixture model leaves them unavailable. This completely local setup demonstrates the shared public transport port with an explicitly scripted output; it performs **no network I/O**. Run in the Python session from section 6 after migration. The rates/weights/token contract/model IDs below are fictional test configuration, not current commercial pricing or quality evidence.
 
 ```python
 import json
@@ -992,7 +1007,7 @@ For example, `uv run --locked pytest -q tests/test_assistant_enrichment.py tests
 | Task waits on money/policy/runtime | Inspect current control/gate reason and fix that prerequisite. Resume only a resumable same task; do not broaden saved scope or reissue uncertain paid work |
 | Publication committed but completion pending | Same worker/task recovery validates the atomic receipt and finishes the later completion event without collecting again |
 | `no_usable_update` | Inspect empty/unchanged/cap-excluded/unsupported coverage; it is neither a source failure nor proof of market absence |
-| Model route unavailable | Normal CLI has no implicit model configuration. Use explicit Python composition; a key in `.env` alone enables nothing |
+| Model route unavailable | Use `--config pilot.toml` or explicit Python composition and inspect readiness; a key in `.env` alone enables nothing |
 | Invalid/incomplete/uncertain model result | Read exact saved claim/cost/limitations. Same request never redispatches; final accounting and health recovery do not recreate result |
 | Keyword tick makes no task | Check local due time, fixed accounting timezone, same-day occurrence history and refusal. Prior missed days are not replayed |
 | Old monitoring fixture yields empty/unavailable result | Respect original timestamps, seven-day window admission and capture-based retention; use deliberate isolated fixed-clock demo or fresh permitted local test evidence |

@@ -51,3 +51,117 @@ Retain every failing node ID and classify it as clock-aging or another defect. T
 On 2026-11-07, `uv run --locked python tools/check.py` passed lint, documentation consistency, real PostgreSQL preflight, and all 911 tests. The normal and +90-day controlled-clock selections each passed all 332 selected tests from the same recorded real UTC base. The full shared check includes the separate default-clock, subprocess, CLI, historical-calendar, and DST cases. No product freshness, retention, or window policy changed.
 
 These results describe that verification run. Rerun the commands against the current code and database before reporting a new baseline.
+
+## Validated pilot configuration
+
+Both installed entry points accept `--config PATH`. The shared [configuration owner](../src/smi_review/configuration/AGENTS.md) provides `PilotConfig.load(path)`, `compose(config)` and `readiness(config)`. TOML version 1 is bounded to 64 KiB. Unknown keys, duplicate TOML keys, wrong types, unsupported versions and owner-invalid limits fail with a fixed reason and field name. Loading reads no environment, database or provider. Startup resolves every declared secret reference, including disabled routes. Missing or invalid references fail before serving or dispatching. Exceptions do not print file contents, paths, DSNs, credentials or provider errors.
+
+```bash
+uv run --locked smi-ingest --config pilot.toml readiness
+uv run --locked smi-ingest --config pilot.toml migrate
+uv run --locked smi-review --config pilot.toml
+```
+
+Readiness is available before startup succeeds. Migration remains the separate explicit operator command. `GET /readiness` on a successfully started server returns the same source-free projection with loopback Host checking and no-store headers. It reports each route's declared mode, enabled state, installed capability, named missing local prerequisites, configuration digest and unverified provider acceptance. There is no global live-ready flag. Missing database/schema, catalog, scope, binding, incompatible scope basis/rate, absent ceiling, inactive cost period and current accounting blockage do not cause automatic setup. Readiness uses public workspace-scoped reads and never creates operations, activates topics/schedules, collects evidence or calls a provider.
+
+### TOML version 1
+
+All sections are optional except `version = 1`. Routes default to disabled and `simulated`. Paths resolve relative to the configuration file. Store only environment-variable **names**, never secret values or a literal database URL. The following declares a local simulated model; the operator must explicitly register `my-catalog` and configure `pilot-model` before dependent operations can run.
+
+```toml
+version = 1
+
+[database]
+url_env = "SMI_DATABASE_URL"
+schema = "pilot"
+
+[local]
+actor_id = "local-marketer"
+workspace_id = "local"
+evidence_dir = ".evidence"
+catalog_id = "my-catalog"
+
+[review]
+port = 8765
+schedule_operator = false
+monitoring_operator = false
+
+[routes.model]
+mode = "simulated"
+enabled = true
+criteria = [{ id = "fixture-topic", label = "Simulated skincare preference", kind = "topic_mention", value = "skincare", required = false, operator = "include", unknown_handling = "acknowledge" }]
+
+[routes.model.contract]
+model = "pilot-fixture-responses-v1"
+model_version = "pilot-fixture-v1"
+scope_id = "pilot-model"
+rate_version = "fixture-rates-v1"
+input_weight = "1"
+cached_weight = "1"
+cache_write_weight = "1"
+output_weight = "1"
+max_input_tokens = 1000
+max_output_tokens = 1000
+max_request_bytes = 200000
+max_response_bytes = 200000
+timeout_seconds = 2
+measurement_policy = "synthetic-transport-input-bound-v1"
+```
+
+These model weights/bounds are an example synthetic contract, not provider rates, prices or performance claims. `model_contract_version` is optional for simulation and required by the existing pinned provider contract. Provider configuration uses the exact supported snapshot, weights, basis and bounds described in [costs](costs.md#responses-token-measurement-and-provider-provenance); configuration cannot broaden it. The fixture model returns configured additive criteria, preserves deterministic candidate order with exact input judgments/citations, and selects the first supplied knowledge support ID. It reports one fictional input and one fictional output usage unit per result, not tokenization or provider measurements. It does not understand prose, judge relevance or establish recommendation quality. Existing validators, human constraints, explicit interpretation selection, support policy and synthetic accounting still apply. Semantic detection is unavailable for this fixture route. No fallback from a provider failure exists.
+
+| Section | Accepted keys and defaults |
+| --- | --- |
+| `database` | `url_env` (optional exact environment reference), `schema` (optional existing schema). With no URL reference or explicit DSN, use the documented local development connection |
+| `local` | `actor_id = "local-marketer"`, `workspace_id = "local"`, `evidence_dir = ".evidence"`, optional registered `catalog_id` |
+| `review` | `port = 8765` (0–65535; zero selects a free local port), `schedule_operator = false`, `monitoring_operator = false` |
+| `routes` | Exactly `model`, `x_recent`, `brightdata_keyword`, `brightdata_profile`, `email` |
+| Each route | `mode` is `simulated` or `provider`; `enabled`, `operation_authorized`, `source_use_authorized` are independent strict booleans defaulting false; optional `credential_env`, `scope_id`, `fixture` |
+| `routes.model` | Also `contract` with the existing `ResponsesRoute` fields except `execution_mode`, which comes from `mode`; `criteria` is 1–20 fully specified valid criteria for enabled fixture simulation. It requires the fixture model/revision names above |
+| `routes.x_recent` | Enabled simulated mode requires a local `fixture`; provider mode rejects a fixture. Installed live caps remain one page, one request and ten posts. Unsupported cap keys fail validation |
+| `routes.brightdata_keyword` | Enabled simulation requires the installed `offline-keyword-json` manifest through `offline.manifest`. Provider mode uses the existing gated task worker. No fixture relabels a provider collector |
+| `routes.brightdata_profile` | Enabled simulated profile collection is uninstalled and rejected. Provider credentials feed the direct supplied-profile collector and approved task nickname supplementation; their existing scope/cost contracts remain distinct |
+| `routes.email` | Classification and optional secret reference only. Readiness reports `email_transport_uninstalled`; S02 sends no email |
+| `offline` | Optional `manifest`, `version = "offline-fixture-v1"`, `limits`, `supplementation`. Manifest commands can omit their repeated CLI flag when configured here |
+| `offline.limits` | Strict positive 64-bit integers `max_requests`, `max_pages`, `max_records`, `max_bytes`; the existing task owner enforces its smaller hard limits. Without explicit limits, task routes retain their legacy ten-record default; general ingestion retains its 100-record default |
+| `offline.supplementation` | Existing `SupplementationPolicy` keys only: `version`, `field`, `route`, `max_capture_age_seconds`, `expected_information_value`, `minimum_information_value`. Owner validation preserves nickname-only scope |
+| `monitoring` | Optional `volume` with `minimum_baseline_posts`, `minimum_increase_posts`, `minimum_ratio`; optional `controversy` with `minimum_concern_posts`, `minimum_counterposition_posts`. Existing owner bounds apply |
+| `defaults` | `topic_cadence_minutes = 60` (1–1440), `topic_window_minutes = 120` (1–10080), `topic_max_records = 50` (1–100), `topic_retention_hours = 24` (1–720), `runtime_interval_seconds = 60` (1–3600, retained for S09). Topic values populate only new topic forms. Continuous runtime is uninstalled |
+
+The bound catalog is the default for new campaign/investigation forms. It must exist in the trusted workspace; there is no automatic registration or substitution. An older valid saved brief keeps its own catalog and remains usable when the default changes. File edits never rewrite admitted task, window, occurrence, topic or schedule history.
+
+### Exact secret references and legacy precedence
+
+The file chooses the exact variable name independently for every route. There are no file-mode aliases or fallback between keyword and profile keys. For example:
+
+```toml
+[routes.x_recent]
+mode = "provider"
+enabled = false
+credential_env = "X_BEARER_TOKEN"
+
+[routes.brightdata_keyword]
+mode = "provider"
+enabled = false
+credential_env = "BRIGHT_DATA_API_TOKEN"
+
+[routes.brightdata_profile]
+mode = "provider"
+enabled = false
+credential_env = "BRIGHTDATA_API_TOKEN"
+
+[routes.email]
+mode = "provider"
+enabled = false
+credential_env = "SMTP_PASSWORD"
+```
+
+For provider model mode, explicitly use `routes.model.credential_env = "OPENAI_API_KEY"` or another exact operator-chosen name. Database `url_env = "SMI_DATABASE_URL"` names its credential-bearing DSN. The example source/email references above are declarations, so even with `enabled = false` startup requires each declared variable. Omit unused references entirely. Diagnostics include `missing_secret:VARIABLE_NAME` or `invalid_secret:VARIABLE_NAME`, never the value. Legacy configuration-free keyword workers still use **`BRIGHT_DATA_API_TOKEN`** after their three explicit flags, and legacy direct supplied-profile ingestion still uses **`BRIGHTDATA_API_TOKEN`**. Legacy profile supplementation falls back to the primary key only when no distinct profile key was supplied by trusted construction.
+
+Without `--config`, existing flags, environment/default DSN/schema/evidence directory and command behavior remain available. With a file, omitted parser defaults do not overwrite settings. Explicit scalar flags override corresponding fields, undergo the same validation and change the effective non-secret digest. `--dsn` overrides the connection without serializing its password; only non-secret connection identity contributes to the digest. Changing a resolved secret alone does not change the digest. `--actor`, `--workspace-id`, `--evidence-dir`, `--schema`, review `--port` and operator flags map directly to their named fields. `--offline-manifest`/`--offline-route-version` map to `offline`; `--recent-x-fixture` selects enabled simulated X; threshold JSON maps to `monitoring.volume`. Ingestion limit flags map to `offline.limits` for that invocation.
+
+`--enable-live-discovery` maps only to keyword `enabled`; its `--no-enable-live-discovery` counterpart explicitly disables it. On the live worker, `--authorize-live-operation`/`--no-authorize-live-operation` and `--authorize-source-use`/`--no-authorize-source-use` independently override their corresponding gates. No gate is OR-ed into another. `run-offline-task` always creates a worker with live execution disabled, including with a provider-enabled file. Configuration supplies no recorded topic/schedule activation, exact assistant approval, source-policy permission or spending exemption.
+
+For the simulated model, tests use public `UsageAccounting.configure_scope(CostScope(...))` with `classification="metered"`, `unit="weighted_token"`, the matching `scope_id`/`rate_version` and synthetic measurement basis, then `configure_ceiling` for the same currency and active period. Register the intended catalog through `KnowledgeStore.register_catalog`. Publish permitted support through public ingestion/publication operations. Startup performs none of this. S03 owns the shipped operator setup sequence; these public prerequisites explain current readiness without introducing its mutation commands early.
+
+Focused verification is `uv run --locked pytest -q tests/test_pilot_configuration.py`. It drives the shipped file-configured server, all three simulated HTTP journeys, public accounting, source-free diagnostics, authority refusal, credential routing and legacy CLI paths against real PostgreSQL.

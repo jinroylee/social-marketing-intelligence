@@ -110,7 +110,10 @@ class ReviewApp:
     def __init__(self, db: Database, actor_id: str = "local-marketer", workspace_id: str = "local", *, offline_route: OfflineRoute | None = None,
                  live_discovery_enabled: bool = False, schedule_operator: bool = False, schedule_clock: Callable[[], datetime] | None = None,
                  recent_x_route: OfflineXRoute | None = None, monitoring_operator: bool = False, monitoring_clock: Callable[[], datetime] | None = None, monitoring_threshold: VolumeThreshold | None = None, monitoring_controversy_threshold: ControversyThreshold | None = None,
-                 model_route: ResponsesRoute | None = None, model_transport: ResponsesTransport | None = None, model_credential: str | None = None):
+                 model_route: ResponsesRoute | None = None, model_transport: ResponsesTransport | None = None, model_credential: str | None = None, default_catalog_id: str | None = None, topic_defaults: dict | None = None, semantic_model_enabled: bool = True):
+        self.default_catalog_id = default_catalog_id
+        self.topic_defaults = topic_defaults
+        self.readiness_reader = None
         self.actor = ActorContext(workspace_id, actor_id, "human")
         self.actor.require_workspace(workspace_id)
         self.worker = ActorContext(workspace_id, "local-rule-preparation", "automation")
@@ -125,7 +128,7 @@ class ReviewApp:
         self.recent = RecentMonitoring(db, workspace_id, route=recent_x_route, operators=frozenset({actor_id}) if monitoring_operator else frozenset(), clock=monitoring_clock)
         self.recent_polling = RecentPolling(self.recent)
         self.alerts = QuantitativeAlerts(self.recent, threshold=monitoring_threshold, clock=monitoring_clock)
-        self.semantic_alerts = SemanticAlerts(self.recent, threshold=monitoring_controversy_threshold, model_route=model_route,
+        self.semantic_alerts = SemanticAlerts(self.recent, threshold=monitoring_controversy_threshold, model_route=model_route if semantic_model_enabled else None,
             model_transport=model_transport, model_credential=model_credential, clock=monitoring_clock)
         self.alert_investigations = AlertInvestigations(self.recent)
         self.promotions = MonitoringPromotion(self.recent, EvidenceStore(db, None))
@@ -162,7 +165,7 @@ class ReviewApp:
     def _brief_page(self, campaign_id: str | None, query, submitted=None, error=None, status=200):
         campaign, current = self._campaign(campaign_id) if campaign_id else (None, None)
         catalogs = self.knowledge.list_catalogs(self.actor)
-        catalog_id = one(submitted, "catalog_id") if submitted else one(query, "catalog_id", current["document"]["catalog_id"] if current else "")
+        catalog_id = one(submitted, "catalog_id") if submitted else one(query, "catalog_id", current["document"]["catalog_id"] if current else self.default_catalog_id or "")
         if not catalog_id and catalogs:
             catalog_id = catalogs[0]["catalog_id"]
         if not catalog_id:
@@ -189,7 +192,7 @@ class ReviewApp:
         investigation = self.monitoring.read_investigation(investigation_id, self.actor) if investigation_id else None
         current = investigation["scopes"][-1] if investigation else None
         catalogs = self.knowledge.list_catalogs(self.actor)
-        catalog_id = one(submitted, "catalog_id") if submitted else one(query, "catalog_id", current["document"]["catalog_id"] if current else "")
+        catalog_id = one(submitted, "catalog_id") if submitted else one(query, "catalog_id", current["document"]["catalog_id"] if current else self.default_catalog_id or "")
         if not catalog_id and catalogs:
             catalog_id = catalogs[0]["catalog_id"]
         if not catalog_id:
@@ -258,7 +261,7 @@ class ReviewApp:
                         return self.page('Quantitative X assessments', alert_views.index(self.alerts.history(self.actor), self.csrf, self.monitoring_operator, self.alerts.threshold, {k: v for k, v in form.items() if k in allowed}, code), status)
                     if path == '/monitoring/topics':
                         allowed = {'topic_key', 'settings', 'request_id', 'expected_version'}
-                        return self.page('Recent X topics', recent_views.index(self.recent.list_topics(self.actor), self.csrf, self.monitoring_operator, {k: v for k, v in form.items() if k in allowed}, code), status)
+                        return self.page('Recent X topics', recent_views.index(self.recent.list_topics(self.actor), self.csrf, self.monitoring_operator, {k: v for k, v in form.items() if k in allowed}, code, defaults=self.topic_defaults), status)
                     match = re.fullmatch(r'/monitoring/topics/([a-z0-9_-]+)(/poll)?', path)
                     if match:
                         allowed = {'topic_key', 'settings', 'request_id', 'expected_version', 'window_end'}
@@ -327,6 +330,8 @@ class ReviewApp:
             return self.page("Action needs attention", views.error_message(code), status)
 
     def _get(self, path, query):
+        if path == '/readiness' and self.readiness_reader is not None:
+            return Response(200, json.dumps(self.readiness_reader(), sort_keys=True).encode(), content_type='application/json')
         match = re.fullmatch(r'/monitoring/alert-investigations/([^/]+)', path)
         if match:
             synthetic = one(query, 'include_synthetic') == 'yes'
@@ -351,7 +356,7 @@ class ReviewApp:
                 content += context_views.form('quantitative', record['alert_id'], self.csrf)
             return self.page('Quantitative X assessment', content)
         if path == '/monitoring/topics':
-            return self.page('Recent X topics', recent_views.index(self.recent.list_topics(self.actor), self.csrf, self.monitoring_operator))
+            return self.page('Recent X topics', recent_views.index(self.recent.list_topics(self.actor), self.csrf, self.monitoring_operator, defaults=self.topic_defaults))
         match = re.fullmatch(r'/monitoring/topics/([a-z0-9_-]+)', path)
         if match:
             return self._recent_topic_page(match[1], query)

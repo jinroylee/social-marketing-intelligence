@@ -174,6 +174,13 @@ class UsageAccounting:
                                    (operation_id, self.workspace_id, request_id, *values))
         return self.read(operation_id, actor)
 
+    def scope(self, scope_id: str, actor: ActorContext) -> dict:
+        """Read one immutable workspace scope without creating operations or controls."""
+        actor.require_workspace(self.workspace_id)
+        text(scope_id, 'scope_id')
+        with self.db.connect() as connection:
+            return self._scope(connection, scope_id)
+
     def _scope(self, connection, scope_id: str) -> dict:
         row = connection.execute('SELECT configuration,operator_id,created_at FROM cost_scopes WHERE workspace_id=%s AND scope_id=%s', (self.workspace_id, scope_id)).fetchone()
         if row is None:
