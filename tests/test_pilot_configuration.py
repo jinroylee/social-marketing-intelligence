@@ -648,3 +648,207 @@ def test_command_defaults_and_environment_remain_legacy_when_options_omitted(tmp
     assert config.actor_id == actor and options['dsn'] == dsn
     assert config.database_schema == 'legacy_schema'
     assert config.evidence_dir == tmp_path / 'legacy-evidence'
+
+
+@pytest.mark.parametrize('entrypoint', ['loader', 'review', 'ingestion'])
+def test_integer_conversion_failure_is_sanitized_at_shipped_boundaries(tmp_path, entrypoint):
+    path = tmp_path / 'integer-private-path.toml'
+    content = 'version = 1\n[review]\nport = ' + '9' * 5000 + '\n'
+    assert len(content.encode()) < 65536
+    path.write_text(content)
+    if entrypoint == 'loader':
+        with pytest.raises(ConfigurationError, match='^configuration_unreadable:configuration$') as raised:
+            PilotConfig.load(path)
+        output = str(raised.value)
+    else:
+        module, command = ('smi_review', []) if entrypoint == 'review' else ('smi_ingestion.cli', ['readiness'])
+        result = subprocess.run([sys.executable, '-m', module, '--config', str(path), *command],
+            cwd=ROOT, capture_output=True, text=True, timeout=15)
+        assert result.returncode == 1
+        output = result.stdout + result.stderr
+        assert 'configuration_unreadable' in output
+        if entrypoint == 'ingestion':
+            assert json.loads(result.stdout)['prerequisite'] == 'configuration'
+    assert not any(value in output for value in ('Traceback', 'ValueError', str(path), content, '9' * 50))
+
+
+def deep_directory(tmp_path):
+    directory = tmp_path
+    while len(str(directory)) <= 320:
+        directory /= 'path-segment-' + 'x' * 45
+    directory.mkdir(parents=True)
+    return directory
+
+
+@pytest.mark.parametrize('scenario', ['evidence-override', 'review-manifest', 'ingestion-manifest',
+                                      'fixture-override', 'file-evidence', 'file-fixture'])
+def test_long_filesystem_paths_reach_shipped_composition(tmp_path, monkeypatch, scenario):
+    directory = deep_directory(tmp_path)
+    manifest = directory / 'manifest.json'
+    manifest.write_text((ROOT / 'examples/synthetic/json-manifest.json').read_text())
+    fixture = directory / 'recent.json'
+    fixture.write_text(json.dumps({'coverage': 'complete', 'records': []}))
+    evidence = directory / 'captures'
+    doc = {'version': 1}
+    if scenario == 'file-evidence':
+        doc['local'] = {'evidence_dir': str(evidence)}
+    if scenario == 'file-fixture':
+        doc['routes'] = {'x_recent': {'enabled': True, 'fixture': str(fixture)}}
+    path = write_config(tmp_path, doc)
+    argv = ['--config', str(path)]
+    main = review_main
+    if scenario == 'evidence-override':
+        main = ingest_main
+        argv += ['--evidence-dir', str(evidence), 'inspect-task', 'unused-task']
+    elif scenario == 'review-manifest':
+        argv += ['--offline-manifest', str(manifest)]
+    elif scenario == 'ingestion-manifest':
+        main = ingest_main
+        argv += ['save-proposal', 'unused.json', '--request-id', 'request', '--offline-manifest', str(manifest)]
+    elif scenario == 'fixture-override':
+        argv += ['--recent-x-fixture', str(fixture)]
+    config, _ = parsed_startup(monkeypatch, main, argv)
+    if scenario in ('evidence-override', 'file-evidence'):
+        assert config.evidence_dir == evidence
+    elif 'manifest' in scenario:
+        assert config.offline_route.manifest_path == manifest
+    else:
+        assert config.route('x_recent').fixture == fixture
+    if scenario.startswith('file-'):
+        assert config.digest == PilotConfig.load(path).digest
+    else:
+        assert config.digest != PilotConfig.load(path).digest
+
+
+def test_deep_cwd_default_evidence_path_reaches_database_operation(tmp_path, monkeypatch, capsys):
+    directory = deep_directory(tmp_path)
+    monkeypatch.chdir(directory)
+    monkeypatch.delenv('SMI_EVIDENCE_DIR', raising=False)
+    argv = ['--dsn', 'postgresql://test:test-only@127.0.0.1:1/unavailable?connect_timeout=1', 'migrate']
+    assert ingest_main(argv) == 1
+    assert json.loads(capsys.readouterr().out)['code'] == 'database_error'
+    assert not (directory / '.evidence').exists()
+
+
+@pytest.mark.parametrize('field', ['evidence', 'manifest', 'fixture'])
+@pytest.mark.parametrize('value', [42, '   ', 'bad\npath'])
+def test_path_validation_retains_type_nonblank_and_control_checks(field, value):
+    doc = {'version': 1}
+    if field == 'evidence':
+        doc['local'] = {'evidence_dir': value}
+    elif field == 'manifest':
+        doc['offline'] = {'manifest': value}
+    else:
+        doc['routes'] = {'x_recent': {'fixture': value}}
+    with pytest.raises(ConfigurationError, match='invalid_text'):
+        PilotConfig.from_document(doc)
+
+
+def test_path_validation_does_not_widen_short_identifier_bounds():
+    with pytest.raises(ConfigurationError, match='invalid_text:local.actor_id'):
+        PilotConfig.from_document({'version': 1, 'local': {'actor_id': 'x' * 201}})
+
+
+@pytest.mark.parametrize('bounds', [None, {}, {'max_requests': 3}, {'max_pages': 2},
+                                   {'max_bytes': 512}, {'max_records': 7}])
+def test_partial_limits_preserve_each_consumers_omitted_defaults(bounds):
+    manifest = ROOT / 'examples/synthetic/json-manifest.json'
+    doc = {'version': 1, 'offline': {'manifest': str(manifest)}}
+    if bounds is not None:
+        doc['offline']['limits'] = bounds
+    config = PilotConfig.from_document(doc)
+    supplied = bounds or {}
+    assert config.limits.max_requests == config.offline_route.limits.max_requests == supplied.get('max_requests', 10)
+    assert config.limits.max_pages == config.offline_route.limits.max_pages == supplied.get('max_pages', 10)
+    assert config.limits.max_bytes == config.offline_route.limits.max_bytes == supplied.get('max_bytes', 1048576)
+    assert config.limits.max_records == supplied.get('max_records', 100)
+    assert config.offline_route.limits.max_records == supplied.get('max_records', 10)
+
+
+def test_partial_limits_retain_task_owner_hard_caps():
+    with pytest.raises(ConfigurationError, match='invalid_owner_configuration:offline'):
+        PilotConfig.from_document({'version': 1, 'offline': {
+            'manifest': str(ROOT / 'examples/synthetic/json-manifest.json'), 'limits': {'max_records': 101}}})
+
+
+@pytest.mark.parametrize('occupied', [False, True])
+def test_composition_and_its_readiness_do_not_materialize_unused_storage(tmp_path, occupied):
+    root = tmp_path / 'unused-captures'
+    if occupied:
+        root.write_text('occupied storage sentinel')
+    config = PilotConfig.from_document({'version': 1, 'local': {'evidence_dir': str(root)}})
+    composed = compose(config, environ={})
+    assert root.exists() is occupied
+    assert composed.readiness()['configuration_digest'] == config.digest
+    assert root.exists() is occupied
+    if occupied:
+        assert root.read_text() == 'occupied storage sentinel'
+
+
+@pytest.mark.parametrize('occupied', [False, True])
+def test_configuration_free_server_reaches_serving_without_payload_storage(tmp_path, monkeypatch, occupied):
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.delenv('SMI_EVIDENCE_DIR', raising=False)
+    root = tmp_path / '.evidence'
+    if occupied:
+        root.write_text('occupied storage sentinel')
+    serving = []
+    def serve(app, port):
+        serving.append((app.actor.actor_id, port))
+        raise KeyboardInterrupt()
+    monkeypatch.setattr('smi_review.server.make_server', serve)
+    assert review_main(['--port', '0']) == 0
+    assert serving == [('local-marketer', 0)]
+    assert root.exists() is occupied
+    if occupied:
+        assert root.read_text() == 'occupied storage sentinel'
+
+
+@pytest.mark.parametrize('command', [['inspect-task', '11111111-1111-1111-1111-111111111111'], ['migrate'], ['readiness']])
+@pytest.mark.parametrize('occupied', [False, True])
+def test_non_evidence_cli_paths_do_not_require_or_create_payload_storage(tmp_path, monkeypatch, capsys, command, occupied):
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.delenv('SMI_EVIDENCE_DIR', raising=False)
+    root = tmp_path / '.evidence'
+    if occupied:
+        root.write_text('occupied storage sentinel')
+    result = ingest_main(['--dsn', 'postgresql://test:test-only@127.0.0.1:1/unavailable?connect_timeout=1', *command])
+    output = json.loads(capsys.readouterr().out)
+    if command == ['readiness']:
+        assert result == 0 and 'configuration_digest' in output
+    else:
+        assert result == 1 and output['code'] == 'database_error'
+    assert root.exists() is occupied
+    if occupied:
+        assert root.read_text() == 'occupied storage sentinel'
+
+
+def test_ingestion_and_worker_use_configured_roots_and_preserve_admitted_limits(stack, tmp_path, monkeypatch, capsys):
+    from test_tasks import setup_task, submit, HUMAN as TASK_HUMAN, WORKER
+    tasks, campaign, _, manifest = setup_task(stack, tmp_path)
+    original = submit(tasks, campaign, request_id='original')
+    prior = tasks.read(original['task_id'], TASK_HUMAN)
+    ingest_root, worker_root = tmp_path / 'configured-ingest', tmp_path / 'configured-worker'
+    doc = {'version': 1, 'database': {'url_env': 'PILOT_TEST_DATABASE', 'schema': tasks.db.schema},
+        'local': {'actor_id': TASK_HUMAN.actor_id, 'evidence_dir': str(ingest_root)},
+        'offline': {'manifest': str(manifest), 'limits': {'max_requests': 3}}}
+    monkeypatch.setenv('PILOT_TEST_DATABASE', tasks.db.dsn)
+    path = write_config(tmp_path, doc)
+    composed = compose(PilotConfig.load(path))
+    assert not ingest_root.exists()
+    admitted = composed.app.tasks.submit_campaign(campaign['campaign_id'], composed.app.actor,
+        brief_id=campaign['brief_id'], purpose='Configured bounded fixture', request_id='configured')
+    saved = tasks.read(admitted['task_id'], TASK_HUMAN)
+    assert saved['limits']['max_requests'] == 3 and saved['limits']['max_records'] == 10
+    assert ingest_main(['--config', str(path), 'ingest', str(manifest)]) == 0
+    assert json.loads(capsys.readouterr().out)['status'] == 'completed'
+    assert any(p.is_file() for p in ingest_root.rglob('*'))
+    successor = composed.config.override({'local': {'evidence_dir': str(worker_root)}, 'offline': {'limits': {'max_records': 7}}})
+    worker_composition = compose(successor)
+    assert not worker_root.exists()
+    assert worker_composition.app.tasks.read(admitted['task_id'], TASK_HUMAN)['limits'] == saved['limits']
+    completed = worker_composition.task_worker().run_one(admitted['task_id'], WORKER)
+    assert completed['outcome'] == 'usable_update'
+    assert any(p.is_file() for p in worker_root.rglob('*'))
+    unchanged = tasks.read(original['task_id'], TASK_HUMAN)
+    assert unchanged['scope'] == prior['scope'] and unchanged['limits'] == prior['limits']

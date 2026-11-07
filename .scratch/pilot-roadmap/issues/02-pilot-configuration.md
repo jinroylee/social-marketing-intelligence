@@ -1,6 +1,6 @@
 # S02. Compose the local pilot from one validated configuration
 
-Status: resolved
+Status: claimed
 Assignee: Implementor, Agent 1
 Baseline: `7a112c9`
 Branch: `integration/pilot-roadmap`
@@ -192,3 +192,8 @@ Task `task_38b1dc852709`, dispatch `ctx_9795118a24cf`, starts from scratch-only 
 Correction round 1 completion: S02-R1-F1 and the Validator-modified S02-R1-F2 are addressed by regression commit `222baa3ed61bcbf1814ab55d09e70c0d8a9866ff` and correction commit `380e50e1ed8f1e8d83c2ddd5d3fe2a26615f0114`. Parser recursion is sanitized at the existing bounded parse boundary. Explicitness now follows canonical parsed destinations, preserving full/abbreviated flags, explicit false values, global/subcommand overrides, independent gates and legacy defaults.
 
 Before implementation the targeted selection reproduced **11 failures / 3 passes**. The unchanged correction selection then passed **14 tests**, the complete configuration file passed **49 tests**, and `uv run --locked python tools/check.py` passed lint, documentation/ERD/instruction symlinks, real PostgreSQL preflight and **960 tests in 664.16 seconds**. Suites ran sequentially; no existing assertions were weakened or tests skipped/xfail-marked. The [round-1 fix report](../implementor/S02-r1-fix-report.md) records each finding, proof outputs, file statistics and commit identities. Independent review/validation remains the coordinator's next step.
+
+
+### Correction round 2
+
+Task `task_b9521c4590c7`, dispatch `ctx_65625dfe6f79`, starts at scratch-only HEAD `2df4e64` above product base `ec98105`. The Validator accepted S02-R2-F1 through F4. Reproduce each before editing, then normalize parser integer errors in a narrow handler, separate path/label validation, preserve consumer-specific partial-limit defaults, and defer rooted storage to actual ingestion/worker use. Keep round-1 recursion and parsed-option behavior intact. Run focused configuration tests before one full shared check; no generated roadmap or domain persistence rewrite is in scope.
