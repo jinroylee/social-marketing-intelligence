@@ -56,7 +56,7 @@ Sequential (one Implementor). Pilot build specs first in dependency order; live/
 | # | Spec | Lane | Size/Mode | Blockers | Status | Phase | Round | Baseline → result rev | Notes |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | 1 | S01 stable-verification-clock | pilot-build | M single-pass | — | **COMPLETED** | done | 2 | f73d93f → 7a112c9 | PASS r2 |
-| 2 | S02 pilot-configuration | pilot-build | M single-pass | S01 | IN PROGRESS | review | 1 | 7a112c9 → 09d61d3 | |
+| 2 | S02 pilot-configuration | pilot-build | M single-pass | S01 | IN PROGRESS | review | 2 | 7a112c9 → ec98105 | |
 | 3 | S03 operator-commands | pilot-build | S single-pass | S02 | queued | | | | |
 | 4 | S04 client-foundation | pilot-build | M wayfinder | S01 | queued | | | | |
 | 5 | S06 automated-interpretation | pilot-build | M single-pass | S01 | queued | | | | |
@@ -122,7 +122,7 @@ Sequential (one Implementor). Pilot build specs first in dependency order; live/
 
 ### S02 pilot-configuration
 
-- Status: IN PROGRESS — Phase 3 (validation round 1)
+- Status: IN PROGRESS — Phase 3 (review round 2)
 - Orca: task `task_96c69264e112`, dispatch `ctx_efba124bbc0b`
 - Baseline: `7a112c9`
 - Plan gate: question `msg_2ee8170e4864` → `answers/S02-plan-gate-question.md`; Answerer `task_d5686ade7305` / `ctx_550ea35d7c41`. Replied `msg_d47168cc8ff1` (16:53 KST): PLAN APPROVED WITH CONSTRAINTS, Phase 2 released, decisions to be copied into `issues/02-pilot-configuration.md`; diff base `7a112c9` (HEAD `8e09948` is a .scratch-only orchestration commit). Implementor nudged by typed pointer; turn started.
@@ -132,6 +132,8 @@ Sequential (one Implementor). Pilot build specs first in dependency order; live/
 - Review round 1: handoff `reviews/S02-r1-handoff.md` (evidence copies `reviews/S02-evidence/`); Reviewer `task_9e42374c2639` / `ctx_e1a6d17f3de6` (fresh `/clear`) — FINDINGS 0 BLOCKER / 0 MAJOR / 2 MINOR (worker_done `msg_f4310c623f89`). S02-R1-F1: deeply nested TOML under 64 KiB → raw RecursionError traceback instead of `configuration_unreadable` (settings.py:145). S02-R1-F2: argparse-abbreviated flags parsed but ignored by `explicit()` (entrypoints.py:19-20), so abbreviated `--no-enable-live` doesn't disable a file-enabled route and abbreviated legacy live flags drop gates. Reviewer reproduced check.py 946 passed. Report `reviews/S02-r1-review.md`. Dispatch retained.
   - **Secret exposure disclosure:** Reviewer reported that a grep it ran printed the git-ignored local `.env` (holds a Bright Data token value) into its session; it did not use or persist it and made no provider calls. Mitigation: added a "Secrets rule" (never print `.env`/untracked secret files; use `git grep`) to the review and validate templates from S02 r1 validation onward. Reported to user.
 - Validation round 1: Validator `task_01f9dbce366b` / `ctx_9f92d529f51e` (fresh `/new`) — ACCEPTED FINDINGS: S02-R1-F1 (ACCEPT), S02-R1-F2 (PARTIALLY ACCEPT: keep abbreviations, derive explicitness from parsed state across all override checks; do not set allow_abbrev=False) — 1 ACCEPT / 1 PARTIAL / 0 REJECT. Validator re-ran check.py 946 passed (660s). Report `reviews/S02-r1-validation.md`. Dispatch retained.
+- Correction round 1: Implementor `task_38b1dc852709` / `ctx_9795118a24cf` (file-pointer workaround; preamble `dispatch/ctx_9795118a24cf-S02-r1-fix.md`), base `2fc2f41` (product base `09d61d3`) — done (worker_done `msg_432660b5e7e6`): commits `222baa3` (failing regressions first), `380e50e` (RecursionError → configuration_unreadable; `PilotArgumentParser` records parsed destinations, raw-argv scan removed), `ec98105` (record). Reproducing selection 11 failed/3 passed → 14 passed; config tests 49 passed; check.py 960 passed (664s). Report `implementor/S02-r1-fix-report.md`. Dispatch retained.
+- Review round 2 (cumulative `7a112c9..ec98105`): handoff `reviews/S02-r2-handoff.md` — dispatching
 - Resource note: Implementor Codex 5h usage limit at 32% left at ~04:40Z, resets 16:34 KST (07:34Z). If rate-limited, resume the same session after reset.
 
 ## Completed tickets
