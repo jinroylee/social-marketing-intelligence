@@ -56,7 +56,7 @@ Sequential (one Implementor). Pilot build specs first in dependency order; live/
 | # | Spec | Lane | Size/Mode | Blockers | Status | Phase | Round | Baseline → result rev | Notes |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | 1 | S01 stable-verification-clock | pilot-build | M single-pass | — | **COMPLETED** | done | 2 | f73d93f → 7a112c9 | PASS r2 |
-| 2 | S02 pilot-configuration | pilot-build | M single-pass | S01 | IN PROGRESS | implement | 0 | 7a112c9 → | plan approved; released 16:5x KST |
+| 2 | S02 pilot-configuration | pilot-build | M single-pass | S01 | IN PROGRESS | review | 1 | 7a112c9 → 09d61d3 | |
 | 3 | S03 operator-commands | pilot-build | S single-pass | S02 | queued | | | | |
 | 4 | S04 client-foundation | pilot-build | M wayfinder | S01 | queued | | | | |
 | 5 | S06 automated-interpretation | pilot-build | M single-pass | S01 | queued | | | | |
@@ -122,12 +122,16 @@ Sequential (one Implementor). Pilot build specs first in dependency order; live/
 
 ### S02 pilot-configuration
 
-- Status: IN PROGRESS — Phase 1 (plan only; pipelined while S01 round 2 review runs; no code edits or DB tests until plan-gate reply)
+- Status: IN PROGRESS — Phase 3 (validation round 1)
 - Orca: task `task_96c69264e112`, dispatch `ctx_efba124bbc0b`
 - Baseline: `7a112c9`
-- Plan gate: question `msg_2ee8170e4864` → `answers/S02-plan-gate-question.md`; Answerer `task_d5686ade7305` / `ctx_550ea35d7c41`. **Reply pending** (must also release the S01 sequencing hold only after S01 PASS).
+- Plan gate: question `msg_2ee8170e4864` → `answers/S02-plan-gate-question.md`; Answerer `task_d5686ade7305` / `ctx_550ea35d7c41`. Replied `msg_d47168cc8ff1` (16:53 KST): PLAN APPROVED WITH CONSTRAINTS, Phase 2 released, decisions to be copied into `issues/02-pilot-configuration.md`; diff base `7a112c9` (HEAD `8e09948` is a .scratch-only orchestration commit). Implementor nudged by typed pointer; turn started.
 - 14:59 KST: Implementor turn ended on Codex usage limit while blocked in ask `msg_2ee8170e4864`; resume after reset (reply + nudge).
 - 16:37 KST: Implementor idle at prompt (ask process gone). While held it repeatedly re-polled its ask, consuming shared quota. Lesson: do not pipeline a plan phase behind a long hold; instead let the worker end its turn and re-engage it with a pointer.
+- Implementation r0: worker_done `msg_dd53d5c3a233` 17:35 KST. Commits `10596e6` (feat: configuration package `smi_review.configuration`, entry-point composition, readiness GET/CLI, simulated model transport, Bright Data profile credential seam, cost-store scope reader, tests/test_pilot_configuration.py, docs) and `09d61d3` (completion record). Product diff 29 files +1448/−89; no migrations. Reported: check.py exit 0, 946 passed (653s). Report `implementor/S02-r0-report.md`. Dispatch retained.
+- Review round 1: handoff `reviews/S02-r1-handoff.md` (evidence copies `reviews/S02-evidence/`); Reviewer `task_9e42374c2639` / `ctx_e1a6d17f3de6` (fresh `/clear`) — FINDINGS 0 BLOCKER / 0 MAJOR / 2 MINOR (worker_done `msg_f4310c623f89`). S02-R1-F1: deeply nested TOML under 64 KiB → raw RecursionError traceback instead of `configuration_unreadable` (settings.py:145). S02-R1-F2: argparse-abbreviated flags parsed but ignored by `explicit()` (entrypoints.py:19-20), so abbreviated `--no-enable-live` doesn't disable a file-enabled route and abbreviated legacy live flags drop gates. Reviewer reproduced check.py 946 passed. Report `reviews/S02-r1-review.md`. Dispatch retained.
+  - **Secret exposure disclosure:** Reviewer reported that a grep it ran printed the git-ignored local `.env` (holds a Bright Data token value) into its session; it did not use or persist it and made no provider calls. Mitigation: added a "Secrets rule" (never print `.env`/untracked secret files; use `git grep`) to the review and validate templates from S02 r1 validation onward. Reported to user.
+- Validation round 1: Validator `task_01f9dbce366b` / `ctx_9f92d529f51e` (fresh `/new`) — ACCEPTED FINDINGS: S02-R1-F1 (ACCEPT), S02-R1-F2 (PARTIALLY ACCEPT: keep abbreviations, derive explicitness from parsed state across all override checks; do not set allow_abbrev=False) — 1 ACCEPT / 1 PARTIAL / 0 REJECT. Validator re-ran check.py 946 passed (660s). Report `reviews/S02-r1-validation.md`. Dispatch retained.
 - Resource note: Implementor Codex 5h usage limit at 32% left at ~04:40Z, resets 16:34 KST (07:34Z). If rate-limited, resume the same session after reset.
 
 ## Completed tickets
