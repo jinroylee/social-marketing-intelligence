@@ -1,0 +1,5 @@
+PASS: repeated source regeneration produces identical roadmap files.
+PASS: zero obsolete fragment references in docs, the source template, and rendered gap analysis.
+PASS: guide links reach actual headings and retain the current-pass rerun requirement.
+PASS: only the completed fixture row was removed; every separate human/provider gate is unchanged.
+PASS: current-result links, historical run/counts, and stable-verification-clock references are preserved.

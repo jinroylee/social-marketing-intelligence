@@ -22,7 +22,7 @@ Context-isolation limitation: all agents share one working tree. Reviewer/Valida
 ## Communication
 
 - 2026-11-07 02:34–02:37Z: comms check passed for all four agents (Reviewer/Validator echoed HEAD `f73d93f`; Implementor readiness `implementor/00-readiness.md`; Answerer briefing `answers/00-answerer-briefing.md`). Onboarding dispatches retained (never released, so Orca never closes user sessions).
-- Known Orca issue: Implementor terminal carries a sticky `agentWait: agent-update-prompt` flag, so `worker-start --terminal` and `dispatch --inject` / `terminal send --enter` are refused there. Workaround in use: `dispatch --return-preamble` (no inject) → write preamble to `dispatch/<ctx>-*.md` → type a one-line pointer into the composer → raw `\r`. Lifecycle (ask / worker_done) still flows through the Run. S01 task `task_52ba0bca5008` failed twice at `agent_readiness` (infrastructure, not work); replaced by `task_c87c11f85a1e` / dispatch `ctx_fd547a93d5da`.
+- Known Orca issue: Implementor terminal carries a sticky `agentWait: agent-update-prompt` flag, so `worker-start --terminal` and `dispatch --inject` / `terminal send --enter` are refused there. Recurs on each `worker-start` (flag appears transiently, possibly from Codex usage-limit warning banners). Workaround in use (scripted): `dispatch --return-preamble` (no inject) → write preamble to `dispatch/<ctx>-*.md` → type a one-line pointer into the composer → raw `\r`. Lifecycle (ask / worker_done) still flows through the Run. S01 task `task_52ba0bca5008` failed twice at `agent_readiness` (infrastructure, not work); replaced by `task_c87c11f85a1e` / dispatch `ctx_fd547a93d5da`.
 
 ## File layout
 
@@ -51,7 +51,7 @@ Sequential (one Implementor). Pilot build specs first in dependency order; live/
 
 | # | Spec | Lane | Size/Mode | Blockers | Status | Phase | Round | Baseline → result rev | Notes |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| 1 | S01 stable-verification-clock | pilot-build | M single-pass | — | IN PROGRESS | implement | 0 | f73d93f → | |
+| 1 | S01 stable-verification-clock | pilot-build | M single-pass | — | IN PROGRESS | fix r1 | 1 | f73d93f → 6db209f | |
 | 2 | S02 pilot-configuration | pilot-build | M single-pass | S01 | queued | | | | |
 | 3 | S03 operator-commands | pilot-build | S single-pass | S02 | queued | | | | |
 | 4 | S04 client-foundation | pilot-build | M wayfinder | S01 | queued | | | | |
@@ -96,15 +96,18 @@ Sequential (one Implementor). Pilot build specs first in dependency order; live/
 
 ### S01 stable-verification-clock
 
-- Status: IN PROGRESS — Phase 2 (implement)
+- Status: IN PROGRESS — Phase 3 (review round 1)
 - Orca: task `task_c87c11f85a1e`, dispatch `ctx_fd547a93d5da` (dispatched 02:42Z)
 - Baseline: `f73d93f`
 - Acceptance criteria: S01-A01..A05 (spec); Implementor-refined criteria: _pending_
 - Plan gate: Implementor question `msg_8245b0124972` (02:51Z) → saved `answers/S01-plan-gate-question.md`; routed to Answerer task `task_32d57f868901` / dispatch `ctx_a2d93f1bc0a4`. Replied 02:5xZ.
 - Inventory: `uv run --locked pytest -q --tb=short` (no --maxfail) → 1 failed, 902 passed; only failure clock-aging (`test_assistant_enrichment.py::test_only_supported_kb_gaps_offer_proposals_not_model_failures_or_generic_unknowns`)
 - Answerer decisions: `answers/S01-plan-gate.md` — PLAN APPROVED WITH CONSTRAINTS (test-only explicit clock allowlist, convert all clock-sensitive categories, nonempty normal/+90d subset with boundary behavior, real SQL now() for DB expiry, src/ unchanged, no new skips)
-- Review rounds: _none yet_
-- Verification: _pending_
+- Implementation r0: commits `8615415`, `6db209f` (report `implementor/S01-r0-report.md`). Reported: check.py exit 0 (911 passed); clock subset 332/332 at shift 0 and +90; src/ unchanged. Note: DB advisory locks are database-scoped → run suites sequentially only.
+- Review round 1: handoff `reviews/S01-r1-handoff.md`; Reviewer task `task_16b2166d6f3c` / `ctx_be7690571444` (fresh `/clear` session) — PASS WITH FINDINGS: 0 BLOCKER / 0 MAJOR / 1 MINOR (S01-R1-F1 stale doc references to removed fixture limitation: docs/user-guide.md:961, docs/roadmap.md:17, dead anchors in gap-analysis). Report `reviews/S01-r1-review.md`
+- Validation round 1: `task_6a3d355091bf` / `ctx_1d50cffe242e` (fresh `/new`) — ACCEPTED FINDINGS: S01-R1-F1 (ACCEPT 1 / PARTIAL 0 / REJECT 0). Validator re-ran check.py (911 passed) and focused normal/+90 checks. Report `reviews/S01-r1-validation.md`
+- Correction round 1: Implementor `task_f1790c4f4904` / `ctx_22b21334fdf7` (file-pointer workaround; `worker-start` refused again with agent-update-prompt, failed task `task_e432b6296ddc`) — in progress
+- Verification: _pending review/validation_
 
 ## Completed tickets
 

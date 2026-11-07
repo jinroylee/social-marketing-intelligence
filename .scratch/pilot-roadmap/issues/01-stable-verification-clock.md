@@ -99,3 +99,11 @@ An initial attempt to run the two modes concurrently reported 9 failures/323 pas
 The complete `uv run --locked python tools/check.py` check exited 0 against real PostgreSQL. Ruff and documentation checks passed, and pytest reported `911 passed in 620.99s`. No skips, xfails, or deselection were introduced into this full command. `docs/development.md` now documents the helper, marker selection, exact inventory command, serial database constraint, and actual passing result, with the old limitation removed only after this successful run.
 
 The final static check passed after the development-document result was updated. All five acceptance criteria are addressed. The production `src/` diff is empty, all changes are local, and no push was performed. The implementation report is `.scratch/pilot-roadmap/implementor/S01-r0-report.md`.
+
+### Correction round 1
+
+Accepted finding `S01-R1-F1` is addressed for task `task_f1790c4f4904`, dispatch `ctx_22b21334fdf7`. The operator guide now links to relative fixture time and complete failure inventory, and the completed fixture-repair row is removed from outstanding work. Separate human/provider readiness rows are unchanged. The gap-analysis source template links to the current verified baseline and labels the inherited failed run and counts as historical planning evidence. The rendered page was updated only through the documented generators, and all `{{stable-verification-clock}}` references are preserved.
+
+`python .scratch/pilot-roadmap/implementor/S01-r1-proof.py` passed all five checks, including repeatable regeneration, zero obsolete fragments, actual replacement headings, unchanged readiness gates, and preserved historical evidence/references. `python implementation-roadmap/source/verify_plan.py --frontier` passed, including all 45 specs and 1,598 local links/anchors. The required sequential `uv run --locked python tools/check.py` exited 0 against real PostgreSQL with `911 passed in 630.86s`. Production code, tests, tools and configuration are unchanged from `6db209f`.
+
+The correction report is `.scratch/pilot-roadmap/implementor/S01-r1-fix-report.md`. No accepted finding remains unaddressed, and no push was performed.

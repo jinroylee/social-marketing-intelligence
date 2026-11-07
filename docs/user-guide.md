@@ -958,7 +958,7 @@ uv run --locked python tools/check.py
 
 The shared local/CI command runs Ruff correctness/syntax lint, local documentation links, physical ERD table coverage, relative instruction symlinks, one sanitized PostgreSQL preflight and pytest. `--static` omits database tests. PostgreSQL tests create/drop unique temporary schemas; they need a development/test database with schema-create/drop permission. Set **`SMI_TEST_DATABASE_URL`** explicitly for another test instance; setting only application `SMI_DATABASE_URL` does not select it. Tests do not seed a user's review workspace. Broad verification uses real PostgreSQL with simulated source/model I/O; a passing suite does not prove provider account readiness, Japanese semantics, marketer usefulness or live performance. Historical test counts are not a new run.
 
-The [current freshness-fixture limitation](development.md#current-test-fixture-limitation) can fail the assistant-enrichment assertion as fixed sample captures age beyond their threshold. Keep that known baseline issue separate from documentation/static verification; do not treat an old green count as a current pass.
+Use [relative fixture time](development.md#relative-fixture-time) for clock-sensitive tests and the [complete failure inventory](development.md#complete-failure-inventory) to record every failure. Rerun the checks against the current code and database before claiming a current pass.
 
 For focused investigation, run the relevant files (each still needs its stated PostgreSQL fixture):
 
