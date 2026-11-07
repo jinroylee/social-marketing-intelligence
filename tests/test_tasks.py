@@ -870,7 +870,7 @@ def test_worker_recovers_canonical_and_publication_commits_with_exact_support(st
         assert IngestedEvidence(tasks.db).select_run(run_id, HUMAN, include_synthetic=True) == support
         publication = KnowledgePublications(tasks.db).read(recovered['publication_ids'][0], HUMAN, include_synthetic=True)
         assert publication['members'][0]['observation_id'] == support[0].observation_id
-        expected_producer = recovery_actor if phase in {'canonical_committed', 'publication_prepared'} else WORKER
+        expected_producer = recovery_actor if phase == 'canonical_committed' else WORKER
         assert publication['producer']['actor_id'] == expected_producer.actor_id
         assert len(KnowledgePublications(tasks.db).list(HUMAN, include_synthetic=True)) == phases.index(phase) + 1
         assert OfflineTaskWorker(tasks.db, evidence.root).run_one(task_id, WORKER) == recovered
@@ -939,7 +939,7 @@ def test_withdrawal_at_publication_boundary_reports_unpublished_support_without_
     task_id = submit(tasks, campaign)['task_id']
 
     def withdraw(progress):
-        if progress['progress']['phase'] == 'publication_prepared':
+        if progress['progress']['phase'] == 'interpretation_prepared':
             evidence.revoke(progress['attempts'][0]['publication_support'][0]['observation_id'])
 
     failed = OfflineTaskWorker(tasks.db, evidence.root, on_progress=withdraw).run_one(task_id, WORKER)

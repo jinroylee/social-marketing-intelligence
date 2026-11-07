@@ -59,6 +59,16 @@ END $$;
 CREATE UNIQUE INDEX IF NOT EXISTS knowledge_run_request
     ON knowledge_runs(workspace_id, dataset_id, catalog_id, method_version, request_id);
 
+ALTER TABLE knowledge_runs ALTER COLUMN dataset_id DROP NOT NULL;
+ALTER TABLE knowledge_runs ADD COLUMN IF NOT EXISTS support JSONB;
+ALTER TABLE knowledge_runs DROP CONSTRAINT IF EXISTS knowledge_run_input;
+ALTER TABLE knowledge_runs ADD CONSTRAINT knowledge_run_input CHECK (
+    (dataset_id IS NOT NULL AND support IS NULL)
+    OR (dataset_id IS NULL AND support IS NOT NULL AND jsonb_typeof(support)='array')
+);
+CREATE UNIQUE INDEX IF NOT EXISTS knowledge_support_run_request
+    ON knowledge_runs(workspace_id, catalog_id, method_version, request_id) WHERE dataset_id IS NULL;
+
 CREATE TABLE IF NOT EXISTS knowledge_assertions (
     id UUID PRIMARY KEY,
     run_id UUID NOT NULL REFERENCES knowledge_runs(id),

@@ -135,7 +135,7 @@ def test_session_loss_before_owner_commit_rolls_back_effect_and_allows_handoff(s
     assert len(successor['publication_ids']) == 1
     result = KnowledgeQueries(tasks.db).search(QueryScope(), HUMAN, request_id='commit-fence', include_synthetic=True)
     assert len(result['manifest']) == 1
-    producer = WORKER.actor_id if phase == 'completion' else 'successor'
+    producer = WORKER.actor_id if phase in {'publication', 'completion'} else 'successor'
     assert result['manifest'][0]['publication_producer']['actor_id'] == producer
     assert len(list(evidence.root.glob('*.bin'))) == 1
 
@@ -225,7 +225,7 @@ OfflineTaskWorker(Database(sys.argv[1], sys.argv[2]), Path(sys.argv[3]), on_prog
     assert completed['coverage']['requests_used'] == 1
     result = KnowledgeQueries(tasks.db).search(QueryScope(), HUMAN, request_id='process-handoff', include_synthetic=True)
     assert len(result['manifest']) == 1
-    expected_producer = 'original-process' if phase == 'publication_committed' else 'recovery-process'
+    expected_producer = 'original-process' if phase in {'publication_prepared', 'publication_committed'} else 'recovery-process'
     assert result['manifest'][0]['publication_producer']['actor_id'] == expected_producer
 
 

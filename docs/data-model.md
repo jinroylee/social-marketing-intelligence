@@ -252,7 +252,8 @@ erDiagram
     knowledge_runs {
         uuid id PK
         text workspace_id FK
-        text dataset_id FK
+        text dataset_id FK "nullable for exact ingested support"
+        jsonb support "nullable for frozen datasets"
         text catalog_id FK
         text method_version
         text request_id
@@ -278,11 +279,11 @@ erDiagram
     }
 ```
 
-Publication membership pins exact observation/derivation/assertion/metric IDs and existing interpretation IDs, independent of frozen datasets. Assertion/metric arrays are validated against their nominated derivation by the ingestion public interface before the publication transaction commits. Publications retain ordered membership, producer, method and original coverage; current reads apply source policy without copying source text. The workspace/request identity binds the payload and producer. Ingestion run workspace ownership scopes both fresh and imported support; upgrades preserve imported workspace context.
+Publication membership pins exact observation/derivation/assertion/metric IDs and existing interpretation IDs, independent of frozen datasets. Automated tasks pin their catalog/digest/method/producer selection and preparation run/claim IDs in existing coverage JSON alongside the attempt's exact prepared support. Successful interpretation work and its task linkage share the fenced transaction; publication and the receipt commit together later. Assertion/metric arrays are validated against their nominated derivation by the ingestion public interface before the publication transaction commits. Publications retain ordered membership, producer, method and original coverage; current reads apply source policy without copying source text. The workspace/request identity binds the payload and producer. Ingestion run workspace ownership scopes both fresh and imported support; upgrades preserve imported workspace context.
 
 Query results preserve the actual bounded selection rather than only the query text. Their member rows retain exact source/interpretation IDs and source-free method, publication and freshness metadata; values are re-read through the publication owner under current policy. The public owner validates all membership against immutable publications, and source/derivation locks remain held until result commit. Workspace/request identity binds scope, purpose, synthetic mode, method and producer. New publications and withdrawal cannot rewrite prior membership or original coverage; current availability, supersession and age are separate read attributes. Query storage holds no raw source fact or interpretation-value copy.
 
-Catalog documents pin human-configured aliases and product specificity. Business reference IDs persist across catalog revisions. Run identity includes workspace, frozen dataset, catalog, method version and preparation request ID. An explicit new request creates a fresh run under unchanged semantic configuration; retries retain the original run. Each interpretation points to its exact source caption assertion and observation; source policy controls its permitted use and retained copies. Withdrawal purges values/excerpts while retaining support metadata. A separate semantic-review/correction lifecycle remains future work.
+Catalog documents pin human-configured aliases and product specificity. Business reference IDs persist across catalog revisions. A run has exactly one input variant: a frozen `dataset_id`, or a source-free `support` array of ordered observation/derivation/assertion/metric references. Frozen run identity includes workspace, dataset, catalog, method version and preparation request ID. A partial unique index scopes workspace/catalog/method/request identity to support-based runs. Their coverage contains the stable input digest and synthetic mode for changed-input conflicts. An explicit new request creates a fresh run under unchanged semantic configuration; retries retain the original run. Each interpretation points to its exact source caption assertion and observation; source policy controls its permitted use and retained copies. Withdrawal purges values/excerpts while retaining support metadata. A separate semantic-review/correction lifecycle remains future work.
 
 ## Implemented campaign model
 
@@ -1453,7 +1454,7 @@ Owner: [`smi_knowledge`](../src/smi_knowledge/schema.sql) and its [graph manifes
 | `knowledge_brands` | A workspace's stable human-supplied brand reference and preferred name. | `aprilskin` → APRILSKIN. |
 | `knowledge_products` | A human-supplied product reference, brand association and preferred name. | `aprilskin-hero-cushion`, associated with `aprilskin`. This is not automatically a purchasable SKU. |
 | `knowledge_catalogs` | An immutable configuration document containing brand/product/topic references and aliases, with its digest and recorder. | `beauty-caption-lexicon-v1` maps `ヒーロークッション` to the Hero Cushion family. Topics are in this document; no separate topic table exists. |
-| `knowledge_runs` | One preparation against an exact dataset, catalog, method and request identity, including coverage and recorder/time. | K1 ran `caption-literal-rules-v1` over the sample using the beauty catalog. |
+| `knowledge_runs` | One preparation against either an exact frozen dataset or ingested support, plus catalog, method and request identity, including source-free coverage and recorder/time. | K1 ran `caption-literal-rules-v1` over the sample using the beauty catalog. |
 | `knowledge_assertions` | One derived typed interpretation with a source caption assertion, exact character span, value, provisional review status and support state. | “Span `[66,75)` is a family-level Hero Cushion mention,” supported by P1's caption. |
 | `knowledge_publications` | One committed bounded selection, with workspace/request identity, method, actual producer, coverage and publication time. | A source-only update can publish an ingested account while profile attributes remain unknown. |
 | `knowledge_publication_support` | One ordered exact observation/derivation and its selected assertion/metric IDs. | Publication member 0 pins O1/D1 without extending its frozen dataset. |

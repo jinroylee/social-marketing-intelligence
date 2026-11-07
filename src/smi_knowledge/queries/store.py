@@ -185,13 +185,13 @@ class KnowledgeQueries:
                         if member['support_status'] != 'current':
                             coverage['superseded_members'] += 1
                             continue
-                        claims = [c for c in publication['interpretations'] if c['observation_id'] == member['observation_id'] and c['state'] == 'supported' and c['id'] in process_claim_ids]
-                        if not _matches(member, claims, scope):
-                            continue
-                        identity = (member['observation_id'], member['derivation_id'], tuple(member['assertion_ids']), tuple(member['metric_ids']), tuple(c['id'] for c in claims))
+                        identity = (member['observation_id'], member['derivation_id'])
                         if identity in seen:
                             continue
                         seen.add(identity)
+                        claims = [c for c in publication['interpretations'] if c['observation_id'] == member['observation_id'] and c['state'] == 'supported' and c['id'] in process_claim_ids]
+                        if not _matches(member, claims, scope):
+                            continue
                         if len(selected) == scope.limit:
                             coverage['result_limit_reached'] = True
                             continue

@@ -416,7 +416,7 @@ class AcquisitionTasks:
         progress = row['progress'] or {'phase': row['status']}
         coverage = dict(row['coverage'])
         publication_ids = [str(p['publication_id']) for p in publications]
-        if row['outcome'] is None and progress.get('phase') == 'publication_prepared':
+        if row['outcome'] is None and progress.get('phase') in {'publication_prepared', 'interpretation_prepared'}:
             try:
                 committed = self.read_committed_publication(task_id, actor)
             except EvidenceError as error:
@@ -467,19 +467,43 @@ class AcquisitionTasks:
             if publication is None:
                 return None
             attempt = connection.execute(
-                'SELECT a.* FROM acquisition_attempts a JOIN acquisition_tasks t ON t.id=a.task_id '
+                'SELECT a.*,t.coverage AS task_coverage FROM acquisition_attempts a JOIN acquisition_tasks t ON t.id=a.task_id '
                 'WHERE t.id=%s AND t.workspace_id=%s ORDER BY a.number DESC LIMIT 1', (task_id, self.workspace_id),
             ).fetchone()
             receipt = connection.execute('SELECT publication_id FROM acquisition_task_publications WHERE task_id=%s AND publication_id=%s',
                                          (task_id, publication['publication_id'])).fetchone()
+            interpretation = attempt['task_coverage'].get('interpretation') if attempt else None
+            expected_ids = interpretation['interpretation_ids'] if interpretation else []
             if (receipt is None or attempt is None or not attempt['publication_support']
-                    or publication['support'] != attempt['publication_support'] or publication['interpretation_ids']):
+                    or publication['support'] != attempt['publication_support'] or publication['interpretation_ids'] != expected_ids):
                 raise EvidenceError('publication_request_conflict')
             support = tuple(SupportReference(s['observation_id'], s['derivation_id'], tuple(s['assertion_ids']), tuple(s['metric_ids']))
                             for s in attempt['publication_support'])
             try:
                 IngestedEvidence(self.db, self.workspace_id).require_run_support(
                     str(attempt['run_id']), support, actor, include_synthetic=True, connection=connection)
+                if interpretation:
+                    from smi_knowledge import KnowledgeStore
+
+                    producer = interpretation['producer']
+                    if (publication['producer'] != producer
+                            or interpretation['status'] not in {'prepared', 'no_catalogs', 'interpretation_failed'}
+                            or interpretation['request_id'] != f'task:{task_id}'):
+                        raise EvidenceError('publication_request_conflict')
+                    contexts = [KnowledgeStore(self.db, self.workspace_id).preparation_metadata(r, actor, connection=connection)
+                                for r in interpretation['run_ids']]
+                    if interpretation['status'] == 'prepared':
+                        if ([r['catalog_id'] for r in contexts] != [c['catalog_id'] for c in interpretation['catalogs']]
+                                or [r['catalog_digest'] for r in contexts] != [c['digest'] for c in interpretation['catalogs']]
+                                or [i for r in contexts for i in r['interpretation_ids']] != expected_ids):
+                            raise EvidenceError('publication_request_conflict')
+                    elif contexts or expected_ids:
+                        raise EvidenceError('publication_request_conflict')
+                    for context in contexts:
+                        if (context['support'] != attempt['publication_support'] or context['dataset_id'] is not None
+                                or context['method_version'] != interpretation['method_version']
+                                or context['request_id'] != interpretation['request_id'] or context['recorded_by'] != producer['actor_id']):
+                            raise EvidenceError('publication_request_conflict')
             except EvidenceError as error:
                 raise EvidenceError('publication_request_conflict') from error
         return publication

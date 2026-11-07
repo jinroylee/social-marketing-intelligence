@@ -80,9 +80,9 @@ Collectors perform bounded I/O; mappers return deterministic candidates; `Canoni
 
 An external identity is `(platform, namespace, resource kind, native string ID, synthetic flag)`. Handles and URLs are references or mutable fields. Alternate namespaces and source-specific metric definitions remain separate until supported equivalence/comparability exists. Canonical entity kinds are currently account and content; Creator/person association is future work.
 
-The [data-model reading guide](data-model.md#reading-the-records) distinguishes observed information, derived interpretation and human judgment, follows a real sample through the tables, and explains every table. Frozen sets pin observation/derivation membership and original export lineage; later posts never enter that set implicitly. Current-KB queries search committed publications, selecting at most 100 support members from at most 100 recent publications and saving exact support/method/freshness manifests. Later publications affect new queries while historical results retain their original inputs.
+The [data-model reading guide](data-model.md#reading-the-records) distinguishes observed information, derived interpretation and human judgment, follows a real sample through the tables, and explains every table. Frozen sets pin observation/derivation membership and original export lineage; later posts never enter that set implicitly. Current-KB queries search committed publications, selecting at most 100 support members from at most 100 recent publications and saving exact support/method/freshness manifests. New queries select the newest current publication per observation/derivation before filters, so explicit reinterpretation replaces older claims without duplicate search members. Historical results retain their original inputs.
 
-Interpretations pin source assertions, Unicode spans and catalog/method/review status. Literal product mentions, kana script and PR/Qoo10 markers establish neither stance nor audience geography, contracts, shade identity or sales. Publication atomically makes exact permitted ingested support and selected existing interpretations usable. Fetch success, normalization and publication are distinct stages.
+Interpretations pin source assertions, Unicode spans and catalog/method/review status. Literal product mentions, kana script and PR/Qoo10 markers establish neither stance nor audience geography, contracts, shade identity or sales. Support-based preparation reads exact ingested membership without creating a dataset. Automated tasks pin registered catalogs, run deterministic rules on their fenced session and save claim IDs before publication. A deterministic batch failure still permits eligible source-member publication with explicit partial interpretation coverage. Publication atomically makes exact permitted ingested support and selected existing interpretations usable. Fetch success, normalization and publication are distinct stages.
 
 ## Task authority, execution and completion
 
@@ -94,7 +94,8 @@ flowchart LR
     Approval --> Task
     Task --> Worker[run_one: one owned attempt/run]
     Worker --> Ingest[Existing ingestion pipeline]
-    Ingest --> Publication[Exact publication + task receipt]
+    Ingest --> Interpret[Catalog-pinned caption preparation]
+    Interpret --> Publication[Exact members and claims + task receipt]
     Publication --> Outcome[Terminal outcome + completion event]
     Outcome --> Inbox[Local inbox / explicit follow-up]
 ```

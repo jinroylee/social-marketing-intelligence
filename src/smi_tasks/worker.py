@@ -1,6 +1,7 @@
 """Fenced task execution composed from public ingestion/publication operations."""
 
 from collections.abc import Callable
+from contextlib import nullcontext
 from functools import partial
 from dataclasses import asdict
 from datetime import datetime, timezone
@@ -26,7 +27,7 @@ from smi_ingestion.evidence import EvidenceError, EvidenceStore
 from smi_ingestion.evidence_sets import ActorContext
 from smi_ingestion.runner import IngestionRunner
 from smi_ingestion.support import IngestedEvidence, SupportReference
-from smi_knowledge import KnowledgePublications
+from smi_knowledge import InterpretationFailure, KnowledgePublications, KnowledgeStore
 
 from .store import AcquisitionTasks
 from .supplementation import ProfileSupplementation
@@ -124,21 +125,31 @@ class OfflineTaskWorker:
                 raise _ObserverFailure(error) from error
 
     def _checkpoint(self, execution, attempt_id, phase, coverage, *, observation_id=None,
-                    support=None, failure_phase=None, failure_code=None, waiting=None):
+                    support=None, failure_phase=None, failure_code=None, waiting=None, connection=None):
         progress = {'phase': phase}
         if observation_id:
             progress['observation_id'] = observation_id
-        status = 'publishing' if phase == 'publication_prepared' else 'waiting' if waiting else 'ingesting'
+        status = 'publishing' if phase in {'publication_prepared', 'interpretation_prepared'} else 'waiting' if waiting else 'ingesting'
         if waiting:
             progress.update(waiting)
-        with execution.transaction('checkpoint') as connection:
+        caller_connection = connection
+        with nullcontext(connection) if connection is not None else execution.transaction('checkpoint') as connection:
+            if support and 'interpretation' not in coverage:
+                knowledge = KnowledgeStore(self.db, self.workspace_id)
+                catalogs = knowledge.list_catalogs(execution.actor, connection=connection)
+                coverage['interpretation'] = {
+                    'status': 'pending', 'request_id': f'task:{execution.task_id}', 'method_version': knowledge.method_version,
+                    'catalogs': [{'catalog_id': c['catalog_id'], 'digest': c['digest']} for c in sorted(catalogs, key=lambda c: c['catalog_id'])],
+                    'producer': {'actor_id': execution.actor.actor_id, 'kind': execution.actor.kind},
+                    'run_ids': [], 'interpretation_ids': [], 'coverage': {}}
             connection.execute('UPDATE acquisition_tasks SET status=%s,progress=%s,coverage=%s,failure_phase=%s,failure_code=%s WHERE id=%s',
                                (status, Jsonb(progress), Jsonb(coverage), failure_phase, failure_code, execution.task_id))
             phases = connection.execute('SELECT phases FROM acquisition_attempts WHERE id=%s', (attempt_id,)).fetchone()['phases']
             connection.execute('UPDATE acquisition_attempts SET phases=%s WHERE id=%s', (Jsonb((phases + [phase])[-100:]), attempt_id))
             if support is not None:
                 connection.execute('UPDATE acquisition_attempts SET publication_support=%s WHERE id=%s', (Jsonb([asdict(s) for s in support]), attempt_id))
-        self._notify(execution)
+        if caller_connection is None:
+            self._notify(execution)
 
     def _finish(self, execution, attempt_id, coverage, *, outcome, failure_phase=None, failure_code=None, publication_id=None):
         with execution.transaction('completion') as connection:
@@ -325,22 +336,51 @@ class OfflineTaskWorker:
                         if discovery:
                             self.history.record_support(task_id, support, actor, connection=connection)
                         new_support = publications.unpublished(support, actor, include_synthetic=True, connection=connection)
-                    coverage.update(eligible_members=len(support), unchanged_members=len(support) - len(new_support),
-                                    ineligible_observations=report['applied'] - len(support), unpublished_members=len(new_support))
-                    if live:
-                        coverage.update(eligible_records=len(support), admitted_records=len(support),
-                                        unchanged_records=len(support) - len(new_support))
-                    support = new_support
-                    self._checkpoint(execution, attempt_id, 'publication_prepared', coverage, support=support,
-                                     failure_phase=failed_phase, failure_code=code)
+                        coverage.update(eligible_members=len(support), unchanged_members=len(support) - len(new_support),
+                                        ineligible_observations=report['applied'] - len(support), unpublished_members=len(new_support))
+                        if live:
+                            coverage.update(eligible_records=len(support), admitted_records=len(support),
+                                            unchanged_records=len(support) - len(new_support))
+                        support = new_support
+                        self._checkpoint(execution, attempt_id, 'publication_prepared', coverage, support=support,
+                                         failure_phase=failed_phase, failure_code=code, connection=connection)
+                    self._notify(execution)
                 else:
                     phase = 'publication'
                     support = tuple(SupportReference(s['observation_id'], s['derivation_id'], tuple(s['assertion_ids']), tuple(s['metric_ids'])) for s in attempt['publication_support'])
                 if not support:
                     self._finish(execution, attempt_id, coverage, outcome='failure' if code else 'no_usable_update', failure_phase=failed_phase, failure_code=code)
                     return self.tasks.read(task_id, actor)
+                if 'interpretation' not in coverage:
+                    # Interrupted tasks from before support preparation can acquire
+                    # their first interpretation frontier, never replace one.
+                    self._checkpoint(execution, attempt_id, 'publication_prepared', coverage, support=support,
+                                     failure_phase=failed_phase, failure_code=code)
+                interpretation = coverage['interpretation']
+                producer = ActorContext(self.workspace_id, interpretation['producer']['actor_id'], interpretation['producer']['kind'])
+                if interpretation['status'] == 'pending':
+                    phase = 'interpretation'
+                    knowledge = KnowledgeStore(self.db, self.workspace_id)
+                    if interpretation['method_version'] != knowledge.method_version:
+                        raise EvidenceError('knowledge_preparation_method_changed')
+                    with execution.transaction('interpretation') as connection:
+                        try:
+                            prepared = knowledge.prepare_support(support, tuple(c['catalog_id'] for c in interpretation['catalogs']),
+                                producer, request_id=interpretation['request_id'], include_synthetic=True, connection=connection)
+                        except InterpretationFailure as error:
+                            interpretation.update(status='interpretation_failed', failure_code=error.code,
+                                                  coverage={'members': len(support), 'failed_catalogs': len(interpretation['catalogs'])})
+                        else:
+                            interpretation.update(prepared)
+                        if interpretation['status'] == 'interpretation_failed' and code is None:
+                            failed_phase, code = 'interpretation', interpretation['failure_code']
+                        self._checkpoint(execution, attempt_id, 'interpretation_prepared', coverage,
+                                         failure_phase=failed_phase, failure_code=code, connection=connection)
+                    self._notify(execution)
+                phase = 'publication'
                 with execution.transaction('publication') as connection:
-                    published = publications.publish(support, actor, request_id=f'task:{task_id}', include_synthetic=True, connection=connection)
+                    published = publications.publish(support, producer, request_id=f'task:{task_id}',
+                        interpretation_ids=tuple(interpretation['interpretation_ids']), include_synthetic=True, connection=connection)
                     if published['status'] != 'published':
                         raise EvidenceError('publication_request_conflict')
                     # This task-owned receipt shares the actual publication commit;

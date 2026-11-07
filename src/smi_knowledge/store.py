@@ -2,8 +2,11 @@
 
 from __future__ import annotations
 
+import hashlib
+import json
 import uuid
 from contextlib import nullcontext
+from dataclasses import asdict
 from pathlib import Path
 from typing import Any, Literal
 
@@ -12,13 +15,25 @@ from psycopg.types.json import Jsonb
 from smi_ingestion.db import Database
 from smi_ingestion.evidence import EvidenceError
 from smi_ingestion.evidence_sets import ActorContext, EvidenceSetReader
+from smi_ingestion.support import IngestedEvidence, SupportReference
 
 from .catalog import Catalog
 from .extraction import METHOD_VERSION, extract, validate_support
 
 
+class InterpretationFailure(EvidenceError):
+    """A deterministic claim failure; source/ownership/database failures stay separate."""
+
+
+def _references(document):
+    return tuple(SupportReference(r['observation_id'], r['derivation_id'], tuple(r['assertion_ids']), tuple(r['metric_ids']))
+                 for r in document)
+
+
 class KnowledgeStore:
     """Persist immutable references and provisional caption interpretations."""
+
+    method_version = METHOD_VERSION
 
     def __init__(self, db: Database, workspace_id: str = "local"):
         self.db = db
@@ -102,13 +117,138 @@ class KnowledgeStore:
                 raise EvidenceError("knowledge_catalog_not_found")
             return {**row, "recorded_at": row["recorded_at"].isoformat()}
 
-    def list_catalogs(self, actor: ActorContext) -> list[dict[str, Any]]:
-        """List registered human configuration metadata within the actor's workspace."""
+    def list_catalogs(self, actor: ActorContext, *, connection=None) -> list[dict[str, Any]]:
+        """List workspace catalogs; a caller transaction pins the registration frontier."""
         actor.require_workspace(self.workspace_id)
-        with self.db.connect() as connection:
+        with nullcontext(connection) if connection is not None else self.db.connect() as connection:
+            connection.execute("SELECT pg_advisory_xact_lock(hashtext(%s))", (f"knowledge-catalog:{self.workspace_id}",))
             rows = connection.execute("SELECT catalog_id,digest,recorded_by,recorded_at FROM knowledge_catalogs "
                                       "WHERE workspace_id=%s ORDER BY recorded_at,catalog_id", (self.workspace_id,)).fetchall()
         return [{**row, "recorded_at": row["recorded_at"].isoformat()} for row in rows]
+
+    def prepare_support(self, support: tuple[SupportReference, ...], catalog_ids: tuple[str, ...], actor: ActorContext, *,
+                        request_id: str, connection=None, include_synthetic: bool = False) -> dict[str, Any]:
+        """Interpret exact ingested support atomically, without creating a frozen dataset.
+
+        Workspace/catalog/method/request identity pins ordered support and synthetic
+        mode. Equal retries reopen the original IDs, including purged tombstones;
+        changed support conflicts. Only explicit new requests perform new work.
+        The caller connection retains policy locks and can fence a task checkpoint.
+        """
+        actor.require_workspace(self.workspace_id)
+        if not isinstance(request_id, str) or not request_id.strip() or len(request_id) > 200:
+            raise EvidenceError('invalid_preparation_request_id')
+        if (not isinstance(catalog_ids, tuple) or any(not isinstance(i, str) or not i for i in catalog_ids)
+                or len(set(catalog_ids)) != len(catalog_ids)):
+            raise EvidenceError('invalid_catalog_selection')
+        if type(include_synthetic) is not bool:
+            raise EvidenceError('invalid_synthetic_visibility')
+        if not isinstance(support, tuple) or not 1 <= len(support) <= 100 or len({r.observation_id for r in support}) != len(support):
+            raise EvidenceError('invalid_support_selection')
+        document = json.loads(json.dumps([asdict(r) for r in support]))
+        producer = {'actor_id': actor.actor_id, 'kind': actor.kind}
+        digest = hashlib.sha256(json.dumps([document, sorted(catalog_ids), include_synthetic, producer], sort_keys=True).encode()).hexdigest()
+        runs, claim_ids = [], []
+        with nullcontext(connection) if connection is not None else self.db.connect() as connection:
+            # Keep an idle non-autocommit caller's transaction outside the batch savepoint.
+            connection.execute('SELECT 1')
+            # One savepoint covers every catalog, including work preceding a failed claim.
+            with connection.transaction():
+                members = None
+                if not catalog_ids:
+                    IngestedEvidence(self.db, self.workspace_id).read(
+                        support, actor, purpose='process', include_synthetic=include_synthetic, connection=connection)
+                for catalog_id in sorted(catalog_ids):
+                    key = f'knowledge-support:{self.workspace_id}:{catalog_id}:{METHOD_VERSION}:{request_id}'
+                    connection.execute('SELECT pg_advisory_xact_lock(hashtext(%s))', (key,))
+                for catalog_id in sorted(catalog_ids):
+                    catalog = self.catalog_context(catalog_id, actor, connection=connection)
+                    rules = Catalog.from_document(catalog['document'])
+                    existing = connection.execute(
+                        'SELECT id,coverage,support FROM knowledge_runs WHERE workspace_id=%s AND dataset_id IS NULL '
+                        'AND catalog_id=%s AND method_version=%s AND request_id=%s',
+                        (self.workspace_id, catalog_id, METHOD_VERSION, request_id)).fetchone()
+                    if existing:
+                        if existing['support'] != document or existing['coverage']['support_digest'] != digest:
+                            raise EvidenceError('knowledge_preparation_request_conflict')
+                        run_id, coverage = str(existing['id']), existing['coverage']
+                    else:
+                        if members is None:
+                            members = IngestedEvidence(self.db, self.workspace_id).read(
+                                support, actor, purpose='process', include_synthetic=include_synthetic, connection=connection)
+                        if any(m['availability'] != 'available' or m['support_status'] != 'current' for m in members):
+                            raise EvidenceError('knowledge_support_changed')
+                        coverage = {'members': len(support), 'processed': 0, 'missing_caption': 0, 'zero_matches': 0,
+                                    'not_retained': 0, 'interpretations': 0, 'support_digest': digest,
+                                    'include_synthetic': include_synthetic, 'producer': producer}
+                        prepared = []
+                        for member in members:
+                            if not member['policy']['can_retain']:
+                                coverage['not_retained'] += 1
+                                continue
+                            captions = [a for a in member['assertions'] if a['field'] == 'caption' and a['state'] == 'observed']
+                            if not captions:
+                                coverage['missing_caption'] += 1
+                                continue
+                            count = 0
+                            for caption in captions:
+                                if not isinstance(caption['value'], str):
+                                    raise InterpretationFailure('invalid_interpretation_caption')
+                                try:
+                                    claims = extract(caption['value'], rules)
+                                    for claim in claims:
+                                        validate_support(claim, caption['value'])
+                                except EvidenceError as error:
+                                    if error.code not in {'invalid_interpretation_support', 'invalid_interpretation_value'}:
+                                        raise
+                                    raise InterpretationFailure(error.code) from error
+                                prepared.extend((member, caption, claim) for claim in claims)
+                                count += len(claims)
+                            coverage['processed'] += 1
+                            coverage['zero_matches'] += int(count == 0)
+                        coverage['interpretations'] = len(prepared)
+                        if len(claim_ids) + len(prepared) > 1000:
+                            raise InterpretationFailure('interpretation_selection_limit')
+                        run_id = str(uuid.uuid4())
+                        connection.execute(
+                            'INSERT INTO knowledge_runs(id,workspace_id,support,catalog_id,method_version,request_id,recorded_by,coverage) '
+                            'VALUES (%s,%s,%s,%s,%s,%s,%s,%s)',
+                            (run_id, self.workspace_id, Jsonb(document), catalog_id, METHOD_VERSION, request_id, actor.actor_id, Jsonb(coverage)))
+                        for member, caption, claim in prepared:
+                            connection.execute(
+                                'INSERT INTO knowledge_assertions(id,run_id,subject_id,source_assertion_id,observation_id,'
+                                'predicate,value,basis,span_start,span_end,excerpt) VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)',
+                                (str(uuid.uuid4()), run_id, caption['subject_id'], caption['assertion_id'], member['observation_id'],
+                                 claim.predicate, Jsonb(claim.value), 'derived', claim.start, claim.end, claim.excerpt))
+                    metadata = self.preparation_metadata(run_id, actor, connection=connection)
+                    claim_ids.extend(metadata['interpretation_ids'])
+                    if len(claim_ids) > 1000:
+                        raise InterpretationFailure('interpretation_selection_limit')
+                    if metadata['interpretation_ids']:
+                        self.read_interpretations(tuple(metadata['interpretation_ids']), actor, purpose='process',
+                                                  include_synthetic=include_synthetic, connection=connection)
+                    runs.append({'run_id': run_id, 'catalog_id': catalog_id, 'digest': catalog['digest'], 'coverage': coverage})
+        counts = {name: sum(r['coverage'][name] for r in runs)
+                  for name in ('processed', 'missing_caption', 'zero_matches', 'not_retained', 'interpretations')}
+        return {'status': 'prepared' if catalog_ids else 'no_catalogs', 'method_version': METHOD_VERSION,
+                'run_ids': [r['run_id'] for r in runs], 'interpretation_ids': claim_ids,
+                'coverage': {'members': len(support), 'catalogs': runs, **counts}}
+
+    def preparation_metadata(self, run_id: str, actor: ActorContext, *, connection=None) -> dict[str, Any]:
+        """Read source-free original run/claim lineage, even after policy withdrawal."""
+        actor.require_workspace(self.workspace_id)
+        with nullcontext(connection) if connection is not None else self.db.connect() as connection:
+            run = connection.execute('SELECT r.*,c.digest AS catalog_digest FROM knowledge_runs r JOIN knowledge_catalogs c '
+                                     'ON c.workspace_id=r.workspace_id AND c.catalog_id=r.catalog_id WHERE r.id=%s AND r.workspace_id=%s',
+                                     (run_id, self.workspace_id)).fetchone()
+            if run is None:
+                raise EvidenceError('knowledge_run_not_found')
+            claims = connection.execute('SELECT id FROM knowledge_assertions WHERE run_id=%s '
+                                        'ORDER BY observation_id,source_assertion_id,span_start,span_end,predicate,id', (run_id,)).fetchall()
+        return {'run_id': str(run['id']), 'dataset_id': run['dataset_id'], 'support': run['support'],
+                'catalog_id': run['catalog_id'], 'catalog_digest': run['catalog_digest'],
+                'method_version': run['method_version'], 'request_id': run['request_id'],
+                'recorded_by': run['recorded_by'], 'interpretation_ids': [str(c['id']) for c in claims]}
 
     def reconcile(self, dataset_id: str, actor: ActorContext, *, include_synthetic: bool = False) -> int:
         """Purge retained interpretation values/excerpts whose support no longer permits retention."""
@@ -116,15 +256,23 @@ class KnowledgeStore:
         with self.db.connect() as connection:
             statuses = self.evidence.statuses(dataset_id, actor, include_synthetic=include_synthetic, connection=connection)
             withdrawn = [obs for obs, state in statuses.items() if not state["can_retain"]]
-            if not withdrawn:
-                return 0
-            result = connection.execute(
-                "UPDATE knowledge_assertions a SET value=NULL,excerpt=NULL,support_state='withdrawn' "
-                "FROM knowledge_runs r WHERE r.id=a.run_id AND r.workspace_id=%s AND r.dataset_id=%s "
-                "AND a.observation_id=ANY(%s::uuid[]) AND a.support_state<>'withdrawn'",
-                (self.workspace_id, dataset_id, withdrawn),
-            )
-            return result.rowcount
+            return self._purge_withdrawn(connection, withdrawn)
+
+    def _purge_withdrawn(self, connection, observation_ids):
+        if not observation_ids:
+            return 0
+        # Disjoint public claim selections still share the same source copies.
+        # Lock all affected copies in one order before purging any of them.
+        connection.execute(
+            'SELECT a.id FROM knowledge_assertions a JOIN knowledge_runs r ON r.id=a.run_id '
+            'WHERE r.workspace_id=%s AND a.observation_id=ANY(%s::uuid[]) ORDER BY a.id FOR UPDATE OF a',
+            (self.workspace_id, sorted(observation_ids)))
+        result = connection.execute(
+            "UPDATE knowledge_assertions a SET value=NULL,excerpt=NULL,support_state='withdrawn' "
+            "FROM knowledge_runs r WHERE r.id=a.run_id AND r.workspace_id=%s "
+            "AND a.observation_id=ANY(%s::uuid[]) AND a.support_state<>'withdrawn'",
+            (self.workspace_id, sorted(observation_ids)))
+        return result.rowcount
 
     def prepare(
         self, dataset_id: str, catalog_id: str, actor: ActorContext, *, include_synthetic: bool = False,
@@ -202,6 +350,19 @@ class KnowledgeStore:
                                      (run_id, self.workspace_id)).fetchone()
         if run is None:
             raise EvidenceError("knowledge_run_not_found")
+        if run['dataset_id'] is None:
+            with self.db.connect() as connection:
+                source = IngestedEvidence(self.db, self.workspace_id).read(
+                    _references(run['support']), actor, purpose=purpose, include_synthetic=include_synthetic, connection=connection)
+                metadata = self.preparation_metadata(run_id, actor, connection=connection)
+                claims = self.read_interpretations(tuple(metadata['interpretation_ids']), actor, purpose=purpose,
+                                                  include_synthetic=include_synthetic, connection=connection)
+            return {'run_id': run_id, 'dataset_id': None, 'catalog_id': run['catalog_id'],
+                    'method_version': run['method_version'], 'request_id': run['request_id'], 'recorded_by': run['recorded_by'],
+                    'recorded_at': run['recorded_at'].isoformat(), 'preparation_coverage': run['coverage'],
+                    'current_coverage': {'total_members': len(source),
+                                         'unavailable': sum(m['availability'] != 'available' for m in source)},
+                    'interpretations': claims}
         self.reconcile(run["dataset_id"], actor, include_synthetic=include_synthetic)
         source = self.evidence.read(run["dataset_id"], actor, purpose=purpose, include_synthetic=include_synthetic)
         members = {m["observation_id"]: m for m in source["members"]}
@@ -247,30 +408,37 @@ class KnowledgeStore:
         if not interpretation_ids:
             return []
         with nullcontext(connection) if connection is not None else self.db.connect() as connection:
-            rows = connection.execute(
-                "SELECT a.*,r.dataset_id,r.catalog_id,r.method_version,r.recorded_by,r.request_id "
-                "FROM knowledge_assertions a JOIN knowledge_runs r ON r.id=a.run_id "
-                "WHERE r.workspace_id=%s AND a.id=ANY(%s::uuid[]) ORDER BY a.id FOR UPDATE OF a",
-                (self.workspace_id, list(interpretation_ids)),
-            ).fetchall()
+            selection = ("SELECT a.*,r.dataset_id,r.support,r.catalog_id,r.method_version,r.recorded_by,r.request_id "
+                         "FROM knowledge_assertions a JOIN knowledge_runs r ON r.id=a.run_id "
+                         "WHERE r.workspace_id=%s AND a.id=ANY(%s::uuid[]) ORDER BY a.id")
+            rows = connection.execute(selection, (self.workspace_id, list(interpretation_ids))).fetchall()
             if len(rows) != len(interpretation_ids):
                 raise EvidenceError("knowledge_interpretation_not_found")
             sources, statuses = {}, {}
-            for dataset_id in sorted({r["dataset_id"] for r in rows}):
-                statuses[dataset_id] = self.evidence.statuses(dataset_id, actor, include_synthetic=include_synthetic, connection=connection)
-                sources[dataset_id] = {m["observation_id"]: m for m in self.evidence.read(
-                    dataset_id, actor, purpose=purpose, include_synthetic=include_synthetic)["members"]}
+            for run_id, run in {str(r['run_id']): r for r in rows}.items():
+                if run['dataset_id'] is not None:
+                    statuses[run_id] = self.evidence.statuses(run['dataset_id'], actor, include_synthetic=include_synthetic, connection=connection)
+                    members = self.evidence.read(run['dataset_id'], actor, purpose=purpose, include_synthetic=include_synthetic)['members']
+                else:
+                    members = IngestedEvidence(self.db, self.workspace_id).read(
+                        _references(run['support']), actor, purpose=purpose, include_synthetic=include_synthetic, connection=connection)
+                    statuses[run_id] = {m['observation_id']: {**m['policy'], 'current': m['support_status'] == 'current'} for m in members}
+                sources[run_id] = {m['observation_id']: m for m in members}
+            withdrawn = {str(r['observation_id']) for r in rows
+                         if not statuses[str(r['run_id'])][str(r['observation_id'])]['can_retain']}
+            self._purge_withdrawn(connection, withdrawn)
+            # Source locks precede copy locks, matching preparation/publication.
+            # Refresh values after locking so a concurrent tombstone stays final.
+            rows = connection.execute(selection + ' FOR UPDATE OF a', (self.workspace_id, list(interpretation_ids))).fetchall()
             output = {}
             for row in rows:
                 observation_id = str(row["observation_id"])
-                state = statuses[row["dataset_id"]][observation_id]
-                member = sources[row["dataset_id"]][observation_id]
+                state = statuses[str(row['run_id'])][observation_id]
+                member = sources[str(row['run_id'])][observation_id]
                 item = {"id": str(row["id"]), "subject_id": str(row["subject_id"]), "run_id": str(row["run_id"]),
                         "source_assertion_id": str(row["source_assertion_id"]), "observation_id": observation_id,
                         "catalog_id": row["catalog_id"], "method_version": row["method_version"],
                         "recorded_by": row["recorded_by"], "recorded_at": row["recorded_at"].isoformat()}
-                if not state["can_retain"]:
-                    connection.execute("UPDATE knowledge_assertions SET value=NULL,excerpt=NULL,support_state='withdrawn' WHERE id=%s", (row["id"],))
                 if not state["can_retain"] or row["support_state"] == "withdrawn" or member["availability"] != "available":
                     item.update(state="unavailable", reason="source_support_withdrawn_or_denied")
                 elif not state["current"]:
@@ -287,7 +455,13 @@ class KnowledgeStore:
     def review_packet(self, run_id: str, actor: ActorContext, *, include_synthetic: bool = False) -> dict[str, Any]:
         """Generate a policy-checked review packet; translations and human labels begin pending."""
         result = self.read(run_id, actor, include_synthetic=include_synthetic)
-        source = self.evidence.read(result["dataset_id"], actor, include_synthetic=include_synthetic)
+        if result['dataset_id'] is None:
+            run = self.preparation_metadata(run_id, actor)
+            source = {'dataset_id': None, 'digest': result['preparation_coverage']['support_digest'],
+                      'members': IngestedEvidence(self.db, self.workspace_id).read(
+                          _references(run['support']), actor, include_synthetic=include_synthetic)}
+        else:
+            source = self.evidence.read(result["dataset_id"], actor, include_synthetic=include_synthetic)
         items = []
         for member in source["members"]:
             supported = [a for a in result["interpretations"] if a["observation_id"] == member["observation_id"] and a["state"] == "supported"]

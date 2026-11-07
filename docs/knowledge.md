@@ -1,8 +1,8 @@
 # Shared knowledge contract
 
-[`smi_knowledge`](../src/smi_knowledge/__init__.py) owns Brand/Product references, versioned interpretation catalogs and provisional caption interpretations. Interpretation preparation consumes the public frozen evidence-set interface; explicit knowledge publication consumes exact ingested support through `IngestedEvidence`. Both leave source observations unchanged.
+[`smi_knowledge`](../src/smi_knowledge/__init__.py) owns Brand/Product references, versioned interpretation catalogs and provisional caption interpretations. Preparation reads frozen datasets through `EvidenceSetReader` or exact ingested support through `IngestedEvidence`. Explicit publication consumes the same ingestion-owned support. These operations leave source observations unchanged.
 
-The implemented contract includes dataset-bound caption preparation, explicit publication by identity and bounded current-KB literal queries with pinned results. Bounded extractive free-form answers and explicit gap-to-approved-enrichment follow-up are installed below; semantic retrieval and autonomous research remain [operational targets](functional-requirements.md).
+The implemented contract includes dataset-bound and automated support-based caption preparation, explicit publication by identity and bounded current-KB literal queries with pinned results. Bounded extractive free-form answers and explicit gap-to-approved-enrichment follow-up are installed below; semantic retrieval and autonomous research remain [operational targets](functional-requirements.md).
 
 ## Business references and catalog
 
@@ -14,7 +14,7 @@ The [beauty catalog](../examples/catalogs/beauty-v1.json) is local development c
 
 ## Preparation and support
 
-`KnowledgeStore.list_catalogs(actor)` provides workspace-scoped catalog IDs, digests and registration attribution for application navigation. It returns human configuration metadata rather than source-derived interpretations; `catalog` reads the exact selected configuration.
+`KnowledgeStore.list_catalogs(actor, connection=None)` provides workspace-scoped catalog IDs, digests and registration attribution. A caller transaction holds the catalog registration frontier through its dependent checkpoint. It returns human configuration metadata rather than source-derived interpretations; `catalog` reads the exact selected configuration.
 
 `KnowledgeStore.prepare(dataset_id, catalog_id, actor, request_id="initial")` creates a retry-safe `caption-literal-rules-v1` run. The run pins the registered catalog, frozen dataset, method version and preparation request ID. It records the requesting actor, preparation time and the actual processed/unavailable/not-retained/superseded member counts. Human and automation callers can prepare; only humans can register business configuration.
 
@@ -43,6 +43,46 @@ Each stored interpretation identifies its canonical content subject, source capt
 Literal mentions do not establish use, endorsement, product efficacy, audience geography, a sponsorship agreement or conversion. Negated, comparative or uncertain sentences still contain mentions; the rule does not resolve their stance or actual product identity. Even a technically exact span remains a provisional semantic interpretation.
 
 The method performs no model or platform calls and treats captions as data. It does not read credentials, execute caption instructions or generate universal account scores. A future extraction method can use the same support envelope after its references, value types and semantic quality are evaluated.
+
+## Support-based preparation and reinterpretation
+
+`KnowledgeStore.prepare_support(support, catalog_ids, actor, request_id=..., connection=None, include_synthetic=False)` prepares exact ingested support without creating a frozen dataset. `support` is an ordered tuple of 1–100 `SupportReference` values with distinct observations. `catalog_ids` is a tuple of unique registered workspace IDs. Synthetic support requires explicit development visibility. The port performs deterministic caption rules only, with no provider or model calls.
+
+Each support run pins ordered observation/derivation/assertion/metric IDs, catalog, method, request, original producer identity/kind, synthetic mode and a source-free input digest. The support-run unique key is `(workspace, catalog, method_version, request_id)`; frozen runs retain their existing dataset-scoped key. Changed support, catalog selection, producer or synthetic mode under an existing run identity conflicts with `knowledge_preparation_request_conflict`. Equal retries return original run/claim IDs and coverage, including tombstones. `preparation_metadata(run_id, actor, connection=None)` exposes source-free original lineage for receipt validation without requiring current source-value permission.
+
+The complete selected catalog batch uses one savepoint. Invalid claim spans/values, invalid caption value types or more than 1,000 selected claims raise `InterpretationFailure` and roll back that batch. There is no successful truncated subset. Source-policy, derivation, workspace and database failures remain separate. Coverage distinguishes no catalogs, missing captions, processed caption/catalog pairs with zero matches, retention exclusions and prepared claims. Counts across catalogs describe pairs, not distinct posts. The worker's selection includes every registered catalog; there is no active flag or default-catalog filter.
+
+`read` and `read_interpretations` dispatch to each run's original public source reader. Support runs retain exact source references rather than caption copies in metadata. Current process/display checks and derivation health govern use; retention loss, expiry and withdrawal purge every workspace-owned claim value/excerpt for the affected observation on reads, including copies outside the selected publication or run. Restoration and same-request retries cannot recreate purged copies. Frozen runs retain their existing behavior.
+
+To explicitly reinterpret an existing ingestion run, use fresh preparation and publication identities. This public-Python recipe requires `SMI_DATABASE_URL`, `RUN_ID` and `CATALOG_ID` in the shell. It prints the new publication identity. Set `SMI_INCLUDE_SYNTHETIC=yes` only for development evidence. Retain the printed request identity to retry the same operation; a new invocation deliberately creates new work.
+
+```bash
+uv run --locked python - <<'PY'
+import os
+import uuid
+from smi_ingestion.db import Database
+from smi_ingestion.evidence_sets import ActorContext
+from smi_ingestion.support import IngestedEvidence
+from smi_knowledge import KnowledgePublications, KnowledgeStore
+
+db = Database(os.environ['SMI_DATABASE_URL'])
+actor = ActorContext('local', 'explicit-caption-worker', 'automation')
+synthetic = os.environ.get('SMI_INCLUDE_SYNTHETIC') == 'yes'
+request_id = f'reinterpret:{uuid.uuid4()}'
+print(request_id, flush=True)
+with db.connect() as connection:
+    support = IngestedEvidence(db).select_run(os.environ['RUN_ID'], actor,
+        include_synthetic=synthetic, connection=connection)
+    prepared = KnowledgeStore(db).prepare_support(support, (os.environ['CATALOG_ID'],), actor,
+        request_id=request_id, connection=connection, include_synthetic=synthetic)
+    publication = KnowledgePublications(db).publish(support, actor, request_id=request_id,
+        interpretation_ids=tuple(prepared['interpretation_ids']), connection=connection,
+        include_synthetic=synthetic)
+print(publication)
+PY
+```
+
+This creates a successor publication without acquisition, freshness renewal or rewriting old results. New searches choose its exact membership rather than merging old claims. The worker's automatic preparation and failure/recovery contract is described in [tasks](tasks.md#bounded-worker-and-outcomes).
 
 ## Explicit knowledge publication
 
@@ -104,7 +144,7 @@ The packet is generated on demand with source display/retention checks. The appl
 
 `QueryScope` accepts a case-insensitive literal `text` of at most 500 characters, at most ten exact `platforms`, at most twenty canonical `subject_ids`, optional timezone-aware `captured_from` (inclusive) and `captured_to` (exclusive) timestamps, an optional nonnegative `max_age_seconds` (at most `2**53 - 1`), and `limit` from 1 to 100. Filters combine at observation-member scope; empty filters admit the bounded published scope, including source-backed accounts with incomplete profiles. Text matches individual observed assertion values, native identities or supported published interpretation values. It does not join separate fields into invented text or match missing-state placeholders. This is deterministic filtering, with no relevance ranking, semantic/vector search or graph traversal.
 
-Queries examine at most the **100 newest committed publications** visible under the workspace and synthetic mode, in publication-time/ID order, and retain at most `limit` distinct support bundles in publication/member order. An exact duplicate observation/derivation/assertion/metric/interpretation bundle contributes once, using its newest publication. New observations of the same account remain distinct evidence. This is a bounded publication sample, not an account count, a search of every KB record or complete market research. `coverage` reports publications scanned, publication and result truncation independently, matched member counts, process/output-policy exclusions, superseded support and selected freshness states. `unknowns` always declares `not_complete_market_coverage`; zero matches additionally declares `no_matching_permitted_published_support`. Per-member unknowns include nonobserved assertion states, source-declared missing fields, unknown source-as-of time and absent published interpretations. Permission-denied source values never participate in filtering or returned text.
+Queries examine at most the **100 newest committed publications** visible under the workspace and synthetic mode, in publication-time/ID order, and retain at most `limit` distinct support bundles in publication/member order. For each observation/derivation, the newest current permitted publication in that sample owns the exact assertion/metric/interpretation selection. This selection occurs before scope filters. A newer zero-claim or nonmatching publication suppresses older claims; queries never union catalogs or fall back to older membership. New observations of the same account remain distinct evidence. This is a bounded publication sample, not an account count, a search of every KB record or complete market research. `coverage` reports publications scanned, publication and result truncation independently, matched member counts, process/output-policy exclusions, superseded support and selected freshness states. `unknowns` always declares `not_complete_market_coverage`; zero matches additionally declares `no_matching_permitted_published_support`. Per-member unknowns include nonobserved assertion states, source-declared missing fields, unknown source-as-of time and absent published interpretations. Permission-denied source values never participate in filtering or returned text.
 
 Freshness uses **source capture time** and the caller's explicit threshold; no threshold returns `not_assessed`. Missing/future capture time returns an explicit unknown. Source-as-of, ingestion time, source-publication assertions, derivation time and knowledge-publication time retain their separate meanings. Source permission (`availability`) and derivation health (`support_status`) are independent of age. Stale but otherwise permitted current support remains searchable and is labeled stale. New searches exclude unavailable and superseded support.
 

@@ -46,9 +46,13 @@ def detail(task):
         content += '<p>Bright Data TikTok keyword discovery. Original capture/measurement times may be unknown; pending final charges retain commitments. Publication describes the actual bounded eligible update; market coverage remains unknown.</p>'
     else:
         content += '<p>Synthetic development inputs. Retrieved material becomes usable only after ingestion and publication. No usable update does not establish market absence.</p>'
+    coverage = dict(task['coverage'])
+    interpretation = coverage.pop('interpretation', None)
+    if interpretation:
+        content += interpretation_panel(interpretation, published=bool(coverage.get('published_members')))
     for label, item in (('Workspace', task['workspace_id']), ('Origin', task['origin']), ('Proposal approval', task['proposal_approval']), ('Initiator', task['initiator']), ('Submitted', task['submitted_at']),
                         ('Scope version', task['scope_version']), ('Immutable scope', task['scope']), ('Limits', task['limits']),
-                        ('Attempt limit', task['attempt_limit']), ('Execution', task['execution']), ('Progress', task['progress']), ('Coverage', task['coverage']), ('Failure', task['failure']), ('Attempts', task['attempts'])):
+                        ('Attempt limit', task['attempt_limit']), ('Execution', task['execution']), ('Progress', task['progress']), ('Coverage', coverage), ('Failure', task['failure']), ('Attempts', task['attempts'])):
         content += f'<p>{e(label)}: {e(json.dumps(item, ensure_ascii=False))}</p>'
     if task.get('supplementation'):
         content += '<h2>Selective supplementation</h2><p>Actual decision and result; additional source support retains its own identity. Unknown fields and account equivalence remain explicit.</p>'
@@ -71,3 +75,23 @@ def detail(task):
     for publication_id in task['publication_ids']:
         content += f'<p><a href="/knowledge/publications/{e(publication_id)}?include_synthetic=yes">Publication {e(publication_id)}</a></p>'
     return content
+
+
+def interpretation_panel(interpretation, *, published):
+    """Render source-free coverage, keeping the private recovery manifest out of HTML."""
+    statuses = {
+        'pending': '<span data-i18n="task.interpretation.pending">Interpretation pending</span>',
+        'prepared': '<span data-i18n="task.interpretation.prepared">Caption interpretation prepared</span>',
+        'no_catalogs': '<span data-i18n="task.interpretation.noCatalogs">No registered catalogs</span>',
+        'interpretation_failed': '<span data-i18n="task.interpretation.failed">Caption interpretation failed</span>',
+    }
+    counts = interpretation['coverage']
+    content = '<section><h2 data-i18n="task.interpretation.title">Caption interpretation coverage</h2>'
+    content += f'<p>{statuses[interpretation["status"]]}</p>'
+    content += f'<p><span data-i18n="task.interpretation.catalogs">Selected catalogs</span>: {len(interpretation["catalogs"])}</p>'
+    content += f'<p><span data-i18n="task.interpretation.processed">Processed caption/catalog pairs</span>: {counts.get("processed", 0)}</p>'
+    content += f'<p><span data-i18n="task.interpretation.missingCaption">Missing caption/catalog pairs</span>: {counts.get("missing_caption", 0)}</p>'
+    content += f'<p><span data-i18n="task.interpretation.zeroMatches">Caption/catalog pairs with no literal matches</span>: {counts.get("zero_matches", 0)}</p>'
+    content += f'<p><span data-i18n="task.interpretation.notRetained">Pairs excluded by retention</span>: {counts.get("not_retained", 0)}</p>'
+    content += f'<p><span data-i18n="task.interpretation.published">Published claims</span>: {len(interpretation["interpretation_ids"]) if published else 0}</p>'
+    return content + '</section>'
