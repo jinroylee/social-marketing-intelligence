@@ -3,7 +3,7 @@
 import copy
 import json
 from dataclasses import replace
-from datetime import datetime, timedelta, timezone
+from datetime import timedelta
 
 import pytest
 
@@ -13,6 +13,11 @@ from smi_campaigns.interpretation import ResponsesRoute
 from smi_costs import CostScope, UsageAccounting
 from test_campaigns import BRIEF, AUTOMATION, campaigns as campaigns_fixture
 from test_evidence_sets import HUMAN
+
+from support.clock import BASE
+
+
+pytestmark = pytest.mark.clock_sensitive
 
 campaigns = campaigns_fixture
 
@@ -51,7 +56,7 @@ def configured(campaigns, *, ceiling="10000", **changes):
     store = campaigns[0]
     costs = UsageAccounting(store.db)
     costs.migrate()
-    now = datetime.now(timezone.utc)
+    now = BASE
     start, end = (now - timedelta(days=1)).isoformat(), (now + timedelta(days=1)).isoformat()
     costs.configure_scope(CostScope("synthetic-model", "synthetic-openai", "responses-simulation", "metered", "USD",
                                     start, end, unit="weighted_token", rate_version="synthetic-rates-v1", unit_rate="0.001"), HUMAN)
@@ -220,7 +225,7 @@ def test_missing_configuration_and_admission_are_visible_without_transport(campa
         store.model_route = replace(store.model_route, measurement_policy='characters-are-exact-tokens')
     elif missing == 'classification':
         costs.configure_scope(CostScope('forecast', 'synthetic-openai', 'simulation', 'forecast_only', 'USD',
-                                       '2020-01-01T00:00:00Z', '2100-01-01T00:00:00Z'), HUMAN)
+                                       (BASE - timedelta(days=1)).isoformat(), (BASE + timedelta(days=1)).isoformat()), HUMAN)
         store.model_route = replace(store.model_route, scope_id='forecast')
     elif missing == 'bounds':
         store.model_route = replace(store.model_route, max_output_tokens=0)
@@ -414,10 +419,10 @@ def test_concrete_responses_http_adapter_is_guarded_and_accounts_provider_usage_
         def close(self):
             pass
     costs.configure_scope(CostScope('synthetic-http-contract', 'openai', 'responses', 'metered', 'USD',
-                                    '2020-01-01T00:00:00Z', '2100-01-01T00:00:00Z', unit='weighted_token',
+                                    (BASE - timedelta(days=1)).isoformat(), (BASE + timedelta(days=1)).isoformat(), unit='weighted_token',
                                     rate_version='synthetic-rates-v1', unit_rate='0.001', measurement_basis='provider_reported'), HUMAN)
     costs.configure_ceiling('synthetic-http-contract', HUMAN, amount='0' if outcome == 'admission_refused' else '1000', currency='USD',
-                            period_start='2020-01-01T00:00:00Z', period_end='2100-01-01T00:00:00Z')
+                            period_start=(BASE - timedelta(days=1)).isoformat(), period_end=(BASE + timedelta(days=1)).isoformat())
     route = replace(store.model_route, model='gpt-5.4-mini-2026-03-17', model_version='gpt-5.4-mini-2026-03-17',
                     scope_id='synthetic-http-contract', max_input_tokens=272000,
                     measurement_policy='verified-model-context-v1', execution_mode='provider', cache_write_weight='1',
@@ -447,7 +452,7 @@ def test_concrete_responses_http_adapter_is_guarded_and_accounts_provider_usage_
         assert interpret(enabled, created, request_id='explicit-http-contract') == result
         assert len(connections) == (0 if outcome == 'admission_refused' else 1)
         if outcome == 'missing_usage':
-            final_time = datetime.now(timezone.utc).isoformat()
+            final_time = BASE.isoformat()
             report = dict(reconciliation_id='synthetic-provider-final-report', measurement_id='synthetic-provider-final-units',
                           units='2000000', rate_version='synthetic-rates-v1', measured_at=final_time,
                           provenance='synthetic-provider-report-fixture', reconciled_at=final_time,
@@ -463,7 +468,7 @@ def test_concrete_responses_http_adapter_is_guarded_and_accounts_provider_usage_
             assert costs.reconcile_usage(result['operation_id'], HUMAN, **report)['status'] == 'duplicate'
             costs.recover_meter(result['operation_id'], HUMAN, recovery_id='synthetic-provider-health-check',
                                 failure_ids=tuple(reconciled['unresolved']['meter_failure_ids']),
-                                recovered_at=datetime.now(timezone.utc).isoformat(), provenance='synthetic-provider-health-fixture',
+                                recovered_at=BASE.isoformat(), provenance='synthetic-provider-health-fixture',
                                 evidence_id='synthetic-operator-health-attestation', measurement_basis='provider_reported')
             recovered = costs.read(result['operation_id'], HUMAN)
             assert recovered['limits']['meter_health'] == 'recovered' and recovered['limits']['bound_status'] == 'violated'

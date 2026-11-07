@@ -7,6 +7,10 @@ from test_quantitative_alerts import alerts, collect_pair
 from test_knowledge_queries import publish_account
 from test_campaigns import campaigns as campaigns_fixture
 
+from support.clock import BASE
+
+pytestmark = pytest.mark.clock_sensitive
+
 
 no_external_io = recent_no_external_io
 campaigns = campaigns_fixture
@@ -184,14 +188,14 @@ def test_kb_withdrawal_or_derivation_supersession_never_substitutes_new_context(
 
 
 def test_kb_policy_expiry_withholds_explanation_even_after_trusted_clock_recovery(alert_case, forbidden_transports, stack, monkeypatch):
-    from datetime import datetime, timedelta, timezone
+    from datetime import datetime, timedelta
     from smi_ingestion import evidence as source_time
     from smi_ingestion.contracts import SourcePolicy
     from smi_monitoring.context import AlertInvestigations
     kind, recent, alert = alert_case
     owner = AlertInvestigations(recent)
     owner.migrate()
-    expiry = datetime.now(timezone.utc) + timedelta(days=1)
+    expiry = BASE + timedelta(days=1)
     publish_account(stack, 'expiring', native_id='cushion-expiring', policy=SourcePolicy('expiring', True, True, True, expires_at=expiry))
     saved = owner.investigate(kind, alert['alert_id'], READER, request_id='expiring')
 

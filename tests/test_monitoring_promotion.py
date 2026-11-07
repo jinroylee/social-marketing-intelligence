@@ -2,7 +2,7 @@
 
 import json
 import socket
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timedelta
 
 import pytest
 
@@ -10,6 +10,10 @@ from smi_ingestion.evidence_sets import ActorContext
 from smi_knowledge import KnowledgePublications, KnowledgeQueries, QueryScope
 from smi_monitoring.recent import OfflineXRoute, RecentMonitoring
 from smi_monitoring.promotion import MonitoringPromotion
+
+from support.clock import BASE
+
+pytestmark = pytest.mark.clock_sensitive
 
 
 OPERATOR = ActorContext('local', 'monitoring-operator', 'human')
@@ -33,7 +37,7 @@ def forbidden_external_io(monkeypatch):
 
 
 def prepared(stack, tmp_path, *, records=None, settings=None):
-    now = datetime.now(timezone.utc).replace(minute=0, second=0, microsecond=0)
+    now = BASE.replace(minute=0, second=0, microsecond=0)
     record = {'capture_id': 'original-label', 'native_id': '11', 'text': 'A cushion <sample>',
               'published_at': (now - timedelta(minutes=90)).isoformat(),
               'captured_at': (now - timedelta(hours=1)).isoformat(),
@@ -249,28 +253,26 @@ def test_failed_result_commit_rolls_back_normal_ingestion_and_publication(stack,
     assert promotion.promote(window['window_id'], (selected,), OPERATOR, request_id='retry') == result
 
 
-def test_time_expiry_is_enforced_by_independent_kb_reads_before_permission_recovery(stack, tmp_path):
-    import time
+def test_time_expiry_is_enforced_by_independent_kb_reads_before_permission_recovery(stack, tmp_path, verification_clock):
     recent, promotion, window = prepared(stack, tmp_path)
-    recent.set_policy({**POLICY, 'expires_at': (datetime.now(timezone.utc) + timedelta(seconds=1)).isoformat()}, OPERATOR, expected_version=1)
+    recent.set_policy({**POLICY, 'expires_at': (BASE + timedelta(seconds=1)).isoformat()}, OPERATOR, expected_version=1)
     selected = window['observations'][0]['observation_id']
     result = promotion.promote(window['window_id'], (selected,), OPERATOR, request_id='selected')
-    time.sleep(1.05)
+    verification_clock.advance(seconds=2)
     member = KnowledgePublications(stack[0]).read(result['items'][0]['publication_id'], READER, include_synthetic=True)['members'][0]
     assert member['availability'] == 'unavailable'
     recent.set_policy(POLICY, OPERATOR, expected_version=2)
     assert KnowledgeQueries(stack[0]).search(QueryScope(text='cushion'), READER, request_id='expired', include_synthetic=True)['members'] == []
 
 
-def test_expired_other_workspace_does_not_block_an_independent_publication_read(stack, tmp_path):
+def test_expired_other_workspace_does_not_block_an_independent_publication_read(stack, tmp_path, verification_clock):
     from concurrent.futures import ThreadPoolExecutor
-    import time
     from smi_ingestion.support import IngestedEvidence
     recent, promotion, window = prepared(stack, tmp_path)
     local = promotion.promote(window['window_id'], (window['observations'][0]['observation_id'],), OPERATOR, request_id='local')
     other_actor = ActorContext('other', OPERATOR.actor_id, 'human')
     other_recent = RecentMonitoring(stack[0], 'other', route=recent.route, operators=recent.operators, clock=recent.clock)
-    other_recent.set_policy({**POLICY, 'expires_at': (datetime.now(timezone.utc) + timedelta(seconds=1)).isoformat()}, other_actor, expected_version=0)
+    other_recent.set_policy({**POLICY, 'expires_at': (BASE + timedelta(seconds=1)).isoformat()}, other_actor, expected_version=0)
     other_recent.configure('other', recent.read_topic('cushion', READER)['revisions'][-1]['document'], other_actor, expected_version=0, request_id='other-topic')
     other_window = other_recent.poll('other', window['window_end'], other_actor)['window_id']
     other_capture = other_recent.read_window(other_window, other_actor)['observations'][0]['observation_id']
@@ -279,7 +281,7 @@ def test_expired_other_workspace_does_not_block_an_independent_publication_read(
     with ThreadPoolExecutor(max_workers=1) as pool:
         with stack[0].connect() as blocker:
             IngestedEvidence(stack[0], 'other').read(references, other_actor, include_synthetic=True, connection=blocker)
-            time.sleep(1.05)
+            verification_clock.advance(seconds=2)
             future = pool.submit(KnowledgePublications(stack[0]).read, local['items'][0]['publication_id'], READER, include_synthetic=True)
             # The other workspace holds share locks on expired support. A local
             # read must neither reconcile it nor wait for an unrelated purge.
@@ -290,7 +292,7 @@ def test_expired_other_workspace_does_not_block_an_independent_publication_read(
 
 
 def test_unknown_capture_and_measurement_times_stay_unknown_in_published_support(stack, tmp_path):
-    now = datetime.now(timezone.utc).replace(minute=0, second=0, microsecond=0)
+    now = BASE.replace(minute=0, second=0, microsecond=0)
     record = {'capture_id': 'unknown', 'native_id': '99', 'text': 'cushion with missing fields',
               'published_at': (now - timedelta(minutes=30)).isoformat(), 'captured_at': None,
               'metric_measured_at': None, 'metrics': {}}

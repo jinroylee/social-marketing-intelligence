@@ -149,6 +149,10 @@ def test_pending_snapshot_resumes_gets_without_paid_post_reissue_and_counts_each
 
 import pytest
 
+from support.clock import BASE
+
+pytestmark = pytest.mark.clock_sensitive
+
 
 @pytest.mark.parametrize(('config', 'reason'), [
     (LiveDiscoveryConfig(enabled=True), 'live_operation_authorization_required'),
@@ -203,8 +207,7 @@ def test_lost_response_checkpoint_never_reissues_and_final_cost_reconciliation_d
     assert retry['outcome'] is None
     assert retry['progress']['reason'] == 'cost_operation_in_flight_or_uncertain'
     operation = costs.list(HUMAN, task_id=task_id)[0]
-    from datetime import datetime, timezone
-    now = datetime.now(timezone.utc).isoformat()
+    now = BASE.isoformat()
     costs.reconcile_usage(operation['operation_id'], HUMAN, reconciliation_id='final-bill', measurement_id='bill',
         units='1', rate_version='operator-test-only', measured_at=now, reconciled_at=now,
         provenance='operator-test-final', evidence_id='simulated-final-report', outcome='succeeded',

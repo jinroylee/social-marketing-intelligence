@@ -143,6 +143,10 @@ def test_http_human_approves_exact_profile_target_and_reads_actual_support(stack
 
 import pytest
 
+from support.clock import BASE
+
+pytestmark = pytest.mark.clock_sensitive
+
 
 @pytest.mark.parametrize(('policy', 'target_id', 'authorized', 'ceiling_amount', 'reason'), [
     ({'expected_information_value': 0}, '9876', True, '10', 'insufficient_information_value'),
@@ -283,8 +287,8 @@ def test_current_published_ordinary_profile_nickname_stops_with_source_capture_f
     support = IngestedEvidence(tasks.db).select_run(report['run_id'], HUMAN)
     KnowledgePublications(tasks.db).publish(support, HUMAN, request_id='ordinary-profile')
     task_id = approved_task(tasks, proposal(profile_supplement=target()))
-    from datetime import datetime, timedelta, timezone
-    at = datetime.now(timezone.utc) + timedelta(days=age_days)
+    from datetime import timedelta
+    at = BASE + timedelta(days=age_days)
     completed = OfflineTaskWorker(tasks.db, evidence.root, clock=lambda: at,
         live_discovery=replace(enabled(), profile_supplementation_authorized=True)).run_one(task_id, WORKER)
     assert completed['supplementation']['reason'] == 'field_already_supported'

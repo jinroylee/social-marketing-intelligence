@@ -356,21 +356,17 @@ def test_process_display_and_retention_jointly_govern_current_lineage_support(st
         assert 'test-account' not in page
 
 
-def test_expiry_withholds_current_navigation_without_changing_historical_completion(stack, tmp_path, monkeypatch):
-    from datetime import datetime, timezone
+@pytest.mark.clock_sensitive
+def test_expiry_withholds_current_navigation_without_changing_historical_completion(stack, tmp_path, verification_clock):
+    from datetime import timedelta
 
     tasks, campaign, evidence, _ = setup_task(stack, tmp_path, policy={
         'context_id': 'expiring', 'can_process': True, 'can_display': True, 'can_retain': True,
-        'expires_at': '2099-01-01T00:00:00+00:00'})
+        'expires_at': (verification_clock() + timedelta(days=1)).isoformat()})
     result = OfflineTaskWorker(tasks.db, evidence.root).run_one(submit(tasks, campaign)['task_id'], WORKER)
     assert TaskLineage(tasks.db).read(result['task_id'], HUMAN, include_synthetic=True)['publications'][0]['href']
 
-    class AfterExpiry(datetime):
-        @classmethod
-        def now(cls, tz=None):
-            return datetime(2100, 1, 1, tzinfo=timezone.utc)
-
-    monkeypatch.setattr('smi_ingestion.evidence.datetime', AfterExpiry)
+    verification_clock.advance(days=2)
     trace = TaskLineage(tasks.db).read(result['task_id'], HUMAN, include_synthetic=True)
     assert trace['outcome'] == 'usable_update'
     assert trace['historical_coverage']['published_members'] == 1

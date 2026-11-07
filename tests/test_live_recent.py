@@ -2,7 +2,7 @@
 
 import io
 import json
-from datetime import datetime, timedelta, timezone
+from datetime import timedelta
 from urllib.request import OpenerDirector
 
 from smi_monitoring.polling import LiveXConfig, RecentPolling
@@ -110,6 +110,10 @@ def test_pending_response_is_retained_as_uncertain_attempt_with_no_reissue(stack
 
 
 import pytest
+
+from support.clock import BASE
+
+pytestmark = pytest.mark.clock_sensitive
 
 
 @pytest.mark.parametrize(('config', 'reason'), [
@@ -361,9 +365,8 @@ def test_live_selected_copies_inherit_current_recent_lifecycle(stack, tmp_path, 
     from smi_monitoring.promotion import MonitoringPromotion
     from smi_knowledge import KnowledgePublications
     from test_recent_monitoring import POLICY
-    # Promotion crosses into ingestion, whose retention clock is the real wall
-    # clock. Keep the prepared source eligible before exercising its later loss.
-    now = datetime.now(timezone.utc).replace(minute=0, second=0, microsecond=0)
+    # Polling and inherited retention start at the same instant before later loss.
+    now = BASE.replace(minute=0, second=0, microsecond=0)
     recent, poller, costs = setup_polling(stack, tmp_path, config=enabled(),
         clock=lambda: now + timedelta(minutes=1), window_end=now.isoformat())
     item = {**response()['data'][0], 'created_at': (now - timedelta(minutes=90)).isoformat()}
@@ -392,11 +395,10 @@ def test_live_selected_copies_inherit_current_recent_lifecycle(stack, tmp_path, 
 
 
 def test_final_provider_bill_reconciles_once_without_restoring_pending_response(stack, tmp_path, monkeypatch):
-    from datetime import datetime, timezone
     recent, poller, costs = setup_polling(stack, tmp_path, config=enabled())
     sent = boundary(monkeypatch, [(202, {'status': 'pending'})])
     result = poller.run_due(WORKER)
-    measured = datetime.now(timezone.utc) + timedelta(seconds=1)
+    measured = BASE + timedelta(seconds=1)
     final = dict(reconciliation_id='x-final', measurement_id='x-bill', units=2, rate_version='test-only',
         measured_at=measured.isoformat(), provenance='operator-test-final-report', reconciled_at=(measured + timedelta(seconds=1)).isoformat(),
         evidence_id='simulated-final-report', outcome='succeeded', settle_admission=True, commitment_ids=(), uncertainty_ids=(), measurement_basis='provider_reported')

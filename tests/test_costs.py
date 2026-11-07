@@ -1,16 +1,19 @@
 """Synthetic accounting through public operations and local cost detail."""
 
-from datetime import datetime, timedelta, timezone
+from datetime import timedelta
 
 from smi_tasks import OfflineTaskWorker
 from test_tasks import HUMAN, WORKER, setup_task, submit
 
+from support.clock import BASE
+import pytest
 
-START = '2026-10-01T00:00:00+00:00'
-# Shared admission uses real time; every scope/ceiling in this process pins the
-# same future boundary while the historical measurement dates remain fixed.
-END = (datetime.now(timezone.utc) + timedelta(days=365)).isoformat()
-MEASURED = '2026-10-20T12:00:00+00:00'
+pytestmark = pytest.mark.clock_sensitive
+
+
+START = (BASE - timedelta(days=27)).isoformat()
+END = (BASE + timedelta(days=365)).isoformat()
+MEASURED = (BASE - timedelta(days=8)).isoformat()
 
 
 def accounting(tasks):
@@ -335,6 +338,7 @@ def test_http_exposes_forecast_only_and_meter_failure_without_zero_or_control_cl
         assert 'Forecasts: 5 USD' in request(url, path=f'/costs/{forecast["operation_id"]}')[2]
 
 
+@pytest.mark.process_clock
 def test_cli_and_repeated_migrations_preserve_independent_model_accounting(stack):
     from smi_costs import CostScope, UsageAccounting
     from test_cli import _cli

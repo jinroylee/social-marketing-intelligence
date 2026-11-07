@@ -5,6 +5,10 @@ from test_assistant import configured
 from test_keyword_discovery import discovery_setup
 from test_tasks import HUMAN, WORKER
 
+import pytest
+
+pytestmark = pytest.mark.clock_sensitive
+
 
 def scope(**changes):
     return {'intent': 'expansion', 'subject_ids': ('product:sunscreen',),
@@ -248,14 +252,14 @@ def test_interrupted_proposal_link_recovers_exact_saved_revision_without_route_f
     assert journey.tasks.list_proposals(HUMAN) == proposals
 
 
-def test_only_supported_kb_gaps_offer_proposals_not_model_failures_or_generic_unknowns(stack, tmp_path):
+def test_only_supported_kb_gaps_offer_proposals_not_model_failures_or_generic_unknowns(stack, tmp_path, verification_clock):
     import pytest
     from smi_assistant import KnowledgeAssistant
     from smi_ingestion.evidence import EvidenceError
     from smi_knowledge import QueryScope
     from test_assistant import publish
     journey, _, _, _, model = journey_setup(stack, tmp_path)
-    publish(stack)
+    publish(stack, captured_at=verification_clock.days_ago(1))
     supported = journey.assistant.ask('What is known?', HUMAN, request_id='supported')
     assert supported['missing_information'] and supported['limitation'] == 'bounded_support'
     assert journey.context(supported['answer_id'], HUMAN)['gap'] is None

@@ -8,8 +8,13 @@ from test_cost_admission import ceiling
 from test_costs import accounting, MEASURED
 from test_tasks import HUMAN, WORKER, setup_task
 
+from support.clock import BASE
+from datetime import timedelta
 
-RECONCILED = '2026-11-04T12:00:00Z'
+pytestmark = pytest.mark.clock_sensitive
+
+
+RECONCILED = (BASE + timedelta(days=7)).isoformat()
 
 
 def final_usage(costs, oid, *, reconciliation_id='final-1', measurement_id='bill-1', units='1',
@@ -93,7 +98,7 @@ def test_final_report_resolves_named_declarations_and_unknown_without_erasing_or
 
 def recover(costs, oid, *, recovery_id='health-1', failure_ids=(), **changes):
     return costs.recover_meter(oid, HUMAN, **(dict(recovery_id=recovery_id, failure_ids=failure_ids,
-        recovered_at='2026-11-05T12:00:00Z', provenance='simulated-health-check-v1', evidence_id='health-report-1') | changes))
+        recovered_at=(BASE + timedelta(days=8)).isoformat(), provenance='simulated-health-check-v1', evidence_id='health-report-1') | changes))
 
 
 def test_failed_meter_requires_final_accounting_and_attributed_recovery_even_over_ceiling(stack, tmp_path):
@@ -303,7 +308,7 @@ def test_final_reconciliation_requires_exact_operator_evidence_targets_and_origi
              ({'units': 'NaN'}, 'invalid_cost_decimal'),
              ({'rate_version': 'new-rate'}, 'cost_rate_version_mismatch'),
              ({'measured_at': END}, 'cost_measurement_outside_period'),
-             ({'reconciled_at': '2026-10-19T12:00:00Z'}, 'invalid_cost_reconciliation_time'),
+             ({'reconciled_at': (BASE - timedelta(days=9)).isoformat()}, 'invalid_cost_reconciliation_time'),
              ({'commitment_ids': ('absent',)}, 'invalid_cost_reconciliation_targets')]
     for changes, error in cases:
         with pytest.raises(EvidenceError, match=error):
@@ -325,21 +330,22 @@ def test_final_evidence_cannot_predate_the_uncertainty_it_claims_to_resolve(stac
     costs = accounting(tasks)
     oid = costs.begin_operation('fixture-oct', WORKER, request_id='later-unknown', method='v1')['operation_id']
     costs.record_uncertainty(oid, WORKER, measurement_id='later-unknown', state='unknown',
-                             measured_at='2026-10-22T12:00:00Z', provenance='simulated-meter', reason='pending')
+                             measured_at=(BASE - timedelta(days=6)).isoformat(), provenance='simulated-meter', reason='pending')
     with pytest.raises(EvidenceError, match='invalid_cost_reconciliation_time'):
         final_usage(costs, oid, settle_admission=False, uncertainty_ids=('later-unknown',),
-                    reconciled_at='2026-10-20T13:00:00Z')
+                    reconciled_at=(BASE - timedelta(days=8) + timedelta(hours=1)).isoformat())
     assert costs.read(oid, HUMAN)['actuals']['amount'] is None
     assert costs.read(oid, HUMAN)['coverage']['unknown_cost'] is True
 
 
-def _reconcile_process(dsn, schema, oid, results):
+def _reconcile_process(dsn, schema, oid, results, measured_at, reconciled_at):
     from smi_ingestion.db import Database
     costs = UsageAccounting(Database(dsn, schema))
     costs.migrate()
-    results.put(final_usage(costs, oid))
+    results.put(final_usage(costs, oid, measured_at=measured_at, reconciled_at=reconciled_at))
 
 
+@pytest.mark.process_clock
 def test_final_billing_replay_survives_separate_process_restarts(stack, tmp_path):
     import multiprocessing
 
@@ -350,7 +356,7 @@ def test_final_billing_replay_survives_separate_process_restarts(stack, tmp_path
     ctx = multiprocessing.get_context('spawn')
     results = ctx.Queue()
     for expected in ('recorded', 'duplicate'):
-        process = ctx.Process(target=_reconcile_process, args=(tasks.db.dsn, tasks.db.schema, oid, results))
+        process = ctx.Process(target=_reconcile_process, args=(tasks.db.dsn, tasks.db.schema, oid, results, MEASURED, RECONCILED))
         try:
             process.start()
             assert results.get(timeout=15)['status'] == expected
@@ -379,11 +385,11 @@ def test_meter_recovery_rejects_wrong_targets_conflicts_and_untrusted_or_early_a
         with pytest.raises(EvidenceError, match=error):
             recover(costs, oid, failure_ids=failures)
     with pytest.raises(EvidenceError, match='invalid_cost_recovery_time'):
-        recover(costs, oid, failure_ids=('failed-health',), recovered_at='2026-11-03T00:00:00Z')
+        recover(costs, oid, failure_ids=('failed-health',), recovered_at=(BASE + timedelta(days=6)).isoformat())
     for actor in (WORKER, ActorContext('foreign', 'operator', 'human')):
         with pytest.raises(EvidenceError, match='workspace_access_denied'):
             costs.recover_meter(oid, actor, recovery_id='health', failure_ids=('failed-health',),
-                                recovered_at='2026-11-05T12:00:00Z', provenance='simulated-health', evidence_id='health')
+                                recovered_at=(BASE + timedelta(days=8)).isoformat(), provenance='simulated-health', evidence_id='health')
     assert costs.allowance('fixture-oct', HUMAN)['blocked_reason'] == 'cost_control_missing'
     ceiling(costs, '1')
     assert costs.allowance('fixture-oct', HUMAN)['blocked_reason'] == 'cost_coverage_unavailable'

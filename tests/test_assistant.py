@@ -1,6 +1,7 @@
 """Question/answer public operations with PostgreSQL and simulated external models."""
 
 import json
+from datetime import datetime, timezone
 
 from smi_costs import CostScope, UsageAccounting
 from smi_ingestion.canonical import CanonicalWriter
@@ -10,10 +11,17 @@ from smi_knowledge import KnowledgePublications
 from smi_campaigns.responses import ResponsesRoute
 from test_publications import HUMAN, WORKER, ingest_account
 
+from support.clock import BASE
+from datetime import timedelta
+import pytest
 
-def publish(stack, native_id='account-1', value='Aster skincare'):
+pytestmark = pytest.mark.clock_sensitive
+
+
+def publish(stack, native_id='account-1', value='Aster skincare', *,
+            captured_at=datetime(2026, 10, 1, tzinfo=timezone.utc)):
     db, _, _, _ = stack
-    run, observation = ingest_account(stack, native_id=native_id)
+    run, observation = ingest_account(stack, native_id=native_id, captured_at=captured_at)
     key = ExternalKey('test', 'public', 'account', native_id)
     CanonicalWriter(db).apply(observation.id, NormalizedBatch((key,), (
         FieldCandidate(key, 'display_name', 'observed', value, '$.name'),
@@ -52,7 +60,7 @@ def configured(db, *, ceiling='10000'):
     from smi_assistant import KnowledgeAssistant
     costs = UsageAccounting(db)
     costs.migrate()
-    start, end = '2020-01-01T00:00:00Z', '2100-01-01T00:00:00Z'
+    start, end = (BASE - timedelta(days=1)).isoformat(), (BASE + timedelta(days=1)).isoformat()
     costs.configure_scope(CostScope('assistant-model', 'synthetic-openai', 'responses-simulation', 'metered', 'USD',
         start, end, unit='weighted_token', rate_version='synthetic-rates-v1', unit_rate='0.001'), HUMAN)
     costs.configure_ceiling('assistant-model', HUMAN, amount=ceiling, currency='USD', period_start=start, period_end=end)

@@ -130,13 +130,19 @@ def test_revocation_removes_current_evidence_and_payload(stack):
         runner.replay(obs_id)
 
 
-def test_expired_evidence_is_not_read_or_replayed(stack):
+@pytest.mark.clock_sensitive
+def test_expired_evidence_is_not_read_or_replayed(stack, verification_clock):
     db, evidence, runner, _ = stack
     run = runner.ingest(EXAMPLES / "json-manifest.json")
     obs_id = _observation_id(db, run["run_id"])
     with db.connect() as connection:
         policy = connection.execute("SELECT policy FROM source_observations WHERE id=%s", (obs_id,)).fetchone()["policy"]
-        policy["expires_at"] = "2000-01-01T00:00:00+00:00"
+        policy["expires_at"] = connection.execute("SELECT GREATEST(now(), %s::timestamptz) + interval '1 day' AS expires_at", (verification_clock(),)).fetchone()["expires_at"].isoformat()
+        connection.execute("UPDATE source_observations SET policy=%s WHERE id=%s", (Jsonb(policy), obs_id))
+    assert evidence.expire() == 0
+    assert CanonicalReader(db).entity(POST, True) is not None
+    with db.connect() as connection:
+        policy["expires_at"] = connection.execute("SELECT LEAST(now(), %s::timestamptz) - interval '1 day' AS expires_at", (verification_clock(),)).fetchone()["expires_at"].isoformat()
         connection.execute("UPDATE source_observations SET policy=%s WHERE id=%s", (Jsonb(policy), obs_id))
     assert CanonicalReader(db).entity(POST, True) is None
     with pytest.raises(EvidenceError, match="evidence_unavailable"):

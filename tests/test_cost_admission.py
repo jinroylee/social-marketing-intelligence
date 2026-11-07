@@ -9,6 +9,11 @@ from smi_tasks import OfflineTaskWorker
 from test_costs import accounting, START, END
 from test_tasks import HUMAN, WORKER, setup_task, submit
 
+from support.clock import BASE
+from datetime import timedelta
+
+pytestmark = pytest.mark.clock_sensitive
+
 
 def ceiling(costs, value):
     return costs.configure_ceiling('fixture-oct', HUMAN, amount=value, currency='USD',
@@ -278,6 +283,7 @@ def _worker_process(dsn, schema, root, task_id, entered, release, calls, results
     results.put(result)
 
 
+@pytest.mark.process_clock
 def test_distinct_worker_processes_compete_for_one_scope_before_external_call(stack, tmp_path):
     import multiprocessing
     import queue
@@ -399,7 +405,7 @@ def test_control_configuration_requires_human_exact_currency_period_and_finite_a
     costs = accounting(tasks)
     with pytest.raises(EvidenceError, match='workspace_access_denied'):
         costs.configure_ceiling('fixture-oct', WORKER, amount='1', currency='USD', period_start=START, period_end=END)
-    for change in ({'currency': 'KRW'}, {'period_start': '2026-10-02T00:00:00Z'}, {'period_end': '2026-11-02T00:00:00Z'}):
+    for change in ({'currency': 'KRW'}, {'period_start': (BASE - timedelta(days=26)).isoformat()}, {'period_end': (BASE + timedelta(days=5)).isoformat()}):
         with pytest.raises(EvidenceError, match='cost_ceiling_scope_mismatch'):
             costs.configure_ceiling('fixture-oct', HUMAN, **({'amount': '1', 'currency': 'USD', 'period_start': START, 'period_end': END} | change))
     for value in ('NaN', 'Infinity', '-1', 0.1, True, '0.0000000000001'):
@@ -407,7 +413,7 @@ def test_control_configuration_requires_human_exact_currency_period_and_finite_a
             ceiling(costs, value)
     assert costs.allowance('fixture-oct', HUMAN)['ceiling_amount'] is None
     costs.configure_scope(CostScope('past', 'synthetic-local', 'past-meter', 'metered', 'USD',
-                                    '2000-01-01T00:00:00Z', '2000-02-01T00:00:00Z',
+                                    (BASE - timedelta(days=2)).isoformat(), (BASE - timedelta(days=1)).isoformat(),
                                     unit='request', unit_rate='1', rate_version='v1'), HUMAN)
     calls = []
     result = SyntheticOperationAdapter(costs, 'past', max_units='1').execute(WORKER, request_id='past', method='v1', call=calls.append)

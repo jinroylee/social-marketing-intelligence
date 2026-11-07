@@ -1,0 +1,3 @@
+shift_days=0 session_base=2026-11-07T03:08:05.532456+00:00 effective_base=2026-11-07T03:08:05.532456+00:00 passed_node_ids=332
+shift_days=90 session_base=2026-11-07T03:08:05.532456+00:00 effective_base=2027-02-05T03:08:05.532456+00:00 passed_node_ids=332
+Both modes passed the same nonempty 332-node selection with exactly a 90-day effective-base difference.

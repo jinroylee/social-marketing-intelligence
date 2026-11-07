@@ -16,6 +16,12 @@ from test_criteria_interpretation import configured
 from test_knowledge_queries import publish_account
 from test_publications import HUMAN
 
+from support.clock import BASE
+
+from datetime import timedelta
+
+pytestmark = pytest.mark.clock_sensitive
+
 
 campaigns = campaigns_fixture
 
@@ -249,14 +255,14 @@ def test_provider_io_holds_no_database_lock_and_changed_support_or_heads_cannot_
 @pytest.mark.parametrize('change', ['withdrawal', 'supersession', 'expiry'])
 def test_changed_prepared_inputs_refuse_ranking_after_cost_contention_without_liability(stack, monkeypatch, change):
     from concurrent.futures import ThreadPoolExecutor
-    from datetime import datetime, timedelta, timezone
+    from datetime import datetime, timedelta
     import time
     from smi_ingestion.canonical import CanonicalWriter
     from smi_ingestion.contracts import ExternalKey, FieldCandidate, NormalizedBatch, SourcePolicy
     from smi_ingestion import evidence as source_time
 
     store, campaign, costs, transport = configured_current(stack)
-    expiry = datetime.now(timezone.utc) + timedelta(days=1)
+    expiry = BASE + timedelta(days=1)
     _, observation = publish_account(stack, 'prepared-input', policy=SourcePolicy('local-test', True, True, True, expires_at=expiry))
     # Hold only the accounting lock; blocker metadata observes the real admission
     # wait after the comparison/attempt have committed, without inspecting state.
@@ -402,10 +408,10 @@ def test_ranking_uses_existing_concrete_http_route_and_provider_reported_cost_co
         def close(self):
             pass
     costs.configure_scope(CostScope('synthetic-provider-contract', 'openai', 'responses', 'metered', 'USD',
-        '2020-01-01T00:00:00Z', '2100-01-01T00:00:00Z', unit='weighted_token', rate_version='synthetic-rates-v1',
+        (BASE - timedelta(days=1)).isoformat(), (BASE + timedelta(days=1)).isoformat(), unit='weighted_token', rate_version='synthetic-rates-v1',
         unit_rate='0.001', measurement_basis='provider_reported'), HUMAN)
     costs.configure_ceiling('synthetic-provider-contract', HUMAN, amount='1000', currency='USD',
-        period_start='2020-01-01T00:00:00Z', period_end='2100-01-01T00:00:00Z')
+        period_start=(BASE - timedelta(days=1)).isoformat(), period_end=(BASE + timedelta(days=1)).isoformat())
     store.model_route = replace(store.model_route, model='gpt-5.4-mini-2026-03-17', model_version='gpt-5.4-mini-2026-03-17',
         scope_id='synthetic-provider-contract', max_input_tokens=272000, cache_write_weight='1',
         execution_mode='provider', measurement_policy='verified-model-context-v1',

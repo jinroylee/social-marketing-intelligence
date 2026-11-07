@@ -1,0 +1,111 @@
+# Pilot roadmap orchestration state
+
+Source of truth for multi-agent execution of `implementation-roadmap/specs/`. Orchestrator-owned; agents read it but only the orchestrator edits it. Conversation history is not authoritative — this file is.
+
+- Started: 2026-11-07
+- Initial baseline: `main` @ `f73d93f` (clean working tree)
+- Integration branch: `integration/pilot-roadmap` (created from `f73d93f` by the Implementor; local only, no pushes)
+- Orca run: `run_72c6e4008d8f` (coordinator `term_93bd34c1-c2ee-4a55-bc16-afe488054b04`)
+- Completed-ticket counter: **0** (next human checkpoint at 10)
+
+## Agents
+
+| Role | Agent | Orca tab | Terminal handle | Context policy |
+| --- | --- | --- | --- | --- |
+| Implementor | Codex GPT-6.1-Sol xhigh | 5292b401-6e52-4a6c-87f3-da8827be3e44 | term_6dcfd528-36b5-453d-9965-44c3ae910b2b | retained across iterations |
+| Answerer | Codex GPT-6.1-Sol xhigh | 3457a108-62ec-4824-b0fd-9194d86decca | term_847fa644-bb86-41f4-9b93-5721c0fe217d | retained |
+| Reviewer | Claude Code Sonnet 5.5 xhigh | 0b3995f8-3af2-45fd-b9d0-6535516e0581 | term_da86a67f-173b-425e-ba29-5dc300a2cad1 | fresh (`/clear`) every round |
+| Validator | Codex GPT-6.1-Sol xhigh | 3026634c-c842-4b48-a816-54c307c2e555 | term_3095ac6c-2c86-43e5-b1c9-8cb238fa6c40 | fresh (`/new`) every round |
+
+Context-isolation limitation: all agents share one working tree. Reviewer/Validator isolation from Implementor reasoning is enforced by fresh sessions plus instruction (do not open `implementor/` or `answers/`), not by filesystem permissions.
+
+## Communication
+
+- 2026-11-07 02:34–02:37Z: comms check passed for all four agents (Reviewer/Validator echoed HEAD `f73d93f`; Implementor readiness `implementor/00-readiness.md`; Answerer briefing `answers/00-answerer-briefing.md`). Onboarding dispatches retained (never released, so Orca never closes user sessions).
+- Known Orca issue: Implementor terminal carries a sticky `agentWait: agent-update-prompt` flag, so `worker-start --terminal` and `dispatch --inject` / `terminal send --enter` are refused there. Workaround in use: `dispatch --return-preamble` (no inject) → write preamble to `dispatch/<ctx>-*.md` → type a one-line pointer into the composer → raw `\r`. Lifecycle (ask / worker_done) still flows through the Run. S01 task `task_52ba0bca5008` failed twice at `agent_readiness` (infrastructure, not work); replaced by `task_c87c11f85a1e` / dispatch `ctx_fd547a93d5da`.
+
+## File layout
+
+- `orchestration-state.md` — this tracker (orchestrator only)
+- `issues/NN-<slug>.md` — local execution issue per ticket (Implementor claims/resolves per `docs/agents/issue-tracker.md`)
+- `answers/` — Answerer decisions (Answerer writes; not shown to Reviewer)
+- `implementor/` — Implementor reports (Implementor writes; not shown to Reviewer)
+- `dispatch/` — saved Orca preambles for terminals that need the file-pointer workaround
+- `reviews/` — neutral handoffs (orchestrator), review reports (Reviewer), validation reports (Validator)
+
+## Plan-start user decisions (roadmap defaults in force unless the user answers)
+
+| ID | Default in force | Status |
+| --- | --- | --- |
+| U1 live authorization + credentials | Not granted. `.env` has only Bright Data + TikTok keys; no model, X, or SMTP credentials. Live probes / readiness rows stay blocked; build continues on fixtures. | Answerer: ESCALATE. Asked user 2026-11-07; unanswered |
+| W02 live X window semantics | Accept all three (narrow amendment) for building; S19 builds the method versions but live enablement waits for explicit human acceptance | Answerer: recommend yes, ESCALATE for enablement. Asked user 2026-11-07; unanswered |
+| U3 X monitoring depth | (c)+(d) | Answerer: adopt default |
+| U4 supplementary route | Bright Data profile/post detail; tiktok-web unavailable | Answerer: adopt default |
+| U5 headless browser tests | Declined; Node state tests + human browser checks | Answerer: adopt default |
+| U6 W01 direction | Disabled candidate under recommended branches | Answerer: adopt default |
+| U7 email | Single recipient via SMTP submission | Answerer: adopt default |
+
+## Execution order
+
+Sequential (one Implementor). Pilot build specs first in dependency order; live/human validation specs attempted when eligible and recorded BLOCKED where actual people, credentials or authorization are required.
+
+| # | Spec | Lane | Size/Mode | Blockers | Status | Phase | Round | Baseline → result rev | Notes |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 1 | S01 stable-verification-clock | pilot-build | M single-pass | — | IN PROGRESS | implement | 0 | f73d93f → | |
+| 2 | S02 pilot-configuration | pilot-build | M single-pass | S01 | queued | | | | |
+| 3 | S03 operator-commands | pilot-build | S single-pass | S02 | queued | | | | |
+| 4 | S04 client-foundation | pilot-build | M wayfinder | S01 | queued | | | | |
+| 5 | S06 automated-interpretation | pilot-build | M single-pass | S01 | queued | | | | |
+| 6 | S07 pilot-scale-retrieval | pilot-build | L wayfinder | S01 | queued | | | | |
+| 7 | S19 monitoring-depth-and-timing | pilot-build | M single-pass | S01 | queued | | | | |
+| 8 | S09 local-runtime | pilot-build | L wayfinder | S02 | queued | | | | |
+| 9 | S10 workspace-and-evidence | pilot-build | M single-pass | S04 | queued | | | | |
+| 10 | S11 source-capabilities | pilot-build | M wayfinder | S02 | queued | | | | |
+| 11 | S17 graph-reads | pilot-build | M wayfinder | S07 | queued | | | | |
+| 12 | S24 semantic-shift | pilot-build | L wayfinder | S19 | queued | | | | |
+| 13 | S12 campaign-decisions | pilot-build | L wayfinder | S10,S07,S06,S02 | queued | | | | |
+| 14 | S13 task-events-lineage | pilot-build | S single-pass | S10 | queued | | | | |
+| 15 | S15 conversations | pilot-build | L wayfinder | S10,S07,S02 | queued | | | | |
+| 16 | S16 discovery-operations-screen | pilot-build | S single-pass | S10,S11,S09 | queued | | | | |
+| 17 | S18 interactive-graph | pilot-build | L wayfinder | S17,S10 | queued | | | | |
+| 18 | S20 monitoring-workspace | pilot-build | M single-pass | S10,S19 | queued | | | | |
+| 19 | S23 engagement-anomalies | pilot-build | M wayfinder | S19,S11 | queued | | | | |
+| 20 | S26 spending-operations | pilot-build | M single-pass | S04,S03 | queued | | | | |
+| 21 | S27 progressive-acquisition | pilot-build | L wayfinder | S11 | queued | | | | |
+| 22 | S29 inbox-email | pilot-build | L wayfinder | S09,S02,S10 | queued | | | | |
+| 23 | S14 exact-approval-tools | pilot-build | M single-pass | S13,S10 | queued | | | | |
+| 24 | S21 monitoring-history | pilot-build | M single-pass | S20,S19 | queued | | | | |
+| 25 | S22 alert-investigation-promotion | pilot-build | S single-pass | S20 | queued | | | | |
+| 26 | S28 supplementary-detail-route | pilot-build | M single-pass | S27 | queued | | | | |
+| 27 | S30 plans-and-quality | pilot-build | M single-pass | S12 | queued | | | | |
+| 28 | S05 live-feasibility-probes | live-validation | M | S03 + U1 | queued (needs U1) | | | | attempt after S03 if U1 granted |
+| 29 | S08 early-marketer-checkpoint | human-validation | S | S05,S06,S07 + marketer | queued (needs human) | | | | |
+| 30 | S25 interaction-checkpoint | human-validation | S | S18,S21,S12,S15 + human | queued (needs human) | | | | |
+| 31 | S31 provider-readiness | live-validation | S | S05,S09,S26 + U1 | queued (needs U1) | | | | |
+| 32 | S32 monitoring-readiness | live-validation | S | S05,S09,S19,S23,S24,S26 + U1 | queued (needs U1) | | | | |
+| 33 | S33 detail-route-readiness | live-validation | S | S05,S28,S26 + U1 | queued (needs U1) | | | | |
+| 34 | S34 email-readiness | live-validation | S | S05,S29 + U1/U7 | queued (needs U1) | | | | |
+| 35 | S35 human-pilot-acceptance | human-validation | M | S14,S08,S22,S25,S30–S34 | queued (needs human) | | | | |
+| 36 | S36 evaluated-retrieval | later-core-depth | L wayfinder | S07,S30 | queued (scope confirm at checkpoint) | | | | |
+| 37 | S37 agent-candidate | later-candidate | L wayfinder | S14,S15 | queued (scope confirm at checkpoint) | | | | |
+| 38 | S38 agent-human-evidence | human-validation-later | M | S37 + human | queued (needs human) | | | | |
+| 39 | S39 enable-richer-agent | decision-blocked | L | S38 + W01 | blocked (W01) | | | | |
+| 40–45 | S40–S45 later proposals | later-proposal | L | S35 chain | blocked (transitively on S35) | | | | |
+
+## Ticket log
+
+### S01 stable-verification-clock
+
+- Status: IN PROGRESS — Phase 2 (implement)
+- Orca: task `task_c87c11f85a1e`, dispatch `ctx_fd547a93d5da` (dispatched 02:42Z)
+- Baseline: `f73d93f`
+- Acceptance criteria: S01-A01..A05 (spec); Implementor-refined criteria: _pending_
+- Plan gate: Implementor question `msg_8245b0124972` (02:51Z) → saved `answers/S01-plan-gate-question.md`; routed to Answerer task `task_32d57f868901` / dispatch `ctx_a2d93f1bc0a4`. Replied 02:5xZ.
+- Inventory: `uv run --locked pytest -q --tb=short` (no --maxfail) → 1 failed, 902 passed; only failure clock-aging (`test_assistant_enrichment.py::test_only_supported_kb_gaps_offer_proposals_not_model_failures_or_generic_unknowns`)
+- Answerer decisions: `answers/S01-plan-gate.md` — PLAN APPROVED WITH CONSTRAINTS (test-only explicit clock allowlist, convert all clock-sensitive categories, nonempty normal/+90d subset with boundary behavior, real SQL now() for DB expiry, src/ unchanged, no new skips)
+- Review rounds: _none yet_
+- Verification: _pending_
+
+## Completed tickets
+
+_none_

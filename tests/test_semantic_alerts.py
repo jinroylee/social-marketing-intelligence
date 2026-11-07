@@ -7,6 +7,11 @@ import pytest
 from smi_costs import CostScope, UsageAccounting
 from test_recent_monitoring import OPERATOR, READER, POLICY, RECORD, END, configured, fixture_route, no_external_io as recent_no_external_io
 
+from support.clock import BASE
+from datetime import timedelta
+
+pytestmark = pytest.mark.clock_sensitive
+
 no_external_io = recent_no_external_io
 
 
@@ -51,7 +56,7 @@ def semantic(recent, *, ceiling='10000'):
     from smi_campaigns.responses import ResponsesRoute
     costs = UsageAccounting(recent.db)
     costs.migrate()
-    start, end = '2020-01-01T00:00:00Z', '2100-01-01T00:00:00Z'
+    start, end = (BASE - timedelta(days=1)).isoformat(), (BASE + timedelta(days=1)).isoformat()
     costs.configure_scope(CostScope('semantic-model', 'synthetic-openai', 'responses-simulation', 'metered', 'USD',
         start, end, unit='weighted_token', rate_version='synthetic-rates-v1', unit_rate='0.001'), OPERATOR)
     costs.configure_ceiling('semantic-model', OPERATOR, amount=ceiling, currency='USD', period_start=start, period_end=end)

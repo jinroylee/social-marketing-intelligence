@@ -14,12 +14,13 @@ HUMAN = ActorContext('local', 'operator', 'human')
 WORKER = ActorContext('local', 'offline-publication-worker', 'automation')
 
 
-def ingest_account(stack, *, native_id='account-1', policy=None, synthetic=False):
+def ingest_account(stack, *, native_id='account-1', policy=None, synthetic=False,
+                   captured_at=datetime(2026, 10, 1, tzinfo=timezone.utc)):
     db, evidence, _, _ = stack
     run_id = evidence.start_run(Path('offline-input.json'), 'offline-digest', 'offline-test', RunLimits())
     observation = evidence.save(run_id, 0, ObservationDraft(
         native_id, 'offline-test', 'simulated-source', 'v1', SourceReference('https://example.test/account/' + native_id),
-        b'{}', 'application/json', datetime(2026, 10, 1, tzinfo=timezone.utc), None,
+        b'{}', 'application/json', captured_at, None,
         policy or SourcePolicy('local-test', True, True, True), synthetic,
         {'scope': 'one_account', 'unavailable_fields': ['audience_geography', 'fee', 'availability']},
     ), {'index': 1}, complete=True)

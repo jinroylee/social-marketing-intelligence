@@ -24,6 +24,11 @@ packages = ["src/smi_assistant", "src/smi_ingestion", "src/smi_knowledge", "src/
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+markers = [
+    "clock_sensitive: relative eligibility fixtures verified with a shifted shared clock",
+    "unbound_clock: exercise production default clocks without test datetime bindings",
+    "process_clock: subprocess or CLI clock boundaries excluded from controlled-shift evidence",
+]
 
 [tool.ruff]
 target-version = "py312"
