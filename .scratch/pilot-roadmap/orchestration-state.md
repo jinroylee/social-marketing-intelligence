@@ -210,6 +210,7 @@ Sequential (one Implementor). Pilot build specs first in dependency order; live/
 - Baseline: `8b205ca` (product state = `cb14b8b`)
 - Acceptance criteria: S06-A01..A05 (spec); Implementor-refined criteria: _pending plan gate_
 - Capacity: Codex quota 16% at dispatch, resets 07:38 KST. Phase 1 is read-only; if the plan gate completes with low quota, hold Phase 2 until after the reset to avoid a mid-edit cutoff.
+- Plan gate: question `msg_ded7afb059be` (05:08 KST; 6 decisions: active catalogs = all registered workspace catalogs pinned at preparation; minimal knowledge-owned schema extension for support-based runs; request identity `task:{task_id}` + catalog + method; all-or-nothing failure → `interpretation_failed`/`partial_update`; successor de-dup by observation/derivation before filters; no new CLI/UI mutation) → saved `answers/S06-plan-gate-question.md`, acked; routed to Answerer task `task_567676961f9b` / `ctx_5eb7871deefc` (05:09 KST).
 
 ## Completed tickets
 
