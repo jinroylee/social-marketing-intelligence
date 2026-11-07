@@ -420,8 +420,10 @@ class KnowledgeStore:
                     statuses[run_id] = self.evidence.statuses(run['dataset_id'], actor, include_synthetic=include_synthetic, connection=connection)
                     members = self.evidence.read(run['dataset_id'], actor, purpose=purpose, include_synthetic=include_synthetic)['members']
                 else:
+                    selected_observations = {str(r['observation_id']) for r in rows if str(r['run_id']) == run_id}
+                    support = tuple(r for r in _references(run['support']) if r.observation_id in selected_observations)
                     members = IngestedEvidence(self.db, self.workspace_id).read(
-                        _references(run['support']), actor, purpose=purpose, include_synthetic=include_synthetic, connection=connection)
+                        support, actor, purpose=purpose, include_synthetic=include_synthetic, connection=connection)
                     statuses[run_id] = {m['observation_id']: {**m['policy'], 'current': m['support_status'] == 'current'} for m in members}
                 sources[run_id] = {m['observation_id']: m for m in members}
             withdrawn = {str(r['observation_id']) for r in rows

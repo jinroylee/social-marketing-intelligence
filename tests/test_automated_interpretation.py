@@ -333,6 +333,29 @@ def test_new_support_preparation_enforces_workspace_and_synthetic_boundaries(sta
         KnowledgeStore(tasks.db, 'other').prepare_support(support, (), foreign, request_id='foreign-support', include_synthetic=True)
 
 
+def test_real_claim_subset_does_not_depend_on_unselected_synthetic_batch_member(stack, tmp_path):
+    tasks, evidence, _, completed = discovery(stack, tmp_path)
+    imported = SnapshotImporter(evidence).import_snapshot(MANIFEST, HUMAN, POLICY)
+    real_support = IngestedEvidence(tasks.db).select_run(imported['run_id'], HUMAN)[:1]
+    synthetic_support = support_for(tasks, completed)
+    knowledge = KnowledgeStore(tasks.db)
+    prepared = knowledge.prepare_support(real_support + synthetic_support, (CATALOG_ID,), WORKER,
+        request_id='mixed-batch', include_synthetic=True)
+    all_claims = knowledge.read_interpretations(tuple(prepared['interpretation_ids']), HUMAN, include_synthetic=True)
+    real_ids = tuple(c['id'] for c in all_claims if c['observation_id'] == real_support[0].observation_id)
+    assert real_ids
+    original = knowledge.preparation_metadata(prepared['run_ids'][0], HUMAN)
+    published = KnowledgePublications(tasks.db).publish(real_support, WORKER, request_id='real-subset', interpretation_ids=real_ids)
+    result = KnowledgeQueries(tasks.db).search(QueryScope(), HUMAN, request_id='real-subset')
+    assert {c['id'] for c in result['interpretations']} == set(real_ids)
+    evidence.revoke(synthetic_support[0].observation_id)
+    claims = KnowledgePublications(tasks.db).read(published['publication_id'], HUMAN)['interpretations']
+    assert all(c['state'] == 'supported' for c in claims)
+    assert knowledge.preparation_metadata(prepared['run_ids'][0], HUMAN) == original
+    with pytest.raises(EvidenceError, match='synthetic_evidence_excluded'):
+        knowledge.read(prepared['run_ids'][0], HUMAN)
+
+
 def test_concurrent_disjoint_claim_reads_purge_all_support_run_copies(stack, tmp_path):
     tasks, evidence, _, completed = discovery(stack, tmp_path)
     knowledge, support = KnowledgeStore(tasks.db), support_for(tasks, completed)
