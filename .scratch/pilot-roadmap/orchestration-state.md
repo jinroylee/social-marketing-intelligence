@@ -57,7 +57,7 @@ Sequential (one Implementor). Pilot build specs first in dependency order; live/
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | 1 | S01 stable-verification-clock | pilot-build | M single-pass | — | **COMPLETED** | done | 2 | f73d93f → 7a112c9 | PASS r2 |
 | 2 | S02 pilot-configuration | pilot-build | M single-pass | S01 | **COMPLETED** | done | 3 | 7a112c9 → 42fbe12 | PASS r3 |
-| 3 | S03 operator-commands | pilot-build | S single-pass | S02 | queued | | | | |
+| 3 | S03 operator-commands | pilot-build | S single-pass | S02 | IN PROGRESS | plan | 0 | 10db0c4 → | |
 | 4 | S04 client-foundation | pilot-build | M wayfinder | S01 | queued | | | | |
 | 5 | S06 automated-interpretation | pilot-build | M single-pass | S01 | queued | | | | |
 | 6 | S07 pilot-scale-retrieval | pilot-build | L wayfinder | S01 | queued | | | | |
@@ -146,6 +146,16 @@ Sequential (one Implementor). Pilot build specs first in dependency order; live/
   - Local issue `issues/02-pilot-configuration.md` Status: resolved. Review rounds used: 3 of 3.
   - Not covered (separate gates): live provider acceptance (U1), human usefulness; shipped operator setup sequence is S03. Codex quota at dispatch: 45% left, resets 21:36 KST.
 - Resource note: Implementor Codex 5h usage limit at 32% left at ~04:40Z, resets 16:34 KST (07:34Z). If rate-limited, resume the same session after reset.
+
+### S03 operator-commands
+
+- Status: IN PROGRESS — Phase 2 released, waiting for Codex reset (21:36 KST)
+- Orca: task `task_7a0f788122f8`, dispatch `ctx_e3324520fa03` (file-pointer workaround; preamble `dispatch/ctx_e3324520fa03-S03-implementor.md`), dispatched 20:03 KST
+- Baseline: `10db0c4` (product state = `42fbe12`)
+- Acceptance criteria: S03-A01..A04 (spec); Implementor-refined criteria: _pending plan gate_
+- Capacity: Codex quota 10% at dispatch, resets 21:36 KST; interruption expected → resume after reset, do not assume success.
+- Plan gate: question `msg_4ed0c7b44e99` (20:08 KST, 6 decisions: config/CLI/trusted identity; A01 model has no route adapter → bind a separate source route; retry semantics per owner; automation vs human attribution, no deactivation receipt; source-free JSON output; explicit --paused) → saved `answers/S03-plan-gate-question.md`, acked; routed to Answerer `task_0060176a716e` / `ctx_785d3d92ac4c` (Codex quota 5% at dispatch) — PLAN APPROVED WITH CONSTRAINTS (`answers/S03-plan-gate.md`; no escalation). Replied `msg_db8d9f1a38b7` 20:12 KST releasing Phase 2.
+- 20:12 KST: Implementor turn ended cleanly after Phase 1 (issue claimed, no code/tests). Codex quota 1% left → deliberately NOT nudging until the 21:36 KST reset, to avoid a mid-edit cutoff. Nudge after reset with a typed pointer to `msg_db8d9f1a38b7`.
 
 ## Completed tickets
 
