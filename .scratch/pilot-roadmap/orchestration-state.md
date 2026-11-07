@@ -190,6 +190,7 @@ Sequential (one Implementor). Pilot build specs first in dependency order; live/
 - Baseline: `5daaa14` (product state = `5be40db`)
 - Acceptance criteria: S04-A01..A04 (spec); Implementor-refined criteria: _pending plan gate_
 - Wayfinder decisions to chart at the plan gate: client module/routing/state conventions; /api/v1 adapter framework and envelope; i18n catalog format and completeness check; freshness bounds and fail-closed UX. Standing default U5 (no headless browser tests) passed to the Implementor.
+- Plan gate: question `msg_d2d7fed7cdbb` (03:26 KST; D1-D4 wayfinder chart + 8 decisions: shell scope/migration, in-page locale state, minimal /api/v1 routes (bootstrap/readiness only, no business command), v1 envelope/security/limits, ES-module EN/KO catalogs, 30s/15s freshness bounds, governed-lease obligation deferred to S10, Node + loopback HTTP proof under U5) → saved `answers/S04-plan-gate-question.md`, acked; routed to Answerer task `task_40aff0cdc32c` / `ctx_085215ceeab0` (03:28 KST).
 
 ## Completed tickets
 
