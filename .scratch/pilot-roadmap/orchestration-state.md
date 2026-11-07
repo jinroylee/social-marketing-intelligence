@@ -59,7 +59,7 @@ Sequential (one Implementor). Pilot build specs first in dependency order; live/
 | 2 | S02 pilot-configuration | pilot-build | M single-pass | S01 | **COMPLETED** | done | 3 | 7a112c9 → 42fbe12 | PASS r3 |
 | 3 | S03 operator-commands | pilot-build | S single-pass | S02 | **COMPLETED** | done | 3 | 10db0c4 → 612e146 | PASS r3 |
 | 4 | S04 client-foundation | pilot-build | M wayfinder | S01 | **COMPLETED** | done | 1 | 5daaa14 → 957a082 | PASS r1 |
-| 5 | S06 automated-interpretation | pilot-build | M single-pass | S01 | IN PROGRESS | implement | 0 | 8b205ca → | |
+| 5 | S06 automated-interpretation | pilot-build | M single-pass | S01 | IN PROGRESS | review r1 | 1 | 8b205ca → d843e47 | |
 | 6 | S07 pilot-scale-retrieval | pilot-build | L wayfinder | S01 | queued | | | | |
 | 7 | S19 monitoring-depth-and-timing | pilot-build | M single-pass | S01 | queued | | | | |
 | 8 | S09 local-runtime | pilot-build | L wayfinder | S02 | queued | | | | |
@@ -205,13 +205,15 @@ Sequential (one Implementor). Pilot build specs first in dependency order; live/
 
 ### S06 automated-interpretation
 
-- Status: IN PROGRESS — Phase 2 implementing (go sent 07:40 KST)
+- Status: IN PROGRESS — review round 1
 - Orca: task `task_37dd90191b32`, dispatch `ctx_7cd4a9ebf9e4` (file-pointer workaround; preamble `dispatch/ctx_7cd4a9ebf9e4-S06-implementor.md`), dispatched 05:07 KST
 - Baseline: `8b205ca` (product state = `cb14b8b`)
 - Acceptance criteria: S06-A01..A05 (spec), refined in `issues/06-automated-interpretation.md` + plan-gate refinements table in `answers/S06-plan-gate.md`
 - Capacity: Codex quota 16% at dispatch, resets 07:38 KST. Phase 1 is read-only; if the plan gate completes with low quota, hold Phase 2 until after the reset to avoid a mid-edit cutoff.
 - Plan gate: question `msg_ded7afb059be` (05:08 KST; 6 decisions: active catalogs = all registered workspace catalogs pinned at preparation; minimal knowledge-owned schema extension for support-based runs; request identity `task:{task_id}` + catalog + method; all-or-nothing failure → `interpretation_failed`/`partial_update`; successor de-dup by observation/derivation before filters; no new CLI/UI mutation) → saved `answers/S06-plan-gate-question.md`, acked; routed to Answerer task `task_567676961f9b` / `ctx_5eb7871deefc` (05:09 KST). — **PLAN APPROVED WITH CONSTRAINTS** (05:12 KST, `answers/S06-plan-gate.md`, 85 lines; ESCALATE: none): all registered workspace catalogs pinned at preparation; narrow knowledge-owned schema extension (nullable `dataset_id`, exclusive dataset/support constraint, support-run unique key) approved as an implementation necessity; `task:{task_id}` + catalog + method identity with fenced exact recovery; whole-batch rollback on enumerated interpretation failures → `interpretation_failed` + `partial_update` for still-eligible source members; successor selection per observation/derivation before filters; no new CLI/UI mutation, source-free coverage labels only. Replied `msg_a36bfa23567c` 05:13 KST with a HOLD (Implementor quota 6%): record decisions, end turn, wait for an explicit go after the 07:38 KST reset.
 - Phase 2 go: 07:40 KST, after confirming on the Implementor terminal that the quota warning was gone. Pointer typed into the existing session (same task/dispatch), with the waiting rule restated; expected report `implementor/S06-r0-report.md`. The Implementor re-checked git state (clean apart from the claimed issue and older untracked logs) and started.
+- Implementation: worker_done `msg_9d6b3e57ab51` 08:39 KST (acked). Product commits `1fef7d2` (impl), `cd8a61b` (test), `8b763bd` (fix), `901f28d` (test); evidence commit `d843e47` (.scratch only). Product diff `8b205ca..d843e47`: 22 files, +979/−78. Orchestrator-verified: `implementor/S06-shared-check-final.json` revision `901f28d`, exit_code 0; log ends `1122 passed in 779.81s`; `901f28d..d843e47` product-identical. Two earlier full runs failed (1 failure each) and one was interrupted; corrected by `cd8a61b`/`8b763bd`/`901f28d`. Report `implementor/S06-r0-report.md`.
+- Review r1: handoff `reviews/S06-r1-handoff.md` + evidence `reviews/S06-evidence/` (final shared check, focused, operational, consumer, static logs).
 
 ## Completed tickets
 
