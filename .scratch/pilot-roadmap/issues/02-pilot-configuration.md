@@ -1,6 +1,6 @@
 # S02. Compose the local pilot from one validated configuration
 
-Status: resolved
+Status: claimed
 Assignee: Implementor, Agent 1
 Baseline: `7a112c9`
 Branch: `integration/pilot-roadmap`
@@ -179,3 +179,11 @@ Implementation commit: `10596e662f13422db74814082631f214353daceb`.
 `uv run --locked python tools/check.py` passed Ruff, documentation links/ERD coverage/instruction symlinks, real PostgreSQL preflight and all **946 tests in 653.17 seconds** on the final implementation. The earlier full run passed 945 tests before the last type regression and import cleanup. Focused integration passed 153 tests; the configuration selection passed 34 tests before that final regression was added. No skips, xfails or weakened existing tests were introduced.
 
 Every S02-A01..A05 criterion maps to public-operation/entry-point evidence in [the implementation report](../implementor/S02-r0-report.md). All eight approved decisions are recorded above. Provider acceptance, actual human validation, S03 setup commands and S09/S29 runtime/email delivery retain their separate gates. Independent review/validation remains the coordinator's next step.
+
+### Correction round 1
+
+Task `task_38b1dc852709`, dispatch `ctx_9795118a24cf`, starts from scratch-only HEAD `2fc2f41` above product base `09d61d3`. The Validator accepted S02-R1-F1 and partially accepted S02-R1-F2 with the binding modification to preserve argparse abbreviations.
+
+- Reproduce bounded parser recursion through the loader and both shipped entry points, then catch only `RecursionError` at the TOML parse boundary.
+- Reproduce ignored abbreviated scalar/gate/limit/connection overrides through the real parsers. Record explicit parsed destinations, including false values, and remove raw spelling scans while retaining legacy defaults and independent authority.
+- Run regression tests before the fix, then the focused configuration file and complete shared check sequentially against PostgreSQL. Commit only correction files and evidence with explicit paths. Independent review remains with the coordinator.

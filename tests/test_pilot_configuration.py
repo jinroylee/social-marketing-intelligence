@@ -252,30 +252,41 @@ def test_offline_cli_ignores_configured_live_execution_and_preserves_admitted_sc
     assert compose(changed).app.tasks.read(task_id, HUMAN)['scope'] == before
 
 
+class StartupCaptured(Exception):
+    """Stop at the public composition boundary after parsing and validation."""
+
+
+def parsed_startup(monkeypatch, main, argv):
+    captured = []
+
+    def capture(config, **options):
+        captured.append((config, options))
+        raise StartupCaptured()
+
+    target = 'smi_review.server.compose' if main is review_main else 'smi_review.configuration.compose'
+    with monkeypatch.context() as patch:
+        patch.setattr(target, capture)
+        with pytest.raises(StartupCaptured):
+            main(argv)
+    assert len(captured) == 1
+    return captured[0]
+
+
 def test_explicit_cli_overrides_and_omissions_share_validation_and_digest(tmp_path, monkeypatch, capsys):
     doc = {'version': 1, 'local': {'actor_id': 'configured-reviewer'}, 'review': {'port': 0},
            'routes': {'brightdata_keyword': {'mode': 'provider', 'enabled': True,
               'operation_authorized': True, 'source_use_authorized': True, 'credential_env': 'PILOT_KEYWORD_TOKEN'}}}
     path = write_config(tmp_path, doc)
-    monkeypatch.setenv('PILOT_KEYWORD_TOKEN', 'keyword-sentinel')
-    assert ingest_main(['--config', str(path), 'readiness']) == 0
-    original = json.loads(capsys.readouterr().out)
-    from smi_review.configuration.entrypoints import effective_config
-    import argparse
-    args = argparse.Namespace(config=path, dsn='unused-parser-default', schema=None, actor='parser-default',
-        enable_live_discovery=False, authorize_live_operation=False, authorize_source_use=False)
-    kept, dsn = effective_config(args, ['--config', str(path)])
-    assert dsn is None and kept.actor_id == 'configured-reviewer'
+    kept, options = parsed_startup(monkeypatch, review_main, ['--config', str(path)])
+    assert options['dsn'] is None and kept.actor_id == 'configured-reviewer'
     assert kept.route('brightdata_keyword').enabled and kept.route('brightdata_keyword').operation_authorized
-    args.actor = 'named-override'
-    args.enable_live_discovery = False
-    changed, _ = effective_config(args, ['--config', str(path), '--no-enable-live-discovery', '--actor', 'named-override'])
+    changed, _ = parsed_startup(monkeypatch, review_main,
+        ['--config', str(path), '--no-enable-live-discovery', '--actor', 'named-override'])
     assert changed.actor_id == 'named-override'
     assert not changed.route('brightdata_keyword').enabled and changed.route('brightdata_keyword').operation_authorized
     assert changed.digest != kept.digest
-    assert original['configuration_digest'] == kept.digest
-    bad = {'version': 1, 'review': {'port': 0}}
-    path = write_config(tmp_path, bad)
+    assert PilotConfig.load(path).digest == kept.digest
+    path = write_config(tmp_path, {'version': 1, 'review': {'port': 0}})
     assert review_main(['--config', str(path), '--port', '-1']) == 1
     assert 'invalid_bound:review.port' in capsys.readouterr().out
 
@@ -515,3 +526,125 @@ def test_file_edits_preserve_recorded_window_and_schedule_occurrence_scope(stack
     for field in ('topic_revision_id', 'configuration', 'window_start', 'window_end', 'coverage', 'acquisition'):
         assert reopened[field] == original[field]
     assert composed.app.schedules.read(TASK_HUMAN)['version'] == 1
+
+
+@pytest.mark.parametrize('entrypoint', ['loader', 'review', 'ingestion'])
+def test_parser_recursion_is_sanitized_at_loader_and_shipped_entrypoints(tmp_path, entrypoint):
+    path = tmp_path / 'nested-private-path.toml'
+    content = 'version = 1\nx = ' + '[' * 30000 + '0' + ']' * 30000 + '\n'
+    assert len(content.encode()) == 60018
+    path.write_text(content)
+    if entrypoint == 'loader':
+        with pytest.raises(ConfigurationError, match='^configuration_unreadable:configuration$') as raised:
+            PilotConfig.load(path)
+        output = str(raised.value)
+    else:
+        module, command = ('smi_review', []) if entrypoint == 'review' else ('smi_ingestion.cli', ['readiness'])
+        result = subprocess.run([sys.executable, '-m', module, '--config', str(path), *command],
+            cwd=ROOT, capture_output=True, text=True, timeout=15)
+        assert result.returncode == 1
+        output = result.stdout + result.stderr
+        assert 'configuration_unreadable' in output
+    assert not any(value in output for value in ('Traceback', 'RecursionError', str(path), content, 'x = ['))
+
+
+@pytest.mark.parametrize('full,abbreviation,disabled', [
+    ('--no-enable-live-discovery', '--no-enable-live', 'enabled'),
+    ('--no-authorize-live-operation', '--no-authorize-live-op', 'operation_authorized'),
+    ('--no-authorize-source-use', '--no-authorize-source', 'source_use_authorized'),
+])
+def test_parsed_flag_negative_live_abbreviations_keep_independent_overrides(tmp_path, monkeypatch, full, abbreviation, disabled):
+    doc = {'version': 1, 'routes': {'brightdata_keyword': {'mode': 'provider', 'enabled': True,
+        'operation_authorized': True, 'source_use_authorized': True}}}
+    path = write_config(tmp_path, doc)
+    argv = ['--config', str(path), 'run-live-discovery-task', 'task-placeholder']
+    omitted, _ = parsed_startup(monkeypatch, ingest_main, argv)
+    complete, _ = parsed_startup(monkeypatch, ingest_main, [*argv, full])
+    abbreviated, _ = parsed_startup(monkeypatch, ingest_main, [*argv, abbreviation])
+    for gate in ('enabled', 'operation_authorized', 'source_use_authorized'):
+        assert getattr(omitted.route('brightdata_keyword'), gate) is True
+        assert getattr(complete.route('brightdata_keyword'), gate) is (gate != disabled)
+        assert getattr(abbreviated.route('brightdata_keyword'), gate) is (gate != disabled)
+    assert complete.digest == abbreviated.digest != omitted.digest
+
+
+def test_parsed_flag_legacy_positive_live_abbreviations_preserve_enablement(monkeypatch):
+    monkeypatch.setenv('BRIGHT_DATA_API_TOKEN', 'synthetic-test-token')
+    argv = ['run-live-discovery-task', 'task-placeholder']
+    omitted, _ = parsed_startup(monkeypatch, ingest_main, argv)
+    complete, _ = parsed_startup(monkeypatch, ingest_main, [*argv,
+        '--enable-live-discovery', '--authorize-live-operation', '--authorize-source-use'])
+    abbreviated, _ = parsed_startup(monkeypatch, ingest_main, [*argv,
+        '--enable-live', '--authorize-live-op', '--authorize-source'])
+    for gate in ('enabled', 'operation_authorized', 'source_use_authorized'):
+        assert getattr(omitted.route('brightdata_keyword'), gate) is False
+        assert getattr(complete.route('brightdata_keyword'), gate) is True
+        assert getattr(abbreviated.route('brightdata_keyword'), gate) is True
+    assert complete.digest == abbreviated.digest != omitted.digest
+
+
+def test_parsed_flag_review_scalar_abbreviations_match_full_overrides(tmp_path, monkeypatch, capsys):
+    path = write_config(tmp_path, {'version': 1, 'local': {'actor_id': 'file-reviewer'}, 'review': {'port': 1234}})
+    argv = ['--config', str(path)]
+    omitted, _ = parsed_startup(monkeypatch, review_main, argv)
+    complete, _ = parsed_startup(monkeypatch, review_main, [*argv, '--port', '4567', '--actor', 'override-reviewer'])
+    abbreviated, _ = parsed_startup(monkeypatch, review_main, [*argv, '--por', '4567', '--act', 'override-reviewer'])
+    assert (omitted.port, omitted.actor_id) == (1234, 'file-reviewer')
+    assert (complete.port, complete.actor_id) == (4567, 'override-reviewer')
+    assert (abbreviated.port, abbreviated.actor_id) == (4567, 'override-reviewer')
+    assert complete.digest == abbreviated.digest != omitted.digest
+    for flag in ('--port', '--por'):
+        assert review_main([*argv, flag, '-1']) == 1
+        assert 'invalid_bound:review.port' in capsys.readouterr().out
+
+
+@pytest.mark.parametrize('full,abbreviation,field', [
+    ('--no-schedule-operator', '--no-schedule-op', 'schedule_operator'),
+    ('--no-monitoring-operator', '--no-monitoring-op', 'monitoring_operator'),
+])
+def test_parsed_flag_review_boolean_abbreviations_match_full_overrides(tmp_path, monkeypatch, full, abbreviation, field):
+    path = write_config(tmp_path, {'version': 1, 'review': {'schedule_operator': True, 'monitoring_operator': True}})
+    argv = ['--config', str(path)]
+    omitted, _ = parsed_startup(monkeypatch, review_main, argv)
+    complete, _ = parsed_startup(monkeypatch, review_main, [*argv, full])
+    abbreviated, _ = parsed_startup(monkeypatch, review_main, [*argv, abbreviation])
+    assert getattr(omitted, field) is True
+    assert getattr(complete, field) is False and getattr(abbreviated, field) is False
+    assert complete.digest == abbreviated.digest != omitted.digest
+
+
+def test_parsed_flag_ingestion_connection_and_limit_abbreviations_match_full_overrides(tmp_path, monkeypatch):
+    path = write_config(tmp_path, {'version': 1, 'database': {'schema': 'file_schema'},
+        'local': {'evidence_dir': 'file-evidence'}, 'offline': {'limits': {'max_records': 20, 'max_requests': 7, 'max_bytes': 2048}}})
+    dsn = 'postgresql://test:test-only@127.0.0.1:6544/override'
+    argv = ['--config', str(path)]
+    omitted, options = parsed_startup(monkeypatch, ingest_main, [*argv, 'ingest', 'unused-manifest.json'])
+    complete, full_options = parsed_startup(monkeypatch, ingest_main, [*argv, '--dsn', dsn, '--schema', 'override_schema',
+        '--evidence-dir', str(tmp_path / 'explicit-evidence'), 'ingest', 'unused-manifest.json',
+        '--max-records', '5', '--max-requests', '3', '--max-bytes', '1024'])
+    abbreviated, short_options = parsed_startup(monkeypatch, ingest_main, [*argv, '--ds', dsn, '--sch', 'override_schema',
+        '--evidence-d', str(tmp_path / 'explicit-evidence'), 'ingest', 'unused-manifest.json',
+        '--max-rec', '5', '--max-req', '3', '--max-b', '1024'])
+    assert options['dsn'] is None and omitted.database_schema == 'file_schema'
+    assert (omitted.limits.max_records, omitted.limits.max_requests, omitted.limits.max_bytes) == (20, 7, 2048)
+    for config, options in ((complete, full_options), (abbreviated, short_options)):
+        assert options['dsn'] == dsn and config.database_schema == 'override_schema'
+        assert config.evidence_dir == tmp_path / 'explicit-evidence'
+        assert (config.limits.max_records, config.limits.max_requests, config.limits.max_bytes) == (5, 3, 1024)
+    assert complete.digest == abbreviated.digest != omitted.digest
+
+
+@pytest.mark.parametrize('command,actor', [
+    (['import-snapshot', 'unused.json'], 'local-builder'),
+    (['start-campaign', 'unused.json', '--request-id', 'request'], 'local-marketer'),
+    (['save-proposal', 'unused.json', '--request-id', 'request'], 'local-assistant'),
+])
+def test_command_defaults_and_environment_remain_legacy_when_options_omitted(tmp_path, monkeypatch, command, actor):
+    dsn = 'postgresql://test:test-only@127.0.0.1:6544/legacy'
+    monkeypatch.setenv('SMI_DATABASE_URL', dsn)
+    monkeypatch.setenv('SMI_DATABASE_SCHEMA', 'legacy_schema')
+    monkeypatch.setenv('SMI_EVIDENCE_DIR', str(tmp_path / 'legacy-evidence'))
+    config, options = parsed_startup(monkeypatch, ingest_main, command)
+    assert config.actor_id == actor and options['dsn'] == dsn
+    assert config.database_schema == 'legacy_schema'
+    assert config.evidence_dir == tmp_path / 'legacy-evidence'
