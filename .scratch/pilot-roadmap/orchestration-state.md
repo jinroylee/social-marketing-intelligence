@@ -6,7 +6,7 @@ Source of truth for multi-agent execution of `implementation-roadmap/specs/`. Or
 - Initial baseline: `main` @ `f73d93f` (clean working tree)
 - Integration branch: `integration/pilot-roadmap` (created from `f73d93f` by the Implementor; local only, no pushes)
 - Orca run: `run_72c6e4008d8f` (coordinator `term_93bd34c1-c2ee-4a55-bc16-afe488054b04`)
-- Completed-ticket counter: **1** (next human checkpoint at 10)
+- Completed-ticket counter: **2** (next human checkpoint at 10)
 
 ## Agents
 
@@ -56,7 +56,7 @@ Sequential (one Implementor). Pilot build specs first in dependency order; live/
 | # | Spec | Lane | Size/Mode | Blockers | Status | Phase | Round | Baseline → result rev | Notes |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | 1 | S01 stable-verification-clock | pilot-build | M single-pass | — | **COMPLETED** | done | 2 | f73d93f → 7a112c9 | PASS r2 |
-| 2 | S02 pilot-configuration | pilot-build | M single-pass | S01 | IN PROGRESS | review | 3 | 7a112c9 → 42fbe12 | final round |
+| 2 | S02 pilot-configuration | pilot-build | M single-pass | S01 | **COMPLETED** | done | 3 | 7a112c9 → 42fbe12 | PASS r3 |
 | 3 | S03 operator-commands | pilot-build | S single-pass | S02 | queued | | | | |
 | 4 | S04 client-foundation | pilot-build | M wayfinder | S01 | queued | | | | |
 | 5 | S06 automated-interpretation | pilot-build | M single-pass | S01 | queued | | | | |
@@ -122,7 +122,7 @@ Sequential (one Implementor). Pilot build specs first in dependency order; live/
 
 ### S02 pilot-configuration
 
-- Status: IN PROGRESS — Phase 3 (review round 3, final)
+- Status: **COMPLETED** (PASS, round 3) — 2026-11-07 20:00 KST
 - Orca: task `task_96c69264e112`, dispatch `ctx_efba124bbc0b`
 - Baseline: `7a112c9`
 - Plan gate: question `msg_2ee8170e4864` → `answers/S02-plan-gate-question.md`; Answerer `task_d5686ade7305` / `ctx_550ea35d7c41`. Replied `msg_d47168cc8ff1` (16:53 KST): PLAN APPROVED WITH CONSTRAINTS, Phase 2 released, decisions to be copied into `issues/02-pilot-configuration.md`; diff base `7a112c9` (HEAD `8e09948` is a .scratch-only orchestration commit). Implementor nudged by typed pointer; turn started.
@@ -136,7 +136,15 @@ Sequential (one Implementor). Pilot build specs first in dependency order; live/
 - Review round 2 (cumulative `7a112c9..ec98105`): handoff `reviews/S02-r2-handoff.md`; Reviewer `task_a394bdaec22a` / `ctx_114fce91beac` (fresh `/clear`) — CORRECTIONS RECOMMENDED 0 BLOCKER / 0 MAJOR / 4 MINOR (worker_done `msg_a4550ad9ef43`): F1 >4300-digit TOML int → raw ValueError (settings.py:144-146); F2 200-char text cap rejects long legacy --evidence-dir/--offline-manifest/default resolved paths (settings.py:41); F3 partial `[offline.limits]` raises task-route max_records 10→100 (settings.py:211-221); F4 compose() creates evidence dir for every command/server start (composition.py:95). All A01–A05 substantively verified; check.py 960 passed reproduced. Report `reviews/S02-r2-review.md`. Dispatch retained.
 - Validation round 2: Validator `task_df07dfe15aef` / `ctx_471b35bb76fd` (fresh `/new`) — ACCEPTED FINDINGS: S02-R2-F1..F4 (4 ACCEPT / 0 PARTIAL / 0 REJECT; check.py 960 passed). Report `reviews/S02-r2-validation.md`. Dispatch retained.
 - Correction round 2: Implementor `task_b9521c4590c7` / `ctx_65625dfe6f79` (file-pointer workaround; preamble `dispatch/ctx_65625dfe6f79-S02-r2-fix.md`), base `2df4e64` (product base `ec98105`) — done (worker_done `msg_da9a42a1d20e`): commits `84d300e` (failing regressions: 22 failed/16 passed), `6412bc5` (fix; 38 passed), `42fbe12` (record). Config tests 87 passed; check.py 998 passed (668s). Report `implementor/S02-r2-fix-report.md`. Dispatch retained.
-- Review round 3 (FINAL, cumulative `7a112c9..42fbe12`): handoff `reviews/S02-r3-handoff.md` — dispatching Codex quota at dispatch: 45% left, resets 21:36 KST.
+- Review round 3 (FINAL, cumulative `7a112c9..42fbe12`): handoff `reviews/S02-r3-handoff.md`; Reviewer `task_2369e8746f96` / `ctx_1b9c0f8ad12c` (fresh `/clear`) — PASS — No actionable findings (worker_done `msg_f580e62c8e80`; all A01–A05 VERIFIED; config tests 87 passed; check.py 998 passed reproduced; hostile-input probes). Report `reviews/S02-r3-review.md`. Dispatch retained.
+- Validation round 3 (final): Validator `task_9437911ae676` / `ctx_4d21199a0fca` (fresh `/new`) — NO ACCEPTED FINDINGS (worker_done `msg_8aef02f0a566`; 0 ACCEPT / 0 PARTIAL / 0 REJECT; check.py 998 passed in 664s; guarded probes with zero provider/DB calls). Report `reviews/S02-r3-validation.md`. Dispatch retained.
+- Verification (evidence):
+  - Final product state `42fbe12` (commits `10596e6`, `222baa3`, `380e50e`, `84d300e`, `6412bc5`; records `09d61d3`, `ec98105`, `42fbe12`). Cumulative product diff 29 files +1867/−100; no migration/DDL.
+  - Independent full shared check `tools/check.py` exit 0 on real PostgreSQL: Reviewer r1 946, Validator r1 946, Reviewer r2 960, Validator r2 960, Reviewer r3 998, Validator r3 998.
+  - Shipped `python -m smi_review --config` subprocess runs interpretation, explicit selection, ranked shortlist and knowledge answer on the simulated route (synthetic usage 0.006); zero X requests without recorded activation; readiness redaction/non-mutation; both Bright Data credential seams; docs name every secret variable; `configuration/AGENTS.md` + relative `CLAUDE.md` symlink.
+  - Round 1: 2 MINOR fixed (TOML recursion; abbreviated-flag override detection). Round 2: 4 MINOR fixed (integer-conversion parse error; long paths; per-consumer partial limits; lazy evidence storage). Round 3: PASS.
+  - Local issue `issues/02-pilot-configuration.md` Status: resolved. Review rounds used: 3 of 3.
+  - Not covered (separate gates): live provider acceptance (U1), human usefulness; shipped operator setup sequence is S03. Codex quota at dispatch: 45% left, resets 21:36 KST.
 - Resource note: Implementor Codex 5h usage limit at 32% left at ~04:40Z, resets 16:34 KST (07:34Z). If rate-limited, resume the same session after reset.
 
 ## Completed tickets
@@ -144,3 +152,4 @@ Sequential (one Implementor). Pilot build specs first in dependency order; live/
 | # | Spec | Completed | Final commit | Rounds | Evidence |
 | --- | --- | --- | --- | --- | --- |
 | 1 | S01 stable-verification-clock | 2026-11-07 16:50 KST | `7a112c9` | 2 | `reviews/S01-r2-review.md`, `reviews/S01-r2-validation.md` |
+| 2 | S02 pilot-configuration | 2026-11-07 20:00 KST | `42fbe12` | 3 | `reviews/S02-r3-review.md`, `reviews/S02-r3-validation.md` |
