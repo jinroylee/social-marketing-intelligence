@@ -1,6 +1,6 @@
 # S02. Compose the local pilot from one validated configuration
 
-Status: claimed
+Status: resolved
 Assignee: Implementor, Agent 1
 Baseline: `7a112c9`
 Branch: `integration/pilot-roadmap`
@@ -171,3 +171,11 @@ PLAN APPROVED WITH CONSTRAINTS
 - Documented schema, secret references, precedence, defaults, diagnostics, architecture and affected owner contracts. Added the module instruction/symlink pair. No business tables or source/model commercial contracts changed.
 - Existing compatibility run passed 153 tests; final configuration file passed all 34 tests. Exact outputs are retained under `.scratch/pilot-roadmap/implementor/S02-focused.log` and `S02-configuration.log`. Static checks and diff whitespace checks pass.
 - The first complete shared check passed all 945 tests in 656.52 seconds. Final review then added an optional model-contract-version type regression and separated credentials from composition/readiness to keep dependencies acyclic. The second complete shared check passed all 946 tests in 653.17 seconds, with lint, documentation consistency and real PostgreSQL preflight passing. Both runs were sequential. Implementation commit and completion metadata follow.
+
+## Completion
+
+Implementation commit: `10596e662f13422db74814082631f214353daceb`.
+
+`uv run --locked python tools/check.py` passed Ruff, documentation links/ERD coverage/instruction symlinks, real PostgreSQL preflight and all **946 tests in 653.17 seconds** on the final implementation. The earlier full run passed 945 tests before the last type regression and import cleanup. Focused integration passed 153 tests; the configuration selection passed 34 tests before that final regression was added. No skips, xfails or weakened existing tests were introduced.
+
+Every S02-A01..A05 criterion maps to public-operation/entry-point evidence in [the implementation report](../implementor/S02-r0-report.md). All eight approved decisions are recorded above. Provider acceptance, actual human validation, S03 setup commands and S09/S29 runtime/email delivery retain their separate gates. Independent review/validation remains the coordinator's next step.
