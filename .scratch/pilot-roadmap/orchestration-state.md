@@ -59,7 +59,7 @@ Sequential (one Implementor). Pilot build specs first in dependency order; live/
 | 2 | S02 pilot-configuration | pilot-build | M single-pass | S01 | **COMPLETED** | done | 3 | 7a112c9 → 42fbe12 | PASS r3 |
 | 3 | S03 operator-commands | pilot-build | S single-pass | S02 | **COMPLETED** | done | 3 | 10db0c4 → 612e146 | PASS r3 |
 | 4 | S04 client-foundation | pilot-build | M wayfinder | S01 | **COMPLETED** | done | 1 | 5daaa14 → 957a082 | PASS r1 |
-| 5 | S06 automated-interpretation | pilot-build | M single-pass | S01 | queued | | | | |
+| 5 | S06 automated-interpretation | pilot-build | M single-pass | S01 | IN PROGRESS | plan | 0 | 8b205ca → | |
 | 6 | S07 pilot-scale-retrieval | pilot-build | L wayfinder | S01 | queued | | | | |
 | 7 | S19 monitoring-depth-and-timing | pilot-build | M single-pass | S01 | queued | | | | |
 | 8 | S09 local-runtime | pilot-build | L wayfinder | S02 | queued | | | | |
@@ -202,6 +202,14 @@ Sequential (one Implementor). Pilot build specs first in dependency order; live/
   - Acceptance S04-A01..A04 VERIFIED by Reviewer r1 and confirmed by Validator r1.
   - Rounds: r1 PASS.
   - Not covered (separate gates): hosted CI run (nothing pushed), rendered browser/layout/CJK/accessibility and EN/KO language quality (human S25/S35 checklist `docs/client-review-checklist.md`), governed source responses (S10 owner metadata obligation).
+
+### S06 automated-interpretation
+
+- Status: IN PROGRESS — Phase 1 (plan gate)
+- Orca: task `task_37dd90191b32`, dispatch `ctx_7cd4a9ebf9e4` (file-pointer workaround; preamble `dispatch/ctx_7cd4a9ebf9e4-S06-implementor.md`), dispatched 05:07 KST
+- Baseline: `8b205ca` (product state = `cb14b8b`)
+- Acceptance criteria: S06-A01..A05 (spec); Implementor-refined criteria: _pending plan gate_
+- Capacity: Codex quota 16% at dispatch, resets 07:38 KST. Phase 1 is read-only; if the plan gate completes with low quota, hold Phase 2 until after the reset to avoid a mid-edit cutoff.
 
 ## Completed tickets
 
