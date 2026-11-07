@@ -1,6 +1,6 @@
 # S02. Compose the local pilot from one validated configuration
 
-Status: claimed
+Status: resolved
 Assignee: Implementor, Agent 1
 Baseline: `7a112c9`
 Branch: `integration/pilot-roadmap`
@@ -197,3 +197,8 @@ Before implementation the targeted selection reproduced **11 failures / 3 passes
 ### Correction round 2
 
 Task `task_b9521c4590c7`, dispatch `ctx_65625dfe6f79`, starts at scratch-only HEAD `2df4e64` above product base `ec98105`. The Validator accepted S02-R2-F1 through F4. Reproduce each before editing, then normalize parser integer errors in a narrow handler, separate path/label validation, preserve consumer-specific partial-limit defaults, and defer rooted storage to actual ingestion/worker use. Keep round-1 recursion and parsed-option behavior intact. Run focused configuration tests before one full shared check; no generated roadmap or domain persistence rewrite is in scope.
+
+
+Correction round 2 completion: S02-R2-F1, F2, F3 and F4 are addressed by regression commit `84d300eb4802a97245078db0be7d2287d09ef41e` and correction commit `6412bc5f9b7b5dbae0756594074a5efab34a1e12`. Parser decoding errors are normalized without swallowing byte-size/owner diagnostics; path fields preserve filesystem-length compatibility; partial bounds preserve each consumer's defaults; and unrelated server/CLI/readiness paths no longer materialize payload storage. Actual ingestion and workers retain configured roots, full general limits and immutable admitted scopes. Round-1 recursion sanitization and parsed-destination override detection remain covered.
+
+The initial selected regressions reproduced **22 failures / 16 passes**. The four initial corrections passed **38 selected tests**. A persisted-run check then exposed the dropped CLI page limit; passing the validated general limits object fixed that same F3 handoff. Final focused configuration verification passed **87 tests in 9.58 seconds**. One sequential `uv run --locked python tools/check.py` passed lint, documentation/ERD/instruction checks, real PostgreSQL preflight and **998 tests in 668.45 seconds**. No tests were weakened, skipped or xfail-marked. The [round-2 fix report](../implementor/S02-r2-fix-report.md) maps each accepted finding to code, commands and proof output. The coordinator's final review/validation remains next.
