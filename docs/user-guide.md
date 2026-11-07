@@ -22,7 +22,7 @@ Start with [installation and process operation](#2-install-configure-start-and-s
 | Recent X topics, windows and timelines | [16](#16-configure-and-poll-recent-x-offline) | Separate bounded synthetic route, policy and retention |
 | Quantitative and provisional semantic alerts | [17](#17-assess-volume-and-provisional-quality-positions) | Explicit thresholds; model setup only for semantic positions |
 | Alert KB context and selected promotion | [18](#18-investigate-alerts-and-promote-selected-captures) | Existing KB only; explicit 1–20 capture promotion |
-| Periodic live X polling | [19](#19-configure-separate-periodic-live-x-authority) | Gated Python worker; no daemon or verified live readiness |
+| Periodic live X polling | [19](#19-configure-separate-periodic-live-x-authority) | Explicit CLI/Python worker; no daemon or verified live readiness |
 | Graph search/traversal and task lineage | [20](#20-explore-the-graph-and-task-lineage) | Bounded governed read projections |
 | Proposed measurement and decision notes | [21](#21-record-measurement-intent-and-human-learning) | Human intent/feedback; no commercial outcome ingestion |
 | Usage, forecasts, ceilings, reconciliation and meter recovery | [22](#22-configure-and-inspect-costs) | Explicit scope/rates; synthetic or provider-reported basis |
@@ -696,6 +696,16 @@ Capture `promotion_id` and each item's exact monitoring/source run/observation/p
 
 ## 19. Configure separate periodic live X authority
 
+The shipped bounded controls are `activate-x-topic`, `run-x-due --once` and `deactivate-x-topic`. First migrate, prepare a topic and current source policy through the existing [topic operations](monitoring.md#topic-and-policy-operations), and apply its real X scope/binding/ceiling from [section 22](#221-explicit-scope-rates-binding-and-allowance). Set `review.monitoring_operator = true` for the configured human. If live operation has independently been authorized, configure the three independent `routes.x_recent` gates, provider mode and exact credential reference. Merely running these commands grants none of that authority.
+
+```bash
+uv run --locked smi-ingest --config pilot.toml activate-x-topic --topic-key cushion --expected-topic-version 1 --first-window-end 2026-11-07T12:00:00+00:00 --request-id cushion-activation-1
+uv run --locked smi-ingest --config pilot.toml run-x-due --once
+uv run --locked smi-ingest --config pilot.toml deactivate-x-topic --topic-key cushion
+```
+
+Choose a timezone-aware first end aligned to the topic cadence and inside the supported rolling seven-day range. Each due invocation permits one bounded selection pass under the composed automation identity `local-rule-preparation`; it is not a daemon. Activation/deactivation use the configured human. Repeating an activation request reopens the same activation with `duplicate`; changed payload under that request conflicts. Each fresh due invocation can select another eligible interval, respecting indexing delay, cooldown and remaining commitments. Unknown/dispatched intervals never redispatch, including after restart or final accounting reconciliation. Repeated deactivation leaves the existing activation disabled; inspect `/monitoring/topics/TOPIC_KEY` or `RecentPolling.read` to confirm it. No separate deactivator/timestamp receipt is created. Deactivation stops future dispatch, cannot cancel an in-flight request and releases no liability.
+
 **Status.** Installed software, disabled by default; live readiness and current account/use-rights/commercial acceptance are unverified. This is separate from offline manual poll, registered keyword schedules and acquisition task authority. There is no `smi-review --live-x` flag or continuous process supplied here.
 
 **Prerequisites/setup.** A trusted operator needs a configured topic/policy, exact revision, separately cleared source use/display/storage/deletion obligations, authorized operation, transient credential and persisted `x-recent-search` provider-reported cost scope/binding/ceiling (section 22). Construction below keeps every runtime gate disabled and reads no credential:
@@ -706,7 +716,7 @@ poller = RecentPolling(recent, config=LiveXConfig(),
     workers=frozenset({"local-x-poll-worker"}))
 ```
 
-When independently authorized and configured, the public operations are `activate(topic_key, human, expected_topic_version=..., first_window_end=..., request_id=...)`, `run_due(ActorContext("local", "local-x-poll-worker", "automation"))`, `deactivate(topic_key, human)` and `read(topic_key, human)`. Enabled runtime construction is `LiveXConfig(enabled=True, operation_authorized=True, source_use_authorized=True, bearer_token=credential_from_trusted_operator)`. Supplying those booleans represents real authority; they are not instructions to bypass missing prerequisites. Activation validates runtime prerequisites, exact source/topic bounds and records original operator/revision/route. Capture activation/attempt/window/cost IDs and state/reason from returned/read history. Topic browser pages show **Periodic X polling** history read-only.
+When independently authorized and configured, the public operations are `activate(topic_key, human, expected_topic_version=..., first_window_end=..., request_id=...)`, `run_due(ActorContext("local", "local-x-poll-worker", "automation"))`, `deactivate(topic_key, human)` and `read(topic_key, human)`. Enabled runtime construction is `LiveXConfig(enabled=True, operation_authorized=True, source_use_authorized=True, bearer_token=credential_from_trusted_operator)`. Supplying those booleans represents real authority; they are not instructions to bypass missing prerequisites. Activation validates exact source/topic bounds and records the original operator/revision/route. Due dispatch separately checks runtime gates and accounting. Capture activation/attempt/window/cost IDs and state/reason from returned/read history. Topic browser pages show **Periodic X polling** history read-only.
 
 **Execution/observable result.** An explicit invocation handles at most one interval ending at least 30 seconds ago, fairly considering at most 50 due topics. Success saves an ordinary governed recent window and advances pinned cadence. Topic edits need a successor activation; deactivation stops future admissions but cannot cancel/settle a sent request. It cannot acquire beyond the provider's last-seven-days range. One attempt has one official recent-search request, at most ten returned posts, 2,048 encoded URL bytes, less than 65,536 response bytes, finite socket/deadline/save limits and no pagination/redirect/retry/fallback. Additional `next_token` pages stay uncollected. Source capture/measurement times remain unknown; local retrieval is not source freshness. Every live sample is partial/unknown market coverage.
 
@@ -740,7 +750,42 @@ Public operations are `CampaignPlanning(db).save_plan(campaign_id, brief_id, sho
 
 ### 22.1 Explicit scope, rates, binding and allowance
 
-**Status/entry point.** Accounting/configuration/reconciliation use trusted Python; **Costs**, `/costs`, `/costs/OPERATION_ID`, and `/tasks/TASK_ID/costs` are read-only views. There are no CLI rate/ceiling forms. Migrate first. These simulation figures are deliberately fictional, **not current commercial prices**. This setup writes local accounting configuration but dispatches nothing:
+The CLI setup uses the same validated pilot file as the server. Add a named definition to that file. The following rate is fictional synthetic usage; replace the example period with your explicit current accounting interval.
+
+```toml
+[cost_scopes.MODEL]
+scope_id = "pilot-model"
+provider = "fixture-local"
+service = "responses-fixture"
+classification = "metered"
+currency = "USD"
+period_start = "2026-11-07T00:00:00+00:00"
+period_end = "2026-11-08T00:00:00+00:00"
+unit = "weighted_token"
+rate_version = "fixture-rates-v1"
+unit_rate = "0.001"
+```
+
+Configure the simulated model contract from [file configuration](development.md#toml-version-1) with this exact scope/rate version and synthetic basis, register its catalog, then run:
+
+```bash
+uv run --locked smi-ingest --config pilot.toml migrate
+uv run --locked smi-ingest --config pilot.toml readiness
+uv run --locked smi-ingest --config pilot.toml configure-cost-scope --section MODEL
+uv run --locked smi-ingest --config pilot.toml set-cost-ceiling --scope-id pilot-model --amount 100 --currency USD --period-start 2026-11-07T00:00:00+00:00 --period-end 2026-11-08T00:00:00+00:00 --no-paused
+uv run --locked smi-ingest --config pilot.toml read-allowance --scope-id pilot-model
+uv run --locked smi-review --config pilot.toml
+```
+
+Before setup, readiness reports `cost_scope_missing`. The model admits directly against `ResponsesRoute.scope_id`; it needs no source-adapter binding. Its explicit ceiling must cover the declared weighted-token bound. Source routes separately need their real immutable binding. For X, define `[cost_scopes.X]` with your explicit provider-reported rate/period, `provider = "x"`, `service = "recent-search"`, `unit = "declared-post-bound"`, `classification = "metered"`, `measurement_basis = "provider_reported"`, a new `scope_id`, currency and `rate_version`. Then apply `configure-cost-scope --section X`, `bind-cost-route --adapter x-recent-search --scope-id YOUR_X_SCOPE --max-units 10`, and `set-cost-ceiling` for that scope with explicit amount/currency/period/pause state. No X rate is supplied by the application. Binding a source route does not enable model admission or grant live authority.
+
+Every new control requires `--config`; human identity comes only from its effective `local.actor_id` and `local.workspace_id`. Actor/workspace/worker flags are rejected. Scope and binding retries preserve the original immutable configuration/attribution; changed reuse conflicts without partial writes. Use a new scope ID for changed rates. `set-cost-ceiling` always requires exactly one of `--paused` / `--no-paused`, plus every monetary/period field. Repeating it may refresh mutable metadata. `read-allowance` always reads current state. Raising or unpausing a ceiling does not settle commitments, clear meter-health failures or restore missing responses.
+
+Commands return source-free JSON statuses and selected accounting metadata. They omit echoed section/topic/source/provider data and raw diagnostics. Inspect original attribution/configuration through the public owners or existing read-only cost views. Fixed errors include `configuration_required`, `configuration_error`, `database_error`, immutable conflict codes and `invalid_arguments`. Unknown owner text becomes `operator_command_failed`. Failure exits 1; parse errors and uncertain dispatch exit 2; `not_due`, `busy` and `waiting` remain distinct non-dispatch outcomes. Do not infer a successful request from exit 0 alone. Loading a file, starting the server or reading readiness never applies a definition or activation.
+
+The Python equivalents below remain available.
+
+**Status/entry point.** Accounting configuration has explicit file-configured CLI controls and trusted Python interfaces; reconciliation/recovery still use trusted Python; **Costs**, `/costs`, `/costs/OPERATION_ID`, and `/tasks/TASK_ID/costs` are read-only views. The browser has no mutation forms for these controls. Migrate first. These simulation figures are deliberately fictional, **not current commercial prices**. This setup writes local accounting configuration but dispatches nothing:
 
 ```python
 from datetime import datetime, timedelta, timezone

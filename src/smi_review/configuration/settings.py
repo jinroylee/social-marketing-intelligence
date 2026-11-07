@@ -9,6 +9,7 @@ from pathlib import Path
 import re
 import tomllib
 
+from smi_costs import CostScope
 from smi_campaigns import Criterion
 from smi_campaigns.responses import ResponsesRoute
 from smi_ingestion.contracts import RunLimits
@@ -122,6 +123,7 @@ class PilotConfig:
     monitoring_operator: bool
     catalog_id: str | None
     routes: tuple[tuple[str, RouteSettings], ...]
+    cost_scopes: tuple[tuple[str, CostScope], ...]
     model_route: ResponsesRoute | None
     simulation_criteria: tuple[str, ...]
     offline_route: OfflineRoute | None
@@ -161,7 +163,7 @@ class PilotConfig:
     @classmethod
     def from_document(cls, document: dict, *, base: Path | None = None) -> PilotConfig:
         """Validate the same effective contract for files and legacy CLI adapters."""
-        doc = table(document, ('version', 'local', 'database', 'review', 'routes', 'offline', 'monitoring', 'defaults'), 'configuration')
+        doc = table(document, ('version', 'local', 'database', 'review', 'routes', 'offline', 'monitoring', 'defaults', 'cost_scopes'), 'configuration')
         if type(doc.get('version')) is not int or doc['version'] != 1:
             raise ConfigurationError('unsupported_version')
         base = (base or Path.cwd()).resolve()
@@ -219,6 +221,19 @@ class PilotConfig:
             if name == 'x_recent' and setting.enabled and setting.mode == 'simulated' and setting.fixture is None:
                 raise ConfigurationError('fixture_required', 'routes.x_recent')
             parsed.append((name, setting))
+        scopes = []
+        definitions = doc.get('cost_scopes', {})
+        if not isinstance(definitions, dict):
+            raise ConfigurationError('invalid_table', 'cost_scopes')
+        for name, definition in sorted(definitions.items()):
+            text(name, 'cost_scopes')
+            definition = table(definition, CostScope.__dataclass_fields__, 'cost_scopes')
+            for key, value in definition.items():
+                if key != 'unit_rate':
+                    text(value, 'cost_scopes')
+            scope = owner_validation(lambda: CostScope(**definition), 'cost_scopes')
+            canonical_scope = owner_validation(scope.document, 'cost_scopes')
+            scopes.append((name, CostScope(**{k: v for k, v in canonical_scope.items() if k != 'synthetic'})))
         offline = table(doc.get('offline', {}), ('manifest', 'version', 'limits', 'supplementation'), 'offline')
         bounds = table(offline.get('limits', {}), RunLimits.__dataclass_fields__, 'offline.limits')
         supplied_limits = {k: integer(v, 'offline.limits.' + k, 1, 2**63 - 1) for k, v in bounds.items()}
@@ -250,13 +265,14 @@ class PilotConfig:
             'catalog': catalog, 'evidence_dir': str((base / evidence).resolve()), 'port': port,
             'schedule_operator': schedule, 'monitoring_operator': monitoring,
             'routes': {name: asdict(setting) for name, setting in parsed},
+            'cost_scopes': {name: scope.document() for name, scope in scopes},
             'model': asdict(model_route) if model_route else None, 'criteria': criteria,
             'offline': asdict(offline_route) if offline_route else None, 'limits': asdict(limits),
             'volume': asdict(volume) if volume else None, 'controversy': asdict(controversy) if controversy else None,
             'topic_defaults': topic, 'runtime_interval_seconds': interval, 'version': 1}
         digest = hashlib.sha256(json.dumps(effective, sort_keys=True, default=str, separators=(',', ':')).encode()).hexdigest()
         return cls(digest, actor, workspace, env, schema, (base / evidence).resolve(), port, schedule, monitoring, catalog,
-                   tuple(parsed), model_route, criteria, offline_route, limits, volume, controversy, topic, interval, canonical, base)
+                   tuple(parsed), tuple(scopes), model_route, criteria, offline_route, limits, volume, controversy, topic, interval, canonical, base)
 
     def override(self, updates: dict[str, dict], *, database_identity=()) -> PilotConfig:
         """Apply explicit CLI fields through the same validator and refresh the effective digest."""

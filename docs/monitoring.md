@@ -151,6 +151,12 @@ Installed anomaly investigation uses only existing KB context as described above
 
 ## Gated periodic live recent X
 
+The shipped CLI exposes these existing owners through `smi-ingest --config PATH activate-x-topic --topic-key KEY --expected-topic-version N --first-window-end TIME --request-id ID`, `run-x-due --once` and `deactivate-x-topic --topic-key KEY`. Follow the [operator setup and example](user-guide.md#19-configure-separate-periodic-live-x-authority). Explicit migration, topic/source-policy setup, real X binding and ceiling precede dispatch. The configured human must have monitoring-operator authority. File/runtime gates and transient credentials remain separate from activation and actual live authorization.
+
+The facade records activation/deactivation through the configured human and passes the composed allowed automation to each due selection. It accepts no actor/workspace/worker override. Results project fixed states/reasons and generated activation/window/operation/occurrence UUIDs; source records, acquisition receipts, provider handles and arbitrary errors are omitted. `not_due`, `busy`, `waiting`, `collected`, `uncertain` and failures remain distinct. One invocation is one selection pass, never a loop.
+
+Activation request retries preserve identity and original authority with `duplicate`; changed payload conflicts. Due invocations can advance to another eligible interval, but cannot redispatch an unknown/dispatched interval even after reconstruction or accounting reconciliation. Deactivation persists the existing disabled activation; it does not append a deactivator/timestamp receipt, cancel an in-flight request or release accounting liability. Repeating it leaves the activation disabled. Use the public polling read or topic page to inspect that state.
+
 `RecentPolling` in `smi_monitoring.polling` extends the same recent evidence owner with **one official X recent-search route**, independent of KB keywords, publications, alerts and campaigns. `MonitoringStore.migrate` installs its additive schema and shared accounting prerequisites. The installed path is disabled by default; no live-readiness receipt exists. Primary documentation was checked **2026-10-28**; see [the route contract](source-integrations.md#gated-official-x-recent-search) and [retained primary-contract evidence](source-integrations.md#retained-primary-contract-evidence).
 
 The public trusted-Python operations are:

@@ -22,13 +22,15 @@ from .support import IngestedEvidence
 
 
 def main(argv: list[str] | None = None) -> int:
-    from smi_review.configuration.entrypoints import PilotArgumentParser, effective_config
-    parser = PilotArgumentParser(prog="smi-ingest")
+    from smi_review.configuration.entrypoints import effective_config
+    from smi_review.configuration.operator import OperatorArgumentParser, COMMANDS, add_commands, run
+    parser = OperatorArgumentParser(prog="smi-ingest")
     parser.add_argument("--config", type=Path, help="Validated pilot TOML; explicit flags override corresponding fields")
     parser.add_argument("--dsn", default=os.environ.get("SMI_DATABASE_URL", "postgresql://smi:local_only_change_me@127.0.0.1:6543/smi"))
     parser.add_argument("--schema", default=os.environ.get("SMI_DATABASE_SCHEMA"))
     parser.add_argument("--evidence-dir", type=Path, default=Path(os.environ.get("SMI_EVIDENCE_DIR", ".evidence")))
     commands = parser.add_subparsers(dest="command", required=True)
+    add_commands(commands)
     commands.add_parser("migrate")
     commands.add_parser("readiness", help="Source-free configuration and local prerequisite diagnostics")
     ingest = commands.add_parser("ingest")
@@ -177,6 +179,8 @@ def main(argv: list[str] | None = None) -> int:
     proposal_submit.add_argument("--request-id", required=True)
     proposal_submit.add_argument("--actor", default="local-assistant")
     args = parser.parse_args(argv)
+    if args.command in COMMANDS:
+        return run(args)
     from smi_review.configuration import ConfigurationError, compose, readiness
     try:
         config, dsn = effective_config(args)

@@ -116,6 +116,7 @@ These model weights/bounds are an example synthetic contract, not provider rates
 | --- | --- |
 | `database` | `url_env` (optional exact environment reference), `schema` (optional existing schema). With no URL reference or explicit DSN, use the documented local development connection |
 | `local` | `actor_id = "local-marketer"`, `workspace_id = "local"`, `evidence_dir = ".evidence"`, optional registered `catalog_id` |
+| `cost_scopes.NAME` | Optional named `CostScope` definition, validated even when unselected. Required strings `scope_id`, `provider`, `service`, `classification`, `currency`, `period_start`, `period_end`; metered definitions also require `unit`, `rate_version`, exact `unit_rate` string/integer. Optional `measurement_basis` defaults to `synthetic`. No unknown keys, floats or implicit application |
 | `review` | `port = 8765` (0–65535; zero selects a free local port), `schedule_operator = false`, `monitoring_operator = false` |
 | `routes` | Exactly `model`, `x_recent`, `brightdata_keyword`, `brightdata_profile`, `email` |
 | Each route | `mode` is `simulated` or `provider`; `enabled`, `operation_authorized`, `source_use_authorized` are independent strict booleans defaulting false; optional `credential_env`, `scope_id`, `fixture` |
@@ -167,3 +168,14 @@ Without `--config`, existing flags, environment/default DSN/schema/evidence dire
 For the simulated model, tests use public `UsageAccounting.configure_scope(CostScope(...))` with `classification="metered"`, `unit="weighted_token"`, the matching `scope_id`/`rate_version` and synthetic measurement basis, then `configure_ceiling` for the same currency and active period. Register the intended catalog through `KnowledgeStore.register_catalog`. Publish permitted support through public ingestion/publication operations. Startup performs none of this. S03 owns the shipped operator setup sequence; these public prerequisites explain current readiness without introducing its mutation commands early.
 
 Focused verification is `uv run --locked pytest -q tests/test_pilot_configuration.py`. It drives the shipped file-configured server, all three simulated HTTP journeys, public accounting, source-free diagnostics, authority refusal, credential routing and legacy CLI paths against real PostgreSQL.
+
+
+### Explicit operator commands
+
+The seven controls require `smi-ingest --config PATH COMMAND`. The effective file supplies the human workspace/actor. Actor, workspace and worker override flags are rejected, including abbreviations. Existing explicit connection/schema overrides and unambiguous option abbreviations remain available. The ingestion parser emits fixed JSON `invalid_arguments` with exit 2 for parse failures, including legacy subcommands, without echoing submitted values.
+
+`configure-cost-scope --section NAME` applies exactly one validated `[cost_scopes.NAME]` through accounting. Canonical definitions contribute to the non-secret digest. Neither load, compose, readiness nor another section's command applies them. Migration remains explicit; commands do not create a schema, register a catalog, configure a topic/source policy or materialize payload directories. See the [cost setup sequence](user-guide.md#221-explicit-scope-rates-binding-and-allowance) and [bounded polling sequence](user-guide.md#19-configure-separate-periodic-live-x-authority).
+
+The command facade is `OperatorCommands` in `smi_review.configuration.operator`; it delegates all validation, locking, retries and writes to the composed public owners. Operator controls use `app.actor`; `run-x-due --once` uses the allowed `app.worker` automation. No command selects a worker identity. Result projections contain fixed status/reasons, generated UUIDs and selected monetary metadata, without source records, request arguments, provider handles or raw exceptions. Configuration, database and unknown-owner failures have fixed codes. Failure exits 1, parse/uncertain exits 2, and no-work/waiting outcomes remain distinct statuses with exit 0. A waiting result is not successful dispatch.
+
+Run `uv run --locked pytest tests/test_operator_commands.py tests/test_pilot_configuration.py tests/test_live_recent.py -q` sequentially before the full shared check. These tests use real PostgreSQL, the shipped CLI parser and server, command-created accounting, counted fake HTTPS and the shared controlled clock. They establish local software behavior only; provider authorization and actual live acceptance remain separate.

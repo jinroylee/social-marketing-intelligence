@@ -26,6 +26,8 @@ Both `smi-review` and `smi-ingest` consume `smi_review.configuration`. `PilotCon
 
 `readiness` and loopback `GET /readiness` use public catalog/accounting reads. They report route modes, local prerequisite states and digest without credentials, DSNs, paths, source payloads or provider handles. Provider acceptance stays unverified. Startup creates no schema, cost configuration, catalog, task, topic activation or schedule authority. File edits affect new composition and explicit future work, preserving recorded scopes/history. The local fixture Responses transport implements only configured additive criteria, deterministic input-ID ranking and first-support answer selection under synthetic admission; it provides no language/quality or semantic-detection evidence. Runtime supervision and email transport remain uninstalled.
 
+The `configuration.operator.OperatorCommands` facade adapts seven explicit CLI controls to the composed public accounting and polling ports. Named TOML cost definitions remain inert configuration until selected explicitly. Humans control scopes, bindings, ceilings and activation; only due work uses the composed allowed automation. Domain owners retain SQL, authorization, immutable request identities, uncertainty and locking. There is no new receipt/audit table, automatic setup, polling loop or source authority. The CLI projects selected accounting fields and generated IDs with fixed diagnostic vocabulary. [Operator contract](development.md#explicit-operator-commands).
+
 ## Module ownership and dependency direction
 
 | Owner | Public responsibility | Depends on |
