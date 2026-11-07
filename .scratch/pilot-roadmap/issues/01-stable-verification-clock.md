@@ -1,6 +1,6 @@
 # S01. Restore a complete, time-stable verification baseline
 
-Status: claimed
+Status: resolved
 Assignee: Implementor, Agent 1
 Baseline: `f73d93f`
 Branch: `integration/pilot-roadmap`
@@ -19,7 +19,7 @@ The dispatch explicitly authorizes repairing a failing baseline as the first tic
 
 ## Gap analysis
 
-The known enrichment test publishes a fixed October capture and compares it against the query owner's default real clock. The same fixture becomes stale as the real calendar advances. Its negative stale scenario uses a one-second freshness threshold and must remain negative.
+At baseline, the enrichment test published a fixed October capture and compared it against the query owner's default real clock. The fixture became stale as the real calendar advanced. Its negative stale scenario uses a one-second freshness threshold and remains negative.
 
 Other affected fixtures read `datetime.now` for accounting admission periods, source-retention and policy-expiry setup, live seven-day-window setup, simulated adapter capture times, and later accounting attestations. Some tests sleep for wall-clock expiry. Existing schedule, discovery-history, campaign coverage, and recent monitoring tests also have explicitly injected historical clocks. Those deterministic calendar and timezone scenarios must retain their actual assertions.
 
@@ -53,7 +53,7 @@ There are no other failing tests and no observed non-clock failures to file or b
 4. S01-A04. Public assistant/query journeys still report stale and unknown capture limitations explicitly. Negative retention/expiry and seven-day-window cases remain negative. No business outcome is patched, and no assertion or policy is weakened to obtain a pass.
 5. S01-A05. `uv run --locked python tools/check.py` exits 0 against real PostgreSQL. Update `docs/development.md` with the helper, shift command, full-inventory command, and actual passing result. Remove the documented fixture limitation only after that passing run.
 
-## Proposed approach, pending approval
+## Approved approach
 
 Add one small test-only clock module under `tests/support/` with an aware UTC session base instant, relative constructors, an injectable mutable clock, and a narrowly scoped adapter for existing module-local `datetime` imports. A pytest fixture creates a fresh mutable clock per test and binds the existing Python clock consumers to it. The base is captured once from UTC and shifted by `SMI_TEST_CLOCK_SHIFT_DAYS`. Explicit historical calendar scenarios continue to use their own injected instants. Convert wall-clock-sensitive fixtures to use the shared base and relative times, preserving public assistant, cost, polling, schedule, and publication journeys. Add a `clock_sensitive` marker for the converted behavioral subset and explicit fresh/stale/unknown query cases. Use relative SQL intervals for fixtures whose expiration is decided by PostgreSQL. Keep `src/` unchanged. Verify converted groups, rerun the marked subset shifted by 90 days, then run the full shared check and update development documentation.
 
@@ -76,7 +76,7 @@ The coordinator returned `PLAN APPROVED WITH CONSTRAINTS`. I read the full [Answ
 
 ## Completion
 
-Implementation is in progress. The original failing enrichment test passed after supplying a one-day-old relative capture, with its stale assertions retained. The shared helper and fixture conversion script are installed. The conversion script is idempotent after Ruff cleanup, as verified by hashing all Python test files before and after a rerun.
+Implementation is complete in commit `8615415` on `integration/pilot-roadmap`. The original failing enrichment test passed after supplying a one-day-old relative capture, with its stale assertions retained. The shared helper and fixture conversion script are installed. The conversion script is idempotent after Ruff cleanup, as verified by hashing all Python test files before and after a rerun.
 
 The first new boundary run reported three fixture setup errors because the new query scope omitted the assistant's limit of 20. That setup was corrected without a production change. A broader run then reported 58 passed and one exact-replay conflict in the separate-process reconciliation test. Passing the original attestation timestamps into both spawned processes corrected that conversion issue. The follow-up run passed all nine selected tests. Complete raw outputs are retained under the implementor directory.
 
@@ -98,4 +98,4 @@ An initial attempt to run the two modes concurrently reported 9 failures/323 pas
 
 The complete `uv run --locked python tools/check.py` check exited 0 against real PostgreSQL. Ruff and documentation checks passed, and pytest reported `911 passed in 620.99s`. No skips, xfails, or deselection were introduced into this full command. `docs/development.md` now documents the helper, marker selection, exact inventory command, serial database constraint, and actual passing result, with the old limitation removed only after this successful run.
 
-Ticket commits and their completion references remain pending.
+The final static check passed after the development-document result was updated. All five acceptance criteria are addressed. The production `src/` diff is empty, all changes are local, and no push was performed. The implementation report is `.scratch/pilot-roadmap/implementor/S01-r0-report.md`.
