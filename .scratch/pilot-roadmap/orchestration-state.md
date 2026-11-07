@@ -205,12 +205,12 @@ Sequential (one Implementor). Pilot build specs first in dependency order; live/
 
 ### S06 automated-interpretation
 
-- Status: IN PROGRESS — Phase 1 (plan gate)
+- Status: IN PROGRESS — plan approved; Phase 2 HELD until Codex reset (07:38 KST)
 - Orca: task `task_37dd90191b32`, dispatch `ctx_7cd4a9ebf9e4` (file-pointer workaround; preamble `dispatch/ctx_7cd4a9ebf9e4-S06-implementor.md`), dispatched 05:07 KST
 - Baseline: `8b205ca` (product state = `cb14b8b`)
-- Acceptance criteria: S06-A01..A05 (spec); Implementor-refined criteria: _pending plan gate_
+- Acceptance criteria: S06-A01..A05 (spec), refined in `issues/06-automated-interpretation.md` + plan-gate refinements table in `answers/S06-plan-gate.md`
 - Capacity: Codex quota 16% at dispatch, resets 07:38 KST. Phase 1 is read-only; if the plan gate completes with low quota, hold Phase 2 until after the reset to avoid a mid-edit cutoff.
-- Plan gate: question `msg_ded7afb059be` (05:08 KST; 6 decisions: active catalogs = all registered workspace catalogs pinned at preparation; minimal knowledge-owned schema extension for support-based runs; request identity `task:{task_id}` + catalog + method; all-or-nothing failure → `interpretation_failed`/`partial_update`; successor de-dup by observation/derivation before filters; no new CLI/UI mutation) → saved `answers/S06-plan-gate-question.md`, acked; routed to Answerer task `task_567676961f9b` / `ctx_5eb7871deefc` (05:09 KST).
+- Plan gate: question `msg_ded7afb059be` (05:08 KST; 6 decisions: active catalogs = all registered workspace catalogs pinned at preparation; minimal knowledge-owned schema extension for support-based runs; request identity `task:{task_id}` + catalog + method; all-or-nothing failure → `interpretation_failed`/`partial_update`; successor de-dup by observation/derivation before filters; no new CLI/UI mutation) → saved `answers/S06-plan-gate-question.md`, acked; routed to Answerer task `task_567676961f9b` / `ctx_5eb7871deefc` (05:09 KST). — **PLAN APPROVED WITH CONSTRAINTS** (05:12 KST, `answers/S06-plan-gate.md`, 85 lines; ESCALATE: none): all registered workspace catalogs pinned at preparation; narrow knowledge-owned schema extension (nullable `dataset_id`, exclusive dataset/support constraint, support-run unique key) approved as an implementation necessity; `task:{task_id}` + catalog + method identity with fenced exact recovery; whole-batch rollback on enumerated interpretation failures → `interpretation_failed` + `partial_update` for still-eligible source members; successor selection per observation/derivation before filters; no new CLI/UI mutation, source-free coverage labels only. Replied `msg_a36bfa23567c` 05:13 KST with a HOLD (Implementor quota 6%): record decisions, end turn, wait for an explicit go after the 07:38 KST reset.
 
 ## Completed tickets
 
