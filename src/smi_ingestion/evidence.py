@@ -272,6 +272,10 @@ class EvidenceStore:
         policy = _policy_json(observation.policy)
         policy["revoked"] = True
         with self.db.connect() as connection:
+            from .retrieval.lifecycle import purge
+
+            connection.execute("SELECT id FROM source_observations WHERE id=%s FOR UPDATE", (observation_id,))
+            purge(connection, observation_id)
             connection.execute(
                 "UPDATE source_observations SET policy=%s,payload_path=NULL WHERE id=%s",
                 (Jsonb(policy), observation_id)
@@ -282,7 +286,7 @@ class EvidenceStore:
     def expire(self) -> int:
         with self.db.connect() as connection:
             rows = connection.execute(
-                "SELECT id FROM source_observations WHERE payload_path IS NOT NULL "
+                "SELECT id FROM source_observations WHERE (NOT retrieval_purged OR payload_path IS NOT NULL) "
                 "AND (policy->>'expires_at') IS NOT NULL "
                 "AND (policy->>'expires_at')::timestamptz <= now()"
             ).fetchall()

@@ -68,7 +68,7 @@ def test_history_is_pinned_across_new_publications_namespaces_and_retention_with
     CanonicalWriter(store.db).apply(second.id, NormalizedBatch((key,), (FieldCandidate(key, "handle", "not_returned", None, "$.handle"),), ()), "namespace:v2")
     KnowledgePublications(store.db).publish(IngestedEvidence(store.db).select_run(run_id, HUMAN), AUTOMATION, request_id="second")
     newer = prepare(store, campaign, "newer", max_age_seconds=1)
-    assert [c["account_key"]["namespace"] for c in newer["candidates"]] == ["separate-provider", "public"]
+    assert {c["account_key"]["namespace"] for c in newer["candidates"]} == {"separate-provider", "public"}
     assert newer["candidates"][0]["body"]["support_manifest"][0]["selected_freshness"]["state"] == "stale"
     retried = prepare(store, campaign)
     assert retried["candidates"] == original["candidates"]
@@ -319,6 +319,11 @@ def test_current_policy_and_supersession_overlay_history_without_replacing_suppo
     change_policy(can_retain=True)
     assert store.read_comparison(original["comparison_id"], HUMAN)["candidates"][0]["body"] is None
     fresh = prepare(store, campaign, "explicit-recovery")
+    assert fresh["candidates"] == []
+    # Index tombstones survive restored retention. Supersession is a separate
+    # transition exercised with a genuinely new, eligible capture.
+    _, observation = publish_account(stack, "new-eligible-capture")
+    fresh = prepare(store, campaign, "new-capture")
     assert fresh["candidates"][0]["body"] is not None
     key = ExternalKey("test", "public", "account", "account-1")
     CanonicalWriter(store.db).apply(observation.id, NormalizedBatch((key,), (

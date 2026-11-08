@@ -171,6 +171,54 @@ class KnowledgePublications:
         return [{'publication_id': str(row['id']), 'published_at': row['published_at'].isoformat(),
                  'producer': {'actor_id': row['producer_id'], 'kind': row['producer_kind']}, 'coverage': row['coverage']} for row in rows]
 
+    def eligibility_window(self, actor, *, frontier, after, limit, include_synthetic, connection):
+        """Enumerate source-free support rows, including duplicate/superseded work.
+
+        Successor order stays publication timestamp/UUID order within the frozen
+        committed frontier. Enumeration order is frontier descending/member ascending.
+        No source policy or relevance filter is pushed ahead of successor choice.
+        """
+        actor.require_workspace(self.workspace_id)
+        rows = connection.execute('SELECT s.*,p.frontier_position,p.published_at,p.method_version,p.producer_id,p.producer_kind, '
+            'NOT EXISTS (SELECT 1 FROM knowledge_publication_support n JOIN knowledge_publications q ON q.id=n.publication_id '
+            'WHERE n.observation_id=s.observation_id AND n.derivation_id=s.derivation_id AND q.workspace_id=p.workspace_id '
+            'AND q.frontier_position<=%s AND (NOT q.synthetic OR %s) AND (q.published_at,q.id)>(p.published_at,p.id)) AS newest '
+            'FROM knowledge_publication_support s JOIN knowledge_publications p ON p.id=s.publication_id '
+            'WHERE p.workspace_id=%s AND p.frontier_position<=%s AND (NOT p.synthetic OR %s) '
+            'AND (p.frontier_position<%s OR (p.frontier_position=%s AND s.position>%s)) '
+            'ORDER BY p.frontier_position DESC,s.position LIMIT %s',
+            (frontier, include_synthetic, self.workspace_id, frontier, include_synthetic, after[0], after[0], after[1], limit)).fetchall()
+        return [{'publication_id': str(r['publication_id']), 'observation_id': str(r['observation_id']), 'derivation_id': str(r['derivation_id']),
+                 'assertion_ids': [str(i) for i in r['assertion_ids']], 'metric_ids': [str(i) for i in r['metric_ids']],
+                 'key': [r['frontier_position'], r['position']], 'newest': r['newest']} for r in rows]
+
+    def read_members(self, publication_id, references, interpretation_ids, actor, *, purpose, include_synthetic, connection):
+        """Materialize nominated exact publication members without reading siblings."""
+        actor.require_workspace(self.workspace_id)
+        row = connection.execute('SELECT * FROM knowledge_publications WHERE id=%s AND workspace_id=%s', (publication_id, self.workspace_id)).fetchone()
+        if row is None:
+            raise EvidenceError('knowledge_publication_not_found')
+        if row['synthetic'] and not include_synthetic:
+            raise EvidenceError('synthetic_evidence_excluded')
+        selected = connection.execute('SELECT * FROM knowledge_publication_support WHERE publication_id=%s AND observation_id=ANY(%s::uuid[])',
+                                      (publication_id, [r.observation_id for r in references])).fetchall()
+        memberships = {(str(r['observation_id']), str(r['derivation_id']), tuple(str(i) for i in r['assertion_ids']), tuple(str(i) for i in r['metric_ids'])) for r in selected}
+        if any((r.observation_id, r.derivation_id, r.assertion_ids, r.metric_ids) not in memberships for r in references):
+            raise EvidenceError('publication_support_mismatch')
+        claims = connection.execute('SELECT interpretation_id FROM knowledge_publication_interpretations WHERE publication_id=%s AND interpretation_id=ANY(%s::uuid[])', (publication_id, list(interpretation_ids))).fetchall()
+        restrictions = [{'observation_id': r.observation_id, 'assertion_ids': list(r.assertion_ids)} for r in references]
+        invalid = connection.execute('SELECT a.id FROM knowledge_assertions a WHERE a.id=ANY(%s::uuid[]) AND NOT EXISTS '
+            '(SELECT 1 FROM jsonb_to_recordset(%s) AS x(observation_id uuid,assertion_ids uuid[]) '
+            'WHERE x.observation_id=a.observation_id AND a.source_assertion_id=ANY(x.assertion_ids))',
+            (list(interpretation_ids), Jsonb(restrictions))).fetchall()
+        if len(claims) != len(interpretation_ids) or invalid:
+            raise EvidenceError('publication_interpretation_support_mismatch')
+        members = self.evidence.read(tuple(references), actor, purpose=purpose, include_synthetic=include_synthetic, connection=connection)
+        interpretations = KnowledgeStore(self.db, self.workspace_id).read_interpretations(tuple(interpretation_ids), actor, purpose=purpose,
+                include_synthetic=include_synthetic, connection=connection)
+        return {'publication_id': publication_id, 'published_at': row['published_at'].isoformat(), 'method_version': row['method_version'],
+                'producer': {'actor_id': row['producer_id'], 'kind': row['producer_kind']}, 'members': members, 'interpretations': interpretations}
+
     def read(self, publication_id: str, actor: ActorContext, *, purpose: Literal['display', 'process'] = 'display', include_synthetic: bool = False, connection=None) -> dict[str, Any]:
         """Reopen committed membership under current policy without replacing support."""
         actor.require_workspace(self.workspace_id)

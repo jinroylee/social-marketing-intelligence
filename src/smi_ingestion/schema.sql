@@ -161,3 +161,14 @@ CREATE TABLE IF NOT EXISTS source_observation_dependencies (
     purged BOOLEAN NOT NULL DEFAULT FALSE,
     UNIQUE (owner_id, origin_id)
 );
+
+-- Retained literal index content has a permanent observation lifecycle marker.
+ALTER TABLE source_observations ADD COLUMN IF NOT EXISTS retrieval_purged boolean NOT NULL DEFAULT FALSE;
+ALTER TABLE field_assertions ADD COLUMN IF NOT EXISTS retrieval_terms text[] NOT NULL DEFAULT '{}';
+ALTER TABLE field_assertions ADD COLUMN IF NOT EXISTS retrieval_version text;
+ALTER TABLE field_assertions ADD COLUMN IF NOT EXISTS retrieval_limited boolean NOT NULL DEFAULT FALSE;
+ALTER TABLE metric_observations ADD COLUMN IF NOT EXISTS retrieval_terms text[] NOT NULL DEFAULT '{}';
+ALTER TABLE metric_observations ADD COLUMN IF NOT EXISTS retrieval_version text;
+ALTER TABLE metric_observations ADD COLUMN IF NOT EXISTS retrieval_limited boolean NOT NULL DEFAULT FALSE;
+CREATE INDEX IF NOT EXISTS field_retrieval_terms ON field_assertions USING gin(retrieval_terms);
+CREATE INDEX IF NOT EXISTS metric_retrieval_terms ON metric_observations USING gin(retrieval_terms);

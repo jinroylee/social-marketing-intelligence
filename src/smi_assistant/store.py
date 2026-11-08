@@ -67,12 +67,27 @@ class KnowledgeAssistant:
             connection.execute('SELECT pg_advisory_xact_lock(hashtext(%s))', (f'knowledge-answer:{self.workspace_id}:{request_id}',))
             prior = connection.execute('SELECT * FROM knowledge_answers WHERE workspace_id=%s AND request_id=%s', (self.workspace_id, request_id)).fetchone()
             if prior:
-                require(prior['request_digest'] == digest, 'answer_request_conflict')
+                compatible = prior['request_digest'] == digest
+                if scope.legacy_document() is not None:
+                    legacy = {'question': question, 'scope': scope.legacy_document(), 'synthetic': include_synthetic, 'actor': actor.actor_id, 'method': METHOD_VERSION}
+                    compatible |= prior['request_digest'] == hashlib.sha256(json.dumps(legacy, sort_keys=True).encode()).hexdigest()
+                require(compatible, 'answer_request_conflict')
                 answer_id = str(prior['id'])
             else:
                 answer_id = str(uuid.uuid4())
-                query = self.queries.search(scope, actor, request_id='answer:' + answer_id,
+                from smi_knowledge import KnowledgeStore
+                from smi_knowledge.queries import derive_scope
+
+                compiled = scope
+                if not (scope.text.strip() or scope.logical_terms or scope.derived_targets or scope.continuation):
+                    knowledge = KnowledgeStore(self.db, self.workspace_id)
+                    contexts = tuple(knowledge.catalog_context(c['catalog_id'], actor, connection=connection)
+                                     for c in knowledge.list_catalogs(actor, connection=connection))
+                    compiled = derive_scope(question=question, catalog_contexts=contexts, controls=scope)
+                query = self.queries.search(compiled, actor, request_id='answer:' + answer_id,
                     include_synthetic=include_synthetic, connection=connection)
+                config.update(query_result_id=query['result_id'], scope_digest=query['coverage']['scope_digest'],
+                              scope_compiler=query['scope']['compiler_version'], catalog_contexts=query['scope']['catalog_contexts'])
                 facts, truncated = support_facts(query)
                 connection.execute('INSERT INTO knowledge_answers(id,workspace_id,request_id,request_digest,question,requested_by,query_result_id,include_synthetic,input_support_ids,input_truncated,status,configuration) '
                     "VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,'in_progress',%s)",
@@ -128,7 +143,7 @@ class KnowledgeAssistant:
 
     @staticmethod
     def _permitted(statuses):
-        return all(s['can_process'] and s['can_display'] and s['current'] for s in statuses.values())
+        return all(s['can_process'] and s['can_display'] and s['can_retain'] and s['current'] for s in statuses.values())
 
     def read(self, answer_id: str, actor: ActorContext, *, include_synthetic: bool = False, connection=None) -> dict:
         """Reopen immutable model/support context, withholding dependent selection on policy loss.

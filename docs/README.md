@@ -8,7 +8,7 @@ Start with the [complete user and operator guide](user-guide.md) for setup, ever
 | --- | --- |
 | [User and operator guide](user-guide.md) | Numbered end-to-end manual, feature coverage matrix, environment/startup, offline smoke walkthrough, explicit workers, configuration, recovery and troubleshooting |
 | [Architecture](architecture.md) | Runtime, module ownership, end-to-end data flow, authority and failure boundaries |
-| [Data model](data-model.md) | All 85 physical tables/ERDs, table dictionary, sample lineage and separately marked conceptual domain |
+| [Data model](data-model.md) | Physical tables/ERDs, table dictionary, sample lineage and separately marked conceptual domain |
 | [Functional requirements](functional-requirements.md) | A/B/C workflows, acquisition, spending and explorer requirements with current coverage |
 | [Interface and acceptance contract](implementation-spec.md) | Shared operation semantics, invariants and T01–T30 acceptance obligations |
 | [Roadmap and readiness](roadmap.md) | Outstanding human/live validation and preserved long-term goals |

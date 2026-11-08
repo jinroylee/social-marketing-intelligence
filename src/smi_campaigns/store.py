@@ -352,6 +352,7 @@ class CampaignStore:
             require(row is not None, 'campaign_brief_not_found')
             require(row['version'] == campaign['brief_version'], 'brief_version_conflict')
             document = row['document']
+            human_document = document
             if interpretation_id is not None:
                 interpretation = self.read_interpretation(interpretation_id, actor)
                 require(interpretation['campaign_id'] == campaign_id and interpretation['brief_id'] == brief_id
@@ -359,7 +360,12 @@ class CampaignStore:
                 document = {**document, 'criteria': [{key: value for key, value in criterion.items() if key not in {'importance', 'basis'}}
                                                      for criterion in interpretation['executable_profile']['criteria']]}
             brief = Brief.from_document(document)
-            result = queries.search(QueryScope(platforms=brief.platforms, max_age_seconds=max_age_seconds), actor,
+            from smi_knowledge.queries import derive_scope
+
+            catalog = KnowledgeStore(self.db, self.workspace_id).catalog_context(brief.catalog_id, actor, connection=connection)
+            scope = derive_scope(human_brief=human_document, catalog_contexts=(catalog,),
+                                 controls=QueryScope(platforms=brief.platforms, max_age_seconds=max_age_seconds))
+            result = queries.search(scope, actor,
                                     request_id=f'campaign:{campaign_id}:{_digest(request_id)}', purpose='process',
                                     include_synthetic=include_synthetic, connection=connection)
             support = queries.account_support(result, actor)
@@ -369,7 +375,8 @@ class CampaignStore:
                         and statuses[d['observation_id']]['current'] for c in candidates for d in c['dependencies']),
                     'comparison_support_changed')
             profile = interpretation['executable_profile'] if interpretation_id is not None else row['executable_profile']
-            coverage['execution_profile'] = {'method_version': CURRENT_METHOD_VERSION, 'brief_id': brief_id, 'brief_version': row['version'],
+            coverage['retrieval'] = result['coverage']
+            coverage['execution_profile'] = {'query_result_id': result['result_id'], 'scope_digest': result['coverage']['scope_digest'], 'scope_compiler': result['scope']['compiler_version'], 'catalog_contexts': result['scope']['catalog_contexts'], 'method_version': CURRENT_METHOD_VERSION, 'brief_id': brief_id, 'brief_version': row['version'],
                                              'criteria_profile_version': profile['criteria_profile_version'] if profile else None,
                                              'criteria_interpretation_id': interpretation_id, 'ranking': 'unranked',
                                              'ordering': coverage['ordering'], 'coverage': 'bounded_current_knowledge'}

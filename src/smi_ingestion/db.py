@@ -22,3 +22,8 @@ class Database:
         ddl = Path(__file__).with_name("schema.sql").read_text()
         with self.connect() as connection:
             connection.execute(ddl)
+            from .retrieval import rebuild
+
+            workspaces = connection.execute("SELECT DISTINCT workspace_id FROM ingestion_runs").fetchall()
+            for workspace in workspaces:
+                rebuild(connection, workspace_id=workspace["workspace_id"])

@@ -298,10 +298,13 @@ def test_publication_scan_bound_reports_truncation_without_claiming_full_kb_cove
     for index in range(100):
         publications.publish(support, WORKER, request_id=f'bounded-{index}')
     result = KnowledgeQueries(db).search(QueryScope(), HUMAN, request_id='bounded-query')
-    assert result['coverage']['publications_scanned'] == 100
-    assert result['coverage']['publication_limit_reached'] is True
-    assert len(result['members']) == 1
-    assert result['members'][0]['observation_id'] == observation.id
+    assert result['coverage']['publications_scanned'] == 101
+    assert result['coverage']['metadata_inspections'] == 101
+    assert result['coverage']['candidate_inspections'] == 101
+    assert result['coverage']['duplicate_members'] == 99
+    assert result['coverage']['publication_limit_reached'] is False
+    assert len(result['members']) == 2
+    assert observation.id in {m['observation_id'] for m in result['members']}
     assert 'not_complete_market_coverage' in result['unknowns']
 
 

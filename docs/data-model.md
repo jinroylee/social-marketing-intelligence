@@ -52,6 +52,7 @@ erDiagram
         timestamptz source_as_of
         timestamptz ingested_at
         jsonb policy
+        boolean retrieval_purged
         boolean synthetic
         text payload_hash
         text payload_path
@@ -91,6 +92,9 @@ erDiagram
         text state
         jsonb value
         text source_locator
+        text_array retrieval_terms
+        text retrieval_version
+        boolean retrieval_limited
     }
     metric_observations {
         uuid id PK
@@ -102,6 +106,9 @@ erDiagram
         text precision
         text unit
         timestamptz measured_at
+        text_array retrieval_terms
+        text retrieval_version
+        boolean retrieval_limited
     }
     unresolved_candidates {
         uuid id PK
@@ -164,6 +171,17 @@ erDiagram
     field_assertions ||--o{ knowledge_assertions : supports
     source_observations ||--o{ knowledge_assertions : governs
 
+    knowledge_query_pages {
+        uuid id PK
+        text workspace_id
+        text context_digest
+        text actor_id
+        text actor_kind
+        text purpose
+        boolean include_synthetic
+        text method_version
+        jsonb state
+    }
     knowledge_query_results {
         uuid id PK
         text workspace_id
@@ -213,6 +231,7 @@ erDiagram
         boolean synthetic
         jsonb coverage
         timestamptz published_at
+        bigint frontier_position UK
     }
     knowledge_publication_support {
         uuid publication_id PK, FK
@@ -1564,3 +1583,9 @@ Owner: [`smi_review.quality`](../src/smi_review/quality/schema.sql).
 | --- | --- | --- |
 | `operational_review_packets` | One workspace/request-bound exact saved result selection and source-free membership/full-input/method manifest, synthetic context and exporter/time. | A recommendation, answer or semantic-alert packet reopens original governed text; export supplies no review judgment. |
 | `operational_review_records` | An attributable serial annotation revision, retry identity/digest, governed body and permanent purge marker. | Up to 50 actual human submissions retain the full denominator, translator/method, labels, corrections and optional measured usefulness; unavailable support cannot count as supported. |
+
+### Literal retrieval storage
+
+`source_observations.retrieval_purged` permanently denies rebuilding that observation's retained literal index. Field/metric rows own bounded versioned deduplicated term arrays and limitation flags, with core GIN overlap indexes. Metrics index native identity only. Ingestion migration backfills eligible rows under source locks. Source lifecycle reconciliation clears all derivation arrays atomically with the tombstone.
+
+`knowledge_publications.frontier_position` is a unique identity allocated under the workspace publication lock, with CACHE 1 and a workspace/frontier index. It freezes actual committed membership independently of publication timestamps. `knowledge_query_pages` stores immutable context-bound source-free reference/keyset state; the public cursor is only its UUID. Query `query_scope` holds compiler/normalization/ranking/index/context pins and controls; coverage records work, bounds and next token. No source timestamps, scores or excerpts live in page state. Existing query members remain exact owner references. [Decision](adr/0024-governed-literal-retrieval.md).

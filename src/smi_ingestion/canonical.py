@@ -14,6 +14,7 @@ from psycopg.types.json import Jsonb
 from .contracts import CanonicalAdmission, ExternalKey, NormalizedBatch
 from .db import Database
 from .evidence import EvidenceError, policy_allows, policy_from_json
+from .retrieval import rebuild
 
 
 def _key_params(key: ExternalKey, synthetic: bool) -> tuple[Any, ...]:
@@ -79,6 +80,7 @@ class CanonicalWriter:
                 (observation_id, mapper_key, policy_version)
             ).fetchone()
             if existing:
+                rebuild(connection, observation_ids=(observation_id,))
                 return {"status": "duplicate", "derivation_id": str(existing["id"]),
                         "entities": 0, "fields": 0, "metrics": 0}
             keys = set(batch.entities)
@@ -136,6 +138,7 @@ class CanonicalWriter:
                     "VALUES (%s,%s,%s,%s,%s)",
                     (str(uuid.uuid4()), derivation_id, unresolved.kind, unresolved.locator, unresolved.reason)
                 )
+            rebuild(connection, observation_ids=(observation_id,))
             # Transient payloads cannot be read again after a crash. Their
             # completion marker must commit with the facts it describes.
             connection.execute(

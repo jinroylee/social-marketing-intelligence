@@ -154,3 +154,21 @@ CREATE TABLE IF NOT EXISTS knowledge_query_members (
 
 ALTER TABLE knowledge_publication_support ADD COLUMN IF NOT EXISTS content_version text;
 CREATE INDEX IF NOT EXISTS publication_support_content_version ON knowledge_publication_support(content_version);
+
+-- Assigned only by publish after taking knowledge-current, held through commit.
+-- The default identity sequence uses CACHE 1; rollback gaps are harmless.
+ALTER TABLE knowledge_publications ADD COLUMN IF NOT EXISTS frontier_position bigint GENERATED ALWAYS AS IDENTITY;
+CREATE UNIQUE INDEX IF NOT EXISTS publication_frontier_position ON knowledge_publications(frontier_position);
+CREATE INDEX IF NOT EXISTS publication_workspace_frontier ON knowledge_publications(workspace_id,frontier_position DESC);
+CREATE INDEX IF NOT EXISTS publication_support_successor ON knowledge_publication_support(observation_id,derivation_id,publication_id);
+CREATE TABLE IF NOT EXISTS knowledge_query_pages (
+    id uuid PRIMARY KEY,
+    workspace_id text NOT NULL,
+    context_digest text NOT NULL,
+    actor_id text NOT NULL,
+    actor_kind text NOT NULL,
+    purpose text NOT NULL,
+    include_synthetic boolean NOT NULL,
+    method_version text NOT NULL,
+    state jsonb NOT NULL
+);

@@ -100,6 +100,22 @@ def main(argv: list[str] | None = None) -> int:
         query_command.add_argument("--actor", default="local-builder")
         query_command.add_argument("--purpose", choices=["display", "process"], default="display")
         query_command.add_argument("--include-synthetic", action="store_true")
+    ask = commands.add_parser("ask-knowledge", help="Ask one human question over pinned permitted knowledge")
+    ask.add_argument("question")
+    ask.add_argument("--text", default="")
+    ask.add_argument("--request-id", required=True)
+    ask.add_argument("--actor", default="local-marketer")
+    ask.add_argument("--include-synthetic", action="store_true")
+    ask.add_argument("--scan-bound", type=int, default=5000)
+    search.add_argument("--scan-bound", type=int, default=5000)
+    search.add_argument("--continuation")
+    current_compare = commands.add_parser("prepare-current-comparison", help="Pin account-balanced current knowledge for a saved human brief")
+    current_compare.add_argument("campaign_id")
+    current_compare.add_argument("brief_id")
+    current_compare.add_argument("--request-id", required=True)
+    current_compare.add_argument("--actor", default="local-marketer")
+    current_compare.add_argument("--include-synthetic", action="store_true")
+    current_compare.add_argument("--max-age-seconds", type=int)
     cleanup = commands.add_parser("reconcile-knowledge", help="Purge retained knowledge copies after source policy withdrawal")
     cleanup.add_argument("dataset_id")
     cleanup.add_argument("--actor", default="local-builder")
@@ -238,13 +254,22 @@ def main(argv: list[str] | None = None) -> int:
                 result = inbox.read(args.event_id, actor)
             else:
                 result = inbox.reconcile(actor)
+        elif args.command == "ask-knowledge":
+            actor = ActorContext(config.workspace_id, args.actor, "human")
+            result = app.assistant.ask(args.question, actor, request_id=args.request_id,
+                scope=QueryScope(text=args.text, limit=20, scan_bound=args.scan_bound, max_age_seconds=2592000),
+                include_synthetic=args.include_synthetic)
+        elif args.command == "prepare-current-comparison":
+            actor = ActorContext(config.workspace_id, args.actor, "human")
+            result = app.campaigns.prepare_current_comparison(args.campaign_id, args.brief_id, actor,
+                request_id=args.request_id, include_synthetic=args.include_synthetic, max_age_seconds=args.max_age_seconds)
         elif args.command in {"search-knowledge", "inspect-query"}:
             queries = app.queries
             actor = ActorContext(config.workspace_id, args.actor, "human")
             if args.command == "search-knowledge":
                 scope = QueryScope(text=args.text, platforms=tuple(args.platform), subject_ids=tuple(args.subject_id),
                                    captured_from=args.captured_from, captured_to=args.captured_to,
-                                   max_age_seconds=args.max_age_seconds, limit=args.limit)
+                                   max_age_seconds=args.max_age_seconds, limit=args.limit, scan_bound=args.scan_bound, continuation=args.continuation)
                 result = queries.search(scope, actor, request_id=args.request_id, purpose=args.purpose, include_synthetic=args.include_synthetic)
             else:
                 result = queries.read(args.result_id, actor, purpose=args.purpose, include_synthetic=args.include_synthetic)

@@ -68,20 +68,24 @@ class SourceDependencies:
             if expiry <= now:
                 self._purge(connection, row['id'])
 
-    def reconcile(self, connection, *, workspace_id=None, owner_id=None, now=None):
+    def reconcile(self, connection, *, workspace_id=None, owner_id=None, observation_ids=None, now=None):
         """Purge expired inherited bodies on independent source/knowledge reads."""
         if not self._installed(connection):
             return
-        if (workspace_id is None) == (owner_id is None):
+        if sum(value is not None for value in (workspace_id, owner_id, observation_ids)) != 1:
             raise EvidenceError('dependency_scope_required')
         now = max(now, datetime.now(timezone.utc)) if now else datetime.now(timezone.utc)
-        scope = 'r.workspace_id=%s' if workspace_id is not None else 'd.owner_id=%s'
-        rows = connection.execute("SELECT o.id FROM source_observations o JOIN ingestion_runs r ON r.id=o.run_id JOIN source_observation_dependencies d ON d.observation_id=o.id WHERE " + scope + " AND NOT d.purged AND (d.retain_until<=%s OR (o.policy->>'expires_at')::timestamptz<=%s OR (o.policy->>'revoked')::boolean OR NOT (o.policy->>'can_retain')::boolean) ORDER BY o.id FOR UPDATE OF o", (workspace_id if workspace_id is not None else owner_id, now, now)).fetchall()
+        scope = 'r.workspace_id=%s' if workspace_id is not None else 'd.owner_id=%s' if owner_id is not None else 'o.id=ANY(%s::uuid[])'
+        scope_value = workspace_id if workspace_id is not None else owner_id if owner_id is not None else list(observation_ids)
+        rows = connection.execute("SELECT o.id FROM source_observations o JOIN ingestion_runs r ON r.id=o.run_id JOIN source_observation_dependencies d ON d.observation_id=o.id WHERE " + scope + " AND NOT d.purged AND (d.retain_until<=%s OR (o.policy->>'expires_at')::timestamptz<=%s OR (o.policy->>'revoked')::boolean OR NOT (o.policy->>'can_retain')::boolean) ORDER BY o.id FOR UPDATE OF o", (scope_value, now, now)).fetchall()
         for row in rows:
             self._purge(connection, row['id'])
 
     @staticmethod
     def _purge(connection, observation_id):
+        from .retrieval.lifecycle import purge
+
+        purge(connection, observation_id)
         connection.execute("UPDATE source_observations SET policy=jsonb_set(jsonb_set(policy,'{revoked}','true'),'{can_retain}','false'),payload_path=NULL WHERE id=%s", (observation_id,))
         connection.execute('UPDATE source_observation_dependencies SET purged=TRUE WHERE observation_id=%s', (observation_id,))
         connection.execute("UPDATE field_assertions SET value=NULL,state='removed',reason='parent_support_purged' WHERE derivation_id IN (SELECT id FROM derivations WHERE observation_id=%s)", (observation_id,))

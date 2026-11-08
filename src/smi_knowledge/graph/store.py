@@ -13,6 +13,7 @@ import uuid
 
 from psycopg.types.json import Jsonb
 
+from smi_ingestion.retrieval.terms import normalize
 from smi_ingestion.db import Database
 from smi_ingestion.evidence import EvidenceError
 from smi_ingestion.evidence_sets import ActorContext
@@ -149,7 +150,7 @@ def _contains(value, text):
         return any(_contains(item, text) for item in value.values())
     if isinstance(value, (list, tuple)):
         return any(_contains(item, text) for item in value)
-    return value is not None and text in str(value).casefold()
+    return value is not None and normalize(text) in normalize(str(value))
 
 
 def _support(member, subject_id=None):
@@ -281,8 +282,19 @@ class KnowledgeGraph:
                 search_id = str(row['id'])
             else:
                 search_id = str(uuid.uuid4())
-                result = self.queries.search(QueryScope(platforms=scope.platforms, captured_from=scope.captured_from,
-                    captured_to=scope.captured_to, limit=scope.member_limit), actor, request_id=f'graph:{search_id}',
+                from smi_knowledge.queries import derive_scope
+
+                knowledge = KnowledgeStore(self.db, self.workspace_id)
+                contexts = tuple(knowledge.catalog_context(c['catalog_id'], actor, connection=connection)
+                                 for c in knowledge.list_catalogs(actor, connection=connection)) if scope.text else ()
+                compiled = derive_scope(question=scope.text, catalog_contexts=contexts,
+                    controls=QueryScope(platforms=scope.platforms, captured_from=scope.captured_from,
+                                        captured_to=scope.captured_to, limit=scope.member_limit)) if scope.text else QueryScope(
+                    platforms=scope.platforms, captured_from=scope.captured_from, captured_to=scope.captured_to, limit=scope.member_limit)
+                if scope.text and not compiled.derived_targets:
+                    compiled = QueryScope(text=scope.text, platforms=scope.platforms, captured_from=scope.captured_from,
+                                          captured_to=scope.captured_to, limit=scope.member_limit)
+                result = self.queries.search(compiled, actor, request_id=f'graph:{search_id}',
                     include_synthetic=include_synthetic, connection=connection)
                 connection.execute('INSERT INTO knowledge_graph_searches(id,workspace_id,request_id,request_digest,query_result_id,scope,producer_id,producer_kind,method_version) VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s)',
                     (search_id, self.workspace_id, request_id, digest, result['result_id'], Jsonb(asdict(scope)), actor.actor_id, actor.kind, self.method_version))

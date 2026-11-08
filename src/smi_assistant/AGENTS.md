@@ -15,3 +15,6 @@ Verify via public question/read, retrieval, accounting and loopback HTTP operati
 The separate [task-side journey](../smi_tasks/assistant/AGENTS.md) composes these public answers into explicit gap proposals and human approval. Preserve this dependency direction: the answer owner neither imports tasks nor grants enrichment authority.
 
 `read(..., connection=...)` accepts a caller-owned local transaction so dependent review records share full-input policy locks through commit. The caller performs no external I/O while holding it.
+
+
+When no explicit interests exist, including a non-null blank scope, derive from the original question and pinned registered catalogs only after raw retry reopening. Pin full compiled scope in the exact query, and its digest/compiler/context/reference in answer configuration. Generic diagnosed browse is distinct from informative no-match or insufficient CJK. New index selection and dependent full-input guards require retention as well as process/display. No retry can consult new catalogs or redispatch.

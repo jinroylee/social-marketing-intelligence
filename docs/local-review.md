@@ -360,3 +360,8 @@ Existing public owner reads do not yet expose every required expiry/frontier. S0
 | S29 inbox/email | Separate source-free attention/channel state from governed publication links; no lease or failure can authorize delivery or task reissue |
 
 Each consumer adds EN/KO keys, replaces only its own legacy routes after parity, and supplies its S25/S35 human checklist. See the [client human review checklist](client-review-checklist.md). Node/element-contract and HTTP tests prove technical behavior; they do not establish layout, actual browser security enforcement, pointer/focus behavior, narrow CJK quality or human language acceptance. U5 continues to decline browser automation.
+
+
+### Literal scope adoption
+
+The existing question form automatically derives a versioned scope when its optional text filter is blank; no extra field or screen is required. Current comparison forms derive only from their saved human brief and exact catalog, independently of generated assessment profiles. Graph seeds share the governed query port. Their existing pinned query/coverage renderers expose compiler context, actual work/member/account limits and continuation without introducing a source-value client cache or provider authority. The S04 API envelope/error/translation and source-expiry obligations remain unchanged. [Retrieval contract](knowledge.md#bounded-current-knowledge-queries).

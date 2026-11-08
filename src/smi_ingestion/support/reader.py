@@ -171,6 +171,11 @@ class IngestedEvidence:
             raise EvidenceError('invalid_support_selection')
         with nullcontext(connection) if connection is not None else self.db.connect() as connection:
             SourceDependencies().reconcile(connection, workspace_id=self.workspace_id)
+            from ..retrieval.lifecycle import purge
+
+            lost = connection.execute("SELECT id FROM source_observations WHERE id=ANY(%s::uuid[]) AND NOT retrieval_purged AND ((policy->>'revoked')::boolean OR NOT (policy->>'can_retain')::boolean OR (policy->>'expires_at')::timestamptz<=now()) ORDER BY id FOR UPDATE", (list(r.observation_id for r in references),)).fetchall()
+            for item in lost:
+                purge(connection, item['id'])
             members = []
             for reference in references:
                 row = connection.execute(

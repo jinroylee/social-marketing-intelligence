@@ -416,15 +416,14 @@ class KnowledgeStore:
                 raise EvidenceError("knowledge_interpretation_not_found")
             sources, statuses = {}, {}
             for run_id, run in {str(r['run_id']): r for r in rows}.items():
+                selected_observations = {str(r['observation_id']) for r in rows if str(r['run_id']) == run_id}
                 if run['dataset_id'] is not None:
-                    statuses[run_id] = self.evidence.statuses(run['dataset_id'], actor, include_synthetic=include_synthetic, connection=connection)
-                    members = self.evidence.read(run['dataset_id'], actor, purpose=purpose, include_synthetic=include_synthetic)['members']
+                    support = self.evidence.support_references(run['dataset_id'], selected_observations, actor, connection=connection)
                 else:
-                    selected_observations = {str(r['observation_id']) for r in rows if str(r['run_id']) == run_id}
                     support = tuple(r for r in _references(run['support']) if r.observation_id in selected_observations)
-                    members = IngestedEvidence(self.db, self.workspace_id).read(
-                        support, actor, purpose=purpose, include_synthetic=include_synthetic, connection=connection)
-                    statuses[run_id] = {m['observation_id']: {**m['policy'], 'current': m['support_status'] == 'current'} for m in members}
+                members = IngestedEvidence(self.db, self.workspace_id).read(
+                    support, actor, purpose=purpose, include_synthetic=include_synthetic, connection=connection)
+                statuses[run_id] = {m['observation_id']: {**m['policy'], 'current': m['support_status'] == 'current'} for m in members}
                 sources[run_id] = {m['observation_id']: m for m in members}
             withdrawn = {str(r['observation_id']) for r in rows
                          if not statuses[str(r['run_id'])][str(r['observation_id'])]['can_retain']}
@@ -453,6 +452,45 @@ class KnowledgeStore:
                                 published_at=next((a["value"] for a in member["assertions"] if a["field"] == "published_at" and a["state"] == "observed"), None))
                 output[item["id"]] = item
         return [output[identity] for identity in interpretation_ids]
+
+    def retrieval_candidates(self, candidates, scope, actor, *, purpose, include_synthetic, reference_time, connection):
+        """Inspect exact publication-selected claims and source features in one batch.
+
+        Source permission/derivation locks precede interpretation locks. Return no
+        claim values: targets qualify only through selected supported assertions.
+        The caller charges one inspection for each nominated support bundle.
+        """
+        from smi_ingestion.retrieval import LiteralCandidates
+        from smi_ingestion.retrieval.terms import contains
+
+        actor.require_workspace(self.workspace_id)
+        references = tuple(SupportReference(c['observation_id'], c['derivation_id'], tuple(c['assertion_ids']), tuple(c['metric_ids'])) for c in candidates)
+        features = LiteralCandidates(self.db, self.workspace_id).inspect(references, actor, logical_terms=scope.logical_terms,
+            literal=scope.text, purpose=purpose, include_synthetic=include_synthetic, captured_from=scope.captured_from,
+            captured_to=scope.captured_to, reference_time=reference_time, connection=connection)
+        withdrawn = {c['observation_id'] for c, f in zip(candidates, features) if not f['retain']}
+        self._purge_withdrawn(connection, withdrawn)
+        restrictions = [{'position': i, 'publication_id': c['publication_id'], 'observation_id': c['observation_id'], 'assertion_ids': c['assertion_ids']} for i, c in enumerate(candidates) if features[i]['eligible']]
+        rows = connection.execute('WITH requested AS (SELECT * FROM jsonb_to_recordset(%s) AS x(position int,publication_id uuid,observation_id uuid,assertion_ids uuid[])) '
+            'SELECT x.position,a.*,r.catalog_id,r.method_version FROM requested x '
+            'JOIN knowledge_publication_interpretations p ON p.publication_id=x.publication_id '
+            'JOIN knowledge_assertions a ON a.id=p.interpretation_id AND a.observation_id=x.observation_id AND a.source_assertion_id=ANY(x.assertion_ids) '
+            'JOIN knowledge_runs r ON r.id=a.run_id AND r.workspace_id=%s ORDER BY a.id FOR UPDATE OF a',
+            (Jsonb(restrictions), self.workspace_id)).fetchall()
+        for feature in features:
+            feature.update(target_hit=False, interpretation_ids=[])
+        for row in rows:
+            feature = features[row['position']]
+            if (not feature['eligible'] or row['support_state'] != 'active' or row['source_assertion_id'].__str__() not in feature['observed_assertion_ids']):
+                continue
+            feature['interpretation_ids'].append(str(row['id']))
+            value = row['value']
+            if value is None:
+                continue
+            targets = {(row['catalog_id'], kind, value[key]) for kind, key in (('brand', 'brand_id'), ('product', 'product_id'), ('topic', 'topic_id')) if key in value}
+            feature['target_hit'] |= bool(targets.intersection(scope.derived_targets))
+            feature['literal_hit'] |= bool(scope.text) and contains(value, scope.text)
+        return features
 
     def review_packet(self, run_id: str, actor: ActorContext, *, include_synthetic: bool = False) -> dict[str, Any]:
         """Generate a policy-checked review packet; translations and human labels begin pending."""

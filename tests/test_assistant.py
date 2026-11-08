@@ -105,7 +105,7 @@ def test_all_actual_inputs_govern_saved_selection_and_new_questions_see_publicat
     _, first_observation = publish(stack)
     assistant, _, model = configured(db)
     first = assistant.ask('Which accounts are known?', HUMAN, request_id='before')
-    publish(stack, 'account-2', 'Birch skincare')
+    publish(stack, 'account-2', 'Birch skincare', captured_at=datetime(2026, 10, 2, tzinfo=timezone.utc))
     second = assistant.ask('Which accounts are known?', HUMAN, request_id='after')
     assert len(first['input_support_ids']) == 1 and len(second['input_support_ids']) == 2
     assert second['findings'][0]['value'] == 'Birch skincare'
@@ -129,12 +129,11 @@ def test_unsupported_and_ambiguous_questions_remain_explicit_despite_valid_usage
     assistant, costs, model = configured(db)
     model.output = {'support_ids': [], 'limitation': 'missing_information'}
     missing = assistant.ask('What are their verified sales and fees?', HUMAN, request_id='unsupported')
-    assert missing['status'] == 'succeeded' and missing['findings'] == []
+    assert missing['status'] == 'empty' and missing['findings'] == []
     assert missing['limitation'] == 'missing_information'
-    assert 'fee' in missing['missing_information']
-    assert costs.read(missing['operation_id'], HUMAN)['actuals']['amount'] == '0.175'
+    assert missing['operation_id'] is None and costs.list(HUMAN) == [] and model.calls == []
     model.output = {'support_ids': [], 'limitation': 'ambiguous_question'}
-    ambiguous = assistant.ask('What about that one?', HUMAN, request_id='ambiguous')
+    ambiguous = assistant.ask('What about skincare?', HUMAN, request_id='ambiguous')
     assert ambiguous['limitation'] == 'ambiguous_question' and ambiguous['findings'] == []
 
 
@@ -330,7 +329,7 @@ def test_published_interpretations_and_metrics_keep_their_distinct_basis_and_dat
     KnowledgePublications(db).publish(support, WORKER, request_id='interpreted', interpretation_ids=(claim['id'],))
     assistant, _, model = configured(db)
     model.output = {'support_ids': [claim['id']], 'limitation': 'bounded_support'}
-    answer = assistant.ask('What caption reference was observed?', HUMAN, request_id='interpretation', scope=QueryScope(limit=20, max_age_seconds=1))
+    answer = assistant.ask('What caption reference was observed?', HUMAN, request_id='interpretation', scope=QueryScope(text=claim['value'].get('product_id') or claim['value'].get('brand_id') or claim['value'].get('script'), limit=20, max_age_seconds=1))
     assert answer['status'] == 'succeeded'
     assert answer['findings'][0]['kind'] == 'interpretation'
     assert answer['findings'][0]['detail']['review_status'] == 'provisional'
@@ -340,7 +339,7 @@ def test_published_interpretations_and_metrics_keep_their_distinct_basis_and_dat
     metrics = [f for f in inputs if f['kind'] == 'metric']
     assert metrics and metrics[0]['detail']['measured_at']
     model.output = {'support_ids': [metrics[0]['support_id']], 'limitation': 'bounded_support'}
-    metric_answer = assistant.ask('What metric was observed?', HUMAN, request_id='metric-answer')
+    metric_answer = assistant.ask('What metric was observed?', HUMAN, request_id='metric-answer', scope=QueryScope(subject_ids=(claim['subject_id'],), limit=20, text=claim['value'].get('product_id') or claim['value'].get('brand_id') or claim['value'].get('script')))
     assert metric_answer['findings'][0]['kind'] == 'metric'
     assert metric_answer['findings'][0]['detail']['measured_at'] == metrics[0]['detail']['measured_at']
     evidence.revoke(claim['observation_id'])
@@ -359,13 +358,13 @@ def test_bounded_fact_input_reports_truncation_and_whole_request_cap(stack):
     KnowledgePublications(db).publish(IngestedEvidence(db).select_run(run, HUMAN), WORKER, request_id='many')
     assistant, _, model = configured(db)
     assistant.model_route = replace(assistant.model_route, max_request_bytes=200000)
-    result = assistant.ask('Which fields are known?', HUMAN, request_id='bounded')
+    result = assistant.ask('Which known-1 fields are known?', HUMAN, request_id='bounded')
     assert result['status'] == 'succeeded' and len(result['input_support_ids']) == 100
     assert len(result['knowledge_query']['manifest'][0]['assertion_ids']) == 101
     assert 'model_input_fact_limit_reached' in result['limits']
     assert len(json.loads(model.calls[0]['input'][0]['content'][0]['text'])['support']) == 100
     assistant.model_route = replace(assistant.model_route, max_request_bytes=100)
-    blocked = assistant.ask('Which fields are known?', HUMAN, request_id='request-cap')
+    blocked = assistant.ask('Which known-1 fields are known?', HUMAN, request_id='request-cap')
     assert blocked['reason'] == 'model_request_bound_exceeded' and blocked['operation_id'] is None
     assert len(model.calls) == 1
 

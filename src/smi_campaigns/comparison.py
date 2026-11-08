@@ -128,5 +128,5 @@ def build_comparison(brief: Brief, source: dict[str, Any], knowledge: dict[str, 
         tokens = {account_token(c['account_key']) for c in output}
         coverage.update(scope='bounded_current_knowledge', candidate_limit=100, candidate_limit_reached=candidate_limit_reached, retrieval=knowledge['coverage'], unknowns=knowledge['unknowns'] + ([] if output else ['no_eligible_supported_accounts_in_campaign_scope']),
                         discovery_seeds=[k for k in brief.document()['known_accounts'] if account_token(k) not in tokens],
-                        ordering='newest_publication_then_member_account_encounter_order', ranking='unranked')
+                        ordering='pinned_query_account_support_order', ranking='unranked')
     return output, coverage

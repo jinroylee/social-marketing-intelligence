@@ -268,7 +268,7 @@ def campaign_page(campaign, current, datasets, csrf, *, model_configured=False, 
             content += f'<p><a href="/costs/{e(assessment["operation_id"])}">Attributable usage and cost</a></p>'
         content += '</article>'
     content += '</section>'
-    content += '<section class="panel"><h2>Compare current knowledge</h2><p>Compare up to 100 published support bundles with deterministic caption rules. Incomplete supported accounts remain eligible; unsupported references remain discovery gaps. Ordering follows publication encounter order, without ranking.</p>'
+    content += '<section class="panel"><h2>Compare current knowledge</h2><p>Compare up to 100 published support bundles with deterministic caption rules. Incomplete supported accounts remain eligible; unsupported references remain discovery gaps. Selection balances supported accounts using window-local literal relevance; campaign fitness remains unranked.</p>'
     content += f'<form method="post" action="/campaigns/{e(campaign["campaign_id"])}/current-comparisons">{hidden("csrf",csrf)}{hidden("request_id",retry("request_id",str(uuid.uuid4())))}{hidden("brief_id",retry("brief_id",current["id"]))}{current_profile_select}<button type="submit">Compare current knowledge</button></form></section>'
     content += '<section class="panel"><p class="eyebrow">2 / Prepare an evidence comparison</p><h2>Compare accounts within a frozen dataset</h2><p>Preparation uses caption rules. Results remain provisional, with audience and commercial outcomes unknown.</p>'
     if datasets:
@@ -365,7 +365,7 @@ def comparison_page(comparison, campaign, brief, source, csrf, previous=None, su
     content += f'<details class="panel"><summary>Exact evidence and method</summary><p>{source_description}<br>Method: {e(comparison["method_version"])}<br>Prepared: {e(comparison["prepared_at"])} by {e(comparison["prepared_by"])}</p></details>'
     if comparison.get('knowledge_query'):
         query = comparison['knowledge_query']
-        content += f'<details class="panel"><summary>Actual retrieved support manifest</summary><p>Query: {e(query["result_id"])} · {e(query["method_version"])} · ordering: unranked publication encounter order</p><pre>{e(query["manifest"])}</pre><p>Coverage: {e(comparison["coverage"])}<br>Freshness without a threshold: not_assessed</p></details>'
+        content += f'<details class="panel"><summary>Actual retrieved support manifest</summary><p>Query: {e(query["result_id"])} · {e(query["method_version"])} · ordering: window-local retrieval; campaign fitness unranked</p><pre>{e(query["manifest"])}</pre><p>Coverage: {e(comparison["coverage"])}<br>Freshness without a threshold: not_assessed</p></details>'
     stale = brief["version"] != campaign["brief_version"]
     if stale:
         content += error_message("brief_version_conflict")

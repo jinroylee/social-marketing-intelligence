@@ -45,6 +45,22 @@ class EvidenceSetReader:
                  "posts": row["manifest"]["expected_posts"], "accounts": row["manifest"]["expected_accounts"],
                  "imported_at": row["imported_at"].isoformat()} for row in rows]
 
+    def support_references(self, dataset_id, observation_ids, actor, *, connection):
+        """Resolve selected frozen observations without inspecting unrelated members."""
+        from ..support import SupportReference
+
+        actor.require_workspace(self.workspace_id)
+        if not 1 <= len(observation_ids) <= 100:
+            raise EvidenceError('invalid_support_selection')
+        rows = connection.execute('SELECT m.observation_id,m.derivation_id, '
+            'ARRAY(SELECT id FROM field_assertions WHERE derivation_id=m.derivation_id ORDER BY id) AS assertion_ids, '
+            'ARRAY(SELECT id FROM metric_observations WHERE derivation_id=m.derivation_id ORDER BY id) AS metric_ids '
+            'FROM evidence_set_members m WHERE m.workspace_id=%s AND m.dataset_id=%s AND m.observation_id=ANY(%s::uuid[])',
+            (self.workspace_id, dataset_id, list(observation_ids))).fetchall()
+        if len(rows) != len(set(observation_ids)):
+            raise EvidenceError('evidence_set_member_not_found')
+        return tuple(SupportReference(str(r['observation_id']), str(r['derivation_id']), tuple(str(i) for i in r['assertion_ids']), tuple(str(i) for i in r['metric_ids'])) for r in rows)
+
     def statuses(
         self, dataset_id: str, actor: ActorContext, *, include_synthetic: bool = False, connection=None,
     ) -> dict[str, dict[str, bool]]:

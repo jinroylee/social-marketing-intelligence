@@ -1,0 +1,164 @@
+"""Immutable literal retrieval controls and deterministic human-input compilation."""
+
+import hashlib
+import json
+import re
+import uuid
+from dataclasses import asdict, dataclass, replace
+from datetime import datetime
+
+from smi_ingestion.evidence import EvidenceError
+from smi_ingestion.retrieval.terms import INDEX_VERSION, NORMALIZATION_VERSION, cjk, normalize, runs
+
+COMPILER_VERSION = 'human-literal-scope-v1'
+RANKING_VERSION = 'target-logical-capture-stable-v1'
+FUNCTION_WORD_VERSION = 'en-ko-ja-function-words-v1'
+FUNCTION_WORDS = frozenset('a an the and or is are was were be been in on at by to for of our my me we us it this that what which who how please show find list tell about accounts account creators creator posts post knowledge known do does have has any with from can you mentions mention mentioned talking talk 있는 알려 주세요 보여 어떤 누구 계정 게시물 찾아 추천 は が を に の と で です か どの だれ 教えて アカウント 投稿'.split())
+
+
+def timestamp(value):
+    result = datetime.fromisoformat(value)
+    if result.tzinfo is None or result.utcoffset() is None:
+        raise ValueError('timezone_required')
+    return result
+
+
+@dataclass(frozen=True)
+class QueryScope:
+    """Explicit hard controls and versioned OR interests, pinned in one query record."""
+
+    text: str = ''
+    platforms: tuple[str, ...] = ()
+    subject_ids: tuple[str, ...] = ()
+    captured_from: str | None = None
+    captured_to: str | None = None
+    max_age_seconds: int | None = None
+    limit: int = 100
+    scan_bound: int = 5000
+    logical_terms: tuple[str, ...] = ()
+    derived_targets: tuple[tuple[str, str, str], ...] = ()
+    catalog_contexts: tuple[tuple[str, str], ...] = ()
+    compiler_version: str | None = None
+    normalization_version: str = NORMALIZATION_VERSION
+    index_version: str = INDEX_VERSION
+    ranking_version: str = RANKING_VERSION
+    function_word_version: str | None = None
+    diagnostics: tuple[str, ...] = ()
+    selection_mode: str = 'literal'
+    continuation: str | None = None
+
+    def __post_init__(self):
+        try:
+            if (not isinstance(self.text, str) or len(self.text) > 500 or '\x00' in self.text
+                or not isinstance(self.platforms, tuple) or len(self.platforms) > 10
+                or any(not isinstance(p, str) or not p or len(p) > 100 for p in self.platforms)
+                or type(self.limit) is not int or not 1 <= self.limit <= 100
+                or type(self.scan_bound) is not int or not 1 <= self.scan_bound <= 10000
+                or self.selection_mode not in {'literal', 'browse', 'insufficient', 'accounts'}):
+                raise ValueError
+            if not isinstance(self.subject_ids, tuple) or len(self.subject_ids) > 20:
+                raise ValueError
+            for identity in self.subject_ids:
+                if str(uuid.UUID(identity)) != identity:
+                    raise ValueError
+            if any(v is not None and (not isinstance(v, str) or not v) for v in (self.captured_from, self.captured_to)):
+                raise ValueError
+            start = timestamp(self.captured_from) if self.captured_from else None
+            end = timestamp(self.captured_to) if self.captured_to else None
+            if start and end and start >= end:
+                raise ValueError
+            if self.max_age_seconds is not None and (type(self.max_age_seconds) is not int or not 0 <= self.max_age_seconds <= 2**53 - 1):
+                raise ValueError
+            if not isinstance(self.logical_terms, tuple) or len(self.logical_terms) > 64 or any(not t or len(t) > 256 or runs(t) != (t,) for t in self.logical_terms):
+                raise ValueError
+            if not isinstance(self.derived_targets, tuple) or len(self.derived_targets) > 100 or any(not isinstance(t, tuple) or len(t) != 3 or t[1] not in {'brand', 'product', 'topic'} or any(not isinstance(v, str) or not v for v in t) for t in self.derived_targets):
+                raise ValueError
+            if self.continuation is not None and str(uuid.UUID(self.continuation)) != self.continuation:
+                raise ValueError
+        except (ValueError, TypeError, AttributeError) as error:
+            raise EvidenceError('invalid_knowledge_query_scope') from error
+
+    def document(self):
+        """Return a JSON-compatible immutable scope, including method/context pins."""
+        return json.loads(json.dumps(asdict(self)))
+
+    def legacy_document(self):
+        """Return the v1 shape only when every added control is still default."""
+        names = {'text', 'platforms', 'subject_ids', 'captured_from', 'captured_to', 'max_age_seconds', 'limit'}
+        defaults = QueryScope().document()
+        current = self.document()
+        if any(current[k] != defaults[k] for k in current if k not in names):
+            return None
+        return {k: v for k, v in current.items() if k in names}
+
+    def context_digest(self):
+        """Bind all selection controls except the opaque page position."""
+        return hashlib.sha256(json.dumps(replace(self, continuation=None).document(), sort_keys=True).encode()).hexdigest()
+
+
+def derive_scope(*, question=None, human_brief=None, catalog_contexts=(), controls=None):
+    """Compile exactly one original human input without I/O or generated terms.
+
+    Catalog aliases establish typed interests only. They do not establish a source
+    association; only selected supported published claims can satisfy those targets.
+    """
+    if (question is None) == (human_brief is None):
+        raise EvidenceError('exactly_one_scope_input_required')
+    scope = controls or QueryScope()
+    if scope.text.strip() or scope.logical_terms or scope.derived_targets or scope.continuation:
+        return scope
+    targets, diagnostics, texts, exclusion_values = set(), [], [], []
+    if question is not None:
+        if not isinstance(question, str):
+            raise EvidenceError('invalid_scope_question')
+        texts.append(question)
+    else:
+        # Geography/audience, exclusions and model executable profiles deliberately
+        # stay outside positive retrieval interests. Campaign assessment owns them.
+        texts.extend(str(human_brief.get(k) or '') for k in ('objective', 'original_input'))
+        texts.extend(str(v) for k, v in human_brief.get('context', {}).items() if v and k in {'creative', 'content', 'description'})
+        for criterion in human_brief.get('criteria', []):
+            if criterion.get('operator') == 'exclude' and isinstance(criterion.get('value'), str):
+                exclusion_values.append(normalize(criterion['value']))
+            if criterion.get('operator') not in {'exclude', 'not_contains', 'not_in', 'neq'} and criterion.get('kind') not in {'exclusion', 'exclude'}:
+                if criterion.get('kind') in {'brand', 'product', 'topic', 'caption', 'brand_mention', 'product_mention', 'topic_mention', 'text'} and isinstance(criterion.get('value'), str):
+                    texts.append(criterion['value'])
+        catalog_id = human_brief.get('catalog_id')
+        if human_brief.get('brand_id'):
+            targets.add((catalog_id, 'brand', human_brief['brand_id']))
+        targets.update((catalog_id, 'product', value) for value in human_brief.get('product_ids', []))
+    prose = normalize(' '.join(texts))
+    for excluded in exclusion_values:
+        if excluded:
+            prose = prose.replace(excluded, ' ')
+    contexts = []
+    aliases = set()
+    for context in sorted(catalog_contexts, key=lambda c: c['catalog_id']):
+        contexts.append((context['catalog_id'], context['digest']))
+        for group, kind in (('brands', 'brand'), ('products', 'product'), ('topics', 'topic')):
+            for entry in context['document'][group]:
+                for alias in entry['aliases'] + [entry['name'], entry['id']]:
+                    alias = normalize(alias)
+                    pattern = (r'(?<![\w])' if alias[0].isascii() and alias[0].isalnum() else '') + re.escape(alias) + (r'(?![\w])' if alias[-1].isascii() and alias[-1].isalnum() else '')
+                    if (len(alias) != 1 or not cjk(alias) or alias in runs(prose)) and re.search(pattern, prose):
+                        targets.add((context['catalog_id'], kind, entry['id']))
+                        aliases.add(alias)
+    for alias in sorted(aliases, key=lambda value: (-len(value), value)):
+        prose = prose.replace(alias, ' ')
+    terms = sorted({run for run in runs(prose) if run not in FUNCTION_WORDS})
+    insufficient = any(cjk(t[0]) and len(t) == 1 for t in terms)
+    terms = [t for t in terms if not (cjk(t[0]) and len(t) == 1)]
+    if insufficient:
+        diagnostics.append('insufficient_single_character_cjk')
+    if len(terms) > 64 or any(len(t) > 256 for t in terms) or len(targets) > 100:
+        raise EvidenceError('derived_scope_too_large')
+    mode = 'literal' if terms or targets else 'insufficient' if insufficient else 'browse'
+    if mode == 'browse':
+        diagnostics.append('generic_question_without_literal_interests')
+    if not contexts:
+        diagnostics.append('catalog_context_empty')
+    if human_brief is not None:
+        mode = 'accounts'
+    return replace(scope, logical_terms=tuple(terms), derived_targets=tuple(sorted(targets)), catalog_contexts=tuple(contexts),
+        compiler_version=COMPILER_VERSION, function_word_version=FUNCTION_WORD_VERSION,
+        diagnostics=tuple(diagnostics), selection_mode=mode)

@@ -9,3 +9,6 @@ Read only pinned derivations; current canonical values cannot substitute for the
 The snapshot format is source-specific; the evidence-set storage and reader are source-independent. Keep parsing and normalization free of I/O. Curation annotations are labeled separately from canonical source assertions. Product/campaign inference belongs to future knowledge/decision owners, outside this module.
 
 Changes to membership, lineage, transaction boundaries or policy behavior require corresponding tests and updates to `docs/evidence-sets.md` and `docs/data-model.md`.
+
+
+`support_references(dataset_id, observation_ids, actor, connection=...)` exposes only nominated frozen observation/derivation/assertion/metric membership. It allows exact interpretation materialization without reading unrelated siblings or using a second value connection. Preserve frozen identities and current policy through the ordinary source support reader.
