@@ -55,21 +55,21 @@ Compiler v2 bounds generated output rather than rejecting previously valid human
 
 ## Controlled reference result
 
-The final 2026-11-08 local run at application revision 7ebc764 used PostgreSQL 16.15, Apple M3 Pro / 12 logical CPUs, macOS arm64 and one database session. Settings included 128 MB shared buffers and 4 MB work memory. Each of ten categories had five warmups and twenty fresh samples per backend, alternating order; all 400 measured requests passed output/order/work checks with zero errors. Every page inspected 1,000 metadata references plus 1,000 candidates. The installed no-explicit-terms question retrieved its old Latin support; public current comparison selected the old account despite 150 competitor posts and kept 100 accounts/members with explicit continuation.
+The correction-round controlled local run at application revision a8e013c used PostgreSQL 16.15, Apple M3 Pro / 12 logical CPUs, macOS arm64 and one database session. Settings included 128 MB shared buffers and 4 MB work memory. Ten categories each had five warmups and twenty fresh samples per backend with alternating order. All 400 measured requests passed output/order/work checks with zero errors. Pages inspected 1,000 metadata references plus 1,000 candidates. The installed automatic question retrieved old Latin support; public comparison retained the old account despite 150 competitor posts with explicit account/member truncation.
 
 | Category | GIN p50 / p95 / max (ms) | Posting p95 (ms) |
 | --- | --- | --- |
-| old_ko | 108.6 / 114.9 / 131.6 | 118.1 |
-| old_ja | 116.4 / 125.5 / 126.9 | 126.3 |
-| old_latin | 109.3 / 117.6 / 117.9 | 116.9 |
-| common | 258.9 / 269.8 / 270.1 | 269.4 |
-| exact_target | 110.5 / 116.7 / 118.5 | 116.0 |
-| no_match | 101.3 / 106.4 / 108.1 | 112.0 |
-| unpublished_negative | 102.5 / 110.9 / 113.5 | 103.5 |
-| withdrawn_negative | 100.2 / 104.3 / 110.4 | 107.6 |
-| prolific_accounts | 257.2 / 264.8 / 283.5 | 263.2 |
-| unknown_dates | 259.8 / 292.0 / 373.2 | 273.4 |
+| old_ko | 107.9 / 121.6 / 122.0 | 116.7 |
+| old_ja | 115.3 / 130.3 / 133.0 | 120.2 |
+| old_latin | 109.7 / 118.3 / 118.7 | 114.9 |
+| common | 252.5 / 259.6 / 266.4 | 266.4 |
+| exact_target | 109.7 / 116.4 / 118.5 | 117.6 |
+| no_match | 102.2 / 107.2 / 111.7 | 109.8 |
+| unpublished_negative | 98.5 / 106.8 / 111.4 | 110.6 |
+| withdrawn_negative | 100.5 / 108.4 / 108.7 | 106.6 |
+| prolific_accounts | 258.3 / 278.5 / 280.2 | 275.1 |
+| unknown_dates | 254.5 / 272.3 / 301.6 | 263.5 |
 
-Largest GIN p95: 0.292s, below the two-second controlled budget. First-observation maximum (both backends): 0.267s; this was not an OS-cache flush. Exact retry median: 0.012s, excluded from fresh-query evidence. GIN arrays plus indexes measured 431,540 bytes (indexes alone 262,144); the isolated posting table plus indexes measured 1,490,944 bytes. Array storage is the sum of PostgreSQL datum sizes, not a whole-heap allocation estimate.
+Largest GIN p95 was 0.279s, below the two-second controlled budget. The first-observation maximum across both backends was 0.289s without an OS-cache flush. Exact retry median was 0.012s and is excluded from fresh-query evidence. GIN array datums plus indexes measured 423,348 bytes; the isolated posting table plus indexes measured 1,490,944 bytes. This is not a whole-heap allocation comparison.
 
-At this fixture size PostgreSQL chose a sequential scan for array overlap and a bitmap B-tree posting lookup. This establishes no GIN speed advantage. A separate profiled fresh common query identified PostgreSQL execute/wait round trips in permission-checked candidate/materialization owners as the measured limiter; overlap-plan execution was only a few milliseconds. Similar timings support choosing one canonical-array stack for lifecycle/storage simplicity, not a claimed performance win. Work/latency remain local/window-bounded; there is no production-scale or semantic-quality claim. The rerunnable command, raw samples, settings, plans and inclusive phase profile are in the [verification artifact](../../.scratch/pilot-roadmap/implementor/S07-reference-final.json).
+PostgreSQL chose a sequential scan for array overlap at this fixture size and a bitmap B-tree lookup for postings. No GIN speed advantage is claimed. The separate profiled common query identifies SQL execute/wait round trips in candidate/materialization owners as the measured limiter; overlap lookup itself takes only a few milliseconds. The choice rests on lifecycle/storage ownership simplicity with adequate local latency. Raw samples, settings, plans, output/work checks and the inclusive phase profile are in the [recorded reference artifact](../../.scratch/pilot-roadmap/implementor/S07-r1-benchmark.json). There is no production-scale SLA or semantic-quality claim.
