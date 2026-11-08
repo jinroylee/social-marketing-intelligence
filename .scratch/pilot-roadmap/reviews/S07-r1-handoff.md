@@ -1,0 +1,243 @@
+# S07 review handoff — round 1
+
+Prepared by the orchestrator. It contains only what the specification requires, what changed and what evidence exists. Verify everything yourself.
+
+## Scope under review
+
+- Specification: [`implementation-roadmap/specs/07-pilot-scale-retrieval.md`](../../../implementation-roadmap/specs/07-pilot-scale-retrieval.md).
+- Branch `integration/pilot-roadmap`, commit range `9677c42..d410245`.
+  - Product commits: `b215a48` (feature), `b677363` (fix), `0e81295` (test), `7ebc764` (fix), `5bf253f` (ADR update plus benchmark records).
+  - `d410245` is an evidence-record commit that touches `.scratch/` only. `3feddd5`, `c703054`, `a3ac50e`, `70b2c96`, `8c91730`, `4a7cea8`, `885a97a` and `5b50b0e` are orchestrator commits that touch `.scratch/` only.
+  - The product state at `9677c42` equals completed S06 (`27c7161`).
+- Review the product diff with `git diff 9677c42..d410245 -- . ':!.scratch'`. Paths under `.scratch/` are tracking artifacts and out of scope, except the evidence copies listed below.
+
+## Acceptance criteria
+
+These are the spec's S07-A01..A06, refined before implementation. A refinement may only make a criterion stricter.
+
+1. **S07-A01:** on at least 1,000 publicly ingested and published posts across 200 publications, the installed question path with no explicit terms retrieves a brand that appears only in old publications.
+   - The exact query scope is pinned: compiler, normalization, Unicode and ranking versions; catalog digests; typed targets; logical terms; mode; diagnostics.
+   - Coverage includes NFKC, full-width, decomposed, emoji and mixed-script input; the CJK two-gram, whole-run and one-character rules; alias ambiguity; and repeated-gram and common-fragment negatives.
+   - Relevance is established only by the current exact published membership. Unselected or unpublished fields and older successor claims cannot contribute. No model-generated retrieval terms.
+2. **S07-A02:** the public current comparison includes the old eligible account despite a competitor with more than 100 posts.
+   - Selection takes one best bundle per distinct supported account, then round-robin evidence up to three per account. Total members ≤ 100 and accounts ≤ 100.
+   - Explicit UUID, platform and date constraints stay strict. Known, incomplete and metric-only eligibility is kept, and nonmatching accounts remain eligible at lower priority. Brand interests prioritize; they do not add an admission rule.
+   - Coverage reports actual account, unresolved, materialization and inspection bounds. Retrieval rank stays separate from campaign fitness.
+3. **S07-A03:** indexed selection requires process + retain + requested-purpose permission.
+   - Physical index purge and a permanent observation tombstone are proven after ordinary and inherited revoke, expiry or retention loss, including payload-less inputs, remaps, rebuilds, migration and races.
+   - Process or display denial alone filters use without tombstoning.
+   - Restored permissions, retries, remaps and rebuilds cannot resurrect purged content.
+   - Historical records keep their original membership and purpose-aware reads, with governed tombstones and no substituted support.
+4. **S07-A04:** the default per-page inspection budget (metadata + candidate) is 5,000, configurable within 1..10,000. Selected members are 1..100; answers ≤ 20.
+   - Rejected, duplicate, unpublished, superseded, nonmatching, unselected-field and denied work is counted. Both components are reported, together with publication, member, materialization and account counts.
+   - A reached work or result bound yields `result_limit_reached` and a progressing continuation, never completeness. Ranking applies only within the inspected eligibility window.
+   - The controlled reference benchmark over public queries meets p95 ≤ 2 s, with ≥ 1,000 posts / 200 publications, five warmups, ≥ 20 fresh requests per category, cold/p50/p95/max/error/work/output evidence, and one equivalent, correctly configured alternative in alternating runs.
+   - Plans, index size, environment and limiter are recorded. Fixture creation and provider/model I/O are excluded; query, materialization and manifest work are included.
+5. **S07-A05:** exact actor/workspace/request retries reopen the original compiled context, order and support, without new derivation or dispatch. This holds after new catalogs, publications, rebuilds or interruption. Changed raw input or controls conflict.
+   - Pages have distinct request IDs.
+   - Opaque cursors are validated for context, privacy, tampering, purpose/mode/version and a full progressing position.
+   - Pages are frozen to an actual committed publication frontier that excludes later commits, even those with older timestamps.
+   - Tokens contain no source timestamps, text or derived values.
+   - Current policy can withhold pinned support but cannot replace historical members. Legacy records keep their old scopes and unrecorded derivation context.
+6. **S07-A06:** a pure `derive_scope(question | original_human_brief, catalogs, controls)` is wired into:
+   - the question form, including a blank non-null scope;
+   - the default current-comparison form;
+   - the new minimal `ask-knowledge` and `prepare-current-comparison` CLI commands;
+   - graph seeds.
+
+   Behaviour:
+   - Explicit terms keep literal intent. Generic termless browse is diagnosed, informative nonmatches stay empty, and an insufficient one-character CJK query does not silently browse.
+   - Generated criteria or answers, exclusion-only positive interests and inferred audience/geography are excluded from derivation.
+   - The query scope is authoritative. The answer configuration and comparison coverage pin the digest, method, context and query reference.
+
+   Documentation: the ADR, owner docs/instructions, architecture and ERD record the measured mechanism, the exact matching/rank/nil/tie rules, bounds, cursors, policies and the S12/S15/S17 contract.
+
+   Checks: focused, benchmark and complete shared checks run sequentially with simulated I/O, and genuine failures are preserved.
+
+## Product-owner constraints in force
+
+These were decided before implementation and are binding refinements.
+
+**Index mechanism and ownership**
+- Ingestion owns versioned, deduplicated `text[]` term arrays with core GIN array indexing. Knowledge owns a bounded publication eligibility window.
+- Knowledge supplies the exact newest-current-publication assertion restrictions through a public port that uses the caller's transaction. Ingestion returns source-free matched IDs, subjects, logical scores and work metadata, and reads no knowledge SQL.
+- Unpublished or unselected fields cannot establish relevance, including another field on the same observation.
+- The eligibility window extends beyond the old 100-publication slice, reports its own work and anchor, and continues past its boundary. Ranking is explicitly within the inspected window; there is no claim of global ranking or complete recall over unvisited windows.
+- Bounded metric and native-identity support paths are preserved where no text assertion exists.
+- One correctly configured alternative is compared on the same fixture and semantics, as an isolated benchmark implementation. There are not two production stacks.
+- Term generation and storage are bounded. Unsupported or limited indexing is disclosed, not silently dropped while completeness is reported.
+
+**Normalization and CJK matching**
+- Versioned NFKC, then Unicode casefold, then letter/number tokenization, plus adjacent Han/Kana/Hangul bigrams, as literal candidate-retrieval terms. A gram overlap is never a verified phrase, entity association or semantic answer.
+- Unicode and script-segmentation versions are pinned. The same pure function serves the index and the scope.
+- Terms are deduplicated without joining fields or including missing-state placeholders. Original source text and Unicode interpretation spans are unchanged.
+- CJK run rules:
+  - A longer non-alias CJK run needs two distinct matching grams in one selected source field.
+  - A two-character run needs its exact gram.
+  - A longer run with only one distinct gram must pass exact normalized whole-run verification.
+  - A one-character run needs an exact registered alias or explicit identity; otherwise insufficient terms are reported.
+- Exact typed alias/subject matches qualify independently. A qualifying logical run counts once, not once per gram, occurrence or field.
+- No transliteration, stemming, morphology or model expansion.
+
+**Catalog references and canonical subjects**
+- Canonical UUID `subject_ids` remain explicit hard filters. Separate typed `derived_targets = (catalog_id, kind, reference_id)` are interests.
+- Questions use the pinned registered workspace catalog contexts; briefs use their exact catalog. All matching catalog IDs and digests are pinned, and ambiguous alias targets are preserved.
+- A typed target matches only a selected, currently supported published interpretation from the chosen successor. An alias in the question alone is not source association, and an older publication's claim cannot be borrowed.
+- Empty or missing catalog context remains explicit.
+
+**Scope derivation, persistence and exact retry**
+- `derive_scope` is a pure deterministic compiler with exactly one human input variant.
+- Explicit platform/date/freshness/member/work controls are preserved.
+- Derivation uses the original human brand/product references, positive literal criteria and prose. It excludes generated profile terms, exclusion-only criteria as positive interests, prior model answers and inferred audience/geography.
+- `query_scope` pins compiler, normalization and ranking versions, typed targets, logical terms, diagnostics, catalog contexts, digest and selection mode. Answer configuration and comparison coverage keep the digest, method, context and exact query reference.
+- The request is locked/reopened before current catalogs are consulted. Original raw input and explicit controls are compared, and the original compiled context/order/support are reused, including after interruption.
+- Scope, query and answer/comparison claim commit coherently before model I/O.
+- Legacy records keep their original scopes and explicitly unrecorded derivation context.
+
+**Automatic derivation, explicit terms and empty inputs**
+- Question and brief paths derive whenever no explicit terms or targets exist, including a non-null blank `QueryScope`.
+- A small, pinned multilingual function-word rule does not discard exact registered alias targets.
+- Termless generic questions may use explicit `browse` mode with a reason and the same hard constraints and bounds. Informative nonmatches return no matches. Insufficient short CJK returns insufficient-term coverage, not automatic browse.
+- Explicit terms are literal input with the shared normalization and no hidden expansion.
+- Direct empty KB/graph browsing remains bounded recency browse. Neither prose nor browse fallback overrides exclusions, filters, approval, spending or source scope.
+
+**Matching and deterministic order**
+- Order: exact typed reference/subject hit; distinct logical-term hit count; valid source capture recency; then stable observation/derivation/publication keys.
+- Derived interests are ORed. Explicit canonical UUID, platform and date filters stay hard.
+- Synonymous aliases of one target and repeated grams/occurrences cannot inflate a logical hit. Selected observed captions, handles and native IDs have equal literal weight.
+- Unknown or future capture times rank after known valid captures, with their uncertainty kept. Publication, reinterpretation and index rebuild time never renew source age.
+- Exact sort directions, nil handling, match predicate and stable tie-break versions are documented. S06 successor choice applies before all relevance filters.
+
+**Work/member bounds and continuation**
+- Bounds: total per-page inspection budget 5,000 by default, configurable 1..10,000; selected members 1..100; answer cap 20.
+- Metadata and candidate inspections are reported separately, and their sum consumes the budget. The selected-member and materialization limits do not excuse rejected work.
+- A reached bound yields `result_limit_reached` and a progressing continuation, even when fewer usable members were found. Rejected trailing hits are counted so continuation advances.
+- The validated opaque cursor binds:
+  - the compiled scope/digest;
+  - workspace/actor;
+  - purpose and synthetic mode;
+  - selection/ranking/index versions;
+  - the actual committed publication frontier;
+  - the complete window/keyset position.
+- Later publications, including late commits with older timestamps, must not enter that frontier. A timestamp/UUID cutoff alone is insufficient without proof.
+- Tokens hold no source timestamp, excerpt or derived source value. No generic cursor service.
+- A new page has a new request identity, and equal retries reopen that page. Tampered, foreign, incompatible or unusable cursors are rejected explicitly.
+- Current policy can withhold support but cannot substitute new historical members or silently broaden a page.
+
+**Account-centric comparison selection**
+- One best supported bundle per distinct account is admitted first, then round-robin evidence up to three bundles per account. The total member cap and a candidate-account cap of 100 apply.
+- Grouping uses only supported platform/namespace/native identity, through public account-support projections.
+- Known-account seeds and incomplete/metric-only eligibility are preserved. No caption, fee, profile completeness or prior brand mention becomes a new admission requirement.
+- Brand/term matches prioritize support in comparison selection. Bounded lower-priority eligible support is permitted after matches, subject to explicit platform/date and campaign rules. Question/graph informative matching stays distinct, and the account-selection mode is pinned.
+- Coverage reports accounts considered and selected, per-account evidence limits, unresolved associations and truncation.
+- S12 receives the exact account/evidence manifest, not a recommendation score. Grouping lives in query/account-support composition, not a new campaign paging loop.
+
+**Purpose permissions, purge and rebuild**
+- New indexed selection requires process + retention + the requested output-purpose permission. Display searches require process/display/retention; process-only searches require process/retention.
+- Indexed eligibility is rechecked at materialization/manifest commit and at dependent dispatch/finalization.
+- Non-retained source-only support cannot enter the new index. Valid legacy pinned-read distinctions are kept.
+- Writes, remaps, backfills, reconciliation and purges go through ingestion-owned public operations on the existing caller transaction and locks. This covers ordinary and inherited revoke, expiry and retention loss, including payload-less observations. Index terms and lifecycle metadata are governed copies, not a second caption store.
+- Withdrawal, retention loss or expiry permanently tombstones that observation's index content. Restoration, remapping, retry or rebuild cannot repopulate it; a genuinely new eligible observation is separate evidence.
+- A process/display restriction alone filters by purpose without broader retention loss. Backfill covers only eligible untombstoned support. Concurrent lifecycle changes are tested.
+
+**Reference benchmark and latency budget**
+- Budget: p95 ≤ 2 s for the controlled local PostgreSQL 16 reference query. This is not a universal SLA.
+- Method:
+  - At least 1,000 posts across 200 publications.
+  - Five warmups and at least 20 fresh-request samples per category.
+  - Timing covers the complete public selection, materialization and manifest commit.
+  - Fixture construction and model/provider I/O are excluded.
+- Report cold observations, p50/p95/max, errors, work counts and output checks.
+- Categories: old KO/JA/Latin targets, common terms, exact targets, no matches, prolific accounts, unknown dates, and withdrawn/unpublished negatives.
+- Compare one alternative with equivalent semantics and bounds in alternating runs. Record hardware/load, DB version/configuration, plans, index size and the measured limiter.
+- Retry-cache measurements are separate. Ordinary tests enforce deterministic bounds and correctness without a stopwatch. A budget miss needs a fix or an explicit returned decision.
+
+**Installed CLI and caller adoption**
+- Minimal `ask-knowledge` and `prepare-current-comparison` commands run over the existing trusted composition and public owners. Both:
+  - use explicit request identities;
+  - derive automatically by default;
+  - show the pinned scope and bounds readably;
+  - preserve human/automation attribution, model/cost guards, synthetic opt-in, saved brief identity and the frozen comparison commands.
+- Missing configuration stays unavailable. The commands enable no provider, approval or acquisition.
+- Derivation is adopted in the existing question and current-comparison forms without a new required field. Graph seeds go through the same selection port.
+- S04 envelope/translation/coverage contracts are kept. No new screen or consumer reducer.
+
+**Out of scope for S07:** embeddings, semantic ranking, model query planning, specialized stores or services, broad identity merges, provider execution and browser automation.
+
+## Implementation summary (facts)
+
+**Ingestion**
+- `src/smi_ingestion/retrieval/` (new package: `terms.py`, `candidates.py`, `lifecycle.py`, `AGENTS.md`/`CLAUDE.md`) holds term generation, the candidate selection port and index lifecycle.
+- `schema.sql`, `canonical.py`, `db.py`, `dependencies.py`, `evidence.py`, `support/reader.py`, `evidence_sets/reader.py` and `cli.py` cover index columns/migration, maintenance on write/withdrawal, support features and the two CLI commands.
+
+**Knowledge**
+- `queries/scope.py` (new) holds the scope compiler.
+- `queries/selection.py` (new) holds window selection, ranking and continuation.
+- `queries/store.py`, `queries/__init__.py`, `publications/store.py`, `store.py`, `schema.sql` and `graph/store.py` cover query persistence, the eligibility window, the knowledge schema and graph seeds.
+
+**Callers**
+- `src/smi_assistant/store.py`, `src/smi_campaigns/store.py`, `src/smi_campaigns/comparison.py` and `src/smi_review/views.py`.
+
+**Tests**
+- New: `tests/test_pilot_retrieval.py`, `tests/test_retrieval_terms.py`, `tests/support/retrieval.py`.
+- Changed existing test files: `tests/test_assistant.py`, `test_assistant_enrichment.py`, `test_automated_interpretation.py`, `test_current_comparisons.py`, `test_knowledge_queries.py`, `test_operational_reviews.py`, `test_ranked_recommendations.py`, `test_recommendations.py`, `test_shortlist_curation.py`.
+
+**Benchmark:** `tools/benchmark_retrieval.py` (new).
+
+**Docs**
+- New ADR `docs/adr/0024-governed-literal-retrieval.md`.
+- `docs/{README,architecture,campaigns,data-model,development,knowledge,local-review,user-guide}.md`.
+- `AGENTS.md` for `smi_assistant`, `smi_campaigns`, `smi_ingestion` (and its `evidence_sets`, `support` and `retrieval` subpackages), and `smi_knowledge` (`graph`, `publications`, `queries`).
+
+`git diff --stat 9677c42..d410245 -- . ':!.scratch'` reports 56 files, 1996 insertions and 209 deletions.
+
+**Blast radius:**
+- Ingestion write, backfill, duplicate-recovery and withdrawal paths.
+- The ingestion and knowledge schemas, with migration.
+- Current-KB search, answer, current-comparison and graph-seed selection.
+- Saved query, answer and comparison records, plus retries.
+- The `smi-ingest` CLI.
+- Knowledge, campaign, data-model, architecture and operator documentation.
+
+## Verification evidence reported by the Implementor (reproduce what you need)
+
+| Command | Reported result |
+| --- | --- |
+| `uv run --locked python tools/check.py` at `5bf253f` | exit 0, 830.5 s: 1177 Python tests and 49 Node tests passed; lint, docs and catalogs passed. Logs: `S07-evidence/S07-shared-check-verified.log`, `S07-evidence/S07-shared-check-verified.json` |
+| `uv run --locked pytest -q tests/test_pilot_retrieval.py tests/test_retrieval_terms.py tests/test_knowledge_queries.py tests/test_assistant.py tests/test_current_comparisons.py tests/test_graph.py tests/test_knowledge.py tests/test_publications.py tests/test_cli.py tests/test_monitoring_promotion.py --maxfail=1` | 145 passed in 78.50 s. Log: `S07-evidence/S07-focused-verified.log` |
+| `uv run --locked pytest -q tests/test_retrieval_terms.py tests/test_pilot_retrieval.py tests/test_ranked_recommendations.py tests/test_recommendations.py tests/test_shortlist_curation.py tests/test_knowledge_queries.py tests/test_assistant.py tests/test_monitoring_promotion.py --maxfail=2` | 150 passed in 94.18 s. Log: `S07-evidence/S07-boundary-verified.log` |
+| `uv run --locked pytest -q tests/test_assistant.py tests/test_assistant_enrichment.py tests/test_operational_reviews.py tests/test_pilot_retrieval.py --maxfail=2` | 76 passed in 57.23 s. Log: `S07-evidence/S07-consumer-regressions.log` |
+| `uv run --locked pytest -q tests/test_retrieval_terms.py` | 14 passed. Log: `S07-evidence/S07-unicode-verified.log` |
+| `uv run --locked pytest -q` on three named `test_pilot_retrieval.py` tests plus `tests/test_retrieval_terms.py` | 16 passed. Log: `S07-evidence/S07-lock-scope-regressions.log` |
+| `uv run --locked python tools/check.py --static` | exit 0, 49 Node tests. Log: `S07-evidence/S07-static-verified.log` |
+| `uv run --locked python tools/benchmark_retrieval.py --output <path>` at `7ebc764` | exit 0, 98.2 s, 400 measured requests, zero errors. Maximum GIN p95 is 0.292 s (category `unknown_dates`). The alternative (B-tree posting table) has a maximum p95 of 0.273 s. Every measured page is reported at 2,000 inspections. Records: `S07-evidence/S07-reference-final.json` (samples, configuration, plans, profile), `S07-reference-final.log`, `S07-reference-final-run.json` |
+
+`5bf253f` changes only the ADR and `.scratch/` relative to `7ebc764`.
+
+Earlier shared-check and full-suite runs, at `b215a48`, at `0e81295` and on an uncommitted intermediate state, failed or were interrupted. They are not claimed as passes. The baseline suite had 1137 Python tests.
+
+The Implementor maps the acceptance criteria to the following tests, all in `tests/test_pilot_retrieval.py` unless noted:
+
+| Criterion | Tests |
+| --- | --- |
+| A01 | `tests/test_retrieval_terms.py::test_nfkc_casefold_script_boundaries_and_original_text` and its parametrized gram-rule tests; `test_selected_fields_only_and_cjk_fields_do_not_combine_grams`; `test_catalog_target_only_matches_chosen_successor_and_questions_pin_catalog_context`; compiler typed-ambiguity/control tests; the benchmark old KO/JA/Latin/exact targets |
+| A02 | `test_account_selection_is_distinct_first_then_three_per_account`, `test_account_cap_and_per_account_bound_both_continue`, `test_more_than_100_accounts_preserves_overflow_continuation`; existing current-comparison tests |
+| A03 | `test_physical_purge_and_rebuild_remap_cannot_resurrect_observation` (parametrized), `test_rebuild_joins_idle_caller_transaction_and_races_with_withdrawal`, `test_inherited_deadline_reconciles_before_index_admission`, `test_healthy_historical_materialization_keeps_compatible_source_share_locks`, `test_materialization_reconciles_only_owned_nominated_sources_and_validates_before_cleanup` |
+| A04 | parametrized work-budget tests (1/2/3/7/5000), member/account overflow tests; the reference benchmark |
+| A05 | exact page retries, cursor rejection (foreign actor/context/tampered) and source-free state tests; `test_legacy_retry_does_not_accept_new_controls_or_recompile_context`; backdated-publication and late-commit frontier tests |
+| A06 | `test_installed_cli_question_current_comparison_and_blank_question_form`, `test_whitespace_question_scope_cannot_turn_informative_nonmatch_into_browse`; existing graph seed and HTTP tests; ADR/architecture/ERD/owner docs |
+
+The Implementor states these limitations:
+- Ranking is within the inspected frozen-frontier window. Unvisited windows require continuation. Current comparisons pin one bounded page, with no campaign paging loop.
+- Index generation bounds per row are 1,024 scalar values, 65,536 characters and 4,096 terms. Tokens over 256 characters are omitted, with limitation coverage. One-character CJK without an exact configured alias/identity is insufficient.
+- SQL planner/index I/O is not bounded by returned application rows. The local fixture does not establish larger-deployment performance. No GIN speed advantage over the alternative is claimed.
+- Continuation versions can become unusable after incompatible indexing changes; they then fail explicitly.
+- CLI and benchmark questions without model configuration stop at the existing unavailable-model outcome after retrieval.
+- No live provider execution, browser automation, or human or marketer validation was performed.
+
+## Operational notes for running checks
+
+- PostgreSQL runs locally (compose default, `127.0.0.1:6543`). Tests use temporary schemas. Node is at `/opt/homebrew/bin/node` (v25.2.1).
+- **Run test commands one at a time, never in parallel.** Application advisory-lock keys are database-scoped, so concurrent pytest processes against the same database interfere even across schemas. No other agent is running tests during your review.
+- The full shared check takes about 14 minutes. The focused command above takes under 2 minutes. The benchmark takes under 2 minutes; if you run it, write its output only to `.scratch/pilot-roadmap/reviews/S07-r1-benchmark.json`.
+- Live external providers stay simulated. Make no live calls, and set no real provider secrets.
