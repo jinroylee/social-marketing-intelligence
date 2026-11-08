@@ -236,13 +236,14 @@ Sequential (one Implementor). Pilot build specs first in dependency order; live/
 
 ### S07 pilot-scale-retrieval
 
-- Status: IN PROGRESS — plan gate HELD for Codex quota (resets 12:40 KST)
+- Status: IN PROGRESS — plan gate with the Answerer (quota window reset 12:40 KST)
 - Orca: task `task_44f5669d775a`, dispatch `ctx_e615f06f66ab` (file-pointer workaround; preamble `dispatch/ctx_e615f06f66ab-S07-implementor.md`), dispatched 10:07 KST
 - Baseline: `9677c42` (product = `27c7161`)
 - Acceptance criteria: S07-A01..A06 (spec); refinement pending in `issues/07-pilot-scale-retrieval.md`
 - Wayfinder decisions to chart in the plan gate: KO/JA index mechanism (term table / pg_trgm / tsvector); NFKC + CJK n-gram rules; versioned ranking rule; scan/member bounds + keyset continuation; ingestion-owned index with purge-with-source and idempotent rebuild; derive_scope contract and adoption in answer/comparison paths (form + CLI).
 - Capacity: Codex quota 14% at dispatch (resets 12:40 KST). Phase 1 is read-only; if quota runs out, resume after the reset; Phase 2 may be held until the reset.
 - Plan gate: question `msg_a85bbd3ec4b6` (10:19 KST; 11 wayfinder questions: index mechanism/owner boundary, NFKC/CJK grams, catalog alias targets, derive_scope contract, automatic derivation/overrides, ranking, bounds/continuation, account-centric comparison, policy reading, benchmark/latency budget, CLI adoption) → saved verbatim `answers/S07-plan-gate-question.md`, acked. Shared Codex quota 2% (resets 12:40 KST) — too low for the Answerer. Replied `msg_399cda79970d` 10:20 KST with a HOLD: end turn, no Phase 2, re-engagement with `answers/S07-plan-gate.md` + explicit go after the reset. Answerer ticket prepared; routing after 12:40.
+- Answerer: worker-start 12:42 KST on `term_847fa644…`, task `task_88fd5eb1f0de`, dispatch `ctx_dbe2d5579cbf` (input accepted); expected report `answers/S07-plan-gate.md`.
 
 ## Completed tickets
 
