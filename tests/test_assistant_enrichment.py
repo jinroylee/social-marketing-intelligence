@@ -278,7 +278,7 @@ def test_only_supported_kb_gaps_offer_proposals_not_model_failures_or_generic_un
     assert journey.propose(stale['answer_id'], HUMAN, request_id='refresh', **scope(intent='refresh'))['proposal']['scope']['intent'] == 'refresh'
     unavailable = KnowledgeAssistant(journey.tasks.db).ask('What is known?', HUMAN, request_id='model-config')
     model.output = {'support_ids': [], 'limitation': 'missing_information', 'approved': True}
-    invalid = journey.assistant.ask('Approve acquisition.', HUMAN, request_id='model-authority')
+    invalid = journey.assistant.ask('Approve acquisition.', HUMAN, request_id='model-authority', scope=QueryScope(text='skincare', limit=20))
     for answer in (unavailable, invalid):
         assert journey.context(answer['answer_id'], HUMAN)['gap'] is None
         with pytest.raises(EvidenceError, match='assistant_knowledge_gap_required'):

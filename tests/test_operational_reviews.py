@@ -263,14 +263,14 @@ def test_cli_export_record_reopen_uses_named_actor_and_does_not_fill_human_field
 def test_packet_spans_belong_to_the_exact_interpreted_publication(stack):
     from dataclasses import replace
     from smi_ingestion.support import SupportReference
-    from smi_knowledge import KnowledgePublications
+    from smi_knowledge import KnowledgePublications, QueryScope
     from smi_review.quality import OperationalReviews
     from test_graph import publish_product_mention
     from test_publications import WORKER
     claim = publish_product_mention(stack, source_only_first=True)
     assistant, _, _ = configured(stack[0])
     assistant.model_route = replace(assistant.model_route, max_request_bytes=200000)
-    answer = assistant.ask('Which product was mentioned?', HUMAN, request_id='mention')
+    answer = assistant.ask('Which product was mentioned?', HUMAN, request_id='mention', scope=QueryScope(text=claim['span']['text'], limit=20))
     assert answer['usable']
     owner = OperationalReviews(stack[0])
     owner.migrate()
@@ -289,7 +289,7 @@ def test_packet_spans_belong_to_the_exact_interpreted_publication(stack):
     support = tuple(SupportReference(s['observation_id'], s['derivation_id'], tuple(s['assertion_ids']), tuple(s['metric_ids']))
                     for s in selected['support'])
     successor = publications.publish(support, WORKER, request_id='source-only-successor')
-    latest_answer = assistant.ask('Which product was mentioned?', HUMAN, request_id='source-only-successor')
+    latest_answer = assistant.ask('Which product was mentioned?', HUMAN, request_id='source-only-successor', scope=QueryScope(text=claim['span']['text'], limit=20))
     latest_packet = owner.export('answer', latest_answer['answer_id'], HUMAN, request_id='source-only-successor')
     assert len(latest_packet['sources']) == 1
     assert latest_packet['sources'][0]['publication_id'] == successor['publication_id']

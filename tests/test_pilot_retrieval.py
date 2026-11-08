@@ -370,3 +370,20 @@ def test_candidate_port_returns_only_source_free_capture_order_and_window_predic
     document = json.dumps(features)
     assert '2026-10-01' not in document and 'captured_at' not in document and 'privatecaption' in document  # Logical human-input hit only.
     assert 'source_reference' not in document and 'value' not in features[0]
+
+
+def test_legacy_answer_keeps_old_purpose_guard_while_new_indexed_answer_requires_retention(stack):
+    from test_assistant import configured, publish
+
+    publish(stack)
+    assistant, _, _ = configured(stack[0])
+    legacy = assistant.ask('What is known?', HUMAN, request_id='legacy-answer')
+    modern = assistant.ask('What is known?', HUMAN, request_id='modern-answer')
+    assert legacy['usable'] and modern['usable']
+    with stack[0].connect() as connection:
+        connection.execute('UPDATE knowledge_query_results SET method_version=%s,query_scope=%s WHERE id=%s',
+            ('published-literal-query-v1', Jsonb(QueryScope(limit=20, max_age_seconds=2592000).legacy_document()), legacy['knowledge_query']['result_id']))
+        connection.execute("UPDATE source_observations SET policy=jsonb_set(policy,'{can_retain}','false')")
+    assert assistant.read(legacy['answer_id'], HUMAN)['usable'] is True
+    assert assistant.read(modern['answer_id'], HUMAN)['usable'] is False
+    assert assistant.ask('What is known?', HUMAN, request_id='after-retention-loss')['knowledge_query']['members'] == []

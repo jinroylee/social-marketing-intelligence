@@ -139,11 +139,11 @@ class KnowledgeAssistant:
         query = self.queries.read(query_id, actor, include_synthetic=include_synthetic, connection=connection)
         statuses = self.queries.statuses(query_id, actor, include_synthetic=include_synthetic, connection=connection)
         facts, _ = support_facts(query)
-        return self._permitted(statuses) and set(input_ids) <= {f['support_id'] for f in facts}
+        return self._permitted(statuses, indexed=query['method_version'] != 'published-literal-query-v1') and set(input_ids) <= {f['support_id'] for f in facts}
 
     @staticmethod
-    def _permitted(statuses):
-        return all(s['can_process'] and s['can_display'] and s['can_retain'] and s['current'] for s in statuses.values())
+    def _permitted(statuses, *, indexed):
+        return all(s['can_process'] and s['can_display'] and (not indexed or s['can_retain']) and s['current'] for s in statuses.values())
 
     def read(self, answer_id: str, actor: ActorContext, *, include_synthetic: bool = False, connection=None) -> dict:
         """Reopen immutable model/support context, withholding dependent selection on policy loss.
@@ -165,7 +165,7 @@ class KnowledgeAssistant:
             by_id = {f['support_id']: f for f in facts}
             input_ids = [str(i) for i in row['input_support_ids']]
             selected = [str(i) for i in row['selected_support_ids']]
-            usable = row['status'] == 'succeeded' and self._permitted(statuses) and all(i in by_id for i in input_ids)
+            usable = row['status'] == 'succeeded' and self._permitted(statuses, indexed=query['method_version'] != 'published-literal-query-v1') and all(i in by_id for i in input_ids)
             missing = sorted({u for m in query['members'] for u in m['unknowns']})
             limits = [*LIMITS, *query['unknowns']]
             if row['input_truncated']:
