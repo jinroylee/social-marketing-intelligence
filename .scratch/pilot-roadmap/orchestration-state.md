@@ -60,7 +60,7 @@ Sequential (one Implementor). Pilot build specs first in dependency order; live/
 | 3 | S03 operator-commands | pilot-build | S single-pass | S02 | **COMPLETED** | done | 3 | 10db0c4 → 612e146 | PASS r3 |
 | 4 | S04 client-foundation | pilot-build | M wayfinder | S01 | **COMPLETED** | done | 1 | 5daaa14 → 957a082 | PASS r1 |
 | 5 | S06 automated-interpretation | pilot-build | M single-pass | S01 | **COMPLETED** | done | 2 | 8b205ca → 19d5a72 | PASS r2 |
-| 6 | S07 pilot-scale-retrieval | pilot-build | L wayfinder | S01 | IN PROGRESS | plan | 0 | 9677c42 → | |
+| 6 | S07 pilot-scale-retrieval | pilot-build | L wayfinder | S01 | IN PROGRESS | implement | 0 | 9677c42 → | |
 | 7 | S19 monitoring-depth-and-timing | pilot-build | M single-pass | S01 | queued | | | | |
 | 8 | S09 local-runtime | pilot-build | L wayfinder | S02 | queued | | | | |
 | 9 | S10 workspace-and-evidence | pilot-build | M single-pass | S04 | queued | | | | |
@@ -236,7 +236,7 @@ Sequential (one Implementor). Pilot build specs first in dependency order; live/
 
 ### S07 pilot-scale-retrieval
 
-- Status: IN PROGRESS — plan gate with the Answerer (quota window reset 12:40 KST)
+- Status: IN PROGRESS — implementation (Phase 2)
 - Orca: task `task_44f5669d775a`, dispatch `ctx_e615f06f66ab` (file-pointer workaround; preamble `dispatch/ctx_e615f06f66ab-S07-implementor.md`), dispatched 10:07 KST
 - Baseline: `9677c42` (product = `27c7161`)
 - Acceptance criteria: S07-A01..A06 (spec); refinement pending in `issues/07-pilot-scale-retrieval.md`
@@ -244,6 +244,8 @@ Sequential (one Implementor). Pilot build specs first in dependency order; live/
 - Capacity: Codex quota 14% at dispatch (resets 12:40 KST). Phase 1 is read-only; if quota runs out, resume after the reset; Phase 2 may be held until the reset.
 - Plan gate: question `msg_a85bbd3ec4b6` (10:19 KST; 11 wayfinder questions: index mechanism/owner boundary, NFKC/CJK grams, catalog alias targets, derive_scope contract, automatic derivation/overrides, ranking, bounds/continuation, account-centric comparison, policy reading, benchmark/latency budget, CLI adoption) → saved verbatim `answers/S07-plan-gate-question.md`, acked. Shared Codex quota 2% (resets 12:40 KST) — too low for the Answerer. Replied `msg_399cda79970d` 10:20 KST with a HOLD: end turn, no Phase 2, re-engagement with `answers/S07-plan-gate.md` + explicit go after the reset. Answerer ticket prepared; routing after 12:40.
 - Answerer: worker-start 12:42 KST on `term_847fa644…`, task `task_88fd5eb1f0de`, dispatch `ctx_dbe2d5579cbf` (input accepted); expected report `answers/S07-plan-gate.md`.
+- Plan-gate result: worker_done `msg_745493e2cf03` (12:49:57 KST), outcome succeeded; `answers/S07-plan-gate.md` (118 lines, 11 decisions, PLAN APPROVED WITH CONSTRAINTS, ESCALATE: none) committed `8c91730`; delivery acked.
+- Phase 2 go: pointer + decisions file typed into the Implementor terminal 12:50 KST (Enter re-sent 12:50:52 after the first was absorbed by the paste); Implementor confirmed reading the file. Expected report `implementor/S07-r0-report.md`.
 
 ## Completed tickets
 
