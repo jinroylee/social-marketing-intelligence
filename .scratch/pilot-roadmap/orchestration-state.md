@@ -59,7 +59,7 @@ Sequential (one Implementor). Pilot build specs first in dependency order; live/
 | 2 | S02 pilot-configuration | pilot-build | M single-pass | S01 | **COMPLETED** | done | 3 | 7a112c9 → 42fbe12 | PASS r3 |
 | 3 | S03 operator-commands | pilot-build | S single-pass | S02 | **COMPLETED** | done | 3 | 10db0c4 → 612e146 | PASS r3 |
 | 4 | S04 client-foundation | pilot-build | M wayfinder | S01 | **COMPLETED** | done | 1 | 5daaa14 → 957a082 | PASS r1 |
-| 5 | S06 automated-interpretation | pilot-build | M single-pass | S01 | IN PROGRESS | review r1 | 1 | 8b205ca → d843e47 | |
+| 5 | S06 automated-interpretation | pilot-build | M single-pass | S01 | IN PROGRESS | validate r1 | 1 | 8b205ca → d843e47 | |
 | 6 | S07 pilot-scale-retrieval | pilot-build | L wayfinder | S01 | queued | | | | |
 | 7 | S19 monitoring-depth-and-timing | pilot-build | M single-pass | S01 | queued | | | | |
 | 8 | S09 local-runtime | pilot-build | L wayfinder | S02 | queued | | | | |
@@ -205,7 +205,7 @@ Sequential (one Implementor). Pilot build specs first in dependency order; live/
 
 ### S06 automated-interpretation
 
-- Status: IN PROGRESS — review round 1
+- Status: IN PROGRESS — validation round 1
 - Orca: task `task_37dd90191b32`, dispatch `ctx_7cd4a9ebf9e4` (file-pointer workaround; preamble `dispatch/ctx_7cd4a9ebf9e4-S06-implementor.md`), dispatched 05:07 KST
 - Baseline: `8b205ca` (product state = `cb14b8b`)
 - Acceptance criteria: S06-A01..A05 (spec), refined in `issues/06-automated-interpretation.md` + plan-gate refinements table in `answers/S06-plan-gate.md`
@@ -214,6 +214,7 @@ Sequential (one Implementor). Pilot build specs first in dependency order; live/
 - Phase 2 go: 07:40 KST, after confirming on the Implementor terminal that the quota warning was gone. Pointer typed into the existing session (same task/dispatch), with the waiting rule restated; expected report `implementor/S06-r0-report.md`. The Implementor re-checked git state (clean apart from the claimed issue and older untracked logs) and started.
 - Implementation: worker_done `msg_9d6b3e57ab51` 08:39 KST (acked). Product commits `1fef7d2` (impl), `cd8a61b` (test), `8b763bd` (fix), `901f28d` (test); evidence commit `d843e47` (.scratch only). Product diff `8b205ca..d843e47`: 22 files, +979/−78. Orchestrator-verified: `implementor/S06-shared-check-final.json` revision `901f28d`, exit_code 0; log ends `1122 passed in 779.81s`; `901f28d..d843e47` product-identical. Two earlier full runs failed (1 failure each) and one was interrupted; corrected by `cd8a61b`/`8b763bd`/`901f28d`. Report `implementor/S06-r0-report.md`.
 - Review r1: handoff `reviews/S06-r1-handoff.md` + evidence `reviews/S06-evidence/` (final shared check, focused, operational, consumer, static logs). Reviewer `/clear` confirmed ("No changes this session"); worker-start 08:41 KST → task `task_2fbfc6bf583d`, dispatch `ctx_7da402bc5ab5`; expected report `reviews/S06-r1-review.md`.
+- Review r1 result: worker_done `msg_70dd58fb930e` 09:02 KST (acked). **PASS WITH MINOR FINDINGS — 0 BLOCKER / 0 MAJOR / 2 MINOR** (`reviews/S06-r1-review.md`). A01–A05 + docs VERIFIED; Reviewer's own full Python suite 1122 passed in 792.71s, static exit 0 (49 Node). F1 MINOR potential risk: producer pinned at selection checkpoint, so a pre-interpretation handoff attributes runs/publication to the original worker (4 prior assertions retargeted). F2 MINOR potential risk: pre-interpretation withdrawal now `interpretation/knowledge_support_changed` (was `publication/publication_support_unavailable`); TaskLineage maps new S06 codes to `unclassified_failure`; `docs/tasks.md:41` stale.
 
 ## Completed tickets
 
