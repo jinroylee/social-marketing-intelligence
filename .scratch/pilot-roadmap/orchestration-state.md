@@ -60,7 +60,7 @@ Sequential (one Implementor). Pilot build specs first in dependency order; live/
 | 3 | S03 operator-commands | pilot-build | S single-pass | S02 | **COMPLETED** | done | 3 | 10db0c4 → 612e146 | PASS r3 |
 | 4 | S04 client-foundation | pilot-build | M wayfinder | S01 | **COMPLETED** | done | 1 | 5daaa14 → 957a082 | PASS r1 |
 | 5 | S06 automated-interpretation | pilot-build | M single-pass | S01 | **COMPLETED** | done | 2 | 8b205ca → 19d5a72 | PASS r2 |
-| 6 | S07 pilot-scale-retrieval | pilot-build | L wayfinder | S01 | queued | | | | |
+| 6 | S07 pilot-scale-retrieval | pilot-build | L wayfinder | S01 | IN PROGRESS | plan | 0 | 9677c42 → | |
 | 7 | S19 monitoring-depth-and-timing | pilot-build | M single-pass | S01 | queued | | | | |
 | 8 | S09 local-runtime | pilot-build | L wayfinder | S02 | queued | | | | |
 | 9 | S10 workspace-and-evidence | pilot-build | M single-pass | S04 | queued | | | | |
@@ -233,6 +233,15 @@ Sequential (one Implementor). Pilot build specs first in dependency order; live/
   - Acceptance S06-A01..A05 + verification/docs VERIFIED by Reviewer r1 and r2, confirmed by Validator r2.
   - Rounds: r1 RETRY (F1 producer attribution — in scope via Answerer clarification Q1(b) over the Validator's REJECT; F2 lineage codes/docs — PARTIAL + clarification Q2 scalar projection) → fixed in `27c7161`; r2 PASS.
   - Not covered (separate gates): live provider/model interpretation and human semantic/language acceptance (S08 early marketer checkpoint, S25/S35), browser automation, hosted CI (nothing pushed). Optional consistency noted (O1): catalog-count-independent label for pre-interpretation support loss.
+
+### S07 pilot-scale-retrieval
+
+- Status: IN PROGRESS — Phase 1 plan
+- Orca: task `task_44f5669d775a`, dispatch `ctx_e615f06f66ab` (file-pointer workaround; preamble `dispatch/ctx_e615f06f66ab-S07-implementor.md`), dispatched 10:07 KST
+- Baseline: `9677c42` (product = `27c7161`)
+- Acceptance criteria: S07-A01..A06 (spec); refinement pending in `issues/07-pilot-scale-retrieval.md`
+- Wayfinder decisions to chart in the plan gate: KO/JA index mechanism (term table / pg_trgm / tsvector); NFKC + CJK n-gram rules; versioned ranking rule; scan/member bounds + keyset continuation; ingestion-owned index with purge-with-source and idempotent rebuild; derive_scope contract and adoption in answer/comparison paths (form + CLI).
+- Capacity: Codex quota 14% at dispatch (resets 12:40 KST). Phase 1 is read-only; if quota runs out, resume after the reset; Phase 2 may be held until the reset.
 
 ## Completed tickets
 
