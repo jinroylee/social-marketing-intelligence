@@ -22,6 +22,7 @@ Context-isolation limitation: all agents share one working tree. Reviewer/Valida
 ## Capacity constraint
 
 - All three Codex agents (Implementor, Answerer, Validator) share one ChatGPT account 5h usage window. First window exhausted 2026-11-07 ~14:55 KST after ~2.5h of work; reset 16:34 KST. Reviewer (Claude Max) is separate. Expect this to dominate throughput.
+- **Weekly limit:** 2026-11-08 13:38 KST the Implementor terminal shows "weekly limit: 24% left · resets at 11:34 AM on 14 Nov". This is a second, longer ceiling on the same shared account; at the observed burn rate it may stop Codex work before the 10-ticket checkpoint. Report to the user; do not assume capacity beyond it.
 
 ## Communication
 
@@ -246,6 +247,7 @@ Sequential (one Implementor). Pilot build specs first in dependency order; live/
 - Answerer: worker-start 12:42 KST on `term_847fa644…`, task `task_88fd5eb1f0de`, dispatch `ctx_dbe2d5579cbf` (input accepted); expected report `answers/S07-plan-gate.md`.
 - Plan-gate result: worker_done `msg_745493e2cf03` (12:49:57 KST), outcome succeeded; `answers/S07-plan-gate.md` (118 lines, 11 decisions, PLAN APPROVED WITH CONSTRAINTS, ESCALATE: none) committed `8c91730`; delivery acked.
 - Phase 2 go: pointer + decisions file typed into the Implementor terminal 12:50 KST (Enter re-sent 12:50:52 after the first was absorbed by the paste); Implementor confirmed reading the file. Expected report `implementor/S07-r0-report.md`.
+- 13:38 KST: Implementor still working (48m); first product commit `b215a48` (feat(knowledge): governed pilot-scale literal retrieval); iterating on a shared-check failure in `tests/test_assistant_enrichment.py`. Weekly Codex limit 24% left (resets 14 Nov 11:34 KST).
 
 ## Completed tickets
 
