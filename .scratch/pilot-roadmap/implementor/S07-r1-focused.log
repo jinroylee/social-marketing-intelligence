@@ -1,0 +1,96 @@
+........................................................................ [ 41%]
+..............F
+=================================== FAILURES ===================================
+_ test_published_interpretations_and_metrics_keep_their_distinct_basis_and_dates _
+
+self = QueryScope(text=None, platforms=(), subject_ids=(), captured_from=None, captured_to=None, publication_from=None, publi...arget-logical-capture-stable-v1', function_word_version=None, diagnostics=(), selection_mode='auto', continuation=None)
+
+    def __post_init__(self):
+        try:
+            if (not isinstance(self.text, str) or len(self.text) > 500 or '\x00' in self.text
+                or not isinstance(self.platforms, tuple) or len(self.platforms) > 10
+                or any(not isinstance(p, str) or not p or len(p) > 100 for p in self.platforms)
+                or type(self.limit) is not int or not 1 <= self.limit <= 100
+                or type(self.scan_bound) is not int or not 1 <= self.scan_bound <= 10000
+                or self.selection_mode not in {'auto', 'literal', 'browse', 'insufficient', 'accounts'}):
+>               raise ValueError
+E               ValueError
+
+src/smi_knowledge/queries/scope.py:61: ValueError
+
+The above exception was the direct cause of the following exception:
+
+stack = (<smi_ingestion.db.Database object at 0x103963c50>, <smi_ingestion.evidence.EvidenceStore object at 0x103963710>, <smi...runner.IngestionRunner object at 0x103962810>, <smi_ingestion.adapters.registry.AdapterRegistry object at 0x1039e0690>)
+
+    def test_published_interpretations_and_metrics_keep_their_distinct_basis_and_dates(stack):
+        from smi_ingestion.evidence_sets import SnapshotImporter
+        from smi_knowledge import KnowledgeStore, QueryScope
+        from test_evidence_sets import DATASET, MANIFEST, POLICY
+        from test_knowledge import CATALOG, CATALOG_ID
+        db, evidence, _, _ = stack
+        knowledge = KnowledgeStore(db)
+        knowledge.migrate()
+        imported = SnapshotImporter(evidence).import_snapshot(MANIFEST, HUMAN, POLICY)
+        knowledge.register_catalog(CATALOG, HUMAN)
+        prepared = knowledge.prepare(DATASET, CATALOG_ID, WORKER)
+        claim = knowledge.read(prepared['run_id'], HUMAN)['interpretations'][0]
+        support = tuple(r for r in IngestedEvidence(db).select_run(imported['run_id'], HUMAN) if r.observation_id == claim['observation_id'])
+        KnowledgePublications(db).publish(support, WORKER, request_id='interpreted', interpretation_ids=(claim['id'],))
+        assistant, _, model = configured(db)
+        model.output = {'support_ids': [claim['id']], 'limitation': 'bounded_support'}
+>       answer = assistant.ask('What caption reference was observed?', HUMAN, request_id='interpretation', scope=QueryScope(text=claim['value'].get('product_id') or claim['value'].get('brand_id') or claim['value'].get('script'), limit=20, max_age_seconds=1))
+                                                                                                                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_assistant.py:332: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+<string>:24: in __init__
+    ???
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = QueryScope(text=None, platforms=(), subject_ids=(), captured_from=None, captured_to=None, publication_from=None, publi...arget-logical-capture-stable-v1', function_word_version=None, diagnostics=(), selection_mode='auto', continuation=None)
+
+    def __post_init__(self):
+        try:
+            if (not isinstance(self.text, str) or len(self.text) > 500 or '\x00' in self.text
+                or not isinstance(self.platforms, tuple) or len(self.platforms) > 10
+                or any(not isinstance(p, str) or not p or len(p) > 100 for p in self.platforms)
+                or type(self.limit) is not int or not 1 <= self.limit <= 100
+                or type(self.scan_bound) is not int or not 1 <= self.scan_bound <= 10000
+                or self.selection_mode not in {'auto', 'literal', 'browse', 'insufficient', 'accounts'}):
+                raise ValueError
+            if not isinstance(self.subject_ids, tuple) or len(self.subject_ids) > 20:
+                raise ValueError
+            for identity in self.subject_ids:
+                if str(uuid.UUID(identity)) != identity:
+                    raise ValueError
+            if any(v is not None and (not isinstance(v, str) or not v) for v in (self.captured_from, self.captured_to)):
+                raise ValueError
+            start = timestamp(self.captured_from) if self.captured_from else None
+            end = timestamp(self.captured_to) if self.captured_to else None
+            if start and end and start >= end:
+                raise ValueError
+            if any(v is not None and (not isinstance(v, str) or not v) for v in (self.publication_from, self.publication_to)):
+                raise ValueError
+            publication_start = timestamp(self.publication_from) if self.publication_from else None
+            publication_end = timestamp(self.publication_to) if self.publication_to else None
+            if publication_start and publication_end and publication_start > publication_end:
+                raise ValueError
+            if self.max_age_seconds is not None and (type(self.max_age_seconds) is not int or not 0 <= self.max_age_seconds <= 2**53 - 1):
+                raise ValueError
+            if not isinstance(self.logical_terms, tuple) or len(self.logical_terms) > 64 or any(not t or len(t) > 256 or runs(t) != (t,) for t in self.logical_terms):
+                raise ValueError
+            if not isinstance(self.derived_targets, tuple) or len(self.derived_targets) > 100 or any(not isinstance(t, tuple) or len(t) != 3 or t[1] not in {'brand', 'product', 'topic'} or any(not isinstance(v, str) or not v for v in t) for t in self.derived_targets):
+                raise ValueError
+            if self.continuation is not None and str(uuid.UUID(self.continuation)) != self.continuation:
+                raise ValueError
+            if self.selection_mode == 'auto':
+                object.__setattr__(self, 'selection_mode', 'literal' if self.text.strip() or self.logical_terms or self.derived_targets else 'browse')
+        except (ValueError, TypeError, AttributeError) as error:
+>           raise EvidenceError('invalid_knowledge_query_scope') from error
+E           smi_ingestion.evidence.EvidenceError: invalid_knowledge_query_scope
+
+src/smi_knowledge/queries/scope.py:90: EvidenceError
+=========================== short test summary info ============================
+FAILED tests/test_assistant.py::test_published_interpretations_and_metrics_keep_their_distinct_basis_and_dates
+!!!!!!!!!!!!!!!!!!!!!!!!!! stopping after 1 failures !!!!!!!!!!!!!!!!!!!!!!!!!!!
+1 failed, 86 passed in 44.57s

@@ -1,6 +1,6 @@
 # S07. Pilot-scale governed retrieval
 
-Status: claimed
+Status: resolved
 Assignee: Implementor (Agent 1), `term_6dcfd528-36b5-453d-9965-44c3ae910b2b`
 Task: `task_44f5669d775a`
 Dispatch: `ctx_e615f06f66ab`
@@ -212,6 +212,12 @@ Final required verification at `5bf253f258a6b63747b11c472df68768dd35713b`: `uv r
 
 [Full report and criteria→tests map](../implementor/S07-r0-report.md), [full shared log](../implementor/S07-shared-check-verified.log), [own exit record](../implementor/S07-shared-check-verified.json), [final benchmark samples/plans/profile](../implementor/S07-reference-final.json). Focused boundary cohort: 150 passed; Unicode subset: 14 passed; consumer/legacy correction cohort: 76 passed. Earlier failed/blocked test attempts and exact corrections remain in the report; no test assertion or production guard was weakened. App/source code stayed frozen throughout the final shared run. Local commits only; no push or external provider execution. Human language/usefulness acceptance and global/production-scale recall remain outside this ticket.
 
+
+Correction round 1 resolved accepted findings S07-R1-F1 through F4. Commits `9415498`, `a8e013c` and `325c200` reproduce and correct combined subject/literal matching, source-publication windows before account admission, bounded compiler output and boundary-aware alias removal. F5 remains unchanged by instruction.
+
+Own final `uv run --locked python tools/check.py` at `325c20062fff96694964b6829e72c22cce7753d2` exited 0. **1200 Python tests passed in 856.14s and all 49 Node tests passed**, with lint, documentation/ERD/symlink and catalog checks. Focused verification passed 174 tests in 99.79s and consumer verification passed 153 tests in 123.09s. All database checks ran sequentially. The unchanged benchmark rerun passed all 400 measured requests, with maximum GIN p95 **0.279s ≤2s** on the controlled local reference. No speedup or production SLA is claimed.
+
+[Correction report and finding-to-test map](../implementor/S07-r1-fix-report.md), [shared log](../implementor/S07-r1-shared-check.log), [own exit record](../implementor/S07-r1-shared-check.json), [benchmark samples/plans/profile](../implementor/S07-r1-benchmark.json). Product files remained unchanged throughout the full shared run. Final report/logs/Completion are committed separately. No push or provider execution. Review round 2 remains the coordinator's next step.
 
 ## Correction round 1
 
