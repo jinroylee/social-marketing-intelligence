@@ -227,3 +227,14 @@ A saved answer can be selected for an [operational quality packet](evaluation.md
 
 
 Exact support materialization validates nominated observation/derivation ownership before housekeeping and reconciles only those sources, including denied or superseded historical members. It does not sweep unrelated workspace observations as hidden page work. Healthy historical reads keep compatible share locks; lifecycle updates take needed update locks before the final source read.
+
+
+### Publication controls and bounded compiler output
+
+Canonical UUID subjects restrict membership and provide a rank bonus; they cannot replace supplied literal/logical interests in literal mode. A subject-only scope still browses that subject, typed targets qualify independently after hard restrictions, and account mode preserves lower-priority nonmatching eligibility.
+
+`QueryScope(publication_from=..., publication_to=...)` adds optional inclusive source-publication bounds. Equal endpoints are valid. These are distinct from capture dates and freshness. Ingestion evaluates the exact selected observed `published_at` assertions before knowledge account/member caps. It uses the same last observed assertion in assertion-ID order as the existing comparison assessor; a missing, malformed, naive or unselected chosen date is unknown and cannot satisfy a configured window. Every inspected rejection still consumes candidate work. Without a window, missing dates remain eligible. Absent controls are omitted from serialization, preserving existing default query/request/cursor digests. Historical scopes are not reconstructed.
+
+`human-literal-scope-v2` preserves accepted question/brief input sizes while bounding generated output. It retains the first 64 distinct normalized supported runs in Unicode lexical order, omits runs longer than 256 characters, and caps generated targets at 100. Direct human references are retained in sorted order. Each normalized alias's complete ambiguous target group is assembled across all catalogs and either admitted whole or omitted when it cannot fit. An independent retained interest may still qualify; omitted aliases cannot return as literal fallback. All catalog IDs/digests remain pinned. Alias masking uses actual boundary-aware matched spans, longest first for overlaps, so `Aster asterisk` retains `asterisk` rather than inventing `isk`. Original source text/spans are unchanged.
+
+Pinned diagnostics are `derived_logical_terms_limited`, `derived_overlong_runs_omitted`, `derived_targets_limited` and `ambiguous_alias_targets_omitted`. The query also exposes `derived_scope_limited_recall`. If limiting removes every informative interest, the compiler returns insufficient mode rather than unrelated browse, including for briefs. Explicit-control validation keeps its existing limits. Raw-request reopening still precedes catalog reads and compilation; existing compiler snapshots and exact support/order survive retries.

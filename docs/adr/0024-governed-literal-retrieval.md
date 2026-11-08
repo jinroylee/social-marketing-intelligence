@@ -45,6 +45,14 @@ PostgreSQL full-text search lacks the required configured Korean/Japanese analys
 S12 consumes the exact account/evidence manifest; S15 consumes the immutable query reference and compiler context; S17 uses the same governed seed selection before graph projection. Embeddings, broader research and human usefulness/language acceptance remain separate obligations.
 
 
+## Correction contracts
+
+UUID subjects remain hard restrictions and a retrieval rank bonus; explicit literal/logical interests still need a qualifying hit in literal mode. Subject-only browse, independent typed targets and lower-priority account-mode eligibility remain intact.
+
+Optional inclusive source-publication bounds are pinned in query scope/digest and evaluated by ingestion before account/member admission. They are separate from capture/freshness. The predicate uses exact selected observed date assertions with the same last-observed assertion-ID ordering as the comparison assessor. Unknown/unselected dates fail configured windows, while no-window eligibility is unchanged. Only a source-free predicate crosses the owner boundary. Default absent controls serialize exactly as before.
+
+Compiler v2 bounds generated output rather than rejecting previously valid human questions/briefs. It keeps the first 64 normalized supported logical runs in Unicode lexical order, omits over-256-character runs, and caps targets at 100. Explicit references are sorted; ambiguous alias groups are accumulated across catalogs and admitted atomically or omitted with diagnostics. All contexts remain pinned. Actual matched alias spans are masked without creating fragments. Pinned overflow diagnostics and `derived_scope_limited_recall` disclose limited recall. All-informative-interest removal yields insufficient mode, including briefs, never implicit broad browse. Existing explicit-control bounds and historical snapshots remain unchanged.
+
 ## Controlled reference result
 
 The final 2026-11-08 local run at application revision 7ebc764 used PostgreSQL 16.15, Apple M3 Pro / 12 logical CPUs, macOS arm64 and one database session. Settings included 128 MB shared buffers and 4 MB work memory. Each of ten categories had five warmups and twenty fresh samples per backend, alternating order; all 400 measured requests passed output/order/work checks with zero errors. Every page inspected 1,000 metadata references plus 1,000 candidates. The installed no-explicit-terms question retrieved its old Latin support; public current comparison selected the old account despite 150 competitor posts and kept 100 accounts/members with explicit continuation.

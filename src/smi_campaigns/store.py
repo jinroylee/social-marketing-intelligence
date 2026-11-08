@@ -364,7 +364,8 @@ class CampaignStore:
 
             catalog = KnowledgeStore(self.db, self.workspace_id).catalog_context(brief.catalog_id, actor, connection=connection)
             scope = derive_scope(human_brief=human_document, catalog_contexts=(catalog,),
-                                 controls=QueryScope(platforms=brief.platforms, max_age_seconds=max_age_seconds))
+                                 controls=QueryScope(platforms=brief.platforms, max_age_seconds=max_age_seconds,
+                                                     publication_from=brief.publication_from, publication_to=brief.publication_to))
             result = queries.search(scope, actor,
                                     request_id=f'campaign:{campaign_id}:{_digest(request_id)}', purpose='process',
                                     include_synthetic=include_synthetic, connection=connection)

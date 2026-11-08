@@ -10,7 +10,8 @@ from datetime import datetime
 from smi_ingestion.evidence import EvidenceError
 from smi_ingestion.retrieval.terms import INDEX_VERSION, NORMALIZATION_VERSION, cjk, normalize, runs
 
-COMPILER_VERSION = 'human-literal-scope-v1'
+COMPILER_VERSION = 'human-literal-scope-v2'
+LIMIT_DIAGNOSTICS = frozenset({'derived_logical_terms_limited', 'derived_overlong_runs_omitted', 'derived_targets_limited', 'ambiguous_alias_targets_omitted'})
 RANKING_VERSION = 'target-logical-capture-stable-v1'
 FUNCTION_WORD_VERSION = 'en-ko-ja-function-words-v1'
 FUNCTION_WORDS = frozenset('a an the and or is are was were be been in on at by to for of our my me we us it this that what which who how please show find list tell about accounts account creators creator posts post knowledge known do does have has any with from can you mentions mention mentioned talking talk 있는 알려 주세요 보여 어떤 누구 계정 게시물 찾아 추천 は が を に の と で です か どの だれ 教えて アカウント 投稿'.split())
@@ -32,6 +33,8 @@ class QueryScope:
     subject_ids: tuple[str, ...] = ()
     captured_from: str | None = None
     captured_to: str | None = None
+    publication_from: str | None = None
+    publication_to: str | None = None
     max_age_seconds: int | None = None
     limit: int = 100
     scan_bound: int = 5000
@@ -67,6 +70,12 @@ class QueryScope:
             end = timestamp(self.captured_to) if self.captured_to else None
             if start and end and start >= end:
                 raise ValueError
+            if any(v is not None and (not isinstance(v, str) or not v) for v in (self.publication_from, self.publication_to)):
+                raise ValueError
+            publication_start = timestamp(self.publication_from) if self.publication_from else None
+            publication_end = timestamp(self.publication_to) if self.publication_to else None
+            if publication_start and publication_end and publication_start > publication_end:
+                raise ValueError
             if self.max_age_seconds is not None and (type(self.max_age_seconds) is not int or not 0 <= self.max_age_seconds <= 2**53 - 1):
                 raise ValueError
             if not isinstance(self.logical_terms, tuple) or len(self.logical_terms) > 64 or any(not t or len(t) > 256 or runs(t) != (t,) for t in self.logical_terms):
@@ -82,14 +91,17 @@ class QueryScope:
 
     def document(self):
         """Return a JSON-compatible immutable scope, including method/context pins."""
-        return json.loads(json.dumps(asdict(self)))
+        document = json.loads(json.dumps(asdict(self)))
+        if self.publication_from is None and self.publication_to is None:
+            del document['publication_from'], document['publication_to']
+        return document
 
     def legacy_document(self):
         """Return the v1 shape only when every added control is still default."""
         names = {'text', 'platforms', 'subject_ids', 'captured_from', 'captured_to', 'max_age_seconds', 'limit'}
         defaults = QueryScope(**{key: getattr(self, key) for key in names}).document()
         current = self.document()
-        if any(current[k] != defaults[k] for k in current if k not in names):
+        if any(current[k] != defaults.get(k) for k in current if k not in names):
             return None
         return {k: v for k, v in current.items() if k in names}
 
@@ -135,7 +147,11 @@ def derive_scope(*, question=None, human_brief=None, catalog_contexts=(), contro
         if excluded:
             prose = prose.replace(excluded, ' ')
     contexts = []
-    aliases = set()
+    alias_targets, alias_spans = {}, {}
+    direct_targets = sorted(targets)
+    targets = set(direct_targets[:100])
+    if len(direct_targets) > 100:
+        diagnostics.append('derived_targets_limited')
     for context in sorted(catalog_contexts, key=lambda c: c['catalog_id']):
         contexts.append((context['catalog_id'], context['digest']))
         for group, kind in (('brands', 'brand'), ('products', 'product'), ('topics', 'topic')):
@@ -143,25 +159,46 @@ def derive_scope(*, question=None, human_brief=None, catalog_contexts=(), contro
                 for alias in entry['aliases'] + [entry['name'], entry['id']]:
                     alias = normalize(alias)
                     pattern = (r'(?<![\w])' if alias[0].isascii() and alias[0].isalnum() else '') + re.escape(alias) + (r'(?![\w])' if alias[-1].isascii() and alias[-1].isalnum() else '')
-                    if (len(alias) != 1 or not cjk(alias) or alias in runs(prose)) and re.search(pattern, prose):
-                        targets.add((context['catalog_id'], kind, entry['id']))
-                        aliases.add(alias)
-    for alias in sorted(aliases, key=lambda value: (-len(value), value)):
-        prose = prose.replace(alias, ' ')
+                    spans = [(m.start(), m.end()) for m in re.finditer(pattern, prose)
+                             if len(alias) != 1 or not cjk(alias) or alias in runs(prose[max(0, m.start() - 1):m.end() + 1])]
+                    if spans:
+                        alias_targets.setdefault(alias, set()).add((context['catalog_id'], kind, entry['id']))
+                        alias_spans[alias] = spans
+    removed = []
+    for alias in sorted(alias_targets, key=lambda value: (-len(value), value)):
+        group = alias_targets[alias]
+        if len(targets | group) <= 100:
+            targets.update(group)
+        else:
+            diagnostics.extend(['derived_targets_limited', 'ambiguous_alias_targets_omitted'])
+        removed.extend(alias_spans[alias])
+    # Mask only original matched spans; a detected alias cannot erase a fragment
+    # of another word or turn an omitted ambiguous target into a literal fallback.
+    pieces, position = [], 0
+    for start, end in sorted(set(removed), key=lambda span: (span[0], -span[1])):
+        if end > position:
+            pieces.extend((prose[position:max(position, start)], ' '))
+            position = end
+    prose = ''.join(pieces) + prose[position:]
     terms = sorted({run for run in runs(prose) if run not in FUNCTION_WORDS})
     insufficient = any(cjk(t[0]) and len(t) == 1 for t in terms)
     terms = [t for t in terms if not (cjk(t[0]) and len(t) == 1)]
     if insufficient:
         diagnostics.append('insufficient_single_character_cjk')
-    if len(terms) > 64 or any(len(t) > 256 for t in terms) or len(targets) > 100:
-        raise EvidenceError('derived_scope_too_large')
-    mode = 'literal' if terms or targets else 'insufficient' if insufficient else 'browse'
+    if any(len(term) > 256 for term in terms):
+        diagnostics.append('derived_overlong_runs_omitted')
+    terms = [term for term in terms if len(term) <= 256]
+    if len(terms) > 64:
+        diagnostics.append('derived_logical_terms_limited')
+        terms = terms[:64]
+    limited = bool(LIMIT_DIAGNOSTICS.intersection(diagnostics))
+    mode = 'literal' if terms or targets else 'insufficient' if insufficient or limited else 'browse'
     if mode == 'browse':
         diagnostics.append('generic_question_without_literal_interests')
     if not contexts:
         diagnostics.append('catalog_context_empty')
-    if human_brief is not None:
+    if human_brief is not None and mode != 'insufficient':
         mode = 'accounts'
     return replace(scope, logical_terms=tuple(terms), derived_targets=tuple(sorted(targets)), catalog_contexts=tuple(contexts),
         compiler_version=COMPILER_VERSION, function_word_version=FUNCTION_WORD_VERSION,
-        diagnostics=tuple(diagnostics), selection_mode=mode)
+        diagnostics=tuple(sorted(set(diagnostics))), selection_mode=mode)

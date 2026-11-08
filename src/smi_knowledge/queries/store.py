@@ -19,7 +19,7 @@ from smi_ingestion.support import IngestedEvidence, SupportReference
 from ..publications import KnowledgePublications
 
 
-from .scope import QueryScope, timestamp as _timestamp
+from .scope import LIMIT_DIAGNOSTICS, QueryScope, timestamp as _timestamp
 
 
 def _freshness(member, max_age_seconds, now):
@@ -115,6 +115,8 @@ class KnowledgeQueries:
                     state = versions['selected_freshness']['state']
                     coverage[{'stale': 'stale_members', 'fresh': 'fresh_members'}.get(state, 'freshness_unknown_members')] += 1
                 unknowns = ['not_complete_market_coverage', 'ranking_within_inspected_window']
+                if LIMIT_DIAGNOSTICS.intersection(scope.diagnostics):
+                    unknowns.append('derived_scope_limited_recall')
                 if coverage['index_limited_members']:
                     unknowns.append('indexing_limited_or_unsupported')
                 if not selected:

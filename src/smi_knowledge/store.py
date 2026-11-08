@@ -467,7 +467,8 @@ class KnowledgeStore:
         references = tuple(SupportReference(c['observation_id'], c['derivation_id'], tuple(c['assertion_ids']), tuple(c['metric_ids'])) for c in candidates)
         features = LiteralCandidates(self.db, self.workspace_id).inspect(references, actor, logical_terms=scope.logical_terms,
             literal=scope.text, purpose=purpose, include_synthetic=include_synthetic, captured_from=scope.captured_from,
-            captured_to=scope.captured_to, reference_time=reference_time, connection=connection)
+            captured_to=scope.captured_to, publication_from=scope.publication_from, publication_to=scope.publication_to,
+            reference_time=reference_time, connection=connection)
         withdrawn = {c['observation_id'] for c, f in zip(candidates, features) if not f['retain']}
         self._purge_withdrawn(connection, withdrawn)
         restrictions = [{'position': i, 'publication_id': c['publication_id'], 'observation_id': c['observation_id'], 'assertion_ids': c['assertion_ids']} for i, c in enumerate(candidates) if features[i]['eligible']]

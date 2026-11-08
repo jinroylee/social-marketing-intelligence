@@ -17,7 +17,7 @@ def _hard_matches(feature, scope):
         return False
     if scope.subject_ids and not set(scope.subject_ids).intersection(feature['subject_ids']):
         return False
-    if not feature['within_capture_window']:
+    if not feature['within_capture_window'] or not feature['within_publication_window']:
         return False
     return True
 
@@ -25,7 +25,7 @@ def _hard_matches(feature, scope):
 def _matches(feature, scope):
     if not feature['eligible'] or not _hard_matches(feature, scope):
         return False
-    if scope.subject_ids or feature['target_hit']:
+    if scope.selection_mode == 'accounts' or feature['target_hit']:
         return True
     explicit_runs = runs(scope.text)
     if (scope.selection_mode == 'insufficient' or (explicit_runs and not scope.subject_ids and all(cjk(t[0]) and len(t) == 1 for t in explicit_runs))):

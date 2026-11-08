@@ -20,6 +20,22 @@ OVERLAP_SQL = (
 )
 
 
+def _within_publication_window(items, start, end):
+    if start is None and end is None:
+        return True
+    value = None
+    for item in items:
+        if item.get('field') == 'published_at' and item.get('state') == 'observed':
+            value = item['value']
+    try:
+        published = datetime.fromisoformat(value)
+        if published.tzinfo is None or published.utcoffset() is None:
+            return False
+    except (TypeError, ValueError):
+        return False
+    return (start is None or published >= start) and (end is None or published <= end)
+
+
 class LiteralCandidates:
     """Return permission-checked source-free matching/ranking/account features."""
 
@@ -33,7 +49,7 @@ class LiteralCandidates:
             (Jsonb(document), query_keys, query_keys)).fetchall()}
 
     def inspect(self, references, actor, *, logical_terms=(), literal='', purpose='display', include_synthetic=False,
-                captured_from=None, captured_to=None, reference_time=None, connection=None):
+                captured_from=None, captured_to=None, publication_from=None, publication_to=None, reference_time=None, connection=None):
         """Inspect at most 10,000 exact bundles on the caller's transaction.
 
         Metadata and matched IDs are not a grant to display source values. Locks
@@ -46,6 +62,14 @@ class LiteralCandidates:
         reference_time = reference_time or datetime.now(timezone.utc)
         start = datetime.fromisoformat(captured_from) if captured_from else None
         end = datetime.fromisoformat(captured_to) if captured_to else None
+        try:
+            publication_start = datetime.fromisoformat(publication_from) if publication_from else None
+            publication_end = datetime.fromisoformat(publication_to) if publication_to else None
+            if (any(value is not None and (value.tzinfo is None or value.utcoffset() is None) for value in (publication_start, publication_end))
+                    or publication_start is not None and publication_end is not None and publication_start > publication_end):
+                raise ValueError
+        except (ValueError, TypeError) as error:
+            raise EvidenceError('invalid_retrieval_publication_window') from error
         document = [{'position': i, **asdict(r)} for i, r in enumerate(references)]
         with nullcontext(connection) if connection is not None else self.db.connect() as connection:
             rows = connection.execute('SELECT o.*,d.id AS derivation_id,d.active FROM source_observations o '
@@ -142,6 +166,7 @@ class LiteralCandidates:
                     'subject_ids': sorted({str(i['entity_id']) for i in items}) if eligible else [],
                     'observed_assertion_ids': [str(i['id']) for i in items if i.get('state') == 'observed'] if eligible else [],
                     'account_keys': list(accounts.values()), 'index_limited': bool(limited),
+                    'within_publication_window': bool(eligible and _within_publication_window(items, publication_start, publication_end)),
                     'within_capture_window': bool(eligible and (not (start or end) or (row['captured_at'] is not None
                         and (start is None or row['captured_at'] >= start) and (end is None or row['captured_at'] < end)))),
                     'capture_order': capture_order.get(row['captured_at'], len(capture_order)) if eligible else len(capture_order)})

@@ -23,3 +23,10 @@ New selection takes the newest current permitted publication for each observatio
 
 
 `QueryScope` resolves omitted `auto` mode to literal when explicit interests exist and browse otherwise. Explicit modes remain explicit. Construct a fresh scope, or reset mode to `auto`, when changing interests; continuation-only replacement preserves the pinned mode. Scope compilation removes whitespace-only controls from compiled text while the caller retains the original raw retry digest. Punctuation-only explicit literals remain literals, not browse or insufficient CJK. Typed targets qualify independently only after all hard constraints.
+
+
+Canonical UUID subjects are hard restrictions and a rank bonus. They do not satisfy a separate explicit literal/logical interest. Subject-only browse, independent typed target hits and lower-priority account-mode admission remain distinct.
+
+Optional `publication_from`/`publication_to` constrain observed source publication dates with inclusive endpoints, independently of capture/freshness. Ingestion returns `within_publication_window` for exact selected observed date assertions; apply it before account/member admission. Both absent controls stay out of the serialized scope to preserve existing request/context digests.
+
+Compiler v2 limits generated terms to the first 64 distinct normalized runs in Unicode lexical order and omits runs longer than 256 characters. It bounds targets to 100, retaining explicit references deterministically and admitting each matched normalized-alias target group atomically across catalogs. Omit an overflowing alias group rather than invent a single target equivalence. Mask actual original alias spans even when their target group is omitted. Pin diagnostics, all catalog contexts and limited-recall disclosure; if limits remove every informative interest, use insufficient mode, including briefs. Explicit control validation retains its bounds.

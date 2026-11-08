@@ -329,7 +329,7 @@ def test_published_interpretations_and_metrics_keep_their_distinct_basis_and_dat
     KnowledgePublications(db).publish(support, WORKER, request_id='interpreted', interpretation_ids=(claim['id'],))
     assistant, _, model = configured(db)
     model.output = {'support_ids': [claim['id']], 'limitation': 'bounded_support'}
-    answer = assistant.ask('What caption reference was observed?', HUMAN, request_id='interpretation', scope=QueryScope(text=claim['value'].get('product_id') or claim['value'].get('brand_id') or claim['value'].get('script'), limit=20, max_age_seconds=1))
+    answer = assistant.ask('What caption reference was observed?', HUMAN, request_id='interpretation', scope=QueryScope(text=claim['span']['text'], subject_ids=(claim['subject_id'],), limit=20, max_age_seconds=1))
     assert answer['status'] == 'succeeded'
     assert answer['findings'][0]['kind'] == 'interpretation'
     assert answer['findings'][0]['detail']['review_status'] == 'provisional'
@@ -339,7 +339,7 @@ def test_published_interpretations_and_metrics_keep_their_distinct_basis_and_dat
     metrics = [f for f in inputs if f['kind'] == 'metric']
     assert metrics and metrics[0]['detail']['measured_at']
     model.output = {'support_ids': [metrics[0]['support_id']], 'limitation': 'bounded_support'}
-    metric_answer = assistant.ask('What metric was observed?', HUMAN, request_id='metric-answer', scope=QueryScope(subject_ids=(claim['subject_id'],), limit=20, text=claim['value'].get('product_id') or claim['value'].get('brand_id') or claim['value'].get('script')))
+    metric_answer = assistant.ask('What metric was observed?', HUMAN, request_id='metric-answer', scope=QueryScope(subject_ids=(claim['subject_id'],), limit=20, text=claim['span']['text']))
     assert metric_answer['findings'][0]['kind'] == 'metric'
     assert metric_answer['findings'][0]['detail']['measured_at'] == metrics[0]['detail']['measured_at']
     evidence.revoke(claim['observation_id'])
