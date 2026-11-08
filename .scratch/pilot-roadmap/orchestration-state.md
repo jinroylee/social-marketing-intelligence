@@ -61,7 +61,7 @@ Sequential (one Implementor). Pilot build specs first in dependency order; live/
 | 3 | S03 operator-commands | pilot-build | S single-pass | S02 | **COMPLETED** | done | 3 | 10db0c4 → 612e146 | PASS r3 |
 | 4 | S04 client-foundation | pilot-build | M wayfinder | S01 | **COMPLETED** | done | 1 | 5daaa14 → 957a082 | PASS r1 |
 | 5 | S06 automated-interpretation | pilot-build | M single-pass | S01 | **COMPLETED** | done | 2 | 8b205ca → 19d5a72 | PASS r2 |
-| 6 | S07 pilot-scale-retrieval | pilot-build | L wayfinder | S01 | IN PROGRESS | fix r1 (held) | 1 | 9677c42 → d410245 | r1 RETRY (F1–F4) |
+| 6 | S07 pilot-scale-retrieval | pilot-build | L wayfinder | S01 | IN PROGRESS | fix r1 | 1 | 9677c42 → d410245 | r1 RETRY (F1–F4) |
 | 7 | S19 monitoring-depth-and-timing | pilot-build | M single-pass | S01 | queued | | | | |
 | 8 | S09 local-runtime | pilot-build | L wayfinder | S02 | queued | | | | |
 | 9 | S10 workspace-and-evidence | pilot-build | M single-pass | S04 | queued | | | | |
@@ -237,7 +237,7 @@ Sequential (one Implementor). Pilot build specs first in dependency order; live/
 
 ### S07 pilot-scale-retrieval
 
-- Status: IN PROGRESS — correction r1 HELD for Codex 5h window (resets 17:42 KST)
+- Status: IN PROGRESS — correction r1
 - Orca: task `task_44f5669d775a`, dispatch `ctx_e615f06f66ab` (file-pointer workaround; preamble `dispatch/ctx_e615f06f66ab-S07-implementor.md`), dispatched 10:07 KST
 - Baseline: `9677c42` (product = `27c7161`)
 - Acceptance criteria: S07-A01..A06 (spec); refinement pending in `issues/07-pilot-scale-retrieval.md`
@@ -255,6 +255,7 @@ Sequential (one Implementor). Pilot build specs first in dependency order; live/
 - Validation r1: Validator `/new` + current worktree confirmed (fresh conversation); worker-start 14:59 KST → task `task_b87b5b6bca97`, dispatch `ctx_25ee5002af7b`; expected `reviews/S07-r1-validation.md`. Codex 5h window 16% left (resets 17:42 KST); weekly <25% left.
 - Validation r1 result: worker_done `msg_b2681c77f278` (15:07:48 KST), acked; `reviews/S07-r1-validation.md` committed `3d8700f`. Verdict **ACCEPTED FINDINGS: F1, F2, F3, F4** — ACCEPT 4 / PARTIAL 0 / REJECT 1 (F5: known-account overflow is within the bounded 100-account contract; seeds are preserved). Validator reproduced all five with its own probes, focused 151 passed, independent 1,000-post public-path probe passed, recomputed the Reviewer's benchmark p95 from raw samples.
 - **Round 1 outcome: RETRY.** No product-owner question needed (Validator instructions stay within the plan-gate constraints). Correction ticket prepared (`tickets/S07-r1-fix.txt`, F1–F4 per Validator; F5 no change). Implementor 5h window 9% left at 15:08 KST — correction HELD until the 17:42 KST reset to avoid a mid-edit cutoff; dispatch via the file-pointer workaround after confirming the reset.
+- Correction r1: 17:44 KST, Implementor terminal shows no 5h banner (reset confirmed); weekly limit 18% left. Dispatched via file-pointer → task `task_a956fa71e576`, dispatch `ctx_8462407382fa`, preamble `dispatch/ctx_8462407382fa-S07-r1-fix.md`; Implementor started working. Product base `5bf253f`; expected `implementor/S07-r1-fix-report.md`.
 
 ## Completed tickets
 
