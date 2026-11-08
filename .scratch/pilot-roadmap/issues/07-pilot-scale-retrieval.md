@@ -1,6 +1,6 @@
 # S07. Pilot-scale governed retrieval
 
-Status: claimed
+Status: resolved
 Assignee: Implementor (Agent 1), `term_6dcfd528-36b5-453d-9965-44c3ae910b2b`
 Task: `task_44f5669d775a`
 Dispatch: `ctx_e615f06f66ab`
@@ -206,4 +206,8 @@ PLAN APPROVED WITH CONSTRAINTS
 
 ## Completion
 
-Approved implementation and verification in progress. No S07 passing result is claimed yet.
+Resolved S07-A01 through S07-A06 under the binding plan gate. Implementation commits: `b215a48` (index/compiler/window/cursor/callers/docs), `b677363` (legacy purpose guard and validator fixtures), `0e81295` (source-only publication/index distinction), `7ebc764` (scope/Unicode/nominated-read boundaries and source-recency fixtures), and `5bf253f` (final controlled benchmark evidence).
+
+Final required verification at `5bf253f258a6b63747b11c472df68768dd35713b`: `uv run --locked python tools/check.py` exited 0 — **1177 passed in 829.61s, 49 Node tests passed**, plus correctness lint, documentation/ERD/symlink and catalog checks. The final benchmark ran sequentially before this check: 1,000 published posts / 200 publications, five warmups and twenty fresh samples per ten categories per backend, all 400 measured requests passed, maximum GIN p95 **0.292s ≤2s**; source capture ordering, exact support, policy negatives and total 2,000 inspections/page checked. No GIN speed advantage is claimed; SQL execute/wait round trips were the measured limiter.
+
+[Full report and criteria→tests map](../implementor/S07-r0-report.md), [full shared log](../implementor/S07-shared-check-verified.log), [own exit record](../implementor/S07-shared-check-verified.json), [final benchmark samples/plans/profile](../implementor/S07-reference-final.json). Focused boundary cohort: 150 passed; Unicode subset: 14 passed; consumer/legacy correction cohort: 76 passed. Earlier failed/blocked test attempts and exact corrections remain in the report; no test assertion or production guard was weakened. App/source code stayed frozen throughout the final shared run. Local commits only; no push or external provider execution. Human language/usefulness acceptance and global/production-scale recall remain outside this ticket.

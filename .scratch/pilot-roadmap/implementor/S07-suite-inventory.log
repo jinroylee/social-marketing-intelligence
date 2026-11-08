@@ -1,0 +1,60 @@
+........................................................................ [  6%]
+........................................................................ [ 12%]
+........................................................................ [ 18%]
+........................................................................ [ 24%]
+........................................................................ [ 30%]
+........................................................................ [ 36%]
+........................................................................ [ 43%]
+........................................................................ [ 49%]
+........................................................................ [ 55%]
+........................................................................ [ 61%]
+........................................................................ [ 67%]
+.................................................F...................... [ 73%]
+..............................................F......................... [ 79%]
+........................................................................ [ 86%]
+...................FF..F................................................ [ 92%]
+........................................................................ [ 98%]
+....................                                                     [100%]
+=================================== FAILURES ===================================
+_ test_model_order_is_saved_with_incomplete_supported_profiles_and_exact_inputs _
+tests/test_ranked_recommendations.py:74: in test_model_order_is_saved_with_incomplete_supported_profiles_and_exact_inputs
+    assert [s['account_key']['native_id'] for s in view['selected']] == ['first', 'second']
+E   AssertionError: assert ['second', 'first'] == ['first', 'second']
+E     
+E     At index 0 diff: 'second' != 'first'
+E     Use -v to get more diff
+_ test_recommendation_automatically_saves_order_and_actual_automation_without_human_review _
+tests/test_recommendations.py:29: in test_recommendation_automatically_saves_order_and_actual_automation_without_human_review
+    assert [s['account_key']['native_id'] for s in view['selected']] == ['newer-account', 'older-account']
+E   AssertionError: assert ['older-accou...ewer-account'] == ['newer-accou...lder-account']
+E     
+E     At index 0 diff: 'older-account' != 'newer-account'
+E     Use -v to get more diff
+_ test_human_can_select_and_reorder_generated_accounts_without_confirming_or_mutating_original _
+tests/test_shortlist_curation.py:33: in test_human_can_select_and_reorder_generated_accounts_without_confirming_or_mutating_original
+    assert [s['account_key']['native_id'] for s in reopened['selected']] == ['one', 'three']
+E   AssertionError: assert ['three', 'two'] == ['one', 'three']
+E     
+E     At index 0 diff: 'three' != 'one'
+E     Use -v to get more diff
+_ test_http_successor_form_keeps_generated_order_and_saves_explicit_human_order_without_review _
+tests/test_shortlist_curation.py:77: in test_http_successor_form_keeps_generated_order_and_saves_explicit_human_order_without_review
+    assert [s['account_key']['native_id'] for s in saved['selected']] == ['one', 'three']
+E   AssertionError: assert ['three', 'one'] == ['one', 'three']
+E     
+E     At index 0 diff: 'three' != 'one'
+E     Use -v to get more diff
+__ test_model_order_and_assessment_remain_exact_after_offline_human_curation ___
+tests/test_shortlist_curation.py:187: in test_model_order_and_assessment_remain_exact_after_offline_human_curation
+    assert [s['account_key']['native_id'] for s in original['selected']] == ['one', 'two']
+E   AssertionError: assert ['two', 'one'] == ['one', 'two']
+E     
+E     At index 0 diff: 'two' != 'one'
+E     Use -v to get more diff
+=========================== short test summary info ============================
+FAILED tests/test_ranked_recommendations.py::test_model_order_is_saved_with_incomplete_supported_profiles_and_exact_inputs
+FAILED tests/test_recommendations.py::test_recommendation_automatically_saves_order_and_actual_automation_without_human_review
+FAILED tests/test_shortlist_curation.py::test_human_can_select_and_reorder_generated_accounts_without_confirming_or_mutating_original
+FAILED tests/test_shortlist_curation.py::test_http_successor_form_keeps_generated_order_and_saves_explicit_human_order_without_review
+FAILED tests/test_shortlist_curation.py::test_model_order_and_assessment_remain_exact_after_offline_human_curation
+5 failed, 1167 passed in 827.06s (0:13:47)

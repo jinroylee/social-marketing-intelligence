@@ -1,0 +1,20 @@
+[
+  {
+    "pid": 75237,
+    "state": "idle in transaction",
+    "wait_event_type": "Client",
+    "wait_event": "ClientRead",
+    "blockers": [],
+    "query": "SELECT s.* FROM comparison_support s JOIN comparison_candidates c ON c.id=s.candidate_id WHERE c.comparison_id=$1 ORDER BY s.id"
+  },
+  {
+    "pid": 75238,
+    "state": "active",
+    "wait_event_type": "Lock",
+    "wait_event": "transactionid",
+    "blockers": [
+      75237
+    ],
+    "query": "SELECT o.id,o.synthetic FROM jsonb_to_recordset($1) AS x(observation_id uuid,derivation_id uuid) JOIN source_observations o ON o.id=x.observation_id JOIN derivations d ON d.id=x.de"
+  }
+]
