@@ -63,7 +63,7 @@ Sequential (one Implementor). Pilot build specs first in dependency order; live/
 | 3 | S03 operator-commands | pilot-build | S single-pass | S02 | **COMPLETED** | done | 3 | 10db0c4 → 612e146 | PASS r3 |
 | 4 | S04 client-foundation | pilot-build | M wayfinder | S01 | **COMPLETED** | done | 1 | 5daaa14 → 957a082 | PASS r1 |
 | 5 | S06 automated-interpretation | pilot-build | M single-pass | S01 | **COMPLETED** | done | 2 | 8b205ca → 19d5a72 | PASS r2 |
-| 6 | S07 pilot-scale-retrieval | pilot-build | L wayfinder | S01 | IN PROGRESS | validate r2 | 2 | 9677c42 → b30b540 | r1 RETRY (F1–F4); r2 review NOT PASS |
+| 6 | S07 pilot-scale-retrieval | pilot-build | L wayfinder | S01 | IN PROGRESS | r2 clarify | 2 | 9677c42 → b30b540 | r1 RETRY (F1–F4); r2 RETRY (F2, F3, D1, D2) |
 | 7 | S19 monitoring-depth-and-timing | pilot-build | M single-pass | S01 | queued | | | | |
 | 8 | S09 local-runtime | pilot-build | L wayfinder | S02 | queued | | | | |
 | 9 | S10 workspace-and-evidence | pilot-build | M single-pass | S04 | queued | | | | |
@@ -239,7 +239,7 @@ Sequential (one Implementor). Pilot build specs first in dependency order; live/
 
 ### S07 pilot-scale-retrieval
 
-- Status: IN PROGRESS — validation r2
+- Status: IN PROGRESS — r2 clarification (Answerer), then correction r2
 - Orca: task `task_44f5669d775a`, dispatch `ctx_e615f06f66ab` (file-pointer workaround; preamble `dispatch/ctx_e615f06f66ab-S07-implementor.md`), dispatched 10:07 KST
 - Baseline: `9677c42` (product = `27c7161`)
 - Acceptance criteria: S07-A01..A06 (spec); refinement pending in `issues/07-pilot-scale-retrieval.md`
@@ -267,6 +267,8 @@ Sequential (one Implementor). Pilot build specs first in dependency order; live/
 - Review r2 result: worker_done `msg_88a32df3cd50` (23:30:50 KST), acked; `reviews/S07-r2-review.md` committed `641e6b0` (with benchmark `S07-r2-benchmark.json`). Verdict **NOT PASS**: 0 BLOCKER / 1 MAJOR / 2 MINOR. A01–A05 VERIFIED, A06 FAILED. F1 structural values (identity components, URLs, ISO dates) indexed as literal text; F2 stale "at most 100 recent publications" copy; F3 exclusion values removed by raw substring. Reviewer ran focused 174 passed, full shared check exit 0 (1200 Python + 49 Node, 773 s), benchmark max GIN p95 0.269 s.
 - Validation r2: Validator `/new` + current worktree confirmed; worker-start 23:31 KST → task `task_3d5a7912e18b`, dispatch `ctx_6b7cfcb75dd3`; expected `reviews/S07-r2-validation.md`. Ticket (`tools/tickets/S07-r2-validate.txt`) also asks it to judge two items from the interrupted draft that the fresh review did not raise: D1 (excluded catalog target / negation words become positive interests) and D2 (graph text seed semantics). Weekly Codex limit 13% left.
 - 23:52 KST: Validator stopped at a Codex approval prompt for its probe (`/tmp/s07_r2_validation_probe.py`); its sandbox also blocked the uv cache. Codex tabs appear to have lost full access in the 23:02 restart. Asked the user; user will restore full access on the Codex tabs and say when done. Prompt left unanswered; waiting.
+- Validation r2 result: worker_done `msg_81299a88b611` (08:29:09 KST 2026-11-09), acked; `reviews/S07-r2-validation.md` committed `eae3d41`. Verdict **ACCEPTED FINDINGS: F2, F3, D1, D2** — ACCEPT 3 (F2, F3, D1) / PARTIAL 1 (D2: keep compiled graph seed scope, keep final literal entity filter) / REJECT 1 (F1: pre-S07 matcher already used the same value domain; narrowing is a product decision). 4 probes and 66 focused tests passed.
+- **Round 2 outcome: RETRY.** Codex tabs confirmed Full Access via `/status` 08:30 KST (5h 98%, weekly 12%, resets 14 Nov 11:34). Per the S06 reconciliation rule, F1's product decision goes to the Answerer before the last correction: worker-start 08:3x KST (see below), expected `answers/S07-r2-clarification.md`.
 
 ## Completed tickets
 
