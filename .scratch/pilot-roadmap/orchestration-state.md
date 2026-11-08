@@ -205,7 +205,7 @@ Sequential (one Implementor). Pilot build specs first in dependency order; live/
 
 ### S06 automated-interpretation
 
-- Status: **COMPLETED** (2026-11-08 10:07 KST) — review r2 PASS, validation r2 confirmed
+- Status: **COMPLETED** (2026-11-08 10:06 KST) — review r2 PASS, validation r2 confirmed
 - Orca: task `task_37dd90191b32`, dispatch `ctx_7cd4a9ebf9e4` (file-pointer workaround; preamble `dispatch/ctx_7cd4a9ebf9e4-S06-implementor.md`), dispatched 05:07 KST
 - Baseline: `8b205ca` (product state = `cb14b8b`)
 - Acceptance criteria: S06-A01..A05 (spec), refined in `issues/06-automated-interpretation.md` + plan-gate refinements table in `answers/S06-plan-gate.md`
@@ -242,4 +242,4 @@ Sequential (one Implementor). Pilot build specs first in dependency order; live/
 | 2 | S02 pilot-configuration | 2026-11-07 20:00 KST | `42fbe12` | 3 | `reviews/S02-r3-review.md`, `reviews/S02-r3-validation.md` |
 | 3 | S03 operator-commands | 2026-11-08 03:13 KST | `612e146` | 3 | `reviews/S03-r3-review.md`, `reviews/S03-r3-validation.md` |
 | 4 | S04 client-foundation | 2026-11-08 05:05 KST | `957a082` | 1 | `reviews/S04-r1-review.md`, `reviews/S04-r1-validation.md` |
-| 5 | S06 automated-interpretation | 2026-11-08 10:07 KST | `19d5a72` | 2 | `reviews/S06-r2-review.md`, `reviews/S06-r2-validation.md` |
+| 5 | S06 automated-interpretation | 2026-11-08 10:06 KST | `19d5a72` | 2 | `reviews/S06-r2-review.md`, `reviews/S06-r2-validation.md` |
