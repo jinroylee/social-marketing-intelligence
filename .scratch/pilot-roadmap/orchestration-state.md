@@ -248,6 +248,7 @@ Sequential (one Implementor). Pilot build specs first in dependency order; live/
 - Plan-gate result: worker_done `msg_745493e2cf03` (12:49:57 KST), outcome succeeded; `answers/S07-plan-gate.md` (118 lines, 11 decisions, PLAN APPROVED WITH CONSTRAINTS, ESCALATE: none) committed `8c91730`; delivery acked.
 - Phase 2 go: pointer + decisions file typed into the Implementor terminal 12:50 KST (Enter re-sent 12:50:52 after the first was absorbed by the paste); Implementor confirmed reading the file. Expected report `implementor/S07-r0-report.md`.
 - 13:38 KST: Implementor still working (48m); first product commit `b215a48` (feat(knowledge): governed pilot-scale literal retrieval); iterating on a shared-check failure in `tests/test_assistant_enrichment.py`. Weekly Codex limit 24% left (resets 14 Nov 11:34 KST).
+- 14:09 KST: Implementor working (1h18m); further commits `b677363` (fix(assistant): legacy purpose guards), `0e81295` (test(knowledge): index admission vs source-only publication); focused verification running. Weekly limit 21% left (≈3 points per 30 min of Implementor-only work).
 
 ## Completed tickets
 
