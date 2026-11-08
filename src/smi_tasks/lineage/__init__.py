@@ -19,11 +19,21 @@ _FAILURE_CODES = frozenset({'normalization_failed', 'source_unavailable', 'input
     'incomplete_input', 'publication_support_unavailable', 'publication_request_conflict',
     'ingested_support_not_found', 'evidence_unavailable', 'replay_unavailable', 'unsupported_task_route',
     'discovery_selection_unassessable', 'supplementary_source_failure', 'provider_snapshot_failed',
-    'provider_snapshot_canceled', 'provider_snapshot_pending_limit'})
+    'provider_snapshot_canceled', 'provider_snapshot_pending_limit',
+    'invalid_interpretation_support', 'invalid_interpretation_value', 'invalid_interpretation_caption',
+    'interpretation_selection_limit', 'knowledge_support_changed', 'knowledge_preparation_method_changed',
+    'knowledge_preparation_request_conflict'})
 _COVERAGE_KEYS = ('collected_observations', 'ingested_observations', 'published_members', 'quarantined_observations',
     'requested_inputs', 'remaining_inputs', 'requests_used', 'bytes_used', 'eligible_members', 'unchanged_members',
     'unpublished_members', 'ineligible_observations', 'returned_records', 'eligible_records', 'admitted_records',
     'failed_records', 'published_records', 'unchanged_records', 'retrieval_skipped')
+_INTERPRETATION_STATUSES = frozenset({'pending', 'prepared', 'no_catalogs', 'interpretation_failed'})
+_INTERPRETATION_COUNTS = {
+    'members': 'interpretation_members', 'processed': 'interpretation_processed',
+    'missing_caption': 'interpretation_missing_caption', 'zero_matches': 'interpretation_zero_matches',
+    'not_retained': 'interpretation_not_retained', 'interpretations': 'interpretation_claims',
+    'failed_catalogs': 'interpretation_failed_catalogs',
+}
 
 
 class TaskLineage:
@@ -84,6 +94,16 @@ class TaskLineage:
                 current_support={'available_members': available, 'unavailable_members': len(support) - available},
                 href=f'/knowledge/publications/{publication_id}' + ('?include_synthetic=yes' if include_synthetic else '') if available else None)
         coverage = {key: task['coverage'][key] for key in _COVERAGE_KEYS if key in task['coverage']}
+        interpretation = task['coverage'].get('interpretation')
+        if isinstance(interpretation, dict):
+            status, counts = interpretation.get('status'), interpretation.get('coverage')
+            if isinstance(status, str) and status in _INTERPRETATION_STATUSES:
+                coverage['interpretation_status'] = status
+                if isinstance(counts, dict):
+                    for source_key, projected_key in _INTERPRETATION_COUNTS.items():
+                        count = counts.get(source_key)
+                        if type(count) is int and 0 <= count <= 2**53 - 1:
+                            coverage[projected_key] = count
         failure = task['failure']
         if failure:
             failure = {'phase': failure['phase'], 'code': failure['code'] if failure['code'] in _FAILURE_CODES else 'unclassified_failure'}

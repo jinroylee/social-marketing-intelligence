@@ -140,7 +140,6 @@ class OfflineTaskWorker:
                 coverage['interpretation'] = {
                     'status': 'pending', 'request_id': f'task:{execution.task_id}', 'method_version': knowledge.method_version,
                     'catalogs': [{'catalog_id': c['catalog_id'], 'digest': c['digest']} for c in sorted(catalogs, key=lambda c: c['catalog_id'])],
-                    'producer': {'actor_id': execution.actor.actor_id, 'kind': execution.actor.kind},
                     'run_ids': [], 'interpretation_ids': [], 'coverage': {}}
             connection.execute('UPDATE acquisition_tasks SET status=%s,progress=%s,coverage=%s,failure_phase=%s,failure_code=%s WHERE id=%s',
                                (status, Jsonb(progress), Jsonb(coverage), failure_phase, failure_code, execution.task_id))
@@ -357,7 +356,6 @@ class OfflineTaskWorker:
                     self._checkpoint(execution, attempt_id, 'publication_prepared', coverage, support=support,
                                      failure_phase=failed_phase, failure_code=code)
                 interpretation = coverage['interpretation']
-                producer = ActorContext(self.workspace_id, interpretation['producer']['actor_id'], interpretation['producer']['kind'])
                 if interpretation['status'] == 'pending':
                     phase = 'interpretation'
                     knowledge = KnowledgeStore(self.db, self.workspace_id)
@@ -366,17 +364,20 @@ class OfflineTaskWorker:
                     with execution.transaction('interpretation') as connection:
                         try:
                             prepared = knowledge.prepare_support(support, tuple(c['catalog_id'] for c in interpretation['catalogs']),
-                                producer, request_id=interpretation['request_id'], include_synthetic=True, connection=connection)
+                                actor, request_id=interpretation['request_id'], include_synthetic=True, connection=connection)
                         except InterpretationFailure as error:
-                            interpretation.update(status='interpretation_failed', failure_code=error.code,
-                                                  coverage={'members': len(support), 'failed_catalogs': len(interpretation['catalogs'])})
-                        else:
-                            interpretation.update(prepared)
-                        if interpretation['status'] == 'interpretation_failed' and code is None:
-                            failed_phase, code = 'interpretation', interpretation['failure_code']
-                        self._checkpoint(execution, attempt_id, 'interpretation_prepared', coverage,
+                            prepared = {'status': 'interpretation_failed', 'failure_code': error.code,
+                                        'coverage': {'members': len(support), 'failed_catalogs': len(interpretation['catalogs'])}}
+                        committed_interpretation = {**interpretation, **prepared,
+                            'producer': {'actor_id': actor.actor_id, 'kind': actor.kind}}
+                        committed_coverage = {**coverage, 'interpretation': committed_interpretation}
+                        if committed_interpretation['status'] == 'interpretation_failed' and code is None:
+                            failed_phase, code = 'interpretation', committed_interpretation['failure_code']
+                        self._checkpoint(execution, attempt_id, 'interpretation_prepared', committed_coverage,
                                          failure_phase=failed_phase, failure_code=code, connection=connection)
+                    coverage, interpretation = committed_coverage, committed_interpretation
                     self._notify(execution)
+                producer = ActorContext(self.workspace_id, interpretation['producer']['actor_id'], interpretation['producer']['kind'])
                 phase = 'publication'
                 with execution.transaction('publication') as connection:
                     published = publications.publish(support, producer, request_id=f'task:{task_id}',

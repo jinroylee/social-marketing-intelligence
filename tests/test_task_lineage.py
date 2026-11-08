@@ -6,6 +6,82 @@ from smi_tasks import OfflineTaskWorker, TaskLineage
 from test_tasks import HUMAN, WORKER, setup_task, submit
 
 
+@pytest.mark.parametrize('code', ['invalid_interpretation_support', 'invalid_interpretation_value'])
+@pytest.mark.parametrize('prior_failure', [False, True])
+def test_interpretation_failure_keeps_safe_reason_and_counts_in_lineage(stack, tmp_path, monkeypatch, code, prior_failure):
+    import smi_knowledge.store as knowledge
+    from smi_ingestion.evidence import EvidenceError
+    from test_keyword_discovery import approved_task, discovery_setup, record
+
+    records = [record('post', caption='APRILSKIN sunscreen review')]
+    if prior_failure:
+        records.append(record('invalid', caption=123))
+    tasks, evidence, _ = discovery_setup(stack, tmp_path, records)
+
+    def invalid(caption, catalog):
+        raise EvidenceError(code)
+
+    monkeypatch.setattr(knowledge, 'extract', invalid)
+    completed = OfflineTaskWorker(tasks.db, evidence.root).run_one(approved_task(tasks), WORKER)
+    trace = TaskLineage(tasks.db).read(completed['task_id'], HUMAN, include_synthetic=True)
+    assert completed['outcome'] == trace['outcome'] == 'partial_update'
+    assert trace['failure'] == completed['failure'] == (
+        {'phase': 'ingestion', 'code': 'discovery_selection_unassessable'} if prior_failure
+        else {'phase': 'interpretation', 'code': code})
+    assert trace['stages']['publication'] == 'published'
+    assert trace['historical_coverage']['published_members'] == 1
+    projected = {k: v for k, v in trace['historical_coverage'].items() if k.startswith('interpretation_')}
+    assert projected == {'interpretation_status': 'interpretation_failed', 'interpretation_members': 1,
+                         'interpretation_failed_catalogs': 1}
+    reopened = TaskLineage(tasks.db).read(completed['task_id'], HUMAN)
+    assert reopened['failure'] == trace['failure']
+    assert reopened['historical_coverage'] == trace['historical_coverage']
+
+
+def test_early_support_refusal_remains_not_reached_in_lineage(stack, tmp_path):
+    tasks, campaign, evidence, _ = setup_task(stack, tmp_path)
+
+    def revoke(task):
+        if task['progress']['phase'] == 'publication_prepared':
+            evidence.revoke(task['attempts'][0]['publication_support'][0]['observation_id'])
+
+    completed = OfflineTaskWorker(tasks.db, evidence.root, on_progress=revoke).run_one(submit(tasks, campaign)['task_id'], WORKER)
+    trace = TaskLineage(tasks.db).read(completed['task_id'], HUMAN, include_synthetic=True)
+    assert trace['failure'] == completed['failure'] == {'phase': 'interpretation', 'code': 'knowledge_support_changed'}
+    assert trace['outcome'] == 'failure' and trace['stages']['publication'] == 'not_reached'
+    assert trace['publications'] == []
+    assert trace['historical_coverage']['published_members'] == 0
+    assert trace['historical_coverage']['interpretation_status'] == 'pending'
+    assert 'interpretation_claims' not in trace['historical_coverage']
+
+
+def test_interpretation_lineage_projects_only_bounded_known_scalar_counts(stack, tmp_path):
+    import copy
+    import json
+    from psycopg.types.json import Jsonb
+    from test_keyword_discovery import approved_task, discovery_setup, record
+
+    tasks, evidence, _ = discovery_setup(stack, tmp_path, [record('post', caption='APRILSKIN sunscreen review')])
+    completed = OfflineTaskWorker(tasks.db, evidence.root).run_one(approved_task(tasks), WORKER)
+    trace = TaskLineage(tasks.db).read(completed['task_id'], HUMAN, include_synthetic=True)
+    projected = {k: v for k, v in trace['historical_coverage'].items() if k.startswith('interpretation_')}
+    assert projected == {'interpretation_status': 'prepared', 'interpretation_members': 1,
+                         'interpretation_processed': 1, 'interpretation_missing_caption': 0,
+                         'interpretation_zero_matches': 0, 'interpretation_not_retained': 0, 'interpretation_claims': 1}
+    coverage = copy.deepcopy(completed['coverage'])
+    secret = 'private-interpretation-manifest-sentinel'
+    coverage['interpretation']['extra'] = {'catalogs': secret, 'run_ids': [secret], 'excerpts': [secret]}
+    coverage['interpretation']['coverage'].update(members=-1, processed={'caption': secret}, zero_matches=True,
+        interpretations=2**53, failed_catalogs=secret, unapproved_count=99)
+    with tasks.db.connect() as connection:
+        connection.execute('UPDATE acquisition_tasks SET coverage=%s WHERE id=%s', (Jsonb(coverage), completed['task_id']))
+    reconstructed = TaskLineage(tasks.db).read(completed['task_id'], HUMAN, include_synthetic=True)
+    projected = {k: v for k, v in reconstructed['historical_coverage'].items() if k.startswith('interpretation_')}
+    assert projected == {'interpretation_status': 'prepared', 'interpretation_missing_caption': 0,
+                         'interpretation_not_retained': 0}
+    assert secret not in json.dumps(reconstructed)
+
+
 def test_trace_distinguishes_acceptance_from_usable_publication_and_exact_methods(stack, tmp_path):
     tasks, campaign, evidence, manifest = setup_task(stack, tmp_path)
     task_id = submit(tasks, campaign)['task_id']

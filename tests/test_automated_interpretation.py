@@ -164,28 +164,45 @@ def test_interpretation_interruptions_are_not_deterministic_failures_and_resume(
     saved = tasks.read(task_id, HUMAN)
     assert saved['outcome'] is None and saved['failure'] is None
     assert saved['coverage']['interpretation']['status'] == 'pending'
+    assert 'producer' not in saved['coverage']['interpretation']
     with tasks.db.connect() as connection:
         assert connection.execute('SELECT count(*) AS n FROM knowledge_assertions').fetchone()['n'] == 0
     recovered = OfflineTaskWorker(tasks.db, evidence.root).run_one(task_id, ActorContext('local', 'successor', 'automation'))
     assert recovered['outcome'] == 'usable_update'
-    assert recovered['coverage']['interpretation']['producer']['actor_id'] == WORKER.actor_id
+    assert recovered['coverage']['interpretation']['producer']['actor_id'] == 'successor'
+    for run_id in recovered['coverage']['interpretation']['run_ids']:
+        assert KnowledgeStore(tasks.db).preparation_metadata(run_id, HUMAN)['recorded_by'] == 'successor'
     assert recovered['coverage']['requests_used'] == 1
 
 
 @pytest.mark.parametrize('phase', ['publication_prepared', 'interpretation_prepared', 'publication_committed'])
-def test_crash_recovery_keeps_catalogs_claims_receipt_producer_and_no_acquisition(stack, tmp_path, phase):
+@pytest.mark.parametrize('outcome', ['prepared', 'no_catalogs', 'interpretation_failed'])
+def test_crash_recovery_keeps_catalogs_claims_receipt_producer_and_no_acquisition(stack, tmp_path, monkeypatch, phase, outcome):
     tasks, evidence, response = discovery_setup(stack, tmp_path, [record('post-1', caption=CAPTION)])
+    if outcome == 'no_catalogs':
+        with tasks.db.connect() as connection:
+            connection.execute('DELETE FROM knowledge_catalogs')
+    elif outcome == 'interpretation_failed':
+        import smi_knowledge.store as module
+
+        def fail(caption, rules):
+            raise EvidenceError('invalid_interpretation_support')
+
+        monkeypatch.setattr(module, 'extract', fail)
     task_id = approved_task(tasks)
     with pytest.raises(Interrupted):
         OfflineTaskWorker(tasks.db, evidence.root, on_progress=pause_at(phase)).run_one(task_id, WORKER)
     before = tasks.read(task_id, HUMAN)
+    if phase == 'publication_prepared':
+        assert 'producer' not in before['coverage']['interpretation']
     catalog(KnowledgeStore(tasks.db), 'later-catalog')
     response.unlink()
     recovered = OfflineTaskWorker(tasks.db, evidence.root).run_one(task_id, ActorContext('local', 'successor', 'automation'))
-    assert recovered['outcome'] == 'usable_update'
+    assert recovered['outcome'] == ('partial_update' if outcome == 'interpretation_failed' else 'usable_update')
     prepared = recovered['coverage']['interpretation']
+    assert prepared['status'] == outcome
     assert prepared['catalogs'] == before['coverage']['interpretation']['catalogs']
-    assert len(prepared['run_ids']) == 1
+    assert len(prepared['run_ids']) == (1 if outcome == 'prepared' else 0)
     if phase != 'publication_prepared':
         assert prepared == before['coverage']['interpretation']
     assert recovered['attempts'][0]['attempt_id'] == before['attempts'][0]['attempt_id']
@@ -193,11 +210,16 @@ def test_crash_recovery_keeps_catalogs_claims_receipt_producer_and_no_acquisitio
     assert recovered['coverage']['requests_used'] == 1
     receipt = tasks.read_committed_publication(task_id, HUMAN)
     assert receipt['interpretation_ids'] == prepared['interpretation_ids']
-    assert receipt['producer'] == {'actor_id': WORKER.actor_id, 'kind': 'automation'}
+    expected_producer = 'successor' if phase == 'publication_prepared' else WORKER.actor_id
+    assert receipt['producer'] == prepared['producer'] == {'actor_id': expected_producer, 'kind': 'automation'}
+    for run_id in prepared['run_ids']:
+        assert KnowledgeStore(tasks.db).preparation_metadata(run_id, HUMAN)['recorded_by'] == expected_producer
     assert receipt['support'] == recovered['attempts'][0]['publication_support']
+    assert recovered['attempts'][0]['producer'] == {'actor_id': WORKER.actor_id, 'kind': 'automation'}
+    assert recovered['attempts'][0]['resumed_by'][-1] == {'actor_id': 'successor', 'kind': 'automation'}
     assert OfflineTaskWorker(tasks.db, evidence.root).run_one(task_id, WORKER) == recovered
     with tasks.db.connect() as connection:
-        assert connection.execute('SELECT count(*) AS n FROM knowledge_runs').fetchone()['n'] == 1
+        assert connection.execute('SELECT count(*) AS n FROM knowledge_runs').fetchone()['n'] == len(prepared['run_ids'])
         assert connection.execute('SELECT count(*) AS n FROM knowledge_assertions').fetchone()['n'] == len(prepared['interpretation_ids'])
         assert connection.execute('SELECT count(*) AS n FROM acquisition_task_publications').fetchone()['n'] == 1
         assert connection.execute('SELECT count(*) AS n FROM task_completion_events').fetchone()['n'] == 1

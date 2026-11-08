@@ -485,7 +485,7 @@ class AcquisitionTasks:
                 if interpretation:
                     from smi_knowledge import KnowledgeStore
 
-                    producer = interpretation['producer']
+                    producer = interpretation.get('producer')
                     if (publication['producer'] != producer
                             or interpretation['status'] not in {'prepared', 'no_catalogs', 'interpretation_failed'}
                             or interpretation['request_id'] != f'task:{task_id}'):

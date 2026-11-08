@@ -839,7 +839,7 @@ def test_worker_recovers_canonical_and_publication_commits_with_exact_support(st
     from smi_tasks import OfflineTaskWorker
 
     tasks, campaign, evidence, _ = setup_task(stack, tmp_path)
-    phases = ['canonical_committed', 'publication_prepared', 'publication_committed', 'completed']
+    phases = ['canonical_committed', 'publication_prepared', 'interpretation_prepared', 'publication_committed', 'completed']
     for phase in phases:
         (tmp_path / 'account.json').write_text(json.dumps({'account': {'id': 'offline-account', 'handle': 'test-account'}}))
         # A distinct capture is a valid new update, independent of the prior task.
@@ -870,7 +870,7 @@ def test_worker_recovers_canonical_and_publication_commits_with_exact_support(st
         assert IngestedEvidence(tasks.db).select_run(run_id, HUMAN, include_synthetic=True) == support
         publication = KnowledgePublications(tasks.db).read(recovered['publication_ids'][0], HUMAN, include_synthetic=True)
         assert publication['members'][0]['observation_id'] == support[0].observation_id
-        expected_producer = recovery_actor if phase == 'canonical_committed' else WORKER
+        expected_producer = recovery_actor if phase in {'canonical_committed', 'publication_prepared'} else WORKER
         assert publication['producer']['actor_id'] == expected_producer.actor_id
         assert len(KnowledgePublications(tasks.db).list(HUMAN, include_synthetic=True)) == phases.index(phase) + 1
         assert OfflineTaskWorker(tasks.db, evidence.root).run_one(task_id, WORKER) == recovered

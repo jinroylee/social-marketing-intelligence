@@ -96,7 +96,7 @@ def test_disconnected_worker_cannot_save_late_source_results_over_successor(stac
     assert KnowledgeQueries(tasks.db).search(QueryScope(text='stale-worker'), HUMAN, request_id='no-stale', include_synthetic=True)['members'] == []
 
 
-@pytest.mark.parametrize('phase', ['evidence', 'canonical', 'publication', 'completion'])
+@pytest.mark.parametrize('phase', ['evidence', 'canonical', 'interpretation', 'publication', 'completion'])
 def test_session_loss_before_owner_commit_rolls_back_effect_and_allows_handoff(stack, tmp_path, phase):
     from smi_tasks import TaskExecutionLost
 
@@ -169,7 +169,7 @@ def test_repeated_safe_wait_handoffs_keep_bounded_history_and_exact_attempt(stac
     assert 'secret-provider-handle' not in str(result)
 
 
-@pytest.mark.parametrize('phase', ['evidence_committed', 'publication_committed'])
+@pytest.mark.parametrize('phase', ['evidence_committed', 'publication_prepared', 'interpretation_prepared', 'publication_committed'])
 def test_process_death_releases_claim_and_preserves_exact_committed_frontier(stack, tmp_path, phase):
     import json
     import select
@@ -225,7 +225,7 @@ OfflineTaskWorker(Database(sys.argv[1], sys.argv[2]), Path(sys.argv[3]), on_prog
     assert completed['coverage']['requests_used'] == 1
     result = KnowledgeQueries(tasks.db).search(QueryScope(), HUMAN, request_id='process-handoff', include_synthetic=True)
     assert len(result['manifest']) == 1
-    expected_producer = 'original-process' if phase in {'publication_prepared', 'publication_committed'} else 'recovery-process'
+    expected_producer = 'original-process' if phase in {'interpretation_prepared', 'publication_committed'} else 'recovery-process'
     assert result['manifest'][0]['publication_producer']['actor_id'] == expected_producer
 
 
