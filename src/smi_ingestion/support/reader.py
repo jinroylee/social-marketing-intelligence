@@ -11,6 +11,8 @@ from datetime import datetime
 from decimal import Decimal
 from typing import Any, Literal
 
+from psycopg.types.json import Jsonb
+
 from ..db import Database
 from ..dependencies import SourceDependencies
 from ..evidence import EvidenceError, policy_allows, policy_from_json
@@ -170,12 +172,26 @@ class IngestedEvidence:
         if not 1 <= len(references) <= 100 or len({r.observation_id for r in references}) != len(references):
             raise EvidenceError('invalid_support_selection')
         with nullcontext(connection) if connection is not None else self.db.connect() as connection:
-            SourceDependencies().reconcile(connection, workspace_id=self.workspace_id)
+            # Validate before cleanup, without upgrading healthy historical reads
+            # that may share source locks with a dependent owner connection.
+            owned = connection.execute('SELECT o.id,o.synthetic,o.policy,o.retrieval_purged FROM jsonb_to_recordset(%s) AS x(observation_id uuid,derivation_id uuid) '
+                'JOIN source_observations o ON o.id=x.observation_id JOIN derivations d ON d.id=x.derivation_id AND d.observation_id=o.id '
+                'JOIN ingestion_runs r ON r.id=o.run_id WHERE r.workspace_id=%s ORDER BY o.id',
+                (Jsonb([{'observation_id': r.observation_id, 'derivation_id': r.derivation_id} for r in references]), self.workspace_id)).fetchall()
+            if len(owned) != len(references):
+                raise EvidenceError('ingested_support_not_found')
+            if any(row['synthetic'] for row in owned) and not include_synthetic:
+                raise EvidenceError('synthetic_evidence_excluded')
+            SourceDependencies().reconcile(connection, observation_ids=[r['id'] for r in owned])
             from ..retrieval.lifecycle import purge
 
-            lost = connection.execute("SELECT id FROM source_observations WHERE id=ANY(%s::uuid[]) AND NOT retrieval_purged AND ((policy->>'revoked')::boolean OR NOT (policy->>'can_retain')::boolean OR (policy->>'expires_at')::timestamptz<=now()) ORDER BY id FOR UPDATE", (list(r.observation_id for r in references),)).fetchall()
-            for item in lost:
-                purge(connection, item['id'])
+            lost = [r['id'] for r in owned if not r['retrieval_purged'] and not policy_allows(policy_from_json(r['policy']), 'retain')]
+            if lost:
+                # Take needed update locks before final source share locks. A
+                # witnessed retention loss remains final even if policy recovers.
+                rows = connection.execute('SELECT id FROM source_observations WHERE id=ANY(%s::uuid[]) ORDER BY id FOR UPDATE', (lost,)).fetchall()
+                for row in rows:
+                    purge(connection, row['id'])
             members = []
             for reference in references:
                 row = connection.execute(
@@ -212,16 +228,17 @@ class IngestedEvidence:
                     'metrics': sorted((m['definition'], m['locator'], m['platform'], m['namespace'], m['kind'], m['native_id']) for m in metrics)}
                 content_version = hashlib.sha256(json.dumps(_json_value(version), sort_keys=True, default=str).encode()).hexdigest()
                 policy = policy_from_json(row['policy'])
+                permissions = {f'can_{p}': policy_allows(policy, p) for p in ('process', 'display', 'retain')}
                 member = {**asdict(reference), 'support_status': 'current' if row['active'] else 'superseded_review_required',
-                          'availability': 'available' if policy_allows(policy, purpose) else 'unavailable',
-                          'policy': {f'can_{p}': policy_allows(policy, p) for p in ('process', 'display', 'retain')}}
+                          'availability': 'available' if permissions[f'can_{purpose}'] else 'unavailable',
+                          'policy': permissions}
                 if member['availability'] == 'unavailable':
                     member['reason'] = 'source_policy_denied'
                 else:
                     member.update(content_version=content_version, source_reference=row['reference'], run_id=str(row['run_id']), synthetic=row['synthetic'],
                                   provider=row['provider_id'], adapter=row['adapter_id'], captured_at=row['captured_at'],
                                   source_as_of=row['source_as_of'], ingested_at=row['ingested_at'], coverage=row['coverage'],
-                                  policy={f'can_{p}': policy_allows(policy, p) for p in ('process', 'display', 'retain')},
+                                  policy=permissions,
                                   method={'mapper_key': row['mapper_key'], 'policy_version': row['policy_version'], 'derived_at': row['derived_at']},
                                   assertions=fields, metrics=metrics)
                 members.append(member)

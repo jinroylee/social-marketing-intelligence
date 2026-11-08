@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from datetime import datetime, timezone
+
 from smi_campaigns import CampaignStore
 from test_campaigns import AUTOMATION, campaigns as campaigns_fixture
 from test_current_comparisons import current_campaign
@@ -18,7 +20,7 @@ def recommend(store, campaign, request_id='recommend', **options):
 def test_recommendation_automatically_saves_order_and_actual_automation_without_human_review(stack):
     store, campaign = current_campaign(stack)
     publish_account(stack, 'older', native_id='older-account')
-    publish_account(stack, 'newer', native_id='newer-account')
+    publish_account(stack, 'newer', native_id='newer-account', captured_at=datetime(2026, 10, 2, tzinfo=timezone.utc))
     saved = recommend(store, campaign)
     view = CampaignStore(store.db).read_shortlist(saved['shortlist_id'], HUMAN)
     assert saved['status'] == view['status'] == 'generated'

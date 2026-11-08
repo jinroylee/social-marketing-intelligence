@@ -2,7 +2,7 @@
 
 import pytest
 
-from smi_ingestion.retrieval.terms import contains, index_terms, logical_hits, normalize, runs
+from smi_ingestion.retrieval.terms import cjk, contains, index_terms, logical_hits, normalize, runs
 from smi_knowledge.queries import QueryScope, derive_scope
 
 
@@ -64,3 +64,21 @@ def test_brief_compiler_uses_human_positive_interests_only():
     assert scope.selection_mode == 'accounts'
     assert scope.logical_terms == ('beauty', 'skincare')
     assert scope.derived_targets == (('one', 'brand', 'aster'),)
+
+
+def test_blank_controls_derive_without_literal_whitespace_and_modes_describe_actual_selection():
+    scope = derive_scope(question='unfindable', controls=QueryScope(text=' \t '))
+    assert scope.text == '' and scope.logical_terms == ('unfindable',) and scope.selection_mode == 'literal'
+    assert QueryScope().selection_mode == 'browse'
+    assert QueryScope(text='?!').selection_mode == 'literal'
+    assert QueryScope(text='aster').legacy_document()['text'] == 'aster'
+    assert derive_scope(question='Who is known?', controls=QueryScope(text='   ')).selection_mode == 'browse'
+
+
+def test_unicode_script_extensions_use_cjk_grams_too():
+    # Modern ranges are a fast path; Unicode-named archaic/compatibility letters
+    # remain in the same pinned Han/Kana/Hangul matching contract.
+    for character in ('\ua960', '\U0001b001', '\ufa11', '\u3005'):
+        assert cjk(normalize(character))
+    terms, limited = index_terms('\ua960\ua961\ua962')
+    assert terms == ['g:ꥠꥡ', 'g:ꥡꥢ'] and not limited

@@ -25,7 +25,7 @@ def _hard_matches(feature, scope):
 def _matches(feature, scope):
     if not feature['eligible'] or not _hard_matches(feature, scope):
         return False
-    if scope.subject_ids:
+    if scope.subject_ids or feature['target_hit']:
         return True
     explicit_runs = runs(scope.text)
     if (scope.selection_mode == 'insufficient' or (explicit_runs and not scope.subject_ids and all(cjk(t[0]) and len(t) == 1 for t in explicit_runs))):
@@ -98,7 +98,8 @@ def select_page(owner, scope, actor, *, purpose, include_synthetic, reference_ti
         'nonmatching_members': 0, 'index_limited_members': 0, 'matched_members': 0, 'materialized_members': 0,
         'stale_members': 0, 'fresh_members': 0, 'freshness_unknown_members': 0, 'result_limit_reached': False,
         'member_limit': scope.limit, 'scope_digest': context, 'continuation': None, 'diagnostics': list(scope.diagnostics)}
-    if scope.text and all(cjk(t[0]) and len(t) == 1 for t in runs(scope.text)) and not scope.subject_ids:
+    explicit_runs = runs(scope.text)
+    if explicit_runs and all(cjk(t[0]) and len(t) == 1 for t in explicit_runs) and not (scope.subject_ids or scope.derived_targets):
         coverage['diagnostics'].append('insufficient_single_character_cjk')
     pending = state['pending']
     was_ranked = state['ranked']

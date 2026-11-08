@@ -1,5 +1,7 @@
 """Optional human successors through campaign and browser public interfaces."""
 
+from datetime import datetime, timezone
+
 from smi_campaigns import CampaignStore, Selection
 from test_campaigns import campaigns as campaigns_fixture
 from test_current_comparisons import current_campaign
@@ -17,9 +19,9 @@ def curate(store, original, choices, actor=HUMAN, request_id="curate", **options
 
 def test_human_can_select_and_reorder_generated_accounts_without_confirming_or_mutating_original(stack):
     store, campaign = current_campaign(stack)
-    publish_account(stack, 'one', native_id='one')
-    publish_account(stack, 'two', native_id='two')
-    publish_account(stack, 'three', native_id='three')
+    publish_account(stack, 'one', native_id='one', captured_at=datetime(2026, 10, 1, tzinfo=timezone.utc))
+    publish_account(stack, 'two', native_id='two', captured_at=datetime(2026, 10, 2, tzinfo=timezone.utc))
+    publish_account(stack, 'three', native_id='three', captured_at=datetime(2026, 10, 3, tzinfo=timezone.utc))
     generated = recommend(store, campaign)
     original = store.read_shortlist(generated['shortlist_id'], HUMAN)
     choices = tuple(Selection(s['candidate_id'], 'Investigate this supported account.', (), ('fees',))
@@ -44,8 +46,8 @@ def test_http_successor_form_keeps_generated_order_and_saves_explicit_human_orde
     from test_review import form, request, running
 
     store, campaign = current_campaign(stack)
-    for name in ('one', 'two', 'three'):
-        publish_account(stack, name, native_id=name)
+    for day, name in enumerate(('one', 'two', 'three'), 1):
+        publish_account(stack, name, native_id=name, captured_at=datetime(2026, 10, day, tzinfo=timezone.utc))
     generated = recommend(store, campaign)
     original = store.read_shortlist(generated['shortlist_id'], HUMAN)
     action = '/comparisons/' + original['comparison_id'] + '/shortlists'
@@ -181,8 +183,8 @@ def test_model_order_and_assessment_remain_exact_after_offline_human_curation(st
     from test_ranked_recommendations import configured_current, rank
 
     store, campaign, _, transport = configured_current(stack)
-    publish_account(stack, 'one', native_id='one')
-    publish_account(stack, 'two', native_id='two')
+    publish_account(stack, 'one', native_id='one', captured_at=datetime(2026, 10, 1, tzinfo=timezone.utc))
+    publish_account(stack, 'two', native_id='two', captured_at=datetime(2026, 10, 2, tzinfo=timezone.utc))
     original = store.read_shortlist(rank(store, campaign)['shortlist_id'], HUMAN)
     assert [s['account_key']['native_id'] for s in original['selected']] == ['one', 'two']
     offline = CampaignStore(store.db)
@@ -201,8 +203,8 @@ def test_curation_form_rejects_authority_and_invalid_order_and_preserves_stale_e
     from test_review import form, request, running
 
     store, campaign = current_campaign(stack)
-    publish_account(stack, 'one', native_id='one')
-    publish_account(stack, 'two', native_id='two')
+    publish_account(stack, 'one', native_id='one', captured_at=datetime(2026, 10, 1, tzinfo=timezone.utc))
+    publish_account(stack, 'two', native_id='two', captured_at=datetime(2026, 10, 2, tzinfo=timezone.utc))
     original = store.read_shortlist(recommend(store, campaign)['shortlist_id'], HUMAN)
     action = '/comparisons/' + original['comparison_id'] + '/shortlists'
     path = '/comparisons/' + original['comparison_id'] + '?shortlist_id=' + original['shortlist_id']

@@ -66,8 +66,8 @@ def rank(store, campaign, request_id='rank', **options):
 
 def test_model_order_is_saved_with_incomplete_supported_profiles_and_exact_inputs(stack):
     store, campaign, costs, transport = configured_current(stack)
-    _, first = publish_account(stack, 'first', native_id='first')
-    _, second = publish_account(stack, 'second', native_id='second')
+    _, first = publish_account(stack, 'first', native_id='first', captured_at=BASE - timedelta(days=2))
+    _, second = publish_account(stack, 'second', native_id='second', captured_at=BASE - timedelta(days=1))
     result = rank(store, campaign)
     assert result['status'] == 'succeeded'
     view = CampaignStore(store.db).read_shortlist(result['shortlist_id'], HUMAN)
@@ -152,7 +152,7 @@ def test_missing_route_does_not_mislabel_nonempty_assessment_or_fall_back(stack)
 def test_invalid_or_unsupported_output_never_saves_a_successful_fallback_and_still_accounts_usage(stack, invalid):
     store, campaign, costs, transport = configured_current(stack)
     publish_account(stack, 'first')
-    publish_account(stack, 'second', native_id='second')
+    publish_account(stack, 'second', native_id='second', captured_at=BASE - timedelta(days=1))
     def corrupt(output):
         rows = output['candidates']
         if invalid == 'invented':
@@ -605,7 +605,7 @@ def test_explicit_new_generation_saves_successor_without_mutating_prior_assessed
     publish_account(stack, 'first')
     first = rank(store, campaign)
     prior = store.read_shortlist(first['shortlist_id'], HUMAN)
-    publish_account(stack, 'second', native_id='second')
+    publish_account(stack, 'second', native_id='second', captured_at=BASE - timedelta(days=1))
     second = store.recommend_ranked(campaign['campaign_id'], campaign['brief_id'], AUTOMATION,
         expected_brief_version=1, expected_shortlist_version=1, request_id='successor')
     assert second['status'] == 'succeeded' and second['shortlist_id'] != first['shortlist_id']

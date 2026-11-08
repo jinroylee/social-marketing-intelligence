@@ -242,6 +242,8 @@ def test_catalog_target_only_matches_chosen_successor_and_questions_pin_catalog_
     assert len(query['members']) == 1 and query['scope']['derived_targets'] == [['catalog', 'brand', 'aster']]
     assert query['scope']['logical_terms'] == []
     assert answer['configuration']['scope_digest'] == query['coverage']['scope_digest']
+    short_alias = KnowledgeQueries(stack[0]).search(QueryScope(text='별', derived_targets=(('catalog', 'brand', 'aster'),)), HUMAN, request_id='short-typed-alias')
+    assert len(short_alias['members']) == 1
     knowledge.register_catalog(Catalog.from_document({**document, 'catalog_id': 'new-catalog'}), HUMAN)
     data.publications.publish(support, WORKER, request_id='zero-claim-successor')
     assert assistant.ask('Which ＡＳＴＥＲ accounts?', HUMAN, request_id='derived', scope=QueryScope(limit=20))['knowledge_query']['manifest'] == query['manifest']
@@ -337,7 +339,7 @@ def test_legacy_retry_does_not_accept_new_controls_or_recompile_context(stack):
     reopened = query.search(scope, HUMAN, request_id='legacy')
     assert reopened['scope'] == legacy and 'compiler_version' not in reopened['scope']
     assert reopened['manifest'] == result['manifest']
-    for changed in (replace(scope, logical_terms=('legacy',)), replace(scope, scan_bound=1), replace(scope, selection_mode='browse')):
+    for changed in (replace(scope, logical_terms=('legacy',)), replace(scope, scan_bound=1), replace(scope, selection_mode='literal')):
         with pytest.raises(EvidenceError, match='knowledge_query_request_conflict'):
             query.search(changed, HUMAN, request_id='legacy')
 
@@ -393,3 +395,50 @@ def test_legacy_answer_keeps_old_purpose_guard_while_new_indexed_answer_requires
     assert assistant.read(legacy['answer_id'], HUMAN)['usable'] is True
     assert assistant.read(modern['answer_id'], HUMAN)['usable'] is False
     assert assistant.ask('What is known?', HUMAN, request_id='after-retention-loss')['knowledge_query']['members'] == []
+
+
+def test_whitespace_question_scope_cannot_turn_informative_nonmatch_into_browse(stack):
+    from smi_assistant import KnowledgeAssistant
+
+    fixture(stack).batch(['unrelated caption with whitespace'])
+    assistant = KnowledgeAssistant(stack[0])
+    assistant.migrate()
+    empty = assistant.ask('unfindable', HUMAN, request_id='whitespace-nonmatch', scope=QueryScope(text='   ', limit=20))
+    assert empty['status'] == 'empty' and empty['knowledge_query']['members'] == []
+    assert empty['knowledge_query']['scope']['text'] == ''
+    generic = assistant.ask('Who is known?', HUMAN, request_id='whitespace-generic', scope=QueryScope(text='   ', limit=20))
+    assert generic['knowledge_query']['scope']['selection_mode'] == 'browse'
+    assert len(generic['knowledge_query']['members']) == 1
+
+
+def test_materialization_reconciles_only_owned_nominated_sources_and_validates_before_cleanup(stack):
+    from smi_ingestion.dependencies import SourceDependencies
+    from smi_ingestion.support import IngestedEvidence, SupportReference
+
+    data = fixture(stack)
+    _, first, _ = data.batch(['first'])
+    observations, second, _ = data.batch(['unrelated governed caption'])
+    with stack[0].connect() as connection:
+        SourceDependencies().bind(connection, observations[0].id, owner_id='parent', origin_id='origin', native_id='native',
+            policy_context_id='retrieval-fixture', retain_until=datetime.now(timezone.utc) - timedelta(days=10))
+    reader = IngestedEvidence(stack[0])
+    assert reader.read(first, HUMAN)[0]['availability'] == 'available'
+    invalid = SupportReference(second[0].observation_id, first[0].derivation_id, second[0].assertion_ids)
+    with pytest.raises(EvidenceError, match='ingested_support_not_found'):
+        reader.read((invalid,), HUMAN)
+    with stack[0].connect() as connection:
+        assert connection.execute('SELECT purged FROM source_observation_dependencies WHERE observation_id=%s', (observations[0].id,)).fetchone()['purged'] is False
+    assert reader.read(second, HUMAN)[0]['availability'] == 'unavailable'
+    with stack[0].connect() as connection:
+        assert connection.execute('SELECT purged FROM source_observation_dependencies WHERE observation_id=%s', (observations[0].id,)).fetchone()['purged'] is True
+
+
+def test_healthy_historical_materialization_keeps_compatible_source_share_locks(stack):
+    from smi_ingestion.support import IngestedEvidence
+
+    _, references, _ = fixture(stack).batch(['share-safe'])
+    with stack[0].connect() as dependent, stack[0].connect() as reader:
+        dependent.execute('SELECT id FROM source_observations WHERE id=%s FOR SHARE', (references[0].observation_id,))
+        reader.execute("SET LOCAL lock_timeout='1s'")
+        members = IngestedEvidence(stack[0]).read(references, HUMAN, connection=reader)
+        assert members[0]['availability'] == 'available'

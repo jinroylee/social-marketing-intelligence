@@ -44,7 +44,7 @@ class QueryScope:
     ranking_version: str = RANKING_VERSION
     function_word_version: str | None = None
     diagnostics: tuple[str, ...] = ()
-    selection_mode: str = 'literal'
+    selection_mode: str = 'auto'
     continuation: str | None = None
 
     def __post_init__(self):
@@ -54,7 +54,7 @@ class QueryScope:
                 or any(not isinstance(p, str) or not p or len(p) > 100 for p in self.platforms)
                 or type(self.limit) is not int or not 1 <= self.limit <= 100
                 or type(self.scan_bound) is not int or not 1 <= self.scan_bound <= 10000
-                or self.selection_mode not in {'literal', 'browse', 'insufficient', 'accounts'}):
+                or self.selection_mode not in {'auto', 'literal', 'browse', 'insufficient', 'accounts'}):
                 raise ValueError
             if not isinstance(self.subject_ids, tuple) or len(self.subject_ids) > 20:
                 raise ValueError
@@ -75,6 +75,8 @@ class QueryScope:
                 raise ValueError
             if self.continuation is not None and str(uuid.UUID(self.continuation)) != self.continuation:
                 raise ValueError
+            if self.selection_mode == 'auto':
+                object.__setattr__(self, 'selection_mode', 'literal' if self.text.strip() or self.logical_terms or self.derived_targets else 'browse')
         except (ValueError, TypeError, AttributeError) as error:
             raise EvidenceError('invalid_knowledge_query_scope') from error
 
@@ -85,7 +87,7 @@ class QueryScope:
     def legacy_document(self):
         """Return the v1 shape only when every added control is still default."""
         names = {'text', 'platforms', 'subject_ids', 'captured_from', 'captured_to', 'max_age_seconds', 'limit'}
-        defaults = QueryScope().document()
+        defaults = QueryScope(**{key: getattr(self, key) for key in names}).document()
         current = self.document()
         if any(current[k] != defaults[k] for k in current if k not in names):
             return None
@@ -107,6 +109,7 @@ def derive_scope(*, question=None, human_brief=None, catalog_contexts=(), contro
     scope = controls or QueryScope()
     if scope.text.strip() or scope.logical_terms or scope.derived_targets or scope.continuation:
         return scope
+    scope = replace(scope, text='')
     targets, diagnostics, texts, exclusion_values = set(), [], [], []
     if question is not None:
         if not isinstance(question, str):

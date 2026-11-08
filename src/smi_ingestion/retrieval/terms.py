@@ -17,9 +17,13 @@ def normalize(value: str) -> str:
 
 def cjk(character: str) -> bool:
     code = ord(character)
+    if code < 128:
+        return False
     return (0x3400 <= code <= 0x9fff or 0x20000 <= code <= 0x323af
             or 0x3040 <= code <= 0x30ff or 0x31f0 <= code <= 0x31ff
-            or 0xac00 <= code <= 0xd7af or 0x1100 <= code <= 0x11ff)
+            or 0xac00 <= code <= 0xd7af or 0x1100 <= code <= 0x11ff
+            or character in '々〆〇〻'
+            or unicodedata.name(character, '').startswith(('CJK ', 'HIRAGANA ', 'KATAKANA ', 'KANA ', 'HANGUL ')))
 
 
 def runs(value: str) -> tuple[str, ...]:

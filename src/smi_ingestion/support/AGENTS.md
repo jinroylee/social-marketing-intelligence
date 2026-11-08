@@ -13,7 +13,7 @@ This interface does not publish knowledge, infer business attributes, or mutate 
 Denied-support tombstones expose content-free current process/display/retention flags as well as derivation health. Consumers use retention flags to purge their own copies; source values, links and dates remain withheld when the requested purpose is denied.
 
 
-Before source support reads, reconcile inherited source expiry through the public ingestion lifecycle port in this reader's workspace. Hold source/derivation policy locks through the caller commit. Reconciliation must not scan/lock unrelated workspaces; direct publications/queries must enforce inheritance without a promotion reader.
+Before source support reads, validate the complete nominated observation/derivation ownership, then reconcile only those observations through the public ingestion lifecycle port. Healthy historical reads retain compatible source/derivation share locks; take needed lifecycle update locks before them, not as an unconditional upgrade. Materialization must not sweep unrelated workspace sources. Hold source/derivation policy locks through the caller commit. Reconciliation must not scan/lock unrelated workspaces; direct publications/queries must enforce inheritance without a promotion reader.
 
 `run_lineage` exposes bounded content-free run/observation/derivation history for operational readers. Retain historical IDs/methods and explicit truncation; source dates require current process/display/retention plus explicit synthetic visibility. Keep raw coverage, issue text, checkpoints and provider handles private; installed waiting codes only.
 
