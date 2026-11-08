@@ -63,7 +63,7 @@ Sequential (one Implementor). Pilot build specs first in dependency order; live/
 | 3 | S03 operator-commands | pilot-build | S single-pass | S02 | **COMPLETED** | done | 3 | 10db0c4 → 612e146 | PASS r3 |
 | 4 | S04 client-foundation | pilot-build | M wayfinder | S01 | **COMPLETED** | done | 1 | 5daaa14 → 957a082 | PASS r1 |
 | 5 | S06 automated-interpretation | pilot-build | M single-pass | S01 | **COMPLETED** | done | 2 | 8b205ca → 19d5a72 | PASS r2 |
-| 6 | S07 pilot-scale-retrieval | pilot-build | L wayfinder | S01 | IN PROGRESS | review r2 | 2 | 9677c42 → b30b540 | r1 RETRY (F1–F4) |
+| 6 | S07 pilot-scale-retrieval | pilot-build | L wayfinder | S01 | IN PROGRESS | validate r2 | 2 | 9677c42 → b30b540 | r1 RETRY (F1–F4); r2 review NOT PASS |
 | 7 | S19 monitoring-depth-and-timing | pilot-build | M single-pass | S01 | queued | | | | |
 | 8 | S09 local-runtime | pilot-build | L wayfinder | S02 | queued | | | | |
 | 9 | S10 workspace-and-evidence | pilot-build | M single-pass | S04 | queued | | | | |
@@ -239,7 +239,7 @@ Sequential (one Implementor). Pilot build specs first in dependency order; live/
 
 ### S07 pilot-scale-retrieval
 
-- Status: IN PROGRESS — review r2
+- Status: IN PROGRESS — validation r2
 - Orca: task `task_44f5669d775a`, dispatch `ctx_e615f06f66ab` (file-pointer workaround; preamble `dispatch/ctx_e615f06f66ab-S07-implementor.md`), dispatched 10:07 KST
 - Baseline: `9677c42` (product = `27c7161`)
 - Acceptance criteria: S07-A01..A06 (spec); refinement pending in `issues/07-pilot-scale-retrieval.md`
@@ -264,6 +264,8 @@ Sequential (one Implementor). Pilot build specs first in dependency order; live/
 - Review r2 attempt 1 INTERRUPTED (no verdict delivered; not counted as a round). Reviewer transcript: Claude login expired 19:00:45 KST ("Login reached its time limit") while its full shared check was running. Machine then rebooted uncleanly 23:02 KST: Orca runtime restarted (new terminal handles), scratchpad under /private/tmp wiped, Docker/PostgreSQL stopped, Reviewer tab not restored, dispatch `ctx_a5bce7a78fad` marked failed by Orca recovery. Draft report contained `SHARED_CHECK_RESULT_PLACEHOLDER` and no worker_done was sent, so it is NOT a result; preserved at `reviews/interrupted/S07-r2-review-draft-1.md` (+ benchmark JSON). Draft findings, unconfirmed: F1 MAJOR exclusion-only criteria become positive interests and exclusion masking corrupts words; F2 MINOR structural identity/URL/timestamp values indexed as literal terms; F3 MINOR graph text seeds switch literal/derived semantics. To be given to the Validator for judgment alongside the new review if the fresh Reviewer does not raise them.
 - Recovery 23:05–23:07 KST: user re-logged in (`/login`); `docker compose up -d --wait postgres` healthy; helper scripts re-created from the session transcript at `.scratch/pilot-roadmap/tools/` (survive reboot). User named tab `0d823371-454a-400d-a2d5-a5625f981449` as the Reviewer → `term_a981c63b-1ee5-44d3-a4e2-63432aa1395a` (Sonnet 5.5 xhigh, empty conversation, bypass mode).
 - Review r2 attempt 2: worker-start 23:07 KST on the same task `task_3bd7ff56afc7` → dispatch `ctx_7d14821266ed`; expected `reviews/S07-r2-review.md`. Fresh context; earlier-report isolation rule covers `reviews/interrupted/`.
+- Review r2 result: worker_done `msg_88a32df3cd50` (23:30:50 KST), acked; `reviews/S07-r2-review.md` committed `641e6b0` (with benchmark `S07-r2-benchmark.json`). Verdict **NOT PASS**: 0 BLOCKER / 1 MAJOR / 2 MINOR. A01–A05 VERIFIED, A06 FAILED. F1 structural values (identity components, URLs, ISO dates) indexed as literal text; F2 stale "at most 100 recent publications" copy; F3 exclusion values removed by raw substring. Reviewer ran focused 174 passed, full shared check exit 0 (1200 Python + 49 Node, 773 s), benchmark max GIN p95 0.269 s.
+- Validation r2: Validator `/new` + current worktree confirmed; worker-start 23:31 KST → task `task_3d5a7912e18b`, dispatch `ctx_6b7cfcb75dd3`; expected `reviews/S07-r2-validation.md`. Ticket (`tools/tickets/S07-r2-validate.txt`) also asks it to judge two items from the interrupted draft that the fresh review did not raise: D1 (excluded catalog target / negation words become positive interests) and D2 (graph text seed semantics). Weekly Codex limit 13% left.
 
 ## Completed tickets
 
