@@ -59,7 +59,7 @@ Sequential (one Implementor). Pilot build specs first in dependency order; live/
 | 2 | S02 pilot-configuration | pilot-build | M single-pass | S01 | **COMPLETED** | done | 3 | 7a112c9 → 42fbe12 | PASS r3 |
 | 3 | S03 operator-commands | pilot-build | S single-pass | S02 | **COMPLETED** | done | 3 | 10db0c4 → 612e146 | PASS r3 |
 | 4 | S04 client-foundation | pilot-build | M wayfinder | S01 | **COMPLETED** | done | 1 | 5daaa14 → 957a082 | PASS r1 |
-| 5 | S06 automated-interpretation | pilot-build | M single-pass | S01 | IN PROGRESS | fix r1 | 1 | 8b205ca → d843e47 | |
+| 5 | S06 automated-interpretation | pilot-build | M single-pass | S01 | IN PROGRESS | review r2 | 2 | 8b205ca → 19d5a72 | |
 | 6 | S07 pilot-scale-retrieval | pilot-build | L wayfinder | S01 | queued | | | | |
 | 7 | S19 monitoring-depth-and-timing | pilot-build | M single-pass | S01 | queued | | | | |
 | 8 | S09 local-runtime | pilot-build | L wayfinder | S02 | queued | | | | |
@@ -205,7 +205,7 @@ Sequential (one Implementor). Pilot build specs first in dependency order; live/
 
 ### S06 automated-interpretation
 
-- Status: IN PROGRESS — correction round 1 (RETRY after r1)
+- Status: IN PROGRESS — review round 2
 - Orca: task `task_37dd90191b32`, dispatch `ctx_7cd4a9ebf9e4` (file-pointer workaround; preamble `dispatch/ctx_7cd4a9ebf9e4-S06-implementor.md`), dispatched 05:07 KST
 - Baseline: `8b205ca` (product state = `cb14b8b`)
 - Acceptance criteria: S06-A01..A05 (spec), refined in `issues/06-automated-interpretation.md` + plan-gate refinements table in `answers/S06-plan-gate.md`
@@ -221,6 +221,8 @@ Sequential (one Implementor). Pilot build specs first in dependency order; live/
 - Validation r1 result: worker_done `msg_bee5275641bc` 09:09 KST (acked), `reviews/S06-r1-validation.md`: **ACCEPTED FINDINGS: S06-R1-F2** — ACCEPT 0 / PARTIAL 1 / REJECT 1. A01–A05 spot-verified (44 module tests, 17 lineage/task tests, 6 external probes, static exit 0; full suite not rerun). F1 REJECTED (preparation-frontier reading of the written constraint). F2 PARTIAL: add 7 installed S06 codes to TaskLineage `_FAILURE_CODES`, amend `docs/tasks.md:41`, add worker→`TaskLineage.read` regressions; lineage coverage projection judged not required.
 - **Round 1 outcome: RETRY.** Orchestrator reconciliation: the Answerer is the product-owner authority on the intent of its own constraint, so its clarification governs where it conflicts with the Validator's reading — F1 is in scope per clarification Q1(b); F2 = Validator's modified correction + clarification Q2's bounded source-free interpretation status/count projection in lineage. The Validator's correctness judgments (keep failure phases, narrow exception boundary, receipt identity) stand.
 - Correction r1: dispatched 09:10 KST via file-pointer → task `task_672415273d6b`, dispatch `ctx_21f67f2bd724`, preamble `dispatch/ctx_21f67f2bd724-S06-r1-fix.md` (ticket = fix template + binding scope override for F1 per Q1(b) and F2 per Validator + Q2 lineage projection). Product base `901f28d`; expected `implementor/S06-r1-fix-report.md`. Codex quota 39% (resets 12:40 KST).
+- Correction r1 result: worker_done `msg_6a394ecb79b6` 09:38 KST (acked). Product fix `27c7161` (11 files, +152/−29); evidence `19d5a72` (.scratch only, product-identical). Orchestrator-verified `implementor/S06-r1-shared-check.json`: revision `27c7161`, exit_code 0; log ends `1137 passed in 795.97s`. Report `implementor/S06-r1-fix-report.md` (regressions before fix: 12 failed / 6 passed).
+- Review r2: handoff `reviews/S06-r2-handoff.md` (cumulative range `8b205ca..19d5a72`, 24 files +1106/−82; clarified producer, early-refusal and lineage constraints folded in without justification) + evidence `reviews/S06-evidence/S06-r1-*`.
 
 ## Completed tickets
 
