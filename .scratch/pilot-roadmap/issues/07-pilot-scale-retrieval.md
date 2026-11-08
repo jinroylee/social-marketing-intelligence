@@ -1,6 +1,6 @@
 # S07. Pilot-scale governed retrieval
 
-Status: resolved
+Status: claimed
 Assignee: Implementor (Agent 1), `term_6dcfd528-36b5-453d-9965-44c3ae910b2b`
 Task: `task_44f5669d775a`
 Dispatch: `ctx_e615f06f66ab`
@@ -224,3 +224,10 @@ Own final `uv run --locked python tools/check.py` at `325c20062fff96694964b6829e
 Accepted findings F1-F4 only, per `../reviews/S07-r1-validation.md`. F5 is rejected and unchanged. Product state remains d410245/5bf253f; fd9ec01 adds coordinator scratch only.
 
 Plan: reproduce public subject/interests, publication-window crowding, bounded compiler overflow and alias-fragment behavior; fix each owner boundary; verify the same public surfaces, consumer regressions, reference benchmark and full shared check sequentially; commit and update Completion. The approved interface adds optional inclusive publication date controls to QueryScope and a source-free publication-window predicate to ingestion features. Default absent controls serialize exactly as before. Compiler v2 bounds generated interests with pinned diagnostics and retains ambiguous alias groups atomically. No architecture alternatives, provider execution, remote PR or F5 change is authorized.
+
+
+## Correction round 2
+
+Task `task_ba0767f6471a`, dispatch `ctx_14186b6986df`, implementor terminal `term_caecc7d0-9f7e-42cf-a43b-84032433ecea`. Read the binding round-2 validation and product-owner automatic matching clarification. HEAD `6e34ad5`; product diff since `325c200` is empty and tracked tree is clean. PostgreSQL 16.15 is reachable through the configured local port 6543 after reboot.
+
+Plan and throughput checkpoint: land failing public/compiler regressions, then one focused implementation unit for the ingestion-owned automatic matching profile, compiler exclusion spans, graph seed pins and bound copy. Preserve broad explicit/profile-less matching and default scope serialization, old request reopening and profile-bound cursor context. No index version, terms, migration or rebuild change. Use the exact human catalog to resolve excluded typed targets before positive alias extraction; retain account-mode lower-priority eligibility and the final graph literal entity predicate. Run focused and consumer checks sequentially, then the existing reference benchmark, then one full shared check to completion. Save command/log/result evidence, commit locally and resolve Completion after verification. The sole application writer is this worker; the helper is read-only. Prescribed corrections make competing architecture prototypes unnecessary, and remote PR/push is outside this dispatch.
