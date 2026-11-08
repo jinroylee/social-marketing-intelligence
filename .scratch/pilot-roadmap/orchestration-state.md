@@ -63,7 +63,7 @@ Sequential (one Implementor). Pilot build specs first in dependency order; live/
 | 3 | S03 operator-commands | pilot-build | S single-pass | S02 | **COMPLETED** | done | 3 | 10db0c4 → 612e146 | PASS r3 |
 | 4 | S04 client-foundation | pilot-build | M wayfinder | S01 | **COMPLETED** | done | 1 | 5daaa14 → 957a082 | PASS r1 |
 | 5 | S06 automated-interpretation | pilot-build | M single-pass | S01 | **COMPLETED** | done | 2 | 8b205ca → 19d5a72 | PASS r2 |
-| 6 | S07 pilot-scale-retrieval | pilot-build | L wayfinder | S01 | IN PROGRESS | r2 clarify | 2 | 9677c42 → b30b540 | r1 RETRY (F1–F4); r2 RETRY (F2, F3, D1, D2) |
+| 6 | S07 pilot-scale-retrieval | pilot-build | L wayfinder | S01 | IN PROGRESS | fix r2 | 2 | 9677c42 → b30b540 | r1 RETRY (F1–F4); r2 RETRY (F2, F3, D1, D2) |
 | 7 | S19 monitoring-depth-and-timing | pilot-build | M single-pass | S01 | queued | | | | |
 | 8 | S09 local-runtime | pilot-build | L wayfinder | S02 | queued | | | | |
 | 9 | S10 workspace-and-evidence | pilot-build | M single-pass | S04 | queued | | | | |
@@ -239,7 +239,7 @@ Sequential (one Implementor). Pilot build specs first in dependency order; live/
 
 ### S07 pilot-scale-retrieval
 
-- Status: IN PROGRESS — r2 clarification (Answerer), then correction r2
+- Status: IN PROGRESS — correction r2 (last)
 - Orca: task `task_44f5669d775a`, dispatch `ctx_e615f06f66ab` (file-pointer workaround; preamble `dispatch/ctx_e615f06f66ab-S07-implementor.md`), dispatched 10:07 KST
 - Baseline: `9677c42` (product = `27c7161`)
 - Acceptance criteria: S07-A01..A06 (spec); refinement pending in `issues/07-pilot-scale-retrieval.md`
@@ -269,6 +269,8 @@ Sequential (one Implementor). Pilot build specs first in dependency order; live/
 - 23:52 KST: Validator stopped at a Codex approval prompt for its probe (`/tmp/s07_r2_validation_probe.py`); its sandbox also blocked the uv cache. Codex tabs appear to have lost full access in the 23:02 restart. Asked the user; user will restore full access on the Codex tabs and say when done. Prompt left unanswered; waiting.
 - Validation r2 result: worker_done `msg_81299a88b611` (08:29:09 KST 2026-11-09), acked; `reviews/S07-r2-validation.md` committed `eae3d41`. Verdict **ACCEPTED FINDINGS: F2, F3, D1, D2** — ACCEPT 3 (F2, F3, D1) / PARTIAL 1 (D2: keep compiled graph seed scope, keep final literal entity filter) / REJECT 1 (F1: pre-S07 matcher already used the same value domain; narrowing is a product decision). 4 probes and 66 focused tests passed.
 - **Round 2 outcome: RETRY.** Codex tabs confirmed Full Access via `/status` 08:30 KST (5h 98%, weekly 12%, resets 14 Nov 11:34). Per the S06 reconciliation rule, F1's product decision goes to the Answerer before the last correction: worker-start 08:30 KST → task `task_00e0821be3d2`, dispatch `ctx_dbb7cde7bca8`, expected `answers/S07-r2-clarification.md`.
+- Clarification result: worker_done `msg_79e422252815` (08:33:18 KST), acked; `answers/S07-r2-clarification.md` committed `486765b`. DECISION **(b)**: narrow automatic derived matching to a human-text field allowlist (caption, title, description, handle, nickname, display_name, biography; native IDs; typed identity native_id only); explicit literal matching unchanged; versioned matching profile; no index change/rebuild. ESCALATE: none. F1 is in scope via this decision (reconciliation rule: Answerer governs product intent).
+- Correction r2: dispatched 08:33 KST via file-pointer → task `task_ba0767f6471a`, dispatch `ctx_14186b6986df`, preamble `dispatch/ctx_14186b6986df-S07-r2-fix.md`; ticket `tools/tickets/S07-r2-fix.txt` (F2, F3, D1, D2 per Validator + F1 per clarification). Product base `325c200`; expected `implementor/S07-r2-fix-report.md`. Implementor started working.
 
 ## Completed tickets
 
