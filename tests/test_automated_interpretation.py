@@ -471,7 +471,15 @@ def test_no_catalog_missing_caption_zero_matches_and_no_retention_are_distinct(s
         assert prepared['status'] == 'no_catalogs' and prepared['catalogs'] == []
     else:
         assert prepared['status'] == 'prepared' and prepared['coverage'][scenario] == 1
-    assert 'caption_interpretations_not_published' in search(tasks.db)['members'][0]['unknowns']
+    result = search(tasks.db)
+    if scenario == 'not_retained':
+        assert result['members'] == []
+        # Source-only publication/read authority is distinct from retaining an index.
+        publication = KnowledgePublications(tasks.db).read(completed['publication_ids'][0], HUMAN, purpose='process', include_synthetic=True)
+        assert publication['members'][0]['availability'] == 'available'
+        assert publication['interpretations'] == []
+    else:
+        assert 'caption_interpretations_not_published' in result['members'][0]['unknowns']
 
 
 def test_upgrade_preserves_frozen_publications_queries_and_mixed_interpretation_reads(stack, tmp_path):

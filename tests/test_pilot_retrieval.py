@@ -1,6 +1,7 @@
 """S07 public selection/compiler/lifecycle contracts on real PostgreSQL."""
 
 import json
+import uuid
 from dataclasses import asdict, replace
 from datetime import datetime, timedelta, timezone
 
@@ -57,7 +58,7 @@ def test_member_cap_preserves_ranked_remainder_and_exact_page_retry(stack):
     first = query.search(scope, HUMAN, request_id='first')
     assert first['coverage']['result_limit_reached'] and len(first['members']) == 2
     token = first['coverage']['continuation']
-    assert len(token) == 36 and '2026' not in token and 'common' not in token
+    assert str(uuid.UUID(token)) == token and uuid.UUID(token).version == 4
     second_scope = replace(scope, continuation=token)
     second = query.search(second_scope, HUMAN, request_id='second')
     data.batch(['common newer'])
@@ -71,6 +72,11 @@ def test_member_cap_preserves_ranked_remainder_and_exact_page_retry(stack):
         query.search(replace(second_scope, continuation='00000000-0000-0000-0000-000000000000'), HUMAN, request_id='tampered')
     with stack[0].connect() as connection:
         state = connection.execute('SELECT state FROM knowledge_query_pages WHERE id=%s', (token,)).fetchone()['state']
+    assert set(state) == {'frontier', 'after', 'pending', 'ranked', 'exhausted'}
+    for candidate in state['pending']:
+        assert set(candidate) == {'publication_id', 'observation_id', 'derivation_id', 'assertion_ids', 'metric_ids', 'key', 'newest'}
+        assert all(str(uuid.UUID(candidate[key])) == candidate[key] for key in ('publication_id', 'observation_id', 'derivation_id'))
+        assert all(type(value) is int for value in candidate['key'])
     assert 'common' not in json.dumps(state) and 'captured_at' not in json.dumps(state)
 
 
