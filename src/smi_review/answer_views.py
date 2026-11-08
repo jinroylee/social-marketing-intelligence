@@ -18,7 +18,7 @@ def question_form(csrf, submitted=None, error=None):
     content += f'<label>Optional literal support filter<input name="text" value="{e(value(submitted, "text"))}"></label>'
     checked = ' checked' if value(submitted, 'include_synthetic') == 'yes' else ''
     content += f'<label><input type="checkbox" name="include_synthetic" value="yes"{checked}>Include synthetic development inputs</label>'
-    return content + '<p>At most 100 recent publications, 20 members and 100 exact facts. Capture age is assessed against 30 days. No external search or enrichment is performed. Missing model configuration and unavailable/invalid results remain explicit.</p><button>Ask and preserve answer</button></form>'
+    return content + '<p>The default budget is 5,000 combined metadata and candidate inspections, with at most 20 members and a separate limit of 100 exact facts. Ranking is limited to the inspected window. Results show actual work, truncation and continuation coverage; this form does not automatically fetch another page. Capture age is assessed against 30 days. No external search or enrichment is performed. Missing model configuration and unavailable/invalid results remain explicit.</p><button>Ask and preserve answer</button></form>'
 
 
 def detail(answer, *, include_synthetic=False):

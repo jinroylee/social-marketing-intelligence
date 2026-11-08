@@ -38,7 +38,7 @@ def search_form(csrf, submitted=None, error=None):
         content += f'<label>{e(label)}<input name="{e(name)}" value="{e(value(submitted, name, default))}"></label>'
     checked = ' checked' if value(submitted, 'include_synthetic') == 'yes' else ''
     content += f'<label><input type="checkbox" name="include_synthetic" value="yes"{checked}>Include synthetic development inputs</label>'
-    content += '<p>At most 100 recent publications are examined. Empty filters search that bounded scope. A freshness threshold evaluates capture age; publishing old evidence does not refresh it.</p>'
+    content += '<p>The default budget is 5,000 combined metadata and candidate inspections, with up to 100 source members at the configured cap. Ranking is limited to the inspected window. Results show actual work, truncation and continuation coverage; this form does not automatically fetch another page. Empty filters search that bounded scope. A freshness threshold evaluates capture age; publishing old evidence does not refresh it.</p>'
     return content + '<button type="submit">Search and preserve result</button></form>'
 
 

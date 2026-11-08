@@ -163,6 +163,9 @@ def test_local_question_surface_reopens_after_restart_and_withdrawal_and_rejects
     with running(app) as url:
         status, _, page = request(url, path='/knowledge/questions')
         assert status == 200 and 'extractive' in page and 'no enrichment approval' in page
+        assert '5,000 combined metadata and candidate inspections' in page
+        assert '20 members' in page and '100 exact facts' in page
+        assert '100 recent publications' not in page
         csrf = re.search(r'name="csrf" value="([^"]+)"', page)[1]
         status, _, error = request(url, 'POST', '/knowledge/questions', {
             'csrf': csrf, 'request_id': 'forged', 'question': 'Who?', 'actor_id': 'admin', 'approved': 'yes'})

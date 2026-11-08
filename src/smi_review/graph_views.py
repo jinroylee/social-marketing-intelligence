@@ -123,7 +123,7 @@ def search_form(csrf, submitted=None, error=None):
         content += f'<label>{e(label)}<input name="{e(name)}" value="{e(value(submitted, name, default))}"></label>'
     checked = ' checked' if value(submitted, 'include_synthetic') == 'yes' else ''
     content += f'<label><input type="checkbox" name="include_synthetic" value="yes"{checked}>Include synthetic development inputs</label>'
-    return content + '<p>Search examines at most 100 recent publications. Filters select matches; immediate neighbors retain their own identities and may have other kinds or namespaces. Empty filters explore only that bounded sample.</p><button type="submit">Search entities</button></form>'
+    return content + '<p>The default budget is 5,000 combined metadata and candidate inspections, with up to 100 source members at the configured cap. Seed ranking is limited to the inspected window. Results show actual work, truncation and continuation coverage; this form does not automatically fetch another page. Filters select matches; immediate neighbors retain their own identities and may have other kinds or namespaces. Empty filters explore only that bounded sample.</p><button type="submit">Search entities</button></form>'
 
 
 def _link(graph, node, synthetic):

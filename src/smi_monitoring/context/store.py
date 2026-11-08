@@ -50,7 +50,7 @@ class AlertInvestigations:
         return reader.read_alert(alert_id, actor, connection=connection)
 
     def investigate(self, kind: Literal['quantitative', 'semantic'], alert_id: str, actor: ActorContext, *, request_id: str, include_synthetic: bool = False) -> dict:
-        """Pin a literal query over at most 100 publications and 20 context members.
+        """Pin at most 20 context members within 5,000 combined inspections.
 
         The query uses the alert's frozen detection-topic wording across existing
         KB platforms; it does not infer entity identity. Changed request inputs or

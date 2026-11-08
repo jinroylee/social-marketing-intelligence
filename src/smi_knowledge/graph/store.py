@@ -291,9 +291,6 @@ class KnowledgeGraph:
                     controls=QueryScope(platforms=scope.platforms, captured_from=scope.captured_from,
                                         captured_to=scope.captured_to, limit=scope.member_limit)) if scope.text else QueryScope(
                     platforms=scope.platforms, captured_from=scope.captured_from, captured_to=scope.captured_to, limit=scope.member_limit)
-                if scope.text and not compiled.derived_targets:
-                    compiled = QueryScope(text=scope.text, platforms=scope.platforms, captured_from=scope.captured_from,
-                                          captured_to=scope.captured_to, limit=scope.member_limit)
                 result = self.queries.search(compiled, actor, request_id=f'graph:{search_id}',
                     include_synthetic=include_synthetic, connection=connection)
                 connection.execute('INSERT INTO knowledge_graph_searches(id,workspace_id,request_id,request_digest,query_result_id,scope,producer_id,producer_kind,method_version) VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s)',

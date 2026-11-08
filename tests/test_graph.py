@@ -240,6 +240,9 @@ def test_local_graph_journey_escapes_filters_neighbors_restarts_and_withholds_de
     with running(ReviewApp(db, actor_id='named-graph-marketer')) as url:
         status, _, page = request(url, path='/knowledge/graph')
         assert status == 200
+        assert '5,000 combined metadata and candidate inspections' in page
+        assert 'inspected window' in page and 'continuation coverage' in page
+        assert '100 recent publications' not in page
         csrf = re.search(r'name="csrf" value="([^"]+)"', page)[1]
         status, headers, _ = request(url, 'POST', '/knowledge/graph', {
             'csrf': csrf, 'request_id': 'http-graph', 'text': 'graph-handle', 'kinds': 'account', 'neighbor_limit': '1',

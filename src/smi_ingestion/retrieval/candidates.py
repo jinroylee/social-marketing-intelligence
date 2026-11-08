@@ -10,6 +10,21 @@ from ..evidence import EvidenceError, policy_allows, policy_from_json
 from .lifecycle import purge
 from .terms import INDEX_VERSION, contains, keys, logical_hits
 
+AUTOMATIC_MATCHING_PROFILE = 'observed-human-fields-native-id-v1'
+HUMAN_TEXT_FIELDS = frozenset({'caption', 'title', 'description', 'handle', 'nickname', 'display_name', 'biography'})
+
+
+def _automatic_values(item):
+    values = [item['native_id']]
+    if item.get('state') == 'observed':
+        value = item['value']
+        if item['field'] in HUMAN_TEXT_FIELDS and isinstance(value, str):
+            values.append(value)
+        elif (isinstance(value, dict) and value.keys() == {'platform', 'namespace', 'kind', 'native_id'}
+              and all(isinstance(v, str) and v.strip() and '\x00' not in v for v in value.values()) and value['kind'] in {'account', 'content'}):
+            values.append(value['native_id'])
+    return values
+
 
 OVERLAP_SQL = (
     'WITH requested AS (SELECT * FROM jsonb_to_recordset(%s) AS x(position int,observation_id uuid,derivation_id uuid,assertion_ids uuid[],metric_ids uuid[])) '
@@ -49,7 +64,7 @@ class LiteralCandidates:
             (Jsonb(document), query_keys, query_keys)).fetchall()}
 
     def inspect(self, references, actor, *, logical_terms=(), literal='', purpose='display', include_synthetic=False,
-                captured_from=None, captured_to=None, publication_from=None, publication_to=None, reference_time=None, connection=None):
+                captured_from=None, captured_to=None, publication_from=None, publication_to=None, matching_profile=None, reference_time=None, connection=None):
         """Inspect at most 10,000 exact bundles on the caller's transaction.
 
         Metadata and matched IDs are not a grant to display source values. Locks
@@ -57,6 +72,8 @@ class LiteralCandidates:
         are permitted because knowledge counts duplicate publication candidates.
         """
         actor.require_workspace(self.workspace_id)
+        if matching_profile is not None and matching_profile != AUTOMATIC_MATCHING_PROFILE:
+            raise EvidenceError('incompatible_retrieval_matching_profile')
         if purpose not in {'display', 'process'} or not 1 <= len(references) <= 10000:
             raise EvidenceError('invalid_retrieval_candidates')
         reference_time = reference_time or datetime.now(timezone.utc)
@@ -146,7 +163,8 @@ class LiteralCandidates:
                         values = [item['native_id']]
                         if item.get('state') == 'observed':
                             values.append(item['value'])
-                        item_hits = logical_hits(values, logical_terms) if str(item['id']) in hit_ids else set()
+                        logical_values = _automatic_values(item) if matching_profile == AUTOMATIC_MATCHING_PROFILE else values
+                        item_hits = logical_hits(logical_values, logical_terms) if str(item['id']) in hit_ids else set()
                         explicit = bool(literal) and contains(values, literal)
                         if item_hits or explicit:
                             matched.append(str(item['id']))

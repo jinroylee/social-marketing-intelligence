@@ -138,6 +138,9 @@ def test_local_search_pins_then_reopens_escaped_support_after_restart_and_withdr
     with running(ReviewApp(db)) as url:
         status, _, page = request(url, path='/knowledge/search')
         assert status == 200
+        assert '5,000 combined metadata and candidate inspections' in page
+        assert 'inspected window' in page and 'continuation coverage' in page
+        assert '100 recent publications' not in page
         csrf = re.search(r'name="csrf" value="([^"]+)"', page)[1]
         status, headers, _ = request(url, 'POST', '/knowledge/search', {
             'csrf': csrf, 'request_id': 'http-query', 'text': 'script', 'platforms': 'test',

@@ -8,13 +8,15 @@ from dataclasses import asdict, dataclass, replace
 from datetime import datetime
 
 from smi_ingestion.evidence import EvidenceError
+from smi_ingestion.retrieval import AUTOMATIC_MATCHING_PROFILE
 from smi_ingestion.retrieval.terms import INDEX_VERSION, NORMALIZATION_VERSION, cjk, normalize, runs
 
-COMPILER_VERSION = 'human-literal-scope-v2'
+COMPILER_VERSION = 'human-literal-scope-v3'
 LIMIT_DIAGNOSTICS = frozenset({'derived_logical_terms_limited', 'derived_overlong_runs_omitted', 'derived_targets_limited', 'ambiguous_alias_targets_omitted'})
 RANKING_VERSION = 'target-logical-capture-stable-v1'
-FUNCTION_WORD_VERSION = 'en-ko-ja-function-words-v1'
+FUNCTION_WORD_VERSION = 'en-ko-ja-function-words-v2'
 FUNCTION_WORDS = frozenset('a an the and or is are was were be been in on at by to for of our my me we us it this that what which who how please show find list tell about accounts account creators creator posts post knowledge known do does have has any with from can you mentions mention mentioned talking talk 있는 알려 주세요 보여 어떤 누구 계정 게시물 찾아 추천 は が を に の と で です か どの だれ 教えて アカウント 投稿'.split())
+FUNCTION_WORDS |= frozenset({'but', 'not', 'exclude', 'excluded', 'excluding'})
 
 
 def timestamp(value):
@@ -42,6 +44,7 @@ class QueryScope:
     derived_targets: tuple[tuple[str, str, str], ...] = ()
     catalog_contexts: tuple[tuple[str, str], ...] = ()
     compiler_version: str | None = None
+    matching_profile: str | None = None
     normalization_version: str = NORMALIZATION_VERSION
     index_version: str = INDEX_VERSION
     ranking_version: str = RANKING_VERSION
@@ -58,6 +61,8 @@ class QueryScope:
                 or type(self.limit) is not int or not 1 <= self.limit <= 100
                 or type(self.scan_bound) is not int or not 1 <= self.scan_bound <= 10000
                 or self.selection_mode not in {'auto', 'literal', 'browse', 'insufficient', 'accounts'}):
+                raise ValueError
+            if self.matching_profile not in {None, AUTOMATIC_MATCHING_PROFILE}:
                 raise ValueError
             if not isinstance(self.subject_ids, tuple) or len(self.subject_ids) > 20:
                 raise ValueError
@@ -94,6 +99,8 @@ class QueryScope:
         document = json.loads(json.dumps(asdict(self)))
         if self.publication_from is None and self.publication_to is None:
             del document['publication_from'], document['publication_to']
+        if self.matching_profile is None:
+            del document['matching_profile']
         return document
 
     def legacy_document(self):
@@ -110,6 +117,33 @@ class QueryScope:
         return hashlib.sha256(json.dumps(replace(self, continuation=None).document(), sort_keys=True).encode()).hexdigest()
 
 
+def _spans(prose, value, *, literal=False):
+    if not value:
+        return []
+    pattern = (r'(?<![\w])' if value[0].isascii() and value[0].isalnum() else '') + re.escape(value) + (r'(?![\w])' if value[-1].isascii() and value[-1].isalnum() else '')
+    if literal:
+        pattern = re.escape(value)
+    result = []
+    for match in re.finditer(pattern, prose):
+        start, end = match.span()
+        if literal and ((start and prose[start - 1].isalnum() and value[0].isalnum() and cjk(prose[start - 1]) == cjk(value[0]))
+                        or (end < len(prose) and prose[end].isalnum() and value[-1].isalnum() and cjk(prose[end]) == cjk(value[-1]))):
+            continue
+        if len(value) == 1 and cjk(value) and value not in runs(prose[max(0, start - 1):end + 1]):
+            continue
+        result.append((start, end))
+    return result
+
+
+def _mask(prose, spans):
+    pieces, position = [], 0
+    for start, end in sorted(set(spans), key=lambda span: (span[0], -span[1])):
+        if end > position:
+            pieces.extend((prose[position:max(position, start)], ' '))
+            position = end
+    return ''.join(pieces) + prose[position:]
+
+
 def derive_scope(*, question=None, human_brief=None, catalog_contexts=(), controls=None):
     """Compile exactly one original human input without I/O or generated terms.
 
@@ -122,7 +156,7 @@ def derive_scope(*, question=None, human_brief=None, catalog_contexts=(), contro
     if scope.text.strip() or scope.logical_terms or scope.derived_targets or scope.continuation:
         return scope
     scope = replace(scope, text='')
-    targets, diagnostics, texts, exclusion_values = set(), [], [], []
+    targets, diagnostics, texts, exclusions = set(), [], [], []
     if question is not None:
         if not isinstance(question, str):
             raise EvidenceError('invalid_scope_question')
@@ -134,7 +168,7 @@ def derive_scope(*, question=None, human_brief=None, catalog_contexts=(), contro
         texts.extend(str(v) for k, v in human_brief.get('context', {}).items() if v and k in {'creative', 'content', 'description'})
         for criterion in human_brief.get('criteria', []):
             if criterion.get('operator') == 'exclude' and isinstance(criterion.get('value'), str):
-                exclusion_values.append(normalize(criterion['value']))
+                exclusions.append((criterion.get('kind'), normalize(criterion['value'])))
             if criterion.get('operator') not in {'exclude', 'not_contains', 'not_in', 'neq'} and criterion.get('kind') not in {'exclusion', 'exclude'}:
                 if criterion.get('kind') in {'brand', 'product', 'topic', 'caption', 'brand_mention', 'product_mention', 'topic_mention', 'text'} and isinstance(criterion.get('value'), str):
                     texts.append(criterion['value'])
@@ -143,9 +177,21 @@ def derive_scope(*, question=None, human_brief=None, catalog_contexts=(), contro
             targets.add((catalog_id, 'brand', human_brief['brand_id']))
         targets.update((catalog_id, 'product', value) for value in human_brief.get('product_ids', []))
     prose = normalize(' '.join(texts))
-    for excluded in exclusion_values:
-        if excluded:
-            prose = prose.replace(excluded, ' ')
+    entries = [(context['catalog_id'], kind, entry) for context in sorted(catalog_contexts, key=lambda c: c['catalog_id'])
+               for group, kind in (('brands', 'brand'), ('products', 'product'), ('topics', 'topic')) for entry in context['document'][group]]
+    excluded_targets, excluded_spans = set(), []
+    for kind, value in exclusions:
+        excluded_spans.extend(_spans(prose, value, literal=True))
+        for catalog_id, target_kind, entry in entries:
+            aliases = [normalize(alias) for alias in entry['aliases'] + [entry['name'], entry['id']]]
+            if catalog_id == human_brief.get('catalog_id') and kind in {target_kind, target_kind + '_mention'} and value in aliases:
+                excluded_targets.add((catalog_id, target_kind, entry['id']))
+                for alias in aliases:
+                    excluded_spans.extend(_spans(prose, alias))
+    # Remove complete exclusion spans before collecting any overlapping positive
+    # alias, so an excluded product cannot re-enter as a shorter topic alias.
+    prose = _mask(prose, excluded_spans)
+    targets -= excluded_targets
     contexts = []
     alias_targets, alias_spans = {}, {}
     direct_targets = sorted(targets)
@@ -156,11 +202,11 @@ def derive_scope(*, question=None, human_brief=None, catalog_contexts=(), contro
         contexts.append((context['catalog_id'], context['digest']))
         for group, kind in (('brands', 'brand'), ('products', 'product'), ('topics', 'topic')):
             for entry in context['document'][group]:
+                if (context['catalog_id'], kind, entry['id']) in excluded_targets:
+                    continue
                 for alias in entry['aliases'] + [entry['name'], entry['id']]:
                     alias = normalize(alias)
-                    pattern = (r'(?<![\w])' if alias[0].isascii() and alias[0].isalnum() else '') + re.escape(alias) + (r'(?![\w])' if alias[-1].isascii() and alias[-1].isalnum() else '')
-                    spans = [(m.start(), m.end()) for m in re.finditer(pattern, prose)
-                             if len(alias) != 1 or not cjk(alias) or alias in runs(prose[max(0, m.start() - 1):m.end() + 1])]
+                    spans = _spans(prose, alias)
                     if spans:
                         alias_targets.setdefault(alias, set()).add((context['catalog_id'], kind, entry['id']))
                         alias_spans[alias] = spans
@@ -174,12 +220,7 @@ def derive_scope(*, question=None, human_brief=None, catalog_contexts=(), contro
         removed.extend(alias_spans[alias])
     # Mask only original matched spans; a detected alias cannot erase a fragment
     # of another word or turn an omitted ambiguous target into a literal fallback.
-    pieces, position = [], 0
-    for start, end in sorted(set(removed), key=lambda span: (span[0], -span[1])):
-        if end > position:
-            pieces.extend((prose[position:max(position, start)], ' '))
-            position = end
-    prose = ''.join(pieces) + prose[position:]
+    prose = _mask(prose, removed)
     terms = sorted({run for run in runs(prose) if run not in FUNCTION_WORDS})
     insufficient = any(cjk(t[0]) and len(t) == 1 for t in terms)
     terms = [t for t in terms if not (cjk(t[0]) and len(t) == 1)]
@@ -200,5 +241,5 @@ def derive_scope(*, question=None, human_brief=None, catalog_contexts=(), contro
     if human_brief is not None and mode != 'insufficient':
         mode = 'accounts'
     return replace(scope, logical_terms=tuple(terms), derived_targets=tuple(sorted(targets)), catalog_contexts=tuple(contexts),
-        compiler_version=COMPILER_VERSION, function_word_version=FUNCTION_WORD_VERSION,
+        compiler_version=COMPILER_VERSION, matching_profile=AUTOMATIC_MATCHING_PROFILE, function_word_version=FUNCTION_WORD_VERSION,
         diagnostics=tuple(sorted(set(diagnostics))), selection_mode=mode)

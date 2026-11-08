@@ -1592,3 +1592,5 @@ Owner: [`smi_review.quality`](../src/smi_review/quality/schema.sql).
 
 
 The query scope JSON also pins optional inclusive source-publication bounds separately from capture controls. Both absent publication keys remain omitted for existing request/context compatibility. Compiler v2 records bounded generated interests and overflow diagnostics in the same immutable scope; no table/column or historical scope is backfilled. Candidate inspection exposes a source-free publication-window predicate, not copied dates.
+
+The immutable `knowledge_query_results.query_scope` JSON pins an optional automatic `matching_profile` alongside compiler/normalization/index/ranking/function-word context. New automatic scopes use observed-human-fields/native-ID verification; historical absent profiles remain absent and keep their broad selected-value semantics. Cursor context digests include a recorded profile. This adds no table, column, term-index version or migration.

@@ -10,3 +10,5 @@ Bound scans through the public query scope. Omitted traversal preserves the orig
 
 
 Select text seeds through the shared governed query/compiler before projection; pin its context in the referenced query. Normalize projected literal filters with the same NFKC/casefold function, preserving original labels/spans. Empty direct browsing stays bounded. Seed retrieval is window-local literal relevance, not semantic graph research or authority expansion.
+
+For every nonempty GraphScope.text, retain the complete shared compiler seed scope even when no catalog alias matches. Pin compiler/function-word/normalization/index/ranking/matching profile, diagnostics and exact catalog context, including empty context, in the referenced query. After retrieving support, keep the existing full literal entity-name/identity/attribute/alias predicate. A seed member need not be a matching entity. Empty browsing remains bounded; do not reinterpret text as a new graph question or change traversal. Exact raw graph retries reopen before catalog lookup or recompilation.
