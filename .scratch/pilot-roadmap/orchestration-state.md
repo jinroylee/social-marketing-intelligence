@@ -61,7 +61,7 @@ Sequential (one Implementor). Pilot build specs first in dependency order; live/
 | 3 | S03 operator-commands | pilot-build | S single-pass | S02 | **COMPLETED** | done | 3 | 10db0c4 → 612e146 | PASS r3 |
 | 4 | S04 client-foundation | pilot-build | M wayfinder | S01 | **COMPLETED** | done | 1 | 5daaa14 → 957a082 | PASS r1 |
 | 5 | S06 automated-interpretation | pilot-build | M single-pass | S01 | **COMPLETED** | done | 2 | 8b205ca → 19d5a72 | PASS r2 |
-| 6 | S07 pilot-scale-retrieval | pilot-build | L wayfinder | S01 | IN PROGRESS | review r1 | 1 | 9677c42 → d410245 | |
+| 6 | S07 pilot-scale-retrieval | pilot-build | L wayfinder | S01 | IN PROGRESS | validate r1 | 1 | 9677c42 → d410245 | review r1 FAIL |
 | 7 | S19 monitoring-depth-and-timing | pilot-build | M single-pass | S01 | queued | | | | |
 | 8 | S09 local-runtime | pilot-build | L wayfinder | S02 | queued | | | | |
 | 9 | S10 workspace-and-evidence | pilot-build | M single-pass | S04 | queued | | | | |
@@ -237,7 +237,7 @@ Sequential (one Implementor). Pilot build specs first in dependency order; live/
 
 ### S07 pilot-scale-retrieval
 
-- Status: IN PROGRESS — review r1
+- Status: IN PROGRESS — validation r1
 - Orca: task `task_44f5669d775a`, dispatch `ctx_e615f06f66ab` (file-pointer workaround; preamble `dispatch/ctx_e615f06f66ab-S07-implementor.md`), dispatched 10:07 KST
 - Baseline: `9677c42` (product = `27c7161`)
 - Acceptance criteria: S07-A01..A06 (spec); refinement pending in `issues/07-pilot-scale-retrieval.md`
@@ -251,6 +251,8 @@ Sequential (one Implementor). Pilot build specs first in dependency order; live/
 - 14:09 KST: Implementor working (1h18m); further commits `b677363` (fix(assistant): legacy purpose guards), `0e81295` (test(knowledge): index admission vs source-only publication); focused verification running. Weekly limit 21% left (≈3 points per 30 min of Implementor-only work).
 - Implementation result: worker_done `msg_f9a930fdd17f` (14:39:21 KST), outcome succeeded, acked. Product commits `b215a48`, `b677363`, `0e81295`, `7ebc764`, `5bf253f` (ADR + benchmark records); evidence `d410245` (scratch only). Cumulative product diff 56 files, +1996/−209. Reported: shared check exit 0 at `5bf253f` (1177 Python + 49 Node, 830.5 s); focused 145 passed; reference benchmark at `7ebc764` exit 0, 400 measured requests, max GIN p95 0.292 s (budget ≤2 s), B-tree posting alternative max p95 0.273 s. Earlier shared/full runs at `b215a48`, `0e81295` and an uncommitted state failed or were interrupted (non-passes). Report `implementor/S07-r0-report.md`.
 - Review r1: handoff `reviews/S07-r1-handoff.md` + evidence copies `reviews/S07-evidence/` committed `a895e4e`. Reviewer `/clear` confirmed ("No changes this session"); worker-start 14:42 KST → task `task_c6180e72ba8f`, dispatch `ctx_44e9ee477a35`; expected `reviews/S07-r1-review.md`.
+- Review r1 result: worker_done `msg_24e1aa374871` (14:58:44 KST), acked; `reviews/S07-r1-review.md` committed `e5609ba` (with the Reviewer's benchmark rerun `S07-r1-benchmark.json`). Verdict **FAIL**: 0 BLOCKER / 3 MAJOR / 2 MINOR. A01/A03/A04/A05 VERIFIED; A02 FAILED (partially), A06 FAILED. F1 explicit subject_ids bypasses explicit text/logical_terms (`selection.py:28`); F2 brief publication window applied after the 100-account cap (comparison can be emptied); F3 `derive_scope` raises `derived_scope_too_large` on ordinary long input (breaks `prepare_current_comparison`); F4 alias removal leaves fragment terms (MINOR); F5 crowded-out known account reported as an unsupported discovery seed (MINOR, potential risk). Reviewer reran focused 151 passed, consumer set 193 passed, static, benchmark max GIN p95 0.282 s.
+- Validation r1: Validator `/new` + current worktree confirmed (fresh conversation); worker-start 14:59 KST → task `task_b87b5b6bca97`, dispatch `ctx_25ee5002af7b`; expected `reviews/S07-r1-validation.md`. Codex 5h window 16% left (resets 17:42 KST); weekly <25% left.
 
 ## Completed tickets
 
