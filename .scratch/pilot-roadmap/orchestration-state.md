@@ -63,7 +63,7 @@ Sequential (one Implementor). Pilot build specs first in dependency order; live/
 | 3 | S03 operator-commands | pilot-build | S single-pass | S02 | **COMPLETED** | done | 3 | 10db0c4 → 612e146 | PASS r3 |
 | 4 | S04 client-foundation | pilot-build | M wayfinder | S01 | **COMPLETED** | done | 1 | 5daaa14 → 957a082 | PASS r1 |
 | 5 | S06 automated-interpretation | pilot-build | M single-pass | S01 | **COMPLETED** | done | 2 | 8b205ca → 19d5a72 | PASS r2 |
-| 6 | S07 pilot-scale-retrieval | pilot-build | L wayfinder | S01 | IN PROGRESS | validate r3 | 3 | 9677c42 → a85c552 | r1 RETRY (F1–F4); r2 RETRY (F2, F3, D1, D2) |
+| 6 | S07 pilot-scale-retrieval | pilot-build | L wayfinder | S01 | **NEEDS ATTENTION** | awaiting user | 3 | 9677c42 → a85c552 | r1 RETRY (F1–F4); r2 RETRY (F2, F3, D1, D2) |
 | 7 | S19 monitoring-depth-and-timing | pilot-build | M single-pass | S01 | queued | | | | |
 | 8 | S09 local-runtime | pilot-build | L wayfinder | S02 | queued | | | | |
 | 9 | S10 workspace-and-evidence | pilot-build | M single-pass | S04 | queued | | | | |
@@ -239,7 +239,7 @@ Sequential (one Implementor). Pilot build specs first in dependency order; live/
 
 ### S07 pilot-scale-retrieval
 
-- Status: IN PROGRESS — validation r3 (final)
+- Status: **NEEDS ATTENTION** — 3 review rounds used; accepted findings remain (S07-R3-F1, V1). NOT completed. Awaiting user decision.
 - Orca: task `task_44f5669d775a`, dispatch `ctx_e615f06f66ab` (file-pointer workaround; preamble `dispatch/ctx_e615f06f66ab-S07-implementor.md`), dispatched 10:07 KST
 - Baseline: `9677c42` (product = `27c7161`)
 - Acceptance criteria: S07-A01..A06 (spec); refinement pending in `issues/07-pilot-scale-retrieval.md`
@@ -276,6 +276,7 @@ Sequential (one Implementor). Pilot build specs first in dependency order; live/
 - Review r3 result: worker_done `msg_b284c1223113` (09:46:56 KST), acked; `reviews/S07-r3-review.md` committed `fdaf788` (with benchmark `S07-r3-benchmark.json`). Verdict **ACTIONABLE FINDINGS**: 0 BLOCKER / 1 MAJOR / 0 MINOR. A02–A05 VERIFIED; A01 and A06 FAILED on one facet each (F1: Latin/digit-edged alias attached to CJK text not detected in `scope.py` `_spans`). Reviewer ran focused 204 passed, full shared check exit 0 (1230 Python + 49 Node), benchmark max GIN p95 0.397 s.
 - Validation r3 (final): Validator `/new` + current worktree confirmed; worker-start 09:47 KST → task `task_227016167fde`, dispatch `ctx_20ebd70ef545`; expected `reviews/S07-r3-validation.md`. If F1 is accepted the ticket is not complete after 3 rounds: report NEEDS ATTENTION to the user.
 - 10:41 KST: Validator stopped at a Codex approval prompt for its probe (`/tmp/s07_r3_validator_probe.py`). Same pattern as 23:52: a session opened with `/new` appears not to keep Full Access (the Implementor and Answerer tabs, not reset, showed Full Access at 08:30). Prompt left unanswered, per the user's choice to handle Codex access themselves; asked the user to approve or restore.
+- Validation r3 result: worker_done `msg_fae9aa78ab28` (10:44:08 KST), acked; `reviews/S07-r3-validation.md`. Verdict **ACCEPTED FINDINGS: S07-R3-F1, V1** — ACCEPT 1 (V1 MINOR: accented alias edge has no boundary guard, so `Café` turns `caféine` into a false target plus fragment `ine`) / PARTIAL 1 (F1 MAJOR: Latin/digit alias attached to CJK text undetected; correction narrowed to preserve CJK aliases) / REJECT 0. Reproduced through real PostgreSQL; focused 204 passed. A02–A05 clean verdicts confirmed. One small shared fix in `smi_knowledge.queries.scope._spans` plus `COMPILER_VERSION` bump; no index/migration. Not fixed. Ticket cannot complete without a user decision.
 
 ## Completed tickets
 
