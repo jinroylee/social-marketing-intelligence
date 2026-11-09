@@ -1,6 +1,6 @@
 # S07. Pilot-scale governed retrieval
 
-Status: resolved
+Status: claimed
 Assignee: Implementor (Agent 1), `term_6dcfd528-36b5-453d-9965-44c3ae910b2b`
 Task: `task_44f5669d775a`
 Dispatch: `ctx_e615f06f66ab`
@@ -239,3 +239,8 @@ Plan: reproduce public subject/interests, publication-window crowding, bounded c
 Task `task_ba0767f6471a`, dispatch `ctx_14186b6986df`, implementor terminal `term_caecc7d0-9f7e-42cf-a43b-84032433ecea`. Read the binding round-2 validation and product-owner automatic matching clarification. HEAD `6e34ad5`; product diff since `325c200` is empty and tracked tree is clean. PostgreSQL 16.15 is reachable through the configured local port 6543 after reboot.
 
 Plan and throughput checkpoint: land failing public/compiler regressions, then one focused implementation unit for the ingestion-owned automatic matching profile, compiler exclusion spans, graph seed pins and bound copy. Preserve broad explicit/profile-less matching and default scope serialization, old request reopening and profile-bound cursor context. No index version, terms, migration or rebuild change. Use the exact human catalog to resolve excluded typed targets before positive alias extraction; retain account-mode lower-priority eligibility and the final graph literal entity predicate. Run focused and consumer checks sequentially, then the existing reference benchmark, then one full shared check to completion. Save command/log/result evidence, commit locally and resolve Completion after verification. The sole application writer is this worker; the helper is read-only. Prescribed corrections make competing architecture prototypes unnecessary, and remote PR/push is outside this dispatch.
+
+
+## Correction round 3
+
+Task `task_479dfafe3c65`, dispatch `ctx_02220b158b4c`. Human-authorized extra round, scoped to narrowed S07-R3-F1 and V1. HEAD `2ca59ea`; product state remains `cb28253`. Coordinator-owned orchestration-state.md is modified and remains unstaged. Plan: commit ordinary failing alias/exclusion/public-retrieval regressions, replace ASCII/Unicode-word guards with independent non-CJK Unicode alphanumeric edge checks, bump new compiler derivations to v4 and update three existing contracts. Preserve literal exclusions, CJK aliases, old contexts/retries/cursors and every index/profile/ranking version. Run focused tests sequentially and one full shared check; no benchmark rerun. The explicit minimal scope and critical shared quota rule out additional agents or architecture work.
