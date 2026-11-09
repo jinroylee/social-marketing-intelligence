@@ -63,7 +63,7 @@ Sequential (one Implementor). Pilot build specs first in dependency order; live/
 | 3 | S03 operator-commands | pilot-build | S single-pass | S02 | **COMPLETED** | done | 3 | 10db0c4 → 612e146 | PASS r3 |
 | 4 | S04 client-foundation | pilot-build | M wayfinder | S01 | **COMPLETED** | done | 1 | 5daaa14 → 957a082 | PASS r1 |
 | 5 | S06 automated-interpretation | pilot-build | M single-pass | S01 | **COMPLETED** | done | 2 | 8b205ca → 19d5a72 | PASS r2 |
-| 6 | S07 pilot-scale-retrieval | pilot-build | L wayfinder | S01 | IN PROGRESS (extra round) | review r4 | 4 | 9677c42 → 074b901 | r1 RETRY (F1–F4); r2 RETRY (F2, F3, D1, D2) |
+| 6 | S07 pilot-scale-retrieval | pilot-build | L wayfinder | S01 | IN PROGRESS (extra round) | validate r4 | 4 | 9677c42 → 074b901 | r1 RETRY (F1–F4); r2 RETRY (F2, F3, D1, D2) |
 | 7 | S19 monitoring-depth-and-timing | pilot-build | M single-pass | S01 | queued | | | | |
 | 8 | S09 local-runtime | pilot-build | L wayfinder | S02 | queued | | | | |
 | 9 | S10 workspace-and-evidence | pilot-build | M single-pass | S04 | queued | | | | |
@@ -239,7 +239,7 @@ Sequential (one Implementor). Pilot build specs first in dependency order; live/
 
 ### S07 pilot-scale-retrieval
 
-- Status: IN PROGRESS — review r4 (user-authorized extra round)
+- Status: IN PROGRESS — validation r4 (user-authorized extra round)
 - Orca: task `task_44f5669d775a`, dispatch `ctx_e615f06f66ab` (file-pointer workaround; preamble `dispatch/ctx_e615f06f66ab-S07-implementor.md`), dispatched 10:07 KST
 - Baseline: `9677c42` (product = `27c7161`)
 - Acceptance criteria: S07-A01..A06 (spec); refinement pending in `issues/07-pilot-scale-retrieval.md`
@@ -281,6 +281,9 @@ Sequential (one Implementor). Pilot build specs first in dependency order; live/
 - Correction r3 (extra): dispatched 10:52 KST via file-pointer → task `task_479dfafe3c65`, dispatch `ctx_02220b158b4c`, preamble `dispatch/ctx_02220b158b4c-S07-r3-fix.md`; ticket `tools/tickets/S07-r3-fix.txt`. Product base `cb28253`; expected `implementor/S07-r3-fix-report.md`. Implementor started working.
 - Correction r3 result: worker_done `msg_412b8e85aebb` (11:16:53 KST), outcome succeeded, acked. Product commits `d4070d5` (test), `f018289` (fix); evidence `af7fadf`, `074b901` (scratch only). `cb28253..074b901`: 8 files, +138/−13; cumulative `9677c42..074b901`: 65 files, +2867/−214. Reported: `tests/test_s07_r3_fixes.py` 15 failed / 3 passed before, 18 passed after; focused 222 passed; shared check exit 0 at `af7fadf` (1248 Python + 49 Node, 1027.85 s). Benchmark not rerun (scope-derivation-only). Report `implementor/S07-r3-fix-report.md`.
 - Review r4 (extra): handoff `reviews/S07-r4-handoff.md` + evidence copies committed `c55e948`. Reviewer `/clear` sent, empty prompt confirmed; worker-start 11:17 KST → task `task_81e38001ba1f`, dispatch `ctx_e44866c76029`; expected `reviews/S07-r4-review.md`.
+- Review r4 result: worker_done `msg_b60e72d4f49b` (11:41:00 KST), acked; `reviews/S07-r4-review.md` committed `f08a7b7` (with benchmark `S07-r4-benchmark.json`). Verdict **PASS — No actionable findings**; A01–A06 VERIFIED. Reviewer ran full shared check exit 0 (1248 Python + 49 Node), benchmark max GIN p95 0.410 s, property/fuzz checks of the alias edge and a PostgreSQL probe. Four non-actionable observations.
+- Validator access: `/status` on a fresh `/new` session showed `Workspace (Ask for approval)`. User authorized (AskUserQuestion, 2026-11-09) switching only the Validator tab to Full Access via Codex `/permissions` after each `/new`; done and verified by `/status` (Full Access). Weekly Codex limit 4%.
+- Validation r4: Validator `/new` + current worktree + Full Access verified; worker-start 13:10 KST → task `task_b5910396c4ef`, dispatch `ctx_01dbaa8dea42`; expected `reviews/S07-r4-validation.md`.
 
 ## Completed tickets
 
