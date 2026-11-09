@@ -275,6 +275,7 @@ Sequential (one Implementor). Pilot build specs first in dependency order; live/
 - Review r3 (final): handoff `reviews/S07-r3-handoff.md` + evidence copies committed `0084e8f`. Reviewer `/clear` confirmed; worker-start 09:15 KST → task `task_2bc087255a8a`, dispatch `ctx_776db687f302`; expected `reviews/S07-r3-review.md`.
 - Review r3 result: worker_done `msg_b284c1223113` (09:46:56 KST), acked; `reviews/S07-r3-review.md` committed `fdaf788` (with benchmark `S07-r3-benchmark.json`). Verdict **ACTIONABLE FINDINGS**: 0 BLOCKER / 1 MAJOR / 0 MINOR. A02–A05 VERIFIED; A01 and A06 FAILED on one facet each (F1: Latin/digit-edged alias attached to CJK text not detected in `scope.py` `_spans`). Reviewer ran focused 204 passed, full shared check exit 0 (1230 Python + 49 Node), benchmark max GIN p95 0.397 s.
 - Validation r3 (final): Validator `/new` + current worktree confirmed; worker-start 09:47 KST → task `task_227016167fde`, dispatch `ctx_20ebd70ef545`; expected `reviews/S07-r3-validation.md`. If F1 is accepted the ticket is not complete after 3 rounds: report NEEDS ATTENTION to the user.
+- 10:41 KST: Validator stopped at a Codex approval prompt for its probe (`/tmp/s07_r3_validator_probe.py`). Same pattern as 23:52: a session opened with `/new` appears not to keep Full Access (the Implementor and Answerer tabs, not reset, showed Full Access at 08:30). Prompt left unanswered, per the user's choice to handle Codex access themselves; asked the user to approve or restore.
 
 ## Completed tickets
 
