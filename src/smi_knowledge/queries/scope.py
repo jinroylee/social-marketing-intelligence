@@ -11,7 +11,7 @@ from smi_ingestion.evidence import EvidenceError
 from smi_ingestion.retrieval import AUTOMATIC_MATCHING_PROFILE
 from smi_ingestion.retrieval.terms import INDEX_VERSION, NORMALIZATION_VERSION, cjk, normalize, runs
 
-COMPILER_VERSION = 'human-literal-scope-v3'
+COMPILER_VERSION = 'human-literal-scope-v4'
 LIMIT_DIAGNOSTICS = frozenset({'derived_logical_terms_limited', 'derived_overlong_runs_omitted', 'derived_targets_limited', 'ambiguous_alias_targets_omitted'})
 RANKING_VERSION = 'target-logical-capture-stable-v1'
 FUNCTION_WORD_VERSION = 'en-ko-ja-function-words-v2'
@@ -120,14 +120,12 @@ class QueryScope:
 def _spans(prose, value, *, literal=False):
     if not value:
         return []
-    pattern = (r'(?<![\w])' if value[0].isascii() and value[0].isalnum() else '') + re.escape(value) + (r'(?![\w])' if value[-1].isascii() and value[-1].isalnum() else '')
-    if literal:
-        pattern = re.escape(value)
+    pattern = re.escape(value)
     result = []
     for match in re.finditer(pattern, prose):
         start, end = match.span()
-        if literal and ((start and prose[start - 1].isalnum() and value[0].isalnum() and cjk(prose[start - 1]) == cjk(value[0]))
-                        or (end < len(prose) and prose[end].isalnum() and value[-1].isalnum() and cjk(prose[end]) == cjk(value[-1]))):
+        if ((start and prose[start - 1].isalnum() and value[0].isalnum() and cjk(prose[start - 1]) == cjk(value[0]) and (literal or not cjk(value[0])))
+                or (end < len(prose) and prose[end].isalnum() and value[-1].isalnum() and cjk(prose[end]) == cjk(value[-1]) and (literal or not cjk(value[-1])))):
             continue
         if len(value) == 1 and cjk(value) and value not in runs(prose[max(0, start - 1):end + 1]):
             continue

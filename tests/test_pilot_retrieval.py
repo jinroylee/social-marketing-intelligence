@@ -302,7 +302,7 @@ def test_installed_cli_question_current_comparison_and_blank_question_form(stack
         assert status == 303
         status, _, page = request(url, path=headers['Location'])
         assert status == 200 and 'uniqueinstalledterm' in page
-        assert 'human-literal-scope-v3' in page
+        assert 'human-literal-scope-v4' in page
 
 
 def test_more_than_100_accounts_preserves_overflow_continuation(stack):

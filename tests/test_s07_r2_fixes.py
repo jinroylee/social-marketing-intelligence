@@ -233,7 +233,7 @@ def test_old_profiles_reopen_answers_queries_and_continuations_without_recompili
         retry = assistant.ask(QUESTIONS[1], HUMAN, request_id='historical')
     assert retry['knowledge_query'] == answer['knowledge_query'] and len(model.calls) == 1
     fresh = assistant.ask(QUESTIONS[1], HUMAN, request_id='fresh')
-    assert fresh['knowledge_query']['scope']['compiler_version'] == 'human-literal-scope-v3'
+    assert fresh['knowledge_query']['scope']['compiler_version'] == 'human-literal-scope-v4'
     assert fresh['input_support_ids'] == [] and len(model.calls) == 1
     query = KnowledgeQueries(stack[0])
     original = query.search(old, HUMAN, request_id='old-query')

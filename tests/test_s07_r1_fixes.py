@@ -149,7 +149,7 @@ def test_installed_callers_pin_70_word_bounded_compilation_and_exact_retries(sta
         assert len(query['scope']['logical_terms']) == 64
         assert 'derived_logical_terms_limited' in query['scope']['diagnostics']
         assert 'derived_scope_limited_recall' in query['unknowns']
-        assert query['scope']['compiler_version'] == 'human-literal-scope-v3'
+        assert query['scope']['compiler_version'] == 'human-literal-scope-v4'
     knowledge = KnowledgeStore(stack[0])
     knowledge.register_catalog(Catalog.from_document(context()['document']), HUMAN)
     data.batch(['word1'], account='later')

@@ -44,6 +44,7 @@ def test_accented_alias_edges_cannot_invent_targets_or_fragments(alias, word):
 def test_resolved_accented_exclusion_preserves_longer_independent_word():
     ctx = context('Café', ())
     ctx['document']['brands'][0]['id'] = 'cafe-brand'
+    ctx['digest'] = Catalog.from_document(ctx['document']).digest
     scope = derive_scope(human_brief={'catalog_id': 'r3', 'objective': 'caféine skincare',
         'criteria': [{'kind': 'brand_mention', 'operator': 'exclude', 'value': 'cafe-brand'}]}, catalog_contexts=(ctx,))
     assert scope.derived_targets == () and scope.logical_terms == ('caféine', 'skincare')
@@ -57,6 +58,7 @@ def test_spaced_fragment_cjk_and_ambiguous_alias_controls():
     assert derive_scope(question='別物', catalog_contexts=(ctx,)).derived_targets == ()
     assert derive_scope(question='한', catalog_contexts=(ctx,)).selection_mode == 'insufficient'
     ctx['document']['brands'][1]['aliases'] = ['Aster']
+    ctx['digest'] = Catalog.from_document(ctx['document']).digest
     assert derive_scope(question='Aster', catalog_contexts=(ctx,)).derived_targets == (('r3', 'brand', 'aster'), ('r3', 'brand', 'rival'))
 
 
@@ -66,7 +68,8 @@ def test_mixed_alias_checks_non_cjk_edges_independently(alias, question):
 
 
 def test_attached_question_returns_same_old_selected_kana_support_as_spaced(stack):
-    knowledge = KnowledgeStore(stack[0]); knowledge.migrate()
+    knowledge = KnowledgeStore(stack[0])
+    knowledge.migrate()
     ctx = context()
     knowledge.register_catalog(Catalog.from_document(ctx['document']), HUMAN)
     data = RetrievalFixture(stack[0], stack[1], HUMAN, WORKER)
