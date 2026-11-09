@@ -1,0 +1,6 @@
+Old compiler: human-literal-scope-v2 targets: (('beauty-caption-lexicon-v1', 'brand', 'tirtir'), ('beauty-caption-lexicon-v1', 'product', 'aprilskin-hero-cushion'), ('beauty-caption-lexicon-v1', 'topic', 'cushion-foundation')) terms: ('but', 'not')
+Traceback (most recent call last):
+  File "/Users/makinarocks/workspace/personal/social-marketing-intelligence/.scratch/pilot-roadmap/implementor/S07-r2-D1-before.py", line 17, in <module>
+    assert (identity, 'product', 'aprilskin-hero-cushion') not in scope.derived_targets
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError

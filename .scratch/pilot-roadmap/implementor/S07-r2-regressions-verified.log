@@ -1,0 +1,12 @@
+.............................F                                           [100%]
+=================================== FAILURES ===================================
+_ test_automatic_account_mode_counts_only_allowed_hits_without_dropping_accounts _
+tests/test_s07_r2_fixes.py:300: in test_automatic_account_mode_counts_only_allowed_hits_without_dropping_accounts
+    assert broad['logical_hits'] == ['video'] and broad['matched_ids']
+E   AssertionError: assert ([] == ['video']
+E     
+E     Right contains one more item: 'video'
+E     Use -v to get more diff)
+=========================== short test summary info ============================
+FAILED tests/test_s07_r2_fixes.py::test_automatic_account_mode_counts_only_allowed_hits_without_dropping_accounts
+1 failed, 29 passed in 7.83s

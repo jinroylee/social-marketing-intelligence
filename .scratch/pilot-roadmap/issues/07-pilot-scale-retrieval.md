@@ -1,6 +1,6 @@
 # S07. Pilot-scale governed retrieval
 
-Status: claimed
+Status: resolved
 Assignee: Implementor (Agent 1), `term_6dcfd528-36b5-453d-9965-44c3ae910b2b`
 Task: `task_44f5669d775a`
 Dispatch: `ctx_e615f06f66ab`
@@ -218,6 +218,14 @@ Correction round 1 resolved accepted findings S07-R1-F1 through F4. Commits `941
 Own final `uv run --locked python tools/check.py` at `325c20062fff96694964b6829e72c22cce7753d2` exited 0. **1200 Python tests passed in 856.14s and all 49 Node tests passed**, with lint, documentation/ERD/symlink and catalog checks. Focused verification passed 174 tests in 99.79s and consumer verification passed 153 tests in 123.09s. All database checks ran sequentially. The unchanged benchmark rerun passed all 400 measured requests, with maximum GIN p95 **0.279s ≤2s** on the controlled local reference. No speedup or production SLA is claimed.
 
 [Correction report and finding-to-test map](../implementor/S07-r1-fix-report.md), [shared log](../implementor/S07-r1-shared-check.log), [own exit record](../implementor/S07-r1-shared-check.json), [benchmark samples/plans/profile](../implementor/S07-r1-benchmark.json). Product files remained unchanged throughout the full shared run. Final report/logs/Completion are committed separately. No push or provider execution. Review round 2 remains the coordinator's next step.
+
+### Correction round 2 verification
+
+Resolved the explicit automatic-matching amendment (b), accepted S07-R2-F2/F3/D1 and modified D2. Commits `28a7844` (regressions), `4bb5cd3` (implementation/owner contracts) and `cb28253` (reference benchmark/ADR) preserve explicit broad matching and old pinned retries, version new automatic projection, correct original human exclusion spans and typed references, retain graph seed compiler pins with final literal entity filtering, and align bound copy. No index terms/version/schema/migration or production rebuild change.
+
+Own final `uv run --locked python tools/check.py` at `cb28253b43ed24cb0753a986fc31e31533ffd4f0` exited 0. **1230 Python tests passed in 1007.39s, with 49 Node tests and static/documentation checks passing**. Focused verification passed 204 tests in 125.45s; the final correction cohort passed 30 in 7.78s; consumer/alert checks passed 182 in 173.99s. Every database process ran sequentially. The unchanged reference harness passed all 400 measured requests and exact support/order/work checks, with maximum GIN p95 **0.362s ≤2s**. No causal speedup or production SLA is claimed.
+
+[Correction report and item-to-test map](../implementor/S07-r2-fix-report.md), [shared log](../implementor/S07-r2-shared-check.log), [own exit record](../implementor/S07-r2-shared-check.json), [benchmark samples/plans/profile](../implementor/S07-r2-benchmark.json). Product files stayed frozen during the full check; the final report/logs/Completion commit is evidence only. No push, provider execution or browser automation. Human usefulness/language validation remains separate. Final review round 3 is the coordinator's next step.
 
 ## Correction round 1
 

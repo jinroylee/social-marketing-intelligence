@@ -1,0 +1,10 @@
+......................................................................F
+=================================== FAILURES ===================================
+____ test_installed_cli_question_current_comparison_and_blank_question_form ____
+tests/test_pilot_retrieval.py:305: in test_installed_cli_question_current_comparison_and_blank_question_form
+    assert 'human-literal-scope-v2' in page
+E   assert 'human-literal-scope-v2' in '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial...r">Evidence supports internal planning. Source language and interpretations remain provisional.</footer></body></html>'
+=========================== short test summary info ============================
+FAILED tests/test_pilot_retrieval.py::test_installed_cli_question_current_comparison_and_blank_question_form
+!!!!!!!!!!!!!!!!!!!!!!!!!! stopping after 1 failures !!!!!!!!!!!!!!!!!!!!!!!!!!!
+1 failed, 70 passed in 35.38s

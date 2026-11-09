@@ -1,0 +1,21 @@
+{
+  "command": [
+    "uv",
+    "run",
+    "--locked",
+    "pytest",
+    "-q",
+    "tests/test_assistant_enrichment.py",
+    "tests/test_operational_reviews.py",
+    "tests/test_ranked_recommendations.py",
+    "tests/test_recommendations.py",
+    "tests/test_shortlist_curation.py",
+    "tests/test_automated_interpretation.py",
+    "tests/test_alert_investigations.py",
+    "--maxfail=1",
+    "--tb=short"
+  ],
+  "revision": "4bb5cd36bae76bebdcc955b4e8a6216f15bfaec4",
+  "exit_code": 0,
+  "elapsed_seconds": 174.34088778495789
+}

@@ -1,0 +1,24 @@
+........................F...                                             [100%]
+=================================== FAILURES ===================================
+__________ test_saved_human_exclusion_cannot_supply_target_rank_bonus __________
+tests/test_s07_r2_fixes.py:163: in test_saved_human_exclusion_cannot_supply_target_rank_bonus
+    store, campaign = current_campaign(stack, brand_id='tirtir', product_ids=(),
+tests/test_current_comparisons.py:26: in current_campaign
+    return store, store.start(brief, HUMAN, request_id="campaign")
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+src/smi_campaigns/store.py:78: in start
+    document = self._brief_document(brief, actor)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+src/smi_campaigns/store.py:60: in _brief_document
+    document = brief.document()
+               ^^^^^^^^^^^^^^^^
+src/smi_campaigns/contracts.py:100: in document
+    self.validate()
+src/smi_campaigns/contracts.py:94: in validate
+    require(self.original_input is None or text(self.original_input), "invalid_brief.original_input")
+src/smi_campaigns/contracts.py:20: in require
+    raise EvidenceError(code)
+E   smi_ingestion.evidence.EvidenceError: invalid_brief.original_input
+=========================== short test summary info ============================
+FAILED tests/test_s07_r2_fixes.py::test_saved_human_exclusion_cannot_supply_target_rank_bonus
+1 failed, 27 passed in 7.78s
