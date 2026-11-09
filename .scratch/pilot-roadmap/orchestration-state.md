@@ -63,7 +63,7 @@ Sequential (one Implementor). Pilot build specs first in dependency order; live/
 | 3 | S03 operator-commands | pilot-build | S single-pass | S02 | **COMPLETED** | done | 3 | 10db0c4 → 612e146 | PASS r3 |
 | 4 | S04 client-foundation | pilot-build | M wayfinder | S01 | **COMPLETED** | done | 1 | 5daaa14 → 957a082 | PASS r1 |
 | 5 | S06 automated-interpretation | pilot-build | M single-pass | S01 | **COMPLETED** | done | 2 | 8b205ca → 19d5a72 | PASS r2 |
-| 6 | S07 pilot-scale-retrieval | pilot-build | L wayfinder | S01 | IN PROGRESS (extra round) | fix r3 | 3 | 9677c42 → a85c552 | r1 RETRY (F1–F4); r2 RETRY (F2, F3, D1, D2) |
+| 6 | S07 pilot-scale-retrieval | pilot-build | L wayfinder | S01 | IN PROGRESS (extra round) | review r4 | 4 | 9677c42 → 074b901 | r1 RETRY (F1–F4); r2 RETRY (F2, F3, D1, D2) |
 | 7 | S19 monitoring-depth-and-timing | pilot-build | M single-pass | S01 | queued | | | | |
 | 8 | S09 local-runtime | pilot-build | L wayfinder | S02 | queued | | | | |
 | 9 | S10 workspace-and-evidence | pilot-build | M single-pass | S04 | queued | | | | |
@@ -239,7 +239,7 @@ Sequential (one Implementor). Pilot build specs first in dependency order; live/
 
 ### S07 pilot-scale-retrieval
 
-- Status: IN PROGRESS — correction r3 (one extra round authorized by the user beyond the normal 3)
+- Status: IN PROGRESS — review r4 (user-authorized extra round)
 - Orca: task `task_44f5669d775a`, dispatch `ctx_e615f06f66ab` (file-pointer workaround; preamble `dispatch/ctx_e615f06f66ab-S07-implementor.md`), dispatched 10:07 KST
 - Baseline: `9677c42` (product = `27c7161`)
 - Acceptance criteria: S07-A01..A06 (spec); refinement pending in `issues/07-pilot-scale-retrieval.md`
@@ -279,6 +279,8 @@ Sequential (one Implementor). Pilot build specs first in dependency order; live/
 - Validation r3 result: worker_done `msg_fae9aa78ab28` (10:44:08 KST), acked; `reviews/S07-r3-validation.md`. Verdict **ACCEPTED FINDINGS: S07-R3-F1, V1** — ACCEPT 1 (V1 MINOR: accented alias edge has no boundary guard, so `Café` turns `caféine` into a false target plus fragment `ine`) / PARTIAL 1 (F1 MAJOR: Latin/digit alias attached to CJK text undetected; correction narrowed to preserve CJK aliases) / REJECT 0. Reproduced through real PostgreSQL; focused 204 passed. A02–A05 clean verdicts confirmed. One small shared fix in `smi_knowledge.queries.scope._spans` plus `COMPILER_VERSION` bump; no index/migration. Not fixed. Ticket cannot complete without a user decision.
 - **Round 3 outcome: NEEDS ATTENTION** (three rounds exhausted, F1 and V1 unresolved). Weekly Codex limit 6%. User decision (AskUserQuestion, 2026-11-09): authorize one extra fix round for this small fix, then a focused review and validation.
 - Correction r3 (extra): dispatched 10:52 KST via file-pointer → task `task_479dfafe3c65`, dispatch `ctx_02220b158b4c`, preamble `dispatch/ctx_02220b158b4c-S07-r3-fix.md`; ticket `tools/tickets/S07-r3-fix.txt`. Product base `cb28253`; expected `implementor/S07-r3-fix-report.md`. Implementor started working.
+- Correction r3 result: worker_done `msg_412b8e85aebb` (11:16:53 KST), outcome succeeded, acked. Product commits `d4070d5` (test), `f018289` (fix); evidence `af7fadf`, `074b901` (scratch only). `cb28253..074b901`: 8 files, +138/−13; cumulative `9677c42..074b901`: 65 files, +2867/−214. Reported: `tests/test_s07_r3_fixes.py` 15 failed / 3 passed before, 18 passed after; focused 222 passed; shared check exit 0 at `af7fadf` (1248 Python + 49 Node, 1027.85 s). Benchmark not rerun (scope-derivation-only). Report `implementor/S07-r3-fix-report.md`.
+- Review r4 (extra): handoff `reviews/S07-r4-handoff.md` + evidence copies committed `c55e948`. Reviewer `/clear` sent, empty prompt confirmed; worker-start 11:17 KST → task `task_81e38001ba1f`, dispatch `ctx_e44866c76029`; expected `reviews/S07-r4-review.md`.
 
 ## Completed tickets
 
