@@ -1,0 +1,12 @@
+{
+  "command": [
+    "uv",
+    "run",
+    "--locked",
+    "python",
+    "tools/check.py"
+  ],
+  "revision": "af7fadf886c1544758d719e11443ecefea1ddb78",
+  "exit_code": 0,
+  "elapsed_seconds": 1027.232437133789
+}

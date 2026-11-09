@@ -1,6 +1,6 @@
 # S07. Pilot-scale governed retrieval
 
-Status: claimed
+Status: resolved
 Assignee: Implementor (Agent 1), `term_6dcfd528-36b5-453d-9965-44c3ae910b2b`
 Task: `task_44f5669d775a`
 Dispatch: `ctx_e615f06f66ab`
@@ -226,6 +226,14 @@ Resolved the explicit automatic-matching amendment (b), accepted S07-R2-F2/F3/D1
 Own final `uv run --locked python tools/check.py` at `cb28253b43ed24cb0753a986fc31e31533ffd4f0` exited 0. **1230 Python tests passed in 1007.39s, with 49 Node tests and static/documentation checks passing**. Focused verification passed 204 tests in 125.45s; the final correction cohort passed 30 in 7.78s; consumer/alert checks passed 182 in 173.99s. Every database process ran sequentially. The unchanged reference harness passed all 400 measured requests and exact support/order/work checks, with maximum GIN p95 **0.362s ≤2s**. No causal speedup or production SLA is claimed.
 
 [Correction report and item-to-test map](../implementor/S07-r2-fix-report.md), [shared log](../implementor/S07-r2-shared-check.log), [own exit record](../implementor/S07-r2-shared-check.json), [benchmark samples/plans/profile](../implementor/S07-r2-benchmark.json). Product files stayed frozen during the full check; the final report/logs/Completion commit is evidence only. No push, provider execution or browser automation. Human usefulness/language validation remains separate. Final review round 3 is the coordinator's next step.
+
+### Correction round 3 verification
+
+Resolved narrowed S07-R3-F1 and V1 in the human-authorized extra round. `d4070d5` records failing ordinary regressions; `f018289` changes the shared alias span guard and current compiler contracts to v4; `af7fadf` preserves focused evidence. Non-CJK Unicode alphanumeric edges reject adjacent non-CJK alphanumerics while allowing CJK transitions. Multi-character CJK aliases, one-character safeguards, whole-span literal exclusions and old pinned query/answer/cursor retries remain intact. No index/ranking/profile/function-word version, schema or rebuild change.
+
+Own before/after regression command returned **15 failed, 3 passed in 1.96s**, then **18 passed in 2.06s**. Focused verification passed **222 tests in 133.18s**. The only full `uv run --locked python tools/check.py`, at `af7fadf886c1544758d719e11443ecefea1ddb78`, exited 0 with **1248 Python tests passed in 1027.85s and 49 Node tests passed**, plus static/documentation checks. All database runs were sequential; product files stayed frozen during the shared check. The dispatch waived a benchmark for this scope-only change; none was rerun.
+
+[Correction report and finding-to-proof map](../implementor/S07-r3-fix-report.md), [before](../implementor/S07-r3-before.log), [after](../implementor/S07-r3-after.log), [focused](../implementor/S07-r3-focused.log), [shared log](../implementor/S07-r3-shared-check.log), [own exit record](../implementor/S07-r3-shared-check.json). Final report/logs/Completion are evidence only. No push or external provider/browser execution. Human language/usefulness remains separate; the coordinator owns the next disposition.
 
 ## Correction round 1
 

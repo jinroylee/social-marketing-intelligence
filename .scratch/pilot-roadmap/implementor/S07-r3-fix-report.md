@@ -21,7 +21,7 @@ Database processes ran sequentially with real PostgreSQL and local/simulated ext
 - The same command after the shared guard/version correction: **18 passed in 2.06s**, exit 0. [After log](S07-r3-after.log).
 - `uv run --locked ruff check src tests tools`, `uv run --locked python tools/check_docs.py`, `git diff --check`: exit 0. Existing compiler markers now expect v4; historical v3 snapshots remain v3. The final shared log also records static/documentation/Node checks.
 - `uv run --locked pytest -q tests/test_s07_r3_fixes.py tests/test_s07_r2_fixes.py tests/test_s07_r1_fixes.py tests/test_pilot_retrieval.py tests/test_retrieval_terms.py tests/test_knowledge_queries.py tests/test_graph.py tests/test_assistant.py tests/test_current_comparisons.py tests/test_knowledge.py tests/test_publications.py tests/test_cli.py tests/test_monitoring_promotion.py --maxfail=1 --tb=short`: **222 passed in 133.18s**, exit 0 at `f018289`. [Focused log](S07-r3-focused.log), [own command/revision/exit record](S07-r3-focused.json).
-- FULL_PENDING
+- `uv run --locked python tools/check.py`: exit **0** at `af7fadf886c1544758d719e11443ecefea1ddb78`. **1248 passed in 1027.85s, 49 Node tests passed**, with lint, documentation/ERD/symlink and catalog checks. [Full log](S07-r3-shared-check.log), [own command/revision/exit record](S07-r3-shared-check.json). This was the sole full shared run. Product code and tests stayed frozen throughout it.
 
 No benchmark rerun. The change occurs once during pure scope derivation, adds no per-candidate work and changes no index/ranking/profile semantics. The dispatch explicitly waived a benchmark for this correction; the recorded reference run remains historical evidence.
 
@@ -45,9 +45,10 @@ No benchmark rerun. The change occurs once during pure scope derivation, adds no
 
 - `d4070d5` records ordinary failing regressions and the correction claim/plan.
 - `f018289` records the verified guard, new compiler v4, current contract text and compiler marker expectations.
-- Final report/logs/Completion are saved separately after the shared run.
+- `af7fadf` preserves before/after/focused logs and the report draft before the full run.
+- The commit containing the final report records the full exit and issue Completion; it changes no product files.
 
-FINAL_CONCERNS_PENDING
+No requested finding remains unresolved after the required checks passed. Multi-character CJK aliases retain their intentionally permissive in-run behavior; one-character aliases retain their safeguard. OR relevance, bounded recall, current source permissions and semantic/human-usefulness limitations remain unchanged. No index, ranking, matching-profile or function-word version changed. The coordinator owns the subsequent review disposition.
 
 ## Implementor notes
 
