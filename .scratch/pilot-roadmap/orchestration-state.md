@@ -6,7 +6,7 @@ Source of truth for multi-agent execution of `implementation-roadmap/specs/`. Or
 - Initial baseline: `main` @ `f73d93f` (clean working tree)
 - Integration branch: `integration/pilot-roadmap` (created from `f73d93f` by the Implementor; local only, no pushes)
 - Orca run: `run_72c6e4008d8f` (coordinator `term_93bd34c1-c2ee-4a55-bc16-afe488054b04`)
-- Completed-ticket counter: **5** (next human checkpoint at 10)
+- Completed-ticket counter: **6** (next human checkpoint at 10)
 
 ## Agents
 
@@ -22,6 +22,7 @@ Context-isolation limitation: all agents share one working tree. Reviewer/Valida
 ## Capacity constraint
 
 - All three Codex agents (Implementor, Answerer, Validator) share one ChatGPT account 5h usage window. First window exhausted 2026-11-07 ~14:55 KST after ~2.5h of work; reset 16:34 KST. Reviewer (Claude Max) is separate. Expect this to dominate throughput.
+- **HOLD 2026-11-09 13:14 KST:** weekly Codex limit 4% left, resets 14 Nov 11:34 KST. S19 needs an Implementor plan, Answerer gate, implementation and Validator, which will not fit; not started, to avoid a mid-edit cutoff. Resume after the reset or if the user adds capacity. At resume: confirm Docker/PostgreSQL, handles via `orca terminal list`, Reviewer login, and `/status` on Codex tabs.
 - **Weekly limit:** 2026-11-08 13:38 KST the Implementor terminal shows "weekly limit: 24% left · resets at 11:34 AM on 14 Nov". This is a second, longer ceiling on the same shared account; at the observed burn rate it may stop Codex work before the 10-ticket checkpoint. Report to the user; do not assume capacity beyond it.
 
 ## Communication
@@ -63,8 +64,8 @@ Sequential (one Implementor). Pilot build specs first in dependency order; live/
 | 3 | S03 operator-commands | pilot-build | S single-pass | S02 | **COMPLETED** | done | 3 | 10db0c4 → 612e146 | PASS r3 |
 | 4 | S04 client-foundation | pilot-build | M wayfinder | S01 | **COMPLETED** | done | 1 | 5daaa14 → 957a082 | PASS r1 |
 | 5 | S06 automated-interpretation | pilot-build | M single-pass | S01 | **COMPLETED** | done | 2 | 8b205ca → 19d5a72 | PASS r2 |
-| 6 | S07 pilot-scale-retrieval | pilot-build | L wayfinder | S01 | IN PROGRESS (extra round) | validate r4 | 4 | 9677c42 → 074b901 | r1 RETRY (F1–F4); r2 RETRY (F2, F3, D1, D2) |
-| 7 | S19 monitoring-depth-and-timing | pilot-build | M single-pass | S01 | queued | | | | |
+| 6 | S07 pilot-scale-retrieval | pilot-build | L wayfinder | S01 | **COMPLETED** | done | 4 | 9677c42 → 074b901 | PASS r4 (1 extra round user-authorized) |
+| 7 | S19 monitoring-depth-and-timing | pilot-build | M single-pass | S01 | queued (HELD: Codex weekly limit until 14 Nov 11:34 KST) | | | | |
 | 8 | S09 local-runtime | pilot-build | L wayfinder | S02 | queued | | | | |
 | 9 | S10 workspace-and-evidence | pilot-build | M single-pass | S04 | queued | | | | |
 | 10 | S11 source-capabilities | pilot-build | M wayfinder | S02 | queued | | | | |
@@ -239,7 +240,7 @@ Sequential (one Implementor). Pilot build specs first in dependency order; live/
 
 ### S07 pilot-scale-retrieval
 
-- Status: IN PROGRESS — validation r4 (user-authorized extra round)
+- Status: **COMPLETED** 2026-11-09 13:14 KST (PASS in round 4; one extra round authorized by the user)
 - Orca: task `task_44f5669d775a`, dispatch `ctx_e615f06f66ab` (file-pointer workaround; preamble `dispatch/ctx_e615f06f66ab-S07-implementor.md`), dispatched 10:07 KST
 - Baseline: `9677c42` (product = `27c7161`)
 - Acceptance criteria: S07-A01..A06 (spec); refinement pending in `issues/07-pilot-scale-retrieval.md`
@@ -284,6 +285,14 @@ Sequential (one Implementor). Pilot build specs first in dependency order; live/
 - Review r4 result: worker_done `msg_b60e72d4f49b` (11:41:00 KST), acked; `reviews/S07-r4-review.md` committed `f08a7b7` (with benchmark `S07-r4-benchmark.json`). Verdict **PASS — No actionable findings**; A01–A06 VERIFIED. Reviewer ran full shared check exit 0 (1248 Python + 49 Node), benchmark max GIN p95 0.410 s, property/fuzz checks of the alias edge and a PostgreSQL probe. Four non-actionable observations.
 - Validator access: `/status` on a fresh `/new` session showed `Workspace (Ask for approval)`. User authorized (AskUserQuestion, 2026-11-09) switching only the Validator tab to Full Access via Codex `/permissions` after each `/new`; done and verified by `/status` (Full Access). Weekly Codex limit 4%.
 - Validation r4: Validator `/new` + current worktree + Full Access verified; worker-start 13:10 KST → task `task_b5910396c4ef`, dispatch `ctx_01dbaa8dea42`; expected `reviews/S07-r4-validation.md`.
+- Validation r4 result: worker_done `msg_44e1acec064c` (13:14:15 KST), acked; `reviews/S07-r4-validation.md`. Verdict **NO ACCEPTED FINDINGS**: Reviewer's clean verdict justified; S07-R3-F1 and V1 resolved; 20 independent probes (including real PostgreSQL) and 111 targeted tests passed; recorded benchmark audited; four Reviewer observations not findings.
+- **Verification record (S07):**
+  - Product commits: `b215a48`, `b677363`, `0e81295`, `7ebc764`, `5bf253f`, `9415498`, `a8e013c`, `325c200`, `28a7844`, `4bb5cd3`, `cb28253`, `d4070d5`, `f018289`; last evidence commit `074b901`. Cumulative `9677c42..074b901`: 65 files, +2867/−214.
+  - Full shared check: exit 0 at `af7fadf` (Implementor, 1248 Python + 49 Node, 1027.85 s) and independently exit 0 on the same product tree (Reviewer r4, 1248 + 49, 1046.49 s).
+  - Reference benchmark (Reviewer r4 on the final tree, PostgreSQL 16.15 local): exit 0, 400 measured requests, zero errors, max GIN p95 0.410 s against the 2 s budget, max alternative p95 0.419 s, 2,000 inspections per page.
+  - Review path: r1 FAIL → RETRY (F1–F4 accepted, F5 rejected); r2 attempt 1 interrupted (login expiry + reboot, not counted), r2 NOT PASS → RETRY (F2, F3, D1 accepted, D2 partial, F1 decided by the Answerer as option (b)); r3 → NEEDS ATTENTION (F1 partial, V1 accepted); user authorized one extra round; r4 PASS, confirmed by the Validator.
+  - Not covered: live providers/credentials (U1, W02), browser automation, human or marketer usefulness and Japanese-original validation (S08 and later human checks), hosted CI, larger-than-reference-fixture performance. Concurrency verified by the repository's own race/lock tests and code reading. Retrieval is literal and window-local, not semantic.
+  - Non-actionable notes for inheritors (S12/S15/S17): catalog extraction creates claims from `aliases` only, while the compiler also recognizes `name`/`id`; `docs/knowledge.md` keeps a historical v2 label; a residual one-character Korean particle emits a conservative diagnostic.
 
 ## Completed tickets
 
@@ -294,3 +303,4 @@ Sequential (one Implementor). Pilot build specs first in dependency order; live/
 | 3 | S03 operator-commands | 2026-11-08 03:13 KST | `612e146` | 3 | `reviews/S03-r3-review.md`, `reviews/S03-r3-validation.md` |
 | 4 | S04 client-foundation | 2026-11-08 05:05 KST | `957a082` | 1 | `reviews/S04-r1-review.md`, `reviews/S04-r1-validation.md` |
 | 5 | S06 automated-interpretation | 2026-11-08 10:06 KST | `19d5a72` | 2 | `reviews/S06-r2-review.md`, `reviews/S06-r2-validation.md` |
+| 6 | S07 pilot-scale-retrieval | 2026-11-09 13:14 KST | `074b901` | 4 (1 extra, user-authorized) | `reviews/S07-r4-review.md`, `reviews/S07-r4-validation.md` |
