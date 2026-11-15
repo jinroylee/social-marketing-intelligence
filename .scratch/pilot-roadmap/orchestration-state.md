@@ -22,7 +22,8 @@ Context-isolation limitation: all agents share one working tree. Reviewer/Valida
 ## Capacity constraint
 
 - All three Codex agents (Implementor, Answerer, Validator) share one ChatGPT account 5h usage window. First window exhausted 2026-11-07 ~14:55 KST after ~2.5h of work; reset 16:34 KST. Reviewer (Claude Max) is separate. Expect this to dominate throughput.
-- **HOLD 2026-11-09 13:14 KST:** weekly Codex limit 4% left, resets 14 Nov 11:34 KST. S19 needs an Implementor plan, Answerer gate, implementation and Validator, which will not fit; not started, to avoid a mid-edit cutoff. Resume after the reset or if the user adds capacity. At resume: confirm Docker/PostgreSQL, handles via `orca terminal list`, Reviewer login, and `/status` on Codex tabs.
+- **HOLD LIFTED 2026-11-16 08:30 KST:** `/status` on all three Codex tabs shows 5h 100% (resets 13:28) and weekly 100% (resets 23 Nov 08:28 KST); all Full Access. PostgreSQL restarted (had exited 2 days earlier). Observed model settings differ from the original roles: Implementor and Validator GPT-6.1-Sol **high**, Answerer GPT-6-Astra **medium** (context 16% left), Reviewer Sonnet 5.5 **high** (auto mode); raised with the user before S19.
+- **(previous) HOLD 2026-11-09 13:14 KST:** weekly Codex limit 4% left, resets 14 Nov 11:34 KST. S19 needs an Implementor plan, Answerer gate, implementation and Validator, which will not fit; not started, to avoid a mid-edit cutoff. Resume after the reset or if the user adds capacity. At resume: confirm Docker/PostgreSQL, handles via `orca terminal list`, Reviewer login, and `/status` on Codex tabs.
 - **Weekly limit:** 2026-11-08 13:38 KST the Implementor terminal shows "weekly limit: 24% left · resets at 11:34 AM on 14 Nov". This is a second, longer ceiling on the same shared account; at the observed burn rate it may stop Codex work before the 10-ticket checkpoint. Report to the user; do not assume capacity beyond it.
 
 ## Communication
@@ -30,7 +31,7 @@ Context-isolation limitation: all agents share one working tree. Reviewer/Valida
 - 2026-11-07 02:34–02:37Z: comms check passed for all four agents (Reviewer/Validator echoed HEAD `f73d93f`; Implementor readiness `implementor/00-readiness.md`; Answerer briefing `answers/00-answerer-briefing.md`). Onboarding dispatches retained (never released, so Orca never closes user sessions).
 - Known Orca issue: Implementor terminal carries a sticky `agentWait: agent-update-prompt` flag, so `worker-start --terminal` and `dispatch --inject` / `terminal send --enter` are refused there. Recurs on each `worker-start` (flag appears transiently, possibly from Codex usage-limit warning banners). Workaround in use (scripted): `dispatch --return-preamble` (no inject) → write preamble to `dispatch/<ctx>-*.md` → type a one-line pointer into the composer → raw `\r`. Lifecycle (ask / worker_done) still flows through the Run. S01 task `task_52ba0bca5008` failed twice at `agent_readiness` (infrastructure, not work); replaced by `task_c87c11f85a1e` / dispatch `ctx_fd547a93d5da`.
 
-- **Current terminal handles (after 2026-11-08 23:02 KST reboot):** Implementor `term_caecc7d0-9f7e-42cf-a43b-84032433ecea`; Answerer `term_ef0f4063-73c4-48b5-a6b8-19032efef538`; Validator `term_8be0b652-6d2e-4836-82eb-b9f3489d55ce`; Reviewer `term_a981c63b-1ee5-44d3-a4e2-63432aa1395a` (tab `0d823371-454a-400d-a2d5-a5625f981449`, user-designated). Earlier handles in this file are stale. Helper scripts: `.scratch/pilot-roadmap/tools/{peek,watch,dispatch_file}.sh`.
+- **Current terminal handles (re-mapped 2026-11-16 08:30 KST by screen content; Orca restarted again, all earlier handles stale):** Orchestrator `term_39b2043f-23fb-48a7-a791-62c056a4808b`; Implementor `term_02b04d66-b636-49d7-a643-1a968d1881d4` (tab 5292b401…); Answerer `term_bdeb1646-bda8-4d7a-9344-4d847d2c2f9f` (tab 3457a108…); Validator `term_a26b70a0-1c3d-4b58-9d1a-c966c7bfa718` (tab 3026634c…); Reviewer `term_81a994a1-f94e-4823-b970-29e9c9f71502` (tab `0d823371-454a-400d-a2d5-a5625f981449`, user-designated). Helper scripts: `.scratch/pilot-roadmap/tools/{peek,watch,dispatch_file}.sh`.
 
 ## File layout
 
@@ -65,7 +66,7 @@ Sequential (one Implementor). Pilot build specs first in dependency order; live/
 | 4 | S04 client-foundation | pilot-build | M wayfinder | S01 | **COMPLETED** | done | 1 | 5daaa14 → 957a082 | PASS r1 |
 | 5 | S06 automated-interpretation | pilot-build | M single-pass | S01 | **COMPLETED** | done | 2 | 8b205ca → 19d5a72 | PASS r2 |
 | 6 | S07 pilot-scale-retrieval | pilot-build | L wayfinder | S01 | **COMPLETED** | done | 4 | 9677c42 → 074b901 | PASS r4 (1 extra round user-authorized) |
-| 7 | S19 monitoring-depth-and-timing | pilot-build | M single-pass | S01 | queued (HELD: Codex weekly limit until 14 Nov 11:34 KST) | | | | |
+| 7 | S19 monitoring-depth-and-timing | pilot-build | M single-pass | S01 | queued (hold lifted 2026-11-16; awaiting user go) | | | | |
 | 8 | S09 local-runtime | pilot-build | L wayfinder | S02 | queued | | | | |
 | 9 | S10 workspace-and-evidence | pilot-build | M single-pass | S04 | queued | | | | |
 | 10 | S11 source-capabilities | pilot-build | M wayfinder | S02 | queued | | | | |
