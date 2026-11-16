@@ -43,3 +43,11 @@ B2. Preserve refusals for duplicate tests, recognized test/assertion API replace
 B3. Apply suppression, broad-handler and protected-path rules to new files without exemption.
 B4. Keep rename/move/deletion and existing-helper modification rules unchanged; copying a helper does not exempt removal or alteration of its original.
 B5. Align the guard, regression evidence and development documentation with R94–R95; do not broaden dynamic-binding analysis or change other decided findings.
+
+## Additional constraints (round 1, C11)
+
+C1. Retain whole-region suppression association for compound constructs, including their bodies.
+C2. Do not introduce a header-only or independent-inner-test exemption to Q02.
+C3. Preserve outside-region additive tests and line-only movement of an unchanged suppression/region.
+C4. Exact human approval remains necessary to authorize a changed suppression association; this decision grants none.
+C5. Limit C11 handling to the clarified association behavior and its evidence; keep other decisions unchanged.

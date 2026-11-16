@@ -1,0 +1,76 @@
+FFFFFFFF......                                                           [100%]
+=================================== FAILURES ===================================
+_ test_new_helper_can_rebind_ordinary_local_names[False-import os\nimport os\n] _
+tests/test_h1_corrections.py:227: in test_new_helper_can_rebind_ordinary_local_names
+    assert inspect(repo.path,repo.base).violations==[]  # R94
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   AssertionError: assert [Violation(pa...TEST_CHANGE')] == []
+E     
+E     Left contains 2 more items, first extra item: Violation(path='tests/support/new.py', line=1, rule='TEST_CHANGE')
+E     Use -v to get more diff
+______ test_new_helper_can_rebind_ordinary_local_names[False-x=1\nx=2\n] _______
+tests/test_h1_corrections.py:227: in test_new_helper_can_rebind_ordinary_local_names
+    assert inspect(repo.path,repo.base).violations==[]  # R94
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   AssertionError: assert [Violation(pa...TEST_CHANGE')] == []
+E     
+E     Left contains 2 more items, first extra item: Violation(path='tests/support/new.py', line=1, rule='TEST_CHANGE')
+E     Use -v to get more diff
+_ test_new_helper_can_rebind_ordinary_local_names[False-try:\n    import tomllib\nexcept ImportError:\n    tomllib=None\n] _
+tests/test_h1_corrections.py:227: in test_new_helper_can_rebind_ordinary_local_names
+    assert inspect(repo.path,repo.base).violations==[]  # R94
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   AssertionError: assert [Violation(pa...TEST_CHANGE')] == []
+E     
+E     Left contains 2 more items, first extra item: Violation(path='tests/support/new.py', line=2, rule='TEST_CHANGE')
+E     Use -v to get more diff
+_ test_new_helper_can_rebind_ordinary_local_names[False-import os\nimport os\nx=1\nx=2\ntry:\n    import tomllib\nexcept ImportError:\n    tomllib=None\ndef test_n():\n    assert x==2\n] _
+tests/test_h1_corrections.py:227: in test_new_helper_can_rebind_ordinary_local_names
+    assert inspect(repo.path,repo.base).violations==[]  # R94
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   AssertionError: assert [Violation(pa...TEST_CHANGE')] == []
+E     
+E     Left contains 6 more items, first extra item: Violation(path='tests/support/new.py', line=1, rule='TEST_CHANGE')
+E     Use -v to get more diff
+_ test_new_helper_can_rebind_ordinary_local_names[True-import os\nimport os\n] _
+tests/test_h1_corrections.py:227: in test_new_helper_can_rebind_ordinary_local_names
+    assert inspect(repo.path,repo.base).violations==[]  # R94
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   AssertionError: assert [Violation(pa...TEST_CHANGE')] == []
+E     
+E     Left contains 2 more items, first extra item: Violation(path='tests/test_case.py', line=3, rule='TEST_CHANGE')
+E     Use -v to get more diff
+_______ test_new_helper_can_rebind_ordinary_local_names[True-x=1\nx=2\n] _______
+tests/test_h1_corrections.py:227: in test_new_helper_can_rebind_ordinary_local_names
+    assert inspect(repo.path,repo.base).violations==[]  # R94
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   AssertionError: assert [Violation(pa...TEST_CHANGE')] == []
+E     
+E     Left contains 2 more items, first extra item: Violation(path='tests/test_case.py', line=3, rule='TEST_CHANGE')
+E     Use -v to get more diff
+_ test_new_helper_can_rebind_ordinary_local_names[True-try:\n    import tomllib\nexcept ImportError:\n    tomllib=None\n] _
+tests/test_h1_corrections.py:227: in test_new_helper_can_rebind_ordinary_local_names
+    assert inspect(repo.path,repo.base).violations==[]  # R94
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   AssertionError: assert [Violation(pa...TEST_CHANGE')] == []
+E     
+E     Left contains 2 more items, first extra item: Violation(path='tests/test_case.py', line=4, rule='TEST_CHANGE')
+E     Use -v to get more diff
+_ test_new_helper_can_rebind_ordinary_local_names[True-import os\nimport os\nx=1\nx=2\ntry:\n    import tomllib\nexcept ImportError:\n    tomllib=None\ndef test_n():\n    assert x==2\n] _
+tests/test_h1_corrections.py:227: in test_new_helper_can_rebind_ordinary_local_names
+    assert inspect(repo.path,repo.base).violations==[]  # R94
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   AssertionError: assert [Violation(pa...TEST_CHANGE')] == []
+E     
+E     Left contains 6 more items, first extra item: Violation(path='tests/test_case.py', line=3, rule='TEST_CHANGE')
+E     Use -v to get more diff
+=========================== short test summary info ============================
+FAILED tests/test_h1_corrections.py::test_new_helper_can_rebind_ordinary_local_names[False-import os\nimport os\n]
+FAILED tests/test_h1_corrections.py::test_new_helper_can_rebind_ordinary_local_names[False-x=1\nx=2\n]
+FAILED tests/test_h1_corrections.py::test_new_helper_can_rebind_ordinary_local_names[False-try:\n    import tomllib\nexcept ImportError:\n    tomllib=None\n]
+FAILED tests/test_h1_corrections.py::test_new_helper_can_rebind_ordinary_local_names[False-import os\nimport os\nx=1\nx=2\ntry:\n    import tomllib\nexcept ImportError:\n    tomllib=None\ndef test_n():\n    assert x==2\n]
+FAILED tests/test_h1_corrections.py::test_new_helper_can_rebind_ordinary_local_names[True-import os\nimport os\n]
+FAILED tests/test_h1_corrections.py::test_new_helper_can_rebind_ordinary_local_names[True-x=1\nx=2\n]
+FAILED tests/test_h1_corrections.py::test_new_helper_can_rebind_ordinary_local_names[True-try:\n    import tomllib\nexcept ImportError:\n    tomllib=None\n]
+FAILED tests/test_h1_corrections.py::test_new_helper_can_rebind_ordinary_local_names[True-import os\nimport os\nx=1\nx=2\ntry:\n    import tomllib\nexcept ImportError:\n    tomllib=None\ndef test_n():\n    assert x==2\n]
+8 failed, 6 passed in 3.08s

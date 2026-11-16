@@ -12,7 +12,7 @@
 | H1-R1-C8 | Documentation drift: `docs/development.md:48` "bounded failure output", and README / user-guide omit the guard prerequis | ACCEPT (r1) |
 | H1-R1-C9 | Docs say diagnostics "escape terminal controls"; DEL and C1 controls (incl. U+009B) are emitted raw | ACCEPT (r1) |
 | H1-R1-C10 | Rebinding a module-level name in a brand-new test file is reported TEST_CHANGE | ACCEPT (r1) |
-| H1-R1-C11 | Unchanged `# type: ignore` / `# pragma: no cover` comments are re-flagged SUPPRESSION_ADDED when an ordinary test is add | ACCEPT (r1) |
+| H1-R1-C11 | Unchanged `# type: ignore` / `# pragma: no cover` comments are re-flagged SUPPRESSION_ADDED when an ordinary test is add | CLOSED r1: intended behaviour (whole-region association; Answerer) |
 | H1-R1-C12 | Approval-JSON nesting of 65 arrays ending in an empty array exits 1 APPROVAL_INVALID instead of 2 INPUT_INVALID | ACCEPT (r1) |
 | H1-R1-C14 | Only the first removed existing unit is reported as TEST_CHANGE (Q15) | ACCEPT (r1) |
 | H1-R1-C13 | Inputs inside the documented 8 MiB limit take minutes / ~5 GB (quadratic comment association; whole-AST dumps) | REJECT (r1) |

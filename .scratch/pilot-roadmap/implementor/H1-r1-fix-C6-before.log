@@ -1,0 +1,31 @@
+F                                                                        [100%]
+=================================== FAILURES ===================================
+__________ test_invalid_other_identity_does_not_block_matching_reuse ___________
+tests/test_h1_corrections.py:108: in test_invalid_other_identity_does_not_block_matching_reuse
+    assert record(repo.path,base=repo.base,launch=launched(calls))[:2]==(0,'REUSED')
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/h1/recording.py:196: in record
+    previous = _latest(directory, identity, sha)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/h1/recording.py:156: in _latest
+    latest, _ = _validate(directory, same_sha[-1])
+                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/h1/recording.py:147: in _validate
+    raise Invalid('RECORD_INVALID')
+E   tools.h1.common.Invalid: RECORD_INVALID
+----------------------------- Captured stdout call -----------------------------
+ℹ tests 4
+ℹ pass 4
+ℹ fail 0
+ℹ cancelled 0
+ℹ duration_ms 1
+2 passed in 0.01s
+ℹ tests 4
+ℹ pass 4
+ℹ fail 0
+ℹ cancelled 0
+ℹ duration_ms 1
+not a summary
+=========================== short test summary info ============================
+FAILED tests/test_h1_corrections.py::test_invalid_other_identity_does_not_block_matching_reuse
+1 failed in 0.88s

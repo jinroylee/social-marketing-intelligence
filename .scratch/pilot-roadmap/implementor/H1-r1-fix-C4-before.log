@@ -1,0 +1,49 @@
+F                                                                        [100%]
+=================================== FAILURES ===================================
+_____________ test_h1_fixtures_survive_parent_repository_baseline ______________
+tests/test_h1_corrections.py:16: in test_h1_fixtures_survive_parent_repository_baseline
+    assert child.returncode==0,child.stdout+child.stderr
+E   AssertionError: FF                                                                       [100%]
+E     =================================== FAILURES ===================================
+E     _______________ test_R93_environment_overrides_are_not_forwarded _______________
+E     tests/test_h1_record.py:250: in test_R93_environment_overrides_are_not_forwarded
+E         code,_,path=record(repo.path,launch=launched())
+E                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E     tools/h1/recording.py:177: in record
+E         selected = resolve_base(repo, base)
+E                    ^^^^^^^^^^^^^^^^^^^^^^^^
+E     tools/h1/git_inputs.py:58: in resolve_base
+E         return commit(repo, selected)
+E                ^^^^^^^^^^^^^^^^^^^^^^
+E     tools/h1/git_inputs.py:53: in commit
+E         return git(repo, 'rev-parse', '--verify', '--end-of-options', value + '^{commit}').strip().decode('ascii')
+E                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E     tools/h1/git_inputs.py:34: in git
+E         raise Invalid(path='<git>') from None
+E     E   tools.h1.common.Invalid
+E     _ test_R44_R57_real_collectable_failures_survive_collection_error_and_inherited_subset _
+E     tests/test_h1_integration.py:56: in test_R44_R57_real_collectable_failures_survive_collection_error_and_inherited_subset
+E         code,status,path=record(repo.path,launch=launched())
+E                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E     tools/h1/recording.py:177: in record
+E         selected = resolve_base(repo, base)
+E                    ^^^^^^^^^^^^^^^^^^^^^^^^
+E     tools/h1/git_inputs.py:58: in resolve_base
+E         return commit(repo, selected)
+E                ^^^^^^^^^^^^^^^^^^^^^^
+E     tools/h1/git_inputs.py:53: in commit
+E         return git(repo, 'rev-parse', '--verify', '--end-of-options', value + '^{commit}').strip().decode('ascii')
+E                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E     tools/h1/git_inputs.py:34: in git
+E         raise Invalid(path='<git>') from None
+E     E   tools.h1.common.Invalid
+E     =========================== short test summary info ============================
+E     FAILED tests/test_h1_record.py::test_R93_environment_overrides_are_not_forwarded
+E     FAILED tests/test_h1_integration.py::test_R44_R57_real_collectable_failures_survive_collection_error_and_inherited_subset
+E     2 failed in 0.50s
+E     
+E   assert 1 == 0
+E    +  where 1 = CompletedProcess(args=['/Users/makinarocks/workspace/personal/social-marketing-intelligence/.venv/bin/python', '-m', '...:test_R44_R57_real_collectable_failures_survive_collection_error_and_inherited_subset\n2 failed in 0.50s\n", stderr='').returncode
+=========================== short test summary info ============================
+FAILED tests/test_h1_corrections.py::test_h1_fixtures_survive_parent_repository_baseline
+1 failed in 0.77s

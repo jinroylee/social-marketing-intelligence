@@ -1,0 +1,4 @@
+python-header exit=1 rules=SUPPRESSION_ADDED
+python-standalone exit=1 rules=SUPPRESSION_ADDED
+node-header exit=1 rules=SUPPRESSION_ADDED
+addition-control exit=0 rules=
