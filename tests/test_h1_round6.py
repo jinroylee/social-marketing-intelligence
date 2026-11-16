@@ -155,3 +155,18 @@ def test_C2_distinct_static_names_and_nonstatic_titles_stay_clean(tmp_path,api):
 def test_C2_subtest_names_remain_scoped_and_unicode_exact(tmp_path):
     repo=Repo(tmp_path/'repo');repo.write('tests/new.mjs',"import test from 'node:test';test('one',t=>t.test(`d`,()=>{}));test('two',t=>t.test(`d`,()=>{}));test(`caf\u00e9`,()=>{});test(`cafe\u0301`,()=>{});")
     assert inspect(repo.path,repo.base).violations==[]
+
+
+
+def test_client_verification_section_describes_parser_installation():
+    text=(ROOT/'docs/development.md').read_text()
+    section=text.split('## Client and API verification\n',1)[1].split('\n## ',1)[0]
+    package=json.loads((ROOT/'tools/package.json').read_text())
+    assert 'acorn' in (package.get('dependencies',{})|package.get('devDependencies',{}))
+    command='npm ci --prefix tools --ignore-scripts'
+    assert command in (ROOT/'.github/workflows/checks.yml').read_text()
+    lines=re.search(r'```bash\n(.*?)```',section,re.S)[1].splitlines()
+    assert command in lines and lines.index(command)<lines.index('uv run --locked python tools/check.py --static')
+    prose=section.split('```',1)[0].lower()
+    assert not re.search(r'without[^.]*npm dependencies',prose)
+    assert 'locked' in prose and 'tools' in prose and ('parser' in prose or 'acorn' in prose) and 'dependenc' in prose
