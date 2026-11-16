@@ -117,3 +117,41 @@ def test_C1_suite_literal_and_member_aliases_keep_suppressions(tmp_path,call):
 def test_C1_unknown_members_hooks_and_mock_do_not_become_definitions(tmp_path,body):
     repo=Repo(tmp_path/'repo');repo.write('tests/new.mjs',"import {default as T} from 'node:test';"+body+';')
     assert inspect(repo.path,repo.base).violations==[]
+
+
+STATIC_APIS=[("import test from 'node:test';",'test',False),("import {it as F} from 'node:test';",'F',False),
+    ("import {describe as F} from 'node:test';",'F',False),("import {context as F} from 'node:test';",'F',False),
+    ("import test from 'node:test';",'t.test',True)]
+
+
+def test_source(header,target,nested,calls):
+    opening="test('outer',(t)=>{\n" if nested else ''
+    return header+'\n'+opening+'\n'.join(target+call for call in calls)+('\n});' if nested else '\n')
+
+
+@pytest.mark.parametrize('api',STATIC_APIS)
+@pytest.mark.parametrize('mode',['two','mixed','newfile'])
+def test_static_template_test_titles_reject_duplicates(tmp_path,api,mode):
+    header,target,nested=api
+    basecall="('k',()=>{}); // DUP" if mode=='mixed' else "('k',()=>{});"
+    source=test_source(header,target,nested,[basecall])
+    repo=Repo(tmp_path/'repo',{'README.md':'base'} if mode=='newfile' else {'tests/a.mjs':source})
+    calls=([basecall,"(`k`,()=>{}); // DUP"] if mode=='mixed' else
+        ([basecall] if mode=='two' else [])+["(`d`,()=>{}); // DUP","(`d`,()=>{}); // DUP"])
+    candidate=test_source(header,target,nested,calls);repo.write('tests/a.mjs',candidate)
+    result=refused(repo,'TEST_CHANGE')
+    lines={i for i,line in enumerate(candidate.splitlines(),1) if '// DUP' in line}
+    assert lines<={v.line for v in result.violations if v.rule=='TEST_CHANGE'}
+
+
+@pytest.mark.parametrize('api',STATIC_APIS)
+def test_C2_distinct_static_names_and_nonstatic_titles_stay_clean(tmp_path,api):
+    header,target,nested=api;repo=Repo(tmp_path/'repo',{'README.md':'base'})
+    calls=['(`one`,()=>{});','(`two`,()=>{});','(`dynamic ${1}`,()=>{});','(`dynamic ${1}`,()=>{});',"('con'+'cat',()=>{});","('con'+'cat',()=>{});"]
+    repo.write('tests/new.mjs',test_source(header,target,nested,calls))
+    assert inspect(repo.path,repo.base).violations==[]
+
+
+def test_C2_subtest_names_remain_scoped_and_unicode_exact(tmp_path):
+    repo=Repo(tmp_path/'repo');repo.write('tests/new.mjs',"import test from 'node:test';test('one',t=>t.test(`d`,()=>{}));test('two',t=>t.test(`d`,()=>{}));test(`caf\u00e9`,()=>{});test(`cafe\u0301`,()=>{});")
+    assert inspect(repo.path,repo.base).violations==[]
