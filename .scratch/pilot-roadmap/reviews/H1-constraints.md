@@ -35,3 +35,11 @@ A10. Test side-effect prohibitions with synthetic fixtures/spies and concurrency
 A11. Do not add signing infrastructure, general DLP, arbitrary dynamic-code analysis, administrator-resistant artifact storage or H2 isolation to H1.
 A12. Human protected-change approval and subsequent actual full verification remain required; none of these decisions grants that approval.
 
+
+## Additional constraints (round 1, C10)
+
+B1. Permit repeated ordinary bindings introduced independently of baseline bindings; do not reject them solely for their count.
+B2. Preserve refusals for duplicate tests, recognized test/assertion API replacement, and changed or rebound baseline bindings.
+B3. Apply suppression, broad-handler and protected-path rules to new files without exemption.
+B4. Keep rename/move/deletion and existing-helper modification rules unchanged; copying a helper does not exempt removal or alteration of its original.
+B5. Align the guard, regression evidence and development documentation with R94–R95; do not broaden dynamic-binding analysis or change other decided findings.

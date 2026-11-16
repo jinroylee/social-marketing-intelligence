@@ -2,3 +2,17 @@
 
 | ID | Claim | Decision |
 |---|---|---|
+| H1-R1-C4 | `tools/check.py`, the recorder and CI export `SMI_CHECK_BASE` into the pytest stage; 23 new H1 tests then fail | ACCEPT (r1) |
+| H1-R1-C1 | Additive statements replace, shadow or disable existing tests while the guard exits 0 | ACCEPT (r1) |
+| H1-R1-C2 | pytest summary containing warnings (and `rerun`, `subtests passed`) is `unparseable`; a green run can never be a valid r | ACCEPT (r1) |
+| H1-R1-C3 | CI passes `github.event.before` as the guard base; first push of a branch (all-zero SHA) or empty value fails with INPUT | ACCEPT (r1) |
+| H1-R1-C5 | `git update-index --assume-unchanged` / `--skip-worktree` hide a weakened test from the guard and from the recorder's cl | ACCEPT (r1) |
+| H1-R1-C6 | An invalid attempt for a different execution identity at the same SHA blocks default reuse of a valid record | ACCEPT (r1) |
+| H1-R1-C7 | Some added skip/suppression forms are not recognised (Python `self.skipTest`, Node subtest `{skip: true}`, `from pytest  | ACCEPT (r1) |
+| H1-R1-C8 | Documentation drift: `docs/development.md:48` "bounded failure output", and README / user-guide omit the guard prerequis | ACCEPT (r1) |
+| H1-R1-C9 | Docs say diagnostics "escape terminal controls"; DEL and C1 controls (incl. U+009B) are emitted raw | ACCEPT (r1) |
+| H1-R1-C10 | Rebinding a module-level name in a brand-new test file is reported TEST_CHANGE | ACCEPT (r1) |
+| H1-R1-C11 | Unchanged `# type: ignore` / `# pragma: no cover` comments are re-flagged SUPPRESSION_ADDED when an ordinary test is add | ACCEPT (r1) |
+| H1-R1-C12 | Approval-JSON nesting of 65 arrays ending in an empty array exits 1 APPROVAL_INVALID instead of 2 INPUT_INVALID | ACCEPT (r1) |
+| H1-R1-C14 | Only the first removed existing unit is reported as TEST_CHANGE (Q15) | ACCEPT (r1) |
+| H1-R1-C13 | Inputs inside the documented 8 MiB limit take minutes / ~5 GB (quadratic comment association; whole-AST dumps) | REJECT (r1) |
