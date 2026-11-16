@@ -13,7 +13,7 @@ import uuid
 
 from .common import Invalid, digest, encoded, strict_json
 from .evidence import NODE, PYTHON, file_hash, load_frames, outcomes
-from .git_inputs import commit, git, main_root, resolve_base, root, trust
+from .git_inputs import commit, flagged_paths, git, main_root, resolve_base, root, trust
 
 COMMAND = ['uv', 'run', '--locked', 'python', 'tools/check.py']
 SANITATION = 'h1-runner-overrides-v1'
@@ -33,6 +33,8 @@ def _interim(value):
 
 def clean(repo):
     """Inspect names/modes only; output exceptions never admit executable inputs."""
+    if flagged_paths(repo):
+        return False
     entries = iter(git(repo, 'status', '--porcelain=v1', '-z', '--untracked-files=all').split(b'\0'))
     for entry in entries:
         if not entry:

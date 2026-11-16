@@ -68,6 +68,12 @@ def tree(repo, revision):
     return result
 
 
+def flagged_paths(repo):
+    """Read index flags without changing them or opening tracked contents."""
+    return [os.fsdecode(entry[2:]) for entry in git(repo, 'ls-files', '-v', '-z').split(b'\0')
+        if entry and (entry[:1].islower() or entry[:1].upper() == b'S')]
+
+
 def views(repo, head=None):
     if head is not None:
         return [tree(repo, commit(repo, head))]
@@ -81,6 +87,7 @@ def views(repo, head=None):
             index[os.fsdecode(path)] = Blob(mode.decode(), oid.decode())
     working = dict(index)
     changed = git(repo, 'diff', '--name-only', '-z', '--no-renames').split(b'\0')
+    changed += [os.fsencode(path) for path in flagged_paths(repo) if monitored(path)]
     changed += git(repo, 'ls-files', '--others', '--exclude-standard', '-z').split(b'\0')
     for raw in changed:
         if not raw:
