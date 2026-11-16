@@ -60,12 +60,14 @@ def strict_json(data, path='<approvals>'):
         stack = [(value, 0)]
         while stack:
             item, depth = stack.pop()
+            if isinstance(item, (dict, list)):
+                depth += 1
             if depth > 64:
                 raise Invalid(path=path)
             if isinstance(item, dict):
-                stack.extend((v, depth + 1) for v in item.values())
+                stack.extend((v, depth) for v in item.values())
             elif isinstance(item, list):
-                stack.extend((v, depth + 1) for v in item)
+                stack.extend((v, depth) for v in item)
         encoded(value)
         return value
     except (UnicodeError, ValueError, TypeError, RecursionError, OverflowError):
