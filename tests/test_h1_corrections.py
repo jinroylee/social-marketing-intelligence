@@ -283,3 +283,29 @@ def test_C3_fetches_unavailable_nonzero_event_commit(tmp_path,event_name):
     event={'before':remote.base} if event_name=='push' else {'pull_request':{'base':{'sha':remote.base}}}
     assert select_base(repo.path,event,event_name)==remote.base
     assert 'ASSERTION_CHANGE' in {v.rule for v in inspect(repo.path,remote.base,candidate).violations}
+
+
+@pytest.mark.parametrize('kind',['header','standalone','node'])
+@pytest.mark.parametrize('change',['inside','outside','shift','retarget'])
+def test_C11_whole_region_suppression_policy_R96(tmp_path,kind,change):
+    if kind=='node':
+        path='tests/case.mjs';marker='// type: ignore'
+        before="import {describe,it} from 'node:test';\ndescribe('grp',()=>{ // type: ignore\n it('a',()=>{});\n});\n"
+        inside=before.replace(" it('a',()=>{});"," it('a',()=>{}); it('b',()=>{});")
+        outside=before+"it('outside',()=>{});\n"
+        retarget=before.replace(marker,'')+"describe('other',()=>{ // type: ignore\n it('other-a',()=>{});\n});\n"
+    else:
+        path='tests/case.py'
+        marker='# type: ignore[misc]' if kind=='header' else '# pragma: no cover'
+        before=('class TestX(Base):  # type: ignore[misc]\n    def test_a(self): assert True\n' if kind=='header'
+            else 'class TestX:\n    def test_a(self): assert True\n    # pragma: no cover\n    def helper(self): return 1\n')
+        inside=before+'    def test_b(self): assert True\n'
+        outside=before+'def test_outside(): assert True\n'
+        retarget=before.replace(marker,'')+'class TestOther: '+marker+'\n    def test_other(self): assert True\n'
+    candidate={'inside':inside,'outside':outside,'shift':'\n\n'+before,'retarget':retarget}[change]
+    repo=Repo(tmp_path/'repo',{path:before});repo.write(path,candidate)
+    result=inspect(repo.path,repo.base)
+    if change in {'inside','retarget'}:
+        assert result.exit_code==1 and 'SUPPRESSION_ADDED' in {v.rule for v in result.violations}
+        repo.approve([path]);assert inspect(repo.path,repo.base).violations==[]
+    else:assert result.violations==[]
