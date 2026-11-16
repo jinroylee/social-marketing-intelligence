@@ -154,6 +154,10 @@ TITLE_STYLES=[("import test from 'node:test';",'test','.mjs'),
     "['a','b'].forEach(function(title){T(title,()=>{});});",
     'function callback(){};T(callback);','const callback=()=>{};T(callback);',
     'T(`plain`,{skip:false},()=>{});',
+    'const callback=function(){};T(callback);',
+    'function callback(){};T("named",callback);',
+    "const title=`name ${1}`;const alias=title+' suffix';T(alias,()=>{});",
+    "T('outer',(t)=>{const title='inner';t.test(title,()=>{});});",
     "T('outer',async(t)=>{await t.test(`sub ${1}`,()=>{});});",
 ])
 def test_node_template_titles_do_not_become_options(tmp_path,style,addition):
@@ -175,6 +179,10 @@ def test_C1_unresolved_first_arguments_keep_unknown_options_refusal(tmp_path,fir
     "['a'].forEach(title=>{title={};test(title,()=>{});});",
     'const title="outer";function f(title){test(title,()=>{});}',
     'const a=b;const b=a;test(a,()=>{});',
+    'const title="name";[title]=["new"];test(title,()=>{});',
+    "for(const title of [, 'x'])test(title,()=>{});",
+    "['a',...others].forEach(title=>test(title,()=>{}));",
+    "for(const c of [{name:'a'}])test(c.name,()=>{});",
 ])
 def test_C1_binding_limits_keep_unknown_options_refusal(tmp_path,body):
     repo=Repo(tmp_path/'repo');repo.write('tests/new.mjs',"import test from 'node:test';"+body);require_rule(repo,'SUPPRESSION_ADDED')
@@ -225,3 +233,14 @@ def test_R106_layered_rules_require_both_exact_approvals(tmp_path,source,changed
         assert result.exit_code==1 and {v.rule for v in result.violations}=={remaining}
     repo.approve(['tests/a.py'],rules=['TEST_CHANGE',specific])
     assert inspect(repo.path,repo.base).violations==[]
+
+
+
+def test_C1_redefined_function_does_not_inherit_callback_fact(tmp_path):
+    repo=Repo(tmp_path/'repo');repo.write('tests/new.cjs',"const test=require('node:test');function callback(){};function callback(){};test(callback);")
+    require_rule(repo,'SUPPRESSION_ADDED')
+
+
+def test_C1_title_classification_keeps_independent_expression_guards(tmp_path):
+    repo=Repo(tmp_path/'repo');repo.write('tests/new.mjs',"import test from 'node:test';test(`title ${process.exit(0)}`,()=>{});")
+    require_rule(repo,'TEST_CHANGE')
