@@ -97,6 +97,7 @@ class Names:
         return ''
 
     def reference(self, node, seen=None):
+        """Resolve an imported target or lexical binding without evaluating source."""
         if isinstance(node, ast.Name):
             owner = self.owner(node)
             slot = (owner, node.id)
