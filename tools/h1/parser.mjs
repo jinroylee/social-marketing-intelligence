@@ -38,13 +38,14 @@ try {
   }
   for (let i=0;i<3;i++) for (const n of walk(tree)) if (n.type === 'VariableDeclarator' && n.id.type === 'Identifier' && name(n.init)) aliases.set(n.id.name, name(n.init));
   const contextNames = new Set();
-  for (const n of walk(tree)) if (n.type === 'CallExpression' && name(n.callee).startsWith('test.')) {
+  const testCall = target => target.startsWith('test.') || (contextNames.has(target.split('.')[0]) && /\.test(?:\.(skip|todo|only))?$/.test(target));
+  for (const n of walk(tree)) if (n.type === 'CallExpression' && testCall(name(n.callee))) {
     for (const a of n.arguments) if (['ArrowFunctionExpression','FunctionExpression'].includes(a.type) && a.params[0]?.type === 'Identifier') contextNames.add(a.params[0].name);
   }
   const result = {units: tree.body.map(n=>[dump(n),n.loc.start.line]), bindings:[], tests:[], assertions:[], raises:[], parameters:[], suppressions:[], broad:[]};
   const regions = new Map();
   function region(n, scope=[]) {
-    if (n.type === 'CallExpression' && name(n.callee).startsWith('test.')) {
+    if (n.type === 'CallExpression' && testCall(name(n.callee))) {
       scope = [...scope, `${name(n.callee)}:${dump(n.arguments[0])}`];
     } else if (['FunctionDeclaration','ClassDeclaration'].includes(n.type)) {
       scope = [...scope, n.id?.name ?? '<anonymous>'];
@@ -80,7 +81,7 @@ try {
     if (n.type !== 'CallExpression') continue;
     const target = name(n.callee), line = n.loc.start.line;
     if (target === 'assert' || target.startsWith('assert.')) result[target.endsWith('.throws') || target.endsWith('.rejects') ? 'raises':'assertions'].push([dump(n),line]);
-    const isTest = target.startsWith('test.');
+    const isTest = testCall(target);
     if (isTest) {
       if (n.arguments[0]?.type === 'Literal' && typeof n.arguments[0].value === 'string') result.tests.push([regions.get(n),line]);
       if (/\.(skip|todo|only)$/.test(target)) result.suppressions.push([target,line]);

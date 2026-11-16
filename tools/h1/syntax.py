@@ -51,7 +51,12 @@ def python_source(raw, path):
                 aliases[item.asname or item.name.split('.')[0]] = item.name
         elif isinstance(node, ast.ImportFrom):
             for item in node.names:
+                if item.name == '*' and node.module == 'pytest':
+                    aliases.update({key: 'pytest.' + key for key in ('skip','xfail','importorskip','mark','param','raises')})
+                    continue
                 aliases[item.asname or item.name] = (node.module or '') + '.' + item.name
+    unittest_classes = {node.name for node in ast.walk(tree) if isinstance(node, ast.ClassDef)
+        and any(name(base) == 'unittest.TestCase' for base in node.bases)}
     for _ in range(3):
         for node in ast.walk(tree):
             if isinstance(node, ast.Assign):
@@ -97,6 +102,8 @@ def python_source(raw, path):
             assertions.append((_dump(node), line))
         if isinstance(node, ast.Call):
             target = name(node.func)
+            if target.endswith('.skipTest') and any(part in unittest_classes for part in regions[id(node)]):
+                suppressions.append(('unittest.TestCase.skipTest', line))
             if target.endswith(('.raises', '.assertRaises', '.assertRaisesRegex')):
                 raises.append((_dump(node), line))
             elif target.rsplit('.', 1)[-1].startswith('assert'):
