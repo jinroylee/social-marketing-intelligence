@@ -102,7 +102,17 @@ Model the Domain shaped separate reference identities and lexical ownership. Att
 
 ## Script-written interim result
 
-The full suite completed. The evidence commit and dispatched interim recorder remain pending. A protected-change refusal must remain a failure record. No record is hand-authored to claim green, and no narrower comparison or trust bypass is used.
+The dispatched command was `SMI_CHECK_BASE=4403f6cf6310de88da5a727e5bdeee3afec0cfc2 python3 .scratch/pilot-roadmap/tools/check_record.py --label H1-r3-fix`. It completed with exit **1** in **1.3s**, at committed executed SHA `fe5f3ea435f4f8aa6dd337d220c25ec6e3017ce2`.
+
+- Script-written record is [fe5f3ea435f4.json](../harness/check-records/fe5f3ea435f4.json).
+- Raw script log is [fe5f3ea435f4-20261116T105247Z.log](../harness/check-records/fe5f3ea435f4-20261116T105247Z.log). Its verified SHA-256 is `28eaed7c2b1afedef49c0895184321206ba707248446ad547f05283dab37dfd4`.
+- The [interim capture](H1-r3-fix-interim.log) and [artifact validation](H1-r3-fix-record-validation.log) retain the actual result and checked values.
+- `head_still_matches` is true and `maxfail_1` is false. The log starts with the resolved whole-H1 baseline. Its hash, the tools/check.py hash, and the final index entry match the script-written JSON.
+- The actual result is exactly 22 PROTECTED_CHANGE, 4 TEST_CHANGE, and 4 ASSERTION_CHANGE. The known non-protected diagnostics are explained above.
+- The guard stops the shared command before lint, documentation, Node, database, and Python. Empty interim Python and Node count objects mean those stages were not run. They are not zero passing tests or green schema-1 evidence.
+- Evidence commit `fe5f3ea435f4f8aa6dd337d220c25ec6e3017ce2` preceded this actual recorded run. The final follow-up contains only worker evidence and script-generated artifacts. Source, configuration, tests, and durable documentation remain byte-identical to full-tested `54bf3237523387e5a6e7dfa34c64ee7f44307124`.
+
+The JSON, raw log, and appended index entry were not manually edited. No narrower comparison, trust bypass, real trust-store write, or generated green result was used. Human exact protected-change approval and a subsequent valid green recorded full check remain required to close H1.
 
 ## Commit trail
 
