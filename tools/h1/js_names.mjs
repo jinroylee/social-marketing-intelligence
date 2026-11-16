@@ -62,7 +62,7 @@ export function names(tree, children, walk, dump) {
     if(origin){let map=origins.get(scope);if(!map){map=new Map();origins.set(scope,map);}map.set(id.name,origin);}
     if(apiValue(value)){let map=firstApi.get(scope);if(!map){map=new Map();firstApi.set(scope,map);}map.set(id.name,Math.min(map.get(id.name)??id.start,id.start));}
   };
-  const imported=(source,member,namespace=false)=>source?.startsWith('node:assert')
+  const imported=(source,member,namespace=false)=>(source?.startsWith('node:assert')||['assert','assert/strict'].includes(source))
     ?ref('api','assert',member&&member!=='strict'?[member]:[])
     :source==='node:test'?ref('api','test',namespace?[]:[member??'test'])
     :['node:process','process'].includes(source)?ref('api','process',member?[member]:[]):unknown;

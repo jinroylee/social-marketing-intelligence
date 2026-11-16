@@ -41,6 +41,15 @@ class Scope:
         return '.'.join((*self.path, value))
 
 
+@dataclass(frozen=True)
+class Reference:
+    """An imported target, a lexical binding, or an unresolved expression."""
+
+    kind: str
+    target: str = ''
+    owner: Scope | None = None
+
+
 class Names:
     """Resolve only lexical slots, imports, simple aliases and literal members."""
 
@@ -83,27 +92,54 @@ class Names:
             return slot[0].key(node.id)
         return ''
 
-    def name(self, node, seen=None):
+    def reference(self, node, seen=None):
         if isinstance(node, ast.Name):
             owner = self.owner(node)
             slot = (owner, node.id)
             seen = set() if seen is None else seen
-            if slot in seen:
-                return ('' if owner is self.root else '@local:') + owner.key(node.id)
-            value = self.aliases.get(slot)
-            if isinstance(value, str):
-                return value
-            if value is not None:
-                return self.name(value, seen | {slot})
+            if slot not in seen:
+                value = self.aliases.get(slot)
+                if isinstance(value, str):
+                    return Reference('import', value)
+                if value is not None:
+                    return self.reference(value, seen | {slot})
             if owner is self.root and node.id in {'Exception','BaseException'} and node.id not in owner.declared:
-                return 'builtins.' + node.id
-            return ('' if owner is self.root else '@local:') + owner.key(node.id)
+                return Reference('import', 'builtins.' + node.id)
+            return Reference('binding', owner.key(node.id), owner)
         if isinstance(node, ast.Attribute):
-            base = self.name(node.value, seen)
-            return base + '.' + node.attr if base else ''
+            base = self.reference(node.value, seen)
+            if base.kind != 'unknown':
+                return Reference(base.kind, base.target + '.' + node.attr, base.owner)
         if isinstance(node, ast.Subscript) and isinstance(node.slice, ast.Constant) and isinstance(node.slice.value, (str,int)):
-            base = self.name(node.value, seen)
-            return base + '.' + str(node.slice.value) if base else ''
+            base = self.reference(node.value, seen)
+            if base.kind != 'unknown':
+                return Reference(base.kind, base.target + '.' + str(node.slice.value), base.owner)
+        return Reference('unknown')
+
+    def name(self, node):
+        """Render a resolved target without granting an unresolved expression identity."""
+        value = self.reference(node)
+        prefix = '@local:' if value.kind == 'binding' and value.owner is not self.root else ''
+        return prefix + value.target
+
+    def api_name(self, node):
+        """Identify listed test APIs separately from lexical ownership and display names."""
+        value = self.reference(node)
+        if value.kind == 'import' or value.kind == 'binding' and value.owner is self.root:
+            target = value.target
+            if target.split('.')[0] in {'pytest','unittest'} or target == '_pytest.outcomes' or target.startswith('_pytest.outcomes.'):
+                return target
+        return ''
+
+    def expectation_name(self, node):
+        """Retain structural expectation spelling without inferring its runtime owner."""
+        value = self.name(node)
+        if value:
+            return value
+        if isinstance(node, ast.Attribute):
+            return self.expectation_name(node.value) + '.' + node.attr
+        if isinstance(node, ast.Subscript) and isinstance(node.slice, ast.Constant):
+            return self.expectation_name(node.value) + '.' + str(node.slice.value)
         return ''
 
     def _directives(self, body, scope):

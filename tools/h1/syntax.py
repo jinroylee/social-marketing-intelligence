@@ -91,7 +91,7 @@ def python_source(raw, path):
             at = (node.lineno,node.col_offset)
             api_first[key] = min(api_first.get(key,at),at)
     for node in ast.walk(tree):
-        if isinstance(node, ast.Assign) and is_api(name(node.value)):
+        if isinstance(node, ast.Assign) and resolver.api_name(node.value):
             for target in node.targets:
                 if isinstance(target,ast.Name):
                     key = resolver.key(target); at = (target.lineno,target.col_offset)
@@ -112,19 +112,19 @@ def python_source(raw, path):
         if value.split('.')[0] not in seen:
             value = qualify(value, scope)
         bindings.append(('!write:' + value, line))
-        if is_api(name(target)):
+        if resolver.api_name(target):
             bindings.append(('!api:' + name(target), line))
-    def object_name(node):
+    def object_node(node):
         if isinstance(node, ast.Attribute) and node.attr == '__dict__':
-            return object_name(node.value)
+            return object_node(node.value)
         if isinstance(node, ast.Call) and name(node.func) in {'vars','builtins.vars'} and len(node.args) == 1:
-            return name(node.args[0])
-        return name(node)
+            return object_node(node.args[0])
+        return node
     def mutation(owner, member, line):
-        value = object_name(owner)
+        value = name(object_node(owner))
         if not value:
             return
-        if is_api(value):
+        if resolver.api_name(object_node(owner)):
             bindings.append(('!api:' + value + '.' + str(member), line))
         else:
             root = resolver.binding(owner)
@@ -189,9 +189,10 @@ def python_source(raw, path):
             target = name(node.func)
             if target.endswith('.skipTest') and any('.'.join(regions[id(node)][:i]) in unittest_classes for i in range(1,len(regions[id(node)])+1)):
                 suppressions.append(('unittest.TestCase.skipTest', line))
-            if target.endswith(('.raises', '.assertRaises', '.assertRaisesRegex')):
+            expectation = resolver.expectation_name(node.func)
+            if expectation.endswith(('.raises', '.assertRaises', '.assertRaisesRegex')):
                 raises.append((_dump(node), line))
-            elif target.rsplit('.', 1)[-1].startswith('assert'):
+            elif expectation.rsplit('.', 1)[-1].startswith('assert'):
                 assertions.append((_dump(node), line))
             if target.endswith('.parametrize'):
                 parameters.append((_dump(node), line))
@@ -213,7 +214,7 @@ def python_source(raw, path):
             target = name(node.func)
             if target in {'setattr','delattr','builtins.setattr','builtins.delattr'} and len(node.args) >= 2 and isinstance(node.args[1],ast.Constant) and isinstance(node.args[1].value,(str,int)):
                 mutation(node.args[0],node.args[1].value,line)
-            if target == 'importlib.reload' and node.args and is_api(name(node.args[0])):
+            if target == 'importlib.reload' and node.args and resolver.api_name(node.args[0]):
                 bindings.append(('!api:reload:' + name(node.args[0]),line))
         if isinstance(node, ast.Name) and isinstance(node.ctx,(ast.Store,ast.Del)):
             lexical = resolver.scopes[id(node)]

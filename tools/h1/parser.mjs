@@ -19,6 +19,13 @@ try {
     return value;
   }
   const dump = n => JSON.stringify(canonical(n));
+  function expectationSpelling(node) {
+    if(node?.type==='Identifier')return node.name;
+    if(node?.type==='MemberExpression'&&(!node.computed||node.property.type==='Literal')) {
+      return expectationSpelling(node.object)+'.'+(node.computed?node.property.value:node.property.name);
+    }
+    return '';
+  }
   const resolved = names(tree, children, walk, dump);
   const {name, testCall} = resolved;
   const result = {units: tree.body.map(n=>[dump(n),n.loc.start.line]), bindings:[], tests:[], assertions:[], raises:[], parameters:[], suppressions:[], broad:[]};
@@ -99,7 +106,9 @@ try {
     if(['Object.defineProperty','Reflect.set','Reflect.defineProperty'].includes(target)&&n.arguments[0]&&literal(n.arguments[1]))mutation(n.arguments[0],line);
     if(target==='Object.defineProperties'&&n.arguments[0]&&n.arguments[1]?.type==='ObjectExpression'
       &&n.arguments[1].properties.some(p=>p.type==='Property'&&(!p.computed||literal(p.key))))mutation(n.arguments[0],line);
-    if (target === 'assert' || target.startsWith('assert.')) result[target.endsWith('.throws') || target.endsWith('.rejects') ? 'raises':'assertions'].push([dump(n),line]);
+    const reference=resolved.reference(n.callee);
+    const expectation=reference.kind==='api'&&reference.base==='assert'?target:expectationSpelling(n.callee);
+    if (expectation === 'assert' || expectation.startsWith('assert.')) result[expectation.endsWith('.throws') || expectation.endsWith('.rejects') ? 'raises':'assertions'].push([dump(n),line]);
     const isTest = testCall(n.callee);
     if (isTest) {
       if (n.arguments[0]?.type === 'Literal' && typeof n.arguments[0].value === 'string') result.tests.push([regions.get(n),line]);
