@@ -1,0 +1,17 @@
+........................................................................ [ 39%]
+........................................................................ [ 78%]
+...F.F.................................                                  [100%]
+=================================== FAILURES ===================================
+_____________ test_R73_R79_exact_unicode_rename_modes_and_absence ______________
+tests/test_h1_guard.py:327: in test_R73_R79_exact_unicode_rename_modes_and_absence
+    assert any(v.path==old and v.rule=='TEST_CHANGE' for v in inspect(repo.path,repo.base).violations)
+E   assert False
+E    +  where False = any(<generator object test_R73_R79_exact_unicode_rename_modes_and_absence.<locals>.<genexpr> at 0x10546bac0>)
+_____________ test_R55_node_additive_suite_member_and_scoped_names _____________
+tests/test_h1_guard.py:356: in test_R55_node_additive_suite_member_and_scoped_names
+    assert 'SUPPRESSION_ADDED' in {v.rule for v in inspect(repo.path,repo.base).violations}
+E   AssertionError: assert 'SUPPRESSION_ADDED' in {'INPUT_INVALID'}
+=========================== short test summary info ============================
+FAILED tests/test_h1_guard.py::test_R73_R79_exact_unicode_rename_modes_and_absence
+FAILED tests/test_h1_guard.py::test_R55_node_additive_suite_member_and_scoped_names
+2 failed, 181 passed in 55.50s
