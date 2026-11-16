@@ -15,3 +15,27 @@ def test_h1_fixtures_survive_parent_repository_baseline():
     child=subprocess.run([sys.executable,'-m','pytest','-q','--tb=short',*nodes],cwd=ROOT,env=env,capture_output=True,text=True)
     assert child.returncode==0,child.stdout+child.stderr
     assert '2 passed' in child.stdout
+
+
+import pytest
+from h1_support import Repo, child_script, launched
+from tools.h1.recording import record
+import json
+
+
+@pytest.mark.parametrize('summary,exit_code,passed,failed', [
+    (b'1 passed, 1 warning in 0.01s\n',0,1,0),
+    (b'1 failed, 4 passed, 3 warnings in 0.01s\n',1,4,1),
+    (b'\x1b[32m2 passed, 2 warnings in 0.01s\x1b[0m\n',0,2,0),
+    (b'4 passed, 2 subtests passed, 1 warning in 0.01s\n',0,4,0),
+    (b'3 passed, 1 rerun in 0.01s\n',0,3,0),
+])
+def test_record_warning_summary_preserves_counts(tmp_path,summary,exit_code,passed,failed):
+    repo=Repo(tmp_path/'repo',{'README.md':'base'})
+    repo.write('tools/check.py',child_script(python=summary,code=exit_code));repo.commit()
+    code,status,path=record(repo.path,base=repo.base,launch=launched())
+    value=json.loads(path.read_bytes())
+    assert (code,status)==(exit_code,'RECORDED' if exit_code==0 else 'CHECK_FAILED')
+    assert value['valid'] is True and value['exit_code']==exit_code
+    assert value['counts']['python']==dict(passed=passed,failed=failed,errors=0,skipped=0,xfailed=0,xpassed=0,deselected=0)
+    assert value['stages']['python']=='completed'
