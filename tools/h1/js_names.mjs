@@ -1,10 +1,15 @@
-/** Lexical slots and the closed import/alias/context resolution boundary. */
+/** Lexical ownership and finite API/context identities, without source execution. */
 import {createHash} from 'node:crypto';
 
 export function names(tree, children, walk, dump) {
   const root={parent:null,kind:'module',declared:new Set(),path:'module'};
   const scopes=new Map(), inner=new Map(), declarations=[], aliases=new Map(), origins=new Map(), firstApi=new Map();
-  const key=(scope,id)=>{let map=aliases.get(scope);if(!map){map=new Map();aliases.set(scope,map);}return map;};
+  const unknown={kind:'unknown',base:'',members:[]};
+  const ref=(kind,base,members=[],scope=null)=>({kind,base,members,scope});
+  const append=(value,member)=>value.kind==='unknown'?value:ref(value.kind,value.base,[...value.members,String(member)],value.scope);
+  const display=value=>value.kind==='unknown'?'':(value.kind==='context'?'@context:':value.kind==='binding'&&value.scope!==root?'@local:':'')+value.base+(value.members.length?'.'+value.members.join('.'):'');
+  const apiValue=value=>value.kind==='context'||value.kind==='api'&&['assert','test'].includes(value.base);
+  const key=scope=>{let map=aliases.get(scope);if(!map){map=new Map();aliases.set(scope,map);}return map;};
   const owner=(scope,id)=>scope.declared.has(id)||!scope.parent?scope:owner(scope.parent,id);
   const declare=(pattern,scope,node)=>{
     if(!pattern)return;
@@ -40,49 +45,60 @@ export function names(tree, children, walk, dump) {
   }
   visit(tree,root);
   const slot=n=>owner(scopes.get(n)??root,n.name);
-  const name=n=>!n?'':n.type==='Identifier'?(key(slot(n),n.name).get(n.name)??(slot(n)===root?n.name:'@local:'+n.name))
-    :n.type==='MemberExpression'&&(!n.computed||n.property.type==='Literal'&&['string','number'].includes(typeof n.property.value))
-      ? member(n):'';
-  function member(n){const base=name(n.object);return base?base+'.'+(n.computed?n.property.value:n.property.name):'';}
-  const apiValue=value=>/^(assert|test)(\.|$)/.test(value)||/^ctx[0-9a-f]+(?:\.|$)/.test(value);
+  function reference(n) {
+    if(n?.type==='Identifier') {
+      const scope=slot(n);
+      return key(scope).get(n.name)??ref(scope===root&&['assert','test','process'].includes(n.name)?'api':'binding',n.name,[],scope);
+    }
+    if(n?.type==='MemberExpression'&&(!n.computed||n.property.type==='Literal'&&['string','number'].includes(typeof n.property.value))) {
+      return append(reference(n.object),n.computed?n.property.value:n.property.name);
+    }
+    return unknown;
+  }
+  const name=n=>display(reference(n));
   const set=(id,value,origin=null)=>{
-    if(id?.type!=='Identifier'||!value)return;
-    const scope=slot(id);key(scope,id.name).set(id.name,value);
+    if(id?.type!=='Identifier'||value.kind==='unknown')return;
+    const scope=slot(id);key(scope).set(id.name,value);
     if(origin){let map=origins.get(scope);if(!map){map=new Map();origins.set(scope,map);}map.set(id.name,origin);}
     if(apiValue(value)){let map=firstApi.get(scope);if(!map){map=new Map();firstApi.set(scope,map);}map.set(id.name,Math.min(map.get(id.name)??id.start,id.start));}
   };
   const imported=(source,member,namespace=false)=>source?.startsWith('node:assert')
-    ?(member&&member!=='strict'?`assert.${member}`:'assert')
-    :source==='node:test'?(namespace?'test':`test.${member??'test'}`)
-    :['node:process','process'].includes(source)?(member?'process.'+member:'process'):'';
+    ?ref('api','assert',member&&member!=='strict'?[member]:[])
+    :source==='node:test'?ref('api','test',namespace?[]:[member??'test'])
+    :['node:process','process'].includes(source)?ref('api','process',member?[member]:[]):unknown;
   const assign=(pattern,value,origin=null)=>{
-    if(!pattern||!value)return;
+    if(!pattern||value.kind==='unknown')return;
     if(pattern.type==='Identifier')set(pattern,value,origin);
     else if(pattern.type==='AssignmentPattern')assign(pattern.left,value,origin);
     else if(pattern.type==='ObjectPattern')for(const p of pattern.properties) {
       if(p.type!=='Property'||p.computed&&p.key.type!=='Literal')continue;
       const prop=p.key.name??p.key.value;
-      if(typeof prop==='string')assign(p.value,value+'.'+prop,origin);
+      if(typeof prop==='string')assign(p.value,append(value,prop),origin);
     }
   };
   for(const n of tree.body)if(n.type==='ImportDeclaration')for(const s of n.specifiers)
     set(s.local,imported(n.source.value,s.imported?.name,s.type==='ImportNamespaceSpecifier'));
-  const contexts=new Set();
-  const testCall=target=>target.startsWith('test.')||(contexts.has(target.split('.')[0])&&/\.test(?:\.(skip|todo|only))?$/.test(target));
+  const testCall=n=>{
+    const target=reference(n);
+    return target.kind==='api'&&target.base==='test'&&target.members.length>0
+      ||target.kind==='context'&&/^test(?:\.(skip|todo|only))?$/.test(target.members.join('.'));
+  };
   for(let pass=0;pass<4;pass++)for(const n of walk(tree)) {
     if(n.type==='VariableDeclarator') {
-      let value=name(n.init);
+      let value=reference(n.init);
       if(n.init?.type==='CallExpression'&&n.init.callee.name==='require')value=imported(n.init.arguments[0]?.value);
       assign(n.id,value,n.init?.type==='CallExpression'?null:n.init);
     }
-    if(n.type==='AssignmentExpression'&&n.operator==='=')assign(n.left,name(n.right),n.right);
-    if(n.type==='CallExpression'&&testCall(name(n.callee)))for(const fn of n.arguments) {
+    if(n.type==='AssignmentExpression'&&n.operator==='=')assign(n.left,reference(n.right),n.right);
+    if(n.type==='CallExpression'&&testCall(n.callee))for(const fn of n.arguments) {
       if(!inner.has(fn)||!fn.params[0])continue;
-      const context='ctx'+createHash('sha256').update(inner.get(fn).path).digest('hex');
-      contexts.add(context);assign(fn.params[0],context);
+      const identity=createHash('sha256').update(inner.get(fn).path).digest('hex');
+      assign(fn.params[0],ref('context',identity));
     }
   }
-  return {name,contexts,testCall,moduleOwner,objectOwner:objectModule,bindingName:n=>n.type==='Identifier'?n.name:name(n),apiName:apiValue,
+  return {name,reference,testCall,moduleOwner,objectOwner:objectModule,bindingName:n=>n.type==='Identifier'?n.name:name(n),
+    apiName:n=>apiValue(reference(n)),
+    contextMethod:n=>{const value=reference(n);return value.kind==='context'&&['skip','todo','runOnly'].includes(value.members.at(-1));},
     apiReplacement:n=>n.type==='Identifier'&&n.start>(firstApi.get(slot(n))?.get(n.name)??Infinity),
     bindings:declarations.filter(d=>d.scope===root).map(d=>[d.id,d.node.loc.start.line])};
   function objectModule(n,seen=new Set()){

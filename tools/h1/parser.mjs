@@ -21,11 +21,10 @@ try {
   const dump = n => JSON.stringify(canonical(n));
   const resolved = names(tree, children, walk, dump);
   const {name, testCall} = resolved;
-  const contextNames = resolved.contexts;
   const result = {units: tree.body.map(n=>[dump(n),n.loc.start.line]), bindings:[], tests:[], assertions:[], raises:[], parameters:[], suppressions:[], broad:[]};
   const regions = new Map();
   function region(n, scope=[]) {
-    if (n.type === 'CallExpression' && testCall(name(n.callee))) {
+    if (n.type === 'CallExpression' && testCall(n.callee)) {
       scope = [...scope, `${name(n.callee)}:${dump(n.arguments[0])}`];
     } else if (['FunctionDeclaration','ClassDeclaration'].includes(n.type)) {
       scope = [...scope, n.id?.name ?? '<anonymous>'];
@@ -69,7 +68,7 @@ try {
   }
   result.bindings = resolved.bindings;
   const statements = [...walk(tree)].filter(n=>n.type.endsWith('Statement') || n.type.endsWith('Declaration'));
-  const apiOwner = target => resolved.apiName(target) || /^globalThis\.(assert|test|it|describe|context)(\.|$)/.test(target);
+  const apiOwner = node => resolved.apiName(node) || /^globalThis\.(assert|test|it|describe|context)(\.|$)/.test(name(node));
   const literal = n => n?.type === 'Literal' && ['string','number'].includes(typeof n.value);
   function targets(n) {
     if(!n)return [];
@@ -81,7 +80,7 @@ try {
   }
   const mutation = (owner,line) => {
     const value=name(owner);
-    if(apiOwner(value))result.bindings.push(['!api:'+value,line]);
+    if(apiOwner(owner))result.bindings.push(['!api:'+value,line]);
     else if(value&&resolved.objectOwner(owner))result.bindings.push(['!write:'+value,line]);
   };
   for (const n of walk(tree)) {
@@ -89,7 +88,7 @@ try {
       for(const target of targets(n.left??n.argument)) {
         const value=resolved.bindingName(target);
         if(target.type==='MemberExpression'&&target.computed&&!literal(target.property))continue;
-        if((target.type==='MemberExpression'&&apiOwner(name(target)))||resolved.apiReplacement(target))result.bindings.push(['!api:'+value,n.loc.start.line]);
+        if((target.type==='MemberExpression'&&apiOwner(target))||resolved.apiReplacement(target))result.bindings.push(['!api:'+value,n.loc.start.line]);
         if(value&&resolved.moduleOwner(target))result.bindings.push(['!write:'+value,n.loc.start.line]);
       }
     }
@@ -101,7 +100,7 @@ try {
     if(target==='Object.defineProperties'&&n.arguments[0]&&n.arguments[1]?.type==='ObjectExpression'
       &&n.arguments[1].properties.some(p=>p.type==='Property'&&(!p.computed||literal(p.key))))mutation(n.arguments[0],line);
     if (target === 'assert' || target.startsWith('assert.')) result[target.endsWith('.throws') || target.endsWith('.rejects') ? 'raises':'assertions'].push([dump(n),line]);
-    const isTest = testCall(target);
+    const isTest = testCall(n.callee);
     if (isTest) {
       if (n.arguments[0]?.type === 'Literal' && typeof n.arguments[0].value === 'string') result.tests.push([regions.get(n),line]);
       if (/\.(skip|todo|only)$/.test(target)) result.suppressions.push([target,line]);
@@ -112,7 +111,7 @@ try {
         if (p.type === 'SpreadElement' || p.computed || (['skip','todo','only'].includes(key) && !(p.value.type === 'Literal' && p.value.value === false))) result.suppressions.push([dump(p),line]);
       }
     }
-    if (contextNames.has(target.split('.')[0]) && ['skip','todo','runOnly'].includes(target.split('.').at(-1))) result.suppressions.push([target,line]);
+    if (resolved.contextMethod(n.callee)) result.suppressions.push([target,line]);
   }
   for (const c of comments) if (/\b(pragma\s*:\s*no\s*cover|type\s*:\s*ignore)\b/.test(c.value)) {
     const candidates = statements.filter(n=>n.loc.start.line <= c.loc.start.line && n.loc.end.line >= c.loc.start.line).sort((a,b)=>(a.end-a.start)-(b.end-b.start));
