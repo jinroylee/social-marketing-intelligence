@@ -325,3 +325,15 @@ def test_C3_checkout_fetched_fork_survives_unavailable_origin(tmp_path,monkeypat
     assert ci.select_base(repo.path,event,'push')==repo.base
     assert calls==[]
     assert 'ASSERTION_CHANGE' in {v.rule for v in inspect(repo.path,repo.base,candidate).violations}
+
+
+@pytest.mark.parametrize('declarations',[
+    'Base=unittest.TestCase\n',
+    'class Base(unittest.TestCase): pass\nAlias=Base\n',
+])
+def test_C7_unittest_base_aliases_keep_standard_skip_detection(tmp_path,declarations):
+    parent='Alias' if 'Alias=' in declarations else 'Base'
+    source='import unittest\n'+declarations+f'class TestNew({parent}):\n    def test_new(self):\n        self.skipTest("x")\n'
+    repo=Repo(tmp_path/'repo');repo.write('tests/new.py',source)
+    result=inspect(repo.path,repo.base)
+    assert result.exit_code==1 and 'SUPPRESSION_ADDED' in {v.rule for v in result.violations}
