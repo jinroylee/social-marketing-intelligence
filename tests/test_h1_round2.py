@@ -145,7 +145,7 @@ def test_literal_api_member_replacement_cannot_hide_failures(tmp_path,new_file,m
     repo.write(path,('import pytest,contextlib,sys,importlib\n' if new_file else PY_APIS)+mutation)
     result=inspect(repo.path,repo.base)
     assert result.exit_code==1 and 'TEST_CHANGE' in {v.rule for v in result.violations}
-    repo.approve([path]);assert inspect(repo.path,repo.base).violations==[]
+    repo.approve([path]);assert inspect(repo.path,repo.base).violations==[]  # R101
 
 
 @pytest.mark.parametrize('mutation',[
@@ -258,4 +258,68 @@ def test_C2_assignment_aliases_and_baseline_owner_aliases(tmp_path,addition):
 ])
 def test_C4_listed_definition_sites_keep_their_conservative_bound(tmp_path,source,path):
     repo=Repo(tmp_path/'repo');repo.write(path,source)
+    assert 'TEST_CHANGE' in {v.rule for v in inspect(repo.path,repo.base).violations}
+
+
+from h1_support import ROOT, child_script, launched
+from tools.h1.git_inputs import git
+from tools.h1.ci import select_base, BaselineUnavailable
+from tools.h1.common import Invalid
+from tools.h1.recording import record
+import json
+
+
+@pytest.mark.parametrize('new_file',[False,True])
+def test_R98_baseline_imported_owner_mutation_policy(new_file,tmp_path):
+    repo=Repo(tmp_path/'repo',{'tests/case.py':'import os\n'})
+    path='tests/new.py' if new_file else 'tests/case.py'
+    repo.write(path,'import os\nos.environ["H1_SYNTHETIC"]="x"\n')
+    result=inspect(repo.path,repo.base)
+    if new_file:assert result.violations==[]
+    else:assert 'TEST_CHANGE' in {v.rule for v in result.violations}
+
+
+@pytest.mark.parametrize('root',[False,True])
+def test_R99_creation_event_requires_a_distinct_comparison(tmp_path,root):
+    repo=Repo(tmp_path/'repo',{'README.md':'base'})
+    git(repo.path,'update-ref','refs/remotes/origin/main',repo.base)
+    event={'before':'0'*40,'repository':{'default_branch':'main'}}
+    with pytest.raises(BaselineUnavailable,match='distinct fork comparison'):
+        select_base(repo.path,event,'push')
+    if not root:
+        repo.write('README.md','candidate');repo.commit()
+        assert select_base(repo.path,event,'push')==repo.base
+
+
+@pytest.mark.parametrize('kind',['source','launch'])
+def test_R100_invalid_attempt_requires_explicit_rerun(tmp_path,kind):
+    repo=Repo(tmp_path/'repo',{'README.md':'base'})
+    repo.write('tools/check.py',child_script());repo.commit()
+    calls=[]
+    def denied(*args,**kwargs):
+        calls.append('denied');raise PermissionError('synthetic launch failure')
+    def changed():repo.write('README.md','changed')
+    initial=record(repo.path,base=repo.base,launch=denied if kind=='launch' else launched(calls,after=changed))
+    assert initial[:2]==(2,'RECORD_INVALID')
+    repo.write('README.md','base')
+    count=len(calls)
+    with pytest.raises(Invalid):record(repo.path,base=repo.base,launch=launched(calls))
+    assert len(calls)==count
+    directory=initial[2].parent
+    before_files=set(directory.iterdir());before_index=(directory/'index.jsonl').read_bytes()
+    cli=subprocess.run([sys.executable,str(ROOT/'tools/check_record.py'),'--repo',str(repo.path),'--base',repo.base],capture_output=True,text=True)
+    assert cli.returncode==2 and 'RECORD_INVALID' in cli.stdout and '--rerun' in cli.stdout
+    assert set(directory.iterdir())==before_files and (directory/'index.jsonl').read_bytes()==before_index
+    retry=record(repo.path,base=repo.base,rerun=True,launch=launched(calls))
+    assert retry[:2]==(0,'RECORDED') and retry[2]!=initial[2]
+    assert record(repo.path,base=repo.base,launch=launched(calls))[:2]==(0,'REUSED')
+    assert len(calls)==count+1
+    assert json.loads(initial[2].read_bytes())['valid'] is False
+    docs=(ROOT/'docs/development.md').read_text()
+    assert '--rerun' in docs and 'RECORD_INVALID' in docs
+
+
+def test_R98_new_main_conditional_exit_stays_guarded(tmp_path):
+    repo=Repo(tmp_path/'repo')
+    repo.write('tests/new.py','import sys\nif __name__=="__main__":\n    sys.exit(0)\n')
     assert 'TEST_CHANGE' in {v.rule for v in inspect(repo.path,repo.base).violations}
