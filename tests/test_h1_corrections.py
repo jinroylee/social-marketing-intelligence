@@ -210,3 +210,32 @@ def test_additions_cannot_disable_existing_static_bindings(tmp_path,path,base,ad
 def test_C1_independent_test_addition_control(tmp_path,path,base,addition):
     repo=Repo(tmp_path/'repo',{path:base});repo.write(path,base+addition)
     assert inspect(repo.path,repo.base).violations==[]
+
+
+@pytest.mark.parametrize('pattern',[
+    'import os\nimport os\n',
+    'x=1\nx=2\n',
+    'try:\n    import tomllib\nexcept ImportError:\n    tomllib=None\n',
+    'import os\nimport os\nx=1\nx=2\ntry:\n    import tomllib\nexcept ImportError:\n    tomllib=None\ndef test_n():\n    assert x==2\n',
+])
+@pytest.mark.parametrize('existing',[False,True])
+def test_new_helper_can_rebind_ordinary_local_names(tmp_path,pattern,existing):
+    repo=Repo(tmp_path/'repo')
+    path='tests/test_case.py' if existing else 'tests/support/new.py'
+    prefix='def test_case():\n    assert x==1\n' if existing else ''
+    repo.write(path,prefix+pattern)
+    assert inspect(repo.path,repo.base).violations==[]  # R94
+
+
+@pytest.mark.parametrize('path,source,rule',[
+    ('tests/new.py','def test_n(): pass\ndef test_n(): pass\n','TEST_CHANGE'),
+    ('tests/new.py','import pytest\npytest=lambda:None\n','TEST_CHANGE'),
+    ('tests/new.mjs',"import assert from 'node:assert/strict'; assert.equal=()=>{};",'TEST_CHANGE'),
+    ('tests/test_case.py','def test_case():\n    assert x==1\nx=2\n','TEST_CHANGE'),
+    ('tests/new.py','import pytest\npytest.skip()\n','SUPPRESSION_ADDED'),
+    ('tests/new.py','try:\n    run()\nexcept Exception:\n    pass\n','BROAD_EXCEPT_ADDED'),
+])
+def test_C10_binding_and_suppression_controls(tmp_path,path,source,rule):
+    repo=Repo(tmp_path/'repo',{'tests/test_case.py':'def test_case():\n    assert x==1\nx=1\n'})
+    repo.write(path,source)
+    assert rule in {v.rule for v in inspect(repo.path,repo.base).violations}  # R95
