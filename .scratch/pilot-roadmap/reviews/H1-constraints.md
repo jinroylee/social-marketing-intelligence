@@ -61,3 +61,8 @@ D4. Retain C12's explicit rerun recovery and distinguish invalid evidence from a
 D5. Use the six numbered scope clauses as the closed additive-evasion contract for remaining H1 rounds; preserve every accepted reproduction and existing integrity/protected-file rule.
 D6. Do not add dynamic execution, generalized semantic analysis or further reflective/process mechanisms to H1 based only on a new evasion example.
 D7. Incorporate R97–R101 and accurate scope/operation documentation; these decisions confer no human approval or correctness verdict.
+E1. Apply the existing listed baseline-owner mutation operations inside added bodies in both languages, respecting lexical ownership.
+E2. Do not infer arbitrary mutator effects or extend the operation list from H1-R3-C7.
+E3. Add only the explicit canonical async-case base and the star-export tables for `_pytest.outcomes` and `unittest.case`; use static resolution without importing inspected modules.
+E4. Keep D1–D7, prior suppression-region policy, accepted findings and human approval requirements unchanged except for the finite root-only star-import clarification (R103).
+E5. Align both language documentation and regression expectations with R102–R103; these decisions confer no human approval or correctness verdict.

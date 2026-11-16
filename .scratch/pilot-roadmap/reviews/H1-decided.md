@@ -28,3 +28,15 @@
 | H1-R2-C10 | Sparse checkout: every skip-worktree test outside the cone is reported as deleted | REJECT (r2) |
 | H1-R2-C11 | Node assertion operand edited from `null` to a literal that overflows to Infinity is invisible | ACCEPT (r2) |
 | H1-R2-C12 | One honestly recorded invalid attempt blocks every later default recorder request for the same identity | CLOSED r2: intended (Answerer) |
+| H1-R3-C1 | Node name() resolver takes exponential time on a plain member chain | ACCEPT (r3) |
+| H1-R3-C2 | Any ctx<hex> identifier treated as a subtest-context API, so ordinary writes are refused | ACCEPT (r3) |
+| H1-R3-C3 | Node test options object in argument position 0 is not inspected for skip/todo/only | ACCEPT (r3) |
+| H1-R3-C4 | Root pytest.toml and .pytest.toml are not protected gate configuration | ACCEPT (r3) |
+| H1-R3-C5 | Assertions with receivers the resolver cannot spell lose ASSERTION_CHANGE/EXCEPTION_GUARD_CHANGE | ACCEPT (r3) |
+| H1-R3-C6 | --rerun advice printed for RECORD_INVALID failures that --rerun cannot fix | ACCEPT (r3) |
+| H1-R3-C7 | Writes through baseline owners inside new function bodies are refused | CLOSED r3: intended (Answerer) |
+| H1-R3-C8 | Python match capture names are not lexical locals, so local writes are refused | ACCEPT (r3) |
+| H1-R3-C9 | JS for-of/for-in identifier targets over baseline bindings are accepted | ACCEPT (r3) |
+| H1-R3-C10 | Tracked check-records index makes the next default recording DIRTY_TREE | REJECT (r3) |
+| H1-R3-C11 | Unanchored test.describe/context regex matches lookalike names | ACCEPT (r3) |
+| H1-R3-C12 | Canonical module paths and submodule star imports of known skip APIs are not resolved | ACCEPT (r3) |
