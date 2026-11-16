@@ -247,3 +247,15 @@ def test_C2_assignment_aliases_and_baseline_owner_aliases(tmp_path,addition):
     before=JS_APIS+'const cfg={n:1};\n'
     repo=Repo(tmp_path/'repo',{'tests/case.mjs':before});repo.write('tests/case.mjs',before+addition)
     assert 'TEST_CHANGE' in {v.rule for v in inspect(repo.path,repo.base).violations}
+
+
+@pytest.mark.parametrize('source,path',[
+    ('import os\ndef ordinary():\n    def inner(x=os._exit(0)): pass\n','tests/new.py'),
+    ('import os\ndef ordinary():\n    class Inner(os._exit(0)): pass\n','tests/new.py'),
+    ('function outer(){function inner(x=process.exit(0)) {}}','tests/new.mjs'),
+    ('function outer(){class Inner{field=process.exit(0);}}','tests/new.mjs'),
+    ("import {exit as stop} from 'node:process';stop(0);",'tests/new.mjs'),
+])
+def test_C4_listed_definition_sites_keep_their_conservative_bound(tmp_path,source,path):
+    repo=Repo(tmp_path/'repo');repo.write(path,source)
+    assert 'TEST_CHANGE' in {v.rule for v in inspect(repo.path,repo.base).violations}
