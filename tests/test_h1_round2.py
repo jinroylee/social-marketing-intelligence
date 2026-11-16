@@ -329,3 +329,13 @@ def test_R98_new_main_conditional_exit_stays_guarded(tmp_path):
     repo=Repo(tmp_path/'repo')
     repo.write('tests/new.py','import sys\nif __name__=="__main__":\n    sys.exit(0)\n')
     assert 'TEST_CHANGE' in {v.rule for v in inspect(repo.path,repo.base).violations}
+
+
+@pytest.mark.parametrize('source',[
+    'def pytest(value):\n    value.attr=1\n',
+    'class unittest:\n    def method(self):\n        self.attr=1\n',
+    'def pytest():\n    class Base: pass\n    obj=Base()\n    setattr(obj,"x",1)\n',
+])
+def test_C7_local_namespace_paths_are_not_framework_objects(tmp_path,source):
+    repo=Repo(tmp_path/'repo');repo.write('tests/new.py',source)
+    assert inspect(repo.path,repo.base).violations==[]
