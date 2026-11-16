@@ -16,7 +16,7 @@ Source of truth for multi-agent execution of `implementation-roadmap/specs/`. Or
 
 | Harness ticket | Spec | Status | Rounds | Range | Result |
 |---|---|---|---|---|---|
-| H1 test-integrity guard + check record | `harness/tickets/H1-test-integrity-guard.md` | **plan gate (gap decisions)** — contract `f5dd2a2`; Answerer gate APPROVED WITH CHANGES (`answers/H1-plan-gate.md`, 10:35); gap examiner 34 gaps / 21 intent questions (`reviews/H1-contract-gaps.md`, 10:41); Answerer gap decisions task `task_7943db27f3bd` / `ctx_62b23a071764` 10:41 (INC-020: dispatched over a benign HOLD) | | | |
+| H1 test-integrity guard + check record | `harness/tickets/H1-test-integrity-guard.md` | **implement r1** — contract `f5dd2a2`; Answerer gate APPROVED WITH CHANGES (`answers/H1-plan-gate.md`, 10:35); gap examiner 34 gaps / 21 intent questions (`reviews/H1-contract-gaps.md`, 10:41); Answerer gap decisions task `task_7943db27f3bd` / `ctx_62b23a071764` 10:41 (INC-020: dispatched over a benign HOLD); gap decisions `answers/H1-r0-decisions.md` 10:45 (12 added constraints; approval via external trust store `<git-common-dir>/h1-trust/context.json` provisioned only by the product owner); implementation preflight PASS 10:46 (5h 68%) and dispatched | | | |
 | H2 per-role worktrees + test databases | `harness/tickets/H2-role-worktrees.md` | queued (Phase 2) | | | |
 | H3 docs-freshness + code registries | harness-v2 section 5 | queued (Phase 3) | | | |
 | H4 Hypothesis strategy library + metamorphic helpers | harness-v2 section 5 | queued (Phase 3) | | | |
