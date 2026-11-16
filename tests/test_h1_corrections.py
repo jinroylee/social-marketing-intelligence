@@ -309,3 +309,19 @@ def test_C11_whole_region_suppression_policy_R96(tmp_path,kind,change):
         assert result.exit_code==1 and 'SUPPRESSION_ADDED' in {v.rule for v in result.violations}
         repo.approve([path]);assert inspect(repo.path,repo.base).violations==[]
     else:assert result.violations==[]
+
+
+def test_C3_checkout_fetched_fork_survives_unavailable_origin(tmp_path,monkeypatch):
+    from tools.h1 import ci
+    repo=Repo(tmp_path/'repo')
+    git(repo.path,'update-ref','refs/remotes/origin/main',repo.base)
+    repo.write('tests/test_case.py','def test_case():\n    assert x\n');candidate=repo.commit()
+    calls=[]
+    def unavailable(*args):
+        calls.append(args)
+        raise ci.BaselineUnavailable('Comparison origin is unavailable')
+    monkeypatch.setattr(ci,'_fetch',unavailable)
+    event={'before':'0'*40,'repository':{'default_branch':'main'}}
+    assert ci.select_base(repo.path,event,'push')==repo.base
+    assert calls==[]
+    assert 'ASSERTION_CHANGE' in {v.rule for v in inspect(repo.path,repo.base,candidate).violations}
