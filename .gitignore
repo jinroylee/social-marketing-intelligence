@@ -5,3 +5,5 @@ __pycache__/
 .evidence/
 .env
 *.pyc
+
+tools/node_modules/
