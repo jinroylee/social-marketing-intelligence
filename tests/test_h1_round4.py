@@ -115,6 +115,7 @@ def test_nested_lambda_default_termination_requires_approval(tmp_path,definition
     ('def outer():\n    def inner(x=sys.exit()): pass\n',True),
     ('value=lambda x=sys.exit():1\n',True),
     ('def outer():\n    value=lambda:sys.exit()\n',False),
+    ('value=lambda:sys.exit()\n',False),
     ('@sys.exit\ndef helper(): pass\n',False),
     ('class K(metaclass=sys.exit): pass\n',False),
     ('@sys.exit()\ndef helper(): pass\n',True),
