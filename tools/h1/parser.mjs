@@ -10,6 +10,7 @@ try {
   const children = node => Object.values(node).flatMap(v => Array.isArray(v) ? v : [v]).filter(v => v && typeof v === 'object' && v.type);
   function* walk(node) { yield node; for (const child of children(node)) yield* walk(child); }
   function canonical(value) {
+    if (typeof value === 'number' && !Number.isFinite(value)) return {$number: String(value)};
     if (typeof value === 'bigint') return {$bigint: value.toString()};
     if (Array.isArray(value)) return value.map(canonical);
     if (value && typeof value === 'object') return Object.fromEntries(Object.entries(value)
