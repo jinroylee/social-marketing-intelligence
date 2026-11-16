@@ -194,3 +194,34 @@ def test_C1_known_titles_do_not_clear_true_or_unknown_options(tmp_path,options):
 def test_C1_mock_apis_are_not_test_definition_overloads(tmp_path,source):
     repo=Repo(tmp_path/'repo');repo.write('tests/new.mjs',source)
     assert inspect(repo.path,repo.base).violations==[]
+
+
+@pytest.mark.parametrize('keyword',['except','except*'])
+def test_R104_exception_target_detection_is_not_added(tmp_path,keyword):
+    source='def helper(): pass\n';repo=Repo(tmp_path/'repo',{'tests/a.py':source})
+    repo.write('tests/a.py',source+f'try:\n    raise ValueError\n{keyword} ValueError as helper:\n    pass\n')
+    assert inspect(repo.path,repo.base).violations==[]
+
+
+@pytest.mark.parametrize('keyword',['except','except*'])
+def test_R104_independent_broad_handler_rule_remains(tmp_path,keyword):
+    source='def helper(): pass\n';repo=Repo(tmp_path/'repo',{'tests/a.py':source})
+    repo.write('tests/a.py',source+f'try:\n    work()\n{keyword} Exception as helper:\n    pass\n')
+    require_rule(repo,'BROAD_EXCEPT_ADDED')
+
+
+@pytest.mark.parametrize('source,changed,specific',[
+    ('def test_a(): assert value==1\n','def test_a(): assert value==2\n','ASSERTION_CHANGE'),
+    ('import pytest\ndef test_a():\n    with pytest.raises(ValueError): work()\n',
+     'import pytest\ndef test_a():\n    with pytest.raises(TypeError): work()\n','EXCEPTION_GUARD_CHANGE'),
+    ('import pytest\n@pytest.mark.parametrize("x",[1,2])\ndef test_a(x): pass\n',
+     'import pytest\n@pytest.mark.parametrize("x",[1])\ndef test_a(x): pass\n','PARAMETER_CHANGE'),
+])
+def test_R106_layered_rules_require_both_exact_approvals(tmp_path,source,changed,specific):
+    repo=Repo(tmp_path/'repo',{'tests/a.py':source});repo.write('tests/a.py',changed)
+    assert {v.rule for v in inspect(repo.path,repo.base).violations}=={'TEST_CHANGE',specific}
+    for covered,remaining in [(specific,'TEST_CHANGE'),('TEST_CHANGE',specific)]:
+        repo.approve(['tests/a.py'],rules=[covered]);result=inspect(repo.path,repo.base)
+        assert result.exit_code==1 and {v.rule for v in result.violations}=={remaining}
+    repo.approve(['tests/a.py'],rules=['TEST_CHANGE',specific])
+    assert inspect(repo.path,repo.base).violations==[]
