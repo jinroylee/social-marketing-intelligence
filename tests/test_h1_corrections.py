@@ -244,6 +244,7 @@ def test_C10_binding_and_suppression_controls(tmp_path,path,source,rule):
 @pytest.mark.parametrize('kind',['branch','tag','push','pull_request'])
 def test_ci_baseline_selection_for_new_branch_push(tmp_path,kind):
     from tools.h1.ci import select_base
+    assert 'python -m tools.h1.ci' in (ROOT/'.github/workflows/checks.yml').read_text()
     repo=Repo(tmp_path/'repo')
     branch=git(repo.path,'symbolic-ref','--short','HEAD').decode().strip()
     remote=tmp_path/'origin.git'
@@ -268,3 +269,17 @@ def test_C3_unavailable_event_history_refuses_actionably(tmp_path):
             select_base(repo.path,event,name)
     issue=inspect(repo.path,'0'*40).violations[0].render()
     assert 'comparison commit/history' in issue and 'request exact product-owner approval' not in issue
+
+
+@pytest.mark.parametrize('event_name',['push','pull_request'])
+def test_C3_fetches_unavailable_nonzero_event_commit(tmp_path,event_name):
+    from tools.h1.ci import select_base
+    repo=Repo(tmp_path/'repo')
+    remote=Repo(tmp_path/'remote',{'tests/test_case.py':'def test_case():\n    assert x==1\n','README.md':'remote-only'})
+    git(repo.path,'remote','add','origin',str(remote.path))
+    probe=subprocess.run(['git','-C',str(repo.path),'cat-file','-e',remote.base+'^{commit}'],capture_output=True)
+    assert probe.returncode!=0
+    repo.write('tests/test_case.py','def test_case():\n    assert x\n');candidate=repo.commit()
+    event={'before':remote.base} if event_name=='push' else {'pull_request':{'base':{'sha':remote.base}}}
+    assert select_base(repo.path,event,event_name)==remote.base
+    assert 'ASSERTION_CHANGE' in {v.rule for v in inspect(repo.path,remote.base,candidate).violations}

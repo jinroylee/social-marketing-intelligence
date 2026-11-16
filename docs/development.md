@@ -16,6 +16,8 @@ Use `uv run --locked python tools/check.py --static` for lint, documentation, ca
 
 The [CI workflow](../.github/workflows/checks.yml) runs on pushes and pull requests, provides PostgreSQL 16, installs the tools-only parser with `npm ci --prefix tools --ignore-scripts`, supplies `SMI_CHECK_BASE` from its selected event comparison, and invokes this same command with locked dependencies. The configured workflow becomes active when the change is pushed to the repository. Branch-protection requirements remain repository hosting configuration.
 
+CI first runs `python -m tools.h1.ci` against the Actions event. PRs retain the exact base SHA and ordinary pushes retain the exact nonzero before SHA; missing objects are explicitly fetched from origin. New branch/tag pushes with zero or absent before select the fork with the fetched default branch. A missing, unrelated or candidate-equal fork refuses with an operational comparison-history error. An unavailable explicit event base also refuses instead of falling back to a different window. This CI selection/fetch happens outside the guard; caller-invalid guard bases still exit 2 and the guard never fetches or substitutes HEAD.
+
 ## Relative fixture time
 
 The [shared test clock](../tests/support/clock.py) captures one aware UTC session base. Each test receives an independent mutable `verification_clock`. Relative captures, retention deadlines, rolling windows, accounting periods, and attestations use that base. Existing explicitly injected calendar and DST clocks keep their original instants.
