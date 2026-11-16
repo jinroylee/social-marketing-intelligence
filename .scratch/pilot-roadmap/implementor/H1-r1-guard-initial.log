@@ -1,0 +1,24 @@
+........................................................................ [ 54%]
+..........F..................................FF..............            [100%]
+=================================== FAILURES ===================================
+__________________ test_protected_rows[R72-Tests/Conftest.py] __________________
+tests/test_h1_guard.py:77: in test_protected_rows
+    assert result.exit_code==1 and any(v.path==path and v.rule=='PROTECTED_CHANGE' for v in result.violations)
+E   AssertionError: assert (1 == 1 and False)
+E    +  where 1 = Inspection(base='097e718ad6fc0386050c2ecfad3227184d7e3fd1', head='working-tree-and-index', context_digest='f967042b0ce...f066637788eafcf9adf294a16a39c43662', violations=[Violation(path='tests/Conftest.py', line=1, rule='PROTECTED_CHANGE')]).exit_code
+E    +  and   False = any(<generator object test_protected_rows.<locals>.<genexpr> at 0x11274e400>)
+__ test_diagnostic_paths_and_R81_duplicates[R73-tests/\ud55c\uad6d space.py] ___
+tests/test_h1_guard.py:169: in test_diagnostic_paths_and_R81_duplicates
+    assert json.loads(rendered[:rendered.index(':2:')])==path
+                                ^^^^^^^^^^^^^^^^^^^^^
+E   ValueError: substring not found
+_______ test_diagnostic_paths_and_R81_duplicates[R73-tests/new\n\x1b.py] _______
+tests/test_h1_guard.py:169: in test_diagnostic_paths_and_R81_duplicates
+    assert json.loads(rendered[:rendered.index(':2:')])==path
+                                ^^^^^^^^^^^^^^^^^^^^^
+E   ValueError: substring not found
+=========================== short test summary info ============================
+FAILED tests/test_h1_guard.py::test_protected_rows[R72-Tests/Conftest.py] - A...
+FAILED tests/test_h1_guard.py::test_diagnostic_paths_and_R81_duplicates[R73-tests/\ud55c\uad6d space.py]
+FAILED tests/test_h1_guard.py::test_diagnostic_paths_and_R81_duplicates[R73-tests/new\n\x1b.py]
+3 failed, 130 passed in 28.88s

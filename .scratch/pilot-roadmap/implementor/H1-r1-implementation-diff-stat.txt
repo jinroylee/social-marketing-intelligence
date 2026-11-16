@@ -1,0 +1,27 @@
+ .github/workflows/checks.yml                    |   4 +
+ .gitignore                                      |   2 +
+ .scratch/pilot-roadmap/contracts/H1-contract.md | 151 ++++++++--
+ docs/development.md                             |  45 ++-
+ tests/h1_support.py                             | 102 +++++++
+ tests/test_h1_guard.py                          | 383 ++++++++++++++++++++++++
+ tests/test_h1_integration.py                    |  75 +++++
+ tests/test_h1_record.py                         | 294 ++++++++++++++++++
+ tests/test_repository_checks.py                 |  32 +-
+ tools/AGENTS.md                                 |  10 +
+ tools/check.py                                  | 105 ++++---
+ tools/check_record.py                           |  35 +++
+ tools/check_test_integrity.py                   |  36 +++
+ tools/h1/AGENTS.md                              |  11 +
+ tools/h1/CLAUDE.md                              |   1 +
+ tools/h1/__init__.py                            |   1 +
+ tools/h1/common.py                              |  81 +++++
+ tools/h1/events.py                              |  45 +++
+ tools/h1/evidence.py                            | 126 ++++++++
+ tools/h1/git_inputs.py                          | 233 ++++++++++++++
+ tools/h1/guard.py                               |  81 +++++
+ tools/h1/parser.mjs                             | 104 +++++++
+ tools/h1/recording.py                           | 262 ++++++++++++++++
+ tools/h1/syntax.py                              | 217 ++++++++++++++
+ tools/package-lock.json                         |  28 ++
+ tools/package.json                              |   1 +
+ 26 files changed, 2395 insertions(+), 70 deletions(-)
