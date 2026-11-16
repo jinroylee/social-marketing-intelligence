@@ -96,7 +96,7 @@ try {
     else if(value&&resolved.objectOwner(owner))result.bindings.push(['!write:'+value,line]);
   };
   for (const n of walk(tree)) {
-    if(['AssignmentExpression','UpdateExpression','UnaryExpression'].includes(n.type) && (n.type!=='UnaryExpression'||n.operator==='delete')) {
+    if(['AssignmentExpression','UpdateExpression','UnaryExpression','ForInStatement','ForOfStatement'].includes(n.type) && (n.type!=='UnaryExpression'||n.operator==='delete')) {
       for(const target of targets(n.left??n.argument)) {
         const value=resolved.bindingName(target);
         if(target.type==='MemberExpression'&&target.computed&&!literal(target.property))continue;
