@@ -2,7 +2,7 @@
 
 import ast
 import copy
-from collections import Counter
+from collections import Counter, defaultdict, deque
 from dataclasses import dataclass
 import io
 import json
@@ -182,16 +182,18 @@ def differences(old, new):
                 issues.append((line, rule))
     # Existing executable units must remain an ordered subsequence. Only added
     # independent definitions/bindings can be accepted without semantic guesses.
-    wanted = iter(old.units)
-    current = next(wanted, None)
-    unmatched = []
-    for item in new.units:
-        if current is not None and item[0] == current[0]:
-            current = next(wanted, None)
-        else:
-            unmatched.append(item)
-    if current is not None:
-        issues.append((current[1], 'TEST_CHANGE'))
+    positions = defaultdict(deque)
+    for index, (value, _) in enumerate(new.units):
+        positions[value].append(index)
+    cursor = -1
+    for value, line in old.units:
+        available = positions[value]
+        while available and available[0] <= cursor:
+            available.popleft()
+        if available:
+            cursor = available.popleft()
+        elif not value.endswith('<end>'):
+            issues.append((line, 'TEST_CHANGE'))
     old_bindings = Counter(v for v, _ in old.bindings)
     new_bindings = Counter(v for v, _ in new.bindings)
     for value, line in new.bindings:
