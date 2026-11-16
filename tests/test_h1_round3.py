@@ -157,3 +157,24 @@ def test_rerun_advice_does_not_promise_to_repair_invalid_inputs(tmp_path,kind):
     child=subprocess.run([sys.executable,str(ROOT/'tools/check_record.py'),'--repo',str(repo.path),
         '--base','nosuchrev' if kind=='base' else repo.base],capture_output=True,text=True)
     assert child.returncode==2 and 'RECORD_INVALID' in child.stdout and '--rerun' not in child.stdout
+
+
+@pytest.mark.parametrize('pattern,subject,write',[
+    ('{"k":data}','{"k":object()}','data.attr=1'),
+    ('[*data]','[1]','data[0]=1'),
+    ('{**data}','{"k":1}','data["x"]=1'),
+])
+def test_match_capture_owner_is_function_local(tmp_path,pattern,subject,write):
+    source='data={"a":1}\n'
+    repo=Repo(tmp_path/'repo',{'tests/a.py':source})
+    repo.write('tests/a.py',source+f'def test_new():\n    match {subject}:\n        case {pattern}:\n            {write}\n')
+    assert inspect(repo.path,repo.base).violations==[]
+    assert (repo.path/'tests/a.py').read_text().startswith(source)
+
+
+@pytest.mark.parametrize('site',['module','global'])
+def test_match_capture_owner_controls_keep_baseline_mutations(tmp_path,site):
+    source='data={"a":1}\n';repo=Repo(tmp_path/'repo',{'tests/a.py':source})
+    body='match {"k":object()}:\n    case {"k":data}:\n        data.attr=1\n'
+    if site=='global':body='def test_new():\n    global data\n'+''.join('    '+line+'\n' for line in body.splitlines())
+    repo.write('tests/a.py',source+body);refused(repo,'TEST_CHANGE')
