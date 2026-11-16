@@ -49,3 +49,19 @@ def test_node_long_member_chain_inspection_finishes(tmp_path, member, call):
     assert code == 0
     units = json.loads(out)['units']
     assert len(units) == 1 and units[0][0].count('"type":"MemberExpression"') == 30
+
+
+@pytest.mark.parametrize('api', ['test','describe','it','sub'])
+@pytest.mark.parametrize('options', ['{skip:true}','{todo:true}','{only:true}','{...opts}','opts'])
+def test_unnamed_node_test_options_require_approval(tmp_path, api, options):
+    source = "import {test,describe,it} from 'node:test';\n"
+    source += (f"test('outer', async (t)=>{{await t.test({options},()=>{{}});}});"
+        if api == 'sub' else f'{api}({options},()=>{{}});')
+    repo = Repo(tmp_path/'repo'); repo.write('tests/new.mjs', source)
+    refused(repo, 'SUPPRESSION_ADDED')
+
+
+@pytest.mark.parametrize('args', ['()=>{}','{skip:false,todo:false,only:false},()=>{}',"'named', {skip:false},()=>{}"])
+def test_C3_ordinary_unnamed_callbacks_and_false_options(tmp_path, args):
+    repo=Repo(tmp_path/'repo'); repo.write('tests/new.mjs', "import test from 'node:test';test("+args+');')
+    assert inspect(repo.path,repo.base).violations == []
