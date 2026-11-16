@@ -105,3 +105,27 @@ def test_ordinary_ctx_names_are_not_test_contexts(tmp_path,name,existing,operati
 def test_C2_recognized_contexts_keep_their_identity(tmp_path,body,rule):
     repo=Repo(tmp_path/'repo');repo.write('tests/new.mjs',"import test from 'node:test';test('new',(t)=>{"+body+';});')
     refused(repo,rule)
+
+
+@pytest.mark.parametrize('source,changed,path,rule,line',[
+    ('def test_a():\n    m.method().assert_called_once_with(1)\n','def test_a():\n    pass\n','tests/a.py','ASSERTION_CHANGE',2),
+    ('def test_a():\n    self.cases()[0].assertEqual(1,1)\n','def test_a():\n    pass\n','tests/a.py','ASSERTION_CHANGE',2),
+    ('def test_a():\n    (self or self).assertEqual(1,1)\n','def test_a():\n    pass\n','tests/a.py','ASSERTION_CHANGE',2),
+    ('import pytest\ndef test_a():\n    with (lambda:pytest)().raises(ValueError): pass\n','import pytest\ndef test_a():\n    pass\n','tests/a.py','EXCEPTION_GUARD_CHANGE',3),
+    *[("function check(){const assert=require('assert');\nassert."+member+";}\n",
+        "function check(){const assert=require('assert');\nwork();}\n",'tests/a.cjs',rule,2)
+      for member,rule in [('equal(f(),1)','ASSERTION_CHANGE'),('throws(()=>f())','EXCEPTION_GUARD_CHANGE'),('rejects(()=>f())','EXCEPTION_GUARD_CHANGE')]],
+    ("function check(assert){assert.equal(f(),1);}","function check(assert){work();}",'tests/a.cjs','ASSERTION_CHANGE',1),
+    ("async function check(){const {default:assert}=await import('node:assert/strict');\nassert.equal(f(),1);}",
+     "async function check(){const {default:assert}=await import('node:assert/strict');\nwork();}",'tests/a.mjs','ASSERTION_CHANGE',2),
+])
+def test_existing_expectation_rules_survive_nonmodule_receivers(tmp_path,source,changed,path,rule,line):
+    repo=Repo(tmp_path/'repo',{path:source})
+    assert inspect(repo.path,repo.base).violations==[]
+    repo.write(path,changed)
+    result=refused(repo,rule,approve=False)
+    assert any(v.rule==rule and v.line==line for v in result.violations)
+    assert 'TEST_CHANGE' in {v.rule for v in result.violations}
+    repo.approve([path],rules=['TEST_CHANGE'])
+    assert rule in {v.rule for v in inspect(repo.path,repo.base).violations}
+    repo.approve([path]);assert inspect(repo.path,repo.base).violations==[]
