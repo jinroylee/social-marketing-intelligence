@@ -55,8 +55,6 @@ def python_source(raw, path):
                     aliases.update({key: 'pytest.' + key for key in ('skip','xfail','importorskip','mark','param','raises')})
                     continue
                 aliases[item.asname or item.name] = (node.module or '') + '.' + item.name
-    unittest_classes = {node.name for node in ast.walk(tree) if isinstance(node, ast.ClassDef)
-        and any(name(base) == 'unittest.TestCase' for base in node.bases)}
     for _ in range(3):
         for node in ast.walk(tree):
             if isinstance(node, ast.Assign):
@@ -65,6 +63,10 @@ def python_source(raw, path):
                     for item in node.targets:
                         if isinstance(item, ast.Name):
                             aliases[item.id] = target
+    unittest_classes = set()
+    for node in ast.walk(tree):
+        if isinstance(node, ast.ClassDef) and any(name(base) == 'unittest.TestCase' or name(base) in unittest_classes for base in node.bases):
+            unittest_classes.add(node.name)
     broad_aliases = set()
     def broad_type(node):
         return (name(node) in {'builtins.Exception', 'builtins.BaseException'}
