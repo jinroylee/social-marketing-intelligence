@@ -248,7 +248,7 @@ def differences(old, new):
     old_bindings = Counter(v for v, _ in old.bindings)
     new_bindings = Counter(v for v, _ in new.bindings)
     for value, line in new.bindings:
-        if new_bindings[value] > max(1, old_bindings[value]):
+        if value in old_bindings and new_bindings[value] > old_bindings[value]:
             issues.append((line, 'TEST_CHANGE'))
     old_tests = Counter(v for v, _ in old.tests)
     new_tests = Counter(v for v, _ in new.tests)
