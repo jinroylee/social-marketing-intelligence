@@ -195,3 +195,21 @@ def test_node_for_in_of_independent_lexical_names_remain_clean(tmp_path,addition
     source='let counter=0;function helper(){return 1;}\n'
     repo=Repo(tmp_path/'repo',{'tests/a.mjs':source});repo.write('tests/a.mjs',source+addition)
     assert inspect(repo.path,repo.base).violations==[]
+
+
+@pytest.mark.parametrize('target',['mytest.describe','latest.context','contest.describe'])
+def test_describe_suffix_helper_is_not_additive_suite(tmp_path,target):
+    owner,member=target.split('.')
+    source=f'const {owner}={{{member}(n,f){{f();}}}};\n{target}("x",()=>{{\nsetup();\n}});'
+    repo=Repo(tmp_path/'repo',{'tests/a.mjs':source})
+    repo.write('tests/a.mjs',source.replace('setup();','setup();tearDownEarly();'))
+    refused(repo,'TEST_CHANGE')
+
+
+@pytest.mark.parametrize('prefix,call',[("import {describe as suite,test as it} from 'node:test';",'suite'),
+    ("import * as nt from 'node:test';",'nt.describe')])
+def test_describe_real_suite_additions_stay_clean(tmp_path,prefix,call):
+    source=prefix+f'{call}("suite",()=>{{}});'
+    repo=Repo(tmp_path/'repo',{'tests/a.mjs':source})
+    repo.write('tests/a.mjs',source.replace('()=>{}','()=>{test("new",()=>{});}'))
+    assert inspect(repo.path,repo.base).violations==[]
