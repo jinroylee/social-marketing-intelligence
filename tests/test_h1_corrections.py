@@ -86,3 +86,30 @@ def test_index_flags_cannot_hide_working_test_edits(tmp_path,flag):
     assert record(repo.path,base=repo.base,launch=launched(calls))==(2,'DIRTY_TREE',None)
     assert calls==[] and not (repo.path/'.scratch').exists()
     assert git(repo.path,'ls-files','-v','-z')==unchanged
+
+
+from tools.h1.common import Invalid
+
+
+def test_invalid_other_identity_does_not_block_matching_reuse(tmp_path):
+    repo=Repo(tmp_path/'repo',{'README.md':'base'})
+    repo.write('tools/check.py',child_script());repo.commit()
+    calls=[]
+    first=record(repo.path,base=repo.base,launch=launched(calls))
+    snapshot=first[2].read_bytes()
+    assert record(repo.path,base=repo.base,launch=launched(calls))[:2]==(0,'REUSED')
+    def controlled(script):
+        def launch(command,**kwargs):
+            calls.append(command)
+            return subprocess.Popen([sys.executable,'-c',script,*command[5:]],**kwargs)
+        return launch
+    other=record(repo.path,base='HEAD',launch=controlled(child_script(python=b'not a summary\n')))
+    assert other[:2]==(2,'RECORD_INVALID')
+    assert record(repo.path,base=repo.base,launch=launched(calls))[:2]==(0,'REUSED')
+    assert len(calls)==2 and first[2].read_bytes()==snapshot
+    with pytest.raises(Invalid):record(repo.path,base='HEAD',launch=launched(calls))
+    failed=record(repo.path,base=repo.base,rerun=True,launch=controlled(child_script(python=b'1 failed in 0.01s\n',code=1)))
+    assert failed[:2]==(1,'CHECK_FAILED')
+    reused=record(repo.path,base=repo.base,launch=launched(calls))
+    assert reused[:2]==(1,'CHECK_FAILED') and reused[2]==failed[2] and len(calls)==3
+    assert first[2].read_bytes()==snapshot
