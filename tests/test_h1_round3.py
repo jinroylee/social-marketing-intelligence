@@ -231,3 +231,12 @@ def test_describe_real_suite_additions_stay_clean(tmp_path,prefix,call):
 ])
 def test_known_python_api_canonical_modules_require_approval(tmp_path,source):
     repo=Repo(tmp_path/'repo');repo.write('tests/new.py',source);refused(repo,'SUPPRESSION_ADDED')
+
+
+@pytest.mark.parametrize('capture,subject',[('data','object()'),('[*data]','[1]'),('{**data}','{"x":1}')])
+@pytest.mark.parametrize('site',['module','global'])
+def test_match_capture_owner_rebinding_is_a_write(tmp_path,capture,subject,site):
+    source='data={"a":1}\n';repo=Repo(tmp_path/'repo',{'tests/a.py':source})
+    body=f'match {subject}:\n    case {capture}: pass\n'
+    if site=='global':body='def test_new():\n    global data\n'+''.join('    '+line+'\n' for line in body.splitlines())
+    repo.write('tests/a.py',source+body);refused(repo,'TEST_CHANGE')
