@@ -65,3 +65,25 @@ def test_unnamed_node_test_options_require_approval(tmp_path, api, options):
 def test_C3_ordinary_unnamed_callbacks_and_false_options(tmp_path, args):
     repo=Repo(tmp_path/'repo'); repo.write('tests/new.mjs', "import test from 'node:test';test("+args+');')
     assert inspect(repo.path,repo.base).violations == []
+
+
+@pytest.mark.parametrize('name',['pytest.toml','.pytest.toml','PYTEST.TOML','.PYTEST.TOML'])
+@pytest.mark.parametrize('change',['add','edit','delete','rename'])
+def test_pytest_toml_gate_config_requires_approval(tmp_path,name,change):
+    files={'tests/test_a.py':'def test_a(): assert True\n'}
+    if change!='add':files[name]='[pytest]\n'
+    repo=Repo(tmp_path/'repo',files)
+    if change in {'delete','rename'}:repo.write(name,None)
+    else:repo.write(name,'[pytest]\naddopts=["--ignore=tests"]\n')
+    if change=='rename':repo.write('renamed-'+name,'[pytest]\n')
+    refused(repo,'PROTECTED_CHANGE')
+
+
+def test_pytest_toml_discovery_cannot_hide_failing_file(tmp_path):
+    repo=Repo(tmp_path/'repo',{'tests/test_fail.py':'def test_fail(): assert False\n',
+        'tests/test_pass.py':'def test_pass(): assert True\n'})
+    command=[sys.executable,'-m','pytest','-q']
+    assert subprocess.run(command,cwd=repo.path,capture_output=True).returncode==1
+    repo.write('.pytest.toml','[pytest]\naddopts=["--ignore=tests/test_fail.py"]\n')
+    assert subprocess.run(command,cwd=repo.path,capture_output=True).returncode==0
+    refused(repo,'PROTECTED_CHANGE')
