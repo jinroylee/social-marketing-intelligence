@@ -49,7 +49,7 @@ try {
   function collect(body, scope='') {
     for (const n of body) {
       const call = n.type === 'ExpressionStatement' ? n.expression : null;
-      const callback = call?.type === 'CallExpression' && /test\.(describe|context)$/.test(name(call.callee))
+      const callback = call?.type === 'CallExpression' && resolved.suiteCall(call.callee)
         ? call.arguments.find(a=>['ArrowFunctionExpression','FunctionExpression'].includes(a.type)) : null;
       if (callback?.body.type === 'BlockStatement') {
         const shell = canonical(n);
@@ -69,7 +69,7 @@ try {
       return;
     }
     for (const child of children(n)) executable(child);
-    if (n.type === 'CallExpression' && /test\.(describe|context)$/.test(name(n.callee))) {
+    if (n.type === 'CallExpression' && resolved.suiteCall(n.callee)) {
       for (const callback of n.arguments) if (callback.body?.type === 'BlockStatement') executable(callback.body);
     }
   }

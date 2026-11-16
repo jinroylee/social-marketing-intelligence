@@ -98,6 +98,7 @@ export function names(tree, children, walk, dump) {
   }
   return {name,reference,testCall,moduleOwner,objectOwner:objectModule,bindingName:n=>n.type==='Identifier'?n.name:name(n),
     apiName:n=>apiValue(reference(n)),
+    suiteCall:n=>{const value=reference(n);return value.kind==='api'&&value.base==='test'&&value.members.length===1&&['describe','context'].includes(value.members[0]);},
     contextMethod:n=>{const value=reference(n);return value.kind==='context'&&['skip','todo','runOnly'].includes(value.members.at(-1));},
     apiReplacement:n=>n.type==='Identifier'&&n.start>(firstApi.get(slot(n))?.get(n.name)??Infinity),
     bindings:declarations.filter(d=>d.scope===root).map(d=>[d.id,d.node.loc.start.line])};
