@@ -79,16 +79,23 @@ def python_source(raw, path):
     seen = Counter()
     imported_targets = {}
     api_names = set()
+    api_first = {}
     def is_api(target):
-        return target.split('.')[0] in {'pytest', 'unittest'}
+        return target.split('.')[0] in {'pytest', 'unittest'} or target == '_pytest.outcomes' or target.startswith('_pytest.outcomes.')
     imports = defaultdict(list)
     for owner, node, local, target in resolver.imports:
         imports[id(node)].append((local,target))
         if is_api(target):
-            api_names.add(owner.owner(local).key(local))
+            key = owner.owner(local).key(local)
+            api_names.add(key)
+            at = (node.lineno,node.col_offset)
+            api_first[key] = min(api_first.get(key,at),at)
     for node in ast.walk(tree):
         if isinstance(node, ast.Assign) and is_api(name(node.value)):
-            api_names.update(resolver.key(target) for target in node.targets if isinstance(target, ast.Name))
+            for target in node.targets:
+                if isinstance(target,ast.Name):
+                    key = resolver.key(target); at = (target.lineno,target.col_offset)
+                    api_names.add(key); api_first[key] = min(api_first.get(key,at),at)
     def qualify(value, scope):
         return '.'.join((*scope, value))
     def bind(value, line, scope, import_target=None):
@@ -107,6 +114,22 @@ def python_source(raw, path):
         bindings.append(('!write:' + value, line))
         if is_api(name(target)):
             bindings.append(('!api:' + name(target), line))
+    def object_name(node):
+        if isinstance(node, ast.Attribute) and node.attr == '__dict__':
+            return object_name(node.value)
+        if isinstance(node, ast.Call) and name(node.func) in {'vars','builtins.vars'} and len(node.args) == 1:
+            return name(node.args[0])
+        return name(node)
+    def mutation(owner, member, line):
+        value = object_name(owner)
+        if not value:
+            return
+        if is_api(value):
+            bindings.append(('!api:' + value + '.' + str(member), line))
+        else:
+            root = resolver.binding(owner)
+            if root:
+                bindings.append(('!owner:' + root + '|' + value + '.' + str(member), line))
     def executed(node, scope=()):
         if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
             bind(node.name, node.lineno, scope)
@@ -128,8 +151,6 @@ def python_source(raw, path):
                 bindings.append(('!write:' + qualify(node.id, scope), node.lineno))
             elif node.id == '__test__':
                 bindings.append(('!collection:<module>', node.lineno))
-        elif isinstance(node, (ast.Attribute, ast.Subscript)) and isinstance(node.ctx, (ast.Store, ast.Del)):
-            write(node, node.lineno, scope)
         elif isinstance(node, ast.Name) and isinstance(node.ctx, ast.Del):
             write(node, node.lineno, scope)
         elif isinstance(node, ast.Call) and name(node.func) in {'os._exit','sys.exit','exit','quit','builtins.exit','builtins.quit'}:
@@ -137,6 +158,12 @@ def python_source(raw, path):
         for child in ast.iter_child_nodes(node):
             executed(child, scope)
     executed(tree)
+    local_imports = {}
+    for owner,node,local,target in resolver.imports:
+        key = owner.owner(local).key(local)
+        if key in api_names and key in local_imports and local_imports[key] != target:
+            bindings.append(('!api:' + key,node.lineno))
+        local_imports[key] = target
     tests, assertions, raises, parameters, suppressions, broad = scoped_tests, [], [], [], [], []
     for node in ast.walk(tree):
         line = getattr(node, 'lineno', 1)
@@ -159,10 +186,33 @@ def python_source(raw, path):
                 suppressions.append((target, line))
             if target in {'_pytest.outcomes.skip','_pytest.outcomes.Skipped','_pytest.outcomes.xfail'}:
                 suppressions.append((target, line))
-        if isinstance(node, ast.Assign):
-            for target in node.targets:
-                if isinstance(target, ast.Attribute) and name(target).startswith(('pytest.', 'unittest.', 'builtins.')):
-                    bindings.append(('!api:' + name(target), line))
+        if isinstance(node, (ast.Attribute, ast.Subscript)) and isinstance(node.ctx, (ast.Store, ast.Del)):
+            if isinstance(node, ast.Attribute):
+                mutation(node.value, node.attr, line)
+            elif isinstance(node.slice, ast.Constant) and isinstance(node.slice.value, (str,int)):
+                if name(node.value) == 'sys.modules' and isinstance(node.slice.value,str) and is_api(node.slice.value):
+                    bindings.append(('!api:sys.modules.' + node.slice.value,line))
+                else:mutation(node.value,node.slice.value,line)
+        if isinstance(node, ast.Call):
+            target = name(node.func)
+            if target in {'setattr','delattr','builtins.setattr','builtins.delattr'} and len(node.args) >= 2 and isinstance(node.args[1],ast.Constant) and isinstance(node.args[1].value,(str,int)):
+                mutation(node.args[0],node.args[1].value,line)
+            if target == 'importlib.reload' and node.args and is_api(name(node.args[0])):
+                bindings.append(('!api:reload:' + name(node.args[0]),line))
+        if isinstance(node, ast.Name) and isinstance(node.ctx,(ast.Store,ast.Del)):
+            lexical = resolver.scopes[id(node)]
+            destination = resolver.owner(node)
+            if lexical.kind == 'function' and destination is not lexical:
+                bindings.append((destination.key(node.id),line))
+                if isinstance(node.ctx,ast.Del):bindings.append(('!owner:'+destination.key(node.id)+'|delete',line))
+                if node.id == '__test__' and destination.kind == 'module':bindings.append(('!collection:<module>',line))
+            key = resolver.key(node)
+            if key in api_first and (node.lineno,node.col_offset) > api_first[key]:
+                bindings.append(('!api:' + key,line))
+        if isinstance(node,(ast.FunctionDef,ast.AsyncFunctionDef,ast.ClassDef)):
+            key = resolver.key(node,node.name)
+            if key in api_first and (node.lineno,node.col_offset) > api_first[key]:
+                bindings.append(('!api:' + key,line))
         if isinstance(node, ast.ExceptHandler):
             if node.type is None or broad_type(node.type):
                 broad.append((_dump(node.type) if node.type is not None else 'bare', line))
@@ -247,6 +297,8 @@ def differences(old, new):
             issues.append((line, 'TEST_CHANGE'))
     old_bindings = Counter(v for v, _ in old.bindings)
     new_bindings = Counter(v for v, _ in new.bindings)
+    baseline_owners = {v for v in old_bindings if not v.startswith('!')}
+    baseline_owners.update(v.removeprefix('!owner:').split('|',1)[0] for v in old_bindings if v.startswith('!owner:'))
     for value, line in new.bindings:
         if value in old_bindings and new_bindings[value] > old_bindings[value]:
             issues.append((line, 'TEST_CHANGE'))
@@ -266,6 +318,8 @@ def differences(old, new):
         owners = set(old_bindings) | set(new_tests)
         if value == '!collection:<module>' and old.tests:
             issues.append((line, 'TEST_CHANGE'))
+        if value.startswith('!owner:') and value.removeprefix('!owner:').split('|',1)[0] in baseline_owners | set(new_tests):
+            issues.append((line,'TEST_CHANGE'))
         if value.startswith('!terminate:') or value.startswith('!write:') and any('.'.join(target.split('.')[:i]) in owners for i in range(1,len(target.split('.'))+1)):
             issues.append((line, 'TEST_CHANGE'))
     return issues

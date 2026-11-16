@@ -62,20 +62,37 @@ try {
   executable(tree);
   result.bindings = resolved.bindings;
   const statements = [...walk(tree)].filter(n=>n.type.endsWith('Statement') || n.type.endsWith('Declaration'));
+  const apiOwner = target => resolved.apiName(target) || /^globalThis\.(assert|test|it|describe|context)(\.|$)/.test(target);
+  const literal = n => n?.type === 'Literal' && ['string','number'].includes(typeof n.value);
+  function targets(n) {
+    if(!n)return [];
+    if(['Identifier','MemberExpression'].includes(n.type))return [n];
+    if(n.type==='Property')return targets(n.value);
+    if(n.type==='RestElement')return targets(n.argument);
+    if(n.type==='AssignmentPattern')return targets(n.left);
+    return (n.properties??n.elements??[]).flatMap(targets);
+  }
+  const mutation = (owner,line) => {
+    const value=name(owner);
+    if(apiOwner(value))result.bindings.push(['!api:'+value,line]);
+    else if(value&&resolved.objectOwner(owner))result.bindings.push(['!write:'+value,line]);
+  };
   for (const n of walk(tree)) {
-    if (n.type === 'AssignmentExpression' && /^(assert|test)(\.|$)/.test(name(n.left))) result.bindings.push(['!api:'+name(n.left),n.loc.start.line]);
-    if (executed.has(n) && ['AssignmentExpression','UpdateExpression','UnaryExpression'].includes(n.type)) {
-      const target = name(n.left ?? n.argument);
-      if (target && resolved.moduleOwner(n.left ?? n.argument) && (n.type !== 'UnaryExpression' || n.operator === 'delete')) result.bindings.push(['!write:'+target,n.loc.start.line]);
+    if(['AssignmentExpression','UpdateExpression','UnaryExpression'].includes(n.type) && (n.type!=='UnaryExpression'||n.operator==='delete')) {
+      for(const target of targets(n.left??n.argument)) {
+        const value=resolved.bindingName(target);
+        if(target.type==='MemberExpression'&&target.computed&&!literal(target.property))continue;
+        if((target.type==='MemberExpression'&&apiOwner(name(target)))||resolved.apiReplacement(target))result.bindings.push(['!api:'+value,n.loc.start.line]);
+        if(value&&resolved.moduleOwner(target))result.bindings.push(['!write:'+value,n.loc.start.line]);
+      }
     }
     if (n.type !== 'CallExpression') continue;
     const target = name(n.callee), line = n.loc.start.line;
     if (executed.has(n) && target === 'process.exit') result.bindings.push(['!terminate:process.exit',line]);
-    if (target === 'Object.assign' && n.arguments[0]) {
-      const owner = name(n.arguments[0]);
-      if (/^(assert|test)(\.|$)/.test(owner)) result.bindings.push(['!api:'+owner,line]);
-      else if (executed.has(n) && owner) result.bindings.push(['!write:'+owner,line]);
-    }
+    if(target==='Object.assign'&&n.arguments[0])mutation(n.arguments[0],line);
+    if(['Object.defineProperty','Reflect.set','Reflect.defineProperty'].includes(target)&&n.arguments[0]&&literal(n.arguments[1]))mutation(n.arguments[0],line);
+    if(target==='Object.defineProperties'&&n.arguments[0]&&n.arguments[1]?.type==='ObjectExpression'
+      &&n.arguments[1].properties.some(p=>p.type==='Property'&&(!p.computed||literal(p.key))))mutation(n.arguments[0],line);
     if (target === 'assert' || target.startsWith('assert.')) result[target.endsWith('.throws') || target.endsWith('.rejects') ? 'raises':'assertions'].push([dump(n),line]);
     const isTest = testCall(target);
     if (isTest) {

@@ -226,3 +226,24 @@ def test_C4_runtime_threat_is_isolated_and_function_bodies_stay_bounded(tmp_path
     assert candidate.returncode==0 and b'passed' not in candidate.stdout
     repo.write('tests/test_case.py','def test_fail(): assert False\ndef ordinary():\n    import os\n    os._exit(0)\n')
     assert inspect(repo.path,repo.base).violations==[]
+
+
+@pytest.mark.parametrize('source',[
+    'def test_change():\n    import pytest\n    pytest=None\n',
+    'import pytest\nsetter=setattr\nsetter(pytest,"raises",None)\n',
+    'import pytest\ndef test_change():\n    vars(pytest)["raises"]=None\n',
+])
+def test_C2_alias_and_function_api_replacement(tmp_path,source):
+    repo=Repo(tmp_path/'repo');repo.write('tests/new.py',source)
+    assert 'TEST_CHANGE' in {v.rule for v in inspect(repo.path,repo.base).violations}
+
+
+@pytest.mark.parametrize('addition',[
+    "let a;a=assert;a['equal']=()=>{};",
+    "let check;({equal:check}=assert);check=()=>{};",
+    "test('b',()=>{const owner=cfg;Reflect.set(owner,'n',2);});",
+])
+def test_C2_assignment_aliases_and_baseline_owner_aliases(tmp_path,addition):
+    before=JS_APIS+'const cfg={n:1};\n'
+    repo=Repo(tmp_path/'repo',{'tests/case.mjs':before});repo.write('tests/case.mjs',before+addition)
+    assert 'TEST_CHANGE' in {v.rule for v in inspect(repo.path,repo.base).violations}

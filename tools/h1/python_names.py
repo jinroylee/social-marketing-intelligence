@@ -68,6 +68,21 @@ class Names:
         value = value if value is not None else node.id
         return self.owner(node, value).key(value)
 
+    def binding(self, node, seen=None):
+        """Return the lexical owner behind a direct same-file object alias."""
+        if isinstance(node, (ast.Attribute, ast.Subscript)):
+            return self.binding(node.value, seen)
+        if isinstance(node, ast.Call) and self.name(node.func) in {'vars','builtins.vars'} and node.args:
+            return self.binding(node.args[0], seen)
+        if isinstance(node, ast.Name):
+            slot = (self.owner(node), node.id)
+            seen = set() if seen is None else seen
+            value = self.aliases.get(slot)
+            if slot not in seen and isinstance(value, ast.AST):
+                return self.binding(value, seen | {slot})
+            return slot[0].key(node.id)
+        return ''
+
     def name(self, node, seen=None):
         if isinstance(node, ast.Name):
             owner = self.owner(node)
