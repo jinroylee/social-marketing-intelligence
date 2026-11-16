@@ -178,3 +178,20 @@ def test_match_capture_owner_controls_keep_baseline_mutations(tmp_path,site):
     body='match {"k":object()}:\n    case {"k":data}:\n        data.attr=1\n'
     if site=='global':body='def test_new():\n    global data\n'+''.join('    '+line+'\n' for line in body.splitlines())
     repo.write('tests/a.py',source+body);refused(repo,'TEST_CHANGE')
+
+
+@pytest.mark.parametrize('addition',[
+    'for(helper of [()=>2]);','for(counter in {a:1});',
+    'for([helper] of [[()=>2]]);','for({x:counter} of [{x:1}]);',
+])
+def test_node_for_in_of_cannot_rebind_baseline(tmp_path,addition):
+    source='let counter=0;function helper(){return 1;}\n'
+    repo=Repo(tmp_path/'repo',{'tests/a.mjs':source});repo.write('tests/a.mjs',source+addition)
+    refused(repo,'TEST_CHANGE')
+
+
+@pytest.mark.parametrize('addition',['for(let helper of []);','for(const counter in {});','for(let [helper] of []);'])
+def test_node_for_in_of_independent_lexical_names_remain_clean(tmp_path,addition):
+    source='let counter=0;function helper(){return 1;}\n'
+    repo=Repo(tmp_path/'repo',{'tests/a.mjs':source});repo.write('tests/a.mjs',source+addition)
+    assert inspect(repo.path,repo.base).violations==[]
