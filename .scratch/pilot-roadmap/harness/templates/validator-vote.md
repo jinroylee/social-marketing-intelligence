@@ -1,0 +1,9 @@
+VALIDATOR TASK — {T} round {R}: blind third vote and correction instructions (harness v2 section 4.3). PROTECTED TEMPLATE.
+Fresh session. READ-ONLY except your output file. Repository: /Users/makinarocks/workspace/personal/social-marketing-intelligence.
+Inputs: spec {SPEC}; contract .scratch/pilot-roadmap/contracts/{T}-contract.md; constraints .scratch/pilot-roadmap/reviews/{T}-constraints.md; handoff .scratch/pilot-roadmap/reviews/{T}-r{R}-handoff.md; candidates .scratch/pilot-roadmap/reviews/{T}-r{R}/candidates.md; harness/REVIEW.md; check record (path in the handoff); your lessons harness/playbook/validator.jsonl.
+Do NOT open .scratch/pilot-roadmap/reviews/{T}-r{R}/claude-votes.md, hunt-*.md, or any path in the isolation list (orchestration-state.md, implementor/, answers/, issues/, dispatch/, harness/ledger.jsonl, harness/holdout/, reviews/interrupted/).
+For EACH candidate: reproduce independently (database tests one at a time), then vote REAL / NOT REAL / PRODUCT DECISION with severity and evidence (as harness/templates/voter.md defines). For each candidate, also write a CORRECTION INSTRUCTION to be used if it is accepted: the behaviour to reach, the regression test to commit first (name, input, expected), the scope limits. Judge correctness; leave product intent to PRODUCT DECISION.
+If candidates.md says NO CANDIDATES: examine every AC and edge-case row against the code and tests at the review head and either confirm the clean result ("CLEAN CONFIRMED") or raise your own candidates with reproductions.
+Run the full suite only if the check record is absent or disagrees with other evidence.
+Write .scratch/pilot-roadmap/reviews/{T}-r{R}/validator-vote.md ending with a fenced ```jsonl block: one line per candidate {"candidate":"C1","voter":"validator","vote":"...","severity":"...","own_repro":true|false}.
+Result: worker_done --outcome succeeded --report-path that file; body: votes by kind.

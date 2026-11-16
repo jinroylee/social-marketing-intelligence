@@ -1,0 +1,5 @@
+REVIEW LEAD TASK — {T} plan gate: contract gap examination (harness v2 step 6).
+Start ONE fresh Claude subagent (no prior context) with the brief below; do not examine it yourself first. Save its output verbatim.
+Brief for the subagent: "You examine a contract for edge cases it does not list. Inputs: spec {SPEC}; contract .scratch/pilot-roadmap/contracts/{T}-contract.md; constraints in .scratch/pilot-roadmap/reviews/{T}-constraints.md; .scratch/pilot-roadmap/harness/edge-case-catalog.md; the code the contract names (read-only). Do not open implementor/, answers/, orchestration-state.md, dispatch/, issues/, harness/ledger.jsonl or harness/holdout/. Output: a table | Gap | Catalog class or 'new' | Concrete input | Expected output per spec (cite section) | Why reachable (≤15 words) |, then a list of ACs that are not testable as written. Report only gaps a reachable input can hit; no style. If none: 'NO GAPS'."
+Write .scratch/pilot-roadmap/reviews/{T}-contract-gaps.md (the table + 'Questions of intent' for gaps whose expected output the spec does not settle).
+Result: worker_done --outcome succeeded with gap and question counts.

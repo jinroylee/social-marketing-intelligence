@@ -1,0 +1,4 @@
+ANSWERER TASK — {T} round {R}: product decisions (harness v2 sections 3, 4.2, 4.3). Read-only except your answer file.
+Inputs: spec {SPEC}; contract .scratch/pilot-roadmap/contracts/{T}-contract.md; your plan gate answers/{T}-plan-gate.md; the items file {PATHS} (each item: SPEC CONFLICT, PRODUCT DECISION vote, split vote with reproductions, or PRE-EXISTING scope question).
+For each item decide the INTENT only (what the product must do); correctness votes are applied after you. Write .scratch/pilot-roadmap/answers/{T}-r{R}-decisions.md: per item ID — DECISION (in scope / out of scope / intended behaviour is X), any contract row change (ready to paste), CONSTRAINT (neutral, no reasons), Rationale (separate). ESCALATE only when a spec requirement must change.
+Result: worker_done --outcome succeeded with counts by decision.

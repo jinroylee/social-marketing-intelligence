@@ -1,0 +1,65 @@
+# Edge-case catalog
+
+Harness v2, section 2. Every ticket contract has an **edge-case table**. For each class below that
+applies to the spec, the table has at least the listed rows. Each row is a concrete input and
+the exact expected output (value, error code, or "no change"). Mark a class not applicable only
+with a one-line reason.
+
+A class enters this catalog when it occurs in 2 or more tickets (section 7). Each class cites
+the findings that put it here. The Retrospector proposes new rows; the orchestrator merges them.
+
+## C1 text-unicode — text matching, normalization, tokenization
+Origin: S07-R1-F4, S07-R2-F3, S07-R2-D1, S07-R2-F1, S07-R3-F1, S07-R3-V1.
+Applies when: the code matches, splits, normalizes, compares or indexes human text.
+Required rows:
+1. CJK term attached to Latin text and Latin term attached to CJK (`Aster는`, `Asterの新作`, `新作Aster`).
+2. Latin term that is a prefix or substring of a longer word (`aster` in `asterisk`), both directions.
+3. Accented and composed vs decomposed forms (`Café` NFC vs NFD; `cafe` vs `café`; `caféine`).
+4. Full-width and half-width forms; NFKC-changed characters.
+5. Case folding where it differs from lower-casing (`ß`, Turkish `İ`).
+6. One-character CJK term and a Korean particle after the term.
+7. Empty string, whitespace only, punctuation only, emoji only.
+8. Exclusion/negation text (`-term`, `not term`, `without term`) — must not become a positive interest.
+
+## C2 composition-order — filters, caps, bounds, windows, overrides
+Origin: S07-R1-F1, S07-R1-F2, S07-R1-F3, S07-R2-D2, S02-R2-F3.
+Applies when: the code combines a filter or explicit input with a cap, limit, window, page or default.
+Required rows:
+1. Explicit filter plus derived scope: the explicit input still restricts the result (it is never dropped or overridden).
+2. Cap/limit applied with a window/date filter: state which applies first and the result count.
+3. Metamorphic: adding a constraint never adds results (`results(q ∧ c) ⊆ results(q)`).
+4. Input that exceeds a bound: bounded result with a diagnostic, or the named error — not an unhandled exception.
+5. Partial configuration (one table/section present, another absent): the bound is not widened.
+6. Graph or seed inputs that switch between literal and derived semantics.
+
+## C3 hostile-input — parsers, CLI, config, file paths
+Origin: S02-R1-F1, S02-R1-F2, S02-R2-F1, S02-R2-F2.
+Applies when: the code parses TOML/JSON/argv/env, reads paths, or converts numbers.
+Required rows:
+1. Deep nesting beyond the supported depth.
+2. Abbreviated or prefix-matching CLI flags (argparse `allow_abbrev`).
+3. Very large integers (more than 4,300 digits) and out-of-range numbers.
+4. Very long paths; path traversal (`..`); symlinks if paths are resolved.
+5. Empty file, missing key, wrong type, duplicate key.
+6. Very large input size (rows, bytes) against the documented limit.
+
+## C4 doc-drift — docs, ADRs, AGENTS.md, ERD
+Origin: S01-R1-F1, S03-R2-F1, S07-R2-F2, S06-R1-F2 (part).
+Applies to every ticket that changes behaviour, interfaces, persistence or operations.
+Required rows:
+1. Each changed public behaviour → the doc/ADR/AGENTS.md that states it, and the new text.
+2. Each version label, code list or limit that docs repeat → the value docs must show.
+
+## C5 registry-drift — code lists that must agree across modules
+Origin: S03-R1-V1, S06-R1-F2.
+Applies when: the ticket adds or changes reason codes, failure codes, status values, kinds or allowlists.
+Required rows:
+1. Each new or changed code → every emitter and every consumer, and the consumer's behaviour for it.
+2. An unknown code at the consumer → the documented fallback (not a masked or dropped reason).
+
+## C6 behaviour-change — existing paths and consumers
+Origin: S02-R2-F4, S06-R1-F1.
+Applies when: the ticket changes a function, command or table that existing code already uses.
+Required rows:
+1. Each existing caller → its result before and after (unchanged, or the intended change).
+2. Side effects on startup or read paths (no eager directory creation, no writes on read).

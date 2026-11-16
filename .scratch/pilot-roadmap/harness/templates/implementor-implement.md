@@ -1,0 +1,7 @@
+IMPLEMENTOR TASK — {T} implement (harness v2 steps 9–10). Use /poteto-mode.
+Inputs: spec {SPEC}; the approved contract .scratch/pilot-roadmap/contracts/{T}-contract.md (every AC and edge-case row is binding); the Answerer's plan gate .scratch/pilot-roadmap/answers/{T}-plan-gate.md; your lessons harness/playbook/implementor.jsonl.
+Rules: implement only this ticket; keep unrelated work; follow CLAUDE.md/AGENTS.md (docs, ADRs, AGENTS.md + CLAUDE.md symlink pairs in the same change); one test per edge-case row at least; commit in focused commits; do not push. Do not edit tools/check.py, conftest.py, CI or agent configuration unless the contract lists it.
+Before handoff: commit everything, then run `python3 .scratch/pilot-roadmap/tools/check_record.py --label {T}-r{R}` from the repository root and wait for it to finish (≈17 min). The script writes the record; do not write or edit records yourself. If it fails, fix and rerun.
+Write .scratch/pilot-roadmap/implementor/{T}-r{R}-report.md: commits, files, per-AC evidence (test names), check record path, known limits. Also write .scratch/pilot-roadmap/reviews/{T}-r{R}-summary.md: a NEUTRAL factual summary of what changed (files, behaviour, tests) — no reasoning or justification.
+SPEC CONFLICT (non-penalized): if the spec, contract and tests cannot all be true, stop and return worker_done --outcome blocked, subject "SPEC CONFLICT: ...", with the conflicting statements and options.
+Result: worker_done --outcome succeeded with head SHA, check record path and exit code.

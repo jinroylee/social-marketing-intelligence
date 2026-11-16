@@ -8,6 +8,21 @@ Source of truth for multi-agent execution of `implementation-roadmap/specs/`. Or
 - Orca run: `run_72c6e4008d8f` (coordinator `term_93bd34c1-c2ee-4a55-bc16-afe488054b04`)
 - Completed-ticket counter: **6** (next human checkpoint at 10)
 
+## Harness v2 (in force from 2026-11-16)
+- Authority: `harness/harness-v2.md` (product owner, 2026-11-16) overrides the original role prompt where they differ. Overview and role tasks: `harness/README.md`.
+- Changes: max **5** review rounds per ticket (was 3); contract + edge-case table at plan; Answerer intent gate + fresh gap examiner; review vote (4 lens hunters, merge with baseline check, 2 blind Claude voters + blind Validator; `tools/tally.py`); failing-test-first corrections; step-back note after round 3; risk-tier sign-off (section 6); Retrospector + playbooks; preflight before every dispatch (`tools/preflight.py`); script-written check records (`tools/check_record.py`).
+- NEEDS ATTENTION now means: open accepted findings after round 5 → one two-option question to the product owner; the ticket stays open until answered.
+- Order: Phase 1 harness files (no repository code) → Phase 2 H1, H2 (sign-off at close) → Phase 3 S19, then one of H3–H6 after each spec ticket. Harness tickets do not count toward the 45 specs or the checkpoint.
+
+| Harness ticket | Spec | Status | Rounds | Range | Result |
+|---|---|---|---|---|---|
+| H1 test-integrity guard + check record | `harness/tickets/H1-test-integrity-guard.md` | queued (Phase 2) | | | |
+| H2 per-role worktrees + test databases | `harness/tickets/H2-role-worktrees.md` | queued (Phase 2) | | | |
+| H3 docs-freshness + code registries | harness-v2 section 5 | queued (Phase 3) | | | |
+| H4 Hypothesis strategy library + metamorphic helpers | harness-v2 section 5 | queued (Phase 3) | | | |
+| H5 wider ruff, type checker, import-linter, changed-line coverage, secret/security scans | harness-v2 section 5 | queued (Phase 3) | | | |
+| H6 mutation testing on changed modules | harness-v2 section 5 | queued (Phase 3) | | | |
+
 ## Agents
 
 | Role | Agent | Orca tab | Terminal handle | Context policy |
@@ -66,7 +81,7 @@ Sequential (one Implementor). Pilot build specs first in dependency order; live/
 | 4 | S04 client-foundation | pilot-build | M wayfinder | S01 | **COMPLETED** | done | 1 | 5daaa14 → 957a082 | PASS r1 |
 | 5 | S06 automated-interpretation | pilot-build | M single-pass | S01 | **COMPLETED** | done | 2 | 8b205ca → 19d5a72 | PASS r2 |
 | 6 | S07 pilot-scale-retrieval | pilot-build | L wayfinder | S01 | **COMPLETED** | done | 4 | 9677c42 → 074b901 | PASS r4 (1 extra round user-authorized) |
-| 7 | S19 monitoring-depth-and-timing | pilot-build | M single-pass | S01 | queued (hold lifted 2026-11-16; awaiting user go) | | | | |
+| 7 | S19 monitoring-depth-and-timing | pilot-build | M single-pass | S01 | queued (Phase 3, after H1 and H2) | | | | |
 | 8 | S09 local-runtime | pilot-build | L wayfinder | S02 | queued | | | | |
 | 9 | S10 workspace-and-evidence | pilot-build | M single-pass | S04 | queued | | | | |
 | 10 | S11 source-capabilities | pilot-build | M wayfinder | S02 | queued | | | | |
