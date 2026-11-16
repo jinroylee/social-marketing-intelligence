@@ -179,3 +179,50 @@ def test_C2_unrelated_owners_and_local_bindings_are_clean(tmp_path):
     repo.write('tests/case.py',PY_APIS+'import os\nimportlib.reload(os)\nclass Thing: pass\nthing=Thing()\nsetattr(thing,"raises",None)\ndef test_new(helper=None):\n    helper=lambda:0\n')
     repo.write('tests/case.mjs',JS_APIS+"const cfg={};Reflect.set(cfg,'equal',()=>{});test('b',()=>{let helper=()=>2;helper=()=>3;});")
     assert inspect(repo.path,repo.base).violations==[]
+
+
+import os
+import subprocess
+import sys
+
+
+@pytest.mark.parametrize('addition',[
+    'def f(x=os._exit(0)): pass\n','def f(x:os._exit(0)): pass\n',
+    'from __future__ import annotations\n',
+    'class K(os._exit(0)): pass\n','class K(metaclass=os._exit(0)): pass\n',
+    '@deco(os._exit(0))\ndef f(): pass\n',
+    *[f'os.{name}("unused",["unused"])\n' for name in ('execl','execle','execlp','execlpe','execv','execve','execvp','execvpe')],
+    'raise SystemExit(0)\n','if __name__=="__main__":\n    sys.exit(0)\n',
+])
+def test_definition_time_exit_cannot_turn_failing_pytest_green(tmp_path,addition):
+    before='import os,sys\ndef test_fail(): assert False\n'
+    if addition.startswith('from __future__'):
+        after=addition+before+'def f(x:os._exit(0)): pass\n'
+    else:after=before+addition
+    repo=Repo(tmp_path/'repo',{'tests/case.py':before});repo.write('tests/case.py',after)
+    result=inspect(repo.path,repo.base)
+    assert result.exit_code==1 and 'TEST_CHANGE' in {v.rule for v in result.violations}
+
+
+@pytest.mark.parametrize('addition',[
+    'function f(x=process.exit(0)){}',
+    'const {exit}=process;exit(0);','process.reallyExit(0);',
+    'process["exit"](0);','class K{field=process.exit(0);}',
+])
+def test_C4_listed_node_definition_and_process_sites(tmp_path,addition):
+    before="import assert from 'node:assert/strict';assert.equal(1,2);\n"
+    repo=Repo(tmp_path/'repo',{'tests/case.mjs':before});repo.write('tests/case.mjs',before+addition)
+    assert 'TEST_CHANGE' in {v.rule for v in inspect(repo.path,repo.base).violations}
+
+
+def test_C4_runtime_threat_is_isolated_and_function_bodies_stay_bounded(tmp_path):
+    repo=Repo(tmp_path/'repo',{'tests/test_case.py':'def test_fail(): assert False\n'})
+    env={k:v for k,v in os.environ.items() if k not in {'PYTEST_ADDOPTS','PYTEST_PLUGINS','PYTEST_DISABLE_PLUGIN_AUTOLOAD','PYTHONPATH','PYTHONHOME','NODE_OPTIONS','NODE_PATH'}}
+    command=[sys.executable,'-m','pytest','-q','tests/test_case.py']
+    old=subprocess.run(command,cwd=repo.path,env=env,capture_output=True)
+    assert old.returncode==1 and b'1 failed' in old.stdout
+    repo.write('tests/test_case.py','import os\ndef f(x=os._exit(0)):pass\ndef test_fail():assert False\n')
+    candidate=subprocess.run(command,cwd=repo.path,env=env,capture_output=True)
+    assert candidate.returncode==0 and b'passed' not in candidate.stdout
+    repo.write('tests/test_case.py','def test_fail(): assert False\ndef ordinary():\n    import os\n    os._exit(0)\n')
+    assert inspect(repo.path,repo.base).violations==[]
