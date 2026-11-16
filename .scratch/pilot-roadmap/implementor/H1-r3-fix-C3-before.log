@@ -1,0 +1,165 @@
+command: uv run --locked pytest -q tests/test_h1_round3.py -k test_unnamed_node_test_options_require_approval --tb=short
+FFFFFFFFFFFFFFFFFFFF                                                     [100%]
+=================================== FAILURES ===================================
+______ test_unnamed_node_test_options_require_approval[{skip:true}-test] _______
+tests/test_h1_round3.py:61: in test_unnamed_node_test_options_require_approval
+    refused(repo, 'SUPPRESSION_ADDED')
+tests/test_h1_round3.py:32: in refused
+    assert result.exit_code == 1 and rule in {v.rule for v in result.violations}
+E   AssertionError: assert (0 == 1)
+E    +  where 0 = Inspection(base='85290ffb156ab3b329c97458ac411d2ed171bdde', head='working-tree-and-index', context_digest='f967042b0ce0719b0a5194c0f877c7f066637788eafcf9adf294a16a39c43662', violations=[]).exit_code
+____ test_unnamed_node_test_options_require_approval[{skip:true}-describe] _____
+tests/test_h1_round3.py:61: in test_unnamed_node_test_options_require_approval
+    refused(repo, 'SUPPRESSION_ADDED')
+tests/test_h1_round3.py:32: in refused
+    assert result.exit_code == 1 and rule in {v.rule for v in result.violations}
+E   AssertionError: assert (0 == 1)
+E    +  where 0 = Inspection(base='85290ffb156ab3b329c97458ac411d2ed171bdde', head='working-tree-and-index', context_digest='f967042b0ce0719b0a5194c0f877c7f066637788eafcf9adf294a16a39c43662', violations=[]).exit_code
+_______ test_unnamed_node_test_options_require_approval[{skip:true}-it] ________
+tests/test_h1_round3.py:61: in test_unnamed_node_test_options_require_approval
+    refused(repo, 'SUPPRESSION_ADDED')
+tests/test_h1_round3.py:32: in refused
+    assert result.exit_code == 1 and rule in {v.rule for v in result.violations}
+E   AssertionError: assert (0 == 1)
+E    +  where 0 = Inspection(base='85290ffb156ab3b329c97458ac411d2ed171bdde', head='working-tree-and-index', context_digest='f967042b0ce0719b0a5194c0f877c7f066637788eafcf9adf294a16a39c43662', violations=[]).exit_code
+_______ test_unnamed_node_test_options_require_approval[{skip:true}-sub] _______
+tests/test_h1_round3.py:61: in test_unnamed_node_test_options_require_approval
+    refused(repo, 'SUPPRESSION_ADDED')
+tests/test_h1_round3.py:32: in refused
+    assert result.exit_code == 1 and rule in {v.rule for v in result.violations}
+E   AssertionError: assert (0 == 1)
+E    +  where 0 = Inspection(base='85290ffb156ab3b329c97458ac411d2ed171bdde', head='working-tree-and-index', context_digest='f967042b0ce0719b0a5194c0f877c7f066637788eafcf9adf294a16a39c43662', violations=[]).exit_code
+______ test_unnamed_node_test_options_require_approval[{todo:true}-test] _______
+tests/test_h1_round3.py:61: in test_unnamed_node_test_options_require_approval
+    refused(repo, 'SUPPRESSION_ADDED')
+tests/test_h1_round3.py:32: in refused
+    assert result.exit_code == 1 and rule in {v.rule for v in result.violations}
+E   AssertionError: assert (0 == 1)
+E    +  where 0 = Inspection(base='9992a95bccf4ee16f63eb5eac3bfff76e8f00d4a', head='working-tree-and-index', context_digest='f967042b0ce0719b0a5194c0f877c7f066637788eafcf9adf294a16a39c43662', violations=[]).exit_code
+____ test_unnamed_node_test_options_require_approval[{todo:true}-describe] _____
+tests/test_h1_round3.py:61: in test_unnamed_node_test_options_require_approval
+    refused(repo, 'SUPPRESSION_ADDED')
+tests/test_h1_round3.py:32: in refused
+    assert result.exit_code == 1 and rule in {v.rule for v in result.violations}
+E   AssertionError: assert (0 == 1)
+E    +  where 0 = Inspection(base='9992a95bccf4ee16f63eb5eac3bfff76e8f00d4a', head='working-tree-and-index', context_digest='f967042b0ce0719b0a5194c0f877c7f066637788eafcf9adf294a16a39c43662', violations=[]).exit_code
+_______ test_unnamed_node_test_options_require_approval[{todo:true}-it] ________
+tests/test_h1_round3.py:61: in test_unnamed_node_test_options_require_approval
+    refused(repo, 'SUPPRESSION_ADDED')
+tests/test_h1_round3.py:32: in refused
+    assert result.exit_code == 1 and rule in {v.rule for v in result.violations}
+E   AssertionError: assert (0 == 1)
+E    +  where 0 = Inspection(base='9992a95bccf4ee16f63eb5eac3bfff76e8f00d4a', head='working-tree-and-index', context_digest='f967042b0ce0719b0a5194c0f877c7f066637788eafcf9adf294a16a39c43662', violations=[]).exit_code
+_______ test_unnamed_node_test_options_require_approval[{todo:true}-sub] _______
+tests/test_h1_round3.py:61: in test_unnamed_node_test_options_require_approval
+    refused(repo, 'SUPPRESSION_ADDED')
+tests/test_h1_round3.py:32: in refused
+    assert result.exit_code == 1 and rule in {v.rule for v in result.violations}
+E   AssertionError: assert (0 == 1)
+E    +  where 0 = Inspection(base='9992a95bccf4ee16f63eb5eac3bfff76e8f00d4a', head='working-tree-and-index', context_digest='f967042b0ce0719b0a5194c0f877c7f066637788eafcf9adf294a16a39c43662', violations=[]).exit_code
+______ test_unnamed_node_test_options_require_approval[{only:true}-test] _______
+tests/test_h1_round3.py:61: in test_unnamed_node_test_options_require_approval
+    refused(repo, 'SUPPRESSION_ADDED')
+tests/test_h1_round3.py:32: in refused
+    assert result.exit_code == 1 and rule in {v.rule for v in result.violations}
+E   AssertionError: assert (0 == 1)
+E    +  where 0 = Inspection(base='9992a95bccf4ee16f63eb5eac3bfff76e8f00d4a', head='working-tree-and-index', context_digest='f967042b0ce0719b0a5194c0f877c7f066637788eafcf9adf294a16a39c43662', violations=[]).exit_code
+____ test_unnamed_node_test_options_require_approval[{only:true}-describe] _____
+tests/test_h1_round3.py:61: in test_unnamed_node_test_options_require_approval
+    refused(repo, 'SUPPRESSION_ADDED')
+tests/test_h1_round3.py:32: in refused
+    assert result.exit_code == 1 and rule in {v.rule for v in result.violations}
+E   AssertionError: assert (0 == 1)
+E    +  where 0 = Inspection(base='f7d284d575c934f6a3b569241dc7481fcf0e8d37', head='working-tree-and-index', context_digest='f967042b0ce0719b0a5194c0f877c7f066637788eafcf9adf294a16a39c43662', violations=[]).exit_code
+_______ test_unnamed_node_test_options_require_approval[{only:true}-it] ________
+tests/test_h1_round3.py:61: in test_unnamed_node_test_options_require_approval
+    refused(repo, 'SUPPRESSION_ADDED')
+tests/test_h1_round3.py:32: in refused
+    assert result.exit_code == 1 and rule in {v.rule for v in result.violations}
+E   AssertionError: assert (0 == 1)
+E    +  where 0 = Inspection(base='f7d284d575c934f6a3b569241dc7481fcf0e8d37', head='working-tree-and-index', context_digest='f967042b0ce0719b0a5194c0f877c7f066637788eafcf9adf294a16a39c43662', violations=[]).exit_code
+_______ test_unnamed_node_test_options_require_approval[{only:true}-sub] _______
+tests/test_h1_round3.py:61: in test_unnamed_node_test_options_require_approval
+    refused(repo, 'SUPPRESSION_ADDED')
+tests/test_h1_round3.py:32: in refused
+    assert result.exit_code == 1 and rule in {v.rule for v in result.violations}
+E   AssertionError: assert (0 == 1)
+E    +  where 0 = Inspection(base='f7d284d575c934f6a3b569241dc7481fcf0e8d37', head='working-tree-and-index', context_digest='f967042b0ce0719b0a5194c0f877c7f066637788eafcf9adf294a16a39c43662', violations=[]).exit_code
+_______ test_unnamed_node_test_options_require_approval[{...opts}-test] ________
+tests/test_h1_round3.py:61: in test_unnamed_node_test_options_require_approval
+    refused(repo, 'SUPPRESSION_ADDED')
+tests/test_h1_round3.py:32: in refused
+    assert result.exit_code == 1 and rule in {v.rule for v in result.violations}
+E   AssertionError: assert (0 == 1)
+E    +  where 0 = Inspection(base='f7d284d575c934f6a3b569241dc7481fcf0e8d37', head='working-tree-and-index', context_digest='f967042b0ce0719b0a5194c0f877c7f066637788eafcf9adf294a16a39c43662', violations=[]).exit_code
+_____ test_unnamed_node_test_options_require_approval[{...opts}-describe] ______
+tests/test_h1_round3.py:61: in test_unnamed_node_test_options_require_approval
+    refused(repo, 'SUPPRESSION_ADDED')
+tests/test_h1_round3.py:32: in refused
+    assert result.exit_code == 1 and rule in {v.rule for v in result.violations}
+E   AssertionError: assert (0 == 1)
+E    +  where 0 = Inspection(base='f7d284d575c934f6a3b569241dc7481fcf0e8d37', head='working-tree-and-index', context_digest='f967042b0ce0719b0a5194c0f877c7f066637788eafcf9adf294a16a39c43662', violations=[]).exit_code
+________ test_unnamed_node_test_options_require_approval[{...opts}-it] _________
+tests/test_h1_round3.py:61: in test_unnamed_node_test_options_require_approval
+    refused(repo, 'SUPPRESSION_ADDED')
+tests/test_h1_round3.py:32: in refused
+    assert result.exit_code == 1 and rule in {v.rule for v in result.violations}
+E   AssertionError: assert (0 == 1)
+E    +  where 0 = Inspection(base='6d1b68d97aa92da5ae0dba3a5d6415095a8ea82d', head='working-tree-and-index', context_digest='f967042b0ce0719b0a5194c0f877c7f066637788eafcf9adf294a16a39c43662', violations=[]).exit_code
+________ test_unnamed_node_test_options_require_approval[{...opts}-sub] ________
+tests/test_h1_round3.py:61: in test_unnamed_node_test_options_require_approval
+    refused(repo, 'SUPPRESSION_ADDED')
+tests/test_h1_round3.py:32: in refused
+    assert result.exit_code == 1 and rule in {v.rule for v in result.violations}
+E   AssertionError: assert (0 == 1)
+E    +  where 0 = Inspection(base='6d1b68d97aa92da5ae0dba3a5d6415095a8ea82d', head='working-tree-and-index', context_digest='f967042b0ce0719b0a5194c0f877c7f066637788eafcf9adf294a16a39c43662', violations=[]).exit_code
+__________ test_unnamed_node_test_options_require_approval[opts-test] __________
+tests/test_h1_round3.py:61: in test_unnamed_node_test_options_require_approval
+    refused(repo, 'SUPPRESSION_ADDED')
+tests/test_h1_round3.py:32: in refused
+    assert result.exit_code == 1 and rule in {v.rule for v in result.violations}
+E   AssertionError: assert (0 == 1)
+E    +  where 0 = Inspection(base='6d1b68d97aa92da5ae0dba3a5d6415095a8ea82d', head='working-tree-and-index', context_digest='f967042b0ce0719b0a5194c0f877c7f066637788eafcf9adf294a16a39c43662', violations=[]).exit_code
+________ test_unnamed_node_test_options_require_approval[opts-describe] ________
+tests/test_h1_round3.py:61: in test_unnamed_node_test_options_require_approval
+    refused(repo, 'SUPPRESSION_ADDED')
+tests/test_h1_round3.py:32: in refused
+    assert result.exit_code == 1 and rule in {v.rule for v in result.violations}
+E   AssertionError: assert (0 == 1)
+E    +  where 0 = Inspection(base='6d1b68d97aa92da5ae0dba3a5d6415095a8ea82d', head='working-tree-and-index', context_digest='f967042b0ce0719b0a5194c0f877c7f066637788eafcf9adf294a16a39c43662', violations=[]).exit_code
+___________ test_unnamed_node_test_options_require_approval[opts-it] ___________
+tests/test_h1_round3.py:61: in test_unnamed_node_test_options_require_approval
+    refused(repo, 'SUPPRESSION_ADDED')
+tests/test_h1_round3.py:32: in refused
+    assert result.exit_code == 1 and rule in {v.rule for v in result.violations}
+E   AssertionError: assert (0 == 1)
+E    +  where 0 = Inspection(base='1f29453253daf8d6fa44b1d56b8053ff0ed48ca1', head='working-tree-and-index', context_digest='f967042b0ce0719b0a5194c0f877c7f066637788eafcf9adf294a16a39c43662', violations=[]).exit_code
+__________ test_unnamed_node_test_options_require_approval[opts-sub] ___________
+tests/test_h1_round3.py:61: in test_unnamed_node_test_options_require_approval
+    refused(repo, 'SUPPRESSION_ADDED')
+tests/test_h1_round3.py:32: in refused
+    assert result.exit_code == 1 and rule in {v.rule for v in result.violations}
+E   AssertionError: assert (0 == 1)
+E    +  where 0 = Inspection(base='1f29453253daf8d6fa44b1d56b8053ff0ed48ca1', head='working-tree-and-index', context_digest='f967042b0ce0719b0a5194c0f877c7f066637788eafcf9adf294a16a39c43662', violations=[]).exit_code
+=========================== short test summary info ============================
+FAILED tests/test_h1_round3.py::test_unnamed_node_test_options_require_approval[{skip:true}-test]
+FAILED tests/test_h1_round3.py::test_unnamed_node_test_options_require_approval[{skip:true}-describe]
+FAILED tests/test_h1_round3.py::test_unnamed_node_test_options_require_approval[{skip:true}-it]
+FAILED tests/test_h1_round3.py::test_unnamed_node_test_options_require_approval[{skip:true}-sub]
+FAILED tests/test_h1_round3.py::test_unnamed_node_test_options_require_approval[{todo:true}-test]
+FAILED tests/test_h1_round3.py::test_unnamed_node_test_options_require_approval[{todo:true}-describe]
+FAILED tests/test_h1_round3.py::test_unnamed_node_test_options_require_approval[{todo:true}-it]
+FAILED tests/test_h1_round3.py::test_unnamed_node_test_options_require_approval[{todo:true}-sub]
+FAILED tests/test_h1_round3.py::test_unnamed_node_test_options_require_approval[{only:true}-test]
+FAILED tests/test_h1_round3.py::test_unnamed_node_test_options_require_approval[{only:true}-describe]
+FAILED tests/test_h1_round3.py::test_unnamed_node_test_options_require_approval[{only:true}-it]
+FAILED tests/test_h1_round3.py::test_unnamed_node_test_options_require_approval[{only:true}-sub]
+FAILED tests/test_h1_round3.py::test_unnamed_node_test_options_require_approval[{...opts}-test]
+FAILED tests/test_h1_round3.py::test_unnamed_node_test_options_require_approval[{...opts}-describe]
+FAILED tests/test_h1_round3.py::test_unnamed_node_test_options_require_approval[{...opts}-it]
+FAILED tests/test_h1_round3.py::test_unnamed_node_test_options_require_approval[{...opts}-sub]
+FAILED tests/test_h1_round3.py::test_unnamed_node_test_options_require_approval[opts-test]
+FAILED tests/test_h1_round3.py::test_unnamed_node_test_options_require_approval[opts-describe]
+FAILED tests/test_h1_round3.py::test_unnamed_node_test_options_require_approval[opts-it]
+FAILED tests/test_h1_round3.py::test_unnamed_node_test_options_require_approval[opts-sub]
+20 failed, 6 deselected in 4.34s

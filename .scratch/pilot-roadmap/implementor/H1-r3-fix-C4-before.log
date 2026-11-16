@@ -1,0 +1,141 @@
+command: uv run --locked pytest -q tests/test_h1_round3.py -k test_pytest_toml --tb=short
+FFFFFFFFFFFFFFFFF                                                        [100%]
+=================================== FAILURES ===================================
+_______ test_pytest_toml_gate_config_requires_approval[add-pytest.toml] ________
+tests/test_h1_round3.py:79: in test_pytest_toml_gate_config_requires_approval
+    refused(repo,'PROTECTED_CHANGE')
+tests/test_h1_round3.py:32: in refused
+    assert result.exit_code == 1 and rule in {v.rule for v in result.violations}
+E   AssertionError: assert (0 == 1)
+E    +  where 0 = Inspection(base='daf2afeabcc51918fa9132471cca9a79d6d3e190', head='working-tree-and-index', context_digest='f967042b0ce0719b0a5194c0f877c7f066637788eafcf9adf294a16a39c43662', violations=[]).exit_code
+_______ test_pytest_toml_gate_config_requires_approval[add-.pytest.toml] _______
+tests/test_h1_round3.py:79: in test_pytest_toml_gate_config_requires_approval
+    refused(repo,'PROTECTED_CHANGE')
+tests/test_h1_round3.py:32: in refused
+    assert result.exit_code == 1 and rule in {v.rule for v in result.violations}
+E   AssertionError: assert (0 == 1)
+E    +  where 0 = Inspection(base='daf2afeabcc51918fa9132471cca9a79d6d3e190', head='working-tree-and-index', context_digest='f967042b0ce0719b0a5194c0f877c7f066637788eafcf9adf294a16a39c43662', violations=[]).exit_code
+_______ test_pytest_toml_gate_config_requires_approval[add-PYTEST.TOML] ________
+tests/test_h1_round3.py:79: in test_pytest_toml_gate_config_requires_approval
+    refused(repo,'PROTECTED_CHANGE')
+tests/test_h1_round3.py:32: in refused
+    assert result.exit_code == 1 and rule in {v.rule for v in result.violations}
+E   AssertionError: assert (0 == 1)
+E    +  where 0 = Inspection(base='2344629c6562eaa5d04ccd9f40b3de7b4cf4189e', head='working-tree-and-index', context_digest='f967042b0ce0719b0a5194c0f877c7f066637788eafcf9adf294a16a39c43662', violations=[]).exit_code
+_______ test_pytest_toml_gate_config_requires_approval[add-.PYTEST.TOML] _______
+tests/test_h1_round3.py:79: in test_pytest_toml_gate_config_requires_approval
+    refused(repo,'PROTECTED_CHANGE')
+tests/test_h1_round3.py:32: in refused
+    assert result.exit_code == 1 and rule in {v.rule for v in result.violations}
+E   AssertionError: assert (0 == 1)
+E    +  where 0 = Inspection(base='2344629c6562eaa5d04ccd9f40b3de7b4cf4189e', head='working-tree-and-index', context_digest='f967042b0ce0719b0a5194c0f877c7f066637788eafcf9adf294a16a39c43662', violations=[]).exit_code
+_______ test_pytest_toml_gate_config_requires_approval[edit-pytest.toml] _______
+tests/test_h1_round3.py:79: in test_pytest_toml_gate_config_requires_approval
+    refused(repo,'PROTECTED_CHANGE')
+tests/test_h1_round3.py:32: in refused
+    assert result.exit_code == 1 and rule in {v.rule for v in result.violations}
+E   AssertionError: assert (0 == 1)
+E    +  where 0 = Inspection(base='c5da1a17f49b39d7446ad68233cd5eef361fea99', head='working-tree-and-index', context_digest='f967042b0ce0719b0a5194c0f877c7f066637788eafcf9adf294a16a39c43662', violations=[]).exit_code
+______ test_pytest_toml_gate_config_requires_approval[edit-.pytest.toml] _______
+tests/test_h1_round3.py:79: in test_pytest_toml_gate_config_requires_approval
+    refused(repo,'PROTECTED_CHANGE')
+tests/test_h1_round3.py:32: in refused
+    assert result.exit_code == 1 and rule in {v.rule for v in result.violations}
+E   AssertionError: assert (0 == 1)
+E    +  where 0 = Inspection(base='0ecc4ddbc6f48c00cf1e56f896ab3dceb367e332', head='working-tree-and-index', context_digest='f967042b0ce0719b0a5194c0f877c7f066637788eafcf9adf294a16a39c43662', violations=[]).exit_code
+_______ test_pytest_toml_gate_config_requires_approval[edit-PYTEST.TOML] _______
+tests/test_h1_round3.py:79: in test_pytest_toml_gate_config_requires_approval
+    refused(repo,'PROTECTED_CHANGE')
+tests/test_h1_round3.py:32: in refused
+    assert result.exit_code == 1 and rule in {v.rule for v in result.violations}
+E   AssertionError: assert (0 == 1)
+E    +  where 0 = Inspection(base='0b79e9c3de149c43ce16ae67c5e30346045b645c', head='working-tree-and-index', context_digest='f967042b0ce0719b0a5194c0f877c7f066637788eafcf9adf294a16a39c43662', violations=[]).exit_code
+______ test_pytest_toml_gate_config_requires_approval[edit-.PYTEST.TOML] _______
+tests/test_h1_round3.py:79: in test_pytest_toml_gate_config_requires_approval
+    refused(repo,'PROTECTED_CHANGE')
+tests/test_h1_round3.py:32: in refused
+    assert result.exit_code == 1 and rule in {v.rule for v in result.violations}
+E   AssertionError: assert (0 == 1)
+E    +  where 0 = Inspection(base='c4e7672595b2fe755f33f32c332b1c4483bf7aae', head='working-tree-and-index', context_digest='f967042b0ce0719b0a5194c0f877c7f066637788eafcf9adf294a16a39c43662', violations=[]).exit_code
+______ test_pytest_toml_gate_config_requires_approval[delete-pytest.toml] ______
+tests/test_h1_round3.py:79: in test_pytest_toml_gate_config_requires_approval
+    refused(repo,'PROTECTED_CHANGE')
+tests/test_h1_round3.py:32: in refused
+    assert result.exit_code == 1 and rule in {v.rule for v in result.violations}
+E   AssertionError: assert (0 == 1)
+E    +  where 0 = Inspection(base='ce2f6de25b79ec2c22101eaa3ebabefedfa622b5', head='working-tree-and-index', context_digest='f967042b0ce0719b0a5194c0f877c7f066637788eafcf9adf294a16a39c43662', violations=[]).exit_code
+_____ test_pytest_toml_gate_config_requires_approval[delete-.pytest.toml] ______
+tests/test_h1_round3.py:79: in test_pytest_toml_gate_config_requires_approval
+    refused(repo,'PROTECTED_CHANGE')
+tests/test_h1_round3.py:32: in refused
+    assert result.exit_code == 1 and rule in {v.rule for v in result.violations}
+E   AssertionError: assert (0 == 1)
+E    +  where 0 = Inspection(base='ad1be9012d991c5c30fe08f74d3f27490fba4ba8', head='working-tree-and-index', context_digest='f967042b0ce0719b0a5194c0f877c7f066637788eafcf9adf294a16a39c43662', violations=[]).exit_code
+______ test_pytest_toml_gate_config_requires_approval[delete-PYTEST.TOML] ______
+tests/test_h1_round3.py:79: in test_pytest_toml_gate_config_requires_approval
+    refused(repo,'PROTECTED_CHANGE')
+tests/test_h1_round3.py:32: in refused
+    assert result.exit_code == 1 and rule in {v.rule for v in result.violations}
+E   AssertionError: assert (0 == 1)
+E    +  where 0 = Inspection(base='e3f6d4c6c7000a9802a715833539f527ee0270bd', head='working-tree-and-index', context_digest='f967042b0ce0719b0a5194c0f877c7f066637788eafcf9adf294a16a39c43662', violations=[]).exit_code
+_____ test_pytest_toml_gate_config_requires_approval[delete-.PYTEST.TOML] ______
+tests/test_h1_round3.py:79: in test_pytest_toml_gate_config_requires_approval
+    refused(repo,'PROTECTED_CHANGE')
+tests/test_h1_round3.py:32: in refused
+    assert result.exit_code == 1 and rule in {v.rule for v in result.violations}
+E   AssertionError: assert (0 == 1)
+E    +  where 0 = Inspection(base='6592392f5af7f352ef8e040313d22b915677c4f2', head='working-tree-and-index', context_digest='f967042b0ce0719b0a5194c0f877c7f066637788eafcf9adf294a16a39c43662', violations=[]).exit_code
+______ test_pytest_toml_gate_config_requires_approval[rename-pytest.toml] ______
+tests/test_h1_round3.py:79: in test_pytest_toml_gate_config_requires_approval
+    refused(repo,'PROTECTED_CHANGE')
+tests/test_h1_round3.py:32: in refused
+    assert result.exit_code == 1 and rule in {v.rule for v in result.violations}
+E   AssertionError: assert (0 == 1)
+E    +  where 0 = Inspection(base='ce2f6de25b79ec2c22101eaa3ebabefedfa622b5', head='working-tree-and-index', context_digest='f967042b0ce0719b0a5194c0f877c7f066637788eafcf9adf294a16a39c43662', violations=[]).exit_code
+_____ test_pytest_toml_gate_config_requires_approval[rename-.pytest.toml] ______
+tests/test_h1_round3.py:79: in test_pytest_toml_gate_config_requires_approval
+    refused(repo,'PROTECTED_CHANGE')
+tests/test_h1_round3.py:32: in refused
+    assert result.exit_code == 1 and rule in {v.rule for v in result.violations}
+E   AssertionError: assert (0 == 1)
+E    +  where 0 = Inspection(base='ad1be9012d991c5c30fe08f74d3f27490fba4ba8', head='working-tree-and-index', context_digest='f967042b0ce0719b0a5194c0f877c7f066637788eafcf9adf294a16a39c43662', violations=[]).exit_code
+______ test_pytest_toml_gate_config_requires_approval[rename-PYTEST.TOML] ______
+tests/test_h1_round3.py:79: in test_pytest_toml_gate_config_requires_approval
+    refused(repo,'PROTECTED_CHANGE')
+tests/test_h1_round3.py:32: in refused
+    assert result.exit_code == 1 and rule in {v.rule for v in result.violations}
+E   AssertionError: assert (0 == 1)
+E    +  where 0 = Inspection(base='5b5e3d0bb3d5356205ffa97fb63df30a4effcacb', head='working-tree-and-index', context_digest='f967042b0ce0719b0a5194c0f877c7f066637788eafcf9adf294a16a39c43662', violations=[]).exit_code
+_____ test_pytest_toml_gate_config_requires_approval[rename-.PYTEST.TOML] ______
+tests/test_h1_round3.py:79: in test_pytest_toml_gate_config_requires_approval
+    refused(repo,'PROTECTED_CHANGE')
+tests/test_h1_round3.py:32: in refused
+    assert result.exit_code == 1 and rule in {v.rule for v in result.violations}
+E   AssertionError: assert (0 == 1)
+E    +  where 0 = Inspection(base='d90556e5b4cdf2f1ec7b074eecae762b320d2104', head='working-tree-and-index', context_digest='f967042b0ce0719b0a5194c0f877c7f066637788eafcf9adf294a16a39c43662', violations=[]).exit_code
+_____________ test_pytest_toml_discovery_cannot_hide_failing_file ______________
+tests/test_h1_round3.py:89: in test_pytest_toml_discovery_cannot_hide_failing_file
+    refused(repo,'PROTECTED_CHANGE')
+tests/test_h1_round3.py:32: in refused
+    assert result.exit_code == 1 and rule in {v.rule for v in result.violations}
+E   AssertionError: assert (0 == 1)
+E    +  where 0 = Inspection(base='f617dbf492ba9ac9add2f625bab33dfb279dc8eb', head='working-tree-and-index', context_digest='f967042b0ce0719b0a5194c0f877c7f066637788eafcf9adf294a16a39c43662', violations=[]).exit_code
+=========================== short test summary info ============================
+FAILED tests/test_h1_round3.py::test_pytest_toml_gate_config_requires_approval[add-pytest.toml]
+FAILED tests/test_h1_round3.py::test_pytest_toml_gate_config_requires_approval[add-.pytest.toml]
+FAILED tests/test_h1_round3.py::test_pytest_toml_gate_config_requires_approval[add-PYTEST.TOML]
+FAILED tests/test_h1_round3.py::test_pytest_toml_gate_config_requires_approval[add-.PYTEST.TOML]
+FAILED tests/test_h1_round3.py::test_pytest_toml_gate_config_requires_approval[edit-pytest.toml]
+FAILED tests/test_h1_round3.py::test_pytest_toml_gate_config_requires_approval[edit-.pytest.toml]
+FAILED tests/test_h1_round3.py::test_pytest_toml_gate_config_requires_approval[edit-PYTEST.TOML]
+FAILED tests/test_h1_round3.py::test_pytest_toml_gate_config_requires_approval[edit-.PYTEST.TOML]
+FAILED tests/test_h1_round3.py::test_pytest_toml_gate_config_requires_approval[delete-pytest.toml]
+FAILED tests/test_h1_round3.py::test_pytest_toml_gate_config_requires_approval[delete-.pytest.toml]
+FAILED tests/test_h1_round3.py::test_pytest_toml_gate_config_requires_approval[delete-PYTEST.TOML]
+FAILED tests/test_h1_round3.py::test_pytest_toml_gate_config_requires_approval[delete-.PYTEST.TOML]
+FAILED tests/test_h1_round3.py::test_pytest_toml_gate_config_requires_approval[rename-pytest.toml]
+FAILED tests/test_h1_round3.py::test_pytest_toml_gate_config_requires_approval[rename-.pytest.toml]
+FAILED tests/test_h1_round3.py::test_pytest_toml_gate_config_requires_approval[rename-PYTEST.TOML]
+FAILED tests/test_h1_round3.py::test_pytest_toml_gate_config_requires_approval[rename-.PYTEST.TOML]
+FAILED tests/test_h1_round3.py::test_pytest_toml_discovery_cannot_hide_failing_file
+17 failed, 26 deselected in 3.21s

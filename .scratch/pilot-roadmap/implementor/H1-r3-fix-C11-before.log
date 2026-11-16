@@ -1,0 +1,29 @@
+command: uv run --locked pytest -q tests/test_h1_round3.py -k test_describe --tb=short
+FFF..                                                                    [100%]
+=================================== FAILURES ===================================
+______ test_describe_suffix_helper_is_not_additive_suite[mytest.describe] ______
+tests/test_h1_round3.py:206: in test_describe_suffix_helper_is_not_additive_suite
+    refused(repo,'TEST_CHANGE')
+tests/test_h1_round3.py:32: in refused
+    assert result.exit_code == 1 and rule in {v.rule for v in result.violations}
+E   AssertionError: assert (0 == 1)
+E    +  where 0 = Inspection(base='c4bb754a44864ce70f72510def0311eca619a338', head='working-tree-and-index', context_digest='f967042b0ce0719b0a5194c0f877c7f066637788eafcf9adf294a16a39c43662', violations=[]).exit_code
+______ test_describe_suffix_helper_is_not_additive_suite[latest.context] _______
+tests/test_h1_round3.py:206: in test_describe_suffix_helper_is_not_additive_suite
+    refused(repo,'TEST_CHANGE')
+tests/test_h1_round3.py:32: in refused
+    assert result.exit_code == 1 and rule in {v.rule for v in result.violations}
+E   AssertionError: assert (0 == 1)
+E    +  where 0 = Inspection(base='ff9dc67a63d7a7f983ba50661c5d66e7b5ce2370', head='working-tree-and-index', context_digest='f967042b0ce0719b0a5194c0f877c7f066637788eafcf9adf294a16a39c43662', violations=[]).exit_code
+_____ test_describe_suffix_helper_is_not_additive_suite[contest.describe] ______
+tests/test_h1_round3.py:206: in test_describe_suffix_helper_is_not_additive_suite
+    refused(repo,'TEST_CHANGE')
+tests/test_h1_round3.py:32: in refused
+    assert result.exit_code == 1 and rule in {v.rule for v in result.violations}
+E   AssertionError: assert (0 == 1)
+E    +  where 0 = Inspection(base='3ba8962254bc229d4a06af914838455525bae9d9', head='working-tree-and-index', context_digest='f967042b0ce0719b0a5194c0f877c7f066637788eafcf9adf294a16a39c43662', violations=[]).exit_code
+=========================== short test summary info ============================
+FAILED tests/test_h1_round3.py::test_describe_suffix_helper_is_not_additive_suite[mytest.describe]
+FAILED tests/test_h1_round3.py::test_describe_suffix_helper_is_not_additive_suite[latest.context]
+FAILED tests/test_h1_round3.py::test_describe_suffix_helper_is_not_additive_suite[contest.describe]
+3 failed, 2 passed, 106 deselected in 1.37s

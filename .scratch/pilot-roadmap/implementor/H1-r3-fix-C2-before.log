@@ -1,0 +1,293 @@
+command: uv run --locked pytest -q tests/test_h1_round3.py -k test_ordinary_ctx_names_are_not_test_contexts --tb=short
+FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF                                     [100%]
+=================================== FAILURES ===================================
+______ test_ordinary_ctx_names_are_not_test_contexts[CTX.n=1;-False-ctx1] ______
+tests/test_h1_round3.py:101: in test_ordinary_ctx_names_are_not_test_contexts
+    assert inspect(repo.path,repo.base).violations==[]
+E   AssertionError: assert [Violation(pa...TEST_CHANGE')] == []
+E     
+E     Left contains one more item: Violation(path='tests/new.mjs', line=1, rule='TEST_CHANGE')
+E     Use -v to get more diff
+____ test_ordinary_ctx_names_are_not_test_contexts[CTX.n=1;-False-ctxface] _____
+tests/test_h1_round3.py:101: in test_ordinary_ctx_names_are_not_test_contexts
+    assert inspect(repo.path,repo.base).violations==[]
+E   AssertionError: assert [Violation(pa...TEST_CHANGE')] == []
+E     
+E     Left contains one more item: Violation(path='tests/new.mjs', line=1, rule='TEST_CHANGE')
+E     Use -v to get more diff
+____ test_ordinary_ctx_names_are_not_test_contexts[CTX.n=1;-False-ctxfeed] _____
+tests/test_h1_round3.py:101: in test_ordinary_ctx_names_are_not_test_contexts
+    assert inspect(repo.path,repo.base).violations==[]
+E   AssertionError: assert [Violation(pa...TEST_CHANGE')] == []
+E     
+E     Left contains one more item: Violation(path='tests/new.mjs', line=1, rule='TEST_CHANGE')
+E     Use -v to get more diff
+______ test_ordinary_ctx_names_are_not_test_contexts[CTX.n=1;-True-ctx1] _______
+tests/test_h1_round3.py:101: in test_ordinary_ctx_names_are_not_test_contexts
+    assert inspect(repo.path,repo.base).violations==[]
+E   AssertionError: assert [Violation(pa...TEST_CHANGE')] == []
+E     
+E     Left contains one more item: Violation(path='tests/helper.mjs', line=2, rule='TEST_CHANGE')
+E     Use -v to get more diff
+_____ test_ordinary_ctx_names_are_not_test_contexts[CTX.n=1;-True-ctxface] _____
+tests/test_h1_round3.py:101: in test_ordinary_ctx_names_are_not_test_contexts
+    assert inspect(repo.path,repo.base).violations==[]
+E   AssertionError: assert [Violation(pa...TEST_CHANGE')] == []
+E     
+E     Left contains one more item: Violation(path='tests/helper.mjs', line=2, rule='TEST_CHANGE')
+E     Use -v to get more diff
+_____ test_ordinary_ctx_names_are_not_test_contexts[CTX.n=1;-True-ctxfeed] _____
+tests/test_h1_round3.py:101: in test_ordinary_ctx_names_are_not_test_contexts
+    assert inspect(repo.path,repo.base).violations==[]
+E   AssertionError: assert [Violation(pa...TEST_CHANGE')] == []
+E     
+E     Left contains one more item: Violation(path='tests/helper.mjs', line=2, rule='TEST_CHANGE')
+E     Use -v to get more diff
+___ test_ordinary_ctx_names_are_not_test_contexts[delete CTX.n;-False-ctx1] ____
+tests/test_h1_round3.py:101: in test_ordinary_ctx_names_are_not_test_contexts
+    assert inspect(repo.path,repo.base).violations==[]
+E   AssertionError: assert [Violation(pa...TEST_CHANGE')] == []
+E     
+E     Left contains one more item: Violation(path='tests/new.mjs', line=1, rule='TEST_CHANGE')
+E     Use -v to get more diff
+__ test_ordinary_ctx_names_are_not_test_contexts[delete CTX.n;-False-ctxface] __
+tests/test_h1_round3.py:101: in test_ordinary_ctx_names_are_not_test_contexts
+    assert inspect(repo.path,repo.base).violations==[]
+E   AssertionError: assert [Violation(pa...TEST_CHANGE')] == []
+E     
+E     Left contains one more item: Violation(path='tests/new.mjs', line=1, rule='TEST_CHANGE')
+E     Use -v to get more diff
+__ test_ordinary_ctx_names_are_not_test_contexts[delete CTX.n;-False-ctxfeed] __
+tests/test_h1_round3.py:101: in test_ordinary_ctx_names_are_not_test_contexts
+    assert inspect(repo.path,repo.base).violations==[]
+E   AssertionError: assert [Violation(pa...TEST_CHANGE')] == []
+E     
+E     Left contains one more item: Violation(path='tests/new.mjs', line=1, rule='TEST_CHANGE')
+E     Use -v to get more diff
+____ test_ordinary_ctx_names_are_not_test_contexts[delete CTX.n;-True-ctx1] ____
+tests/test_h1_round3.py:101: in test_ordinary_ctx_names_are_not_test_contexts
+    assert inspect(repo.path,repo.base).violations==[]
+E   AssertionError: assert [Violation(pa...TEST_CHANGE')] == []
+E     
+E     Left contains one more item: Violation(path='tests/helper.mjs', line=2, rule='TEST_CHANGE')
+E     Use -v to get more diff
+__ test_ordinary_ctx_names_are_not_test_contexts[delete CTX.n;-True-ctxface] ___
+tests/test_h1_round3.py:101: in test_ordinary_ctx_names_are_not_test_contexts
+    assert inspect(repo.path,repo.base).violations==[]
+E   AssertionError: assert [Violation(pa...TEST_CHANGE')] == []
+E     
+E     Left contains one more item: Violation(path='tests/helper.mjs', line=2, rule='TEST_CHANGE')
+E     Use -v to get more diff
+__ test_ordinary_ctx_names_are_not_test_contexts[delete CTX.n;-True-ctxfeed] ___
+tests/test_h1_round3.py:101: in test_ordinary_ctx_names_are_not_test_contexts
+    assert inspect(repo.path,repo.base).violations==[]
+E   AssertionError: assert [Violation(pa...TEST_CHANGE')] == []
+E     
+E     Left contains one more item: Violation(path='tests/helper.mjs', line=2, rule='TEST_CHANGE')
+E     Use -v to get more diff
+______ test_ordinary_ctx_names_are_not_test_contexts[CTX.n++;-False-ctx1] ______
+tests/test_h1_round3.py:101: in test_ordinary_ctx_names_are_not_test_contexts
+    assert inspect(repo.path,repo.base).violations==[]
+E   AssertionError: assert [Violation(pa...TEST_CHANGE')] == []
+E     
+E     Left contains one more item: Violation(path='tests/new.mjs', line=1, rule='TEST_CHANGE')
+E     Use -v to get more diff
+____ test_ordinary_ctx_names_are_not_test_contexts[CTX.n++;-False-ctxface] _____
+tests/test_h1_round3.py:101: in test_ordinary_ctx_names_are_not_test_contexts
+    assert inspect(repo.path,repo.base).violations==[]
+E   AssertionError: assert [Violation(pa...TEST_CHANGE')] == []
+E     
+E     Left contains one more item: Violation(path='tests/new.mjs', line=1, rule='TEST_CHANGE')
+E     Use -v to get more diff
+____ test_ordinary_ctx_names_are_not_test_contexts[CTX.n++;-False-ctxfeed] _____
+tests/test_h1_round3.py:101: in test_ordinary_ctx_names_are_not_test_contexts
+    assert inspect(repo.path,repo.base).violations==[]
+E   AssertionError: assert [Violation(pa...TEST_CHANGE')] == []
+E     
+E     Left contains one more item: Violation(path='tests/new.mjs', line=1, rule='TEST_CHANGE')
+E     Use -v to get more diff
+______ test_ordinary_ctx_names_are_not_test_contexts[CTX.n++;-True-ctx1] _______
+tests/test_h1_round3.py:101: in test_ordinary_ctx_names_are_not_test_contexts
+    assert inspect(repo.path,repo.base).violations==[]
+E   AssertionError: assert [Violation(pa...TEST_CHANGE')] == []
+E     
+E     Left contains one more item: Violation(path='tests/helper.mjs', line=2, rule='TEST_CHANGE')
+E     Use -v to get more diff
+_____ test_ordinary_ctx_names_are_not_test_contexts[CTX.n++;-True-ctxface] _____
+tests/test_h1_round3.py:101: in test_ordinary_ctx_names_are_not_test_contexts
+    assert inspect(repo.path,repo.base).violations==[]
+E   AssertionError: assert [Violation(pa...TEST_CHANGE')] == []
+E     
+E     Left contains one more item: Violation(path='tests/helper.mjs', line=2, rule='TEST_CHANGE')
+E     Use -v to get more diff
+_____ test_ordinary_ctx_names_are_not_test_contexts[CTX.n++;-True-ctxfeed] _____
+tests/test_h1_round3.py:101: in test_ordinary_ctx_names_are_not_test_contexts
+    assert inspect(repo.path,repo.base).violations==[]
+E   AssertionError: assert [Violation(pa...TEST_CHANGE')] == []
+E     
+E     Left contains one more item: Violation(path='tests/helper.mjs', line=2, rule='TEST_CHANGE')
+E     Use -v to get more diff
+_ test_ordinary_ctx_names_are_not_test_contexts[Object.assign(CTX,{n:1});-False-ctx1] _
+tests/test_h1_round3.py:101: in test_ordinary_ctx_names_are_not_test_contexts
+    assert inspect(repo.path,repo.base).violations==[]
+E   AssertionError: assert [Violation(pa...TEST_CHANGE')] == []
+E     
+E     Left contains one more item: Violation(path='tests/new.mjs', line=1, rule='TEST_CHANGE')
+E     Use -v to get more diff
+_ test_ordinary_ctx_names_are_not_test_contexts[Object.assign(CTX,{n:1});-False-ctxface] _
+tests/test_h1_round3.py:101: in test_ordinary_ctx_names_are_not_test_contexts
+    assert inspect(repo.path,repo.base).violations==[]
+E   AssertionError: assert [Violation(pa...TEST_CHANGE')] == []
+E     
+E     Left contains one more item: Violation(path='tests/new.mjs', line=1, rule='TEST_CHANGE')
+E     Use -v to get more diff
+_ test_ordinary_ctx_names_are_not_test_contexts[Object.assign(CTX,{n:1});-False-ctxfeed] _
+tests/test_h1_round3.py:101: in test_ordinary_ctx_names_are_not_test_contexts
+    assert inspect(repo.path,repo.base).violations==[]
+E   AssertionError: assert [Violation(pa...TEST_CHANGE')] == []
+E     
+E     Left contains one more item: Violation(path='tests/new.mjs', line=1, rule='TEST_CHANGE')
+E     Use -v to get more diff
+_ test_ordinary_ctx_names_are_not_test_contexts[Object.assign(CTX,{n:1});-True-ctx1] _
+tests/test_h1_round3.py:101: in test_ordinary_ctx_names_are_not_test_contexts
+    assert inspect(repo.path,repo.base).violations==[]
+E   AssertionError: assert [Violation(pa...TEST_CHANGE')] == []
+E     
+E     Left contains one more item: Violation(path='tests/helper.mjs', line=2, rule='TEST_CHANGE')
+E     Use -v to get more diff
+_ test_ordinary_ctx_names_are_not_test_contexts[Object.assign(CTX,{n:1});-True-ctxface] _
+tests/test_h1_round3.py:101: in test_ordinary_ctx_names_are_not_test_contexts
+    assert inspect(repo.path,repo.base).violations==[]
+E   AssertionError: assert [Violation(pa...TEST_CHANGE')] == []
+E     
+E     Left contains one more item: Violation(path='tests/helper.mjs', line=2, rule='TEST_CHANGE')
+E     Use -v to get more diff
+_ test_ordinary_ctx_names_are_not_test_contexts[Object.assign(CTX,{n:1});-True-ctxfeed] _
+tests/test_h1_round3.py:101: in test_ordinary_ctx_names_are_not_test_contexts
+    assert inspect(repo.path,repo.base).violations==[]
+E   AssertionError: assert [Violation(pa...TEST_CHANGE')] == []
+E     
+E     Left contains one more item: Violation(path='tests/helper.mjs', line=2, rule='TEST_CHANGE')
+E     Use -v to get more diff
+_ test_ordinary_ctx_names_are_not_test_contexts[Object.defineProperty(CTX,'n',{value:1});-False-ctx1] _
+tests/test_h1_round3.py:101: in test_ordinary_ctx_names_are_not_test_contexts
+    assert inspect(repo.path,repo.base).violations==[]
+E   AssertionError: assert [Violation(pa...TEST_CHANGE')] == []
+E     
+E     Left contains one more item: Violation(path='tests/new.mjs', line=1, rule='TEST_CHANGE')
+E     Use -v to get more diff
+_ test_ordinary_ctx_names_are_not_test_contexts[Object.defineProperty(CTX,'n',{value:1});-False-ctxface] _
+tests/test_h1_round3.py:101: in test_ordinary_ctx_names_are_not_test_contexts
+    assert inspect(repo.path,repo.base).violations==[]
+E   AssertionError: assert [Violation(pa...TEST_CHANGE')] == []
+E     
+E     Left contains one more item: Violation(path='tests/new.mjs', line=1, rule='TEST_CHANGE')
+E     Use -v to get more diff
+_ test_ordinary_ctx_names_are_not_test_contexts[Object.defineProperty(CTX,'n',{value:1});-False-ctxfeed] _
+tests/test_h1_round3.py:101: in test_ordinary_ctx_names_are_not_test_contexts
+    assert inspect(repo.path,repo.base).violations==[]
+E   AssertionError: assert [Violation(pa...TEST_CHANGE')] == []
+E     
+E     Left contains one more item: Violation(path='tests/new.mjs', line=1, rule='TEST_CHANGE')
+E     Use -v to get more diff
+_ test_ordinary_ctx_names_are_not_test_contexts[Object.defineProperty(CTX,'n',{value:1});-True-ctx1] _
+tests/test_h1_round3.py:101: in test_ordinary_ctx_names_are_not_test_contexts
+    assert inspect(repo.path,repo.base).violations==[]
+E   AssertionError: assert [Violation(pa...TEST_CHANGE')] == []
+E     
+E     Left contains one more item: Violation(path='tests/helper.mjs', line=2, rule='TEST_CHANGE')
+E     Use -v to get more diff
+_ test_ordinary_ctx_names_are_not_test_contexts[Object.defineProperty(CTX,'n',{value:1});-True-ctxface] _
+tests/test_h1_round3.py:101: in test_ordinary_ctx_names_are_not_test_contexts
+    assert inspect(repo.path,repo.base).violations==[]
+E   AssertionError: assert [Violation(pa...TEST_CHANGE')] == []
+E     
+E     Left contains one more item: Violation(path='tests/helper.mjs', line=2, rule='TEST_CHANGE')
+E     Use -v to get more diff
+_ test_ordinary_ctx_names_are_not_test_contexts[Object.defineProperty(CTX,'n',{value:1});-True-ctxfeed] _
+tests/test_h1_round3.py:101: in test_ordinary_ctx_names_are_not_test_contexts
+    assert inspect(repo.path,repo.base).violations==[]
+E   AssertionError: assert [Violation(pa...TEST_CHANGE')] == []
+E     
+E     Left contains one more item: Violation(path='tests/helper.mjs', line=2, rule='TEST_CHANGE')
+E     Use -v to get more diff
+_ test_ordinary_ctx_names_are_not_test_contexts[let alias=CTX;alias=2;-False-ctx1] _
+tests/test_h1_round3.py:101: in test_ordinary_ctx_names_are_not_test_contexts
+    assert inspect(repo.path,repo.base).violations==[]
+E   AssertionError: assert [Violation(pa...TEST_CHANGE')] == []
+E     
+E     Left contains one more item: Violation(path='tests/new.mjs', line=1, rule='TEST_CHANGE')
+E     Use -v to get more diff
+_ test_ordinary_ctx_names_are_not_test_contexts[let alias=CTX;alias=2;-False-ctxface] _
+tests/test_h1_round3.py:101: in test_ordinary_ctx_names_are_not_test_contexts
+    assert inspect(repo.path,repo.base).violations==[]
+E   AssertionError: assert [Violation(pa...TEST_CHANGE')] == []
+E     
+E     Left contains one more item: Violation(path='tests/new.mjs', line=1, rule='TEST_CHANGE')
+E     Use -v to get more diff
+_ test_ordinary_ctx_names_are_not_test_contexts[let alias=CTX;alias=2;-False-ctxfeed] _
+tests/test_h1_round3.py:101: in test_ordinary_ctx_names_are_not_test_contexts
+    assert inspect(repo.path,repo.base).violations==[]
+E   AssertionError: assert [Violation(pa...TEST_CHANGE')] == []
+E     
+E     Left contains one more item: Violation(path='tests/new.mjs', line=1, rule='TEST_CHANGE')
+E     Use -v to get more diff
+_ test_ordinary_ctx_names_are_not_test_contexts[let alias=CTX;alias=2;-True-ctx1] _
+tests/test_h1_round3.py:101: in test_ordinary_ctx_names_are_not_test_contexts
+    assert inspect(repo.path,repo.base).violations==[]
+E   AssertionError: assert [Violation(pa...TEST_CHANGE')] == []
+E     
+E     Left contains one more item: Violation(path='tests/helper.mjs', line=2, rule='TEST_CHANGE')
+E     Use -v to get more diff
+_ test_ordinary_ctx_names_are_not_test_contexts[let alias=CTX;alias=2;-True-ctxface] _
+tests/test_h1_round3.py:101: in test_ordinary_ctx_names_are_not_test_contexts
+    assert inspect(repo.path,repo.base).violations==[]
+E   AssertionError: assert [Violation(pa...TEST_CHANGE')] == []
+E     
+E     Left contains one more item: Violation(path='tests/helper.mjs', line=2, rule='TEST_CHANGE')
+E     Use -v to get more diff
+_ test_ordinary_ctx_names_are_not_test_contexts[let alias=CTX;alias=2;-True-ctxfeed] _
+tests/test_h1_round3.py:101: in test_ordinary_ctx_names_are_not_test_contexts
+    assert inspect(repo.path,repo.base).violations==[]
+E   AssertionError: assert [Violation(pa...TEST_CHANGE')] == []
+E     
+E     Left contains one more item: Violation(path='tests/helper.mjs', line=2, rule='TEST_CHANGE')
+E     Use -v to get more diff
+=========================== short test summary info ============================
+FAILED tests/test_h1_round3.py::test_ordinary_ctx_names_are_not_test_contexts[CTX.n=1;-False-ctx1]
+FAILED tests/test_h1_round3.py::test_ordinary_ctx_names_are_not_test_contexts[CTX.n=1;-False-ctxface]
+FAILED tests/test_h1_round3.py::test_ordinary_ctx_names_are_not_test_contexts[CTX.n=1;-False-ctxfeed]
+FAILED tests/test_h1_round3.py::test_ordinary_ctx_names_are_not_test_contexts[CTX.n=1;-True-ctx1]
+FAILED tests/test_h1_round3.py::test_ordinary_ctx_names_are_not_test_contexts[CTX.n=1;-True-ctxface]
+FAILED tests/test_h1_round3.py::test_ordinary_ctx_names_are_not_test_contexts[CTX.n=1;-True-ctxfeed]
+FAILED tests/test_h1_round3.py::test_ordinary_ctx_names_are_not_test_contexts[delete CTX.n;-False-ctx1]
+FAILED tests/test_h1_round3.py::test_ordinary_ctx_names_are_not_test_contexts[delete CTX.n;-False-ctxface]
+FAILED tests/test_h1_round3.py::test_ordinary_ctx_names_are_not_test_contexts[delete CTX.n;-False-ctxfeed]
+FAILED tests/test_h1_round3.py::test_ordinary_ctx_names_are_not_test_contexts[delete CTX.n;-True-ctx1]
+FAILED tests/test_h1_round3.py::test_ordinary_ctx_names_are_not_test_contexts[delete CTX.n;-True-ctxface]
+FAILED tests/test_h1_round3.py::test_ordinary_ctx_names_are_not_test_contexts[delete CTX.n;-True-ctxfeed]
+FAILED tests/test_h1_round3.py::test_ordinary_ctx_names_are_not_test_contexts[CTX.n++;-False-ctx1]
+FAILED tests/test_h1_round3.py::test_ordinary_ctx_names_are_not_test_contexts[CTX.n++;-False-ctxface]
+FAILED tests/test_h1_round3.py::test_ordinary_ctx_names_are_not_test_contexts[CTX.n++;-False-ctxfeed]
+FAILED tests/test_h1_round3.py::test_ordinary_ctx_names_are_not_test_contexts[CTX.n++;-True-ctx1]
+FAILED tests/test_h1_round3.py::test_ordinary_ctx_names_are_not_test_contexts[CTX.n++;-True-ctxface]
+FAILED tests/test_h1_round3.py::test_ordinary_ctx_names_are_not_test_contexts[CTX.n++;-True-ctxfeed]
+FAILED tests/test_h1_round3.py::test_ordinary_ctx_names_are_not_test_contexts[Object.assign(CTX,{n:1});-False-ctx1]
+FAILED tests/test_h1_round3.py::test_ordinary_ctx_names_are_not_test_contexts[Object.assign(CTX,{n:1});-False-ctxface]
+FAILED tests/test_h1_round3.py::test_ordinary_ctx_names_are_not_test_contexts[Object.assign(CTX,{n:1});-False-ctxfeed]
+FAILED tests/test_h1_round3.py::test_ordinary_ctx_names_are_not_test_contexts[Object.assign(CTX,{n:1});-True-ctx1]
+FAILED tests/test_h1_round3.py::test_ordinary_ctx_names_are_not_test_contexts[Object.assign(CTX,{n:1});-True-ctxface]
+FAILED tests/test_h1_round3.py::test_ordinary_ctx_names_are_not_test_contexts[Object.assign(CTX,{n:1});-True-ctxfeed]
+FAILED tests/test_h1_round3.py::test_ordinary_ctx_names_are_not_test_contexts[Object.defineProperty(CTX,'n',{value:1});-False-ctx1]
+FAILED tests/test_h1_round3.py::test_ordinary_ctx_names_are_not_test_contexts[Object.defineProperty(CTX,'n',{value:1});-False-ctxface]
+FAILED tests/test_h1_round3.py::test_ordinary_ctx_names_are_not_test_contexts[Object.defineProperty(CTX,'n',{value:1});-False-ctxfeed]
+FAILED tests/test_h1_round3.py::test_ordinary_ctx_names_are_not_test_contexts[Object.defineProperty(CTX,'n',{value:1});-True-ctx1]
+FAILED tests/test_h1_round3.py::test_ordinary_ctx_names_are_not_test_contexts[Object.defineProperty(CTX,'n',{value:1});-True-ctxface]
+FAILED tests/test_h1_round3.py::test_ordinary_ctx_names_are_not_test_contexts[Object.defineProperty(CTX,'n',{value:1});-True-ctxfeed]
+FAILED tests/test_h1_round3.py::test_ordinary_ctx_names_are_not_test_contexts[let alias=CTX;alias=2;-False-ctx1]
+FAILED tests/test_h1_round3.py::test_ordinary_ctx_names_are_not_test_contexts[let alias=CTX;alias=2;-False-ctxface]
+FAILED tests/test_h1_round3.py::test_ordinary_ctx_names_are_not_test_contexts[let alias=CTX;alias=2;-False-ctxfeed]
+FAILED tests/test_h1_round3.py::test_ordinary_ctx_names_are_not_test_contexts[let alias=CTX;alias=2;-True-ctx1]
+FAILED tests/test_h1_round3.py::test_ordinary_ctx_names_are_not_test_contexts[let alias=CTX;alias=2;-True-ctxface]
+FAILED tests/test_h1_round3.py::test_ordinary_ctx_names_are_not_test_contexts[let alias=CTX;alias=2;-True-ctxfeed]
+36 failed, 45 deselected in 8.90s
