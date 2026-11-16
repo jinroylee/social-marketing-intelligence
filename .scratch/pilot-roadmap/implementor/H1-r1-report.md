@@ -13,7 +13,7 @@ Whole-ticket baseline: `4403f6c` (`chore(scratch): start H1 implementation`). Ev
 - `3f5452d44a8c2e4fdc12207a8b86b7122ac7887c`: framed runner, complete pytest selection, immutable record/reuse/concurrency, shared-check integration, CI/development/owner docs and recorder/integration tests.
 - `6dc2f63364604a64c2b49e68b091cadaf33140a8`: direct Node alias rebinding and combined approval/source input budget, with failing-before regressions.
 - `06118a9a30237a3852315661e1e015b39725ecca`: recognized interim history retained without green reuse, with failing-before regression.
-- Evidence/report commits are listed in the final handoff; they do not change product/check inputs.
+- `f74b1ad9de93b3c7718e1d2e7a64e0029aba07a2`: committed acceptance evidence, logs, complete row map and neutral handoff before the required recorder invocation. The following metadata-only commit adds its unedited script-written artifacts and this actual result; its HEAD is identified by worker_done, and it changes no check/product input.
 
 Files: `tools/check_test_integrity.py`, `tools/check_record.py`, `tools/h1/{common,git_inputs,syntax,guard,events,evidence,recording}.py`, `tools/h1/parser.mjs`, its package manifest/lock, package instructions/symlink, shared `tools/check.py`, CI workflow, `.gitignore`, development and tools-owner docs, synthetic test support and three new test modules, the existing database-preflight test, and the approved scratch contract/evidence/handoff. No application code or real trust store was written.
 
@@ -57,7 +57,8 @@ All log paths in this table are relative to `.scratch/pilot-roadmap/implementor/
 | Focused command above, after all boundary/transition fixes | Exit 0, 186 passed in 40.49s. | `H1-r1-focused-release.log` |
 | `uv run --locked python tools/check_test_integrity.py --base 4403f6c` | Exit 1; actual pending protected and existing-preflight-test edits refused. | `H1-r1-guard.log` |
 | `uv run --locked python tools/check.py --static --base 4403f6c` | Exit 1; same guard-first refusal before later shared stages. | `H1-r1-static.log` |
-| Dispatched interim recorder | Runs after the clean evidence commit; final actual result appended below. | Final artifact path appended below. |
+| `SMI_CHECK_BASE=4403f6cf6310de88da5a727e5bdeee3afec0cfc2 python3 .scratch/pilot-roadmap/tools/check_record.py --label H1-r1` | Exit 1, actual guard refusal; no test stage started. Recorded SHA f74b1ad9de93; 0.9s. | `H1-r1-interim.log`; official artifacts below. |
+| `git diff --check 4403f6c..HEAD -- .github .gitignore docs tests tools` | Exit 0 for all source/config/product documentation changes. | `H1-r1-source-diff-check.log` |
 
 Earlier development failures are retained: initial guard 3 failed/130 passed (path case and diagnostic fixture assumptions); initial combined focused run 1 failed/166 passed (missing generated-wrapper sys import); subsequent 169 passed; expanded focused run 2 failed/181 passed (filesystem normalization and split fixture); all corrected in the committed fixtures without weakening production behavior. `H1-r1-unit-initial.log` records 157 passed before later coverage additions. Two final boundary regressions failed before the fix (2 failed in 0.99s, `H1-r1-boundary-before.log`) and passed in the 185-test follow-up (`H1-r1-boundary-after.log`). The interim-history regression failed before its fix (1 failed in 1.53s, `H1-r1-history-before.log`) and passed in the final 186-test focused run. These logs are historical development evidence, not full green check records.
 
@@ -77,3 +78,14 @@ Earlier development failures are retained: initial guard 3 failed/130 passed (pa
 The standalone and static shared commands both resolved base `4403f6cf6310de88da5a727e5bdeee3afec0cfc2` and exited 1. Diagnostic counts: ASSERTION_CHANGE=4, PROTECTED_CHANGE=19, TEST_CHANGE=1. The preflight-test seam retains its four observable requirements, while its changed parsed assertion expressions and test/import structure still require exact human coverage (ASSERTION_CHANGE and TEST_CHANGE); the plan does not grant that coverage. The protected scripts/configuration likewise require PROTECTED_CHANGE coverage. No bypass or substitute comparison window was used.
 
 The final pytest run executed committed inputs `06118a9` without tracked changes. The implementation diff stat is [retained separately](H1-r1-implementation-diff-stat.txt).
+
+## Dispatched interim record
+
+- Script-written record: [f74b1ad9de93.json](../harness/check-records/f74b1ad9de93.json).
+- Executed committed SHA: `f74b1ad9de93b3c7718e1d2e7a64e0029aba07a2`; child exit **1**, duration **0.9s**, `head_still_matches: true`, `maxfail_1: false`.
+- Immutable script log: [f74b1ad9de93-20261116T031742Z.log](../harness/check-records/f74b1ad9de93-20261116T031742Z.log); its exact bytes match recorded SHA-256 `f1460c34ccaabc519398e2abf5a654a9582f276bb8fa8c85445e611479cdc1a1`. The final index entry equals the script's JSON. Artifacts were committed as generated, without manual edits.
+- Whole-ticket baseline is `4403f6cf6310de88da5a727e5bdeee3afec0cfc2`, verified in the actual child log and selected via the one explicit public-SHA environment assignment. No environment values were dumped.
+- Interim counters are `python: {}`, `node: {}` because the guard stopped the shared check. They are the interim schema's absence of runner counts, not zero passed tests or a new schema-1 success. The separate final pytest and Node results above are independent verification, not substituted check-record evidence.
+- The final report/record follow-up changes only scratch evidence. Product/check inputs remain byte-identical to the final full-tested implementation at `06118a9`. H1 still requires actual human exact approval and a subsequent valid green full record before closure.
+
+The broad historical `git diff --cached --check` returned 2 before the evidence commit because pytest's original failing-output blank line has trailing whitespace in H1-r1-focused-initial.log. Raw execution evidence was retained unchanged; the explicit source/config/docs diff check above returns 0.
