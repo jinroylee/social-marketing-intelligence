@@ -200,7 +200,7 @@ def test_node_for_in_of_independent_lexical_names_remain_clean(tmp_path,addition
     assert inspect(repo.path,repo.base).violations==[]
 
 
-@pytest.mark.parametrize('target',['mytest.describe','latest.context','contest.describe'])
+@pytest.mark.parametrize('target',['mytest.describe','latest.context','contest.describe','holder.run'])
 def test_describe_suffix_helper_is_not_additive_suite(tmp_path,target):
     owner,member=target.split('.')
     source=f'const {owner}={{{member}(n,f){{f();}}}};\n{target}("x",()=>{{\nsetup();\n}});'
@@ -214,7 +214,7 @@ def test_describe_suffix_helper_is_not_additive_suite(tmp_path,target):
 def test_describe_real_suite_additions_stay_clean(tmp_path,prefix,call):
     source=prefix+f'{call}("suite",()=>{{}});'
     repo=Repo(tmp_path/'repo',{'tests/a.mjs':source})
-    repo.write('tests/a.mjs',source.replace('()=>{}','()=>{test("new",()=>{});}'))
+    repo.write('tests/a.mjs',source.replace('()=>{}','()=>{'+('it' if call=='suite' else 'nt.test')+'("new",()=>{});}'))
     assert inspect(repo.path,repo.base).violations==[]
 
 
