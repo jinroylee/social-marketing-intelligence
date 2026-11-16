@@ -39,3 +39,15 @@ def test_record_warning_summary_preserves_counts(tmp_path,summary,exit_code,pass
     assert value['valid'] is True and value['exit_code']==exit_code
     assert value['counts']['python']==dict(passed=passed,failed=failed,errors=0,skipped=0,xfailed=0,xpassed=0,deselected=0)
     assert value['stages']['python']=='completed'
+
+
+from tools.h1.common import Violation
+
+
+@pytest.mark.parametrize('value',list(range(0x7f,0xa0)))
+def test_diagnostic_paths_escape_del_and_c1_controls(value):
+    path='tests/한국'+chr(value)+'name.py'
+    rendered=Violation(path,2,'TEST_CHANGE').render()
+    assert chr(value) not in rendered
+    assert f'\\u{value:04x}' in rendered and '한국' in rendered
+    assert json.JSONDecoder().raw_decode(rendered)[0]==path
