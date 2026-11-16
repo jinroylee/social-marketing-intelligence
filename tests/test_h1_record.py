@@ -273,3 +273,22 @@ def test_R58_interrupted_recorder_releases_lock(tmp_path):
     while not directory.exists() and time.monotonic()<deadline:time.sleep(.01)
     process.send_signal(signal.SIGTERM);process.wait(timeout=5)
     assert record(repo.path,rerun=True,launch=launched())[0]==0
+
+
+def test_R35_interim_history_never_reused_as_schema_one_evidence(tmp_path):
+    repo=fixture(tmp_path)
+    sha=git(repo.path,'rev-parse','HEAD').decode().strip()
+    history={'recorder':'check_record.py interim-v1','sha':sha,'label':'historical','repo':str(repo.path),
+        'branch':'synthetic','command':'uv run --locked python tools/check.py','started_at':'2026-11-16T00:00:00+00:00',
+        'duration_s':1.0,'exit_code':0,'counts':{'python':{},'node':{}},'maxfail_1':True,
+        'check_py_sha256':'0'*64,'head_still_matches':True,'log':'historical.log','log_sha256':'0'*64}
+    directory=repo.path/'.scratch/pilot-roadmap/harness/check-records';directory.mkdir(parents=True)
+    raw=json.dumps(history).encode()+b'\n'
+    (directory/'index.jsonl').write_bytes(raw)
+    (directory/f'{sha[:12]}.json').write_bytes(raw)
+    calls=[]
+    code,status,path=record(repo.path,launch=launched(calls))
+    assert (code,status)==(0,'RECORDED') and len(calls)==1
+    assert contents(path)['schema_version']==1 and contents(path)['counts']['python']['passed']==2
+    assert (directory/'index.jsonl').read_bytes().startswith(raw)
+    assert record(repo.path,launch=launched(calls))[0]==0 and len(calls)==1

@@ -4,6 +4,7 @@ import fcntl
 import math
 import os
 from pathlib import Path, PurePosixPath
+import re
 import signal
 import subprocess
 import sys
@@ -18,6 +19,16 @@ COMMAND = ['uv', 'run', '--locked', 'python', 'tools/check.py']
 SANITATION = 'h1-runner-overrides-v1'
 OVERRIDES = ('PYTEST_ADDOPTS', 'PYTEST_PLUGINS', 'PYTEST_DISABLE_PLUGIN_AUTOLOAD', 'PYTHONPATH', 'PYTHONHOME', 'NODE_OPTIONS', 'NODE_PATH')
 OUTPUTS = (('.scratch', 'pilot-roadmap', 'implementor'), ('.scratch', 'pilot-roadmap', 'harness', 'check-records'))
+INTERIM_FIELDS = frozenset({'recorder', 'sha', 'label', 'repo', 'branch', 'command', 'started_at', 'duration_s',
+    'exit_code', 'counts', 'maxfail_1', 'check_py_sha256', 'head_still_matches', 'log', 'log_sha256'})
+
+
+def _interim(value):
+    """Recognize historical bootstrap rows, which never qualify for reuse."""
+    return (isinstance(value, dict) and set(value) == INTERIM_FIELDS
+        and value['recorder'] == 'check_record.py interim-v1'
+        and isinstance(value['sha'], str) and re.fullmatch('[0-9a-f]{40}', value['sha']) is not None
+        and value['command'] == ' '.join(COMMAND))
 
 
 def clean(repo):
@@ -95,7 +106,7 @@ def _index(directory):
                 if not line.endswith(b'\n'):
                     raise Invalid('RECORD_INVALID')
                 value = strict_json(line)
-                if not isinstance(value, dict) or set(value) != {'identity', 'sha', 'attempt', 'attempt_sha256'}:
+                if not _interim(value) and (not isinstance(value, dict) or set(value) != {'identity', 'sha', 'attempt', 'attempt_sha256'}):
                     raise Invalid('RECORD_INVALID')
                 rows.append(value)
     except (OSError, Invalid):
@@ -137,15 +148,17 @@ def _validate(directory, entry):
 
 def _latest(directory, identity, sha):
     rows = _index(directory)
-    same_sha = [r for r in rows if r['sha'] == sha]
+    same_sha = [r for r in rows if not _interim(r) and r['sha'] == sha]
     latest_path = directory / f'{sha[:12]}.json'
     if same_sha:
         latest, _ = _validate(directory, same_sha[-1])
         if _read(latest_path) != latest:
             raise Invalid('RECORD_INVALID')
     elif latest_path.exists():
-        raise Invalid('RECORD_INVALID')
-    matches = [r for r in rows if r['identity'] == identity]
+        history = [r for r in rows if _interim(r) and r['sha'] == sha]
+        if not history or _read(latest_path) != history[-1]:
+            raise Invalid('RECORD_INVALID')
+    matches = [r for r in rows if r.get('identity') == identity]
     if not matches:
         return None
     value, path = _validate(directory, matches[-1])
