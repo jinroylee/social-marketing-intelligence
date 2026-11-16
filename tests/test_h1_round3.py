@@ -87,3 +87,21 @@ def test_pytest_toml_discovery_cannot_hide_failing_file(tmp_path):
     repo.write('.pytest.toml','[pytest]\naddopts=["--ignore=tests/test_fail.py"]\n')
     assert subprocess.run(command,cwd=repo.path,capture_output=True).returncode==0
     refused(repo,'PROTECTED_CHANGE')
+
+
+@pytest.mark.parametrize('name',['ctx1','ctxface','ctxfeed'])
+@pytest.mark.parametrize('existing',[False,True])
+@pytest.mark.parametrize('operation',['CTX.n=1;','delete CTX.n;','CTX.n++;',
+    'Object.assign(CTX,{n:1});',"Object.defineProperty(CTX,'n',{value:1});",'let alias=CTX;alias=2;'])
+def test_ordinary_ctx_names_are_not_test_contexts(tmp_path,name,existing,operation):
+    repo=Repo(tmp_path/'repo',{'tests/helper.mjs':'export const baseline=1;\n'})
+    path='tests/helper.mjs' if existing else 'tests/new.mjs'
+    source=('export const baseline=1;\n' if existing else '')+f'const {name}={{n:0}};'+operation.replace('CTX',name)
+    repo.write(path,source)
+    assert inspect(repo.path,repo.base).violations==[]
+
+
+@pytest.mark.parametrize('body,rule',[('t.n=1','TEST_CHANGE'),("t.skip('x')",'SUPPRESSION_ADDED')])
+def test_C2_recognized_contexts_keep_their_identity(tmp_path,body,rule):
+    repo=Repo(tmp_path/'repo');repo.write('tests/new.mjs',"import test from 'node:test';test('new',(t)=>{"+body+';});')
+    refused(repo,rule)
