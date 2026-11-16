@@ -1,26 +1,32 @@
 from __future__ import annotations
 
 import importlib.util
-import os
-import subprocess
-import sys
 from pathlib import Path
 
 
 ROOT = Path(__file__).parents[1]
 
 
-def test_database_preflight_fails_once_without_credentials_or_test_tracebacks():
+def test_database_preflight_fails_once_without_credentials_or_test_tracebacks(monkeypatch, capsys):
+    from types import SimpleNamespace
+    import tools.check as checks
+
     secret = "SENTINEL_CHECK_PASSWORD"
-    result = subprocess.run(
-        [sys.executable, str(ROOT / "tools/check.py")], cwd=ROOT,
-        env={**os.environ, "SMI_TEST_DATABASE_URL": f"postgresql://smi:{secret}@127.0.0.1:1/smi"},
-        capture_output=True, text=True, check=False,
-    )
-    assert result.returncode == 1
-    assert result.stderr.count("Test PostgreSQL is unavailable") == 1
-    assert "Traceback" not in result.stdout + result.stderr
-    assert secret not in result.stdout + result.stderr
+    monkeypatch.setenv('SMI_TEST_DATABASE_URL', f'postgresql://smi:{secret}@127.0.0.1:1/smi')
+    monkeypatch.setenv('SMI_CHECK_BASE', 'controlled-preflight-base')
+    monkeypatch.setattr(checks, 'inspect', lambda *args: SimpleNamespace(base='controlled-preflight-base', head='working', violations=[], exit_code=0))
+    monkeypatch.setattr(checks.Runner, 'run', lambda *args, **kwargs: 0)
+    monkeypatch.setattr(checks.subprocess, 'run', lambda *args, **kwargs: SimpleNamespace(stdout=b'v25.2.1'))
+    monkeypatch.setattr(checks.shutil, 'which', lambda name: 'node')
+    def unavailable(*args, **kwargs):
+        raise checks.psycopg.OperationalError(secret)
+    monkeypatch.setattr(checks.psycopg, 'connect', unavailable)
+    code = checks.main([])
+    result = capsys.readouterr()
+    assert code == 1
+    assert result.err.count("Test PostgreSQL is unavailable") == 1
+    assert "Traceback" not in result.out + result.err
+    assert secret not in result.out + result.err
 
 
 def test_document_checker_detects_broken_links_missing_tables_and_symlinks(tmp_path):

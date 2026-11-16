@@ -28,6 +28,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
+          fetch-depth: 0
           persist-credentials: false
       - uses: astral-sh/setup-uv@1c37ad07a6a961277cf70c0d37d6f313000f5884 # v10.3.0
         with:
@@ -38,4 +39,7 @@ jobs:
           node-version: '25.2.1'
           package-manager-cache: false
       - run: uv sync --locked
+      - run: npm ci --prefix tools --ignore-scripts
       - run: uv run --locked python tools/check.py
+        env:
+          SMI_CHECK_BASE: ${{ github.event.pull_request.base.sha || github.event.before }}

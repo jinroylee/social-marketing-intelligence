@@ -1,0 +1,11 @@
+# H1 verification policy and evidence
+
+Own immutable Git comparisons, bounded Python/Acorn syntax inspection, external approval resolution, runner stage framing and script-written check records. Public commands are tools/check_test_integrity.py, tools/check_record.py and the existing shared tools/check.py. Application behavior stays in src/.
+
+Compare the selected direct base against index and working tree independently. Parse filenames with NUL separators. Keep exact paths and literal values; only protected-name lookup folds ASCII case. Never import inspected modules or follow test symlinks. Python uses ast/tokenize; Node uses the tools-locked Acorn 8.15.0 ECMAScript-2022 grammar. Unknown input fails closed.
+
+Only the fixed Git-common-directory h1-trust/context.json and its immutable manifest objects confer authority. Agents must never write the real context. Synthetic test repositories own their own stores. Whole-file approvals include exact modes, bytes, base, paths and rules. Pending requests and candidate flags confer no approval. Protect this package, parser, locks and policy along with the enumerated harness surfaces.
+
+Runner-owned frames carry stage byte offsets outside child stdout. Preserve all log bytes; parse only terminal stage summaries. Record not-run, interrupted, failed and invalid evidence distinctly. Reuse only the latest completed matching identity after source/trust/artifact validation. File locks release on process exit; explicit reruns retain separate attempts. No output-directory creation on import, help or dirty preflight.
+
+Update docs/development.md for interfaces and schemas. Verify all retained H1 contract rows with ordinary synthetic-repository and controlled-subprocess tests, never real credentials or real trust mutations. No check bypass, generated success record, signing infrastructure, general DLP or H2 isolation belongs here.
