@@ -171,3 +171,42 @@ def test_added_standard_skip_forms_are_guarded(tmp_path,source,path,rule):
     result=inspect(repo.path,repo.base)
     if rule:assert result.exit_code==1 and rule in {v.rule for v in result.violations}
     else:assert result.violations==[]
+
+
+PY_BINDINGS='import os,sys,contextlib,pytest\ndef helper():\n    return 1\ndef test_case():\n    assert helper()==5\nclass TestA:\n    def expected(self):\n        return 5\n    def helper(self):\n        return 1\n    def test_x(self):\n        assert self.expected()==6\n'
+JS_BINDINGS="import {test} from 'node:test'; import assert from 'node:assert/strict'; function helper(){return 1;} const cfg={n:1}; test('base',()=>assert.equal(helper()+cfg.n,6));\n"
+
+
+@pytest.mark.parametrize('path,base,addition,prepend',[
+    *[('tests/case.py',PY_BINDINGS,s,False) for s in (
+        'del test_case\n','test_case.__test__=False\n','TestA.__test__=False\n',
+        'TestA.test_x=lambda self:None\n','TestA.helper=lambda self:5\n',
+        'if True:\n    def helper(): return 5\n',
+        'if True:\n    class TestA(TestA):\n        def expected(self): return 6\n',
+        'if True:\n    test_case=lambda:None\n',
+        'try:\n    from os import getcwd as test_case\nexcept ImportError:\n    pass\n',
+        'for test_case in [lambda:None]:\n    pass\n',
+        'with contextlib.nullcontext(lambda:5) as helper:\n    pass\n',
+        '(helper := lambda:5)\n','    def expected(self): return 6\n',
+        '    test_x=lambda self:None\n','os._exit(0)\n','sys.exit(0)\n')],
+    *[('tests/case.mjs',JS_BINDINGS,s,False) for s in (
+        'helper=()=>5;','{helper=()=>5;}','cfg.n=5;',
+        'Object.assign(assert,{equal:()=>{}});','process.exit(0);')],
+    ('tests/case.mjs',JS_BINDINGS,'process.exit(0);',True),
+])
+def test_additions_cannot_disable_existing_static_bindings(tmp_path,path,base,addition,prepend):
+    repo=Repo(tmp_path/'repo',{path:base})
+    repo.write(path,addition+base if prepend else base+addition)
+    result=inspect(repo.path,repo.base)
+    assert result.exit_code==1 and 'TEST_CHANGE' in {v.rule for v in result.violations}
+    repo.approve([path])
+    assert inspect(repo.path,repo.base).violations==[]
+
+
+@pytest.mark.parametrize('path,base,addition',[
+    ('tests/case.py',PY_BINDINGS,'\ndef test_added():\n    assert True\n'),
+    ('tests/case.mjs',JS_BINDINGS,"test('added',()=>assert.ok(true));"),
+])
+def test_C1_independent_test_addition_control(tmp_path,path,base,addition):
+    repo=Repo(tmp_path/'repo',{path:base});repo.write(path,base+addition)
+    assert inspect(repo.path,repo.base).violations==[]
