@@ -113,3 +113,24 @@ def test_invalid_other_identity_does_not_block_matching_reuse(tmp_path):
     reused=record(repo.path,base=repo.base,launch=launched(calls))
     assert reused[:2]==(1,'CHECK_FAILED') and reused[2]==failed[2] and len(calls)==3
     assert first[2].read_bytes()==snapshot
+
+
+import shutil
+
+
+def test_missing_acorn_reports_install_remediation(tmp_path):
+    exported=tmp_path/'exported'
+    paths=git(ROOT,'ls-files','-z','tools/h1','tools/check_test_integrity.py').split(b'\0')
+    for raw in paths:
+        if not raw:continue
+        source=ROOT/os.fsdecode(raw)
+        if source.suffix not in {'.py','.mjs'}:continue
+        target=exported/os.fsdecode(raw);target.parent.mkdir(parents=True,exist_ok=True)
+        shutil.copyfile(source,target)
+    repo=Repo(tmp_path/'repo',{'tests/case.mjs':'export const value=1;\n'})
+    repo.write('tests/case.mjs',"export const value='CANARY_PRIVATE_SOURCE';\n")
+    child=subprocess.run([sys.executable,str(exported/'tools/check_test_integrity.py'),'--repo',str(repo.path),'--base',repo.base],capture_output=True,text=True)
+    output=child.stdout+child.stderr
+    assert child.returncode==2 and 'INPUT_INVALID' in output
+    assert 'npm ci --prefix tools --ignore-scripts' in output
+    assert 'CANARY_PRIVATE_SOURCE' not in output and 'Traceback' not in output and 'ERR_MODULE_NOT_FOUND' not in output
