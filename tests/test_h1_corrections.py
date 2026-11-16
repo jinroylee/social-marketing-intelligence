@@ -138,3 +138,22 @@ def test_missing_acorn_reports_install_remediation(tmp_path):
         documentation=(ROOT/name).read_text()
         assert 'npm ci --prefix tools --ignore-scripts' in documentation
         assert 'SMI_CHECK_BASE' in documentation and 'HEAD~1' in documentation
+
+
+@pytest.mark.parametrize('selection',['middle','empty','deleted','addition','reorder'])
+def test_multiple_removed_tests_report_each_base_definition(tmp_path,selection):
+    units=[f'def test_{name}():\n    assert {i}\n' for i,name in enumerate(('a','b','c'),1)]
+    original='\n'.join(units)
+    repo=Repo(tmp_path/'repo',{'tests/test_case.py':original})
+    candidate={'middle':units[1],'empty':'','deleted':None,'addition':original+'\ndef test_added():\n    assert True\n','reorder':'\n'.join(reversed(units))}[selection]
+    repo.write('tests/test_case.py',candidate)
+    result=inspect(repo.path,repo.base)
+    actual={(v.line,v.rule) for v in result.violations}
+    if selection=='addition':assert result.violations==[]
+    elif selection=='reorder':assert 'TEST_CHANGE' in {v.rule for v in result.violations}
+    else:
+        removed=(0,2) if selection=='middle' else (0,1,2)
+        for i in removed:
+            assert (1+i*3,'TEST_CHANGE') in actual
+            assert (2+i*3,'ASSERTION_CHANGE') in actual
+        assert result.violations==sorted(set(result.violations))
