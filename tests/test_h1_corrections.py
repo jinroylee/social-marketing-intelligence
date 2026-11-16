@@ -157,3 +157,17 @@ def test_multiple_removed_tests_report_each_base_definition(tmp_path,selection):
             assert (1+i*3,'TEST_CHANGE') in actual
             assert (2+i*3,'ASSERTION_CHANGE') in actual
         assert result.violations==sorted(set(result.violations))
+
+
+@pytest.mark.parametrize('source,path,rule',[
+    ('import unittest\nclass TestNew(unittest.TestCase):\n    def test_new(self):\n        self.skipTest("x")\n','tests/new.py','SUPPRESSION_ADDED'),
+    ('from pytest import *\ndef test_new():\n    skip("x")\n','tests/new.py','SUPPRESSION_ADDED'),
+    ("import {test} from 'node:test'; test('new',async t=>{await t.test('sub',{skip:true},()=>{});});",'tests/new.mjs','SUPPRESSION_ADDED'),
+    ("import {test} from 'node:test'; test('new',async t=>{await t.test('sub',{skip:false},()=>{});});",'tests/new.mjs',None),
+    ('def test_new():\n    assert "self.skipTest() skip() t.test({skip:true})"\n','tests/new.py',None),
+])
+def test_added_standard_skip_forms_are_guarded(tmp_path,source,path,rule):
+    repo=Repo(tmp_path/'repo');repo.write(path,source)
+    result=inspect(repo.path,repo.base)
+    if rule:assert result.exit_code==1 and rule in {v.rule for v in result.violations}
+    else:assert result.violations==[]
