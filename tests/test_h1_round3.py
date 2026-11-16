@@ -129,3 +129,31 @@ def test_existing_expectation_rules_survive_nonmodule_receivers(tmp_path,source,
     repo.approve([path],rules=['TEST_CHANGE'])
     assert rule in {v.rule for v in inspect(repo.path,repo.base).violations}
     repo.approve([path]);assert inspect(repo.path,repo.base).violations==[]
+
+
+@pytest.mark.parametrize('rerun',[False,True])
+def test_rerun_rejects_torn_index_before_launch(tmp_path,rerun):
+    repo=Repo(tmp_path/'repo',{'README.md':'base'})
+    repo.write('tools/check.py',child_script());repo.commit()
+    calls=[];first=record(repo.path,base=repo.base,launch=launched(calls))
+    directory=first[2].parent;index=directory/'index.jsonl'
+    index.write_bytes(index.read_bytes()[:-5])
+    snapshot={p.name:p.read_bytes() for p in directory.iterdir() if not p.name.endswith('.lock')}
+    with pytest.raises(Invalid):record(repo.path,base=repo.base,rerun=rerun,launch=launched(calls))
+    assert len(calls)==1
+    assert snapshot=={p.name:p.read_bytes() for p in directory.iterdir() if not p.name.endswith('.lock')}
+    command=[sys.executable,str(ROOT/'tools/check_record.py'),'--repo',str(repo.path),'--base',repo.base]
+    if rerun:command.append('--rerun')
+    child=subprocess.run(command,capture_output=True,text=True)
+    assert child.returncode==2 and 'RECORD_INVALID' in child.stdout and '--rerun' not in child.stdout
+    assert snapshot=={p.name:p.read_bytes() for p in directory.iterdir() if not p.name.endswith('.lock')}
+
+
+@pytest.mark.parametrize('kind',['base','trust'])
+def test_rerun_advice_does_not_promise_to_repair_invalid_inputs(tmp_path,kind):
+    repo=Repo(tmp_path/'repo')
+    if kind=='trust':
+        path=repo.path/'.git/h1-trust/context.json';path.parent.mkdir();path.write_text('{')
+    child=subprocess.run([sys.executable,str(ROOT/'tools/check_record.py'),'--repo',str(repo.path),
+        '--base','nosuchrev' if kind=='base' else repo.base],capture_output=True,text=True)
+    assert child.returncode==2 and 'RECORD_INVALID' in child.stdout and '--rerun' not in child.stdout
