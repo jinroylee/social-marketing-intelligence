@@ -1,0 +1,12 @@
+# H1 review round 4 — neutral handoff
+
+- Spec: `.scratch/pilot-roadmap/harness/tickets/H1-test-integrity-guard.md`. Contract (final, incl. the closed static-evasion scope, the round-3 clause 1–2 and clause 4 clarifications and rows R97–R103): `.scratch/pilot-roadmap/contracts/H1-contract.md`. Constraints: `.scratch/pilot-roadmap/reviews/H1-constraints.md` (incl. D1–D7 and E1–E5).
+- Ticket baseline `4403f6c`. Round-3 review head `bfa2fa8`. Round-4 review head `aca807d` (product files last changed at `54bf323`; later commits are `.scratch` evidence only).
+- **Round-4 hunting scope (harness v2 4.4):** the correction diff `git diff bfa2fa8..aca807d -- . ':!.scratch'` (10 files, +450/−77), and the classes accepted in earlier rounds across `4403f6c..aca807d` (spec-intent, behaviour-change, hostile-input, test-gap, doc-drift, composition-order, registry-drift, text-unicode). This correction changed shared name resolution, callback-context identity and expectation classification in `tools/h1/python_names.py`, `tools/h1/js_names.mjs`, `tools/h1/syntax.py` and `tools/h1/parser.mjs`: check that every earlier accepted reproduction and control still holds (regressions in earlier-accepted behaviour are in scope). Static-evasion findings count only inside the closed scope in the contract (D5–D6, E2–E3): a new evasion mechanism outside that scope is out of scope for H1 and is not a finding.
+- Neutral change summary: `.scratch/pilot-roadmap/reviews/H1-r3-fix-summary.md` (do not open the implementor report it links to).
+- Decided findings (do not raise again without new evidence): `.scratch/pilot-roadmap/reviews/H1-decided.md`. Note H1-R2-C5 (the `tests/test_repository_checks.py` changes were judged not weakening) and H1-R3-C7 (refusing listed baseline-owner writes inside added bodies is intended, row R102).
+
+## Check record and evidence
+- Script-written record: `.scratch/pilot-roadmap/harness/check-records/fe5f3ea435f4.json` (exit 1 at the guard: 22 PROTECTED_CHANGE on H1 protected paths, expected until product-owner sign-off; plus the 8 known `tests/test_repository_checks.py` diagnostics; later stages not run).
+- Test output copies: `.scratch/pilot-roadmap/reviews/H1-evidence/r3-fix/` — per-finding failing-before / passing-after logs, full pytest (1833 passed, no early stop), Node 49, focused suites (587 passed), guard output, row map.
+- Run pytest directly where needed; database tests one at a time via `.scratch/pilot-roadmap/tools/dbtest_lock.sh`. Never write to the real trust store.

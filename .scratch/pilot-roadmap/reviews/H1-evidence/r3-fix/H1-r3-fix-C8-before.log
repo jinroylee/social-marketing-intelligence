@@ -1,0 +1,29 @@
+command: uv run --locked pytest -q tests/test_h1_round3.py -k test_match_capture_owner --tb=short
+FFF..                                                                    [100%]
+=================================== FAILURES ===================================
+_ test_match_capture_owner_is_function_local[{"k":data}-{"k":object()}-data.attr=1] _
+tests/test_h1_round3.py:171: in test_match_capture_owner_is_function_local
+    assert inspect(repo.path,repo.base).violations==[]
+E   AssertionError: assert [Violation(pa...TEST_CHANGE')] == []
+E     
+E     Left contains one more item: Violation(path='tests/a.py', line=5, rule='TEST_CHANGE')
+E     Use -v to get more diff
+______ test_match_capture_owner_is_function_local[[*data]-[1]-data[0]=1] _______
+tests/test_h1_round3.py:171: in test_match_capture_owner_is_function_local
+    assert inspect(repo.path,repo.base).violations==[]
+E   AssertionError: assert [Violation(pa...TEST_CHANGE')] == []
+E     
+E     Left contains one more item: Violation(path='tests/a.py', line=5, rule='TEST_CHANGE')
+E     Use -v to get more diff
+___ test_match_capture_owner_is_function_local[{**data}-{"k":1}-data["x"]=1] ___
+tests/test_h1_round3.py:171: in test_match_capture_owner_is_function_local
+    assert inspect(repo.path,repo.base).violations==[]
+E   AssertionError: assert [Violation(pa...TEST_CHANGE')] == []
+E     
+E     Left contains one more item: Violation(path='tests/a.py', line=5, rule='TEST_CHANGE')
+E     Use -v to get more diff
+=========================== short test summary info ============================
+FAILED tests/test_h1_round3.py::test_match_capture_owner_is_function_local[{"k":data}-{"k":object()}-data.attr=1]
+FAILED tests/test_h1_round3.py::test_match_capture_owner_is_function_local[[*data]-[1]-data[0]=1]
+FAILED tests/test_h1_round3.py::test_match_capture_owner_is_function_local[{**data}-{"k":1}-data["x"]=1]
+3 failed, 2 passed, 94 deselected in 1.52s
