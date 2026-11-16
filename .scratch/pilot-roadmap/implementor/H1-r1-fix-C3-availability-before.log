@@ -1,0 +1,14 @@
+F                                                                        [100%]
+=================================== FAILURES ===================================
+__________ test_C3_checkout_fetched_fork_survives_unavailable_origin ___________
+tests/test_h1_corrections.py:325: in test_C3_checkout_fetched_fork_survives_unavailable_origin
+    assert ci.select_base(repo.path,event,'push')==repo.base
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/h1/ci.py:57: in select_base
+    _fetch(repo, '+refs/heads/' + branch + ':' + remote)
+tests/test_h1_corrections.py:322: in unavailable
+    raise ci.BaselineUnavailable('Comparison origin is unavailable')
+E   tools.h1.ci.BaselineUnavailable: Comparison origin is unavailable
+=========================== short test summary info ============================
+FAILED tests/test_h1_corrections.py::test_C3_checkout_fetched_fork_survives_unavailable_origin
+1 failed in 0.25s
