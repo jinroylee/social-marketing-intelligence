@@ -16,7 +16,7 @@ Source of truth for multi-agent execution of `implementation-roadmap/specs/`. Or
 
 | Harness ticket | Spec | Status | Rounds | Range | Result |
 |---|---|---|---|---|---|
-| H1 test-integrity guard + check record | `harness/tickets/H1-test-integrity-guard.md` | **plan (contract)** — preflight PASS 10:03, task `task_331aa3c20ecd`, dispatch `ctx_fc628d4f9d52` 10:05 KST | | | |
+| H1 test-integrity guard + check record | `harness/tickets/H1-test-integrity-guard.md` | **plan gate (Answerer)** — contract `f5dd2a2` (12 AC, 51 rows, 6 questions; worker_done `msg_a1bcc57fd599` 10:30); Answerer preflight PASS 10:31, task `task_eebffeea8d5e`, dispatch `ctx_fd3b182612f9` | | | |
 | H2 per-role worktrees + test databases | `harness/tickets/H2-role-worktrees.md` | queued (Phase 2) | | | |
 | H3 docs-freshness + code registries | harness-v2 section 5 | queued (Phase 3) | | | |
 | H4 Hypothesis strategy library + metamorphic helpers | harness-v2 section 5 | queued (Phase 3) | | | |

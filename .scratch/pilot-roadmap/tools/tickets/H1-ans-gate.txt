@@ -1,0 +1,12 @@
+ANSWERER TASK — H1 plan gate: approve the intent of the contract (harness v2 step 5). Read-only except your answer file.
+You represent the product owner for product, architecture and design decisions. Inputs: spec .scratch/pilot-roadmap/harness/tickets/H1-test-integrity-guard.md; POPOSAL.md; docs/functional-requirements.md; the contract .scratch/pilot-roadmap/contracts/H1-contract.md; the Implementor's questions .scratch/pilot-roadmap/implementor/H1-plan-notes.md; earlier decisions in .scratch/pilot-roadmap/answers/; your lessons harness/playbook/answerer.jsonl.
+Write .scratch/pilot-roadmap/answers/H1-plan-gate.md with sections:
+- VERDICT: CONTRACT APPROVED | APPROVED WITH CHANGES | REJECTED.
+- Contract changes: exact AC or edge-case rows to add, change or remove (row text ready to paste).
+- Decisions: one per Implementor question — the decision in ≤3 lines.
+- CONSTRAINTS (neutral): numbered binding constraints stated as rules, with NO reasons (this section is copied to the review side verbatim).
+- Rationale: your reasons (never shown to the review side).
+- ESCALATE: none, or a requirement that must change in the spec (only then is the product owner asked).
+Result: worker_done --outcome succeeded with the verdict and counts.
+Secrets rule: never open, cat, grep or otherwise print .env, .env.* or any other untracked secret/credential file; search with `git grep` or with explicit tracked paths only, and never print environment variable values.
+Ticket notes: H1 is a harness ticket (harness v2 section 5; rules in .scratch/pilot-roadmap/harness/harness-v2.md). The product owner has already required: the guard fails on changes to conftest.py, tools/check.py, CI or agent configuration without the product owner's approval, and approvals are granted only by the product owner at the checkpoint/sign-off; agents may only write requests. Decide the 6 Implementor questions within that. When done, end your turn and wait.
