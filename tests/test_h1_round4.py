@@ -136,3 +136,60 @@ def test_roadmap_current_check_description_matches_full_run(path):
     assert len(current)==2
     assert all('--maxfail=1' not in line and '--maxfail=0' in line and '--continue-on-collection-errors' in line for line in current)
     assert '51 passed / 1 failed' in text and 'stopped at the first failure' in text
+
+
+TITLE_STYLES=[("import test from 'node:test';",'test','.mjs'),
+    ("import {test as run} from 'node:test';",'run','.mjs'),
+    ("import * as nt from 'node:test';",'nt.test','.mjs'),
+    ("const test=require('node:test');",'test','.cjs')]
+
+
+@pytest.mark.parametrize('style',TITLE_STYLES)
+@pytest.mark.parametrize('addition',[
+    'T(`extra ${1}`,()=>{});','T(`plain`,()=>{});',"T('extra'+'case',()=>{});",
+    "const title='name';T(title,()=>{});","const title='name';const alias=title;T(alias,()=>{});",
+    "for(const title of ['a','b'])T(title,()=>{});",
+    "['a','b'].forEach(title=>T(title,()=>{}));",
+    "['a','b'].forEach(function(title){T(title,()=>{});});",
+    'function callback(){};T(callback);','const callback=()=>{};T(callback);',
+    'T(`plain`,{skip:false},()=>{});',
+    "T('outer',async(t)=>{await t.test(`sub ${1}`,()=>{});});",
+])
+def test_node_template_titles_do_not_become_options(tmp_path,style,addition):
+    header,test,ext=style;repo=Repo(tmp_path/'repo');repo.write('tests/new'+ext,header+addition.replace('T(',test+'('))
+    assert inspect(repo.path,repo.base).violations==[]
+
+
+@pytest.mark.parametrize('first',['opts','c.name','makeTitle()','String(x)','1','tag`title`','value?"a":"b"'])
+def test_C1_unresolved_first_arguments_keep_unknown_options_refusal(tmp_path,first):
+    repo=Repo(tmp_path/'repo');repo.write('tests/new.mjs',"import test from 'node:test';test("+first+',()=>{});')
+    require_rule(repo,'SUPPRESSION_ADDED')
+
+
+@pytest.mark.parametrize('body',[
+    'const title="name";title="other";test(title,()=>{});',
+    'const first=()=>{};const callback=first;test(callback);',
+    "for(let title of ['a'])test(title,()=>{});",
+    "const names=['a'];for(const title of names)test(title,()=>{});",
+    "['a'].forEach(title=>{title={};test(title,()=>{});});",
+    'const title="outer";function f(title){test(title,()=>{});}',
+    'const a=b;const b=a;test(a,()=>{});',
+])
+def test_C1_binding_limits_keep_unknown_options_refusal(tmp_path,body):
+    repo=Repo(tmp_path/'repo');repo.write('tests/new.mjs',"import test from 'node:test';"+body);require_rule(repo,'SUPPRESSION_ADDED')
+
+
+@pytest.mark.parametrize('options',['{skip:true}','unknown','{...unknown}'])
+def test_C1_known_titles_do_not_clear_true_or_unknown_options(tmp_path,options):
+    repo=Repo(tmp_path/'repo');repo.write('tests/new.mjs',"import test from 'node:test';test(`title`,"+options+',()=>{});');require_rule(repo,'SUPPRESSION_ADDED')
+
+
+@pytest.mark.parametrize('source',[
+    "import {mock} from 'node:test';const obj={};mock.method(obj,'m');mock.getter(obj,'n');",
+    "import * as nt from 'node:test';const obj={};nt.mock.method(obj,'m');nt.mock.getter(obj,'n');",
+    "const {mock}=require('node:test');const obj={};mock.method(obj,'m');mock.getter(obj,'n');",
+    "import {mock} from 'node:test';function impl(){};mock.fn(impl);mock.fn(()=>1);mock.timers.enable({});",
+])
+def test_C1_mock_apis_are_not_test_definition_overloads(tmp_path,source):
+    repo=Repo(tmp_path/'repo');repo.write('tests/new.mjs',source)
+    assert inspect(repo.path,repo.base).violations==[]
