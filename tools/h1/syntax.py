@@ -159,6 +159,9 @@ def python_source(raw, path):
                 bindings.append(('!write:' + qualify(node.id, scope), node.lineno))
             elif node.id == '__test__':
                 bindings.append(('!collection:<module>', node.lineno))
+        elif resolver.capture_name(node):
+            value = resolver.capture_name(node)
+            bind(value, node.lineno, resolver.owner(node,value).path)
         elif isinstance(node, ast.Name) and isinstance(node.ctx, ast.Del):
             write(node, node.lineno, scope)
         elif isinstance(node, ast.Call) and name(node.func) in {'os._exit','sys.exit','exit','quit','builtins.exit','builtins.quit',
@@ -216,14 +219,16 @@ def python_source(raw, path):
                 mutation(node.args[0],node.args[1].value,line)
             if target == 'importlib.reload' and node.args and resolver.api_name(node.args[0]):
                 bindings.append(('!api:reload:' + name(node.args[0]),line))
-        if isinstance(node, ast.Name) and isinstance(node.ctx,(ast.Store,ast.Del)):
+        capture = resolver.capture_name(node)
+        if capture or isinstance(node, ast.Name) and isinstance(node.ctx,(ast.Store,ast.Del)):
+            identifier = capture or node.id
             lexical = resolver.scopes[id(node)]
-            destination = resolver.owner(node)
+            destination = resolver.owner(node,identifier)
             if lexical.kind == 'function' and destination is not lexical:
-                bindings.append((destination.key(node.id),line))
-                if isinstance(node.ctx,ast.Del):bindings.append(('!owner:'+destination.key(node.id)+'|delete',line))
-                if node.id == '__test__' and destination.kind == 'module':bindings.append(('!collection:<module>',line))
-            key = resolver.key(node)
+                bindings.append((destination.key(identifier),line))
+                if isinstance(getattr(node,'ctx',None),ast.Del):bindings.append(('!owner:'+destination.key(identifier)+'|delete',line))
+                if identifier == '__test__' and destination.kind == 'module':bindings.append(('!collection:<module>',line))
+            key = resolver.key(node,identifier)
             if key in api_first and (node.lineno,node.col_offset) > api_first[key]:
                 bindings.append(('!api:' + key,line))
         if isinstance(node,(ast.FunctionDef,ast.AsyncFunctionDef,ast.ClassDef)):

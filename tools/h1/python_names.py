@@ -142,6 +142,15 @@ class Names:
             return self.expectation_name(node.value) + '.' + str(node.slice.value)
         return ''
 
+    @staticmethod
+    def capture_name(node):
+        """Return a pattern's binding name without evaluating its subject."""
+        if isinstance(node, (ast.MatchAs, ast.MatchStar)):
+            return node.name
+        if isinstance(node, ast.MatchMapping):
+            return node.rest
+        return None
+
     def _directives(self, body, scope):
         def visit(node):
             if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef, ast.Lambda)):
@@ -214,4 +223,7 @@ class Names:
             scope.declared.add(node.id)
         if isinstance(node, ast.ExceptHandler) and node.name:
             scope.declared.add(node.name)
+        capture = self.capture_name(node)
+        if capture:
+            scope.declared.add(capture)
         for child in ast.iter_child_nodes(node):self._visit(child, scope)
