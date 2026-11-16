@@ -96,3 +96,32 @@ def test_C5_quoted_and_substituted_member_controls(tmp_path):
     repo=Repo(tmp_path/'repo');repo.write('tests/new.py','value="# 注type: ignore"\n')
     repo.write('tests/new.mjs',"import test from 'node:test';const value='// 注pragma: no cover';test[`sk${part}ip`]('x',()=>{});process['ex'+'it'](0);")
     assert inspect(repo.path,repo.base).violations==[]
+
+
+@pytest.mark.parametrize('definition',[
+    'lambda x=sys.exit():1','lambda *,x=sys.exit():1',
+    'lambda x=stop():1','lambda *,x=stop():1',
+    'lambda x=os._exit(0):1','lambda x=os.execv("true",["true"]):1',
+])
+def test_nested_lambda_default_termination_requires_approval(tmp_path,definition):
+    source='import sys\nimport os\nfrom sys import exit as stop\n'
+    repo=Repo(tmp_path/'repo',{'tests/a.py':source})
+    repo.write('tests/a.py',source+'def helper():\n    value='+definition+'\n')
+    result=require_rule(repo,'TEST_CHANGE')
+    assert any(v.line==5 and v.rule=='TEST_CHANGE' for v in result.violations)
+
+
+@pytest.mark.parametrize('addition,refused',[
+    ('def outer():\n    def inner(x=sys.exit()): pass\n',True),
+    ('value=lambda x=sys.exit():1\n',True),
+    ('def outer():\n    value=lambda:sys.exit()\n',False),
+    ('@sys.exit\ndef helper(): pass\n',False),
+    ('class K(metaclass=sys.exit): pass\n',False),
+    ('@sys.exit()\ndef helper(): pass\n',True),
+    ('class K(metaclass=sys.exit()): pass\n',True),
+])
+def test_C7_explicit_default_and_implicit_dispatch_boundaries(tmp_path,addition,refused):
+    source='import sys\n';repo=Repo(tmp_path/'repo',{'tests/a.py':source});repo.write('tests/a.py',source+addition)
+    result=inspect(repo.path,repo.base)
+    if refused:assert result.exit_code==1 and 'TEST_CHANGE' in {v.rule for v in result.violations}
+    else:assert result.violations==[]
