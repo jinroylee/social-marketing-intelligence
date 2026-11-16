@@ -1,0 +1,108 @@
+FFFFF.FFFFFFFFF.FFFF..                                                   [100%]
+=================================== FAILURES ===================================
+_ test_definition_time_exit_cannot_turn_failing_pytest_green[def f(x=os._exit(0)): pass\n] _
+tests/test_h1_round2.py:204: in test_definition_time_exit_cannot_turn_failing_pytest_green
+    assert result.exit_code==1 and 'TEST_CHANGE' in {v.rule for v in result.violations}
+E   AssertionError: assert (0 == 1)
+E    +  where 0 = Inspection(base='67d7b3717dc52c45bd02f0b815ad0496d35be6a3', head='working-tree-and-index', context_digest='f967042b0ce0719b0a5194c0f877c7f066637788eafcf9adf294a16a39c43662', violations=[]).exit_code
+_ test_definition_time_exit_cannot_turn_failing_pytest_green[def f(x:os._exit(0)): pass\n] _
+tests/test_h1_round2.py:204: in test_definition_time_exit_cannot_turn_failing_pytest_green
+    assert result.exit_code==1 and 'TEST_CHANGE' in {v.rule for v in result.violations}
+E   AssertionError: assert (0 == 1)
+E    +  where 0 = Inspection(base='67d7b3717dc52c45bd02f0b815ad0496d35be6a3', head='working-tree-and-index', context_digest='f967042b0ce0719b0a5194c0f877c7f066637788eafcf9adf294a16a39c43662', violations=[]).exit_code
+_ test_definition_time_exit_cannot_turn_failing_pytest_green[from __future__ import annotations\n] _
+tests/test_h1_round2.py:204: in test_definition_time_exit_cannot_turn_failing_pytest_green
+    assert result.exit_code==1 and 'TEST_CHANGE' in {v.rule for v in result.violations}
+E   AssertionError: assert (0 == 1)
+E    +  where 0 = Inspection(base='67d7b3717dc52c45bd02f0b815ad0496d35be6a3', head='working-tree-and-index', context_digest='f967042b0ce0719b0a5194c0f877c7f066637788eafcf9adf294a16a39c43662', violations=[]).exit_code
+_ test_definition_time_exit_cannot_turn_failing_pytest_green[class K(os._exit(0)): pass\n] _
+tests/test_h1_round2.py:204: in test_definition_time_exit_cannot_turn_failing_pytest_green
+    assert result.exit_code==1 and 'TEST_CHANGE' in {v.rule for v in result.violations}
+E   AssertionError: assert (0 == 1)
+E    +  where 0 = Inspection(base='67d7b3717dc52c45bd02f0b815ad0496d35be6a3', head='working-tree-and-index', context_digest='f967042b0ce0719b0a5194c0f877c7f066637788eafcf9adf294a16a39c43662', violations=[]).exit_code
+_ test_definition_time_exit_cannot_turn_failing_pytest_green[class K(metaclass=os._exit(0)): pass\n] _
+tests/test_h1_round2.py:204: in test_definition_time_exit_cannot_turn_failing_pytest_green
+    assert result.exit_code==1 and 'TEST_CHANGE' in {v.rule for v in result.violations}
+E   AssertionError: assert (0 == 1)
+E    +  where 0 = Inspection(base='67d7b3717dc52c45bd02f0b815ad0496d35be6a3', head='working-tree-and-index', context_digest='f967042b0ce0719b0a5194c0f877c7f066637788eafcf9adf294a16a39c43662', violations=[]).exit_code
+_ test_definition_time_exit_cannot_turn_failing_pytest_green[os.execl("unused",["unused"])\n] _
+tests/test_h1_round2.py:204: in test_definition_time_exit_cannot_turn_failing_pytest_green
+    assert result.exit_code==1 and 'TEST_CHANGE' in {v.rule for v in result.violations}
+E   AssertionError: assert (0 == 1)
+E    +  where 0 = Inspection(base='6284f051e7d3fcf45645de590f50a7f86b2ae809', head='working-tree-and-index', context_digest='f967042b0ce0719b0a5194c0f877c7f066637788eafcf9adf294a16a39c43662', violations=[]).exit_code
+_ test_definition_time_exit_cannot_turn_failing_pytest_green[os.execle("unused",["unused"])\n] _
+tests/test_h1_round2.py:204: in test_definition_time_exit_cannot_turn_failing_pytest_green
+    assert result.exit_code==1 and 'TEST_CHANGE' in {v.rule for v in result.violations}
+E   AssertionError: assert (0 == 1)
+E    +  where 0 = Inspection(base='6284f051e7d3fcf45645de590f50a7f86b2ae809', head='working-tree-and-index', context_digest='f967042b0ce0719b0a5194c0f877c7f066637788eafcf9adf294a16a39c43662', violations=[]).exit_code
+_ test_definition_time_exit_cannot_turn_failing_pytest_green[os.execlp("unused",["unused"])\n] _
+tests/test_h1_round2.py:204: in test_definition_time_exit_cannot_turn_failing_pytest_green
+    assert result.exit_code==1 and 'TEST_CHANGE' in {v.rule for v in result.violations}
+E   AssertionError: assert (0 == 1)
+E    +  where 0 = Inspection(base='6284f051e7d3fcf45645de590f50a7f86b2ae809', head='working-tree-and-index', context_digest='f967042b0ce0719b0a5194c0f877c7f066637788eafcf9adf294a16a39c43662', violations=[]).exit_code
+_ test_definition_time_exit_cannot_turn_failing_pytest_green[os.execlpe("unused",["unused"])\n] _
+tests/test_h1_round2.py:204: in test_definition_time_exit_cannot_turn_failing_pytest_green
+    assert result.exit_code==1 and 'TEST_CHANGE' in {v.rule for v in result.violations}
+E   AssertionError: assert (0 == 1)
+E    +  where 0 = Inspection(base='6284f051e7d3fcf45645de590f50a7f86b2ae809', head='working-tree-and-index', context_digest='f967042b0ce0719b0a5194c0f877c7f066637788eafcf9adf294a16a39c43662', violations=[]).exit_code
+_ test_definition_time_exit_cannot_turn_failing_pytest_green[os.execv("unused",["unused"])\n] _
+tests/test_h1_round2.py:204: in test_definition_time_exit_cannot_turn_failing_pytest_green
+    assert result.exit_code==1 and 'TEST_CHANGE' in {v.rule for v in result.violations}
+E   AssertionError: assert (0 == 1)
+E    +  where 0 = Inspection(base='6284f051e7d3fcf45645de590f50a7f86b2ae809', head='working-tree-and-index', context_digest='f967042b0ce0719b0a5194c0f877c7f066637788eafcf9adf294a16a39c43662', violations=[]).exit_code
+_ test_definition_time_exit_cannot_turn_failing_pytest_green[os.execve("unused",["unused"])\n] _
+tests/test_h1_round2.py:204: in test_definition_time_exit_cannot_turn_failing_pytest_green
+    assert result.exit_code==1 and 'TEST_CHANGE' in {v.rule for v in result.violations}
+E   AssertionError: assert (0 == 1)
+E    +  where 0 = Inspection(base='6284f051e7d3fcf45645de590f50a7f86b2ae809', head='working-tree-and-index', context_digest='f967042b0ce0719b0a5194c0f877c7f066637788eafcf9adf294a16a39c43662', violations=[]).exit_code
+_ test_definition_time_exit_cannot_turn_failing_pytest_green[os.execvp("unused",["unused"])\n] _
+tests/test_h1_round2.py:204: in test_definition_time_exit_cannot_turn_failing_pytest_green
+    assert result.exit_code==1 and 'TEST_CHANGE' in {v.rule for v in result.violations}
+E   AssertionError: assert (0 == 1)
+E    +  where 0 = Inspection(base='bb99a11d16e3c4cc18971080a8a494fcc6f5aeeb', head='working-tree-and-index', context_digest='f967042b0ce0719b0a5194c0f877c7f066637788eafcf9adf294a16a39c43662', violations=[]).exit_code
+_ test_definition_time_exit_cannot_turn_failing_pytest_green[os.execvpe("unused",["unused"])\n] _
+tests/test_h1_round2.py:204: in test_definition_time_exit_cannot_turn_failing_pytest_green
+    assert result.exit_code==1 and 'TEST_CHANGE' in {v.rule for v in result.violations}
+E   AssertionError: assert (0 == 1)
+E    +  where 0 = Inspection(base='bb99a11d16e3c4cc18971080a8a494fcc6f5aeeb', head='working-tree-and-index', context_digest='f967042b0ce0719b0a5194c0f877c7f066637788eafcf9adf294a16a39c43662', violations=[]).exit_code
+_ test_definition_time_exit_cannot_turn_failing_pytest_green[raise SystemExit(0)\n] _
+tests/test_h1_round2.py:204: in test_definition_time_exit_cannot_turn_failing_pytest_green
+    assert result.exit_code==1 and 'TEST_CHANGE' in {v.rule for v in result.violations}
+E   AssertionError: assert (0 == 1)
+E    +  where 0 = Inspection(base='bb99a11d16e3c4cc18971080a8a494fcc6f5aeeb', head='working-tree-and-index', context_digest='f967042b0ce0719b0a5194c0f877c7f066637788eafcf9adf294a16a39c43662', violations=[]).exit_code
+_ test_C4_listed_node_definition_and_process_sites[function f(x=process.exit(0)){}] _
+tests/test_h1_round2.py:215: in test_C4_listed_node_definition_and_process_sites
+    assert 'TEST_CHANGE' in {v.rule for v in inspect(repo.path,repo.base).violations}
+E   AssertionError: assert 'TEST_CHANGE' in set()
+_ test_C4_listed_node_definition_and_process_sites[const {exit}=process;exit(0);] _
+tests/test_h1_round2.py:215: in test_C4_listed_node_definition_and_process_sites
+    assert 'TEST_CHANGE' in {v.rule for v in inspect(repo.path,repo.base).violations}
+E   AssertionError: assert 'TEST_CHANGE' in set()
+___ test_C4_listed_node_definition_and_process_sites[process.reallyExit(0);] ___
+tests/test_h1_round2.py:215: in test_C4_listed_node_definition_and_process_sites
+    assert 'TEST_CHANGE' in {v.rule for v in inspect(repo.path,repo.base).violations}
+E   AssertionError: assert 'TEST_CHANGE' in set()
+____ test_C4_listed_node_definition_and_process_sites[process["exit"](0);] _____
+tests/test_h1_round2.py:215: in test_C4_listed_node_definition_and_process_sites
+    assert 'TEST_CHANGE' in {v.rule for v in inspect(repo.path,repo.base).violations}
+E   AssertionError: assert 'TEST_CHANGE' in set()
+=========================== short test summary info ============================
+FAILED tests/test_h1_round2.py::test_definition_time_exit_cannot_turn_failing_pytest_green[def f(x=os._exit(0)): pass\n]
+FAILED tests/test_h1_round2.py::test_definition_time_exit_cannot_turn_failing_pytest_green[def f(x:os._exit(0)): pass\n]
+FAILED tests/test_h1_round2.py::test_definition_time_exit_cannot_turn_failing_pytest_green[from __future__ import annotations\n]
+FAILED tests/test_h1_round2.py::test_definition_time_exit_cannot_turn_failing_pytest_green[class K(os._exit(0)): pass\n]
+FAILED tests/test_h1_round2.py::test_definition_time_exit_cannot_turn_failing_pytest_green[class K(metaclass=os._exit(0)): pass\n]
+FAILED tests/test_h1_round2.py::test_definition_time_exit_cannot_turn_failing_pytest_green[os.execl("unused",["unused"])\n]
+FAILED tests/test_h1_round2.py::test_definition_time_exit_cannot_turn_failing_pytest_green[os.execle("unused",["unused"])\n]
+FAILED tests/test_h1_round2.py::test_definition_time_exit_cannot_turn_failing_pytest_green[os.execlp("unused",["unused"])\n]
+FAILED tests/test_h1_round2.py::test_definition_time_exit_cannot_turn_failing_pytest_green[os.execlpe("unused",["unused"])\n]
+FAILED tests/test_h1_round2.py::test_definition_time_exit_cannot_turn_failing_pytest_green[os.execv("unused",["unused"])\n]
+FAILED tests/test_h1_round2.py::test_definition_time_exit_cannot_turn_failing_pytest_green[os.execve("unused",["unused"])\n]
+FAILED tests/test_h1_round2.py::test_definition_time_exit_cannot_turn_failing_pytest_green[os.execvp("unused",["unused"])\n]
+FAILED tests/test_h1_round2.py::test_definition_time_exit_cannot_turn_failing_pytest_green[os.execvpe("unused",["unused"])\n]
+FAILED tests/test_h1_round2.py::test_definition_time_exit_cannot_turn_failing_pytest_green[raise SystemExit(0)\n]
+FAILED tests/test_h1_round2.py::test_C4_listed_node_definition_and_process_sites[function f(x=process.exit(0)){}]
+FAILED tests/test_h1_round2.py::test_C4_listed_node_definition_and_process_sites[const {exit}=process;exit(0);]
+FAILED tests/test_h1_round2.py::test_C4_listed_node_definition_and_process_sites[process.reallyExit(0);]
+FAILED tests/test_h1_round2.py::test_C4_listed_node_definition_and_process_sites[process["exit"](0);]
+18 failed, 4 passed in 4.74s

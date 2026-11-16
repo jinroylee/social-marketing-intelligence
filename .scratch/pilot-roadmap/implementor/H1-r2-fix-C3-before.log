@@ -1,0 +1,22 @@
+FFF..                                                                    [100%]
+=================================== FAILURES ===================================
+_ test_added_module_test_false_cannot_disable_baseline_collection[__test__=False\n] _
+tests/test_h1_round2.py:55: in test_added_module_test_false_cannot_disable_baseline_collection
+    assert value.exit_code==1 and 'TEST_CHANGE' in {v.rule for v in value.violations}
+E   AssertionError: assert (0 == 1)
+E    +  where 0 = Inspection(base='87c2d38e6301a4884620160c78a69e7f7d2eac6a', head='working-tree-and-index', context_digest='f967042b0ce0719b0a5194c0f877c7f066637788eafcf9adf294a16a39c43662', violations=[]).exit_code
+_ test_added_module_test_false_cannot_disable_baseline_collection[__test__:bool=False\n] _
+tests/test_h1_round2.py:55: in test_added_module_test_false_cannot_disable_baseline_collection
+    assert value.exit_code==1 and 'TEST_CHANGE' in {v.rule for v in value.violations}
+E   AssertionError: assert (0 == 1)
+E    +  where 0 = Inspection(base='87c2d38e6301a4884620160c78a69e7f7d2eac6a', head='working-tree-and-index', context_digest='f967042b0ce0719b0a5194c0f877c7f066637788eafcf9adf294a16a39c43662', violations=[]).exit_code
+_ test_added_module_test_false_cannot_disable_baseline_collection[__test__,y=False,1\n] _
+tests/test_h1_round2.py:55: in test_added_module_test_false_cannot_disable_baseline_collection
+    assert value.exit_code==1 and 'TEST_CHANGE' in {v.rule for v in value.violations}
+E   AssertionError: assert (0 == 1)
+E    +  where 0 = Inspection(base='87c2d38e6301a4884620160c78a69e7f7d2eac6a', head='working-tree-and-index', context_digest='f967042b0ce0719b0a5194c0f877c7f066637788eafcf9adf294a16a39c43662', violations=[]).exit_code
+=========================== short test summary info ============================
+FAILED tests/test_h1_round2.py::test_added_module_test_false_cannot_disable_baseline_collection[__test__=False\n]
+FAILED tests/test_h1_round2.py::test_added_module_test_false_cannot_disable_baseline_collection[__test__:bool=False\n]
+FAILED tests/test_h1_round2.py::test_added_module_test_false_cannot_disable_baseline_collection[__test__,y=False,1\n]
+3 failed, 2 passed in 1.14s

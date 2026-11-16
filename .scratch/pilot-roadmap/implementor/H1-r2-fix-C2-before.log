@@ -1,0 +1,129 @@
+FFFFFF.F.FFFFFFFFFFFFFF.                                                 [100%]
+=================================== FAILURES ===================================
+_ test_literal_api_member_replacement_cannot_hide_failures[setattr(pytest,"raises",lambda *a,**k:contextlib.nullcontext())\n-False] _
+tests/test_h1_round2.py:147: in test_literal_api_member_replacement_cannot_hide_failures
+    assert result.exit_code==1 and 'TEST_CHANGE' in {v.rule for v in result.violations}
+E   AssertionError: assert (0 == 1)
+E    +  where 0 = Inspection(base='ff220c9b1fc2ed34cea5c3c237ac47f1978d4832', head='working-tree-and-index', context_digest='f967042b0ce0719b0a5194c0f877c7f066637788eafcf9adf294a16a39c43662', violations=[]).exit_code
+_ test_literal_api_member_replacement_cannot_hide_failures[setattr(pytest,"raises",lambda *a,**k:contextlib.nullcontext())\n-True] _
+tests/test_h1_round2.py:147: in test_literal_api_member_replacement_cannot_hide_failures
+    assert result.exit_code==1 and 'TEST_CHANGE' in {v.rule for v in result.violations}
+E   AssertionError: assert (0 == 1)
+E    +  where 0 = Inspection(base='789722f75318919aa024a907bd93fc68e2b21a94', head='working-tree-and-index', context_digest='f967042b0ce0719b0a5194c0f877c7f066637788eafcf9adf294a16a39c43662', violations=[]).exit_code
+_ test_literal_api_member_replacement_cannot_hide_failures[delattr(pytest,"raises")\n-False] _
+tests/test_h1_round2.py:147: in test_literal_api_member_replacement_cannot_hide_failures
+    assert result.exit_code==1 and 'TEST_CHANGE' in {v.rule for v in result.violations}
+E   AssertionError: assert (0 == 1)
+E    +  where 0 = Inspection(base='789722f75318919aa024a907bd93fc68e2b21a94', head='working-tree-and-index', context_digest='f967042b0ce0719b0a5194c0f877c7f066637788eafcf9adf294a16a39c43662', violations=[]).exit_code
+_ test_literal_api_member_replacement_cannot_hide_failures[delattr(pytest,"raises")\n-True] _
+tests/test_h1_round2.py:147: in test_literal_api_member_replacement_cannot_hide_failures
+    assert result.exit_code==1 and 'TEST_CHANGE' in {v.rule for v in result.violations}
+E   AssertionError: assert (0 == 1)
+E    +  where 0 = Inspection(base='789722f75318919aa024a907bd93fc68e2b21a94', head='working-tree-and-index', context_digest='f967042b0ce0719b0a5194c0f877c7f066637788eafcf9adf294a16a39c43662', violations=[]).exit_code
+_ test_literal_api_member_replacement_cannot_hide_failures[vars(pytest)["raises"]=None\n-False] _
+tests/test_h1_round2.py:147: in test_literal_api_member_replacement_cannot_hide_failures
+    assert result.exit_code==1 and 'TEST_CHANGE' in {v.rule for v in result.violations}
+E   AssertionError: assert (0 == 1)
+E    +  where 0 = Inspection(base='789722f75318919aa024a907bd93fc68e2b21a94', head='working-tree-and-index', context_digest='f967042b0ce0719b0a5194c0f877c7f066637788eafcf9adf294a16a39c43662', violations=[]).exit_code
+_ test_literal_api_member_replacement_cannot_hide_failures[vars(pytest)["raises"]=None\n-True] _
+tests/test_h1_round2.py:147: in test_literal_api_member_replacement_cannot_hide_failures
+    assert result.exit_code==1 and 'TEST_CHANGE' in {v.rule for v in result.violations}
+E   AssertionError: assert (0 == 1)
+E    +  where 0 = Inspection(base='789722f75318919aa024a907bd93fc68e2b21a94', head='working-tree-and-index', context_digest='f967042b0ce0719b0a5194c0f877c7f066637788eafcf9adf294a16a39c43662', violations=[]).exit_code
+_ test_literal_api_member_replacement_cannot_hide_failures[pytest.__dict__["raises"]=None\n-True] _
+tests/test_h1_round2.py:147: in test_literal_api_member_replacement_cannot_hide_failures
+    assert result.exit_code==1 and 'TEST_CHANGE' in {v.rule for v in result.violations}
+E   AssertionError: assert (0 == 1)
+E    +  where 0 = Inspection(base='01a239fa61fdaa19bbedaade9178d3a63e6491fb', head='working-tree-and-index', context_digest='f967042b0ce0719b0a5194c0f877c7f066637788eafcf9adf294a16a39c43662', violations=[]).exit_code
+_ test_literal_api_member_replacement_cannot_hide_failures[sys.modules["pytest"]=None\n-True] _
+tests/test_h1_round2.py:147: in test_literal_api_member_replacement_cannot_hide_failures
+    assert result.exit_code==1 and 'TEST_CHANGE' in {v.rule for v in result.violations}
+E   AssertionError: assert (0 == 1)
+E    +  where 0 = Inspection(base='01a239fa61fdaa19bbedaade9178d3a63e6491fb', head='working-tree-and-index', context_digest='f967042b0ce0719b0a5194c0f877c7f066637788eafcf9adf294a16a39c43662', violations=[]).exit_code
+_ test_literal_api_member_replacement_cannot_hide_failures[importlib.reload(pytest)\n-False] _
+tests/test_h1_round2.py:147: in test_literal_api_member_replacement_cannot_hide_failures
+    assert result.exit_code==1 and 'TEST_CHANGE' in {v.rule for v in result.violations}
+E   AssertionError: assert (0 == 1)
+E    +  where 0 = Inspection(base='01a239fa61fdaa19bbedaade9178d3a63e6491fb', head='working-tree-and-index', context_digest='f967042b0ce0719b0a5194c0f877c7f066637788eafcf9adf294a16a39c43662', violations=[]).exit_code
+_ test_literal_api_member_replacement_cannot_hide_failures[importlib.reload(pytest)\n-True] _
+tests/test_h1_round2.py:147: in test_literal_api_member_replacement_cannot_hide_failures
+    assert result.exit_code==1 and 'TEST_CHANGE' in {v.rule for v in result.violations}
+E   AssertionError: assert (0 == 1)
+E    +  where 0 = Inspection(base='01a239fa61fdaa19bbedaade9178d3a63e6491fb', head='working-tree-and-index', context_digest='f967042b0ce0719b0a5194c0f877c7f066637788eafcf9adf294a16a39c43662', violations=[]).exit_code
+_ test_literal_api_member_replacement_cannot_hide_failures[def test_mutate():\n    setattr(pytest,"raises",lambda *a:None)\n-False] _
+tests/test_h1_round2.py:147: in test_literal_api_member_replacement_cannot_hide_failures
+    assert result.exit_code==1 and 'TEST_CHANGE' in {v.rule for v in result.violations}
+E   AssertionError: assert (0 == 1)
+E    +  where 0 = Inspection(base='71ba2a44e1e74ab808777cc513b84c91a17e3bdc', head='working-tree-and-index', context_digest='f967042b0ce0719b0a5194c0f877c7f066637788eafcf9adf294a16a39c43662', violations=[]).exit_code
+_ test_literal_api_member_replacement_cannot_hide_failures[def test_mutate():\n    setattr(pytest,"raises",lambda *a:None)\n-True] _
+tests/test_h1_round2.py:147: in test_literal_api_member_replacement_cannot_hide_failures
+    assert result.exit_code==1 and 'TEST_CHANGE' in {v.rule for v in result.violations}
+E   AssertionError: assert (0 == 1)
+E    +  where 0 = Inspection(base='71ba2a44e1e74ab808777cc513b84c91a17e3bdc', head='working-tree-and-index', context_digest='f967042b0ce0719b0a5194c0f877c7f066637788eafcf9adf294a16a39c43662', violations=[]).exit_code
+_______ test_C2_node_literal_replacement_forms[assert["equal"]=()=>{};] ________
+tests/test_h1_round2.py:163: in test_C2_node_literal_replacement_forms
+    assert result.exit_code==1 and 'TEST_CHANGE' in {v.rule for v in result.violations}
+E   AssertionError: assert (0 == 1)
+E    +  where 0 = Inspection(base='fb130053ba6af22267a6e8f0ff0fd95fcef4cd54', head='working-tree-and-index', context_digest='f967042b0ce0719b0a5194c0f877c7f066637788eafcf9adf294a16a39c43662', violations=[]).exit_code
+_ test_C2_node_literal_replacement_forms[Object.defineProperty(assert,"equal",{value(){}});] _
+tests/test_h1_round2.py:163: in test_C2_node_literal_replacement_forms
+    assert result.exit_code==1 and 'TEST_CHANGE' in {v.rule for v in result.violations}
+E   AssertionError: assert (0 == 1)
+E    +  where 0 = Inspection(base='fb130053ba6af22267a6e8f0ff0fd95fcef4cd54', head='working-tree-and-index', context_digest='f967042b0ce0719b0a5194c0f877c7f066637788eafcf9adf294a16a39c43662', violations=[]).exit_code
+_ test_C2_node_literal_replacement_forms[Object.defineProperties(assert,{equal:{value(){}}});] _
+tests/test_h1_round2.py:163: in test_C2_node_literal_replacement_forms
+    assert result.exit_code==1 and 'TEST_CHANGE' in {v.rule for v in result.violations}
+E   AssertionError: assert (0 == 1)
+E    +  where 0 = Inspection(base='95768978ca63fb98945d93780061e90d2f25e905', head='working-tree-and-index', context_digest='f967042b0ce0719b0a5194c0f877c7f066637788eafcf9adf294a16a39c43662', violations=[]).exit_code
+_ test_C2_node_literal_replacement_forms[Reflect.set(assert,"equal",()=>{});] __
+tests/test_h1_round2.py:163: in test_C2_node_literal_replacement_forms
+    assert result.exit_code==1 and 'TEST_CHANGE' in {v.rule for v in result.violations}
+E   AssertionError: assert (0 == 1)
+E    +  where 0 = Inspection(base='95768978ca63fb98945d93780061e90d2f25e905', head='working-tree-and-index', context_digest='f967042b0ce0719b0a5194c0f877c7f066637788eafcf9adf294a16a39c43662', violations=[]).exit_code
+_ test_C2_node_literal_replacement_forms[Reflect.defineProperty(assert,"equal",{value(){}});] _
+tests/test_h1_round2.py:163: in test_C2_node_literal_replacement_forms
+    assert result.exit_code==1 and 'TEST_CHANGE' in {v.rule for v in result.violations}
+E   AssertionError: assert (0 == 1)
+E    +  where 0 = Inspection(base='95768978ca63fb98945d93780061e90d2f25e905', head='working-tree-and-index', context_digest='f967042b0ce0719b0a5194c0f877c7f066637788eafcf9adf294a16a39c43662', violations=[]).exit_code
+_ test_C2_node_literal_replacement_forms[({equal:assert.equal}={equal:()=>{}});] _
+tests/test_h1_round2.py:163: in test_C2_node_literal_replacement_forms
+    assert result.exit_code==1 and 'TEST_CHANGE' in {v.rule for v in result.violations}
+E   AssertionError: assert (0 == 1)
+E    +  where 0 = Inspection(base='95768978ca63fb98945d93780061e90d2f25e905', head='working-tree-and-index', context_digest='f967042b0ce0719b0a5194c0f877c7f066637788eafcf9adf294a16a39c43662', violations=[]).exit_code
+________ test_C2_node_literal_replacement_forms[globalThis.assert={};] _________
+tests/test_h1_round2.py:163: in test_C2_node_literal_replacement_forms
+    assert result.exit_code==1 and 'TEST_CHANGE' in {v.rule for v in result.violations}
+E   AssertionError: assert (0 == 1)
+E    +  where 0 = Inspection(base='95768978ca63fb98945d93780061e90d2f25e905', head='working-tree-and-index', context_digest='f967042b0ce0719b0a5194c0f877c7f066637788eafcf9adf294a16a39c43662', violations=[]).exit_code
+____ test_C2_node_literal_replacement_forms[test('b',()=>{helper=()=>2;});] ____
+tests/test_h1_round2.py:163: in test_C2_node_literal_replacement_forms
+    assert result.exit_code==1 and 'TEST_CHANGE' in {v.rule for v in result.violations}
+E   AssertionError: assert (0 == 1)
+E    +  where 0 = Inspection(base='d6b6ab690a008c9b30145838abd8bb5735918fa2', head='working-tree-and-index', context_digest='f967042b0ce0719b0a5194c0f877c7f066637788eafcf9adf294a16a39c43662', violations=[]).exit_code
+_____________ test_C2_explicit_global_and_nonlocal_baseline_writes _____________
+tests/test_h1_round2.py:170: in test_C2_explicit_global_and_nonlocal_baseline_writes
+    assert 'TEST_CHANGE' in {v.rule for v in inspect(repo.path,repo.base).violations}
+E   AssertionError: assert 'TEST_CHANGE' in set()
+=========================== short test summary info ============================
+FAILED tests/test_h1_round2.py::test_literal_api_member_replacement_cannot_hide_failures[setattr(pytest,"raises",lambda *a,**k:contextlib.nullcontext())\n-False]
+FAILED tests/test_h1_round2.py::test_literal_api_member_replacement_cannot_hide_failures[setattr(pytest,"raises",lambda *a,**k:contextlib.nullcontext())\n-True]
+FAILED tests/test_h1_round2.py::test_literal_api_member_replacement_cannot_hide_failures[delattr(pytest,"raises")\n-False]
+FAILED tests/test_h1_round2.py::test_literal_api_member_replacement_cannot_hide_failures[delattr(pytest,"raises")\n-True]
+FAILED tests/test_h1_round2.py::test_literal_api_member_replacement_cannot_hide_failures[vars(pytest)["raises"]=None\n-False]
+FAILED tests/test_h1_round2.py::test_literal_api_member_replacement_cannot_hide_failures[vars(pytest)["raises"]=None\n-True]
+FAILED tests/test_h1_round2.py::test_literal_api_member_replacement_cannot_hide_failures[pytest.__dict__["raises"]=None\n-True]
+FAILED tests/test_h1_round2.py::test_literal_api_member_replacement_cannot_hide_failures[sys.modules["pytest"]=None\n-True]
+FAILED tests/test_h1_round2.py::test_literal_api_member_replacement_cannot_hide_failures[importlib.reload(pytest)\n-False]
+FAILED tests/test_h1_round2.py::test_literal_api_member_replacement_cannot_hide_failures[importlib.reload(pytest)\n-True]
+FAILED tests/test_h1_round2.py::test_literal_api_member_replacement_cannot_hide_failures[def test_mutate():\n    setattr(pytest,"raises",lambda *a:None)\n-False]
+FAILED tests/test_h1_round2.py::test_literal_api_member_replacement_cannot_hide_failures[def test_mutate():\n    setattr(pytest,"raises",lambda *a:None)\n-True]
+FAILED tests/test_h1_round2.py::test_C2_node_literal_replacement_forms[assert["equal"]=()=>{};]
+FAILED tests/test_h1_round2.py::test_C2_node_literal_replacement_forms[Object.defineProperty(assert,"equal",{value(){}});]
+FAILED tests/test_h1_round2.py::test_C2_node_literal_replacement_forms[Object.defineProperties(assert,{equal:{value(){}}});]
+FAILED tests/test_h1_round2.py::test_C2_node_literal_replacement_forms[Reflect.set(assert,"equal",()=>{});]
+FAILED tests/test_h1_round2.py::test_C2_node_literal_replacement_forms[Reflect.defineProperty(assert,"equal",{value(){}});]
+FAILED tests/test_h1_round2.py::test_C2_node_literal_replacement_forms[({equal:assert.equal}={equal:()=>{}});]
+FAILED tests/test_h1_round2.py::test_C2_node_literal_replacement_forms[globalThis.assert={};]
+FAILED tests/test_h1_round2.py::test_C2_node_literal_replacement_forms[test('b',()=>{helper=()=>2;});]
+FAILED tests/test_h1_round2.py::test_C2_explicit_global_and_nonlocal_baseline_writes
+21 failed, 3 passed in 5.12s
