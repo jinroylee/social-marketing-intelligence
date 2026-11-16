@@ -1,0 +1,4 @@
+C1: ACCEPT severity=MAJOR votes={'REAL': 3} claude-1=REAL/MAJOR/repro claude-2=REAL/MINOR/repro validator=REAL/MAJOR/repro
+C2: ACCEPT severity=MINOR votes={'REAL': 3} claude-1=REAL/MINOR/repro claude-2=REAL/MINOR/repro validator=REAL/MINOR/repro
+C3: ACCEPT severity=MINOR votes={'REAL': 3} claude-1=REAL/MINOR/repro claude-2=REAL/MINOR/repro validator=REAL/MINOR/repro
+C4: ACCEPT severity=MINOR votes={'REAL': 3} claude-1=REAL/MINOR/repro claude-2=REAL/MINOR/repro validator=REAL/MINOR/repro
