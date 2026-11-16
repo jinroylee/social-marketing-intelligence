@@ -98,3 +98,30 @@ def test_C7_independent_node_block_locals_are_clean(tmp_path,loop):
 def test_C7_actual_outer_writes_and_parameter_changes_stay_guarded(tmp_path,before,after,path):
     repo=Repo(tmp_path/'repo',{path:before});repo.write(path,after)
     assert inspect(repo.path,repo.base).exit_code==1
+
+
+@pytest.mark.parametrize('source,path',[
+    *[(f'from unittest import *\n{body}\n','tests/new.py') for body in (
+        '@skip("x")\ndef test_new(): pass','@expectedFailure\ndef test_new(): pass','raise SkipTest("x")')],
+    *[(f'import unittest\nclass T({base}):\n    async def test_x(self): self.skipTest("x")\n','tests/new.py') for base in ('unittest.IsolatedAsyncioTestCase','unittest.case.TestCase')],
+    ('from unittest.case import TestCase as TC\nclass T(TC):\n    def test_x(self): self.skipTest("x")\n','tests/new.py'),
+    ('from unittest import IsolatedAsyncioTestCase as TC\nclass T(TC):\n    async def test_x(self): self.skipTest("x")\n','tests/new.py'),
+    ('import unittest\nclass M:\n    def check(self): self.skipTest("x")\nclass T(M,unittest.TestCase): pass\n','tests/new.py'),
+    *[(source,'tests/new.py') for source in ('from _pytest.outcomes import skip\nskip("x")\n','import _pytest.outcomes as o\no.skip("x")\n','from _pytest.outcomes import Skipped\nraise Skipped("x")\n','from _pytest.outcomes import xfail as fail\nfail("x")\n')],
+    *[("import {test} from 'node:test'; "+source,'tests/new.mjs') for source in (
+        "test['skip']('x',()=>{});","const {skip}=test;skip('x',()=>{});",
+        "test('x',async ({test:sub})=>{await sub('y',{skip:true},()=>{});});",
+        "test('x',async t=>{const {test:sub}=t;await sub('y',{todo:true},()=>{});});")],
+])
+def test_public_static_skip_spellings_require_approval(tmp_path,source,path):
+    repo=Repo(tmp_path/'repo');repo.write(path,source)
+    result=inspect(repo.path,repo.base)
+    assert result.exit_code==1 and 'SUPPRESSION_ADDED' in {v.rule for v in result.violations}
+    repo.approve([path]);assert inspect(repo.path,repo.base).violations==[]
+
+
+def test_C1_static_skip_controls_remain_clean(tmp_path):
+    repo=Repo(tmp_path/'repo')
+    repo.write('tests/new.py','def test_new():\n    assert "skip expectedFailure self.skipTest"\n')
+    repo.write('tests/new.mjs',"import {test} from 'node:test';test('x',async ({test:sub})=>{await sub('y',{skip:false},()=>{});});")
+    assert inspect(repo.path,repo.base).violations==[]
