@@ -78,7 +78,7 @@ def python_counts(text):
     final = lines[-1]
     if re.fullmatch(r'no tests ran in [\d.]+s(?: \([^\n]+\))?', final):
         return dict.fromkeys(PYTHON, 0)
-    summary = r'((?:\d+ (?:passed|failed|errors?|skipped|xfailed|xpassed|deselected)(?:, )?)+) in [\d.]+s(?: \([^\n]+\))?'
+    summary = r'((?:\d+ (?:passed|failed|errors?|skipped|xfailed|xpassed|deselected|warnings?|reruns?|subtests passed)(?:, )?)+) in [\d.]+s(?: \([^\n]+\))?'
     match = re.fullmatch(summary, final)
     if not match:
         return None
