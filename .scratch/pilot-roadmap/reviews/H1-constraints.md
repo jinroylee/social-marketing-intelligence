@@ -51,3 +51,13 @@ C2. Do not introduce a header-only or independent-inner-test exemption to Q02.
 C3. Preserve outside-region additive tests and line-only movement of an unchanged suppression/region.
 C4. Exact human approval remains necessary to authorize a changed suppression association; this decision grants none.
 C5. Limit C11 handling to the clarified association behavior and its evidence; keep other decisions unchanged.
+
+## Additional constraints (round 2)
+
+D1. Apply C6's narrow equivalent-import allowance only to independently introduced names; retain baseline and actual replacement protections.
+D2. Retain C8's module/class conditional-exit and baseline imported-owner mutation refusals.
+D3. Retain C9's actionable refusal for an unavailable intended CI window; do not substitute a vacuous comparison.
+D4. Retain C12's explicit rerun recovery and distinguish invalid evidence from a valid failed check.
+D5. Use the six numbered scope clauses as the closed additive-evasion contract for remaining H1 rounds; preserve every accepted reproduction and existing integrity/protected-file rule.
+D6. Do not add dynamic execution, generalized semantic analysis or further reflective/process mechanisms to H1 based only on a new evasion example.
+D7. Incorporate R97–R101 and accurate scope/operation documentation; these decisions confer no human approval or correctness verdict.

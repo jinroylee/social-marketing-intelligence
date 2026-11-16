@@ -16,3 +16,15 @@
 | H1-R1-C12 | Approval-JSON nesting of 65 arrays ending in an empty array exits 1 APPROVAL_INVALID instead of 2 INPUT_INVALID | ACCEPT (r1) |
 | H1-R1-C14 | Only the first removed existing unit is reported as TEST_CHANGE (Q15) | ACCEPT (r1) |
 | H1-R1-C13 | Inputs inside the documented 8 MiB limit take minutes / ~5 GB (quadratic comment association; whole-AST dumps) | REJECT (r1) |
+| H1-R2-C1 | Skip spellings still unrecognised after the C7 correction | ACCEPT (r2) |
+| H1-R2-C2 | Replacing a recognised test/assertion API through static forms other than assignment is not detected | ACCEPT (r2) |
+| H1-R2-C3 | Module-level `__test__ = False` added to an existing test file is accepted | ACCEPT (r2) |
+| H1-R2-C4 | Process exit/replace at definition time and other zero-exit disablers are not guarded | ACCEPT (r2) |
+| H1-R2-C5 | `tests/test_repository_checks.py::test_database_preflight_fails_once_without_credentials_or_test_tracebacks` rewritten t | REJECT (r2) |
+| H1-R2-C6 | Re-importing a recognised API name is refused (TEST_CHANGE) even without replacement | ACCEPT (r2) |
+| H1-R2-C7 | Comprehension, loop and `with` targets (and JS loop updates) counted as rebinding of baseline names | ACCEPT (r2) |
+| H1-R2-C8 | Conditional process exit and writes through an imported module name are flagged in additive code | CLOSED r2: intended (Answerer) |
+| H1-R2-C9 | CI refuses pushes with no distinct fork comparison (tag pushes, new branches without own commits, first push of the defa | CLOSED r2: intended (Answerer) |
+| H1-R2-C10 | Sparse checkout: every skip-worktree test outside the cone is reported as deleted | REJECT (r2) |
+| H1-R2-C11 | Node assertion operand edited from `null` to a literal that overflows to Infinity is invisible | ACCEPT (r2) |
+| H1-R2-C12 | One honestly recorded invalid attempt blocks every later default recorder request for the same identity | CLOSED r2: intended (Answerer) |
