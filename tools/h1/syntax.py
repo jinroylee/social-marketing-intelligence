@@ -41,7 +41,7 @@ def python_source(raw, path):
         raise Invalid(path=path) from None
     resolver = Names(tree)
     name = resolver.name
-    classes = {resolver.key(node,node.name): {name(base) for base in node.bases}
+    classes = {resolver.key(node,node.name): {name(base).removeprefix('@local:') for base in node.bases}
         for node in ast.walk(tree) if isinstance(node, ast.ClassDef)}
     unittest_classes = set()
     known_cases = {'unittest.TestCase','unittest.case.TestCase','unittest.IsolatedAsyncioTestCase'}

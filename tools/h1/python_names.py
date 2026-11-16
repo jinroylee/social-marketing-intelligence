@@ -89,7 +89,7 @@ class Names:
             slot = (owner, node.id)
             seen = set() if seen is None else seen
             if slot in seen:
-                return owner.key(node.id)
+                return ('' if owner is self.root else '@local:') + owner.key(node.id)
             value = self.aliases.get(slot)
             if isinstance(value, str):
                 return value
@@ -97,7 +97,7 @@ class Names:
                 return self.name(value, seen | {slot})
             if owner is self.root and node.id in {'Exception','BaseException'} and node.id not in owner.declared:
                 return 'builtins.' + node.id
-            return owner.key(node.id)
+            return ('' if owner is self.root else '@local:') + owner.key(node.id)
         if isinstance(node, ast.Attribute):
             base = self.name(node.value, seen)
             return base + '.' + node.attr if base else ''
