@@ -213,3 +213,18 @@ def test_describe_real_suite_additions_stay_clean(tmp_path,prefix,call):
     repo=Repo(tmp_path/'repo',{'tests/a.mjs':source})
     repo.write('tests/a.mjs',source.replace('()=>{}','()=>{test("new",()=>{});}'))
     assert inspect(repo.path,repo.base).violations==[]
+
+
+@pytest.mark.parametrize('source',[
+    'from unittest.async_case import IsolatedAsyncioTestCase\nclass T(IsolatedAsyncioTestCase):\n    async def test_a(self): self.skipTest("x")\n',
+    'from unittest.async_case import IsolatedAsyncioTestCase as TC\nclass T(TC):\n    async def test_a(self): self.skipTest("x")\n',
+    'import unittest.async_case as a\nclass T(a.IsolatedAsyncioTestCase):\n    async def test_a(self): self.skipTest("x")\n',
+    'import unittest.async_case\nclass T(unittest.async_case.IsolatedAsyncioTestCase):\n    async def test_a(self): self.skipTest("x")\n',
+    *['from _pytest.outcomes import *\n'+body+'\n' for body in ['skip("x")','raise Skipped("x")','xfail("x")']],
+    *['from unittest.case import *\n'+body+'\n' for body in ['@skip("x")\ndef test_a(): pass',
+        '@skipIf(True,"x")\ndef test_a(): pass','@skipUnless(False,"x")\ndef test_a(): pass',
+        '@expectedFailure\ndef test_a(): pass','raise SkipTest("x")',
+        'class T(TestCase):\n    def test_a(self): self.skipTest("x")']],
+])
+def test_known_python_api_canonical_modules_require_approval(tmp_path,source):
+    repo=Repo(tmp_path/'repo');repo.write('tests/new.py',source);refused(repo,'SUPPRESSION_ADDED')
