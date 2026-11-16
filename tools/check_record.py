@@ -24,7 +24,8 @@ def main(argv=None):
         print(f'check_record: {status}' + (f' record={path}' if path else ''))
         return code
     except (Invalid, OSError, ValueError, KeyError, TypeError):
-        print('check_record: RECORD_INVALID: Verify clean committed inputs, trusted context and immutable artifacts.')
+        print('check_record: RECORD_INVALID: Verify clean committed inputs, trusted context and immutable artifacts; '
+              'after restoring inputs, use --rerun to append a new attempt.')
         return 2
 
 
