@@ -66,3 +66,8 @@ E2. Do not infer arbitrary mutator effects or extend the operation list from H1-
 E3. Add only the explicit canonical async-case base and the star-export tables for `_pytest.outcomes` and `unittest.case`; use static resolution without importing inspected modules.
 E4. Keep D1–D7, prior suppression-region policy, accepted findings and human approval requirements unchanged except for the finite root-only star-import clarification (R103).
 E5. Align both language documentation and regression expectations with R102–R103; these decisions confer no human approval or correctness verdict.
+F1. Treat exception-handler target rebinding (`except`/`except* E as NAME`) as outside the closed additive list; do not generalize AC2 to reopen unlisted mechanisms.
+F2. Apply R64 consistently to embedded exact markers and recognize zero-substitution template member strings for existing operations; do not expand marker vocabulary or constant evaluation.
+F3. Preserve overlapping rule diagnostics and require exact approval for every emitted rule.
+F4. Include nested lambda defaults under explicit-call termination inspection; exclude implicit decorator/metaclass invocation inference.
+F5. Preserve prior accepted findings, D1–D7, E1–E5 and Q02; no decision grants protected-file approval.

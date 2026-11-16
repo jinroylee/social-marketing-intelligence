@@ -40,3 +40,11 @@
 | H1-R3-C10 | Tracked check-records index makes the next default recording DIRTY_TREE | REJECT (r3) |
 | H1-R3-C11 | Unanchored test.describe/context regex matches lookalike names | ACCEPT (r3) |
 | H1-R3-C12 | Canonical module paths and submodule star imports of known skip APIs are not resolved | ACCEPT (r3) |
+| H1-R4-C1 | Node test title that is not a string literal is read as an options object; ordinary new tests refused SUPPRESSION_ADDED | ACCEPT (r4) |
+| H1-R4-C2 | Default/`{test}`-import and CommonJS `describe`/`context` no longer recognised as suites; additive tests inside them ref | ACCEPT (r4) |
+| H1-R4-C3 | `process.exit` inside an added describe/context callback is not detected for the same spellings (regression of H1-R2-C4) | ACCEPT (r4) |
+| H1-R4-C4 | Module-level `except E as NAME` rebinding a baseline name is accepted without TEST_CHANGE | CLOSED r4: out of scope (Answerer) |
+| H1-R4-C5 | Suppression-comment marker regex misses coverage.py-honoured spellings (and no-substitution template member names) | ACCEPT (r4), scoped |
+| H1-R4-C6 | Generic `TEST_CHANGE` is emitted next to the specific assertion/exception/parameter rule, so a specific-only approval do | CLOSED r4: intended (Answerer) |
+| H1-R4-C7 | Termination via lambda default nested in a function, bare `@sys.exit` decorator and `metaclass=sys.exit` not flagged alt | ACCEPT (r4), scoped |
+| H1-R4-C8 | Roadmap pages still state the shared check runs pytest with `--maxfail=1` | ACCEPT (r4) |
