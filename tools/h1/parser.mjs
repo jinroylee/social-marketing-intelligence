@@ -1,6 +1,7 @@
 /** Parse data only. Inspected modules are never imported or evaluated. */
 import {parse} from 'acorn';
 import {readFileSync} from 'node:fs';
+import {names} from './js_names.mjs';
 
 try {
   const source = readFileSync(0, 'utf8');
@@ -18,31 +19,9 @@ try {
     return value;
   }
   const dump = n => JSON.stringify(canonical(n));
-  const aliases = new Map();
-  const name = n => !n ? '' : n.type === 'Identifier' ? (aliases.get(n.name) ?? n.name)
-    : n.type === 'MemberExpression' && !n.computed ? `${name(n.object)}.${n.property.name}` : '';
-  const imported = (source, member) => source?.startsWith('node:assert')
-    ? (member && member !== 'strict' ? `assert.${member}` : 'assert')
-    : source === 'node:test' ? `test.${member ?? 'test'}` : '';
-  for (const n of tree.body) if (n.type === 'ImportDeclaration') for (const s of n.specifiers) {
-    const target = imported(n.source.value, s.imported?.name);
-    if (target) aliases.set(s.local.name, target);
-  }
-  for (const n of walk(tree)) if (n.type === 'VariableDeclarator' && n.init?.type === 'CallExpression'
-    && n.init.callee.type === 'Identifier' && n.init.callee.name === 'require') {
-    const source = n.init.arguments[0]?.value;
-    if (n.id.type === 'Identifier' && imported(source)) aliases.set(n.id.name, imported(source));
-    if (n.id.type === 'ObjectPattern') for (const p of n.id.properties) {
-      const target = imported(source, p.key?.name);
-      if (target && p.value?.type === 'Identifier') aliases.set(p.value.name, target);
-    }
-  }
-  for (let i=0;i<3;i++) for (const n of walk(tree)) if (n.type === 'VariableDeclarator' && n.id.type === 'Identifier' && name(n.init)) aliases.set(n.id.name, name(n.init));
-  const contextNames = new Set();
-  const testCall = target => target.startsWith('test.') || (contextNames.has(target.split('.')[0]) && /\.test(?:\.(skip|todo|only))?$/.test(target));
-  for (const n of walk(tree)) if (n.type === 'CallExpression' && testCall(name(n.callee))) {
-    for (const a of n.arguments) if (['ArrowFunctionExpression','FunctionExpression'].includes(a.type) && a.params[0]?.type === 'Identifier') contextNames.add(a.params[0].name);
-  }
+  const resolved = names(tree, children, walk, dump);
+  const {name, testCall} = resolved;
+  const contextNames = resolved.contexts;
   const result = {units: tree.body.map(n=>[dump(n),n.loc.start.line]), bindings:[], tests:[], assertions:[], raises:[], parameters:[], suppressions:[], broad:[]};
   const regions = new Map();
   function region(n, scope=[]) {
@@ -81,17 +60,13 @@ try {
     }
   }
   executable(tree);
-  for (const n of tree.body) {
-    if (n.type === 'ImportDeclaration') for (const s of n.specifiers) result.bindings.push([s.local.name,n.loc.start.line]);
-    if (['FunctionDeclaration','ClassDeclaration'].includes(n.type) && n.id) result.bindings.push([n.id.name,n.loc.start.line]);
-    if (n.type === 'VariableDeclaration') for (const d of n.declarations) if (d.id.type === 'Identifier') result.bindings.push([d.id.name,n.loc.start.line]);
-  }
+  result.bindings = resolved.bindings;
   const statements = [...walk(tree)].filter(n=>n.type.endsWith('Statement') || n.type.endsWith('Declaration'));
   for (const n of walk(tree)) {
     if (n.type === 'AssignmentExpression' && /^(assert|test)(\.|$)/.test(name(n.left))) result.bindings.push(['!api:'+name(n.left),n.loc.start.line]);
     if (executed.has(n) && ['AssignmentExpression','UpdateExpression','UnaryExpression'].includes(n.type)) {
       const target = name(n.left ?? n.argument);
-      if (target && (n.type !== 'UnaryExpression' || n.operator === 'delete')) result.bindings.push(['!write:'+target,n.loc.start.line]);
+      if (target && resolved.moduleOwner(n.left ?? n.argument) && (n.type !== 'UnaryExpression' || n.operator === 'delete')) result.bindings.push(['!write:'+target,n.loc.start.line]);
     }
     if (n.type !== 'CallExpression') continue;
     const target = name(n.callee), line = n.loc.start.line;

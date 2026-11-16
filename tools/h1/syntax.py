@@ -12,6 +12,7 @@ import subprocess
 import tokenize
 
 from .common import Invalid, encoded
+from .python_names import Names
 
 
 @dataclass
@@ -38,44 +39,21 @@ def python_source(raw, path):
         tokens = list(tokenize.generate_tokens(io.StringIO(text).readline))
     except (SyntaxError, UnicodeError, ValueError, LookupError, tokenize.TokenError, RecursionError, MemoryError):
         raise Invalid(path=path) from None
-    aliases = {'Exception': 'builtins.Exception', 'BaseException': 'builtins.BaseException'}
-    def name(node):
-        if isinstance(node, ast.Name):
-            return aliases.get(node.id, node.id)
-        if isinstance(node, ast.Attribute):
-            return name(node.value) + '.' + node.attr
-        return ''
-    for node in ast.walk(tree):
-        if isinstance(node, ast.Import):
-            for item in node.names:
-                aliases[item.asname or item.name.split('.')[0]] = item.name if item.asname else item.name.split('.')[0]
-        elif isinstance(node, ast.ImportFrom):
-            for item in node.names:
-                if item.name == '*' and node.module == 'pytest':
-                    aliases.update({key: 'pytest.' + key for key in ('skip','xfail','importorskip','mark','param','raises')})
-                    continue
-                aliases[item.asname or item.name] = (node.module or '') + '.' + item.name
-    for _ in range(3):
-        for node in ast.walk(tree):
-            if isinstance(node, ast.Assign):
-                target = name(node.value)
-                if target:
-                    for item in node.targets:
-                        if isinstance(item, ast.Name):
-                            aliases[item.id] = target
+    resolver = Names(tree)
+    name = resolver.name
     unittest_classes = set()
     for node in ast.walk(tree):
         if isinstance(node, ast.ClassDef) and any(name(base) == 'unittest.TestCase' or name(base) in unittest_classes for base in node.bases):
-            unittest_classes.add(node.name)
+            unittest_classes.add(resolver.key(node,node.name))
     broad_aliases = set()
     def broad_type(node):
         return (name(node) in {'builtins.Exception', 'builtins.BaseException'}
-            or isinstance(node, ast.Name) and node.id in broad_aliases
+            or isinstance(node, ast.Name) and resolver.key(node) in broad_aliases
             or isinstance(node, ast.Tuple) and any(broad_type(item) for item in node.elts))
     for _ in range(3):
         for node in ast.walk(tree):
             if isinstance(node, ast.Assign) and broad_type(node.value):
-                broad_aliases.update(item.id for item in node.targets if isinstance(item, ast.Name))
+                broad_aliases.update(resolver.key(item) for item in node.targets if isinstance(item, ast.Name))
     regions = {}
     scoped_tests = []
     def region(node, scope=()):
@@ -93,18 +71,19 @@ def python_source(raw, path):
     api_names = set()
     def is_api(target):
         return target.split('.')[0] in {'pytest', 'unittest'}
+    imports = defaultdict(list)
+    for owner, node, local, target in resolver.imports:
+        imports[id(node)].append((local,target))
+        if is_api(target):
+            api_names.add(owner.owner(local).key(local))
     for node in ast.walk(tree):
-        if isinstance(node, ast.Import):
-            api_names.update(a.asname or a.name.split('.')[0] for a in node.names if is_api(a.name))
-        elif isinstance(node, ast.ImportFrom) and is_api(node.module or ''):
-            api_names.update(a.asname or a.name for a in node.names)
-        elif isinstance(node, ast.Assign) and is_api(name(node.value)):
-            api_names.update(target.id for target in node.targets if isinstance(target, ast.Name))
+        if isinstance(node, ast.Assign) and is_api(name(node.value)):
+            api_names.update(resolver.key(target) for target in node.targets if isinstance(target, ast.Name))
     def qualify(value, scope):
         return '.'.join((*scope, value))
     def bind(value, line, scope, import_target=None):
         qualified = qualify(value, scope)
-        if value in api_names and seen[qualified] and (import_target is None or imported_targets.get(qualified) != import_target):
+        if qualified in api_names and seen[qualified] and (import_target is None or imported_targets.get(qualified) != import_target):
             bindings.append(('!api:' + qualified, line))
         bindings.append((qualified, line))
         seen[qualified] += 1
@@ -128,11 +107,13 @@ def python_source(raw, path):
                 executed(decorator, scope)
             return
         elif isinstance(node, (ast.Import, ast.ImportFrom)):
-            for item in node.names:
-                target = (item.name if item.asname else item.name.split('.')[0]) if isinstance(node, ast.Import) else '.' * node.level + (node.module or '') + '.' + item.name
-                bind(item.asname or item.name.split('.')[0], node.lineno, scope, target)
+            for local,target in imports[id(node)]:
+                bind(local, node.lineno, resolver.owner(node,local).path, target)
         elif isinstance(node, ast.Name) and isinstance(node.ctx, ast.Store):
-            bind(node.id, node.lineno, scope)
+            owner = resolver.owner(node)
+            if owner.kind == 'comprehension':
+                return
+            bind(node.id, node.lineno, owner.path)
             if node.id == '__test__' and scope:
                 bindings.append(('!write:' + qualify(node.id, scope), node.lineno))
             elif node.id == '__test__':
@@ -153,7 +134,7 @@ def python_source(raw, path):
             assertions.append((_dump(node), line))
         if isinstance(node, ast.Call):
             target = name(node.func)
-            if target.endswith('.skipTest') and any(part in unittest_classes for part in regions[id(node)]):
+            if target.endswith('.skipTest') and any('.'.join(regions[id(node)][:i]) in unittest_classes for i in range(1,len(regions[id(node)])+1)):
                 suppressions.append(('unittest.TestCase.skipTest', line))
             if target.endswith(('.raises', '.assertRaises', '.assertRaisesRegex')):
                 raises.append((_dump(node), line))

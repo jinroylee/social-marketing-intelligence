@@ -1,0 +1,164 @@
+"""Lexical ownership and bounded import/assignment names for Python syntax."""
+
+import ast
+from dataclasses import dataclass, field
+
+
+STARS = {'pytest': ('skip','xfail','importorskip','mark','param','raises')}
+
+
+@dataclass(eq=False)
+class Scope:
+    parent: 'Scope | None'
+    kind: str
+    path: tuple
+    declared: set = field(default_factory=set)
+    globals: set = field(default_factory=set)
+    nonlocals: set = field(default_factory=set)
+
+    def owner(self, value):
+        if value in self.globals:
+            scope = self
+            while scope.parent:
+                scope = scope.parent
+            return scope
+        if value in self.nonlocals:
+            scope = self.parent
+            while scope and (scope.kind != 'function' or value not in scope.declared):
+                scope = scope.parent
+            if scope:
+                return scope
+        if value in self.declared or self.parent is None:
+            return self
+        scope = self.parent
+        if self.kind == 'function':
+            while scope and scope.kind == 'class':
+                scope = scope.parent
+        return (scope or self.parent).owner(value)
+
+    def key(self, value):
+        return '.'.join((*self.path, value))
+
+
+class Names:
+    """Resolve only lexical slots, imports, simple aliases and literal members."""
+
+    def __init__(self, tree):
+        self.root = Scope(None, 'module', ())
+        self.scopes, self.inner, self.aliases, self.imports = {}, {}, {}, []
+        self._visit(tree, self.root)
+        for scope, node, local, target in self.imports:
+            self.aliases[(scope.owner(local), local)] = target
+        for node in ast.walk(tree):
+            if isinstance(node, (ast.Assign, ast.AnnAssign)):
+                value = node.value
+                targets = node.targets if isinstance(node, ast.Assign) else [node.target]
+                if isinstance(value, (ast.Name, ast.Attribute, ast.Subscript)):
+                    for target in targets:
+                        if isinstance(target, ast.Name):
+                            slot = (self.owner(target), target.id)
+                            if not isinstance(value, ast.Name) or slot != (self.owner(value), value.id):
+                                self.aliases[slot] = value
+
+    def owner(self, node, value=None):
+        return self.scopes[id(node)].owner(value if value is not None else node.id)
+
+    def key(self, node, value=None):
+        value = value if value is not None else node.id
+        return self.owner(node, value).key(value)
+
+    def name(self, node, seen=None):
+        if isinstance(node, ast.Name):
+            owner = self.owner(node)
+            slot = (owner, node.id)
+            seen = set() if seen is None else seen
+            if slot in seen:
+                return owner.key(node.id)
+            value = self.aliases.get(slot)
+            if isinstance(value, str):
+                return value
+            if value is not None:
+                return self.name(value, seen | {slot})
+            if owner is self.root and node.id in {'Exception','BaseException'} and node.id not in owner.declared:
+                return 'builtins.' + node.id
+            return owner.key(node.id)
+        if isinstance(node, ast.Attribute):
+            base = self.name(node.value, seen)
+            return base + '.' + node.attr if base else ''
+        if isinstance(node, ast.Subscript) and isinstance(node.slice, ast.Constant) and isinstance(node.slice.value, (str,int)):
+            base = self.name(node.value, seen)
+            return base + '.' + str(node.slice.value) if base else ''
+        return ''
+
+    def _directives(self, body, scope):
+        def visit(node):
+            if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef, ast.Lambda)):
+                return
+            if isinstance(node, ast.Global):
+                scope.globals.update(node.names)
+            if isinstance(node, ast.Nonlocal):
+                scope.nonlocals.update(node.names)
+            for child in ast.iter_child_nodes(node):
+                visit(child)
+        for node in body:
+            visit(node)
+
+    def _visit(self, node, scope):
+        self.scopes[id(node)] = scope
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef, ast.Lambda)):
+            if not isinstance(node, ast.Lambda):
+                scope.declared.add(node.name)
+            kind = 'class' if isinstance(node, ast.ClassDef) else 'function'
+            label = node.name if not isinstance(node, ast.Lambda) else '<lambda>'
+            inner = Scope(scope, kind, (*scope.path, label)); self.inner[id(node)] = inner
+            if isinstance(node, ast.ClassDef):
+                for child in [*node.bases,*node.keywords,*node.decorator_list]:
+                    self._visit(child, scope)
+                self._directives(node.body, inner)
+                for child in node.body:self._visit(child, inner)
+            else:
+                args = node.args
+                for arg in [*args.posonlyargs,*args.args,*args.kwonlyargs,args.vararg,args.kwarg]:
+                    if arg:
+                        inner.declared.add(arg.arg); self.scopes[id(arg)] = inner
+                        if arg.annotation:self._visit(arg.annotation, scope)
+                for child in [*args.defaults,*[v for v in args.kw_defaults if v],*getattr(node,'decorator_list',[])]:
+                    self._visit(child, scope)
+                if getattr(node,'returns',None):self._visit(node.returns, scope)
+                if isinstance(node, ast.Lambda):self._visit(node.body, inner)
+                else:
+                    self._directives(node.body, inner)
+                    for child in node.body:self._visit(child, inner)
+            return
+        if isinstance(node, (ast.ListComp, ast.SetComp, ast.DictComp, ast.GeneratorExp)):
+            inner = Scope(scope, 'comprehension', (*scope.path,'<comprehension>'))
+            for i, generator in enumerate(node.generators):
+                self.scopes[id(generator)] = inner
+                self._visit(generator.iter, scope if i == 0 else inner)
+                self._visit(generator.target, inner)
+                for condition in generator.ifs:self._visit(condition, inner)
+            for child in ([node.key,node.value] if isinstance(node, ast.DictComp) else [node.elt]):self._visit(child, inner)
+            return
+        if isinstance(node, ast.NamedExpr):
+            self._visit(node.value, scope)
+            outer = scope
+            while outer.kind == 'comprehension':outer = outer.parent
+            self._visit(node.target, outer)
+            return
+        if isinstance(node, (ast.Import, ast.ImportFrom)):
+            for item in node.names:
+                if isinstance(node, ast.Import):
+                    local = item.asname or item.name.split('.')[0]
+                    target = item.name if item.asname else item.name.split('.')[0]
+                    pairs = [(local,target)]
+                elif item.name == '*' and node.module in STARS and node.level == 0:
+                    pairs = [(key,node.module+'.'+key) for key in STARS[node.module]]
+                else:pairs = [(item.asname or item.name,'.'*node.level+(node.module or '')+'.'+item.name)]
+                for local,target in pairs:
+                    scope.declared.add(local);self.imports.append((scope,node,local,target))
+            return
+        if isinstance(node, ast.Name) and isinstance(node.ctx, (ast.Store, ast.Del)):
+            scope.declared.add(node.id)
+        if isinstance(node, ast.ExceptHandler) and node.name:
+            scope.declared.add(node.name)
+        for child in ast.iter_child_nodes(node):self._visit(child, scope)
