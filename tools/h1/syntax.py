@@ -86,15 +86,59 @@ def python_source(raw, path):
             region(child, scope)
     region(tree)
     bindings = []
-    for node in tree.body:
+    seen = Counter()
+    api_names = set()
+    def is_api(target):
+        return target.split('.')[0] in {'pytest', 'unittest'}
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Import):
+            api_names.update(a.asname or a.name.split('.')[0] for a in node.names if is_api(a.name))
+        elif isinstance(node, ast.ImportFrom) and is_api(node.module or ''):
+            api_names.update(a.asname or a.name for a in node.names)
+        elif isinstance(node, ast.Assign) and is_api(name(node.value)):
+            api_names.update(target.id for target in node.targets if isinstance(target, ast.Name))
+    def qualify(value, scope):
+        return '.'.join((*scope, value))
+    def bind(value, line, scope):
+        qualified = qualify(value, scope)
+        if value in api_names and seen[qualified]:
+            bindings.append(('!api:' + qualified, line))
+        bindings.append((qualified, line))
+        seen[qualified] += 1
+    def write(target, line, scope):
+        value = name(target.value) if isinstance(target, ast.Subscript) else name(target)
+        if not value:
+            return
+        if value.split('.')[0] not in seen:
+            value = qualify(value, scope)
+        bindings.append(('!write:' + value, line))
+        if is_api(name(target)):
+            bindings.append(('!api:' + name(target), line))
+    def executed(node, scope=()):
         if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
-            bindings.append((node.name, node.lineno))
+            bind(node.name, node.lineno, scope)
+            if isinstance(node, ast.ClassDef):
+                for child in node.body:
+                    executed(child, (*scope, node.name))
+            for decorator in node.decorator_list:
+                executed(decorator, scope)
+            return
         elif isinstance(node, (ast.Import, ast.ImportFrom)):
-            bindings.extend((a.asname or a.name.split('.')[0], node.lineno) for a in node.names)
-        elif isinstance(node, (ast.Assign, ast.AnnAssign)):
-            for item in ast.walk(node):
-                if isinstance(item, ast.Name) and isinstance(item.ctx, ast.Store):
-                    bindings.append((item.id, node.lineno))
+            for item in node.names:
+                bind(item.asname or item.name.split('.')[0], node.lineno, scope)
+        elif isinstance(node, ast.Name) and isinstance(node.ctx, ast.Store):
+            bind(node.id, node.lineno, scope)
+            if node.id == '__test__' and scope:
+                bindings.append(('!write:' + qualify(node.id, scope), node.lineno))
+        elif isinstance(node, (ast.Attribute, ast.Subscript)) and isinstance(node.ctx, (ast.Store, ast.Del)):
+            write(node, node.lineno, scope)
+        elif isinstance(node, ast.Name) and isinstance(node.ctx, ast.Del):
+            write(node, node.lineno, scope)
+        elif isinstance(node, ast.Call) and name(node.func) in {'os._exit','sys.exit','exit','quit','builtins.exit','builtins.quit'}:
+            bindings.append(('!terminate:' + name(node.func), node.lineno))
+        for child in ast.iter_child_nodes(node):
+            executed(child, scope)
+    executed(tree)
     tests, assertions, raises, parameters, suppressions, broad = scoped_tests, [], [], [], [], []
     for node in ast.walk(tree):
         line = getattr(node, 'lineno', 1)
@@ -215,6 +259,12 @@ def differences(old, new):
     # APIs even while all original tests remain byte-for-byte present.
     for value, line in new.bindings:
         if (value.startswith('!api:') and new_bindings[value] > old_bindings[value]) or (value in old_bindings and new_bindings[value] > old_bindings[value]):
+            issues.append((line, 'TEST_CHANGE'))
+        if new_bindings[value] <= old_bindings[value]:
+            continue
+        target = value.removeprefix('!write:')
+        owners = set(old_bindings) | set(new_tests)
+        if value.startswith('!terminate:') or value.startswith('!write:') and any('.'.join(target.split('.')[:i]) in owners for i in range(1,len(target.split('.'))+1)):
             issues.append((line, 'TEST_CHANGE'))
     return issues
 

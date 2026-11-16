@@ -70,6 +70,16 @@ try {
     }
   }
   collect(tree.body);
+  const executed = new Set();
+  function executable(n) {
+    executed.add(n);
+    if (['FunctionDeclaration','FunctionExpression','ArrowFunctionExpression'].includes(n.type)) return;
+    for (const child of children(n)) executable(child);
+    if (n.type === 'CallExpression' && /test\.(describe|context)$/.test(name(n.callee))) {
+      for (const callback of n.arguments) if (callback.body?.type === 'BlockStatement') executable(callback.body);
+    }
+  }
+  executable(tree);
   for (const n of tree.body) {
     if (n.type === 'ImportDeclaration') for (const s of n.specifiers) result.bindings.push([s.local.name,n.loc.start.line]);
     if (['FunctionDeclaration','ClassDeclaration'].includes(n.type) && n.id) result.bindings.push([n.id.name,n.loc.start.line]);
@@ -78,8 +88,18 @@ try {
   const statements = [...walk(tree)].filter(n=>n.type.endsWith('Statement') || n.type.endsWith('Declaration'));
   for (const n of walk(tree)) {
     if (n.type === 'AssignmentExpression' && /^(assert|test)(\.|$)/.test(name(n.left))) result.bindings.push(['!api:'+name(n.left),n.loc.start.line]);
+    if (executed.has(n) && ['AssignmentExpression','UpdateExpression','UnaryExpression'].includes(n.type)) {
+      const target = name(n.left ?? n.argument);
+      if (target && (n.type !== 'UnaryExpression' || n.operator === 'delete')) result.bindings.push(['!write:'+target,n.loc.start.line]);
+    }
     if (n.type !== 'CallExpression') continue;
     const target = name(n.callee), line = n.loc.start.line;
+    if (executed.has(n) && target === 'process.exit') result.bindings.push(['!terminate:process.exit',line]);
+    if (target === 'Object.assign' && n.arguments[0]) {
+      const owner = name(n.arguments[0]);
+      if (/^(assert|test)(\.|$)/.test(owner)) result.bindings.push(['!api:'+owner,line]);
+      else if (executed.has(n) && owner) result.bindings.push(['!write:'+owner,line]);
+    }
     if (target === 'assert' || target.startsWith('assert.')) result[target.endsWith('.throws') || target.endsWith('.rejects') ? 'raises':'assertions'].push([dump(n),line]);
     const isTest = testCall(target);
     if (isTest) {
