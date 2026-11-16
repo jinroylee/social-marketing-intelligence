@@ -280,10 +280,16 @@ def test_R98_baseline_imported_owner_mutation_policy(new_file,tmp_path):
 
 
 @pytest.mark.parametrize('root',[False,True])
-def test_R99_creation_event_requires_a_distinct_comparison(tmp_path,root):
+@pytest.mark.parametrize('ref',['refs/heads/new','refs/tags/new','refs/heads/main'])
+def test_R99_creation_event_requires_a_distinct_comparison(tmp_path,root,ref):
     repo=Repo(tmp_path/'repo',{'README.md':'base'})
     git(repo.path,'update-ref','refs/remotes/origin/main',repo.base)
-    event={'before':'0'*40,'repository':{'default_branch':'main'}}
+    event={'before':'0'*40,'repository':{'default_branch':'main'},'ref':ref}
+    event_file=tmp_path/'event.json';event_file.write_text(json.dumps(event))
+    program=f"import sys;sys.path.insert(0,{str(ROOT)!r});from tools.h1.ci import main;raise SystemExit(main())"
+    env=dict(os.environ,GITHUB_EVENT_PATH=str(event_file),GITHUB_EVENT_NAME='push')
+    child=subprocess.run([sys.executable,'-c',program],cwd=repo.path,env=env,capture_output=True,text=True)
+    assert child.returncode==2 and 'comparison' in child.stderr and 'distinct fork' in child.stderr
     with pytest.raises(BaselineUnavailable,match='distinct fork comparison'):
         select_base(repo.path,event,'push')
     if not root:
