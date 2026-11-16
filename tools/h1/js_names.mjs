@@ -42,7 +42,8 @@ export function names(tree, children, walk, dump) {
   const slot=n=>owner(scopes.get(n)??root,n.name);
   const name=n=>!n?'':n.type==='Identifier'?(key(slot(n),n.name).get(n.name)??(slot(n)===root?n.name:'@local:'+n.name))
     :n.type==='MemberExpression'&&(!n.computed||n.property.type==='Literal'&&['string','number'].includes(typeof n.property.value))
-      ? (name(n.object)?name(n.object)+'.'+(n.computed?n.property.value:n.property.name):''):'';
+      ? member(n):'';
+  function member(n){const base=name(n.object);return base?base+'.'+(n.computed?n.property.value:n.property.name):'';}
   const apiValue=value=>/^(assert|test)(\.|$)/.test(value)||/^ctx[0-9a-f]+(?:\.|$)/.test(value);
   const set=(id,value,origin=null)=>{
     if(id?.type!=='Identifier'||!value)return;
