@@ -134,3 +134,7 @@ def test_missing_acorn_reports_install_remediation(tmp_path):
     assert child.returncode==2 and 'INPUT_INVALID' in output
     assert 'npm ci --prefix tools --ignore-scripts' in output
     assert 'CANARY_PRIVATE_SOURCE' not in output and 'Traceback' not in output and 'ERR_MODULE_NOT_FOUND' not in output
+    for name in ('README.md','docs/user-guide.md','docs/development.md'):
+        documentation=(ROOT/name).read_text()
+        assert 'npm ci --prefix tools --ignore-scripts' in documentation
+        assert 'SMI_CHECK_BASE' in documentation and 'HEAD~1' in documentation

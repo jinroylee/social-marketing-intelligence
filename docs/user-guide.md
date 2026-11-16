@@ -1011,10 +1011,14 @@ The optional **one missing nickname** extension has no CLI enablement flag. Trus
 
 ```bash
 uv sync --locked
+npm ci --prefix tools --ignore-scripts
 uv run --locked python tools/check.py --static
 docker compose up -d --wait postgres
 uv run --locked python tools/check.py
 ```
+
+The integrity guard runs first. Choose the intended available comparison commit with `--base REV` or `SMI_CHECK_BASE`; the default `HEAD~1` requires that parent to exist. Fetch the needed history for shallow clones; a root commit needs an explicit comparison commit. The guard never substitutes another window. See [development verification](development.md) for prerequisites, approval and recorded checks.
+
 
 The shared local/CI command runs Ruff correctness/syntax lint, local documentation links, physical ERD table coverage, relative instruction symlinks, one sanitized PostgreSQL preflight and pytest. `--static` omits database tests. PostgreSQL tests create/drop unique temporary schemas; they need a development/test database with schema-create/drop permission. Set **`SMI_TEST_DATABASE_URL`** explicitly for another test instance; setting only application `SMI_DATABASE_URL` does not select it. Tests do not seed a user's review workspace. Broad verification uses real PostgreSQL with simulated source/model I/O; a passing suite does not prove provider account readiness, Japanese semantics, marketer usefulness or live performance. Historical test counts are not a new run.
 

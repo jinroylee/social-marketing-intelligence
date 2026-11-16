@@ -14,7 +14,7 @@ Start the local database with `docker compose up -d --wait postgres`, or configu
 
 Use `uv run --locked python tools/check.py --static` for lint, documentation, catalog and Node module checks without PostgreSQL. Test prerequisites are deliberate; a missing database is a failed check rather than a silently skipped test suite.
 
-The [CI workflow](../.github/workflows/checks.yml) runs on pushes and pull requests, provides PostgreSQL 16 and invokes this same command with locked dependencies. The configured workflow becomes active when the change is pushed to the repository. Branch-protection requirements remain repository hosting configuration.
+The [CI workflow](../.github/workflows/checks.yml) runs on pushes and pull requests, provides PostgreSQL 16, installs the tools-only parser with `npm ci --prefix tools --ignore-scripts`, supplies `SMI_CHECK_BASE` from its selected event comparison, and invokes this same command with locked dependencies. The configured workflow becomes active when the change is pushed to the repository. Branch-protection requirements remain repository hosting configuration.
 
 ## Relative fixture time
 
@@ -45,7 +45,7 @@ To list every failure before a fixture conversion, run the whole suite without `
 uv run --locked pytest -q --tb=short
 ```
 
-Retain every failing node ID and classify it as clock-aging or another defect. The shared check keeps its bounded failure output for routine local and CI verification.
+Retain every failing node ID and classify it as clock-aging or another defect. The shared check runs every collectable test in a started pytest stage with short tracebacks and continues past ordinary collection errors; it does not stop at the first failure.
 
 ## Verified baseline
 

@@ -27,7 +27,11 @@ class Violation:
     def render(self):
         path = json.dumps(self.path, ensure_ascii=False).encode('utf-8', errors='backslashreplace').decode('utf-8').replace('\u2028', '\\u2028').replace('\u2029', '\\u2029')
         path = ''.join(f'\\u{ord(c):04x}' if 0x7f <= ord(c) <= 0x9f else c for c in path)
-        return f'{path}:{self.line}: {self.rule}: {REMEDIATION}'
+        remediation = REMEDIATION
+        if self.rule == 'INPUT_INVALID':
+            remediation = ('Verify the selected comparison commit/history and supported source input; '
+                'install the locked Node parser with npm ci --prefix tools --ignore-scripts.')
+        return f'{path}:{self.line}: {self.rule}: {remediation}'
 
 
 def digest(data):

@@ -28,10 +28,15 @@ Compose starts **PostgreSQL only**, on host `127.0.0.1:6543`; it does not launch
 ## Verify
 
 ```bash
+uv sync --locked
+npm ci --prefix tools --ignore-scripts
 uv run --locked python tools/check.py --static
 docker compose up -d --wait postgres
 uv run --locked python tools/check.py
 ```
+
+The integrity guard runs first. Choose the intended available comparison commit with `--base REV` or `SMI_CHECK_BASE`; the default `HEAD~1` requires that parent to exist. Fetch the needed history for shallow clones; a root commit needs an explicit comparison commit. The guard never substitutes another window. See [development verification](docs/development.md) for prerequisites, approval and recorded checks.
+
 
 The shared local/CI checks cover lint, documentation consistency and PostgreSQL tests in isolated temporary schemas. Tests select `SMI_TEST_DATABASE_URL` separately from the application DSN. See [verification and troubleshooting](docs/user-guide.md#25-check-build-and-troubleshoot) and [development prerequisites](docs/development.md).
 
