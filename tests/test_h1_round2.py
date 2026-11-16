@@ -43,3 +43,24 @@ def test_C6_actual_replacement_and_baseline_controls(tmp_path,source,existing):
     repo=Repo(tmp_path/'repo',{'tests/existing.py':'import pytest\n'})
     repo.write('tests/existing.py' if existing else 'tests/new.py',source)
     assert 'TEST_CHANGE' in {v.rule for v in inspect(repo.path,repo.base).violations}
+
+
+@pytest.mark.parametrize('addition',['__test__=False\n','__test__:bool=False\n','__test__,y=False,1\n'])
+def test_added_module_test_false_cannot_disable_baseline_collection(tmp_path,addition):
+    source='def test_a(): assert False\ndef test_b(): assert False\n'
+    repo=Repo(tmp_path/'repo',{'tests/case.py':source})
+    assert inspect(repo.path,repo.base).violations==[]
+    repo.write('tests/case.py',source+addition)
+    value=inspect(repo.path,repo.base)
+    assert value.exit_code==1 and 'TEST_CHANGE' in {v.rule for v in value.violations}
+    repo.approve(['tests/case.py']);assert inspect(repo.path,repo.base).violations==[]
+
+
+@pytest.mark.parametrize('source',[
+    'VALUE=False\ndef test_new(): assert True\n',
+    'class TestA:\n    __test__=False\n    def test_a(self): assert False\n',
+])
+def test_C3_existing_collection_controls_stay_unchanged(tmp_path,source):
+    repo=Repo(tmp_path/'repo',{'tests/case.py':source})
+    repo.write('tests/case.py',source+'\ndef test_added(): assert True\n')
+    assert inspect(repo.path,repo.base).violations==[]
