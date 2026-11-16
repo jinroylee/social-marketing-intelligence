@@ -2,7 +2,6 @@
 
 import json
 import os
-from pathlib import Path
 import signal
 import subprocess
 import sys
@@ -240,3 +239,31 @@ def test_match_capture_owner_rebinding_is_a_write(tmp_path,capture,subject,site)
     body=f'match {subject}:\n    case {capture}: pass\n'
     if site=='global':body='def test_new():\n    global data\n'+''.join('    '+line+'\n' for line in body.splitlines())
     repo.write('tests/a.py',source+body);refused(repo,'TEST_CHANGE')
+
+
+@pytest.mark.parametrize('body,path,baseline,rule',[
+    *[(body,'tests/a.py','import os\nCONFIG={"a":1}\ndef helper(): pass\n','TEST_CHANGE') for body in
+        ['os.environ["A"]="1"','CONFIG["b"]=2','del CONFIG["a"]','setattr(helper,"x",1)','helper.calls=1']],
+    ('cfg.a=1','tests/a.mjs',"import test from 'node:test';const cfg={a:0};\n",'TEST_CHANGE'),
+    ('CONFIG={}\nCONFIG["b"]=2','tests/a.py','CONFIG={"a":1}\n',None),
+    ('CONFIG.update(b=1)','tests/a.py','CONFIG={"a":1}\n',None),
+    ('NEW={}\nNEW["b"]=2','tests/a.py','CONFIG={"a":1}\n',None),
+    ('const cfg={};cfg.a=1','tests/a.mjs',"import test from 'node:test';const cfg={a:0};\n",None),
+])
+def test_R102_listed_baseline_owner_writes_in_added_bodies(tmp_path,body,path,baseline,rule):
+    repo=Repo(tmp_path/'repo',{path:baseline})
+    addition=('def test_new():\n'+''.join('    '+line+'\n' for line in body.splitlines())
+        if path.endswith('.py') else "test('new',()=>{"+body+';});')
+    repo.write(path,baseline+addition)
+    if rule:refused(repo,rule)
+    else:assert inspect(repo.path,repo.base).violations==[]
+
+
+@pytest.mark.parametrize('source',[
+    'VALUE="from _pytest.outcomes import *; skip()"\n',
+    'from unknown_external import *\ndef test_new(): skip("x")\n',
+    'def ordinary(skip): skip("x")\n',
+])
+def test_C12_unrelated_names_and_unknown_exports_stay_clean(tmp_path,source):
+    repo=Repo(tmp_path/'repo');repo.write('tests/new.py',source)
+    assert inspect(repo.path,repo.base).violations==[]
