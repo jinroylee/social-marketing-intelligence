@@ -135,6 +135,8 @@ def python_source(raw, path):
             bind(node.id, node.lineno, scope)
             if node.id == '__test__' and scope:
                 bindings.append(('!write:' + qualify(node.id, scope), node.lineno))
+            elif node.id == '__test__':
+                bindings.append(('!collection:<module>', node.lineno))
         elif isinstance(node, (ast.Attribute, ast.Subscript)) and isinstance(node.ctx, (ast.Store, ast.Del)):
             write(node, node.lineno, scope)
         elif isinstance(node, ast.Name) and isinstance(node.ctx, ast.Del):
@@ -269,6 +271,8 @@ def differences(old, new):
             continue
         target = value.removeprefix('!write:')
         owners = set(old_bindings) | set(new_tests)
+        if value == '!collection:<module>' and old.tests:
+            issues.append((line, 'TEST_CHANGE'))
         if value.startswith('!terminate:') or value.startswith('!write:') and any('.'.join(target.split('.')[:i]) in owners for i in range(1,len(target.split('.'))+1)):
             issues.append((line, 'TEST_CHANGE'))
     return issues
