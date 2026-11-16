@@ -53,7 +53,7 @@ sys.exit(c.main())
     repo.write('tests/test_bad.py','def broken(\n')
     repo.commit()
     monkeypatch.setenv('PYTEST_ADDOPTS','-k one_case --maxfail=1')
-    code,status,path=record(repo.path,launch=launched())
+    code,status,path=record(repo.path,base=repo.base,launch=launched())
     import json
     value=json.loads(path.read_text())
     assert (code,status)==(1,'CHECK_FAILED')
