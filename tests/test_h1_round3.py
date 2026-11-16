@@ -119,7 +119,10 @@ def test_C2_recognized_contexts_keep_their_identity(tmp_path,body,rule):
     ("async function check(){const {default:assert}=await import('node:assert/strict');\nassert.equal(f(),1);}",
      "async function check(){const {default:assert}=await import('node:assert/strict');\nwork();}",'tests/a.mjs','ASSERTION_CHANGE',2),
 ])
-def test_existing_expectation_rules_survive_nonmodule_receivers(tmp_path,source,changed,path,rule,line):
+@pytest.mark.parametrize("edit", ["remove", "change"])
+def test_existing_expectation_rules_survive_nonmodule_receivers(tmp_path,source,changed,path,rule,line,edit):
+    if edit == "change":
+        changed = source.replace("(1,1)","(1,2)").replace("_with(1)","_with(2)").replace("ValueError","TypeError").replace("f(),1","f(),2").replace("()=>f()","()=>g()")
     repo=Repo(tmp_path/'repo',{path:source})
     assert inspect(repo.path,repo.base).violations==[]
     repo.write(path,changed)
