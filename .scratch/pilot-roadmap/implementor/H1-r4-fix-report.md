@@ -100,7 +100,20 @@ Model the Domain shaped exact definition identities and separate finite overload
 
 ## Script-written interim result
 
-The full suite completed; the evidence commit and dispatched interim recording are pending. A pending-approval guard refusal must remain a failed record, not fabricated green evidence.
+The dispatched command was `SMI_CHECK_BASE=4403f6cf6310de88da5a727e5bdeee3afec0cfc2 python3 .scratch/pilot-roadmap/tools/check_record.py --label H1-r4-fix`. It completed with exit **1** in **1.3s** at committed executed SHA `58abf7e77ee9328341ddbd088bf723c4a8310b3e`.
+
+- Script-written record is [58abf7e77ee9.json](../harness/check-records/58abf7e77ee9.json).
+- Raw log is [58abf7e77ee9-20261116T124013Z.log](../harness/check-records/58abf7e77ee9-20261116T124013Z.log). Its verified SHA-256 is `28eaed7c2b1afedef49c0895184321206ba707248446ad547f05283dab37dfd4`.
+- The [interim capture](H1-r4-fix-interim.log) and [artifact validation](H1-r4-fix-record-validation.log) retain the actual result and checked values.
+- `head_still_matches` is true and `maxfail_1` is false. The raw-log hash, check-script hash, resolved whole-H1 baseline, and final index entry match the script JSON.
+- The guard emits exactly 22 PROTECTED_CHANGE, 4 TEST_CHANGE, and 4 ASSERTION_CHANGE. The eight known non-protected diagnostics are explained above.
+- The shared command stops before lint, documentation, Node, database, and Python. Empty interim Python/Node count objects mean those stages were not run, not zero passing tests or green schema-1 evidence. The separate 835-test focused and 2081-test full logs remain the actual standalone test evidence.
+- Evidence commit `58abf7e77ee9328341ddbd088bf723c4a8310b3e` preceded recording. The quota-reset follow-up confirmed the record had already finished. No test or recorder was rerun after the reset because source, tests, configuration, roadmap output, and durable documentation remain byte-identical to full-tested `0b1cad332d1c1b95eb88f4e03907a478756bb807`.
+- Commit `ac0d97d` retains the four generated record/capture/index files exactly as requested. The final report follow-up changes only worker scratch evidence. The primary JSON, raw log, and appended index entry were not manually edited.
+
+The shared correction range begins after `b2f4b3acd7558ea5806bf93153c308a3528aa69a` and ends at the final HEAD supplied in worker_done. It includes coordinator-authored routing/decision/state metadata as well as worker commits; the worker's file list excludes coordinator-owned files. The production correction ends at `0b1cad332d1c1b95eb88f4e03907a478756bb807`.
+
+No narrower comparison, trust bypass, real trust-store write, or fabricated success record was used. Human exact protected-change approval and a subsequent valid green full recorded shared check remain required to close H1.
 
 ## Commit trail
 
