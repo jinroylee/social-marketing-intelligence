@@ -1,0 +1,346 @@
+FFFFFFFFF..FFFFFFFFF..FFFFFFFFF..FFFFFFFFF..                             [100%]
+=================================== FAILURES ===================================
+_ test_supported_node_suite_import_forms_allow_inner_additions[False-describe-style0] _
+tests/test_h1_round4.py:49: in test_supported_node_suite_import_forms_allow_inner_additions
+    else:assert result.violations==[]
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   AssertionError: assert [Violation(pa...TEST_CHANGE')] == []
+E     
+E     Left contains one more item: Violation(path='tests/a.mjs', line=2, rule='TEST_CHANGE')
+E     Use -v to get more diff
+_ test_supported_node_suite_import_forms_allow_inner_additions[False-describe-style1] _
+tests/test_h1_round4.py:49: in test_supported_node_suite_import_forms_allow_inner_additions
+    else:assert result.violations==[]
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   AssertionError: assert [Violation(pa...TEST_CHANGE')] == []
+E     
+E     Left contains one more item: Violation(path='tests/a.mjs', line=2, rule='TEST_CHANGE')
+E     Use -v to get more diff
+_ test_supported_node_suite_import_forms_allow_inner_additions[False-describe-style2] _
+tests/test_h1_round4.py:49: in test_supported_node_suite_import_forms_allow_inner_additions
+    else:assert result.violations==[]
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   AssertionError: assert [Violation(pa...TEST_CHANGE')] == []
+E     
+E     Left contains one more item: Violation(path='tests/a.cjs', line=2, rule='TEST_CHANGE')
+E     Use -v to get more diff
+_ test_supported_node_suite_import_forms_allow_inner_additions[False-describe-style3] _
+tests/test_h1_round4.py:49: in test_supported_node_suite_import_forms_allow_inner_additions
+    else:assert result.violations==[]
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   AssertionError: assert [Violation(pa...TEST_CHANGE')] == []
+E     
+E     Left contains one more item: Violation(path='tests/a.cjs', line=2, rule='TEST_CHANGE')
+E     Use -v to get more diff
+_ test_supported_node_suite_import_forms_allow_inner_additions[False-describe-style4] _
+tests/test_h1_round4.py:49: in test_supported_node_suite_import_forms_allow_inner_additions
+    else:assert result.violations==[]
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   AssertionError: assert [Violation(pa...TEST_CHANGE')] == []
+E     
+E     Left contains one more item: Violation(path='tests/a.cjs', line=2, rule='TEST_CHANGE')
+E     Use -v to get more diff
+_ test_supported_node_suite_import_forms_allow_inner_additions[False-describe-style5] _
+tests/test_h1_round4.py:49: in test_supported_node_suite_import_forms_allow_inner_additions
+    else:assert result.violations==[]
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   AssertionError: assert [Violation(pa...TEST_CHANGE')] == []
+E     
+E     Left contains one more item: Violation(path='tests/a.cjs', line=2, rule='TEST_CHANGE')
+E     Use -v to get more diff
+_ test_supported_node_suite_import_forms_allow_inner_additions[False-describe-style6] _
+tests/test_h1_round4.py:49: in test_supported_node_suite_import_forms_allow_inner_additions
+    else:assert result.violations==[]
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   AssertionError: assert [Violation(pa...TEST_CHANGE')] == []
+E     
+E     Left contains one more item: Violation(path='tests/a.js', line=2, rule='TEST_CHANGE')
+E     Use -v to get more diff
+_ test_supported_node_suite_import_forms_allow_inner_additions[False-describe-style7] _
+tests/test_h1_round4.py:49: in test_supported_node_suite_import_forms_allow_inner_additions
+    else:assert result.violations==[]
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   AssertionError: assert [Violation(pa...TEST_CHANGE')] == []
+E     
+E     Left contains one more item: Violation(path='tests/a.cjs', line=2, rule='TEST_CHANGE')
+E     Use -v to get more diff
+_ test_supported_node_suite_import_forms_allow_inner_additions[False-describe-style8] _
+tests/test_h1_round4.py:49: in test_supported_node_suite_import_forms_allow_inner_additions
+    else:assert result.violations==[]
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   AssertionError: assert [Violation(pa...TEST_CHANGE')] == []
+E     
+E     Left contains one more item: Violation(path='tests/a.mjs', line=2, rule='TEST_CHANGE')
+E     Use -v to get more diff
+_ test_supported_node_suite_import_forms_allow_inner_additions[False-context-style0] _
+tests/test_h1_round4.py:49: in test_supported_node_suite_import_forms_allow_inner_additions
+    else:assert result.violations==[]
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   AssertionError: assert [Violation(pa...TEST_CHANGE')] == []
+E     
+E     Left contains one more item: Violation(path='tests/a.mjs', line=2, rule='TEST_CHANGE')
+E     Use -v to get more diff
+_ test_supported_node_suite_import_forms_allow_inner_additions[False-context-style1] _
+tests/test_h1_round4.py:49: in test_supported_node_suite_import_forms_allow_inner_additions
+    else:assert result.violations==[]
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   AssertionError: assert [Violation(pa...TEST_CHANGE')] == []
+E     
+E     Left contains one more item: Violation(path='tests/a.mjs', line=2, rule='TEST_CHANGE')
+E     Use -v to get more diff
+_ test_supported_node_suite_import_forms_allow_inner_additions[False-context-style2] _
+tests/test_h1_round4.py:49: in test_supported_node_suite_import_forms_allow_inner_additions
+    else:assert result.violations==[]
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   AssertionError: assert [Violation(pa...TEST_CHANGE')] == []
+E     
+E     Left contains one more item: Violation(path='tests/a.cjs', line=2, rule='TEST_CHANGE')
+E     Use -v to get more diff
+_ test_supported_node_suite_import_forms_allow_inner_additions[False-context-style3] _
+tests/test_h1_round4.py:49: in test_supported_node_suite_import_forms_allow_inner_additions
+    else:assert result.violations==[]
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   AssertionError: assert [Violation(pa...TEST_CHANGE')] == []
+E     
+E     Left contains one more item: Violation(path='tests/a.cjs', line=2, rule='TEST_CHANGE')
+E     Use -v to get more diff
+_ test_supported_node_suite_import_forms_allow_inner_additions[False-context-style4] _
+tests/test_h1_round4.py:49: in test_supported_node_suite_import_forms_allow_inner_additions
+    else:assert result.violations==[]
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   AssertionError: assert [Violation(pa...TEST_CHANGE')] == []
+E     
+E     Left contains one more item: Violation(path='tests/a.cjs', line=2, rule='TEST_CHANGE')
+E     Use -v to get more diff
+_ test_supported_node_suite_import_forms_allow_inner_additions[False-context-style5] _
+tests/test_h1_round4.py:49: in test_supported_node_suite_import_forms_allow_inner_additions
+    else:assert result.violations==[]
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   AssertionError: assert [Violation(pa...TEST_CHANGE')] == []
+E     
+E     Left contains one more item: Violation(path='tests/a.cjs', line=2, rule='TEST_CHANGE')
+E     Use -v to get more diff
+_ test_supported_node_suite_import_forms_allow_inner_additions[False-context-style6] _
+tests/test_h1_round4.py:49: in test_supported_node_suite_import_forms_allow_inner_additions
+    else:assert result.violations==[]
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   AssertionError: assert [Violation(pa...TEST_CHANGE')] == []
+E     
+E     Left contains one more item: Violation(path='tests/a.js', line=2, rule='TEST_CHANGE')
+E     Use -v to get more diff
+_ test_supported_node_suite_import_forms_allow_inner_additions[False-context-style7] _
+tests/test_h1_round4.py:49: in test_supported_node_suite_import_forms_allow_inner_additions
+    else:assert result.violations==[]
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   AssertionError: assert [Violation(pa...TEST_CHANGE')] == []
+E     
+E     Left contains one more item: Violation(path='tests/a.cjs', line=2, rule='TEST_CHANGE')
+E     Use -v to get more diff
+_ test_supported_node_suite_import_forms_allow_inner_additions[False-context-style8] _
+tests/test_h1_round4.py:49: in test_supported_node_suite_import_forms_allow_inner_additions
+    else:assert result.violations==[]
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   AssertionError: assert [Violation(pa...TEST_CHANGE')] == []
+E     
+E     Left contains one more item: Violation(path='tests/a.mjs', line=2, rule='TEST_CHANGE')
+E     Use -v to get more diff
+_ test_supported_node_suite_import_forms_allow_inner_additions[True-describe-style0] _
+tests/test_h1_round4.py:46: in test_supported_node_suite_import_forms_allow_inner_additions
+    assert result.exit_code==1 and {v.rule for v in result.violations}=={'SUPPRESSION_ADDED'}
+E   AssertionError: assert (1 == 1 and {'SUPPRESSION...'TEST_CHANGE'} == {'SUPPRESSION_ADDED'}
+E    +  where 1 = Inspection(base='00c7a54db28eb5a655f968256f6b329c052678f2', head='working-tree-and-index', context_digest='f967042b0ce...tion(path='tests/a.mjs', line=2, rule='SUPPRESSION_ADDED'), Violation(path='tests/a.mjs', line=2, rule='TEST_CHANGE')]).exit_code
+E     
+E     Extra items in the left set:
+E     'TEST_CHANGE'
+E     Use -v to get more diff)
+_ test_supported_node_suite_import_forms_allow_inner_additions[True-describe-style1] _
+tests/test_h1_round4.py:46: in test_supported_node_suite_import_forms_allow_inner_additions
+    assert result.exit_code==1 and {v.rule for v in result.violations}=={'SUPPRESSION_ADDED'}
+E   AssertionError: assert (1 == 1 and {'SUPPRESSION...'TEST_CHANGE'} == {'SUPPRESSION_ADDED'}
+E    +  where 1 = Inspection(base='9b80b3a4d7bc4fb8bc05aec227506e04fd6e3e55', head='working-tree-and-index', context_digest='f967042b0ce...tion(path='tests/a.mjs', line=2, rule='SUPPRESSION_ADDED'), Violation(path='tests/a.mjs', line=2, rule='TEST_CHANGE')]).exit_code
+E     
+E     Extra items in the left set:
+E     'TEST_CHANGE'
+E     Use -v to get more diff)
+_ test_supported_node_suite_import_forms_allow_inner_additions[True-describe-style2] _
+tests/test_h1_round4.py:46: in test_supported_node_suite_import_forms_allow_inner_additions
+    assert result.exit_code==1 and {v.rule for v in result.violations}=={'SUPPRESSION_ADDED'}
+E   AssertionError: assert (1 == 1 and {'SUPPRESSION...'TEST_CHANGE'} == {'SUPPRESSION_ADDED'}
+E    +  where 1 = Inspection(base='1a974039125f570c2b59a64abed24149d15441f9', head='working-tree-and-index', context_digest='f967042b0ce...tion(path='tests/a.cjs', line=2, rule='SUPPRESSION_ADDED'), Violation(path='tests/a.cjs', line=2, rule='TEST_CHANGE')]).exit_code
+E     
+E     Extra items in the left set:
+E     'TEST_CHANGE'
+E     Use -v to get more diff)
+_ test_supported_node_suite_import_forms_allow_inner_additions[True-describe-style3] _
+tests/test_h1_round4.py:46: in test_supported_node_suite_import_forms_allow_inner_additions
+    assert result.exit_code==1 and {v.rule for v in result.violations}=={'SUPPRESSION_ADDED'}
+E   AssertionError: assert (1 == 1 and {'SUPPRESSION...'TEST_CHANGE'} == {'SUPPRESSION_ADDED'}
+E    +  where 1 = Inspection(base='6df3ce60e4e0104f9457824edc44d0df6382edce', head='working-tree-and-index', context_digest='f967042b0ce...tion(path='tests/a.cjs', line=2, rule='SUPPRESSION_ADDED'), Violation(path='tests/a.cjs', line=2, rule='TEST_CHANGE')]).exit_code
+E     
+E     Extra items in the left set:
+E     'TEST_CHANGE'
+E     Use -v to get more diff)
+_ test_supported_node_suite_import_forms_allow_inner_additions[True-describe-style4] _
+tests/test_h1_round4.py:46: in test_supported_node_suite_import_forms_allow_inner_additions
+    assert result.exit_code==1 and {v.rule for v in result.violations}=={'SUPPRESSION_ADDED'}
+E   AssertionError: assert (1 == 1 and {'SUPPRESSION...'TEST_CHANGE'} == {'SUPPRESSION_ADDED'}
+E    +  where 1 = Inspection(base='651f6638c986a5fbc97c354c07c9d58e420b1922', head='working-tree-and-index', context_digest='f967042b0ce...tion(path='tests/a.cjs', line=2, rule='SUPPRESSION_ADDED'), Violation(path='tests/a.cjs', line=2, rule='TEST_CHANGE')]).exit_code
+E     
+E     Extra items in the left set:
+E     'TEST_CHANGE'
+E     Use -v to get more diff)
+_ test_supported_node_suite_import_forms_allow_inner_additions[True-describe-style5] _
+tests/test_h1_round4.py:46: in test_supported_node_suite_import_forms_allow_inner_additions
+    assert result.exit_code==1 and {v.rule for v in result.violations}=={'SUPPRESSION_ADDED'}
+E   AssertionError: assert (1 == 1 and {'SUPPRESSION...'TEST_CHANGE'} == {'SUPPRESSION_ADDED'}
+E    +  where 1 = Inspection(base='700f9d6470336990e072b39ec9f0c8d227a5eb9f', head='working-tree-and-index', context_digest='f967042b0ce...tion(path='tests/a.cjs', line=2, rule='SUPPRESSION_ADDED'), Violation(path='tests/a.cjs', line=2, rule='TEST_CHANGE')]).exit_code
+E     
+E     Extra items in the left set:
+E     'TEST_CHANGE'
+E     Use -v to get more diff)
+_ test_supported_node_suite_import_forms_allow_inner_additions[True-describe-style6] _
+tests/test_h1_round4.py:46: in test_supported_node_suite_import_forms_allow_inner_additions
+    assert result.exit_code==1 and {v.rule for v in result.violations}=={'SUPPRESSION_ADDED'}
+E   AssertionError: assert (1 == 1 and {'SUPPRESSION...'TEST_CHANGE'} == {'SUPPRESSION_ADDED'}
+E    +  where 1 = Inspection(base='4e98128a6da9e7e0d62fd41f54f3fa3372a0a9c6', head='working-tree-and-index', context_digest='f967042b0ce...lation(path='tests/a.js', line=2, rule='SUPPRESSION_ADDED'), Violation(path='tests/a.js', line=2, rule='TEST_CHANGE')]).exit_code
+E     
+E     Extra items in the left set:
+E     'TEST_CHANGE'
+E     Use -v to get more diff)
+_ test_supported_node_suite_import_forms_allow_inner_additions[True-describe-style7] _
+tests/test_h1_round4.py:46: in test_supported_node_suite_import_forms_allow_inner_additions
+    assert result.exit_code==1 and {v.rule for v in result.violations}=={'SUPPRESSION_ADDED'}
+E   AssertionError: assert (1 == 1 and {'SUPPRESSION...'TEST_CHANGE'} == {'SUPPRESSION_ADDED'}
+E    +  where 1 = Inspection(base='3c7b6119f408b2d7acdd0b3350bfda8699e50552', head='working-tree-and-index', context_digest='f967042b0ce...tion(path='tests/a.cjs', line=2, rule='SUPPRESSION_ADDED'), Violation(path='tests/a.cjs', line=2, rule='TEST_CHANGE')]).exit_code
+E     
+E     Extra items in the left set:
+E     'TEST_CHANGE'
+E     Use -v to get more diff)
+_ test_supported_node_suite_import_forms_allow_inner_additions[True-describe-style8] _
+tests/test_h1_round4.py:46: in test_supported_node_suite_import_forms_allow_inner_additions
+    assert result.exit_code==1 and {v.rule for v in result.violations}=={'SUPPRESSION_ADDED'}
+E   AssertionError: assert (1 == 1 and {'SUPPRESSION...'TEST_CHANGE'} == {'SUPPRESSION_ADDED'}
+E    +  where 1 = Inspection(base='930555495512d1dfd1da9a8ad947de29a0579712', head='working-tree-and-index', context_digest='f967042b0ce...tion(path='tests/a.mjs', line=2, rule='SUPPRESSION_ADDED'), Violation(path='tests/a.mjs', line=2, rule='TEST_CHANGE')]).exit_code
+E     
+E     Extra items in the left set:
+E     'TEST_CHANGE'
+E     Use -v to get more diff)
+_ test_supported_node_suite_import_forms_allow_inner_additions[True-context-style0] _
+tests/test_h1_round4.py:46: in test_supported_node_suite_import_forms_allow_inner_additions
+    assert result.exit_code==1 and {v.rule for v in result.violations}=={'SUPPRESSION_ADDED'}
+E   AssertionError: assert (1 == 1 and {'SUPPRESSION...'TEST_CHANGE'} == {'SUPPRESSION_ADDED'}
+E    +  where 1 = Inspection(base='62593df7e48bfa0539876994930059213754cd1c', head='working-tree-and-index', context_digest='f967042b0ce...tion(path='tests/a.mjs', line=2, rule='SUPPRESSION_ADDED'), Violation(path='tests/a.mjs', line=2, rule='TEST_CHANGE')]).exit_code
+E     
+E     Extra items in the left set:
+E     'TEST_CHANGE'
+E     Use -v to get more diff)
+_ test_supported_node_suite_import_forms_allow_inner_additions[True-context-style1] _
+tests/test_h1_round4.py:46: in test_supported_node_suite_import_forms_allow_inner_additions
+    assert result.exit_code==1 and {v.rule for v in result.violations}=={'SUPPRESSION_ADDED'}
+E   AssertionError: assert (1 == 1 and {'SUPPRESSION...'TEST_CHANGE'} == {'SUPPRESSION_ADDED'}
+E    +  where 1 = Inspection(base='732a06132763cd82ce849c421ab810b986452ef9', head='working-tree-and-index', context_digest='f967042b0ce...tion(path='tests/a.mjs', line=2, rule='SUPPRESSION_ADDED'), Violation(path='tests/a.mjs', line=2, rule='TEST_CHANGE')]).exit_code
+E     
+E     Extra items in the left set:
+E     'TEST_CHANGE'
+E     Use -v to get more diff)
+_ test_supported_node_suite_import_forms_allow_inner_additions[True-context-style2] _
+tests/test_h1_round4.py:46: in test_supported_node_suite_import_forms_allow_inner_additions
+    assert result.exit_code==1 and {v.rule for v in result.violations}=={'SUPPRESSION_ADDED'}
+E   AssertionError: assert (1 == 1 and {'SUPPRESSION...'TEST_CHANGE'} == {'SUPPRESSION_ADDED'}
+E    +  where 1 = Inspection(base='57f38fed4b447a62d63bcc0bab4ebccc6bf0c87f', head='working-tree-and-index', context_digest='f967042b0ce...tion(path='tests/a.cjs', line=2, rule='SUPPRESSION_ADDED'), Violation(path='tests/a.cjs', line=2, rule='TEST_CHANGE')]).exit_code
+E     
+E     Extra items in the left set:
+E     'TEST_CHANGE'
+E     Use -v to get more diff)
+_ test_supported_node_suite_import_forms_allow_inner_additions[True-context-style3] _
+tests/test_h1_round4.py:46: in test_supported_node_suite_import_forms_allow_inner_additions
+    assert result.exit_code==1 and {v.rule for v in result.violations}=={'SUPPRESSION_ADDED'}
+E   AssertionError: assert (1 == 1 and {'SUPPRESSION...'TEST_CHANGE'} == {'SUPPRESSION_ADDED'}
+E    +  where 1 = Inspection(base='4d74b8baebea7691532e447f98a634dca20aa3d4', head='working-tree-and-index', context_digest='f967042b0ce...tion(path='tests/a.cjs', line=2, rule='SUPPRESSION_ADDED'), Violation(path='tests/a.cjs', line=2, rule='TEST_CHANGE')]).exit_code
+E     
+E     Extra items in the left set:
+E     'TEST_CHANGE'
+E     Use -v to get more diff)
+_ test_supported_node_suite_import_forms_allow_inner_additions[True-context-style4] _
+tests/test_h1_round4.py:46: in test_supported_node_suite_import_forms_allow_inner_additions
+    assert result.exit_code==1 and {v.rule for v in result.violations}=={'SUPPRESSION_ADDED'}
+E   AssertionError: assert (1 == 1 and {'SUPPRESSION...'TEST_CHANGE'} == {'SUPPRESSION_ADDED'}
+E    +  where 1 = Inspection(base='40cad8f6d459046c00d6b6920a8d0d7c0a112496', head='working-tree-and-index', context_digest='f967042b0ce...tion(path='tests/a.cjs', line=2, rule='SUPPRESSION_ADDED'), Violation(path='tests/a.cjs', line=2, rule='TEST_CHANGE')]).exit_code
+E     
+E     Extra items in the left set:
+E     'TEST_CHANGE'
+E     Use -v to get more diff)
+_ test_supported_node_suite_import_forms_allow_inner_additions[True-context-style5] _
+tests/test_h1_round4.py:46: in test_supported_node_suite_import_forms_allow_inner_additions
+    assert result.exit_code==1 and {v.rule for v in result.violations}=={'SUPPRESSION_ADDED'}
+E   AssertionError: assert (1 == 1 and {'SUPPRESSION...'TEST_CHANGE'} == {'SUPPRESSION_ADDED'}
+E    +  where 1 = Inspection(base='4db53c324ba03eee5e009a60b70201e6797db583', head='working-tree-and-index', context_digest='f967042b0ce...tion(path='tests/a.cjs', line=2, rule='SUPPRESSION_ADDED'), Violation(path='tests/a.cjs', line=2, rule='TEST_CHANGE')]).exit_code
+E     
+E     Extra items in the left set:
+E     'TEST_CHANGE'
+E     Use -v to get more diff)
+_ test_supported_node_suite_import_forms_allow_inner_additions[True-context-style6] _
+tests/test_h1_round4.py:46: in test_supported_node_suite_import_forms_allow_inner_additions
+    assert result.exit_code==1 and {v.rule for v in result.violations}=={'SUPPRESSION_ADDED'}
+E   AssertionError: assert (1 == 1 and {'SUPPRESSION...'TEST_CHANGE'} == {'SUPPRESSION_ADDED'}
+E    +  where 1 = Inspection(base='1917ddadb144c86b1a657d753ab4a1f42ce20c3f', head='working-tree-and-index', context_digest='f967042b0ce...lation(path='tests/a.js', line=2, rule='SUPPRESSION_ADDED'), Violation(path='tests/a.js', line=2, rule='TEST_CHANGE')]).exit_code
+E     
+E     Extra items in the left set:
+E     'TEST_CHANGE'
+E     Use -v to get more diff)
+_ test_supported_node_suite_import_forms_allow_inner_additions[True-context-style7] _
+tests/test_h1_round4.py:46: in test_supported_node_suite_import_forms_allow_inner_additions
+    assert result.exit_code==1 and {v.rule for v in result.violations}=={'SUPPRESSION_ADDED'}
+E   AssertionError: assert (1 == 1 and {'SUPPRESSION...'TEST_CHANGE'} == {'SUPPRESSION_ADDED'}
+E    +  where 1 = Inspection(base='0670f5d8f9111be608514cc0fae933dd53136412', head='working-tree-and-index', context_digest='f967042b0ce...tion(path='tests/a.cjs', line=2, rule='SUPPRESSION_ADDED'), Violation(path='tests/a.cjs', line=2, rule='TEST_CHANGE')]).exit_code
+E     
+E     Extra items in the left set:
+E     'TEST_CHANGE'
+E     Use -v to get more diff)
+_ test_supported_node_suite_import_forms_allow_inner_additions[True-context-style8] _
+tests/test_h1_round4.py:46: in test_supported_node_suite_import_forms_allow_inner_additions
+    assert result.exit_code==1 and {v.rule for v in result.violations}=={'SUPPRESSION_ADDED'}
+E   AssertionError: assert (1 == 1 and {'SUPPRESSION...'TEST_CHANGE'} == {'SUPPRESSION_ADDED'}
+E    +  where 1 = Inspection(base='c0110885709d6a0e2265c5cd75a498f11de42339', head='working-tree-and-index', context_digest='f967042b0ce...tion(path='tests/a.mjs', line=2, rule='SUPPRESSION_ADDED'), Violation(path='tests/a.mjs', line=2, rule='TEST_CHANGE')]).exit_code
+E     
+E     Extra items in the left set:
+E     'TEST_CHANGE'
+E     Use -v to get more diff)
+=========================== short test summary info ============================
+FAILED tests/test_h1_round4.py::test_supported_node_suite_import_forms_allow_inner_additions[False-describe-style0]
+FAILED tests/test_h1_round4.py::test_supported_node_suite_import_forms_allow_inner_additions[False-describe-style1]
+FAILED tests/test_h1_round4.py::test_supported_node_suite_import_forms_allow_inner_additions[False-describe-style2]
+FAILED tests/test_h1_round4.py::test_supported_node_suite_import_forms_allow_inner_additions[False-describe-style3]
+FAILED tests/test_h1_round4.py::test_supported_node_suite_import_forms_allow_inner_additions[False-describe-style4]
+FAILED tests/test_h1_round4.py::test_supported_node_suite_import_forms_allow_inner_additions[False-describe-style5]
+FAILED tests/test_h1_round4.py::test_supported_node_suite_import_forms_allow_inner_additions[False-describe-style6]
+FAILED tests/test_h1_round4.py::test_supported_node_suite_import_forms_allow_inner_additions[False-describe-style7]
+FAILED tests/test_h1_round4.py::test_supported_node_suite_import_forms_allow_inner_additions[False-describe-style8]
+FAILED tests/test_h1_round4.py::test_supported_node_suite_import_forms_allow_inner_additions[False-context-style0]
+FAILED tests/test_h1_round4.py::test_supported_node_suite_import_forms_allow_inner_additions[False-context-style1]
+FAILED tests/test_h1_round4.py::test_supported_node_suite_import_forms_allow_inner_additions[False-context-style2]
+FAILED tests/test_h1_round4.py::test_supported_node_suite_import_forms_allow_inner_additions[False-context-style3]
+FAILED tests/test_h1_round4.py::test_supported_node_suite_import_forms_allow_inner_additions[False-context-style4]
+FAILED tests/test_h1_round4.py::test_supported_node_suite_import_forms_allow_inner_additions[False-context-style5]
+FAILED tests/test_h1_round4.py::test_supported_node_suite_import_forms_allow_inner_additions[False-context-style6]
+FAILED tests/test_h1_round4.py::test_supported_node_suite_import_forms_allow_inner_additions[False-context-style7]
+FAILED tests/test_h1_round4.py::test_supported_node_suite_import_forms_allow_inner_additions[False-context-style8]
+FAILED tests/test_h1_round4.py::test_supported_node_suite_import_forms_allow_inner_additions[True-describe-style0]
+FAILED tests/test_h1_round4.py::test_supported_node_suite_import_forms_allow_inner_additions[True-describe-style1]
+FAILED tests/test_h1_round4.py::test_supported_node_suite_import_forms_allow_inner_additions[True-describe-style2]
+FAILED tests/test_h1_round4.py::test_supported_node_suite_import_forms_allow_inner_additions[True-describe-style3]
+FAILED tests/test_h1_round4.py::test_supported_node_suite_import_forms_allow_inner_additions[True-describe-style4]
+FAILED tests/test_h1_round4.py::test_supported_node_suite_import_forms_allow_inner_additions[True-describe-style5]
+FAILED tests/test_h1_round4.py::test_supported_node_suite_import_forms_allow_inner_additions[True-describe-style6]
+FAILED tests/test_h1_round4.py::test_supported_node_suite_import_forms_allow_inner_additions[True-describe-style7]
+FAILED tests/test_h1_round4.py::test_supported_node_suite_import_forms_allow_inner_additions[True-describe-style8]
+FAILED tests/test_h1_round4.py::test_supported_node_suite_import_forms_allow_inner_additions[True-context-style0]
+FAILED tests/test_h1_round4.py::test_supported_node_suite_import_forms_allow_inner_additions[True-context-style1]
+FAILED tests/test_h1_round4.py::test_supported_node_suite_import_forms_allow_inner_additions[True-context-style2]
+FAILED tests/test_h1_round4.py::test_supported_node_suite_import_forms_allow_inner_additions[True-context-style3]
+FAILED tests/test_h1_round4.py::test_supported_node_suite_import_forms_allow_inner_additions[True-context-style4]
+FAILED tests/test_h1_round4.py::test_supported_node_suite_import_forms_allow_inner_additions[True-context-style5]
+FAILED tests/test_h1_round4.py::test_supported_node_suite_import_forms_allow_inner_additions[True-context-style6]
+FAILED tests/test_h1_round4.py::test_supported_node_suite_import_forms_allow_inner_additions[True-context-style7]
+FAILED tests/test_h1_round4.py::test_supported_node_suite_import_forms_allow_inner_additions[True-context-style8]
+36 failed, 8 passed in 11.69s

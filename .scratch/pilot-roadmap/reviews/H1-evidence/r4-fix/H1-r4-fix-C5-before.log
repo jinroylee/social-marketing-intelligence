@@ -1,0 +1,95 @@
+command: uv run --locked pytest -q tests/test_h1_round4.py -k test_suppression_marker_embedded_after_cjk_comment_text or test_no_substitution_template_members --tb=short
+FFF...FFFFFFF                                                            [100%]
+=================================== FAILURES ===================================
+_ test_suppression_marker_embedded_after_cjk_comment_text[tests/new.py-value=1 # \u6ce8MARKER\n-type: ignore] _
+tests/test_h1_round4.py:72: in test_suppression_marker_embedded_after_cjk_comment_text
+    repo=Repo(tmp_path/'repo');repo.write(path,source.replace('MARKER',marker));require_rule(repo,'SUPPRESSION_ADDED')
+                                                                                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/test_h1_round4.py:29: in require_rule
+    assert result.exit_code==1 and rule in {v.rule for v in result.violations}
+E   AssertionError: assert (0 == 1)
+E    +  where 0 = Inspection(base='af9c4b7af1d0c8c046d8c4605badafb1094c4165', head='working-tree-and-index', context_digest='f967042b0ce0719b0a5194c0f877c7f066637788eafcf9adf294a16a39c43662', violations=[]).exit_code
+_ test_suppression_marker_embedded_after_cjk_comment_text[tests/new.py-value=1 # \u6ce8MARKER\n-pragma: no cover] _
+tests/test_h1_round4.py:72: in test_suppression_marker_embedded_after_cjk_comment_text
+    repo=Repo(tmp_path/'repo');repo.write(path,source.replace('MARKER',marker));require_rule(repo,'SUPPRESSION_ADDED')
+                                                                                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/test_h1_round4.py:29: in require_rule
+    assert result.exit_code==1 and rule in {v.rule for v in result.violations}
+E   AssertionError: assert (0 == 1)
+E    +  where 0 = Inspection(base='af9c4b7af1d0c8c046d8c4605badafb1094c4165', head='working-tree-and-index', context_digest='f967042b0ce0719b0a5194c0f877c7f066637788eafcf9adf294a16a39c43662', violations=[]).exit_code
+_ test_suppression_marker_embedded_after_cjk_comment_text[tests/new.py-value=1 # \u6ce8MARKER\n-type:\xa0ignore] _
+tests/test_h1_round4.py:72: in test_suppression_marker_embedded_after_cjk_comment_text
+    repo=Repo(tmp_path/'repo');repo.write(path,source.replace('MARKER',marker));require_rule(repo,'SUPPRESSION_ADDED')
+                                                                                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/test_h1_round4.py:29: in require_rule
+    assert result.exit_code==1 and rule in {v.rule for v in result.violations}
+E   AssertionError: assert (0 == 1)
+E    +  where 0 = Inspection(base='af9c4b7af1d0c8c046d8c4605badafb1094c4165', head='working-tree-and-index', context_digest='f967042b0ce0719b0a5194c0f877c7f066637788eafcf9adf294a16a39c43662', violations=[]).exit_code
+_ test_no_substitution_template_members_keep_existing_rules[import test from 'node:test';test[`skip`]('new',()=>{});-SUPPRESSION_ADDED] _
+tests/test_h1_round4.py:85: in test_no_substitution_template_members_keep_existing_rules
+    repo=Repo(tmp_path/'repo');repo.write('tests/new.mjs',source);require_rule(repo,rule)
+                                                                  ^^^^^^^^^^^^^^^^^^^^^^^
+tests/test_h1_round4.py:29: in require_rule
+    assert result.exit_code==1 and rule in {v.rule for v in result.violations}
+E   AssertionError: assert (0 == 1)
+E    +  where 0 = Inspection(base='2cc4cd448837c02f5e0d2d313d6214138429e79b', head='working-tree-and-index', context_digest='f967042b0ce0719b0a5194c0f877c7f066637788eafcf9adf294a16a39c43662', violations=[]).exit_code
+_ test_no_substitution_template_members_keep_existing_rules[import test from 'node:test';test('new',(t)=>{t[`skip`]();});-SUPPRESSION_ADDED] _
+tests/test_h1_round4.py:85: in test_no_substitution_template_members_keep_existing_rules
+    repo=Repo(tmp_path/'repo');repo.write('tests/new.mjs',source);require_rule(repo,rule)
+                                                                  ^^^^^^^^^^^^^^^^^^^^^^^
+tests/test_h1_round4.py:29: in require_rule
+    assert result.exit_code==1 and rule in {v.rule for v in result.violations}
+E   AssertionError: assert (0 == 1)
+E    +  where 0 = Inspection(base='92173977ed6d6d6101bf1e7be0c79d17c0b99416', head='working-tree-and-index', context_digest='f967042b0ce0719b0a5194c0f877c7f066637788eafcf9adf294a16a39c43662', violations=[]).exit_code
+_ test_no_substitution_template_members_keep_existing_rules[import test from 'node:test';const {[`skip`]:omit}=test;omit('new',()=>{});-SUPPRESSION_ADDED] _
+tests/test_h1_round4.py:85: in test_no_substitution_template_members_keep_existing_rules
+    repo=Repo(tmp_path/'repo');repo.write('tests/new.mjs',source);require_rule(repo,rule)
+                                                                  ^^^^^^^^^^^^^^^^^^^^^^^
+tests/test_h1_round4.py:29: in require_rule
+    assert result.exit_code==1 and rule in {v.rule for v in result.violations}
+E   AssertionError: assert (0 == 1)
+E    +  where 0 = Inspection(base='92173977ed6d6d6101bf1e7be0c79d17c0b99416', head='working-tree-and-index', context_digest='f967042b0ce0719b0a5194c0f877c7f066637788eafcf9adf294a16a39c43662', violations=[]).exit_code
+_ test_no_substitution_template_members_keep_existing_rules[process[`exit`](0);-TEST_CHANGE] _
+tests/test_h1_round4.py:85: in test_no_substitution_template_members_keep_existing_rules
+    repo=Repo(tmp_path/'repo');repo.write('tests/new.mjs',source);require_rule(repo,rule)
+                                                                  ^^^^^^^^^^^^^^^^^^^^^^^
+tests/test_h1_round4.py:29: in require_rule
+    assert result.exit_code==1 and rule in {v.rule for v in result.violations}
+E   AssertionError: assert (0 == 1)
+E    +  where 0 = Inspection(base='92173977ed6d6d6101bf1e7be0c79d17c0b99416', head='working-tree-and-index', context_digest='f967042b0ce0719b0a5194c0f877c7f066637788eafcf9adf294a16a39c43662', violations=[]).exit_code
+_ test_no_substitution_template_members_keep_existing_rules[const {[`exit`]:stop}=process;stop(0);-TEST_CHANGE] _
+tests/test_h1_round4.py:85: in test_no_substitution_template_members_keep_existing_rules
+    repo=Repo(tmp_path/'repo');repo.write('tests/new.mjs',source);require_rule(repo,rule)
+                                                                  ^^^^^^^^^^^^^^^^^^^^^^^
+tests/test_h1_round4.py:29: in require_rule
+    assert result.exit_code==1 and rule in {v.rule for v in result.violations}
+E   AssertionError: assert (0 == 1)
+E    +  where 0 = Inspection(base='92173977ed6d6d6101bf1e7be0c79d17c0b99416', head='working-tree-and-index', context_digest='f967042b0ce0719b0a5194c0f877c7f066637788eafcf9adf294a16a39c43662', violations=[]).exit_code
+_ test_no_substitution_template_members_keep_existing_rules[import assert from 'node:assert/strict';assert[`equal`]=()=>{};-TEST_CHANGE] _
+tests/test_h1_round4.py:85: in test_no_substitution_template_members_keep_existing_rules
+    repo=Repo(tmp_path/'repo');repo.write('tests/new.mjs',source);require_rule(repo,rule)
+                                                                  ^^^^^^^^^^^^^^^^^^^^^^^
+tests/test_h1_round4.py:29: in require_rule
+    assert result.exit_code==1 and rule in {v.rule for v in result.violations}
+E   AssertionError: assert (0 == 1)
+E    +  where 0 = Inspection(base='92173977ed6d6d6101bf1e7be0c79d17c0b99416', head='working-tree-and-index', context_digest='f967042b0ce0719b0a5194c0f877c7f066637788eafcf9adf294a16a39c43662', violations=[]).exit_code
+_ test_no_substitution_template_members_keep_existing_rules[import test from 'node:test';test['describe']('new',()=>{process[`exit`](0);});-TEST_CHANGE] _
+tests/test_h1_round4.py:85: in test_no_substitution_template_members_keep_existing_rules
+    repo=Repo(tmp_path/'repo');repo.write('tests/new.mjs',source);require_rule(repo,rule)
+                                                                  ^^^^^^^^^^^^^^^^^^^^^^^
+tests/test_h1_round4.py:29: in require_rule
+    assert result.exit_code==1 and rule in {v.rule for v in result.violations}
+E   AssertionError: assert (0 == 1)
+E    +  where 0 = Inspection(base='ea4a7c671031a38f498b904a253d5fefea2e9343', head='working-tree-and-index', context_digest='f967042b0ce0719b0a5194c0f877c7f066637788eafcf9adf294a16a39c43662', violations=[]).exit_code
+=========================== short test summary info ============================
+FAILED tests/test_h1_round4.py::test_suppression_marker_embedded_after_cjk_comment_text[tests/new.py-value=1 # \u6ce8MARKER\n-type: ignore]
+FAILED tests/test_h1_round4.py::test_suppression_marker_embedded_after_cjk_comment_text[tests/new.py-value=1 # \u6ce8MARKER\n-pragma: no cover]
+FAILED tests/test_h1_round4.py::test_suppression_marker_embedded_after_cjk_comment_text[tests/new.py-value=1 # \u6ce8MARKER\n-type:\xa0ignore]
+FAILED tests/test_h1_round4.py::test_no_substitution_template_members_keep_existing_rules[import test from 'node:test';test[`skip`]('new',()=>{});-SUPPRESSION_ADDED]
+FAILED tests/test_h1_round4.py::test_no_substitution_template_members_keep_existing_rules[import test from 'node:test';test('new',(t)=>{t[`skip`]();});-SUPPRESSION_ADDED]
+FAILED tests/test_h1_round4.py::test_no_substitution_template_members_keep_existing_rules[import test from 'node:test';const {[`skip`]:omit}=test;omit('new',()=>{});-SUPPRESSION_ADDED]
+FAILED tests/test_h1_round4.py::test_no_substitution_template_members_keep_existing_rules[process[`exit`](0);-TEST_CHANGE]
+FAILED tests/test_h1_round4.py::test_no_substitution_template_members_keep_existing_rules[const {[`exit`]:stop}=process;stop(0);-TEST_CHANGE]
+FAILED tests/test_h1_round4.py::test_no_substitution_template_members_keep_existing_rules[import assert from 'node:assert/strict';assert[`equal`]=()=>{};-TEST_CHANGE]
+FAILED tests/test_h1_round4.py::test_no_substitution_template_members_keep_existing_rules[import test from 'node:test';test['describe']('new',()=>{process[`exit`](0);});-TEST_CHANGE]
+10 failed, 3 passed, 117 deselected in 3.83s
