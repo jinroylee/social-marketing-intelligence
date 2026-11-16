@@ -219,13 +219,15 @@ def record(repo, *, base=None, label='', rerun=False, launch=subprocess.Popen):
                 if not (repo / 'tools/check.py').is_file():
                     raise FileNotFoundError
                 process = launch(command, cwd=repo, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, env=env, start_new_session=True)
-                while chunk := process.stdout.read(65536):
+                while chunk := process.stdout.read1(65536):
                     output.write(chunk)
+                    output.flush()
                     if hasattr(sys.stdout, 'buffer'):
                         sys.stdout.buffer.write(chunk)
                         sys.stdout.buffer.flush()
                     else:
                         sys.stdout.write(chunk.decode('utf-8', errors='replace'))
+                        sys.stdout.flush()
                 code = process.wait()
         except (OSError, KeyboardInterrupt):
             if process is None:

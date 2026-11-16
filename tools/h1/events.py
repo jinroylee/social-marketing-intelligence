@@ -29,7 +29,7 @@ class Runner:
         self.event(kind='start', stage=stage)
         try:
             process = subprocess.Popen(command, cwd=cwd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
-            while chunk := process.stdout.read(65536):
+            while chunk := process.stdout.read1(65536):
                 self.write(chunk)
             code = process.wait()
         except OSError:
