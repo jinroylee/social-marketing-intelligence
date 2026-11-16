@@ -322,3 +322,4 @@ Sequential (one Implementor). Pilot build specs first in dependency order; live/
 | 4 | S04 client-foundation | 2026-11-08 05:05 KST | `957a082` | 1 | `reviews/S04-r1-review.md`, `reviews/S04-r1-validation.md` |
 | 5 | S06 automated-interpretation | 2026-11-08 10:06 KST | `19d5a72` | 2 | `reviews/S06-r2-review.md`, `reviews/S06-r2-validation.md` |
 | 6 | S07 pilot-scale-retrieval | 2026-11-09 13:14 KST | `074b901` | 4 (1 extra, user-authorized) | `reviews/S07-r4-review.md`, `reviews/S07-r4-validation.md` |
+- Validation H1 r3: Validator `/new` + current worktree + Full Access verified (session 01a1e3cc…, 5h 100%, weekly 72%); preflight PASS 19:00 KST; worker-start 19:00 → task `task_288383a022d5`, dispatch `ctx_8b9e82b6d0dc`; expected `reviews/H1-r3/validator-vote.md`.
