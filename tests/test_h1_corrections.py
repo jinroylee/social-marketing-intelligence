@@ -66,3 +66,23 @@ def test_approval_depth_counts_empty_containers(tmp_path,depth,kind):
     result=inspect(repo.path,repo.base)
     assert result.exit_code==(1 if depth==64 else 2)
     assert result.violations[0].rule==('APPROVAL_INVALID' if depth==64 else 'INPUT_INVALID')
+
+
+from tools.h1.git_inputs import git
+from tools.h1.recording import clean
+
+
+@pytest.mark.parametrize('flag',['--assume-unchanged','--skip-worktree'])
+def test_index_flags_cannot_hide_working_test_edits(tmp_path,flag):
+    repo=Repo(tmp_path/'repo')
+    git(repo.path,'update-index',flag,'tests/test_case.py')
+    unchanged=git(repo.path,'ls-files','-v','-z')
+    assert inspect(repo.path,repo.base).violations==[]
+    repo.write('tests/test_case.py','def test_case():\n    assert x\n')
+    result=inspect(repo.path,repo.base)
+    assert result.exit_code==1 and 'ASSERTION_CHANGE' in {v.rule for v in result.violations}
+    assert clean(repo.path) is False
+    calls=[]
+    assert record(repo.path,base=repo.base,launch=launched(calls))==(2,'DIRTY_TREE',None)
+    assert calls==[] and not (repo.path/'.scratch').exists()
+    assert git(repo.path,'ls-files','-v','-z')==unchanged
