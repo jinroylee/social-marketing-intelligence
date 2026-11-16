@@ -1,0 +1,6 @@
+ANSWERER TASK — H1 round 2: product decisions (harness v2 sections 3, 4.2, 4.3). Read-only except your answer file.
+Inputs: spec .scratch/pilot-roadmap/harness/tickets/H1-test-integrity-guard.md; contract .scratch/pilot-roadmap/contracts/H1-contract.md; your plan gate answers/H1-plan-gate.md; the items file .scratch/pilot-roadmap/reviews/H1-r2/answerer-items.md (each item: SPEC CONFLICT, PRODUCT DECISION vote, split vote with reproductions, or PRE-EXISTING scope question).
+For each item decide the INTENT only (what the product must do); correctness votes are applied after you. Write .scratch/pilot-roadmap/answers/H1-r2-decisions.md: per item ID — DECISION (in scope / out of scope / intended behaviour is X), any contract row change (ready to paste), CONSTRAINT (neutral, no reasons), Rationale (separate). ESCALATE only when a spec requirement must change.
+Result: worker_done --outcome succeeded with counts by decision.
+Secrets rule: never open, cat, grep or otherwise print .env, .env.* or any other untracked secret/credential file; search with `git grep` or with explicit tracked paths only, and never print environment variable values.
+Ticket notes: items C6, C8, C9, C12 and the scope question. Write .scratch/pilot-roadmap/answers/H1-r2-decisions.md. Run no tests. When done, end your turn and wait.
