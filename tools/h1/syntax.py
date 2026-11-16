@@ -41,10 +41,20 @@ def python_source(raw, path):
         raise Invalid(path=path) from None
     resolver = Names(tree)
     name = resolver.name
+    classes = {resolver.key(node,node.name): {name(base) for base in node.bases}
+        for node in ast.walk(tree) if isinstance(node, ast.ClassDef)}
     unittest_classes = set()
-    for node in ast.walk(tree):
-        if isinstance(node, ast.ClassDef) and any(name(base) == 'unittest.TestCase' or name(base) in unittest_classes for base in node.bases):
-            unittest_classes.add(resolver.key(node,node.name))
+    known_cases = {'unittest.TestCase','unittest.case.TestCase','unittest.IsolatedAsyncioTestCase'}
+    previous = None
+    while previous != unittest_classes:
+        previous = set(unittest_classes)
+        unittest_classes.update(key for key,bases in classes.items() if bases & (known_cases | unittest_classes))
+    # Same-file mixins contribute methods to these known unittest subclasses.
+    pending = list(unittest_classes)
+    while pending:
+        for base in classes.get(pending.pop(), ()):
+            if base in classes and base not in unittest_classes:
+                unittest_classes.add(base); pending.append(base)
     broad_aliases = set()
     def broad_type(node):
         return (name(node) in {'builtins.Exception', 'builtins.BaseException'}
@@ -142,10 +152,12 @@ def python_source(raw, path):
                 assertions.append((_dump(node), line))
             if target.endswith('.parametrize'):
                 parameters.append((_dump(node), line))
-        if isinstance(node, (ast.Name, ast.Attribute)):
+        if isinstance(node, (ast.Name, ast.Attribute, ast.Subscript)):
             target = name(node)
             if (target.startswith(('pytest.', 'unittest.')) and target.rsplit('.', 1)[-1] in {
                     'skip', 'skipif', 'xfail', 'importorskip', 'skipIf', 'skipUnless', 'SkipTest', 'expectedFailure'}):
+                suppressions.append((target, line))
+            if target in {'_pytest.outcomes.skip','_pytest.outcomes.Skipped','_pytest.outcomes.xfail'}:
                 suppressions.append((target, line))
         if isinstance(node, ast.Assign):
             for target in node.targets:

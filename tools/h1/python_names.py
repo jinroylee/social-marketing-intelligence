@@ -4,7 +4,8 @@ import ast
 from dataclasses import dataclass, field
 
 
-STARS = {'pytest': ('skip','xfail','importorskip','mark','param','raises')}
+STARS = {'pytest': ('skip','xfail','importorskip','mark','param','raises'),
+    'unittest': ('skip','skipIf','skipUnless','expectedFailure','SkipTest','TestCase','IsolatedAsyncioTestCase')}
 
 
 @dataclass(eq=False)
