@@ -244,3 +244,10 @@ def test_C1_redefined_function_does_not_inherit_callback_fact(tmp_path):
 def test_C1_title_classification_keeps_independent_expression_guards(tmp_path):
     repo=Repo(tmp_path/'repo');repo.write('tests/new.mjs',"import test from 'node:test';test(`title ${process.exit(0)}`,()=>{});")
     require_rule(repo,'TEST_CHANGE')
+
+
+@pytest.mark.parametrize('style',TITLE_STYLES)
+def test_C1_named_iteration_callback_parameter_has_its_own_fact(tmp_path,style):
+    header,test,ext=style;repo=Repo(tmp_path/'repo')
+    repo.write('tests/new'+ext,header+"['a'].forEach(function title(title){"+test+'(title,()=>{});});')
+    assert inspect(repo.path,repo.base).violations==[]
