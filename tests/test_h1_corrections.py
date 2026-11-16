@@ -51,3 +51,18 @@ def test_diagnostic_paths_escape_del_and_c1_controls(value):
     assert chr(value) not in rendered
     assert f'\\u{value:04x}' in rendered and '한국' in rendered
     assert json.JSONDecoder().raw_decode(rendered)[0]==path
+
+
+from tools.h1.guard import inspect
+
+
+@pytest.mark.parametrize('depth',[64,65,66])
+@pytest.mark.parametrize('kind',['empty','scalar','mixed'])
+def test_approval_depth_counts_empty_containers(tmp_path,depth,kind):
+    value=0 if kind!='empty' else []
+    for i in range(depth if kind!='empty' else depth-1):
+        value={'x':value} if kind=='mixed' and i%2 else [value]
+    repo=Repo(tmp_path/'repo');repo.approve([],malformed=json.dumps(value).encode())
+    result=inspect(repo.path,repo.base)
+    assert result.exit_code==(1 if depth==64 else 2)
+    assert result.violations[0].rule==('APPROVAL_INVALID' if depth==64 else 'INPUT_INVALID')
