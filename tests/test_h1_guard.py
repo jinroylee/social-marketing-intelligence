@@ -360,3 +360,24 @@ def test_R55_node_additive_suite_member_and_scoped_names(tmp_path):
     repo=Repo(tmp_path/'repo',{'tests/case.mjs':old})
     repo.write('tests/case.mjs',old.replace("it('case',()=>{});", "it('case',()=>{});it('new',()=>{});"))
     assert inspect(repo.path,repo.base).violations==[]
+
+
+def test_R55_node_direct_alias_reassignment_requires_approval(tmp_path):
+    old="let check = require('node:assert/strict'); const {test} = require('node:test'); test('case',()=>check.ok(false));\n"
+    repo=Repo(tmp_path/'repo',{'tests/case.cjs':old})
+    repo.write('tests/case.cjs',old+'check = {ok:()=>{}};\n')
+    assert 'TEST_CHANGE' in {v.rule for v in inspect(repo.path,repo.base).violations}
+
+
+def test_R21_approval_bytes_share_aggregate_budget(tmp_path,monkeypatch):
+    import tools.h1.guard as guard
+    repo=Repo(tmp_path/'repo',{'README.md':'base'})
+    context=repo.approve([])
+    manifest={'schema_version':1,'approvals':[{'ticket':'H1-test','base_sha':repo.base,'paths':[]}]}
+    approval_bytes=context.stat().st_size+len(json.dumps(manifest).encode())
+    monkeypatch.setattr(guard,'TOTAL_LIMIT',approval_bytes-1)
+    assert inspect(repo.path,repo.base).exit_code==2
+    monkeypatch.setattr(guard,'TOTAL_LIMIT',approval_bytes)
+    assert inspect(repo.path,repo.base).violations==[]
+    repo.write('tests/new.py','x=1\n')
+    assert inspect(repo.path,repo.base).exit_code==2

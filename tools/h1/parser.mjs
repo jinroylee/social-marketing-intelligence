@@ -76,7 +76,7 @@ try {
   }
   const statements = [...walk(tree)].filter(n=>n.type.endsWith('Statement') || n.type.endsWith('Declaration'));
   for (const n of walk(tree)) {
-    if (n.type === 'AssignmentExpression' && /^(assert|test)\./.test(name(n.left))) result.bindings.push(['!api:'+name(n.left),n.loc.start.line]);
+    if (n.type === 'AssignmentExpression' && /^(assert|test)(\.|$)/.test(name(n.left))) result.bindings.push(['!api:'+name(n.left),n.loc.start.line]);
     if (n.type !== 'CallExpression') continue;
     const target = name(n.callee), line = n.loc.start.line;
     if (target === 'assert' || target.startsWith('assert.')) result[target.endsWith('.throws') || target.endsWith('.rejects') ? 'raises':'assertions'].push([dump(n),line]);

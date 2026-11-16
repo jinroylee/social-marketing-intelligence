@@ -29,9 +29,12 @@ def inspect(repo, base=None, head=None):
         resolved = resolve_base(repo, base)
         if head is not None:
             selected = commit(repo, head)
-        grants, context = trust(repo)
+        approval = trust(repo)
+        grants, context = approval.grants, approval.context_digest
         original = tree(repo, resolved)
-        issues, charged, cache = set(), 0, {}
+        issues, charged, cache = set(), approval.input_bytes, {}
+        if charged > TOTAL_LIMIT:
+            raise Invalid(path='<approvals>')
         def read(blob, path):
             nonlocal charged
             key = (blob, path)

@@ -8,7 +8,7 @@ import stat
 import subprocess
 import tomllib
 
-from .common import FILE_LIMIT, RULES, Invalid, digest, encoded, shape, strict_json, version
+from .common import FILE_LIMIT, TOTAL_LIMIT, RULES, Invalid, digest, encoded, shape, strict_json, version
 
 
 @dataclass(frozen=True)
@@ -16,6 +16,15 @@ class Blob:
     mode: str
     oid: str | None = None
     working: Path | None = None
+
+
+@dataclass(frozen=True)
+class Trust:
+    """Validated grants, their execution identity and aggregate input charge."""
+
+    grants: list
+    context_digest: str
+    input_bytes: int
 
 
 def git(repo, *args):
@@ -166,10 +175,13 @@ def trust(repo):
     context_path = common_dir(repo) / 'h1-trust/context.json'
     try:
         if context_path.exists() and context_path.stat().st_size > FILE_LIMIT:
-            raise Invalid('APPROVAL_INVALID', '<approval-context>')
+            raise Invalid(path='<approval-context>')
         raw = context_path.read_bytes() if context_path.exists() else b'{"schema_version":1,"approvals":[],"revoked":[]}'
     except OSError:
         raise Invalid('APPROVAL_INVALID', '<approval-context>') from None
+    charged = len(raw) if context_path.exists() else 0
+    if charged > TOTAL_LIMIT:
+        raise Invalid(path='<approval-context>')
     context = strict_json(raw, '<approval-context>')
     shape(context, ('schema_version', 'approvals', 'revoked')); version(context['schema_version'])
     if (not isinstance(context['approvals'], list) or not isinstance(context['revoked'], list)
@@ -183,9 +195,12 @@ def trust(repo):
             raise Invalid('APPROVAL_INVALID', '<approval-context>')
         try:
             oid = tree(repo, commit(repo, entry['approval_commit']))['tools/check_approvals.json']
-            data = read_blob(repo, oid, 'tools/check_approvals.json')
         except (Invalid, KeyError):
             raise Invalid('APPROVAL_INVALID', '<approvals>') from None
+        data = read_blob(repo, oid, 'tools/check_approvals.json')
+        charged += len(data)
+        if charged > TOTAL_LIMIT:
+            raise Invalid(path='<approvals>')
         if digest(data) != entry['manifest_sha256']:
             raise Invalid('APPROVAL_INVALID', '<approvals>')
         manifest = strict_json(data)
@@ -208,7 +223,7 @@ def trust(repo):
                 if entry['decision_id'] not in context['revoked']:
                     grants.append((approval['base_sha'], item))
         manifests.append(manifest)
-    return grants, digest(encoded({'context': context, 'manifests': manifests}))
+    return Trust(grants, digest(encoded({'context': context, 'manifests': manifests})), charged)
 
 
 def covered(grants, base, path, old, new, old_mode, new_mode, rule):

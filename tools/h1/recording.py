@@ -162,7 +162,7 @@ def record(repo, *, base=None, label='', rerun=False, launch=subprocess.Popen):
         return 2, 'DIRTY_TREE', None
     sha = commit(repo, 'HEAD')
     selected = resolve_base(repo, base)
-    _, context = trust(repo)
+    context = trust(repo).context_digest
     execution = {'sha': sha, 'base_sha': selected, 'approval_context': context, 'command': COMMAND,
         'mode': 'full', 'guard_schema': 1, 'record_schema': 1, 'sanitation_policy': SANITATION}
     identity = digest(encoded(execution))
@@ -175,7 +175,7 @@ def record(repo, *, base=None, label='', rerun=False, launch=subprocess.Popen):
         fcntl.flock(lock, fcntl.LOCK_EX)
         if not clean(repo):
             return 2, 'DIRTY_TREE', None
-        if commit(repo, 'HEAD') != sha or trust(repo)[1] != context:
+        if commit(repo, 'HEAD') != sha or trust(repo).context_digest != context:
             raise Invalid('RECORD_INVALID')
         if not rerun:
             previous = _latest(directory, identity, sha)
@@ -226,7 +226,7 @@ def record(repo, *, base=None, label='', rerun=False, launch=subprocess.Popen):
         except Invalid:
             pass
         try:
-            unchanged = clean(repo) and commit(repo, 'HEAD') == sha and trust(repo)[1] == context
+            unchanged = clean(repo) and commit(repo, 'HEAD') == sha and trust(repo).context_digest == context
         except Invalid:
             unchanged = False
         valid = bool(valid and unchanged and launch_error is None)
