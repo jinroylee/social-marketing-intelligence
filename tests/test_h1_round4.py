@@ -64,3 +64,35 @@ def test_C3_ordinary_test_body_exit_remains_outside_collection_sites(tmp_path):
     repo=Repo(tmp_path/'repo')
     repo.write('tests/new.mjs',"import test from 'node:test';test('new',()=>{process.exit(0);});")
     assert inspect(repo.path,repo.base).violations==[]
+
+
+@pytest.mark.parametrize('marker',['type: ignore','pragma: no cover','type:\u00a0ignore'])
+@pytest.mark.parametrize('path,source',[('tests/new.py','value=1 # 注MARKER\n'),('tests/new.mjs','const value=1; // 注MARKER\n')])
+def test_suppression_marker_embedded_after_cjk_comment_text(tmp_path,marker,path,source):
+    repo=Repo(tmp_path/'repo');repo.write(path,source.replace('MARKER',marker));require_rule(repo,'SUPPRESSION_ADDED')
+
+
+@pytest.mark.parametrize('source,rule',[
+    ("import test from 'node:test';test[`skip`]('new',()=>{});",'SUPPRESSION_ADDED'),
+    ("import test from 'node:test';test('new',(t)=>{t[`skip`]();});",'SUPPRESSION_ADDED'),
+    ("import test from 'node:test';const {[`skip`]:omit}=test;omit('new',()=>{});",'SUPPRESSION_ADDED'),
+    ('process[`exit`](0);','TEST_CHANGE'),
+    ('const {[`exit`]:stop}=process;stop(0);','TEST_CHANGE'),
+    ("import assert from 'node:assert/strict';assert[`equal`]=()=>{};",'TEST_CHANGE'),
+    ("import test from 'node:test';test['describe']('new',()=>{process[`exit`](0);});",'TEST_CHANGE'),
+])
+def test_no_substitution_template_members_keep_existing_rules(tmp_path,source,rule):
+    repo=Repo(tmp_path/'repo');repo.write('tests/new.mjs',source);require_rule(repo,rule)
+
+
+@pytest.mark.parametrize('marker',['type: ignored','pragma: no coverage','PRAGMA: NO COVER','pragma no cover','type: IGNORE'])
+def test_C5_marker_vocabulary_controls(tmp_path,marker):
+    repo=Repo(tmp_path/'repo');repo.write('tests/new.py','value=1 # 注'+marker+'\n')
+    repo.write('tests/new.mjs','const value=1; // 注'+marker+'\n')
+    assert inspect(repo.path,repo.base).violations==[]
+
+
+def test_C5_quoted_and_substituted_member_controls(tmp_path):
+    repo=Repo(tmp_path/'repo');repo.write('tests/new.py','value="# 注type: ignore"\n')
+    repo.write('tests/new.mjs',"import test from 'node:test';const value='// 注pragma: no cover';test[`sk${part}ip`]('x',()=>{});process['ex'+'it'](0);")
+    assert inspect(repo.path,repo.base).violations==[]
