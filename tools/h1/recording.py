@@ -116,7 +116,7 @@ def _index(directory):
     return rows
 
 
-def _validate(directory, entry):
+def _validate(directory, entry, *, require_valid=True):
     path = _artifact(directory, entry['attempt'])
     if file_hash(path) != entry['attempt_sha256']:
         raise Invalid('RECORD_INVALID')
@@ -141,9 +141,10 @@ def _validate(directory, entry):
     if value.get('log') != str(log.relative_to(directory.parents[3])):
         raise Invalid('RECORD_INVALID')
     counts, stages, valid = outcomes(log, load_frames(frames), value['exit_code'])
-    if encoded(counts) != encoded(value.get('counts')) or stages != value.get('stages') or type(value.get('valid')) is not bool or valid != value['valid'] or value.get('source_unchanged') is not True:
+    expected_valid = bool(valid and value.get('source_unchanged') is True and value.get('launch_error') is None)
+    if encoded(counts) != encoded(value.get('counts')) or stages != value.get('stages') or type(value.get('valid')) is not bool or expected_valid != value['valid'] or type(value.get('source_unchanged')) is not bool:
         raise Invalid('RECORD_INVALID')
-    if not valid:
+    if require_valid and not expected_valid:
         raise Invalid('RECORD_INVALID')
     return value, path
 
@@ -153,7 +154,7 @@ def _latest(directory, identity, sha):
     same_sha = [r for r in rows if not _interim(r) and r['sha'] == sha]
     latest_path = directory / f'{sha[:12]}.json'
     if same_sha:
-        latest, _ = _validate(directory, same_sha[-1])
+        latest, _ = _validate(directory, same_sha[-1], require_valid=False)
         if _read(latest_path) != latest:
             raise Invalid('RECORD_INVALID')
     elif latest_path.exists():
