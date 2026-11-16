@@ -125,3 +125,57 @@ def test_C1_static_skip_controls_remain_clean(tmp_path):
     repo.write('tests/new.py','def test_new():\n    assert "skip expectedFailure self.skipTest"\n')
     repo.write('tests/new.mjs',"import {test} from 'node:test';test('x',async ({test:sub})=>{await sub('y',{skip:false},()=>{});});")
     assert inspect(repo.path,repo.base).violations==[]
+
+
+PY_APIS='import pytest,contextlib,sys,importlib\ndef helper(): return 1\ndef test_a():\n    with pytest.raises(ValueError): pass\n'
+JS_APIS="import {test} from 'node:test';import assert from 'node:assert/strict';function helper(){return 1;}test('a',()=>assert.equal(helper(),1));\n"
+
+
+@pytest.mark.parametrize('new_file',[False,True])
+@pytest.mark.parametrize('mutation',[
+    'setattr(pytest,"raises",lambda *a,**k:contextlib.nullcontext())\n',
+    'delattr(pytest,"raises")\n','vars(pytest)["raises"]=None\n',
+    'pytest.__dict__["raises"]=None\n','sys.modules["pytest"]=None\n',
+    'importlib.reload(pytest)\n',
+    'def test_mutate():\n    setattr(pytest,"raises",lambda *a:None)\n',
+])
+def test_literal_api_member_replacement_cannot_hide_failures(tmp_path,new_file,mutation):
+    repo=Repo(tmp_path/'repo',{'tests/case.py':PY_APIS})
+    path='tests/new.py' if new_file else 'tests/case.py'
+    repo.write(path,('import pytest,contextlib,sys,importlib\n' if new_file else PY_APIS)+mutation)
+    result=inspect(repo.path,repo.base)
+    assert result.exit_code==1 and 'TEST_CHANGE' in {v.rule for v in result.violations}
+    repo.approve([path]);assert inspect(repo.path,repo.base).violations==[]
+
+
+@pytest.mark.parametrize('mutation',[
+    'assert["equal"]=()=>{};',
+    'Object.defineProperty(assert,"equal",{value(){}});',
+    'Object.defineProperties(assert,{equal:{value(){}}});',
+    'Reflect.set(assert,"equal",()=>{});',
+    'Reflect.defineProperty(assert,"equal",{value(){}});',
+    '({equal:assert.equal}={equal:()=>{}});','globalThis.assert={};',
+    "test('b',()=>{helper=()=>2;});",
+])
+def test_C2_node_literal_replacement_forms(tmp_path,mutation):
+    repo=Repo(tmp_path/'repo',{'tests/case.mjs':JS_APIS});repo.write('tests/case.mjs',JS_APIS+mutation)
+    result=inspect(repo.path,repo.base)
+    assert result.exit_code==1 and 'TEST_CHANGE' in {v.rule for v in result.violations}
+    repo.approve(['tests/case.mjs']);assert inspect(repo.path,repo.base).violations==[]
+
+
+def test_C2_explicit_global_and_nonlocal_baseline_writes(tmp_path):
+    repo=Repo(tmp_path/'repo',{'tests/case.py':PY_APIS})
+    repo.write('tests/case.py',PY_APIS+'def test_b():\n    global helper\n    helper=lambda:0\n')
+    assert 'TEST_CHANGE' in {v.rule for v in inspect(repo.path,repo.base).violations}
+    outer='def owner():\n    helper=lambda:1\n    return helper\n'
+    repo=Repo(tmp_path/'nested',{'tests/case.py':outer})
+    repo.write('tests/case.py',outer.replace('    return helper','    def replace():\n        nonlocal helper\n        helper=lambda:0\n    return helper'))
+    assert 'TEST_CHANGE' in {v.rule for v in inspect(repo.path,repo.base).violations}
+
+
+def test_C2_unrelated_owners_and_local_bindings_are_clean(tmp_path):
+    repo=Repo(tmp_path/'repo',{'tests/case.py':PY_APIS,'tests/case.mjs':JS_APIS})
+    repo.write('tests/case.py',PY_APIS+'import os\nimportlib.reload(os)\nclass Thing: pass\nthing=Thing()\nsetattr(thing,"raises",None)\ndef test_new(helper=None):\n    helper=lambda:0\n')
+    repo.write('tests/case.mjs',JS_APIS+"const cfg={};Reflect.set(cfg,'equal',()=>{});test('b',()=>{let helper=()=>2;helper=()=>3;});")
+    assert inspect(repo.path,repo.base).violations==[]
