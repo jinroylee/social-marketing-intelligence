@@ -19,7 +19,7 @@ STYLES = [
     ("const {KIND:S,it:T}=require('node:test');",'S','T','.js'),
     ("const test=require('node:test');const {KIND:S,it:T}=test;",'S','T','.cjs'),
     ("import test from 'node:test';const {KIND:S,it:T}=test;",'S','T','.mjs'),
-    ("import {KIND:S,it:T} from 'node:test';",'S','T','.mjs'),
+    ("import {KIND as S,it as T} from 'node:test';",'S','T','.mjs'),
     ("import * as nt from 'node:test';",'nt.KIND','nt.test','.mjs'),
 ]
 
