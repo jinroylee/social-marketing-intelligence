@@ -240,7 +240,7 @@ def python_source(raw, path):
                 broad.append((_dump(node.type) if node.type is not None else 'bare', line))
     statements = [n for n in ast.walk(tree) if isinstance(n, ast.stmt)]
     for token in tokens:
-        if token.type != tokenize.COMMENT or not re.search(r'\b(?:pragma\s*:\s*no\s*cover|type\s*:\s*ignore)\b', token.string):
+        if token.type != tokenize.COMMENT or not re.search(r'(?<![A-Za-z0-9_])(?:pragma\s*:\s*no\s*cover|type\s*:\s*ignore)(?![A-Za-z0-9_])', token.string):
             continue
         line = token.start[0]
         candidates = [n for n in statements if n.lineno <= line <= n.end_lineno]

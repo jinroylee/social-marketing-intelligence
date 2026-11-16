@@ -1,7 +1,7 @@
 /** Parse data only. Inspected modules are never imported or evaluated. */
 import {parse} from 'acorn';
 import {readFileSync} from 'node:fs';
-import {names} from './js_names.mjs';
+import {literalMember, names} from './js_names.mjs';
 
 try {
   const source = readFileSync(0, 'utf8');
@@ -21,8 +21,9 @@ try {
   const dump = n => JSON.stringify(canonical(n));
   function expectationSpelling(node) {
     if(node?.type==='Identifier')return node.name;
-    if(node?.type==='MemberExpression'&&(!node.computed||node.property.type==='Literal')) {
-      return expectationSpelling(node.object)+'.'+(node.computed?node.property.value:node.property.name);
+    if(node?.type==='MemberExpression') {
+      const member=node.computed?literalMember(node.property):{value:node.property.name};
+      if(member)return expectationSpelling(node.object)+'.'+member.value;
     }
     return '';
   }
@@ -81,7 +82,7 @@ try {
   result.bindings = resolved.bindings;
   const statements = [...walk(tree)].filter(n=>n.type.endsWith('Statement') || n.type.endsWith('Declaration'));
   const apiOwner = node => resolved.apiName(node) || /^globalThis\.(assert|test|it|describe|context)(\.|$)/.test(name(node));
-  const literal = n => n?.type === 'Literal' && ['string','number'].includes(typeof n.value);
+  const literal = n => literalMember(n) !== null;
   function targets(n) {
     if(!n)return [];
     if(['Identifier','MemberExpression'].includes(n.type))return [n];

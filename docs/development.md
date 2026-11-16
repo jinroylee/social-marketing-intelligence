@@ -229,6 +229,8 @@ The guard is a conservative review trigger, not proof that additive code cannot 
 
 The explicit Python star tables are pytest/unittest root exports already listed by the policy, `_pytest.outcomes` skip/Skipped/xfail, and `unittest.case` TestCase/skip/skipIf/skipUnless/expectedFailure/SkipTest. Known async bases are `unittest.IsolatedAsyncioTestCase` and `unittest.async_case.IsolatedAsyncioTestCase`, including direct and aliased imports and same-file subclasses/mixins. Unknown exports are not discovered at runtime.
 
+Exact lowercase colon-bearing suppression markers also match after CJK/non-ASCII comment prose, with existing spacing rules and without Unicode normalization. Longer marker-like words and uppercase/colon-less dialects are outside the required vocabulary. Literal computed members include valid cooked strings from templates with zero substitutions. Interpolated templates, concatenation and other computed expressions do not gain member-resolution support.
+
 Static resolution covers direct imports, `as` aliases, simple same-file assignment aliases, literal member/subscript names, known pytest/unittest star imports and Node namespace/named/destructured API/context bindings. Python comprehension locals and JavaScript lexical blocks do not rebind baseline module names; Python module loop/with targets, enclosing-scope walrus writes and actual outer-variable mutation remain guarded. Equivalent imports of a previously absent API name are allowed only when their canonical import target is the same; `unittest.mock` without `as` binds `unittest`. Assignments, different targets and added bindings of baseline names retain their approval requirements.
 
 | Additive operation | Closed recognition boundary |

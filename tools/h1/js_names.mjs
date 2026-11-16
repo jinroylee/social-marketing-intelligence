@@ -1,6 +1,13 @@
 /** Lexical ownership and finite API/context identities, without source execution. */
 import {createHash} from 'node:crypto';
 
+/** Return only literal member tokens; source expressions are never evaluated. */
+export function literalMember(node) {
+  if(node?.type==='Literal'&&['string','number'].includes(typeof node.value))return {value:node.value};
+  if(node?.type==='TemplateLiteral'&&node.expressions.length===0&&typeof node.quasis[0].value.cooked==='string')return {value:node.quasis[0].value.cooked};
+  return null;
+}
+
 export function names(tree, children, walk, dump) {
   const root={parent:null,kind:'module',declared:new Set(),path:'module'};
   const scopes=new Map(), inner=new Map(), declarations=[], aliases=new Map(), origins=new Map(), firstApi=new Map();
@@ -50,8 +57,9 @@ export function names(tree, children, walk, dump) {
       const scope=slot(n);
       return key(scope).get(n.name)??ref(scope===root&&['assert','test','process'].includes(n.name)?'api':'binding',n.name,[],scope);
     }
-    if(n?.type==='MemberExpression'&&(!n.computed||n.property.type==='Literal'&&['string','number'].includes(typeof n.property.value))) {
-      return append(reference(n.object),n.computed?n.property.value:n.property.name);
+    if(n?.type==='MemberExpression') {
+      const member=n.computed?literalMember(n.property):{value:n.property.name};
+      if(member)return append(reference(n.object),member.value);
     }
     return unknown;
   }
@@ -71,8 +79,8 @@ export function names(tree, children, walk, dump) {
     if(pattern.type==='Identifier')set(pattern,value,origin);
     else if(pattern.type==='AssignmentPattern')assign(pattern.left,value,origin);
     else if(pattern.type==='ObjectPattern')for(const p of pattern.properties) {
-      if(p.type!=='Property'||p.computed&&p.key.type!=='Literal')continue;
-      const prop=p.key.name??p.key.value;
+      if(p.type!=='Property'||p.computed&&!literalMember(p.key))continue;
+      const prop=p.computed?literalMember(p.key).value:p.key.name??p.key.value;
       if(typeof prop==='string')assign(p.value,append(value,prop),origin);
     }
   };
