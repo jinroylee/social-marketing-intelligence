@@ -131,16 +131,21 @@ def python_source(raw, path):
             if root:
                 bindings.append(('!owner:' + root + '|' + value + '.' + str(member), line))
     def headers(node):
-        values = [*node.decorator_list,*getattr(node,'type_params',[])]
+        values = [*getattr(node,'decorator_list',[]),*getattr(node,'type_params',[])]
         if isinstance(node, ast.ClassDef):
             values.extend([*node.bases,*node.keywords])
         else:
             args = node.args
             values.extend([*args.defaults,*[v for v in args.kw_defaults if v]])
             values.extend(arg.annotation for arg in [*args.posonlyargs,*args.args,*args.kwonlyargs,args.vararg,args.kwarg] if arg and arg.annotation)
-            if node.returns:values.append(node.returns)
+            if getattr(node,'returns',None):values.append(node.returns)
         return values
+    visited_lambdas = set()
     def executed(node, scope=()):
+        if isinstance(node, ast.Lambda):
+            visited_lambdas.add(id(node))
+            for header in headers(node):executed(header,scope)
+            return
         if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
             bind(node.name, node.lineno, scope)
             for header in headers(node):executed(header,scope)
@@ -173,6 +178,8 @@ def python_source(raw, path):
             executed(child, scope)
     executed(tree)
     for node in ast.walk(tree):
+        if isinstance(node,ast.Lambda) and id(node) not in visited_lambdas:
+            executed(node,resolver.scopes[id(node)].path)
         if isinstance(node,(ast.FunctionDef,ast.AsyncFunctionDef,ast.ClassDef)) and resolver.scopes[id(node)].kind == 'function':
             if isinstance(node,ast.ClassDef):executed(node,resolver.scopes[id(node)].path)
             else:
