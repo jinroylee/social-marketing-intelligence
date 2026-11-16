@@ -31,9 +31,14 @@ try {
   const {name, testCall} = resolved;
   const result = {units: tree.body.map(n=>[dump(n),n.loc.start.line]), bindings:[], tests:[], assertions:[], raises:[], parameters:[], suppressions:[], broad:[]};
   function testOptions(call) {
-    const first=call.arguments[0];
-    if(!first||['ArrowFunctionExpression','FunctionExpression'].includes(first.type))return null;
-    return first.type==='Literal'&&typeof first.value==='string'?call.arguments[1]:first;
+    const [first,second]=call.arguments;
+    if(!first)return [];
+    const kind=resolved.argumentKind(first);
+    if(kind==='title')return second&&resolved.argumentKind(second)!=='callback'?[second]:[];
+    if(kind==='callback'&&call.arguments.length===1)return [];
+    const options=[first];
+    if(second?.type==='ObjectExpression'||call.arguments.length>=3&&second&&resolved.argumentKind(second)!=='callback')options.push(second);
+    return options;
   }
   const regions = new Map();
   function region(n, scope=[]) {
@@ -119,11 +124,12 @@ try {
     if (isTest) {
       if (n.arguments[0]?.type === 'Literal' && typeof n.arguments[0].value === 'string') result.tests.push([regions.get(n),line]);
       if (/\.(skip|todo|only)$/.test(target)) result.suppressions.push([target,line]);
-      const options = testOptions(n);
-      if (options && !['ArrowFunctionExpression','FunctionExpression','ObjectExpression'].includes(options.type)) result.suppressions.push(['unknown-options:'+dump(options),line]);
-      if (options?.type === 'ObjectExpression') for (const p of options.properties) {
-        const key = p.key?.name ?? p.key?.value;
-        if (p.type === 'SpreadElement' || p.computed || (['skip','todo','only'].includes(key) && !(p.value.type === 'Literal' && p.value.value === false))) result.suppressions.push([dump(p),line]);
+      for(const options of testOptions(n)) {
+        if(options.type!=='ObjectExpression')result.suppressions.push(['unknown-options:'+dump(options),line]);
+        if(options.type==='ObjectExpression')for(const p of options.properties) {
+          const key=p.key?.name??p.key?.value;
+          if(p.type==='SpreadElement'||p.computed||(['skip','todo','only'].includes(key)&&!(p.value.type==='Literal'&&p.value.value===false)))result.suppressions.push([dump(p),line]);
+        }
       }
     }
     if (resolved.contextMethod(n.callee)) result.suppressions.push([target,line]);
