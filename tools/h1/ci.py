@@ -54,9 +54,13 @@ def select_base(repo, event, event_name):
             raise BaselineUnavailable('The default branch comparison is missing from the event; restore its history.')
         git(repo, 'check-ref-format', '--branch', branch)
         remote = 'refs/remotes/origin/' + branch
-        _fetch(repo, '+refs/heads/' + branch + ':' + remote)
+        try:
+            default = commit(repo, remote)
+        except Invalid:
+            _fetch(repo, '+refs/heads/' + branch + ':' + remote)
+            default = commit(repo, remote)
         candidate = commit(repo, 'HEAD')
-        fork = commit(repo, git(repo, 'merge-base', candidate, commit(repo, remote)).decode().strip())
+        fork = commit(repo, git(repo, 'merge-base', candidate, default).decode().strip())
         if fork == candidate:
             raise BaselineUnavailable('No distinct fork comparison commit is available; provide the intended event history.')
         return fork

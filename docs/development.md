@@ -18,6 +18,8 @@ The [CI workflow](../.github/workflows/checks.yml) runs on pushes and pull reque
 
 CI first runs `python -m tools.h1.ci` against the Actions event. PRs retain the exact base SHA and ordinary pushes retain the exact nonzero before SHA; missing objects are explicitly fetched from origin. New branch/tag pushes with zero or absent before select the fork with the fetched default branch. A missing, unrelated or candidate-equal fork refuses with an operational comparison-history error. An unavailable explicit event base also refuses instead of falling back to a different window. This CI selection/fetch happens outside the guard; caller-invalid guard bases still exit 2 and the guard never fetches or substitutes HEAD.
 
+The full-history checkout supplies the default-branch remote-tracking ref. The selector uses that available history first and fetches the ref only when missing; unavailable transport does not invalidate an already available fork. A missing explicit event object still needs a successful fetch or an operational refusal.
+
 ## Relative fixture time
 
 The [shared test clock](../tests/support/clock.py) captures one aware UTC session base. Each test receives an independent mutable `verification_clock`. Relative captures, retention deadlines, rolling windows, accounting periods, and attestations use that base. Existing explicitly injected calendar and DST clocks keep their original instants.
