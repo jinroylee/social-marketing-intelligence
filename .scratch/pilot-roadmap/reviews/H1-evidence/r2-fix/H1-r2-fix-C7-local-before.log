@@ -1,0 +1,28 @@
+FFF                                                                      [100%]
+=================================== FAILURES ===================================
+_ test_C7_local_namespace_paths_are_not_framework_objects[def pytest(value):\n    value.attr=1\n] _
+tests/test_h1_round2.py:341: in test_C7_local_namespace_paths_are_not_framework_objects
+    assert inspect(repo.path,repo.base).violations==[]
+E   AssertionError: assert [Violation(pa...TEST_CHANGE')] == []
+E     
+E     Left contains one more item: Violation(path='tests/new.py', line=2, rule='TEST_CHANGE')
+E     Use -v to get more diff
+_ test_C7_local_namespace_paths_are_not_framework_objects[class unittest:\n    def method(self):\n        self.attr=1\n] _
+tests/test_h1_round2.py:341: in test_C7_local_namespace_paths_are_not_framework_objects
+    assert inspect(repo.path,repo.base).violations==[]
+E   AssertionError: assert [Violation(pa...TEST_CHANGE')] == []
+E     
+E     Left contains one more item: Violation(path='tests/new.py', line=3, rule='TEST_CHANGE')
+E     Use -v to get more diff
+_ test_C7_local_namespace_paths_are_not_framework_objects[def pytest():\n    class Base: pass\n    obj=Base()\n    setattr(obj,"x",1)\n] _
+tests/test_h1_round2.py:341: in test_C7_local_namespace_paths_are_not_framework_objects
+    assert inspect(repo.path,repo.base).violations==[]
+E   AssertionError: assert [Violation(pa...TEST_CHANGE')] == []
+E     
+E     Left contains one more item: Violation(path='tests/new.py', line=4, rule='TEST_CHANGE')
+E     Use -v to get more diff
+=========================== short test summary info ============================
+FAILED tests/test_h1_round2.py::test_C7_local_namespace_paths_are_not_framework_objects[def pytest(value):\n    value.attr=1\n]
+FAILED tests/test_h1_round2.py::test_C7_local_namespace_paths_are_not_framework_objects[class unittest:\n    def method(self):\n        self.attr=1\n]
+FAILED tests/test_h1_round2.py::test_C7_local_namespace_paths_are_not_framework_objects[def pytest():\n    class Base: pass\n    obj=Base()\n    setattr(obj,"x",1)\n]
+3 failed in 1.05s

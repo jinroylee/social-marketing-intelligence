@@ -1,0 +1,24 @@
+FFFF.                                                                    [100%]
+=================================== FAILURES ===================================
+_ test_C4_listed_definition_sites_keep_their_conservative_bound[import os\ndef ordinary():\n    def inner(x=os._exit(0)): pass\n-tests/new.py] _
+tests/test_h1_round2.py:261: in test_C4_listed_definition_sites_keep_their_conservative_bound
+    assert 'TEST_CHANGE' in {v.rule for v in inspect(repo.path,repo.base).violations}
+E   AssertionError: assert 'TEST_CHANGE' in set()
+_ test_C4_listed_definition_sites_keep_their_conservative_bound[import os\ndef ordinary():\n    class Inner(os._exit(0)): pass\n-tests/new.py] _
+tests/test_h1_round2.py:261: in test_C4_listed_definition_sites_keep_their_conservative_bound
+    assert 'TEST_CHANGE' in {v.rule for v in inspect(repo.path,repo.base).violations}
+E   AssertionError: assert 'TEST_CHANGE' in set()
+_ test_C4_listed_definition_sites_keep_their_conservative_bound[function outer(){function inner(x=process.exit(0)) {}}-tests/new.mjs] _
+tests/test_h1_round2.py:261: in test_C4_listed_definition_sites_keep_their_conservative_bound
+    assert 'TEST_CHANGE' in {v.rule for v in inspect(repo.path,repo.base).violations}
+E   AssertionError: assert 'TEST_CHANGE' in set()
+_ test_C4_listed_definition_sites_keep_their_conservative_bound[function outer(){class Inner{field=process.exit(0);}}-tests/new.mjs] _
+tests/test_h1_round2.py:261: in test_C4_listed_definition_sites_keep_their_conservative_bound
+    assert 'TEST_CHANGE' in {v.rule for v in inspect(repo.path,repo.base).violations}
+E   AssertionError: assert 'TEST_CHANGE' in set()
+=========================== short test summary info ============================
+FAILED tests/test_h1_round2.py::test_C4_listed_definition_sites_keep_their_conservative_bound[import os\ndef ordinary():\n    def inner(x=os._exit(0)): pass\n-tests/new.py]
+FAILED tests/test_h1_round2.py::test_C4_listed_definition_sites_keep_their_conservative_bound[import os\ndef ordinary():\n    class Inner(os._exit(0)): pass\n-tests/new.py]
+FAILED tests/test_h1_round2.py::test_C4_listed_definition_sites_keep_their_conservative_bound[function outer(){function inner(x=process.exit(0)) {}}-tests/new.mjs]
+FAILED tests/test_h1_round2.py::test_C4_listed_definition_sites_keep_their_conservative_bound[function outer(){class Inner{field=process.exit(0);}}-tests/new.mjs]
+4 failed, 1 passed in 1.45s

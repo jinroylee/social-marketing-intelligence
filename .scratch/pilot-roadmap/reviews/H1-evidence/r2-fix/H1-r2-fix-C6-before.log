@@ -1,0 +1,40 @@
+FFFF.....                                                                [100%]
+=================================== FAILURES ===================================
+_ test_new_equivalent_api_imports_are_not_replacement[import pytest\nimport pytest\n] _
+tests/test_h1_round2.py:32: in test_new_equivalent_api_imports_are_not_replacement
+    assert inspect(repo.path,repo.base).violations==[]  # R97
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   AssertionError: assert [Violation(pa...TEST_CHANGE')] == []
+E     
+E     Left contains one more item: Violation(path='tests/new.py', line=2, rule='TEST_CHANGE')
+E     Use -v to get more diff
+_ test_new_equivalent_api_imports_are_not_replacement[import unittest\nimport unittest.mock\n] _
+tests/test_h1_round2.py:32: in test_new_equivalent_api_imports_are_not_replacement
+    assert inspect(repo.path,repo.base).violations==[]  # R97
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   AssertionError: assert [Violation(pa...TEST_CHANGE')] == []
+E     
+E     Left contains one more item: Violation(path='tests/new.py', line=2, rule='TEST_CHANGE')
+E     Use -v to get more diff
+_ test_new_equivalent_api_imports_are_not_replacement[import sys\nif sys.version_info >= (3,11):\n    import pytest\nelse:\n    import pytest\n] _
+tests/test_h1_round2.py:32: in test_new_equivalent_api_imports_are_not_replacement
+    assert inspect(repo.path,repo.base).violations==[]  # R97
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   AssertionError: assert [Violation(pa...TEST_CHANGE')] == []
+E     
+E     Left contains one more item: Violation(path='tests/new.py', line=5, rule='TEST_CHANGE')
+E     Use -v to get more diff
+_ test_new_equivalent_api_imports_are_not_replacement[from unittest import TestCase as TC\nfrom unittest import TestCase as TC\n] _
+tests/test_h1_round2.py:32: in test_new_equivalent_api_imports_are_not_replacement
+    assert inspect(repo.path,repo.base).violations==[]  # R97
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   AssertionError: assert [Violation(pa...TEST_CHANGE')] == []
+E     
+E     Left contains one more item: Violation(path='tests/new.py', line=2, rule='TEST_CHANGE')
+E     Use -v to get more diff
+=========================== short test summary info ============================
+FAILED tests/test_h1_round2.py::test_new_equivalent_api_imports_are_not_replacement[import pytest\nimport pytest\n]
+FAILED tests/test_h1_round2.py::test_new_equivalent_api_imports_are_not_replacement[import unittest\nimport unittest.mock\n]
+FAILED tests/test_h1_round2.py::test_new_equivalent_api_imports_are_not_replacement[import sys\nif sys.version_info >= (3,11):\n    import pytest\nelse:\n    import pytest\n]
+FAILED tests/test_h1_round2.py::test_new_equivalent_api_imports_are_not_replacement[from unittest import TestCase as TC\nfrom unittest import TestCase as TC\n]
+4 failed, 5 passed in 1.67s

@@ -1,0 +1,100 @@
+FFFFFFFFFFFFFFFF.                                                        [100%]
+=================================== FAILURES ===================================
+_ test_public_static_skip_spellings_require_approval[from unittest import *\n@skip("x")\ndef test_new(): pass\n-tests/new.py] _
+tests/test_h1_round2.py:119: in test_public_static_skip_spellings_require_approval
+    assert result.exit_code==1 and 'SUPPRESSION_ADDED' in {v.rule for v in result.violations}
+E   AssertionError: assert (0 == 1)
+E    +  where 0 = Inspection(base='9fb1eac8f30fd6339333a7169997590b4a6a465b', head='working-tree-and-index', context_digest='f967042b0ce0719b0a5194c0f877c7f066637788eafcf9adf294a16a39c43662', violations=[]).exit_code
+_ test_public_static_skip_spellings_require_approval[from unittest import *\n@expectedFailure\ndef test_new(): pass\n-tests/new.py] _
+tests/test_h1_round2.py:119: in test_public_static_skip_spellings_require_approval
+    assert result.exit_code==1 and 'SUPPRESSION_ADDED' in {v.rule for v in result.violations}
+E   AssertionError: assert (0 == 1)
+E    +  where 0 = Inspection(base='9fb1eac8f30fd6339333a7169997590b4a6a465b', head='working-tree-and-index', context_digest='f967042b0ce0719b0a5194c0f877c7f066637788eafcf9adf294a16a39c43662', violations=[]).exit_code
+_ test_public_static_skip_spellings_require_approval[from unittest import *\nraise SkipTest("x")\n-tests/new.py] _
+tests/test_h1_round2.py:119: in test_public_static_skip_spellings_require_approval
+    assert result.exit_code==1 and 'SUPPRESSION_ADDED' in {v.rule for v in result.violations}
+E   AssertionError: assert (0 == 1)
+E    +  where 0 = Inspection(base='9fb1eac8f30fd6339333a7169997590b4a6a465b', head='working-tree-and-index', context_digest='f967042b0ce0719b0a5194c0f877c7f066637788eafcf9adf294a16a39c43662', violations=[]).exit_code
+_ test_public_static_skip_spellings_require_approval[import unittest\nclass T(unittest.IsolatedAsyncioTestCase):\n    async def test_x(self): self.skipTest("x")\n-tests/new.py] _
+tests/test_h1_round2.py:119: in test_public_static_skip_spellings_require_approval
+    assert result.exit_code==1 and 'SUPPRESSION_ADDED' in {v.rule for v in result.violations}
+E   AssertionError: assert (0 == 1)
+E    +  where 0 = Inspection(base='9fb1eac8f30fd6339333a7169997590b4a6a465b', head='working-tree-and-index', context_digest='f967042b0ce0719b0a5194c0f877c7f066637788eafcf9adf294a16a39c43662', violations=[]).exit_code
+_ test_public_static_skip_spellings_require_approval[import unittest\nclass T(unittest.case.TestCase):\n    async def test_x(self): self.skipTest("x")\n-tests/new.py] _
+tests/test_h1_round2.py:119: in test_public_static_skip_spellings_require_approval
+    assert result.exit_code==1 and 'SUPPRESSION_ADDED' in {v.rule for v in result.violations}
+E   AssertionError: assert (0 == 1)
+E    +  where 0 = Inspection(base='9fb1eac8f30fd6339333a7169997590b4a6a465b', head='working-tree-and-index', context_digest='f967042b0ce0719b0a5194c0f877c7f066637788eafcf9adf294a16a39c43662', violations=[]).exit_code
+_ test_public_static_skip_spellings_require_approval[from unittest.case import TestCase as TC\nclass T(TC):\n    def test_x(self): self.skipTest("x")\n-tests/new.py] _
+tests/test_h1_round2.py:119: in test_public_static_skip_spellings_require_approval
+    assert result.exit_code==1 and 'SUPPRESSION_ADDED' in {v.rule for v in result.violations}
+E   AssertionError: assert (0 == 1)
+E    +  where 0 = Inspection(base='9fb1eac8f30fd6339333a7169997590b4a6a465b', head='working-tree-and-index', context_digest='f967042b0ce0719b0a5194c0f877c7f066637788eafcf9adf294a16a39c43662', violations=[]).exit_code
+_ test_public_static_skip_spellings_require_approval[from unittest import IsolatedAsyncioTestCase as TC\nclass T(TC):\n    async def test_x(self): self.skipTest("x")\n-tests/new.py] _
+tests/test_h1_round2.py:119: in test_public_static_skip_spellings_require_approval
+    assert result.exit_code==1 and 'SUPPRESSION_ADDED' in {v.rule for v in result.violations}
+E   AssertionError: assert (0 == 1)
+E    +  where 0 = Inspection(base='da6796df58633fdc9be089aab78de47e317905c6', head='working-tree-and-index', context_digest='f967042b0ce0719b0a5194c0f877c7f066637788eafcf9adf294a16a39c43662', violations=[]).exit_code
+_ test_public_static_skip_spellings_require_approval[import unittest\nclass M:\n    def check(self): self.skipTest("x")\nclass T(M,unittest.TestCase): pass\n-tests/new.py] _
+tests/test_h1_round2.py:119: in test_public_static_skip_spellings_require_approval
+    assert result.exit_code==1 and 'SUPPRESSION_ADDED' in {v.rule for v in result.violations}
+E   AssertionError: assert (0 == 1)
+E    +  where 0 = Inspection(base='da6796df58633fdc9be089aab78de47e317905c6', head='working-tree-and-index', context_digest='f967042b0ce0719b0a5194c0f877c7f066637788eafcf9adf294a16a39c43662', violations=[]).exit_code
+_ test_public_static_skip_spellings_require_approval[from _pytest.outcomes import skip\nskip("x")\n-tests/new.py] _
+tests/test_h1_round2.py:119: in test_public_static_skip_spellings_require_approval
+    assert result.exit_code==1 and 'SUPPRESSION_ADDED' in {v.rule for v in result.violations}
+E   AssertionError: assert (0 == 1)
+E    +  where 0 = Inspection(base='da6796df58633fdc9be089aab78de47e317905c6', head='working-tree-and-index', context_digest='f967042b0ce0719b0a5194c0f877c7f066637788eafcf9adf294a16a39c43662', violations=[]).exit_code
+_ test_public_static_skip_spellings_require_approval[import _pytest.outcomes as o\no.skip("x")\n-tests/new.py] _
+tests/test_h1_round2.py:119: in test_public_static_skip_spellings_require_approval
+    assert result.exit_code==1 and 'SUPPRESSION_ADDED' in {v.rule for v in result.violations}
+E   AssertionError: assert (0 == 1)
+E    +  where 0 = Inspection(base='da6796df58633fdc9be089aab78de47e317905c6', head='working-tree-and-index', context_digest='f967042b0ce0719b0a5194c0f877c7f066637788eafcf9adf294a16a39c43662', violations=[]).exit_code
+_ test_public_static_skip_spellings_require_approval[from _pytest.outcomes import Skipped\nraise Skipped("x")\n-tests/new.py] _
+tests/test_h1_round2.py:119: in test_public_static_skip_spellings_require_approval
+    assert result.exit_code==1 and 'SUPPRESSION_ADDED' in {v.rule for v in result.violations}
+E   AssertionError: assert (0 == 1)
+E    +  where 0 = Inspection(base='da6796df58633fdc9be089aab78de47e317905c6', head='working-tree-and-index', context_digest='f967042b0ce0719b0a5194c0f877c7f066637788eafcf9adf294a16a39c43662', violations=[]).exit_code
+_ test_public_static_skip_spellings_require_approval[from _pytest.outcomes import xfail as fail\nfail("x")\n-tests/new.py] _
+tests/test_h1_round2.py:119: in test_public_static_skip_spellings_require_approval
+    assert result.exit_code==1 and 'SUPPRESSION_ADDED' in {v.rule for v in result.violations}
+E   AssertionError: assert (0 == 1)
+E    +  where 0 = Inspection(base='da6796df58633fdc9be089aab78de47e317905c6', head='working-tree-and-index', context_digest='f967042b0ce0719b0a5194c0f877c7f066637788eafcf9adf294a16a39c43662', violations=[]).exit_code
+_ test_public_static_skip_spellings_require_approval[import {test} from 'node:test'; test['skip']('x',()=>{});-tests/new.mjs] _
+tests/test_h1_round2.py:119: in test_public_static_skip_spellings_require_approval
+    assert result.exit_code==1 and 'SUPPRESSION_ADDED' in {v.rule for v in result.violations}
+E   AssertionError: assert (0 == 1)
+E    +  where 0 = Inspection(base='e605b899f64a4e4d52463b1f02f5f713baac4d22', head='working-tree-and-index', context_digest='f967042b0ce0719b0a5194c0f877c7f066637788eafcf9adf294a16a39c43662', violations=[]).exit_code
+_ test_public_static_skip_spellings_require_approval[import {test} from 'node:test'; const {skip}=test;skip('x',()=>{});-tests/new.mjs] _
+tests/test_h1_round2.py:119: in test_public_static_skip_spellings_require_approval
+    assert result.exit_code==1 and 'SUPPRESSION_ADDED' in {v.rule for v in result.violations}
+E   AssertionError: assert (0 == 1)
+E    +  where 0 = Inspection(base='e605b899f64a4e4d52463b1f02f5f713baac4d22', head='working-tree-and-index', context_digest='f967042b0ce0719b0a5194c0f877c7f066637788eafcf9adf294a16a39c43662', violations=[]).exit_code
+_ test_public_static_skip_spellings_require_approval[import {test} from 'node:test'; test('x',async ({test:sub})=>{await sub('y',{skip:true},()=>{});});-tests/new.mjs] _
+tests/test_h1_round2.py:119: in test_public_static_skip_spellings_require_approval
+    assert result.exit_code==1 and 'SUPPRESSION_ADDED' in {v.rule for v in result.violations}
+E   AssertionError: assert (0 == 1)
+E    +  where 0 = Inspection(base='e605b899f64a4e4d52463b1f02f5f713baac4d22', head='working-tree-and-index', context_digest='f967042b0ce0719b0a5194c0f877c7f066637788eafcf9adf294a16a39c43662', violations=[]).exit_code
+_ test_public_static_skip_spellings_require_approval[import {test} from 'node:test'; test('x',async t=>{const {test:sub}=t;await sub('y',{todo:true},()=>{});});-tests/new.mjs] _
+tests/test_h1_round2.py:119: in test_public_static_skip_spellings_require_approval
+    assert result.exit_code==1 and 'SUPPRESSION_ADDED' in {v.rule for v in result.violations}
+E   AssertionError: assert (0 == 1)
+E    +  where 0 = Inspection(base='e605b899f64a4e4d52463b1f02f5f713baac4d22', head='working-tree-and-index', context_digest='f967042b0ce0719b0a5194c0f877c7f066637788eafcf9adf294a16a39c43662', violations=[]).exit_code
+=========================== short test summary info ============================
+FAILED tests/test_h1_round2.py::test_public_static_skip_spellings_require_approval[from unittest import *\n@skip("x")\ndef test_new(): pass\n-tests/new.py]
+FAILED tests/test_h1_round2.py::test_public_static_skip_spellings_require_approval[from unittest import *\n@expectedFailure\ndef test_new(): pass\n-tests/new.py]
+FAILED tests/test_h1_round2.py::test_public_static_skip_spellings_require_approval[from unittest import *\nraise SkipTest("x")\n-tests/new.py]
+FAILED tests/test_h1_round2.py::test_public_static_skip_spellings_require_approval[import unittest\nclass T(unittest.IsolatedAsyncioTestCase):\n    async def test_x(self): self.skipTest("x")\n-tests/new.py]
+FAILED tests/test_h1_round2.py::test_public_static_skip_spellings_require_approval[import unittest\nclass T(unittest.case.TestCase):\n    async def test_x(self): self.skipTest("x")\n-tests/new.py]
+FAILED tests/test_h1_round2.py::test_public_static_skip_spellings_require_approval[from unittest.case import TestCase as TC\nclass T(TC):\n    def test_x(self): self.skipTest("x")\n-tests/new.py]
+FAILED tests/test_h1_round2.py::test_public_static_skip_spellings_require_approval[from unittest import IsolatedAsyncioTestCase as TC\nclass T(TC):\n    async def test_x(self): self.skipTest("x")\n-tests/new.py]
+FAILED tests/test_h1_round2.py::test_public_static_skip_spellings_require_approval[import unittest\nclass M:\n    def check(self): self.skipTest("x")\nclass T(M,unittest.TestCase): pass\n-tests/new.py]
+FAILED tests/test_h1_round2.py::test_public_static_skip_spellings_require_approval[from _pytest.outcomes import skip\nskip("x")\n-tests/new.py]
+FAILED tests/test_h1_round2.py::test_public_static_skip_spellings_require_approval[import _pytest.outcomes as o\no.skip("x")\n-tests/new.py]
+FAILED tests/test_h1_round2.py::test_public_static_skip_spellings_require_approval[from _pytest.outcomes import Skipped\nraise Skipped("x")\n-tests/new.py]
+FAILED tests/test_h1_round2.py::test_public_static_skip_spellings_require_approval[from _pytest.outcomes import xfail as fail\nfail("x")\n-tests/new.py]
+FAILED tests/test_h1_round2.py::test_public_static_skip_spellings_require_approval[import {test} from 'node:test'; test['skip']('x',()=>{});-tests/new.mjs]
+FAILED tests/test_h1_round2.py::test_public_static_skip_spellings_require_approval[import {test} from 'node:test'; const {skip}=test;skip('x',()=>{});-tests/new.mjs]
+FAILED tests/test_h1_round2.py::test_public_static_skip_spellings_require_approval[import {test} from 'node:test'; test('x',async ({test:sub})=>{await sub('y',{skip:true},()=>{});});-tests/new.mjs]
+FAILED tests/test_h1_round2.py::test_public_static_skip_spellings_require_approval[import {test} from 'node:test'; test('x',async t=>{const {test:sub}=t;await sub('y',{todo:true},()=>{});});-tests/new.mjs]
+16 failed, 1 passed in 3.10s

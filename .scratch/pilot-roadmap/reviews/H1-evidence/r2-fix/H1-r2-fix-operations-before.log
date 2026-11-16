@@ -1,0 +1,27 @@
+.....FF                                                                  [100%]
+=================================== FAILURES ===================================
+__________ test_R100_invalid_attempt_requires_explicit_rerun[source] ___________
+tests/test_h1_round2.py:311: in test_R100_invalid_attempt_requires_explicit_rerun
+    assert cli.returncode==2 and 'RECORD_INVALID' in cli.stdout and '--rerun' in cli.stdout
+E   AssertionError: assert (2 == 2 and 'RECORD_INVALID' in 'check_record: RECORD_INVALID: Verify clean committed inputs, trusted context and immutable artifacts.\n' and '--rerun' in 'check_record: RECORD_INVALID: Verify clean committed inputs, trusted context and immutable artifacts.\n')
+E    +  where 2 = CompletedProcess(args=['/Users/makinarocks/workspace/personal/social-marketing-intelligence/.venv/bin/python', '/Users...t='check_record: RECORD_INVALID: Verify clean committed inputs, trusted context and immutable artifacts.\n', stderr='').returncode
+E    +  and   'check_record: RECORD_INVALID: Verify clean committed inputs, trusted context and immutable artifacts.\n' = CompletedProcess(args=['/Users/makinarocks/workspace/personal/social-marketing-intelligence/.venv/bin/python', '/Users...t='check_record: RECORD_INVALID: Verify clean committed inputs, trusted context and immutable artifacts.\n', stderr='').stdout
+E    +  and   'check_record: RECORD_INVALID: Verify clean committed inputs, trusted context and immutable artifacts.\n' = CompletedProcess(args=['/Users/makinarocks/workspace/personal/social-marketing-intelligence/.venv/bin/python', '/Users...t='check_record: RECORD_INVALID: Verify clean committed inputs, trusted context and immutable artifacts.\n', stderr='').stdout
+----------------------------- Captured stdout call -----------------------------
+ℹ tests 4
+ℹ pass 4
+ℹ fail 0
+ℹ cancelled 0
+ℹ duration_ms 1
+2 passed in 0.01s
+__________ test_R100_invalid_attempt_requires_explicit_rerun[launch] ___________
+tests/test_h1_round2.py:311: in test_R100_invalid_attempt_requires_explicit_rerun
+    assert cli.returncode==2 and 'RECORD_INVALID' in cli.stdout and '--rerun' in cli.stdout
+E   AssertionError: assert (2 == 2 and 'RECORD_INVALID' in 'check_record: RECORD_INVALID: Verify clean committed inputs, trusted context and immutable artifacts.\n' and '--rerun' in 'check_record: RECORD_INVALID: Verify clean committed inputs, trusted context and immutable artifacts.\n')
+E    +  where 2 = CompletedProcess(args=['/Users/makinarocks/workspace/personal/social-marketing-intelligence/.venv/bin/python', '/Users...t='check_record: RECORD_INVALID: Verify clean committed inputs, trusted context and immutable artifacts.\n', stderr='').returncode
+E    +  and   'check_record: RECORD_INVALID: Verify clean committed inputs, trusted context and immutable artifacts.\n' = CompletedProcess(args=['/Users/makinarocks/workspace/personal/social-marketing-intelligence/.venv/bin/python', '/Users...t='check_record: RECORD_INVALID: Verify clean committed inputs, trusted context and immutable artifacts.\n', stderr='').stdout
+E    +  and   'check_record: RECORD_INVALID: Verify clean committed inputs, trusted context and immutable artifacts.\n' = CompletedProcess(args=['/Users/makinarocks/workspace/personal/social-marketing-intelligence/.venv/bin/python', '/Users...t='check_record: RECORD_INVALID: Verify clean committed inputs, trusted context and immutable artifacts.\n', stderr='').stdout
+=========================== short test summary info ============================
+FAILED tests/test_h1_round2.py::test_R100_invalid_attempt_requires_explicit_rerun[source]
+FAILED tests/test_h1_round2.py::test_R100_invalid_attempt_requires_explicit_rerun[launch]
+2 failed, 5 passed in 3.82s

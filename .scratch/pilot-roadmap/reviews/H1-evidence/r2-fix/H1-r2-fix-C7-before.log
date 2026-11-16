@@ -1,0 +1,60 @@
+FFFFFFF.....                                                             [100%]
+=================================== FAILURES ===================================
+_ test_independent_comprehension_and_lexical_loop_bindings_are_clean[OTHER=[i for i in range(5)]\n] _
+tests/test_h1_round2.py:79: in test_independent_comprehension_and_lexical_loop_bindings_are_clean
+    assert inspect(repo.path,repo.base).violations==[]
+E   AssertionError: assert [Violation(pa...TEST_CHANGE')] == []
+E     
+E     Left contains 2 more items, first extra item: Violation(path='tests/case.py', line=2, rule='TEST_CHANGE')
+E     Use -v to get more diff
+_ test_independent_comprehension_and_lexical_loop_bindings_are_clean[OTHER={i for i in range(5)}\n] _
+tests/test_h1_round2.py:79: in test_independent_comprehension_and_lexical_loop_bindings_are_clean
+    assert inspect(repo.path,repo.base).violations==[]
+E   AssertionError: assert [Violation(pa...TEST_CHANGE')] == []
+E     
+E     Left contains 2 more items, first extra item: Violation(path='tests/case.py', line=2, rule='TEST_CHANGE')
+E     Use -v to get more diff
+_ test_independent_comprehension_and_lexical_loop_bindings_are_clean[OTHER={i:i for i in range(5)}\n] _
+tests/test_h1_round2.py:79: in test_independent_comprehension_and_lexical_loop_bindings_are_clean
+    assert inspect(repo.path,repo.base).violations==[]
+E   AssertionError: assert [Violation(pa...TEST_CHANGE')] == []
+E     
+E     Left contains 2 more items, first extra item: Violation(path='tests/case.py', line=2, rule='TEST_CHANGE')
+E     Use -v to get more diff
+_ test_independent_comprehension_and_lexical_loop_bindings_are_clean[TOTAL=sum(n for n in range(3))\n] _
+tests/test_h1_round2.py:79: in test_independent_comprehension_and_lexical_loop_bindings_are_clean
+    assert inspect(repo.path,repo.base).violations==[]
+E   AssertionError: assert [Violation(pa...TEST_CHANGE')] == []
+E     
+E     Left contains 2 more items, first extra item: Violation(path='tests/case.py', line=3, rule='TEST_CHANGE')
+E     Use -v to get more diff
+_ test_independent_comprehension_and_lexical_loop_bindings_are_clean[@pytest.mark.parametrize("w",[n*3 for n in range(3)])\ndef test_b(w): assert w>=0\n] _
+tests/test_h1_round2.py:79: in test_independent_comprehension_and_lexical_loop_bindings_are_clean
+    assert inspect(repo.path,repo.base).violations==[]
+E   AssertionError: assert [Violation(pa...TEST_CHANGE')] == []
+E     
+E     Left contains 2 more items, first extra item: Violation(path='tests/case.py', line=3, rule='TEST_CHANGE')
+E     Use -v to get more diff
+_ test_C7_independent_node_block_locals_are_clean[for(let i=0;i<3;i++){void i;}] _
+tests/test_h1_round2.py:88: in test_C7_independent_node_block_locals_are_clean
+    assert inspect(repo.path,repo.base).violations==[]
+E   AssertionError: assert [Violation(pa...TEST_CHANGE')] == []
+E     
+E     Left contains 2 more items, first extra item: Violation(path='tests/case.mjs', line=1, rule='TEST_CHANGE')
+E     Use -v to get more diff
+_______ test_C7_independent_node_block_locals_are_clean[{let i=0;i++;}] ________
+tests/test_h1_round2.py:88: in test_C7_independent_node_block_locals_are_clean
+    assert inspect(repo.path,repo.base).violations==[]
+E   AssertionError: assert [Violation(pa...TEST_CHANGE')] == []
+E     
+E     Left contains 2 more items, first extra item: Violation(path='tests/case.mjs', line=1, rule='TEST_CHANGE')
+E     Use -v to get more diff
+=========================== short test summary info ============================
+FAILED tests/test_h1_round2.py::test_independent_comprehension_and_lexical_loop_bindings_are_clean[OTHER=[i for i in range(5)]\n]
+FAILED tests/test_h1_round2.py::test_independent_comprehension_and_lexical_loop_bindings_are_clean[OTHER={i for i in range(5)}\n]
+FAILED tests/test_h1_round2.py::test_independent_comprehension_and_lexical_loop_bindings_are_clean[OTHER={i:i for i in range(5)}\n]
+FAILED tests/test_h1_round2.py::test_independent_comprehension_and_lexical_loop_bindings_are_clean[TOTAL=sum(n for n in range(3))\n]
+FAILED tests/test_h1_round2.py::test_independent_comprehension_and_lexical_loop_bindings_are_clean[@pytest.mark.parametrize("w",[n*3 for n in range(3)])\ndef test_b(w): assert w>=0\n]
+FAILED tests/test_h1_round2.py::test_C7_independent_node_block_locals_are_clean[for(let i=0;i<3;i++){void i;}]
+FAILED tests/test_h1_round2.py::test_C7_independent_node_block_locals_are_clean[{let i=0;i++;}]
+7 failed, 5 passed in 2.63s
