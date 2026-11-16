@@ -47,3 +47,20 @@ def test_supported_node_suite_import_forms_allow_inner_additions(tmp_path,style,
         repo.approve(['tests/a'+ext],rules=['SUPPRESSION_ADDED'])
         assert inspect(repo.path,repo.base).violations==[]
     else:assert result.violations==[]
+
+
+@pytest.mark.parametrize('style',STYLES)
+@pytest.mark.parametrize('kind',['describe','context'])
+@pytest.mark.parametrize('exit_call',['process.exit(0)','process.reallyExit(0)','stop(0)'])
+def test_supported_suite_callbacks_reject_collection_termination(tmp_path,style,kind,exit_call):
+    header,suite,test,ext=(x.replace('KIND',kind) for x in style)
+    source=header+f'\nconst {{exit:stop}}=process;\n{suite}("group",()=>{{}});\n'
+    repo=Repo(tmp_path/'repo',{'tests/a'+ext:source})
+    repo.write('tests/a'+ext,source+f'{suite}("new",()=>{{{exit_call};}});')
+    require_rule(repo,'TEST_CHANGE')
+
+
+def test_C3_ordinary_test_body_exit_remains_outside_collection_sites(tmp_path):
+    repo=Repo(tmp_path/'repo')
+    repo.write('tests/new.mjs',"import test from 'node:test';test('new',()=>{process.exit(0);});")
+    assert inspect(repo.path,repo.base).violations==[]
