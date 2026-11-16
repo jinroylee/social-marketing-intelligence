@@ -125,3 +125,14 @@ def test_C7_explicit_default_and_implicit_dispatch_boundaries(tmp_path,addition,
     result=inspect(repo.path,repo.base)
     if refused:assert result.exit_code==1 and 'TEST_CHANGE' in {v.rule for v in result.violations}
     else:assert result.violations==[]
+
+
+@pytest.mark.parametrize('path',['implementation-roadmap/gap-analysis.md','implementation-roadmap/source/gap-analysis.md.tmpl'])
+def test_roadmap_current_check_description_matches_full_run(path):
+    flags={node.value for node in ast.walk(ast.parse((ROOT/'tools/check.py').read_text())) if isinstance(node,ast.Constant) and isinstance(node.value,str)}
+    assert '--maxfail=0' in flags and '--continue-on-collection-errors' in flags
+    text=(ROOT/path).read_text()
+    current=[line for line in text.splitlines() if re.search(r'\bruns pytest with\b',line)]
+    assert len(current)==2
+    assert all('--maxfail=1' not in line and '--maxfail=0' in line and '--continue-on-collection-errors' in line for line in current)
+    assert '51 passed / 1 failed' in text and 'stopped at the first failure' in text
