@@ -154,7 +154,7 @@ All execution log links below are relative to this report. The commands ran sequ
 | `SMI_CHECK_BASE=4403f6cf6310de88da5a727e5bdeee3afec0cfc2 uv run --locked pytest -q` | Exit 0, **1551 passed in 1049.97s (17:29)** against committed a523f40. | [full suite](H1-r1-fix-pytest-full.log) |
 | Same full command on final committed release | Exit 0, **1554 passed in 1066.89s (17:46)** against committed 679fb62 with the host baseline exported. | [release full suite](H1-r1-fix-pytest-release.log) |
 | `uv run --locked python tools/check_test_integrity.py --base 4403f6c` | Exit 1: 20 PROTECTED_CHANGE, 4 TEST_CHANGE, 4 ASSERTION_CHANGE. | [actual guard](H1-r1-fix-guard.log) |
-| `python3 .scratch/pilot-roadmap/tools/check_record.py --label H1-r1-fix` with the same explicit public base | Pending clean evidence commit and full-suite completion; actual script record added before handoff. | Pending script artifact. |
+| `python3 .scratch/pilot-roadmap/tools/check_record.py --label H1-r1-fix` with the same explicit public base | Exit 1, guard refusal at committed 802f7793712b247be4e735a2043138330dd9602b; 1.3s, Python/Node not run. | [script JSON](../harness/check-records/802f7793712b.json), [capture](H1-r1-fix-interim.log) |
 
 ## Non-PROTECTED guard diagnostics
 
@@ -169,3 +169,12 @@ Model the Domain shaped explicit static ownership/write markers and record valid
 Tracked inputs remained unchanged through the final full run. The pre-existing untracked coordinator dispatch file was preserved outside this worker's ownership; only this worker's changes/evidence are committed here. The source/config/docs `git diff --check a1d07b8..HEAD -- tools tests docs README.md .github` returned 0; [its output](H1-r1-fix-source-diff-check.log) is retained. Raw failing-test logs remain unedited, including pytest formatting whitespace.
 
 H1 is not closed by a passing standalone pytest suite or by this correction task. The dispatched interim record must preserve the actual pending-approval refusal; only actual human exact sign-off and a subsequent valid green recorded full check can close H1.
+
+## Script-written interim result
+
+- Record: [802f7793712b.json](../harness/check-records/802f7793712b.json); committed executed SHA `802f7793712b247be4e735a2043138330dd9602b`; actual child/recorder exit **1**, duration **1.3s**.
+- Raw script log: [802f7793712b-20261116T060420Z.log](../harness/check-records/802f7793712b-20261116T060420Z.log); verified SHA-256 `48e23a1b51ab62927c698289326776e71d50356b07f52dd3891bee4f51f7b0e9`. The final index entry equals the script JSON; neither file was manually edited.
+- `head_still_matches` is true and `maxfail_1` false. The resolved whole-H1 baseline is verified in the actual child log. It is the same explicit public base used by both full pytest runs and focused exported-environment checks.
+- Guard diagnostics are exactly 20 PROTECTED_CHANGE, 4 TEST_CHANGE and 4 ASSERTION_CHANGE; all non-protected diagnostics are explained above. The child stops before Node/pytest. Empty interim count objects are not zero passed tests or schema-1 success. No record was hand-authored to claim green.
+- Evidence was committed first in `802f7793712b247be4e735a2043138330dd9602b`. The final record/report follow-up is metadata only; code/check/test inputs are byte-identical to full-tested `679fb62ff0ad33665e43082756897eb7f5f660d1`. Its final HEAD is provided in worker_done.
+- Result: all thirteen accepted findings have dispositions (twelve fixed, C11 intentional), and the C11 conflict is resolved. Actual human exact approval plus a subsequent valid green full recorded check remains the H1 close requirement.
