@@ -239,3 +239,32 @@ def test_C10_binding_and_suppression_controls(tmp_path,path,source,rule):
     repo=Repo(tmp_path/'repo',{'tests/test_case.py':'def test_case():\n    assert x==1\nx=1\n'})
     repo.write(path,source)
     assert rule in {v.rule for v in inspect(repo.path,repo.base).violations}  # R95
+
+
+@pytest.mark.parametrize('kind',['branch','tag','push','pull_request'])
+def test_ci_baseline_selection_for_new_branch_push(tmp_path,kind):
+    from tools.h1.ci import select_base
+    repo=Repo(tmp_path/'repo')
+    branch=git(repo.path,'symbolic-ref','--short','HEAD').decode().strip()
+    remote=tmp_path/'origin.git'
+    subprocess.run(['git','clone','--bare','--quiet',str(repo.path),str(remote)],check=True)
+    git(repo.path,'remote','add','origin',str(remote))
+    repo.write('tests/test_case.py','def test_case():\n    assert x\n');candidate=repo.commit()
+    event={'before':'0'*40,'repository':{'default_branch':branch},'ref':'refs/tags/new' if kind=='tag' else 'refs/heads/new'}
+    if kind=='push':event['before']=repo.base
+    if kind=='pull_request':event['pull_request']={'base':{'sha':repo.base}}
+    selected=select_base(repo.path,event,'pull_request' if kind=='pull_request' else 'push')
+    assert selected==repo.base and selected!=candidate
+    result=inspect(repo.path,selected,candidate)
+    assert result.base==repo.base and result.exit_code==1
+    assert 'ASSERTION_CHANGE' in {v.rule for v in result.violations}
+
+
+def test_C3_unavailable_event_history_refuses_actionably(tmp_path):
+    from tools.h1.ci import select_base, BaselineUnavailable
+    repo=Repo(tmp_path/'repo')
+    for event,name in [({'before':'f'*40},'push'),({'before':'0'*40},'push'),({},'other')]:
+        with pytest.raises(BaselineUnavailable,match='comparison|Comparison'):
+            select_base(repo.path,event,name)
+    issue=inspect(repo.path,'0'*40).violations[0].render()
+    assert 'comparison commit/history' in issue and 'request exact product-owner approval' not in issue
