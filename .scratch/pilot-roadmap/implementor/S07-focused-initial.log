@@ -1,0 +1,118 @@
+......................F..FF........FF
+=================================== FAILURES ===================================
+_ test_publication_scan_bound_reports_truncation_without_claiming_full_kb_coverage _
+
+stack = (<smi_ingestion.db.Database object at 0x105152c60>, <smi_ingestion.evidence.EvidenceStore object at 0x104e9dfd0>, <smi...runner.IngestionRunner object at 0x1051a0d70>, <smi_ingestion.adapters.registry.AdapterRegistry object at 0x1051a0050>)
+
+    def test_publication_scan_bound_reports_truncation_without_claiming_full_kb_coverage(stack):
+        from smi_knowledge import KnowledgeQueries, QueryScope
+    
+        db, _, _, _ = stack
+        publish_account(stack, 'outside-scan', native_id='outside-scan')
+        run_id, observation = ingest_account(stack, native_id='inside-scan')
+        publications = KnowledgePublications(db)
+        support = IngestedEvidence(db).select_run(run_id, HUMAN)
+        for index in range(100):
+            publications.publish(support, WORKER, request_id=f'bounded-{index}')
+        result = KnowledgeQueries(db).search(QueryScope(), HUMAN, request_id='bounded-query')
+>       assert result['coverage']['publications_scanned'] == 100
+E       assert 101 == 100
+
+tests/test_knowledge_queries.py:301: AssertionError
+_ test_all_actual_inputs_govern_saved_selection_and_new_questions_see_publications _
+
+stack = (<smi_ingestion.db.Database object at 0x10519cbb0>, <smi_ingestion.evidence.EvidenceStore object at 0x105043c50>, <smi...runner.IngestionRunner object at 0x10519cd70>, <smi_ingestion.adapters.registry.AdapterRegistry object at 0x10519d9b0>)
+
+    def test_all_actual_inputs_govern_saved_selection_and_new_questions_see_publications(stack):
+        from smi_assistant import KnowledgeAssistant
+        db, evidence, _, _ = stack
+        _, first_observation = publish(stack)
+        assistant, _, model = configured(db)
+        first = assistant.ask('Which accounts are known?', HUMAN, request_id='before')
+        publish(stack, 'account-2', 'Birch skincare')
+        second = assistant.ask('Which accounts are known?', HUMAN, request_id='after')
+        assert len(first['input_support_ids']) == 1 and len(second['input_support_ids']) == 2
+>       assert second['findings'][0]['value'] == 'Birch skincare'
+E       AssertionError: assert 'Aster skincare' == 'Birch skincare'
+E         
+E         - Birch skincare
+E         + Aster skincare
+
+tests/test_assistant.py:111: AssertionError
+_ test_unsupported_and_ambiguous_questions_remain_explicit_despite_valid_usage _
+
+stack = (<smi_ingestion.db.Database object at 0x1050e6410>, <smi_ingestion.evidence.EvidenceStore object at 0x105043f50>, <smi...runner.IngestionRunner object at 0x1050e5f30>, <smi_ingestion.adapters.registry.AdapterRegistry object at 0x1050e7110>)
+
+    def test_unsupported_and_ambiguous_questions_remain_explicit_despite_valid_usage(stack):
+        db, _, _, _ = stack
+        publish(stack)
+        assistant, costs, model = configured(db)
+        model.output = {'support_ids': [], 'limitation': 'missing_information'}
+        missing = assistant.ask('What are their verified sales and fees?', HUMAN, request_id='unsupported')
+>       assert missing['status'] == 'succeeded' and missing['findings'] == []
+E       AssertionError: assert ('empty' == 'succeeded'
+E         
+E         - succeeded
+E         + empty)
+
+tests/test_assistant.py:132: AssertionError
+_ test_published_interpretations_and_metrics_keep_their_distinct_basis_and_dates _
+
+stack = (<smi_ingestion.db.Database object at 0x1051c38d0>, <smi_ingestion.evidence.EvidenceStore object at 0x10518e0f0>, <smi...runner.IngestionRunner object at 0x1051b8350>, <smi_ingestion.adapters.registry.AdapterRegistry object at 0x1051c1bd0>)
+
+    def test_published_interpretations_and_metrics_keep_their_distinct_basis_and_dates(stack):
+        from smi_ingestion.evidence_sets import SnapshotImporter
+        from smi_knowledge import KnowledgeStore, QueryScope
+        from test_evidence_sets import DATASET, MANIFEST, POLICY
+        from test_knowledge import CATALOG, CATALOG_ID
+        db, evidence, _, _ = stack
+        knowledge = KnowledgeStore(db)
+        knowledge.migrate()
+        imported = SnapshotImporter(evidence).import_snapshot(MANIFEST, HUMAN, POLICY)
+        knowledge.register_catalog(CATALOG, HUMAN)
+        prepared = knowledge.prepare(DATASET, CATALOG_ID, WORKER)
+        claim = knowledge.read(prepared['run_id'], HUMAN)['interpretations'][0]
+        support = tuple(r for r in IngestedEvidence(db).select_run(imported['run_id'], HUMAN) if r.observation_id == claim['observation_id'])
+        KnowledgePublications(db).publish(support, WORKER, request_id='interpreted', interpretation_ids=(claim['id'],))
+        assistant, _, model = configured(db)
+        model.output = {'support_ids': [claim['id']], 'limitation': 'bounded_support'}
+        answer = assistant.ask('What caption reference was observed?', HUMAN, request_id='interpretation', scope=QueryScope(limit=20, max_age_seconds=1))
+>       assert answer['status'] == 'succeeded'
+E       AssertionError: assert 'empty' == 'succeeded'
+E         
+E         - succeeded
+E         + empty
+
+tests/test_assistant.py:334: AssertionError
+_______ test_bounded_fact_input_reports_truncation_and_whole_request_cap _______
+
+stack = (<smi_ingestion.db.Database object at 0x105105da0>, <smi_ingestion.evidence.EvidenceStore object at 0x10518e390>, <smi...runner.IngestionRunner object at 0x105106cf0>, <smi_ingestion.adapters.registry.AdapterRegistry object at 0x1051048a0>)
+
+    def test_bounded_fact_input_reports_truncation_and_whole_request_cap(stack):
+        from dataclasses import replace
+        db, _, _, _ = stack
+        run, observation = ingest_account(stack)
+        key = ExternalKey('test', 'public', 'account', 'account-1')
+        CanonicalWriter(db).apply(observation.id, NormalizedBatch((key,), tuple(
+            FieldCandidate(key, f'field_{index}', 'observed', f'known-{index}', f'$.field_{index}') for index in range(101)
+        ), ()), 'many-facts:v1')
+        KnowledgePublications(db).migrate()
+        KnowledgePublications(db).publish(IngestedEvidence(db).select_run(run, HUMAN), WORKER, request_id='many')
+        assistant, _, model = configured(db)
+        assistant.model_route = replace(assistant.model_route, max_request_bytes=200000)
+        result = assistant.ask('Which fields are known?', HUMAN, request_id='bounded')
+>       assert result['status'] == 'succeeded' and len(result['input_support_ids']) == 100
+E       AssertionError: assert ('empty' == 'succeeded'
+E         
+E         - succeeded
+E         + empty)
+
+tests/test_assistant.py:363: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_knowledge_queries.py::test_publication_scan_bound_reports_truncation_without_claiming_full_kb_coverage
+FAILED tests/test_assistant.py::test_all_actual_inputs_govern_saved_selection_and_new_questions_see_publications
+FAILED tests/test_assistant.py::test_unsupported_and_ambiguous_questions_remain_explicit_despite_valid_usage
+FAILED tests/test_assistant.py::test_published_interpretations_and_metrics_keep_their_distinct_basis_and_dates
+FAILED tests/test_assistant.py::test_bounded_fact_input_reports_truncation_and_whole_request_cap
+!!!!!!!!!!!!!!!!!!!!!!!!!! stopping after 5 failures !!!!!!!!!!!!!!!!!!!!!!!!!!!
+5 failed, 32 passed in 16.26s

@@ -1,0 +1,25 @@
+..........F
+=================================== FAILURES ===================================
+_ test_publication_scan_bound_reports_truncation_without_claiming_full_kb_coverage _
+
+stack = (<smi_ingestion.db.Database object at 0x10721c410>, <smi_ingestion.evidence.EvidenceStore object at 0x106f5a430>, <smi...runner.IngestionRunner object at 0x10728a7b0>, <smi_ingestion.adapters.registry.AdapterRegistry object at 0x10721c500>)
+
+    def test_publication_scan_bound_reports_truncation_without_claiming_full_kb_coverage(stack):
+        from smi_knowledge import KnowledgeQueries, QueryScope
+    
+        db, _, _, _ = stack
+        publish_account(stack, 'outside-scan', native_id='outside-scan')
+        run_id, observation = ingest_account(stack, native_id='inside-scan')
+        publications = KnowledgePublications(db)
+        support = IngestedEvidence(db).select_run(run_id, HUMAN)
+        for index in range(100):
+            publications.publish(support, WORKER, request_id=f'bounded-{index}')
+        result = KnowledgeQueries(db).search(QueryScope(), HUMAN, request_id='bounded-query')
+>       assert result['coverage']['publications_scanned'] == 100
+E       assert 101 == 100
+
+tests/test_knowledge_queries.py:301: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_knowledge_queries.py::test_publication_scan_bound_reports_truncation_without_claiming_full_kb_coverage
+!!!!!!!!!!!!!!!!!!!!!!!!!! stopping after 1 failures !!!!!!!!!!!!!!!!!!!!!!!!!!!
+1 failed, 10 passed in 6.74s

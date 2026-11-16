@@ -1,0 +1,66 @@
+........................................F.........F...............       [100%]
+=================================== FAILURES ===================================
+_ test_history_is_pinned_across_new_publications_namespaces_and_retention_withdrawal _
+
+stack = (<smi_ingestion.db.Database object at 0x105318590>, <smi_ingestion.evidence.EvidenceStore object at 0x10531a1b0>, <smi...runner.IngestionRunner object at 0x105319970>, <smi_ingestion.adapters.registry.AdapterRegistry object at 0x10530b520>)
+
+    def test_history_is_pinned_across_new_publications_namespaces_and_retention_withdrawal(stack):
+        from smi_ingestion.canonical import CanonicalWriter
+        from smi_ingestion.contracts import FieldCandidate, NormalizedBatch
+        from smi_ingestion.support import IngestedEvidence
+        from smi_knowledge import KnowledgePublications
+        from test_publications import ingest_account
+    
+        store, campaign = current_campaign(stack)
+        _, first = publish_account(stack, "first")
+        original = prepare(store, campaign)
+        run_id, second = ingest_account(stack)
+        key = ExternalKey("test", "separate-provider", "account", "account-1")
+        CanonicalWriter(store.db).apply(second.id, NormalizedBatch((key,), (FieldCandidate(key, "handle", "not_returned", None, "$.handle"),), ()), "namespace:v2")
+        KnowledgePublications(store.db).publish(IngestedEvidence(store.db).select_run(run_id, HUMAN), AUTOMATION, request_id="second")
+        newer = prepare(store, campaign, "newer", max_age_seconds=1)
+>       assert [c["account_key"]["namespace"] for c in newer["candidates"]] == ["separate-provider", "public"]
+E       AssertionError: assert ['public', 's...ate-provider'] == ['separate-pr...er', 'public']
+E         
+E         At index 0 diff: 'public' != 'separate-provider'
+E         Use -v to get more diff
+
+tests/test_current_comparisons.py:71: AssertionError
+_ test_derived_mention_and_human_catalog_relationship_keep_distinct_basis_and_dates _
+
+stack = (<smi_ingestion.db.Database object at 0x1054a7770>, <smi_ingestion.evidence.EvidenceStore object at 0x1054a7d10>, <smi...runner.IngestionRunner object at 0x1053e8a10>, <smi_ingestion.adapters.registry.AdapterRegistry object at 0x105411a40>)
+
+    def test_derived_mention_and_human_catalog_relationship_keep_distinct_basis_and_dates(stack):
+        from smi_knowledge.graph import GraphScope, KnowledgeGraph
+    
+        db, _, _, _ = stack
+        claim = publish_product_mention(stack)
+        graph = KnowledgeGraph(db)
+        graph.migrate()
+        result = graph.search(GraphScope(kinds=('product',)), HUMAN, request_id='product')
+        product = result['entities'][0]
+        assert product['identity'] == {'kind': 'product', 'reference_id': claim['value']['product_id']}
+        detail = graph.read(result['search_id'], HUMAN, entity_id=product['entity_id'])
+        assert {e['basis'] for e in detail['relationships']} == {'derived', 'human'}
+        derived = next(e for e in detail['relationships'] if e['basis'] == 'derived')
+        assert derived['interpretation']['id'] == claim['id']
+        assert derived['interpretation']['span'] == claim['span']
+        assert derived['interpretation']['method_version'] == 'caption-literal-rules-v1'
+        assert derived['interpretation']['review_status'] == 'provisional'
+        human = next(e for e in detail['relationships'] if e['basis'] == 'human')
+        assert human['predicate'] == 'catalog_brand'
+        assert human['catalog']['recorded_by'] == HUMAN.actor_id
+        assert human['catalog']['recorded_at']
+        assert human['catalog']['catalog_id'] == claim['catalog_id']
+        assert human['support']['observation_id'] == claim['observation_id']
+        assert {n['identity']['kind'] for n in detail['neighbors']} == {'content', 'brand'}
+        by_name = graph.search(GraphScope(text=product['label'], kinds=('product',)), HUMAN, request_id='configured-name')
+>       assert by_name['entities'][0]['entity_id'] == product['entity_id']
+               ^^^^^^^^^^^^^^^^^^^^^^
+E       IndexError: list index out of range
+
+tests/test_graph.py:114: IndexError
+=========================== short test summary info ============================
+FAILED tests/test_current_comparisons.py::test_history_is_pinned_across_new_publications_namespaces_and_retention_withdrawal
+FAILED tests/test_graph.py::test_derived_mention_and_human_catalog_relationship_keep_distinct_basis_and_dates
+2 failed, 64 passed in 39.10s
