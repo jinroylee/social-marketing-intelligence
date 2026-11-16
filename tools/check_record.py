@@ -9,7 +9,7 @@ if __package__ in {None, ''}:
 
 from tools.check_test_integrity import Parser
 from tools.h1.common import Invalid
-from tools.h1.recording import record
+from tools.h1.recording import RerunAvailable, record
 
 
 def main(argv=None):
@@ -22,10 +22,15 @@ def main(argv=None):
     try:
         code, status, path = record(args.repo, base=args.base, label=args.label, rerun=args.rerun)
         print(f'check_record: {status}' + (f' record={path}' if path else ''))
+        if status == 'RECORD_INVALID' and path is not None:
+            print('After restoring inputs, use --rerun to append a new attempt.')
         return code
+    except RerunAvailable:
+        print('check_record: RECORD_INVALID: After restoring inputs, use --rerun to append a new attempt.')
+        return 2
     except (Invalid, OSError, ValueError, KeyError, TypeError):
-        print('check_record: RECORD_INVALID: Verify clean committed inputs, trusted context and immutable artifacts; '
-              'after restoring inputs, use --rerun to append a new attempt.')
+        print('check_record: RECORD_INVALID: Verify comparison inputs, trusted context and immutable artifacts/index; '
+              'restore invalid infrastructure before retrying.')
         return 2
 
 

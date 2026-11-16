@@ -23,6 +23,10 @@ INTERIM_FIELDS = frozenset({'recorder', 'sha', 'label', 'repo', 'branch', 'comma
     'exit_code', 'counts', 'maxfail_1', 'check_py_sha256', 'head_still_matches', 'log', 'log_sha256'})
 
 
+class RerunAvailable(Invalid):
+    """An intact matching attempt is invalid, but a new attempt can be appended."""
+
+
 def _interim(value):
     """Recognize historical bootstrap rows, which never qualify for reuse."""
     return (isinstance(value, dict) and set(value) == INTERIM_FIELDS
@@ -145,7 +149,7 @@ def _validate(directory, entry, *, require_valid=True):
     if encoded(counts) != encoded(value.get('counts')) or stages != value.get('stages') or type(value.get('valid')) is not bool or expected_valid != value['valid'] or type(value.get('source_unchanged')) is not bool:
         raise Invalid('RECORD_INVALID')
     if require_valid and not expected_valid:
-        raise Invalid('RECORD_INVALID')
+        raise RerunAvailable('RECORD_INVALID')
     return value, path
 
 
@@ -193,6 +197,9 @@ def record(repo, *, base=None, label='', rerun=False, launch=subprocess.Popen):
             return 2, 'DIRTY_TREE', None
         if commit(repo, 'HEAD') != sha or trust(repo).context_digest != context:
             raise Invalid('RECORD_INVALID')
+        with (directory / 'index.lock').open('a+b') as index_lock:
+            fcntl.flock(index_lock, fcntl.LOCK_EX)
+            _index(directory)
         if not rerun:
             previous = _latest(directory, identity, sha)
             if previous:
