@@ -29,6 +29,11 @@ try {
   const resolved = names(tree, children, walk, dump);
   const {name, testCall} = resolved;
   const result = {units: tree.body.map(n=>[dump(n),n.loc.start.line]), bindings:[], tests:[], assertions:[], raises:[], parameters:[], suppressions:[], broad:[]};
+  function testOptions(call) {
+    const first=call.arguments[0];
+    if(!first||['ArrowFunctionExpression','FunctionExpression'].includes(first.type))return null;
+    return first.type==='Literal'&&typeof first.value==='string'?call.arguments[1]:first;
+  }
   const regions = new Map();
   function region(n, scope=[]) {
     if (n.type === 'CallExpression' && testCall(n.callee)) {
@@ -113,7 +118,7 @@ try {
     if (isTest) {
       if (n.arguments[0]?.type === 'Literal' && typeof n.arguments[0].value === 'string') result.tests.push([regions.get(n),line]);
       if (/\.(skip|todo|only)$/.test(target)) result.suppressions.push([target,line]);
-      const options = n.arguments[1];
+      const options = testOptions(n);
       if (options && !['ArrowFunctionExpression','FunctionExpression','ObjectExpression'].includes(options.type)) result.suppressions.push(['unknown-options:'+dump(options),line]);
       if (options?.type === 'ObjectExpression') for (const p of options.properties) {
         const key = p.key?.name ?? p.key?.value;
