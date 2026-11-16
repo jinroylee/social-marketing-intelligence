@@ -6,6 +6,8 @@ C2 covers the listed literal API mutations and explicit baseline writes. C3 adds
 
 R98, R99, and R100 retain the intended behavior for baseline imported-owner mutation, unavailable CI comparison windows, and invalid-attempt recovery. The CLI adds --rerun guidance. The core recorder and CI selection modules are unchanged this round. C5 and C10 were rejected. C8, C9, and C12 remain intended.
 
-The final focused suite reports 434 passing tests. Client checks report 49 passing Node tests and valid EN/KO catalogs. The whole-H1 guard reports 22 PROTECTED_CHANGE, 4 TEST_CHANGE, and 4 ASSERTION_CHANGE diagnostics. The latter eight are in tests/test_repository_checks.py. The full Python suite reports 1680 passed in 1193.96s and exits 0. The interim record is pending.
+The final focused suite reports 434 passing tests. Client checks report 49 passing Node tests and valid EN/KO catalogs. The whole-H1 guard reports 22 PROTECTED_CHANGE, 4 TEST_CHANGE, and 4 ASSERTION_CHANGE diagnostics. The latter eight are in tests/test_repository_checks.py. The full Python suite reports 1680 passed in 1193.96s and exits 0. The interim recorder exits 1 at the guard and does not run later stages.
 
 Source and tests are committed at a7a2bcd9c5babf59a5933460002d7c9a77afe211. The detailed report and logs are in ../implementor/H1-r2-fix-report.md. Human exact approval and a subsequent valid green full recorded check remain outstanding.
+
+The executed record SHA is 9fe171958d120d95ce3485610d0fcf59aa218df7. The generated record is ../harness/check-records/9fe171958d12.json. Its raw log hash and final index entry were verified. The final evidence commit changes only scratch artifacts.

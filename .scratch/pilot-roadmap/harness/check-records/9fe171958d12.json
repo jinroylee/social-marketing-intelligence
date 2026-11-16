@@ -1,0 +1,20 @@
+{
+  "recorder": "check_record.py interim-v1",
+  "sha": "9fe171958d120d95ce3485610d0fcf59aa218df7",
+  "label": "H1-r2-fix",
+  "repo": "/Users/makinarocks/workspace/personal/social-marketing-intelligence",
+  "branch": "integration/pilot-roadmap",
+  "command": "uv run --locked python tools/check.py",
+  "started_at": "2026-11-16T17:06:29+09:00",
+  "duration_s": 1.9,
+  "exit_code": 1,
+  "counts": {
+    "python": {},
+    "node": {}
+  },
+  "maxfail_1": false,
+  "check_py_sha256": "ddf045b6ab319df8ce5c4a8172ff7644a69fee530f02afee02e6292f5e283234",
+  "head_still_matches": true,
+  "log": "pilot-roadmap/harness/check-records/9fe171958d12-20261116T080629Z.log",
+  "log_sha256": "28eaed7c2b1afedef49c0895184321206ba707248446ad547f05283dab37dfd4"
+}

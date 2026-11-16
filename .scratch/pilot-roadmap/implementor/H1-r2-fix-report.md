@@ -102,7 +102,17 @@ Model the Domain shaped lexical ownership and known API identity. Fix Root Cause
 
 ## Script-written interim record
 
-The full suite has completed. The evidence commit and dispatched interim recorder are pending. The expected protected-change refusal is not a passing full shared record. Actual human exact approval and a subsequent valid green recorded full check remain required to close H1.
+The dispatched command was `SMI_CHECK_BASE=4403f6cf6310de88da5a727e5bdeee3afec0cfc2 python3 .scratch/pilot-roadmap/tools/check_record.py --label H1-r2-fix`. It completed with exit **1** in **1.9s** at committed executed SHA `9fe171958d120d95ce3485610d0fcf59aa218df7`.
+
+- Script-written record is [9fe171958d12.json](../harness/check-records/9fe171958d12.json).
+- Raw script log is [9fe171958d12-20261116T080629Z.log](../harness/check-records/9fe171958d12-20261116T080629Z.log). Its verified SHA-256 is `28eaed7c2b1afedef49c0895184321206ba707248446ad547f05283dab37dfd4`.
+- The [interim capture](H1-r2-fix-interim.log) and [artifact validation](H1-r2-fix-record-validation.log) retain the actual result and checked values.
+- `head_still_matches` is true. `maxfail_1` is false. The log starts with the resolved whole-H1 baseline. Its hash, the tools/check.py hash, and the final index entry match the script-written JSON.
+- The actual refusal is exactly 22 PROTECTED_CHANGE, 4 TEST_CHANGE, and 4 ASSERTION_CHANGE. The eight known non-protected diagnostics are explained above.
+- The guard stops the shared command before lint, documentation, Node, database, and Python stages. Empty interim Python and Node count objects mean those stages were not run. They do not mean zero passing tests or a green schema-1 record.
+- Evidence commit `9fe171958d120d95ce3485610d0fcf59aa218df7` preceded the recorded run. The final follow-up commits only script-generated artifacts and worker evidence. Source, configuration, tests, and durable documentation remain byte-identical to full-tested `a7a2bcd9c5babf59a5933460002d7c9a77afe211`.
+
+The JSON, raw log, and appended index entry were not manually edited. No bypass, narrower baseline, or real trust-store write was used. Actual human exact approval and a subsequent valid green recorded full check remain required to close H1.
 
 ## Correction commit trail
 
