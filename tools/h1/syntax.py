@@ -48,7 +48,7 @@ def python_source(raw, path):
     for node in ast.walk(tree):
         if isinstance(node, ast.Import):
             for item in node.names:
-                aliases[item.asname or item.name.split('.')[0]] = item.name
+                aliases[item.asname or item.name.split('.')[0]] = item.name if item.asname else item.name.split('.')[0]
         elif isinstance(node, ast.ImportFrom):
             for item in node.names:
                 if item.name == '*' and node.module == 'pytest':
@@ -89,6 +89,7 @@ def python_source(raw, path):
     region(tree)
     bindings = []
     seen = Counter()
+    imported_targets = {}
     api_names = set()
     def is_api(target):
         return target.split('.')[0] in {'pytest', 'unittest'}
@@ -101,12 +102,13 @@ def python_source(raw, path):
             api_names.update(target.id for target in node.targets if isinstance(target, ast.Name))
     def qualify(value, scope):
         return '.'.join((*scope, value))
-    def bind(value, line, scope):
+    def bind(value, line, scope, import_target=None):
         qualified = qualify(value, scope)
-        if value in api_names and seen[qualified]:
+        if value in api_names and seen[qualified] and (import_target is None or imported_targets.get(qualified) != import_target):
             bindings.append(('!api:' + qualified, line))
         bindings.append((qualified, line))
         seen[qualified] += 1
+        imported_targets[qualified] = import_target
     def write(target, line, scope):
         value = name(target.value) if isinstance(target, ast.Subscript) else name(target)
         if not value:
@@ -127,7 +129,8 @@ def python_source(raw, path):
             return
         elif isinstance(node, (ast.Import, ast.ImportFrom)):
             for item in node.names:
-                bind(item.asname or item.name.split('.')[0], node.lineno, scope)
+                target = (item.name if item.asname else item.name.split('.')[0]) if isinstance(node, ast.Import) else '.' * node.level + (node.module or '') + '.' + item.name
+                bind(item.asname or item.name.split('.')[0], node.lineno, scope, target)
         elif isinstance(node, ast.Name) and isinstance(node.ctx, ast.Store):
             bind(node.id, node.lineno, scope)
             if node.id == '__test__' and scope:
