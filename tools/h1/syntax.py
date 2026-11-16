@@ -130,14 +130,22 @@ def python_source(raw, path):
             root = resolver.binding(owner)
             if root:
                 bindings.append(('!owner:' + root + '|' + value + '.' + str(member), line))
+    def headers(node):
+        values = [*node.decorator_list,*getattr(node,'type_params',[])]
+        if isinstance(node, ast.ClassDef):
+            values.extend([*node.bases,*node.keywords])
+        else:
+            args = node.args
+            values.extend([*args.defaults,*[v for v in args.kw_defaults if v]])
+            values.extend(arg.annotation for arg in [*args.posonlyargs,*args.args,*args.kwonlyargs,args.vararg,args.kwarg] if arg and arg.annotation)
+            if node.returns:values.append(node.returns)
+        return values
     def executed(node, scope=()):
         if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
             bind(node.name, node.lineno, scope)
+            for header in headers(node):executed(header,scope)
             if isinstance(node, ast.ClassDef):
-                for child in node.body:
-                    executed(child, (*scope, node.name))
-            for decorator in node.decorator_list:
-                executed(decorator, scope)
+                for child in node.body:executed(child,(*scope,node.name))
             return
         elif isinstance(node, (ast.Import, ast.ImportFrom)):
             for local,target in imports[id(node)]:
@@ -153,11 +161,19 @@ def python_source(raw, path):
                 bindings.append(('!collection:<module>', node.lineno))
         elif isinstance(node, ast.Name) and isinstance(node.ctx, ast.Del):
             write(node, node.lineno, scope)
-        elif isinstance(node, ast.Call) and name(node.func) in {'os._exit','sys.exit','exit','quit','builtins.exit','builtins.quit'}:
+        elif isinstance(node, ast.Call) and name(node.func) in {'os._exit','sys.exit','exit','quit','builtins.exit','builtins.quit',
+                *('os.'+suffix for suffix in ('execl','execle','execlp','execlpe','execv','execve','execvp','execvpe'))}:
             bindings.append(('!terminate:' + name(node.func), node.lineno))
+        elif isinstance(node, ast.Raise) and name(node.exc.func if isinstance(node.exc,ast.Call) else node.exc) in {'SystemExit','builtins.SystemExit'}:
+            bindings.append(('!terminate:raise:SystemExit',node.lineno))
         for child in ast.iter_child_nodes(node):
             executed(child, scope)
     executed(tree)
+    for node in ast.walk(tree):
+        if isinstance(node,(ast.FunctionDef,ast.AsyncFunctionDef,ast.ClassDef)) and resolver.scopes[id(node)].kind == 'function':
+            if isinstance(node,ast.ClassDef):executed(node,resolver.scopes[id(node)].path)
+            else:
+                for header in headers(node):executed(header,resolver.scopes[id(node)].path)
     local_imports = {}
     for owner,node,local,target in resolver.imports:
         key = owner.owner(local).key(local)

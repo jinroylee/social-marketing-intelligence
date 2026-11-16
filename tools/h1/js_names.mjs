@@ -52,7 +52,8 @@ export function names(tree, children, walk, dump) {
   };
   const imported=(source,member,namespace=false)=>source?.startsWith('node:assert')
     ?(member&&member!=='strict'?`assert.${member}`:'assert')
-    :source==='node:test'?(namespace?'test':`test.${member??'test'}`):'';
+    :source==='node:test'?(namespace?'test':`test.${member??'test'}`)
+    :['node:process','process'].includes(source)?(member?'process.'+member:'process'):'';
   const assign=(pattern,value,origin=null)=>{
     if(!pattern||!value)return;
     if(pattern.type==='Identifier')set(pattern,value,origin);

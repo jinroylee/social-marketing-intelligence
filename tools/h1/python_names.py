@@ -127,6 +127,7 @@ class Names:
             kind = 'class' if isinstance(node, ast.ClassDef) else 'function'
             label = node.name if not isinstance(node, ast.Lambda) else '<lambda>'
             inner = Scope(scope, kind, (*scope.path, label)); self.inner[id(node)] = inner
+            for child in getattr(node,'type_params',[]):self._visit(child,scope)
             if isinstance(node, ast.ClassDef):
                 for child in [*node.bases,*node.keywords,*node.decorator_list]:
                     self._visit(child, scope)

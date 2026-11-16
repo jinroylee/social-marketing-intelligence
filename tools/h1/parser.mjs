@@ -53,13 +53,20 @@ try {
   const executed = new Set();
   function executable(n) {
     executed.add(n);
-    if (['FunctionDeclaration','FunctionExpression','ArrowFunctionExpression'].includes(n.type)) return;
+    if (['FunctionDeclaration','FunctionExpression','ArrowFunctionExpression'].includes(n.type)) {
+      for(const param of n.params)executable(param);
+      return;
+    }
     for (const child of children(n)) executable(child);
     if (n.type === 'CallExpression' && /test\.(describe|context)$/.test(name(n.callee))) {
       for (const callback of n.arguments) if (callback.body?.type === 'BlockStatement') executable(callback.body);
     }
   }
   executable(tree);
+  for(const n of walk(tree)) {
+    if(['FunctionDeclaration','FunctionExpression','ArrowFunctionExpression'].includes(n.type))for(const p of n.params)executable(p);
+    if(['ClassDeclaration','ClassExpression'].includes(n.type)&&!executed.has(n))executable(n);
+  }
   result.bindings = resolved.bindings;
   const statements = [...walk(tree)].filter(n=>n.type.endsWith('Statement') || n.type.endsWith('Declaration'));
   const apiOwner = target => resolved.apiName(target) || /^globalThis\.(assert|test|it|describe|context)(\.|$)/.test(target);
@@ -88,7 +95,7 @@ try {
     }
     if (n.type !== 'CallExpression') continue;
     const target = name(n.callee), line = n.loc.start.line;
-    if (executed.has(n) && target === 'process.exit') result.bindings.push(['!terminate:process.exit',line]);
+    if (executed.has(n) && ['process.exit','process.reallyExit'].includes(target)) result.bindings.push(['!terminate:'+target,line]);
     if(target==='Object.assign'&&n.arguments[0])mutation(n.arguments[0],line);
     if(['Object.defineProperty','Reflect.set','Reflect.defineProperty'].includes(target)&&n.arguments[0]&&literal(n.arguments[1]))mutation(n.arguments[0],line);
     if(target==='Object.defineProperties'&&n.arguments[0]&&n.arguments[1]?.type==='ObjectExpression'
