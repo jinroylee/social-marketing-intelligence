@@ -12,7 +12,7 @@ import subprocess
 import tokenize
 
 from .common import Invalid, encoded
-from .python_names import Names
+from .python_names import KNOWN_CASES, Names
 
 
 @dataclass
@@ -44,7 +44,7 @@ def python_source(raw, path):
     classes = {resolver.key(node,node.name): {name(base).removeprefix('@local:') for base in node.bases}
         for node in ast.walk(tree) if isinstance(node, ast.ClassDef)}
     unittest_classes = set()
-    known_cases = {'unittest.TestCase','unittest.case.TestCase','unittest.IsolatedAsyncioTestCase'}
+    known_cases = KNOWN_CASES
     previous = None
     while previous != unittest_classes:
         previous = set(unittest_classes)

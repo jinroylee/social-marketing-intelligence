@@ -5,7 +5,11 @@ from dataclasses import dataclass, field
 
 
 STARS = {'pytest': ('skip','xfail','importorskip','mark','param','raises'),
-    'unittest': ('skip','skipIf','skipUnless','expectedFailure','SkipTest','TestCase','IsolatedAsyncioTestCase')}
+    'unittest': ('skip','skipIf','skipUnless','expectedFailure','SkipTest','TestCase','IsolatedAsyncioTestCase'),
+    '_pytest.outcomes': ('skip','Skipped','xfail'),
+    'unittest.case': ('TestCase','skip','skipIf','skipUnless','expectedFailure','SkipTest')}
+KNOWN_CASES = frozenset({'unittest.TestCase','unittest.case.TestCase','unittest.IsolatedAsyncioTestCase',
+    'unittest.async_case.IsolatedAsyncioTestCase'})
 
 
 @dataclass(eq=False)

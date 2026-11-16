@@ -227,6 +227,8 @@ The rule IDs are ASSERTION_CHANGE, EXCEPTION_GUARD_CHANGE, PARAMETER_CHANGE, TES
 
 The guard is a conservative review trigger, not proof that additive code cannot undermine a test. Existing test/helper edits, deletions and protected-file changes still require exact approval independently of the list below. Supported dynamic code outside this list is not represented as statically proved safe.
 
+The explicit Python star tables are pytest/unittest root exports already listed by the policy, `_pytest.outcomes` skip/Skipped/xfail, and `unittest.case` TestCase/skip/skipIf/skipUnless/expectedFailure/SkipTest. Known async bases are `unittest.IsolatedAsyncioTestCase` and `unittest.async_case.IsolatedAsyncioTestCase`, including direct and aliased imports and same-file subclasses/mixins. Unknown exports are not discovered at runtime.
+
 Static resolution covers direct imports, `as` aliases, simple same-file assignment aliases, literal member/subscript names, known pytest/unittest star imports and Node namespace/named/destructured API/context bindings. Python comprehension locals and JavaScript lexical blocks do not rebind baseline module names; Python module loop/with targets, enclosing-scope walrus writes and actual outer-variable mutation remain guarded. Equivalent imports of a previously absent API name are allowed only when their canonical import target is the same; `unittest.mock` without `as` binds `unittest`. Assignments, different targets and added bindings of baseline names retain their approval requirements.
 
 | Additive operation | Closed recognition boundary |
