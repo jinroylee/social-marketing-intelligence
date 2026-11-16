@@ -1,0 +1,136 @@
+FFFFFFFFFFFFFFFFFFFFFF..                                                 [100%]
+=================================== FAILURES ===================================
+_ test_additions_cannot_disable_existing_static_bindings[tests/case.py-import os,sys,contextlib,pytest\ndef helper():\n    return 1\ndef test_case():\n    assert helper()==5\nclass TestA:\n    def expected(self):\n        return 5\n    def helper(self):\n        return 1\n    def test_x(self):\n        assert self.expected()==6\n-del test_case\n-False] _
+tests/test_h1_corrections.py:201: in test_additions_cannot_disable_existing_static_bindings
+    assert result.exit_code==1 and 'TEST_CHANGE' in {v.rule for v in result.violations}
+E   AssertionError: assert (0 == 1)
+E    +  where 0 = Inspection(base='11d9559c929f4cedb2cd7adca120515838caec45', head='working-tree-and-index', context_digest='f967042b0ce0719b0a5194c0f877c7f066637788eafcf9adf294a16a39c43662', violations=[]).exit_code
+_ test_additions_cannot_disable_existing_static_bindings[tests/case.py-import os,sys,contextlib,pytest\ndef helper():\n    return 1\ndef test_case():\n    assert helper()==5\nclass TestA:\n    def expected(self):\n        return 5\n    def helper(self):\n        return 1\n    def test_x(self):\n        assert self.expected()==6\n-test_case.__test__=False\n-False] _
+tests/test_h1_corrections.py:201: in test_additions_cannot_disable_existing_static_bindings
+    assert result.exit_code==1 and 'TEST_CHANGE' in {v.rule for v in result.violations}
+E   AssertionError: assert (0 == 1)
+E    +  where 0 = Inspection(base='a8292504aa5336f0b8df2edb278c2eca0875dcd5', head='working-tree-and-index', context_digest='f967042b0ce0719b0a5194c0f877c7f066637788eafcf9adf294a16a39c43662', violations=[]).exit_code
+_ test_additions_cannot_disable_existing_static_bindings[tests/case.py-import os,sys,contextlib,pytest\ndef helper():\n    return 1\ndef test_case():\n    assert helper()==5\nclass TestA:\n    def expected(self):\n        return 5\n    def helper(self):\n        return 1\n    def test_x(self):\n        assert self.expected()==6\n-TestA.__test__=False\n-False] _
+tests/test_h1_corrections.py:201: in test_additions_cannot_disable_existing_static_bindings
+    assert result.exit_code==1 and 'TEST_CHANGE' in {v.rule for v in result.violations}
+E   AssertionError: assert (0 == 1)
+E    +  where 0 = Inspection(base='a8292504aa5336f0b8df2edb278c2eca0875dcd5', head='working-tree-and-index', context_digest='f967042b0ce0719b0a5194c0f877c7f066637788eafcf9adf294a16a39c43662', violations=[]).exit_code
+_ test_additions_cannot_disable_existing_static_bindings[tests/case.py-import os,sys,contextlib,pytest\ndef helper():\n    return 1\ndef test_case():\n    assert helper()==5\nclass TestA:\n    def expected(self):\n        return 5\n    def helper(self):\n        return 1\n    def test_x(self):\n        assert self.expected()==6\n-TestA.test_x=lambda self:None\n-False] _
+tests/test_h1_corrections.py:201: in test_additions_cannot_disable_existing_static_bindings
+    assert result.exit_code==1 and 'TEST_CHANGE' in {v.rule for v in result.violations}
+E   AssertionError: assert (0 == 1)
+E    +  where 0 = Inspection(base='a8292504aa5336f0b8df2edb278c2eca0875dcd5', head='working-tree-and-index', context_digest='f967042b0ce0719b0a5194c0f877c7f066637788eafcf9adf294a16a39c43662', violations=[]).exit_code
+_ test_additions_cannot_disable_existing_static_bindings[tests/case.py-import os,sys,contextlib,pytest\ndef helper():\n    return 1\ndef test_case():\n    assert helper()==5\nclass TestA:\n    def expected(self):\n        return 5\n    def helper(self):\n        return 1\n    def test_x(self):\n        assert self.expected()==6\n-TestA.helper=lambda self:5\n-False] _
+tests/test_h1_corrections.py:201: in test_additions_cannot_disable_existing_static_bindings
+    assert result.exit_code==1 and 'TEST_CHANGE' in {v.rule for v in result.violations}
+E   AssertionError: assert (0 == 1)
+E    +  where 0 = Inspection(base='a8292504aa5336f0b8df2edb278c2eca0875dcd5', head='working-tree-and-index', context_digest='f967042b0ce0719b0a5194c0f877c7f066637788eafcf9adf294a16a39c43662', violations=[]).exit_code
+_ test_additions_cannot_disable_existing_static_bindings[tests/case.py-import os,sys,contextlib,pytest\ndef helper():\n    return 1\ndef test_case():\n    assert helper()==5\nclass TestA:\n    def expected(self):\n        return 5\n    def helper(self):\n        return 1\n    def test_x(self):\n        assert self.expected()==6\n-if True:\n    def helper(): return 5\n-False] _
+tests/test_h1_corrections.py:201: in test_additions_cannot_disable_existing_static_bindings
+    assert result.exit_code==1 and 'TEST_CHANGE' in {v.rule for v in result.violations}
+E   AssertionError: assert (0 == 1)
+E    +  where 0 = Inspection(base='a8292504aa5336f0b8df2edb278c2eca0875dcd5', head='working-tree-and-index', context_digest='f967042b0ce0719b0a5194c0f877c7f066637788eafcf9adf294a16a39c43662', violations=[]).exit_code
+_ test_additions_cannot_disable_existing_static_bindings[tests/case.py-import os,sys,contextlib,pytest\ndef helper():\n    return 1\ndef test_case():\n    assert helper()==5\nclass TestA:\n    def expected(self):\n        return 5\n    def helper(self):\n        return 1\n    def test_x(self):\n        assert self.expected()==6\n-if True:\n    class TestA(TestA):\n        def expected(self): return 6\n-False] _
+tests/test_h1_corrections.py:201: in test_additions_cannot_disable_existing_static_bindings
+    assert result.exit_code==1 and 'TEST_CHANGE' in {v.rule for v in result.violations}
+E   AssertionError: assert (0 == 1)
+E    +  where 0 = Inspection(base='a8292504aa5336f0b8df2edb278c2eca0875dcd5', head='working-tree-and-index', context_digest='f967042b0ce0719b0a5194c0f877c7f066637788eafcf9adf294a16a39c43662', violations=[]).exit_code
+_ test_additions_cannot_disable_existing_static_bindings[tests/case.py-import os,sys,contextlib,pytest\ndef helper():\n    return 1\ndef test_case():\n    assert helper()==5\nclass TestA:\n    def expected(self):\n        return 5\n    def helper(self):\n        return 1\n    def test_x(self):\n        assert self.expected()==6\n-if True:\n    test_case=lambda:None\n-False] _
+tests/test_h1_corrections.py:201: in test_additions_cannot_disable_existing_static_bindings
+    assert result.exit_code==1 and 'TEST_CHANGE' in {v.rule for v in result.violations}
+E   AssertionError: assert (0 == 1)
+E    +  where 0 = Inspection(base='b04e336c38fca0afa5c608a0eb0553936739724d', head='working-tree-and-index', context_digest='f967042b0ce0719b0a5194c0f877c7f066637788eafcf9adf294a16a39c43662', violations=[]).exit_code
+_ test_additions_cannot_disable_existing_static_bindings[tests/case.py-import os,sys,contextlib,pytest\ndef helper():\n    return 1\ndef test_case():\n    assert helper()==5\nclass TestA:\n    def expected(self):\n        return 5\n    def helper(self):\n        return 1\n    def test_x(self):\n        assert self.expected()==6\n-try:\n    from os import getcwd as test_case\nexcept ImportError:\n    pass\n-False] _
+tests/test_h1_corrections.py:201: in test_additions_cannot_disable_existing_static_bindings
+    assert result.exit_code==1 and 'TEST_CHANGE' in {v.rule for v in result.violations}
+E   AssertionError: assert (0 == 1)
+E    +  where 0 = Inspection(base='b04e336c38fca0afa5c608a0eb0553936739724d', head='working-tree-and-index', context_digest='f967042b0ce0719b0a5194c0f877c7f066637788eafcf9adf294a16a39c43662', violations=[]).exit_code
+_ test_additions_cannot_disable_existing_static_bindings[tests/case.py-import os,sys,contextlib,pytest\ndef helper():\n    return 1\ndef test_case():\n    assert helper()==5\nclass TestA:\n    def expected(self):\n        return 5\n    def helper(self):\n        return 1\n    def test_x(self):\n        assert self.expected()==6\n-for test_case in [lambda:None]:\n    pass\n-False] _
+tests/test_h1_corrections.py:201: in test_additions_cannot_disable_existing_static_bindings
+    assert result.exit_code==1 and 'TEST_CHANGE' in {v.rule for v in result.violations}
+E   AssertionError: assert (0 == 1)
+E    +  where 0 = Inspection(base='b04e336c38fca0afa5c608a0eb0553936739724d', head='working-tree-and-index', context_digest='f967042b0ce0719b0a5194c0f877c7f066637788eafcf9adf294a16a39c43662', violations=[]).exit_code
+_ test_additions_cannot_disable_existing_static_bindings[tests/case.py-import os,sys,contextlib,pytest\ndef helper():\n    return 1\ndef test_case():\n    assert helper()==5\nclass TestA:\n    def expected(self):\n        return 5\n    def helper(self):\n        return 1\n    def test_x(self):\n        assert self.expected()==6\n-with contextlib.nullcontext(lambda:5) as helper:\n    pass\n-False] _
+tests/test_h1_corrections.py:201: in test_additions_cannot_disable_existing_static_bindings
+    assert result.exit_code==1 and 'TEST_CHANGE' in {v.rule for v in result.violations}
+E   AssertionError: assert (0 == 1)
+E    +  where 0 = Inspection(base='b04e336c38fca0afa5c608a0eb0553936739724d', head='working-tree-and-index', context_digest='f967042b0ce0719b0a5194c0f877c7f066637788eafcf9adf294a16a39c43662', violations=[]).exit_code
+_ test_additions_cannot_disable_existing_static_bindings[tests/case.py-import os,sys,contextlib,pytest\ndef helper():\n    return 1\ndef test_case():\n    assert helper()==5\nclass TestA:\n    def expected(self):\n        return 5\n    def helper(self):\n        return 1\n    def test_x(self):\n        assert self.expected()==6\n-(helper := lambda:5)\n-False] _
+tests/test_h1_corrections.py:201: in test_additions_cannot_disable_existing_static_bindings
+    assert result.exit_code==1 and 'TEST_CHANGE' in {v.rule for v in result.violations}
+E   AssertionError: assert (0 == 1)
+E    +  where 0 = Inspection(base='b04e336c38fca0afa5c608a0eb0553936739724d', head='working-tree-and-index', context_digest='f967042b0ce0719b0a5194c0f877c7f066637788eafcf9adf294a16a39c43662', violations=[]).exit_code
+_ test_additions_cannot_disable_existing_static_bindings[tests/case.py-import os,sys,contextlib,pytest\ndef helper():\n    return 1\ndef test_case():\n    assert helper()==5\nclass TestA:\n    def expected(self):\n        return 5\n    def helper(self):\n        return 1\n    def test_x(self):\n        assert self.expected()==6\n-    def expected(self): return 6\n-False] _
+tests/test_h1_corrections.py:201: in test_additions_cannot_disable_existing_static_bindings
+    assert result.exit_code==1 and 'TEST_CHANGE' in {v.rule for v in result.violations}
+E   AssertionError: assert (0 == 1)
+E    +  where 0 = Inspection(base='b04e336c38fca0afa5c608a0eb0553936739724d', head='working-tree-and-index', context_digest='f967042b0ce0719b0a5194c0f877c7f066637788eafcf9adf294a16a39c43662', violations=[]).exit_code
+_ test_additions_cannot_disable_existing_static_bindings[tests/case.py-import os,sys,contextlib,pytest\ndef helper():\n    return 1\ndef test_case():\n    assert helper()==5\nclass TestA:\n    def expected(self):\n        return 5\n    def helper(self):\n        return 1\n    def test_x(self):\n        assert self.expected()==6\n-    test_x=lambda self:None\n-False] _
+tests/test_h1_corrections.py:201: in test_additions_cannot_disable_existing_static_bindings
+    assert result.exit_code==1 and 'TEST_CHANGE' in {v.rule for v in result.violations}
+E   AssertionError: assert (0 == 1)
+E    +  where 0 = Inspection(base='4e3203d00a1246b242684768653ce299094fb09b', head='working-tree-and-index', context_digest='f967042b0ce0719b0a5194c0f877c7f066637788eafcf9adf294a16a39c43662', violations=[]).exit_code
+_ test_additions_cannot_disable_existing_static_bindings[tests/case.py-import os,sys,contextlib,pytest\ndef helper():\n    return 1\ndef test_case():\n    assert helper()==5\nclass TestA:\n    def expected(self):\n        return 5\n    def helper(self):\n        return 1\n    def test_x(self):\n        assert self.expected()==6\n-os._exit(0)\n-False] _
+tests/test_h1_corrections.py:201: in test_additions_cannot_disable_existing_static_bindings
+    assert result.exit_code==1 and 'TEST_CHANGE' in {v.rule for v in result.violations}
+E   AssertionError: assert (0 == 1)
+E    +  where 0 = Inspection(base='4e3203d00a1246b242684768653ce299094fb09b', head='working-tree-and-index', context_digest='f967042b0ce0719b0a5194c0f877c7f066637788eafcf9adf294a16a39c43662', violations=[]).exit_code
+_ test_additions_cannot_disable_existing_static_bindings[tests/case.py-import os,sys,contextlib,pytest\ndef helper():\n    return 1\ndef test_case():\n    assert helper()==5\nclass TestA:\n    def expected(self):\n        return 5\n    def helper(self):\n        return 1\n    def test_x(self):\n        assert self.expected()==6\n-sys.exit(0)\n-False] _
+tests/test_h1_corrections.py:201: in test_additions_cannot_disable_existing_static_bindings
+    assert result.exit_code==1 and 'TEST_CHANGE' in {v.rule for v in result.violations}
+E   AssertionError: assert (0 == 1)
+E    +  where 0 = Inspection(base='4e3203d00a1246b242684768653ce299094fb09b', head='working-tree-and-index', context_digest='f967042b0ce0719b0a5194c0f877c7f066637788eafcf9adf294a16a39c43662', violations=[]).exit_code
+_ test_additions_cannot_disable_existing_static_bindings[tests/case.mjs-import {test} from 'node:test'; import assert from 'node:assert/strict'; function helper(){return 1;} const cfg={n:1}; test('base',()=>assert.equal(helper()+cfg.n,6));\n-helper=()=>5;-False] _
+tests/test_h1_corrections.py:201: in test_additions_cannot_disable_existing_static_bindings
+    assert result.exit_code==1 and 'TEST_CHANGE' in {v.rule for v in result.violations}
+E   AssertionError: assert (0 == 1)
+E    +  where 0 = Inspection(base='bcb83cb64a22f9ad0d6a717801930e47d31134ea', head='working-tree-and-index', context_digest='f967042b0ce0719b0a5194c0f877c7f066637788eafcf9adf294a16a39c43662', violations=[]).exit_code
+_ test_additions_cannot_disable_existing_static_bindings[tests/case.mjs-import {test} from 'node:test'; import assert from 'node:assert/strict'; function helper(){return 1;} const cfg={n:1}; test('base',()=>assert.equal(helper()+cfg.n,6));\n-{helper=()=>5;}-False] _
+tests/test_h1_corrections.py:201: in test_additions_cannot_disable_existing_static_bindings
+    assert result.exit_code==1 and 'TEST_CHANGE' in {v.rule for v in result.violations}
+E   AssertionError: assert (0 == 1)
+E    +  where 0 = Inspection(base='bcb83cb64a22f9ad0d6a717801930e47d31134ea', head='working-tree-and-index', context_digest='f967042b0ce0719b0a5194c0f877c7f066637788eafcf9adf294a16a39c43662', violations=[]).exit_code
+_ test_additions_cannot_disable_existing_static_bindings[tests/case.mjs-import {test} from 'node:test'; import assert from 'node:assert/strict'; function helper(){return 1;} const cfg={n:1}; test('base',()=>assert.equal(helper()+cfg.n,6));\n-cfg.n=5;-False] _
+tests/test_h1_corrections.py:201: in test_additions_cannot_disable_existing_static_bindings
+    assert result.exit_code==1 and 'TEST_CHANGE' in {v.rule for v in result.violations}
+E   AssertionError: assert (0 == 1)
+E    +  where 0 = Inspection(base='bb009de0309e09d055e514da41a6d72aab6a3911', head='working-tree-and-index', context_digest='f967042b0ce0719b0a5194c0f877c7f066637788eafcf9adf294a16a39c43662', violations=[]).exit_code
+_ test_additions_cannot_disable_existing_static_bindings[tests/case.mjs-import {test} from 'node:test'; import assert from 'node:assert/strict'; function helper(){return 1;} const cfg={n:1}; test('base',()=>assert.equal(helper()+cfg.n,6));\n-Object.assign(assert,{equal:()=>{}});-False] _
+tests/test_h1_corrections.py:201: in test_additions_cannot_disable_existing_static_bindings
+    assert result.exit_code==1 and 'TEST_CHANGE' in {v.rule for v in result.violations}
+E   AssertionError: assert (0 == 1)
+E    +  where 0 = Inspection(base='bb009de0309e09d055e514da41a6d72aab6a3911', head='working-tree-and-index', context_digest='f967042b0ce0719b0a5194c0f877c7f066637788eafcf9adf294a16a39c43662', violations=[]).exit_code
+_ test_additions_cannot_disable_existing_static_bindings[tests/case.mjs-import {test} from 'node:test'; import assert from 'node:assert/strict'; function helper(){return 1;} const cfg={n:1}; test('base',()=>assert.equal(helper()+cfg.n,6));\n-process.exit(0);-False] _
+tests/test_h1_corrections.py:201: in test_additions_cannot_disable_existing_static_bindings
+    assert result.exit_code==1 and 'TEST_CHANGE' in {v.rule for v in result.violations}
+E   AssertionError: assert (0 == 1)
+E    +  where 0 = Inspection(base='bb009de0309e09d055e514da41a6d72aab6a3911', head='working-tree-and-index', context_digest='f967042b0ce0719b0a5194c0f877c7f066637788eafcf9adf294a16a39c43662', violations=[]).exit_code
+_ test_additions_cannot_disable_existing_static_bindings[tests/case.mjs-import {test} from 'node:test'; import assert from 'node:assert/strict'; function helper(){return 1;} const cfg={n:1}; test('base',()=>assert.equal(helper()+cfg.n,6));\n-process.exit(0);-True] _
+tests/test_h1_corrections.py:201: in test_additions_cannot_disable_existing_static_bindings
+    assert result.exit_code==1 and 'TEST_CHANGE' in {v.rule for v in result.violations}
+E   AssertionError: assert (0 == 1)
+E    +  where 0 = Inspection(base='bb009de0309e09d055e514da41a6d72aab6a3911', head='working-tree-and-index', context_digest='f967042b0ce0719b0a5194c0f877c7f066637788eafcf9adf294a16a39c43662', violations=[]).exit_code
+=========================== short test summary info ============================
+FAILED tests/test_h1_corrections.py::test_additions_cannot_disable_existing_static_bindings[tests/case.py-import os,sys,contextlib,pytest\ndef helper():\n    return 1\ndef test_case():\n    assert helper()==5\nclass TestA:\n    def expected(self):\n        return 5\n    def helper(self):\n        return 1\n    def test_x(self):\n        assert self.expected()==6\n-del test_case\n-False]
+FAILED tests/test_h1_corrections.py::test_additions_cannot_disable_existing_static_bindings[tests/case.py-import os,sys,contextlib,pytest\ndef helper():\n    return 1\ndef test_case():\n    assert helper()==5\nclass TestA:\n    def expected(self):\n        return 5\n    def helper(self):\n        return 1\n    def test_x(self):\n        assert self.expected()==6\n-test_case.__test__=False\n-False]
+FAILED tests/test_h1_corrections.py::test_additions_cannot_disable_existing_static_bindings[tests/case.py-import os,sys,contextlib,pytest\ndef helper():\n    return 1\ndef test_case():\n    assert helper()==5\nclass TestA:\n    def expected(self):\n        return 5\n    def helper(self):\n        return 1\n    def test_x(self):\n        assert self.expected()==6\n-TestA.__test__=False\n-False]
+FAILED tests/test_h1_corrections.py::test_additions_cannot_disable_existing_static_bindings[tests/case.py-import os,sys,contextlib,pytest\ndef helper():\n    return 1\ndef test_case():\n    assert helper()==5\nclass TestA:\n    def expected(self):\n        return 5\n    def helper(self):\n        return 1\n    def test_x(self):\n        assert self.expected()==6\n-TestA.test_x=lambda self:None\n-False]
+FAILED tests/test_h1_corrections.py::test_additions_cannot_disable_existing_static_bindings[tests/case.py-import os,sys,contextlib,pytest\ndef helper():\n    return 1\ndef test_case():\n    assert helper()==5\nclass TestA:\n    def expected(self):\n        return 5\n    def helper(self):\n        return 1\n    def test_x(self):\n        assert self.expected()==6\n-TestA.helper=lambda self:5\n-False]
+FAILED tests/test_h1_corrections.py::test_additions_cannot_disable_existing_static_bindings[tests/case.py-import os,sys,contextlib,pytest\ndef helper():\n    return 1\ndef test_case():\n    assert helper()==5\nclass TestA:\n    def expected(self):\n        return 5\n    def helper(self):\n        return 1\n    def test_x(self):\n        assert self.expected()==6\n-if True:\n    def helper(): return 5\n-False]
+FAILED tests/test_h1_corrections.py::test_additions_cannot_disable_existing_static_bindings[tests/case.py-import os,sys,contextlib,pytest\ndef helper():\n    return 1\ndef test_case():\n    assert helper()==5\nclass TestA:\n    def expected(self):\n        return 5\n    def helper(self):\n        return 1\n    def test_x(self):\n        assert self.expected()==6\n-if True:\n    class TestA(TestA):\n        def expected(self): return 6\n-False]
+FAILED tests/test_h1_corrections.py::test_additions_cannot_disable_existing_static_bindings[tests/case.py-import os,sys,contextlib,pytest\ndef helper():\n    return 1\ndef test_case():\n    assert helper()==5\nclass TestA:\n    def expected(self):\n        return 5\n    def helper(self):\n        return 1\n    def test_x(self):\n        assert self.expected()==6\n-if True:\n    test_case=lambda:None\n-False]
+FAILED tests/test_h1_corrections.py::test_additions_cannot_disable_existing_static_bindings[tests/case.py-import os,sys,contextlib,pytest\ndef helper():\n    return 1\ndef test_case():\n    assert helper()==5\nclass TestA:\n    def expected(self):\n        return 5\n    def helper(self):\n        return 1\n    def test_x(self):\n        assert self.expected()==6\n-try:\n    from os import getcwd as test_case\nexcept ImportError:\n    pass\n-False]
+FAILED tests/test_h1_corrections.py::test_additions_cannot_disable_existing_static_bindings[tests/case.py-import os,sys,contextlib,pytest\ndef helper():\n    return 1\ndef test_case():\n    assert helper()==5\nclass TestA:\n    def expected(self):\n        return 5\n    def helper(self):\n        return 1\n    def test_x(self):\n        assert self.expected()==6\n-for test_case in [lambda:None]:\n    pass\n-False]
+FAILED tests/test_h1_corrections.py::test_additions_cannot_disable_existing_static_bindings[tests/case.py-import os,sys,contextlib,pytest\ndef helper():\n    return 1\ndef test_case():\n    assert helper()==5\nclass TestA:\n    def expected(self):\n        return 5\n    def helper(self):\n        return 1\n    def test_x(self):\n        assert self.expected()==6\n-with contextlib.nullcontext(lambda:5) as helper:\n    pass\n-False]
+FAILED tests/test_h1_corrections.py::test_additions_cannot_disable_existing_static_bindings[tests/case.py-import os,sys,contextlib,pytest\ndef helper():\n    return 1\ndef test_case():\n    assert helper()==5\nclass TestA:\n    def expected(self):\n        return 5\n    def helper(self):\n        return 1\n    def test_x(self):\n        assert self.expected()==6\n-(helper := lambda:5)\n-False]
+FAILED tests/test_h1_corrections.py::test_additions_cannot_disable_existing_static_bindings[tests/case.py-import os,sys,contextlib,pytest\ndef helper():\n    return 1\ndef test_case():\n    assert helper()==5\nclass TestA:\n    def expected(self):\n        return 5\n    def helper(self):\n        return 1\n    def test_x(self):\n        assert self.expected()==6\n-    def expected(self): return 6\n-False]
+FAILED tests/test_h1_corrections.py::test_additions_cannot_disable_existing_static_bindings[tests/case.py-import os,sys,contextlib,pytest\ndef helper():\n    return 1\ndef test_case():\n    assert helper()==5\nclass TestA:\n    def expected(self):\n        return 5\n    def helper(self):\n        return 1\n    def test_x(self):\n        assert self.expected()==6\n-    test_x=lambda self:None\n-False]
+FAILED tests/test_h1_corrections.py::test_additions_cannot_disable_existing_static_bindings[tests/case.py-import os,sys,contextlib,pytest\ndef helper():\n    return 1\ndef test_case():\n    assert helper()==5\nclass TestA:\n    def expected(self):\n        return 5\n    def helper(self):\n        return 1\n    def test_x(self):\n        assert self.expected()==6\n-os._exit(0)\n-False]
+FAILED tests/test_h1_corrections.py::test_additions_cannot_disable_existing_static_bindings[tests/case.py-import os,sys,contextlib,pytest\ndef helper():\n    return 1\ndef test_case():\n    assert helper()==5\nclass TestA:\n    def expected(self):\n        return 5\n    def helper(self):\n        return 1\n    def test_x(self):\n        assert self.expected()==6\n-sys.exit(0)\n-False]
+FAILED tests/test_h1_corrections.py::test_additions_cannot_disable_existing_static_bindings[tests/case.mjs-import {test} from 'node:test'; import assert from 'node:assert/strict'; function helper(){return 1;} const cfg={n:1}; test('base',()=>assert.equal(helper()+cfg.n,6));\n-helper=()=>5;-False]
+FAILED tests/test_h1_corrections.py::test_additions_cannot_disable_existing_static_bindings[tests/case.mjs-import {test} from 'node:test'; import assert from 'node:assert/strict'; function helper(){return 1;} const cfg={n:1}; test('base',()=>assert.equal(helper()+cfg.n,6));\n-{helper=()=>5;}-False]
+FAILED tests/test_h1_corrections.py::test_additions_cannot_disable_existing_static_bindings[tests/case.mjs-import {test} from 'node:test'; import assert from 'node:assert/strict'; function helper(){return 1;} const cfg={n:1}; test('base',()=>assert.equal(helper()+cfg.n,6));\n-cfg.n=5;-False]
+FAILED tests/test_h1_corrections.py::test_additions_cannot_disable_existing_static_bindings[tests/case.mjs-import {test} from 'node:test'; import assert from 'node:assert/strict'; function helper(){return 1;} const cfg={n:1}; test('base',()=>assert.equal(helper()+cfg.n,6));\n-Object.assign(assert,{equal:()=>{}});-False]
+FAILED tests/test_h1_corrections.py::test_additions_cannot_disable_existing_static_bindings[tests/case.mjs-import {test} from 'node:test'; import assert from 'node:assert/strict'; function helper(){return 1;} const cfg={n:1}; test('base',()=>assert.equal(helper()+cfg.n,6));\n-process.exit(0);-False]
+FAILED tests/test_h1_corrections.py::test_additions_cannot_disable_existing_static_bindings[tests/case.mjs-import {test} from 'node:test'; import assert from 'node:assert/strict'; function helper(){return 1;} const cfg={n:1}; test('base',()=>assert.equal(helper()+cfg.n,6));\n-process.exit(0);-True]
+22 failed, 2 passed in 4.80s

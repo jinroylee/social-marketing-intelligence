@@ -1,0 +1,25 @@
+FFF..                                                                    [100%]
+=================================== FAILURES ===================================
+_ test_added_standard_skip_forms_are_guarded[import unittest\nclass TestNew(unittest.TestCase):\n    def test_new(self):\n        self.skipTest("x")\n-tests/new.py-SUPPRESSION_ADDED] _
+tests/test_h1_corrections.py:172: in test_added_standard_skip_forms_are_guarded
+    if rule:assert result.exit_code==1 and rule in {v.rule for v in result.violations}
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   AssertionError: assert (0 == 1)
+E    +  where 0 = Inspection(base='4ad7eaa07c211f9584fe28b00d4ace03c57cc67a', head='working-tree-and-index', context_digest='f967042b0ce0719b0a5194c0f877c7f066637788eafcf9adf294a16a39c43662', violations=[]).exit_code
+_ test_added_standard_skip_forms_are_guarded[from pytest import *\ndef test_new():\n    skip("x")\n-tests/new.py-SUPPRESSION_ADDED] _
+tests/test_h1_corrections.py:172: in test_added_standard_skip_forms_are_guarded
+    if rule:assert result.exit_code==1 and rule in {v.rule for v in result.violations}
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   AssertionError: assert (0 == 1)
+E    +  where 0 = Inspection(base='a9b275ab3cc7c5926e4f553a09cc26c233d72770', head='working-tree-and-index', context_digest='f967042b0ce0719b0a5194c0f877c7f066637788eafcf9adf294a16a39c43662', violations=[]).exit_code
+_ test_added_standard_skip_forms_are_guarded[import {test} from 'node:test'; test('new',async t=>{await t.test('sub',{skip:true},()=>{});});-tests/new.mjs-SUPPRESSION_ADDED] _
+tests/test_h1_corrections.py:172: in test_added_standard_skip_forms_are_guarded
+    if rule:assert result.exit_code==1 and rule in {v.rule for v in result.violations}
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   AssertionError: assert (0 == 1)
+E    +  where 0 = Inspection(base='a9b275ab3cc7c5926e4f553a09cc26c233d72770', head='working-tree-and-index', context_digest='f967042b0ce0719b0a5194c0f877c7f066637788eafcf9adf294a16a39c43662', violations=[]).exit_code
+=========================== short test summary info ============================
+FAILED tests/test_h1_corrections.py::test_added_standard_skip_forms_are_guarded[import unittest\nclass TestNew(unittest.TestCase):\n    def test_new(self):\n        self.skipTest("x")\n-tests/new.py-SUPPRESSION_ADDED]
+FAILED tests/test_h1_corrections.py::test_added_standard_skip_forms_are_guarded[from pytest import *\ndef test_new():\n    skip("x")\n-tests/new.py-SUPPRESSION_ADDED]
+FAILED tests/test_h1_corrections.py::test_added_standard_skip_forms_are_guarded[import {test} from 'node:test'; test('new',async t=>{await t.test('sub',{skip:true},()=>{});});-tests/new.mjs-SUPPRESSION_ADDED]
+3 failed, 2 passed in 1.04s
