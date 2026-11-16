@@ -48,3 +48,7 @@
 | H1-R4-C6 | Generic `TEST_CHANGE` is emitted next to the specific assertion/exception/parameter rule, so a specific-only approval do | CLOSED r4: intended (Answerer) |
 | H1-R4-C7 | Termination via lambda default nested in a function, bare `@sys.exit` decorator and `metaclass=sys.exit` not flagged alt | ACCEPT (r4), scoped |
 | H1-R4-C8 | Roadmap pages still state the shared check runs pytest with `--maxfail=1` | ACCEPT (r4) |
+| H1-R5-C1 | Round-4 exact test-definition set drops `suite` and the ES `default` spellings; skip/todo/only and duplicate-title additions accepted | ACCEPT (r5), suite in scope (R110) — open, NEEDS ATTENTION |
+| H1-R5-C2 | Duplicate static Node test names detected only for string-literal titles; zero-substitution template titles not registered | ACCEPT (r5) — open, NEEDS ATTENTION |
+| H1-R5-C3 | docs/development.md says CI runs without npm dependencies but CI now runs `npm ci` | ACCEPT (r5) — open, NEEDS ATTENTION |
+| H1-R5-C4 | Shared check and recorder read child output with read(65536): output withheld until 64 KiB or child exit | ACCEPT (r5) — open, NEEDS ATTENTION |

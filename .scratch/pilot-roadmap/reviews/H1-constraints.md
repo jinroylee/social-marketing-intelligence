@@ -71,3 +71,7 @@ F2. Apply R64 consistently to embedded exact markers and recognize zero-substitu
 F3. Preserve overlapping rule diagnostics and require exact approval for every emitted rule.
 F4. Include nested lambda defaults under explicit-call termination inspection; exclude implicit decorator/metaclass invocation inference.
 F5. Preserve prior accepted findings, D1–D7, E1–E5 and Q02; no decision grants protected-file approval.
+G1. Include only the explicit `suite`-to-`describe` alias in the finite node:test export vocabulary; preserve existing resolution and overload bounds.
+G2. Use describe-equivalent detection and additive-test behaviour consistently for `suite`, including recognized callback contexts and duplicate titles.
+G3. Keep the accepted default-import spelling correction and all earlier accepted findings binding.
+G4. Do not restore a catch-all node:test namespace classifier, add new reflective resolution, or exempt suppressed regions.
