@@ -1,0 +1,9 @@
+# H1 round 4 correction summary
+
+The correction merges the binding Product decisions and C1 option-A decision into the contract through R109. Tests/test_h1_round4.py contains the new regressions and policy controls. C2/C3 share one exact suite-identity fix. C5 handles embedded exact markers and zero-substitution template members. C7 inspects explicit lambda defaults while excluding ordinary bodies. C8 updates the template/rendered roadmap check statements. C1 implements the finite known-title/callback categories, lexical invalidation, unknown-options refusal, and mock exclusion.
+
+C4 exception-target detection remains out of scope. C6 retains layered diagnostics and per-rule approval. Their R104/R106 controls pass. Earlier rejected/intended/out-of-scope items retain their dispositions. No parser dependency, grammar, approval authority, record schema, comparison base, or application interface changes.
+
+Before each fix commit the earlier 587 H1 tests and its new target cases passed. The shared C2/C3 run reports 698 passed; C5 reports 606; C7 reports 601; C8 reports 589; final C1/full-focused reports 835. Lint/documentation/catalog checks pass and Node reports 49 passed. The actual guard exits 1 with 22 PROTECTED_CHANGE, 4 TEST_CHANGE, and 4 ASSERTION_CHANGE diagnostics. The latter eight remain in tests/test_repository_checks.py.
+
+New fixture and modifier-normalization failures were corrected before production commits and their logs are retained. Final tested source is committed at 0b1cad332d1c1b95eb88f4e03907a478756bb807. The full Python suite reports 2081 passed in 1195.40s and exits 0. The interim recorder remains pending. The detailed report is ../implementor/H1-r4-fix-report.md. Human protected-change approval and a subsequent valid green full recorded check remain outstanding.

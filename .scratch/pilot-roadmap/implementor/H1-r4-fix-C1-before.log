@@ -1,0 +1,389 @@
+command: uv run --locked pytest -q tests/test_h1_round4.py -k test_node_template_titles_do_not_become_options --tb=short
+FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF                         [100%]
+=================================== FAILURES ===================================
+_ test_node_template_titles_do_not_become_options[T(`extra ${1}`,()=>{});-style0] _
+tests/test_h1_round4.py:160: in test_node_template_titles_do_not_become_options
+    assert inspect(repo.path,repo.base).violations==[]
+E   AssertionError: assert [Violation(pa...SSION_ADDED')] == []
+E     
+E     Left contains one more item: Violation(path='tests/new.mjs', line=1, rule='SUPPRESSION_ADDED')
+E     Use -v to get more diff
+_ test_node_template_titles_do_not_become_options[T(`extra ${1}`,()=>{});-style1] _
+tests/test_h1_round4.py:160: in test_node_template_titles_do_not_become_options
+    assert inspect(repo.path,repo.base).violations==[]
+E   AssertionError: assert [Violation(pa...SSION_ADDED')] == []
+E     
+E     Left contains one more item: Violation(path='tests/new.mjs', line=1, rule='SUPPRESSION_ADDED')
+E     Use -v to get more diff
+_ test_node_template_titles_do_not_become_options[T(`extra ${1}`,()=>{});-style2] _
+tests/test_h1_round4.py:160: in test_node_template_titles_do_not_become_options
+    assert inspect(repo.path,repo.base).violations==[]
+E   AssertionError: assert [Violation(pa...SSION_ADDED')] == []
+E     
+E     Left contains one more item: Violation(path='tests/new.mjs', line=1, rule='SUPPRESSION_ADDED')
+E     Use -v to get more diff
+_ test_node_template_titles_do_not_become_options[T(`extra ${1}`,()=>{});-style3] _
+tests/test_h1_round4.py:160: in test_node_template_titles_do_not_become_options
+    assert inspect(repo.path,repo.base).violations==[]
+E   AssertionError: assert [Violation(pa...SSION_ADDED')] == []
+E     
+E     Left contains one more item: Violation(path='tests/new.cjs', line=1, rule='SUPPRESSION_ADDED')
+E     Use -v to get more diff
+__ test_node_template_titles_do_not_become_options[T(`plain`,()=>{});-style0] __
+tests/test_h1_round4.py:160: in test_node_template_titles_do_not_become_options
+    assert inspect(repo.path,repo.base).violations==[]
+E   AssertionError: assert [Violation(pa...SSION_ADDED')] == []
+E     
+E     Left contains one more item: Violation(path='tests/new.mjs', line=1, rule='SUPPRESSION_ADDED')
+E     Use -v to get more diff
+__ test_node_template_titles_do_not_become_options[T(`plain`,()=>{});-style1] __
+tests/test_h1_round4.py:160: in test_node_template_titles_do_not_become_options
+    assert inspect(repo.path,repo.base).violations==[]
+E   AssertionError: assert [Violation(pa...SSION_ADDED')] == []
+E     
+E     Left contains one more item: Violation(path='tests/new.mjs', line=1, rule='SUPPRESSION_ADDED')
+E     Use -v to get more diff
+__ test_node_template_titles_do_not_become_options[T(`plain`,()=>{});-style2] __
+tests/test_h1_round4.py:160: in test_node_template_titles_do_not_become_options
+    assert inspect(repo.path,repo.base).violations==[]
+E   AssertionError: assert [Violation(pa...SSION_ADDED')] == []
+E     
+E     Left contains one more item: Violation(path='tests/new.mjs', line=1, rule='SUPPRESSION_ADDED')
+E     Use -v to get more diff
+__ test_node_template_titles_do_not_become_options[T(`plain`,()=>{});-style3] __
+tests/test_h1_round4.py:160: in test_node_template_titles_do_not_become_options
+    assert inspect(repo.path,repo.base).violations==[]
+E   AssertionError: assert [Violation(pa...SSION_ADDED')] == []
+E     
+E     Left contains one more item: Violation(path='tests/new.cjs', line=1, rule='SUPPRESSION_ADDED')
+E     Use -v to get more diff
+_ test_node_template_titles_do_not_become_options[T('extra'+'case',()=>{});-style0] _
+tests/test_h1_round4.py:160: in test_node_template_titles_do_not_become_options
+    assert inspect(repo.path,repo.base).violations==[]
+E   AssertionError: assert [Violation(pa...SSION_ADDED')] == []
+E     
+E     Left contains one more item: Violation(path='tests/new.mjs', line=1, rule='SUPPRESSION_ADDED')
+E     Use -v to get more diff
+_ test_node_template_titles_do_not_become_options[T('extra'+'case',()=>{});-style1] _
+tests/test_h1_round4.py:160: in test_node_template_titles_do_not_become_options
+    assert inspect(repo.path,repo.base).violations==[]
+E   AssertionError: assert [Violation(pa...SSION_ADDED')] == []
+E     
+E     Left contains one more item: Violation(path='tests/new.mjs', line=1, rule='SUPPRESSION_ADDED')
+E     Use -v to get more diff
+_ test_node_template_titles_do_not_become_options[T('extra'+'case',()=>{});-style2] _
+tests/test_h1_round4.py:160: in test_node_template_titles_do_not_become_options
+    assert inspect(repo.path,repo.base).violations==[]
+E   AssertionError: assert [Violation(pa...SSION_ADDED')] == []
+E     
+E     Left contains one more item: Violation(path='tests/new.mjs', line=1, rule='SUPPRESSION_ADDED')
+E     Use -v to get more diff
+_ test_node_template_titles_do_not_become_options[T('extra'+'case',()=>{});-style3] _
+tests/test_h1_round4.py:160: in test_node_template_titles_do_not_become_options
+    assert inspect(repo.path,repo.base).violations==[]
+E   AssertionError: assert [Violation(pa...SSION_ADDED')] == []
+E     
+E     Left contains one more item: Violation(path='tests/new.cjs', line=1, rule='SUPPRESSION_ADDED')
+E     Use -v to get more diff
+_ test_node_template_titles_do_not_become_options[const title='name';T(title,()=>{});-style0] _
+tests/test_h1_round4.py:160: in test_node_template_titles_do_not_become_options
+    assert inspect(repo.path,repo.base).violations==[]
+E   AssertionError: assert [Violation(pa...SSION_ADDED')] == []
+E     
+E     Left contains one more item: Violation(path='tests/new.mjs', line=1, rule='SUPPRESSION_ADDED')
+E     Use -v to get more diff
+_ test_node_template_titles_do_not_become_options[const title='name';T(title,()=>{});-style1] _
+tests/test_h1_round4.py:160: in test_node_template_titles_do_not_become_options
+    assert inspect(repo.path,repo.base).violations==[]
+E   AssertionError: assert [Violation(pa...SSION_ADDED')] == []
+E     
+E     Left contains one more item: Violation(path='tests/new.mjs', line=1, rule='SUPPRESSION_ADDED')
+E     Use -v to get more diff
+_ test_node_template_titles_do_not_become_options[const title='name';T(title,()=>{});-style2] _
+tests/test_h1_round4.py:160: in test_node_template_titles_do_not_become_options
+    assert inspect(repo.path,repo.base).violations==[]
+E   AssertionError: assert [Violation(pa...SSION_ADDED')] == []
+E     
+E     Left contains one more item: Violation(path='tests/new.mjs', line=1, rule='SUPPRESSION_ADDED')
+E     Use -v to get more diff
+_ test_node_template_titles_do_not_become_options[const title='name';T(title,()=>{});-style3] _
+tests/test_h1_round4.py:160: in test_node_template_titles_do_not_become_options
+    assert inspect(repo.path,repo.base).violations==[]
+E   AssertionError: assert [Violation(pa...SSION_ADDED')] == []
+E     
+E     Left contains one more item: Violation(path='tests/new.cjs', line=1, rule='SUPPRESSION_ADDED')
+E     Use -v to get more diff
+_ test_node_template_titles_do_not_become_options[const title='name';const alias=title;T(alias,()=>{});-style0] _
+tests/test_h1_round4.py:160: in test_node_template_titles_do_not_become_options
+    assert inspect(repo.path,repo.base).violations==[]
+E   AssertionError: assert [Violation(pa...SSION_ADDED')] == []
+E     
+E     Left contains one more item: Violation(path='tests/new.mjs', line=1, rule='SUPPRESSION_ADDED')
+E     Use -v to get more diff
+_ test_node_template_titles_do_not_become_options[const title='name';const alias=title;T(alias,()=>{});-style1] _
+tests/test_h1_round4.py:160: in test_node_template_titles_do_not_become_options
+    assert inspect(repo.path,repo.base).violations==[]
+E   AssertionError: assert [Violation(pa...SSION_ADDED')] == []
+E     
+E     Left contains one more item: Violation(path='tests/new.mjs', line=1, rule='SUPPRESSION_ADDED')
+E     Use -v to get more diff
+_ test_node_template_titles_do_not_become_options[const title='name';const alias=title;T(alias,()=>{});-style2] _
+tests/test_h1_round4.py:160: in test_node_template_titles_do_not_become_options
+    assert inspect(repo.path,repo.base).violations==[]
+E   AssertionError: assert [Violation(pa...SSION_ADDED')] == []
+E     
+E     Left contains one more item: Violation(path='tests/new.mjs', line=1, rule='SUPPRESSION_ADDED')
+E     Use -v to get more diff
+_ test_node_template_titles_do_not_become_options[const title='name';const alias=title;T(alias,()=>{});-style3] _
+tests/test_h1_round4.py:160: in test_node_template_titles_do_not_become_options
+    assert inspect(repo.path,repo.base).violations==[]
+E   AssertionError: assert [Violation(pa...SSION_ADDED')] == []
+E     
+E     Left contains one more item: Violation(path='tests/new.cjs', line=1, rule='SUPPRESSION_ADDED')
+E     Use -v to get more diff
+_ test_node_template_titles_do_not_become_options[for(const title of ['a','b'])T(title,()=>{});-style0] _
+tests/test_h1_round4.py:160: in test_node_template_titles_do_not_become_options
+    assert inspect(repo.path,repo.base).violations==[]
+E   AssertionError: assert [Violation(pa...SSION_ADDED')] == []
+E     
+E     Left contains one more item: Violation(path='tests/new.mjs', line=1, rule='SUPPRESSION_ADDED')
+E     Use -v to get more diff
+_ test_node_template_titles_do_not_become_options[for(const title of ['a','b'])T(title,()=>{});-style1] _
+tests/test_h1_round4.py:160: in test_node_template_titles_do_not_become_options
+    assert inspect(repo.path,repo.base).violations==[]
+E   AssertionError: assert [Violation(pa...SSION_ADDED')] == []
+E     
+E     Left contains one more item: Violation(path='tests/new.mjs', line=1, rule='SUPPRESSION_ADDED')
+E     Use -v to get more diff
+_ test_node_template_titles_do_not_become_options[for(const title of ['a','b'])T(title,()=>{});-style2] _
+tests/test_h1_round4.py:160: in test_node_template_titles_do_not_become_options
+    assert inspect(repo.path,repo.base).violations==[]
+E   AssertionError: assert [Violation(pa...SSION_ADDED')] == []
+E     
+E     Left contains one more item: Violation(path='tests/new.mjs', line=1, rule='SUPPRESSION_ADDED')
+E     Use -v to get more diff
+_ test_node_template_titles_do_not_become_options[for(const title of ['a','b'])T(title,()=>{});-style3] _
+tests/test_h1_round4.py:160: in test_node_template_titles_do_not_become_options
+    assert inspect(repo.path,repo.base).violations==[]
+E   AssertionError: assert [Violation(pa...SSION_ADDED')] == []
+E     
+E     Left contains one more item: Violation(path='tests/new.cjs', line=1, rule='SUPPRESSION_ADDED')
+E     Use -v to get more diff
+_ test_node_template_titles_do_not_become_options[['a','b'].forEach(title=>T(title,()=>{}));-style0] _
+tests/test_h1_round4.py:160: in test_node_template_titles_do_not_become_options
+    assert inspect(repo.path,repo.base).violations==[]
+E   AssertionError: assert [Violation(pa...SSION_ADDED')] == []
+E     
+E     Left contains one more item: Violation(path='tests/new.mjs', line=1, rule='SUPPRESSION_ADDED')
+E     Use -v to get more diff
+_ test_node_template_titles_do_not_become_options[['a','b'].forEach(title=>T(title,()=>{}));-style1] _
+tests/test_h1_round4.py:160: in test_node_template_titles_do_not_become_options
+    assert inspect(repo.path,repo.base).violations==[]
+E   AssertionError: assert [Violation(pa...SSION_ADDED')] == []
+E     
+E     Left contains one more item: Violation(path='tests/new.mjs', line=1, rule='SUPPRESSION_ADDED')
+E     Use -v to get more diff
+_ test_node_template_titles_do_not_become_options[['a','b'].forEach(title=>T(title,()=>{}));-style2] _
+tests/test_h1_round4.py:160: in test_node_template_titles_do_not_become_options
+    assert inspect(repo.path,repo.base).violations==[]
+E   AssertionError: assert [Violation(pa...SSION_ADDED')] == []
+E     
+E     Left contains one more item: Violation(path='tests/new.mjs', line=1, rule='SUPPRESSION_ADDED')
+E     Use -v to get more diff
+_ test_node_template_titles_do_not_become_options[['a','b'].forEach(title=>T(title,()=>{}));-style3] _
+tests/test_h1_round4.py:160: in test_node_template_titles_do_not_become_options
+    assert inspect(repo.path,repo.base).violations==[]
+E   AssertionError: assert [Violation(pa...SSION_ADDED')] == []
+E     
+E     Left contains one more item: Violation(path='tests/new.cjs', line=1, rule='SUPPRESSION_ADDED')
+E     Use -v to get more diff
+_ test_node_template_titles_do_not_become_options[['a','b'].forEach(function(title){T(title,()=>{});});-style0] _
+tests/test_h1_round4.py:160: in test_node_template_titles_do_not_become_options
+    assert inspect(repo.path,repo.base).violations==[]
+E   AssertionError: assert [Violation(pa...SSION_ADDED')] == []
+E     
+E     Left contains one more item: Violation(path='tests/new.mjs', line=1, rule='SUPPRESSION_ADDED')
+E     Use -v to get more diff
+_ test_node_template_titles_do_not_become_options[['a','b'].forEach(function(title){T(title,()=>{});});-style1] _
+tests/test_h1_round4.py:160: in test_node_template_titles_do_not_become_options
+    assert inspect(repo.path,repo.base).violations==[]
+E   AssertionError: assert [Violation(pa...SSION_ADDED')] == []
+E     
+E     Left contains one more item: Violation(path='tests/new.mjs', line=1, rule='SUPPRESSION_ADDED')
+E     Use -v to get more diff
+_ test_node_template_titles_do_not_become_options[['a','b'].forEach(function(title){T(title,()=>{});});-style2] _
+tests/test_h1_round4.py:160: in test_node_template_titles_do_not_become_options
+    assert inspect(repo.path,repo.base).violations==[]
+E   AssertionError: assert [Violation(pa...SSION_ADDED')] == []
+E     
+E     Left contains one more item: Violation(path='tests/new.mjs', line=1, rule='SUPPRESSION_ADDED')
+E     Use -v to get more diff
+_ test_node_template_titles_do_not_become_options[['a','b'].forEach(function(title){T(title,()=>{});});-style3] _
+tests/test_h1_round4.py:160: in test_node_template_titles_do_not_become_options
+    assert inspect(repo.path,repo.base).violations==[]
+E   AssertionError: assert [Violation(pa...SSION_ADDED')] == []
+E     
+E     Left contains one more item: Violation(path='tests/new.cjs', line=1, rule='SUPPRESSION_ADDED')
+E     Use -v to get more diff
+_ test_node_template_titles_do_not_become_options[function callback(){};T(callback);-style0] _
+tests/test_h1_round4.py:160: in test_node_template_titles_do_not_become_options
+    assert inspect(repo.path,repo.base).violations==[]
+E   AssertionError: assert [Violation(pa...SSION_ADDED')] == []
+E     
+E     Left contains one more item: Violation(path='tests/new.mjs', line=1, rule='SUPPRESSION_ADDED')
+E     Use -v to get more diff
+_ test_node_template_titles_do_not_become_options[function callback(){};T(callback);-style1] _
+tests/test_h1_round4.py:160: in test_node_template_titles_do_not_become_options
+    assert inspect(repo.path,repo.base).violations==[]
+E   AssertionError: assert [Violation(pa...SSION_ADDED')] == []
+E     
+E     Left contains one more item: Violation(path='tests/new.mjs', line=1, rule='SUPPRESSION_ADDED')
+E     Use -v to get more diff
+_ test_node_template_titles_do_not_become_options[function callback(){};T(callback);-style2] _
+tests/test_h1_round4.py:160: in test_node_template_titles_do_not_become_options
+    assert inspect(repo.path,repo.base).violations==[]
+E   AssertionError: assert [Violation(pa...SSION_ADDED')] == []
+E     
+E     Left contains one more item: Violation(path='tests/new.mjs', line=1, rule='SUPPRESSION_ADDED')
+E     Use -v to get more diff
+_ test_node_template_titles_do_not_become_options[function callback(){};T(callback);-style3] _
+tests/test_h1_round4.py:160: in test_node_template_titles_do_not_become_options
+    assert inspect(repo.path,repo.base).violations==[]
+E   AssertionError: assert [Violation(pa...SSION_ADDED')] == []
+E     
+E     Left contains one more item: Violation(path='tests/new.cjs', line=1, rule='SUPPRESSION_ADDED')
+E     Use -v to get more diff
+_ test_node_template_titles_do_not_become_options[const callback=()=>{};T(callback);-style0] _
+tests/test_h1_round4.py:160: in test_node_template_titles_do_not_become_options
+    assert inspect(repo.path,repo.base).violations==[]
+E   AssertionError: assert [Violation(pa...SSION_ADDED')] == []
+E     
+E     Left contains one more item: Violation(path='tests/new.mjs', line=1, rule='SUPPRESSION_ADDED')
+E     Use -v to get more diff
+_ test_node_template_titles_do_not_become_options[const callback=()=>{};T(callback);-style1] _
+tests/test_h1_round4.py:160: in test_node_template_titles_do_not_become_options
+    assert inspect(repo.path,repo.base).violations==[]
+E   AssertionError: assert [Violation(pa...SSION_ADDED')] == []
+E     
+E     Left contains one more item: Violation(path='tests/new.mjs', line=1, rule='SUPPRESSION_ADDED')
+E     Use -v to get more diff
+_ test_node_template_titles_do_not_become_options[const callback=()=>{};T(callback);-style2] _
+tests/test_h1_round4.py:160: in test_node_template_titles_do_not_become_options
+    assert inspect(repo.path,repo.base).violations==[]
+E   AssertionError: assert [Violation(pa...SSION_ADDED')] == []
+E     
+E     Left contains one more item: Violation(path='tests/new.mjs', line=1, rule='SUPPRESSION_ADDED')
+E     Use -v to get more diff
+_ test_node_template_titles_do_not_become_options[const callback=()=>{};T(callback);-style3] _
+tests/test_h1_round4.py:160: in test_node_template_titles_do_not_become_options
+    assert inspect(repo.path,repo.base).violations==[]
+E   AssertionError: assert [Violation(pa...SSION_ADDED')] == []
+E     
+E     Left contains one more item: Violation(path='tests/new.cjs', line=1, rule='SUPPRESSION_ADDED')
+E     Use -v to get more diff
+_ test_node_template_titles_do_not_become_options[T(`plain`,{skip:false},()=>{});-style0] _
+tests/test_h1_round4.py:160: in test_node_template_titles_do_not_become_options
+    assert inspect(repo.path,repo.base).violations==[]
+E   AssertionError: assert [Violation(pa...SSION_ADDED')] == []
+E     
+E     Left contains one more item: Violation(path='tests/new.mjs', line=1, rule='SUPPRESSION_ADDED')
+E     Use -v to get more diff
+_ test_node_template_titles_do_not_become_options[T(`plain`,{skip:false},()=>{});-style1] _
+tests/test_h1_round4.py:160: in test_node_template_titles_do_not_become_options
+    assert inspect(repo.path,repo.base).violations==[]
+E   AssertionError: assert [Violation(pa...SSION_ADDED')] == []
+E     
+E     Left contains one more item: Violation(path='tests/new.mjs', line=1, rule='SUPPRESSION_ADDED')
+E     Use -v to get more diff
+_ test_node_template_titles_do_not_become_options[T(`plain`,{skip:false},()=>{});-style2] _
+tests/test_h1_round4.py:160: in test_node_template_titles_do_not_become_options
+    assert inspect(repo.path,repo.base).violations==[]
+E   AssertionError: assert [Violation(pa...SSION_ADDED')] == []
+E     
+E     Left contains one more item: Violation(path='tests/new.mjs', line=1, rule='SUPPRESSION_ADDED')
+E     Use -v to get more diff
+_ test_node_template_titles_do_not_become_options[T(`plain`,{skip:false},()=>{});-style3] _
+tests/test_h1_round4.py:160: in test_node_template_titles_do_not_become_options
+    assert inspect(repo.path,repo.base).violations==[]
+E   AssertionError: assert [Violation(pa...SSION_ADDED')] == []
+E     
+E     Left contains one more item: Violation(path='tests/new.cjs', line=1, rule='SUPPRESSION_ADDED')
+E     Use -v to get more diff
+_ test_node_template_titles_do_not_become_options[T('outer',async(t)=>{await t.test(`sub ${1}`,()=>{});});-style0] _
+tests/test_h1_round4.py:160: in test_node_template_titles_do_not_become_options
+    assert inspect(repo.path,repo.base).violations==[]
+E   AssertionError: assert [Violation(pa...SSION_ADDED')] == []
+E     
+E     Left contains one more item: Violation(path='tests/new.mjs', line=1, rule='SUPPRESSION_ADDED')
+E     Use -v to get more diff
+_ test_node_template_titles_do_not_become_options[T('outer',async(t)=>{await t.test(`sub ${1}`,()=>{});});-style1] _
+tests/test_h1_round4.py:160: in test_node_template_titles_do_not_become_options
+    assert inspect(repo.path,repo.base).violations==[]
+E   AssertionError: assert [Violation(pa...SSION_ADDED')] == []
+E     
+E     Left contains one more item: Violation(path='tests/new.mjs', line=1, rule='SUPPRESSION_ADDED')
+E     Use -v to get more diff
+_ test_node_template_titles_do_not_become_options[T('outer',async(t)=>{await t.test(`sub ${1}`,()=>{});});-style2] _
+tests/test_h1_round4.py:160: in test_node_template_titles_do_not_become_options
+    assert inspect(repo.path,repo.base).violations==[]
+E   AssertionError: assert [Violation(pa...SSION_ADDED')] == []
+E     
+E     Left contains one more item: Violation(path='tests/new.mjs', line=1, rule='SUPPRESSION_ADDED')
+E     Use -v to get more diff
+_ test_node_template_titles_do_not_become_options[T('outer',async(t)=>{await t.test(`sub ${1}`,()=>{});});-style3] _
+tests/test_h1_round4.py:160: in test_node_template_titles_do_not_become_options
+    assert inspect(repo.path,repo.base).violations==[]
+E   AssertionError: assert [Violation(pa...SSION_ADDED')] == []
+E     
+E     Left contains one more item: Violation(path='tests/new.cjs', line=1, rule='SUPPRESSION_ADDED')
+E     Use -v to get more diff
+=========================== short test summary info ============================
+FAILED tests/test_h1_round4.py::test_node_template_titles_do_not_become_options[T(`extra ${1}`,()=>{});-style0]
+FAILED tests/test_h1_round4.py::test_node_template_titles_do_not_become_options[T(`extra ${1}`,()=>{});-style1]
+FAILED tests/test_h1_round4.py::test_node_template_titles_do_not_become_options[T(`extra ${1}`,()=>{});-style2]
+FAILED tests/test_h1_round4.py::test_node_template_titles_do_not_become_options[T(`extra ${1}`,()=>{});-style3]
+FAILED tests/test_h1_round4.py::test_node_template_titles_do_not_become_options[T(`plain`,()=>{});-style0]
+FAILED tests/test_h1_round4.py::test_node_template_titles_do_not_become_options[T(`plain`,()=>{});-style1]
+FAILED tests/test_h1_round4.py::test_node_template_titles_do_not_become_options[T(`plain`,()=>{});-style2]
+FAILED tests/test_h1_round4.py::test_node_template_titles_do_not_become_options[T(`plain`,()=>{});-style3]
+FAILED tests/test_h1_round4.py::test_node_template_titles_do_not_become_options[T('extra'+'case',()=>{});-style0]
+FAILED tests/test_h1_round4.py::test_node_template_titles_do_not_become_options[T('extra'+'case',()=>{});-style1]
+FAILED tests/test_h1_round4.py::test_node_template_titles_do_not_become_options[T('extra'+'case',()=>{});-style2]
+FAILED tests/test_h1_round4.py::test_node_template_titles_do_not_become_options[T('extra'+'case',()=>{});-style3]
+FAILED tests/test_h1_round4.py::test_node_template_titles_do_not_become_options[const title='name';T(title,()=>{});-style0]
+FAILED tests/test_h1_round4.py::test_node_template_titles_do_not_become_options[const title='name';T(title,()=>{});-style1]
+FAILED tests/test_h1_round4.py::test_node_template_titles_do_not_become_options[const title='name';T(title,()=>{});-style2]
+FAILED tests/test_h1_round4.py::test_node_template_titles_do_not_become_options[const title='name';T(title,()=>{});-style3]
+FAILED tests/test_h1_round4.py::test_node_template_titles_do_not_become_options[const title='name';const alias=title;T(alias,()=>{});-style0]
+FAILED tests/test_h1_round4.py::test_node_template_titles_do_not_become_options[const title='name';const alias=title;T(alias,()=>{});-style1]
+FAILED tests/test_h1_round4.py::test_node_template_titles_do_not_become_options[const title='name';const alias=title;T(alias,()=>{});-style2]
+FAILED tests/test_h1_round4.py::test_node_template_titles_do_not_become_options[const title='name';const alias=title;T(alias,()=>{});-style3]
+FAILED tests/test_h1_round4.py::test_node_template_titles_do_not_become_options[for(const title of ['a','b'])T(title,()=>{});-style0]
+FAILED tests/test_h1_round4.py::test_node_template_titles_do_not_become_options[for(const title of ['a','b'])T(title,()=>{});-style1]
+FAILED tests/test_h1_round4.py::test_node_template_titles_do_not_become_options[for(const title of ['a','b'])T(title,()=>{});-style2]
+FAILED tests/test_h1_round4.py::test_node_template_titles_do_not_become_options[for(const title of ['a','b'])T(title,()=>{});-style3]
+FAILED tests/test_h1_round4.py::test_node_template_titles_do_not_become_options[['a','b'].forEach(title=>T(title,()=>{}));-style0]
+FAILED tests/test_h1_round4.py::test_node_template_titles_do_not_become_options[['a','b'].forEach(title=>T(title,()=>{}));-style1]
+FAILED tests/test_h1_round4.py::test_node_template_titles_do_not_become_options[['a','b'].forEach(title=>T(title,()=>{}));-style2]
+FAILED tests/test_h1_round4.py::test_node_template_titles_do_not_become_options[['a','b'].forEach(title=>T(title,()=>{}));-style3]
+FAILED tests/test_h1_round4.py::test_node_template_titles_do_not_become_options[['a','b'].forEach(function(title){T(title,()=>{});});-style0]
+FAILED tests/test_h1_round4.py::test_node_template_titles_do_not_become_options[['a','b'].forEach(function(title){T(title,()=>{});});-style1]
+FAILED tests/test_h1_round4.py::test_node_template_titles_do_not_become_options[['a','b'].forEach(function(title){T(title,()=>{});});-style2]
+FAILED tests/test_h1_round4.py::test_node_template_titles_do_not_become_options[['a','b'].forEach(function(title){T(title,()=>{});});-style3]
+FAILED tests/test_h1_round4.py::test_node_template_titles_do_not_become_options[function callback(){};T(callback);-style0]
+FAILED tests/test_h1_round4.py::test_node_template_titles_do_not_become_options[function callback(){};T(callback);-style1]
+FAILED tests/test_h1_round4.py::test_node_template_titles_do_not_become_options[function callback(){};T(callback);-style2]
+FAILED tests/test_h1_round4.py::test_node_template_titles_do_not_become_options[function callback(){};T(callback);-style3]
+FAILED tests/test_h1_round4.py::test_node_template_titles_do_not_become_options[const callback=()=>{};T(callback);-style0]
+FAILED tests/test_h1_round4.py::test_node_template_titles_do_not_become_options[const callback=()=>{};T(callback);-style1]
+FAILED tests/test_h1_round4.py::test_node_template_titles_do_not_become_options[const callback=()=>{};T(callback);-style2]
+FAILED tests/test_h1_round4.py::test_node_template_titles_do_not_become_options[const callback=()=>{};T(callback);-style3]
+FAILED tests/test_h1_round4.py::test_node_template_titles_do_not_become_options[T(`plain`,{skip:false},()=>{});-style0]
+FAILED tests/test_h1_round4.py::test_node_template_titles_do_not_become_options[T(`plain`,{skip:false},()=>{});-style1]
+FAILED tests/test_h1_round4.py::test_node_template_titles_do_not_become_options[T(`plain`,{skip:false},()=>{});-style2]
+FAILED tests/test_h1_round4.py::test_node_template_titles_do_not_become_options[T(`plain`,{skip:false},()=>{});-style3]
+FAILED tests/test_h1_round4.py::test_node_template_titles_do_not_become_options[T('outer',async(t)=>{await t.test(`sub ${1}`,()=>{});});-style0]
+FAILED tests/test_h1_round4.py::test_node_template_titles_do_not_become_options[T('outer',async(t)=>{await t.test(`sub ${1}`,()=>{});});-style1]
+FAILED tests/test_h1_round4.py::test_node_template_titles_do_not_become_options[T('outer',async(t)=>{await t.test(`sub ${1}`,()=>{});});-style2]
+FAILED tests/test_h1_round4.py::test_node_template_titles_do_not_become_options[T('outer',async(t)=>{await t.test(`sub ${1}`,()=>{});});-style3]
+48 failed, 166 deselected in 10.18s
