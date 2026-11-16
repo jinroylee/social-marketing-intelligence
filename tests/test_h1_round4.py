@@ -1,0 +1,49 @@
+"""Finite H1 round-four regressions over synthetic sources and Git history."""
+
+import ast
+import re
+
+import pytest
+
+from h1_support import ROOT, Repo
+from tools.h1.guard import inspect
+
+
+STYLES = [
+    ("import test from 'node:test';",'test.KIND','test','.mjs'),
+    ("import {test} from 'node:test';",'test.KIND','test','.mjs'),
+    ("const test=require('node:test');",'test.KIND','test','.cjs'),
+    ("const nt=require('node:test');",'nt.KIND','nt.test','.cjs'),
+    ("const {KIND,it}=require('node:test');",'KIND','it','.cjs'),
+    ("const {KIND:S,it:T}=require('node:test');",'S','T','.cjs'),
+    ("const {KIND:S,it:T}=require('node:test');",'S','T','.js'),
+    ("const test=require('node:test');const {KIND:S,it:T}=test;",'S','T','.cjs'),
+    ("import test from 'node:test';const {KIND:S,it:T}=test;",'S','T','.mjs'),
+    ("import {KIND:S,it:T} from 'node:test';",'S','T','.mjs'),
+    ("import * as nt from 'node:test';",'nt.KIND','nt.test','.mjs'),
+]
+
+
+def require_rule(repo, rule):
+    result=inspect(repo.path,repo.base)
+    assert result.exit_code==1 and rule in {v.rule for v in result.violations}
+    repo.approve(sorted({v.path for v in result.violations}))
+    assert inspect(repo.path,repo.base).violations==[]
+    return result
+
+
+@pytest.mark.parametrize('style',STYLES)
+@pytest.mark.parametrize('kind',['describe','context'])
+@pytest.mark.parametrize('suppressed',[False,True])
+def test_supported_node_suite_import_forms_allow_inner_additions(tmp_path,style,kind,suppressed):
+    header,suite,test,ext=(x.replace('KIND',kind) for x in style)
+    comment=' // type: ignore[x]' if suppressed else ''
+    source=header+f'\n{suite}("group",()=>{{{comment}\n{test}("a",()=>{{}});\n}});\n'
+    repo=Repo(tmp_path/'repo',{'tests/a'+ext:source})
+    repo.write('tests/a'+ext,source.replace('\n});',f'\n{test}("b",()=>{{}});\n}});'))
+    result=inspect(repo.path,repo.base)
+    if suppressed:
+        assert result.exit_code==1 and {v.rule for v in result.violations}=={'SUPPRESSION_ADDED'}
+        repo.approve(['tests/a'+ext],rules=['SUPPRESSION_ADDED'])
+        assert inspect(repo.path,repo.base).violations==[]
+    else:assert result.violations==[]
