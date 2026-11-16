@@ -18,3 +18,20 @@ Source: plan gate 2026-11-16. Binding on implementation and review. No reasons a
 13. H1 completion requires human protected-change sign-off and a valid green full record; this Answerer verdict supplies neither.
 14. Keep application interfaces, product requirements, live-provider authority and human product-quality acceptance outside H1.
 
+
+## Additional constraints (plan gate, gap decisions)
+
+
+A1. Apply Q01–Q21, N1–N9 and retained rows R60–R93 as the explicit H1 contract; use revised R32 and semantic documentation checks for R23–R25.
+A2. Use only the fixed Git-common-directory human-provisioned trust context and immutable manifest objects for approval; agent-controlled candidate content or CLI/env authority assertions cannot substitute for that channel.
+A3. Whole-file approval coverage includes exact path, bytes and Git modes; any additional byte edit requires new coverage for that file.
+A4. Use Python AST/tokenize and a locked Acorn ECMAScript-2022 parser without executing inspected modules; static alias handling is bounded as specified.
+A5. Compare working-tree and index states independently against the selected direct base; preserve exact Git paths and all distinct diagnostics.
+A6. Monitor existing fixtures and helper sources and the enumerated protected gate/harness/config surfaces; unsupported monitored syntax fails closed.
+A7. Capture framed stage outcomes and exact output bytes; keep required counts, supplemental counts, not-run states and launch failures distinct.
+A8. Reuse only the latest completed matching attempt after validating current trust and artifacts; a failed latest attempt cannot be replaced by an older success.
+A9. Neutralize the named interpreter/test-runner overrides for the recorded child; preserve locked dependencies and approved repository configuration.
+A10. Test side-effect prohibitions with synthetic fixtures/spies and concurrency with child-launch counts; no real credentials or database access is required for these unit tests.
+A11. Do not add signing infrastructure, general DLP, arbitrary dynamic-code analysis, administrator-resistant artifact storage or H2 isolation to H1.
+A12. Human protected-change approval and subsequent actual full verification remain required; none of these decisions grants that approval.
+
