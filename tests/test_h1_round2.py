@@ -64,3 +64,37 @@ def test_C3_existing_collection_controls_stay_unchanged(tmp_path,source):
     repo=Repo(tmp_path/'repo',{'tests/case.py':source})
     repo.write('tests/case.py',source+'\ndef test_added(): assert True\n')
     assert inspect(repo.path,repo.base).violations==[]
+
+
+PY_SCOPES='import pytest\nCASES=[i for i in range(3)]\n@pytest.mark.parametrize("v",[n*2 for n in range(3)])\ndef test_a(v): assert v>=0\n'
+
+
+@pytest.mark.parametrize('addition',[
+    'OTHER=[i for i in range(5)]\n','OTHER={i for i in range(5)}\n',
+    'OTHER={i:i for i in range(5)}\n','TOTAL=sum(n for n in range(3))\n',
+    '@pytest.mark.parametrize("w",[n*3 for n in range(3)])\ndef test_b(w): assert w>=0\n',
+])
+def test_independent_comprehension_and_lexical_loop_bindings_are_clean(tmp_path,addition):
+    repo=Repo(tmp_path/'repo',{'tests/case.py':PY_SCOPES});repo.write('tests/case.py',PY_SCOPES+addition)
+    assert inspect(repo.path,repo.base).violations==[]
+
+
+@pytest.mark.parametrize('loop',[
+    'for(let i=0;i<3;i++){void i;}',
+    '{let i=0;i++;}',
+])
+def test_C7_independent_node_block_locals_are_clean(tmp_path,loop):
+    repo=Repo(tmp_path/'repo',{'tests/case.mjs':loop});repo.write('tests/case.mjs',loop+'\n'+loop)
+    assert inspect(repo.path,repo.base).violations==[]
+
+
+@pytest.mark.parametrize('before,after,path',[
+    ('n=1\n','n=1\nOTHER=[(n:=i) for i in range(3)]\n','tests/case.py'),
+    ('for n in [1]: pass\n','for n in [1]: pass\nfor n in [2]: pass\n','tests/case.py'),
+    ('with ctx() as value: pass\n','with ctx() as value: pass\nwith ctx() as value: pass\n','tests/case.py'),
+    ('let total=0;for(let i=0;i<3;i++){total+=i;}','let total=0;for(let i=0;i<3;i++){total+=i;}for(let i=0;i<3;i++){total+=i;}','tests/case.mjs'),
+    (PY_SCOPES,PY_SCOPES.replace('[n*2','[n*3'),'tests/case.py'),
+])
+def test_C7_actual_outer_writes_and_parameter_changes_stay_guarded(tmp_path,before,after,path):
+    repo=Repo(tmp_path/'repo',{path:before});repo.write(path,after)
+    assert inspect(repo.path,repo.base).exit_code==1
