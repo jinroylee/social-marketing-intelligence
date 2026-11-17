@@ -1,0 +1,33 @@
+# H2 coordinator integration handoff
+
+The coordinator owns branch handover, .scratch/pilot-roadmap/tools/, roles.json and non-protected harness templates. This interface supplies routing facts and controlled fixtures. Actual activation and provisioned acceptance remain required; this document is not activation evidence. validator-vote.md stays unchanged. Appended ticket notes supersede its old repository/input/output/completion paths and preserve its review instructions.
+
+Use the CLI from the control checkout:
+
+```sh
+uv run --locked python tools/manage_role_worktrees.py status --layout /absolute/external/layout --role review
+uv run --locked python tools/manage_role_worktrees.py create --layout /absolute/external/layout --role review --sha FULL_COMMIT_SHA
+uv run --locked python tools/manage_role_worktrees.py refresh --layout /absolute/external/layout --role review --sha FULL_COMMIT_SHA
+uv run --locked python tools/manage_role_worktrees.py remove --layout /absolute/external/layout --role review
+uv run --locked python tools/manage_role_worktrees.py run --layout /absolute/external/layout --role review --run-id UNIQUE_DISPATCH_ID -- COMMAND ARGUMENTS
+```
+
+The implementor branch must already exist at the explicit SHA and be free. Only the coordinator performs the clean handover; the tool never force-detaches the control checkout. The operator provisions three existing local PostgreSQL databases and supplies three distinct credential environment-variable names. No DSN appears in a command, file, ticket, status or log. See docs/development.md for layout.json's exact fields.
+
+Status returns role, present/ready, actual source SHA, generation, paths (source, generation, environment, outputs), a non-secret label and the unchanged role terminal record. Status also emits profile, exact required/optional/external inputs, credential_env and the active lease path. Database readiness remains not_checked until managed execution. External schema-1 ready state also contains profile version/source signature/dependency signature/config hash and actual worker UID, plus the credential-reference name. The normal review role maps to roles.json review_lead, not a new terminal key. Orchestrator and answerer remain control roles.
+
+For a unique dispatch ID, tools.role_worktrees.routing.handoff(status, dispatch_id) returns the exact request.txt and result.md paths under paths.outputs/dispatch_id, alongside generation/dispatch identity and pinned source. render.py must place the request there and append the effective source/input/output path overrides and herdr completion protocol. dispatch.sh sends that exact request; wait.sh waits for that exact generation/dispatch result. Old results remain retained and cannot settle a new generation. routing.matches(route, completion) validates the role/generation/dispatch identity in a completion object before the coordinator accepts it; a filename alone is insufficient. preflight.py checks the selected role/source and external binding readiness. dbtest_lock.sh must route activated managed database jobs through the managed run wrapper; preserve legacy global serialization only for unconfigured jobs. All jobs sharing the review binding retain one lease.
+
+Activation checks: dispatch implementor, review and validator using their assigned sources, external outputs and leases; verify exact request/result agreement, selected source SHA, unchanged terminal identities, and legacy behavior without layout activation. These edits and their evidence are coordinator-owned. Controlled tests exercise the emitted route data; they do not claim these callers have been changed.
+
+Refresh/remove refuse an active or stale lease. For recovery, the coordinator preserves its external .active.json and outputs, verifies every listed process group is stopped (including surviving descendants/helper), and only then explicitly removes that role's stale active lease. PID disappearance or elapsed age alone is insufficient. A database_starting record with no recorded group is uncertain, not idle: identify and verify any in-flight helper has stopped before recovery; an empty list alone proves nothing. Never clear another role's lease or sweep locks globally.
+
+Rollback: stop/verify all managed groups, retain outputs, remove only clean managed worktrees with the public remove operation, and restore legacy routing in coordinator-owned callers. Operator databases, holdout root, Git branch refs and shared stash remain intact. No real holdout directory is created or read.
+
+After exact human approval for the two new module instruction paths, operator provisioning and coordinator activation, invoke the separate mandatory acceptance driver:
+
+```sh
+uv run --locked python tools/accept_role_worktrees.py --layout /absolute/external/layout --base FULL_TICKET_BASE --sha FULL_CANDIDATE_SHA
+```
+
+It starts two actual full reader checks, retains logs/events and child IDs, requires observed concurrent pytest processes in open Python stages, rederives counts, hashes artifacts and verifies source afterward. No --static, subset, guard bypass, baseline substitution or REUSED record qualifies. Missing setup or missing overlap is incomplete evidence; retain the attempted output and reschedule explicitly. The clean full writer then runs the unchanged product recorder. Human H2 close sign-off remains separate.

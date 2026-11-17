@@ -1,0 +1,12 @@
+.......F.........................                                        [100%]
+=================================== FAILURES ===================================
+__________________________ test_layout_roundtrip[R22] __________________________
+tests/test_role_worktrees.py:85: in test_layout_roundtrip
+    assert ready['terminal']['where']=='review_lead'
+E   AssertionError: assert 'validator' == 'review_lead'
+E     
+E     - review_lead
+E     + validator
+=========================== short test summary info ============================
+FAILED tests/test_role_worktrees.py::test_layout_roundtrip[R22] - AssertionEr...
+1 failed, 32 passed, 91 deselected in 37.40s
