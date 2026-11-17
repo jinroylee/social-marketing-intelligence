@@ -40,10 +40,17 @@ class Runtime:
         try:
             subprocess.run(['uv','sync','--locked','--no-config','--project',str(source)], env=env,
                 stdout=subprocess.PIPE,stderr=subprocess.PIPE,check=True)
+            configs=environment.parent/'npm-config'/environment.name
+            configs.mkdir(parents=True)
+            user,global_=configs/'user.npmrc',configs/'global.npmrc'
+            for path in (user,global_):
+                with path.open('x'):pass
+            env={k:v for k,v in env.items() if not k.lower().startswith('npm_config_') and k not in {'NPM_TOKEN','NODE_AUTH_TOKEN'}}
+            env['NPM_CONFIG_CACHE']=str(environment.parent/'npm-cache')
             for name in ('package.json','package-lock.json'):
                 (generation/name).write_bytes((source/'tools'/name).read_bytes())
             subprocess.run(['npm','ci','--prefix',str(generation),'--ignore-scripts',
-                '--userconfig='+os.devnull,'--globalconfig='+os.devnull],env=env,
+                '--userconfig='+str(user),'--globalconfig='+str(global_)],env=env,
                 stdout=subprocess.PIPE,stderr=subprocess.PIPE,check=True)
             probe=subprocess.run([str(environment/'bin/python'),'-c','import smi_ingestion; print(smi_ingestion.__file__)'],env=env,cwd=source,capture_output=True,check=True)
             if not Path(probe.stdout.decode().strip()).is_relative_to(source/'src'):
