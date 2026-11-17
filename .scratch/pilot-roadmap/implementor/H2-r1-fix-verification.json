@@ -1,0 +1,77 @@
+{
+  "comparison_base": "b662c7a346cda5e62b6013fac5a0904d6905162c",
+  "checks": [
+    {
+      "label": "docs",
+      "command": [
+        "uv",
+        "run",
+        "--locked",
+        "python",
+        "tools/check_docs.py"
+      ],
+      "exit_code": 0,
+      "duration_s": 0.135,
+      "log": ".scratch/pilot-roadmap/implementor/H2-r1-fix-docs.log"
+    },
+    {
+      "label": "catalog",
+      "command": [
+        "node",
+        "tools/check_client.mjs"
+      ],
+      "exit_code": 0,
+      "duration_s": 0.055,
+      "log": ".scratch/pilot-roadmap/implementor/H2-r1-fix-catalog.log"
+    },
+    {
+      "label": "node",
+      "command": [
+        "node",
+        "--test",
+        "tests/client/api.test.mjs",
+        "tests/client/freshness.test.mjs",
+        "tests/client/i18n.test.mjs"
+      ],
+      "exit_code": 0,
+      "duration_s": 0.099,
+      "log": ".scratch/pilot-roadmap/implementor/H2-r1-fix-node.log"
+    },
+    {
+      "label": "h1",
+      "command": [
+        "uv",
+        "run",
+        "--locked",
+        "pytest",
+        "-q",
+        "tests/test_h1_corrections.py",
+        "tests/test_h1_guard.py",
+        "tests/test_h1_integration.py",
+        "tests/test_h1_record.py",
+        "tests/test_h1_round2.py",
+        "tests/test_h1_round3.py",
+        "tests/test_h1_round4.py",
+        "tests/test_h1_round6.py",
+        "--tb=short"
+      ],
+      "exit_code": 0,
+      "duration_s": 297.556,
+      "log": ".scratch/pilot-roadmap/implementor/H2-r1-fix-h1.log"
+    },
+    {
+      "label": "projection",
+      "command": [
+        "uv",
+        "run",
+        "--locked",
+        "python",
+        "-c",
+        "from pathlib import Path\nfrom types import SimpleNamespace\nimport json\nfrom tools.role_worktrees.model import git\nfrom tools.role_worktrees.projection import project\nrepo=Path.cwd();sha=git(repo,'rev-parse','HEAD').decode().strip()\nprofile={'required':['.scratch/pilot-roadmap/contracts/H2-contract.md','.scratch/pilot-roadmap/reviews/H2-constraints.md'],'optional':[],'external':[]}\nconfig=SimpleNamespace(repo=repo,inputs={'review':profile,'validator':profile})\nwriter=None\nfor role in ('implementor','review','validator'):\n tree,visible=project(config,role,sha)\n if role=='implementor':writer=visible\n else:assert visible<=writer\n print(json.dumps({'role':role,'sha':sha,'tree_entries':len(tree),'visible_entries':len(visible),'materialized':False},sort_keys=True))\n"
+      ],
+      "exit_code": 0,
+      "duration_s": 1.984,
+      "log": ".scratch/pilot-roadmap/implementor/H2-r1-fix-projection.log"
+    }
+  ]
+}
