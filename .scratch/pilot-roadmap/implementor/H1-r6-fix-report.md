@@ -129,3 +129,16 @@ faa8d3415250ee18247c965863f92e99001cf3ba fix(H1): C2 compare cooked static strin
 `SMI_CHECK_BASE=4403f6cf6310de88da5a727e5bdeee3afec0cfc2 uv run --locked pytest -q` completed with **2220 passed in 1346.94s**, exit **0**. The [full raw log](H1-r6-fix-pytest-full.log) retains the terminal summary and command_exit=0. Duration is **22m 26.94s**. There was no early stop, subset selection, test weakening, or concurrent database run. The full run used committed source/test/documentation SHA faa8d3415250ee18247c965863f92e99001cf3ba, which still matches tools/tests/docs after completion.
 
 The existing CI job timeout remains twenty minutes. This local Python-only duration is an observation from this machine, not a measurement of a live GitHub Actions job. No timeout or CI behavior was changed in this task.
+
+## Script-written interim shared check
+
+The exact dispatched command was `SMI_CHECK_BASE=4403f6cf6310de88da5a727e5bdeee3afec0cfc2 python3 .scratch/pilot-roadmap/tools/check_record.py --label H1-r6-fix`. It ran after the full evidence commit on a clean tracked tree and completed with **exit 1** in **1.5s**. Executed SHA is `bceafd19de4702807be37160f7c38afb4c25eda1`. Final HEAD after committing the artifacts/report is supplied in worker_done and is not relabeled as this executed SHA.
+
+- The [script JSON](../harness/check-records/bceafd19de47.json) and [original raw log](../harness/check-records/bceafd19de47-20261117T003825Z.log) are retained unchanged, together with the recorder-appended index row.
+- [Interim stdout and real command exit](H1-r6-fix-interim.log) and [artifact validation](H1-r6-fix-record-validation.log) retain the actual result.
+- Validation checks the exact SHA/label/command, head_still_matches=true, maxfail_1=false, whole-H1 baseline, raw-log SHA-256 `28eaed7c2b1afedef49c0895184321206ba707248446ad547f05283dab37dfd4`, check-script hash, unchanged previous index byte prefix, and exactly one appended row equal to the script JSON.
+- The guard emits exactly **22 PROTECTED_CHANGE, 4 TEST_CHANGE, and 4 ASSERTION_CHANGE**. No new diagnostic rule/path appears. The eight known non-protected diagnostics are described above.
+- The shared command stops at the guard. Lint, docs, catalog, Node, database, and Python stages are not run by this record. Its empty interim count objects mean not run; they are not zero passing tests or a green schema-1 record. Separate standalone logs show 974 focused cases, 49 Node tests, and 2220 full Python tests passing.
+- Script-written artifacts, capture, index, and validation were committed as `817f535ca2e19723a86ff7703fe5b16bf34fde19`. No primary record, raw log, or index row was hand-edited. No narrower base, approval bypass, or real trust-store write was used.
+
+All four accepted findings have response fixed. Source/test/documentation remain byte-identical to full-tested faa8d3415250ee18247c965863f92e99001cf3ba. Every command has finished. Human exact protected-change approval and a subsequent valid green full recorded shared check remain required to close H1.

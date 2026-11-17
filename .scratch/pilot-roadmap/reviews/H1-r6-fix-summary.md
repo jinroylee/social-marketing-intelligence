@@ -7,3 +7,5 @@ New regressions and controls live in tests/test_h1_round6.py. Each of the four a
 Final source/test/documentation commit is faa8d3415250ee18247c965863f92e99001cf3ba. The detailed report is ../implementor/H1-r6-fix-report.md. Human protected-change approval and a valid green full recorded shared check remain outstanding.
 
 The full standalone Python command exits 0 with 2220 passed in 1346.94s. The measured duration is 22m 26.94s. Source, tests, and durable documentation remain identical to the final source commit throughout this run.
+
+The dispatched interim recorder exits 1 in 1.5s at executed SHA bceafd19de4702807be37160f7c38afb4c25eda1. Its script JSON is ../harness/check-records/bceafd19de47.json; raw log is ../harness/check-records/bceafd19de47-20261117T003825Z.log. Validation confirms hashes, exact baseline, matching head, maxfail_1=false, the preserved index prefix, and one appended row. The guard reports the same 22 protected-change and eight known test/assertion diagnostics. Subsequent shared stages are not run and interim count objects are empty. Artifact commit is 817f535ca2e19723a86ff7703fe5b16bf34fde19.
