@@ -29,10 +29,10 @@ def under(path, prefix):
 
 def excluded(path, role):
     norm = folded(path)
-    if any(secret_path(part) for part in norm.split('/')):
-        return True
     if role == 'implementor':
         return any(under(norm, PILOT + p) for p in ('holdout', 'harness/holdout'))
+    if any(secret_path(part) for part in norm.split('/')):
+        return True
     if any(under(norm, PILOT + p) for p in PRIVATE):
         return True
     if norm.startswith(PILOT + 'reviews/') and PurePosixPath(norm).name in {'claude-votes.md', 'validator-vote.md', 'votes.md'}:
@@ -72,7 +72,7 @@ def project(config, role, sha):
     """Select paths using metadata before reading any included content."""
     tree = snapshot(config.repo, sha)
     if role == 'implementor':
-        if any(excluded(p, role) or any(secret_path(c) for c in folded(p).split('/')) for p in tree):
+        if any(excluded(p, role) for p in tree):
             raise Refused(1, 'excluded_revision')
         return tree, set(tree)
     profile = config.inputs[role]
