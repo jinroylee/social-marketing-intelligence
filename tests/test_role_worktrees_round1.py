@@ -286,3 +286,32 @@ def test_cli_explicit_empty_run_id(fixture,monkeypatch,identifier):
     elif identifier=='literal-id':assert result==0 and calls==[identifier]
     else:assert result==2 and calls==[]
     assert not (fixture.root/'sources').exists()
+
+
+@pytest.mark.parametrize('surrogate',['\ud800','\udfff'])
+@pytest.mark.parametrize('field',['repo','holdout','roles_file','required','optional','external','handle','where','agent','note'])
+def test_metadata_lone_surrogates_exit_two(fixture,surrogate,field,capsys):
+    import json
+    from tools.role_worktrees import cli,Config
+    f=fixture
+    if field in {'repo','holdout','roles_file'}:f.value[field]='/synthetic/'+surrogate
+    elif field in {'required','optional','external'}:f.value['inputs']['review'][field]=[('/synthetic/' if field=='external' else '')+surrogate]
+    elif field=='note':f.roles['_note']=surrogate
+    else:f.roles['review_lead'][field]=surrogate
+    (f.root/'layout.json').write_text(json.dumps(f.value));f.role_file.write_text(json.dumps(f.roles))
+    assert cli.main(['status','--layout',str(f.root),'--role','review'])==2
+    refused(2,lambda:Config.load(f.root))
+    output=capsys.readouterr();assert 'Traceback' not in output.err+output.out
+    assert not (f.root/'sources').exists()
+
+
+def test_C18_unicode_controls_and_long_path(fixture):
+    import json
+    from tools.role_worktrees.model import absolute,read_json
+    f=fixture;f.roles['_note']='新作 café 😀';f.role_file.write_text(json.dumps(f.roles))
+    assert f.load().status('review')['present'] is False
+    for surrogate in ('\ud800','\udfff'):
+        refused(2,lambda:absolute('/synthetic/'+surrogate))
+        path=f.root/'unicode.json';path.write_text(json.dumps({surrogate:'value'}))
+        refused(2,lambda:read_json(path))
+    refused(1,lambda:absolute(str(f.root/('x'*4097))))
