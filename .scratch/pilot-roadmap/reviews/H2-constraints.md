@@ -15,3 +15,18 @@
 12. Record concrete existing-code/check incompatibilities before requesting scope changes; do not silently edit application owners or weaken tests.
 13. Require coordinator activation evidence, fresh protected approval and human close sign-off before H2 completion; preserve legacy unconfigured behavior.
 14. Keep live-provider authority, product workflows, human product-quality acceptance, holdout content, per-hunter databases and new CI policy outside H2.
+
+## Additions from the gap decisions (answers/H2-r0-decisions.md)
+
+15. Include public H1-monitored and docs-required tracked inputs, with fixed exclusions overriding them; refuse conflicting revisions before publication.
+16. Use the fixed normalized name/path exclusion rules and exact per-role lesson profile; do not scan secret contents or infer arbitrary private-file categories.
+17. Require holdout-free managed-writer revisions and external holdout placement; preserve H1's full-writer/sparse-reader recorder policy.
+18. Store lifecycle/lease/profile state externally; validate source/index/permissions before use and refuse drift without automatic repair.
+19. Use fail-fast atomic lifecycle/run admission and database leases; uncertain stale/orphan ownership requires coordinator recovery after stopped-process verification.
+20. Apply the exact input, exit-status, connection-key and environment rules above; print no rejected values or credential-bearing exceptions.
+21. Keep outputs generation/dispatch-specific and retain old evidence; missing required pinned inputs block publication.
+22. Preserve other worktrees' effective Git configuration and index state; allow only the safe explicit worktreeConfig capability transition described above.
+23. Put all reader caches externally without filtering the suite, changing H1 or lifting source permissions; fail readiness where ordinary write protection cannot be enforced.
+24. Keep ordinary new tests in the default shared check with controlled fixtures; execute real provisioned DB/overlap acceptance separately and require actual passing evidence.
+25. Preserve coordinator integration ownership, existing human approval gates and product boundaries; no automatic database, holdout or credential provisioning is authorized.
+
