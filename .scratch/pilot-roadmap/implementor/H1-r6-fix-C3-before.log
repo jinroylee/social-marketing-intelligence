@@ -1,0 +1,10 @@
+command: uv run --locked pytest -q tests/test_h1_round6.py -k test_client_verification_section_describes_parser_installation --tb=short
+F                                                                        [100%]
+=================================== FAILURES ===================================
+________ test_client_verification_section_describes_parser_installation ________
+tests/test_h1_round6.py:169: in test_client_verification_section_describes_parser_installation
+    assert command in lines and lines.index(command)<lines.index('uv run --locked python tools/check.py --static')
+E   AssertionError: assert ('npm ci --prefix tools --ignore-scripts' in ['node --version', 'node tools/check_client.mjs', 'node --test tests/client/*.test.mjs', 'uv run --locked python tools...ient_foundation.py tests/test_review.py tests/test_pilot_configuration.py -q', 'uv run --locked python tools/check.py'])
+=========================== short test summary info ============================
+FAILED tests/test_h1_round6.py::test_client_verification_section_describes_parser_installation
+1 failed, 137 deselected in 0.07s

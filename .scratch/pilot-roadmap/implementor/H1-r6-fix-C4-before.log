@@ -1,0 +1,24 @@
+FF                                                                       [100%]
+=================================== FAILURES ===================================
+____________ test_runner_forwards_flushed_output_before_child_exit _____________
+tests/test_h1_round6.py:231: in test_runner_forwards_flushed_output_before_child_exit
+    output=live_payload(program,tmp_path,ready,release,lambda:None)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/test_h1_round6.py:204: in live_payload
+    assert readable, 'flushed short payload was withheld until child exit'
+E   AssertionError: flushed short payload was withheld until child exit
+E   assert []
+___________ test_recorder_persists_flushed_output_before_child_exit ____________
+tests/test_h1_round6.py:267: in test_recorder_persists_flushed_output_before_child_exit
+    output=live_payload(program,repo.path,ready,release,observe)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/test_h1_round6.py:204: in live_payload
+    assert readable, 'flushed short payload was withheld until child exit'
+E   AssertionError: flushed short payload was withheld until child exit
+E   assert []
+=========================== short test summary info ============================
+FAILED tests/test_h1_round6.py::test_runner_forwards_flushed_output_before_child_exit
+FAILED tests/test_h1_round6.py::test_recorder_persists_flushed_output_before_child_exit
+2 failed, 137 deselected in 20.88s
+
+command_exit=1

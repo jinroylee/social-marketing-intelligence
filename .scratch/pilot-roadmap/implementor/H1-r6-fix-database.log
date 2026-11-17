@@ -1,0 +1,3 @@
+command: ['uv', 'run', '--locked', 'python', '-c', 'from tools.check import database_ready; raise SystemExit(0 if database_ready() else 1)']
+
+command_exit=0

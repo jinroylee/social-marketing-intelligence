@@ -1,0 +1,3 @@
+command: ['git', 'diff', '--check', 'ba973b7..HEAD', '--', 'tools', 'tests', 'docs']
+
+command_exit=0
