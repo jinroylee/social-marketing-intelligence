@@ -174,3 +174,32 @@ def test_layout_rejects_filesystem_alias_overlap(fixture,kind,site):
         f.value['inputs']['review']['external']=[str(other/'public.txt')]
         (f.root/'layout.json').write_text(json.dumps(f.value))
         refused(2,lambda:Config.load(f.root))
+
+
+@pytest.mark.parametrize('role',['review','validator'])
+@pytest.mark.parametrize('kind',['missing','excluded'])
+def test_excluded_doc_target_reports_conflict(fixture,role,kind,monkeypatch):
+    from tools.role_worktrees import projection,Refused
+    f=fixture;layout=f.load();ready=layout.create(role,f.sha())
+    target=P+'answers/target.md' if kind=='excluded' else 'missing-public.txt'
+    sha=add(f,{'docs/required.md':f'[target](../{target})',P+'answers/target.md':'SYNTHETIC PRIVATE'})
+    private=projection.snapshot(f.repo.path,sha)[P+'answers/target.md'][1];original=projection.blob
+    def no_private(repo,item):
+        assert item[1]!=private
+        return original(repo,item)
+    monkeypatch.setattr(projection,'blob',no_private)
+    with pytest.raises(Refused) as error:layout.refresh(role,sha)
+    assert error.value.code==1 and error.value.kind=='missing_document_target'
+    assert error.value.path==target and error.value.document=='docs/required.md'
+    assert layout.state(role)['generation']==ready['generation']
+    assert layout.status(role)['sha']==ready['sha']
+
+
+def test_C5_ADR_retains_benchmark_provenance_without_private_link():
+    import re
+    from h1_support import ROOT
+    text=(ROOT/'docs/adr/0024-governed-literal-retrieval.md').read_text()
+    assert not any('implementor/' in link for link in re.findall(r'\]\(([^)]+)\)',text))
+    for value in ('0.362s','0.347s','0.017s','423,348','1,499,136','not a production SLA','S07-r2-benchmark.json'):
+        assert value in text
+    assert 'private implementation evidence' in text and 'reader projections' in text
