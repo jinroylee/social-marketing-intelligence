@@ -48,7 +48,7 @@ def read_json(path):
     def constant(_):
         raise Refused(2, 'invalid_input')
     try:
-        fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW)
+        fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
         with os.fdopen(fd, 'rb') as stream:
             import stat
             if not stat.S_ISREG(os.fstat(stream.fileno()).st_mode):
