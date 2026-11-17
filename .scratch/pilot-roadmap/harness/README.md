@@ -19,8 +19,9 @@ Background: `../../harness-research/2026-11-16-orchestration-guardrails-self-imp
 | `roles.json` | Current Orca handles | orchestrator |
 | `../contracts/<T>-contract.md` | Neutral contract per ticket | Implementor |
 
+Transport: herdr since 2026-11-17 (was Orca); see `roles.json` and `templates/COMPLETION.md`.
 Tools in `../tools/`: `preflight.py` (before every dispatch), `check_record.py`, `dbtest_lock.sh` (one DB test at a time until H2),
-`tally.py` (section 4.3 vote rules), `playbook_merge.py`, `render.py`, plus `dispatch_file.sh`, `watch.sh`, `peek.sh`.
+`tally.py` (section 4.3 vote rules), `playbook_merge.py`, `render.py`, plus `dispatch.sh` and `wait.sh` (herdr), `hc.sh` (herdr CLI wrapper); `dispatch_file.sh`, `watch.sh`, `peek.sh` are the retired Orca versions.
 
 ## The loop for one ticket
 ```mermaid
