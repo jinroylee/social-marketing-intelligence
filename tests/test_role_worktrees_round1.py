@@ -421,3 +421,39 @@ def test_explicit_profile_reconfigure(fixture,role,change):
     section=text.split('### Reconfiguring a managed role',1)[1].lower()
     assert section.index('old configuration')<section.index('remove')<section.index('edit')<section.index('create')
     assert 'restore' in section and 'outputs' in section and 'stale' in section
+
+
+@pytest.mark.parametrize('role',['implementor','review','validator'])
+def test_dispatch_and_managed_run_composition(fixture,role):
+    import json
+    from tools.role_worktrees.routing import handoff,matches
+    f=fixture;layout=f.load();sha=f.sha()
+    if role=='implementor':git(f.repo.path,'branch','-f','integration/pilot-roadmap',sha)
+    ready=layout.create(role,sha);route=handoff(ready,'same-id')
+    request=Path(route['request']);request.parent.mkdir(parents=True);request.write_text('public request')
+    result=execution.run(layout,role,[sys.executable,'-c','print("executed")'],'same-id',inherited=bindings(f),pool=pool)
+    assert result['code']==0 and request.read_text()=='public request'
+    assert request.parent==Path(ready['paths']['outputs'])/'dispatches/same-id'
+    assert Path(result['output'])==Path(ready['paths']['outputs'])/'runs/same-id'
+    assert (Path(result['output'])/'result.json').is_file() and not Path(route['result']).exists()
+    refused(1,lambda:execution.run(layout,role,[sys.executable,'-c','pass'],'same-id',inherited=bindings(f),pool=pool))
+    completion={'role':role,'generation':ready['generation'],'dispatch_id':'same-id'}
+    Path(route['result']).write_text(json.dumps(completion));assert matches(route,completion)
+    if role=='implementor':layout.remove(role);new=layout.create(role,sha)
+    else:new=layout.refresh(role,sha)
+    newer=handoff(new,'same-id');assert newer['result']!=route['result'] and not matches(newer,completion)
+    assert request.read_text()=='public request' and Path(route['result']).is_file()
+    assert execution.run(layout,role,[sys.executable,'-c','pass'],'same-id',inherited=bindings(f),pool=pool)['code']==0
+
+
+def test_C9_acceptance_uses_execution_namespace(fixture):
+    from tools.role_worktrees.acceptance import accept
+    from tools.role_worktrees import Refused
+    f=fixture;layout=f.load();sha=f.sha()
+    for role in ('review','validator'):layout.create(role,sha)
+    def runner(layout,role,command,run_id):
+        expected=Path(layout.state(role)['paths']['outputs'])/'runs'/run_id/'events.jsonl'
+        assert Path(command[-1])==expected
+        raise Refused(1,'controlled_stop')
+    value=accept(layout,sha,sha,runner=runner,witness=lambda *a:None)
+    assert value['code']==1 and not value['complete']
