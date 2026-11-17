@@ -1,11 +1,13 @@
 #!/bin/bash
-# Usage: dispatch.sh <role> <ticket-file>   (run preflight.py first; dispatch only on its own exit 0)
+# Usage: dispatch.sh <role> <ticket-file> <phase> [preflight options...]
+# Runs preflight.py for the role and phase first and dispatches only if it exits 0 (no pipe can mask a HOLD).
 # Types a one-line pointer to the ticket into the role's herdr terminal, only if it is idle.
 # The worker writes .scratch/pilot-roadmap/dispatch/<ticket-name>.result.md (see harness/templates/COMPLETION.md).
 set -euo pipefail
-ROLE="$1"; TICKET="$2"
+ROLE="$1"; TICKET="$2"; PHASE="${3:?phase required}"; shift 3
 REPO=/Users/makinarocks/workspace/personal/social-marketing-intelligence
 HC="$REPO/.scratch/pilot-roadmap/tools/hc.sh"
+if ! python3 "$REPO/.scratch/pilot-roadmap/tools/preflight.py" --role "$ROLE" --phase "$PHASE" "$@"; then echo "PREFLIGHT HOLD: not dispatched"; exit 1; fi
 T=$(python3 -c "import json;print(json.load(open('$REPO/.scratch/pilot-roadmap/harness/roles.json'))['$ROLE']['handle'])")
 NAME=$(basename "$TICKET" .txt)
 RESULT=".scratch/pilot-roadmap/dispatch/$NAME.result.md"
