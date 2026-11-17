@@ -22,7 +22,7 @@ def python_witness(layout,run_id):
         if not active.exists():return None
         owner=read_json(active)
         if owner.get('run_id')!=run_id or len(owner.get('process_groups',[]))!=2:return None
-        state=layout.state(role);output=Path(state['paths']['outputs'])/run_id
+        state=layout.state(role);output=Path(state['paths']['outputs'])/'runs'/run_id
         events=output/'events.jsonl'
         if not events.exists():return None
         frames=load_frames(events)
@@ -44,7 +44,7 @@ def python_witness(layout,run_id):
     if any((witness[role],groups[role][0]) not in live for role in groups):return None
     for role in groups:
         state=layout.state(role)
-        frames=load_frames(Path(state['paths']['outputs'])/run_id/'events.jsonl')
+        frames=load_frames(Path(state['paths']['outputs'])/'runs'/run_id/'events.jsonl')
         if any(f.get('kind')=='end' and f.get('stage')=='python' for f in frames):return None
     return {'observed_at':time.time(),'pytest_children':witness}
 
@@ -57,7 +57,7 @@ def accept(layout,base,sha,*,runner=run,witness=python_witness):
     jobs={};observation=None;results={}
     with ThreadPoolExecutor(max_workers=2) as pool:
         for role in ('review','validator'):
-            state=layout.state(role);output=Path(state['paths']['outputs'])/run_id
+            state=layout.state(role);output=Path(state['paths']['outputs'])/'runs'/run_id
             command=['uv','run','--locked','python','tools/check.py','--base',base,'--events-file',str(output/'events.jsonl')]
             jobs[role]=pool.submit(runner,layout,role,command,run_id)
         while not all(job.done() for job in jobs.values()):
@@ -71,7 +71,7 @@ def accept(layout,base,sha,*,runner=run,witness=python_witness):
     complete=observation is not None
     evidence={'schema_version':1,'candidate_sha':sha,'base_sha':base,'run_id':run_id,'overlap_witness':observation,'runs':results}
     for role,result in results.items():
-        state=layout.state(role);directory=Path(state['paths']['outputs'])/run_id
+        state=layout.state(role);directory=Path(state['paths']['outputs'])/'runs'/run_id
         try:
             frames=load_frames(directory/'events.jsonl')
             counts,stages,valid=outcomes(directory/'stdout.log',frames,result['code'])

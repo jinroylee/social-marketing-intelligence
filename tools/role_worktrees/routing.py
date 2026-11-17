@@ -12,7 +12,7 @@ def handoff(status,dispatch_id):
         raise Refused(2,'invalid_input')
     if not status.get('ready') or not status.get('present'):
         raise Refused(1,'absent')
-    directory=Path(status['paths']['outputs'])/dispatch_id
+    directory=Path(status['paths']['outputs'])/'dispatches'/dispatch_id
     return {'schema_version':1,'role':status['role'],'generation':status['generation'],
         'dispatch_id':dispatch_id,'source':status['paths']['source'],
         'request':str(directory/'request.txt'),'result':str(directory/'result.md'),

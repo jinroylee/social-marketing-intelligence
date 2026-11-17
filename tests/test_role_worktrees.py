@@ -555,7 +555,7 @@ def test_R70_R116_acceptance_evaluator_uses_full_commands(fixture,failure):
         assert command[:6]==['uv','run','--locked','python','tools/check.py','--base']
         assert command[6]==sha and command[7]=='--events-file' and len(command)==9
         calls.append(role)
-        directory=Path(layout.state(role)['paths']['outputs'])/run_id;directory.mkdir(parents=True)
+        directory=Path(layout.state(role)['paths']['outputs'])/'runs'/run_id;directory.mkdir(parents=True)
         script=directory/'controlled.py'
         script.write_text(child_script(python=b'0 passed in 0.01s\n' if failure=='counts' else b'2 passed in 0.01s\n',code=1 if failure=='child' else 0))
         with (directory/'stdout.log').open('wb') as log:

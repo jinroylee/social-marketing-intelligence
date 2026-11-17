@@ -327,3 +327,5 @@ H2 rejects obvious PostgreSQL URI tokens, including case variants and psycopg/ps
 4. `create` the role at the explicit supported full SHA. The tool assigns a new generation and retains earlier outputs.
 
 If configuration was changed prematurely, restore the saved old configuration first. Validate the old generation, then follow the remove/edit/create sequence above. Status, run, acceptance, refresh and removal intentionally refuse configuration drift; changed configuration never authorizes using or deleting the old source. This procedure applies to each role's bindings and each reader's input declarations; there is no automatic reconfiguration command.
+
+H2 dispatch artifacts use `outputs/<role>/<generation>/dispatches/<dispatch_id>/request.txt` and `result.md`. Execution artifacts use `outputs/<role>/<generation>/runs/<run_id>/stdout.log`, `result.json` and `events.jsonl`. Equal identifier strings are valid across namespaces; duplicate run IDs in one generation refuse. Execution result.json is command evidence, while result.md is coordinator-routed worker completion. A dispatch can cite multiple command results; command success alone never completes it.

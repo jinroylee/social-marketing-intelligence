@@ -51,7 +51,7 @@ def run(layout,role,command,run_id,*,inherited=None,pool=database.lease,launch=s
         if not state:raise Refused(1,'absent')
         layout.validate(role,state)
         source_sha=git(Path(state['paths']['source']),'rev-parse','HEAD').decode().strip()
-        output=Path(state['paths']['outputs'])/run_id
+        output=Path(state['paths']['outputs'])/'runs'/run_id
         if output.exists():raise Refused(1,'run_id_used')
         env,params=database.environment(config,role,dict(os.environ if inherited is None else inherited))
         env=managed_environment(env)
