@@ -5,7 +5,7 @@ import re
 ROLES={'implementor':'implementor','review':'review_lead','validator':'validator'}
 VALID_ROLE_DOC='''## H2 managed role worktrees
 PostgreSQL 16, Node.js 22 or newer, CI thirty minutes.
-Use tools/manage_role_worktrees.py for create, status, refresh, remove and run.
+Use tools/manage_role_worktrees.py --layout L --role ROLE with layout.json for create, status, refresh, remove and run.
 run --run-id ID -- COMMAND
 Use tools/accept_role_worktrees.py --layout L --base BASE --sha SHA.
 implementor maps to implementor.
@@ -35,7 +35,7 @@ def documentation_errors(text,*,owner=False):
     lower=section.lower();errors=set()
     for operation in ('create','refresh','remove','status','run'):
         if not re.search(r'\b'+operation+r'\b',lower):errors.add('command.'+operation)
-    for identifier in ('tools/manage_role_worktrees.py','tools/accept_role_worktrees.py','--run-id','--layout','--base','--sha'):
+    for identifier in ('tools/manage_role_worktrees.py','tools/accept_role_worktrees.py','--run-id','--layout','--role','--base','--sha','layout.json'):
         if identifier not in section:errors.add(identifier)
     if not re.search(r'\brun\b[^\n]*--run-id[^\n]*--\s+(?:COMMAND|python|uv|node)',section):errors.add('run.example')
     for role,terminal in ROLES.items():

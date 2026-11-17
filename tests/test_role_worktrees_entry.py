@@ -9,7 +9,7 @@ from tools.h1.recording import record
 def test_R26_R71_R116_shared_and_recorded_h2_collection(tmp_path, monkeypatch):
     repo=Repo(tmp_path/'entry',{'README.md':'synthetic shared entry\n',
         '.gitignore':'__pycache__/\n.pytest_cache/\n'})
-    for name in ('tests/test_role_worktrees.py','tests/role_worktrees_support.py','tests/h1_support.py','docs/development.md',
+    for name in ('tests/test_role_worktrees.py','tests/role_worktrees_support.py','tests/role_worktrees_docs.py','tests/h1_support.py','docs/development.md','tools/role_worktrees/AGENTS.md',
                  'tests/conftest.py','.github/workflows/checks.yml',
                  'tests/fixtures/role_worktrees/handoff.md'):
         if name!='tests/conftest.py':repo.write(name,(ROOT/name).read_bytes())

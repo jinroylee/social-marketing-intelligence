@@ -308,10 +308,9 @@ def test_managed_command_ports(fixture,row):
 @pytest.mark.parametrize('row', ['R17','R18','R19','R26','R27','R28','R29','R30','R31','R32','R33','R73','R74','R75','R76','R77','R86','R117'])
 def test_legacy_and_handoff_contracts(fixture,row):
     # Coordinator activation and real full-reader evidence remain acceptance prerequisites.
-    handoff=(ROOT/'tests/fixtures/role_worktrees/handoff.md').read_text()
-    assert 'coordinator' in handoff.lower() and 'rollback' in handoff.lower()
-    assert 'validator-vote.md' in handoff and 'unchanged' in handoff
-    assert 'layout.json' in handoff and 'H2' in (ROOT/'docs/development.md').read_text()
+    from role_worktrees_docs import documentation_errors
+    assert documentation_errors((ROOT/'docs/development.md').read_text())==set()
+    assert documentation_errors((ROOT/'tools/role_worktrees/AGENTS.md').read_text(),owner=True)==set()
     if row=='R27':
         f=fixture;f.repo.write('tools/check.py','changed\n')
         assert any(v.rule=='PROTECTED_CHANGE' for v in inspect(f.repo.path,f.sha()).violations)

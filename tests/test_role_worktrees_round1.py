@@ -82,11 +82,11 @@ def test_default_h2_tests_without_private_handoff(tmp_path):
     import subprocess
     from h1_support import ROOT, Repo
     public=Repo(tmp_path/'public',{'README.md':'public source','.gitignore':'__pycache__/\n.pytest_cache/\n'})
-    paths=['tests/test_role_worktrees.py','tests/role_worktrees_support.py','tests/test_role_worktrees_entry.py','tests/h1_support.py',
+    paths=['tests/test_role_worktrees.py','tests/role_worktrees_support.py','tests/role_worktrees_docs.py','tests/test_role_worktrees_entry.py','tests/h1_support.py',
            'docs/development.md','.github/workflows/checks.yml']
     paths+=git(ROOT,'ls-files','tools').decode().splitlines()
     for name in paths:
-        if name.startswith('tools/') and not name.endswith(('.py','.mjs')):continue
+        if name.startswith('tools/') and not name.endswith(('.py','.mjs','AGENTS.md')):continue
         if Path(ROOT/name).is_symlink():continue
         public.write(name,(ROOT/name).read_bytes())
     neutral='tests/fixtures/role_worktrees/handoff.md'
