@@ -214,3 +214,27 @@ def test_unicode_literal_password_ids_match_ascii_controls(fixture,prefix):
         (f.root/'layout.json').write_text(json.dumps(f.value))
         assert f.load().config.inputs['review'][selection]==[literal]
     assert not (f.root/'sources').exists()
+
+
+@pytest.mark.parametrize('name',['docs/development.md','tools/role_worktrees/AGENTS.md'])
+@pytest.mark.parametrize('operation',['create','refresh','status'])
+def test_documented_writer_holdout_link_refusal(fixture,name,operation):
+    import re
+    from h1_support import ROOT
+    f=fixture;layout=f.load();a=f.sha();git(f.repo.path,'branch','-f','integration/pilot-roadmap',a)
+    old=layout.create('implementor',a) if operation!='create' else None
+    repo=Path(old['paths']['source']) if operation=='status' else f.repo.path
+    (repo/'external-link').symlink_to(f.value['holdout'])
+    git(repo,'add','.');git(repo,'commit','-qm','synthetic writer link');b=git(repo,'rev-parse','HEAD').decode().strip()
+    if operation=='create':git(f.repo.path,'branch','-f','integration/pilot-roadmap',b)
+    record=layout.record_path('implementor');before=record.read_bytes() if old else None;registered=worktrees(f.repo.path)
+    with pytest.raises(Refused) as error:
+        layout.status('implementor') if operation=='status' else getattr(layout,operation)('implementor',b)
+    assert (error.value.code,error.value.kind)==(1,'excluded_revision')
+    assert worktrees(f.repo.path)==registered and (record.read_bytes() if record.exists() else None)==before
+    paragraphs=(ROOT/name).read_text().lower().replace('`','').split('\n\n')
+    policies=[p for p in paragraphs if re.search(r'writer[^.]*create[^.]*refresh[^.]*status[^.]*(?:refuse|reject)[^.]*holdout[^.]*exit 1 excluded_revision',p)]
+    assert len(policies)==1
+    policy=policies[0]
+    assert re.search(r'git[^.]*metadata',policy) and re.search(r'aliases[^.]*chains|chains[^.]*aliases',policy)
+    assert re.search(r'never[^.]*read[^.]*holdout[^.]*content',policy)
