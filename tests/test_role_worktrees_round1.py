@@ -337,3 +337,19 @@ def test_metadata_fifo_refused_promptly(fixture,location,kind):
     except subprocess.TimeoutExpired:pytest.fail('metadata open blocked on a special file')
     assert value.returncode==2 and b'Traceback' not in value.stderr
     assert not (f.root/'sources').exists()
+
+
+@pytest.mark.parametrize('role',['review','validator'])
+@pytest.mark.parametrize('artifact',['H1-r4/votes/C1-claude-1.md','H2-r0/vote-validator.md',
+    'H1/claude-votes.md','H1/validator-vote.md','H1/votes.md','H1/VoTeS/nested/result.md'])
+def test_earlier_vote_selection_refused(fixture,role,artifact):
+    import json
+    f=fixture;vote=P+'reviews/'+artifact;neutral=P+'reviews/neutral/vote-analysis-neutral.md'
+    sha=add(f,{vote:'SYNTHETIC VOTE',neutral:'neutral',P+'harness/templates/voter.md':'public voter template'})
+    f.value['inputs'][role]['required'].append(neutral);(f.root/'layout.json').write_text(json.dumps(f.value))
+    layout=f.load();ready=layout.create(role,sha);source=Path(ready['paths']['source'])
+    assert (source/neutral).read_text()=='neutral' and (source/P/'harness/templates/voter.md').is_file()
+    assert not (source/vote).exists()
+    f.value['inputs'][role]['required'].append(vote);(f.root/'layout.json').write_text(json.dumps(f.value))
+    refused(2,f.load)
+    assert layout.state(role)['generation']==ready['generation']
