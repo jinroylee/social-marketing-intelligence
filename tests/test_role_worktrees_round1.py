@@ -203,3 +203,30 @@ def test_C5_ADR_retains_benchmark_provenance_without_private_link():
     for value in ('0.362s','0.347s','0.017s','423,348','1,499,136','not a production SLA','S07-r2-benchmark.json'):
         assert value in text
     assert 'private implementation evidence' in text and 'reader projections' in text
+
+
+@pytest.mark.parametrize('kind',['holdout','harness/holdout','collision','gitlink','permitted-secret'])
+def test_writer_refresh_excluded_target_preserves_ready_state(fixture,tmp_path,kind):
+    import subprocess
+    f=fixture;a=f.sha();git(f.repo.path,'branch','-f','integration/pilot-roadmap',a)
+    layout=f.load();ready=layout.create('implementor',a);source=Path(ready['paths']['source'])
+    record=layout.record_path('implementor');before=record.read_bytes();entries=git(source,'ls-files','-s','-z')
+    env=dict(os.environ,GIT_INDEX_FILE=str(tmp_path/'candidate-index'))
+    def command(*args,data=None):return subprocess.run(['git','-C',str(f.repo.path),*args],input=data,env=env,capture_output=True,check=True).stdout
+    command('read-tree',a);oid=git(f.repo.path,'hash-object','-w','--stdin',data=b'SYNTHETIC').decode().strip()
+    if kind in {'holdout','harness/holdout'}:paths=[P+kind+'/sentinel']
+    elif kind=='collision':paths=['Café.txt','Café.txt']
+    else:paths=['module' if kind=='gitlink' else '.env.example']
+    mode='160000' if kind=='gitlink' else '100644';object_=a if kind=='gitlink' else oid
+    command('update-index','-z','--index-info',data=b''.join(f'{mode} {object_}\t{path}\0'.encode() for path in paths))
+    tree=command('write-tree').decode().strip();b=git(f.repo.path,'commit-tree',tree,'-p',a,'-m','candidate fixture').decode().strip()
+    if kind=='permitted-secret':
+        assert layout.refresh('implementor',b)['sha']==b and (source/'.env.example').is_file()
+    else:
+        refused(1 if kind in {'holdout','harness/holdout'} else 2,lambda:layout.refresh('implementor',b))
+        assert git(source,'rev-parse','HEAD').strip()==a.encode()
+        assert git(f.repo.path,'rev-parse','integration/pilot-roadmap').strip()==a.encode()
+        assert record.read_bytes()==before and git(source,'ls-files','-s','-z')==entries
+        assert not any((source/path).exists() for path in paths)
+        assert layout.status('implementor')['sha']==a
+    assert not layout.remove('implementor')['present']
