@@ -67,7 +67,10 @@ def idle(role: str, lines: list[str]) -> bool:
 
 
 def codex_status(handle: str) -> dict:
-    run(HC, "send", "--if", "idle", handle, "/status")
+    # herdr `send` wraps text in <hc> tags (it would reach Codex as a chat turn); type the slash command as keys.
+    run(HC, "keys", handle, *"/status")
+    time.sleep(1)
+    run(HC, "keys", handle, "enter")
     time.sleep(4)
     text = "\n".join(screen(handle))
     block = text[text.rfind("OpenAI Codex"):]
