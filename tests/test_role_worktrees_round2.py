@@ -130,3 +130,74 @@ def test_absent_refresh_preserves_layout_entries_and_modes(fixture,role,initiali
     with pytest.raises(Refused) as error:layout.refresh(role,fixture.sha())
     assert (error.value.code,error.value.kind)==(1,'absent')
     assert entries(fixture.root)==before
+
+
+@pytest.mark.parametrize('role',['review','validator'])
+@pytest.mark.parametrize('operation',['create','refresh'])
+def test_non_utf8_git_path_refuses_without_orphan(fixture,role,operation):
+    from tools.role_worktrees.model import git,worktrees
+    f=fixture;layout=f.load();a=f.sha();old=layout.create(role,a) if operation=='refresh' else None
+    oid=git(f.repo.path,'hash-object','-w','--stdin',data=b'public').strip()
+    git(f.repo.path,'update-index','-z','--index-info',data=b'100644 '+oid+b' 0\tsrc/caf\xe9.txt\0')
+    git(f.repo.path,'commit','-qm','synthetic raw Git name');b=f.sha()
+    registered=worktrees(f.repo.path);record=layout.record_path(role);before=record.read_bytes() if old else None
+    with pytest.raises(Refused) as error:getattr(layout,operation)(role,b)
+    assert (error.value.code,error.value.kind)==(1,'unsupported_git_path')
+    assert worktrees(f.repo.path)==registered
+    assert (record.read_bytes() if record.exists() else None)==before
+    if old:assert layout.status(role)['sha']==a
+
+
+@pytest.mark.parametrize('role',['review','validator'])
+@pytest.mark.parametrize('operation',['create','refresh'])
+def test_non_utf8_document_refuses_cleanly(fixture,role,operation,capsys):
+    from test_role_worktrees import add
+    from tools.role_worktrees import cli
+    from tools.role_worktrees.model import worktrees
+    f=fixture;layout=f.load();a=f.sha();old=layout.create(role,a) if operation=='refresh' else None
+    b=add(f,{'docs/unsupported.md':b'caf\xe9 [x](other.md)\n'})
+    registered=worktrees(f.repo.path);record=layout.record_path(role);before=record.read_bytes() if old else None
+    with pytest.raises(Refused) as error:getattr(layout,operation)(role,b)
+    assert (error.value.code,error.value.kind,error.value.document)==(1,'unsupported_document_encoding','docs/unsupported.md')
+    assert cli.main([operation,'--layout',str(f.root),'--role',role,'--sha',b])==1
+    output=capsys.readouterr();response=json.loads(output.err)
+    assert response['status']=='unsupported_document_encoding' and response['document']=='docs/unsupported.md'
+    assert 'Traceback' not in output.err+output.out and worktrees(f.repo.path)==registered
+    assert (record.read_bytes() if record.exists() else None)==before
+    if old:assert layout.status(role)['sha']==a
+
+
+@pytest.mark.parametrize('role',['review','validator'])
+@pytest.mark.parametrize('operation',['create','refresh'])
+@pytest.mark.parametrize('failure',['partial-checkout','signature'])
+def test_C5_preparation_encoding_failure_cleans_registration(fixture,monkeypatch,role,operation,failure):
+    from test_role_worktrees import add
+    from tools.role_worktrees import layout as lifecycle,projection
+    from tools.role_worktrees.model import git,worktrees
+    f=fixture;layout=f.load();a=f.sha();old=layout.create(role,a) if operation=='refresh' else None
+    b=add(f,{'public.txt':'new public'})
+    registered=worktrees(f.repo.path);record=layout.record_path(role);before=record.read_bytes() if old else None
+    def partial(config,source,sha,*args):
+        git(config.repo,'worktree','add','--no-checkout','--detach',str(source),sha)
+        b'\xff'.decode('utf-8')
+    def bad_signature(tree,visible):
+        return projection.signature({**tree,'src/caf\udce9.txt':('100644','0'*40)},set(visible)|{'src/caf\udce9.txt'})
+    with monkeypatch.context() as patch:
+        patch.setattr(lifecycle,'materialize' if failure=='partial-checkout' else 'signature',partial if failure=='partial-checkout' else bad_signature)
+        with pytest.raises(Refused) as error:getattr(layout,operation)(role,b)
+        assert error.value.code==1 and error.value.kind in {'unsupported_git_encoding','unsupported_git_path'}
+    assert worktrees(f.repo.path)==registered
+    assert (record.read_bytes() if record.exists() else None)==before
+    if old:assert layout.status(role)['sha']==a
+
+
+@pytest.mark.parametrize('role',['review','validator'])
+def test_C5_supported_unicode_and_excluded_blob_controls(fixture,role):
+    from test_role_worktrees import add,P
+    from tools.role_worktrees.projection import signature
+    f=fixture;sha=add(f,{'docs/café.md':'[supported](../新作.txt)\n','新作.txt':'café 😀',P+'answers/unsupported.md':b'\xff'})
+    layout=f.load();ready=layout.create(role,sha);source=Path(ready['paths']['source'])
+    assert (source/'新作.txt').read_text()=='café 😀' and not (source/P/'answers/unsupported.md').exists()
+    assert layout.status(role)['ready']
+    with pytest.raises(Refused) as error:signature({'caf\udce9.txt':('100644','0'*40)},{'caf\udce9.txt'})
+    assert (error.value.code,error.value.kind)==(1,'unsupported_git_path')
