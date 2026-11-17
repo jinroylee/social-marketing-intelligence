@@ -51,6 +51,7 @@ def documentation_errors(text,*,owner=False):
     if not re.search(r'review pool[^\n.]*\b(?:one|single)\b[^\n.]*lease',lower):errors.add('review.lease')
     for fact in ('detached','read-only','ordinary','stale','process group','coordinator','drift','restore','head','index','profile','permissions','dirty_tree','validator-vote.md','rollback','credential_env'):
         if fact not in lower:errors.add(fact)
+    if not re.search(r'validator-vote\.md[^\n]*(?:unchanged|unmodified|byte-for-byte)|(?:unchanged|unmodified|byte-for-byte)[^\n]*validator-vote\.md',lower):errors.add('template.unchanged')
     if not re.search(r'refresh[^\n.]*idle|idle[^\n.]*refresh',lower):errors.add('idle.refresh')
     if not re.search(r'schema(?:_version|[ -])[^\n.]{0,16}\b1\b',lower):errors.add('schema')
     if not re.search(r'65,?536',section) or not re.search(r'\b16\b',section):errors.add('bounds')
