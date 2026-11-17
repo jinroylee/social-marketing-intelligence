@@ -75,3 +75,4 @@ G1. Include only the explicit `suite`-to-`describe` alias in the finite node:tes
 G2. Use describe-equivalent detection and additive-test behaviour consistently for `suite`, including recognized callback contexts and duplicate titles.
 G3. Keep the accepted default-import spelling correction and all earlier accepted findings binding.
 G4. Do not restore a catch-all node:test namespace classifier, add new reflective resolution, or exempt suppressed regions.
+G5. Static Node title-duplicate identity includes the existing lexical region, the resolved definition API category and the statically recognized title; categories are test, it, describe/suite and context; cross-category title equality alone is not a duplicate violation.

@@ -48,7 +48,13 @@
 | H1-R4-C6 | Generic `TEST_CHANGE` is emitted next to the specific assertion/exception/parameter rule, so a specific-only approval do | CLOSED r4: intended (Answerer) |
 | H1-R4-C7 | Termination via lambda default nested in a function, bare `@sys.exit` decorator and `metaclass=sys.exit` not flagged alt | ACCEPT (r4), scoped |
 | H1-R4-C8 | Roadmap pages still state the shared check runs pytest with `--maxfail=1` | ACCEPT (r4) |
-| H1-R5-C1 | Round-4 exact test-definition set drops `suite` and the ES `default` spellings; skip/todo/only and duplicate-title additions accepted | ACCEPT (r5), suite in scope (R110) — open, NEEDS ATTENTION |
-| H1-R5-C2 | Duplicate static Node test names detected only for string-literal titles; zero-substitution template titles not registered | ACCEPT (r5) — open, NEEDS ATTENTION |
-| H1-R5-C3 | docs/development.md says CI runs without npm dependencies but CI now runs `npm ci` | ACCEPT (r5) — open, NEEDS ATTENTION |
-| H1-R5-C4 | Shared check and recorder read child output with read(65536): output withheld until 64 KiB or child exit | ACCEPT (r5) — open, NEEDS ATTENTION |
+| H1-R5-C1 | Round-4 exact test-definition set drops `suite` and the ES `default` spellings; skip/todo/only and duplicate-title additions accepted | ACCEPT (r5), suite in scope (R110) — fixed in r6 (product-owner extra round) |
+| H1-R5-C2 | Duplicate static Node test names detected only for string-literal titles; zero-substitution template titles not registered | ACCEPT (r5) — fixed in r6 (product-owner extra round) |
+| H1-R5-C3 | docs/development.md says CI runs without npm dependencies but CI now runs `npm ci` | ACCEPT (r5) — fixed in r6 (product-owner extra round) |
+| H1-R5-C4 | Shared check and recorder read child output with read(65536): output withheld until 64 KiB or child exit | ACCEPT (r5) — fixed in r6 (product-owner extra round) |
+| H1-R6-C1 | ES `default` spelling of `node:process` is not normalised; `process.exit` through it is not guarded | ACCEPT (r6) — KNOWN ISSUE, not corrected (MAJOR) |
+| H1-R6-C2 | Docs never name the `suite` export / default-export spelling in the closed recognition boundary | ACCEPT (r6) — KNOWN ISSUE, not corrected (MINOR) |
+| H1-R6-C3 | String-literal import specifiers resolve as plain `test` | ACCEPT (r6) — KNOWN ISSUE, not corrected (MINOR) |
+| H1-R6-C4 | Valid multi-byte character split across pipe reads displayed as U+FFFD on the text-only stdout fallback | ACCEPT (r6) — KNOWN ISSUE, not corrected (MINOR) |
+| H1-R6-C5 | `globalThis.suite` write is accepted; `globalThis.describe` is refused | REJECT (r6) |
+| H1-R6-C6 | Duplicate static titles not refused across `test`/`it` or `describe`/`context` | CLOSED r6: intended (Answerer, option B) |
