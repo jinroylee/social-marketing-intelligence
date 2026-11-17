@@ -1,0 +1,106 @@
+FFFFFFFFFFFFFFFFF                                                        [100%]
+=================================== FAILURES ===================================
+___ test_writer_holdout_links_refuse_before_checkout[False-absolute-create] ____
+tests/test_role_worktrees_round2.py:99: in test_writer_holdout_links_refuse_before_checkout
+    with pytest.raises(Refused) as error:getattr(layout,operation)('implementor',b)
+         ^^^^^^^^^^^^^^^^^^^^^^
+E   Failed: DID NOT RAISE Refused
+___ test_writer_holdout_links_refuse_before_checkout[False-absolute-refresh] ___
+tests/test_role_worktrees_round2.py:99: in test_writer_holdout_links_refuse_before_checkout
+    with pytest.raises(Refused) as error:getattr(layout,operation)('implementor',b)
+         ^^^^^^^^^^^^^^^^^^^^^^
+E   Failed: DID NOT RAISE Refused
+___ test_writer_holdout_links_refuse_before_checkout[False-relative-create] ____
+tests/test_role_worktrees_round2.py:99: in test_writer_holdout_links_refuse_before_checkout
+    with pytest.raises(Refused) as error:getattr(layout,operation)('implementor',b)
+         ^^^^^^^^^^^^^^^^^^^^^^
+E   Failed: DID NOT RAISE Refused
+___ test_writer_holdout_links_refuse_before_checkout[False-relative-refresh] ___
+tests/test_role_worktrees_round2.py:99: in test_writer_holdout_links_refuse_before_checkout
+    with pytest.raises(Refused) as error:getattr(layout,operation)('implementor',b)
+         ^^^^^^^^^^^^^^^^^^^^^^
+E   Failed: DID NOT RAISE Refused
+_____ test_writer_holdout_links_refuse_before_checkout[False-chain-create] _____
+tests/test_role_worktrees_round2.py:99: in test_writer_holdout_links_refuse_before_checkout
+    with pytest.raises(Refused) as error:getattr(layout,operation)('implementor',b)
+         ^^^^^^^^^^^^^^^^^^^^^^
+E   Failed: DID NOT RAISE Refused
+____ test_writer_holdout_links_refuse_before_checkout[False-chain-refresh] _____
+tests/test_role_worktrees_round2.py:99: in test_writer_holdout_links_refuse_before_checkout
+    with pytest.raises(Refused) as error:getattr(layout,operation)('implementor',b)
+         ^^^^^^^^^^^^^^^^^^^^^^
+E   Failed: DID NOT RAISE Refused
+_ test_writer_holdout_links_refuse_before_checkout[False-directory-chain-create] _
+tests/test_role_worktrees_round2.py:99: in test_writer_holdout_links_refuse_before_checkout
+    with pytest.raises(Refused) as error:getattr(layout,operation)('implementor',b)
+         ^^^^^^^^^^^^^^^^^^^^^^
+E   Failed: DID NOT RAISE Refused
+_ test_writer_holdout_links_refuse_before_checkout[False-directory-chain-refresh] _
+tests/test_role_worktrees_round2.py:99: in test_writer_holdout_links_refuse_before_checkout
+    with pytest.raises(Refused) as error:getattr(layout,operation)('implementor',b)
+         ^^^^^^^^^^^^^^^^^^^^^^
+E   Failed: DID NOT RAISE Refused
+____ test_writer_holdout_links_refuse_before_checkout[True-absolute-create] ____
+tests/test_role_worktrees_round2.py:99: in test_writer_holdout_links_refuse_before_checkout
+    with pytest.raises(Refused) as error:getattr(layout,operation)('implementor',b)
+         ^^^^^^^^^^^^^^^^^^^^^^
+E   Failed: DID NOT RAISE Refused
+___ test_writer_holdout_links_refuse_before_checkout[True-absolute-refresh] ____
+tests/test_role_worktrees_round2.py:99: in test_writer_holdout_links_refuse_before_checkout
+    with pytest.raises(Refused) as error:getattr(layout,operation)('implementor',b)
+         ^^^^^^^^^^^^^^^^^^^^^^
+E   Failed: DID NOT RAISE Refused
+____ test_writer_holdout_links_refuse_before_checkout[True-relative-create] ____
+tests/test_role_worktrees_round2.py:99: in test_writer_holdout_links_refuse_before_checkout
+    with pytest.raises(Refused) as error:getattr(layout,operation)('implementor',b)
+         ^^^^^^^^^^^^^^^^^^^^^^
+E   Failed: DID NOT RAISE Refused
+___ test_writer_holdout_links_refuse_before_checkout[True-relative-refresh] ____
+tests/test_role_worktrees_round2.py:99: in test_writer_holdout_links_refuse_before_checkout
+    with pytest.raises(Refused) as error:getattr(layout,operation)('implementor',b)
+         ^^^^^^^^^^^^^^^^^^^^^^
+E   Failed: DID NOT RAISE Refused
+_____ test_writer_holdout_links_refuse_before_checkout[True-chain-create] ______
+tests/test_role_worktrees_round2.py:99: in test_writer_holdout_links_refuse_before_checkout
+    with pytest.raises(Refused) as error:getattr(layout,operation)('implementor',b)
+         ^^^^^^^^^^^^^^^^^^^^^^
+E   Failed: DID NOT RAISE Refused
+_____ test_writer_holdout_links_refuse_before_checkout[True-chain-refresh] _____
+tests/test_role_worktrees_round2.py:99: in test_writer_holdout_links_refuse_before_checkout
+    with pytest.raises(Refused) as error:getattr(layout,operation)('implementor',b)
+         ^^^^^^^^^^^^^^^^^^^^^^
+E   Failed: DID NOT RAISE Refused
+_ test_writer_holdout_links_refuse_before_checkout[True-directory-chain-create] _
+tests/test_role_worktrees_round2.py:99: in test_writer_holdout_links_refuse_before_checkout
+    with pytest.raises(Refused) as error:getattr(layout,operation)('implementor',b)
+         ^^^^^^^^^^^^^^^^^^^^^^
+E   Failed: DID NOT RAISE Refused
+_ test_writer_holdout_links_refuse_before_checkout[True-directory-chain-refresh] _
+tests/test_role_worktrees_round2.py:99: in test_writer_holdout_links_refuse_before_checkout
+    with pytest.raises(Refused) as error:getattr(layout,operation)('implementor',b)
+         ^^^^^^^^^^^^^^^^^^^^^^
+E   Failed: DID NOT RAISE Refused
+______________ test_C3_writer_public_links_and_status_validation _______________
+tests/test_role_worktrees_round2.py:119: in test_C3_writer_public_links_and_status_validation
+    with pytest.raises(Refused) as error:layout.status('implementor')
+         ^^^^^^^^^^^^^^^^^^^^^^
+E   Failed: DID NOT RAISE Refused
+=========================== short test summary info ============================
+FAILED tests/test_role_worktrees_round2.py::test_writer_holdout_links_refuse_before_checkout[False-absolute-create]
+FAILED tests/test_role_worktrees_round2.py::test_writer_holdout_links_refuse_before_checkout[False-absolute-refresh]
+FAILED tests/test_role_worktrees_round2.py::test_writer_holdout_links_refuse_before_checkout[False-relative-create]
+FAILED tests/test_role_worktrees_round2.py::test_writer_holdout_links_refuse_before_checkout[False-relative-refresh]
+FAILED tests/test_role_worktrees_round2.py::test_writer_holdout_links_refuse_before_checkout[False-chain-create]
+FAILED tests/test_role_worktrees_round2.py::test_writer_holdout_links_refuse_before_checkout[False-chain-refresh]
+FAILED tests/test_role_worktrees_round2.py::test_writer_holdout_links_refuse_before_checkout[False-directory-chain-create]
+FAILED tests/test_role_worktrees_round2.py::test_writer_holdout_links_refuse_before_checkout[False-directory-chain-refresh]
+FAILED tests/test_role_worktrees_round2.py::test_writer_holdout_links_refuse_before_checkout[True-absolute-create]
+FAILED tests/test_role_worktrees_round2.py::test_writer_holdout_links_refuse_before_checkout[True-absolute-refresh]
+FAILED tests/test_role_worktrees_round2.py::test_writer_holdout_links_refuse_before_checkout[True-relative-create]
+FAILED tests/test_role_worktrees_round2.py::test_writer_holdout_links_refuse_before_checkout[True-relative-refresh]
+FAILED tests/test_role_worktrees_round2.py::test_writer_holdout_links_refuse_before_checkout[True-chain-create]
+FAILED tests/test_role_worktrees_round2.py::test_writer_holdout_links_refuse_before_checkout[True-chain-refresh]
+FAILED tests/test_role_worktrees_round2.py::test_writer_holdout_links_refuse_before_checkout[True-directory-chain-create]
+FAILED tests/test_role_worktrees_round2.py::test_writer_holdout_links_refuse_before_checkout[True-directory-chain-refresh]
+FAILED tests/test_role_worktrees_round2.py::test_C3_writer_public_links_and_status_validation
+17 failed, 79 deselected in 9.18s

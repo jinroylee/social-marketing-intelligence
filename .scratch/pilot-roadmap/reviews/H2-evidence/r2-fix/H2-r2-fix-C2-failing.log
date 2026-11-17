@@ -1,0 +1,54 @@
+FFFFF.                                                                   [100%]
+=================================== FAILURES ===================================
+_______________ test_child_and_signal_results_include_status[0] ________________
+tests/test_role_worktrees_round2.py:62: in test_child_and_signal_results_include_status
+    assert {key:result.get(key) for key in expected}==expected
+E   AssertionError: assert {'schema_vers...code': 0, ...} == {'schema_vers...code': 0, ...}
+E     
+E     Omitting 4 identical items, use -vv to show
+E     Differing items:
+E     {'status': None} != {'status': 'child'}
+E     Use -v to get more diff
+_______________ test_child_and_signal_results_include_status[1] ________________
+tests/test_role_worktrees_round2.py:62: in test_child_and_signal_results_include_status
+    assert {key:result.get(key) for key in expected}==expected
+E   AssertionError: assert {'schema_vers...code': 1, ...} == {'schema_vers...code': 1, ...}
+E     
+E     Omitting 4 identical items, use -vv to show
+E     Differing items:
+E     {'status': None} != {'status': 'child'}
+E     Use -v to get more diff
+_______________ test_child_and_signal_results_include_status[2] ________________
+tests/test_role_worktrees_round2.py:62: in test_child_and_signal_results_include_status
+    assert {key:result.get(key) for key in expected}==expected
+E   AssertionError: assert {'schema_vers...code': 2, ...} == {'schema_vers...code': 2, ...}
+E     
+E     Omitting 4 identical items, use -vv to show
+E     Differing items:
+E     {'status': None} != {'status': 'child'}
+E     Use -v to get more diff
+______________ test_child_and_signal_results_include_status[255] _______________
+tests/test_role_worktrees_round2.py:62: in test_child_and_signal_results_include_status
+    assert {key:result.get(key) for key in expected}==expected
+E   AssertionError: assert {'schema_vers...de': 255, ...} == {'schema_vers...de': 255, ...}
+E     
+E     Omitting 4 identical items, use -vv to show
+E     Differing items:
+E     {'status': None} != {'status': 'child'}
+E     Use -v to get more diff
+______________ test_child_and_signal_results_include_status[-15] _______________
+tests/test_role_worktrees_round2.py:62: in test_child_and_signal_results_include_status
+    assert {key:result.get(key) for key in expected}==expected
+E   AssertionError: assert {'schema_vers...de': 143, ...} == {'schema_vers...de': 143, ...}
+E     
+E     Omitting 4 identical items, use -vv to show
+E     Differing items:
+E     {'status': None} != {'status': 'signal'}
+E     Use -v to get more diff
+=========================== short test summary info ============================
+FAILED tests/test_role_worktrees_round2.py::test_child_and_signal_results_include_status[0]
+FAILED tests/test_role_worktrees_round2.py::test_child_and_signal_results_include_status[1]
+FAILED tests/test_role_worktrees_round2.py::test_child_and_signal_results_include_status[2]
+FAILED tests/test_role_worktrees_round2.py::test_child_and_signal_results_include_status[255]
+FAILED tests/test_role_worktrees_round2.py::test_child_and_signal_results_include_status[-15]
+5 failed, 1 passed, 73 deselected in 5.33s

@@ -23,3 +23,11 @@
 | H2-R1-C19 | A named pipe at `layout.json` (or state/roles file) makes commands hang | ACCEPT (r1), MINOR |
 | H2-R1-C20 | Earlier-vote exclusion matches three basenames only | ACCEPT (r1), MINOR |
 | H2-R1-C21 | Lifecycle output lacks `schema_version`; run child/signal results lack `status` | ACCEPT (r1), MINOR |
+| H2-R2-C1 | Credential screen narrowed after r1: keyword-DSN / non-leading `password=` accepted | ACCEPT (r2), MAJOR |
+| H2-R2-C2 | Run child/signal results still carry no `status` (H2-R1-C21 second half) | ACCEPT (r2), MINOR |
+| H2-R2-C3 | Writer accepts a tracked symlink to the external holdout path | ACCEPT (r2), MINOR |
+| H2-R2-C4 | `refresh` of an absent role initialises and chmods the layout before refusing | Answerer r2: in scope, no mutation (R131) |
+| H2-R2-C5 | Non-UTF-8 tracked document / file name raises an unclassified exception; cleanup skipped | ACCEPT (r2), MINOR |
+| H2-R2-C6 | Over-long path gives `invalid_input` with exit 1 | Answerer r2: exit 1 intended (R10); reason `unsupported_path` (R132) |
+| H2-R2-C7 | Vote-file exclusion still a finite basename list | Answerer r2: in scope, vote-token grammar (R133) |
+| H2-R2-C8 | `docs/development.md` over-states `lock_probe` retention for direct runs | ACCEPT (r2), MINOR |
