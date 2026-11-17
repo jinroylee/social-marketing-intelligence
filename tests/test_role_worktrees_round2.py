@@ -238,3 +238,64 @@ def test_C6_malformed_and_symlink_paths_remain_input_errors(fixture):
     for value in [str(fixture.root/'..'/'bad'),str(fixture.root/'link'),'relative']:
         with pytest.raises(Refused) as error:absolute(value)
         assert (error.value.code,error.value.kind)==(2,'invalid_input')
+
+
+VOTE_NAMES=['vote-hunter.md','voter-1.md','votes-L1.md','validator-votes.md','claude-vote.md',
+    'votes.json','votes/id-claude-1.md','nested/VOTERS_payload.json','Café/VoTe.audit.md',
+    'claude-votes.md','validator-vote.md','vote-validator.md','votes.md']
+
+
+@pytest.mark.parametrize('role',['review','validator'])
+@pytest.mark.parametrize('selection',['required','optional'])
+@pytest.mark.parametrize('name',VOTE_NAMES)
+def test_vote_artifact_grammar_overrides_explicit_selection(fixture,role,selection,name):
+    from dataclasses import replace
+    from test_role_worktrees import add,P
+    from tools.role_worktrees import projection
+    from tools.role_worktrees.model import worktrees
+    f=fixture;layout=f.load();ready=layout.create(role,f.sha())
+    path=P+'reviews/H2/'+name;sha=add(f,{path:'SYNTHETIC private vote'})
+    before=entries(f.root);registered=worktrees(f.repo.path)
+    f.value['inputs'][role][selection].append(path)
+    config=replace(layout.config,inputs=f.value['inputs'])
+    with pytest.raises(Refused) as error:projection.project(config,role,sha)
+    assert (error.value.code,error.value.kind)==(2,'excluded_selection')
+    (f.root/'layout.json').write_text(json.dumps(f.value))
+    with pytest.raises(Refused) as error:f.load()
+    assert (error.value.code,error.value.kind)==(2,'excluded_selection')
+    (f.root/'layout.json').write_bytes(before['layout.json'][1])
+    assert entries(f.root)==before and worktrees(f.repo.path)==registered
+    assert layout.status(role)['generation']==ready['generation']
+
+
+@pytest.mark.parametrize('role',['review','validator'])
+def test_C7_neutral_and_public_vote_name_controls(fixture,role):
+    from test_role_worktrees import add,P
+    f=fixture;names=[P+'reviews/H2/candidate.md',
+        P+'reviews/H2/devoted.md',P+'reviews/H2/votersguide.md',
+        P+'reviews/H2/neutralーvote.md',P+'harness/templates/voter.md',P+'harness/replay/votes.json']
+    sha=add(f,dict.fromkeys(names,'neutral fixture'))
+    f.value['inputs'][role]['required']+=names
+    (f.root/'layout.json').write_text(json.dumps(f.value));layout=f.load()
+    source=Path(layout.create(role,sha)['paths']['source'])
+    assert all((source/name).is_file() for name in names)
+
+
+@pytest.mark.parametrize('role',['review','validator'])
+@pytest.mark.parametrize('boundary',['document','symlink'])
+def test_C7_vote_document_and_symlink_boundaries(fixture,role,boundary):
+    from test_role_worktrees import add,P
+    f=fixture;path=P+'reviews/H2/vote-hunter.md'
+    files={path:'SYNTHETIC private vote'}
+    if boundary=='document':files['docs/neutral.md']='[vote](../'+path+')\n'
+    else:
+        (f.repo.path/'public-link').symlink_to(path)
+        f.value['inputs'][role]['optional'].append(path)
+    sha=add(f,files);before=entries(f.root)
+    # Direct projection covers link-policy consumers without mutating configuration files.
+    from dataclasses import replace
+    from tools.role_worktrees import projection
+    layout=f.load();config=replace(layout.config,inputs=f.value['inputs'])
+    with pytest.raises(Refused) as error:projection.project(config,role,sha)
+    assert (error.value.code,error.value.kind)==((1,'missing_document_target') if boundary=='document' else (2,'excluded_selection'))
+    assert entries(f.root)==before
