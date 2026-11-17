@@ -187,7 +187,7 @@ Run `uv run --locked pytest tests/test_operator_commands.py tests/test_pilot_con
 
 ## Client and API verification
 
-The shared command now requires Node.js 22 or newer and runs the actual catalog checker plus `node --test` before its static-only return. The local tested baseline is Node `v25.2.1`; CI installs the same version with pinned [setup-node v7.1.0](https://github.com/actions/setup-node/releases/tag/v7.1.0), with package-manager caching disabled and the locked tools-only npm parser dependency installed. CI permits twenty minutes for the complete shared checks. Runtime uses bundled plain ES modules and local API calls; no build, CDN or downloaded font is needed.
+The shared command now requires Node.js 22 or newer and runs the actual catalog checker plus `node --test` before its static-only return. The local tested baseline is Node `v25.2.1`; CI installs the same version with pinned [setup-node v7.1.0](https://github.com/actions/setup-node/releases/tag/v7.1.0), with package-manager caching disabled and the locked tools-only npm parser dependency installed. CI permits thirty minutes for the complete shared checks. Runtime uses bundled plain ES modules and local API calls; no build, CDN or downloaded font is needed.
 
 ```bash
 node --version
