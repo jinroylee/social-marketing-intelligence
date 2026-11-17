@@ -48,3 +48,29 @@ def test_C1_ordinary_argument_controls(fixture,token):
     with pytest.raises(Refused) as error:
         execution.run(fixture.load(),'review',[token],'ordinary',inherited={},pool=pool)
     assert (error.value.code,error.value.kind)==(1,'absent')
+
+
+@pytest.mark.parametrize('code',[0,1,2,255,-15])
+def test_child_and_signal_results_include_status(fixture,code):
+    import sys
+    from test_role_worktrees_round1 import bindings
+    f=fixture;layout=f.load();ready=layout.create('review',f.sha())
+    program='import os,signal;os.kill(os.getpid(),signal.SIGTERM)' if code<0 else f'raise SystemExit({code})'
+    result=execution.run(layout,'review',[sys.executable,'-c',program],'status',inherited=bindings(f),pool=pool)
+    expected={'schema_version':1,'origin':'signal' if code<0 else 'child',
+        'status':'signal' if code<0 else 'child','code':143 if code<0 else code,'signal':15 if code<0 else None}
+    assert {key:result.get(key) for key in expected}==expected
+    assert json.loads((Path(ready['paths']['outputs'])/'runs/status/result.json').read_text())==result
+    assert not (f.root/'leases/review.active.json').exists()
+
+
+def test_C2_launch_failure_and_refusal_status_controls(fixture):
+    from test_role_worktrees_round1 import bindings
+    layout=fixture.load();ready=layout.create('review',fixture.sha())
+    result=execution.run(layout,'review',['/nonexistent/h2-executable'],'launch',inherited=bindings(fixture),pool=pool)
+    assert (result['origin'],result['status'],result['code'])==('launch_failure','launch_failure',1)
+    assert json.loads((Path(ready['paths']['outputs'])/'runs/launch/result.json').read_text())==result
+    with pytest.raises(Refused) as absent:execution.run(layout,'validator',['unused'],'absent')
+    assert (absent.value.code,absent.value.kind)==(1,'absent')
+    with pytest.raises(Refused) as invalid:execution.run(layout,'review',[],'invalid')
+    assert (invalid.value.code,invalid.value.kind)==(2,'invalid_input')
