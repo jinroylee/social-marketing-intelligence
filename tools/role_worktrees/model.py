@@ -85,10 +85,11 @@ def shape(value, required, optional=()):
 def credential_token(value):
     """Recognize finite PostgreSQL URI/password forms without matching test ID contents."""
     if re.search(r'(?i)(?<![A-Za-z0-9_+.-])postgres(?:ql)?(?:\+(?:psycopg2?|asyncpg))?://',value):return True
+    assignments=re.finditer(r'(?<![A-Za-z0-9_\[\]-])-{0,2}([A-Za-z_][A-Za-z0-9_-]*)\s*=',value)
+    if any(match[1].casefold().endswith('password') for match in assignments):return True
     for part in value.split('/'):
-        assignment=re.match(r'^-{0,2}([A-Za-z_][A-Za-z0-9_-]*)\s*=',part)
         option=re.fullmatch(r'--([A-Za-z_][A-Za-z0-9_-]*)',part)
-        if (match:=assignment or option) and match[1].casefold().endswith('password'):return True
+        if option and option[1].casefold()!='no-password' and option[1].casefold().endswith('password'):return True
     return False
 
 
