@@ -11,5 +11,5 @@ NAME=$(basename "$TICKET" .txt)
 RESULT=".scratch/pilot-roadmap/dispatch/$NAME.result.md"
 [ -e "$REPO/$RESULT" ] && { echo "result file already exists: $RESULT"; exit 1; }
 grep -q "Completion protocol (herdr" "$REPO/$TICKET" || { echo "ticket lacks the herdr completion protocol line"; exit 1; }
-"$HC" send --if idle "$T" "New task from your coordinator. Read $REPO/$TICKET in full now and do it exactly as written. When finished, follow its Completion protocol: write $REPO/$RESULT and end your turn." >/dev/null
+"$HC" send "$T" "New task from your coordinator. Read $REPO/$TICKET in full now and do it exactly as written. When finished, follow its Completion protocol: write $REPO/$RESULT and end your turn." >/dev/null
 echo "dispatched role=$ROLE terminal=$T ticket=$TICKET result=$RESULT at $(date '+%H:%M:%S')"

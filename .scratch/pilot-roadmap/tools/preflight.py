@@ -57,7 +57,7 @@ def screen(handle: str) -> list[str]:
 
 def idle(role: str, lines: list[str]) -> bool:
     text = "\n".join(lines[-12:])
-    if HSTATUS.get(ROLES[role]["handle"]) != "idle" or re.search(r"open in another app|read-only or unavailable", text, re.I):
+    if HSTATUS.get(ROLES[role]["handle"]) not in ("idle", "done") or re.search(r"open in another app|read-only or unavailable", text, re.I):
         return False
     if re.search(r"esc to interrupt|Working \(|Running…|thinking…", text, re.I):
         return False
