@@ -245,3 +245,28 @@ def test_absent_run_and_remove_preserve_uninitialized_layout(fixture,role,initia
     if operation=='run':refused(1,lambda:execution.run(layout,role,['not-launched'],'absent',inherited={},pool=pool))
     else:assert layout.remove(role)['present'] is False
     assert snapshot()==before
+
+
+@pytest.mark.parametrize('token',['password=SYNTHETIC','PGPASSWORD=SYNTHETIC','DB_PASSWORD=SYNTHETIC',
+    'my_password=SYNTHETIC','--password=SYNTHETIC','--db-password=SYNTHETIC','--password',
+    'PostgreSQL://u:SYNTHETIC@localhost/db','POSTGRES://u:SYNTHETIC@localhost/db',
+    'postgresql+psycopg://u:SYNTHETIC@localhost/db','postgresql+psycopg2://u:SYNTHETIC@localhost/db',
+    'postgresql+asyncpg://u:SYNTHETIC@localhost/db'])
+def test_credential_token_spellings(fixture,token):
+    import json
+    from tools.role_worktrees.model import absolute
+    f=fixture;layout=f.load()
+    refused(2,lambda:execution.run(layout,'review',[token],'credential',inherited={},pool=pool))
+    refused(2,lambda:absolute('/safe/'+token))
+    f.value['inputs']['review']['required']=[token]
+    (f.root/'layout.json').write_text(json.dumps(f.value));refused(2,f.load)
+    assert not (f.root/'sources').exists()
+
+
+@pytest.mark.parametrize('token',['tests/test_x.py::test[password=1]','tests/password_policy.py','--verbose','public [password=1].md'])
+def test_C16_safe_argument_policy(fixture,token):
+    from tools.role_worktrees import Refused
+    from tools.role_worktrees.model import absolute
+    with pytest.raises(Refused) as error:execution.run(fixture.load(),'review',[token],'safe',inherited={},pool=pool)
+    assert error.value.code==1 and error.value.kind=='absent'
+    assert absolute('/safe/'+token)==Path('/safe/'+token)

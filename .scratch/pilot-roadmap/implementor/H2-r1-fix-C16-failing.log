@@ -1,0 +1,126 @@
+FFFFFFFFFFFFF..F                                                         [100%]
+=================================== FAILURES ===================================
+_____________ test_credential_token_spellings[password=SYNTHETIC] ______________
+tests/test_role_worktrees_round1.py:262: in test_credential_token_spellings
+    (f.root/'layout.json').write_text(json.dumps(f.value));refused(2,f.load)
+                                                           ^^^^^^^^^^^^^^^^^
+tests/test_role_worktrees.py:56: in refused
+    with pytest.raises(Refused) as error:call()
+         ^^^^^^^^^^^^^^^^^^^^^^
+E   Failed: DID NOT RAISE Refused
+____________ test_credential_token_spellings[PGPASSWORD=SYNTHETIC] _____________
+tests/test_role_worktrees_round1.py:259: in test_credential_token_spellings
+    refused(2,lambda:execution.run(layout,'review',[token],'credential',inherited={},pool=pool))
+tests/test_role_worktrees.py:57: in refused
+    assert error.value.code==code
+E   AssertionError: assert 1 == 2
+E    +  where 1 = Refused('absent').code
+E    +    where Refused('absent') = <ExceptionInfo Refused('absent') tblen=3>.value
+____________ test_credential_token_spellings[DB_PASSWORD=SYNTHETIC] ____________
+tests/test_role_worktrees_round1.py:259: in test_credential_token_spellings
+    refused(2,lambda:execution.run(layout,'review',[token],'credential',inherited={},pool=pool))
+tests/test_role_worktrees.py:57: in refused
+    assert error.value.code==code
+E   AssertionError: assert 1 == 2
+E    +  where 1 = Refused('absent').code
+E    +    where Refused('absent') = <ExceptionInfo Refused('absent') tblen=3>.value
+____________ test_credential_token_spellings[my_password=SYNTHETIC] ____________
+tests/test_role_worktrees_round1.py:259: in test_credential_token_spellings
+    refused(2,lambda:execution.run(layout,'review',[token],'credential',inherited={},pool=pool))
+tests/test_role_worktrees.py:57: in refused
+    assert error.value.code==code
+E   AssertionError: assert 1 == 2
+E    +  where 1 = Refused('absent').code
+E    +    where Refused('absent') = <ExceptionInfo Refused('absent') tblen=3>.value
+____________ test_credential_token_spellings[--password=SYNTHETIC] _____________
+tests/test_role_worktrees_round1.py:262: in test_credential_token_spellings
+    (f.root/'layout.json').write_text(json.dumps(f.value));refused(2,f.load)
+                                                           ^^^^^^^^^^^^^^^^^
+tests/test_role_worktrees.py:56: in refused
+    with pytest.raises(Refused) as error:call()
+         ^^^^^^^^^^^^^^^^^^^^^^
+E   Failed: DID NOT RAISE Refused
+___________ test_credential_token_spellings[--db-password=SYNTHETIC] ___________
+tests/test_role_worktrees_round1.py:262: in test_credential_token_spellings
+    (f.root/'layout.json').write_text(json.dumps(f.value));refused(2,f.load)
+                                                           ^^^^^^^^^^^^^^^^^
+tests/test_role_worktrees.py:56: in refused
+    with pytest.raises(Refused) as error:call()
+         ^^^^^^^^^^^^^^^^^^^^^^
+E   Failed: DID NOT RAISE Refused
+_________________ test_credential_token_spellings[--password] __________________
+tests/test_role_worktrees_round1.py:259: in test_credential_token_spellings
+    refused(2,lambda:execution.run(layout,'review',[token],'credential',inherited={},pool=pool))
+tests/test_role_worktrees.py:57: in refused
+    assert error.value.code==code
+E   AssertionError: assert 1 == 2
+E    +  where 1 = Refused('absent').code
+E    +    where Refused('absent') = <ExceptionInfo Refused('absent') tblen=3>.value
+____ test_credential_token_spellings[PostgreSQL://u:SYNTHETIC@localhost/db] ____
+tests/test_role_worktrees_round1.py:259: in test_credential_token_spellings
+    refused(2,lambda:execution.run(layout,'review',[token],'credential',inherited={},pool=pool))
+tests/test_role_worktrees.py:57: in refused
+    assert error.value.code==code
+E   AssertionError: assert 1 == 2
+E    +  where 1 = Refused('absent').code
+E    +    where Refused('absent') = <ExceptionInfo Refused('absent') tblen=3>.value
+_____ test_credential_token_spellings[POSTGRES://u:SYNTHETIC@localhost/db] _____
+tests/test_role_worktrees_round1.py:259: in test_credential_token_spellings
+    refused(2,lambda:execution.run(layout,'review',[token],'credential',inherited={},pool=pool))
+tests/test_role_worktrees.py:57: in refused
+    assert error.value.code==code
+E   AssertionError: assert 1 == 2
+E    +  where 1 = Refused('absent').code
+E    +    where Refused('absent') = <ExceptionInfo Refused('absent') tblen=3>.value
+_ test_credential_token_spellings[postgresql+psycopg://u:SYNTHETIC@localhost/db] _
+tests/test_role_worktrees_round1.py:259: in test_credential_token_spellings
+    refused(2,lambda:execution.run(layout,'review',[token],'credential',inherited={},pool=pool))
+tests/test_role_worktrees.py:57: in refused
+    assert error.value.code==code
+E   AssertionError: assert 1 == 2
+E    +  where 1 = Refused('absent').code
+E    +    where Refused('absent') = <ExceptionInfo Refused('absent') tblen=3>.value
+_ test_credential_token_spellings[postgresql+psycopg2://u:SYNTHETIC@localhost/db] _
+tests/test_role_worktrees_round1.py:259: in test_credential_token_spellings
+    refused(2,lambda:execution.run(layout,'review',[token],'credential',inherited={},pool=pool))
+tests/test_role_worktrees.py:57: in refused
+    assert error.value.code==code
+E   AssertionError: assert 1 == 2
+E    +  where 1 = Refused('absent').code
+E    +    where Refused('absent') = <ExceptionInfo Refused('absent') tblen=3>.value
+_ test_credential_token_spellings[postgresql+asyncpg://u:SYNTHETIC@localhost/db] _
+tests/test_role_worktrees_round1.py:259: in test_credential_token_spellings
+    refused(2,lambda:execution.run(layout,'review',[token],'credential',inherited={},pool=pool))
+tests/test_role_worktrees.py:57: in refused
+    assert error.value.code==code
+E   AssertionError: assert 1 == 2
+E    +  where 1 = Refused('absent').code
+E    +    where Refused('absent') = <ExceptionInfo Refused('absent') tblen=3>.value
+_______ test_C16_safe_argument_policy[tests/test_x.py::test[password=1]] _______
+tests/test_role_worktrees_round1.py:271: in test_C16_safe_argument_policy
+    assert error.value.code==1 and error.value.kind=='absent'
+E   AssertionError: assert (2 == 1)
+E    +  where 2 = Refused('invalid_input').code
+E    +    where Refused('invalid_input') = <ExceptionInfo Refused('invalid_input') tblen=2>.value
+____________ test_C16_safe_argument_policy[public [password=1].md] _____________
+tests/test_role_worktrees_round1.py:271: in test_C16_safe_argument_policy
+    assert error.value.code==1 and error.value.kind=='absent'
+E   AssertionError: assert (2 == 1)
+E    +  where 2 = Refused('invalid_input').code
+E    +    where Refused('invalid_input') = <ExceptionInfo Refused('invalid_input') tblen=2>.value
+=========================== short test summary info ============================
+FAILED tests/test_role_worktrees_round1.py::test_credential_token_spellings[password=SYNTHETIC]
+FAILED tests/test_role_worktrees_round1.py::test_credential_token_spellings[PGPASSWORD=SYNTHETIC]
+FAILED tests/test_role_worktrees_round1.py::test_credential_token_spellings[DB_PASSWORD=SYNTHETIC]
+FAILED tests/test_role_worktrees_round1.py::test_credential_token_spellings[my_password=SYNTHETIC]
+FAILED tests/test_role_worktrees_round1.py::test_credential_token_spellings[--password=SYNTHETIC]
+FAILED tests/test_role_worktrees_round1.py::test_credential_token_spellings[--db-password=SYNTHETIC]
+FAILED tests/test_role_worktrees_round1.py::test_credential_token_spellings[--password]
+FAILED tests/test_role_worktrees_round1.py::test_credential_token_spellings[PostgreSQL://u:SYNTHETIC@localhost/db]
+FAILED tests/test_role_worktrees_round1.py::test_credential_token_spellings[POSTGRES://u:SYNTHETIC@localhost/db]
+FAILED tests/test_role_worktrees_round1.py::test_credential_token_spellings[postgresql+psycopg://u:SYNTHETIC@localhost/db]
+FAILED tests/test_role_worktrees_round1.py::test_credential_token_spellings[postgresql+psycopg2://u:SYNTHETIC@localhost/db]
+FAILED tests/test_role_worktrees_round1.py::test_credential_token_spellings[postgresql+asyncpg://u:SYNTHETIC@localhost/db]
+FAILED tests/test_role_worktrees_round1.py::test_C16_safe_argument_policy[tests/test_x.py::test[password=1]]
+FAILED tests/test_role_worktrees_round1.py::test_C16_safe_argument_policy[public [password=1].md]
+14 failed, 2 passed, 51 deselected in 2.81s
