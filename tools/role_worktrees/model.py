@@ -60,12 +60,14 @@ def read_json(path):
         pending = [(value, 0)]
         while pending:
             item, depth = pending.pop()
+            if isinstance(item,str):item.encode('utf-8')
             if isinstance(item,float) and not math.isfinite(item):
                 raise Refused(2,'invalid_input')
             if isinstance(item, (dict, list)):
                 depth += 1
                 if depth > DEPTH:
                     raise Refused(2, 'invalid_input')
+                if isinstance(item,dict):pending.extend((x,depth) for x in item.keys())
                 pending.extend((x, depth) for x in (item.values() if isinstance(item, dict) else item))
         return value
     except FileNotFoundError:
@@ -90,6 +92,9 @@ def credential_token(value):
 
 
 def absolute(value):
+    if isinstance(value,str):
+        try:value.encode('utf-8')
+        except UnicodeError:raise Refused(2,'invalid_input') from None
     if not isinstance(value, str) or not value or credential_token(value) or not Path(value).is_absolute() or '..' in Path(value).parts or any(ord(c) < 32 for c in value):
         raise Refused(2, 'invalid_input')
     path = Path(value)
