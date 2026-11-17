@@ -270,3 +270,19 @@ def test_C16_safe_argument_policy(fixture,token):
     with pytest.raises(Refused) as error:execution.run(fixture.load(),'review',[token],'safe',inherited={},pool=pool)
     assert error.value.code==1 and error.value.kind=='absent'
     assert absolute('/safe/'+token)==Path('/safe/'+token)
+
+
+@pytest.mark.parametrize('identifier',[None,'literal-id','','bad id','x'*65,'line\nbreak'])
+def test_cli_explicit_empty_run_id(fixture,monkeypatch,identifier):
+    import re
+    from tools.role_worktrees import cli
+    calls=[]
+    def run(layout,role,command,run_id):calls.append(run_id);return {'code':0}
+    monkeypatch.setattr(cli,'run',run)
+    args=['run','--layout',str(fixture.root),'--role','review']
+    if identifier is not None:args+=['--run-id',identifier]
+    result=cli.main([*args,'--','controlled'])
+    if identifier is None:assert result==0 and re.fullmatch('[0-9a-f]{32}',calls[0])
+    elif identifier=='literal-id':assert result==0 and calls==[identifier]
+    else:assert result==2 and calls==[]
+    assert not (fixture.root/'sources').exists()
