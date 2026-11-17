@@ -315,3 +315,25 @@ def test_C18_unicode_controls_and_long_path(fixture):
         path=f.root/'unicode.json';path.write_text(json.dumps({surrogate:'value'}))
         refused(2,lambda:read_json(path))
     refused(1,lambda:absolute(str(f.root/('x'*4097))))
+
+
+@pytest.mark.parametrize('location',['layout','state','roles'])
+@pytest.mark.parametrize('kind',['fifo','directory','symlink','regular'])
+def test_metadata_fifo_refused_promptly(fixture,location,kind):
+    import subprocess
+    from h1_support import ROOT
+    f=fixture
+    path={'layout':f.root/'layout.json','state':f.root/'state/review.json','roles':f.role_file}[location]
+    path.parent.mkdir(parents=True,exist_ok=True)
+    path.unlink(missing_ok=True)
+    if kind=='fifo':os.mkfifo(path)
+    elif kind=='directory':path.mkdir()
+    elif kind=='symlink':
+        target=f.root/'safe.json';target.write_text('{}');path.symlink_to(target)
+    else:path.write_text('{}')
+    try:
+        value=subprocess.run([sys.executable,str(ROOT/'tools/manage_role_worktrees.py'),'status',
+            '--layout',str(f.root),'--role','review'],capture_output=True,timeout=3)
+    except subprocess.TimeoutExpired:pytest.fail('metadata open blocked on a special file')
+    assert value.returncode==2 and b'Traceback' not in value.stderr
+    assert not (f.root/'sources').exists()
