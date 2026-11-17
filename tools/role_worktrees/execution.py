@@ -8,7 +8,7 @@ import subprocess
 import time
 
 from . import database
-from .model import Refused, git, write_json
+from .model import Refused, credential_token, git, write_json
 from .runtime import managed_environment, reader_environment
 
 
@@ -40,7 +40,7 @@ def starting_pool(pool,config,role,env,params,ownership,state,run_id):
 def run(layout,role,command,run_id,*,inherited=None,pool=database.lease,launch=subprocess.Popen):
     if not isinstance(run_id,str) or re.fullmatch('[A-Za-z0-9_-]{1,64}',run_id) is None or not command:
         raise Refused(2,'invalid_input')
-    if any(not isinstance(a,str) or '\0' in a or 'postgresql://' in a or 'postgres://' in a or re.search(r'\bpassword\s*=',a,re.I) for a in command):
+    if any(not isinstance(a,str) or '\0' in a or credential_token(a) for a in command):
         raise Refused(2,'invalid_input')
     if layout.state(role) is None:raise Refused(1,'absent')
     config=layout.config

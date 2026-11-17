@@ -79,8 +79,18 @@ def shape(value, required, optional=()):
         raise Refused(2, 'invalid_input')
 
 
+def credential_token(value):
+    """Recognize finite PostgreSQL URI/password forms without matching test ID contents."""
+    if re.search(r'(?i)(?<![A-Za-z0-9_+.-])postgres(?:ql)?(?:\+(?:psycopg2?|asyncpg))?://',value):return True
+    for part in value.split('/'):
+        assignment=re.match(r'^-{0,2}([A-Za-z_][A-Za-z0-9_-]*)\s*=',part)
+        option=re.fullmatch(r'--([A-Za-z_][A-Za-z0-9_-]*)',part)
+        if (match:=assignment or option) and match[1].casefold().endswith('password'):return True
+    return False
+
+
 def absolute(value):
-    if not isinstance(value, str) or not value or 'postgresql://' in value or 'postgres://' in value or re.search(r'\bpassword\s*=',value,re.I) or not Path(value).is_absolute() or '..' in Path(value).parts or any(ord(c) < 32 for c in value):
+    if not isinstance(value, str) or not value or credential_token(value) or not Path(value).is_absolute() or '..' in Path(value).parts or any(ord(c) < 32 for c in value):
         raise Refused(2, 'invalid_input')
     path = Path(value)
     try:
@@ -191,7 +201,7 @@ class Config:
         for entry in value['inputs'].values():
             shape(entry, ('required', 'optional', 'external'))
             for key in ('required', 'optional'):
-                if not isinstance(entry[key], list) or any(not isinstance(p, str) or not p or p.startswith('/') or '..' in p.split('/') or any(ord(c)<32 for c in p) or Path(p).as_posix()!=p or p=='.' for p in entry[key]):
+                if not isinstance(entry[key], list) or any(not isinstance(p, str) or not p or credential_token(p) or p.startswith('/') or '..' in p.split('/') or any(ord(c)<32 for c in p) or Path(p).as_posix()!=p or p=='.' for p in entry[key]):
                     raise Refused(2, 'invalid_input')
             if not isinstance(entry['external'], list):
                 raise Refused(2, 'invalid_input')
