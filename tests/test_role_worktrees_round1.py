@@ -8,7 +8,8 @@ from types import SimpleNamespace
 
 import pytest
 
-from test_role_worktrees import fixture, add, refused, P
+from test_role_worktrees import fixture as fixture
+from test_role_worktrees import add, refused, P
 from tools.role_worktrees.model import git
 from tools.role_worktrees import execution
 
@@ -533,6 +534,11 @@ def test_C10_documentation_mutation_controls():
     assert 'mapping.review' in documentation_errors(VALID_ROLE_DOC.replace('review maps to review_lead.','review uses unassigned.'))
     assert 'review.lease' in documentation_errors(VALID_ROLE_DOC.replace('The review pool shares one database lease.','Review uses no stated policy.'))
     assert documentation_errors(VALID_ROLE_DOC.replace('create','creation'))
+
+
+def test_C11_template_policy_is_preserved():
+    from role_worktrees_docs import documentation_errors,VALID_ROLE_DOC
+    assert 'template.unchanged' in documentation_errors(VALID_ROLE_DOC.replace('validator-vote.md remains unchanged','validator-vote.md is replaced'))
 
 
 @pytest.mark.parametrize('row',['R17','R18','R19','R73','R74','R75','R76','R77','R117'])
