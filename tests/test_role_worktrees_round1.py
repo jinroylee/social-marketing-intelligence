@@ -387,3 +387,37 @@ def test_C21_execution_response_schema(fixture,kind):
     result=execution.run(layout,'review',command,'schema',inherited=bindings(f),pool=pool)
     assert result['schema_version']==1 and result['origin']=={'launch':'launch_failure'}.get(kind,kind)
     assert result['code']=={'child':2,'signal':143,'launch':1}[kind]
+
+
+@pytest.mark.parametrize('role,change',[(r,c) for r in ('review','validator') for c in ('required','optional','external')]+
+    [(r,c) for r in ('implementor','review','validator') for c in ('label','credential_env')])
+def test_explicit_profile_reconfigure(fixture,role,change):
+    import json
+    from h1_support import ROOT
+    from tools.role_worktrees.model import write_json
+    f=fixture;external=f.root.parent/'neutral-input.txt';external.write_text('public input')
+    old=json.loads((f.root/'layout.json').read_text());new=json.loads(json.dumps(old))
+    if change=='label':new['roles'][role]['label']='changed-label'
+    elif change=='credential_env':new['roles'][role]['credential_env']='H2_CHANGED_'+role.upper()
+    elif change=='external':new['inputs'][role][change]=[str(external)]
+    else:new['inputs'][role][change].append(P+'harness/REVIEW.md')
+    if role=='implementor':git(f.repo.path,'branch','-f','integration/pilot-roadmap',f.sha())
+    layout=f.load();ready=layout.create(role,f.sha());output=Path(ready['paths']['outputs'])/'evidence.md'
+    output.parent.mkdir(parents=True);output.write_text('retained')
+    (f.root/'layout.json').write_text(json.dumps(new));changed=f.load()
+    refused(1,lambda:changed.status(role));refused(1,lambda:changed.refresh(role,f.sha()));refused(1,lambda:changed.remove(role))
+    refused(1,lambda:execution.run(changed,role,['not-launched'],'drift',inherited=bindings(f),pool=pool))
+    (f.root/'layout.json').write_text(json.dumps(old));restored=f.load()
+    with restored.admission(role):refused(1,lambda:restored.remove(role))
+    active=f.root/'leases'/(role+'.active.json')
+    write_json(active,{'schema_version':1,'role':role,'generation':ready['generation'],'run_id':'controlled',
+        'process_groups':[999999],'status':'recovery_required'})
+    refused(1,lambda:restored.remove(role));active.unlink()
+    assert restored.remove(role)['present'] is False
+    (f.root/'layout.json').write_text(json.dumps(new));recreated=f.load().create(role,f.sha())
+    assert recreated['generation']!=ready['generation'] and output.read_text()=='retained'
+    text=(ROOT/'docs/development.md').read_text()
+    assert '### Reconfiguring a managed role' in text
+    section=text.split('### Reconfiguring a managed role',1)[1].lower()
+    assert section.index('old configuration')<section.index('remove')<section.index('edit')<section.index('create')
+    assert 'restore' in section and 'outputs' in section and 'stale' in section
