@@ -468,7 +468,8 @@ def test_acceptance_retains_lock_probe_attestation(fixture,mode):
     from tools.role_worktrees.model import read_json
     f=fixture;layout=f.load();sha=f.sha()
     for role in ('review','validator'):layout.create(role,sha)
-    script=f.root/'state/controlled-check.py';script.write_text(child_script(sleep=.1))
+    payload='\n'.join('assert os.environ["PYTEST_ADDOPTS"].startswith("-o ")' if line.startswith('assert all(k not in os.environ') else line for line in child_script(sleep=.1).splitlines())+'\n'
+    script=f.root/'state/controlled-check.py';script.write_text(payload)
     launched=[]
     def runner(layout,role,command,run_id):
         @contextmanager
