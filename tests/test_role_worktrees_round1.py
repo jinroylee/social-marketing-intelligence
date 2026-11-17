@@ -76,3 +76,26 @@ def test_C2_non_utf8_link_is_input_refusal(fixture):
     git(f.repo.path,'update-index','--add','--cacheinfo','120000',oid,'invalid-link')
     git(f.repo.path,'commit','-qm','raw synthetic symlink')
     refused(2,lambda:projection.project(f.load().config,'review',f.sha()))
+
+
+def test_default_h2_tests_without_private_handoff(tmp_path):
+    import subprocess
+    from h1_support import ROOT, Repo
+    public=Repo(tmp_path/'public',{'README.md':'public source','.gitignore':'__pycache__/\n.pytest_cache/\n'})
+    paths=['tests/test_role_worktrees.py','tests/test_role_worktrees_entry.py','tests/h1_support.py',
+           'docs/development.md','.github/workflows/checks.yml']
+    paths+=git(ROOT,'ls-files','tools').decode().splitlines()
+    for name in paths:
+        if name.startswith('tools/') and not name.endswith(('.py','.mjs')):continue
+        if Path(ROOT/name).is_symlink():continue
+        public.write(name,(ROOT/name).read_bytes())
+    neutral='tests/fixtures/role_worktrees/handoff.md'
+    if (ROOT/neutral).exists():public.write(neutral,(ROOT/neutral).read_bytes())
+    public.write('tests/conftest.py',f'"""Controlled SMI_TEST_DATABASE_URL interface."""\nimport sys\nsys.path.insert(0,{str(ROOT)!r})\n__import__("tools.h1.common")\n')
+    private=public.path/P/'implementor';assert not private.exists()
+    result=subprocess.run([sys.executable,'-m','pytest','-q',
+        'tests/test_role_worktrees.py::test_legacy_and_handoff_contracts',
+        'tests/test_role_worktrees_entry.py','--tb=short'],cwd=public.path,
+        stdout=subprocess.PIPE,stderr=subprocess.STDOUT,env={**os.environ,'PYTEST_ADDOPTS':''},timeout=240)
+    assert result.returncode==0,result.stdout.decode(errors='replace')
+    assert b'19 passed' in result.stdout and not private.exists()
