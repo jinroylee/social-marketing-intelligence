@@ -450,6 +450,18 @@ The unfiltered H2 command was `SMI_CHECK_BASE=b662c7a346cda5e62b6013fac5a0904d69
 
 Read-only candidate projection passed at f196ac068bf6393c684066a5ec879c0beb4636d2: 1,665 tracked entries, writer 1,665 visible, review 627 and validator 622. Both reader sets are subsets of the writer set. No materialization occurred. Log: H2-r1-fix-projection.log. This verifies metadata/profile composition, not runtime setup or provisioned acceptance.
 
-All 19 unique finding IDs are addressed; C7 retains its intended runtime refusal and adds the required documented demonstration. The coordinator quota-stop commit adds scratch metadata only. The product recorder will run on the committed evidence snapshot with SMI_CHECK_BASE=b662c7a346cda5e62b6013fac5a0904d6905162c, covering the entire H2 change rather than a metadata-only HEAD~1 comparison.
+All 19 unique finding IDs are addressed; C7 retains its intended runtime refusal and adds the required documented demonstration. The coordinator quota-stop commit adds scratch metadata only. The product recorder ran on the committed evidence snapshot with SMI_CHECK_BASE=b662c7a346cda5e62b6013fac5a0904d6905162c, covering the entire H2 change rather than a metadata-only HEAD~1 comparison.
 
 Size sign-off flag: the cumulative H2 product diff covers 23 paths and 2,879 added/deleted lines, above the contract’s 2,000-line flag. Human close/sign-off remains required; this report grants no approval.
+
+## Product recorder result
+
+Command: `SMI_CHECK_BASE=b662c7a346cda5e62b6013fac5a0904d6905162c uv run --locked python tools/check_record.py --label H2-r1-fix`. The tree was clean before launch.
+
+Result: CHECK_FAILED, process/child exit 1, with exactly PROTECTED_CHANGE on tools/role_worktrees/AGENTS.md and tools/role_worktrees/CLAUDE.md. No other guard diagnostic occurred, including from the ADR correction. This is the expected pending-human-approval refusal, not a green shared check.
+
+Record: .scratch/pilot-roadmap/harness/check-records/5022f4bbee8d-1794926352032086000-67ddbf2df8d94260b116b9a3b8eeb769.json
+
+Recorded SHA: 5022f4bbee8d87909717d0ee13c4cfddc9c5fddb. Duration: 0.802313166030217 seconds. valid=true denotes a structurally valid failed attempt; source_unchanged=true. Python and Node were not_run with null counts. Independent standalone results above are not substituted into this record. Raw log/frame hashes, attempt/index digest, matching latest/SHA pointers and append-only index prefix were verified. All recorder-generated files and command capture are committed without editing them.
+
+Evidence snapshot commit: 5022f4bbee8d87909717d0ee13c4cfddc9c5fddb. Later commits contain scratch reports, record artifacts and completion only. Actual coordinator activation, operator setup, exact human protected approval and two real overlapping reader checks remain required; H2 is not closed.
