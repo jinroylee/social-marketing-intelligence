@@ -11,7 +11,7 @@ def test_R26_R71_R116_shared_and_recorded_h2_collection(tmp_path, monkeypatch):
         '.gitignore':'__pycache__/\n.pytest_cache/\n'})
     for name in ('tests/test_role_worktrees.py','tests/h1_support.py','docs/development.md',
                  'tests/conftest.py','.github/workflows/checks.yml',
-                 '.scratch/pilot-roadmap/implementor/H2-integration-handoff.md'):
+                 'tests/fixtures/role_worktrees/handoff.md'):
         if name!='tests/conftest.py':repo.write(name,(ROOT/name).read_bytes())
     # Preserve a readable fixture contract without collecting application database fixtures.
     reference=(ROOT/'tests/conftest.py').read_text()
