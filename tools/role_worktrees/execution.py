@@ -71,7 +71,7 @@ def run(layout,role,command,run_id,*,inherited=None,pool=database.lease,launch=s
                     except OSError:
                         ownership.unlink();released=True
                         write_json(output/'result.json',{'schema_version':1,'origin':'launch_failure','code':1})
-                        return {'origin':'launch_failure','status':'launch_failure','code':1}
+                        return {'schema_version':1,'origin':'launch_failure','status':'launch_failure','code':1}
                     owner.update(process_groups=[handle.pid,child.pid],status='active')
                     write_json(ownership,owner)
                     # Admission release happens only after the sticky active record exists.

@@ -37,7 +37,7 @@ def main(argv=None):
             raise Refused(2,'invalid_input')
         location=absolute(args.layout)
         if args.operation=='status' and not (location/'layout.json').exists():
-            result={'role':args.role,'present':False}
+            result={'schema_version':1,'role':args.role,'present':False}
         else:
             layout=Layout(Config.load(location))
             if args.operation in ('create','refresh'):

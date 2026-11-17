@@ -99,9 +99,9 @@ class Layout:
 
     def status(self,role):
         state=self.state(role)
-        if state is None:return {'role':role,'present':False}
+        if state is None:return {'schema_version':1,'role':role,'present':False}
         self.validate(role,state)
-        return {'role':role,'present':True,'ready':True,'database':'not_checked',
+        return {'schema_version':1,'role':role,'present':True,'ready':True,'database':'not_checked',
             'sha':git(Path(state['paths']['source']),'rev-parse','HEAD').decode().strip(),
             'read_only':role!='implementor','paths':state['paths'],'generation':state['generation'],
             'label':self.config.roles[role]['label'],'credential_env':state['credential_env'],
@@ -193,12 +193,12 @@ class Layout:
         base.chmod(0o555)
 
     def remove(self,role):
-        if self.state(role) is None:return {'role':role,'present':False}
+        if self.state(role) is None:return {'schema_version':1,'role':role,'present':False}
         with self.admission(role):
             state=self.state(role)
-            if not state:return {'role':role,'present':False}
+            if not state:return {'schema_version':1,'role':role,'present':False}
             self.validate(role,state)
             if role=='implementor':self.writer_clean(Path(state['paths']['source']))
             self._remove_source(state)
             self.record_path(role).unlink()
-            return {'role':role,'present':False}
+            return {'schema_version':1,'role':role,'present':False}

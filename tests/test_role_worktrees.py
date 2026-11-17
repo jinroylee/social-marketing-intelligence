@@ -99,8 +99,8 @@ def test_layout_roundtrip(fixture,row):
         assert (Path(refreshed['paths']['source'])/'public.txt').read_text()==('one\n' if row=='R06' else 'two\n')
         assert (output/'old-report').read_text()=='retained'
     assert git(f.repo.path,'config','--local','--list')==before
-    assert layout.remove(role)=={'role':role,'present':False}
-    assert layout.remove(role)=={'role':role,'present':False}
+    assert layout.remove(role)=={'schema_version':1,'role':role,'present':False}
+    assert layout.remove(role)=={'schema_version':1,'role':role,'present':False}
     assert git(f.repo.path,'rev-parse','HEAD').decode().strip()==f.sha()
 
 
