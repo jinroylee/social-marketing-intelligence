@@ -40,10 +40,14 @@ try {
     if(second?.type==='ObjectExpression'||call.arguments.length>=3&&second&&resolved.argumentKind(second)!=='callback')options.push(second);
     return options;
   }
+  const staticTitle=n=>{
+    const value=literalMember(n)?.value;
+    return typeof value==='string'?JSON.stringify(value):null;
+  };
   const regions = new Map();
   function region(n, scope=[]) {
     if (n.type === 'CallExpression' && testCall(n.callee)) {
-      scope = [...scope, `${name(n.callee)}:${dump(n.arguments[0])}`];
+      scope = [...scope, `${name(n.callee)}:${staticTitle(n.arguments[0])??dump(n.arguments[0])}`];
     } else if (['FunctionDeclaration','ClassDeclaration'].includes(n.type)) {
       scope = [...scope, n.id?.name ?? '<anonymous>'];
     }
@@ -122,7 +126,7 @@ try {
     if (expectation === 'assert' || expectation.startsWith('assert.')) result[expectation.endsWith('.throws') || expectation.endsWith('.rejects') ? 'raises':'assertions'].push([dump(n),line]);
     const isTest = testCall(n.callee);
     if (isTest) {
-      if (n.arguments[0]?.type === 'Literal' && typeof n.arguments[0].value === 'string') result.tests.push([regions.get(n),line]);
+      if (staticTitle(n.arguments[0])!==null) result.tests.push([regions.get(n),line]);
       if (/\.(skip|todo|only)$/.test(target)) result.suppressions.push([target,line]);
       for(const options of testOptions(n)) {
         if(options.type!=='ObjectExpression')result.suppressions.push(['unknown-options:'+dump(options),line]);
