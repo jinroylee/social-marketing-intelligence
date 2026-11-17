@@ -110,8 +110,9 @@ def verify(config, state, tree, visible):
         for directory, dirs, _ in os.walk(source, followlinks=False):
             if Path(directory).stat().st_mode & 0o222:
                 raise Refused(1, 'drift')
-        if source.parent.stat().st_mode & 0o222:
-            raise Refused(1, 'drift')
+        for parent in (source.parent,source.parent.parent,source.parent.parent.parent,config.root):
+            if parent.stat().st_mode & 0o222:
+                raise Refused(1,'drift')
     except (OSError, ValueError, KeyError):
         raise Refused(1, 'drift') from None
 

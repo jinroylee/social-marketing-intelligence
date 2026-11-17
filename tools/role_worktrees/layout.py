@@ -137,16 +137,17 @@ class Layout:
                 raise Refused(1,'branch_mismatch')
             if any(git(w,'symbolic-ref','-q','HEAD').strip()==branch.encode() for w in worktrees(self.config.repo) if subprocess.run(['git','-C',str(w),'symbolic-ref','-q','HEAD'],capture_output=True).returncode==0):
                 raise Refused(1,'branch_busy')
-        parent.chmod(0o755)
-        base.mkdir()
-        materialized=False
+        materialized=False;created=False
         try:
+            parent.chmod(0o755)
+            base.mkdir();created=True
             materialize(self.config,source,sha,role,tree,visible)
             materialized=True
             self.runtime.prepare(source,base,environment)
             if role!='implementor':
                 enforce(source)
                 modes(base,False)
+            parent.chmod(0o555)
             state={'schema_version':1,'role':role,'generation':generation,'sha':sha,
                 'paths':{'source':str(source),'generation':str(base),'environment':str(environment),
                     'outputs':str(self.config.root/'outputs'/role/generation)},
@@ -156,7 +157,7 @@ class Layout:
             write_json(self.record_path(role),state)
             return self.status(role)
         except (Refused,OSError,UnicodeError) as error:
-            if source in worktrees(self.config.repo):
+            if created and source in worktrees(self.config.repo):
                 base.chmod(0o755);modes(source,True)
                 # Only this unexposed, owned generation is cleaned up on failed preparation.
                 for entry in source.iterdir():
