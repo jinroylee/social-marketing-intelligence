@@ -1,6 +1,6 @@
 # H2 round 1 — accepted findings (binding)
 
-Tally (tools/tally.py, reviews/H2-r1/tally.txt): C1 ACCEPT BLOCKER; C2 ACCEPT BLOCKER; C3 ACCEPT BLOCKER; C4 ACCEPT BLOCKER; C5 ACCEPT MAJOR; C6 ACCEPT MAJOR; C10 ACCEPT MINOR; C11 ACCEPT MINOR; C14 ACCEPT BLOCKER; C16 ACCEPT MINOR; C17 ACCEPT MINOR; C18 ACCEPT MINOR; C19 ACCEPT MINOR; C20 ACCEPT MINOR; C21 ACCEPT MINOR. Rejected: C13, C15. Sent to the Answerer: C7, C8, C9, C12 (PRODUCT DECISION) and C5's PRE-EXISTING scope question; their decisions are appended below before the correction runs.
+Tally (tools/tally.py, reviews/H2-r1/tally.txt): C1 ACCEPT BLOCKER; C2 ACCEPT BLOCKER; C3 ACCEPT BLOCKER; C4 ACCEPT BLOCKER; C5 ACCEPT MAJOR; C6 ACCEPT MAJOR; C10 ACCEPT MINOR; C11 ACCEPT MINOR; C14 ACCEPT BLOCKER; C16 ACCEPT MINOR; C17 ACCEPT MINOR; C18 ACCEPT MINOR; C19 ACCEPT MINOR; C20 ACCEPT MINOR; C21 ACCEPT MINOR. Rejected: C13, C15. Sent to the Answerer: C7, C8, C9, C12 (PRODUCT DECISION) and C5's PRE-EXISTING scope question; their decisions are appended below (C5 within its section; C7, C8, C9, C12 at the end).
 
 For each accepted finding: commit a failing regression test first, then the fix. Correction instructions are binding. Product decisions (answers/H2-plan-gate.md, answers/H2-r0-decisions.md, answers/H2-r1-decisions.md once written) are binding.
 
@@ -112,6 +112,17 @@ Use supported isolated npm configuration. Commit first `test_runtime_npm_config_
 ## Correction instruction
 
 Report the public source document and safe conflicting path/class while keeping the reader unpublished. Commit first `test_excluded_doc_target_reports_conflict`: synthetic durable doc links to a fixed-excluded synthetic target; exit 1 identifies the document/conflict without opening target bytes. Cover missing and excluded targets and both readers. Scope: diagnostics only; moving/replacing the pre-existing evidence link requires a separately agreed documentation decision, never broaden visibility.
+
+## Product decision (Answerer, binding; supersedes the correction instruction where they differ)
+
+Correct the durable ADR's dependency on the private implementor artifact; do not change the reader exclusion or docs checker. Keep the existing benchmark summary and qualifications in the ADR, and replace the scratch hyperlink with plain historical provenance identifying the artifact as private implementation evidence unavailable in reader projections; do not copy that private report into the public profile. A refusal for any remaining missing/excluded document target must identify the source document and normalized repository-relative target without reading or printing target contents.
+
+Contract row (add):
+| R126 | C5 | Real candidate contains ADR 0024 and a durable document with a missing/fixed-excluded local target. | ADR 0024 retains its benchmark facts and limitations without a link requiring private implementation material; otherwise publication exits 1 before ready and reports source document plus repository-relative target, without target contents. Fixed exclusions and docs checks remain unchanged. | AC3, AC5–6, R87, R89 |
+
+CONSTRAINT: The implementor may make this narrow ADR link/provenance correction in H2; the private artifact remains excluded.
+
+Rationale: The pre-existing link now prevents the required real repository workflow. Removing the durable document's dependency fixes the composition problem without weakening reader boundaries or misrepresenting benchmark evidence.
 
 ---
 
@@ -286,3 +297,124 @@ Exclude recognized vote directories/artifacts regardless of explicit selection. 
 ## Correction instruction
 
 Emit schema_version=1 consistently for lifecycle status, including absent CLI/Layout responses and create/refresh/remove outputs as applicable. Commit first `test_lifecycle_response_schema`: all role/operation present/absent responses have supported version, stable identity and documented fields; actual child/signal results retain distinct origin and mapped exit. Scope: response schema/callers/tests, not gratuitous duplicate child status fields or altered H1 semantics.
+
+---
+
+# Product-decision items (Answerer, answers/H2-r1-decisions.md; binding)
+
+These were not accepted by vote; the Answerer decided their intent and each requires the correction or evidence stated in its decision. Treat each as an accepted MINOR finding: regression test first, then the change. Where the Validator's conditional correction instruction differs from the decision, the decision governs.
+
+---
+
+# C7 — MINOR (product decision)
+
+## Finding (merged candidate)
+
+## C7 — Any `layout.json` change to a role's inputs/label/credential env yields `drift`, and status, refresh and remove all refuse
+- Lenses: L3 (H2-R1-L3-3). Tag: composition-order (explicit configuration vs derived drift). Proposed severity: MAJOR. PRE-EXISTING: no.
+- Location: `layout.py:56-58` (`config_signature` hashes `inputs[role]` and `roles[role]`), `:62-63` (`validate` -> `drift`), `:52-53` (`state` raises `drift` on a different `credential_env`), `:173-174`/`:198` (`refresh`/`remove` validate before acting).
+- Expected: Req 1 (create, refresh, remove); AC3/AC6, G2 (per-round candidates/neutral handoffs delivered as exact selected or external inputs, which change every round); Q5 "Coordinator restores the declared state or explicitly retires/recreates a managed generation"; AC14 remove removes worktree registration and binding.
+- Actual: after the operator adds one selected input (or renames the label, or changes the credential env reference), `status`, `refresh` and `remove` all exit 1 `drift`; no tool operation clears it. Updating inputs then refreshing fails at step 1; the reverse order fails because `validate(old)` runs `project(old_sha)` with the new required list (`missing_input`).
+- Reproductions (L3): `test_probe.py::test_p2_inputs_change` (review ready at A; `inputs.review.optional` gains `.scratch/pilot-roadmap/harness/REVIEW.md`): `.status REFUSED 1 drift` / `refresh REFUSED 1 drift` / `remove REFUSED 1 drift`. `test_probe2.py::test_q1_label_and_env_change`: `label change status REFUSED 1 drift`, `label change remove REFUSED 1 drift`, `env change status REFUSED 1 drift`, `env change remove REFUSED 1 drift`.
+- All instances: label, credential_env, inputs (required/optional/external) for each role including the writer; `run` and `accept` consume `validate` and refuse the same way.
+- Note for voters: whether drift-refusing remove is intended (Q5 "coordinator explicitly retires/recreates") is part of what must be decided.
+
+## Product decision
+
+Keep status/run/accept/refresh/remove refusals after the declared role configuration changes. The supported reconfiguration sequence is: retain the old non-secret configuration, wait for the role to become idle, remove under that old configuration, edit inputs/label/credential reference, then create a new generation; if edited prematurely, restore the old configuration first. Document and demonstrate this sequence for each listed configuration class, preserving outputs and refusing active/stale leases; no automatic repair or new reconfiguration command is required.
+
+Contract row (add):
+| R127 | C7 | Change inputs, label or credential reference for a managed role; then perform documented retirement/recreation. | Changed configuration refuses existing generation with exit 1 drift. Restoring its old configuration permits idle validated removal; applying new configuration and creating yields a new generation. Outputs remain retained and active/stale leases still block retirement. Documentation instructs removal before editing and restoration after a premature edit. | AC3, AC6, AC12, AC14, R108 |
+
+CONSTRAINT: Reconfiguration uses validated removal with the old configuration followed by creation with the new configuration; changed configuration never authorizes use or deletion of an existing generation.
+
+Rationale: Round-0 Q5 already permits restoring declared state and retiring/recreating. This finite workflow satisfies that obligation without a second authority for lifecycle validation; ordinary content-at-SHA refreshes with unchanged input declarations remain supported.
+
+## Validator's conditional correction instruction (subordinate to the decision)
+
+No correctness change is justified. If accepted as a new product requirement, first commit `test_explicit_profile_reconfigure`: coordinator-approved input/label/env changes atomically produce a new ready generation while retaining evidence and refusing source drift. Cover required/optional/external inputs and every role. Scope and semantics need an explicit reconfiguration decision; do not silently repair drift or weaken Q5.
+
+---
+
+# C8 — MINOR (product decision)
+
+## Finding (merged candidate)
+
+## C8 — `run`/`remove` on an absent role initialise the layout and chmod the layout root to 0555 before refusing
+- Lenses: L3 (H2-R1-L3-4). Tag: behaviour-change. Proposed severity: MINOR. PRE-EXISTING: no.
+- Location: `layout.py:88-94` (`admission` calls `initialize()`), `:76-86` (`initialize()` creates tool dirs and `self.config.root.chmod(0o555)`), reached from `execution.py:48` before the `absent` refusal at `:50` and from `remove` (`layout.py:195`).
+- Expected: R34/AC14 validate before filesystem mutation; refusals leave resources unchanged (AC1, R64).
+- Actual (`test_probe2.py::test_q2_run_on_absent_side_effects`): `root mode before 0o755 ['layout.json']` / `run absent REFUSED 1 absent` / `root mode after 0o555 ['environments', 'layout.json', 'leases', 'outputs', 'sources', 'state']` / `cannot add file in layout root: PermissionError`.
+- All instances: `run` on absent role; `remove` on absent role. (`status` is correct.)
+
+## Product decision
+
+With valid configuration and an absent role, run exits 1 with absent status and remove succeeds idempotently with exit 0. Neither creates tool directories/state/output nor changes existing permissions or resources; apply this to an uninitialized layout and an initialized layout without that role.
+
+Contract row (add):
+| R128 | C8 | Valid configuration names an absent role, in initialized or uninitialized layout; invoke run or remove. | Run exits 1 absent without launching; remove exits 0 absent. Neither initializes layout directories, changes permissions, nor creates/removes state or output artifacts; existing resources remain unchanged. | AC1, AC14, R63–64 |
+
+CONSTRAINT: Absent-role run and remove do not initialize or mutate the layout.
+
+Rationale: An unsuccessful run and an idempotent absent removal should not unexpectedly make an operator's layout directory unwritable. This clarifies lifecycle side effects rather than changing lease or readiness policy.
+
+## Validator's conditional correction instruction (subordinate to the decision)
+
+No fix follows from the cited requirements. If a new no-initialization-on-absent policy is accepted, first commit `test_absent_run_and_remove_preserve_uninitialized_layout`: valid layout, no role; run exits 1 and remove exits 0 with bytes/modes/entries unchanged. Cover all roles and preserve status/help guarantees. Scope: admission ordering only, retaining atomic lifecycle exclusion.
+
+---
+
+# C9 — MINOR (product decision)
+
+## Finding (merged candidate)
+
+## C9 — `routing.handoff` and `execution.run` share `outputs/<role>/<generation>/<id>` with incompatible exclusivity (`run_id_used`)
+- Lenses: L3 (H2-R1-L3-5), L4 (H2-R1-L4-5). Tag: registry-drift / composition. Proposed severity: MINOR. PRE-EXISTING: no.
+- Location: `tools/role_worktrees/routing.py:15-18` (directory `outputs/<dispatch_id>/` for `request.txt`/`result.md`); `tools/role_worktrees/execution.py:53-54` (`output.exists()` -> `run_id_used`).
+- Expected: R108/Q14 dispatch/wait agree on the exact new completion path and matching generation/dispatch identity; docs/AGENTS do not state the ids must differ.
+- Actual: once the coordinator writes `request.txt` at the handoff path, `run --run-id <same dispatch id>` exits 1. Run results are `result.json`, handoff advertises `result.md`, in one directory, with no documented relation.
+- Reproductions: L3 `test_probe2.py::test_q3_dispatch_id_vs_run_id` -> `run with dispatch id REFUSED 1 run_id_used`; L4 probe4.py -> `coordinator wrote <tmp>/layout/outputs/review/<generation>/dispatch-1/request.txt` / `run with same id -> 1 run_id_used`.
+- Caveat: partly a documentation gap; the spec does not state the intended id relation.
+
+## Product decision
+
+Use `outputs/<role>/<generation>/dispatches/<dispatch_id>/` for request.txt/result.md and `outputs/<role>/<generation>/runs/<run_id>/` for execution logs/result.json/events. Equal identifier strings are permitted across those namespaces; run IDs remain exclusive within their run namespace, and dispatch completion still matches role/generation/dispatch identity. Document that result.json records command execution, while result.md is coordinator-routed worker completion; a dispatch can cite multiple run results and command success alone never completes it.
+
+Contract row (add):
+| R129 | C9 | Write a dispatch request, then execute a command using the same identifier string; retry that run ID and inspect old generations. | First execution proceeds in the separate runs namespace, leaving the dispatch request intact; duplicate run ID refuses. Handoff/wait use dispatches namespace and explicit identity; execution result.json is not worker result.md, and old generations cannot complete new dispatches. Coordinator integration and acceptance paths use the same documented layout. | AC7, AC13, AC16, R108 |
+
+CONSTRAINT: Dispatch artifacts and execution artifacts use the distinct namespaces above; all repository callers, acceptance evidence paths and coordinator handoff consumers agree on them.
+
+Rationale: Separate namespaces remove the collision for every identifier without reserving undocumented magic prefixes or building a new orchestration engine. This refines Q14/R108 without changing completion authority or transport ownership.
+
+## Validator's conditional correction instruction (subordinate to the decision)
+
+Choose the ID relation first. Then commit `test_dispatch_and_managed_run_composition`: write request, execute command according to the chosen relation, write matched completion, preserve old evidence, and reject duplicate command runs. Cover every role and refreshed generations. Scope: output namespace contract/routing/execution/docs and coordinator handoff; do not overwrite retained evidence.
+
+---
+
+# C12 — MINOR (product decision)
+
+## Finding (merged candidate)
+
+## C12 — Acceptance evidence omits the lock-separation probe outcome
+- Lenses: L1 (H2-R1-L1-9); L4 noted the same as a non-finding. Tag: spec-intent. Proposed severity: MINOR. PRE-EXISTING: no.
+- Location: `tools/role_worktrees/acceptance.py:72-87`.
+- Expected: AC10, AC19, R69, R116: acceptance "supplies real lock separation": role acquisitions [true,true,true], fourth review acquisition false, retained as evidence.
+- Actual: evidence JSON has only candidate/base SHA, overlap witness and the two run results; the probe inside `database.distinct` is never recorded.
+- Reproduction (L1): `grep -n "acquisition\|distinct\|lock" tools/role_worktrees/acceptance.py` returns no match. (L4: enforced implicitly by `database.helper()` refusing before a child starts.)
+
+## Product decision
+
+Acceptance evidence must contain, or immutably reference with a content hash, the actual same-key probe receipt for that acceptance attempt: three named role acquisitions true while held concurrently, fourth review acquisition false, and release/cleanup outcome. Record only non-secret role labels/binding identities and observation identity/time; never DSNs or credential values. Missing, failed or mismatched probe evidence makes acceptance incomplete/nonzero; an existing production probe may supply the receipt without an extra duplicate probe.
+
+Contract row (add):
+| R130 | C12 | Provisioned acceptance runs the real same-key lock-separation probe; receipt is present, absent, failed or belongs to another binding/attempt. | Acceptance retains the actual three-true/fourth-review-false observations and cleanup outcome tied to its role bindings/attempt, directly or by hashed immutable reference. Missing/failed/mismatched evidence is incomplete with nonzero exit; child success is not substituted for the receipt. No credentials are recorded. | AC10–11, AC19, R69, R116 |
+
+CONSTRAINT: Successful acceptance retains verifiable actual lock-probe outcomes for its own bindings and attempt, in addition to paired-suite and overlap evidence.
+
+Rationale: Enforcing a prerequisite is useful but does not supply the retained evidence already required by AC10/R69. A small receipt closes that evidentiary gap without new database behavior.
+
+## Validator's conditional correction instruction (subordinate to the decision)
+
+No correction required. If explicit lock attestation is newly requested, first commit `test_acceptance_retains_lock_probe_attestation`: controlled successful controls appear in non-secret evidence; alias/negative-control failure prevents child launch and complete=true. Cover all three bindings and both reader invocations. Scope: evidence protocol only; never replace actual connection probes with labels or expose DSNs.

@@ -359,3 +359,4 @@ Sequential (one Implementor). Pilot build specs first in dependency order; live/
 - 19:51 H2 round-1 review dispatched (coordinator re-ran H2 tests: 186 passed).
 - 20:16 H2 r1: 21 candidates (4 BLOCKER proposed); validator vote dispatched (5h 63%, weekly 29%).
 - 20:3x H2 r1 tally: ACCEPT 15 (BLOCKER C1–C4, C14; MAJOR C5, C6; 8 MINOR), REJECT C13, C15, Answerer C5-scope/C7/C8/C9/C12.
+- 20:3x H2 r1 Answerer: C5 in scope (ADR link), C7 intended drift + documented workflow, C8/C9/C12 in scope; R126–R130, constraints 26–30. Correction ticket rendered (20 items).

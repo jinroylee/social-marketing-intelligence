@@ -30,3 +30,8 @@
 24. Keep ordinary new tests in the default shared check with controlled fixtures; execute real provisioned DB/overlap acceptance separately and require actual passing evidence.
 25. Preserve coordinator integration ownership, existing human approval gates and product boundaries; no automatic database, holdout or credential provisioning is authorized.
 
+26. Correct ADR 0024's private artifact link as in R126; preserve benchmark facts/limitations, fixed exclusions and docs checks. Missing/excluded document targets report the source document and repository-relative target without target contents.
+27. Reconfiguration uses idle validated removal under the old configuration, then new configuration and a new generation. Premature edits require restoring the old configuration; outputs are retained, and active/stale leases block retirement.
+28. Absent-role run exits 1 absent and remove exits 0 absent; neither initializes nor mutates layout directories, permissions, state or outputs.
+29. Dispatch artifacts use `outputs/<role>/<generation>/dispatches/<dispatch_id>/`; execution artifacts use `outputs/<role>/<generation>/runs/<run_id>/`. Equal IDs across namespaces are valid; duplicate run IDs remain refused. Execution results do not constitute worker completion. All callers and coordinator handoff consumers use these paths.
+30. Successful acceptance retains actual same-key lock acquisition and cleanup results tied to its bindings/attempt: three simultaneous role acquisitions true and fourth review acquisition false. Missing, failed or mismatched receipt makes acceptance incomplete/nonzero; no credentials are recorded.
