@@ -353,3 +353,37 @@ def test_earlier_vote_selection_refused(fixture,role,artifact):
     f.value['inputs'][role]['required'].append(vote);(f.root/'layout.json').write_text(json.dumps(f.value))
     refused(2,f.load)
     assert layout.state(role)['generation']==ready['generation']
+
+
+@pytest.mark.parametrize('role',['implementor','review','validator'])
+@pytest.mark.parametrize('operation',['absent-status','absent-remove','cli-absent','cli-unconfigured','create','status','refresh','remove'])
+def test_lifecycle_response_schema(fixture,role,operation,capsys):
+    import json
+    from tools.role_worktrees import cli
+    f=fixture;layout=f.load();sha=f.sha()
+    if operation.startswith('cli-'):
+        location=f.root/'unconfigured' if operation=='cli-unconfigured' else f.root
+        assert cli.main(['status','--layout',str(location),'--role',role])==0
+        result=json.loads(capsys.readouterr().out)
+    elif operation.startswith('absent-'):result=getattr(layout,operation.split('-')[1])(role)
+    else:
+        if role=='implementor':git(f.repo.path,'branch','-f','integration/pilot-roadmap',sha)
+        result=layout.create(role,sha)
+        if operation=='status':result=layout.status(role)
+        elif operation=='refresh':result=layout.refresh(role,sha)
+        elif operation=='remove':result=layout.remove(role)
+    assert type(result['schema_version']) is int and result['schema_version']==1 and result['role']==role
+    if result.get('present'):
+        assert result['sha']==sha and result['read_only']==(role!='implementor') and result['label']==role
+        assert Path(result['paths']['source']).is_dir()
+
+
+@pytest.mark.parametrize('kind',['child','signal','launch'])
+def test_C21_execution_response_schema(fixture,kind):
+    f=fixture;layout=f.load();layout.create('review',f.sha())
+    command={'child':[sys.executable,'-c','raise SystemExit(2)'],
+        'signal':[sys.executable,'-c','import os,signal;os.kill(os.getpid(),signal.SIGTERM)'],
+        'launch':['/nonexistent/h2-executable']}[kind]
+    result=execution.run(layout,'review',command,'schema',inherited=bindings(f),pool=pool)
+    assert result['schema_version']==1 and result['origin']=={'launch':'launch_failure'}.get(kind,kind)
+    assert result['code']=={'child':2,'signal':143,'launch':1}[kind]
