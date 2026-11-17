@@ -1,0 +1,20 @@
+{
+  "record": ".scratch/pilot-roadmap/harness/check-records/634ec9a22fc4-1794930250845350000-cb65114452d04026a3d8ed8ab7396e83.json",
+  "identity": "9abefe24610bf78bd3b5279c56dcec43f632e4f0dc477a9a04df00cdf3878662",
+  "attempt_sha256": "67c58ca92481e341c1c930212172fe1e3288114a731ec3a22d9b068f6bc69fe1",
+  "log_sha256": "d4cc0d95efdfe2fbe7b2b321449483e438f5f8f6cccfde57d4c2fdc38653a6a9",
+  "frames_sha256": "17364859310d29d15898954f9300dacf02630dfae0a2ca9e37f1688b5aa81b45",
+  "pointer_matches": true,
+  "index_append_rows": 1,
+  "index_prefix_unchanged": true,
+  "diagnostics": [
+    {
+      "path": "tools/role_worktrees/AGENTS.md",
+      "rule": "PROTECTED_CHANGE"
+    },
+    {
+      "path": "tools/role_worktrees/CLAUDE.md",
+      "rule": "PROTECTED_CHANGE"
+    }
+  ]
+}

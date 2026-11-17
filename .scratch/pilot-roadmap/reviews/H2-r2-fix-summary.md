@@ -16,4 +16,4 @@
 
 - C8. Clarify direct-run versus acceptance receipt retention in development and module guidance. Existing runtime retention and sticky recovery ownership remain unchanged; behavioral controls prove observed refusal receipts remain in acceptance evidence.
 
-Contract rows R131–R133 and the coordinator integration handoff are updated. Per-finding failing/passing logs are retained. Standalone verification has 584 H2 tests, 972 H1 tests and 49 Node tests passing; product-scope lint, docs and client catalogs exit 0. Product recording awaits the clean evidence commit.
+Contract rows R131–R133 and the coordinator integration handoff are updated. Per-finding failing/passing logs are retained. Standalone verification has 584 H2 tests, 972 H1 tests and 49 Node tests passing; product-scope lint, docs and client catalogs exit 0. Product recording at 634ec9a22fc4ae25648461f453ed851b13277873 exited 1 with PROTECTED_CHANGE only on tools/role_worktrees/AGENTS.md and tools/role_worktrees/CLAUDE.md. Shared Python/Node stages are not_run.

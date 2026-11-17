@@ -6,7 +6,7 @@ Entry SHA is 521537768943f5a435069a042d88f373823d799a. Contract rows R131–R133
 
 Sequence Work into Verifiable Units shaped the commit order. Each finding has committed current-head failure evidence before its fix. Model the Domain kept credential recognition and vote grammar with their existing owners; writer link resolution consumes Git metadata plus the source location. Test Behavior, Not Implementation shaped state/registration/output assertions. Prove It Works requires the final clean-tree product record rather than treating unit results as real acceptance.
 
-Throughput checkpoint. C1–C8 scoped red/green units are complete at product head 333726c86244edb45886918e8f96990ef794935c. All standalone H2/H1/Node/product-scope static checks passed. The committed clean-tree product recorder and final report/result remain. All checks run sequentially; no helper agents are used.
+Throughput checkpoint. C1–C8 scoped red/green units are complete at product head 333726c86244edb45886918e8f96990ef794935c. All standalone H2/H1/Node/product-scope static checks passed. The clean-tree product recorder completed with exactly the pending protected approvals. Final report/result publication remains. All checks run sequentially; no helper agents are used.
 
 ## Per-finding evidence
 
@@ -239,8 +239,17 @@ H2 has 584 passed in 484.55s; H1 has 972 passed in 305.10s; both have zero failu
 
 Full process durations and command arrays are retained in H2-r2-fix-verification.json. The focused per-item runs deliberately select regressions; the final H2/H1 suites use no selection or early stop.
 
-The product recorder is pending the following clean evidence commit. It will run as `SMI_CHECK_BASE=b662c7a346cda5e62b6013fac5a0904d6905162c uv run --locked python tools/check_record.py --label H2-r2-fix`. No guarded stage or trust policy is bypassed.
+The product recorder ran on clean committed SHA 634ec9a22fc4ae25648461f453ed851b13277873 with `SMI_CHECK_BASE=b662c7a346cda5e62b6013fac5a0904d6905162c uv run --locked python tools/check_record.py --label H2-r2-fix`. Exit 1, CHECK_FAILED. Wrapper duration 1.259 seconds; recorded child duration 0.858183 seconds. Its only diagnostics are PROTECTED_CHANGE on tools/role_worktrees/AGENTS.md and tools/role_worktrees/CLAUDE.md. There is no additional guard diagnostic for the binding C7 neutral-fixture rename. The real trust store is never written and no approval is installed or inferred.
 
+Record: .scratch/pilot-roadmap/harness/check-records/634ec9a22fc4-1794930250845350000-cb65114452d04026a3d8ed8ab7396e83.json.
+
+Identity: 9abefe24610bf78bd3b5279c56dcec43f632e4f0dc477a9a04df00cdf3878662.
+
+Command capture: .scratch/pilot-roadmap/implementor/H2-r2-fix-record-command.log. Run metadata: .scratch/pilot-roadmap/implementor/H2-r2-fix-recorder-run.json.
+
+The record has source_unchanged=true and valid=true. Validity describes a structurally valid failed attempt, not green verification. Shared Python and Node stages are not_run and their counts are null because the guard refused before those stages. Standalone counts above are separate evidence and are never written into this record.
+
+Verified the raw log and frames SHA-256 against their files, the attempt digest against the index, matching identity-latest and SHA pointers, and exactly one appended index row with its prior byte prefix unchanged. Recorder files are committed as generated; none is hand-edited. Product files are unchanged since 333726c; later commits contain only evidence and completion artifacts.
 
 ## Limitations and remaining authority
 

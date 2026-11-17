@@ -1,0 +1,15 @@
+{
+  "sha": "634ec9a22fc4ae25648461f453ed851b13277873",
+  "command": [
+    "uv",
+    "run",
+    "--locked",
+    "python",
+    "tools/check_record.py",
+    "--label",
+    "H2-r2-fix"
+  ],
+  "exit_code": 1,
+  "duration_seconds": 1.259,
+  "clean_before": true
+}
