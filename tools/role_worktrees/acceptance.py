@@ -99,4 +99,5 @@ def main(argv=None):
         code=error.code if isinstance(error,Refused) else 1
         result={'code':code,'status':'acceptance_incomplete','reason':error.kind if isinstance(error,Refused) else 'unavailable'}
         if isinstance(error,Refused) and error.path is not None:result['path']=error.path
+        if isinstance(error,Refused) and error.document is not None:result['document']=error.document
         print(json.dumps(result));return code

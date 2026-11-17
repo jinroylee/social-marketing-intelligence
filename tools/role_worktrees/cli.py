@@ -49,6 +49,7 @@ def main(argv=None):
     except Refused as error:
         result={'origin':'tool','status':error.kind,'code':error.code}
         if error.path is not None:result['path']=error.path
+        if error.document is not None:result['document']=error.document
         print(json.dumps(result),file=sys.stderr)
         return error.code
     except (OSError,ValueError,TypeError,KeyError,UnicodeError,RecursionError):

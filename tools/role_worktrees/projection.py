@@ -105,14 +105,14 @@ def project(config, role, sha):
                 continue
             normalized = os.path.normpath(str(PurePosixPath(path).parent / target))
             if normalized.startswith('../') or excluded(normalized, role):
-                raise Refused(1, 'missing_document_target')
+                raise Refused(1, 'missing_document_target',path=normalized if not normalized.startswith(('../','/')) else 'outside_repository',document=path)
             if normalized=='.':continue
             if normalized not in tree and any(p.startswith(normalized+'/') for p in visible):continue
             matches = [p for p in tree if p == normalized or p.startswith(normalized+'/')]
             if not matches:
-                raise Refused(1, 'missing_document_target')
+                raise Refused(1, 'missing_document_target',path=normalized if not normalized.startswith(('../','/')) else 'outside_repository',document=path)
             if any(excluded(p, role) for p in matches):
-                raise Refused(1, 'missing_document_target')
+                raise Refused(1, 'missing_document_target',path=normalized if not normalized.startswith(('../','/')) else 'outside_repository',document=path)
             visible.update(matches)
     # Resolve links and directory components in Git metadata, never on the host.
     directories={'.'}
