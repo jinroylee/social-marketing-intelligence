@@ -201,3 +201,40 @@ def test_C5_supported_unicode_and_excluded_blob_controls(fixture,role):
     assert layout.status(role)['ready']
     with pytest.raises(Refused) as error:signature({'caf\udce9.txt':('100644','0'*40)},{'caf\udce9.txt'})
     assert (error.value.code,error.value.kind)==(1,'unsupported_git_path')
+
+
+@pytest.mark.parametrize('boundary',['layout','holdout','roles_file','external','state-source',
+    'state-generation','state-environment','state-outputs','acceptance'])
+def test_unsupported_long_paths_follow_revised_exit_contract(fixture,boundary,capsys):
+    from tools.role_worktrees import cli,acceptance
+    from tools.role_worktrees.model import write_json
+    f=fixture;layout=f.load();long=str(f.root/('x'*4097))
+    if boundary.startswith('state-'):
+        layout.create('review',f.sha());state=layout.state('review')
+        state['paths'][boundary.split('-')[1]]=long;write_json(layout.record_path('review'),state)
+        call=lambda:layout.state('review')
+    elif boundary in {'holdout','roles_file','external'}:
+        if boundary=='external':f.value['inputs']['review']['external']=[long]
+        else:f.value[boundary]=long
+        (f.root/'layout.json').write_text(json.dumps(f.value));call=f.load
+    elif boundary=='layout':call=lambda:absolute(long)
+    else:call=None
+    before=entries(f.root)
+    if call:
+        with pytest.raises(Refused) as error:call()
+        assert (error.value.code,error.value.kind)==(1,'unsupported_path')
+    if boundary=='layout':
+        assert cli.main(['status','--layout',long,'--role','review'])==1
+        assert json.loads(capsys.readouterr().err)['status']=='unsupported_path'
+    elif boundary=='acceptance':
+        assert acceptance.main(['--layout',long,'--base',f.sha(),'--sha',f.sha()])==1
+        response=capsys.readouterr();assert json.loads(response.out)=={'code':1,'status':'acceptance_incomplete','reason':'unsupported_path'}
+        assert 'xxxx' not in response.out+response.err
+    assert entries(f.root)==before
+
+
+def test_C6_malformed_and_symlink_paths_remain_input_errors(fixture):
+    (fixture.root/'link').symlink_to(fixture.root/'layout.json')
+    for value in [str(fixture.root/'..'/'bad'),str(fixture.root/'link'),'relative']:
+        with pytest.raises(Refused) as error:absolute(value)
+        assert (error.value.code,error.value.kind)==(2,'invalid_input')
