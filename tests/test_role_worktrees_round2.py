@@ -74,3 +74,48 @@ def test_C2_launch_failure_and_refusal_status_controls(fixture):
     assert (absent.value.code,absent.value.kind)==(1,'absent')
     with pytest.raises(Refused) as invalid:execution.run(layout,'review',[],'invalid')
     assert (invalid.value.code,invalid.value.kind)==(2,'invalid_input')
+
+
+@pytest.mark.parametrize('operation',['create','refresh'])
+@pytest.mark.parametrize('kind',['absolute','relative','chain','directory-chain'])
+@pytest.mark.parametrize('descendant',[False,True])
+def test_writer_holdout_links_refuse_before_checkout(fixture,operation,kind,descendant):
+    import os
+    from tools.role_worktrees.model import git,worktrees
+    f=fixture;layout=f.load();a=f.sha()
+    git(f.repo.path,'branch','-f','integration/pilot-roadmap',a)
+    old=layout.create('implementor',a) if operation=='refresh' else None
+    source=Path(old['paths']['source']) if old else f.root/'sources/implementor/placeholder/tree'
+    holdout=Path(f.value['holdout']);target=holdout/'nested/item' if descendant else holdout
+    link=f.repo.path/'nested/link';link.parent.mkdir()
+    raw=str(target) if kind=='absolute' else os.path.relpath(target,source/'nested')
+    if kind in {'chain','directory-chain'}:
+        (f.repo.path/'middle').symlink_to(holdout if kind=='directory-chain' else target)
+        raw='../middle'+('/nested/item' if descendant and kind=='directory-chain' else '')
+    link.symlink_to(raw);f.repo.commit();b=f.sha()
+    if not old:git(f.repo.path,'branch','-f','integration/pilot-roadmap',b)
+    registered=worktrees(f.repo.path);record=layout.record_path('implementor')
+    before=record.read_bytes() if old else None
+    with pytest.raises(Refused) as error:getattr(layout,operation)('implementor',b)
+    assert (error.value.code,error.value.kind)==(1,'excluded_revision')
+    assert worktrees(f.repo.path)==registered and not holdout.exists()
+    assert (record.read_bytes() if record.exists() else None)==before
+    if old:
+        assert layout.status('implementor')['sha']==a
+        assert not (source/'nested').exists()
+    else:assert not list((f.root/'sources/implementor').iterdir())
+
+
+def test_C3_writer_public_links_and_status_validation(fixture):
+    from test_role_worktrees import P
+    from tools.role_worktrees.model import git
+    f=fixture
+    (f.repo.path/'public-link').symlink_to('public.txt')
+    (f.repo.path/'unrelated-outside-link').symlink_to('/synthetic/public/outside')
+    a=f.repo.commit();git(f.repo.path,'branch','-f','integration/pilot-roadmap',a)
+    layout=f.load();ready=layout.create('implementor',a);source=Path(ready['paths']['source'])
+    assert (source/'public-link').read_text()=='one\n'
+    (source/'forbidden').symlink_to(f.value['holdout']);git(source,'add','forbidden');git(source,'commit','-qm','synthetic holdout link')
+    with pytest.raises(Refused) as error:layout.status('implementor')
+    assert (error.value.code,error.value.kind)==(1,'excluded_revision')
+    assert P+'holdout' not in git(source,'ls-files').decode()
