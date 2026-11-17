@@ -8,7 +8,7 @@ import subprocess
 import time
 
 from . import database
-from .model import Refused, credential_token, git, write_json
+from .model import Refused, credential_token, git, write_json, path_boundary, path_refusal, probe_path
 from .runtime import managed_environment, reader_environment
 
 
@@ -37,12 +37,16 @@ def starting_pool(pool,config,role,env,params,ownership,state,run_id):
         raise
 
 
+@path_boundary
 def run(layout,role,command,run_id,*,inherited=None,pool=database.lease,launch=subprocess.Popen):
     if not isinstance(run_id,str) or re.fullmatch('[A-Za-z0-9_-]{1,64}',run_id) is None or not command:
         raise Refused(2,'invalid_input')
     if any(not isinstance(a,str) or '\0' in a or credential_token(a) for a in command):
         raise Refused(2,'invalid_input')
-    if layout.state(role) is None:raise Refused(1,'absent')
+    initial=layout.state(role)
+    if initial is None:raise Refused(1,'absent')
+    planned=Path(initial['paths']['outputs'])/'runs'/run_id
+    for path in (planned,*(planned/name for name in ('stdout.log','result.json','events.jsonl','bytecode','uv-cache','pytest-cache','ruff-cache'))):probe_path(path)
     config=layout.config
     ownership=config.root/'leases'/(role+'.active.json')
     child=None;released=False
@@ -59,7 +63,14 @@ def run(layout,role,command,run_id,*,inherited=None,pool=database.lease,launch=s
         for key in ('UV_PROJECT_ENVIRONMENT','UV_CACHE_DIR','UV_NO_CONFIG','PYTHONPYCACHEPREFIX','RUFF_CACHE_DIR','PYTEST_ADDOPTS'):
             env[key]=redirected[key]
         with starting_pool(pool,config,role,env,params,ownership,state,run_id) as handle:
-            output.mkdir(parents=True)
+            missing=[];candidate=output
+            while not candidate.exists():missing.append(candidate);candidate=candidate.parent
+            try:output.mkdir(parents=True)
+            except OSError as error:
+                ownership.unlink(missing_ok=True);handle.release_safe=True
+                for path in missing:
+                    if path.exists():path.rmdir()
+                raise path_refusal(error) from None
             owner={'schema_version':1,'role':role,'generation':state['generation'],'run_id':run_id,
                 'process_groups':[handle.pid],'status':'starting'}
             write_json(ownership,owner)
@@ -95,9 +106,10 @@ def run(layout,role,command,run_id,*,inherited=None,pool=database.lease,launch=s
                     write_json(output/'result.json',result)
                     ownership.unlink();released=True
                     return result
-            except Refused as error:
+            except (Refused,OSError) as error:
+                if isinstance(error,OSError):error=path_refusal(error)
                 if error.receipt is None:error.receipt=getattr(handle,'lock_probe',None)
-                raise
+                raise error from None
             finally:
                 handle.release_safe=released
                 if not released and ownership.exists():

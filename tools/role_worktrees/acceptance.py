@@ -12,7 +12,7 @@ from tools.h1.evidence import load_frames, outcomes, file_hash
 from .database import receipt_matches
 from .execution import run
 from .layout import Layout
-from .model import Config, Refused, read_json, revision, write_json
+from .model import Config, Refused, read_json, revision, write_json, path_boundary, path_refusal
 
 
 def python_witness(layout,run_id):
@@ -50,6 +50,7 @@ def python_witness(layout,run_id):
     return {'observed_at':time.time(),'pytest_children':witness}
 
 
+@path_boundary
 def accept(layout,base,sha,*,runner=run,witness=python_witness):
     base=revision(layout.config.repo,base);sha=revision(layout.config.repo,sha)
     for role in ('review','validator'):
@@ -98,6 +99,7 @@ def main(argv=None):
         result=accept(Layout(Config.load(Path(args.layout))),args.base,args.sha)
         print(json.dumps(result,sort_keys=True));return result['code']
     except (Refused,OSError,ValueError) as error:
+        if isinstance(error,OSError):error=path_refusal(error)
         code=error.code if isinstance(error,Refused) else 1
         result={'code':code,'status':'acceptance_incomplete','reason':error.kind if isinstance(error,Refused) else 'unavailable'}
         if isinstance(error,Refused) and error.path is not None:result['path']=error.path

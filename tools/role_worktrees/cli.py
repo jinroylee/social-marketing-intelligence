@@ -8,7 +8,7 @@ import uuid
 
 from .execution import run
 from .layout import Layout
-from .model import Config, Refused, ROLES, absolute
+from .model import Config, Refused, ROLES, absolute, path_refusal
 
 
 class Parser(argparse.ArgumentParser):
@@ -55,8 +55,9 @@ def main(argv=None):
         if error.document is not None:result['document']=error.document
         print(json.dumps(result),file=sys.stderr)
         return error.code
-    except (OSError,ValueError,TypeError,KeyError,UnicodeError,RecursionError):
-        print('{"origin":"tool","status":"unavailable","code":1}',file=sys.stderr)
+    except (OSError,ValueError,TypeError,KeyError,UnicodeError,RecursionError) as error:
+        kind=path_refusal(error).kind if isinstance(error,OSError) else 'unavailable'
+        print(json.dumps({'origin':'tool','status':kind,'code':1}),file=sys.stderr)
         return 1
     except KeyboardInterrupt:
         print('{"origin":"tool","status":"recovery_required","code":1}',file=sys.stderr)

@@ -5,7 +5,7 @@ from pathlib import Path
 import subprocess
 import shlex
 
-from .model import Refused
+from .model import Refused, path_refusal
 from .permissions import modes
 
 
@@ -56,5 +56,6 @@ class Runtime:
             if not Path(probe.stdout.decode().strip()).is_relative_to(source/'src'):
                 raise Refused(1,'dependency_setup')
             modes(generation/'node_modules',False)
-        except (OSError,subprocess.CalledProcessError):
+        except OSError as error:raise path_refusal(error,1,'dependency_setup') from None
+        except subprocess.CalledProcessError:
             raise Refused(1,'dependency_setup') from None

@@ -8,7 +8,7 @@ import unicodedata
 from urllib.parse import unquote
 
 from tools.h1.git_inputs import monitored, secret_path
-from .model import Refused, git
+from .model import Refused, git, path_boundary
 
 PILOT = '.scratch/pilot-roadmap/'
 PRIVATE = ('implementor', 'answers', 'dispatch', 'issues', 'orchestration-state.md',
@@ -129,6 +129,7 @@ def writer_holdout_links(config, tree, source):
                 raise Refused(1,'excluded_revision')
 
 
+@path_boundary
 def project(config, role, sha, *, source=None):
     """Select paths using metadata before reading any included content."""
     tree = snapshot(config.repo, sha)

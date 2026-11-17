@@ -1,6 +1,7 @@
 """Bounded non-secret layout inputs and filesystem containment."""
 
 from dataclasses import dataclass
+from functools import wraps
 import json
 import math
 import errno
@@ -25,11 +26,33 @@ class Refused(Exception):
         super().__init__(kind)
 
 
+def path_refusal(error, code=1, kind='unavailable'):
+    """Preserve the host path-limit class at existing sanitized boundaries."""
+    return Refused(1,'unsupported_path') if error.errno==errno.ENAMETOOLONG else Refused(code,kind)
+
+
+def path_boundary(function):
+    """Translate path errors at the existing sanitized operation boundary."""
+    @wraps(function)
+    def call(*args,**kwargs):
+        try:return function(*args,**kwargs)
+        except OSError as error:raise path_refusal(error) from None
+    return call
+
+
+def probe_path(path):
+    """Check a planned internal path without creating it or opening its contents."""
+    try:Path(path).lstat()
+    except FileNotFoundError:pass
+    except OSError as error:raise path_refusal(error) from None
+
+
 def git(repo, *args, data=None):
     try:
         return subprocess.run(['git', '-C', str(repo), *args], input=data,
             stdout=subprocess.PIPE, stderr=subprocess.PIPE, check=True).stdout
-    except (OSError, subprocess.CalledProcessError):
+    except OSError as error:raise path_refusal(error) from None
+    except subprocess.CalledProcessError:
         raise Refused() from None
 
 
@@ -73,7 +96,8 @@ def read_json(path):
         return value
     except FileNotFoundError:
         raise Refused() from None
-    except (OSError, ValueError, UnicodeError, RecursionError, OverflowError):
+    except OSError as error:raise path_refusal(error,2,'invalid_input') from None
+    except (ValueError, UnicodeError, RecursionError, OverflowError):
         raise Refused(2, 'invalid_input') from None
 
 
@@ -146,6 +170,7 @@ def worktrees(repo):
     return [Path(os.fsdecode(part[9:])) for part in git(repo, 'worktree', 'list', '--porcelain', '-z').split(b'\0') if part.startswith(b'worktree ')]
 
 
+@path_boundary
 def write_json(path, value):
     """Publish external non-secret metadata with an atomic rename."""
     import uuid
@@ -173,6 +198,7 @@ class Config:
     terminals: dict
 
     @classmethod
+    @path_boundary
     def load(cls, root):
         root = absolute(str(root))
         value = read_json(root / 'layout.json')

@@ -8,7 +8,7 @@ import stat
 import subprocess
 import uuid
 
-from .model import Refused, git
+from .model import Refused, git, path_refusal
 
 
 def modes(root, writable):
@@ -113,7 +113,8 @@ def verify(config, state, tree, visible):
         for parent in (source.parent,source.parent.parent,source.parent.parent.parent,config.root):
             if parent.stat().st_mode & 0o222:
                 raise Refused(1,'drift')
-    except (OSError, ValueError, KeyError):
+    except OSError as error:raise path_refusal(error,1,'drift') from None
+    except (ValueError, KeyError):
         raise Refused(1, 'drift') from None
 
 

@@ -10,7 +10,7 @@ import re
 import subprocess
 import uuid
 
-from .model import Config, ROLES, Refused, absolute, git, read_json, revision, shape, write_json, worktrees
+from .model import Config, ROLES, Refused, absolute, git, read_json, revision, shape, write_json, worktrees, path_boundary, probe_path
 from .permissions import dependency_signature, enforce, modes, verify
 from .projection import materialize, project, signature
 from .runtime import Runtime
@@ -26,6 +26,7 @@ class Layout:
             raise Refused(2,'invalid_input')
         return self.config.root/'state'/(role+'.json')
 
+    @path_boundary
     def state(self, role):
         path = self.record_path(role)
         if not path.exists():
@@ -57,6 +58,7 @@ class Layout:
         value={'role':role,'inputs':self.config.inputs.get(role), 'binding':self.config.roles[role]}
         return hashlib.sha256(json.dumps(value,sort_keys=True).encode()).hexdigest()
 
+    @path_boundary
     def validate(self, role, state):
         source=Path(state['paths']['source'])
         if state['profile']['config']!=self.config_signature(role) or source not in worktrees(self.config.repo):
@@ -97,6 +99,7 @@ class Layout:
                 raise Refused(1,'active_or_stale')
             yield
 
+    @path_boundary
     def status(self,role):
         state=self.state(role)
         if state is None:return {'schema_version':1,'role':role,'present':False}
@@ -115,8 +118,10 @@ class Layout:
             target=Path(os.fsdecode(git(source,'rev-parse','--path-format=absolute','--git-path',name).strip()))
             if target.exists():raise Refused(1,'dirty_writer')
 
+    @path_boundary
     def create(self,role,sha):
         sha=revision(self.config.repo,sha)
+        if self.state(role) is None:self._preparation_paths(role,sha,'0'*32)
         with self.admission(role):
             old=self.state(role)
             if old:
@@ -126,11 +131,20 @@ class Layout:
                 return self.status(role)
             return self._prepare(role,sha)
 
+    def _preparation_paths(self,role,sha,generation):
+        base=self.config.root/'sources'/role/generation;source=base/'tree'
+        tree,visible=project(self.config,role,sha,source=source)
+        planned=[base,source,source/'.git',self.config.root/'environments'/role/generation,
+            self.config.root/'outputs'/role/generation]
+        for path in planned:probe_path(path)
+        for path in visible:probe_path(source/path)
+        return tree,visible
+
     def _prepare(self,role,sha):
         generation=uuid.uuid4().hex
         parent=self.config.root/'sources'/role
         base=parent/generation;source=base/'tree';environment=self.config.root/'environments'/role/generation
-        tree,visible=project(self.config,role,sha,source=source)
+        tree,visible=self._preparation_paths(role,sha,generation)
         if role=='implementor':
             branch='refs/heads/integration/pilot-roadmap'
             if git(self.config.repo,'rev-parse','--verify',branch).decode().strip()!=sha:
@@ -172,6 +186,7 @@ class Layout:
         finally:
             parent.chmod(0o555)
 
+    @path_boundary
     def refresh(self,role,sha):
         sha=revision(self.config.repo,sha)
         if self.state(role) is None:raise Refused(1,'absent')
@@ -199,6 +214,7 @@ class Layout:
         git(self.config.repo,'worktree','remove',str(source))
         base.chmod(0o555)
 
+    @path_boundary
     def remove(self,role):
         if self.state(role) is None:return {'schema_version':1,'role':role,'present':False}
         with self.admission(role):
