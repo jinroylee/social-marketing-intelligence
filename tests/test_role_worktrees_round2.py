@@ -119,3 +119,14 @@ def test_C3_writer_public_links_and_status_validation(fixture):
     with pytest.raises(Refused) as error:layout.status('implementor')
     assert (error.value.code,error.value.kind)==(1,'excluded_revision')
     assert P+'holdout' not in git(source,'ls-files').decode()
+
+
+@pytest.mark.parametrize('role',['implementor','review','validator'])
+@pytest.mark.parametrize('initialized',[False,True])
+def test_absent_refresh_preserves_layout_entries_and_modes(fixture,role,initialized):
+    layout=fixture.load()
+    if initialized:layout.create('validator' if role!='validator' else 'review',fixture.sha())
+    before=entries(fixture.root)
+    with pytest.raises(Refused) as error:layout.refresh(role,fixture.sha())
+    assert (error.value.code,error.value.kind)==(1,'absent')
+    assert entries(fixture.root)==before
