@@ -198,3 +198,19 @@ def test_C5_readiness_refuses_writable_placement_ancestor(fixture,role,ancestor)
         assert (error.value.code,error.value.kind)==(1,'drift')
     finally:target.chmod(0o555)
     assert layout.status(role)['generation']==ready['generation']
+
+
+@pytest.mark.parametrize('prefix',['a-b','한글','é','e\u0301','ＡＢＣ'])
+def test_unicode_literal_password_ids_match_ascii_controls(fixture,prefix):
+    from tools.role_worktrees import execution
+    from tools.role_worktrees.model import absolute
+    f=fixture;layout=f.load();token=f'tests/test_x.py::test[{prefix}-password=1]'
+    with pytest.raises(Refused) as error:execution.run(layout,'review',[token],'unicode')
+    assert (error.value.code,error.value.kind)==(1,'absent')
+    assert absolute(str(f.root)+'/'+token)==f.root/token
+    literal=f'docs/literal[{prefix}-password=1].md'
+    for selection in ('required','optional'):
+        f.value['inputs']['review'][selection]=[literal]
+        (f.root/'layout.json').write_text(json.dumps(f.value))
+        assert f.load().config.inputs['review'][selection]==[literal]
+    assert not (f.root/'sources').exists()
