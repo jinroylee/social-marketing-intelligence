@@ -46,3 +46,33 @@ def test_C1_historical_holdout_still_refused(fixture,root):
     f=fixture;sha=add(f,{P+root+'/sentinel':'SYNTHETIC'})
     git(f.repo.path,'branch','-f','integration/pilot-roadmap',sha)
     refused(1,lambda:f.load().create('implementor',sha))
+
+
+@pytest.mark.parametrize('role',['review','validator'])
+@pytest.mark.parametrize('kind',['directory','file','chain','directory-chain'])
+def test_reader_public_directory_symlink(fixture,role,kind):
+    f=fixture
+    add(f,{'.agents/skills/x/SKILL.md':'public skill','dir/public.txt':'public payload'})
+    links={'directory':{'link':'.agents/skills/x'},'file':{'link':'dir/public.txt'},
+           'chain':{'link':'middle','middle':'dir/public.txt'},
+           'directory-chain':{'link':'middle','middle':'dir'}}[kind]
+    for path,target in links.items():(f.repo.path/path).symlink_to(target)
+    f.repo.commit();ready=f.load().create(role,f.sha());source=Path(ready['paths']['source'])
+    assert os.readlink(source/'link')==links['link']
+    target=source/'link'/('SKILL.md' if kind=='directory' else 'public.txt') if kind in {'directory','directory-chain'} else source/'link'
+    assert target.read_text() in {'public skill','public payload'}
+
+
+@pytest.mark.parametrize('target',['absent','/outside','../outside',P+'answers', 'link'])
+def test_C2_unsafe_links_remain_refused(fixture,target):
+    from tools.role_worktrees import projection
+    f=fixture;(f.repo.path/'link').symlink_to(target);f.repo.commit()
+    refused(2,lambda:projection.project(f.load().config,'review',f.sha()))
+
+
+def test_C2_non_utf8_link_is_input_refusal(fixture):
+    from tools.role_worktrees import projection
+    f=fixture;oid=git(f.repo.path,'hash-object','-w','--stdin',data=b'\xff').decode().strip()
+    git(f.repo.path,'update-index','--add','--cacheinfo','120000',oid,'invalid-link')
+    git(f.repo.path,'commit','-qm','raw synthetic symlink')
+    refused(2,lambda:projection.project(f.load().config,'review',f.sha()))
