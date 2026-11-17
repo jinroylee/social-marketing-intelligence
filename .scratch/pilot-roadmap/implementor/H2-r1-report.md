@@ -51,7 +51,11 @@ Primary row-by-row collected coverage for all 125 rows is in H2-r1-row-map.md. N
 - `node --test tests/client/*.test.mjs`, expanded to the sorted explicit file list: exit 0, 49 passed, zero failed/cancelled/skipped; H2-r1-node.log.
 - `uv run --locked pytest -q tests/test_h1_*.py --tb=short`, expanded to the explicit file list: exit 0, 972 passed in 302.99s; H2-r1-h1.log. Exact commands/durations are in H2-r1-verification.json.
 
-Final H2 results, commit SHAs and the script-written product record are appended after completion. No record is hand-authored or altered.
+- `uv run --locked pytest -q tests/test_role_worktrees.py tests/test_role_worktrees_entry.py --tb=short`: exit 0, 186 passed in 207.31s; H2-r1-unit.log. This includes the controlled shared-check/recorder execution of the new H2 units. Lint and docs checks were repeated after the final runtime/doc additions and passed.
+
+Implementation commit: 058ea0e95eb524ac31ec230c6858ab4711c0be70, 18 product files and 1,989 additions. All changed product files are new except the 36-line append to docs/development.md. Existing tests were unchanged.
+
+Controlled evidence/handoff commit: 0367fea9eaf545f17cd8118bd3dcc6e22178d992. This is the exact SHA executed by the product recorder. Later commits contain scratch evidence/completion only. No record was hand-authored or altered.
 
 The earlier failing boundary run is retained in H2-r1-boundary-regression.log. It exposed a bytes/text error in process-group state inspection; the current code uses bytes consistently. Subsequent tests also cover interruption before database-helper readiness, writer-tip attribution and inherited import/runner/uv-dotenv sanitation.
 
@@ -64,3 +68,15 @@ Existing application owners, SQL, tests/conftest.py, existing tests, H1 code/che
 Actual coordinator-owned activation rows R19–R23, R28–R32 and R86 are not completed by the controlled routing fixtures. Actual R68–R70/R85/R87/R116 provisioned lock/source/paired-suite evidence is not claimed. Locked dependency commands are installed but were not run in real managed sources. If real checks expose the known cross-database pg_locks observation problem or another incompatibility, retain the failed attempt and request specific scope/approval; no application SQL or existing test was changed here.
 
 Sparse readers continue to fail the product recorder's DIRTY_TREE rule. The two new instruction files require fresh exact human approval. Product recording must use the full writer/control checkout; paired acceptance must use actual full reader checks and cannot reuse a record.
+
+## Product recorder
+
+Command: `SMI_CHECK_BASE=b662c7a346cda5e62b6013fac5a0904d6905162c uv run --locked python tools/check_record.py --label H2-r1`. The explicit dispatch baseline compares the entire H2 implementation, including the new protected files. No HEAD~1 metadata-only comparison was substituted.
+
+Result: CHECK_FAILED, process exit 1, recorded child exit 1. The guard reports exactly PROTECTED_CHANGE on tools/role_worktrees/AGENTS.md and tools/role_worktrees/CLAUDE.md. No other diagnostic occurred. This is the dispatched expected pending-human-approval refusal, not a green shared check.
+
+Attempt: .scratch/pilot-roadmap/harness/check-records/0367fea9eaf5-1794912373747935000-5922d2b5d3bd42e39995cf2930d54a5d.json
+
+Command capture: .scratch/pilot-roadmap/implementor/H2-r1-record-command.log. The immutable attempt names its raw log and frames. SHA is 0367fea9eaf545f17cd8118bd3dcc6e22178d992; baseline is b662c7a346cda5e62b6013fac5a0904d6905162c. Duration is 0.5563745829858817 seconds. valid=true means the failed attempt is structurally valid, not that checks passed; source_unchanged=true. Python and Node stage states are not_run and all their product-record counters are null. Independent direct-test counts above are not substituted into the record.
+
+Verified actual log/frame SHA-256 values, the index attempt digest, and the unchanged previous index byte prefix plus exactly one new row. All generated attempt/frame/log/latest/pointer/lock/index files are retained and committed. The real trust store was never written. Fresh exact human approval, operator provisioning, coordinator activation and the actual two-reader acceptance remain outstanding.
