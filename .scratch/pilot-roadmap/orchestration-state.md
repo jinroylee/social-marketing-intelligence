@@ -364,3 +364,4 @@ Sequential (one Implementor). Pilot build specs first in dependency order; live/
 - 23:4x H2 r1 correction DONE (product f196ac0; record 5022f4b exit 1, only the two expected PROTECTED_CHANGE; cumulative 2,879 lines > 2,000 sign-off flag). Round-2 review prepared.
 - 23:5x H2 round-2 review dispatched (coordinator re-ran H2 tests: 389 passed).
 - 00:06 H2 r2: 8 candidates (1 MAJOR); validator vote dispatched (5h 96%, weekly 19%).
+- 00:1x H2 r2 tally: ACCEPT C1 MAJOR, C2/C3/C5/C8 MINOR; Answerer C4/C6/C7.
