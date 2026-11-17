@@ -29,7 +29,7 @@ def starting_pool(pool,config,role,env,params,ownership,state,run_id):
         'run_id':run_id,'process_groups':[],'status':'database_starting'})
     entered=False
     try:
-        with pool(config,role,env,params) as handle:
+        with pool(config,role,env,params,run_id) as handle:
             entered=True
             yield handle
     except Refused:
@@ -70,8 +70,10 @@ def run(layout,role,command,run_id,*,inherited=None,pool=database.lease,launch=s
                             stderr=subprocess.STDOUT,start_new_session=True,stdin=subprocess.DEVNULL)
                     except OSError:
                         ownership.unlink();released=True
-                        write_json(output/'result.json',{'schema_version':1,'origin':'launch_failure','code':1})
-                        return {'schema_version':1,'origin':'launch_failure','status':'launch_failure','code':1}
+                        result={'schema_version':1,'origin':'launch_failure','status':'launch_failure','code':1,
+                            'lock_probe':getattr(handle,'lock_probe',None)}
+                        write_json(output/'result.json',result)
+                        return result
                     owner.update(process_groups=[handle.pid,child.pid],status='active')
                     write_json(ownership,owner)
                     # Admission release happens only after the sticky active record exists.
@@ -88,10 +90,14 @@ def run(layout,role,command,run_id,*,inherited=None,pool=database.lease,launch=s
                         'origin':'signal' if code<0 else 'child','code':128-code if code<0 else code,
                         'signal':-code if code<0 else None,'child_id':child.pid,'started_at':started,
                         'ended_at':time.time(),'source_sha':source_sha,'profile':state['profile']['signature'],
-                        'database_label':config.roles[role]['label'],'output':str(output)}
+                        'database_label':config.roles[role]['label'],'output':str(output),
+                        'lock_probe':getattr(handle,'lock_probe',None)}
                     write_json(output/'result.json',result)
                     ownership.unlink();released=True
                     return result
+            except Refused as error:
+                if error.receipt is None:error.receipt=getattr(handle,'lock_probe',None)
+                raise
             finally:
                 handle.release_safe=released
                 if not released and ownership.exists():

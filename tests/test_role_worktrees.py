@@ -278,7 +278,7 @@ def test_connection_boundaries(fixture,row):
         def execute(self,query,args):
             key=(self.namespace,args[0]);result=key not in held
             if 'try_advisory_lock' in query:held.add(key)
-            else:held.discard(key)
+            else:result=key in held;held.discard(key)
             return SimpleNamespace(fetchone=lambda:(result,))
         def __enter__(self):return self
         def __exit__(self,*a):pass
@@ -475,19 +475,20 @@ def test_R16_R69_R99_private_helper_failure_and_lease(fixture,monkeypatch,capsys
             key=(self.dbname,args[0]);success=key not in held
             if 'try_advisory_lock' in query:
                 if success:held.add(key);self.keys.add(key)
-            else:held.discard(key);self.keys.discard(key)
+            else:success=key in held;held.discard(key);self.keys.discard(key)
             return SimpleNamespace(fetchone=lambda:(success,))
         def close(self):held.difference_update(self.keys)
         def __enter__(self):return self
         def __exit__(self,*args):self.close()
     monkeypatch.setattr(database.psycopg,'connect',lambda **kw:Connection(kw['dbname']))
     def message():
-        data=(json.dumps({'params':params,'selected':1})+'\nrelease\n').encode()
+        data=(json.dumps({'params':params,'selected':1,'attempt':'controlled',
+            'bindings':[dict(role=r,**fixture.load().config.roles[r]) for r in ('implementor','review','validator')]})+'\nrelease\n').encode()
         monkeypatch.setattr(sys,'stdin',SimpleNamespace(buffer=io.BytesIO(data)))
     message();assert database.helper()==0
-    assert capsys.readouterr().out=='{"ready":true}\n' and not held
+    assert json.loads(capsys.readouterr().out)['ready'] is True and not held
     held.add(('review',database.LEASE_KEY));message();assert database.helper()==1
-    assert capsys.readouterr().out=='' and held=={('review',database.LEASE_KEY)}
+    assert json.loads(capsys.readouterr().out)['ready'] is False and held=={('review',database.LEASE_KEY)}
     def unavailable(**kw):raise database.psycopg.OperationalError('SYNTHETIC SECRET')
     monkeypatch.setattr(database.psycopg,'connect',unavailable)
     message();assert database.helper()==1
@@ -564,7 +565,8 @@ def test_R70_R116_acceptance_evaluator_uses_full_commands(fixture,failure):
             frames=[json.loads(line) for line in (directory/'events.jsonl').read_text().splitlines()]
             frames[1]['exit_code']=1
             (directory/'events.jsonl').write_text(''.join(json.dumps(frame)+'\n' for frame in frames))
-        return {'code':code,'child_id':123,'origin':'child'}
+        from role_worktrees_support import controlled_receipt
+        return {'code':code,'child_id':123,'origin':'child','lock_probe':controlled_receipt(layout.config,role,run_id)}
     value=accept(layout,sha,sha,runner=controlled,witness=lambda *a:None if failure=='overlap' else {'controlled':True})
     assert sorted(calls)==['review','validator']
     assert value['complete']==(failure is None) and value['code']==(0 if failure is None else 1)

@@ -9,6 +9,7 @@ import uuid
 
 from tools.h1.common import Invalid
 from tools.h1.evidence import load_frames, outcomes, file_hash
+from .database import receipt_matches
 from .execution import run
 from .layout import Layout
 from .model import Config, Refused, read_json, revision, write_json
@@ -67,10 +68,11 @@ def accept(layout,base,sha,*,runner=run,witness=python_witness):
             time.sleep(.05)
         for role,job in jobs.items():
             try:results[role]=job.result()
-            except Refused as error:results[role]={'origin':'tool','code':error.code,'status':error.kind}
+            except Refused as error:results[role]={'origin':'tool','code':error.code,'status':error.kind,'lock_probe':error.receipt}
     complete=observation is not None
     evidence={'schema_version':1,'candidate_sha':sha,'base_sha':base,'run_id':run_id,'overlap_witness':observation,'runs':results}
     for role,result in results.items():
+        complete=bool(complete and receipt_matches(result.get('lock_probe'),layout.config,role,run_id))
         state=layout.state(role);directory=Path(state['paths']['outputs'])/'runs'/run_id
         try:
             frames=load_frames(directory/'events.jsonl')

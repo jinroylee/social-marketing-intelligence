@@ -19,8 +19,9 @@ DEPTH = 16
 class Refused(Exception):
     """Carry a fixed class, never rejected values or external exception strings."""
 
-    def __init__(self, code=1, kind='unavailable', *, path=None, document=None):
+    def __init__(self, code=1, kind='unavailable', *, path=None, document=None, receipt=None):
         self.code, self.kind, self.path, self.document = code, kind, path, document
+        self.receipt = receipt
         super().__init__(kind)
 
 
