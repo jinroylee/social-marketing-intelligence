@@ -1,0 +1,18 @@
+F..                                                                      [100%]
+=================================== FAILURES ===================================
+____________________ test_writer_secret_named_tracked_paths ____________________
+tests/test_role_worktrees_round1.py:31: in test_writer_secret_named_tracked_paths
+    layout=f.load();ready=layout.create('implementor',sha)
+                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/role_worktrees/layout.py:127: in create
+    return self._prepare(role,sha)
+           ^^^^^^^^^^^^^^^^^^^^^^^
+tools/role_worktrees/layout.py:130: in _prepare
+    tree,visible=project(self.config,role,sha)
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/role_worktrees/projection.py:76: in project
+    raise Refused(1, 'excluded_revision')
+E   tools.role_worktrees.model.Refused: excluded_revision
+=========================== short test summary info ============================
+FAILED tests/test_role_worktrees_round1.py::test_writer_secret_named_tracked_paths
+1 failed, 2 passed in 0.90s
