@@ -1,0 +1,184 @@
+FFFFFFFFFFFFFFF...FFFFFFFFFFFFFFF...                                     [100%]
+=================================== FAILURES ===================================
+___ test_writer_holdout_aliases_refuse_before_publication[False-case-create] ___
+tests/test_role_worktrees_round3.py:57: in test_writer_holdout_aliases_refuse_before_publication
+    with pytest.raises(Refused) as error:
+         ^^^^^^^^^^^^^^^^^^^^^^
+E   Failed: DID NOT RAISE Refused
+__ test_writer_holdout_aliases_refuse_before_publication[False-case-refresh] ___
+tests/test_role_worktrees_round3.py:57: in test_writer_holdout_aliases_refuse_before_publication
+    with pytest.raises(Refused) as error:
+         ^^^^^^^^^^^^^^^^^^^^^^
+E   Failed: DID NOT RAISE Refused
+___ test_writer_holdout_aliases_refuse_before_publication[False-case-status] ___
+tests/test_role_worktrees_round3.py:57: in test_writer_holdout_aliases_refuse_before_publication
+    with pytest.raises(Refused) as error:
+         ^^^^^^^^^^^^^^^^^^^^^^
+E   Failed: DID NOT RAISE Refused
+_ test_writer_holdout_aliases_refuse_before_publication[False-ancestor-create] _
+tests/test_role_worktrees_round3.py:57: in test_writer_holdout_aliases_refuse_before_publication
+    with pytest.raises(Refused) as error:
+         ^^^^^^^^^^^^^^^^^^^^^^
+E   Failed: DID NOT RAISE Refused
+_ test_writer_holdout_aliases_refuse_before_publication[False-ancestor-refresh] _
+tests/test_role_worktrees_round3.py:57: in test_writer_holdout_aliases_refuse_before_publication
+    with pytest.raises(Refused) as error:
+         ^^^^^^^^^^^^^^^^^^^^^^
+E   Failed: DID NOT RAISE Refused
+_ test_writer_holdout_aliases_refuse_before_publication[False-ancestor-status] _
+tests/test_role_worktrees_round3.py:57: in test_writer_holdout_aliases_refuse_before_publication
+    with pytest.raises(Refused) as error:
+         ^^^^^^^^^^^^^^^^^^^^^^
+E   Failed: DID NOT RAISE Refused
+___ test_writer_holdout_aliases_refuse_before_publication[False-host-create] ___
+tests/test_role_worktrees_round3.py:57: in test_writer_holdout_aliases_refuse_before_publication
+    with pytest.raises(Refused) as error:
+         ^^^^^^^^^^^^^^^^^^^^^^
+E   Failed: DID NOT RAISE Refused
+__ test_writer_holdout_aliases_refuse_before_publication[False-host-refresh] ___
+tests/test_role_worktrees_round3.py:57: in test_writer_holdout_aliases_refuse_before_publication
+    with pytest.raises(Refused) as error:
+         ^^^^^^^^^^^^^^^^^^^^^^
+E   Failed: DID NOT RAISE Refused
+___ test_writer_holdout_aliases_refuse_before_publication[False-host-status] ___
+tests/test_role_worktrees_round3.py:57: in test_writer_holdout_aliases_refuse_before_publication
+    with pytest.raises(Refused) as error:
+         ^^^^^^^^^^^^^^^^^^^^^^
+E   Failed: DID NOT RAISE Refused
+_ test_writer_holdout_aliases_refuse_before_publication[False-unicode-create] __
+tests/test_role_worktrees_round3.py:57: in test_writer_holdout_aliases_refuse_before_publication
+    with pytest.raises(Refused) as error:
+         ^^^^^^^^^^^^^^^^^^^^^^
+E   Failed: DID NOT RAISE Refused
+_ test_writer_holdout_aliases_refuse_before_publication[False-unicode-refresh] _
+tests/test_role_worktrees_round3.py:57: in test_writer_holdout_aliases_refuse_before_publication
+    with pytest.raises(Refused) as error:
+         ^^^^^^^^^^^^^^^^^^^^^^
+E   Failed: DID NOT RAISE Refused
+_ test_writer_holdout_aliases_refuse_before_publication[False-unicode-status] __
+tests/test_role_worktrees_round3.py:57: in test_writer_holdout_aliases_refuse_before_publication
+    with pytest.raises(Refused) as error:
+         ^^^^^^^^^^^^^^^^^^^^^^
+E   Failed: DID NOT RAISE Refused
+_ test_writer_holdout_aliases_refuse_before_publication[False-tracked-chain-create] _
+tests/test_role_worktrees_round3.py:57: in test_writer_holdout_aliases_refuse_before_publication
+    with pytest.raises(Refused) as error:
+         ^^^^^^^^^^^^^^^^^^^^^^
+E   Failed: DID NOT RAISE Refused
+_ test_writer_holdout_aliases_refuse_before_publication[False-tracked-chain-refresh] _
+tests/test_role_worktrees_round3.py:57: in test_writer_holdout_aliases_refuse_before_publication
+    with pytest.raises(Refused) as error:
+         ^^^^^^^^^^^^^^^^^^^^^^
+E   Failed: DID NOT RAISE Refused
+_ test_writer_holdout_aliases_refuse_before_publication[False-tracked-chain-status] _
+tests/test_role_worktrees_round3.py:57: in test_writer_holdout_aliases_refuse_before_publication
+    with pytest.raises(Refused) as error:
+         ^^^^^^^^^^^^^^^^^^^^^^
+E   Failed: DID NOT RAISE Refused
+___ test_writer_holdout_aliases_refuse_before_publication[True-case-create] ____
+tests/test_role_worktrees_round3.py:57: in test_writer_holdout_aliases_refuse_before_publication
+    with pytest.raises(Refused) as error:
+         ^^^^^^^^^^^^^^^^^^^^^^
+E   Failed: DID NOT RAISE Refused
+___ test_writer_holdout_aliases_refuse_before_publication[True-case-refresh] ___
+tests/test_role_worktrees_round3.py:57: in test_writer_holdout_aliases_refuse_before_publication
+    with pytest.raises(Refused) as error:
+         ^^^^^^^^^^^^^^^^^^^^^^
+E   Failed: DID NOT RAISE Refused
+___ test_writer_holdout_aliases_refuse_before_publication[True-case-status] ____
+tests/test_role_worktrees_round3.py:57: in test_writer_holdout_aliases_refuse_before_publication
+    with pytest.raises(Refused) as error:
+         ^^^^^^^^^^^^^^^^^^^^^^
+E   Failed: DID NOT RAISE Refused
+_ test_writer_holdout_aliases_refuse_before_publication[True-ancestor-create] __
+tests/test_role_worktrees_round3.py:57: in test_writer_holdout_aliases_refuse_before_publication
+    with pytest.raises(Refused) as error:
+         ^^^^^^^^^^^^^^^^^^^^^^
+E   Failed: DID NOT RAISE Refused
+_ test_writer_holdout_aliases_refuse_before_publication[True-ancestor-refresh] _
+tests/test_role_worktrees_round3.py:57: in test_writer_holdout_aliases_refuse_before_publication
+    with pytest.raises(Refused) as error:
+         ^^^^^^^^^^^^^^^^^^^^^^
+E   Failed: DID NOT RAISE Refused
+_ test_writer_holdout_aliases_refuse_before_publication[True-ancestor-status] __
+tests/test_role_worktrees_round3.py:57: in test_writer_holdout_aliases_refuse_before_publication
+    with pytest.raises(Refused) as error:
+         ^^^^^^^^^^^^^^^^^^^^^^
+E   Failed: DID NOT RAISE Refused
+___ test_writer_holdout_aliases_refuse_before_publication[True-host-create] ____
+tests/test_role_worktrees_round3.py:57: in test_writer_holdout_aliases_refuse_before_publication
+    with pytest.raises(Refused) as error:
+         ^^^^^^^^^^^^^^^^^^^^^^
+E   Failed: DID NOT RAISE Refused
+___ test_writer_holdout_aliases_refuse_before_publication[True-host-refresh] ___
+tests/test_role_worktrees_round3.py:57: in test_writer_holdout_aliases_refuse_before_publication
+    with pytest.raises(Refused) as error:
+         ^^^^^^^^^^^^^^^^^^^^^^
+E   Failed: DID NOT RAISE Refused
+___ test_writer_holdout_aliases_refuse_before_publication[True-host-status] ____
+tests/test_role_worktrees_round3.py:57: in test_writer_holdout_aliases_refuse_before_publication
+    with pytest.raises(Refused) as error:
+         ^^^^^^^^^^^^^^^^^^^^^^
+E   Failed: DID NOT RAISE Refused
+__ test_writer_holdout_aliases_refuse_before_publication[True-unicode-create] __
+tests/test_role_worktrees_round3.py:57: in test_writer_holdout_aliases_refuse_before_publication
+    with pytest.raises(Refused) as error:
+         ^^^^^^^^^^^^^^^^^^^^^^
+E   Failed: DID NOT RAISE Refused
+_ test_writer_holdout_aliases_refuse_before_publication[True-unicode-refresh] __
+tests/test_role_worktrees_round3.py:57: in test_writer_holdout_aliases_refuse_before_publication
+    with pytest.raises(Refused) as error:
+         ^^^^^^^^^^^^^^^^^^^^^^
+E   Failed: DID NOT RAISE Refused
+__ test_writer_holdout_aliases_refuse_before_publication[True-unicode-status] __
+tests/test_role_worktrees_round3.py:57: in test_writer_holdout_aliases_refuse_before_publication
+    with pytest.raises(Refused) as error:
+         ^^^^^^^^^^^^^^^^^^^^^^
+E   Failed: DID NOT RAISE Refused
+_ test_writer_holdout_aliases_refuse_before_publication[True-tracked-chain-create] _
+tests/test_role_worktrees_round3.py:57: in test_writer_holdout_aliases_refuse_before_publication
+    with pytest.raises(Refused) as error:
+         ^^^^^^^^^^^^^^^^^^^^^^
+E   Failed: DID NOT RAISE Refused
+_ test_writer_holdout_aliases_refuse_before_publication[True-tracked-chain-refresh] _
+tests/test_role_worktrees_round3.py:57: in test_writer_holdout_aliases_refuse_before_publication
+    with pytest.raises(Refused) as error:
+         ^^^^^^^^^^^^^^^^^^^^^^
+E   Failed: DID NOT RAISE Refused
+_ test_writer_holdout_aliases_refuse_before_publication[True-tracked-chain-status] _
+tests/test_role_worktrees_round3.py:57: in test_writer_holdout_aliases_refuse_before_publication
+    with pytest.raises(Refused) as error:
+         ^^^^^^^^^^^^^^^^^^^^^^
+E   Failed: DID NOT RAISE Refused
+=========================== short test summary info ============================
+FAILED tests/test_role_worktrees_round3.py::test_writer_holdout_aliases_refuse_before_publication[False-case-create]
+FAILED tests/test_role_worktrees_round3.py::test_writer_holdout_aliases_refuse_before_publication[False-case-refresh]
+FAILED tests/test_role_worktrees_round3.py::test_writer_holdout_aliases_refuse_before_publication[False-case-status]
+FAILED tests/test_role_worktrees_round3.py::test_writer_holdout_aliases_refuse_before_publication[False-ancestor-create]
+FAILED tests/test_role_worktrees_round3.py::test_writer_holdout_aliases_refuse_before_publication[False-ancestor-refresh]
+FAILED tests/test_role_worktrees_round3.py::test_writer_holdout_aliases_refuse_before_publication[False-ancestor-status]
+FAILED tests/test_role_worktrees_round3.py::test_writer_holdout_aliases_refuse_before_publication[False-host-create]
+FAILED tests/test_role_worktrees_round3.py::test_writer_holdout_aliases_refuse_before_publication[False-host-refresh]
+FAILED tests/test_role_worktrees_round3.py::test_writer_holdout_aliases_refuse_before_publication[False-host-status]
+FAILED tests/test_role_worktrees_round3.py::test_writer_holdout_aliases_refuse_before_publication[False-unicode-create]
+FAILED tests/test_role_worktrees_round3.py::test_writer_holdout_aliases_refuse_before_publication[False-unicode-refresh]
+FAILED tests/test_role_worktrees_round3.py::test_writer_holdout_aliases_refuse_before_publication[False-unicode-status]
+FAILED tests/test_role_worktrees_round3.py::test_writer_holdout_aliases_refuse_before_publication[False-tracked-chain-create]
+FAILED tests/test_role_worktrees_round3.py::test_writer_holdout_aliases_refuse_before_publication[False-tracked-chain-refresh]
+FAILED tests/test_role_worktrees_round3.py::test_writer_holdout_aliases_refuse_before_publication[False-tracked-chain-status]
+FAILED tests/test_role_worktrees_round3.py::test_writer_holdout_aliases_refuse_before_publication[True-case-create]
+FAILED tests/test_role_worktrees_round3.py::test_writer_holdout_aliases_refuse_before_publication[True-case-refresh]
+FAILED tests/test_role_worktrees_round3.py::test_writer_holdout_aliases_refuse_before_publication[True-case-status]
+FAILED tests/test_role_worktrees_round3.py::test_writer_holdout_aliases_refuse_before_publication[True-ancestor-create]
+FAILED tests/test_role_worktrees_round3.py::test_writer_holdout_aliases_refuse_before_publication[True-ancestor-refresh]
+FAILED tests/test_role_worktrees_round3.py::test_writer_holdout_aliases_refuse_before_publication[True-ancestor-status]
+FAILED tests/test_role_worktrees_round3.py::test_writer_holdout_aliases_refuse_before_publication[True-host-create]
+FAILED tests/test_role_worktrees_round3.py::test_writer_holdout_aliases_refuse_before_publication[True-host-refresh]
+FAILED tests/test_role_worktrees_round3.py::test_writer_holdout_aliases_refuse_before_publication[True-host-status]
+FAILED tests/test_role_worktrees_round3.py::test_writer_holdout_aliases_refuse_before_publication[True-unicode-create]
+FAILED tests/test_role_worktrees_round3.py::test_writer_holdout_aliases_refuse_before_publication[True-unicode-refresh]
+FAILED tests/test_role_worktrees_round3.py::test_writer_holdout_aliases_refuse_before_publication[True-unicode-status]
+FAILED tests/test_role_worktrees_round3.py::test_writer_holdout_aliases_refuse_before_publication[True-tracked-chain-create]
+FAILED tests/test_role_worktrees_round3.py::test_writer_holdout_aliases_refuse_before_publication[True-tracked-chain-refresh]
+FAILED tests/test_role_worktrees_round3.py::test_writer_holdout_aliases_refuse_before_publication[True-tracked-chain-status]
+30 failed, 6 passed in 22.91s
