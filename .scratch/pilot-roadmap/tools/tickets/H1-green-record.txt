@@ -1,0 +1,9 @@
+IMPLEMENTOR TASK — H1 green recorded check after human approval. No code, test or doc changes.
+The product owner installed approval decision H1-signoff-2026-11-17 in <git-common-dir>/h1-trust/context.json (approval_commit 2bd342fe7a9bc2b6914aa2a84938091825d84bcd, manifest_sha256 94cb1306213f16711b0cfbd9cd5edc221e07b0baf92eb0129f40ea80e2e3b83a). Read it only through the guard/recorder; never write, move or edit it.
+1. Run the guard alone first: `uv run --locked python tools/check_test_integrity.py` (default base) and keep its output in .scratch/pilot-roadmap/implementor/H1-green-guard.log. Expected exit 0. If it is not 0, stop and report the exact diagnostics (do not change anything to make it pass).
+2. Run the product recorder as docs/development.md describes: `uv run --locked python tools/check_record.py --label H1-signoff` (full shared check, no early stop) and wait for it. Report its JSON path, exit code, valid flag, duration_s, counts and stages. If it fails, report the failing stage and output verbatim; do not fix anything.
+3. Commit any records/logs the recorder writes to tracked scratch paths plus your logs, in a chore(scratch) commit, so the worktree is clean. Write .scratch/pilot-roadmap/implementor/H1-green-record-report.md with the commands, exits and record path.
+Result: worker_done with the head SHA, guard exit, record path, record exit_code and valid, and duration.
+Limits: no other agent is running tests now; database tests run inside the shared check only.
+Secrets rule: never open, cat, grep or otherwise print .env, .env.* or any other untracked secret/credential file; search with `git grep` or with explicit tracked paths only, and never print environment variable values.
+When done, send worker_done and end your turn.
