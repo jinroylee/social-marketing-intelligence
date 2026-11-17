@@ -70,9 +70,40 @@ def blob(repo, item):
     return git(repo, 'cat-file', 'blob', item[1])
 
 
+def case_aliases(path):
+    """Observe host case aliases using existing directory metadata only."""
+    for ancestor in (Path(path),*Path(path).parents):
+        other=Path(str(ancestor).swapcase())
+        if other==ancestor:continue
+        try:return ancestor.samefile(other)
+        except (FileNotFoundError,NotADirectoryError):continue
+    return False
+
+
+def holdout_target(target, holdout):
+    """Compare existing ancestor identities and the reserved, possibly absent suffix."""
+    anchor=Path(holdout)
+    while True:
+        try:identity=anchor.stat();break
+        except (FileNotFoundError,NotADirectoryError):anchor=anchor.parent
+    reserved=Path(holdout).relative_to(anchor).parts
+    fold=case_aliases(anchor)
+    def normalized(parts):
+        return tuple(unicodedata.normalize('NFC',p.casefold() if fold else p) for p in parts)
+    for ancestor in (Path(target),*Path(target).parents):
+        try:current=ancestor.stat()
+        except (FileNotFoundError,NotADirectoryError):continue
+        if (current.st_dev,current.st_ino)==(identity.st_dev,identity.st_ino):
+            tail=Path(target).relative_to(ancestor).parts
+            return len(tail)>=len(reserved) and normalized(tail[:len(reserved)])==normalized(reserved)
+    return False
+
+
 def writer_holdout_links(config, tree, source):
-    """Resolve tracked writer links lexically, without accessing the reserved holdout."""
-    root=PurePosixPath(source);holdout=PurePosixPath(config.holdout);targets={}
+    """Resolve tracked links and host aliases without opening holdout contents."""
+    root=PurePosixPath(source);targets={}
+    aliases=case_aliases(config.root)
+    keys={folded(p) if aliases else p:p for p in tree}
     for path,item in tree.items():
         if item[0]!='120000':continue
         pending=list((root/path).parts[1:]);prefix=PurePosixPath('/');seen=set();steps=0
@@ -82,6 +113,7 @@ def writer_holdout_links(config, tree, source):
             if component=='..':prefix=prefix.parent;continue
             candidate=prefix/component
             key=candidate.relative_to(root).as_posix() if candidate.is_relative_to(root) else None
+            key=keys.get(folded(key) if aliases and key is not None else key)
             if key in tree and tree[key][0]=='120000':
                 state=(key,tuple(pending));steps+=1
                 if state in seen or steps>max(64,2*len(tree)):break
@@ -93,7 +125,7 @@ def writer_holdout_links(config, tree, source):
                 pending=list(parts)+pending
             else:prefix=candidate
         else:
-            if prefix==holdout or prefix.is_relative_to(holdout):
+            if holdout_target(prefix,config.holdout):
                 raise Refused(1,'excluded_revision')
 
 
