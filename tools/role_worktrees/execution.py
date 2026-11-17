@@ -42,6 +42,7 @@ def run(layout,role,command,run_id,*,inherited=None,pool=database.lease,launch=s
         raise Refused(2,'invalid_input')
     if any(not isinstance(a,str) or '\0' in a or 'postgresql://' in a or 'postgres://' in a or re.search(r'\bpassword\s*=',a,re.I) for a in command):
         raise Refused(2,'invalid_input')
+    if layout.state(role) is None:raise Refused(1,'absent')
     config=layout.config
     ownership=config.root/'leases'/(role+'.active.json')
     child=None;released=False

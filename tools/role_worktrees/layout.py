@@ -193,6 +193,7 @@ class Layout:
         base.chmod(0o555)
 
     def remove(self,role):
+        if self.state(role) is None:return {'role':role,'present':False}
         with self.admission(role):
             state=self.state(role)
             if not state:return {'role':role,'present':False}
