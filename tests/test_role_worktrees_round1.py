@@ -99,3 +99,46 @@ def test_default_h2_tests_without_private_handoff(tmp_path):
         stdout=subprocess.PIPE,stderr=subprocess.STDOUT,env={**os.environ,'PYTEST_ADDOPTS':''},timeout=240)
     assert result.returncode==0,result.stdout.decode(errors='replace')
     assert b'19 passed' in result.stdout and not private.exists()
+
+
+def test_runtime_npm_config_isolation(tmp_path,monkeypatch):
+    import subprocess
+    from h1_support import ROOT
+    from tools.role_worktrees.runtime import Runtime
+    from tools.role_worktrees.permissions import modes
+    source=tmp_path/'source';generation=tmp_path/'generation';environment=tmp_path/'environment'
+    (source/'tools').mkdir(parents=True);generation.mkdir()
+    for name in ('package.json','package-lock.json'):(source/'tools'/name).write_bytes((ROOT/'tools'/name).read_bytes())
+    real=subprocess.run;calls=[]
+    def run(command,**kwargs):
+        if command[0]=='uv':return SimpleNamespace(stdout=b'')
+        if command[0]=='npm':
+            calls.append(command)
+            return real(command,**kwargs)
+        return SimpleNamespace(stdout=str(source/'src/smi_ingestion/__init__.py').encode())
+    monkeypatch.setattr('tools.role_worktrees.runtime.subprocess.run',run)
+    try:
+        Runtime().prepare(source,generation,environment)
+        command=calls[0]
+        user=next(x.split('=',1)[1] for x in command if x.startswith('--userconfig='))
+        global_=next(x.split('=',1)[1] for x in command if x.startswith('--globalconfig='))
+        assert user!=global_ and Path(user).read_bytes()==Path(global_).read_bytes()==b''
+        assert '--ignore-scripts' in command and (generation/'node_modules/acorn/package.json').is_file()
+    finally:modes(tmp_path,True)
+
+
+@pytest.mark.parametrize('stage',['uv','npm'])
+def test_C4_dependency_failure_still_refuses(tmp_path,monkeypatch,stage,capsys):
+    import subprocess
+    from tools.role_worktrees.runtime import Runtime
+    from tools.role_worktrees import Refused
+    source=tmp_path/'source';generation=tmp_path/'generation'
+    (source/'tools').mkdir(parents=True);generation.mkdir()
+    for name in ('package.json','package-lock.json'):(source/'tools'/name).write_text('{}')
+    def fail(command,**kwargs):
+        if command[0]==stage:raise subprocess.CalledProcessError(1,command,stderr=b'SYNTHETIC SECRET')
+        return SimpleNamespace(stdout=b'')
+    monkeypatch.setattr('tools.role_worktrees.runtime.subprocess.run',fail)
+    with pytest.raises(Refused) as error:Runtime().prepare(source,generation,tmp_path/'environment')
+    assert error.value.kind=='dependency_setup' and 'SYNTHETIC' not in str(error.value)
+    assert capsys.readouterr().out==''
