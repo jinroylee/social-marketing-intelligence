@@ -1,0 +1,68 @@
+FFFFFFF..FF                                                              [100%]
+=================================== FAILURES ===================================
+____________ test_acceptance_retains_lock_probe_attestation[valid] _____________
+tests/test_role_worktrees_round1.py:496: in test_acceptance_retains_lock_probe_attestation
+    receipt=evidence['runs'][role]['lock_probe']
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   KeyError: 'lock_probe'
+____________ test_acceptance_retains_lock_probe_attestation[launch] ____________
+tests/test_role_worktrees_round1.py:496: in test_acceptance_retains_lock_probe_attestation
+    receipt=evidence['runs'][role]['lock_probe']
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   KeyError: 'lock_probe'
+___________ test_acceptance_retains_lock_probe_attestation[missing] ____________
+tests/test_role_worktrees_round1.py:491: in test_acceptance_retains_lock_probe_attestation
+    assert value['complete']==(mode=='valid') and value['code']==(0 if mode=='valid' else 1)
+E   AssertionError: assert (True == ('missing' == 'valid'
+E     
+E     - valid
+E     + missing))
+____________ test_acceptance_retains_lock_probe_attestation[failed] ____________
+tests/test_role_worktrees_round1.py:491: in test_acceptance_retains_lock_probe_attestation
+    assert value['complete']==(mode=='valid') and value['code']==(0 if mode=='valid' else 1)
+E   AssertionError: assert (True == ('failed' == 'valid'
+E     
+E     - valid
+E     + failed))
+________ test_acceptance_retains_lock_probe_attestation[other-attempt] _________
+tests/test_role_worktrees_round1.py:491: in test_acceptance_retains_lock_probe_attestation
+    assert value['complete']==(mode=='valid') and value['code']==(0 if mode=='valid' else 1)
+E   AssertionError: assert (True == ('other-attempt' == 'valid'
+E     
+E     - valid
+E     + other-attempt))
+________ test_acceptance_retains_lock_probe_attestation[other-binding] _________
+tests/test_role_worktrees_round1.py:491: in test_acceptance_retains_lock_probe_attestation
+    assert value['complete']==(mode=='valid') and value['code']==(0 if mode=='valid' else 1)
+E   AssertionError: assert (True == ('other-binding' == 'valid'
+E     
+E     - valid
+E     + other-binding))
+___________ test_acceptance_retains_lock_probe_attestation[cleanup] ____________
+tests/test_role_worktrees_round1.py:491: in test_acceptance_retains_lock_probe_attestation
+    assert value['complete']==(mode=='valid') and value['code']==(0 if mode=='valid' else 1)
+E   AssertionError: assert (True == ('cleanup' == 'valid'
+E     
+E     - valid
+E     + cleanup))
+________________ test_C12_helper_emits_actual_probe_receipt[1] _________________
+tests/test_role_worktrees_round1.py:515: in test_C12_helper_emits_actual_probe_receipt
+    value=json.loads(capsys.readouterr().out);receipt=value['receipt']
+                                                      ^^^^^^^^^^^^^^^^
+E   KeyError: 'receipt'
+________________ test_C12_helper_emits_actual_probe_receipt[2] _________________
+tests/test_role_worktrees_round1.py:515: in test_C12_helper_emits_actual_probe_receipt
+    value=json.loads(capsys.readouterr().out);receipt=value['receipt']
+                                                      ^^^^^^^^^^^^^^^^
+E   KeyError: 'receipt'
+=========================== short test summary info ============================
+FAILED tests/test_role_worktrees_round1.py::test_acceptance_retains_lock_probe_attestation[valid]
+FAILED tests/test_role_worktrees_round1.py::test_acceptance_retains_lock_probe_attestation[launch]
+FAILED tests/test_role_worktrees_round1.py::test_acceptance_retains_lock_probe_attestation[missing]
+FAILED tests/test_role_worktrees_round1.py::test_acceptance_retains_lock_probe_attestation[failed]
+FAILED tests/test_role_worktrees_round1.py::test_acceptance_retains_lock_probe_attestation[other-attempt]
+FAILED tests/test_role_worktrees_round1.py::test_acceptance_retains_lock_probe_attestation[other-binding]
+FAILED tests/test_role_worktrees_round1.py::test_acceptance_retains_lock_probe_attestation[cleanup]
+FAILED tests/test_role_worktrees_round1.py::test_C12_helper_emits_actual_probe_receipt[1]
+FAILED tests/test_role_worktrees_round1.py::test_C12_helper_emits_actual_probe_receipt[2]
+9 failed, 2 passed, 161 deselected in 15.98s

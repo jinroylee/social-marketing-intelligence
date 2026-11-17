@@ -82,7 +82,7 @@ def test_default_h2_tests_without_private_handoff(tmp_path):
     import subprocess
     from h1_support import ROOT, Repo
     public=Repo(tmp_path/'public',{'README.md':'public source','.gitignore':'__pycache__/\n.pytest_cache/\n'})
-    paths=['tests/test_role_worktrees.py','tests/test_role_worktrees_entry.py','tests/h1_support.py',
+    paths=['tests/test_role_worktrees.py','tests/role_worktrees_support.py','tests/test_role_worktrees_entry.py','tests/h1_support.py',
            'docs/development.md','.github/workflows/checks.yml']
     paths+=git(ROOT,'ls-files','tools').decode().splitlines()
     for name in paths:
@@ -459,7 +459,7 @@ def test_C9_acceptance_uses_execution_namespace(fixture):
     assert value['code']==1 and not value['complete']
 
 
-@pytest.mark.parametrize('mode',['valid','missing','failed','other-attempt','other-binding','cleanup','alias','negative'])
+@pytest.mark.parametrize('mode',['valid','launch','missing','failed','other-attempt','other-binding','cleanup','alias','negative'])
 def test_acceptance_retains_lock_probe_attestation(fixture,mode):
     import json
     from h1_support import child_script
@@ -484,13 +484,13 @@ def test_acceptance_retains_lock_probe_attestation(fixture,mode):
         def launch(*args,**kwargs):
             import subprocess
             launched.append(role);return subprocess.Popen(*args,**kwargs)
-        return execution.run(layout,role,[sys.executable,str(script),'--base',sha,'--events-file',command[-1]],
-            run_id,inherited=bindings(f),pool=proved,launch=launch)
+        arguments=['/nonexistent/h2-controlled-executable'] if mode=='launch' else [sys.executable,str(script),'--base',sha,'--events-file',command[-1]]
+        return execution.run(layout,role,arguments,run_id,inherited=bindings(f),pool=proved,launch=launch)
     value=accept(layout,sha,sha,runner=runner,witness=lambda *a:{'controlled':True})
     evidence=read_json(Path(value['evidence']))
     assert value['complete']==(mode=='valid') and value['code']==(0 if mode=='valid' else 1)
     if mode in {'alias','negative'}:assert launched==[]
-    if mode=='valid':
+    if mode in {'valid','launch'}:
         assert sorted(launched)==['review','validator']
         for role in ('review','validator'):
             receipt=evidence['runs'][role]['lock_probe']
