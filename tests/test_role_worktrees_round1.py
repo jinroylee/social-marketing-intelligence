@@ -142,3 +142,35 @@ def test_C4_dependency_failure_still_refuses(tmp_path,monkeypatch,stage,capsys):
     with pytest.raises(Refused) as error:Runtime().prepare(source,generation,tmp_path/'environment')
     assert error.value.kind=='dependency_setup' and 'SYNTHETIC' not in str(error.value)
     assert capsys.readouterr().out==''
+
+
+@pytest.mark.parametrize('kind',['case','normalization'])
+@pytest.mark.parametrize('site',['holdout-control','holdout-layout','layout-control','input-control'])
+def test_layout_rejects_filesystem_alias_overlap(fixture,kind,site):
+    import json,unicodedata
+    from tools.role_worktrees import Config
+    f=fixture
+    if kind=='normalization':
+        repo=f.repo.path.with_name('Café-repo');f.repo.path.rename(repo);f.repo.path=repo
+        root=f.root.with_name('Café-layout');f.root.rename(root);f.root=root
+        f.role_file=repo/P/'harness/roles.json'
+        f.value['repo']=str(repo);f.value['roles_file']=str(f.role_file)
+    (f.root/'layout.json').write_text(json.dumps(f.value))
+    assert Config.load(f.root).holdout==Path(f.value['holdout'])
+    def alias(path):
+        return path.with_name(path.name.swapcase() if kind=='case' else unicodedata.normalize('NFD',path.name))
+    other=alias(f.repo.path if site!='holdout-layout' else f.root)
+    if not other.exists():
+        assert not other.is_symlink();return
+    assert other.samefile(f.repo.path if site!='holdout-layout' else f.root)
+    if site.startswith('holdout'):
+        f.value['holdout']=str(other);(f.root/'layout.json').write_text(json.dumps(f.value))
+        refused(2,lambda:Config.load(f.root))
+    elif site=='layout-control':
+        physical=f.repo.path/'inside-layout';physical.mkdir()
+        (physical/'layout.json').write_text(json.dumps(f.value))
+        refused(2,lambda:Config.load(other/'inside-layout'))
+    else:
+        f.value['inputs']['review']['external']=[str(other/'public.txt')]
+        (f.root/'layout.json').write_text(json.dumps(f.value))
+        refused(2,lambda:Config.load(f.root))
