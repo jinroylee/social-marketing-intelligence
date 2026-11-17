@@ -61,3 +61,95 @@ def test_writer_holdout_aliases_refuse_before_publication(fixture,operation,alia
     if existing:assert list(holdout.iterdir())==[]
     else:assert not holdout.exists()
     if operation=='refresh':assert layout.status('implementor')['sha']==a
+
+
+def long_root(parent,margin=6):
+    limit=os.pathconf(parent,'PC_PATH_MAX')
+    raw=str(parent);remaining=limit-margin-len(raw)
+    while remaining>0:
+        count=min(100,remaining-1)
+        if count<1:break
+        raw+='/'+'x'*count;remaining=limit-margin-len(raw)
+    return Path(raw)
+
+
+@pytest.mark.parametrize('operation',['status','create','refresh','remove','run','acceptance'])
+def test_composed_and_derived_long_paths_keep_unsupported_path(fixture,operation,capsys):
+    from tools.role_worktrees import cli,acceptance
+    from tools.role_worktrees.model import absolute
+    f=fixture;root=long_root(f.root);assert absolute(str(root))==root
+    before=snapshot(f.root);registered=worktrees(f.repo.path)
+    if operation=='acceptance':
+        code=acceptance.main(['--layout',str(root),'--base',f.sha(),'--sha',f.sha()])
+        response=json.loads(capsys.readouterr().out);assert response['reason']=='unsupported_path'
+    else:
+        args=[operation,'--layout',str(root),'--role','review']
+        if operation in {'create','refresh'}:args+=['--sha',f.sha()]
+        if operation=='run':args+=['--','controlled']
+        code=cli.main(args);response=json.loads(capsys.readouterr().err)
+        assert response['status']=='unsupported_path'
+    assert code==1 and 'xxx' not in json.dumps(response)
+    assert snapshot(f.root)==before and worktrees(f.repo.path)==registered
+
+
+@pytest.mark.parametrize('name',['layout.json','roles.json','review.json','review.active.json'])
+def test_C2_metadata_open_errno_is_operational(fixture,monkeypatch,name):
+    import errno
+    from tools.role_worktrees.model import read_json
+    target=fixture.root/name;before=snapshot(fixture.root);original=os.open
+    def opened(path,*args,**kwargs):
+        if Path(path)==target:raise OSError(errno.ENAMETOOLONG,'synthetic')
+        return original(path,*args,**kwargs)
+    monkeypatch.setattr(os,'open',opened)
+    with pytest.raises(Refused) as error:read_json(target)
+    assert (error.value.code,error.value.kind)==(1,'unsupported_path')
+    assert snapshot(fixture.root)==before
+
+
+@pytest.mark.parametrize('operation',['create','refresh'])
+def test_C2_generation_errno_preserves_resources(fixture,monkeypatch,operation):
+    import errno
+    f=fixture;layout=f.load();a=f.sha();ready=layout.create('review',a)
+    if operation=='create':layout.remove('review')
+    b=add(f,{'public.txt':'next'});before=snapshot(f.root);registered=worktrees(f.repo.path)
+    original=Path.mkdir
+    def mkdir(path,*args,**kwargs):
+        if path.parent==f.root/'sources/review':raise OSError(errno.ENAMETOOLONG,'synthetic')
+        return original(path,*args,**kwargs)
+    with monkeypatch.context() as patch:
+        patch.setattr(Path,'mkdir',mkdir)
+        with pytest.raises(Refused) as error:getattr(layout,operation)('review',b)
+        assert (error.value.code,error.value.kind)==(1,'unsupported_path')
+    assert snapshot(f.root)==before and worktrees(f.repo.path)==registered
+    if operation=='refresh':assert layout.status('review')['generation']==ready['generation']
+
+
+def test_C2_output_errno_releases_unstarted_ownership(fixture,monkeypatch):
+    import errno
+    from contextlib import contextmanager
+    from types import SimpleNamespace
+    from tools.role_worktrees import execution
+    from test_role_worktrees_round1 import bindings
+    f=fixture;layout=f.load();ready=layout.create('review',f.sha());before=snapshot(f.root)
+    output=Path(ready['paths']['outputs'])/'runs/long';original=Path.mkdir;handles=[]
+    @contextmanager
+    def pool(*args):
+        handle=SimpleNamespace(pid=999998,poll=lambda:None);handles.append(handle);yield handle
+    def mkdir(path,*args,**kwargs):
+        if path==output:raise OSError(errno.ENAMETOOLONG,'synthetic')
+        return original(path,*args,**kwargs)
+    monkeypatch.setattr(Path,'mkdir',mkdir)
+    with pytest.raises(Refused) as error:
+        execution.run(layout,'review',['controlled'],'long',inherited=bindings(f),pool=pool,
+            launch=lambda *a,**k:pytest.fail('child launched after unsupported output path'))
+    assert (error.value.code,error.value.kind)==(1,'unsupported_path')
+    assert handles[0].release_safe is True and snapshot(f.root)==before
+
+
+def test_C2_host_derived_generation_refuses_before_initialization(fixture):
+    f=fixture;root=long_root(f.root.parent,margin=50);root.mkdir(parents=True)
+    (root/'layout.json').write_text(json.dumps(f.value));f.root=root
+    layout=f.load();before=snapshot(root);registered=worktrees(f.repo.path)
+    with pytest.raises(Refused) as error:layout.create('review',f.sha())
+    assert (error.value.code,error.value.kind)==(1,'unsupported_path')
+    assert snapshot(root)==before and worktrees(f.repo.path)==registered
