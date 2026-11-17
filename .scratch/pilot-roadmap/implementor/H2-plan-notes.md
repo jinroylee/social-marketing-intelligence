@@ -106,3 +106,55 @@ The integration ownership clarification is applied throughout AC7/AC16/AC19, G3,
 Constraint coverage: 1 → AC1–AC3/AC16; 2 → G1; 3 → G2/R83; 4 → G1/AC14; 5–6 → G3/R19/R86; 7–8 → G4/R85; 9 → G5/G6/R72; 10 → G5/AC18/R84; 11 → G5/R70; 12 → G5/R87; 13 → G3/G6/R86; 14 → G6/Out of scope. All six decisions and all fourteen constraints are applied. No requirement was removed and no new product-owner question was introduced.
 
 G6 requires coordinator activation plus both full reader checks before completion, fresh exact protected approval before green full evidence, and human H2 close sign-off. Setup, handover and approval readiness stay visible blockers. No shared check was run for this planning-only merge. Document validation checks the AC/row references, exact replaced/added rows, copied gate paragraphs, coordinator ownership and unchanged protected template.
+
+
+## Round-0 gap-decision merge, 2026-11-17
+
+The authoritative [round-0 decisions](../answers/H2-r0-decisions.md) resolve all 21 intent decisions, ten testability groups and thirty gap rows without waiving plan-gate constraints 1–14. This merge also applies constraints 15–25 from the coordinator-owned constraint file. Entry HEAD is f7c4838d6892a55a281e36d99b8fd64176bbd5d5. This is the finalized planning contract, not authorization to implement or install protected approval.
+
+All three neutral sections are copied into the contract verbatim: the Q1–Q21 binding rules, N1–N10 intended verification, and five operational bullet paragraphs. The Rationale is not copied there. AC references are explicit and earlier wording is reconciled for accepted writer revisions, fail-fast leases, child exit origins, finite visibility and separately provisioned acceptance. R88–R117 are the exact thirty prescribed row lines. No original required row is removed. Earlier R03/R51/R58 now state the supported holdout-free writer domain and monitored-exclusion refusal, R35 states the explicit matching branch-tip SHA, R65 rules out uncertain-orphan automatic retry, and the earlier exit row distinguishes normal child exits from signals. These reconcile older examples with the new binding interpretations.
+
+| Intent decision | Application |
+| --- | --- |
+| Q1 | AC5–AC6/AC17/G2 and visibility now include all public H1-monitored inputs, while fixed conflicts refuse before content access; R88 covers the conflict. |
+| Q2 | AC5/AC15 now specify NFC plus casefold comparison only and collision refusal; R90 and supplemental C1 catalog fixtures preserve literal Git data. |
+| Q3 | Reader secret-name/component exclusions use the finite H1 set and descendants; writer secret handling is not broadened; R91 covers directories and extra finite names. |
+| Q4 | AC3–AC4/AC14–AC15 record ownership/profile/leases externally with schema 1; no source marker or untracked artifact; R95 checks declared source/index state. |
+| Q5 | status/run/refresh validate ready identity and refuse drift without silent repair; R96 covers changed HEAD/index/profile/permissions. |
+| Q6 | Role admission is one fail-fast lifecycle/run lock with ownership established before release; R97 covers competing starts and idempotent sequential create. |
+| Q7 | Uncertain stale/orphan leases block conflicting operations pending coordinator process-group recovery, without PID/age reclamation; R98 retains state/evidence. |
+| Q8 | Database-lease contention exits 1 promptly with no second child or queue; R99 distinguishes other database pools. |
+| Q9 | Run status labels refusal/launch/child/signal origins, preserves normal 0–255 exits and maps signals to 128+N; CLI never echoes argv; R100 and the earlier exit-code row are consistent. |
+| Q10 | AC9–AC10/AC13/AC15 copy exact metadata-name/label rules, explicit local DSN fields/key allowlist, environment scrubbing and null PGPASSFILE behavior; R102–R103 cover refusals and no fallback. |
+| Q11 | AC15 copies byte-before-decode, container depth, strict JSON and resource-error behavior; R104–R105 cover exact accepted/refused boundaries. |
+| Q12 | AC15–AC16 retain the current five-key herdr format, require a regular non-symlink map, and distinguish absent exit 1 from malformed exit 2; R106 covers the finite schema. |
+| Q13 | AC7–AC8/AC14 require an explicit reserved external holdout path and disjoint source/control/state/input/output/cache roots; R107 accepts a safe nonexistent reserved root without reading/creating it. |
+| Q14 | AC7/AC16 retain generation/dispatch-specific outputs and completion identities, so old results cannot settle a new dispatch; coordinator owns routing; R108 covers refresh and same-SHA reuse. |
+| Q15 | AC3/AC6 refuse missing selected required pinned inputs, admit exact declared external slots and reject fixed exclusions without substitution; R109 covers absence. |
+| Q16 | G2/AC5–AC6 include generic templates and exact authorized playbook lists with declared required/optional availability; R110 keeps authored private material excluded. |
+| Q17 | AC2/AC8/AC17 restrict writers to holdout-free revisions rather than sparse extraction/migration; R111 preserves full H1 recording and reader conflict refusal. |
+| Q18 | AC2/AC14–AC15 require an explicit matching full SHA and a free existing integration branch, without implicit branch creation/reset or handover approval flags; R112 covers each refusal. |
+| Q19 | AC2/AC14 refuse tracked/untracked/ignored writer dirt and in-progress Git operations, without reading/removing incidental files or deleting stashes/refs; R113 preserves the stash-only control. |
+| Q20 | AC4/AC14 require actual worker-identity write failures; unsupported root/mount enforcement is exit 1/not-ready, not a warning or weaker probe; R115 covers unavailable enforcement. |
+| Q21 | AC10–AC11/AC19–AC20 separate controlled default unit coverage from mandatory explicitly provisioned acceptance, without skips/extra CI databases/test DDL; R116 requires actual passing real evidence. |
+
+| Testability group | Application |
+| --- | --- |
+| N1 | Actual worker-identity ordinary probes and controlled unavailable-enforcement fixtures; mode bits/different UID are insufficient. |
+| N2 | Scheduled real acceptance uses actual framed Python-stage overlap, retains every attempt and reschedules missing evidence explicitly; no deterministic speed promise or check modification. |
+| N3 | Unit setup/approvals are controlled fixtures; actual database/grant readiness is mandatory for green acceptance. |
+| N4 | Open spies/canaries, explicit finite connection parameters, PG scrubbing and null password-file suppression test no fallback without opening actual credentials; arbitrary malicious child access remains outside the local boundary. |
+| N5 | Holdout verification uses path metadata and synthetic spies, not actual authored tests; live setup reserves/excludes the root only. |
+| N6 | Published included files/links/executable bits match the requested commit, with reader write bits removed; successful generation B and failed-refresh A preservation are tested. |
+| N7 | Coordinator handover stays a documented procedure, not an agent-authored approval bit; free existing branch/tip checks are observable. |
+| N8 | The shared review binding determines one lease for every admitted pool job; deliberate unmanaged bypass remains outside the finite boundary. |
+| N9 | Ordinary new tests remain in unchanged shared-check/writer-recorder collection; the separate acceptance driver must actually pass with real provisioning. |
+| N10 | Human grants and close sign-off remain actual external authority; synthetic approval and plan intent never substitute. |
+
+Operational text is applied exactly for required durable-document targets, per-worktree Git settings and the one permitted safe worktreeConfig capability transition, external nested-runner caches with a cache-only pytest option, fixed sanitized parser/launch/connection diagnostics, and full bounded-state validation before mutation. H1 source, sanitizer, recorder identity and approval rules remain unchanged. Coordinator routing ownership and the protected Validator template remain unchanged.
+
+The explicit NFC/casefold decision and R90 make catalog class C1 applicable. The obsolete C1-not-applicable line is removed. R118–R125 supply its eight required catalog fixture classes using public literal filenames and the same bounded normalization/collision policy. These are coverage cases, not a new linguistic detector, NFKC transform, private-category inference or product requirement. The final count is 20 ACs and 125 rows: original R01–R87, exact gap rows R88–R117, and eight C1 catalog rows. The generic role identifiers and existing test suite semantics are not expanded.
+
+Constraint coverage for additions: 15 → Q1/Q15–Q16 and Docs prerequisites; 16 → Q2–Q3/Q16; 17 → Q13/Q17; 18 → Q4–Q5 and State safety; 19 → Q6–Q8; 20 → Q9–Q12 and CLI secrecy; 21 → Q14–Q15; 22 → Git isolation/R94; 23 → Q20 and Caches/R114–R115; 24 → Q21/N3/N9/R116; 25 → retained G3/G6/N7/N10 and unchanged interface/risk ownership. Earlier constraints 1–14 remain binding through G1–G6 and the previous merge map.
+
+All decisions and testability groups are applied; none is deferred or unapplied. No new question or unavoidable SPEC CONFLICT is established by this text merge. No product code, test, tools/, database, worktree, real secret/holdout content or environment value was changed/read by this task. Only document consistency and exact-copy/numbering/reference checks are performed. Implementation and actual provisioned acceptance remain future work under the coordinator’s next task.
