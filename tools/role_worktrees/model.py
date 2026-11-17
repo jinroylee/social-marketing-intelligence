@@ -96,8 +96,20 @@ def absolute(value):
     return path
 
 
+def within(child, parent):
+    """Compare lexical missing suffixes and actual existing ancestor identities."""
+    if child==parent or child.is_relative_to(parent):return True
+    try:identity=parent.stat()
+    except FileNotFoundError:return False
+    for ancestor in (child,*child.parents):
+        try:current=ancestor.stat()
+        except FileNotFoundError:continue
+        if (current.st_dev,current.st_ino)==(identity.st_dev,identity.st_ino):return True
+    return False
+
+
 def overlap(a, b):
-    return a == b or a.is_relative_to(b) or b.is_relative_to(a)
+    return within(a,b) or within(b,a)
 
 
 def revision(repo, value):
@@ -151,7 +163,7 @@ class Config:
             raise Refused(2, 'invalid_input')
         repo, holdout = absolute(value['repo']), absolute(value['holdout'])
         registered = worktrees(repo)
-        if not registered or any(root.is_relative_to(w) or (w.is_relative_to(root) and not w.is_relative_to(root/'sources')) for w in registered):
+        if not registered or any(within(root,w) or (within(w,root) and not within(w,root/'sources')) for w in registered):
             raise Refused(2, 'invalid_input')
         for name in ('state','leases','sources','outputs','environments'):
             absolute(str(root/name))
@@ -188,7 +200,7 @@ class Config:
                 from tools.h1.git_inputs import secret_path
                 if any(secret_path(p) for p in external.parts):
                     raise Refused(2,'invalid_input')
-                if overlap(external,holdout) or any(external.is_relative_to(w) for w in registered):
+                if overlap(external,holdout) or any(within(external,w) for w in registered):
                     raise Refused(2, 'invalid_input')
         from .projection import excluded
         for role,entry in value['inputs'].items():
