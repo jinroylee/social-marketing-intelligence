@@ -457,3 +457,62 @@ def test_C9_acceptance_uses_execution_namespace(fixture):
         raise Refused(1,'controlled_stop')
     value=accept(layout,sha,sha,runner=runner,witness=lambda *a:None)
     assert value['code']==1 and not value['complete']
+
+
+@pytest.mark.parametrize('mode',['valid','missing','failed','other-attempt','other-binding','cleanup','alias','negative'])
+def test_acceptance_retains_lock_probe_attestation(fixture,mode):
+    import json
+    from h1_support import child_script
+    from role_worktrees_support import controlled_receipt
+    from tools.role_worktrees.acceptance import accept
+    from tools.role_worktrees.model import read_json
+    f=fixture;layout=f.load();sha=f.sha()
+    for role in ('review','validator'):layout.create(role,sha)
+    script=f.root/'state/controlled-check.py';script.write_text(child_script(sleep=.1))
+    launched=[]
+    def runner(layout,role,command,run_id):
+        @contextmanager
+        def proved(config,selected,env,params,*context):
+            receipt=controlled_receipt(config,selected,run_id,alias=mode=='alias',negative=mode=='negative')
+            if mode=='missing':receipt=None
+            elif mode=='failed':receipt['acquisitions']['review']=False
+            elif mode=='other-attempt':receipt['attempt']='other-attempt'
+            elif mode=='other-binding':receipt['bindings'][0]['label']='other-binding'
+            elif mode=='cleanup':receipt['cleanup']['probe_locks_released']=False
+            yield SimpleNamespace(pid=999998,poll=lambda:None,lock_probe=receipt)
+        def launch(*args,**kwargs):
+            import subprocess
+            launched.append(role);return subprocess.Popen(*args,**kwargs)
+        return execution.run(layout,role,[sys.executable,str(script),'--base',sha,'--events-file',command[-1]],
+            run_id,inherited=bindings(f),pool=proved,launch=launch)
+    value=accept(layout,sha,sha,runner=runner,witness=lambda *a:{'controlled':True})
+    evidence=read_json(Path(value['evidence']))
+    assert value['complete']==(mode=='valid') and value['code']==(0 if mode=='valid' else 1)
+    if mode in {'alias','negative'}:assert launched==[]
+    if mode=='valid':
+        assert sorted(launched)==['review','validator']
+        for role in ('review','validator'):
+            receipt=evidence['runs'][role]['lock_probe']
+            assert receipt['attempt']==evidence['run_id'] and receipt['request_role']==role
+            assert receipt['acquisitions']==dict.fromkeys(('implementor','review','validator'),True)
+            assert receipt['fourth_review'] is False and all(receipt['cleanup'].values())
+        assert 'SYNTHETIC' not in json.dumps(evidence) and 'password' not in json.dumps(evidence)
+
+
+@pytest.mark.parametrize('selected',[1,2])
+def test_C12_helper_emits_actual_probe_receipt(fixture,monkeypatch,capsys,selected):
+    import io,json
+    from role_worktrees_support import ProbeConnections,ROLES
+    from tools.role_worktrees import database
+    f=fixture;ports=ProbeConnections();config=f.load().config
+    params=[dict(host='localhost',port='6543',dbname=r,user='fixture',password='SYNTHETIC') for r in ROLES]
+    message={'params':params,'selected':selected,'attempt':'controlled-attempt',
+        'bindings':[dict(role=r,**config.roles[r]) for r in ROLES]}
+    monkeypatch.setattr(database.psycopg,'connect',ports.connect)
+    monkeypatch.setattr(sys,'stdin',SimpleNamespace(buffer=io.BytesIO((json.dumps(message)+'\nrelease\n').encode())))
+    assert database.helper()==0
+    value=json.loads(capsys.readouterr().out);receipt=value['receipt']
+    assert value['ready'] is True and receipt['attempt']=='controlled-attempt' and receipt['request_role']==ROLES[selected]
+    assert receipt['acquisitions']==dict.fromkeys(ROLES,True) and receipt['fourth_review'] is False
+    assert receipt['cleanup']=={'probe_locks_released':True,'control_connection_closed':True} and not ports.held
+    assert 'SYNTHETIC' not in json.dumps(value) and 'password' not in json.dumps(value)
