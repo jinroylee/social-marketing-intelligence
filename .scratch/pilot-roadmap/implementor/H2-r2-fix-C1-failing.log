@@ -1,4 +1,4 @@
-FF.FFFFFF........F..FFFFFF....FFFFF..FFFFFF........F..FFFFFF...........F [ 98%]
+FF.FFFFFF........F..FFFFFF........F..FFFFFF........F..FFFFFF...........F [ 98%]
 .                                                                        [100%]
 =================================== FAILURES ===================================
 _ test_password_assignments_after_other_fields_refuse_before_launch[argv-host=db user=u password=SYNTHETIC] _
@@ -88,26 +88,6 @@ tests/test_role_worktrees_round2.py:39: in test_password_assignments_after_other
          ^^^^^^^^^^^^^^^^^^^^^^
 E   Failed: DID NOT RAISE Refused
 _ test_password_assignments_after_other_fields_refuse_before_launch[absolute-x password = SYNTHETIC] _
-tests/test_role_worktrees_round2.py:39: in test_password_assignments_after_other_fields_refuse_before_launch
-    with pytest.raises(Refused) as error:call()
-         ^^^^^^^^^^^^^^^^^^^^^^
-E   Failed: DID NOT RAISE Refused
-_ test_password_assignments_after_other_fields_refuse_before_launch[absolute-PostgreSQL://u:SYNTHETIC@localhost/db] _
-tests/test_role_worktrees_round2.py:39: in test_password_assignments_after_other_fields_refuse_before_launch
-    with pytest.raises(Refused) as error:call()
-         ^^^^^^^^^^^^^^^^^^^^^^
-E   Failed: DID NOT RAISE Refused
-_ test_password_assignments_after_other_fields_refuse_before_launch[absolute-postgresql+psycopg://u:SYNTHETIC@localhost/db] _
-tests/test_role_worktrees_round2.py:39: in test_password_assignments_after_other_fields_refuse_before_launch
-    with pytest.raises(Refused) as error:call()
-         ^^^^^^^^^^^^^^^^^^^^^^
-E   Failed: DID NOT RAISE Refused
-_ test_password_assignments_after_other_fields_refuse_before_launch[absolute-postgresql+psycopg2://u:SYNTHETIC@localhost/db] _
-tests/test_role_worktrees_round2.py:39: in test_password_assignments_after_other_fields_refuse_before_launch
-    with pytest.raises(Refused) as error:call()
-         ^^^^^^^^^^^^^^^^^^^^^^
-E   Failed: DID NOT RAISE Refused
-_ test_password_assignments_after_other_fields_refuse_before_launch[absolute-postgresql+asyncpg://u:SYNTHETIC@localhost/db] _
 tests/test_role_worktrees_round2.py:39: in test_password_assignments_after_other_fields_refuse_before_launch
     with pytest.raises(Refused) as error:call()
          ^^^^^^^^^^^^^^^^^^^^^^
@@ -205,10 +185,6 @@ FAILED tests/test_role_worktrees_round2.py::test_password_assignments_after_othe
 FAILED tests/test_role_worktrees_round2.py::test_password_assignments_after_other_fields_refuse_before_launch[absolute---conninfo=user=u password=SYNTHETIC]
 FAILED tests/test_role_worktrees_round2.py::test_password_assignments_after_other_fields_refuse_before_launch[absolute-SMI_TEST_DATABASE_URL=host=h password=SYNTHETIC]
 FAILED tests/test_role_worktrees_round2.py::test_password_assignments_after_other_fields_refuse_before_launch[absolute-x password = SYNTHETIC]
-FAILED tests/test_role_worktrees_round2.py::test_password_assignments_after_other_fields_refuse_before_launch[absolute-PostgreSQL://u:SYNTHETIC@localhost/db]
-FAILED tests/test_role_worktrees_round2.py::test_password_assignments_after_other_fields_refuse_before_launch[absolute-postgresql+psycopg://u:SYNTHETIC@localhost/db]
-FAILED tests/test_role_worktrees_round2.py::test_password_assignments_after_other_fields_refuse_before_launch[absolute-postgresql+psycopg2://u:SYNTHETIC@localhost/db]
-FAILED tests/test_role_worktrees_round2.py::test_password_assignments_after_other_fields_refuse_before_launch[absolute-postgresql+asyncpg://u:SYNTHETIC@localhost/db]
 FAILED tests/test_role_worktrees_round2.py::test_password_assignments_after_other_fields_refuse_before_launch[required-host=db user=u password=SYNTHETIC]
 FAILED tests/test_role_worktrees_round2.py::test_password_assignments_after_other_fields_refuse_before_launch[required-a=1&password=SYNTHETIC]
 FAILED tests/test_role_worktrees_round2.py::test_password_assignments_after_other_fields_refuse_before_launch[required-x;password=SYNTHETIC]
@@ -224,4 +200,4 @@ FAILED tests/test_role_worktrees_round2.py::test_password_assignments_after_othe
 FAILED tests/test_role_worktrees_round2.py::test_password_assignments_after_other_fields_refuse_before_launch[optional-SMI_TEST_DATABASE_URL=host=h password=SYNTHETIC]
 FAILED tests/test_role_worktrees_round2.py::test_password_assignments_after_other_fields_refuse_before_launch[optional-x password = SYNTHETIC]
 FAILED tests/test_role_worktrees_round2.py::test_C1_ordinary_argument_controls[--no-password]
-34 failed, 39 passed in 12.83s
+30 failed, 43 passed in 11.37s

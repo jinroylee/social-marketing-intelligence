@@ -35,7 +35,7 @@ def test_password_assignments_after_other_fields_refuse_before_launch(fixture,to
         (f.root/'layout.json').write_text(json.dumps(f.value))
     before=entries(f.root)
     call={'argv':lambda:execution.run(layout,'review',[token],'password',inherited={},pool=pool),
-        'absolute':lambda:absolute(str(f.root/token)), 'required':f.load,'optional':f.load}[boundary]
+        'absolute':lambda:absolute(str(f.root)+'/'+token), 'required':f.load,'optional':f.load}[boundary]
     with pytest.raises(Refused) as error:call()
     assert (error.value.code,error.value.kind)==(2,'invalid_input')
     assert 'SYNTHETIC' not in str(error.value) and entries(f.root)==before
