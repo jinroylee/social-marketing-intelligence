@@ -168,6 +168,7 @@ class Layout:
 
     def refresh(self,role,sha):
         sha=revision(self.config.repo,sha)
+        if self.state(role) is None:raise Refused(1,'absent')
         with self.admission(role):
             old=self.state(role)
             if not old:raise Refused(1,'absent')
