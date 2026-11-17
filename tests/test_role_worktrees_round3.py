@@ -153,3 +153,48 @@ def test_C2_host_derived_generation_refuses_before_initialization(fixture):
     with pytest.raises(Refused) as error:layout.create('review',f.sha())
     assert (error.value.code,error.value.kind)==(1,'unsupported_path')
     assert snapshot(root)==before and worktrees(f.repo.path)==registered
+
+
+@pytest.mark.parametrize('role',['review','validator'])
+@pytest.mark.parametrize('operation',['create','refresh'])
+@pytest.mark.parametrize('failure',['ENOSPC','EDQUOT','EIO','ENAMETOOLONG','exists'])
+def test_generation_mkdir_failure_preserves_ready_parent(fixture,monkeypatch,role,operation,failure):
+    import errno
+    from types import SimpleNamespace
+    from tools.role_worktrees import layout as lifecycle
+    f=fixture;layout=f.load();a=f.sha();ready=layout.create(role,a)
+    if operation=='create':layout.remove(role)
+    b=add(f,{'public.txt':'next'});parent=f.root/'sources'/role
+    collision=parent/('f'*32)
+    if failure=='exists':
+        parent.chmod(0o755);collision.mkdir();(collision/'evidence').write_text('unmanaged sentinel');parent.chmod(0o555)
+    before=snapshot(f.root);registered=worktrees(f.repo.path);original=Path.mkdir
+    def mkdir(path,*args,**kwargs):
+        if path.parent==parent:raise OSError(getattr(errno,failure),'synthetic')
+        return original(path,*args,**kwargs)
+    with monkeypatch.context() as patch:
+        if failure=='exists':patch.setattr(lifecycle.uuid,'uuid4',lambda:SimpleNamespace(hex='f'*32))
+        else:patch.setattr(Path,'mkdir',mkdir)
+        with pytest.raises((OSError,Refused)):getattr(layout,operation)(role,b)
+    assert snapshot(f.root)==before and worktrees(f.repo.path)==registered
+    if operation=='refresh':
+        assert layout.status(role)['generation']==ready['generation']
+        generation=Path(ready['paths']['generation'])
+        with pytest.raises(OSError):generation.rename(generation.with_name('ordinary-moved'))
+    if failure=='exists':
+        assert (collision/'evidence').read_text()=='unmanaged sentinel'
+        parent.chmod(0o755);(collision/'evidence').unlink();collision.rmdir();parent.chmod(0o555)
+    assert getattr(layout,operation)(role,b)['sha']==b
+
+
+@pytest.mark.parametrize('role',['review','validator'])
+@pytest.mark.parametrize('ancestor',['role','sources','root'])
+def test_C5_readiness_refuses_writable_placement_ancestor(fixture,role,ancestor):
+    layout=fixture.load();ready=layout.create(role,fixture.sha())
+    target={'role':fixture.root/'sources'/role,'sources':fixture.root/'sources','root':fixture.root}[ancestor]
+    target.chmod(0o755)
+    try:
+        with pytest.raises(Refused) as error:layout.status(role)
+        assert (error.value.code,error.value.kind)==(1,'drift')
+    finally:target.chmod(0o555)
+    assert layout.status(role)['generation']==ready['generation']
