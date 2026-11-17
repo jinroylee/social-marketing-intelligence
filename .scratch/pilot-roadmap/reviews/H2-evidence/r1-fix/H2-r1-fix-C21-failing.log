@@ -1,0 +1,154 @@
+FFFFFFFFFFFFFFFFFFFFFFFF..F                                              [100%]
+=================================== FAILURES ===================================
+__________ test_lifecycle_response_schema[absent-status-implementor] ___________
+tests/test_role_worktrees_round1.py:375: in test_lifecycle_response_schema
+    assert type(result['schema_version']) is int and result['schema_version']==1 and result['role']==role
+                ^^^^^^^^^^^^^^^^^^^^^^^^
+E   KeyError: 'schema_version'
+_____________ test_lifecycle_response_schema[absent-status-review] _____________
+tests/test_role_worktrees_round1.py:375: in test_lifecycle_response_schema
+    assert type(result['schema_version']) is int and result['schema_version']==1 and result['role']==role
+                ^^^^^^^^^^^^^^^^^^^^^^^^
+E   KeyError: 'schema_version'
+___________ test_lifecycle_response_schema[absent-status-validator] ____________
+tests/test_role_worktrees_round1.py:375: in test_lifecycle_response_schema
+    assert type(result['schema_version']) is int and result['schema_version']==1 and result['role']==role
+                ^^^^^^^^^^^^^^^^^^^^^^^^
+E   KeyError: 'schema_version'
+__________ test_lifecycle_response_schema[absent-remove-implementor] ___________
+tests/test_role_worktrees_round1.py:375: in test_lifecycle_response_schema
+    assert type(result['schema_version']) is int and result['schema_version']==1 and result['role']==role
+                ^^^^^^^^^^^^^^^^^^^^^^^^
+E   KeyError: 'schema_version'
+_____________ test_lifecycle_response_schema[absent-remove-review] _____________
+tests/test_role_worktrees_round1.py:375: in test_lifecycle_response_schema
+    assert type(result['schema_version']) is int and result['schema_version']==1 and result['role']==role
+                ^^^^^^^^^^^^^^^^^^^^^^^^
+E   KeyError: 'schema_version'
+___________ test_lifecycle_response_schema[absent-remove-validator] ____________
+tests/test_role_worktrees_round1.py:375: in test_lifecycle_response_schema
+    assert type(result['schema_version']) is int and result['schema_version']==1 and result['role']==role
+                ^^^^^^^^^^^^^^^^^^^^^^^^
+E   KeyError: 'schema_version'
+____________ test_lifecycle_response_schema[cli-absent-implementor] ____________
+tests/test_role_worktrees_round1.py:375: in test_lifecycle_response_schema
+    assert type(result['schema_version']) is int and result['schema_version']==1 and result['role']==role
+                ^^^^^^^^^^^^^^^^^^^^^^^^
+E   KeyError: 'schema_version'
+______________ test_lifecycle_response_schema[cli-absent-review] _______________
+tests/test_role_worktrees_round1.py:375: in test_lifecycle_response_schema
+    assert type(result['schema_version']) is int and result['schema_version']==1 and result['role']==role
+                ^^^^^^^^^^^^^^^^^^^^^^^^
+E   KeyError: 'schema_version'
+_____________ test_lifecycle_response_schema[cli-absent-validator] _____________
+tests/test_role_worktrees_round1.py:375: in test_lifecycle_response_schema
+    assert type(result['schema_version']) is int and result['schema_version']==1 and result['role']==role
+                ^^^^^^^^^^^^^^^^^^^^^^^^
+E   KeyError: 'schema_version'
+_________ test_lifecycle_response_schema[cli-unconfigured-implementor] _________
+tests/test_role_worktrees_round1.py:375: in test_lifecycle_response_schema
+    assert type(result['schema_version']) is int and result['schema_version']==1 and result['role']==role
+                ^^^^^^^^^^^^^^^^^^^^^^^^
+E   KeyError: 'schema_version'
+___________ test_lifecycle_response_schema[cli-unconfigured-review] ____________
+tests/test_role_worktrees_round1.py:375: in test_lifecycle_response_schema
+    assert type(result['schema_version']) is int and result['schema_version']==1 and result['role']==role
+                ^^^^^^^^^^^^^^^^^^^^^^^^
+E   KeyError: 'schema_version'
+__________ test_lifecycle_response_schema[cli-unconfigured-validator] __________
+tests/test_role_worktrees_round1.py:375: in test_lifecycle_response_schema
+    assert type(result['schema_version']) is int and result['schema_version']==1 and result['role']==role
+                ^^^^^^^^^^^^^^^^^^^^^^^^
+E   KeyError: 'schema_version'
+______________ test_lifecycle_response_schema[create-implementor] ______________
+tests/test_role_worktrees_round1.py:375: in test_lifecycle_response_schema
+    assert type(result['schema_version']) is int and result['schema_version']==1 and result['role']==role
+                ^^^^^^^^^^^^^^^^^^^^^^^^
+E   KeyError: 'schema_version'
+________________ test_lifecycle_response_schema[create-review] _________________
+tests/test_role_worktrees_round1.py:375: in test_lifecycle_response_schema
+    assert type(result['schema_version']) is int and result['schema_version']==1 and result['role']==role
+                ^^^^^^^^^^^^^^^^^^^^^^^^
+E   KeyError: 'schema_version'
+_______________ test_lifecycle_response_schema[create-validator] _______________
+tests/test_role_worktrees_round1.py:375: in test_lifecycle_response_schema
+    assert type(result['schema_version']) is int and result['schema_version']==1 and result['role']==role
+                ^^^^^^^^^^^^^^^^^^^^^^^^
+E   KeyError: 'schema_version'
+______________ test_lifecycle_response_schema[status-implementor] ______________
+tests/test_role_worktrees_round1.py:375: in test_lifecycle_response_schema
+    assert type(result['schema_version']) is int and result['schema_version']==1 and result['role']==role
+                ^^^^^^^^^^^^^^^^^^^^^^^^
+E   KeyError: 'schema_version'
+________________ test_lifecycle_response_schema[status-review] _________________
+tests/test_role_worktrees_round1.py:375: in test_lifecycle_response_schema
+    assert type(result['schema_version']) is int and result['schema_version']==1 and result['role']==role
+                ^^^^^^^^^^^^^^^^^^^^^^^^
+E   KeyError: 'schema_version'
+_______________ test_lifecycle_response_schema[status-validator] _______________
+tests/test_role_worktrees_round1.py:375: in test_lifecycle_response_schema
+    assert type(result['schema_version']) is int and result['schema_version']==1 and result['role']==role
+                ^^^^^^^^^^^^^^^^^^^^^^^^
+E   KeyError: 'schema_version'
+_____________ test_lifecycle_response_schema[refresh-implementor] ______________
+tests/test_role_worktrees_round1.py:375: in test_lifecycle_response_schema
+    assert type(result['schema_version']) is int and result['schema_version']==1 and result['role']==role
+                ^^^^^^^^^^^^^^^^^^^^^^^^
+E   KeyError: 'schema_version'
+________________ test_lifecycle_response_schema[refresh-review] ________________
+tests/test_role_worktrees_round1.py:375: in test_lifecycle_response_schema
+    assert type(result['schema_version']) is int and result['schema_version']==1 and result['role']==role
+                ^^^^^^^^^^^^^^^^^^^^^^^^
+E   KeyError: 'schema_version'
+______________ test_lifecycle_response_schema[refresh-validator] _______________
+tests/test_role_worktrees_round1.py:375: in test_lifecycle_response_schema
+    assert type(result['schema_version']) is int and result['schema_version']==1 and result['role']==role
+                ^^^^^^^^^^^^^^^^^^^^^^^^
+E   KeyError: 'schema_version'
+______________ test_lifecycle_response_schema[remove-implementor] ______________
+tests/test_role_worktrees_round1.py:375: in test_lifecycle_response_schema
+    assert type(result['schema_version']) is int and result['schema_version']==1 and result['role']==role
+                ^^^^^^^^^^^^^^^^^^^^^^^^
+E   KeyError: 'schema_version'
+________________ test_lifecycle_response_schema[remove-review] _________________
+tests/test_role_worktrees_round1.py:375: in test_lifecycle_response_schema
+    assert type(result['schema_version']) is int and result['schema_version']==1 and result['role']==role
+                ^^^^^^^^^^^^^^^^^^^^^^^^
+E   KeyError: 'schema_version'
+_______________ test_lifecycle_response_schema[remove-validator] _______________
+tests/test_role_worktrees_round1.py:375: in test_lifecycle_response_schema
+    assert type(result['schema_version']) is int and result['schema_version']==1 and result['role']==role
+                ^^^^^^^^^^^^^^^^^^^^^^^^
+E   KeyError: 'schema_version'
+__________________ test_C21_execution_response_schema[launch] __________________
+tests/test_role_worktrees_round1.py:388: in test_C21_execution_response_schema
+    assert result['schema_version']==1 and result['origin']=={'launch':'launch_failure'}.get(kind,kind)
+           ^^^^^^^^^^^^^^^^^^^^^^^^
+E   KeyError: 'schema_version'
+=========================== short test summary info ============================
+FAILED tests/test_role_worktrees_round1.py::test_lifecycle_response_schema[absent-status-implementor]
+FAILED tests/test_role_worktrees_round1.py::test_lifecycle_response_schema[absent-status-review]
+FAILED tests/test_role_worktrees_round1.py::test_lifecycle_response_schema[absent-status-validator]
+FAILED tests/test_role_worktrees_round1.py::test_lifecycle_response_schema[absent-remove-implementor]
+FAILED tests/test_role_worktrees_round1.py::test_lifecycle_response_schema[absent-remove-review]
+FAILED tests/test_role_worktrees_round1.py::test_lifecycle_response_schema[absent-remove-validator]
+FAILED tests/test_role_worktrees_round1.py::test_lifecycle_response_schema[cli-absent-implementor]
+FAILED tests/test_role_worktrees_round1.py::test_lifecycle_response_schema[cli-absent-review]
+FAILED tests/test_role_worktrees_round1.py::test_lifecycle_response_schema[cli-absent-validator]
+FAILED tests/test_role_worktrees_round1.py::test_lifecycle_response_schema[cli-unconfigured-implementor]
+FAILED tests/test_role_worktrees_round1.py::test_lifecycle_response_schema[cli-unconfigured-review]
+FAILED tests/test_role_worktrees_round1.py::test_lifecycle_response_schema[cli-unconfigured-validator]
+FAILED tests/test_role_worktrees_round1.py::test_lifecycle_response_schema[create-implementor]
+FAILED tests/test_role_worktrees_round1.py::test_lifecycle_response_schema[create-review]
+FAILED tests/test_role_worktrees_round1.py::test_lifecycle_response_schema[create-validator]
+FAILED tests/test_role_worktrees_round1.py::test_lifecycle_response_schema[status-implementor]
+FAILED tests/test_role_worktrees_round1.py::test_lifecycle_response_schema[status-review]
+FAILED tests/test_role_worktrees_round1.py::test_lifecycle_response_schema[status-validator]
+FAILED tests/test_role_worktrees_round1.py::test_lifecycle_response_schema[refresh-implementor]
+FAILED tests/test_role_worktrees_round1.py::test_lifecycle_response_schema[refresh-review]
+FAILED tests/test_role_worktrees_round1.py::test_lifecycle_response_schema[refresh-validator]
+FAILED tests/test_role_worktrees_round1.py::test_lifecycle_response_schema[remove-implementor]
+FAILED tests/test_role_worktrees_round1.py::test_lifecycle_response_schema[remove-review]
+FAILED tests/test_role_worktrees_round1.py::test_lifecycle_response_schema[remove-validator]
+FAILED tests/test_role_worktrees_round1.py::test_C21_execution_response_schema[launch]
+25 failed, 2 passed, 118 deselected in 12.87s

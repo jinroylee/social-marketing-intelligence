@@ -1,0 +1,36 @@
+FFFF.                                                                    [100%]
+=================================== FAILURES ===================================
+______ test_writer_refresh_excluded_target_preserves_ready_state[holdout] ______
+tests/test_role_worktrees_round1.py:227: in test_writer_refresh_excluded_target_preserves_ready_state
+    assert git(source,'rev-parse','HEAD').strip()==a.encode()
+E   AssertionError: assert b'24302c17614...e577d00857772' == b'65ed16dbace...301657a098714'
+E     
+E     At index 0 diff: b'2' != b'6'
+E     Use -v to get more diff
+__ test_writer_refresh_excluded_target_preserves_ready_state[harness/holdout] __
+tests/test_role_worktrees_round1.py:227: in test_writer_refresh_excluded_target_preserves_ready_state
+    assert git(source,'rev-parse','HEAD').strip()==a.encode()
+E   AssertionError: assert b'89b73427308...d9b20e21a42e8' == b'1b8c6a3c5fa...a917646f41c0e'
+E     
+E     At index 0 diff: b'8' != b'1'
+E     Use -v to get more diff
+_____ test_writer_refresh_excluded_target_preserves_ready_state[collision] _____
+tests/test_role_worktrees_round1.py:227: in test_writer_refresh_excluded_target_preserves_ready_state
+    assert git(source,'rev-parse','HEAD').strip()==a.encode()
+E   AssertionError: assert b'b16808ac56e...9401c490de81d' == b'961de25f107...2494cabd1e257'
+E     
+E     At index 0 diff: b'b' != b'9'
+E     Use -v to get more diff
+______ test_writer_refresh_excluded_target_preserves_ready_state[gitlink] ______
+tests/test_role_worktrees_round1.py:227: in test_writer_refresh_excluded_target_preserves_ready_state
+    assert git(source,'rev-parse','HEAD').strip()==a.encode()
+E   AssertionError: assert b'6adf3d0170f...ef5f4fe2dc7d2' == b'961de25f107...2494cabd1e257'
+E     
+E     At index 0 diff: b'6' != b'9'
+E     Use -v to get more diff
+=========================== short test summary info ============================
+FAILED tests/test_role_worktrees_round1.py::test_writer_refresh_excluded_target_preserves_ready_state[holdout]
+FAILED tests/test_role_worktrees_round1.py::test_writer_refresh_excluded_target_preserves_ready_state[harness/holdout]
+FAILED tests/test_role_worktrees_round1.py::test_writer_refresh_excluded_target_preserves_ready_state[collision]
+FAILED tests/test_role_worktrees_round1.py::test_writer_refresh_excluded_target_preserves_ready_state[gitlink]
+4 failed, 1 passed in 3.60s

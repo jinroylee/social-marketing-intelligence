@@ -1,0 +1,52 @@
+FFFF......FF                                                             [100%]
+=================================== FAILURES ===================================
+____ test_earlier_vote_selection_refused[H1-r4/votes/C1-claude-1.md-review] ____
+tests/test_role_worktrees_round1.py:354: in test_earlier_vote_selection_refused
+    refused(2,f.load)
+tests/test_role_worktrees.py:56: in refused
+    with pytest.raises(Refused) as error:call()
+         ^^^^^^^^^^^^^^^^^^^^^^
+E   Failed: DID NOT RAISE Refused
+__ test_earlier_vote_selection_refused[H1-r4/votes/C1-claude-1.md-validator] ___
+tests/test_role_worktrees_round1.py:354: in test_earlier_vote_selection_refused
+    refused(2,f.load)
+tests/test_role_worktrees.py:56: in refused
+    with pytest.raises(Refused) as error:call()
+         ^^^^^^^^^^^^^^^^^^^^^^
+E   Failed: DID NOT RAISE Refused
+_____ test_earlier_vote_selection_refused[H2-r0/vote-validator.md-review] ______
+tests/test_role_worktrees_round1.py:354: in test_earlier_vote_selection_refused
+    refused(2,f.load)
+tests/test_role_worktrees.py:56: in refused
+    with pytest.raises(Refused) as error:call()
+         ^^^^^^^^^^^^^^^^^^^^^^
+E   Failed: DID NOT RAISE Refused
+____ test_earlier_vote_selection_refused[H2-r0/vote-validator.md-validator] ____
+tests/test_role_worktrees_round1.py:354: in test_earlier_vote_selection_refused
+    refused(2,f.load)
+tests/test_role_worktrees.py:56: in refused
+    with pytest.raises(Refused) as error:call()
+         ^^^^^^^^^^^^^^^^^^^^^^
+E   Failed: DID NOT RAISE Refused
+____ test_earlier_vote_selection_refused[H1/VoTeS/nested/result.md-review] _____
+tests/test_role_worktrees_round1.py:354: in test_earlier_vote_selection_refused
+    refused(2,f.load)
+tests/test_role_worktrees.py:56: in refused
+    with pytest.raises(Refused) as error:call()
+         ^^^^^^^^^^^^^^^^^^^^^^
+E   Failed: DID NOT RAISE Refused
+___ test_earlier_vote_selection_refused[H1/VoTeS/nested/result.md-validator] ___
+tests/test_role_worktrees_round1.py:354: in test_earlier_vote_selection_refused
+    refused(2,f.load)
+tests/test_role_worktrees.py:56: in refused
+    with pytest.raises(Refused) as error:call()
+         ^^^^^^^^^^^^^^^^^^^^^^
+E   Failed: DID NOT RAISE Refused
+=========================== short test summary info ============================
+FAILED tests/test_role_worktrees_round1.py::test_earlier_vote_selection_refused[H1-r4/votes/C1-claude-1.md-review]
+FAILED tests/test_role_worktrees_round1.py::test_earlier_vote_selection_refused[H1-r4/votes/C1-claude-1.md-validator]
+FAILED tests/test_role_worktrees_round1.py::test_earlier_vote_selection_refused[H2-r0/vote-validator.md-review]
+FAILED tests/test_role_worktrees_round1.py::test_earlier_vote_selection_refused[H2-r0/vote-validator.md-validator]
+FAILED tests/test_role_worktrees_round1.py::test_earlier_vote_selection_refused[H1/VoTeS/nested/result.md-review]
+FAILED tests/test_role_worktrees_round1.py::test_earlier_vote_selection_refused[H1/VoTeS/nested/result.md-validator]
+6 failed, 6 passed in 6.85s

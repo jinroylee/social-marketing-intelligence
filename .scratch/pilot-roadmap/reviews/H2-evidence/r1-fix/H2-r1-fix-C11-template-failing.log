@@ -1,0 +1,12 @@
+F                                                                        [100%]
+=================================== FAILURES ===================================
+____________________ test_C11_template_policy_is_preserved _____________________
+tests/test_role_worktrees_round1.py:541: in test_C11_template_policy_is_preserved
+    assert 'template.unchanged' in documentation_errors(VALID_ROLE_DOC.replace('validator-vote.md remains unchanged','validator-vote.md is replaced'))
+E   AssertionError: assert 'template.unchanged' in set()
+E    +  where set() = <function documentation_errors at 0x107add620>('## H2 managed role worktrees\nPostgreSQL 16, Node.js 22 or newer, CI thirty minutes.\nUse tools/manage_role_worktrees... use the full writer recorder.\nvalidator-vote.md is replaced. Rollback retains outputs and restores legacy routing.\n')
+E    +    where '## H2 managed role worktrees\nPostgreSQL 16, Node.js 22 or newer, CI thirty minutes.\nUse tools/manage_role_worktrees... use the full writer recorder.\nvalidator-vote.md is replaced. Rollback retains outputs and restores legacy routing.\n' = <built-in method replace of str object at 0x12f0c5000>('validator-vote.md remains unchanged', 'validator-vote.md is replaced')
+E    +      where <built-in method replace of str object at 0x12f0c5000> = '## H2 managed role worktrees\nPostgreSQL 16, Node.js 22 or newer, CI thirty minutes.\nUse tools/manage_role_worktrees...he full writer recorder.\nvalidator-vote.md remains unchanged. Rollback retains outputs and restores legacy routing.\n'.replace
+=========================== short test summary info ============================
+FAILED tests/test_role_worktrees_round1.py::test_C11_template_policy_is_preserved
+1 failed in 0.12s

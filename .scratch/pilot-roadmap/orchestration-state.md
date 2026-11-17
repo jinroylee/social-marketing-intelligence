@@ -361,3 +361,4 @@ Sequential (one Implementor). Pilot build specs first in dependency order; live/
 - 20:3x H2 r1 tally: ACCEPT 15 (BLOCKER C1–C4, C14; MAJOR C5, C6; 8 MINOR), REJECT C13, C15, Answerer C5-scope/C7/C8/C9/C12.
 - 20:3x H2 r1 Answerer: C5 in scope (ADR link), C7 intended drift + documented workflow, C8/C9/C12 in scope; R126–R130, constraints 26–30. Correction ticket rendered (20 items).
 - 21:51 H2 r1 correction: Codex 5h limit hit during final verification (fix commits for all 19 items present; uncommitted evidence in implementor/). Resume after 23:36 reset.
+- 23:4x H2 r1 correction DONE (product f196ac0; record 5022f4b exit 1, only the two expected PROTECTED_CHANGE; cumulative 2,879 lines > 2,000 sign-off flag). Round-2 review prepared.

@@ -1,0 +1,67 @@
+FFF.........                                                             [100%]
+=================================== FAILURES ===================================
+_______________ test_metadata_fifo_refused_promptly[fifo-layout] _______________
+tests/test_role_worktrees_round1.py:335: in test_metadata_fifo_refused_promptly
+    value=subprocess.run([sys.executable,str(ROOT/'tools/manage_role_worktrees.py'),'status',
+/opt/miniconda3/lib/python3.13/subprocess.py:556: in run
+    stdout, stderr = process.communicate(input, timeout=timeout)
+                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/opt/miniconda3/lib/python3.13/subprocess.py:1222: in communicate
+    stdout, stderr = self._communicate(input, endtime, timeout)
+                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/opt/miniconda3/lib/python3.13/subprocess.py:2129: in _communicate
+    self._check_timeout(endtime, orig_timeout, stdout, stderr)
+/opt/miniconda3/lib/python3.13/subprocess.py:1269: in _check_timeout
+    raise TimeoutExpired(
+E   subprocess.TimeoutExpired: Command '['/Users/makinarocks/workspace/personal/social-marketing-intelligence/.venv/bin/python', '/Users/makinarocks/workspace/personal/social-marketing-intelligence/tools/manage_role_worktrees.py', 'status', '--layout', '/private/var/folders/k1/6clt98bn44v86twdnxh8cx180000gn/T/pytest-of-makinarocks/pytest-367/test_metadata_fifo_refused_pro0/layout', '--role', 'review']' timed out after 3 seconds
+
+During handling of the above exception, another exception occurred:
+tests/test_role_worktrees_round1.py:337: in test_metadata_fifo_refused_promptly
+    except subprocess.TimeoutExpired:pytest.fail('metadata open blocked on a special file')
+                                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   Failed: metadata open blocked on a special file
+_______________ test_metadata_fifo_refused_promptly[fifo-state] ________________
+tests/test_role_worktrees_round1.py:335: in test_metadata_fifo_refused_promptly
+    value=subprocess.run([sys.executable,str(ROOT/'tools/manage_role_worktrees.py'),'status',
+/opt/miniconda3/lib/python3.13/subprocess.py:556: in run
+    stdout, stderr = process.communicate(input, timeout=timeout)
+                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/opt/miniconda3/lib/python3.13/subprocess.py:1222: in communicate
+    stdout, stderr = self._communicate(input, endtime, timeout)
+                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/opt/miniconda3/lib/python3.13/subprocess.py:2129: in _communicate
+    self._check_timeout(endtime, orig_timeout, stdout, stderr)
+/opt/miniconda3/lib/python3.13/subprocess.py:1269: in _check_timeout
+    raise TimeoutExpired(
+E   subprocess.TimeoutExpired: Command '['/Users/makinarocks/workspace/personal/social-marketing-intelligence/.venv/bin/python', '/Users/makinarocks/workspace/personal/social-marketing-intelligence/tools/manage_role_worktrees.py', 'status', '--layout', '/private/var/folders/k1/6clt98bn44v86twdnxh8cx180000gn/T/pytest-of-makinarocks/pytest-367/test_metadata_fifo_refused_pro1/layout', '--role', 'review']' timed out after 3 seconds
+
+During handling of the above exception, another exception occurred:
+tests/test_role_worktrees_round1.py:337: in test_metadata_fifo_refused_promptly
+    except subprocess.TimeoutExpired:pytest.fail('metadata open blocked on a special file')
+                                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   Failed: metadata open blocked on a special file
+_______________ test_metadata_fifo_refused_promptly[fifo-roles] ________________
+tests/test_role_worktrees_round1.py:335: in test_metadata_fifo_refused_promptly
+    value=subprocess.run([sys.executable,str(ROOT/'tools/manage_role_worktrees.py'),'status',
+/opt/miniconda3/lib/python3.13/subprocess.py:556: in run
+    stdout, stderr = process.communicate(input, timeout=timeout)
+                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/opt/miniconda3/lib/python3.13/subprocess.py:1222: in communicate
+    stdout, stderr = self._communicate(input, endtime, timeout)
+                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/opt/miniconda3/lib/python3.13/subprocess.py:2129: in _communicate
+    self._check_timeout(endtime, orig_timeout, stdout, stderr)
+/opt/miniconda3/lib/python3.13/subprocess.py:1269: in _check_timeout
+    raise TimeoutExpired(
+E   subprocess.TimeoutExpired: Command '['/Users/makinarocks/workspace/personal/social-marketing-intelligence/.venv/bin/python', '/Users/makinarocks/workspace/personal/social-marketing-intelligence/tools/manage_role_worktrees.py', 'status', '--layout', '/private/var/folders/k1/6clt98bn44v86twdnxh8cx180000gn/T/pytest-of-makinarocks/pytest-367/test_metadata_fifo_refused_pro2/layout', '--role', 'review']' timed out after 3 seconds
+
+During handling of the above exception, another exception occurred:
+tests/test_role_worktrees_round1.py:337: in test_metadata_fifo_refused_promptly
+    except subprocess.TimeoutExpired:pytest.fail('metadata open blocked on a special file')
+                                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   Failed: metadata open blocked on a special file
+=========================== short test summary info ============================
+FAILED tests/test_role_worktrees_round1.py::test_metadata_fifo_refused_promptly[fifo-layout]
+FAILED tests/test_role_worktrees_round1.py::test_metadata_fifo_refused_promptly[fifo-state]
+FAILED tests/test_role_worktrees_round1.py::test_metadata_fifo_refused_promptly[fifo-roles]
+3 failed, 9 passed in 11.97s
