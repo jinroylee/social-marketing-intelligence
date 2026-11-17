@@ -2,6 +2,7 @@
 
 import argparse
 import json
+import re
 import sys
 import uuid
 
@@ -26,6 +27,8 @@ def main(argv=None):
     split=values.index('--') if '--' in values else len(values)
     args=parser.parse_args(values[:split]);command=values[split+1:]
     try:
+        if args.run_id is not None and re.fullmatch('[A-Za-z0-9_-]{1,64}',args.run_id) is None:
+            raise Refused(2,'invalid_input')
         if args.operation!='run' and (command or split<len(values)):
             raise Refused(2,'invalid_input')
         if args.operation not in ('create','refresh') and args.sha is not None:
@@ -43,7 +46,7 @@ def main(argv=None):
                 if command:raise Refused(2,'invalid_input')
                 result=getattr(layout,args.operation)(args.role)
             else:
-                result=run(layout,args.role,command,args.run_id or uuid.uuid4().hex)
+                result=run(layout,args.role,command,uuid.uuid4().hex if args.run_id is None else args.run_id)
         print(json.dumps(result,sort_keys=True))
         return result.get('code',0)
     except Refused as error:
