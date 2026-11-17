@@ -1,0 +1,136 @@
+FFFFFFFFFFFF                                                             [100%]
+=================================== FAILURES ===================================
+____ test_earlier_vote_selection_refused[H1-r4/votes/C1-claude-1.md-review] ____
+tests/test_role_worktrees_round1.py:351: in test_earlier_vote_selection_refused
+    layout=f.load();ready=layout.create(role,sha);source=Path(ready['paths']['source'])
+           ^^^^^^^^
+tests/test_role_worktrees.py:49: in <lambda>
+    context.load=lambda:Layout(Config.load(context.root),runtime=Prepared())
+                               ^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/role_worktrees/model.py:226: in load
+    raise Refused(2,'excluded_selection')
+E   tools.role_worktrees.model.Refused: excluded_selection
+__ test_earlier_vote_selection_refused[H1-r4/votes/C1-claude-1.md-validator] ___
+tests/test_role_worktrees_round1.py:351: in test_earlier_vote_selection_refused
+    layout=f.load();ready=layout.create(role,sha);source=Path(ready['paths']['source'])
+           ^^^^^^^^
+tests/test_role_worktrees.py:49: in <lambda>
+    context.load=lambda:Layout(Config.load(context.root),runtime=Prepared())
+                               ^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/role_worktrees/model.py:226: in load
+    raise Refused(2,'excluded_selection')
+E   tools.role_worktrees.model.Refused: excluded_selection
+_____ test_earlier_vote_selection_refused[H2-r0/vote-validator.md-review] ______
+tests/test_role_worktrees_round1.py:351: in test_earlier_vote_selection_refused
+    layout=f.load();ready=layout.create(role,sha);source=Path(ready['paths']['source'])
+           ^^^^^^^^
+tests/test_role_worktrees.py:49: in <lambda>
+    context.load=lambda:Layout(Config.load(context.root),runtime=Prepared())
+                               ^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/role_worktrees/model.py:226: in load
+    raise Refused(2,'excluded_selection')
+E   tools.role_worktrees.model.Refused: excluded_selection
+____ test_earlier_vote_selection_refused[H2-r0/vote-validator.md-validator] ____
+tests/test_role_worktrees_round1.py:351: in test_earlier_vote_selection_refused
+    layout=f.load();ready=layout.create(role,sha);source=Path(ready['paths']['source'])
+           ^^^^^^^^
+tests/test_role_worktrees.py:49: in <lambda>
+    context.load=lambda:Layout(Config.load(context.root),runtime=Prepared())
+                               ^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/role_worktrees/model.py:226: in load
+    raise Refused(2,'excluded_selection')
+E   tools.role_worktrees.model.Refused: excluded_selection
+________ test_earlier_vote_selection_refused[H1/claude-votes.md-review] ________
+tests/test_role_worktrees_round1.py:351: in test_earlier_vote_selection_refused
+    layout=f.load();ready=layout.create(role,sha);source=Path(ready['paths']['source'])
+           ^^^^^^^^
+tests/test_role_worktrees.py:49: in <lambda>
+    context.load=lambda:Layout(Config.load(context.root),runtime=Prepared())
+                               ^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/role_worktrees/model.py:226: in load
+    raise Refused(2,'excluded_selection')
+E   tools.role_worktrees.model.Refused: excluded_selection
+______ test_earlier_vote_selection_refused[H1/claude-votes.md-validator] _______
+tests/test_role_worktrees_round1.py:351: in test_earlier_vote_selection_refused
+    layout=f.load();ready=layout.create(role,sha);source=Path(ready['paths']['source'])
+           ^^^^^^^^
+tests/test_role_worktrees.py:49: in <lambda>
+    context.load=lambda:Layout(Config.load(context.root),runtime=Prepared())
+                               ^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/role_worktrees/model.py:226: in load
+    raise Refused(2,'excluded_selection')
+E   tools.role_worktrees.model.Refused: excluded_selection
+_______ test_earlier_vote_selection_refused[H1/validator-vote.md-review] _______
+tests/test_role_worktrees_round1.py:351: in test_earlier_vote_selection_refused
+    layout=f.load();ready=layout.create(role,sha);source=Path(ready['paths']['source'])
+           ^^^^^^^^
+tests/test_role_worktrees.py:49: in <lambda>
+    context.load=lambda:Layout(Config.load(context.root),runtime=Prepared())
+                               ^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/role_worktrees/model.py:226: in load
+    raise Refused(2,'excluded_selection')
+E   tools.role_worktrees.model.Refused: excluded_selection
+_____ test_earlier_vote_selection_refused[H1/validator-vote.md-validator] ______
+tests/test_role_worktrees_round1.py:351: in test_earlier_vote_selection_refused
+    layout=f.load();ready=layout.create(role,sha);source=Path(ready['paths']['source'])
+           ^^^^^^^^
+tests/test_role_worktrees.py:49: in <lambda>
+    context.load=lambda:Layout(Config.load(context.root),runtime=Prepared())
+                               ^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/role_worktrees/model.py:226: in load
+    raise Refused(2,'excluded_selection')
+E   tools.role_worktrees.model.Refused: excluded_selection
+___________ test_earlier_vote_selection_refused[H1/votes.md-review] ____________
+tests/test_role_worktrees_round1.py:351: in test_earlier_vote_selection_refused
+    layout=f.load();ready=layout.create(role,sha);source=Path(ready['paths']['source'])
+           ^^^^^^^^
+tests/test_role_worktrees.py:49: in <lambda>
+    context.load=lambda:Layout(Config.load(context.root),runtime=Prepared())
+                               ^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/role_worktrees/model.py:226: in load
+    raise Refused(2,'excluded_selection')
+E   tools.role_worktrees.model.Refused: excluded_selection
+__________ test_earlier_vote_selection_refused[H1/votes.md-validator] __________
+tests/test_role_worktrees_round1.py:351: in test_earlier_vote_selection_refused
+    layout=f.load();ready=layout.create(role,sha);source=Path(ready['paths']['source'])
+           ^^^^^^^^
+tests/test_role_worktrees.py:49: in <lambda>
+    context.load=lambda:Layout(Config.load(context.root),runtime=Prepared())
+                               ^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/role_worktrees/model.py:226: in load
+    raise Refused(2,'excluded_selection')
+E   tools.role_worktrees.model.Refused: excluded_selection
+____ test_earlier_vote_selection_refused[H1/VoTeS/nested/result.md-review] _____
+tests/test_role_worktrees_round1.py:351: in test_earlier_vote_selection_refused
+    layout=f.load();ready=layout.create(role,sha);source=Path(ready['paths']['source'])
+           ^^^^^^^^
+tests/test_role_worktrees.py:49: in <lambda>
+    context.load=lambda:Layout(Config.load(context.root),runtime=Prepared())
+                               ^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/role_worktrees/model.py:226: in load
+    raise Refused(2,'excluded_selection')
+E   tools.role_worktrees.model.Refused: excluded_selection
+___ test_earlier_vote_selection_refused[H1/VoTeS/nested/result.md-validator] ___
+tests/test_role_worktrees_round1.py:351: in test_earlier_vote_selection_refused
+    layout=f.load();ready=layout.create(role,sha);source=Path(ready['paths']['source'])
+           ^^^^^^^^
+tests/test_role_worktrees.py:49: in <lambda>
+    context.load=lambda:Layout(Config.load(context.root),runtime=Prepared())
+                               ^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/role_worktrees/model.py:226: in load
+    raise Refused(2,'excluded_selection')
+E   tools.role_worktrees.model.Refused: excluded_selection
+=========================== short test summary info ============================
+FAILED tests/test_role_worktrees_round1.py::test_earlier_vote_selection_refused[H1-r4/votes/C1-claude-1.md-review]
+FAILED tests/test_role_worktrees_round1.py::test_earlier_vote_selection_refused[H1-r4/votes/C1-claude-1.md-validator]
+FAILED tests/test_role_worktrees_round1.py::test_earlier_vote_selection_refused[H2-r0/vote-validator.md-review]
+FAILED tests/test_role_worktrees_round1.py::test_earlier_vote_selection_refused[H2-r0/vote-validator.md-validator]
+FAILED tests/test_role_worktrees_round1.py::test_earlier_vote_selection_refused[H1/claude-votes.md-review]
+FAILED tests/test_role_worktrees_round1.py::test_earlier_vote_selection_refused[H1/claude-votes.md-validator]
+FAILED tests/test_role_worktrees_round1.py::test_earlier_vote_selection_refused[H1/validator-vote.md-review]
+FAILED tests/test_role_worktrees_round1.py::test_earlier_vote_selection_refused[H1/validator-vote.md-validator]
+FAILED tests/test_role_worktrees_round1.py::test_earlier_vote_selection_refused[H1/votes.md-review]
+FAILED tests/test_role_worktrees_round1.py::test_earlier_vote_selection_refused[H1/votes.md-validator]
+FAILED tests/test_role_worktrees_round1.py::test_earlier_vote_selection_refused[H1/VoTeS/nested/result.md-review]
+FAILED tests/test_role_worktrees_round1.py::test_earlier_vote_selection_refused[H1/VoTeS/nested/result.md-validator]
+12 failed, 191 deselected in 2.90s

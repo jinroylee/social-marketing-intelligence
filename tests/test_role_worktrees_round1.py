@@ -345,7 +345,7 @@ def test_metadata_fifo_refused_promptly(fixture,location,kind):
     'H1/claude-votes.md','H1/validator-vote.md','H1/votes.md','H1/VoTeS/nested/result.md'])
 def test_earlier_vote_selection_refused(fixture,role,artifact):
     import json
-    f=fixture;vote=P+'reviews/'+artifact;neutral=P+'reviews/neutral/vote-analysis-neutral.md'
+    f=fixture;vote=P+'reviews/'+artifact;neutral=P+'reviews/neutral/candidate-analysis-neutral.md'
     sha=add(f,{vote:'SYNTHETIC VOTE',neutral:'neutral',P+'harness/templates/voter.md':'public voter template'})
     f.value['inputs'][role]['required'].append(neutral);(f.root/'layout.json').write_text(json.dumps(f.value))
     layout=f.load();ready=layout.create(role,sha);source=Path(ready['paths']['source'])

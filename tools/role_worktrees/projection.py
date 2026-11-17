@@ -17,7 +17,7 @@ PUBLIC = ('contracts', 'harness/tickets', 'harness/templates', 'harness/lenses',
     'harness/REVIEW.md', 'harness/harness-v2.md', 'harness/edge-case-catalog.md', 'harness/roles.json')
 LESSONS = {'validator': ('validator.jsonl',), 'review': ('review_lead.jsonl', 'gate-examiner.jsonl',
     'hunter-L1.jsonl', 'hunter-L2.jsonl', 'hunter-L3.jsonl', 'hunter-L4.jsonl', 'voter.jsonl')}
-VOTE_FILES = {'claude-votes.md','validator-vote.md','vote-validator.md','votes.md'}
+VOTE_TOKENS = {'vote','votes','voter','voters'}
 
 
 def folded(path):
@@ -36,7 +36,7 @@ def excluded(path, role):
         return True
     if any(under(norm, PILOT + p) for p in PRIVATE):
         return True
-    if norm.startswith(PILOT + 'reviews/') and ('votes' in PurePosixPath(norm).parts or PurePosixPath(norm).name in VOTE_FILES):
+    if norm.startswith(PILOT+'reviews/') and any(token in VOTE_TOKENS for part in norm[len(PILOT+'reviews/'):].split('/') for token in re.split('[-_.]',part)):
         return True
     if norm.startswith(PILOT + 'harness/playbook/'):
         return PurePosixPath(path).name not in LESSONS[role] or path != PILOT + 'harness/playbook/' + PurePosixPath(path).name
