@@ -64,7 +64,7 @@ class Layout:
         if role=='implementor':
             if git(source,'symbolic-ref','HEAD').strip()!=b'refs/heads/integration/pilot-roadmap':
                 raise Refused(1,'drift')
-            project(self.config,role,git(source,'rev-parse','HEAD').decode().strip())
+            project(self.config,role,git(source,'rev-parse','HEAD').decode().strip(),source=source)
             return
         tree,visible=project(self.config,role,state['sha'])
         if signature(tree,visible)!=state['profile']['signature']:
@@ -127,17 +127,17 @@ class Layout:
             return self._prepare(role,sha)
 
     def _prepare(self,role,sha):
-        tree,visible=project(self.config,role,sha)
+        generation=uuid.uuid4().hex
+        parent=self.config.root/'sources'/role
+        base=parent/generation;source=base/'tree';environment=self.config.root/'environments'/role/generation
+        tree,visible=project(self.config,role,sha,source=source)
         if role=='implementor':
             branch='refs/heads/integration/pilot-roadmap'
             if git(self.config.repo,'rev-parse','--verify',branch).decode().strip()!=sha:
                 raise Refused(1,'branch_mismatch')
             if any(git(w,'symbolic-ref','-q','HEAD').strip()==branch.encode() for w in worktrees(self.config.repo) if subprocess.run(['git','-C',str(w),'symbolic-ref','-q','HEAD'],capture_output=True).returncode==0):
                 raise Refused(1,'branch_busy')
-        generation=uuid.uuid4().hex
-        parent=self.config.root/'sources'/role
         parent.chmod(0o755)
-        base=parent/generation;source=base/'tree';environment=self.config.root/'environments'/role/generation
         base.mkdir()
         try:
             materialize(self.config,source,sha,role,tree,visible)
@@ -174,7 +174,7 @@ class Layout:
             self.validate(role,old)
             source=Path(old['paths']['source'])
             if role=='implementor':
-                project(self.config,role,sha)
+                project(self.config,role,sha,source=source)
                 self.writer_clean(source)
                 git(source,'merge-base','--is-ancestor','HEAD',sha)
                 git(source,'merge','--ff-only',sha)

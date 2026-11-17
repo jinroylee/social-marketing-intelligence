@@ -69,12 +69,40 @@ def blob(repo, item):
     return git(repo, 'cat-file', 'blob', item[1])
 
 
-def project(config, role, sha):
+def writer_holdout_links(config, tree, source):
+    """Resolve tracked writer links lexically, without accessing the reserved holdout."""
+    root=PurePosixPath(source);holdout=PurePosixPath(config.holdout);targets={}
+    for path,item in tree.items():
+        if item[0]!='120000':continue
+        pending=list((root/path).parts[1:]);prefix=PurePosixPath('/');seen=set();steps=0
+        while pending:
+            component=pending.pop(0)
+            if component in {'','.'}:continue
+            if component=='..':prefix=prefix.parent;continue
+            candidate=prefix/component
+            key=candidate.relative_to(root).as_posix() if candidate.is_relative_to(root) else None
+            if key in tree and tree[key][0]=='120000':
+                state=(key,tuple(pending));steps+=1
+                if state in seen or steps>max(64,2*len(tree)):break
+                seen.add(state)
+                if key not in targets:targets[key]=os.fsdecode(blob(config.repo,tree[key]))
+                target=PurePosixPath(targets[key])
+                if target.is_absolute():prefix=PurePosixPath('/');parts=target.parts[1:]
+                else:parts=target.parts
+                pending=list(parts)+pending
+            else:prefix=candidate
+        else:
+            if prefix==holdout or prefix.is_relative_to(holdout):
+                raise Refused(1,'excluded_revision')
+
+
+def project(config, role, sha, *, source=None):
     """Select paths using metadata before reading any included content."""
     tree = snapshot(config.repo, sha)
     if role == 'implementor':
         if any(excluded(p, role) for p in tree):
             raise Refused(1, 'excluded_revision')
+        writer_holdout_links(config,tree,source or config.root/'sources/implementor/generation/tree')
         return tree, set(tree)
     profile = config.inputs[role]
     selected = set(profile['required']) | set(profile['optional'])
