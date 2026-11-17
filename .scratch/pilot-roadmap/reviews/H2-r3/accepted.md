@@ -168,3 +168,59 @@ State in development docs and module instructions that writer create/refresh/sta
 ## Correction instruction
 
 Reseal source parents on every failed preparation path, including failures at generation-directory creation, and ensure readiness validation catches compromised parent placement protection. Commit `test_generation_mkdir_failure_preserves_ready_parent` first: review and validator A, request B, inject ENOSPC/EDQUOT/EIO/ENAMETOOLONG/FileExistsError at base.mkdir; state/SHA/source/registration and ancestor modes remain unchanged, ordinary old-generation rename fails, status is accurate and retry succeeds after removing the injection. Include absent-role creation and downstream preparation controls; preserve existing exception sanitation/classification. Scope: lifecycle preparation cleanup and relevant permission validation, without broad permission changes, force cleanup of unmanaged paths or discarded evidence.
+
+---
+
+# Product-decision items (Answerer, answers/H2-r3-decisions.md; binding)
+
+These were not accepted by vote; the Answerer decided their intent and each requires the correction or evidence stated in its decision. Treat each as an accepted MINOR finding: regression test first, then the change. Where the Validator's conditional correction instruction differs from the decision, the decision governs.
+
+---
+
+# C6 — MINOR (product decision)
+
+## Finding (merged candidate)
+
+## C6 — Non-UTF-8 Git names under hidden or excluded paths now refuse every reader create/refresh
+- Lens(es): L3 (H2-R3-L3-3). Tags: behaviour-change. Proposed severity: MINOR. (L1 recorded the non-UTF-8 refusals as conforming; L3 raises the hidden/excluded case.)
+- Location: `tools/role_worktrees/projection.py:53-54` (`snapshot`, strict UTF-8 decode of every tree entry before exclusion).
+- Expected: constraint 16 / docs: excluded content is not read and exclusions are metadata-only; decided H2-R2-C5 (accepted MINOR) concerns names reaching the visible/included set. `docs/development.md` says "Unsupported UTF-8 Git names refuse before checkout" without saying hidden names count.
+- Actual: any tracked non-UTF-8 name, including under `.scratch/pilot-roadmap/answers/` or `.../implementor/`, makes reader create/refresh refuse `unsupported_git_path`. Versus 688fe75 (same fixture):
+  ```
+  == HEAD (d5db56d)
+  RESULT review hidden refused 1 unsupported_git_path                (.scratch/pilot-roadmap/answers/caf\xe9.md)
+  RESULT review excluded-name-only refused 1 unsupported_git_path    (.scratch/pilot-roadmap/implementor/caf\xe9.md)
+  RESULT review visible refused 1 unsupported_git_path               (src/caf\xe9.txt)
+  == 688fe75
+  RESULT review hidden created
+  RESULT review excluded-name-only created
+  RESULT review visible refused 1 unavailable
+  ```
+  Probe: `<scratchpad>/probe/test_utf.py`. The writer was already refused at 688fe75 (`unavailable`).
+- Instances: `snapshot` is the only decoder; it feeds `project` (all roles), `validate` (status/run/remove) and `refresh`. The real repository tracks zero non-UTF-8 names (`git ls-tree -r -z HEAD`), so there is no present impact.
+- Product-intent note: if "refuse every unsupported name, hidden or not" is intended, only a doc line and a hidden-case test are missing; otherwise decode only names that survive exclusion.
+- PRE-EXISTING: no (the module is absent at b662c7a).
+
+## Product decision
+
+A candidate revision is supported only when every tracked Git pathname decodes as strict UTF-8, including names beneath default-hidden or fixed-excluded directories. Encountering any unsupported pathname during snapshot validation must refuse with exit 1 `unsupported_git_path` before checkout/publication, for every role; no replacement decoding, omission or visible-only exception is required. Document this whole-tree boundary and add synthetic hidden/excluded cases alongside the visible-name case.
+
+This clarifies the scope of the round-2 C5 correction. It does not revise the prohibition on reading excluded file contents: Git tree path/mode/object metadata may be examined for snapshot validation, but excluded blobs remain unread and unpublished. A failed refresh preserves the old ready generation and assignment; validation of that old supported revision must not be blocked merely because a newer requested revision is unsupported.
+
+### Contract row (ready to paste)
+
+| R134 | C6 | Candidate Git tree has a non-UTF-8 pathname under src/, an unselected default-hidden review directory, answers/, or implementor/; separately refresh a supported ready A to such a B. | Each unsupported candidate refuses with exit 1 unsupported_git_path before checkout/publication for every role, without pathname-byte echo, replacement decoding, excluded-blob reads or publication. Failed refresh leaves A ready and unchanged; status/run of A validate A rather than unsupported B. Documentation states that the UTF-8 pathname requirement covers the entire tracked tree, including hidden/excluded entries. Synthetic regression evidence covers visible, hidden and fixed-excluded cases. | AC3, AC5–6, AC14–15 |
+
+### CONSTRAINT (neutral)
+
+Every candidate tracked pathname must decode as strict UTF-8 before role projection; unsupported names anywhere in the tree cause exit 1 unsupported_git_path. Tree metadata inspection does not authorize excluded blob reads. Preserve the previous ready generation on refusal and do not echo unsupported pathname bytes.
+
+### Rationale
+
+H2 already validates whole-tree metadata for normalization collisions and supported Git entry shapes before projection. A single explicit pathname-encoding boundary keeps that validation deterministic without introducing a second byte-level exclusion and collision system for private paths. Inspecting a path in Git tree metadata is distinct from reading its file contents, so this does not weaken isolation. The real repository has no affected names according to the supplied finding; support for arbitrary Git byte names is not necessary for the local workflow.
+
+The correction should make the restriction explicit rather than imply hidden names are portable. Existing ready assignments remain usable after a rejected new candidate, as required by the lifecycle contract.
+
+## Validator's conditional correction instruction (subordinate to the decision)
+
+No correction is required under the current interface. If the product owner accepts a change to allow unsupported names only when fixed-excluded, first specify whether collision/unsupported metadata validation still spans hidden entries. Then commit `test_hidden_raw_git_names_follow_approved_policy`: hidden name omitted with zero excluded-blob reads and visible name still refuses `(1, unsupported_git_path)`, through create/refresh/status with unchanged failed-refresh assignment. Scope: explicit metadata policy, projection/tests and accurate docs; do not decode lossily, publish private bytes or silently reinterpret the existing global refusal.
