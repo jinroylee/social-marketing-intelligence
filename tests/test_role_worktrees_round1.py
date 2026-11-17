@@ -533,3 +533,25 @@ def test_C10_documentation_mutation_controls():
     assert 'mapping.review' in documentation_errors(VALID_ROLE_DOC.replace('review maps to review_lead.','review uses unassigned.'))
     assert 'review.lease' in documentation_errors(VALID_ROLE_DOC.replace('The review pool shares one database lease.','Review uses no stated policy.'))
     assert documentation_errors(VALID_ROLE_DOC.replace('create','creation'))
+
+
+@pytest.mark.parametrize('row',['R17','R18','R19','R73','R74','R75','R76','R77','R117'])
+@pytest.mark.parametrize('mutation',['commands','mapping','shared-pool'])
+def test_C11_documentation_rows_reject_missing_contract(fixture,tmp_path,monkeypatch,row,mutation):
+    import re
+    import test_role_worktrees as legacy
+    from role_worktrees_docs import VALID_ROLE_DOC
+    root=tmp_path/'documented'
+    files={'docs/development.md':VALID_ROLE_DOC,'tools/role_worktrees/AGENTS.md':VALID_ROLE_DOC,
+        'tests/fixtures/role_worktrees/handoff.md':'coordinator rollback validator-vote.md unchanged layout.json',
+        'tests/conftest.py':'SMI_TEST_DATABASE_URL','.github/workflows/checks.yml':'timeout-minutes: 30'}
+    for name,text in files.items():
+        path=root/name;path.parent.mkdir(parents=True,exist_ok=True);path.write_text(text)
+    monkeypatch.setattr(legacy,'ROOT',root)
+    legacy.test_legacy_and_handoff_contracts(fixture,row)
+    invalid=VALID_ROLE_DOC
+    if mutation=='mapping':invalid=invalid.replace('review maps to review_lead.','review uses unassigned.')
+    elif mutation=='shared-pool':invalid=invalid.replace('The review pool shares one database lease.','No pool policy is specified.')
+    else:invalid=re.sub(r'\b(?:create|refresh|remove|status|run)\b','omitted',invalid)
+    (root/'docs/development.md').write_text(invalid)
+    with pytest.raises(AssertionError):legacy.test_legacy_and_handoff_contracts(fixture,row)

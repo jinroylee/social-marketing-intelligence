@@ -1,0 +1,166 @@
+FFFFFFFFFFFFFFFFFFFFFFFFFFF                                              [100%]
+=================================== FAILURES ===================================
+______ test_C11_documentation_rows_reject_missing_contract[commands-R17] _______
+tests/test_role_worktrees_round1.py:557: in test_C11_documentation_rows_reject_missing_contract
+    with pytest.raises(AssertionError):legacy.test_legacy_and_handoff_contracts(fixture,row)
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   Failed: DID NOT RAISE AssertionError
+______ test_C11_documentation_rows_reject_missing_contract[commands-R18] _______
+tests/test_role_worktrees_round1.py:557: in test_C11_documentation_rows_reject_missing_contract
+    with pytest.raises(AssertionError):legacy.test_legacy_and_handoff_contracts(fixture,row)
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   Failed: DID NOT RAISE AssertionError
+______ test_C11_documentation_rows_reject_missing_contract[commands-R19] _______
+tests/test_role_worktrees_round1.py:557: in test_C11_documentation_rows_reject_missing_contract
+    with pytest.raises(AssertionError):legacy.test_legacy_and_handoff_contracts(fixture,row)
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   Failed: DID NOT RAISE AssertionError
+______ test_C11_documentation_rows_reject_missing_contract[commands-R73] _______
+tests/test_role_worktrees_round1.py:557: in test_C11_documentation_rows_reject_missing_contract
+    with pytest.raises(AssertionError):legacy.test_legacy_and_handoff_contracts(fixture,row)
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   Failed: DID NOT RAISE AssertionError
+______ test_C11_documentation_rows_reject_missing_contract[commands-R74] _______
+tests/test_role_worktrees_round1.py:557: in test_C11_documentation_rows_reject_missing_contract
+    with pytest.raises(AssertionError):legacy.test_legacy_and_handoff_contracts(fixture,row)
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   Failed: DID NOT RAISE AssertionError
+______ test_C11_documentation_rows_reject_missing_contract[commands-R75] _______
+tests/test_role_worktrees_round1.py:557: in test_C11_documentation_rows_reject_missing_contract
+    with pytest.raises(AssertionError):legacy.test_legacy_and_handoff_contracts(fixture,row)
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   Failed: DID NOT RAISE AssertionError
+______ test_C11_documentation_rows_reject_missing_contract[commands-R76] _______
+tests/test_role_worktrees_round1.py:557: in test_C11_documentation_rows_reject_missing_contract
+    with pytest.raises(AssertionError):legacy.test_legacy_and_handoff_contracts(fixture,row)
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   Failed: DID NOT RAISE AssertionError
+______ test_C11_documentation_rows_reject_missing_contract[commands-R77] _______
+tests/test_role_worktrees_round1.py:557: in test_C11_documentation_rows_reject_missing_contract
+    with pytest.raises(AssertionError):legacy.test_legacy_and_handoff_contracts(fixture,row)
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   Failed: DID NOT RAISE AssertionError
+______ test_C11_documentation_rows_reject_missing_contract[commands-R117] ______
+tests/test_role_worktrees_round1.py:557: in test_C11_documentation_rows_reject_missing_contract
+    with pytest.raises(AssertionError):legacy.test_legacy_and_handoff_contracts(fixture,row)
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   Failed: DID NOT RAISE AssertionError
+_______ test_C11_documentation_rows_reject_missing_contract[mapping-R17] _______
+tests/test_role_worktrees_round1.py:557: in test_C11_documentation_rows_reject_missing_contract
+    with pytest.raises(AssertionError):legacy.test_legacy_and_handoff_contracts(fixture,row)
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   Failed: DID NOT RAISE AssertionError
+_______ test_C11_documentation_rows_reject_missing_contract[mapping-R18] _______
+tests/test_role_worktrees_round1.py:557: in test_C11_documentation_rows_reject_missing_contract
+    with pytest.raises(AssertionError):legacy.test_legacy_and_handoff_contracts(fixture,row)
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   Failed: DID NOT RAISE AssertionError
+_______ test_C11_documentation_rows_reject_missing_contract[mapping-R19] _______
+tests/test_role_worktrees_round1.py:557: in test_C11_documentation_rows_reject_missing_contract
+    with pytest.raises(AssertionError):legacy.test_legacy_and_handoff_contracts(fixture,row)
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   Failed: DID NOT RAISE AssertionError
+_______ test_C11_documentation_rows_reject_missing_contract[mapping-R73] _______
+tests/test_role_worktrees_round1.py:557: in test_C11_documentation_rows_reject_missing_contract
+    with pytest.raises(AssertionError):legacy.test_legacy_and_handoff_contracts(fixture,row)
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   Failed: DID NOT RAISE AssertionError
+_______ test_C11_documentation_rows_reject_missing_contract[mapping-R74] _______
+tests/test_role_worktrees_round1.py:557: in test_C11_documentation_rows_reject_missing_contract
+    with pytest.raises(AssertionError):legacy.test_legacy_and_handoff_contracts(fixture,row)
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   Failed: DID NOT RAISE AssertionError
+_______ test_C11_documentation_rows_reject_missing_contract[mapping-R75] _______
+tests/test_role_worktrees_round1.py:557: in test_C11_documentation_rows_reject_missing_contract
+    with pytest.raises(AssertionError):legacy.test_legacy_and_handoff_contracts(fixture,row)
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   Failed: DID NOT RAISE AssertionError
+_______ test_C11_documentation_rows_reject_missing_contract[mapping-R76] _______
+tests/test_role_worktrees_round1.py:557: in test_C11_documentation_rows_reject_missing_contract
+    with pytest.raises(AssertionError):legacy.test_legacy_and_handoff_contracts(fixture,row)
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   Failed: DID NOT RAISE AssertionError
+_______ test_C11_documentation_rows_reject_missing_contract[mapping-R77] _______
+tests/test_role_worktrees_round1.py:557: in test_C11_documentation_rows_reject_missing_contract
+    with pytest.raises(AssertionError):legacy.test_legacy_and_handoff_contracts(fixture,row)
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   Failed: DID NOT RAISE AssertionError
+______ test_C11_documentation_rows_reject_missing_contract[mapping-R117] _______
+tests/test_role_worktrees_round1.py:557: in test_C11_documentation_rows_reject_missing_contract
+    with pytest.raises(AssertionError):legacy.test_legacy_and_handoff_contracts(fixture,row)
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   Failed: DID NOT RAISE AssertionError
+_____ test_C11_documentation_rows_reject_missing_contract[shared-pool-R17] _____
+tests/test_role_worktrees_round1.py:557: in test_C11_documentation_rows_reject_missing_contract
+    with pytest.raises(AssertionError):legacy.test_legacy_and_handoff_contracts(fixture,row)
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   Failed: DID NOT RAISE AssertionError
+_____ test_C11_documentation_rows_reject_missing_contract[shared-pool-R18] _____
+tests/test_role_worktrees_round1.py:557: in test_C11_documentation_rows_reject_missing_contract
+    with pytest.raises(AssertionError):legacy.test_legacy_and_handoff_contracts(fixture,row)
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   Failed: DID NOT RAISE AssertionError
+_____ test_C11_documentation_rows_reject_missing_contract[shared-pool-R19] _____
+tests/test_role_worktrees_round1.py:557: in test_C11_documentation_rows_reject_missing_contract
+    with pytest.raises(AssertionError):legacy.test_legacy_and_handoff_contracts(fixture,row)
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   Failed: DID NOT RAISE AssertionError
+_____ test_C11_documentation_rows_reject_missing_contract[shared-pool-R73] _____
+tests/test_role_worktrees_round1.py:557: in test_C11_documentation_rows_reject_missing_contract
+    with pytest.raises(AssertionError):legacy.test_legacy_and_handoff_contracts(fixture,row)
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   Failed: DID NOT RAISE AssertionError
+_____ test_C11_documentation_rows_reject_missing_contract[shared-pool-R74] _____
+tests/test_role_worktrees_round1.py:557: in test_C11_documentation_rows_reject_missing_contract
+    with pytest.raises(AssertionError):legacy.test_legacy_and_handoff_contracts(fixture,row)
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   Failed: DID NOT RAISE AssertionError
+_____ test_C11_documentation_rows_reject_missing_contract[shared-pool-R75] _____
+tests/test_role_worktrees_round1.py:557: in test_C11_documentation_rows_reject_missing_contract
+    with pytest.raises(AssertionError):legacy.test_legacy_and_handoff_contracts(fixture,row)
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   Failed: DID NOT RAISE AssertionError
+_____ test_C11_documentation_rows_reject_missing_contract[shared-pool-R76] _____
+tests/test_role_worktrees_round1.py:557: in test_C11_documentation_rows_reject_missing_contract
+    with pytest.raises(AssertionError):legacy.test_legacy_and_handoff_contracts(fixture,row)
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   Failed: DID NOT RAISE AssertionError
+_____ test_C11_documentation_rows_reject_missing_contract[shared-pool-R77] _____
+tests/test_role_worktrees_round1.py:557: in test_C11_documentation_rows_reject_missing_contract
+    with pytest.raises(AssertionError):legacy.test_legacy_and_handoff_contracts(fixture,row)
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   Failed: DID NOT RAISE AssertionError
+____ test_C11_documentation_rows_reject_missing_contract[shared-pool-R117] _____
+tests/test_role_worktrees_round1.py:557: in test_C11_documentation_rows_reject_missing_contract
+    with pytest.raises(AssertionError):legacy.test_legacy_and_handoff_contracts(fixture,row)
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   Failed: DID NOT RAISE AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_role_worktrees_round1.py::test_C11_documentation_rows_reject_missing_contract[commands-R17]
+FAILED tests/test_role_worktrees_round1.py::test_C11_documentation_rows_reject_missing_contract[commands-R18]
+FAILED tests/test_role_worktrees_round1.py::test_C11_documentation_rows_reject_missing_contract[commands-R19]
+FAILED tests/test_role_worktrees_round1.py::test_C11_documentation_rows_reject_missing_contract[commands-R73]
+FAILED tests/test_role_worktrees_round1.py::test_C11_documentation_rows_reject_missing_contract[commands-R74]
+FAILED tests/test_role_worktrees_round1.py::test_C11_documentation_rows_reject_missing_contract[commands-R75]
+FAILED tests/test_role_worktrees_round1.py::test_C11_documentation_rows_reject_missing_contract[commands-R76]
+FAILED tests/test_role_worktrees_round1.py::test_C11_documentation_rows_reject_missing_contract[commands-R77]
+FAILED tests/test_role_worktrees_round1.py::test_C11_documentation_rows_reject_missing_contract[commands-R117]
+FAILED tests/test_role_worktrees_round1.py::test_C11_documentation_rows_reject_missing_contract[mapping-R17]
+FAILED tests/test_role_worktrees_round1.py::test_C11_documentation_rows_reject_missing_contract[mapping-R18]
+FAILED tests/test_role_worktrees_round1.py::test_C11_documentation_rows_reject_missing_contract[mapping-R19]
+FAILED tests/test_role_worktrees_round1.py::test_C11_documentation_rows_reject_missing_contract[mapping-R73]
+FAILED tests/test_role_worktrees_round1.py::test_C11_documentation_rows_reject_missing_contract[mapping-R74]
+FAILED tests/test_role_worktrees_round1.py::test_C11_documentation_rows_reject_missing_contract[mapping-R75]
+FAILED tests/test_role_worktrees_round1.py::test_C11_documentation_rows_reject_missing_contract[mapping-R76]
+FAILED tests/test_role_worktrees_round1.py::test_C11_documentation_rows_reject_missing_contract[mapping-R77]
+FAILED tests/test_role_worktrees_round1.py::test_C11_documentation_rows_reject_missing_contract[mapping-R117]
+FAILED tests/test_role_worktrees_round1.py::test_C11_documentation_rows_reject_missing_contract[shared-pool-R17]
+FAILED tests/test_role_worktrees_round1.py::test_C11_documentation_rows_reject_missing_contract[shared-pool-R18]
+FAILED tests/test_role_worktrees_round1.py::test_C11_documentation_rows_reject_missing_contract[shared-pool-R19]
+FAILED tests/test_role_worktrees_round1.py::test_C11_documentation_rows_reject_missing_contract[shared-pool-R73]
+FAILED tests/test_role_worktrees_round1.py::test_C11_documentation_rows_reject_missing_contract[shared-pool-R74]
+FAILED tests/test_role_worktrees_round1.py::test_C11_documentation_rows_reject_missing_contract[shared-pool-R75]
+FAILED tests/test_role_worktrees_round1.py::test_C11_documentation_rows_reject_missing_contract[shared-pool-R76]
+FAILED tests/test_role_worktrees_round1.py::test_C11_documentation_rows_reject_missing_contract[shared-pool-R77]
+FAILED tests/test_role_worktrees_round1.py::test_C11_documentation_rows_reject_missing_contract[shared-pool-R117]
+27 failed, 175 deselected in 4.52s
