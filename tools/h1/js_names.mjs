@@ -13,7 +13,16 @@ export function names(tree, children, walk, dump) {
   const scopes=new Map(), inner=new Map(), declarations=[], aliases=new Map(), origins=new Map(), firstApi=new Map();
   const unknown={kind:'unknown',base:'',members:[]};
   const ref=(kind,base,members=[],scope=null)=>({kind,base,members,scope});
-  const append=(value,member)=>value.kind==='unknown'?value:ref(value.kind,value.base,[...value.members,String(member)],value.scope);
+  const definitions=new Set(['test','it','describe','context']), modifiers=new Set(['skip','todo','only']);
+  const exportAliases=new Map([['default','test'],['suite','describe']]);
+  const append=(value,member)=>{
+    if(value.kind==='unknown')return value;
+    const token=String(member), definition=exportAliases.get(token)??token;
+    // Collapse only known exports on the namespace or a recognized definition.
+    const knownOwner=value.kind==='api'&&value.base==='test'&&(value.members.length===0||value.members.length===1&&definitions.has(value.members[0]));
+    const members=knownOwner&&definitions.has(definition)?[definition]:[...value.members,token];
+    return ref(value.kind,value.base,members,value.scope);
+  };
   const display=value=>value.kind==='unknown'?'':(value.kind==='context'?'@context:':value.kind==='binding'&&value.scope!==root?'@local:':'')+value.base+(value.members.length?'.'+value.members.join('.'):'');
   const apiValue=value=>value.kind==='context'||value.kind==='api'&&['assert','test'].includes(value.base);
   const key=scope=>{let map=aliases.get(scope);if(!map){map=new Map();aliases.set(scope,map);}return map;};
@@ -72,7 +81,7 @@ export function names(tree, children, walk, dump) {
   };
   const imported=(source,member,namespace=false)=>(source?.startsWith('node:assert')||['assert','assert/strict'].includes(source))
     ?ref('api','assert',member&&member!=='strict'?[member]:[])
-    :source==='node:test'?ref('api','test',namespace?[]:[member??'test'])
+    :source==='node:test'?ref('api','test',namespace?[]:[exportAliases.get(member)??member??'test'])
     :['node:process','process'].includes(source)?ref('api','process',member?[member]:[]):unknown;
   const assign=(pattern,value,origin=null)=>{
     if(!pattern||value.kind==='unknown')return;
@@ -86,7 +95,6 @@ export function names(tree, children, walk, dump) {
   };
   for(const n of tree.body)if(n.type==='ImportDeclaration')for(const s of n.specifiers)
     set(s.local,imported(n.source.value,s.imported?.name,s.type==='ImportNamespaceSpecifier'));
-  const definitions=new Set(['test','it','describe','context']), modifiers=new Set(['skip','todo','only']);
   const definition=n=>{
     const value=reference(n);
     if(value.kind==='context') {
