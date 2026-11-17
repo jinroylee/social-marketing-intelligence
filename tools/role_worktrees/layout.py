@@ -174,6 +174,7 @@ class Layout:
             self.validate(role,old)
             source=Path(old['paths']['source'])
             if role=='implementor':
+                project(self.config,role,sha)
                 self.writer_clean(source)
                 git(source,'merge-base','--is-ancestor','HEAD',sha)
                 git(source,'merge','--ff-only',sha)
