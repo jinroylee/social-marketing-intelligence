@@ -114,21 +114,40 @@ def project(config, role, sha):
             if any(excluded(p, role) for p in matches):
                 raise Refused(1, 'missing_document_target')
             visible.update(matches)
-    # Resolve included symlinks through Git metadata, without following private/host files.
-    resolved=set()
+    # Resolve links and directory components in Git metadata, never on the host.
+    directories={'.'}
+    for path in visible:
+        directories.update(str(parent) for parent in PurePosixPath(path).parents)
+    targets={}
     for path in sorted(visible):
-        seen, target = set(), path
-        while tree[target][0] == '120000' and target not in resolved:
-            if target in seen:
-                raise Refused(2, 'unsafe_link')
-            seen.add(target)
-            raw = blob(config.repo, tree[target]).decode('utf-8')
-            if raw.startswith('/'):
-                raise Refused(2, 'unsafe_link')
-            target = os.path.normpath(str(PurePosixPath(target).parent/raw))
-            if target not in visible or excluded(target, role):
-                raise Refused(2, 'unsafe_link')
-        resolved.update(seen)
+        if tree[path][0]!='120000':continue
+        pending=path.split('/');prefix=[];seen=set();steps=0
+        while pending:
+            component=pending.pop(0)
+            if component in {'','.'}:continue
+            if component=='..':
+                if not prefix:raise Refused(2,'unsafe_link')
+                prefix.pop();continue
+            candidate='/'.join([*prefix,component])
+            if excluded(candidate,role):raise Refused(2,'unsafe_link')
+            if candidate in visible and tree[candidate][0]=='120000':
+                state=(candidate,tuple(pending));steps+=1
+                if state in seen or steps>max(64,2*len(tree)):
+                    raise Refused(2,'unsafe_link')
+                seen.add(state)
+                if candidate not in targets:
+                    try:targets[candidate]=blob(config.repo,tree[candidate]).decode('utf-8')
+                    except UnicodeError:raise Refused(2,'unsafe_link') from None
+                raw=targets[candidate]
+                if not raw or raw.startswith('/') or '\0' in raw:
+                    raise Refused(2,'unsafe_link')
+                pending=raw.split('/')+pending
+                continue
+            if candidate not in visible and candidate not in directories:
+                raise Refused(2,'unsafe_link')
+            if pending and candidate not in directories:
+                raise Refused(2,'unsafe_link')
+            prefix.append(component)
     return tree, visible
 
 
