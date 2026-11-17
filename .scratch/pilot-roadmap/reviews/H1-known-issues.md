@@ -6,10 +6,10 @@ Review head `06156b1` (product files last changed at `faa8d34`). Votes: `reviews
 
 | ID | Severity | Tag | Known issue |
 | --- | --- | --- | --- |
-| H1-R6-C1 | MAJOR | spec-intent | The ES `default` spelling of `node:process` (`import p from 'node:process'`, `import {default as p}`, namespace `.default`) is not normalised, so an added `process.exit` reached through it is not refused. |
+| H1-R6-C1 | MAJOR | spec-intent | The ES `default` spellings of `node:process` (`import {default as p}`, namespace `p.default`, CJS `{default: p}`, and aliases derived from them) are not normalised, so an added `process.exit` reached through them is not refused (a module-level one makes `node --test` pass the file with zero tests). |
 | H1-R6-C2 | MINOR | doc-drift | `docs/development.md` and `tools/h1/AGENTS.md` do not name the `suite` export or the default-export spellings in the closed recognition boundary. |
-| H1-R6-C3 | MINOR | text-unicode | String-literal import specifiers (`import {"test" as x}`) resolve as plain `test`. |
-| H1-R6-C4 | MINOR | text-unicode | A valid multi-byte character split across two pipe reads is shown as U+FFFD on the text-only stdout fallback; the log bytes are unaffected. Introduced by the round-5 C4 correction. |
+| H1-R6-C3 | MINOR | text-unicode | String-literal named imports (`import {'describe' as x}`, also `'suite'`, `'context'`, hooks and mock exports) resolve as plain `test`: duplicate titles across spellings are missed, some additive tests inside suites are refused, and hook imports get a false SUPPRESSION_ADDED. |
+| H1-R6-C4 | MINOR | text-unicode | A valid multi-byte character split across two pipe reads is shown as U+FFFD when `sys.stdout` has no `.buffer` (both `tools/h1/events.py` and `tools/h1/recording.py`); stored log bytes and hashes stay exact, and the normal stdout path is unaffected. Introduced by the round-5 C4 correction. |
 
 Closed without a known issue: H1-R6-C5 (rejected, 3 NOT REAL); H1-R6-C6 (intended: duplicate-title categories are test, it, describe/suite and context — `answers/H1-r6-decisions.md`).
 

@@ -1,0 +1,10 @@
+RETROSPECTOR (fresh Claude subagent of the orchestrator) — H1 (harness v2 section 7). Read-only except your output file.
+Inputs: the ledger lines for H1 (provided as an extract file .scratch/pilot-roadmap/harness/retro/H1-ledger-extract.jsonl); contract .scratch/pilot-roadmap/contracts/H1-contract.md; plan-gate questions and answers (implementor/H1-plan-notes.md, answers/H1-plan-gate.md, answers/H1-r*-decisions.md); review results (reviews/H1-r*/candidates.md, claude-votes.md, validator-vote.md, accepted.md); current playbooks harness/playbook/*.jsonl; harness/edge-case-catalog.md.
+1. For each accepted MAJOR or BLOCKER: name the step that had to find it first — contract | holdout test | gate | hunter | voter — and why it did not (≤2 lines, cite the artifact).
+2. Write lesson changes to .scratch/pilot-roadmap/harness/retro/H1-deltas.jsonl, one JSON object per line:
+   {"op":"add|update|retire","role":"implementor|answerer|review_lead|hunter-L1..L4|validator|gate-examiner|holdout-author","lesson_id":"<existing id for update/retire>","text":"<one imperative sentence, ≤35 words>","evidence":["<finding IDs>"],"reason":"<≤20 words>"}
+   Every line must cite finding IDs from the ledger. No line without evidence. Never rewrite a whole playbook.
+3. Promotion proposals (separate list in your summary): classes seen in ≥2 tickets → catalog row text; classes a tool can check → harness ticket title; incidents → preflight check.
+Lenses, REVIEW.md, the Validator template, holdout tests and tools/check.py are protected: propose changes as "PROTECTED CHANGE REQUEST" lines only.
+Return a ≤20-line summary.
+Secrets rule: never open, cat, grep or otherwise print .env, .env.* or any other untracked secret/credential file; search with `git grep` or with explicit tracked paths only, and never print environment variable values.

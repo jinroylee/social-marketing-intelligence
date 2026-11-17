@@ -14,6 +14,16 @@ Harness v1 (legacy loop: one Reviewer, one Validator, Answerer on request). Sour
 
 Accepted MAJOR findings: 6, all in S07 (S07-R1-F1, F2, F3, S07-R2-F1, S07-R2-D1, S07-R3-F1). There were no BLOCKERs.
 
+## Harness v2
+
+| Ticket | First-round PASS | Rounds to pass | Accepted by tag/severity | Raised | Accepted | Lens precision (accepted/raised) | Answerer overrides | Escaped defects | Codex quota used | Wall time | Stops for user |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| H1 | no | not passed: 6 rounds (5 + 1 extra granted by the user), closed with 4 known issues [^h1k] | behaviour-change BLOCKER×1, MAJOR×4, MINOR×4; hostile-input MAJOR×5, MINOR×3; spec-intent MAJOR×4, MINOR×6; doc-drift MINOR×6; text-unicode MINOR×4 (+ text MINOR×1); registry-drift MAJOR×1; composition-order MINOR×1; test-gap MINOR×1 | 56 | 41 by vote + 3 by Answerer = 44 | 0.79 (44/56) | 10 (7 reject, 2 accept, 1 out of scope) [^h1a] | 29 lines marked escaped; 9 regressions of an earlier correction [^h1r] | unknown; ≥3 full 5h windows (one quota stop at 21:40, 16 Nov); weekly ≈63%→49% over rounds 3–6, est. | 23h40m elapsed, 2026-11-16 10:30 to 2026-11-17 10:10 KST, incl. ≈2h20m quota wait and ≈7h50m waiting for the user | 2 (NEEDS ATTENTION; protected-change sign-off pending) |
+
+[^h1k]: `reviews/H1-known-issues.md`: H1-R6-C1 MAJOR, H1-R6-C2, C3, C4 MINOR. Ledger counts; accepted per round 11+1, 6+1, 10, 6, 4, 4 (vote + Answerer).
+[^h1a]: Answerer outcomes that differ from the vote count: ANSWERER-REJECT ×7, ANSWERER-ACCEPT ×2, ANSWERER-OUT-OF-SCOPE ×1. Four more accepted findings were narrowed in scope by the Answerer.
+[^h1r]: H1-R3-C1, C2, C5, C8; H1-R4-C1, C2, C3; H1-R5-C1; H1-R6-C4.
+
 ## Method
 
 - **Counts come from `ledger.jsonl`.** A finding line is any reviewer, Validator ("V") or interrupted-draft ("D") finding. Items labelled "observation" or "not a finding" are excluded. One example is S06 r2 O1, which the Validator recorded as "REJECT as a required correction" but which the Reviewer had labelled an observation.
