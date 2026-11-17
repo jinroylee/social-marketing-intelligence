@@ -35,7 +35,7 @@ SMI_TEST_CLOCK_SHIFT_DAYS=90 uv run --locked pytest -v -m 'clock_sensitive and n
 
 The verbose session header records the unshifted base, day offset, and effective base. To compare two runs from exactly the same instant, set `SMI_TEST_CLOCK_BASE` to a real aware UTC instant captured for that verification run and reuse it in both commands. The default always captures the current instant. The day offset applies once.
 
-Run these commands sequentially against one database. Separate test schemas share PostgreSQL session advisory locks keyed by workspace and topic, so parallel suite processes can interfere.
+Run these commands sequentially against one shared or unconfigured database pool. The H2 exception below applies only to verified separate role databases after coordinator activation. Separate test schemas share PostgreSQL session advisory locks keyed by workspace and topic, so parallel suite processes can interfere.
 
 The subset includes fresh, stale, and unknown source captures, expiry and permanent withholding, rolling seven-day acceptance and rejection, and accounting admission before, within, and after its period with counted simulated external calls. Fixed historical cases also provide regression coverage. Their unchanged timestamps alone do not establish shifted eligibility behavior.
 
@@ -199,7 +199,7 @@ uv run --locked pytest tests/test_client_foundation.py tests/test_review.py test
 uv run --locked python tools/check.py
 ```
 
-Run PostgreSQL suites sequentially. `tests/test_client_foundation.py` starts a real loopback server with PostgreSQL owners, downloads shipped module assets, and executes those actual modules in Node against real bootstrap/command responses. Its element contracts are not a browser or DOM renderer. The successful command is explicitly test-composed and is not installed in production. Host/Origin/CSRF, unknown/duplicate fields, forged authority and bounded serialization are exercised over HTTP. Node controlled-clock tests prove displayed-value clearing, races, delays, invalid metadata, disposal and safe state preservation. A controlled broken Node test must make the shared static command fail; missing Node also fails explicitly. Neither check silently skips missing prerequisites.
+Run PostgreSQL suites sequentially within one shared or unconfigured database pool; verified separate H2 role bindings have the concurrent path described below. `tests/test_client_foundation.py` starts a real loopback server with PostgreSQL owners, downloads shipped module assets, and executes those actual modules in Node against real bootstrap/command responses. Its element contracts are not a browser or DOM renderer. The successful command is explicitly test-composed and is not installed in production. Host/Origin/CSRF, unknown/duplicate fields, forged authority and bounded serialization are exercised over HTTP. Node controlled-clock tests prove displayed-value clearing, races, delays, invalid metadata, disposal and safe state preservation. A controlled broken Node test must make the shared static command fail; missing Node also fails explicitly. Neither check silently skips missing prerequisites.
 
 The strict `[review]` keys `display_max_age_seconds` (default 30) and `revalidation_interval_seconds` (default 15) accept integers 1..300 with interval no greater than maximum age. They enter the effective digest and bootstrap. They are engineering display defaults, not source-retention or capture-age policy. See the [D1–D4 client/adapter contracts](local-review.md#shared-client-foundation) and [human review checklist](client-review-checklist.md). No S04 check authorizes browser automation or claims actual rendered/language quality.
 
@@ -331,3 +331,34 @@ If configuration was changed prematurely, restore the saved old configuration fi
 H2 dispatch artifacts use `outputs/<role>/<generation>/dispatches/<dispatch_id>/request.txt` and `result.md`. Execution artifacts use `outputs/<role>/<generation>/runs/<run_id>/stdout.log`, `result.json` and `events.jsonl`. Equal identifier strings are valid across namespaces; duplicate run IDs in one generation refuse. Execution result.json is command evidence, while result.md is coordinator-routed worker completion. A dispatch can cite multiple command results; command success alone never completes it.
 
 Each managed execution retains `lock_probe` from its private database helper. Acceptance keeps these receipts in its evidence, including launch/refusal outcomes when a probe was observed. A receipt identifies its attempt, requesting role, non-secret binding references/labels, observation ID/time, three held same-key acquisitions, the fourth review-connection negative control and probe cleanup outcomes. Missing, unsuccessful or mismatched receipts make acceptance incomplete even when child commands succeed. Receipts contain no DSNs or credential values; controlled unit receipts are not provisioned acceptance evidence.
+
+### H2 commands and terminal paths
+
+All lifecycle and execution commands use the repository entry point. Replace review with implementor or validator for the other managed roles; implementor creation requires the coordinator's free-branch handover.
+
+```sh
+uv run --locked python tools/manage_role_worktrees.py create --layout /absolute/external/layout --role review --sha FULL_COMMIT_SHA
+uv run --locked python tools/manage_role_worktrees.py status --layout /absolute/external/layout --role review
+uv run --locked python tools/manage_role_worktrees.py refresh --layout /absolute/external/layout --role review --sha FULL_COMMIT_SHA
+uv run --locked python tools/manage_role_worktrees.py remove --layout /absolute/external/layout --role review
+uv run --locked python tools/manage_role_worktrees.py run --layout /absolute/external/layout --role review --run-id UNIQUE_RUN_ID -- COMMAND
+uv run --locked python tools/accept_role_worktrees.py --layout /absolute/external/layout --base FULL_TICKET_BASE --sha FULL_CANDIDATE_SHA
+```
+
+| Tool role | herdr terminal key | Source | External generation output root |
+| --- | --- | --- | --- |
+| implementor | implementor | `<layout>/sources/implementor/<generation>/tree` | `<layout>/outputs/implementor/<generation>` |
+| review | review_lead | `<layout>/sources/review/<generation>/tree` | `<layout>/outputs/review/<generation>` |
+| validator | validator | `<layout>/sources/validator/<generation>/tree` | `<layout>/outputs/validator/<generation>` |
+
+Status reports the current terminal handle/where/agent from coordinator-owned roles.json; review lead and its children share the review assignment. Orchestrator and answerer remain control roles. The common source pattern is `sources/<role>/<generation>/tree`; environments use `environments/<role>/<generation>`, ownership records use `state/<role>.json`, and active ownership uses `leases/<role>.active.json`. These paths are relative to the external layout root. Dispatch and execution paths use the distinct namespaces above. All emitted lifecycle responses use schema_version 1. Bindings contain credential_env names and non-secret labels, never values.
+
+Readers are detached at the selected full SHA and read-only. Ordinary overwrite, append, truncate, file/directory creation, rename and unlink fail under the actual worker identity. Refresh and removal require an idle role. Separate verified role databases may run concurrently only after coordinator routing activation. The review pool shares one database lease, including its lead, hunters and voters. Unconfigured jobs retain legacy shared-database serialization; the tool does not universally disable that lock.
+
+### H2 stale ownership and source drift
+
+The coordinator first stops routing to the affected role and retains its source evidence, outputs and `leases/<role>.active.json`. Verify every recorded process group is stopped, including descendants and the database helper, before explicitly removing that role's stale active record. A database_starting record with no group is uncertain: identify and verify the in-flight helper before recovery. Neither missing PID nor elapsed age permits reclamation; leave other roles' records untouched.
+
+For source drift, preserve evidence and restore the declared HEAD, index, profile, dependency identity and permissions under coordinator control. Restore the old configuration first if it was edited prematurely. Keep the role out of service until `status` validates the complete declared state, then use idle validated remove/create if retirement is needed. No force-removal or silent repair is provided. Sparse recording still refuses DIRTY_TREE; use the unchanged product recorder from the clean full writer/control checkout after exact protected approval.
+
+Rollback is coordinator-owned: verify managed process groups stopped, retain outputs, remove only validated idle roles and restore legacy routing. Operator databases and holdout resources remain intact. The protected validator-vote.md template remains unchanged; appended task notes supply effective source and external completion paths.
