@@ -87,7 +87,7 @@ def run(layout,role,command,run_id,*,inherited=None,pool=database.lease,launch=s
                         time.sleep(.02)
                     if role!='implementor':layout.validate(role,state)
                     result={'schema_version':1,'role':role,'generation':state['generation'],'run_id':run_id,
-                        'origin':'signal' if code<0 else 'child','code':128-code if code<0 else code,
+                        'origin':'signal' if code<0 else 'child','status':'signal' if code<0 else 'child','code':128-code if code<0 else code,
                         'signal':-code if code<0 else None,'child_id':child.pid,'started_at':started,
                         'ended_at':time.time(),'source_sha':source_sha,'profile':state['profile']['signature'],
                         'database_label':config.roles[role]['label'],'output':str(output),
