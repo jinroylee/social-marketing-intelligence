@@ -365,3 +365,4 @@ Sequential (one Implementor). Pilot build specs first in dependency order; live/
 - 23:5x H2 round-2 review dispatched (coordinator re-ran H2 tests: 389 passed).
 - 00:06 H2 r2: 8 candidates (1 MAJOR); validator vote dispatched (5h 96%, weekly 19%).
 - 00:1x H2 r2 tally: ACCEPT C1 MAJOR, C2/C3/C5/C8 MINOR; Answerer C4/C6/C7.
+- 00:2x H2 r2 Answerer: C4 in scope (refresh no-mutation, R131), C6 exit 1 intended + reason unsupported_path (R132), C7 vote-token grammar (R133); constraints 31–33. Implementor compacted (context 92% free). Correction ticket rendered (8 items).

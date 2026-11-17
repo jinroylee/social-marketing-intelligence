@@ -42,7 +42,7 @@ For each accepted finding: commit a failing regression test first, then the fix.
 
 ## Correction instruction
 
-** Reach exit 2, sanitized output and no admission/child for supported keyword-DSN/password assignments wherever they occur at credential boundaries. First commit `test_password_assignments_after_other_fields_refuse_before_launch`: inputs include whitespace/tab-separated keyword fields, `password = SYNTHETIC`, query/semicolon separators, nested `--dsn=`/`--conninfo=` and existing supported URI/option spellings; expect refusal before layout/database/launch mutation. Run equivalent controls through argv, absolute-path and required/optional-input callers. Preserve ordinary pytest node IDs containing `[password=1]` and benign paths. Keep recognition finite; do not scan files or arbitrary secret contents or invent new accepted DSN drivers.
+Reach exit 2, sanitized output and no admission/child for supported keyword-DSN/password assignments wherever they occur at credential boundaries. First commit `test_password_assignments_after_other_fields_refuse_before_launch`: inputs include whitespace/tab-separated keyword fields, `password = SYNTHETIC`, query/semicolon separators, nested `--dsn=`/`--conninfo=` and existing supported URI/option spellings; expect refusal before layout/database/launch mutation. Run equivalent controls through argv, absolute-path and required/optional-input callers. Preserve ordinary pytest node IDs containing `[password=1]` and benign paths. Keep recognition finite; do not scan files or arbitrary secret contents or invent new accepted DSN drivers.
 
 ---
 
@@ -66,7 +66,7 @@ For each accepted finding: commit a failing regression test first, then the fix.
 
 ## Correction instruction
 
-** Complete the already accepted response contract with explicit fixed child/signal statuses in both returned and persisted results. First commit `test_child_and_signal_results_include_status`: controlled children exit 0/1/2/255 or SIGTERM; expect schema 1, correct origin/status, unchanged child codes and signal 143/15, and identical persisted fields. Add launch-failure/tool-refusal controls with overlapping numeric codes. Scope to response construction and interface documentation; preserve existing origin fields, lease ownership and numeric propagation. Do not redesign the accepted interface through this correction.
+Complete the already accepted response contract with explicit fixed child/signal statuses in both returned and persisted results. First commit `test_child_and_signal_results_include_status`: controlled children exit 0/1/2/255 or SIGTERM; expect schema 1, correct origin/status, unchanged child codes and signal 143/15, and identical persisted fields. Add launch-failure/tool-refusal controls with overlapping numeric codes. Scope to response construction and interface documentation; preserve existing origin fields, lease ownership and numeric propagation. Do not redesign the accepted interface through this correction.
 
 ---
 
@@ -87,7 +87,7 @@ For each accepted finding: commit a failing regression test first, then the fix.
 
 ## Correction instruction
 
-** Refuse writer create/refresh before publication when tracked symlinks resolve to the configured holdout domain, without reading/creating it. First commit `test_writer_holdout_links_refuse_before_checkout`: absolute and relative links to the reserved root or descendants, plus link chains; expect operational refusal, no new registration/state and unchanged old ready writer on refresh. Include safe public writer links and historical-root controls. Scope to Git metadata projection and all writer admission/validation callers; preserve writer secret-file compatibility and full checkout/H1 behavior. Never traverse actual holdout contents.
+Refuse writer create/refresh before publication when tracked symlinks resolve to the configured holdout domain, without reading/creating it. First commit `test_writer_holdout_links_refuse_before_checkout`: absolute and relative links to the reserved root or descendants, plus link chains; expect operational refusal, no new registration/state and unchanged old ready writer on refresh. Include safe public writer links and historical-root controls. Scope to Git metadata projection and all writer admission/validation callers; preserve writer secret-file compatibility and full checkout/H1 behavior. Never traverse actual holdout contents.
 
 ---
 
@@ -111,7 +111,7 @@ For each accepted finding: commit a failing regression test first, then the fix.
 
 ## Correction instruction
 
-** Refuse unsupported Git/document encodings deterministically before materialization, or support the bytes consistently; failed preparation must not silently leave an unowned registered tree. First commit `test_non_utf8_git_path_refuses_without_orphan`: construct the raw Git tree entry above, call real create, assert fixed refusal and registration/state unchanged; test refresh preserving prior ready generation. Add `test_non_utf8_document_refuses_cleanly` and supported Unicode filename/doc controls, covering project/signature/validate and both reader roles. Handle cleanup after partial checkout as well as signature failure. Do not globally decode arbitrary blobs, read excluded files, weaken safe-link checks, or change the JSON metadata error contract. Source-document diagnostics for unsupported document encoding should be explicitly specified if required.
+Refuse unsupported Git/document encodings deterministically before materialization, or support the bytes consistently; failed preparation must not silently leave an unowned registered tree. First commit `test_non_utf8_git_path_refuses_without_orphan`: construct the raw Git tree entry above, call real create, assert fixed refusal and registration/state unchanged; test refresh preserving prior ready generation. Add `test_non_utf8_document_refuses_cleanly` and supported Unicode filename/doc controls, covering project/signature/validate and both reader roles. Handle cleanup after partial checkout as well as signature failure. Do not globally decode arbitrary blobs, read excluded files, weaken safe-link checks, or change the JSON metadata error contract. Source-document diagnostics for unsupported document encoding should be explicitly specified if required.
 
 ---
 
@@ -134,4 +134,122 @@ For each accepted finding: commit a failing regression test first, then the fix.
 
 ## Correction instruction
 
-** Prefer accurately describing direct-run versus acceptance retention, preserving R130. First commit `test_direct_run_refusal_and_acceptance_receipt_contract`: lost helper and post-run drift retain the receipt on Refused, retain recovery ownership, and acceptance persists that observed attempt receipt even on nonzero outcome; direct-run docs must not promise a result.json on these paths. Cover normal/signal/launch-failure persistent receipts as controls. Scope to accurate docs/module guidance and meaningful behavioral controls; do not loosen matching/success requirements or clear sticky leases merely to write evidence. If universal direct-run persistence is separately selected, specify its artifact/status first and test every refusal path before implementing it; obtain exact human approval for changed protected module instructions.
+Prefer accurately describing direct-run versus acceptance retention, preserving R130. First commit `test_direct_run_refusal_and_acceptance_receipt_contract`: lost helper and post-run drift retain the receipt on Refused, retain recovery ownership, and acceptance persists that observed attempt receipt even on nonzero outcome; direct-run docs must not promise a result.json on these paths. Cover normal/signal/launch-failure persistent receipts as controls. Scope to accurate docs/module guidance and meaningful behavioral controls; do not loosen matching/success requirements or clear sticky leases merely to write evidence. If universal direct-run persistence is separately selected, specify its artifact/status first and test every refusal path before implementing it; obtain exact human approval for changed protected module instructions.
+
+---
+
+# Product-decision items (Answerer, answers/H2-r2-decisions.md; binding)
+
+These were not accepted by vote; the Answerer decided their intent and each requires the correction or evidence stated in its decision. Treat each as an accepted MINOR finding: regression test first, then the change. Where the Validator's conditional correction instruction differs from the decision, the decision governs.
+
+---
+
+# C4 — MINOR (product decision)
+
+## Finding (merged candidate)
+
+## C4 — `refresh` of an absent role initialises and chmods the layout before refusing
+- Lens: L3-2. Tag: composition-order / behaviour-change (same class as decided H2-R1-C8, instance not covered by R128). Proposed severity: MINOR. PRE-EXISTING: no.
+- File:line: `tools/role_worktrees/layout.py:89-92` (`admission` calls `initialize()` when `leases/` is missing) via `refresh` at `layout.py:169-173`; the `absent` refusal comes afterwards.
+- Expected: decided C8/R128/constraint 28 class (no initialisation, permission change or artifact creation before an absent-role refusal); R128 names run and remove only. If R128 is read strictly as limited to run/remove this is a note.
+- Actual: `refresh` on an absent role in an uninitialised layout creates `state/ leases/ sources/ outputs/ environments/`, per-role directories and `leases/review.lock`, chmods root and `sources/` to 0o555, then exits 1 `absent`.
+- Reproduction (hunter L3, mode snapshot before/after, uninitialised layout):
+  ```
+  status -> {'schema_version': 1, 'role': 'review', 'present': False}   status changed: {}
+  remove -> {'schema_version': 1, 'role': 'review', 'present': False}   remove changed: {}
+  refresh -> Refused 1 absent
+  refresh changed: {'state': (None, 493), 'leases': (None, 493), 'leases/review.lock': (None, 420), 'sources': (None, 365), 'outputs': (None, 493), 'environments': (None, 493), '.': (493, 365), ...}
+  ```
+- Instances: `refresh` only.
+
+## Product decision
+
+The absent-role no-mutation rule includes refresh. With otherwise valid arguments/configuration, refresh of an absent role exits 1 `absent` without initializing the layout, changing permissions or creating artifacts, whether the layout is initialized or not. This explicitly extends round-1 R128/constraint 28 beyond run/remove; it does not authorize implicit creation by refresh.
+
+Contract row (add):
+| R131 | C4 | Refresh an absent role with valid arguments/configuration, in initialized and uninitialized layouts. | Exit 1 absent; no layout initialization, directory/lock/state/output creation, permission change or child launch. Existing resources remain unchanged. | AC1, AC14, R128 |
+
+CONSTRAINT: Absent-role refresh must have the same no-mutation boundary as absent-role run/remove.
+
+Rationale: Refresh requires an existing assignment. Creating directories and making the layout unwritable cannot help an absent assignment and repeats the side effect excluded in round 1. Creation remains the operation that initializes a layout.
+
+## Validator's conditional correction instruction (subordinate to the decision)
+
+First commit `test_absent_refresh_preserves_layout_entries_and_modes`, parameterized for all roles and initialized/uninitialized roots: valid full SHA + absent role yields exit 1 absent, identical entry/mode/byte snapshot, no lock/state/output creation. Move only the absent-role check ahead of mutating admission, retaining the locked recheck for races. Preserve create initialization and active/stale lease refusal. Update the contract to explicitly include refresh; if B is chosen, retain behavior and document its initialization effect.
+
+---
+
+# C6 — MINOR (product decision)
+
+## Finding (merged candidate)
+
+## C6 — Over-long path gives `invalid_input` with exit 1
+- Lens: L2-3. Tag: hostile-input. Proposed severity: MINOR. PRE-EXISTING: no.
+- File:line: `tools/role_worktrees/model.py:108-110` (`absolute`: `Refused(1 if error.errno==errno.ENAMETOOLONG else 2, 'invalid_input')`).
+- Expected: R24/AC15 — invalid input exits 2, operational refusal exits 1. No contract row, test or doc states a long-path exit (hunter searched).
+- Actual: status `invalid_input` with code 1.
+- Reproduction:
+  ```
+  holdout = <base>/<300-char component>              -> 1  {"origin": "tool", "status": "invalid_input", "code": 1}
+  external input = <300-char component>              -> 1  {"origin": "tool", "status": "invalid_input", "code": 1}
+  accept_role_worktrees.py --layout /d/d/... (3000)  -> {"code": 1, "status": "acceptance_incomplete", "reason": "invalid_input"}  exit 1
+  (compare: holdout under a regular file             -> 2  invalid_input)
+  ```
+- Instances: every `absolute()` caller (`--layout`, holdout, roles_file, external entries, `state['paths']`).
+
+## Product decision
+
+Retain R10: a syntactically valid path unsupported by the host because of ENAMETOOLONG is operational refusal, exit 1, across all absolute-path consumers including acceptance. Use the fixed non-secret reason `unsupported_path` instead of `invalid_input` for this case; acceptance may keep its outer `acceptance_incomplete` status with that reason. Malformed path syntax, traversal and forbidden symlinks remain exit 2; do not introduce a platform-independent guessed length limit or echo rejected path values.
+
+Contract row (add):
+| R132 | C6 | Otherwise-valid absolute path causes host ENAMETOOLONG when used as layout, holdout, roles file, external input or persisted path; separately supply malformed/traversing/forbidden-symlink input. | ENAMETOOLONG exits 1 with fixed reason unsupported_path, including through acceptance; malformed/unsafe inputs exit 2 invalid_input. No traceback, path-value echo or resource mutation occurs. | AC14–15, R10, R24 |
+
+CONSTRAINT: ENAMETOOLONG for otherwise-valid path input is exit 1 unsupported_path, not exit 2; invalid-input syntax/policy failures remain exit 2.
+
+Rationale: R10 already resolves the numeric-code question and overrides the candidate's generic reading of R24. Naming the operational refusal accurately prevents callers and operators from mistaking that explicit exception for malformed metadata; this clarifies the diagnostic without revising R10.
+
+## Validator's conditional correction instruction (subordinate to the decision)
+
+First revise the binding R10 expectation, then commit `test_unsupported_long_paths_follow_revised_exit_contract` across layout/holdout/roles-file/external/state-path and acceptance callers, expecting the newly agreed code without mutation or input echo. Until then add a preservation control expecting exit 1 for ENAMETOOLONG and exit 2 for traversal/symlink escape; no exit-code correction is warranted. Scope any accepted change to path-error classification/docs/tests, preserving sanitized diagnostics.
+
+---
+
+# C7 — MINOR (product decision)
+
+## Finding (merged candidate)
+
+## C7 — Vote-file exclusion still a finite basename list (decided H2-R1-C20, widened fix)
+- Lens: L2-4. Tag: hostile-input / text-unicode. Proposed severity: MINOR. PRE-EXISTING: no.
+- File:line: `tools/role_worktrees/projection.py:20,39` (`VOTE_FILES`, `reviews/` rule).
+- Expected: "earlier votes" excluded from every reader; R83 forbidden selection exits 2; decided C20.
+- Actual: four basenames plus a `votes/` directory component are excluded; other vote-artifact shapes are selectable and published.
+- Reproduction (selecting the path as a required input):
+  ```
+  reviews/H2/vote-hunter.md        OK  (selected, visible)
+  reviews/H2/voter-1.md            OK
+  reviews/H2/votes-L1.md           OK
+  reviews/H2/validator-votes.md    OK
+  reviews/H2/claude-vote.md        OK
+  reviews/H2/votes.json            OK
+  reviews/H2/Votes/a.md            REFUSED (2, 'excluded_selection')
+  reviews/H2/Claude-Votes.md       REFUSED (2, 'excluded_selection')
+  ```
+- New evidence vs decided: the fix still leaves five shapes open; real tracked names today (`claude-votes.md`, `validator-vote.md`, `votes/<id>-claude-<n>.md`) are all covered, and `reviews/` is default-deny (explicit selection only), so exposure depends on future naming. Possible PRODUCT DECISION whether the decided fix intended a pattern or the named list.
+- Instances: `vote-*`, `voter-*`, `votes-*`, `*-votes`, `claude-vote*`, `votes.<ext>`.
+
+## Product decision
+
+Within `.scratch/pilot-roadmap/reviews/`, compare every relative path component using NFC plus casefold, split on ASCII hyphen, underscore and dot, and exclude the path if any resulting token is exactly `vote`, `votes`, `voter` or `voters`. This covers directories and files at any depth, all six demonstrated names, and the previously accepted C20 cases; fixed exclusion overrides explicit selection. Preserve other exclusions, default-deny review selection and public generic templates/replay; do not apply this review-artifact grammar repository-wide.
+
+This replaces the finite basename list as the vote-name boundary, not the prohibition on exposing earlier vote content. Arbitrarily renamed/disguised content is outside automatic name detection: the coordinator must select only neutral inputs and must not copy or relabel private votes as neutral/external inputs. No content scanner, broad substring matching or semantic classifier is required.
+
+Contract row (add):
+| R133 | C7 | Explicitly select review artifacts vote-hunter.md, voter-1.md, votes-L1.md, validator-votes.md, claude-vote.md, votes.json, votes/<id>-claude-<n>.md and case variants; separately select a neutral candidate with no reserved token. | Every vote-token path is absent and selection exits 2 excluded_selection before publication, preserving the prior assignment. The neutral input remains eligible under other profile rules; public harness templates/replay are unaffected. Detection uses NFC/casefold per component, ASCII hyphen/underscore/dot tokenization and exact tokens vote/votes/voter/voters. | AC5–6, AC14, R83, R90 |
+
+CONSTRAINT: The finite review vote-name grammar above replaces basename enumeration; it neither scans content nor permits private vote content through neutral selections or copies.
+
+Rationale: Default-deny protects unselected siblings but does not implement exclusion precedence for explicitly selected vote paths. A small token grammar closes the named class, including accepted C20's vote-validator example, without an expanding list of provider names or arbitrary filename heuristics. Token equality avoids excluding unrelated words such as devoted; generic public voter instructions remain available outside the review-artifact root.
+
+## Validator's conditional correction instruction (subordinate to the decision)
+
+Define the finite filename grammar/metadata authority first. Commit `test_vote_artifact_grammar_overrides_explicit_selection`, covering all approved prefixes/suffixes/extensions, directory descendants, NFC/casefold variants, both reader roles and required/optional selection; expect exit 2 before materialization. Include neutral handoffs/candidates and near-name controls that remain selectable. Centralize the approved matcher for config/projection/document-link/symlink paths; never inspect vote contents, broadly expose review directories or invent a general privacy scanner. If B is chosen, document the permitted naming/dispatch contract and retain covered known-name regression tests.
