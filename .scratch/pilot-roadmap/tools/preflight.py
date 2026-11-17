@@ -11,7 +11,8 @@ Checks:
      review-lead screen. Only loggedIn/loginExpiresAt are read; nothing else from auth status is printed.
   3. Codex 5-hour and weekly quota left >= the estimated phase cost (types /status into an IDLE Codex tab).
   4. Full Access on every idle Codex tab (a busy tab is reported and must not be the dispatch target).
-  5. Terminal handles in harness/roles.json exist with the recorded tab ids; the target tab is idle.
+  5. Terminal handles in harness/roles.json exist in herdr with the recorded "where" label; the target is idle
+     (herdr status idle, no busy marker, no "open in another app" lock).
   6. Clean worktree: no tracked changes; no untracked files outside the allowed scratch paths.
 Exit 0 = PASS, 1 = HOLD. Prints one line per check.
 """
@@ -34,8 +35,10 @@ CODEX_ROLES = [r for r, v in ROLES.items() if isinstance(v, dict) and v.get("age
 # Estimated Codex cost per phase in percentage points (5h window, weekly). Revise from metrics.md.
 COST = {"plan": (15, 3), "answer": (10, 2), "implement": (60, 10), "correction": (40, 6), "stepback": (10, 2),
         "vote": (25, 4), "review": (0, 0), "gate": (0, 0), "holdout": (0, 0), "retro": (0, 0)}
+HC = str(Path.home() / ".local/bin/herdr-core")  # herdr CLI (transport since 2026-11-17; was Orca)
 ALLOWED_UNTRACKED = (".scratch/pilot-roadmap/implementor/", ".scratch/pilot-roadmap/harness/check-records/")
 results: list[tuple[bool, str, str]] = []
+HSTATUS: dict[str, str | None] = {}
 
 
 def check(ok: bool, name: str, detail: str) -> bool:
@@ -48,23 +51,23 @@ def run(*cmd: str, timeout: int = 30) -> subprocess.CompletedProcess:
 
 
 def screen(handle: str) -> list[str]:
-    out = run("orca", "terminal", "read", "--terminal", handle, "--screen", "--json")
-    tail = json.loads(out.stdout)["result"]["terminal"]["tail"]
-    return tail if isinstance(tail, list) else tail.splitlines()
+    out = run(HC, "read", handle, "--json")
+    return json.loads(out.stdout).get("text", "").splitlines()
 
 
 def idle(role: str, lines: list[str]) -> bool:
     text = "\n".join(lines[-12:])
+    if HSTATUS.get(ROLES[role]["handle"]) != "idle" or re.search(r"open in another app|read-only or unavailable", text, re.I):
+        return False
     if re.search(r"esc to interrupt|Working \(|Running…|thinking…", text, re.I):
         return False
     if ROLES[role]["agent"] == "codex":
-        return "Ask Codex to do anything" in text or bool(re.search(r"^› ?$", text, re.M))
-    return bool(re.search(r"^❯ ?$", text, re.M))
+        return "Ask Codex to do anything" in text or bool(re.search(r"^›[ \xa0]?$", text, re.M))
+    return bool(re.search(r"^❯[ \xa0]?$", text, re.M))
 
 
 def codex_status(handle: str) -> dict:
-    run("orca", "terminal", "send", "--terminal", handle, "--text", "/status")
-    run("orca", "terminal", "send", "--terminal", handle, "--text", "\r")
+    run(HC, "send", "--if", "idle", handle, "/status")
     time.sleep(4)
     text = "\n".join(screen(handle))
     block = text[text.rfind("OpenAI Codex"):]
@@ -96,13 +99,15 @@ def main() -> int:
     hours = (dt.datetime.fromisoformat(expires.replace("Z", "+00:00")) - dt.datetime.now(dt.timezone.utc)).total_seconds() / 3600 if expires else -1
     check(bool(auth.get("loggedIn")) and hours > a.login_hours, "claude-login", f"loggedIn={auth.get('loggedIn')} hours_left={hours:.1f}")
 
-    listed = {t.get("handle"): t.get("tabId") for t in json.loads(run("orca", "terminal", "list", "--json").stdout)["result"]["terminals"]}
+    terms = json.loads(run(HC, "ls", "--json").stdout or "{}").get("terminals", [])
+    listed = {t.get("address"): t.get("where") for t in terms}
+    HSTATUS.update({t.get("address"): t.get("status") for t in terms})
     screens = {}
     for role, v in ROLES.items():
         if not isinstance(v, dict):
             continue
-        ok = listed.get(v["handle"]) == v["tab"]
-        check(ok, f"handle:{role}", v["handle"][:13] + ("" if ok else " MISSING or tab changed — remap roles.json"))
+        ok = listed.get(v["handle"]) == v["where"]
+        check(ok, f"handle:{role}", v["handle"] + " " + v["where"] + ("" if ok else " MISSING or label changed — remap roles.json"))
         if ok and role != "orchestrator":
             screens[role] = screen(v["handle"])
     review = "\n".join(screens.get("review_lead", []))

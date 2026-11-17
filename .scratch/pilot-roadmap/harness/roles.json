@@ -1,8 +1,9 @@
 {
-  "_note": "Current Orca terminal handles. Update after any Orca restart (map by tab id). Preflight checks these.",
-  "orchestrator": {"handle": "term_39b2043f-23fb-48a7-a791-62c056a4808b", "tab": "7e65f04c-7df3-447b-bd35-30a24f60c8bf", "agent": "claude"},
-  "implementor": {"handle": "term_02b04d66-b636-49d7-a643-1a968d1881d4", "tab": "5292b401-6e52-4a6c-87f3-da8827be3e44", "agent": "codex"},
-  "answerer": {"handle": "term_bdeb1646-bda8-4d7a-9344-4d847d2c2f9f", "tab": "3457a108-62ec-4824-b0fd-9194d86decca", "agent": "codex"},
-  "validator": {"handle": "term_a26b70a0-1c3d-4b58-9d1a-c966c7bfa718", "tab": "3026634c-c842-4b48-a816-54c307c2e555", "agent": "codex"},
-  "review_lead": {"handle": "term_81a994a1-f94e-4823-b970-29e9c9f71502", "tab": "0d823371-454a-400d-a2d5-a5625f981449", "agent": "claude"}
+  "_note": "Transport: herdr (since 2026-11-17; was Orca). handle = herdr terminal address, where = its herdr 'where' label. Remap after any herdr restart by 'where'. Preflight checks these.",
+  "transport": "herdr",
+  "orchestrator": {"handle": "t1c", "where": "smi / Orchestrator", "agent": "claude"},
+  "implementor": {"handle": "t1j", "where": "smi / Implementor", "agent": "codex"},
+  "answerer": {"handle": "t1g", "where": "smi / Answerer", "agent": "codex"},
+  "validator": {"handle": "t1h", "where": "smi / Validator", "agent": "codex"},
+  "review_lead": {"handle": "t1d", "where": "smi / Reviewer", "agent": "claude"}
 }
