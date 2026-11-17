@@ -107,7 +107,8 @@ def absolute(value):
             if stat.S_ISLNK(metadata.st_mode):
                 raise Refused(2,'invalid_input')
     except OSError as error:
-        raise Refused(1 if error.errno==errno.ENAMETOOLONG else 2,'invalid_input') from None
+        if error.errno==errno.ENAMETOOLONG:raise Refused(1,'unsupported_path') from None
+        raise Refused(2,'invalid_input') from None
     except RuntimeError:
         raise Refused(2,'invalid_input') from None
     return path

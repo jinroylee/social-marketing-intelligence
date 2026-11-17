@@ -37,11 +37,11 @@ class Layout:
         revision(self.config.repo,state['sha'])
         shape(state['paths'],('source','generation','environment','outputs'))
         generation = self.config.root/'sources'/role/state['generation']
+        for value in state['paths'].values():
+            absolute(value)
         if state['paths'] != {'source':str(generation/'tree'),'generation':str(generation),
             'environment':str(self.config.root/'environments'/role/state['generation']),'outputs':str(self.config.root/'outputs'/role/state['generation'])}:
             raise Refused(2,'invalid_input')
-        for value in state['paths'].values():
-            absolute(value)
         shape(state['profile'],('version','signature','config','uid','dependencies'))
         if type(state['profile']['version']) is not int or state['profile']['version']!=1:
             raise Refused(2,'invalid_input')
