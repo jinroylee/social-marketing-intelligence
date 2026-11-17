@@ -299,3 +299,90 @@ def test_C7_vote_document_and_symlink_boundaries(fixture,role,boundary):
     with pytest.raises(Refused) as error:projection.project(config,role,sha)
     assert (error.value.code,error.value.kind)==((1,'missing_document_target') if boundary=='document' else (2,'excluded_selection'))
     assert entries(f.root)==before
+
+
+def refused_receipt_run(layout,role,run_id,kind):
+    from contextlib import contextmanager
+    from types import SimpleNamespace
+    from role_worktrees_support import controlled_receipt
+    from tools.role_worktrees import Layout
+    from tools.role_worktrees.model import read_json
+    view=Layout(layout.config,runtime=layout.runtime);validate=view.validate;calls=0;handles=[]
+    def check(selected,state):
+        nonlocal calls
+        calls+=1
+        validate(selected,state)
+        if kind=='drift' and calls==2:raise Refused(1,'drift')
+    view.validate=check
+    @contextmanager
+    def proved(config,selected,env,params,attempt):
+        handle=SimpleNamespace(pid=999998,poll=lambda:0 if kind=='lost' else None,
+            lock_probe=controlled_receipt(config,selected,attempt))
+        handles.append(handle);yield handle
+    child=SimpleNamespace(pid=999997,poll=lambda:None if kind=='lost' else 0,wait=lambda:0)
+    with pytest.raises(Refused) as error:
+        execution.run(view,role,['controlled'],run_id,inherited=bindings_from_config(layout.config),
+            pool=proved,launch=lambda *a,**k:child)
+    assert error.value.kind==('database_lease_lost' if kind=='lost' else 'drift')
+    assert error.value.receipt==handles[0].lock_probe and handles[0].release_safe is False
+    owner=read_json(layout.config.root/'leases'/(role+'.active.json'))
+    assert owner['status']=='recovery_required' and owner['process_groups']==[999998,999997]
+    output=Path(layout.state(role)['paths']['outputs'])/'runs'/(run_id)
+    assert (output/'stdout.log').exists() and not (output/'result.json').exists()
+    return error.value
+
+
+def bindings_from_config(config):
+    return {config.roles[r]['credential_env']:f'host=localhost port=6543 dbname={r} user=fixture' for r in config.roles}
+
+
+@pytest.mark.parametrize('kind',['lost','drift'])
+def test_direct_run_refusal_and_acceptance_receipt_contract(fixture,kind):
+    from tools.role_worktrees.acceptance import accept
+    from tools.role_worktrees.model import read_json
+    layout=fixture.load();sha=fixture.sha()
+    for role in ('review','validator'):layout.create(role,sha)
+    observed={}
+    def runner(view,role,command,attempt):
+        error=refused_receipt_run(view,role,attempt,kind)
+        observed[role]=error.receipt
+        raise error
+    result=accept(layout,sha,sha,runner=runner,witness=lambda *a:None)
+    evidence=read_json(Path(result['evidence']))
+    assert result['code']==1 and evidence['complete'] is False
+    for role in ('review','validator'):
+        assert evidence['runs'][role]['lock_probe']==observed[role]
+        assert observed[role]['attempt']==evidence['run_id']
+        assert evidence['runs'][role]['code']==1 and evidence['runs'][role]['origin']=='tool'
+
+
+@pytest.mark.parametrize('kind',['child','signal','launch'])
+def test_C8_persisted_receipt_controls(fixture,kind):
+    import sys
+    from contextlib import contextmanager
+    from types import SimpleNamespace
+    from role_worktrees_support import controlled_receipt
+    from test_role_worktrees_round1 import bindings
+    f=fixture;layout=f.load();ready=layout.create('review',f.sha())
+    @contextmanager
+    def proved(config,role,env,params,attempt):
+        yield SimpleNamespace(pid=999998,poll=lambda:None,lock_probe=controlled_receipt(config,role,attempt))
+    command={'child':[sys.executable,'-c','pass'],
+        'signal':[sys.executable,'-c','import os,signal;os.kill(os.getpid(),signal.SIGTERM)'],
+        'launch':['/nonexistent/h2-executable']}[kind]
+    result=execution.run(layout,'review',command,'receipt',inherited=bindings(f),pool=proved)
+    assert result['origin']==('launch_failure' if kind=='launch' else kind)
+    assert result['lock_probe']['attempt']=='receipt'
+    assert json.loads((Path(ready['paths']['outputs'])/'runs/receipt/result.json').read_text())==result
+    assert not (f.root/'leases/review.active.json').exists()
+
+
+@pytest.mark.parametrize('name',['docs/development.md','tools/role_worktrees/AGENTS.md'])
+def test_C8_documented_direct_run_receipt_boundary(name):
+    from h1_support import ROOT
+    text=(ROOT/name).read_text()
+    paragraphs=[p for p in text.split('\n\n') if 'lock_probe' in p]
+    assert len(paragraphs)==1
+    paragraph=paragraphs[0].lower()
+    assert all(word in paragraph for word in ('direct','result.json','normal','signal','launch','refused','recovery','acceptance'))
+    assert 'each managed execution retains' not in paragraph
