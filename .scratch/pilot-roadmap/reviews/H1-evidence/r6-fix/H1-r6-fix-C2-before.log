@@ -1,0 +1,140 @@
+command: uv run --locked pytest -q tests/test_h1_round6.py -k test_static_template_test_titles_reject_duplicates --tb=short
+FFFFFFFFFFFFFFF                                                          [100%]
+=================================== FAILURES ===================================
+_________ test_static_template_test_titles_reject_duplicates[two-api0] _________
+tests/test_h1_round6.py:142: in test_static_template_test_titles_reject_duplicates
+    result=refused(repo,'TEST_CHANGE')
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/test_h1_round6.py:47: in refused
+    assert result.exit_code==1 and rule in {v.rule for v in result.violations}
+E   AssertionError: assert (0 == 1)
+E    +  where 0 = Inspection(base='b018ebebe628d1aa0d81a0cc884ec83c566eebfa', head='working-tree-and-index', context_digest='f967042b0ce0719b0a5194c0f877c7f066637788eafcf9adf294a16a39c43662', violations=[]).exit_code
+_________ test_static_template_test_titles_reject_duplicates[two-api1] _________
+tests/test_h1_round6.py:142: in test_static_template_test_titles_reject_duplicates
+    result=refused(repo,'TEST_CHANGE')
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/test_h1_round6.py:47: in refused
+    assert result.exit_code==1 and rule in {v.rule for v in result.violations}
+E   AssertionError: assert (0 == 1)
+E    +  where 0 = Inspection(base='3dafc50d57e05b7f0d2a48c58cddcd44b078494f', head='working-tree-and-index', context_digest='f967042b0ce0719b0a5194c0f877c7f066637788eafcf9adf294a16a39c43662', violations=[]).exit_code
+_________ test_static_template_test_titles_reject_duplicates[two-api2] _________
+tests/test_h1_round6.py:142: in test_static_template_test_titles_reject_duplicates
+    result=refused(repo,'TEST_CHANGE')
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/test_h1_round6.py:47: in refused
+    assert result.exit_code==1 and rule in {v.rule for v in result.violations}
+E   AssertionError: assert (0 == 1)
+E    +  where 0 = Inspection(base='8cee4a400ece299ea78cf77a718e3f0ed7338f24', head='working-tree-and-index', context_digest='f967042b0ce0719b0a5194c0f877c7f066637788eafcf9adf294a16a39c43662', violations=[]).exit_code
+_________ test_static_template_test_titles_reject_duplicates[two-api3] _________
+tests/test_h1_round6.py:142: in test_static_template_test_titles_reject_duplicates
+    result=refused(repo,'TEST_CHANGE')
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/test_h1_round6.py:47: in refused
+    assert result.exit_code==1 and rule in {v.rule for v in result.violations}
+E   AssertionError: assert (0 == 1)
+E    +  where 0 = Inspection(base='22d2a77e8041864d97264d01db184eb1fd9f8627', head='working-tree-and-index', context_digest='f967042b0ce0719b0a5194c0f877c7f066637788eafcf9adf294a16a39c43662', violations=[]).exit_code
+_________ test_static_template_test_titles_reject_duplicates[two-api4] _________
+tests/test_h1_round6.py:144: in test_static_template_test_titles_reject_duplicates
+    assert lines<={v.line for v in result.violations if v.rule=='TEST_CHANGE'}
+E   assert {4, 5} <= {2}
+E     
+E     Extra items in the left set:
+E     4
+E     5
+________ test_static_template_test_titles_reject_duplicates[mixed-api0] ________
+tests/test_h1_round6.py:142: in test_static_template_test_titles_reject_duplicates
+    result=refused(repo,'TEST_CHANGE')
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/test_h1_round6.py:47: in refused
+    assert result.exit_code==1 and rule in {v.rule for v in result.violations}
+E   AssertionError: assert (0 == 1)
+E    +  where 0 = Inspection(base='d3cdc1f01728ad2c58b729a120f18489ea846ef0', head='working-tree-and-index', context_digest='f967042b0ce0719b0a5194c0f877c7f066637788eafcf9adf294a16a39c43662', violations=[]).exit_code
+________ test_static_template_test_titles_reject_duplicates[mixed-api1] ________
+tests/test_h1_round6.py:142: in test_static_template_test_titles_reject_duplicates
+    result=refused(repo,'TEST_CHANGE')
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/test_h1_round6.py:47: in refused
+    assert result.exit_code==1 and rule in {v.rule for v in result.violations}
+E   AssertionError: assert (0 == 1)
+E    +  where 0 = Inspection(base='868627c61fb056fabc12124f511908c7dc493fcf', head='working-tree-and-index', context_digest='f967042b0ce0719b0a5194c0f877c7f066637788eafcf9adf294a16a39c43662', violations=[]).exit_code
+________ test_static_template_test_titles_reject_duplicates[mixed-api2] ________
+tests/test_h1_round6.py:142: in test_static_template_test_titles_reject_duplicates
+    result=refused(repo,'TEST_CHANGE')
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/test_h1_round6.py:47: in refused
+    assert result.exit_code==1 and rule in {v.rule for v in result.violations}
+E   AssertionError: assert (0 == 1)
+E    +  where 0 = Inspection(base='6da211ada43f73a4f528a0854d15f657ae80c098', head='working-tree-and-index', context_digest='f967042b0ce0719b0a5194c0f877c7f066637788eafcf9adf294a16a39c43662', violations=[]).exit_code
+________ test_static_template_test_titles_reject_duplicates[mixed-api3] ________
+tests/test_h1_round6.py:142: in test_static_template_test_titles_reject_duplicates
+    result=refused(repo,'TEST_CHANGE')
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/test_h1_round6.py:47: in refused
+    assert result.exit_code==1 and rule in {v.rule for v in result.violations}
+E   AssertionError: assert (0 == 1)
+E    +  where 0 = Inspection(base='389d09efc6bb8b912091d28b083e6c494b3a8cd2', head='working-tree-and-index', context_digest='f967042b0ce0719b0a5194c0f877c7f066637788eafcf9adf294a16a39c43662', violations=[]).exit_code
+________ test_static_template_test_titles_reject_duplicates[mixed-api4] ________
+tests/test_h1_round6.py:144: in test_static_template_test_titles_reject_duplicates
+    assert lines<={v.line for v in result.violations if v.rule=='TEST_CHANGE'}
+E   assert {3, 4} <= {2}
+E     
+E     Extra items in the left set:
+E     3
+E     4
+_______ test_static_template_test_titles_reject_duplicates[newfile-api0] _______
+tests/test_h1_round6.py:142: in test_static_template_test_titles_reject_duplicates
+    result=refused(repo,'TEST_CHANGE')
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/test_h1_round6.py:47: in refused
+    assert result.exit_code==1 and rule in {v.rule for v in result.violations}
+E   AssertionError: assert (0 == 1)
+E    +  where 0 = Inspection(base='df7ab7caa7859d3b6dbb587249daa665ac132251', head='working-tree-and-index', context_digest='f967042b0ce0719b0a5194c0f877c7f066637788eafcf9adf294a16a39c43662', violations=[]).exit_code
+_______ test_static_template_test_titles_reject_duplicates[newfile-api1] _______
+tests/test_h1_round6.py:142: in test_static_template_test_titles_reject_duplicates
+    result=refused(repo,'TEST_CHANGE')
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/test_h1_round6.py:47: in refused
+    assert result.exit_code==1 and rule in {v.rule for v in result.violations}
+E   AssertionError: assert (0 == 1)
+E    +  where 0 = Inspection(base='df7ab7caa7859d3b6dbb587249daa665ac132251', head='working-tree-and-index', context_digest='f967042b0ce0719b0a5194c0f877c7f066637788eafcf9adf294a16a39c43662', violations=[]).exit_code
+_______ test_static_template_test_titles_reject_duplicates[newfile-api2] _______
+tests/test_h1_round6.py:142: in test_static_template_test_titles_reject_duplicates
+    result=refused(repo,'TEST_CHANGE')
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/test_h1_round6.py:47: in refused
+    assert result.exit_code==1 and rule in {v.rule for v in result.violations}
+E   AssertionError: assert (0 == 1)
+E    +  where 0 = Inspection(base='df7ab7caa7859d3b6dbb587249daa665ac132251', head='working-tree-and-index', context_digest='f967042b0ce0719b0a5194c0f877c7f066637788eafcf9adf294a16a39c43662', violations=[]).exit_code
+_______ test_static_template_test_titles_reject_duplicates[newfile-api3] _______
+tests/test_h1_round6.py:142: in test_static_template_test_titles_reject_duplicates
+    result=refused(repo,'TEST_CHANGE')
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/test_h1_round6.py:47: in refused
+    assert result.exit_code==1 and rule in {v.rule for v in result.violations}
+E   AssertionError: assert (0 == 1)
+E    +  where 0 = Inspection(base='df7ab7caa7859d3b6dbb587249daa665ac132251', head='working-tree-and-index', context_digest='f967042b0ce0719b0a5194c0f877c7f066637788eafcf9adf294a16a39c43662', violations=[]).exit_code
+_______ test_static_template_test_titles_reject_duplicates[newfile-api4] _______
+tests/test_h1_round6.py:142: in test_static_template_test_titles_reject_duplicates
+    result=refused(repo,'TEST_CHANGE')
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/test_h1_round6.py:47: in refused
+    assert result.exit_code==1 and rule in {v.rule for v in result.violations}
+E   AssertionError: assert (0 == 1)
+E    +  where 0 = Inspection(base='11e7dc0e9e8f160ed5052d625ceca077f9ffc9a9', head='working-tree-and-index', context_digest='f967042b0ce0719b0a5194c0f877c7f066637788eafcf9adf294a16a39c43662', violations=[]).exit_code
+=========================== short test summary info ============================
+FAILED tests/test_h1_round6.py::test_static_template_test_titles_reject_duplicates[two-api0]
+FAILED tests/test_h1_round6.py::test_static_template_test_titles_reject_duplicates[two-api1]
+FAILED tests/test_h1_round6.py::test_static_template_test_titles_reject_duplicates[two-api2]
+FAILED tests/test_h1_round6.py::test_static_template_test_titles_reject_duplicates[two-api3]
+FAILED tests/test_h1_round6.py::test_static_template_test_titles_reject_duplicates[two-api4]
+FAILED tests/test_h1_round6.py::test_static_template_test_titles_reject_duplicates[mixed-api0]
+FAILED tests/test_h1_round6.py::test_static_template_test_titles_reject_duplicates[mixed-api1]
+FAILED tests/test_h1_round6.py::test_static_template_test_titles_reject_duplicates[mixed-api2]
+FAILED tests/test_h1_round6.py::test_static_template_test_titles_reject_duplicates[mixed-api3]
+FAILED tests/test_h1_round6.py::test_static_template_test_titles_reject_duplicates[mixed-api4]
+FAILED tests/test_h1_round6.py::test_static_template_test_titles_reject_duplicates[newfile-api0]
+FAILED tests/test_h1_round6.py::test_static_template_test_titles_reject_duplicates[newfile-api1]
+FAILED tests/test_h1_round6.py::test_static_template_test_titles_reject_duplicates[newfile-api2]
+FAILED tests/test_h1_round6.py::test_static_template_test_titles_reject_duplicates[newfile-api3]
+FAILED tests/test_h1_round6.py::test_static_template_test_titles_reject_duplicates[newfile-api4]
+15 failed, 122 deselected in 4.89s

@@ -1,0 +1,23 @@
+{
+  "executed_sha": "bceafd19de4702807be37160f7c38afb4c25eda1",
+  "exit_code": 1,
+  "duration_s": 1.5,
+  "head_still_matches": true,
+  "maxfail_1": false,
+  "baseline": "4403f6cf6310de88da5a727e5bdeee3afec0cfc2",
+  "diagnostics": {
+    "PROTECTED_CHANGE": 22,
+    "TEST_CHANGE": 4,
+    "ASSERTION_CHANGE": 4
+  },
+  "raw_log_sha256": "28eaed7c2b1afedef49c0895184321206ba707248446ad547f05283dab37dfd4",
+  "check_script_sha256": "ddf045b6ab319df8ce5c4a8172ff7644a69fee530f02afee02e6292f5e283234",
+  "counts": {
+    "python": {},
+    "node": {}
+  },
+  "index_previous_prefix_preserved": true,
+  "index_appended_rows": 1,
+  "source_equals_full_tested_commit": true
+}
+command_exit=0
