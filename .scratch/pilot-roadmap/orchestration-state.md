@@ -354,3 +354,4 @@ Sequential (one Implementor). Pilot build specs first in dependency order; live/
 - 14:43 Answerer gap decisions (`answers/H2-r0-decisions.md`): 21 questions decided, R88–R117 added, constraints 15–25 (appended to `reviews/H2-constraints.md`), 0 escalations. Q1: reader profiles include public H1-monitored and doc-required inputs; Q17: managed writers refuse revisions containing tracked holdouts. Merge ticket `tools/tickets/H2-r0-merge.txt`. Codex 5h at 42% (resets 18:32).
 - 14:56 H2 contract final `a533b9c` (20 ACs, R01–R125). Implementation ticket `tools/tickets/H2-r1-impl.txt` (product recorder; new module AGENTS.md/CLAUDE.md expected PROTECTED_CHANGE until H2 sign-off; no real worktrees/DBs/holdout).
 - 14:56 HOLD: preflight for H2 implementation — Codex 5h 34% (need 60), weekly 36%. Not dispatched; retry after the 5h reset at 18:32.
+- 18:36 H2 implementation dispatched (5h 100%, weekly 35%).
