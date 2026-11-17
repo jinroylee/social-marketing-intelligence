@@ -50,7 +50,8 @@ def snapshot(repo, sha):
             continue
         fields, raw = entry.split(b'\t', 1)
         mode, kind, oid = fields.decode().split()
-        path = os.fsdecode(raw)
+        try:path=raw.decode('utf-8')
+        except UnicodeError:raise Refused(1,'unsupported_git_path') from None
         key = folded(path)
         if key in collisions or kind != 'blob' or mode not in {'100644', '100755', '120000'}:
             raise Refused(2, 'invalid_input')
@@ -127,7 +128,8 @@ def project(config, role, sha, *, source=None):
     for path in sorted(visible):
         if not (path.startswith('docs/') and path.endswith('.md') or path in {'README.md', 'GLOSSARY.md', 'AGENTS.md'}):
             continue
-        text = blob(config.repo, tree[path]).decode('utf-8')
+        try:text=blob(config.repo,tree[path]).decode('utf-8')
+        except UnicodeError:raise Refused(1,'unsupported_document_encoding',document=path) from None
         for link in re.findall(r'\]\(([^)]+)\)', text):
             target = re.sub(r':\d+$', '', unquote(link.strip('<>').split('#')[0]))
             if not target or re.match(r'[A-Za-z][\w+.-]*:', target):
@@ -181,7 +183,9 @@ def project(config, role, sha, *, source=None):
 
 
 def signature(tree, visible):
-    return hashlib.sha256('\0'.join(p+':'+':'.join(tree[p]) for p in sorted(visible)).encode()).hexdigest()
+    try:data='\0'.join(p+':'+':'.join(tree[p]) for p in sorted(visible)).encode('utf-8')
+    except UnicodeError:raise Refused(1,'unsupported_git_path') from None
+    return hashlib.sha256(data).hexdigest()
 
 
 def materialize(config, path, sha, role, tree, visible):

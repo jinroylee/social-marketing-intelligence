@@ -139,8 +139,10 @@ class Layout:
                 raise Refused(1,'branch_busy')
         parent.chmod(0o755)
         base.mkdir()
+        materialized=False
         try:
             materialize(self.config,source,sha,role,tree,visible)
+            materialized=True
             self.runtime.prepare(source,base,environment)
             if role!='implementor':
                 enforce(source)
@@ -153,15 +155,18 @@ class Layout:
             self.validate(role,state)
             write_json(self.record_path(role),state)
             return self.status(role)
-        except (Refused,OSError):
+        except (Refused,OSError,UnicodeError) as error:
             if source in worktrees(self.config.repo):
                 base.chmod(0o755);modes(source,True)
                 # Only this unexposed, owned generation is cleaned up on failed preparation.
                 for entry in source.iterdir():
                     if entry.name.startswith('.h2-write-probe-'):
                         raise Refused(1,'recovery_required')
-                try:git(self.config.repo,'worktree','remove',str(source))
-                except Refused:pass
+                # A partial checkout belongs only to this unpublished generation.
+                force=() if materialized else ('--force',)
+                try:git(self.config.repo,'worktree','remove',*force,str(source))
+                except Refused:raise Refused(1,'recovery_required') from None
+            if isinstance(error,UnicodeError):raise Refused(1,'unsupported_git_encoding') from None
             raise
         finally:
             parent.chmod(0o555)
