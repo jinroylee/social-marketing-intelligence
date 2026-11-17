@@ -1,0 +1,148 @@
+"""Exact Git-path projection with fixed exclusions and no shared configuration."""
+
+import hashlib
+import os
+from pathlib import Path, PurePosixPath
+import re
+import unicodedata
+from urllib.parse import unquote
+
+from tools.h1.git_inputs import monitored, secret_path
+from .model import Refused, git
+
+PILOT = '.scratch/pilot-roadmap/'
+PRIVATE = ('implementor', 'answers', 'dispatch', 'issues', 'orchestration-state.md',
+    'harness/ledger.jsonl', 'holdout', 'harness/holdout', 'reviews/interrupted')
+PUBLIC = ('contracts', 'harness/tickets', 'harness/templates', 'harness/lenses', 'harness/replay',
+    'harness/REVIEW.md', 'harness/harness-v2.md', 'harness/edge-case-catalog.md', 'harness/roles.json')
+LESSONS = {'validator': ('validator.jsonl',), 'review': ('review_lead.jsonl', 'gate-examiner.jsonl',
+    'hunter-L1.jsonl', 'hunter-L2.jsonl', 'hunter-L3.jsonl', 'hunter-L4.jsonl', 'voter.jsonl')}
+
+
+def folded(path):
+    return '/'.join(unicodedata.normalize('NFC', unicodedata.normalize('NFC', p).casefold()) for p in path.split('/'))
+
+
+def under(path, prefix):
+    return path == prefix or path.startswith(prefix + '/')
+
+
+def excluded(path, role):
+    norm = folded(path)
+    if any(secret_path(part) for part in norm.split('/')):
+        return True
+    if role == 'implementor':
+        return any(under(norm, PILOT + p) for p in ('holdout', 'harness/holdout'))
+    if any(under(norm, PILOT + p) for p in PRIVATE):
+        return True
+    if norm.startswith(PILOT + 'reviews/') and PurePosixPath(norm).name in {'claude-votes.md', 'validator-vote.md', 'votes.md'}:
+        return True
+    if norm.startswith(PILOT + 'harness/playbook/'):
+        return PurePosixPath(path).name not in LESSONS[role] or path != PILOT + 'harness/playbook/' + PurePosixPath(path).name
+    return False
+
+
+def snapshot(repo, sha):
+    result, collisions, components = {}, set(), {}
+    for entry in git(repo, 'ls-tree', '-rz', '--full-tree', sha).split(b'\0'):
+        if not entry:
+            continue
+        fields, raw = entry.split(b'\t', 1)
+        mode, kind, oid = fields.decode().split()
+        path = os.fsdecode(raw)
+        key = folded(path)
+        if key in collisions or kind != 'blob' or mode not in {'100644', '100755', '120000'}:
+            raise Refused(2, 'invalid_input')
+        collisions.add(key)
+        parts=path.split('/')
+        for count in range(1,len(parts)+1):
+            prefix='/'.join(parts[:count]);norm=folded(prefix)
+            if norm in components and components[norm]!=prefix:
+                raise Refused(2,'invalid_input')
+            components[norm]=prefix
+        result[path] = (mode, oid)
+    return result
+
+
+def blob(repo, item):
+    return git(repo, 'cat-file', 'blob', item[1])
+
+
+def project(config, role, sha):
+    """Select paths using metadata before reading any included content."""
+    tree = snapshot(config.repo, sha)
+    if role == 'implementor':
+        if any(excluded(p, role) or any(secret_path(c) for c in folded(p).split('/')) for p in tree):
+            raise Refused(1, 'excluded_revision')
+        return tree, set(tree)
+    profile = config.inputs[role]
+    selected = set(profile['required']) | set(profile['optional'])
+    if any(excluded(p, role) for p in selected):
+        raise Refused(2, 'excluded_selection')
+    if any(p not in tree for p in profile['required']):
+        raise Refused(1, 'missing_input')
+    if any(not p.is_file() or p.is_symlink() for p in map(Path, profile['external'])):
+        raise Refused(1, 'missing_input')
+    visible = set()
+    for path in tree:
+        forbidden = excluded(path, role)
+        if monitored(path) and forbidden:
+            raise Refused(1, 'monitored_exclusion',path=path)
+        if forbidden:
+            continue
+        public = not folded(path).startswith(PILOT) or any(under(path, PILOT+p) for p in PUBLIC)
+        lesson = path == PILOT+'harness/playbook/'+PurePosixPath(path).name and PurePosixPath(path).name in LESSONS[role]
+        if public or lesson or path in selected or monitored(path):
+            visible.add(path)
+    # Durable docs require their exact pinned local targets, including scratch artifacts.
+    for path in sorted(visible):
+        if not (path.startswith('docs/') and path.endswith('.md') or path in {'README.md', 'GLOSSARY.md', 'AGENTS.md'}):
+            continue
+        text = blob(config.repo, tree[path]).decode('utf-8')
+        for link in re.findall(r'\]\(([^)]+)\)', text):
+            target = re.sub(r':\d+$', '', unquote(link.strip('<>').split('#')[0]))
+            if not target or re.match(r'[A-Za-z][\w+.-]*:', target):
+                continue
+            normalized = os.path.normpath(str(PurePosixPath(path).parent / target))
+            if normalized.startswith('../') or excluded(normalized, role):
+                raise Refused(1, 'missing_document_target')
+            if normalized=='.':continue
+            if normalized not in tree and any(p.startswith(normalized+'/') for p in visible):continue
+            matches = [p for p in tree if p == normalized or p.startswith(normalized+'/')]
+            if not matches:
+                raise Refused(1, 'missing_document_target')
+            if any(excluded(p, role) for p in matches):
+                raise Refused(1, 'missing_document_target')
+            visible.update(matches)
+    # Resolve included symlinks through Git metadata, without following private/host files.
+    resolved=set()
+    for path in sorted(visible):
+        seen, target = set(), path
+        while tree[target][0] == '120000' and target not in resolved:
+            if target in seen:
+                raise Refused(2, 'unsafe_link')
+            seen.add(target)
+            raw = blob(config.repo, tree[target]).decode('utf-8')
+            if raw.startswith('/'):
+                raise Refused(2, 'unsafe_link')
+            target = os.path.normpath(str(PurePosixPath(target).parent/raw))
+            if target not in visible or excluded(target, role):
+                raise Refused(2, 'unsafe_link')
+        resolved.update(seen)
+    return tree, visible
+
+
+def signature(tree, visible):
+    return hashlib.sha256('\0'.join(p+':'+':'.join(tree[p]) for p in sorted(visible)).encode()).hexdigest()
+
+
+def materialize(config, path, sha, role, tree, visible):
+    if role == 'implementor':
+        git(config.repo, 'worktree', 'add', str(path), 'integration/pilot-roadmap')
+        return
+    git(config.repo, 'worktree', 'add', '--no-checkout', '--detach', str(path), sha)
+    git(path, 'read-tree', sha)
+    hidden = set(tree)-visible
+    if hidden:
+        git(path, 'update-index', '--skip-worktree', '-z', '--stdin', data=b''.join(os.fsencode(p)+b'\0' for p in sorted(hidden)))
+    git(path, 'checkout-index', '-a')

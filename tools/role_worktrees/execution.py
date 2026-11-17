@@ -1,0 +1,98 @@
+"""External run outputs and sticky lifecycle ownership through child completion."""
+
+from contextlib import contextmanager
+import os
+from pathlib import Path
+import re
+import subprocess
+import time
+
+from . import database
+from .model import Refused, git, write_json
+from .runtime import managed_environment, reader_environment
+
+
+def group_active(group):
+    """Observe group members, including descendants whose leader has exited."""
+    try:
+        result=subprocess.run(['ps','-axo','pgid=,stat='],capture_output=True,check=True)
+        return any(int(parts[0])==group and not parts[1].startswith(b'Z') for line in result.stdout.splitlines() if len(parts:=line.split())>=2)
+    except (OSError,subprocess.CalledProcessError,ValueError):
+        raise Refused(1,'recovery_required') from None
+
+
+
+@contextmanager
+def starting_pool(pool,config,role,env,params,ownership,state,run_id):
+    """Leave ownership on wrapper death even before the database helper reports ready."""
+    write_json(ownership,{'schema_version':1,'role':role,'generation':state['generation'],
+        'run_id':run_id,'process_groups':[],'status':'database_starting'})
+    entered=False
+    try:
+        with pool(config,role,env,params) as handle:
+            entered=True
+            yield handle
+    except Refused:
+        if not entered:ownership.unlink(missing_ok=True)
+        raise
+
+
+def run(layout,role,command,run_id,*,inherited=None,pool=database.lease,launch=subprocess.Popen):
+    if not isinstance(run_id,str) or re.fullmatch('[A-Za-z0-9_-]{1,64}',run_id) is None or not command:
+        raise Refused(2,'invalid_input')
+    if any(not isinstance(a,str) or '\0' in a or 'postgresql://' in a or 'postgres://' in a or re.search(r'\bpassword\s*=',a,re.I) for a in command):
+        raise Refused(2,'invalid_input')
+    config=layout.config
+    ownership=config.root/'leases'/(role+'.active.json')
+    child=None;released=False
+    with layout.admission(role):
+        state=layout.state(role)
+        if not state:raise Refused(1,'absent')
+        layout.validate(role,state)
+        source_sha=git(Path(state['paths']['source']),'rev-parse','HEAD').decode().strip()
+        output=Path(state['paths']['outputs'])/run_id
+        if output.exists():raise Refused(1,'run_id_used')
+        env,params=database.environment(config,role,dict(os.environ if inherited is None else inherited))
+        env=managed_environment(env)
+        redirected=reader_environment(state,output)
+        for key in ('UV_PROJECT_ENVIRONMENT','UV_CACHE_DIR','UV_NO_CONFIG','PYTHONPYCACHEPREFIX','RUFF_CACHE_DIR','PYTEST_ADDOPTS'):
+            env[key]=redirected[key]
+        with starting_pool(pool,config,role,env,params,ownership,state,run_id) as handle:
+            output.mkdir(parents=True)
+            owner={'schema_version':1,'role':role,'generation':state['generation'],'run_id':run_id,
+                'process_groups':[handle.pid],'status':'starting'}
+            write_json(ownership,owner)
+            try:
+                with (output/'stdout.log').open('xb') as log:
+                    try:
+                        child=launch(command,cwd=state['paths']['source'],env=env,stdout=log,
+                            stderr=subprocess.STDOUT,start_new_session=True,stdin=subprocess.DEVNULL)
+                    except OSError:
+                        ownership.unlink();released=True
+                        write_json(output/'result.json',{'schema_version':1,'origin':'launch_failure','code':1})
+                        return {'origin':'launch_failure','status':'launch_failure','code':1}
+                    owner.update(process_groups=[handle.pid,child.pid],status='active')
+                    write_json(ownership,owner)
+                    # Admission release happens only after the sticky active record exists.
+                    started=time.time()
+                    while child.poll() is None:
+                        if handle.poll() is not None:raise Refused(1,'database_lease_lost')
+                        time.sleep(.02)
+                    code=child.wait()
+                    while group_active(child.pid):
+                        if handle.poll() is not None:raise Refused(1,'database_lease_lost')
+                        time.sleep(.02)
+                    if role!='implementor':layout.validate(role,state)
+                    result={'schema_version':1,'role':role,'generation':state['generation'],'run_id':run_id,
+                        'origin':'signal' if code<0 else 'child','code':128-code if code<0 else code,
+                        'signal':-code if code<0 else None,'child_id':child.pid,'started_at':started,
+                        'ended_at':time.time(),'source_sha':source_sha,'profile':state['profile']['signature'],
+                        'database_label':config.roles[role]['label'],'output':str(output)}
+                    write_json(output/'result.json',result)
+                    ownership.unlink();released=True
+                    return result
+            finally:
+                handle.release_safe=released
+                if not released and ownership.exists():
+                    owner['status']='recovery_required'
+                    write_json(ownership,owner)

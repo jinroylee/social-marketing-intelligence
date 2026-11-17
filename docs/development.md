@@ -280,3 +280,39 @@ Required Python counters are passed, failed, errors, skipped and xfailed. Supple
 The recorded child removes inherited PYTEST_ADDOPTS, PYTEST_PLUGINS, PYTEST_DISABLE_PLUGIN_AUTOLOAD, PYTHONPATH, PYTHONHOME, NODE_OPTIONS and NODE_PATH. Only sanitation policy `h1-runner-overrides-v1` is recorded, never their values. Locked dependencies and approved repository configuration remain. Pytest uses `--maxfail=0 --continue-on-collection-errors`; ordinary collection errors do not hide other collectable failures. Prerequisite failure still short-circuits later stages. `--static` is not a full recorded run.
 
 A normal nonzero child returns its numeric exit and CHECK_FAILED. DIRTY_TREE and RECORD_INVALID return 2 with distinct statuses. An unstarted child has null exit_code, false validity and sanitized launch_error. Signals, changed HEAD/inputs/trust, missing/hash-mismatched artifacts, incomplete writes or unparseable success evidence cannot become green. Existing children must emit sanitized output; H1 adds no general DLP for secrets deliberately printed by malicious child code. Unit tests use synthetic trust stores and controlled children, not the real trust store, credentials or live providers.
+
+## H2 managed role worktrees
+
+`uv run --locked python tools/manage_role_worktrees.py` manages exactly `implementor`, `review` and `validator`. The coordinator performs writer branch handover and herdr routing activation. The protected Validator template remains unchanged; appended task notes provide the effective pinned source, exact external inputs/results and herdr completion protocol. The tool supplies the integration handoff; it does not edit coordinator-owned scripts, templates or roles.json.
+
+The operator creates a dedicated absolute external layout directory with a non-secret `layout.json`:
+
+```json
+{
+  "schema_version": 1,
+  "repo": "/absolute/control/checkout",
+  "holdout": "/absolute/reserved/external/holdout",
+  "roles_file": "/absolute/control/checkout/.scratch/pilot-roadmap/harness/roles.json",
+  "roles": {
+    "implementor": {"credential_env": "H2_IMPLEMENTOR_DB", "label": "implementor"},
+    "review": {"credential_env": "H2_REVIEW_DB", "label": "review"},
+    "validator": {"credential_env": "H2_VALIDATOR_DB", "label": "validator"}
+  },
+  "inputs": {
+    "review": {"required": [".scratch/pilot-roadmap/contracts/H2-contract.md"], "optional": [], "external": []},
+    "validator": {"required": [".scratch/pilot-roadmap/contracts/H2-contract.md"], "optional": [], "external": []}
+  }
+}
+```
+
+Replace only non-secret paths and reference names. Supply the three values privately in the caller environment. Each must identify an existing separate local PostgreSQL database with explicit host, port, dbname and user. No tool creates/drops a database or accepts an administrative credential. URI and keyword DSNs accept only host, port, dbname, user, password, connect_timeout, application_name and sslmode=disable. Host is localhost, a loopback address or an absolute local socket directory. Remote/multihost/service/file fallback is refused. Inherited PG variables, common/application DSNs and alternate bindings are removed from managed children; selected SMI_TEST_DATABASE_URL and null-device PGPASSFILE are supplied privately. Metadata names are distinct ASCII environment names, not SMI_TEST_DATABASE_URL; labels are 1–64 ASCII letters/digits/underscore/hyphen.
+
+Metadata is capped at 65,536 UTF-8 bytes and container depth 16, counting the top container as 1. Strict JSON rejects duplicate keys, BOM, nonfinite numbers and wrong schemas. Existing unversioned five-terminal herdr roles.json remains read-only. Input refusals exit 2; operational refusals exit 1 with fixed classes and no rejected value/argv echo. Managed commands propagate normal child exits 0–255 and map signal N to 128+N, distinguishing child results from tool/launch failures.
+
+Create, inspect, refresh and remove roles with `create`, `status`, `refresh`, `remove`, `--layout`, `--role` and an explicit full `--sha` for create/refresh. Writer create requires the matching existing free integration/pilot-roadmap tip; refresh is clean fast-forward only. Writer removal/refresh refuses all tracked, untracked and ignored dirt or in-progress Git state. No incidental file is read/deleted to clean it; stashes and refs remain intact. Reader status/run/refresh refuse source/index/profile/permission drift rather than repairing it. Admission and database leases fail fast; there is no queue or age/PID-only reclamation.
+
+Readers use literal per-worktree index projections without changing shared Git configuration. Outside pilot scratch, tracked public inputs remain present. Within it, fixed private roots win over selected inputs; public H1-monitored/spec/contracts/harness inputs are included, along with exact selected neutral files and finite role lessons. NFC plus casefold is comparison-only and collisions refuse. The finite reader secret-name set and both historical holdout roots remain absent, without reading their contents. Monitored/excluded conflicts and required missing document targets refuse publication. The holdout path is reserved outside all worktrees and layout/input/output/cache/state paths; the tool never creates or reads it. Managed writer revisions containing tracked historical holdouts refuse rather than becoming sparse.
+
+Locked dependencies are prepared for managed roles before freezing readers. Managed execution removes inherited import/runner overrides, disables uv dotenv lookup and supplies only the external cache redirect to pytest. The H1 recorder sanitation policy is unchanged. Python environments, bytecode/Ruff/pytest caches, probes and generation/dispatch-specific reports/results are external. Node dependencies are installed outside the source in its generation's ancestor and made read-only. Actual worker-identity ordinary overwrite/create/rename/unlink probes must fail before publication; unsupported permission environments refuse readiness. This is a local ordinary-write boundary, not same-UID administration or shared-Git-object confidentiality. Managed verification never lifts source permissions.
+
+Sparse readers retain H1 `DIRTY_TREE` recording refusal. The clean full writer/control checkout produces the product record. A specifically scheduled `uv run --locked python tools/accept_role_worktrees.py --layout ... --base FULL_TICKET_BASE --sha FULL_CANDIDATE_SHA` supplies H2's separate real lock/paired-full-check evidence after provisioning, exact protected approval and coordinator activation. Both actual Python/database stages must overlap; full commands, logs/events/counts and unchanged source are required. No reduced suite or reused record substitutes. Default H2 unit tests use controlled connections/processes with no additional database provisioning or skip/xfail/deselection. Missing provisioned acceptance is a blocker, not a passing unit result. Existing H1/client commands and the 30-minute CI job limit remain unchanged.
