@@ -230,3 +230,18 @@ def test_writer_refresh_excluded_target_preserves_ready_state(fixture,tmp_path,k
         assert not any((source/path).exists() for path in paths)
         assert layout.status('implementor')['sha']==a
     assert not layout.remove('implementor')['present']
+
+
+@pytest.mark.parametrize('role',['implementor','review','validator'])
+@pytest.mark.parametrize('initialized',[False,True])
+@pytest.mark.parametrize('operation',['run','remove'])
+def test_absent_run_and_remove_preserve_uninitialized_layout(fixture,role,initialized,operation):
+    f=fixture;layout=f.load()
+    if initialized:layout.create('validator' if role!='validator' else 'review',f.sha())
+    def snapshot():
+        return {str(p.relative_to(f.root)):(p.lstat().st_mode,p.read_bytes() if p.is_file() and not p.is_symlink() else None)
+                for p in [f.root,*f.root.rglob('*')]}
+    before=snapshot()
+    if operation=='run':refused(1,lambda:execution.run(layout,role,['not-launched'],'absent',inherited={},pool=pool))
+    else:assert layout.remove(role)['present'] is False
+    assert snapshot()==before
