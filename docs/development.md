@@ -318,3 +318,12 @@ Locked dependencies are prepared for managed roles before freezing readers. Mana
 Sparse readers retain H1 `DIRTY_TREE` recording refusal. The clean full writer/control checkout produces the product record. A specifically scheduled `uv run --locked python tools/accept_role_worktrees.py --layout ... --base FULL_TICKET_BASE --sha FULL_CANDIDATE_SHA` supplies H2's separate real lock/paired-full-check evidence after provisioning, exact protected approval and coordinator activation. Both actual Python/database stages must overlap; full commands, logs/events/counts and unchanged source are required. No reduced suite or reused record substitutes. Default H2 unit tests use controlled connections/processes with no additional database provisioning or skip/xfail/deselection. Missing provisioned acceptance is a blocker, not a passing unit result. Existing H1/client commands and the 30-minute CI job limit remain unchanged.
 
 H2 rejects obvious PostgreSQL URI tokens, including case variants and psycopg/psycopg2/asyncpg driver spellings, and password assignments/options ending in password at argv/path boundaries. Ordinary pytest node IDs such as `tests/test_x.py::test[password=1]` remain literal safe arguments. This finite check does not scan arbitrary secret content.
+
+### Reconfiguring a managed role
+
+1. Save the old configuration as non-secret metadata outside the source. Retain the role's outputs and source evidence.
+2. Wait for the role to be idle, then `remove` it using the old configuration still installed in layout.json. Active or stale leases continue to refuse retirement.
+3. Edit the role's exact required/optional/external inputs, label or credential-reference name in layout.json.
+4. `create` the role at the explicit supported full SHA. The tool assigns a new generation and retains earlier outputs.
+
+If configuration was changed prematurely, restore the saved old configuration first. Validate the old generation, then follow the remove/edit/create sequence above. Status, run, acceptance, refresh and removal intentionally refuse configuration drift; changed configuration never authorizes using or deleting the old source. This procedure applies to each role's bindings and each reader's input declarations; there is no automatic reconfiguration command.
