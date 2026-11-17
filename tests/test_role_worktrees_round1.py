@@ -517,3 +517,19 @@ def test_C12_helper_emits_actual_probe_receipt(fixture,monkeypatch,capsys,select
     assert receipt['acquisitions']==dict.fromkeys(ROLES,True) and receipt['fourth_review'] is False
     assert receipt['cleanup']=={'probe_locks_released':True,'control_connection_closed':True} and not ports.held
     assert 'SYNTHETIC' not in json.dumps(value) and 'password' not in json.dumps(value)
+
+
+@pytest.mark.parametrize('owner',[False,True])
+def test_C10_documentation_contract(owner):
+    from h1_support import ROOT
+    from role_worktrees_docs import documentation_errors
+    path='tools/role_worktrees/AGENTS.md' if owner else 'docs/development.md'
+    assert documentation_errors((ROOT/path).read_text(),owner=owner)==set()
+
+
+def test_C10_documentation_mutation_controls():
+    from role_worktrees_docs import documentation_errors,VALID_ROLE_DOC
+    assert documentation_errors(VALID_ROLE_DOC)==set()
+    assert 'mapping.review' in documentation_errors(VALID_ROLE_DOC.replace('review maps to review_lead.','review uses unassigned.'))
+    assert 'review.lease' in documentation_errors(VALID_ROLE_DOC.replace('The review pool shares one database lease.','Review uses no stated policy.'))
+    assert documentation_errors(VALID_ROLE_DOC.replace('create','creation'))
