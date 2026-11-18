@@ -63,7 +63,7 @@ def idle(role: str, lines: list[str]) -> bool:
         return False
     if ROLES[role]["agent"] == "codex":
         return "Ask Codex to do anything" in text or bool(re.search(r"^›[ \xa0]?$", text, re.M))
-    return bool(re.search(r"^❯[ \xa0]?$", text, re.M))
+    return bool(re.search(r"^❯([ \xa0]?|[ \xa0]+Try \".*\")$", text, re.M))  # empty prompt or its placeholder hint
 
 
 def codex_status(handle: str) -> dict:
@@ -83,7 +83,7 @@ def codex_status(handle: str) -> dict:
 
 def main() -> int:
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    p.add_argument("--role", required=True, choices=[*CODEX_ROLES, "review_lead", "claude-only"])
+    p.add_argument("--role", required=True, choices=[*[r for r, v in ROLES.items() if isinstance(v, dict) and "handle" in v and r != "orchestrator"], "claude-only"])
     p.add_argument("--phase", required=True, choices=sorted(COST))
     p.add_argument("--cost5h", type=int)
     p.add_argument("--costweek", type=int)
@@ -107,7 +107,7 @@ def main() -> int:
     HSTATUS.update({t.get("address"): t.get("status") for t in terms})
     screens = {}
     for role, v in ROLES.items():
-        if not isinstance(v, dict):
+        if not isinstance(v, dict) or "handle" not in v:
             continue
         ok = listed.get(v["handle"]) == v["where"]
         check(ok, f"handle:{role}", v["handle"] + " " + v["where"] + ("" if ok else " MISSING or label changed — remap roles.json"))
@@ -137,6 +137,8 @@ def main() -> int:
     if quota_seen:
         check(quota_seen["5h"] >= cost5h and quota_seen["weekly"] >= costweek, "codex-quota",
               f"5h {quota_seen['5h']}% (need {cost5h}), weekly {quota_seen['weekly']}% (need {costweek})")
+    elif ROLES.get(a.role, {}).get("agent") != "codex":
+        check(True, "codex-quota", "n/a (target runs Claude Code)")
     else:
         check(cost5h == 0 and costweek == 0, "codex-quota", "not read" + ("" if cost5h == costweek == 0 else f" (need 5h {cost5h}, weekly {costweek})"))
 
