@@ -1,0 +1,28 @@
+[without-H2-tests-A5-approval] command=["/Users/makinarocks/smi-h2/sources/implementor/20e6ab11eb9a4409bc6791eb9d92ca71/tree/.venv/bin/python3", "/Users/makinarocks/smi-h2/sources/implementor/20e6ab11eb9a4409bc6791eb9d92ca71/tree/tools/check_test_integrity.py", "--repo", "/var/folders/k1/6clt98bn44v86twdnxh8cx180000gn/T/h2-tests-a5-approval-qd83cn9j/repo", "--base", "b662c7a346cda5e62b6013fac5a0904d6905162c", "--head", "c4090c9b5324c4feebc1e174f120a676c4d95fbf"]
+comparison base=b662c7a346cda5e62b6013fac5a0904d6905162c head=c4090c9b5324c4feebc1e174f120a676c4d95fbf
+"tests/test_alert_investigations.py":310: TEST_CHANGE: Restore the change or request exact product-owner approval; agents cannot grant it.
+"tests/test_current_comparisons.py":211: TEST_CHANGE: Restore the change or request exact product-owner approval; agents cannot grant it.
+"tests/test_quantitative_alerts.py":280: TEST_CHANGE: Restore the change or request exact product-owner approval; agents cannot grant it.
+"tests/test_recommendations.py":157: TEST_CHANGE: Restore the change or request exact product-owner approval; agents cannot grant it.
+"tests/test_semantic_alerts.py":507: TEST_CHANGE: Restore the change or request exact product-owner approval; agents cannot grant it.
+command_exit=1
+
+[with-H2-tests-A5-approval] command=["/Users/makinarocks/smi-h2/sources/implementor/20e6ab11eb9a4409bc6791eb9d92ca71/tree/.venv/bin/python3", "/Users/makinarocks/smi-h2/sources/implementor/20e6ab11eb9a4409bc6791eb9d92ca71/tree/tools/check_test_integrity.py", "--repo", "/var/folders/k1/6clt98bn44v86twdnxh8cx180000gn/T/h2-tests-a5-approval-qd83cn9j/repo", "--base", "b662c7a346cda5e62b6013fac5a0904d6905162c", "--head", "c4090c9b5324c4feebc1e174f120a676c4d95fbf"]
+comparison base=b662c7a346cda5e62b6013fac5a0904d6905162c head=c4090c9b5324c4feebc1e174f120a676c4d95fbf
+command_exit=0
+
+[approval-branch-is-not-execution-target] command=["/Users/makinarocks/smi-h2/sources/implementor/20e6ab11eb9a4409bc6791eb9d92ca71/tree/.venv/bin/python3", "/Users/makinarocks/smi-h2/sources/implementor/20e6ab11eb9a4409bc6791eb9d92ca71/tree/tools/check_test_integrity.py", "--repo", "/var/folders/k1/6clt98bn44v86twdnxh8cx180000gn/T/h2-tests-a5-approval-qd83cn9j/repo", "--base", "b662c7a346cda5e62b6013fac5a0904d6905162c", "--head", "3ac9e17231007eeea1f9088c6ac8fe423fc0305d"]
+comparison base=b662c7a346cda5e62b6013fac5a0904d6905162c head=3ac9e17231007eeea1f9088c6ac8fe423fc0305d
+"tools/check_approvals.json":1: PROTECTED_CHANGE: Restore the change or request exact product-owner approval; agents cannot grant it.
+command_exit=1
+
+[H2-tests-A5-revoked-prior-preserved] command=["/Users/makinarocks/smi-h2/sources/implementor/20e6ab11eb9a4409bc6791eb9d92ca71/tree/.venv/bin/python3", "/Users/makinarocks/smi-h2/sources/implementor/20e6ab11eb9a4409bc6791eb9d92ca71/tree/tools/check_test_integrity.py", "--repo", "/var/folders/k1/6clt98bn44v86twdnxh8cx180000gn/T/h2-tests-a5-approval-qd83cn9j/repo", "--base", "b662c7a346cda5e62b6013fac5a0904d6905162c", "--head", "c4090c9b5324c4feebc1e174f120a676c4d95fbf"]
+comparison base=b662c7a346cda5e62b6013fac5a0904d6905162c head=c4090c9b5324c4feebc1e174f120a676c4d95fbf
+"tests/test_alert_investigations.py":310: TEST_CHANGE: Restore the change or request exact product-owner approval; agents cannot grant it.
+"tests/test_current_comparisons.py":211: TEST_CHANGE: Restore the change or request exact product-owner approval; agents cannot grant it.
+"tests/test_quantitative_alerts.py":280: TEST_CHANGE: Restore the change or request exact product-owner approval; agents cannot grant it.
+"tests/test_recommendations.py":157: TEST_CHANGE: Restore the change or request exact product-owner approval; agents cannot grant it.
+"tests/test_semantic_alerts.py":507: TEST_CHANGE: Restore the change or request exact product-owner approval; agents cannot grant it.
+command_exit=1
+
+Synthetic clone and its trust context removed. Real trust store never opened, created or written.

@@ -1,0 +1,61 @@
+{
+  "schema_version": 1,
+  "approvals": [
+    {
+      "ticket": "H2",
+      "base_sha": "b662c7a346cda5e62b6013fac5a0904d6905162c",
+      "paths": [
+        {
+          "path": "tests/test_alert_investigations.py",
+          "before_sha256": "645a0d6c791443bf85c9aecc1fc93ee25e848c1cc87dee6e807f8b02fd20df15",
+          "after_sha256": "f049435c277dcc5a1435ef0d759cd64842dcbe29176d2f5b0e2797b0adde2f37",
+          "before_mode": "100644",
+          "after_mode": "100644",
+          "rules": [
+            "TEST_CHANGE"
+          ]
+        },
+        {
+          "path": "tests/test_current_comparisons.py",
+          "before_sha256": "53600cb40475679c520f1ca83f34d9d4c9ffb722ed4989ba517bdfed43f8c2cd",
+          "after_sha256": "ab57fb56db355aa37042cd5a5850ab6bd7658405e17ed506e43a231951758531",
+          "before_mode": "100644",
+          "after_mode": "100644",
+          "rules": [
+            "TEST_CHANGE"
+          ]
+        },
+        {
+          "path": "tests/test_quantitative_alerts.py",
+          "before_sha256": "8a82d7c56ec0f86caa9a7308bf63ee749eb8f6653ab1e84c1e269edaea088d32",
+          "after_sha256": "c76af72fec2fc376b55827f2825a974becf483edd5e1e775b506f2ad4d815eb9",
+          "before_mode": "100644",
+          "after_mode": "100644",
+          "rules": [
+            "TEST_CHANGE"
+          ]
+        },
+        {
+          "path": "tests/test_recommendations.py",
+          "before_sha256": "1866c1b1674d029d38246025eb854e165a4e3a6d958d8f0744e0e3a66a7d828a",
+          "after_sha256": "b57732ab06f6afe9992e0461ec679f14605ce412abd82781648fe13f9f13179e",
+          "before_mode": "100644",
+          "after_mode": "100644",
+          "rules": [
+            "TEST_CHANGE"
+          ]
+        },
+        {
+          "path": "tests/test_semantic_alerts.py",
+          "before_sha256": "fd084de7c45d998017201db49fe6d96ba4799778449dca49efc2a84cf528ff2b",
+          "after_sha256": "bdfc3fdb8394ca16d2dc6a01cd7eb1732bb8fa65a621bbebce891f53b0f6c8e9",
+          "before_mode": "100644",
+          "after_mode": "100644",
+          "rules": [
+            "TEST_CHANGE"
+          ]
+        }
+      ]
+    }
+  ]
+}
