@@ -33,9 +33,14 @@ def starting_pool(pool,config,role,env,params,ownership,state,run_id):
         with pool(config,role,env,params,run_id) as handle:
             entered=True
             yield handle
-    except Refused:
-        if not entered:ownership.unlink(missing_ok=True)
-        raise
+    except (Refused,OSError) as error:
+        if not entered:
+            if isinstance(error,Refused):ownership.unlink(missing_ok=True)
+            raise
+        if isinstance(error,OSError):error=path_refusal(error)
+        if error.receipt is None:error.receipt=getattr(handle,'lock_probe',None)
+        raise error from None
+
 
 
 @contextmanager
@@ -118,10 +123,6 @@ def run(layout,role,command,run_id,*,inherited=None,pool=database.lease,launch=s
                         write_json(output/'result.json',result)
                         ownership.unlink();released=True
                         return result
-            except (Refused,OSError) as error:
-                if isinstance(error,OSError):error=path_refusal(error)
-                if error.receipt is None:error.receipt=getattr(handle,'lock_probe',None)
-                raise error from None
             finally:
                 handle.release_safe=released
                 if not released and ownership.exists():
