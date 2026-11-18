@@ -153,3 +153,71 @@ def test_C3_resource_checks_after_valid_syntax(fixture,capsys):
     assert cli.main(['status','--layout',str(f.root/'missing'),'--role','review'])==0
     assert snapshot(f.root)==before
     capsys.readouterr()
+
+
+@pytest.mark.parametrize('role',['review','validator'])
+@pytest.mark.parametrize('fail',[False,True])
+def test_status_during_reader_refresh_has_transient_semantics(fixture,monkeypatch,role,fail):
+    from tools.role_worktrees import layout as lifecycle
+    f=fixture;layout=f.load();a=f.sha();old=layout.create(role,a)
+    other='validator' if role=='review' else 'review';layout.create(other,a)
+    b=add(f,{'public.txt':'next'});observed=[]
+    def observe(phase):
+        before=snapshot(f.root)
+        for view in (layout,f.load()):
+            try:value=view.status(role);observed.append((phase,value.get('ready')))
+            except Refused as error:observed.append((phase,error.kind))
+        assert f.load().status(other)['sha']==a and snapshot(f.root)==before
+    original_prepare=layout.runtime.prepare
+    def prepare(*args):
+        observe('prepare');original_prepare(*args)
+        if fail:raise Refused(1,'dependency_setup')
+    layout.runtime.prepare=prepare
+    original_write=lifecycle.write_json
+    def write(path,value):
+        original_write(path,value)
+        if path==layout.record_path(role) and value['sha']==b:observe('publication')
+    monkeypatch.setattr(lifecycle,'write_json',write)
+    original_remove=layout._remove_source
+    def remove(state):observe('cleanup');return original_remove(state)
+    layout._remove_source=remove
+    if fail:
+        with pytest.raises(Refused) as error:layout.refresh(role,b)
+        assert error.value.kind=='dependency_setup'
+        assert layout.status(role)['generation']==old['generation']
+    else:assert layout.refresh(role,b)['sha']==b
+    assert observed and all(result=='busy' for _,result in observed)
+    assert {phase for phase,_ in observed}==({'prepare'} if fail else {'prepare','publication','cleanup'})
+
+
+def test_C5_status_holds_a_coherent_readiness_lock(fixture):
+    layout=fixture.load();layout.create('review',fixture.sha());original=layout.validate;observed=[]
+    def validate(role,state):
+        try:
+            with fixture.load().admission(role):observed.append('unprotected')
+        except Refused as error:observed.append(error.kind)
+        original(role,state)
+    layout.validate=validate
+    assert layout.status('review')['ready'] and observed==['busy']
+
+
+def test_C5_status_preserves_absence_and_stale_ownership(fixture):
+    from tools.role_worktrees.model import write_json
+    layout=fixture.load();before=snapshot(fixture.root)
+    assert not layout.status('review')['present'] and snapshot(fixture.root)==before
+    layout.create('review',fixture.sha());owner=fixture.root/'leases/review.active.json'
+    write_json(owner,{'schema_version':1,'status':'recovery_required','process_groups':[]});before=snapshot(fixture.root)
+    with pytest.raises(Refused) as error:layout.status('review')
+    assert error.value.kind=='active_or_stale' and snapshot(fixture.root)==before
+
+
+def test_C5_status_during_stable_managed_run(fixture,monkeypatch):
+    from types import SimpleNamespace
+    from tools.role_worktrees import execution
+    from test_role_worktrees_round1 import bindings,pool
+    layout=fixture.load();ready=layout.create('review',fixture.sha());observed=[]
+    def poll():observed.append(fixture.load().status('review')['generation']);return 0
+    child=SimpleNamespace(pid=999997,poll=poll,wait=lambda:0)
+    monkeypatch.setattr(execution,'group_active',lambda group:False)
+    result=execution.run(layout,'review',['controlled'],'stable',inherited=bindings(fixture),pool=pool,launch=lambda *a,**k:child)
+    assert result['code']==0 and observed==[ready['generation']]
