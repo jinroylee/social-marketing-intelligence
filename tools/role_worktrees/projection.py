@@ -1,5 +1,6 @@
 """Exact Git-path projection with fixed exclusions and no shared configuration."""
 
+import errno
 import hashlib
 import os
 from pathlib import Path, PurePosixPath
@@ -70,13 +71,18 @@ def blob(repo, item):
     return git(repo, 'cat-file', 'blob', item[1])
 
 
+OPAQUE_LINK_ERRNOS={errno.ENOENT,errno.ENOTDIR,errno.EACCES,errno.EPERM,errno.ELOOP,errno.ENAMETOOLONG}
+
+
 def case_aliases(path):
     """Observe host case aliases using existing directory metadata only."""
     for ancestor in (Path(path),*Path(path).parents):
         other=Path(str(ancestor).swapcase())
         if other==ancestor:continue
         try:return ancestor.samefile(other)
-        except (FileNotFoundError,NotADirectoryError):continue
+        except OSError as error:
+            if error.errno not in OPAQUE_LINK_ERRNOS:raise
+            continue
     return False
 
 
@@ -92,7 +98,9 @@ def holdout_target(target, holdout):
         return tuple(unicodedata.normalize('NFC',p.casefold() if fold else p) for p in parts)
     for ancestor in (Path(target),*Path(target).parents):
         try:current=ancestor.stat()
-        except (FileNotFoundError,NotADirectoryError):continue
+        except OSError as error:
+            if error.errno not in OPAQUE_LINK_ERRNOS:raise
+            continue
         if (current.st_dev,current.st_ino)==(identity.st_dev,identity.st_ino):
             tail=Path(target).relative_to(ancestor).parts
             return len(tail)>=len(reserved) and normalized(tail[:len(reserved)])==normalized(reserved)
@@ -119,6 +127,7 @@ def writer_holdout_links(config, tree, source):
                 if state in seen or steps>max(64,2*len(tree)):break
                 seen.add(state)
                 if key not in targets:targets[key]=os.fsdecode(blob(config.repo,tree[key]))
+                if '\0' in targets[key]:raise Refused(2,'unsafe_link')
                 target=PurePosixPath(targets[key])
                 if target.is_absolute():prefix=PurePosixPath('/');parts=target.parts[1:]
                 else:parts=target.parts
