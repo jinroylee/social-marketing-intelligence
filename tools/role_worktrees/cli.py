@@ -8,7 +8,7 @@ import uuid
 
 from .execution import run
 from .layout import Layout
-from .model import Config, Refused, ROLES, absolute, path_refusal
+from .model import Config, Refused, ROLES, absolute, path_refusal, credential_token
 
 
 class Parser(argparse.ArgumentParser):
@@ -34,6 +34,10 @@ def main(argv=None):
         if args.operation not in ('create','refresh') and args.sha is not None:
             raise Refused(2,'invalid_input')
         if args.operation!='run' and args.run_id is not None:
+            raise Refused(2,'invalid_input')
+        if args.operation in ('create','refresh') and (args.sha is None or re.fullmatch('[0-9a-f]{40}',args.sha) is None):
+            raise Refused(2,'invalid_input')
+        if args.operation=='run' and (not command or any('\0' in token or credential_token(token) for token in command)):
             raise Refused(2,'invalid_input')
         location=absolute(args.layout)
         if args.operation=='status' and not (location/'layout.json').exists():
