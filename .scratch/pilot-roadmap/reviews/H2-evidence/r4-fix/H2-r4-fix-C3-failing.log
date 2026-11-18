@@ -1,0 +1,284 @@
+FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF.....                                    [100%]
+=================================== FAILURES ===================================
+_____ test_invalid_operation_arguments_precede_layout_load[empty-missing] ______
+tests/test_role_worktrees_round4.py:140: in test_invalid_operation_arguments_precede_layout_load
+    assert cli.main(args)==2
+E   AssertionError: assert 1 == 2
+E    +  where 1 = <function main at 0x1054720c0>(['run', '--layout', '/private/var/folders/k1/6clt98bn44v86twdnxh8cx180000gn/T/pytest-of-makinarocks/pytest-519/test_invalid_operation_argumen0/layout/missing', '--role', 'review', '--'])
+E    +    where <function main at 0x1054720c0> = <module 'tools.role_worktrees.cli' from '/Users/makinarocks/workspace/personal/social-marketing-intelligence/tools/role_worktrees/cli.py'>.main
+----------------------------- Captured stderr call -----------------------------
+{"origin": "tool", "status": "unavailable", "code": 1}
+____ test_invalid_operation_arguments_precede_layout_load[empty-unreadable] ____
+tests/test_role_worktrees_round4.py:140: in test_invalid_operation_arguments_precede_layout_load
+    assert cli.main(args)==2
+E   AssertionError: assert 1 == 2
+E    +  where 1 = <function main at 0x1054720c0>(['run', '--layout', '/private/var/folders/k1/6clt98bn44v86twdnxh8cx180000gn/T/pytest-of-makinarocks/pytest-519/test_invalid_operation_argumen1/layout', '--role', 'review', '--'])
+E    +    where <function main at 0x1054720c0> = <module 'tools.role_worktrees.cli' from '/Users/makinarocks/workspace/personal/social-marketing-intelligence/tools/role_worktrees/cli.py'>.main
+----------------------------- Captured stderr call -----------------------------
+{"origin": "tool", "status": "unavailable", "code": 1}
+_______ test_invalid_operation_arguments_precede_layout_load[empty-long] _______
+tests/test_role_worktrees_round4.py:140: in test_invalid_operation_arguments_precede_layout_load
+    assert cli.main(args)==2
+E   AssertionError: assert 1 == 2
+E    +  where 1 = <function main at 0x1054720c0>(['run', '--layout', '/private/var/folders/k1/6clt98bn44v86twdnxh8cx180000gn/T/pytest-of-makinarocks/pytest-519/test_in...xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx', '--role', 'review', '--'])
+E    +    where <function main at 0x1054720c0> = <module 'tools.role_worktrees.cli' from '/Users/makinarocks/workspace/personal/social-marketing-intelligence/tools/role_worktrees/cli.py'>.main
+----------------------------- Captured stderr call -----------------------------
+{"origin": "tool", "status": "unsupported_path", "code": 1}
+______ test_invalid_operation_arguments_precede_layout_load[empty-valid] _______
+tests/test_role_worktrees_round4.py:142: in test_invalid_operation_arguments_precede_layout_load
+    assert access==[] and snapshot(f.root)==before
+E   AssertionError: assert (['filesystem', 'layout'] == []
+E     
+E     Left contains 2 more items, first extra item: 'filesystem'
+E     Use -v to get more diff)
+___ test_invalid_operation_arguments_precede_layout_load[credential-missing] ___
+tests/test_role_worktrees_round4.py:140: in test_invalid_operation_arguments_precede_layout_load
+    assert cli.main(args)==2
+E   AssertionError: assert 1 == 2
+E    +  where 1 = <function main at 0x1054720c0>(['run', '--layout', '/private/var/folders/k1/6clt98bn44v86twdnxh8cx180000gn/T/pytest-of-makinarocks/pytest-519/test_invalid_operation_argumen4/layout/missing', '--role', 'review', '--', ...])
+E    +    where <function main at 0x1054720c0> = <module 'tools.role_worktrees.cli' from '/Users/makinarocks/workspace/personal/social-marketing-intelligence/tools/role_worktrees/cli.py'>.main
+----------------------------- Captured stderr call -----------------------------
+{"origin": "tool", "status": "unavailable", "code": 1}
+_ test_invalid_operation_arguments_precede_layout_load[credential-unreadable] __
+tests/test_role_worktrees_round4.py:140: in test_invalid_operation_arguments_precede_layout_load
+    assert cli.main(args)==2
+E   AssertionError: assert 1 == 2
+E    +  where 1 = <function main at 0x1054720c0>(['run', '--layout', '/private/var/folders/k1/6clt98bn44v86twdnxh8cx180000gn/T/pytest-of-makinarocks/pytest-519/test_invalid_operation_argumen5/layout', '--role', 'review', '--', ...])
+E    +    where <function main at 0x1054720c0> = <module 'tools.role_worktrees.cli' from '/Users/makinarocks/workspace/personal/social-marketing-intelligence/tools/role_worktrees/cli.py'>.main
+----------------------------- Captured stderr call -----------------------------
+{"origin": "tool", "status": "unavailable", "code": 1}
+____ test_invalid_operation_arguments_precede_layout_load[credential-long] _____
+tests/test_role_worktrees_round4.py:140: in test_invalid_operation_arguments_precede_layout_load
+    assert cli.main(args)==2
+E   AssertionError: assert 1 == 2
+E    +  where 1 = <function main at 0x1054720c0>(['run', '--layout', '/private/var/folders/k1/6clt98bn44v86twdnxh8cx180000gn/T/pytest-of-makinarocks/pytest-519/test_in...xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx', '--role', 'review', '--', ...])
+E    +    where <function main at 0x1054720c0> = <module 'tools.role_worktrees.cli' from '/Users/makinarocks/workspace/personal/social-marketing-intelligence/tools/role_worktrees/cli.py'>.main
+----------------------------- Captured stderr call -----------------------------
+{"origin": "tool", "status": "unsupported_path", "code": 1}
+____ test_invalid_operation_arguments_precede_layout_load[credential-valid] ____
+tests/test_role_worktrees_round4.py:142: in test_invalid_operation_arguments_precede_layout_load
+    assert access==[] and snapshot(f.root)==before
+E   AssertionError: assert (['filesystem', 'layout'] == []
+E     
+E     Left contains 2 more items, first extra item: 'filesystem'
+E     Use -v to get more diff)
+______ test_invalid_operation_arguments_precede_layout_load[nul-missing] _______
+tests/test_role_worktrees_round4.py:140: in test_invalid_operation_arguments_precede_layout_load
+    assert cli.main(args)==2
+E   AssertionError: assert 1 == 2
+E    +  where 1 = <function main at 0x1054720c0>(['run', '--layout', '/private/var/folders/k1/6clt98bn44v86twdnxh8cx180000gn/T/pytest-of-makinarocks/pytest-519/test_invalid_operation_argumen8/layout/missing', '--role', 'review', '--', ...])
+E    +    where <function main at 0x1054720c0> = <module 'tools.role_worktrees.cli' from '/Users/makinarocks/workspace/personal/social-marketing-intelligence/tools/role_worktrees/cli.py'>.main
+----------------------------- Captured stderr call -----------------------------
+{"origin": "tool", "status": "unavailable", "code": 1}
+_____ test_invalid_operation_arguments_precede_layout_load[nul-unreadable] _____
+tests/test_role_worktrees_round4.py:140: in test_invalid_operation_arguments_precede_layout_load
+    assert cli.main(args)==2
+E   AssertionError: assert 1 == 2
+E    +  where 1 = <function main at 0x1054720c0>(['run', '--layout', '/private/var/folders/k1/6clt98bn44v86twdnxh8cx180000gn/T/pytest-of-makinarocks/pytest-519/test_invalid_operation_argumen9/layout', '--role', 'review', '--', ...])
+E    +    where <function main at 0x1054720c0> = <module 'tools.role_worktrees.cli' from '/Users/makinarocks/workspace/personal/social-marketing-intelligence/tools/role_worktrees/cli.py'>.main
+----------------------------- Captured stderr call -----------------------------
+{"origin": "tool", "status": "unavailable", "code": 1}
+________ test_invalid_operation_arguments_precede_layout_load[nul-long] ________
+tests/test_role_worktrees_round4.py:140: in test_invalid_operation_arguments_precede_layout_load
+    assert cli.main(args)==2
+E   AssertionError: assert 1 == 2
+E    +  where 1 = <function main at 0x1054720c0>(['run', '--layout', '/private/var/folders/k1/6clt98bn44v86twdnxh8cx180000gn/T/pytest-of-makinarocks/pytest-519/test_in...xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx', '--role', 'review', '--', ...])
+E    +    where <function main at 0x1054720c0> = <module 'tools.role_worktrees.cli' from '/Users/makinarocks/workspace/personal/social-marketing-intelligence/tools/role_worktrees/cli.py'>.main
+----------------------------- Captured stderr call -----------------------------
+{"origin": "tool", "status": "unsupported_path", "code": 1}
+_______ test_invalid_operation_arguments_precede_layout_load[nul-valid] ________
+tests/test_role_worktrees_round4.py:142: in test_invalid_operation_arguments_precede_layout_load
+    assert access==[] and snapshot(f.root)==before
+E   AssertionError: assert (['filesystem', 'layout'] == []
+E     
+E     Left contains 2 more items, first extra item: 'filesystem'
+E     Use -v to get more diff)
+_ test_invalid_operation_arguments_precede_layout_load[create-missing-missing] _
+tests/test_role_worktrees_round4.py:140: in test_invalid_operation_arguments_precede_layout_load
+    assert cli.main(args)==2
+E   AssertionError: assert 1 == 2
+E    +  where 1 = <function main at 0x1054720c0>(['create', '--layout', '/private/var/folders/k1/6clt98bn44v86twdnxh8cx180000gn/T/pytest-of-makinarocks/pytest-519/test_invalid_operation_argumen12/layout/missing', '--role', 'review'])
+E    +    where <function main at 0x1054720c0> = <module 'tools.role_worktrees.cli' from '/Users/makinarocks/workspace/personal/social-marketing-intelligence/tools/role_worktrees/cli.py'>.main
+----------------------------- Captured stderr call -----------------------------
+{"origin": "tool", "status": "unavailable", "code": 1}
+_ test_invalid_operation_arguments_precede_layout_load[create-missing-unreadable] _
+tests/test_role_worktrees_round4.py:140: in test_invalid_operation_arguments_precede_layout_load
+    assert cli.main(args)==2
+E   AssertionError: assert 1 == 2
+E    +  where 1 = <function main at 0x1054720c0>(['create', '--layout', '/private/var/folders/k1/6clt98bn44v86twdnxh8cx180000gn/T/pytest-of-makinarocks/pytest-519/test_invalid_operation_argumen13/layout', '--role', 'review'])
+E    +    where <function main at 0x1054720c0> = <module 'tools.role_worktrees.cli' from '/Users/makinarocks/workspace/personal/social-marketing-intelligence/tools/role_worktrees/cli.py'>.main
+----------------------------- Captured stderr call -----------------------------
+{"origin": "tool", "status": "unavailable", "code": 1}
+__ test_invalid_operation_arguments_precede_layout_load[create-missing-long] ___
+tests/test_role_worktrees_round4.py:140: in test_invalid_operation_arguments_precede_layout_load
+    assert cli.main(args)==2
+E   AssertionError: assert 1 == 2
+E    +  where 1 = <function main at 0x1054720c0>(['create', '--layout', '/private/var/folders/k1/6clt98bn44v86twdnxh8cx180000gn/T/pytest-of-makinarocks/pytest-519/test...xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx', '--role', 'review'])
+E    +    where <function main at 0x1054720c0> = <module 'tools.role_worktrees.cli' from '/Users/makinarocks/workspace/personal/social-marketing-intelligence/tools/role_worktrees/cli.py'>.main
+----------------------------- Captured stderr call -----------------------------
+{"origin": "tool", "status": "unsupported_path", "code": 1}
+__ test_invalid_operation_arguments_precede_layout_load[create-missing-valid] __
+tests/test_role_worktrees_round4.py:142: in test_invalid_operation_arguments_precede_layout_load
+    assert access==[] and snapshot(f.root)==before
+E   AssertionError: assert (['filesystem', 'layout'] == []
+E     
+E     Left contains 2 more items, first extra item: 'filesystem'
+E     Use -v to get more diff)
+_ test_invalid_operation_arguments_precede_layout_load[refresh-missing-missing] _
+tests/test_role_worktrees_round4.py:140: in test_invalid_operation_arguments_precede_layout_load
+    assert cli.main(args)==2
+E   AssertionError: assert 1 == 2
+E    +  where 1 = <function main at 0x1054720c0>(['refresh', '--layout', '/private/var/folders/k1/6clt98bn44v86twdnxh8cx180000gn/T/pytest-of-makinarocks/pytest-519/test_invalid_operation_argumen16/layout/missing', '--role', 'review'])
+E    +    where <function main at 0x1054720c0> = <module 'tools.role_worktrees.cli' from '/Users/makinarocks/workspace/personal/social-marketing-intelligence/tools/role_worktrees/cli.py'>.main
+----------------------------- Captured stderr call -----------------------------
+{"origin": "tool", "status": "unavailable", "code": 1}
+_ test_invalid_operation_arguments_precede_layout_load[refresh-missing-unreadable] _
+tests/test_role_worktrees_round4.py:140: in test_invalid_operation_arguments_precede_layout_load
+    assert cli.main(args)==2
+E   AssertionError: assert 1 == 2
+E    +  where 1 = <function main at 0x1054720c0>(['refresh', '--layout', '/private/var/folders/k1/6clt98bn44v86twdnxh8cx180000gn/T/pytest-of-makinarocks/pytest-519/test_invalid_operation_argumen17/layout', '--role', 'review'])
+E    +    where <function main at 0x1054720c0> = <module 'tools.role_worktrees.cli' from '/Users/makinarocks/workspace/personal/social-marketing-intelligence/tools/role_worktrees/cli.py'>.main
+----------------------------- Captured stderr call -----------------------------
+{"origin": "tool", "status": "unavailable", "code": 1}
+__ test_invalid_operation_arguments_precede_layout_load[refresh-missing-long] __
+tests/test_role_worktrees_round4.py:140: in test_invalid_operation_arguments_precede_layout_load
+    assert cli.main(args)==2
+E   AssertionError: assert 1 == 2
+E    +  where 1 = <function main at 0x1054720c0>(['refresh', '--layout', '/private/var/folders/k1/6clt98bn44v86twdnxh8cx180000gn/T/pytest-of-makinarocks/pytest-519/tes...xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx', '--role', 'review'])
+E    +    where <function main at 0x1054720c0> = <module 'tools.role_worktrees.cli' from '/Users/makinarocks/workspace/personal/social-marketing-intelligence/tools/role_worktrees/cli.py'>.main
+----------------------------- Captured stderr call -----------------------------
+{"origin": "tool", "status": "unsupported_path", "code": 1}
+_ test_invalid_operation_arguments_precede_layout_load[refresh-missing-valid] __
+tests/test_role_worktrees_round4.py:142: in test_invalid_operation_arguments_precede_layout_load
+    assert access==[] and snapshot(f.root)==before
+E   AssertionError: assert (['filesystem', 'layout'] == []
+E     
+E     Left contains 2 more items, first extra item: 'filesystem'
+E     Use -v to get more diff)
+___ test_invalid_operation_arguments_precede_layout_load[malformed-missing] ____
+tests/test_role_worktrees_round4.py:140: in test_invalid_operation_arguments_precede_layout_load
+    assert cli.main(args)==2
+E   AssertionError: assert 1 == 2
+E    +  where 1 = <function main at 0x1054720c0>(['create', '--layout', '/private/var/folders/k1/6clt98bn44v86twdnxh8cx180000gn/T/pytest-of-makinarocks/pytest-519/test_invalid_operation_argumen20/layout/missing', '--role', 'review', '--sha=HEAD'])
+E    +    where <function main at 0x1054720c0> = <module 'tools.role_worktrees.cli' from '/Users/makinarocks/workspace/personal/social-marketing-intelligence/tools/role_worktrees/cli.py'>.main
+----------------------------- Captured stderr call -----------------------------
+{"origin": "tool", "status": "unavailable", "code": 1}
+__ test_invalid_operation_arguments_precede_layout_load[malformed-unreadable] __
+tests/test_role_worktrees_round4.py:140: in test_invalid_operation_arguments_precede_layout_load
+    assert cli.main(args)==2
+E   AssertionError: assert 1 == 2
+E    +  where 1 = <function main at 0x1054720c0>(['create', '--layout', '/private/var/folders/k1/6clt98bn44v86twdnxh8cx180000gn/T/pytest-of-makinarocks/pytest-519/test_invalid_operation_argumen21/layout', '--role', 'review', '--sha=HEAD'])
+E    +    where <function main at 0x1054720c0> = <module 'tools.role_worktrees.cli' from '/Users/makinarocks/workspace/personal/social-marketing-intelligence/tools/role_worktrees/cli.py'>.main
+----------------------------- Captured stderr call -----------------------------
+{"origin": "tool", "status": "unavailable", "code": 1}
+_____ test_invalid_operation_arguments_precede_layout_load[malformed-long] _____
+tests/test_role_worktrees_round4.py:140: in test_invalid_operation_arguments_precede_layout_load
+    assert cli.main(args)==2
+E   AssertionError: assert 1 == 2
+E    +  where 1 = <function main at 0x1054720c0>(['create', '--layout', '/private/var/folders/k1/6clt98bn44v86twdnxh8cx180000gn/T/pytest-of-makinarocks/pytest-519/test...xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx', '--role', 'review', '--sha=HEAD'])
+E    +    where <function main at 0x1054720c0> = <module 'tools.role_worktrees.cli' from '/Users/makinarocks/workspace/personal/social-marketing-intelligence/tools/role_worktrees/cli.py'>.main
+----------------------------- Captured stderr call -----------------------------
+{"origin": "tool", "status": "unsupported_path", "code": 1}
+____ test_invalid_operation_arguments_precede_layout_load[malformed-valid] _____
+tests/test_role_worktrees_round4.py:142: in test_invalid_operation_arguments_precede_layout_load
+    assert access==[] and snapshot(f.root)==before
+E   AssertionError: assert (['filesystem', 'layout'] == []
+E     
+E     Left contains 2 more items, first extra item: 'filesystem'
+E     Use -v to get more diff)
+_____ test_invalid_operation_arguments_precede_layout_load[short-missing] ______
+tests/test_role_worktrees_round4.py:140: in test_invalid_operation_arguments_precede_layout_load
+    assert cli.main(args)==2
+E   AssertionError: assert 1 == 2
+E    +  where 1 = <function main at 0x1054720c0>(['create', '--layout', '/private/var/folders/k1/6clt98bn44v86twdnxh8cx180000gn/T/pytest-of-makinarocks/pytest-519/test_invalid_operation_argumen24/layout/missing', '--role', 'review', '--sha=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa'])
+E    +    where <function main at 0x1054720c0> = <module 'tools.role_worktrees.cli' from '/Users/makinarocks/workspace/personal/social-marketing-intelligence/tools/role_worktrees/cli.py'>.main
+----------------------------- Captured stderr call -----------------------------
+{"origin": "tool", "status": "unavailable", "code": 1}
+____ test_invalid_operation_arguments_precede_layout_load[short-unreadable] ____
+tests/test_role_worktrees_round4.py:140: in test_invalid_operation_arguments_precede_layout_load
+    assert cli.main(args)==2
+E   AssertionError: assert 1 == 2
+E    +  where 1 = <function main at 0x1054720c0>(['create', '--layout', '/private/var/folders/k1/6clt98bn44v86twdnxh8cx180000gn/T/pytest-of-makinarocks/pytest-519/test_invalid_operation_argumen25/layout', '--role', 'review', '--sha=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa'])
+E    +    where <function main at 0x1054720c0> = <module 'tools.role_worktrees.cli' from '/Users/makinarocks/workspace/personal/social-marketing-intelligence/tools/role_worktrees/cli.py'>.main
+----------------------------- Captured stderr call -----------------------------
+{"origin": "tool", "status": "unavailable", "code": 1}
+_______ test_invalid_operation_arguments_precede_layout_load[short-long] _______
+tests/test_role_worktrees_round4.py:140: in test_invalid_operation_arguments_precede_layout_load
+    assert cli.main(args)==2
+E   AssertionError: assert 1 == 2
+E    +  where 1 = <function main at 0x1054720c0>(['create', '--layout', '/private/var/folders/k1/6clt98bn44v86twdnxh8cx180000gn/T/pytest-of-makinarocks/pytest-519/test...xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx', '--role', 'review', '--sha=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa'])
+E    +    where <function main at 0x1054720c0> = <module 'tools.role_worktrees.cli' from '/Users/makinarocks/workspace/personal/social-marketing-intelligence/tools/role_worktrees/cli.py'>.main
+----------------------------- Captured stderr call -----------------------------
+{"origin": "tool", "status": "unsupported_path", "code": 1}
+______ test_invalid_operation_arguments_precede_layout_load[short-valid] _______
+tests/test_role_worktrees_round4.py:142: in test_invalid_operation_arguments_precede_layout_load
+    assert access==[] and snapshot(f.root)==before
+E   AssertionError: assert (['filesystem', 'layout'] == []
+E     
+E     Left contains 2 more items, first extra item: 'filesystem'
+E     Use -v to get more diff)
+_____ test_invalid_operation_arguments_precede_layout_load[option-missing] _____
+tests/test_role_worktrees_round4.py:140: in test_invalid_operation_arguments_precede_layout_load
+    assert cli.main(args)==2
+E   AssertionError: assert 1 == 2
+E    +  where 1 = <function main at 0x1054720c0>(['create', '--layout', '/private/var/folders/k1/6clt98bn44v86twdnxh8cx180000gn/T/pytest-of-makinarocks/pytest-519/test_invalid_operation_argumen28/layout/missing', '--role', 'review', '--sha=--bad'])
+E    +    where <function main at 0x1054720c0> = <module 'tools.role_worktrees.cli' from '/Users/makinarocks/workspace/personal/social-marketing-intelligence/tools/role_worktrees/cli.py'>.main
+----------------------------- Captured stderr call -----------------------------
+{"origin": "tool", "status": "unavailable", "code": 1}
+___ test_invalid_operation_arguments_precede_layout_load[option-unreadable] ____
+tests/test_role_worktrees_round4.py:140: in test_invalid_operation_arguments_precede_layout_load
+    assert cli.main(args)==2
+E   AssertionError: assert 1 == 2
+E    +  where 1 = <function main at 0x1054720c0>(['create', '--layout', '/private/var/folders/k1/6clt98bn44v86twdnxh8cx180000gn/T/pytest-of-makinarocks/pytest-519/test_invalid_operation_argumen29/layout', '--role', 'review', '--sha=--bad'])
+E    +    where <function main at 0x1054720c0> = <module 'tools.role_worktrees.cli' from '/Users/makinarocks/workspace/personal/social-marketing-intelligence/tools/role_worktrees/cli.py'>.main
+----------------------------- Captured stderr call -----------------------------
+{"origin": "tool", "status": "unavailable", "code": 1}
+______ test_invalid_operation_arguments_precede_layout_load[option-long] _______
+tests/test_role_worktrees_round4.py:140: in test_invalid_operation_arguments_precede_layout_load
+    assert cli.main(args)==2
+E   AssertionError: assert 1 == 2
+E    +  where 1 = <function main at 0x1054720c0>(['create', '--layout', '/private/var/folders/k1/6clt98bn44v86twdnxh8cx180000gn/T/pytest-of-makinarocks/pytest-519/test...xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx', '--role', 'review', '--sha=--bad'])
+E    +    where <function main at 0x1054720c0> = <module 'tools.role_worktrees.cli' from '/Users/makinarocks/workspace/personal/social-marketing-intelligence/tools/role_worktrees/cli.py'>.main
+----------------------------- Captured stderr call -----------------------------
+{"origin": "tool", "status": "unsupported_path", "code": 1}
+______ test_invalid_operation_arguments_precede_layout_load[option-valid] ______
+tests/test_role_worktrees_round4.py:142: in test_invalid_operation_arguments_precede_layout_load
+    assert access==[] and snapshot(f.root)==before
+E   AssertionError: assert (['filesystem', 'layout'] == []
+E     
+E     Left contains 2 more items, first extra item: 'filesystem'
+E     Use -v to get more diff)
+=========================== short test summary info ============================
+FAILED tests/test_role_worktrees_round4.py::test_invalid_operation_arguments_precede_layout_load[empty-missing]
+FAILED tests/test_role_worktrees_round4.py::test_invalid_operation_arguments_precede_layout_load[empty-unreadable]
+FAILED tests/test_role_worktrees_round4.py::test_invalid_operation_arguments_precede_layout_load[empty-long]
+FAILED tests/test_role_worktrees_round4.py::test_invalid_operation_arguments_precede_layout_load[empty-valid]
+FAILED tests/test_role_worktrees_round4.py::test_invalid_operation_arguments_precede_layout_load[credential-missing]
+FAILED tests/test_role_worktrees_round4.py::test_invalid_operation_arguments_precede_layout_load[credential-unreadable]
+FAILED tests/test_role_worktrees_round4.py::test_invalid_operation_arguments_precede_layout_load[credential-long]
+FAILED tests/test_role_worktrees_round4.py::test_invalid_operation_arguments_precede_layout_load[credential-valid]
+FAILED tests/test_role_worktrees_round4.py::test_invalid_operation_arguments_precede_layout_load[nul-missing]
+FAILED tests/test_role_worktrees_round4.py::test_invalid_operation_arguments_precede_layout_load[nul-unreadable]
+FAILED tests/test_role_worktrees_round4.py::test_invalid_operation_arguments_precede_layout_load[nul-long]
+FAILED tests/test_role_worktrees_round4.py::test_invalid_operation_arguments_precede_layout_load[nul-valid]
+FAILED tests/test_role_worktrees_round4.py::test_invalid_operation_arguments_precede_layout_load[create-missing-missing]
+FAILED tests/test_role_worktrees_round4.py::test_invalid_operation_arguments_precede_layout_load[create-missing-unreadable]
+FAILED tests/test_role_worktrees_round4.py::test_invalid_operation_arguments_precede_layout_load[create-missing-long]
+FAILED tests/test_role_worktrees_round4.py::test_invalid_operation_arguments_precede_layout_load[create-missing-valid]
+FAILED tests/test_role_worktrees_round4.py::test_invalid_operation_arguments_precede_layout_load[refresh-missing-missing]
+FAILED tests/test_role_worktrees_round4.py::test_invalid_operation_arguments_precede_layout_load[refresh-missing-unreadable]
+FAILED tests/test_role_worktrees_round4.py::test_invalid_operation_arguments_precede_layout_load[refresh-missing-long]
+FAILED tests/test_role_worktrees_round4.py::test_invalid_operation_arguments_precede_layout_load[refresh-missing-valid]
+FAILED tests/test_role_worktrees_round4.py::test_invalid_operation_arguments_precede_layout_load[malformed-missing]
+FAILED tests/test_role_worktrees_round4.py::test_invalid_operation_arguments_precede_layout_load[malformed-unreadable]
+FAILED tests/test_role_worktrees_round4.py::test_invalid_operation_arguments_precede_layout_load[malformed-long]
+FAILED tests/test_role_worktrees_round4.py::test_invalid_operation_arguments_precede_layout_load[malformed-valid]
+FAILED tests/test_role_worktrees_round4.py::test_invalid_operation_arguments_precede_layout_load[short-missing]
+FAILED tests/test_role_worktrees_round4.py::test_invalid_operation_arguments_precede_layout_load[short-unreadable]
+FAILED tests/test_role_worktrees_round4.py::test_invalid_operation_arguments_precede_layout_load[short-long]
+FAILED tests/test_role_worktrees_round4.py::test_invalid_operation_arguments_precede_layout_load[short-valid]
+FAILED tests/test_role_worktrees_round4.py::test_invalid_operation_arguments_precede_layout_load[option-missing]
+FAILED tests/test_role_worktrees_round4.py::test_invalid_operation_arguments_precede_layout_load[option-unreadable]
+FAILED tests/test_role_worktrees_round4.py::test_invalid_operation_arguments_precede_layout_load[option-long]
+FAILED tests/test_role_worktrees_round4.py::test_invalid_operation_arguments_precede_layout_load[option-valid]
+32 failed, 5 passed, 87 deselected in 6.77s

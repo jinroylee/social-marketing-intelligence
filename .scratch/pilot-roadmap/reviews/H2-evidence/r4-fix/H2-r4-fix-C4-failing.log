@@ -1,0 +1,112 @@
+FFFFFFFFFFFFFFFFFF                                                       [100%]
+=================================== FAILURES ===================================
+_____ test_writer_host_alias_dotdot_holdout_refused[False-absolute-create] _____
+tests/test_role_worktrees_round4.py:114: in test_writer_host_alias_dotdot_holdout_refused
+    with pytest.raises(Refused) as error:
+         ^^^^^^^^^^^^^^^^^^^^^^
+E   Failed: DID NOT RAISE Refused
+____ test_writer_host_alias_dotdot_holdout_refused[False-absolute-refresh] _____
+tests/test_role_worktrees_round4.py:114: in test_writer_host_alias_dotdot_holdout_refused
+    with pytest.raises(Refused) as error:
+         ^^^^^^^^^^^^^^^^^^^^^^
+E   Failed: DID NOT RAISE Refused
+_____ test_writer_host_alias_dotdot_holdout_refused[False-absolute-status] _____
+tests/test_role_worktrees_round4.py:114: in test_writer_host_alias_dotdot_holdout_refused
+    with pytest.raises(Refused) as error:
+         ^^^^^^^^^^^^^^^^^^^^^^
+E   Failed: DID NOT RAISE Refused
+_____ test_writer_host_alias_dotdot_holdout_refused[False-relative-create] _____
+tests/test_role_worktrees_round4.py:114: in test_writer_host_alias_dotdot_holdout_refused
+    with pytest.raises(Refused) as error:
+         ^^^^^^^^^^^^^^^^^^^^^^
+E   Failed: DID NOT RAISE Refused
+____ test_writer_host_alias_dotdot_holdout_refused[False-relative-refresh] _____
+tests/test_role_worktrees_round4.py:114: in test_writer_host_alias_dotdot_holdout_refused
+    with pytest.raises(Refused) as error:
+         ^^^^^^^^^^^^^^^^^^^^^^
+E   Failed: DID NOT RAISE Refused
+_____ test_writer_host_alias_dotdot_holdout_refused[False-relative-status] _____
+tests/test_role_worktrees_round4.py:114: in test_writer_host_alias_dotdot_holdout_refused
+    with pytest.raises(Refused) as error:
+         ^^^^^^^^^^^^^^^^^^^^^^
+E   Failed: DID NOT RAISE Refused
+__ test_writer_host_alias_dotdot_holdout_refused[False-tracked-chain-create] ___
+tests/test_role_worktrees_round4.py:114: in test_writer_host_alias_dotdot_holdout_refused
+    with pytest.raises(Refused) as error:
+         ^^^^^^^^^^^^^^^^^^^^^^
+E   Failed: DID NOT RAISE Refused
+__ test_writer_host_alias_dotdot_holdout_refused[False-tracked-chain-refresh] __
+tests/test_role_worktrees_round4.py:114: in test_writer_host_alias_dotdot_holdout_refused
+    with pytest.raises(Refused) as error:
+         ^^^^^^^^^^^^^^^^^^^^^^
+E   Failed: DID NOT RAISE Refused
+__ test_writer_host_alias_dotdot_holdout_refused[False-tracked-chain-status] ___
+tests/test_role_worktrees_round4.py:114: in test_writer_host_alias_dotdot_holdout_refused
+    with pytest.raises(Refused) as error:
+         ^^^^^^^^^^^^^^^^^^^^^^
+E   Failed: DID NOT RAISE Refused
+_____ test_writer_host_alias_dotdot_holdout_refused[True-absolute-create] ______
+tests/test_role_worktrees_round4.py:114: in test_writer_host_alias_dotdot_holdout_refused
+    with pytest.raises(Refused) as error:
+         ^^^^^^^^^^^^^^^^^^^^^^
+E   Failed: DID NOT RAISE Refused
+_____ test_writer_host_alias_dotdot_holdout_refused[True-absolute-refresh] _____
+tests/test_role_worktrees_round4.py:114: in test_writer_host_alias_dotdot_holdout_refused
+    with pytest.raises(Refused) as error:
+         ^^^^^^^^^^^^^^^^^^^^^^
+E   Failed: DID NOT RAISE Refused
+_____ test_writer_host_alias_dotdot_holdout_refused[True-absolute-status] ______
+tests/test_role_worktrees_round4.py:114: in test_writer_host_alias_dotdot_holdout_refused
+    with pytest.raises(Refused) as error:
+         ^^^^^^^^^^^^^^^^^^^^^^
+E   Failed: DID NOT RAISE Refused
+_____ test_writer_host_alias_dotdot_holdout_refused[True-relative-create] ______
+tests/test_role_worktrees_round4.py:114: in test_writer_host_alias_dotdot_holdout_refused
+    with pytest.raises(Refused) as error:
+         ^^^^^^^^^^^^^^^^^^^^^^
+E   Failed: DID NOT RAISE Refused
+_____ test_writer_host_alias_dotdot_holdout_refused[True-relative-refresh] _____
+tests/test_role_worktrees_round4.py:114: in test_writer_host_alias_dotdot_holdout_refused
+    with pytest.raises(Refused) as error:
+         ^^^^^^^^^^^^^^^^^^^^^^
+E   Failed: DID NOT RAISE Refused
+_____ test_writer_host_alias_dotdot_holdout_refused[True-relative-status] ______
+tests/test_role_worktrees_round4.py:114: in test_writer_host_alias_dotdot_holdout_refused
+    with pytest.raises(Refused) as error:
+         ^^^^^^^^^^^^^^^^^^^^^^
+E   Failed: DID NOT RAISE Refused
+___ test_writer_host_alias_dotdot_holdout_refused[True-tracked-chain-create] ___
+tests/test_role_worktrees_round4.py:114: in test_writer_host_alias_dotdot_holdout_refused
+    with pytest.raises(Refused) as error:
+         ^^^^^^^^^^^^^^^^^^^^^^
+E   Failed: DID NOT RAISE Refused
+__ test_writer_host_alias_dotdot_holdout_refused[True-tracked-chain-refresh] ___
+tests/test_role_worktrees_round4.py:114: in test_writer_host_alias_dotdot_holdout_refused
+    with pytest.raises(Refused) as error:
+         ^^^^^^^^^^^^^^^^^^^^^^
+E   Failed: DID NOT RAISE Refused
+___ test_writer_host_alias_dotdot_holdout_refused[True-tracked-chain-status] ___
+tests/test_role_worktrees_round4.py:114: in test_writer_host_alias_dotdot_holdout_refused
+    with pytest.raises(Refused) as error:
+         ^^^^^^^^^^^^^^^^^^^^^^
+E   Failed: DID NOT RAISE Refused
+=========================== short test summary info ============================
+FAILED tests/test_role_worktrees_round4.py::test_writer_host_alias_dotdot_holdout_refused[False-absolute-create]
+FAILED tests/test_role_worktrees_round4.py::test_writer_host_alias_dotdot_holdout_refused[False-absolute-refresh]
+FAILED tests/test_role_worktrees_round4.py::test_writer_host_alias_dotdot_holdout_refused[False-absolute-status]
+FAILED tests/test_role_worktrees_round4.py::test_writer_host_alias_dotdot_holdout_refused[False-relative-create]
+FAILED tests/test_role_worktrees_round4.py::test_writer_host_alias_dotdot_holdout_refused[False-relative-refresh]
+FAILED tests/test_role_worktrees_round4.py::test_writer_host_alias_dotdot_holdout_refused[False-relative-status]
+FAILED tests/test_role_worktrees_round4.py::test_writer_host_alias_dotdot_holdout_refused[False-tracked-chain-create]
+FAILED tests/test_role_worktrees_round4.py::test_writer_host_alias_dotdot_holdout_refused[False-tracked-chain-refresh]
+FAILED tests/test_role_worktrees_round4.py::test_writer_host_alias_dotdot_holdout_refused[False-tracked-chain-status]
+FAILED tests/test_role_worktrees_round4.py::test_writer_host_alias_dotdot_holdout_refused[True-absolute-create]
+FAILED tests/test_role_worktrees_round4.py::test_writer_host_alias_dotdot_holdout_refused[True-absolute-refresh]
+FAILED tests/test_role_worktrees_round4.py::test_writer_host_alias_dotdot_holdout_refused[True-absolute-status]
+FAILED tests/test_role_worktrees_round4.py::test_writer_host_alias_dotdot_holdout_refused[True-relative-create]
+FAILED tests/test_role_worktrees_round4.py::test_writer_host_alias_dotdot_holdout_refused[True-relative-refresh]
+FAILED tests/test_role_worktrees_round4.py::test_writer_host_alias_dotdot_holdout_refused[True-relative-status]
+FAILED tests/test_role_worktrees_round4.py::test_writer_host_alias_dotdot_holdout_refused[True-tracked-chain-create]
+FAILED tests/test_role_worktrees_round4.py::test_writer_host_alias_dotdot_holdout_refused[True-tracked-chain-refresh]
+FAILED tests/test_role_worktrees_round4.py::test_writer_host_alias_dotdot_holdout_refused[True-tracked-chain-status]
+18 failed, 69 deselected in 10.42s

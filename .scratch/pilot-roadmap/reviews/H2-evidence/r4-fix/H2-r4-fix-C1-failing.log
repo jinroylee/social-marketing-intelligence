@@ -1,0 +1,262 @@
+.FFFFFF.FFFFFF.FFFFFF.FFFFFF.FFFFFF.FFFFFFFFFFFFF                        [100%]
+=================================== FAILURES ===================================
+__ test_unicode_attached_password_assignments_refused[password--\u65e5\u672c] __
+tests/test_role_worktrees_round4.py:27: in test_unicode_attached_password_assignments_refused
+    assert credential_token(token)
+E   AssertionError: assert False
+E    +  where False = <function credential_token at 0x105cf5300>('日本password=x')
+__ test_unicode_attached_password_assignments_refused[password--\ube44\ubc00] __
+tests/test_role_worktrees_round4.py:27: in test_unicode_attached_password_assignments_refused
+    assert credential_token(token)
+E   AssertionError: assert False
+E    +  where False = <function credential_token at 0x105cf5300>('비밀password=x')
+______ test_unicode_attached_password_assignments_refused[password--\xe9] ______
+tests/test_role_worktrees_round4.py:27: in test_unicode_attached_password_assignments_refused
+    assert credential_token(token)
+E   AssertionError: assert False
+E    +  where False = <function credential_token at 0x105cf5300>('épassword=x')
+____ test_unicode_attached_password_assignments_refused[password--e\u0301] _____
+tests/test_role_worktrees_round4.py:27: in test_unicode_attached_password_assignments_refused
+    assert credential_token(token)
+E   AssertionError: assert False
+E    +  where False = <function credential_token at 0x105cf5300>('épassword=x')
+_____ test_unicode_attached_password_assignments_refused[password--\u0661] _____
+tests/test_role_worktrees_round4.py:27: in test_unicode_attached_password_assignments_refused
+    assert credential_token(token)
+E   AssertionError: assert False
+E    +  where False = <function credential_token at 0x105cf5300>('١password=x')
+_____ test_unicode_attached_password_assignments_refused[password--\uff21] _____
+tests/test_role_worktrees_round4.py:27: in test_unicode_attached_password_assignments_refused
+    assert credential_token(token)
+E   AssertionError: assert False
+E    +  where False = <function credential_token at 0x105cf5300>('Ａpassword=x')
+_ test_unicode_attached_password_assignments_refused[password---\u65e5\u672c] __
+tests/test_role_worktrees_round4.py:27: in test_unicode_attached_password_assignments_refused
+    assert credential_token(token)
+E   AssertionError: assert False
+E    +  where False = <function credential_token at 0x105cf5300>('日本-password=x')
+_ test_unicode_attached_password_assignments_refused[password---\ube44\ubc00] __
+tests/test_role_worktrees_round4.py:27: in test_unicode_attached_password_assignments_refused
+    assert credential_token(token)
+E   AssertionError: assert False
+E    +  where False = <function credential_token at 0x105cf5300>('비밀-password=x')
+_____ test_unicode_attached_password_assignments_refused[password---\xe9] ______
+tests/test_role_worktrees_round4.py:27: in test_unicode_attached_password_assignments_refused
+    assert credential_token(token)
+E   AssertionError: assert False
+E    +  where False = <function credential_token at 0x105cf5300>('é-password=x')
+____ test_unicode_attached_password_assignments_refused[password---e\u0301] ____
+tests/test_role_worktrees_round4.py:27: in test_unicode_attached_password_assignments_refused
+    assert credential_token(token)
+E   AssertionError: assert False
+E    +  where False = <function credential_token at 0x105cf5300>('é-password=x')
+____ test_unicode_attached_password_assignments_refused[password---\u0661] _____
+tests/test_role_worktrees_round4.py:27: in test_unicode_attached_password_assignments_refused
+    assert credential_token(token)
+E   AssertionError: assert False
+E    +  where False = <function credential_token at 0x105cf5300>('١-password=x')
+____ test_unicode_attached_password_assignments_refused[password---\uff21] _____
+tests/test_role_worktrees_round4.py:27: in test_unicode_attached_password_assignments_refused
+    assert credential_token(token)
+E   AssertionError: assert False
+E    +  where False = <function credential_token at 0x105cf5300>('Ａ-password=x')
+_ test_unicode_attached_password_assignments_refused[password----\u65e5\u672c] _
+tests/test_role_worktrees_round4.py:27: in test_unicode_attached_password_assignments_refused
+    assert credential_token(token)
+E   AssertionError: assert False
+E    +  where False = <function credential_token at 0x105cf5300>('日本--password=x')
+_ test_unicode_attached_password_assignments_refused[password----\ube44\ubc00] _
+tests/test_role_worktrees_round4.py:27: in test_unicode_attached_password_assignments_refused
+    assert credential_token(token)
+E   AssertionError: assert False
+E    +  where False = <function credential_token at 0x105cf5300>('비밀--password=x')
+_____ test_unicode_attached_password_assignments_refused[password----\xe9] _____
+tests/test_role_worktrees_round4.py:27: in test_unicode_attached_password_assignments_refused
+    assert credential_token(token)
+E   AssertionError: assert False
+E    +  where False = <function credential_token at 0x105cf5300>('é--password=x')
+___ test_unicode_attached_password_assignments_refused[password----e\u0301] ____
+tests/test_role_worktrees_round4.py:27: in test_unicode_attached_password_assignments_refused
+    assert credential_token(token)
+E   AssertionError: assert False
+E    +  where False = <function credential_token at 0x105cf5300>('é--password=x')
+____ test_unicode_attached_password_assignments_refused[password----\u0661] ____
+tests/test_role_worktrees_round4.py:27: in test_unicode_attached_password_assignments_refused
+    assert credential_token(token)
+E   AssertionError: assert False
+E    +  where False = <function credential_token at 0x105cf5300>('١--password=x')
+____ test_unicode_attached_password_assignments_refused[password----\uff21] ____
+tests/test_role_worktrees_round4.py:27: in test_unicode_attached_password_assignments_refused
+    assert credential_token(token)
+E   AssertionError: assert False
+E    +  where False = <function credential_token at 0x105cf5300>('Ａ--password=x')
+_ test_unicode_attached_password_assignments_refused[PGPASSWORD--\u65e5\u672c] _
+tests/test_role_worktrees_round4.py:27: in test_unicode_attached_password_assignments_refused
+    assert credential_token(token)
+E   AssertionError: assert False
+E    +  where False = <function credential_token at 0x105cf5300>('日本PGPASSWORD=x')
+_ test_unicode_attached_password_assignments_refused[PGPASSWORD--\ube44\ubc00] _
+tests/test_role_worktrees_round4.py:27: in test_unicode_attached_password_assignments_refused
+    assert credential_token(token)
+E   AssertionError: assert False
+E    +  where False = <function credential_token at 0x105cf5300>('비밀PGPASSWORD=x')
+_____ test_unicode_attached_password_assignments_refused[PGPASSWORD--\xe9] _____
+tests/test_role_worktrees_round4.py:27: in test_unicode_attached_password_assignments_refused
+    assert credential_token(token)
+E   AssertionError: assert False
+E    +  where False = <function credential_token at 0x105cf5300>('éPGPASSWORD=x')
+___ test_unicode_attached_password_assignments_refused[PGPASSWORD--e\u0301] ____
+tests/test_role_worktrees_round4.py:27: in test_unicode_attached_password_assignments_refused
+    assert credential_token(token)
+E   AssertionError: assert False
+E    +  where False = <function credential_token at 0x105cf5300>('éPGPASSWORD=x')
+____ test_unicode_attached_password_assignments_refused[PGPASSWORD--\u0661] ____
+tests/test_role_worktrees_round4.py:27: in test_unicode_attached_password_assignments_refused
+    assert credential_token(token)
+E   AssertionError: assert False
+E    +  where False = <function credential_token at 0x105cf5300>('١PGPASSWORD=x')
+____ test_unicode_attached_password_assignments_refused[PGPASSWORD--\uff21] ____
+tests/test_role_worktrees_round4.py:27: in test_unicode_attached_password_assignments_refused
+    assert credential_token(token)
+E   AssertionError: assert False
+E    +  where False = <function credential_token at 0x105cf5300>('ＡPGPASSWORD=x')
+_ test_unicode_attached_password_assignments_refused[PGPASSWORD---\u65e5\u672c] _
+tests/test_role_worktrees_round4.py:27: in test_unicode_attached_password_assignments_refused
+    assert credential_token(token)
+E   AssertionError: assert False
+E    +  where False = <function credential_token at 0x105cf5300>('日本-PGPASSWORD=x')
+_ test_unicode_attached_password_assignments_refused[PGPASSWORD---\ube44\ubc00] _
+tests/test_role_worktrees_round4.py:27: in test_unicode_attached_password_assignments_refused
+    assert credential_token(token)
+E   AssertionError: assert False
+E    +  where False = <function credential_token at 0x105cf5300>('비밀-PGPASSWORD=x')
+____ test_unicode_attached_password_assignments_refused[PGPASSWORD---\xe9] _____
+tests/test_role_worktrees_round4.py:27: in test_unicode_attached_password_assignments_refused
+    assert credential_token(token)
+E   AssertionError: assert False
+E    +  where False = <function credential_token at 0x105cf5300>('é-PGPASSWORD=x')
+___ test_unicode_attached_password_assignments_refused[PGPASSWORD---e\u0301] ___
+tests/test_role_worktrees_round4.py:27: in test_unicode_attached_password_assignments_refused
+    assert credential_token(token)
+E   AssertionError: assert False
+E    +  where False = <function credential_token at 0x105cf5300>('é-PGPASSWORD=x')
+___ test_unicode_attached_password_assignments_refused[PGPASSWORD---\u0661] ____
+tests/test_role_worktrees_round4.py:27: in test_unicode_attached_password_assignments_refused
+    assert credential_token(token)
+E   AssertionError: assert False
+E    +  where False = <function credential_token at 0x105cf5300>('١-PGPASSWORD=x')
+___ test_unicode_attached_password_assignments_refused[PGPASSWORD---\uff21] ____
+tests/test_role_worktrees_round4.py:27: in test_unicode_attached_password_assignments_refused
+    assert credential_token(token)
+E   AssertionError: assert False
+E    +  where False = <function credential_token at 0x105cf5300>('Ａ-PGPASSWORD=x')
+_ test_unicode_attached_password_assignments_refused[PGPASSWORD----\u65e5\u672c] _
+tests/test_role_worktrees_round4.py:27: in test_unicode_attached_password_assignments_refused
+    assert credential_token(token)
+E   AssertionError: assert False
+E    +  where False = <function credential_token at 0x105cf5300>('日本--PGPASSWORD=x')
+_ test_unicode_attached_password_assignments_refused[PGPASSWORD----\ube44\ubc00] _
+tests/test_role_worktrees_round4.py:27: in test_unicode_attached_password_assignments_refused
+    assert credential_token(token)
+E   AssertionError: assert False
+E    +  where False = <function credential_token at 0x105cf5300>('비밀--PGPASSWORD=x')
+____ test_unicode_attached_password_assignments_refused[PGPASSWORD----\xe9] ____
+tests/test_role_worktrees_round4.py:27: in test_unicode_attached_password_assignments_refused
+    assert credential_token(token)
+E   AssertionError: assert False
+E    +  where False = <function credential_token at 0x105cf5300>('é--PGPASSWORD=x')
+__ test_unicode_attached_password_assignments_refused[PGPASSWORD----e\u0301] ___
+tests/test_role_worktrees_round4.py:27: in test_unicode_attached_password_assignments_refused
+    assert credential_token(token)
+E   AssertionError: assert False
+E    +  where False = <function credential_token at 0x105cf5300>('é--PGPASSWORD=x')
+___ test_unicode_attached_password_assignments_refused[PGPASSWORD----\u0661] ___
+tests/test_role_worktrees_round4.py:27: in test_unicode_attached_password_assignments_refused
+    assert credential_token(token)
+E   AssertionError: assert False
+E    +  where False = <function credential_token at 0x105cf5300>('١--PGPASSWORD=x')
+___ test_unicode_attached_password_assignments_refused[PGPASSWORD----\uff21] ___
+tests/test_role_worktrees_round4.py:27: in test_unicode_attached_password_assignments_refused
+    assert credential_token(token)
+E   AssertionError: assert False
+E    +  where False = <function credential_token at 0x105cf5300>('Ａ--PGPASSWORD=x')
+_____________________ test_C1_bracket_and_word_controls[X] _____________________
+tests/test_role_worktrees_round4.py:45: in test_C1_bracket_and_word_controls
+    assert not credential_token('tests/test_x.py::test[user=1,password=2]')
+E   AssertionError: assert not True
+E    +  where True = <function credential_token at 0x105cf5300>('tests/test_x.py::test[user=1,password=2]')
+_______________ test_C1_bracket_and_word_controls[\u65e5\u672c] ________________
+tests/test_role_worktrees_round4.py:45: in test_C1_bracket_and_word_controls
+    assert not credential_token('tests/test_x.py::test[user=1,password=2]')
+E   AssertionError: assert not True
+E    +  where True = <function credential_token at 0x105cf5300>('tests/test_x.py::test[user=1,password=2]')
+_______________ test_C1_bracket_and_word_controls[\ube44\ubc00] ________________
+tests/test_role_worktrees_round4.py:45: in test_C1_bracket_and_word_controls
+    assert not credential_token('tests/test_x.py::test[user=1,password=2]')
+E   AssertionError: assert not True
+E    +  where True = <function credential_token at 0x105cf5300>('tests/test_x.py::test[user=1,password=2]')
+___________________ test_C1_bracket_and_word_controls[\xe9] ____________________
+tests/test_role_worktrees_round4.py:45: in test_C1_bracket_and_word_controls
+    assert not credential_token('tests/test_x.py::test[user=1,password=2]')
+E   AssertionError: assert not True
+E    +  where True = <function credential_token at 0x105cf5300>('tests/test_x.py::test[user=1,password=2]')
+__________________ test_C1_bracket_and_word_controls[e\u0301] __________________
+tests/test_role_worktrees_round4.py:45: in test_C1_bracket_and_word_controls
+    assert not credential_token('tests/test_x.py::test[user=1,password=2]')
+E   AssertionError: assert not True
+E    +  where True = <function credential_token at 0x105cf5300>('tests/test_x.py::test[user=1,password=2]')
+__________________ test_C1_bracket_and_word_controls[\u0661] ___________________
+tests/test_role_worktrees_round4.py:45: in test_C1_bracket_and_word_controls
+    assert not credential_token('tests/test_x.py::test[user=1,password=2]')
+E   AssertionError: assert not True
+E    +  where True = <function credential_token at 0x105cf5300>('tests/test_x.py::test[user=1,password=2]')
+__________________ test_C1_bracket_and_word_controls[\uff21] ___________________
+tests/test_role_worktrees_round4.py:45: in test_C1_bracket_and_word_controls
+    assert not credential_token('tests/test_x.py::test[user=1,password=2]')
+E   AssertionError: assert not True
+E    +  where True = <function credential_token at 0x105cf5300>('tests/test_x.py::test[user=1,password=2]')
+=========================== short test summary info ============================
+FAILED tests/test_role_worktrees_round4.py::test_unicode_attached_password_assignments_refused[password--\u65e5\u672c]
+FAILED tests/test_role_worktrees_round4.py::test_unicode_attached_password_assignments_refused[password--\ube44\ubc00]
+FAILED tests/test_role_worktrees_round4.py::test_unicode_attached_password_assignments_refused[password--\xe9]
+FAILED tests/test_role_worktrees_round4.py::test_unicode_attached_password_assignments_refused[password--e\u0301]
+FAILED tests/test_role_worktrees_round4.py::test_unicode_attached_password_assignments_refused[password--\u0661]
+FAILED tests/test_role_worktrees_round4.py::test_unicode_attached_password_assignments_refused[password--\uff21]
+FAILED tests/test_role_worktrees_round4.py::test_unicode_attached_password_assignments_refused[password---\u65e5\u672c]
+FAILED tests/test_role_worktrees_round4.py::test_unicode_attached_password_assignments_refused[password---\ube44\ubc00]
+FAILED tests/test_role_worktrees_round4.py::test_unicode_attached_password_assignments_refused[password---\xe9]
+FAILED tests/test_role_worktrees_round4.py::test_unicode_attached_password_assignments_refused[password---e\u0301]
+FAILED tests/test_role_worktrees_round4.py::test_unicode_attached_password_assignments_refused[password---\u0661]
+FAILED tests/test_role_worktrees_round4.py::test_unicode_attached_password_assignments_refused[password---\uff21]
+FAILED tests/test_role_worktrees_round4.py::test_unicode_attached_password_assignments_refused[password----\u65e5\u672c]
+FAILED tests/test_role_worktrees_round4.py::test_unicode_attached_password_assignments_refused[password----\ube44\ubc00]
+FAILED tests/test_role_worktrees_round4.py::test_unicode_attached_password_assignments_refused[password----\xe9]
+FAILED tests/test_role_worktrees_round4.py::test_unicode_attached_password_assignments_refused[password----e\u0301]
+FAILED tests/test_role_worktrees_round4.py::test_unicode_attached_password_assignments_refused[password----\u0661]
+FAILED tests/test_role_worktrees_round4.py::test_unicode_attached_password_assignments_refused[password----\uff21]
+FAILED tests/test_role_worktrees_round4.py::test_unicode_attached_password_assignments_refused[PGPASSWORD--\u65e5\u672c]
+FAILED tests/test_role_worktrees_round4.py::test_unicode_attached_password_assignments_refused[PGPASSWORD--\ube44\ubc00]
+FAILED tests/test_role_worktrees_round4.py::test_unicode_attached_password_assignments_refused[PGPASSWORD--\xe9]
+FAILED tests/test_role_worktrees_round4.py::test_unicode_attached_password_assignments_refused[PGPASSWORD--e\u0301]
+FAILED tests/test_role_worktrees_round4.py::test_unicode_attached_password_assignments_refused[PGPASSWORD--\u0661]
+FAILED tests/test_role_worktrees_round4.py::test_unicode_attached_password_assignments_refused[PGPASSWORD--\uff21]
+FAILED tests/test_role_worktrees_round4.py::test_unicode_attached_password_assignments_refused[PGPASSWORD---\u65e5\u672c]
+FAILED tests/test_role_worktrees_round4.py::test_unicode_attached_password_assignments_refused[PGPASSWORD---\ube44\ubc00]
+FAILED tests/test_role_worktrees_round4.py::test_unicode_attached_password_assignments_refused[PGPASSWORD---\xe9]
+FAILED tests/test_role_worktrees_round4.py::test_unicode_attached_password_assignments_refused[PGPASSWORD---e\u0301]
+FAILED tests/test_role_worktrees_round4.py::test_unicode_attached_password_assignments_refused[PGPASSWORD---\u0661]
+FAILED tests/test_role_worktrees_round4.py::test_unicode_attached_password_assignments_refused[PGPASSWORD---\uff21]
+FAILED tests/test_role_worktrees_round4.py::test_unicode_attached_password_assignments_refused[PGPASSWORD----\u65e5\u672c]
+FAILED tests/test_role_worktrees_round4.py::test_unicode_attached_password_assignments_refused[PGPASSWORD----\ube44\ubc00]
+FAILED tests/test_role_worktrees_round4.py::test_unicode_attached_password_assignments_refused[PGPASSWORD----\xe9]
+FAILED tests/test_role_worktrees_round4.py::test_unicode_attached_password_assignments_refused[PGPASSWORD----e\u0301]
+FAILED tests/test_role_worktrees_round4.py::test_unicode_attached_password_assignments_refused[PGPASSWORD----\u0661]
+FAILED tests/test_role_worktrees_round4.py::test_unicode_attached_password_assignments_refused[PGPASSWORD----\uff21]
+FAILED tests/test_role_worktrees_round4.py::test_C1_bracket_and_word_controls[X]
+FAILED tests/test_role_worktrees_round4.py::test_C1_bracket_and_word_controls[\u65e5\u672c]
+FAILED tests/test_role_worktrees_round4.py::test_C1_bracket_and_word_controls[\ube44\ubc00]
+FAILED tests/test_role_worktrees_round4.py::test_C1_bracket_and_word_controls[\xe9]
+FAILED tests/test_role_worktrees_round4.py::test_C1_bracket_and_word_controls[e\u0301]
+FAILED tests/test_role_worktrees_round4.py::test_C1_bracket_and_word_controls[\u0661]
+FAILED tests/test_role_worktrees_round4.py::test_C1_bracket_and_word_controls[\uff21]
+43 failed, 6 passed in 7.67s

@@ -37,3 +37,9 @@
 | H2-R3-C4 | Docs and AGENTS.md omit the round-2 writer-link refusal | ACCEPT (r3), MINOR |
 | H2-R3-C5 | Failed reader preparation at `base.mkdir()` leaves `sources/<role>` writable while the previous generation reports ready | ACCEPT (r3), MINOR |
 | H2-R3-C6 | Non-UTF-8 Git names under hidden or excluded paths refuse every reader | Answerer r3: intended whole-tree strict UTF-8, exit 1 `unsupported_git_path`; document and test (R134) |
+| H2-R4-C1 | `credential_token` Unicode lookbehind hides `password=` glued to a non-ASCII letter | ACCEPT (r4), MINOR |
+| H2-R4-C2 | Writer holdout-link check stats host paths; unrelated tracked links refuse (EACCES/ELOOP/ENAMETOOLONG/NUL) | ACCEPT (r4), MINOR |
+| H2-R4-C3 | CLI loads layout before argument validation; invalid input exits 1 when layout is missing | Answerer r4: argument syntax first, exit 2 (R135) |
+| H2-R4-C4 | `..` after a host symlink collapsed lexically in the writer holdout-link check | ACCEPT (r4), MINOR |
+| H2-R4-C5 | `status` reports `drift` for a ready reader during `refresh` | Answerer r4: status reports exit 1 `busy` during lifecycle ownership (R136) |
+| H2-R4-C6 | Pre-child run-output `mkdir` failure drops the observed `lock_probe` receipt | ACCEPT (r4), MINOR |
