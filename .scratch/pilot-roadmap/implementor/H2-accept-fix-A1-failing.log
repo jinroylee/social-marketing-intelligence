@@ -1,0 +1,74 @@
+F                                                                        [100%]
+=================================== FAILURES ===================================
+___________ test_A1_real_helper_launch_leaves_run_output_to_the_tool ___________
+
+fixture = namespace(repo=<h1_support.Repo object at 0x113383380>, root=PosixPath('/private/var/folders/k1/6clt98bn44v86twdnxh8cx...n'), load=<function fixture.<locals>.<lambda> at 0x113aba520>, sha=<function fixture.<locals>.<lambda> at 0x113aba3e0>)
+tmp_path = PosixPath('/private/var/folders/k1/6clt98bn44v86twdnxh8cx180000gn/T/pytest-of-makinarocks/pytest-554/test_A1_real_helper_launch_lea0')
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x1133c89d0>
+
+    def test_A1_real_helper_launch_leaves_run_output_to_the_tool(fixture,tmp_path,monkeypatch):
+        f=fixture;layout=f.load();layout.create('review',f.sha())
+        real=sys.executable
+        wrapper,flags=helper_interpreter(tmp_path,real)
+        # database.lease launches sys.executable: the real helper script, under the managed environment.
+        monkeypatch.setattr(sys,'executable',str(wrapper))
+        outputs=Path(layout.state('review')['paths']['outputs'])
+        for run_id in ('probe-1','probe-2'):
+>           result=execution.run(layout,'review',[real,'-c','pass'],run_id,inherited=bindings(f))
+                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_role_worktrees_accept.py:67: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+tools/role_worktrees/model.py:39: in call
+    try:return function(*args,**kwargs)
+               ^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+layout = <tools.role_worktrees.layout.Layout object at 0x1133838c0>
+role = 'review'
+command = ['/Users/makinarocks/smi-h2/sources/implementor/20e6ab11eb9a4409bc6791eb9d92ca71/tree/.venv/bin/python3', '-c', 'pass']
+run_id = 'probe-1'
+inherited = {'H2_IMPLEMENTOR': 'host=localhost port=6543 dbname=implementor user=fixture', 'H2_REVIEW': 'host=localhost port=6543 dbname=review user=fixture', 'H2_VALIDATOR': 'host=localhost port=6543 dbname=validator user=fixture'}
+pool = <function lease at 0x11328e020>, launch = <class 'subprocess.Popen'>
+
+    @path_boundary
+    def run(layout,role,command,run_id,*,inherited=None,pool=database.lease,launch=subprocess.Popen):
+        if not isinstance(run_id,str) or re.fullmatch('[A-Za-z0-9_-]{1,64}',run_id) is None or not command:
+            raise Refused(2,'invalid_input')
+        if any(not isinstance(a,str) or '\0' in a or credential_token(a) for a in command):
+            raise Refused(2,'invalid_input')
+        initial=layout.state(role)
+        if initial is None:raise Refused(1,'absent')
+        planned=Path(initial['paths']['outputs'])/'runs'/run_id
+        for path in (planned,*(planned/name for name in ('stdout.log','result.json','events.jsonl','bytecode','uv-cache','pytest-cache','ruff-cache'))):probe_path(path)
+        config=layout.config
+        ownership=config.root/'leases'/(role+'.active.json')
+        child=None;released=False
+        with layout.admission(role) as admission:
+            state=layout.state(role)
+            if not state:raise Refused(1,'absent')
+            layout.validate(role,state)
+            source_sha=git(Path(state['paths']['source']),'rev-parse','HEAD').decode().strip()
+            output=Path(state['paths']['outputs'])/'runs'/run_id
+            if output.exists():raise Refused(1,'run_id_used')
+            env,params=database.environment(config,role,dict(os.environ if inherited is None else inherited))
+            env=managed_environment(env)
+            redirected=reader_environment(state,output)
+            for key in ('UV_PROJECT_ENVIRONMENT','UV_CACHE_DIR','UV_NO_CONFIG','PYTHONPYCACHEPREFIX','RUFF_CACHE_DIR','PYTEST_ADDOPTS'):
+                env[key]=redirected[key]
+            with starting_pool(pool,config,role,env,params,ownership,state,run_id) as handle:
+                missing=[];candidate=output
+                try:
+                    while not candidate.exists():missing.append(candidate);candidate=candidate.parent
+                    output.mkdir(parents=True)
+                except OSError as error:
+                    ownership.unlink(missing_ok=True);handle.release_safe=True
+                    for path in missing:
+                        if path.exists():path.rmdir()
+>                   raise path_refusal(error) from None
+E                   tools.role_worktrees.model.Refused: unavailable
+
+tools/role_worktrees/execution.py:89: Refused
+=========================== short test summary info ============================
+FAILED tests/test_role_worktrees_accept.py::test_A1_real_helper_launch_leaves_run_output_to_the_tool
+1 failed in 2.11s
