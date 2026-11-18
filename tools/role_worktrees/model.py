@@ -111,7 +111,8 @@ def credential_token(value):
     """Recognize finite PostgreSQL URI/password forms without matching test ID contents."""
     if re.search(r'(?i)(?<![A-Za-z0-9_+.-])postgres(?:ql)?(?:\+(?:psycopg2?|asyncpg))?://',value):return True
     value=unicodedata.normalize('NFC',value)
-    assignments=re.finditer(r'(?<![\w\[\]-])-{0,2}([A-Za-z_][A-Za-z0-9_-]*)\s*=',value)
+    value=re.sub(r'\[[^\[\]]*\]','',value)
+    assignments=re.finditer(r'(?<![A-Za-z0-9_\[\]-])-{0,2}([A-Za-z_][A-Za-z0-9_-]*)\s*=',value)
     if any(match[1].casefold().endswith('password') for match in assignments):return True
     for part in value.split('/'):
         option=re.fullmatch(r'--([A-Za-z_][A-Za-z0-9_-]*)',part)
