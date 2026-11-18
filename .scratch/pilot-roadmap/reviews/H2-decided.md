@@ -31,3 +31,9 @@
 | H2-R2-C6 | Over-long path gives `invalid_input` with exit 1 | Answerer r2: exit 1 intended (R10); reason `unsupported_path` (R132) |
 | H2-R2-C7 | Vote-file exclusion still a finite basename list | Answerer r2: in scope, vote-token grammar (R133) |
 | H2-R2-C8 | `docs/development.md` over-states `lock_probe` retention for direct runs | ACCEPT (r2), MINOR |
+| H2-R3-C1 | Writer holdout-link refusal is lexical and case/alias-sensitive | ACCEPT (r3), MINOR |
+| H2-R3-C2 | ENAMETOOLONG on composed/derived paths is not `unsupported_path` | ACCEPT (r3), MINOR |
+| H2-R3-C3 | `credential_token` lookbehind is ASCII-only; bracketed pytest ids refused next to non-ASCII characters | ACCEPT (r3), MINOR |
+| H2-R3-C4 | Docs and AGENTS.md omit the round-2 writer-link refusal | ACCEPT (r3), MINOR |
+| H2-R3-C5 | Failed reader preparation at `base.mkdir()` leaves `sources/<role>` writable while the previous generation reports ready | ACCEPT (r3), MINOR |
+| H2-R3-C6 | Non-UTF-8 Git names under hidden or excluded paths refuse every reader | Answerer r3: intended whole-tree strict UTF-8, exit 1 `unsupported_git_path`; document and test (R134) |

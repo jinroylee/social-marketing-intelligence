@@ -1,0 +1,36 @@
+.FFFF                                                                    [100%]
+=================================== FAILURES ===================================
+_____ test_unicode_literal_password_ids_match_ascii_controls[\ud55c\uae00] _____
+tests/test_role_worktrees_round3.py:209: in test_unicode_literal_password_ids_match_ascii_controls
+    assert (error.value.code,error.value.kind)==(1,'absent')
+E   AssertionError: assert (2, 'invalid_input') == (1, 'absent')
+E     
+E     At index 0 diff: 2 != 1
+E     Use -v to get more diff
+_________ test_unicode_literal_password_ids_match_ascii_controls[\xe9] _________
+tests/test_role_worktrees_round3.py:209: in test_unicode_literal_password_ids_match_ascii_controls
+    assert (error.value.code,error.value.kind)==(1,'absent')
+E   AssertionError: assert (2, 'invalid_input') == (1, 'absent')
+E     
+E     At index 0 diff: 2 != 1
+E     Use -v to get more diff
+_______ test_unicode_literal_password_ids_match_ascii_controls[e\u0301] ________
+tests/test_role_worktrees_round3.py:209: in test_unicode_literal_password_ids_match_ascii_controls
+    assert (error.value.code,error.value.kind)==(1,'absent')
+E   AssertionError: assert (2, 'invalid_input') == (1, 'absent')
+E     
+E     At index 0 diff: 2 != 1
+E     Use -v to get more diff
+__ test_unicode_literal_password_ids_match_ascii_controls[\uff21\uff22\uff23] __
+tests/test_role_worktrees_round3.py:209: in test_unicode_literal_password_ids_match_ascii_controls
+    assert (error.value.code,error.value.kind)==(1,'absent')
+E   AssertionError: assert (2, 'invalid_input') == (1, 'absent')
+E     
+E     At index 0 diff: 2 != 1
+E     Use -v to get more diff
+=========================== short test summary info ============================
+FAILED tests/test_role_worktrees_round3.py::test_unicode_literal_password_ids_match_ascii_controls[\ud55c\uae00]
+FAILED tests/test_role_worktrees_round3.py::test_unicode_literal_password_ids_match_ascii_controls[\xe9]
+FAILED tests/test_role_worktrees_round3.py::test_unicode_literal_password_ids_match_ascii_controls[e\u0301]
+FAILED tests/test_role_worktrees_round3.py::test_unicode_literal_password_ids_match_ascii_controls[\uff21\uff22\uff23]
+4 failed, 1 passed, 76 deselected in 1.34s

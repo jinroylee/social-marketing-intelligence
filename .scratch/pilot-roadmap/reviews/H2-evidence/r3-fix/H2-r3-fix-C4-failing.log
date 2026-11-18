@@ -1,0 +1,40 @@
+FFFFFF                                                                   [100%]
+=================================== FAILURES ===================================
+___ test_documented_writer_holdout_link_refusal[create-docs/development.md] ____
+tests/test_role_worktrees_round3.py:237: in test_documented_writer_holdout_link_refusal
+    assert len(policies)==1
+E   assert 0 == 1
+E    +  where 0 = len([])
+_ test_documented_writer_holdout_link_refusal[create-tools/role_worktrees/AGENTS.md] _
+tests/test_role_worktrees_round3.py:237: in test_documented_writer_holdout_link_refusal
+    assert len(policies)==1
+E   assert 0 == 1
+E    +  where 0 = len([])
+___ test_documented_writer_holdout_link_refusal[refresh-docs/development.md] ___
+tests/test_role_worktrees_round3.py:237: in test_documented_writer_holdout_link_refusal
+    assert len(policies)==1
+E   assert 0 == 1
+E    +  where 0 = len([])
+_ test_documented_writer_holdout_link_refusal[refresh-tools/role_worktrees/AGENTS.md] _
+tests/test_role_worktrees_round3.py:237: in test_documented_writer_holdout_link_refusal
+    assert len(policies)==1
+E   assert 0 == 1
+E    +  where 0 = len([])
+___ test_documented_writer_holdout_link_refusal[status-docs/development.md] ____
+tests/test_role_worktrees_round3.py:237: in test_documented_writer_holdout_link_refusal
+    assert len(policies)==1
+E   assert 0 == 1
+E    +  where 0 = len([])
+_ test_documented_writer_holdout_link_refusal[status-tools/role_worktrees/AGENTS.md] _
+tests/test_role_worktrees_round3.py:237: in test_documented_writer_holdout_link_refusal
+    assert len(policies)==1
+E   assert 0 == 1
+E    +  where 0 = len([])
+=========================== short test summary info ============================
+FAILED tests/test_role_worktrees_round3.py::test_documented_writer_holdout_link_refusal[create-docs/development.md]
+FAILED tests/test_role_worktrees_round3.py::test_documented_writer_holdout_link_refusal[create-tools/role_worktrees/AGENTS.md]
+FAILED tests/test_role_worktrees_round3.py::test_documented_writer_holdout_link_refusal[refresh-docs/development.md]
+FAILED tests/test_role_worktrees_round3.py::test_documented_writer_holdout_link_refusal[refresh-tools/role_worktrees/AGENTS.md]
+FAILED tests/test_role_worktrees_round3.py::test_documented_writer_holdout_link_refusal[status-docs/development.md]
+FAILED tests/test_role_worktrees_round3.py::test_documented_writer_holdout_link_refusal[status-tools/role_worktrees/AGENTS.md]
+6 failed, 81 deselected in 3.48s

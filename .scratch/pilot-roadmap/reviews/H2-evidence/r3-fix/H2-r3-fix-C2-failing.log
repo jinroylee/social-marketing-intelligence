@@ -1,0 +1,213 @@
+FFFFFFFFFFFFFF                                                           [100%]
+=================================== FAILURES ===================================
+______ test_composed_and_derived_long_paths_keep_unsupported_path[status] ______
+tests/test_role_worktrees_round3.py:90: in test_composed_and_derived_long_paths_keep_unsupported_path
+    assert response['status']=='unsupported_path'
+E   AssertionError: assert 'unavailable' == 'unsupported_path'
+E     
+E     - unsupported_path
+E     + unavailable
+______ test_composed_and_derived_long_paths_keep_unsupported_path[create] ______
+tests/test_role_worktrees_round3.py:90: in test_composed_and_derived_long_paths_keep_unsupported_path
+    assert response['status']=='unsupported_path'
+E   AssertionError: assert 'invalid_input' == 'unsupported_path'
+E     
+E     - unsupported_path
+E     + invalid_input
+_____ test_composed_and_derived_long_paths_keep_unsupported_path[refresh] ______
+tests/test_role_worktrees_round3.py:90: in test_composed_and_derived_long_paths_keep_unsupported_path
+    assert response['status']=='unsupported_path'
+E   AssertionError: assert 'invalid_input' == 'unsupported_path'
+E     
+E     - unsupported_path
+E     + invalid_input
+______ test_composed_and_derived_long_paths_keep_unsupported_path[remove] ______
+tests/test_role_worktrees_round3.py:90: in test_composed_and_derived_long_paths_keep_unsupported_path
+    assert response['status']=='unsupported_path'
+E   AssertionError: assert 'invalid_input' == 'unsupported_path'
+E     
+E     - unsupported_path
+E     + invalid_input
+_______ test_composed_and_derived_long_paths_keep_unsupported_path[run] ________
+tests/test_role_worktrees_round3.py:90: in test_composed_and_derived_long_paths_keep_unsupported_path
+    assert response['status']=='unsupported_path'
+E   AssertionError: assert 'invalid_input' == 'unsupported_path'
+E     
+E     - unsupported_path
+E     + invalid_input
+____ test_composed_and_derived_long_paths_keep_unsupported_path[acceptance] ____
+tests/test_role_worktrees_round3.py:84: in test_composed_and_derived_long_paths_keep_unsupported_path
+    response=json.loads(capsys.readouterr().out);assert response['reason']=='unsupported_path'
+                                                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   AssertionError: assert 'invalid_input' == 'unsupported_path'
+E     
+E     - unsupported_path
+E     + invalid_input
+___________ test_C2_metadata_open_errno_is_operational[layout.json] ____________
+tests/test_role_worktrees_round3.py:105: in test_C2_metadata_open_errno_is_operational
+    assert (error.value.code,error.value.kind)==(1,'unsupported_path')
+E   AssertionError: assert (2, 'invalid_input') == (1, 'unsupported_path')
+E     
+E     At index 0 diff: 2 != 1
+E     Use -v to get more diff
+____________ test_C2_metadata_open_errno_is_operational[roles.json] ____________
+tests/test_role_worktrees_round3.py:105: in test_C2_metadata_open_errno_is_operational
+    assert (error.value.code,error.value.kind)==(1,'unsupported_path')
+E   AssertionError: assert (2, 'invalid_input') == (1, 'unsupported_path')
+E     
+E     At index 0 diff: 2 != 1
+E     Use -v to get more diff
+___________ test_C2_metadata_open_errno_is_operational[review.json] ____________
+tests/test_role_worktrees_round3.py:105: in test_C2_metadata_open_errno_is_operational
+    assert (error.value.code,error.value.kind)==(1,'unsupported_path')
+E   AssertionError: assert (2, 'invalid_input') == (1, 'unsupported_path')
+E     
+E     At index 0 diff: 2 != 1
+E     Use -v to get more diff
+________ test_C2_metadata_open_errno_is_operational[review.active.json] ________
+tests/test_role_worktrees_round3.py:105: in test_C2_metadata_open_errno_is_operational
+    assert (error.value.code,error.value.kind)==(1,'unsupported_path')
+E   AssertionError: assert (2, 'invalid_input') == (1, 'unsupported_path')
+E     
+E     At index 0 diff: 2 != 1
+E     Use -v to get more diff
+_____________ test_C2_generation_errno_preserves_resources[create] _____________
+tests/test_role_worktrees_round3.py:121: in test_C2_generation_errno_preserves_resources
+    with pytest.raises(Refused) as error:getattr(layout,operation)('review',b)
+                                         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/role_worktrees/layout.py:127: in create
+    return self._prepare(role,sha)
+           ^^^^^^^^^^^^^^^^^^^^^^^
+tools/role_worktrees/layout.py:141: in _prepare
+    base.mkdir()
+tests/test_role_worktrees_round3.py:117: in mkdir
+    if path.parent==f.root/'sources/review':raise OSError(errno.ENAMETOOLONG,'synthetic')
+                                            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   OSError: [Errno 63] synthetic
+____________ test_C2_generation_errno_preserves_resources[refresh] _____________
+tests/test_role_worktrees_round3.py:121: in test_C2_generation_errno_preserves_resources
+    with pytest.raises(Refused) as error:getattr(layout,operation)('review',b)
+                                         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/role_worktrees/layout.py:190: in refresh
+    result=self._prepare(role,sha)
+           ^^^^^^^^^^^^^^^^^^^^^^^
+tools/role_worktrees/layout.py:141: in _prepare
+    base.mkdir()
+tests/test_role_worktrees_round3.py:117: in mkdir
+    if path.parent==f.root/'sources/review':raise OSError(errno.ENAMETOOLONG,'synthetic')
+                                            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   OSError: [Errno 63] synthetic
+______________ test_C2_output_errno_releases_unstarted_ownership _______________
+tests/test_role_worktrees_round3.py:143: in test_C2_output_errno_releases_unstarted_ownership
+    execution.run(layout,'review',['controlled'],'long',inherited=bindings(f),pool=pool,
+tools/role_worktrees/execution.py:62: in run
+    output.mkdir(parents=True)
+tests/test_role_worktrees_round3.py:139: in mkdir
+    if path==output:raise OSError(errno.ENAMETOOLONG,'synthetic')
+                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   OSError: [Errno 63] synthetic
+________ test_C2_host_derived_generation_refuses_before_initialization _________
+tests/test_role_worktrees_round3.py:154: in test_C2_host_derived_generation_refuses_before_initialization
+    assert (error.value.code,error.value.kind)==(1,'unsupported_path')
+E   AssertionError: assert (1, 'unavailable') == (1, 'unsupported_path')
+E     
+E     At index 1 diff: 'unavailable' != 'unsupported_path'
+E     Use -v to get more diff
+=========================== short test summary info ============================
+FAILED tests/test_role_worktrees_round3.py::test_composed_and_derived_long_paths_keep_unsupported_path[status]
+FAILED tests/test_role_worktrees_round3.py::test_composed_and_derived_long_paths_keep_unsupported_path[create]
+FAILED tests/test_role_worktrees_round3.py::test_composed_and_derived_long_paths_keep_unsupported_path[refresh]
+FAILED tests/test_role_worktrees_round3.py::test_composed_and_derived_long_paths_keep_unsupported_path[remove]
+FAILED tests/test_role_worktrees_round3.py::test_composed_and_derived_long_paths_keep_unsupported_path[run]
+FAILED tests/test_role_worktrees_round3.py::test_composed_and_derived_long_paths_keep_unsupported_path[acceptance]
+FAILED tests/test_role_worktrees_round3.py::test_C2_metadata_open_errno_is_operational[layout.json]
+FAILED tests/test_role_worktrees_round3.py::test_C2_metadata_open_errno_is_operational[roles.json]
+FAILED tests/test_role_worktrees_round3.py::test_C2_metadata_open_errno_is_operational[review.json]
+FAILED tests/test_role_worktrees_round3.py::test_C2_metadata_open_errno_is_operational[review.active.json]
+FAILED tests/test_role_worktrees_round3.py::test_C2_generation_errno_preserves_resources[create]
+FAILED tests/test_role_worktrees_round3.py::test_C2_generation_errno_preserves_resources[refresh]
+FAILED tests/test_role_worktrees_round3.py::test_C2_output_errno_releases_unstarted_ownership
+FAILED tests/test_role_worktrees_round3.py::test_C2_host_derived_generation_refuses_before_initialization
+14 failed, 36 deselected in 4.77s
+.FF.F.F.F.F.F.F.F.                                                       [100%]
+=================================== FAILURES ===================================
+___________ test_C2_output_errno_releases_unstarted_ownership[probe] ___________
+tests/test_role_worktrees_round3.py:153: in test_C2_output_errno_releases_unstarted_ownership
+    assert handles[0].release_safe is True and snapshot(f.root)==before
+           ^^^^^^^^^^^^^^^^^^^^^^^
+E   AttributeError: 'types.SimpleNamespace' object has no attribute 'release_safe'
+___ test_writer_holdout_links_refuse_before_checkout[False-absolute-create] ____
+tests/test_role_worktrees_round2.py:106: in test_writer_holdout_links_refuse_before_checkout
+    else:assert not list((f.root/'sources/implementor').iterdir())
+                         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/opt/miniconda3/lib/python3.13/pathlib/_local.py:575: in iterdir
+    with os.scandir(root_dir) as scandir_it:
+         ^^^^^^^^^^^^^^^^^^^^
+E   FileNotFoundError: [Errno 2] No such file or directory: '/private/var/folders/k1/6clt98bn44v86twdnxh8cx180000gn/T/pytest-of-makinarocks/pytest-472/test_writer_holdout_links_refu0/layout/sources/implementor'
+___ test_writer_holdout_links_refuse_before_checkout[False-relative-create] ____
+tests/test_role_worktrees_round2.py:106: in test_writer_holdout_links_refuse_before_checkout
+    else:assert not list((f.root/'sources/implementor').iterdir())
+                         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/opt/miniconda3/lib/python3.13/pathlib/_local.py:575: in iterdir
+    with os.scandir(root_dir) as scandir_it:
+         ^^^^^^^^^^^^^^^^^^^^
+E   FileNotFoundError: [Errno 2] No such file or directory: '/private/var/folders/k1/6clt98bn44v86twdnxh8cx180000gn/T/pytest-of-makinarocks/pytest-472/test_writer_holdout_links_refu2/layout/sources/implementor'
+_____ test_writer_holdout_links_refuse_before_checkout[False-chain-create] _____
+tests/test_role_worktrees_round2.py:106: in test_writer_holdout_links_refuse_before_checkout
+    else:assert not list((f.root/'sources/implementor').iterdir())
+                         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/opt/miniconda3/lib/python3.13/pathlib/_local.py:575: in iterdir
+    with os.scandir(root_dir) as scandir_it:
+         ^^^^^^^^^^^^^^^^^^^^
+E   FileNotFoundError: [Errno 2] No such file or directory: '/private/var/folders/k1/6clt98bn44v86twdnxh8cx180000gn/T/pytest-of-makinarocks/pytest-472/test_writer_holdout_links_refu4/layout/sources/implementor'
+_ test_writer_holdout_links_refuse_before_checkout[False-directory-chain-create] _
+tests/test_role_worktrees_round2.py:106: in test_writer_holdout_links_refuse_before_checkout
+    else:assert not list((f.root/'sources/implementor').iterdir())
+                         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/opt/miniconda3/lib/python3.13/pathlib/_local.py:575: in iterdir
+    with os.scandir(root_dir) as scandir_it:
+         ^^^^^^^^^^^^^^^^^^^^
+E   FileNotFoundError: [Errno 2] No such file or directory: '/private/var/folders/k1/6clt98bn44v86twdnxh8cx180000gn/T/pytest-of-makinarocks/pytest-472/test_writer_holdout_links_refu6/layout/sources/implementor'
+____ test_writer_holdout_links_refuse_before_checkout[True-absolute-create] ____
+tests/test_role_worktrees_round2.py:106: in test_writer_holdout_links_refuse_before_checkout
+    else:assert not list((f.root/'sources/implementor').iterdir())
+                         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/opt/miniconda3/lib/python3.13/pathlib/_local.py:575: in iterdir
+    with os.scandir(root_dir) as scandir_it:
+         ^^^^^^^^^^^^^^^^^^^^
+E   FileNotFoundError: [Errno 2] No such file or directory: '/private/var/folders/k1/6clt98bn44v86twdnxh8cx180000gn/T/pytest-of-makinarocks/pytest-472/test_writer_holdout_links_refu8/layout/sources/implementor'
+____ test_writer_holdout_links_refuse_before_checkout[True-relative-create] ____
+tests/test_role_worktrees_round2.py:106: in test_writer_holdout_links_refuse_before_checkout
+    else:assert not list((f.root/'sources/implementor').iterdir())
+                         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/opt/miniconda3/lib/python3.13/pathlib/_local.py:575: in iterdir
+    with os.scandir(root_dir) as scandir_it:
+         ^^^^^^^^^^^^^^^^^^^^
+E   FileNotFoundError: [Errno 2] No such file or directory: '/private/var/folders/k1/6clt98bn44v86twdnxh8cx180000gn/T/pytest-of-makinarocks/pytest-472/test_writer_holdout_links_refu10/layout/sources/implementor'
+_____ test_writer_holdout_links_refuse_before_checkout[True-chain-create] ______
+tests/test_role_worktrees_round2.py:106: in test_writer_holdout_links_refuse_before_checkout
+    else:assert not list((f.root/'sources/implementor').iterdir())
+                         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/opt/miniconda3/lib/python3.13/pathlib/_local.py:575: in iterdir
+    with os.scandir(root_dir) as scandir_it:
+         ^^^^^^^^^^^^^^^^^^^^
+E   FileNotFoundError: [Errno 2] No such file or directory: '/private/var/folders/k1/6clt98bn44v86twdnxh8cx180000gn/T/pytest-of-makinarocks/pytest-472/test_writer_holdout_links_refu12/layout/sources/implementor'
+_ test_writer_holdout_links_refuse_before_checkout[True-directory-chain-create] _
+tests/test_role_worktrees_round2.py:106: in test_writer_holdout_links_refuse_before_checkout
+    else:assert not list((f.root/'sources/implementor').iterdir())
+                         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/opt/miniconda3/lib/python3.13/pathlib/_local.py:575: in iterdir
+    with os.scandir(root_dir) as scandir_it:
+         ^^^^^^^^^^^^^^^^^^^^
+E   FileNotFoundError: [Errno 2] No such file or directory: '/private/var/folders/k1/6clt98bn44v86twdnxh8cx180000gn/T/pytest-of-makinarocks/pytest-472/test_writer_holdout_links_refu14/layout/sources/implementor'
+=========================== short test summary info ============================
+FAILED tests/test_role_worktrees_round3.py::test_C2_output_errno_releases_unstarted_ownership[probe]
+FAILED tests/test_role_worktrees_round2.py::test_writer_holdout_links_refuse_before_checkout[False-absolute-create]
+FAILED tests/test_role_worktrees_round2.py::test_writer_holdout_links_refuse_before_checkout[False-relative-create]
+FAILED tests/test_role_worktrees_round2.py::test_writer_holdout_links_refuse_before_checkout[False-chain-create]
+FAILED tests/test_role_worktrees_round2.py::test_writer_holdout_links_refuse_before_checkout[False-directory-chain-create]
+FAILED tests/test_role_worktrees_round2.py::test_writer_holdout_links_refuse_before_checkout[True-absolute-create]
+FAILED tests/test_role_worktrees_round2.py::test_writer_holdout_links_refuse_before_checkout[True-relative-create]
+FAILED tests/test_role_worktrees_round2.py::test_writer_holdout_links_refuse_before_checkout[True-chain-create]
+FAILED tests/test_role_worktrees_round2.py::test_writer_holdout_links_refuse_before_checkout[True-directory-chain-create]
+9 failed, 9 passed in 10.41s
