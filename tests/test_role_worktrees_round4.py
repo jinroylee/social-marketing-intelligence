@@ -117,3 +117,39 @@ def test_writer_host_alias_dotdot_holdout_refused(fixture,operation,kind,descend
     assert worktrees(f.repo.path)==registered and (record.read_bytes() if record.exists() else None)==before
     assert not holdout.exists()
     if operation=='refresh':assert layout.status('implementor')['sha']==a
+
+
+@pytest.mark.parametrize('availability',['missing','unreadable','long','valid'])
+@pytest.mark.parametrize('bad',['empty','credential','nul','create-missing','refresh-missing','malformed','short','option','run-id'])
+def test_invalid_operation_arguments_precede_layout_load(fixture,monkeypatch,capsys,availability,bad):
+    from tools.role_worktrees import cli
+    f=fixture;location=str(f.root/'missing') if availability=='missing' else str(f.root)
+    if availability=='long':location=str(f.root/('x'*4097))
+    operation='refresh' if bad=='refresh-missing' else 'create' if bad in {'create-missing','malformed','short','option'} else 'run'
+    args=[operation,'--layout',location,'--role','review']
+    if bad in {'malformed','short','option'}:args+=['--sha='+{'malformed':'HEAD','short':'a'*39,'option':'--bad'}[bad]]
+    if bad=='run-id':args+=['--run-id','invalid id']
+    if operation=='run':args+=['--']+({'empty':[],'credential':['cmd','日本password=x'],'nul':['cmd','a\0b']}.get(bad,['cmd']))
+    before=snapshot(f.root);access=[];original_absolute=cli.absolute;original_load=cli.Config.load
+    def absolute(value):access.append('filesystem');return original_absolute(value)
+    def load(value):
+        access.append('layout')
+        if availability=='unreadable':raise Refused(1,'unavailable')
+        return original_load(value)
+    monkeypatch.setattr(cli,'absolute',absolute);monkeypatch.setattr(cli.Config,'load',load)
+    assert cli.main(args)==2
+    response=capsys.readouterr();assert '日本password=x' not in response.err+response.out and 'Traceback' not in response.err
+    assert access==[] and snapshot(f.root)==before
+
+
+def test_C3_resource_checks_after_valid_syntax(fixture,capsys):
+    from tools.role_worktrees import cli
+    f=fixture;before=snapshot(f.root)
+    for args,code in [(['create','--layout',str(f.root/'missing'),'--role','review','--sha',f.sha()],1),
+        (['create','--layout',str(f.root),'--role','review','--sha','0'*40],1)]:
+        assert cli.main(args)==code
+    blob=git(f.repo.path,'hash-object','-w','--stdin',data=b'public').decode().strip()
+    assert cli.main(['create','--layout',str(f.root),'--role','review','--sha',blob])==2
+    assert cli.main(['status','--layout',str(f.root/'missing'),'--role','review'])==0
+    assert snapshot(f.root)==before
+    capsys.readouterr()
