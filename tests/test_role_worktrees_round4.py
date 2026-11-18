@@ -13,7 +13,7 @@ from tools.role_worktrees.model import git,worktrees
 
 
 def snapshot(root):
-    return {str(p.relative_to(root)):(p.lstat().st_mode,p.read_bytes() if p.is_file() and not p.is_symlink() else None)
+    return {str(p.relative_to(root)):(p.lstat().st_mode,p.read_bytes() if not p.is_symlink() and p.is_file() else None)
         for p in [root,*root.rglob('*')]}
 
 
@@ -32,6 +32,7 @@ def test_unicode_attached_password_assignments_refused(fixture,prefix,hyphens,ke
     response=capsys.readouterr();assert token not in response.err+response.out
     assert snapshot(f.root)==before
     for field in ('required','optional'):
+        f.value['inputs']['review']=json.loads(before['layout.json'][1])['inputs']['review']
         f.value['inputs']['review'][field]=[token];(f.root/'layout.json').write_text(json.dumps(f.value))
         with pytest.raises(Refused) as error:f.load()
         assert (error.value.code,error.value.kind)==(2,'invalid_input')
