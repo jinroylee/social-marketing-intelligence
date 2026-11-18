@@ -1,0 +1,8 @@
+warning: `VIRTUAL_ENV=/Users/makinarocks/workspace/personal/social-marketing-intelligence/.venv` does not match the project environment path `/Users/makinarocks/smi-h2/environments/review/bd52302e012741fb96c38bf165098b1b` and will be ignored; use `--active` to target the active environment instead
+   Building smi-ingestion @ file:///Users/makinarocks/smi-h2/sources/review/bd52302e012741fb96c38bf165098b1b/tree
+      Built smi-ingestion @ file:///Users/makinarocks/smi-h2/sources/review/bd52302e012741fb96c38bf165098b1b/tree
+Uninstalled 1 package in 1ms
+Installed 1 package in 2ms
+comparison base=b662c7a346cda5e62b6013fac5a0904d6905162c head=working-tree-and-index
+All checks passed!
+Documentation
