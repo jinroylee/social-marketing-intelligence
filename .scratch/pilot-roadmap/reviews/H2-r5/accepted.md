@@ -96,3 +96,60 @@ Commit `test_nested_literal_node_ids_preserve_password_text` first. Inputs inclu
 ## Correction instruction
 
 Commit `test_status_accepts_clean_run_completion_after_owner_open` first, using deterministic events (no timing sleeps) to finish execution.run after status opens its marker and before status tries its ownership lock. Expect clean child code 0, absent marker, normal validated ready status and unchanged source/state/permissions. Cover review and validator, disappearance before open, completion before lock, normal locked live owner and genuinely stale/unlocked/replaced marker controls. Reconcile opened-inode identity with the current marker while retaining shared admission; do not blindly accept an unlocked marker. Keep status read-only, nonblocking and independent across roles; preserve lifecycle busy and actual stale recovery refusals. Do not reclaim ownership or use PID/age heuristics.
+
+---
+
+# Product-decision items (Answerer, answers/H2-r5-decisions.md; binding)
+
+These were not accepted by vote; the Answerer decided their intent and each requires the correction or evidence stated in its decision. Treat each as an accepted MINOR finding: regression test first, then the change. Where the Validator's conditional correction instruction differs from the decision, the decision governs.
+
+---
+
+# C3 — MINOR (product decision)
+
+## Finding (merged candidate)
+
+## C3 — acceptance entry point validates `--base`/`--sha` syntax after layout access (R135 applied to one CLI only)
+
+- Lens: L4-1. Class: registry-drift / doc-drift. Proposed severity: MINOR.
+- Location: `tools/role_worktrees/acceptance.py:93-99` (`main` calls `Config.load(Path(args.layout))` before `accept()` reaches `revision()` at `acceptance.py:53`, `model.py:160`). Fixed ordering at `tools/role_worktrees/cli.py:38-41`.
+- Expected: constraint 35 (layout-independent argument syntax and required values validated before layout/filesystem/repository access; malformed, non-full-hex or option-looking SHA exit 2 regardless of layout availability); contract R135; `docs/development.md:326` and `tools/role_worktrees/AGENTS.md`: "Operation syntax, required SHA format and command-token checks precede layout access", in a document that also names `tools/accept_role_worktrees.py --layout ... --base FULL_TICKET_BASE --sha FULL_CANDIDATE_SHA`.
+- Actual: with an unavailable layout, `accept_role_worktrees.py` exits 1 `acceptance_incomplete`/`unavailable` for a malformed SHA; `manage_role_worktrees.py create --sha HEAD` exits 2.
+- Reproduction (re-run by the review lead for the first line; the rest from L4):
+  ```
+  $ uv run --locked python tools/accept_role_worktrees.py --layout /nonexistent/x --base 0123456789abcdef0123456789abcdef01234567 --sha HEAD
+  {"code": 1, "status": "acceptance_incomplete", "reason": "unavailable"}   exit=1
+  $ ... --sha 0123456789abcdef0123456789abcdef0123456      (39 hex)   -> same, exit=1
+  $ ... --sha 0123456789abcdef0123456789abcdef01234567Z    (41)       -> same, exit=1
+  $ ... --base HEAD --sha 0123456789abcdef0123456789abcdef01234567   -> same, exit=1
+  $ uv run --locked python tools/manage_role_worktrees.py create --layout /nonexistent/x --role review --sha HEAD
+  {"origin": "tool", "status": "invalid_input", "code": 2}   exit=2
+  ```
+  `--sha --bad` exits 2 (argparse). `tests/test_role_worktrees_round4.py::test_invalid_operation_arguments_precede_layout_load` drives only `cli.main`.
+- PRE-EXISTING: no (code absent at b662c7a).
+- Decided relation: extends H2-R4-C3 (Answerer r4, R135) to the second CLI. New evidence: acceptance entry unchanged by the round-4 fix.
+- All instances: `--base` and `--sha` in `acceptance.main`. Caveat: R135's text names "create/refresh SHA"; if R135 is limited to `manage_role_worktrees`, the doc sentence is still broader than the code.
+
+## Product decision
+
+Round-4 constraint 35 applies to `tools/accept_role_worktrees.py` as well as `tools/manage_role_worktrees.py`. The acceptance CLI must check presence and syntax of both `--base` and `--sha` before layout/filesystem/repository access: each must satisfy the existing full lowercase 40-hex format. Missing or malformed values exit 2 with a fixed diagnostic regardless of missing/unreadable/host-unsupported layout; do not echo supplied values.
+
+Acceptance may retain its existing JSON envelope (`status: acceptance_incomplete`, `reason: invalid_input`, `code: 2`) for post-parser syntax refusals; parser-level missing-value errors may retain the sanitized parser diagnostic. With valid argument syntax, resource-dependent checks keep their current outcomes: unavailable layout/commit exits 1, and a resolved non-commit object exits 2. No check launch, database connection, acceptance evidence artifact or layout mutation occurs for these argument errors.
+
+This makes R135's examples explicit for the second entry point; it does not narrow or reverse the round-4 obligation. It requires no general argument-validation framework or new revision grammar.
+
+### Contract row (ready to paste)
+
+| R137 | C3 | Invoke acceptance CLI with missing or malformed --base or --sha (HEAD, abbreviated/non-hex/option-looking values), paired with missing, unreadable or ENAMETOOLONG layout; separately supply two valid lowercase 40-hex values. | Missing/malformed revision arguments exit 2 with a fixed sanitized diagnostic before layout/filesystem/repository access, with no value echo, database/check launch, evidence creation or mutation. Acceptance may retain acceptance_incomplete/invalid_input/code=2 for post-parser refusals. Valid syntax proceeds to existing resource checks: operational unavailability exits 1 and resolved non-commit object exits 2. | AC15, R13, R24, R132, R135 |
+
+### CONSTRAINT (neutral)
+
+Apply layout-independent revision argument validation before layout access in both H2 CLI entry points, including acceptance's `--base` and `--sha`; retain the existing syntax and resource-dependent outcomes.
+
+### Rationale
+
+The round-4 rule described the input boundary, not a special privilege of the lifecycle CLI. Acceptance is another shipped consumer of the same full-revision contract and already participates in the shared exit-code rules. A malformed revision can be identified without setup, so neither a missing layout nor an unsupported layout path should change its classification. Preserving the acceptance envelope avoids unrelated interface churn.
+
+## Validator's conditional correction instruction (subordinate to the decision)
+
+Commit `test_acceptance_revision_syntax_precedes_layout_load` first, parameterizing both base/sha with malformed, 39/41 hex, uppercase/nonhex and option-looking values against missing/unreadable/ENAMETOOLONG layout. Expect exit 2 with fixed invalid-input classification, no rejected-value echo and zero Config/filesystem/Git/connection access. Keep missing required parser arguments sanitized. Valid syntactic values must reach existing resource checks; preserve unavailable commit/incorrect object distinctions. Apply the pure syntax ordering to both public CLIs without repository lookups during syntax validation; do not run/provision real acceptance or change approval rules.
