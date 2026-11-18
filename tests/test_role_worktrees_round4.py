@@ -45,3 +45,48 @@ def test_C1_bracket_and_word_controls(fixture,prefix):
     assert not credential_token('tests/test_x.py::test[user=1,password=2]')
     assert not credential_token('tests/test_x.py::test[case password=1]')
     assert not credential_token('--no-password') and not credential_token('password_policy.py')
+
+
+@pytest.mark.parametrize('operation',['create','refresh','status'])
+@pytest.mark.parametrize('kind',['blocked','loop','long','missing','public','case-alias'])
+def test_unrelated_writer_link_metadata_errors_preserve_lifecycle(fixture,monkeypatch,operation,kind):
+    import errno
+    f=fixture;layout=f.load();a=f.sha();git(f.repo.path,'branch','-f','integration/pilot-roadmap',a)
+    old=layout.create('implementor',a) if operation!='create' else None
+    host=f.root.parent/'host';host.mkdir()
+    if kind=='blocked':
+        blocked=host/'blocked';blocked.mkdir();blocked.chmod(0);raw=str(blocked/'inner/x')
+    elif kind=='loop':
+        (host/'loop').symlink_to('loop');raw=str(host/'loop/x')
+    elif kind=='long':raw='x'*(os.pathconf(host,'PC_NAME_MAX')+1)
+    elif kind=='missing':raw=str(host/'missing/x')
+    else:raw='public.txt'
+    source=Path(old['paths']['source']) if old else None
+    repo=source if operation=='status' else f.repo.path
+    (repo/'outside-link').symlink_to(raw);git(repo,'add','.');git(repo,'commit','-qm','synthetic outside link')
+    b=git(repo,'rev-parse','HEAD').decode().strip()
+    if operation=='create':git(f.repo.path,'branch','-f','integration/pilot-roadmap',b)
+    original=Path.samefile
+    def samefile(path,other):
+        if path==f.root:raise OSError(errno.EACCES,'synthetic alias metadata')
+        return original(path,other)
+    if kind=='case-alias':monkeypatch.setattr(Path,'samefile',samefile)
+    try:
+        ready=layout.status('implementor') if operation=='status' else getattr(layout,operation)('implementor',b)
+        assert ready['ready'] and os.fsencode(os.readlink(Path(ready['paths']['source'])/'outside-link'))==os.fsencode(raw)
+        assert layout.status('implementor')['sha']==b
+    finally:
+        if kind=='blocked':blocked.chmod(0o755)
+
+
+@pytest.mark.parametrize('operation',['create','refresh'])
+def test_C2_nul_link_blob_has_fixed_refusal(fixture,operation):
+    f=fixture;layout=f.load();a=f.sha();git(f.repo.path,'branch','-f','integration/pilot-roadmap',a)
+    old=layout.create('implementor',a) if operation=='refresh' else None
+    oid=git(f.repo.path,'hash-object','-w','--stdin',data=b'outside\0target').decode().strip()
+    git(f.repo.path,'update-index','--add','--cacheinfo','120000',oid,'nul-link');git(f.repo.path,'commit','-qm','synthetic NUL link');b=f.sha()
+    if not old:git(f.repo.path,'branch','-f','integration/pilot-roadmap',b)
+    registered=worktrees(f.repo.path);record=layout.record_path('implementor');before=record.read_bytes() if old else None
+    with pytest.raises(Refused) as error:getattr(layout,operation)('implementor',b)
+    assert (error.value.code,error.value.kind)==(2,'unsafe_link')
+    assert worktrees(f.repo.path)==registered and (record.read_bytes() if record.exists() else None)==before
