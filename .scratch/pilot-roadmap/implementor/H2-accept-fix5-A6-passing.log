@@ -1,0 +1,6 @@
+$ git rev-parse HEAD
+3702f581ecd7272de5b30a0c321e14bccf79ffd1
+$ uv run --locked python -m pytest -q --tb=short -p no:cacheprovider tests/test_role_worktrees_evidence.py
+..........                                                               [100%]
+10 passed in 15.62s
+exit=0
