@@ -63,7 +63,8 @@ def idle(role: str, lines: list[str]) -> bool:
         return False
     if ROLES[role]["agent"] == "codex":
         return "Ask Codex to do anything" in text or bool(re.search(r"^›[ \xa0]?$", text, re.M))
-    return bool(re.search(r"^❯([ \xa0]?|[ \xa0]+Try \".*\")$", text, re.M))  # empty prompt or its placeholder hint
+    # Empty prompt, or Claude Code's grey placeholder/suggestion text (herdr `send` itself refuses a person's draft).
+    return bool(re.search(r"^❯([ \xa0].*)?$", text, re.M))
 
 
 def codex_status(handle: str) -> dict:
