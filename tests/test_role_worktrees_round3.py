@@ -238,3 +238,43 @@ def test_documented_writer_holdout_link_refusal(fixture,name,operation):
     policy=policies[0]
     assert re.search(r'git[^.]*metadata',policy) and re.search(r'aliases[^.]*chains|chains[^.]*aliases',policy)
     assert re.search(r'never[^.]*read[^.]*holdout[^.]*content',policy)
+
+
+@pytest.mark.parametrize('role',['implementor','review','validator'])
+@pytest.mark.parametrize('operation',['create','refresh'])
+@pytest.mark.parametrize('directory',['src/','.scratch/pilot-roadmap/reviews/unselected/',
+    '.scratch/pilot-roadmap/answers/','.scratch/pilot-roadmap/implementor/'])
+def test_hidden_raw_git_names_follow_approved_policy(fixture,monkeypatch,role,operation,directory):
+    import sys
+    from tools.role_worktrees import projection,execution
+    from test_role_worktrees_round1 import bindings,pool
+    f=fixture;layout=f.load();a=f.sha();git(f.repo.path,'branch','-f','integration/pilot-roadmap',a)
+    old=layout.create(role,a) if operation=='refresh' else None
+    oid=git(f.repo.path,'hash-object','-w','--stdin',data=b'SYNTHETIC excluded blob').strip()
+    git(f.repo.path,'update-index','-z','--index-info',data=b'100644 '+oid+b' 0\t'+directory.encode()+b'caf\xe9.md\0')
+    git(f.repo.path,'commit','-qm','synthetic unsupported tree name');b=f.sha()
+    if role=='implementor' and not old:git(f.repo.path,'branch','-f','integration/pilot-roadmap',b)
+    before=snapshot(f.root);registered=worktrees(f.repo.path);reads=[];original=projection.blob
+    def blob(*args):reads.append(args);return original(*args)
+    with monkeypatch.context() as patch:
+        patch.setattr(projection,'blob',blob)
+        with pytest.raises(Refused) as error:getattr(layout,operation)(role,b)
+        assert (error.value.code,error.value.kind)==(1,'unsupported_git_path')
+        assert all(item[1][1]!=oid.decode() for item in reads) and 'caf' not in str(error.value)
+    assert snapshot(f.root)==before and worktrees(f.repo.path)==registered
+    if old:
+        assert layout.status(role)['generation']==old['generation'] and layout.status(role)['sha']==a
+        assert execution.run(layout,role,[sys.executable,'-c','pass'],'supported-A',inherited=bindings(f),pool=pool)['code']==0
+
+
+@pytest.mark.parametrize('name',['docs/development.md','tools/role_worktrees/AGENTS.md'])
+def test_C6_whole_tree_path_encoding_documentation(name):
+    import re
+    from h1_support import ROOT
+    paragraphs=(ROOT/name).read_text().lower().replace('`','').split('\n\n')
+    policies=[p for p in paragraphs if re.search(r'(?:every|all)[^.]*tracked[^.]*pathname[^.]*including[^.]*hidden[^.]*excluded',p)]
+    assert len(policies)==1
+    policy=policies[0]
+    assert 'strict utf-8' in policy and re.search(r'exit 1 unsupported_git_path[^.]*before[^.]*checkout',policy)
+    assert re.search(r'excluded[^.]*blob[^.]*(?:unread|never[^.]*read)',policy)
+    assert re.search(r'failed refresh[^.]*preserv[^.]*ready',policy)
