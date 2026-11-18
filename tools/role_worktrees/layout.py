@@ -183,10 +183,12 @@ class Layout:
             base.mkdir();created=True
             materialize(self.config,source,sha,role,tree,visible)
             materialized=True
-            self.runtime.prepare(source,base,environment)
+            settle=self.runtime.prepare(source,base,environment)
             if role!='implementor':
                 enforce(source)
                 modes(base,False)
+            # Dependency freshness is recorded against the final source permissions.
+            if settle is not None:settle()
             parent.chmod(0o555)
             state={'schema_version':1,'role':role,'generation':generation,'sha':sha,
                 'paths':{'source':str(source),'generation':str(base),'environment':str(environment),
