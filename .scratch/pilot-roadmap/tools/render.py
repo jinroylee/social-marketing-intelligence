@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Render a harness template to a ticket file.
-Usage: python3 .scratch/pilot-roadmap/tools/render.py [--route ROLESKEY:DISPATCH_ID] <template-name> <out-name> KEY=VALUE ...
+Usage: python3 .scratch/pilot-roadmap/tools/render.py [--route ROLESKEY:DISPATCH_ID] <template-name|--body=FILE> <out-name> KEY=VALUE ...
 Writes tools/tickets/<out-name>.txt; appends the secrets rule and the herdr completion protocol; fails on an unfilled {PLACEHOLDER}.
 Legacy (no --route): result file dispatch/<out-name>.result.md.
 H2 managed (--route, activated 2026-11-18): the ticket is also written to the route's exact request.txt, the
@@ -24,7 +24,8 @@ if args and args[0] == "--route":
     if Path(route["request"]).exists() or Path(route["result"]).exists():
         sys.exit(f"dispatch id already used: {route['request']}")
     args = args[2:]
-text = (R / "harness/templates" / f"{args[0]}.md").read_text()
+# `--body FILE` in place of a template name renders a hand-written ticket body (no new template file is added).
+text = Path(args[0].split("=", 1)[1]).read_text() if args[0].startswith("--body=") else (R / "harness/templates" / f"{args[0]}.md").read_text()
 values = dict(kv.split("=", 1) for kv in args[2:])
 values.setdefault("SCOPE", ""); values.setdefault("PATHS", "")
 out = re.sub(r"\{([A-Z]+)\}", lambda m: values[m.group(1)] if m.group(1) in values else m.group(0), text)
