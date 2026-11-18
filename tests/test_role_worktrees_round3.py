@@ -124,21 +124,28 @@ def test_C2_generation_errno_preserves_resources(fixture,monkeypatch,operation):
     if operation=='refresh':assert layout.status('review')['generation']==ready['generation']
 
 
-def test_C2_output_errno_releases_unstarted_ownership(fixture,monkeypatch):
+@pytest.mark.parametrize('stage',['mkdir','probe'])
+def test_C2_output_errno_releases_unstarted_ownership(fixture,monkeypatch,stage):
     import errno
     from contextlib import contextmanager
     from types import SimpleNamespace
     from tools.role_worktrees import execution
     from test_role_worktrees_round1 import bindings
     f=fixture;layout=f.load();ready=layout.create('review',f.sha());before=snapshot(f.root)
-    output=Path(ready['paths']['outputs'])/'runs/long';original=Path.mkdir;handles=[]
+    output=Path(ready['paths']['outputs'])/'runs/long';original=Path.mkdir;handles=[];active=[False]
+    original_exists=Path.exists
     @contextmanager
     def pool(*args):
-        handle=SimpleNamespace(pid=999998,poll=lambda:None);handles.append(handle);yield handle
+        handle=SimpleNamespace(pid=999998,poll=lambda:None);handles.append(handle);active[0]=True
+        try:yield handle
+        finally:active[0]=False
     def mkdir(path,*args,**kwargs):
-        if path==output:raise OSError(errno.ENAMETOOLONG,'synthetic')
+        if path==output and stage=='mkdir':raise OSError(errno.ENAMETOOLONG,'synthetic')
         return original(path,*args,**kwargs)
-    monkeypatch.setattr(Path,'mkdir',mkdir)
+    def exists(path):
+        if path==output and active[0] and stage=='probe':raise OSError(errno.ENAMETOOLONG,'synthetic')
+        return original_exists(path)
+    monkeypatch.setattr(Path,'mkdir',mkdir);monkeypatch.setattr(Path,'exists',exists)
     with pytest.raises(Refused) as error:
         execution.run(layout,'review',['controlled'],'long',inherited=bindings(f),pool=pool,
             launch=lambda *a,**k:pytest.fail('child launched after unsupported output path'))
@@ -249,7 +256,8 @@ def test_hidden_raw_git_names_follow_approved_policy(fixture,monkeypatch,role,op
     from tools.role_worktrees import projection,execution
     from test_role_worktrees_round1 import bindings,pool
     f=fixture;layout=f.load();a=f.sha();git(f.repo.path,'branch','-f','integration/pilot-roadmap',a)
-    old=layout.create(role,a) if operation=='refresh' else None
+    old=layout.create(role,a)
+    if operation=='create':layout.remove(role);old=None
     oid=git(f.repo.path,'hash-object','-w','--stdin',data=b'SYNTHETIC excluded blob').strip()
     git(f.repo.path,'update-index','-z','--index-info',data=b'100644 '+oid+b' 0\t'+directory.encode()+b'caf\xe9.md\0')
     git(f.repo.path,'commit','-qm','synthetic unsupported tree name');b=f.sha()
