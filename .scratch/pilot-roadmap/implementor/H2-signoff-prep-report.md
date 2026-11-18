@@ -17,8 +17,8 @@ The manifest uses strict schema_version 1 with one approval entry, ticket H2 and
 
 | Path | Before SHA-256 | After SHA-256 | Before mode | After mode | Rules |
 | --- | --- | --- | --- | --- | --- |
-| tools/role_worktrees/AGENTS.md | None | 7636b265ac5764f649bf5febfcad6df39e41bb0574a842900016caf8834ecaee | None | 100644 | PROTECTED_CHANGE |
-| tools/role_worktrees/CLAUDE.md | None | a54ff182c7e8acf56acfd6e4b9c3ff41e2c41a31c9b211b2deb9df75d9a478f9 | None | 120000 | PROTECTED_CHANGE |
+| tools/role_worktrees/AGENTS.md | null | 7636b265ac5764f649bf5febfcad6df39e41bb0574a842900016caf8834ecaee | null | 100644 | PROTECTED_CHANGE |
+| tools/role_worktrees/CLAUDE.md | null | a54ff182c7e8acf56acfd6e4b9c3ff41e2c41a31c9b211b2deb9df75d9a478f9 | null | 120000 | PROTECTED_CHANGE |
 
 CLAUDE.md is a Git symlink with mode 120000. Its hash covers its committed link-target blob bytes, not the contents of AGENTS.md. No symlink is dereferenced to construct manifest hashes.
 
@@ -65,7 +65,7 @@ command_exit=1
 
 ```
 
-No database tests, real managed role worktrees, databases, holdout, provisioned acceptance or check_record.py run occurs in this task. Product and integration branch/index bytes remain unchanged. Existing known issues are neither fixed nor suppressed. Human installation and the subsequent recorded full check remain separate.
+No database tests, real managed role worktrees, databases, holdout, provisioned acceptance or check_record.py run occurs in this task. Approval construction never switches the control branch or changes its product bytes/main index. Later report/evidence commits add scratch artifacts only. Existing known issues are neither fixed nor suppressed. Human installation and the subsequent recorded full check remain separate.
 
 ## Human installation reference
 
