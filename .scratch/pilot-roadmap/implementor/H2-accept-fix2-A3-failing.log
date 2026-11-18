@@ -1,0 +1,19 @@
+.FFF....                                                                 [100%]
+=================================== FAILURES ===================================
+_____ test_A3_witness_recognises_each_role_environment_interpreter[names1] _____
+tests/test_role_worktrees_accept.py:140: in test_A3_witness_recognises_each_role_environment_interpreter
+    assert observation is not None and observation['pytest_children']=={role:child.pid for role,child in children.items()}
+E   assert (None is not None)
+_____ test_A3_witness_recognises_each_role_environment_interpreter[names2] _____
+tests/test_role_worktrees_accept.py:140: in test_A3_witness_recognises_each_role_environment_interpreter
+    assert observation is not None and observation['pytest_children']=={role:child.pid for role,child in children.items()}
+E   assert (None is not None)
+_____ test_A3_witness_recognises_each_role_environment_interpreter[names3] _____
+tests/test_role_worktrees_accept.py:140: in test_A3_witness_recognises_each_role_environment_interpreter
+    assert observation is not None and observation['pytest_children']=={role:child.pid for role,child in children.items()}
+E   assert (None is not None)
+=========================== short test summary info ============================
+FAILED tests/test_role_worktrees_accept.py::test_A3_witness_recognises_each_role_environment_interpreter[names1]
+FAILED tests/test_role_worktrees_accept.py::test_A3_witness_recognises_each_role_environment_interpreter[names2]
+FAILED tests/test_role_worktrees_accept.py::test_A3_witness_recognises_each_role_environment_interpreter[names3]
+3 failed, 5 passed, 1 deselected in 12.24s
