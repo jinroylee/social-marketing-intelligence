@@ -1,0 +1,11 @@
+# H2 acceptance blocker (found by the coordinator during provisioned acceptance, 2026-11-18)
+
+## H2-A1 — BLOCKER — every real managed run refuses `unavailable` before the child starts
+
+Observed (layout /Users/makinarocks/smi-h2, provisioned databases, candidate 7238df5, base b662c7a):
+- `tools/accept_role_worktrees.py --layout ... --base b662c7a... --sha 7238df5...` → `{"code": 1, "complete": false}`; both runs `{"origin": "tool", "status": "unavailable", "code": 1}` with successful lock_probe receipts (three acquisitions true, fourth_review false, cleanup true). Evidence: reviews/H2-accept/attempt-1-evidence.json.
+- Minimal repro: `uv run --locked python tools/manage_role_worktrees.py run --layout /Users/makinarocks/smi-h2 --role review --run-id probe-1 -- true` → `{"origin": "tool", "status": "unavailable", "code": 1}`, exit 1. Afterwards `outputs/review/<gen>/runs/probe-1/` exists and contains only `bytecode/` (stdlib .pyc of the helper interpreter); no stdout.log/result.json/events.jsonl.
+
+Mechanism as observed: execution.run sets `PYTHONPYCACHEPREFIX=<output>/bytecode` in the managed env, then `starting_pool` launches the real database helper (database.py, `subprocess.Popen([sys.executable, ...])`) with that env; the helper writes bytecode under `<output>/bytecode`, creating `<output>`; then `output.mkdir(parents=True)` raises FileExistsError → path_refusal → `unavailable`. Controlled unit pools never start a real interpreter, so the suite stays green.
+
+CORRECTION INSTRUCTION: a real managed run (and therefore acceptance) must reach the child with a real database helper started under the managed environment. The helper must not create or write anything inside the run's output directory before the tool creates it (and the helper's own bytecode/caches must stay out of the source tree and out of other runs' outputs). Keep all existing behaviour: `run_id_used` still refuses a genuinely pre-existing run directory; pre-child output failures still release unstarted ownership; receipts unchanged. The regression test must fail on the current head through a real interpreter subprocess honouring PYTHONPYCACHEPREFIX (not a controlled pool that skips the launch), with no real database.
