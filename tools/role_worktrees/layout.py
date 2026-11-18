@@ -121,7 +121,7 @@ class Layout:
     @path_boundary
     def create(self,role,sha):
         sha=revision(self.config.repo,sha)
-        if self.state(role) is None:self._preparation_paths(role,sha,'0'*32)
+        if self.state(role) is None:self._generation_source(role,'0'*32)
         with self.admission(role):
             old=self.state(role)
             if old:
@@ -131,12 +131,15 @@ class Layout:
                 return self.status(role)
             return self._prepare(role,sha)
 
-    def _preparation_paths(self,role,sha,generation):
+    def _generation_source(self,role,generation):
         base=self.config.root/'sources'/role/generation;source=base/'tree'
+        for path in (base,source,source/'.git',self.config.root/'environments'/role/generation,
+                self.config.root/'outputs'/role/generation):probe_path(path)
+        return source
+
+    def _preparation_paths(self,role,sha,generation):
+        source=self._generation_source(role,generation)
         tree,visible=project(self.config,role,sha,source=source)
-        planned=[base,source,source/'.git',self.config.root/'environments'/role/generation,
-            self.config.root/'outputs'/role/generation]
-        for path in planned:probe_path(path)
         for path in visible:probe_path(source/path)
         return tree,visible
 

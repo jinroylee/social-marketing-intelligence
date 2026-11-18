@@ -64,8 +64,9 @@ def run(layout,role,command,run_id,*,inherited=None,pool=database.lease,launch=s
             env[key]=redirected[key]
         with starting_pool(pool,config,role,env,params,ownership,state,run_id) as handle:
             missing=[];candidate=output
-            while not candidate.exists():missing.append(candidate);candidate=candidate.parent
-            try:output.mkdir(parents=True)
+            try:
+                while not candidate.exists():missing.append(candidate);candidate=candidate.parent
+                output.mkdir(parents=True)
             except OSError as error:
                 ownership.unlink(missing_ok=True);handle.release_safe=True
                 for path in missing:
