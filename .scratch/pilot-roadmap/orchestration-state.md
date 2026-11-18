@@ -376,3 +376,4 @@ Sequential (one Implementor). Pilot build specs first in dependency order; live/
 - 09:3x H2 round-4 review dispatched (coordinator re-ran H2 tests: 698 passed).
 - 09:49 H2 r4: 6 candidates (all MINOR); validator vote dispatched.
 - 09:5x H2 r4 tally: ACCEPT C1, C2, C4, C6 MINOR; Answerer C3, C5 (2 REAL + 1 PD each).
+- 09:5x H2 r4 Answerer: C3 argument syntax before layout access (R135), C5 status busy during lifecycle ownership (R136); constraints 35–36. Correction ticket rendered (6 items). Codex weekly 8%.
