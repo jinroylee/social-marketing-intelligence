@@ -90,3 +90,30 @@ def test_C2_nul_link_blob_has_fixed_refusal(fixture,operation):
     with pytest.raises(Refused) as error:getattr(layout,operation)('implementor',b)
     assert (error.value.code,error.value.kind)==(2,'unsafe_link')
     assert worktrees(f.repo.path)==registered and (record.read_bytes() if record.exists() else None)==before
+
+
+@pytest.mark.parametrize('operation',['create','refresh','status'])
+@pytest.mark.parametrize('kind',['absolute','relative','tracked-chain'])
+@pytest.mark.parametrize('descendant',[False,True])
+def test_writer_host_alias_dotdot_holdout_refused(fixture,operation,kind,descendant):
+    f=fixture;base=f.root.parent;holdout=Path(f.value['holdout'])
+    (base/'sub/deep').mkdir(parents=True);(base/'host-alias').symlink_to(base/'sub/deep')
+    layout=f.load();a=f.sha();git(f.repo.path,'branch','-f','integration/pilot-roadmap',a)
+    old=layout.create('implementor',a) if operation!='create' else None
+    source=Path(old['paths']['source']) if old else f.root/'sources/implementor/placeholder/tree'
+    repo=source if operation=='status' else f.repo.path
+    (repo/'nested').mkdir()
+    suffix='/../../'+holdout.name+('/nested/item' if descendant else '')
+    if kind=='relative':raw=os.path.relpath(base,source/'nested')+'/host-alias'+suffix
+    elif kind=='tracked-chain':
+        (repo/'middle').symlink_to(base/'host-alias');raw='../middle'+suffix
+    else:raw=str(base/'host-alias')+suffix
+    (repo/'nested/link').symlink_to(raw);git(repo,'add','.');git(repo,'commit','-qm','synthetic host traversal');b=git(repo,'rev-parse','HEAD').decode().strip()
+    if operation=='create':git(f.repo.path,'branch','-f','integration/pilot-roadmap',b)
+    registered=worktrees(f.repo.path);record=layout.record_path('implementor');before=record.read_bytes() if old else None
+    with pytest.raises(Refused) as error:
+        layout.status('implementor') if operation=='status' else getattr(layout,operation)('implementor',b)
+    assert (error.value.code,error.value.kind)==(1,'excluded_revision')
+    assert worktrees(f.repo.path)==registered and (record.read_bytes() if record.exists() else None)==before
+    assert not holdout.exists()
+    if operation=='refresh':assert layout.status('implementor')['sha']==a
