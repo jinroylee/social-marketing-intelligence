@@ -230,9 +230,12 @@ def test_publication_and_withdrawal_cannot_pass_a_comparison_commit_in_flight(st
         with store.db.connect() as blocker:
             blocker.execute("SELECT pg_advisory_xact_lock(%s)", (gate,))
             preparing = executor.submit(store.prepare_current_comparison, campaign["campaign_id"], campaign["brief_id"], AUTOMATION, request_id="raced")
+            # pg_locks is cluster-wide: count only sessions of this test's own database. The blocker
+            # stays in one transaction, so refresh its pg_stat_activity snapshot before each probe.
             deadline = monotonic() + 10
             while monotonic() < deadline:
-                if blocker.execute("SELECT 1 FROM pg_locks WHERE locktype='advisory' AND objid=%s AND NOT granted", (gate,)).fetchone():
+                blocker.execute('SELECT pg_stat_clear_snapshot()')
+                if blocker.execute("SELECT 1 FROM pg_locks WHERE locktype='advisory' AND objid=%s AND NOT granted AND pid IN (SELECT pid FROM pg_stat_activity WHERE datname=current_database())", (gate,)).fetchone():
                     break
                 sleep(.01)
             else:
@@ -241,7 +244,8 @@ def test_publication_and_withdrawal_cannot_pass_a_comparison_commit_in_flight(st
             publishing = executor.submit(KnowledgePublications(store.db).publish, next_support, AUTOMATION, request_id="later")
             deadline = monotonic() + 10
             while monotonic() < deadline:
-                waits = blocker.execute("SELECT locktype FROM pg_locks WHERE NOT granted AND pid<>pg_backend_pid()").fetchall()
+                blocker.execute('SELECT pg_stat_clear_snapshot()')
+                waits = blocker.execute("SELECT locktype FROM pg_locks WHERE NOT granted AND pid<>pg_backend_pid() AND pid IN (SELECT pid FROM pg_stat_activity WHERE datname=current_database())").fetchall()
                 if any(w['locktype'] == 'advisory' for w in waits if w) and len(waits) >= 3:
                     break
                 sleep(.01)

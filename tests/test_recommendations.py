@@ -171,9 +171,12 @@ def test_recommendation_holds_source_and_brief_locks_until_shortlist_commit(stac
         with store.db.connect() as blocker:
             blocker.execute('SELECT pg_advisory_xact_lock(%s)', (gate,))
             saving = executor.submit(recommend, store, campaign)
+            # pg_locks is cluster-wide: count only sessions of this test's own database. The blocker
+            # stays in one transaction, so refresh its pg_stat_activity snapshot before each probe.
             deadline = monotonic() + 10
             while monotonic() < deadline:
-                if blocker.execute("SELECT 1 FROM pg_locks WHERE locktype='advisory' AND objid=%s AND NOT granted", (gate,)).fetchone():
+                blocker.execute('SELECT pg_stat_clear_snapshot()')
+                if blocker.execute("SELECT 1 FROM pg_locks WHERE locktype='advisory' AND objid=%s AND NOT granted AND pid IN (SELECT pid FROM pg_stat_activity WHERE datname=current_database())", (gate,)).fetchone():
                     break
                 sleep(.01)
             else:
@@ -183,7 +186,8 @@ def test_recommendation_holds_source_and_brief_locks_until_shortlist_commit(stac
             withdrawing = executor.submit(stack[1].revoke, observation.id)
             deadline = monotonic() + 10
             while monotonic() < deadline:
-                waits = blocker.execute('SELECT locktype FROM pg_locks WHERE NOT granted AND pid<>pg_backend_pid()').fetchall()
+                blocker.execute('SELECT pg_stat_clear_snapshot()')
+                waits = blocker.execute('SELECT locktype FROM pg_locks WHERE NOT granted AND pid<>pg_backend_pid() AND pid IN (SELECT pid FROM pg_stat_activity WHERE datname=current_database())').fetchall()
                 if len(waits) >= 3:
                     break
                 sleep(.01)

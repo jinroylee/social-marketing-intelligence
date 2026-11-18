@@ -322,11 +322,12 @@ def test_source_mutation_waits_for_context_commit_then_withholds_explanation(ale
     with stack[0].connect() as gate, ThreadPoolExecutor(max_workers=2) as pool:
         gate.execute('SELECT pg_advisory_xact_lock(937432)')
         investigation = pool.submit(owner.investigate, kind, alert['alert_id'], READER, request_id='race')
-        deadline = time.monotonic() + 5
+        # pg_locks/pg_stat_activity are cluster-wide: observe only sessions of this test's own database.
+        deadline = time.monotonic() + 30
         pid = None
         while time.monotonic() < deadline:
             with stack[0].connect() as diagnostic:
-                row = diagnostic.execute("SELECT pid FROM pg_locks WHERE locktype='advisory' AND objid=937432 AND NOT granted").fetchone()
+                row = diagnostic.execute("SELECT pid FROM pg_locks WHERE locktype='advisory' AND objid=937432 AND NOT granted AND pid IN (SELECT pid FROM pg_stat_activity WHERE datname=current_database())").fetchone()
             if row:
                 pid = row['pid']
                 break
@@ -336,10 +337,11 @@ def test_source_mutation_waits_for_context_commit_then_withholds_explanation(ale
         assert pid is not None, 'investigation did not reach injected commit pause'
         mutation = (pool.submit(recent.set_policy, {**POLICY, 'can_process': False}, OPERATOR, expected_version=1)
                     if policy_owner == 'recent' else pool.submit(stack[1].revoke, observation.id))
-        blocked = False
-        while time.monotonic() < deadline:
+        # A mutation that finishes before the gate commits was not held, so stop waiting then.
+        deadline, blocked = time.monotonic() + 30, False
+        while time.monotonic() < deadline and not mutation.done():
             with stack[0].connect() as diagnostic:
-                blocked = diagnostic.execute('SELECT EXISTS (SELECT 1 FROM pg_stat_activity WHERE %s=ANY(pg_blocking_pids(pid))) AS blocked', (pid,)).fetchone()['blocked']
+                blocked = diagnostic.execute('SELECT EXISTS (SELECT 1 FROM pg_stat_activity WHERE datname=current_database() AND %s=ANY(pg_blocking_pids(pid))) AS blocked', (pid,)).fetchone()['blocked']
             if blocked:
                 break
             time.sleep(0.01)
