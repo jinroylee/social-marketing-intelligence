@@ -9,31 +9,21 @@
   "implementor": {
     "handle": "t1j",
     "where": "smi / Implementor",
-    "agent": "claude",
-    "model": "opus/high"
+    "agent": "claude"
   },
   "answerer": {
     "handle": "t1g",
     "where": "smi / Answerer",
-    "agent": "claude",
-    "model": "fable"
+    "agent": "claude"
   },
   "validator": {
     "handle": "t1h",
     "where": "smi / Validator",
-    "agent": "claude",
-    "model": "opus/medium"
+    "agent": "claude"
   },
   "review_lead": {
     "handle": "t1d",
     "where": "smi / Reviewer",
-    "agent": "claude",
-    "model": "sonnet"
-  },
-  "model_map": {
-    "astra": "fable",
-    "sol": "opus",
-    "terra": "haiku",
-    "until": "2026-11-22"
+    "agent": "claude"
   }
 }
