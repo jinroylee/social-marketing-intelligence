@@ -152,3 +152,17 @@ def test_A3_witness_still_refuses_other_processes(witnessed,case):
         'pytest-prefixed-module':[str(bins['review']/'python3'),'-m','pytest_stand_in']}[case]
     witnessed.start('review','overlap',argv)
     assert python_witness(layout,'overlap') is None
+
+
+def test_A2_h2_suite_is_hermetic_under_a_managed_run_environment(tmp_path):
+    """Run the environment-sensitive H2 tests with the outer environment a managed run supplies."""
+    import subprocess
+    from h1_support import ROOT
+    from tools.role_worktrees.runtime import reader_environment
+    env=reader_environment({'paths':{'environment':sys.prefix}},tmp_path/'run')
+    assert {'PYTEST_ADDOPTS','PYTHONPYCACHEPREFIX','UV_PROJECT_ENVIRONMENT','UV_CACHE_DIR','UV_NO_CONFIG','RUFF_CACHE_DIR'}<=env.keys()
+    result=subprocess.run([sys.executable,'-m','pytest','-q','--tb=short',
+        'tests/test_role_worktrees.py::test_R70_R116_acceptance_evaluator_uses_full_commands'],
+        cwd=ROOT,env=env,stdout=subprocess.PIPE,stderr=subprocess.STDOUT,timeout=300)
+    assert result.returncode==0,result.stdout.decode(errors='replace')
+    assert b'5 passed' in result.stdout
