@@ -6,7 +6,7 @@ Entry SHA is cd0b69030bed55b6c9faecd071ca0b09750518c1. Product head is 4b9860715
 
 Sequence Work into Verifiable Units shaped the commit order; C2 and C4 both have committed failures before either shared-resolver fix. Model the Domain separates literal bracket spans from the finite credential screen and keeps host traversal in the writer resolver. Test Behavior, Not Implementation shaped target-byte, state/registration, phase/locking and receipt observations. Prove It Works requires the later clean-tree product record; controlled tests are not provisioned acceptance.
 
-Throughput checkpoint. All six scoped units pass. All standalone H2/H1/Node/product-scope static checks passed. Clean-tree recording and completion publication remain.
+Throughput checkpoint. All six scoped units pass. All standalone H2/H1/Node/product-scope static checks passed. Clean-tree recording completed with exactly the pending protected approvals. Completion publication remains.
 
 ## Per-finding evidence
 
@@ -191,8 +191,17 @@ All standalone product-scope checks passed sequentially with comparison base b66
 
 H2 has 840 passed in 666.98s and H1 has 972 passed in 321.40s. Both have zero failures/errors/skips/deselections. Node has 49 pass and zero fail/cancelled/skipped. Product-scope lint, documentation and client catalogs exit 0. Full standalone commands use no selection or early stop.
 
-The product recorder is pending the following clean evidence commit. Its command is `SMI_CHECK_BASE=b662c7a346cda5e62b6013fac5a0904d6905162c uv run --locked python tools/check_record.py --label H2-r4-fix`. Expected pending protected approval is reported honestly; no guard or trust rule is bypassed.
+The product recorder ran on clean committed SHA 3c300a2ef70e82ec61f793b18ca3fef8849bb1c9 as `SMI_CHECK_BASE=b662c7a346cda5e62b6013fac5a0904d6905162c uv run --locked python tools/check_record.py --label H2-r4-fix`. Exit 1 CHECK_FAILED. Wrapper duration 1.529 seconds; recorded child duration 1.094628 seconds. Its only diagnostics are PROTECTED_CHANGE on tools/role_worktrees/AGENTS.md and tools/role_worktrees/CLAUDE.md. No other guard diagnostic appeared and no approval was installed or inferred.
 
+Record: .scratch/pilot-roadmap/harness/check-records/3c300a2ef70e-1794965712545197000-d2a5c33d303844279aac12e0985cbd34.json.
+
+Identity: 0a9a4afcdfa688966847bb3e729898cacb3e1cd3d6bc7e80eb0a4fbf25e5edea.
+
+Command capture: .scratch/pilot-roadmap/implementor/H2-r4-fix-record-command.log. Process metadata: .scratch/pilot-roadmap/implementor/H2-r4-fix-recorder-run.json. Integrity verification: .scratch/pilot-roadmap/implementor/H2-r4-fix-record-integrity.json.
+
+The record has source_unchanged=true and valid=true. Validity describes a structurally valid failed attempt, not a green shared check. Shared Python/Node stages are not_run and their counts are null because the guard refused before those stages. Standalone counts are separate evidence and are never substituted into the record.
+
+Verified raw-log/frame hashes, the attempt digest, matching identity-latest and SHA pointers, and exactly one appended index row with its prior byte prefix unchanged. Recorder artifacts are committed as generated, without hand editing. Product bytes remain unchanged since 4b98607; later commits contain evidence/completion artifacts only.
 
 ## Remaining authority and limits
 

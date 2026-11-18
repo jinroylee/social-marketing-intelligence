@@ -9,4 +9,4 @@
 
 R135–R136, matching documentation and the integration handoff are updated. Per-finding commits and failing/passing logs are retained. Final verification and recorder results are in the implementor report.
 
-Standalone results are 840 H2 passed, 972 H1 passed and 49 Node pass; lint, documentation and client catalog checks exit 0. Product recording awaits the clean evidence commit.
+Standalone results are 840 H2 passed, 972 H1 passed and 49 Node pass; lint, documentation and client catalog checks exit 0. Product recording at 3c300a2ef70e82ec61f793b18ca3fef8849bb1c9 exited 1 with PROTECTED_CHANGE only on tools/role_worktrees/AGENTS.md and tools/role_worktrees/CLAUDE.md. Shared Python/Node stages are not_run.
