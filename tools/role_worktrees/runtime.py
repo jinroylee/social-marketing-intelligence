@@ -11,11 +11,14 @@ from .permissions import modes
 
 OVERRIDES=('PYTEST_ADDOPTS','PYTEST_PLUGINS','PYTEST_DISABLE_PLUGIN_AUTOLOAD',
     'PYTHONPATH','PYTHONHOME','NODE_OPTIONS','NODE_PATH','UV_ENV_FILE')
+# The caller's interpreter/environment/project selection (e.g. VIRTUAL_ENV of the control checkout
+# under `uv run`): the tool selects each role's own environment and source explicitly.
+SELECTIONS=('VIRTUAL_ENV','CONDA_PREFIX','UV_PROJECT','UV_WORKING_DIRECTORY','UV_PYTHON','UV_PROJECT_ENVIRONMENT')
 
 
 def managed_environment(inherited):
-    """Keep inherited import/runner redirects and dotenv lookup out of managed execution."""
-    env={k:v for k,v in inherited.items() if k not in OVERRIDES}
+    """Keep inherited import/runner redirects, environment selection and dotenv lookup out of managed execution."""
+    env={k:v for k,v in inherited.items() if k not in OVERRIDES and k not in SELECTIONS}
     env['UV_NO_ENV_FILE']='1'
     return env
 
@@ -36,16 +39,23 @@ class Runtime:
     """Dependency installation is a boundary port; tests use a controlled implementation."""
 
     def prepare(self, source, generation, environment):
-        env = dict(managed_environment(os.environ), UV_PROJECT_ENVIRONMENT=str(environment), UV_CACHE_DIR=str(environment.parent/'uv-cache'), UV_NO_CONFIG='1', PYTHONPYCACHEPREFIX=str(environment.parent/'prepare-bytecode'))
-        try:
-            subprocess.run(['uv','sync','--locked','--no-config','--project',str(source)], env=env,
+        """Install locked dependencies; return the step that re-syncs them once the source is frozen.
+
+        uv records the ctime of the project's freshness keys at install time, so the reader freeze
+        (a chmod) would otherwise make the first managed `uv run` rebuild and print into its log.
+        """
+        uv_env = dict(managed_environment(os.environ), UV_PROJECT_ENVIRONMENT=str(environment), UV_CACHE_DIR=str(environment.parent/'uv-cache'), UV_NO_CONFIG='1', PYTHONPYCACHEPREFIX=str(environment.parent/'prepare-bytecode'))
+        def sync():
+            subprocess.run(['uv','sync','--locked','--no-config','--project',str(source)], env=uv_env,
                 stdout=subprocess.PIPE,stderr=subprocess.PIPE,check=True)
+        try:
+            sync()
             configs=environment.parent/'npm-config'/environment.name
             configs.mkdir(parents=True)
             user,global_=configs/'user.npmrc',configs/'global.npmrc'
             for path in (user,global_):
                 with path.open('x'):pass
-            env={k:v for k,v in env.items() if not k.lower().startswith('npm_config_') and k not in {'NPM_TOKEN','NODE_AUTH_TOKEN'}}
+            env={k:v for k,v in uv_env.items() if not k.lower().startswith('npm_config_') and k not in {'NPM_TOKEN','NODE_AUTH_TOKEN'}}
             env['NPM_CONFIG_CACHE']=str(environment.parent/'npm-cache')
             for name in ('package.json','package-lock.json'):
                 (generation/name).write_bytes((source/'tools'/name).read_bytes())
@@ -59,3 +69,9 @@ class Runtime:
         except OSError as error:raise path_refusal(error,1,'dependency_setup') from None
         except subprocess.CalledProcessError:
             raise Refused(1,'dependency_setup') from None
+        def settle():
+            try:sync()
+            except OSError as error:raise path_refusal(error,1,'dependency_setup') from None
+            except subprocess.CalledProcessError:
+                raise Refused(1,'dependency_setup') from None
+        return settle
