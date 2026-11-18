@@ -1,0 +1,31 @@
+{
+  "schema_version": 1,
+  "approvals": [
+    {
+      "ticket": "H2",
+      "base_sha": "b662c7a346cda5e62b6013fac5a0904d6905162c",
+      "paths": [
+        {
+          "path": "tools/role_worktrees/AGENTS.md",
+          "before_sha256": null,
+          "after_sha256": "7636b265ac5764f649bf5febfcad6df39e41bb0574a842900016caf8834ecaee",
+          "before_mode": null,
+          "after_mode": "100644",
+          "rules": [
+            "PROTECTED_CHANGE"
+          ]
+        },
+        {
+          "path": "tools/role_worktrees/CLAUDE.md",
+          "before_sha256": null,
+          "after_sha256": "a54ff182c7e8acf56acfd6e4b9c3ff41e2c41a31c9b211b2deb9df75d9a478f9",
+          "before_mode": null,
+          "after_mode": "120000",
+          "rules": [
+            "PROTECTED_CHANGE"
+          ]
+        }
+      ]
+    }
+  ]
+}
