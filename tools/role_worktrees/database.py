@@ -128,9 +128,14 @@ def receipt_matches(receipt,config,role,attempt):
 
 @contextmanager
 def lease(config,role,env,params,attempt=None):
-    """Only the helper sees all probe inputs; the managed command gets one binding."""
-    clean={k:v for k,v in env.items() if k!='SMI_TEST_DATABASE_URL'}
-    process=subprocess.Popen([sys.executable,str(Path(__file__).resolve())],stdin=subprocess.PIPE,
+    """Only the helper sees all probe inputs; the managed command gets one binding.
+
+    The helper starts before the tool creates the run output, so it writes no bytecode (-B)
+    and drops the run's PYTHONPYCACHEPREFIX: nothing lands in that output, other runs'
+    outputs, the source tree or the tool tree.
+    """
+    clean={k:v for k,v in env.items() if k not in {'SMI_TEST_DATABASE_URL','PYTHONPYCACHEPREFIX'}}
+    process=subprocess.Popen([sys.executable,'-B',str(Path(__file__).resolve())],stdin=subprocess.PIPE,
         stdout=subprocess.PIPE,stderr=subprocess.DEVNULL,env=clean,start_new_session=True)
     try:
         process.stdin.write((json.dumps({'params':params,'selected':ROLES.index(role),'attempt':attempt,'bindings':binding_identities(config)})+'\n').encode());process.stdin.flush()
