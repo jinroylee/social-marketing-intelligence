@@ -221,3 +221,88 @@ def test_C5_status_during_stable_managed_run(fixture,monkeypatch):
     monkeypatch.setattr(execution,'group_active',lambda group:False)
     result=execution.run(layout,'review',['controlled'],'stable',inherited=bindings(fixture),pool=pool,launch=lambda *a,**k:child)
     assert result['code']==0 and observed==[ready['generation']]
+
+
+@pytest.mark.parametrize('error_name',['EACCES','ENAMETOOLONG'])
+@pytest.mark.parametrize('partial',[False,True])
+@pytest.mark.parametrize('consumer',['direct','acceptance'])
+def test_output_mkdir_refusal_retains_observed_receipt(fixture,monkeypatch,error_name,partial,consumer):
+    import errno
+    from contextlib import contextmanager
+    from types import SimpleNamespace
+    from role_worktrees_support import controlled_receipt
+    from test_role_worktrees_round1 import bindings
+    from tools.role_worktrees import execution,acceptance
+    f=fixture;layout=f.load();sha=f.sha();layout.create('review',sha)
+    if consumer=='acceptance':layout.create('validator',sha)
+    original=Path.mkdir;receipts={};handles=[]
+    @contextmanager
+    def pool(config,role,env,params,attempt):
+        receipt=controlled_receipt(config,role,attempt);receipts[role]=receipt
+        handle=SimpleNamespace(pid=999998,poll=lambda:None,lock_probe=receipt);handles.append(handle);yield handle
+    def mkdir(path,*args,**kwargs):
+        if path.parent.name=='runs':
+            if partial:original(path.parent,parents=True,exist_ok=True)
+            raise OSError(getattr(errno,error_name),'synthetic')
+        return original(path,*args,**kwargs)
+    monkeypatch.setattr(Path,'mkdir',mkdir)
+    def runner(view,role,command,attempt):
+        return execution.run(view,role,['controlled'],attempt,inherited=bindings(f),pool=pool,
+            launch=lambda *a,**k:pytest.fail('child launched after output failure'))
+    kind='unsupported_path' if error_name=='ENAMETOOLONG' else 'unavailable'
+    if consumer=='direct':
+        with pytest.raises(Refused) as error:runner(layout,'review',[],'receipt')
+        assert (error.value.code,error.value.kind)==(1,kind) and error.value.receipt==receipts['review']
+    else:
+        result=acceptance.accept(layout,sha,sha,runner=runner,witness=lambda *a:None)
+        evidence=json.loads(Path(result['evidence']).read_text())
+        assert result['code']==1 and not result['complete']
+        for role in ('review','validator'):
+            assert evidence['runs'][role]['lock_probe']==receipts[role]
+            assert receipts[role]['attempt']==evidence['run_id'] and evidence['runs'][role]['status']==kind
+    assert all(handle.release_safe is True for handle in handles)
+    for role in receipts:
+        assert not (f.root/'leases'/(role+'.active.json')).exists()
+        output=Path(layout.state(role)['paths']['outputs'])
+        assert not output.exists() and layout.status(role)['ready']
+
+
+@pytest.mark.parametrize('site',['owner-write','stdout-open'])
+def test_C6_sibling_prechild_refusals_keep_receipts(fixture,monkeypatch,site):
+    import errno
+    from contextlib import contextmanager
+    from types import SimpleNamespace
+    from role_worktrees_support import controlled_receipt
+    from test_role_worktrees_round1 import bindings
+    from tools.role_worktrees import execution
+    f=fixture;layout=f.load();layout.create('review',f.sha());observed=[]
+    @contextmanager
+    def pool(config,role,env,params,attempt):
+        receipt=controlled_receipt(config,role,attempt);observed.append(receipt)
+        yield SimpleNamespace(pid=999998,poll=lambda:None,lock_probe=receipt)
+    original_write=execution.write_json;original_open=Path.open
+    def write(path,value):
+        if site=='owner-write' and value.get('status')=='starting':raise OSError(errno.EACCES,'synthetic')
+        return original_write(path,value)
+    def opened(path,*args,**kwargs):
+        if site=='stdout-open' and path.name=='stdout.log':raise OSError(errno.EACCES,'synthetic')
+        return original_open(path,*args,**kwargs)
+    monkeypatch.setattr(execution,'write_json',write);monkeypatch.setattr(Path,'open',opened)
+    with pytest.raises(Refused) as error:
+        execution.run(layout,'review',['controlled'],'sibling',inherited=bindings(f),pool=pool,
+            launch=lambda *a,**k:pytest.fail('child started after pre-child refusal'))
+    assert error.value.receipt==observed[0] and (error.value.code,error.value.kind)==(1,'unavailable')
+    assert (f.root/'leases/review.active.json').exists()
+
+
+def test_C6_before_observation_receipt_remains_absent(fixture):
+    from contextlib import contextmanager
+    from test_role_worktrees_round1 import bindings
+    from tools.role_worktrees import execution
+    layout=fixture.load();layout.create('review',fixture.sha())
+    @contextmanager
+    def pool(*args):
+        raise Refused(1,'unavailable')
+        yield
+    with pytest.raises(Refused) as error:execution.run(layout,'review',['controlled'],'unobserved',inherited=bindings(fixture),pool=pool)
+    assert error.value.receipt is None and not (fixture.root/'leases/review.active.json').exists()
