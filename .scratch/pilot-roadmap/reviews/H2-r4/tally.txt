@@ -1,0 +1,6 @@
+C1: ACCEPT severity=MINOR votes={'REAL': 3} claude-1=REAL/MINOR/repro claude-2=REAL/MINOR/repro validator=REAL/MINOR/repro
+C2: ACCEPT severity=MINOR votes={'REAL': 3} claude-1=REAL/MINOR/repro claude-2=REAL/MINOR/repro validator=REAL/MINOR/repro
+C3: ANSWERER (PRODUCT DECISION) severity=MINOR votes={'PRODUCT DECISION': 1, 'REAL': 2} claude-1=PRODUCT DECISION/MINOR/repro claude-2=REAL/MINOR/repro validator=REAL/MINOR/repro
+C4: ACCEPT severity=MINOR votes={'REAL': 3} claude-1=REAL/MINOR/repro claude-2=REAL/MINOR/repro validator=REAL/MINOR/repro
+C5: ANSWERER (PRODUCT DECISION) severity=MINOR votes={'REAL': 2, 'PRODUCT DECISION': 1} claude-1=REAL/MINOR/repro claude-2=REAL/MINOR/repro validator=PRODUCT DECISION/MINOR/repro
+C6: ACCEPT severity=MINOR votes={'REAL': 3} claude-1=REAL/MINOR/repro claude-2=REAL/MINOR/repro validator=REAL/MINOR/repro
