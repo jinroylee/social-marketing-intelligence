@@ -383,3 +383,4 @@ Sequential (one Implementor). Pilot build specs first in dependency order; live/
 - 11:2x H2 r5 tally: ACCEPT C1, C2, C4 MINOR; REJECT C5, C6; Answerer C3. Round 5 of 5 with open accepted findings: NEEDS ATTENTION after the C3 decision.
 - 11:2x H2 r5 Answerer: C3 in scope (R137, constraint 37: acceptance CLI argument syntax first). NEEDS ATTENTION: open C1, C2, C3, C4 (all MINOR). Process deviation: step-back note before round 4 was not requested. Asking product owner.
 - 11:3x Product owner: close H2 review loop with known issues R5-C1..C4 (reviews/H2-known-issues.md). Next: H2 close steps (coordinator activation, operator DBs, paired-reader acceptance, protected approval + sign-off, retro, metrics).
+- 12:5x H2 sign-off prep DONE: approval commit 1a904ed on approval/H2-signoff-2026-11-18, manifest fbea833b… (coordinator re-verified). Sign-off pack reviews/H2-signoff-pack.md. Waiting for product owner: approval install + DB provisioning + activation plan.
