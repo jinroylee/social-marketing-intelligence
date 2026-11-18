@@ -1,0 +1,105 @@
+comparison base=2da92affec5a6cfa3be21a754fa3a6fc8af62dfe head=working-tree-and-index
+All checks passed!
+Documentation links, physical ERD coverage and instruction symlinks passed.
+Client catalogs passed: 51 keys in EN/KO; 54 references checked.
+✔ read/governed/withheld envelopes and all retry kinds parse without displaying server text (1.79575ms)
+✔ malformed envelope rejected: {"api_version":2} (0.14075ms)
+✔ malformed envelope rejected: {"kind":"unknown"} (0.056959ms)
+✔ malformed envelope rejected: {"content_state":"source_free","frontier":{"x":1}} (0.059208ms)
+✔ malformed envelope rejected: {"content_state":"governed"} (0.052ms)
+✔ malformed envelope rejected: {"checked_at":"yesterday"} (0.03925ms)
+✔ malformed envelope rejected: {"correlation_id":"secret-handle"} (0.039958ms)
+✔ malformed envelope rejected: {"data":[]} (0.039042ms)
+✔ malformed envelope rejected: {"message":"server-secret"} (0.052667ms)
+✔ malformed envelope rejected: {"allowed_actions":["secret <script>"]} (0.1005ms)
+✔ malformed envelope rejected: {"request_id":"12345678-1234-1234-1234-123456789abc"} (0.536208ms)
+✔ malformed envelope rejected: {"receipt":{}} (0.077084ms)
+✔ new commands get independent IDs, exact retries retain frozen target/head/payload/ID (12.842209ms)
+✔ pre-dispatch command error can omit an unvalidated request ID (0.27ms)
+✔ foreign destinations and redirects fail without raw text or an automatic retry (0.263417ms)
+✔ untrusted body becomes a fixed error (0.205292ms)
+✔ untrusted body becomes a fixed error (0.156833ms)
+✔ untrusted body becomes a fixed error (0.148416ms)
+✔ untrusted body becomes a fixed error (0.611209ms)
+✔ bounded response consumption cancels an oversized stream (0.436709ms)
+✔ timeout/lost command never reissues the operation (5.34175ms)
+✔ deadline clears rendered values despite failed revalidation and preserves human context (1.4845ms)
+✔ earlier actual expiry wins over poll interval (0.472209ms)
+✔ healthy slower reads coalesce instead of being aborted by the timer (0.227916ms)
+✔ delayed responses cannot acquire a fresh maximum-age allowance (0.232125ms)
+✔ old checked time cannot grant a lease even with a future deadline (0.535083ms)
+✔ backward wall changes never extend a monotonic deadline (0.184292ms)
+✔ invalid governed metadata withholds: {"frontier":null} (0.1375ms)
+✔ invalid governed metadata withholds: {"frontier":[]} (0.071417ms)
+✔ invalid governed metadata withholds: {"frontier":{}} (0.07225ms)
+✔ invalid governed metadata withholds: {"display_valid_until":null} (0.089042ms)
+✔ invalid governed metadata withholds: {"display_valid_until":"bad"} (0.057333ms)
+✔ invalid governed metadata withholds: {"checked_at":"2026-02-30T00:00:00Z"} (0.049958ms)
+✔ invalid governed metadata withholds: {"checked_at":"2026-11-08T00:00:01.000Z"} (0.040333ms)
+✔ invalid governed metadata withholds: {"content_state":"unknown"} (0.037583ms)
+✔ a newer tombstone defeats an earlier completion, even across pending reads (0.157542ms)
+✔ invalidation clears immediately and older values cannot replace a new successful read (0.200834ms)
+✔ focus, navigation, explicit and timer triggers use the real read port (0.233708ms)
+✔ pending work is finite; key changes and close ignore completions and dispose timers (0.359916ms)
+✔ close before read scheduling dispatches nothing (0.0775ms)
+✔ source-free status remains usable through errors and backward clocks (0.108333ms)
+✔ persisted page suspension clears copies and restoration resumes without disposing controls (0.13575ms)
+✔ locale changes do not renew a display allowance or lose safe selection/drafts (1.624208ms)
+✔ actual catalogs and all discovered production UI references are complete (19.030125ms)
+✔ missing KO, placeholders, missing-both used keys and empty values fail (0.373667ms)
+✔ placeholder sets permit natural repeated names and interpolation stays plain text (0.150917ms)
+✔ unknown/runtime catalog errors never render keys or raw server values (0.135875ms)
+✔ actual reference discovery accepts whitespace and rejects hidden dynamic calls (0.5015ms)
+✔ unknown keys in spaced attributes and literal marker assignments are discovered (0.386875ms)
+ℹ tests 49
+ℹ suites 0
+ℹ pass 49
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 78.2555
+........................................................................ [  2%]
+........................................................................ [  4%]
+........................................................................ [  7%]
+........................................................................ [  9%]
+........................................................................ [ 11%]
+........................................................................ [ 14%]
+........................................................................ [ 16%]
+........................................................................ [ 18%]
+........................................................................ [ 21%]
+........................................................................ [ 23%]
+........................................................................ [ 25%]
+........................................................................ [ 28%]
+........................................................................ [ 30%]
+........................................................................ [ 32%]
+........................................................................ [ 35%]
+........................................................................ [ 37%]
+........................................................................ [ 39%]
+........................................................................ [ 42%]
+........................................................................ [ 44%]
+........................................................................ [ 47%]
+........................................................................ [ 49%]
+........................................................................ [ 51%]
+........................................................................ [ 54%]
+........................................................................ [ 56%]
+........................................................................ [ 58%]
+........................................................................ [ 61%]
+........................................................................ [ 63%]
+........................................................................ [ 65%]
+........................................................................ [ 68%]
+........................................................................ [ 70%]
+........................................................................ [ 72%]
+........................................................................ [ 75%]
+........................................................................ [ 77%]
+........................................................................ [ 79%]
+........................................................................ [ 82%]
+........................................................................ [ 84%]
+........................................................................ [ 87%]
+........................................................................ [ 89%]
+........................................................................ [ 91%]
+........................................................................ [ 94%]
+........................................................................ [ 96%]
+........................................................................ [ 98%]
+.....................................                                    [100%]
+3061 passed in 1991.89s (0:33:11)
