@@ -10,8 +10,14 @@ HC="$REPO/.scratch/pilot-roadmap/tools/hc.sh"
 if ! python3 "$REPO/.scratch/pilot-roadmap/tools/preflight.py" --role "$ROLE" --phase "$PHASE" "$@"; then echo "PREFLIGHT HOLD: not dispatched"; exit 1; fi
 T=$(python3 -c "import json;print(json.load(open('$REPO/.scratch/pilot-roadmap/harness/roles.json'))['$ROLE']['handle'])")
 NAME=$(basename "$TICKET" .txt)
-RESULT=".scratch/pilot-roadmap/dispatch/$NAME.result.md"
-[ -e "$REPO/$RESULT" ] && { echo "result file already exists: $RESULT"; exit 1; }
-grep -q "Completion protocol (herdr" "$REPO/$TICKET" || { echo "ticket lacks the herdr completion protocol line"; exit 1; }
-"$HC" send "$T" "New task from your coordinator. Read $REPO/$TICKET in full now and do it exactly as written. When finished, follow its Completion protocol: write $REPO/$RESULT and end your turn." >/dev/null
+RESULT="$REPO/.scratch/pilot-roadmap/dispatch/$NAME.result.md"; REQUEST="$REPO/$TICKET"
+ROUTE="$REPO/.scratch/pilot-roadmap/tools/tickets/$NAME.route.json"
+if [ -f "$ROUTE" ]; then  # H2 managed routing: exact request.txt / result.md of the route
+  REQUEST=$(python3 -c "import json;print(json.load(open('$ROUTE'))['request'])"); RESULT=$(python3 -c "import json;print(json.load(open('$ROUTE'))['result'])")
+  cmp -s "$REQUEST" "$REPO/$TICKET" || { echo "route request differs from ticket"; exit 1; }
+  [ "$(python3 -c "import json;print(json.load(open('$ROUTE'))['terminal']['handle'])")" = "$T" ] || { echo "route terminal differs from roles.json"; exit 1; }
+fi
+[ -e "$RESULT" ] && { echo "result file already exists: $RESULT"; exit 1; }
+grep -q "Completion protocol (herdr" "$REQUEST" || { echo "ticket lacks the herdr completion protocol line"; exit 1; }
+"$HC" send "$T" "New task from your coordinator. Read $REQUEST in full now and do it exactly as written. When finished, follow its Completion protocol: write $RESULT and end your turn." >/dev/null
 echo "dispatched role=$ROLE terminal=$T ticket=$TICKET result=$RESULT at $(date '+%H:%M:%S')"

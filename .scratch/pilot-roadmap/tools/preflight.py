@@ -120,6 +120,16 @@ def main() -> int:
     if target:
         check(target in screens and idle(target, screens[target]), f"idle:{target}", "target tab idle" if target in screens and idle(target, screens[target]) else "target tab busy or unreadable")
 
+    # H2 managed routing (activated 2026-11-18): the target's terminal must sit in its ready managed source.
+    sys.path.insert(0, str(HERE))
+    from route import LAYOUT, MANAGED, status as h2_status
+    if target in MANAGED and (LAYOUT / "layout.json").exists():
+        st = h2_status(target)
+        fg = json.loads(run(HC, "get", ROLES[target]["handle"], "--json").stdout or "{}").get("foreground", {})
+        ok = bool(st.get("ready")) and fg.get("cwd") == st.get("paths", {}).get("source")
+        check(ok, f"h2-source:{target}", f"ready={st.get('ready')} sha={str(st.get('sha'))[:7]} gen={str(st.get('generation'))[:8]}"
+              + ("" if ok else f" terminal cwd {fg.get('cwd')} != managed source"))
+
     quota_seen = None
     for role in CODEX_ROLES:
         if role not in screens:

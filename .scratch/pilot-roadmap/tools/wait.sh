@@ -5,6 +5,8 @@
 REPO=/Users/makinarocks/workspace/personal/social-marketing-intelligence
 HC="$REPO/.scratch/pilot-roadmap/tools/hc.sh"
 ROLE="$1"; NAME=$(basename "$2" .txt); RESULT="$REPO/.scratch/pilot-roadmap/dispatch/$NAME.result.md"
+ROUTE="$REPO/.scratch/pilot-roadmap/tools/tickets/$NAME.route.json"   # H2 managed routing: wait for the route's own result.md
+[ -f "$ROUTE" ] && RESULT=$(python3 -c "import json;print(json.load(open('$ROUTE'))['result'])")
 T=$(python3 -c "import json;print(json.load(open('$REPO/.scratch/pilot-roadmap/harness/roles.json'))['$ROLE']['handle'])")
 sleep 30
 idle_since=""
@@ -13,7 +15,12 @@ while true; do
 try: d=json.load(sys.stdin); print(d.get('status') or d.get('reason') or 'unknown')
 except Exception: print('unknown')")
   if [ -f "$RESULT" ] && [ "$st" != "working" ]; then
-    date '+%H:%M:%S result ready'; cat "$RESULT"; echo; echo "--- screen tail"; "$HC" read "$T" | tail -8; exit 0
+    date '+%H:%M:%S result ready'; cat "$RESULT"; echo; echo "--- screen tail"; "$HC" read "$T" | tail -8
+    if [ -f "$ROUTE" ]; then
+      python3 -c "import json,sys;sys.path.insert(0,'$REPO/.scratch/pilot-roadmap/tools');from route import matches;sys.exit(0 if matches(json.load(open('$ROUTE')),open('$RESULT').read()) else 3)" \
+        && echo "route identity: MATCH" || { echo "route identity: MISMATCH (role/generation/dispatch_id)"; exit 3; }
+    fi
+    exit 0
   fi
   case "$st" in
     blocked|error|exited|done) date "+%H:%M:%S terminal $st without result file"; "$HC" read "$T" | tail -12; exit 2;;
