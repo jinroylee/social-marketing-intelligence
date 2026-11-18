@@ -7,6 +7,7 @@ import json
 import os
 from pathlib import Path
 import re
+import stat
 import subprocess
 import uuid
 
@@ -97,10 +98,32 @@ class Layout:
             except BlockingIOError:raise Refused(1,'busy') from None
             if (self.config.root/'leases'/(role+'.active.json')).exists():
                 raise Refused(1,'active_or_stale')
-            yield
+            yield stream
 
     @path_boundary
     def status(self,role):
+        self.record_path(role)
+        lock=self.config.root/'leases'/(role+'.lock')
+        try:descriptor=os.open(lock,os.O_RDONLY|os.O_NOFOLLOW|os.O_NONBLOCK)
+        except FileNotFoundError:
+            if self.state(role) is not None:raise Refused(1,'recovery_required')
+            return self._status(role)
+        with os.fdopen(descriptor,'rb') as stream:
+            if not stat.S_ISREG(os.fstat(stream.fileno()).st_mode):raise Refused(1,'recovery_required')
+            try:fcntl.flock(stream,fcntl.LOCK_SH|fcntl.LOCK_NB)
+            except BlockingIOError:raise Refused(1,'busy') from None
+            active=self.config.root/'leases'/(role+'.active.json')
+            try:owner=os.open(active,os.O_RDONLY|os.O_NOFOLLOW|os.O_NONBLOCK)
+            except FileNotFoundError:owner=None
+            if owner is not None:
+                with os.fdopen(owner,'rb') as handle:
+                    if not stat.S_ISREG(os.fstat(handle.fileno()).st_mode):raise Refused(1,'active_or_stale')
+                    try:fcntl.flock(handle,fcntl.LOCK_SH|fcntl.LOCK_NB)
+                    except BlockingIOError:pass
+                    else:raise Refused(1,'active_or_stale')
+            return self._status(role)
+
+    def _status(self,role):
         state=self.state(role)
         if state is None:return {'schema_version':1,'role':role,'present':False}
         self.validate(role,state)
@@ -128,7 +151,7 @@ class Layout:
                 self.validate(role,old)
                 if git(Path(old['paths']['source']),'rev-parse','HEAD').decode().strip()!=sha:
                     raise Refused(1,'already_managed')
-                return self.status(role)
+                return self._status(role)
             return self._prepare(role,sha)
 
     def _generation_source(self,role,generation):
@@ -172,7 +195,7 @@ class Layout:
                 'credential_env':self.config.roles[role]['credential_env']}
             self.validate(role,state)
             write_json(self.record_path(role),state)
-            return self.status(role)
+            return self._status(role)
         except (Refused,OSError,UnicodeError) as error:
             if created and source in worktrees(self.config.repo):
                 base.chmod(0o755);modes(source,True)
@@ -205,7 +228,7 @@ class Layout:
                 git(source,'merge','--ff-only',sha)
                 old['sha']=sha
                 write_json(self.record_path(role),old)
-                return self.status(role)
+                return self._status(role)
             result=self._prepare(role,sha)
             self._remove_source(old)
             return result

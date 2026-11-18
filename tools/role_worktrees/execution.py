@@ -2,6 +2,7 @@
 
 from contextlib import contextmanager
 import os
+import fcntl
 from pathlib import Path
 import re
 import subprocess
@@ -37,6 +38,15 @@ def starting_pool(pool,config,role,env,params,ownership,state,run_id):
         raise
 
 
+@contextmanager
+def stable_source(admission,ownership):
+    """Keep run ownership observable while sharing its stable source inspection lock."""
+    with ownership.open('rb') as owner:
+        fcntl.flock(owner,fcntl.LOCK_EX|fcntl.LOCK_NB)
+        fcntl.flock(admission,fcntl.LOCK_SH|fcntl.LOCK_NB)
+        yield
+
+
 @path_boundary
 def run(layout,role,command,run_id,*,inherited=None,pool=database.lease,launch=subprocess.Popen):
     if not isinstance(run_id,str) or re.fullmatch('[A-Za-z0-9_-]{1,64}',run_id) is None or not command:
@@ -50,7 +60,7 @@ def run(layout,role,command,run_id,*,inherited=None,pool=database.lease,launch=s
     config=layout.config
     ownership=config.root/'leases'/(role+'.active.json')
     child=None;released=False
-    with layout.admission(role):
+    with layout.admission(role) as admission:
         state=layout.state(role)
         if not state:raise Refused(1,'absent')
         layout.validate(role,state)
@@ -88,25 +98,26 @@ def run(layout,role,command,run_id,*,inherited=None,pool=database.lease,launch=s
                         return result
                     owner.update(process_groups=[handle.pid,child.pid],status='active')
                     write_json(ownership,owner)
-                    # Admission release happens only after the sticky active record exists.
-                    started=time.time()
-                    while child.poll() is None:
-                        if handle.poll() is not None:raise Refused(1,'database_lease_lost')
-                        time.sleep(.02)
-                    code=child.wait()
-                    while group_active(child.pid):
-                        if handle.poll() is not None:raise Refused(1,'database_lease_lost')
-                        time.sleep(.02)
-                    if role!='implementor':layout.validate(role,state)
-                    result={'schema_version':1,'role':role,'generation':state['generation'],'run_id':run_id,
-                        'origin':'signal' if code<0 else 'child','status':'signal' if code<0 else 'child','code':128-code if code<0 else code,
-                        'signal':-code if code<0 else None,'child_id':child.pid,'started_at':started,
-                        'ended_at':time.time(),'source_sha':source_sha,'profile':state['profile']['signature'],
-                        'database_label':config.roles[role]['label'],'output':str(output),
-                        'lock_probe':getattr(handle,'lock_probe',None)}
-                    write_json(output/'result.json',result)
-                    ownership.unlink();released=True
-                    return result
+                    with stable_source(admission,ownership):
+                        # Source inspection becomes shareable only after sticky run ownership is locked.
+                        started=time.time()
+                        while child.poll() is None:
+                            if handle.poll() is not None:raise Refused(1,'database_lease_lost')
+                            time.sleep(.02)
+                        code=child.wait()
+                        while group_active(child.pid):
+                            if handle.poll() is not None:raise Refused(1,'database_lease_lost')
+                            time.sleep(.02)
+                        if role!='implementor':layout.validate(role,state)
+                        result={'schema_version':1,'role':role,'generation':state['generation'],'run_id':run_id,
+                            'origin':'signal' if code<0 else 'child','status':'signal' if code<0 else 'child','code':128-code if code<0 else code,
+                            'signal':-code if code<0 else None,'child_id':child.pid,'started_at':started,
+                            'ended_at':time.time(),'source_sha':source_sha,'profile':state['profile']['signature'],
+                            'database_label':config.roles[role]['label'],'output':str(output),
+                            'lock_probe':getattr(handle,'lock_probe',None)}
+                        write_json(output/'result.json',result)
+                        ownership.unlink();released=True
+                        return result
             except (Refused,OSError) as error:
                 if isinstance(error,OSError):error=path_refusal(error)
                 if error.receipt is None:error.receipt=getattr(handle,'lock_probe',None)
