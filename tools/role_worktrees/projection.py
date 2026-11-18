@@ -5,6 +5,7 @@ import hashlib
 import os
 from pathlib import Path, PurePosixPath
 import re
+import stat
 import unicodedata
 from urllib.parse import unquote
 
@@ -123,16 +124,25 @@ def writer_holdout_links(config, tree, source):
             key=candidate.relative_to(root).as_posix() if candidate.is_relative_to(root) else None
             key=keys.get(folded(key) if aliases and key is not None else key)
             if key in tree and tree[key][0]=='120000':
-                state=(key,tuple(pending));steps+=1
-                if state in seen or steps>max(64,2*len(tree)):break
-                seen.add(state)
                 if key not in targets:targets[key]=os.fsdecode(blob(config.repo,tree[key]))
-                if '\0' in targets[key]:raise Refused(2,'unsafe_link')
-                target=PurePosixPath(targets[key])
-                if target.is_absolute():prefix=PurePosixPath('/');parts=target.parts[1:]
-                else:parts=target.parts
-                pending=list(parts)+pending
-            else:prefix=candidate
+                raw=targets[key]
+            elif not candidate.is_relative_to(root):
+                try:
+                    if not stat.S_ISLNK(Path(candidate).lstat().st_mode):prefix=candidate;continue
+                    if holdout_target(candidate,config.holdout):raise Refused(1,'excluded_revision')
+                    raw=os.readlink(candidate)
+                except OSError as error:
+                    if error.errno not in OPAQUE_LINK_ERRNOS:raise
+                    prefix=candidate;continue
+            else:prefix=candidate;continue
+            state=(str(candidate),tuple(pending));steps+=1
+            if state in seen or steps>max(64,2*len(tree)):break
+            seen.add(state)
+            if '\0' in raw:raise Refused(2,'unsafe_link')
+            target=PurePosixPath(raw)
+            if target.is_absolute():prefix=PurePosixPath('/');parts=target.parts[1:]
+            else:parts=target.parts
+            pending=list(parts)+pending
         else:
             if holdout_target(prefix,config.holdout):
                 raise Refused(1,'excluded_revision')
