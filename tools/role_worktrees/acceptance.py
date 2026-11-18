@@ -2,7 +2,9 @@
 
 from concurrent.futures import ThreadPoolExecutor
 import json
+import os
 from pathlib import Path
+import re
 import subprocess
 import time
 import uuid
@@ -13,6 +15,17 @@ from .database import receipt_matches
 from .execution import run
 from .layout import Layout
 from .model import Config, Refused, read_json, revision, write_json, path_boundary, path_refusal
+
+
+def role_pytest(args,interpreters):
+    """Match `<environment>/bin/<python name> -m pytest` for this role's own environment only.
+
+    uv and check.py launch the environment interpreter as python, python3 or python3.X; the
+    name must be an entry of that bin directory (its link target is deliberately not followed,
+    since it points at the shared base interpreter).
+    """
+    match=re.fullmatch(re.escape(str(interpreters))+r'/(python(?:3(?:\.[0-9]+)?)?) -m pytest(?: .*)?',args,re.S)
+    return match is not None and os.path.lexists(interpreters/match.group(1))
 
 
 def python_witness(layout,run_id):
@@ -29,14 +42,14 @@ def python_witness(layout,run_id):
         frames=load_frames(events)
         if not any(f.get('kind')=='start' and f.get('stage')=='python' for f in frames):return None
         if any(f.get('kind')=='end' and f.get('stage')=='python' for f in frames):return None
-        groups[role]=(owner['process_groups'][1],str(Path(state['paths']['environment'])/'bin/python'))
+        groups[role]=(owner['process_groups'][1],Path(state['paths']['environment'])/'bin')
     raw=subprocess.run(['ps','-axo','pid=,pgid='],capture_output=True,check=True).stdout
     witness={}
-    for role,(group,executable) in groups.items():
+    for role,(group,interpreters) in groups.items():
         pids=[line.split()[0].decode() for line in raw.splitlines() if len(line.split())==2 and int(line.split()[1])==group]
         for pid in pids:
             process=subprocess.run(['ps','-p',pid,'-o','args='],capture_output=True)
-            if process.stdout.decode(errors='replace').strip().startswith(executable+' -m pytest '):
+            if role_pytest(process.stdout.decode(errors='replace').strip(),interpreters):
                 witness[role]=int(pid);break
     if len(witness)!=2:return None
     # Re-observe both live group memberships together after resolving executable identity.
