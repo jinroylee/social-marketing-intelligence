@@ -1,0 +1,69 @@
+..FF.FFF......FFFFFFF.FF                                                 [100%]
+=================================== FAILURES ===================================
+E   TypeError: 'NoneType' object is not subscriptable
+/Users/makinarocks/smi-h2/sources/implementor/20e6ab11eb9a4409bc6791eb9d92ca71/tree/tests/test_quantitative_alerts.py:317: TypeError: 'NoneType' object is not subscriptable
+E   AssertionError: assert 'not_assessable' == 'possible_controversy'
+      
+      - possible_controversy
+      + not_assessable
+/Users/makinarocks/smi-h2/sources/implementor/20e6ab11eb9a4409bc6791eb9d92ca71/tree/tests/test_semantic_alerts.py:541: AssertionError: assert 'not_assessable' == 'possible_controversy'
+E   TypeError: 'NoneType' object is not subscriptable
+/Users/makinarocks/smi-h2/sources/implementor/20e6ab11eb9a4409bc6791eb9d92ca71/tree/tests/test_semantic_alerts.py:541: TypeError: 'NoneType' object is not subscriptable
+E   AssertionError: source mutation escaped dependent context commit
+    assert False
+/Users/makinarocks/smi-h2/sources/implementor/20e6ab11eb9a4409bc6791eb9d92ca71/tree/tests/test_alert_investigations.py:349: AssertionError: source mutation escaped dependent context commit
+E   AssertionError: source mutation escaped dependent context commit
+    assert False
+/Users/makinarocks/smi-h2/sources/implementor/20e6ab11eb9a4409bc6791eb9d92ca71/tree/tests/test_alert_investigations.py:349: AssertionError: source mutation escaped dependent context commit
+E   TypeError: 'NoneType' object is not subscriptable
+/Users/makinarocks/smi-h2/sources/implementor/20e6ab11eb9a4409bc6791eb9d92ca71/tree/tests/test_alert_investigations.py:350: TypeError: 'NoneType' object is not subscriptable
+E   TypeError: 'NoneType' object is not subscriptable
+/Users/makinarocks/smi-h2/sources/implementor/20e6ab11eb9a4409bc6791eb9d92ca71/tree/tests/test_alert_investigations.py:350: TypeError: 'NoneType' object is not subscriptable
+E   TypeError: 'NoneType' object is not subscriptable
+/Users/makinarocks/smi-h2/sources/implementor/20e6ab11eb9a4409bc6791eb9d92ca71/tree/tests/test_alert_investigations.py:350: TypeError: 'NoneType' object is not subscriptable
+E   TypeError: 'NoneType' object is not subscriptable
+/Users/makinarocks/smi-h2/sources/implementor/20e6ab11eb9a4409bc6791eb9d92ca71/tree/tests/test_alert_investigations.py:350: TypeError: 'NoneType' object is not subscriptable
+E   AssertionError: assert ['later-account'] == ['account-1']
+      
+      At index 0 diff: 'later-account' != 'account-1'
+      Use -v to get more diff
+/Users/makinarocks/smi-h2/sources/implementor/20e6ab11eb9a4409bc6791eb9d92ca71/tree/tests/test_current_comparisons.py:255: AssertionError: assert ['later-account'] == ['account-1']
+E   KeyError: 'comparison_id'
+/Users/makinarocks/smi-h2/sources/implementor/20e6ab11eb9a4409bc6791eb9d92ca71/tree/tests/test_current_comparisons.py:254: KeyError: 'comparison_id'
+E   AssertionError: Regex pattern did not match.
+      Expected regex: 'source/publication writes did not wait for comparison commit'
+      Actual message: "assert {'coverage': 'bounded_current_knowledge', 'unknowns': ['audience_geography', 'fees', 'availability', 'sales_effectiven...vidence does not establish this criterion.', 'required': True, ...}], 'assessment': 'eligible_with_explicit_gaps', ...} is None"
+/Users/makinarocks/smi-h2/sources/implementor/20e6ab11eb9a4409bc6791eb9d92ca71/tree/tests/test_lock_coordination_isolation.py:162: AssertionError: Regex pattern did not match.
+E   KeyError: 'shortlist_id'
+/Users/makinarocks/smi-h2/sources/implementor/20e6ab11eb9a4409bc6791eb9d92ca71/tree/tests/test_recommendations.py:196: KeyError: 'shortlist_id'
+E   AssertionError: Regex pattern did not match.
+      Expected regex: 'brief/source updates did not wait for shortlist commit'
+      Actual message: "assert ('Eligible under deterministic caption rules with explicit gaps. Hero Cushion family mentioned in supplied captions: Th... does not establish this criterion. Japan audience geography: The selected evidence does not establish this criterion.' is None)"
+/Users/makinarocks/smi-h2/sources/implementor/20e6ab11eb9a4409bc6791eb9d92ca71/tree/tests/test_lock_coordination_isolation.py:181: AssertionError: Regex pattern did not match.
+==================================== PASSES ====================================
+=========================== short test summary info ============================
+PASSED tests/test_lock_coordination_isolation.py::test_A5_quantitative_pause_ignores_another_databases_waiters
+PASSED tests/test_lock_coordination_isolation.py::test_A5_quantitative_unblocked_policy_still_fails
+PASSED tests/test_lock_coordination_isolation.py::test_A5_semantic_unblocked_policy_still_fails
+PASSED tests/test_lock_coordination_isolation.py::test_A5_context_pause_ignores_another_databases_waiters[semantic-recent]
+PASSED tests/test_lock_coordination_isolation.py::test_A5_context_pause_ignores_another_databases_waiters[semantic-knowledge]
+PASSED tests/test_lock_coordination_isolation.py::test_A5_context_unblocked_mutation_still_fails[quantitative-recent]
+PASSED tests/test_lock_coordination_isolation.py::test_A5_context_unblocked_mutation_still_fails[quantitative-knowledge]
+PASSED tests/test_lock_coordination_isolation.py::test_A5_context_unblocked_mutation_still_fails[semantic-recent]
+PASSED tests/test_lock_coordination_isolation.py::test_A5_context_unblocked_mutation_still_fails[semantic-knowledge]
+PASSED tests/test_lock_coordination_isolation.py::test_A5_shortlist_pause_ignores_another_databases_waiters
+FAILED tests/test_lock_coordination_isolation.py::test_A5_quantitative_pause_probe_needs_its_own_writer
+FAILED tests/test_lock_coordination_isolation.py::test_A5_semantic_pause_ignores_another_databases_waiters
+FAILED tests/test_lock_coordination_isolation.py::test_A5_semantic_pause_probe_needs_its_own_writer
+FAILED tests/test_lock_coordination_isolation.py::test_A5_context_pause_ignores_another_databases_waiters[quantitative-recent]
+FAILED tests/test_lock_coordination_isolation.py::test_A5_context_pause_ignores_another_databases_waiters[quantitative-knowledge]
+FAILED tests/test_lock_coordination_isolation.py::test_A5_context_pause_probe_needs_its_own_writer[quantitative-recent]
+FAILED tests/test_lock_coordination_isolation.py::test_A5_context_pause_probe_needs_its_own_writer[quantitative-knowledge]
+FAILED tests/test_lock_coordination_isolation.py::test_A5_context_pause_probe_needs_its_own_writer[semantic-recent]
+FAILED tests/test_lock_coordination_isolation.py::test_A5_context_pause_probe_needs_its_own_writer[semantic-knowledge]
+FAILED tests/test_lock_coordination_isolation.py::test_A5_comparison_pause_ignores_another_databases_waiters
+FAILED tests/test_lock_coordination_isolation.py::test_A5_comparison_gate_probe_needs_its_own_writer
+FAILED tests/test_lock_coordination_isolation.py::test_A5_comparison_wait_count_needs_its_own_writes
+FAILED tests/test_lock_coordination_isolation.py::test_A5_shortlist_gate_probe_needs_its_own_writer
+FAILED tests/test_lock_coordination_isolation.py::test_A5_shortlist_wait_count_needs_its_own_writes
+14 failed, 10 passed in 73.67s (0:01:13)
