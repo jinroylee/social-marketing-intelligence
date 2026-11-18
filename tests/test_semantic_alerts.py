@@ -515,10 +515,11 @@ def test_policy_mutation_waits_until_semantic_final_alert_commit(stack, tmp_path
     with recent.db.connect() as gate, ThreadPoolExecutor(max_workers=2) as pool:
         gate.execute('SELECT pg_advisory_xact_lock(937431)')
         future = pool.submit(owner.detect, window, OPERATOR, request_id='final-policy-race')
-        deadline, pid = monotonic() + 8, None
+        # pg_locks/pg_stat_activity are cluster-wide: observe only sessions of this test's own database.
+        deadline, pid = monotonic() + 30, None
         while monotonic() < deadline:
             with recent.db.connect() as diagnostic:
-                row = diagnostic.execute("SELECT pid FROM pg_locks WHERE locktype='advisory' AND objid=937431 AND NOT granted").fetchone()
+                row = diagnostic.execute("SELECT pid FROM pg_locks WHERE locktype='advisory' AND objid=937431 AND NOT granted AND pid IN (SELECT pid FROM pg_stat_activity WHERE datname=current_database())").fetchone()
             if row:
                 pid = row['pid']
                 break
@@ -527,10 +528,11 @@ def test_policy_mutation_waits_until_semantic_final_alert_commit(stack, tmp_path
             gate.commit()
         assert pid is not None, 'assessment did not reach injected finalization pause'
         mutation = pool.submit(recent.set_policy, {**POLICY, 'can_display': False}, OPERATOR, expected_version=1)
-        blocked = False
-        while monotonic() < deadline:
+        # A mutation that finishes before the gate commits was not held, so stop waiting then.
+        deadline, blocked = monotonic() + 30, False
+        while monotonic() < deadline and not mutation.done():
             with recent.db.connect() as diagnostic:
-                blocked = diagnostic.execute('SELECT EXISTS (SELECT FROM pg_stat_activity WHERE %s=ANY(pg_blocking_pids(pid))) AS blocked', (pid,)).fetchone()['blocked']
+                blocked = diagnostic.execute('SELECT EXISTS (SELECT FROM pg_stat_activity WHERE datname=current_database() AND %s=ANY(pg_blocking_pids(pid))) AS blocked', (pid,)).fetchone()['blocked']
             if blocked:
                 break
             sleep(0.01)

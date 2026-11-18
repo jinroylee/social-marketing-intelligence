@@ -547,6 +547,7 @@ def test_R67_R114_pinned_python_and_external_cache(fixture):
 def test_R70_R116_acceptance_evaluator_uses_full_commands(fixture,failure):
     from h1_support import child_script
     from tools.role_worktrees.acceptance import accept
+    from tools.role_worktrees.runtime import managed_environment
     import subprocess
     f=fixture;layout=f.load();sha=f.sha()
     for role in ('review','validator'):layout.create(role,sha)
@@ -559,7 +560,9 @@ def test_R70_R116_acceptance_evaluator_uses_full_commands(fixture,failure):
         script=directory/'controlled.py'
         script.write_text(child_script(python=b'0 passed in 0.01s\n' if failure=='counts' else b'2 passed in 0.01s\n',code=1 if failure=='child' else 0))
         with (directory/'stdout.log').open('wb') as log:
-            code=subprocess.run([sys.executable,str(script),'--base',sha,'--events-file',command[-1]],stdout=log,check=False).returncode
+            # Like execution.run, the stand-in child never inherits the outer (possibly managed) runner redirects.
+            code=subprocess.run([sys.executable,str(script),'--base',sha,'--events-file',command[-1]],stdout=log,check=False,
+                env=managed_environment(os.environ)).returncode
         if failure=='stage':
             frames=[json.loads(line) for line in (directory/'events.jsonl').read_text().splitlines()]
             frames[1]['exit_code']=1

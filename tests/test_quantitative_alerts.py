@@ -289,11 +289,12 @@ def test_policy_mutation_waits_until_atomic_alert_commit_then_hides_the_claim(st
     with stack[0].connect() as gate, ThreadPoolExecutor(max_workers=2) as pool:
         gate.execute('SELECT pg_advisory_xact_lock(937430)')
         detection_future = pool.submit(owner.detect, detection, baseline, OPERATOR, request_id='policy-race')
-        deadline = time.monotonic() + 5
+        # pg_locks/pg_stat_activity are cluster-wide: observe only sessions of this test's own database.
+        deadline = time.monotonic() + 30
         detection_pid = None
         while time.monotonic() < deadline:
             with stack[0].connect() as diagnostic:
-                row = diagnostic.execute("SELECT pid FROM pg_locks WHERE locktype='advisory' AND objid=937430 AND NOT granted").fetchone()
+                row = diagnostic.execute("SELECT pid FROM pg_locks WHERE locktype='advisory' AND objid=937430 AND NOT granted AND pid IN (SELECT pid FROM pg_stat_activity WHERE datname=current_database())").fetchone()
             if row:
                 detection_pid = row['pid']
                 break
@@ -302,10 +303,11 @@ def test_policy_mutation_waits_until_atomic_alert_commit_then_hides_the_claim(st
             gate.commit()
         assert detection_pid is not None, 'detector did not reach injected commit pause'
         policy_future = pool.submit(recent.set_policy, {**POLICY, 'can_process': False}, OPERATOR, expected_version=1)
-        blocked = False
-        while time.monotonic() < deadline:
+        # A mutation that finishes before the gate commits was not held, so stop waiting then.
+        deadline, blocked = time.monotonic() + 30, False
+        while time.monotonic() < deadline and not policy_future.done():
             with stack[0].connect() as diagnostic:
-                blocked = diagnostic.execute('SELECT EXISTS (SELECT 1 FROM pg_stat_activity WHERE %s=ANY(pg_blocking_pids(pid))) AS blocked', (detection_pid,)).fetchone()['blocked']
+                blocked = diagnostic.execute('SELECT EXISTS (SELECT 1 FROM pg_stat_activity WHERE datname=current_database() AND %s=ANY(pg_blocking_pids(pid))) AS blocked', (detection_pid,)).fetchone()['blocked']
             if blocked:
                 break
             time.sleep(0.01)
