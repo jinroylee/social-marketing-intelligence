@@ -1,0 +1,96 @@
+=================================== FAILURES ===================================
+____ test_record_holds_full_input_policy_through_its_commit[recommendation] ____
+tests/test_operational_reviews.py:403: in test_record_holds_full_input_policy_through_its_commit
+    assert blocked, 'source policy mutation escaped the review commit'
+E   AssertionError: source policy mutation escaped the review commit
+E   assert False
+_________ test_R70_R116_acceptance_evaluator_uses_full_commands[None] __________
+tests/test_role_worktrees.py:571: in test_R70_R116_acceptance_evaluator_uses_full_commands
+    assert value['complete']==(failure is None) and value['code']==(0 if failure is None else 1)
+E   assert (False == (None is None))
+----------------------------- Captured stderr call -----------------------------
+Traceback (most recent call last):
+  File "/private/var/folders/k1/6clt98bn44v86twdnxh8cx180000gn/T/pytest-of-makinarocks/pytest-565/test_R70_R116_acceptance_evalu0/layout/outputs/review/eaa586bf48a14cdf9cd5ecd10bd3b194/runs/accept-28e7dac7936d4abba56faa265ad997dd/controlled.py", line 3, in <module>
+    assert all(k not in os.environ for k in ('PYTEST_ADDOPTS', 'PYTEST_PLUGINS', 'PYTEST_DISABLE_PLUGIN_AUTOLOAD', 'PYTHONPATH', 'PYTHONHOME', 'NODE_OPTIONS', 'NODE_PATH'))
+           ~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError
+Traceback (most recent call last):
+  File "/private/var/folders/k1/6clt98bn44v86twdnxh8cx180000gn/T/pytest-of-makinarocks/pytest-565/test_R70_R116_acceptance_evalu0/layout/outputs/validator/387ad99965bf47c8849096f42f02e6c3/runs/accept-28e7dac7936d4abba56faa265ad997dd/controlled.py", line 3, in <module>
+    assert all(k not in os.environ for k in ('PYTEST_ADDOPTS', 'PYTEST_PLUGINS', 'PYTEST_DISABLE_PLUGIN_AUTOLOAD', 'PYTHONPATH', 'PYTHONHOME', 'NODE_OPTIONS', 'NODE_PATH'))
+           ~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError
+________ test_R70_R116_acceptance_evaluator_uses_full_commands[overlap] ________
+tests/test_role_worktrees.py:575: in test_R70_R116_acceptance_evaluator_uses_full_commands
+    assert len(evidence['runs'][role]['log_sha256'])==64 and layout.status(role)['sha']==sha
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   KeyError: 'log_sha256'
+----------------------------- Captured stderr call -----------------------------
+Traceback (most recent call last):
+  File "/private/var/folders/k1/6clt98bn44v86twdnxh8cx180000gn/T/pytest-of-makinarocks/pytest-565/test_R70_R116_acceptance_evalu1/layout/outputs/review/1d4812243b1c43329e586683397a0fbe/runs/accept-a6e6d0ac0f6547468b6f293400ef131f/controlled.py", line 3, in <module>
+    assert all(k not in os.environ for k in ('PYTEST_ADDOPTS', 'PYTEST_PLUGINS', 'PYTEST_DISABLE_PLUGIN_AUTOLOAD', 'PYTHONPATH', 'PYTHONHOME', 'NODE_OPTIONS', 'NODE_PATH'))
+           ~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError
+Traceback (most recent call last):
+  File "/private/var/folders/k1/6clt98bn44v86twdnxh8cx180000gn/T/pytest-of-makinarocks/pytest-565/test_R70_R116_acceptance_evalu1/layout/outputs/validator/6ea553196d8c4471a153110b9ced8cc0/runs/accept-a6e6d0ac0f6547468b6f293400ef131f/controlled.py", line 3, in <module>
+    assert all(k not in os.environ for k in ('PYTEST_ADDOPTS', 'PYTEST_PLUGINS', 'PYTEST_DISABLE_PLUGIN_AUTOLOAD', 'PYTHONPATH', 'PYTHONHOME', 'NODE_OPTIONS', 'NODE_PATH'))
+           ~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError
+_________ test_R70_R116_acceptance_evaluator_uses_full_commands[child] _________
+tests/test_role_worktrees.py:575: in test_R70_R116_acceptance_evaluator_uses_full_commands
+    assert len(evidence['runs'][role]['log_sha256'])==64 and layout.status(role)['sha']==sha
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   KeyError: 'log_sha256'
+----------------------------- Captured stderr call -----------------------------
+Traceback (most recent call last):
+  File "/private/var/folders/k1/6clt98bn44v86twdnxh8cx180000gn/T/pytest-of-makinarocks/pytest-565/test_R70_R116_acceptance_evalu2/layout/outputs/review/617b95f810d8460cb28bb48d544188fc/runs/accept-1f656c78c35b4589a1a84f9309d55906/controlled.py", line 3, in <module>
+    assert all(k not in os.environ for k in ('PYTEST_ADDOPTS', 'PYTEST_PLUGINS', 'PYTEST_DISABLE_PLUGIN_AUTOLOAD', 'PYTHONPATH', 'PYTHONHOME', 'NODE_OPTIONS', 'NODE_PATH'))
+           ~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError
+Traceback (most recent call last):
+  File "/private/var/folders/k1/6clt98bn44v86twdnxh8cx180000gn/T/pytest-of-makinarocks/pytest-565/test_R70_R116_acceptance_evalu2/layout/outputs/validator/18e3aa636bae4b488dab0b24f5315d74/runs/accept-1f656c78c35b4589a1a84f9309d55906/controlled.py", line 3, in <module>
+    assert all(k not in os.environ for k in ('PYTEST_ADDOPTS', 'PYTEST_PLUGINS', 'PYTEST_DISABLE_PLUGIN_AUTOLOAD', 'PYTHONPATH', 'PYTHONHOME', 'NODE_OPTIONS', 'NODE_PATH'))
+           ~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError
+________ test_R70_R116_acceptance_evaluator_uses_full_commands[counts] _________
+tests/test_role_worktrees.py:575: in test_R70_R116_acceptance_evaluator_uses_full_commands
+    assert len(evidence['runs'][role]['log_sha256'])==64 and layout.status(role)['sha']==sha
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   KeyError: 'log_sha256'
+----------------------------- Captured stderr call -----------------------------
+Traceback (most recent call last):
+  File "/private/var/folders/k1/6clt98bn44v86twdnxh8cx180000gn/T/pytest-of-makinarocks/pytest-565/test_R70_R116_acceptance_evalu3/layout/outputs/review/a428964d104f4f5e96747a6b54b6f9d3/runs/accept-1c088f23d4fe4b2593a9533db3a95ec4/controlled.py", line 3, in <module>
+    assert all(k not in os.environ for k in ('PYTEST_ADDOPTS', 'PYTEST_PLUGINS', 'PYTEST_DISABLE_PLUGIN_AUTOLOAD', 'PYTHONPATH', 'PYTHONHOME', 'NODE_OPTIONS', 'NODE_PATH'))
+           ~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError
+Traceback (most recent call last):
+  File "/private/var/folders/k1/6clt98bn44v86twdnxh8cx180000gn/T/pytest-of-makinarocks/pytest-565/test_R70_R116_acceptance_evalu3/layout/outputs/validator/9ad44a6f60f24e168152e4adfd86de43/runs/accept-1c088f23d4fe4b2593a9533db3a95ec4/controlled.py", line 3, in <module>
+    assert all(k not in os.environ for k in ('PYTEST_ADDOPTS', 'PYTEST_PLUGINS', 'PYTEST_DISABLE_PLUGIN_AUTOLOAD', 'PYTHONPATH', 'PYTHONHOME', 'NODE_OPTIONS', 'NODE_PATH'))
+           ~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError
+_________ test_R70_R116_acceptance_evaluator_uses_full_commands[stage] _________
+tests/test_role_worktrees.py:569: in test_R70_R116_acceptance_evaluator_uses_full_commands
+    value=accept(layout,sha,sha,runner=controlled,witness=lambda *a:None if failure=='overlap' else {'controlled':True})
+          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/role_worktrees/model.py:40: in call
+    except OSError as error:raise path_refusal(error) from None
+                            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   tools.role_worktrees.model.Refused: unavailable
+----------------------------- Captured stderr call -----------------------------
+Traceback (most recent call last):
+  File "/private/var/folders/k1/6clt98bn44v86twdnxh8cx180000gn/T/pytest-of-makinarocks/pytest-565/test_R70_R116_acceptance_evalu4/layout/outputs/review/dccc32363c0544c095bc052a2a2e57b8/runs/accept-40162253bd7640bcbbddc24b74f0dcc4/controlled.py", line 3, in <module>
+    assert all(k not in os.environ for k in ('PYTEST_ADDOPTS', 'PYTEST_PLUGINS', 'PYTEST_DISABLE_PLUGIN_AUTOLOAD', 'PYTHONPATH', 'PYTHONHOME', 'NODE_OPTIONS', 'NODE_PATH'))
+           ~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError
+Traceback (most recent call last):
+  File "/private/var/folders/k1/6clt98bn44v86twdnxh8cx180000gn/T/pytest-of-makinarocks/pytest-565/test_R70_R116_acceptance_evalu4/layout/outputs/validator/b2031f389593467eacb8774b60058344/runs/accept-40162253bd7640bcbbddc24b74f0dcc4/controlled.py", line 3, in <module>
+    assert all(k not in os.environ for k in ('PYTEST_ADDOPTS', 'PYTEST_PLUGINS', 'PYTEST_DISABLE_PLUGIN_AUTOLOAD', 'PYTHONPATH', 'PYTHONHOME', 'NODE_OPTIONS', 'NODE_PATH'))
+           ~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_operational_reviews.py::test_record_holds_full_input_policy_through_its_commit[recommendation]
+FAILED tests/test_role_worktrees.py::test_R70_R116_acceptance_evaluator_uses_full_commands[None]
+FAILED tests/test_role_worktrees.py::test_R70_R116_acceptance_evaluator_uses_full_commands[overlap]
+FAILED tests/test_role_worktrees.py::test_R70_R116_acceptance_evaluator_uses_full_commands[child]
+FAILED tests/test_role_worktrees.py::test_R70_R116_acceptance_evaluator_uses_full_commands[counts]
+FAILED tests/test_role_worktrees.py::test_R70_R116_acceptance_evaluator_uses_full_commands[stage]
+6 failed, 3055 passed in 2086.07s (0:34:46)
