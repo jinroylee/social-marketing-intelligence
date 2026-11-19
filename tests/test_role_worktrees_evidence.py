@@ -109,7 +109,7 @@ def test_A6_documented_invocation_environment_is_not_inherited(reader,monkeypatc
 
 @pytest.mark.parametrize('name',['VIRTUAL_ENV','CONDA_PREFIX','UV_PROJECT','UV_WORKING_DIRECTORY','UV_PYTHON','UV_PROJECT_ENVIRONMENT'])
 def test_A6_managed_environment_drops_environment_selection(name):
-    assert name not in managed_environment({name:'/caller/selection','PATH':'/bin'})
+    assert name not in managed_environment({name:'/caller/selection','PATH':'/bin'},'/role-environment')
 
 
 def test_A6_runtime_resyncs_after_the_source_is_frozen(tmp_path,monkeypatch):

@@ -73,7 +73,7 @@ def run(layout,role,command,run_id,*,inherited=None,pool=database.lease,launch=s
         output=Path(state['paths']['outputs'])/'runs'/run_id
         if output.exists():raise Refused(1,'run_id_used')
         env,params=database.environment(config,role,dict(os.environ if inherited is None else inherited))
-        env=managed_environment(env)
+        env=managed_environment(env,state['paths']['environment'])
         redirected=reader_environment(state,output)
         for key in ('UV_PROJECT_ENVIRONMENT','UV_CACHE_DIR','UV_NO_CONFIG','PYTHONPYCACHEPREFIX','RUFF_CACHE_DIR','PYTEST_ADDOPTS'):
             env[key]=redirected[key]
