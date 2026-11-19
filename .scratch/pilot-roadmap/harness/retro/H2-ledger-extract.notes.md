@@ -1,0 +1,23 @@
+# H2 ledger extract: open questions
+
+- H2-A1..A3, A6: found by provisioned acceptance runs; accepted.md does not say whether an earlier review round could have found them (hunters had no provisioned databases). Left escaped=false.
+- H2-A4: no severity stated in accepted.md or the Answerer decision (PRODUCT DECISION / PRE-EXISTING). severity left null.
+- H2-A5: no severity stated; not a section of accepted.md (source is answerer-items.md and answers/H2-accept-decisions.md). severity null; raised_by kept "acceptance" (surfaced by the A4 fix diagnosis).
+- H2-A7: set escaped=true, escaped_from="H2-A5" (defect is in the test file added by the A5 correction); regression_of_round left null because acceptance fixes are not numbered rounds.
+- H2-A8 / H2-AR1-C2: escaped_from="H2-A6" derived from accepted.md ("removes VIRTUAL_ENV (A6) but keeps the PATH half"); not stated as a regression.
+- H2-AR1-C1, H2-AR1-C3: escaped_from set to H2-A6 / H2-A3 because the candidates cite those findings as the expected behaviour (incomplete correction); not stated as regressions.
+- H2-AR2-C2: escaped=true from H2-A8 with regression_of_round=6; the candidate says only that the A8 code splits a colon root, not that it is a regression.
+- H2-AR2-C1, H2-AR2-C3: Answerer calls the behaviour an intended rule; escaped left false although the code is new in the A8 correction.
+- H2-R2-C3, C5, C6, C8: defect existed at the round-1 head, candidate does not say a round-1 hunter could have found it; escaped=false.
+- H2-R3-C5, C6: same question (defect existed at round-2 head); escaped=false.
+- H2-R3-C1, C3, C4: marked regression_of_round=2 because the candidate says the round-2 check/screen/docs lack the property; the candidate does not use the word regression.
+- H2-R3-C2: marked escaped from H2-r2 (R132 incomplete across derived paths); regression_of_round null.
+- H2-R4-C3: escaped_from="H2-r1" from the candidate's "behaviour present since the original CLI"; no explicit round given.
+- H2-R4-C6: escaped_from="H2-r3" (incomplete round-3 correction); the receipt loss predates round 3.
+- H2-R4-C3, C4, C6: commit 4b98607 ("document round-4 argument link and receipt boundaries") has no finding ID; attached to C3, C4 and C6 by wording. C2 could also apply ("link").
+- H2-R5-C1, C2, C3: escaped_from="H2-r4" for same-class residues present at the round-4 head; candidates say "not a round-4 regression".
+- H2-R1-C7, H2-R3-C6: Answerer ruled the behaviour intended but required documentation and tests; vote_result ANSWERER-REJECT, implementor_response "intentional", and the doc/test commits are listed in fix_commits. Confirm this is the intended encoding.
+- H2-R2-C6: Answerer kept exit 1 but changed the reason to unsupported_path; recorded as ANSWERER-ACCEPT (fixed) with a note.
+- H2-AR2-C4: tally severity MINOR kept although vote result is REJECT.
+- A-rows: votes are all null (no vote ran); A-rows have decided_by/decision set only for A4, A5, A8 (Answerer decisions).
+- All rows carry the full key set (decided_by, decision, regression_of_round null where unused); H1 omitted those keys when unused.
