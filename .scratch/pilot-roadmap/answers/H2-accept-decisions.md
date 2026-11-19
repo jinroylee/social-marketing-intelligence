@@ -120,3 +120,106 @@ The constraint keeps the tests' strength intact. Only where the test looks is na
 ## ESCALATE: none
 
 No spec requirement changes. Human approval of the five existing-test paths is an existing AC20 prerequisite. No tests were run, no application, test or tool file was edited, no lifecycle or database operation was performed, and no credential file was read. The Implementor's report was not read; the diagnosis is taken from the items file.
+
+---
+
+# C1-C3 (H2-accept-r1)
+
+Counts: three items decided. One in scope (C2). Two out of scope with a documented limit and a known-issue entry (C1, C3). Two added contract rows (R140, R141), three neutral constraints (40–42), zero escalations. Intent only: these are not correctness or severity votes and they approve no protected or existing-test bytes.
+
+Cost position, applied to all three: C2 alone justifies a new correction, a new full check record and a new paired acceptance run. C1 and C3 do not justify one. Their only product-tree change is two sentences in `docs/development.md`, which go in the C2 correction because that correction happens anyway. If the product owner overrules C2, C1 and C3 need no product-tree change before closure: the known-issue entries are sufficient and the two sentences wait for the next change to that docs section.
+
+## C2 — DECISION: in scope; a managed child's command search path selects the role's environment
+
+Intended behaviour: for every managed `run` child, in all three roles, a command resolves to the role's own environment and imports application modules from the role's source tree, whatever form the command has: a bare `python`, `python3` or `pytest`, an explicit path into the role's environment, or `uv run --locked ...`. PATH is part of the caller's virtual-environment selection. The managed child's PATH has the role's environment `bin` directory first, and has no entry for the `bin` directory of the caller's inherited VIRTUAL_ENV. Other inherited entries keep their order.
+
+Bounds of the correction:
+
+- The rule holds whether or not the caller has VIRTUAL_ENV set. VIRTUAL_ENV itself stays absent from the child (A6 unchanged).
+- `uv run --locked ...` children keep their A6 behaviour: no output before the runner's first frame, and evidence frames match the log. H1 evidence validation is unchanged.
+- No refusal of bare commands, no warning-only result, no rewrite of the caller's argv, no argv or path echo.
+- Finite boundary: only the role's own `bin` and the inherited VIRTUAL_ENV's `bin` are handled. No search for other virtual environments on PATH, no removal of CONDA_PREFIX or system directories, and no new rule for an absent or empty inherited PATH.
+- Dependency preparation keeps its explicit-interpreter import probe and its current outcomes.
+- Regression is test-first: a managed run started with a foreign VIRTUAL_ENV whose `bin` is the first PATH entry runs a bare `python` child that reports its prefix and one application module path. It reports the caller's environment on the current head and the role's after the fix.
+- The coordinator repeats the end-to-end check through the activated `dbtest_lock.sh --managed` wrapper for each role. The wrapper stays coordinator-owned and needs no change for this decision.
+
+Approval: this decision needs no protected-path or existing-test edit. `tools/role_worktrees/AGENTS.md` does not name the environment variables today. If the Implementor finds that the module instructions must change to stay accurate, AC20 applies to that path.
+
+Earlier decisions: none revised. This applies AC18 and R67 as written ("import a known application module through its run command … no writer-tree import") and plan-gate clause G5 ("dependent imports must resolve to the reader's source"). It is not the "broader environment confinement" that G6 excludes: it concerns the one variable that carries the caller's own environment selection into the child.
+
+### Contract row (ready to paste)
+
+| R140 | C6 | The tool is started with `uv run` from the control checkout, so the caller has VIRTUAL_ENV set and that environment's `bin` first on PATH. For each of implementor, review and validator, a managed run executes in turn: bare `python -c` that reports `sys.prefix` and the file path of one application module; bare `pytest` on one test that reports the same two values; the explicit role-environment interpreter; and `uv run --locked python -c` with the same report. Separately the caller has no VIRTUAL_ENV. Separately run the A6 `uv run --locked python tools/check.py`-shaped child. | In every form the prefix is that role's environment and the module path is inside that role's source tree; no control-checkout or other-role import. The child's PATH starts with the role's environment `bin` and has no entry for the inherited VIRTUAL_ENV's `bin`; other entries keep their order; VIRTUAL_ENV is absent. The uv-shaped child still writes nothing before the runner's first frame and its evidence frames match the log, with H1 validation unchanged. No refusal, warning, argv rewrite or value echo. Run through the activated coordinator wrapper, the same commands give the same result. | AC18, G5, R67, R70 |
+
+### CONSTRAINT (neutral)
+
+A managed run child resolves bare interpreter and tool names to the role's own environment and imports application modules from the role's source tree: the role's environment `bin` is the first PATH entry and the inherited VIRTUAL_ENV's `bin` is absent. Keep A6's uv-shaped behaviour and H1 validation; add no refusal, warning or argv rewrite.
+
+### Rationale
+
+This is the A6 mechanism through a second variable. `uv run` activates the control checkout's environment by setting VIRTUAL_ENV and by putting that environment's `bin` first on PATH. A6 removed the first half and left the second. The condition is therefore not an unusual operator shell: the documented invocation and the activated wrapper both create it on every managed run.
+
+The exposure is high and silent. The reproduction is R67's own input (`run -- python -c "import smi_ingestion"`) and it returns the control checkout's path, with exit 0 and no warning. A reviewer or validator who runs a bare `pytest` or `python` through the managed wrapper executes the role's pinned tests against the control checkout's source, which is normally at a different commit. The verdict can be wrong in either direction, and nothing in the output shows it. Every later ticket's review depends on these runs, so one wrong verdict costs more than the correction round.
+
+A documented rule ("always name the role's interpreter") was rejected. H2's objective is isolation by layout instead of by instruction, and a bare interpreter name is the form that agents use by default. The rerun is also not a formality: the change alters the environment of every managed child, including the two acceptance children, so the paired run must show that evidence stays valid.
+
+## C1 — DECISION: out of scope beyond the six names; a clean operator shell is a documented prerequisite
+
+Intended behaviour: A6's "equivalent uv/venv selection variables" means the variables that name a specific environment, interpreter, project or working directory for the caller. That set is the six that managed execution removes now (VIRTUAL_ENV, CONDA_PREFIX, UV_PROJECT, UV_WORKING_DIRECTORY, UV_PYTHON, UV_PROJECT_ENVIRONMENT), plus PATH as decided in C2. The set is finite and closed for H2. Other inherited uv or tooling variables (uv behaviour switches such as UV_FROZEN, UV_NO_PROJECT, UV_PYTHON_PREFERENCE, UV_NO_DEV, UV_CONFIG_FILE, and RUST_LOG) are operator configuration. The tool does not remove them, does not detect them and does not refuse on them. The operator starts managed tools from a shell that sets none of them.
+
+What stays required:
+
+- The documented invocation from a shell without such variables yields valid evidence (met by attempt 5).
+- Failure stays closed. Output before the runner's first frame makes run evidence RECORD_INVALID and acceptance incomplete; it never yields complete evidence. Preparation still refuses `dependency_setup` when the application module does not import from the role's source. Neither check is loosened.
+- `docs/development.md` states the limit. The sentence that "the managed setup leaves nothing for uv to report" is accurate only for a shell without further uv or tool variables, and must say so. This docs sentence goes in the C2 correction.
+- The coordinator records the item in `reviews/H2-known-issues.md`.
+
+Additional variable names are not a defect under this boundary. A later ticket may widen the set; that needs its own decision.
+
+Earlier decisions: none revised. A6's wording was a correction instruction, and this is the first intent decision on its scope. It follows plan-gate clause G6 ("broader environment confinement … outside this ticket") and the finite-set pattern of round-0 Q3 and Q10 and round-2 C7.
+
+### Contract row
+
+No behaviour row. The documentation row R141 below covers the stated limit.
+
+### CONSTRAINT (neutral)
+
+The caller-selection set that managed execution removes is VIRTUAL_ENV, CONDA_PREFIX, UV_PROJECT, UV_WORKING_DIRECTORY, UV_PYTHON, UV_PROJECT_ENVIRONMENT and the PATH entry in constraint 40. Other inherited uv or tooling variables are an operator prerequisite stated in the docs; their effect on a managed child is not an H2 defect. Evidence validation and the preparation import check are unchanged.
+
+### Rationale
+
+Exposure today is zero: the operator shell sets none of these variables, and agents inherit that shell. Unlike VIRTUAL_ENV and PATH, the documented invocation does not create them; a person must export them on purpose.
+
+The failures are also visible. Every reproduced case either prints before the runner (evidence invalid, acceptance incomplete), fails the child, or is refused at preparation. The one case that could reach the wrong source without failing was UV_NO_PROJECT falling back to PATH discovery, and the C2 correction closes that path: the first interpreter on PATH is then the role's.
+
+"Every uv variable that changes selection or output" has no finite list. uv adds variables in each release, and the same argument reaches RUST_LOG, Python and npm variables. A requirement of that shape cannot be verified and would return as a new candidate for each new name. The alternative of removing every `UV_*` is not safe either: it would also drop settings an operator can need for setup, such as an interpreter install directory or a package index. Both directions are the broader confinement that the plan gate put outside this ticket.
+
+## C3 — DECISION: out of scope; provisioned acceptance supports an ASCII layout root
+
+Intended behaviour: the provisioned acceptance driver, and with it the overlap witness, is supported for a layout whose path is ASCII. With a non-ASCII layout root the witness can fail to match and acceptance stays incomplete with a nonzero exit; it never reports complete. The witness code is not changed. `docs/development.md` states the limit, and the coordinator records the item in `reviews/H2-known-issues.md`.
+
+Lifecycle is not narrowed. R14 stays: create, refresh, status, run and remove work with destinations that contain spaces, CJK and accented characters. Only the acceptance driver has the ASCII limit.
+
+Earlier decisions: none revised. This is consistent with round-0 N2 (overlap that is not observed leaves evidence incomplete; nothing is fabricated).
+
+### Contract row (ready to paste; covers the C1 and C3 limits)
+
+| R141 | C4.1 | Managed execution's caller-selection removal and the provisioned acceptance driver are installed. | `docs/development.md` accurately states: managed execution removes the named caller selection variables and the caller's virtual-environment PATH entry and puts the role's environment first; other inherited uv or tooling variables are not removed, and the operator starts managed tools from a shell that sets none; output before the runner's first frame makes run evidence invalid and acceptance incomplete; provisioned acceptance needs an ASCII layout path, and with a non-ASCII path it stays incomplete and nonzero; lifecycle commands keep their support for non-ASCII paths. Equivalent accurate prose is allowed; English sentence equality is not required. | AC18, AC19, R14, R70, R140 |
+
+### CONSTRAINT (neutral)
+
+Provisioned acceptance is supported for an ASCII layout path. A witness that does not match under a non-ASCII layout path leaves acceptance incomplete and nonzero and is a documented limit, not an H2 defect. Do not change the witness for it. R14's lifecycle support for non-ASCII paths is unchanged.
+
+### Rationale
+
+The witness serves one scheduled evidence run, on a layout whose path is ASCII, and that run is complete. The limit fails closed: the result is missing evidence, never false evidence. A correction would make platform-specific changes (process-listing locale and escape handling, name normalisation) to the same code that must witness the next paired run, for a path class that this deployment does not use. That adds risk to the required evidence and returns no benefit here.
+
+## CONSTRAINTS (neutral; additions ready to paste)
+
+40. In every managed run child, for all three roles, a bare `python`, `python3` or `pytest`, an explicit role-environment interpreter and a `uv run --locked` command each execute from the role's own environment and import application modules from the role's source tree. The child's PATH has the role's environment `bin` directory first and no entry for the `bin` directory of the inherited VIRTUAL_ENV; other inherited entries keep their order; VIRTUAL_ENV stays absent. The rule holds with or without an inherited VIRTUAL_ENV. Keep the uv-shaped child free of output before the runner's first frame and keep H1 evidence validation unchanged. No refusal of bare commands, warning-only result, argv rewrite or value echo. No search for other virtual environments on PATH, no removal of CONDA_PREFIX or system directories, and no new rule for an absent or empty inherited PATH. Dependency preparation keeps its explicit-interpreter import probe. Regression is test-first and fails on the pre-correction head.
+41. The caller-selection set that managed execution removes is VIRTUAL_ENV, CONDA_PREFIX, UV_PROJECT, UV_WORKING_DIRECTORY, UV_PYTHON, UV_PROJECT_ENVIRONMENT and the PATH entry in constraint 40. Other inherited uv or tooling variables (for example UV_FROZEN, UV_NO_PROJECT, UV_PYTHON_PREFERENCE, UV_NO_DEV, UV_CONFIG_FILE, RUST_LOG) are not removed, detected or refused. `docs/development.md` states that the operator starts managed tools from a shell that sets none of them and that output before the runner's first frame makes run evidence invalid. Their effect on a managed child is a recorded known issue, not an H2 defect. Evidence validation and the preparation import check are unchanged.
+42. Provisioned acceptance is supported for an ASCII layout path. With a non-ASCII layout path the overlap witness can fail to match; acceptance then stays incomplete and nonzero and never reports complete. `docs/development.md` states this limit. The witness is unchanged for it. Lifecycle support for non-ASCII paths (R14) is unchanged.
+
+## ESCALATE: none
+
+No spec requirement changes. C2 applies AC18 and R67 as written; C1 and C3 set documented limits inside the plan gate's boundary. No tests were run, no application, test, tool or documentation file was edited, no lifecycle or database operation was performed, and no credential file was read. The hunt and vote files in `reviews/H2-accept-r1/` were not opened.
