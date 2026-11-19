@@ -1,0 +1,40 @@
+# H2-accept-fix7 summary (H2-A7)
+
+- **tests/foreign_advisory_support.py (new, test support):** `foreign_waiters(key, waiters)` holds the two-int advisory key `(holder pid, key)` in the `postgres` database and keeps `waiters` sessions waiting on it.
+  - **Probes:** the lock shows `objid = key` in `pg_locks`, so key-only any-database probes still match it.
+  - **Concurrency:** concurrent runs never share a lock.
+  - **Deadlines:**
+    - connect: `connect_timeout`
+    - holder acquire: `lock_timeout`
+    - queueing and release: deadlines that end in an assertion
+    - leftover waiters: cancelled, then terminated, each step with a deadline
+    - executor: shut down without a join
+  - **Overlap driver:** `overlap_two_runs` runs two instances of a helper with overlapping lifetimes, with a deadline on each step.
+- **tests/test_lock_coordination_isolation.py, tests/test_operational_reviews_isolation.py:**
+  - Their local helpers delegate to the shared helper.
+  - Each file has an A7 overlap regression.
+  - Each file has a contract test that key-only probes still see the foreign waiters.
+- **Scope:** test-only. No application code, no test that existed at base b662c7a, no `tools/h1/` file and no `tools/role_worktrees/AGENTS.md` changed. No database is created or dropped.
+- **Other fixed-key users checked:**
+  - Fixed advisory keys in each role's own database (quantitative, semantic, alert-investigation, comparison, recommendation, operational-review, ranked-recommendation and monitoring-promotion tests). These are not shared between roles.
+  - `tests/test_role_worktrees*` use only controlled connections.
+  - `tools/role_worktrees/database.py` is tool code, out of scope.
+- **Results:**
+  - Regression at 7f891a5 (old helpers), through the managed wrapper: 2 failed (`run B did not enter while run A held its foreign lock within 10s`).
+  - Both isolation files at a8de9f6, through the managed wrapper: 32 passed.
+  - Managed proof run `implementor-20261119184015-74135` at a8de9f6 against base b662c7a:
+    - exit 0, origin child
+    - Python 3112 passed, Node 49 passed
+    - guard clean
+    - frame `finish` offset equal to the log size
+  - Recorder at 060cd3e against base b662c7a:
+    - exit 0, RECORDED, valid
+    - Python 3112 passed, Node 49 passed
+    - guard clean
+    - record `.scratch/pilot-roadmap/harness/check-records/060cd3ebca2f-1795083453401969000-90a2d4f17b69471a8b54e9ba78b6ed05.json`
+- **Noted limit:** a waiter backend that survives `pg_terminate_backend` cannot be bounded in-process.
+- **Commits on integration/pilot-roadmap:**
+  - 7f891a5 (test)
+  - b79f64c (fix)
+  - a8de9f6 and 060cd3e (logs)
+  - then this report commit
