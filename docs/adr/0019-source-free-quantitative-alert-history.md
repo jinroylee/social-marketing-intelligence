@@ -2,8 +2,22 @@
 
 Status: accepted
 
-Quantitative assessment pins its explicit frozen detection/baseline windows, configured method and historical outcome; alert and local notification identities commit with the assessment. It retains no separate caption, metric or numerical-comparison body. Current counts and evidence reopen through the recent evidence owner, which holds its current-policy lock through the dependent local commit. This trades independently cached explanations for a single governed source lifecycle: withdrawal can withhold the complete claim without leaving alert copies to purge or allowing retries to reconstruct them.
+A quantitative assessment pins its explicit frozen detection and baseline windows, its configured method and its historical outcome. (The baseline window is the earlier period that the assessment compares with the detection window.) The identities of the alert and of the local notification commit together with the assessment. The assessment keeps no separate caption, metric or numerical-comparison body. (A caption is the text that a creator publishes with a social post.)
 
-A configured distinct-native-post volume threshold compares only complete, equal-duration, nonoverlapping samples with the same topic/query, source context, cadence, acquisition route/version, record schema, sampling method and limits. Repeated captures are one post. Missing/partial coverage, unavailable support and inadequate baselines produce retained limitations instead of inferred zero activity. This signal is an operator-selected sample threshold, not independent statistical significance or proof of market change. The separate provisional semantic method follows [ADR 0020](0020-bounded-semantic-positions-full-input-policy.md); broader semantic methods remain future work. Bounded existing-KB explanation belongs to the separate [context owner](0021-pinned-local-alert-context.md).
+Current counts and evidence reopen through the recent evidence owner. This owner holds its current-policy lock until the dependent local commit is complete. This is a tradeoff. The design gives up explanations that it caches independently, and in return it gets a single governed source lifecycle. Thus, a withdrawal can withhold the complete claim. No alert copies stay for the system to purge, and retries cannot reconstruct them.
 
-Notifications belong to the alert owner and retain a source-free identity with the alert; the browser composes them alongside task completions through public readers. Modeling a detection as an acquisition task would invent execution/publication history and couple unrelated ownership. Neither assessment nor notification grants acquisition, scope expansion or campaign authority.
+A configured volume threshold on distinct native posts compares only samples that are complete, have equal duration and do not overlap. The samples must also have the same:
+
+- topic or query
+- source context
+- cadence
+- acquisition route and version
+- record schema
+- sampling method
+- limits.
+
+Repeated captures of a post count as one post. Missing or partial coverage, unavailable support and inadequate baselines produce retained limitations. The system does not infer zero activity from them. This signal is a sample threshold that an operator selects. It is not independent statistical significance, and it is not proof of market change (a real change in activity in the target market).
+
+The separate provisional semantic method follows [ADR 0020](0020-bounded-semantic-positions-full-input-policy.md). Broader semantic methods stay future work. A bounded explanation from the existing KB belongs to the separate [context owner](0021-pinned-local-alert-context.md).
+
+Notifications belong to the alert owner. They keep a source-free identity together with the alert. The browser composes them next to task completions through public readers. If the design models a detection as an acquisition task, it invents an execution and publication history, and it couples unrelated ownership. The assessment and the notification do not grant acquisition, scope expansion or campaign authority. (A campaign is a planned marketing project for a brand. See the [glossary](../../GLOSSARY.md).)

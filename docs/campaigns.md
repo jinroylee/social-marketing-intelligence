@@ -1,47 +1,84 @@
 # Campaign decision contract
 
-[`smi_campaigns`](../src/smi_campaigns/__init__.py) currently owns internal campaigns, immutable briefs, visible simulated model criteria interpretations, rule-based comparison drafts, bounded supported LLM ranking and attributed automated or human shortlist revisions. The public interface consists of `CampaignStore`, `Brief`, `Criterion` and `Selection`. The sections below describe this implemented contract. The current-KB recommendation operation saves deterministic ordered shortlists automatically without human review or approval. An explicitly configured model route additionally supports [bounded LLM ranking](#bounded-supported-llm-ranking), verified with simulated I/O; live receipts and human usefulness remain unestablished.
+[`smi_campaigns`](../src/smi_campaigns/__init__.py) currently owns these items:
+
+- Internal campaigns. In marketing, a campaign is a planned set of promotion activities for a brand. In this system, a campaign is an internal planning record that a marketer makes.
+- Immutable briefs. A campaign brief is the input record that a marketer writes to start campaign planning. The next section gives its fields.
+- Visible criteria interpretations from a simulated model. A criterion is one rule that a brief uses to select creators. A creator is a person, group or organization that publishes content on social media platforms.
+- Rule-based comparison drafts. A comparison evaluates candidate creator accounts against the criteria of one brief.
+- Bounded supported LLM ranking.
+- Attributed shortlist revisions from automation or from a human. A shortlist is a saved list of candidate creator accounts for a campaign.
+
+See the [glossary](../GLOSSARY.md) for the full definitions of these terms. The public interface consists of `CampaignStore`, `Brief`, `Criterion` and `Selection`. The sections below describe this implemented contract.
+
+The recommendation operation over the current knowledge base (current KB) saves deterministic ordered shortlists automatically, without human review or approval. If an operator explicitly configures a model route, the module also supports [bounded LLM ranking](#bounded-supported-llm-ranking). This ranking is verified with simulated I/O. Live receipts and human usefulness are not established.
 
 ## Implemented briefs and actors
 
-`CampaignStore.start(brief, actor, request_id=...)` creates a human-authored campaign and its first brief. A brief requires brand/product scope, objective, target market, platform scope and at least one criterion. The catalog binds human-configured Brand/Product references; product IDs must belong to the stated brand. A brand-level brief can leave `product_ids` empty.
+`CampaignStore.start(brief, actor, request_id=...)` creates a campaign that a human writes, and its first brief. A brief must have these fields:
 
-Criteria carry a stable ID, visible label, typed kind, expected value, inclusion/exclusion operator, requirement flag and unknown handling. `unknown_handling="acknowledge"` permits an exploratory decision with an explicit gap. `"defer"` blocks confirmation for an unknown required criterion. Optional campaign dates, budget, currency and audience details remain human context or explicit unknowns. Publication filters use a separate timezone-aware window.
+- the brand and product scope. A brand is the commercial identity under which a company sells products.
+- the objective (the business goal of the campaign)
+- the target market (the geographic market that the campaign addresses)
+- the platform scope (the social media platforms that the campaign uses)
+- at least one criterion
 
-`Brief.original_input` optionally retains the marketer's exact prose alongside those structured choices. Prose is human context, not an interpreted assessment or source evidence. Callers submit stable criterion IDs again when editing the same need; adding/removing needs changes the successor's criteria without changing historical IDs. The browser preserves IDs while editing rows or adding/removing neighboring rows.
+The catalog binds the Brand and Product references that a human configures. Each product ID must belong to the stated brand. A brief for a full brand can leave `product_ids` empty.
 
-Every newly saved brief atomically records `campaign_briefs.executable_profile`, an immutable structured snapshot pinned by `brief_id` and `brief_version`. `read_campaign` returns it alongside the original brief document, author and time; `read_comparison` exposes the snapshot from its exact pinned brief. Requirements/preferences, exclusions and explicit unknown policies retain the existing caption-judgment and human-confirmation effects described below. Changed prose or structured choices participate in request conflict checks and create attributable successors through `revise_brief`. The application cannot supply or overwrite execution-version metadata.
+Each criterion has these values:
+
+- a stable ID and a visible label
+- a typed kind and an expected value
+- an inclusion or exclusion operator
+- a requirement flag
+- an unknown handling
+
+`unknown_handling="acknowledge"` permits an exploratory decision with an explicit gap. If a required criterion is unknown, `"defer"` blocks confirmation. Optional campaign dates, budget, currency and audience details stay human context or explicit unknowns. The audience is the group of people who see the content of a creator. Publication filters use a separate timezone-aware window.
+
+`Brief.original_input` can keep the exact prose of the marketer together with those structured choices. The prose is human context. It is not an interpreted assessment or source evidence. When a caller edits the same need, the caller submits the same stable criterion ID again. If a caller adds or removes needs, the criteria of the successor change, but the historical IDs do not change. The browser keeps the IDs when a user edits rows or adds or removes neighboring rows.
+
+When the module saves a new brief, it atomically records `campaign_briefs.executable_profile`. This is an immutable structured snapshot that `brief_id` and `brief_version` pin. `read_campaign` returns it together with the original brief document, author and time. `read_comparison` exposes the snapshot from its exact pinned brief.
+
+Requirements, preferences, exclusions and explicit unknown policies keep the existing effects on caption judgments and human confirmation that the sections below describe. A caption is the text that a creator publishes with a post. Changed prose or changed structured choices are part of the request conflict checks. They create attributable successors through `revise_brief`. The application cannot supply or overwrite execution-version metadata.
 
 The installed profile versions describe these bounded capabilities:
 
 | Profile | Recorded version | Installed behavior |
 | --- | --- | --- |
-| Criteria | `structured-caption-criteria-v1` | Human structured choices, with `human_structured_input` basis; literal caption method `campaign-caption-comparison-v1` |
-| Ranking | `unranked-caption-comparison-v1` | Explicitly `unranked`: marketer-known accounts followed by dataset encounter order; no fit score or ranked assessment |
-| Fixed-observation coverage | `fixed-selected-observations-v1` | Historical descriptive comparison configuration. New generated shortlist sufficiency is pinned separately under `supported-campaign-coverage-v1`; see [automatic coverage](#automatic-coverage-and-discovery). |
+| Criteria | `structured-caption-criteria-v1` | Structured choices from a human, with the basis `human_structured_input`. The literal caption method is `campaign-caption-comparison-v1` |
+| Ranking | `unranked-caption-comparison-v1` | Explicitly `unranked`. Accounts that the marketer knows come first, then other accounts in the dataset encounter order. There is no fit score and no ranked assessment |
+| Fixed-observation coverage | `fixed-selected-observations-v1` | The historical configuration for descriptive comparisons. The sufficiency of a new generated shortlist is pinned separately under `supported-campaign-coverage-v1`. See [automatic coverage](#automatic-coverage-and-discovery). |
 
-The profile records baseline unknown audience geography, fees, availability, sales effectiveness and recent-post history. A structured audience/fee/availability/sales need remains a need, even if its label sounds factual; it cannot supply source support. Migration leaves pre-profile revisions with `executable_profile=null`. Reads never reconstruct their historical method versions; a new brief revision records the installed profile. Briefs without separate prose retain their structured fields as the original input and preserve their existing request identity.
+By default, the profile records these attributes as unknown:
 
-Known accounts use exact platform/namespace/native string IDs. Handles are not identity keys. In the legacy frozen-dataset path, unsupported references can remain requested candidates with no observed evidence. In the current-KB path they remain discovery gaps only.
+- audience geography (the countries where the audience of a creator lives)
+- fees (the price that a creator asks for the work)
+- availability (if the creator can do the work in the campaign period)
+- sales effectiveness (how well the posts of a creator cause sales)
+- recent-post history
 
-`revise_brief(..., expected_version=..., request_id=...)` appends a successor rather than changing an earlier question. A stale expected version raises `brief_version_conflict`. Starting and revising require a trusted human actor in the configured workspace. Automation can read and prepare a comparison for an existing human-initiated campaign, but cannot save a human selection or confirmation.
+A structured need about audience, fees, availability or sales stays a need, even if its label looks like a fact. It cannot supply source support. For revisions from before the profile, the migration keeps `executable_profile=null`. Reads never reconstruct their historical method versions. A new brief revision records the installed profile. If a brief has no separate prose, its structured fields stay its original input, and the brief keeps its existing request identity.
 
-`require_current_brief(campaign_id, brief_id, actor, expected_version=..., connection=...)` returns the exact current human brief document/version and holds its campaign share lock until the caller's transaction commits. Dependent task admission joins this transaction, so a concurrent brief revision cannot change the authorized campaign question between validation and acknowledgment. Historical or foreign brief/version combinations fail with `brief_version_conflict`; task retries reopen their original acknowledgment before this new-admission check.
+Known accounts use exact platform, namespace and native string IDs. Handles (the user names that an account owner can change) are not identity keys. In the legacy frozen-dataset path, unsupported references can stay requested candidates with no observed evidence. In the current-KB path, they stay only discovery gaps. Creator discovery is the search for candidate creators that the marketer does not already know.
 
-The local actor context is supplied by the trusted application boundary. It is not hosted authentication; the local browser server constructs actor kind/identity itself, and submitted fields cannot grant it.
+`revise_brief(..., expected_version=..., request_id=...)` appends a successor. It does not change an earlier question. If the expected version is stale, the operation raises `brief_version_conflict`. Only a trusted human actor in the configured workspace can start or revise a campaign. Automation can read and prepare a comparison for an existing campaign that a human started. Automation cannot save a human selection or confirmation.
+
+`require_current_brief(campaign_id, brief_id, actor, expected_version=..., connection=...)` returns the exact current document and version of the human brief. It holds the share lock on the campaign until the transaction of the caller commits. Dependent task admission joins this transaction. Thus a concurrent brief revision cannot change the authorized campaign question between validation and acknowledgment. Historical or foreign combinations of brief and version fail with `brief_version_conflict`. Task retries reopen their original acknowledgment before this check for new admission.
+
+The trusted application boundary supplies the local actor context. It is not hosted authentication. The local browser server makes the actor kind and identity itself, and submitted fields cannot grant them.
 
 ## Comparison preparation
 
 ### Reading comparison states
 
 
-- **Satisfied:** literal evidence matches an inclusion criterion. Semantic review remains provisional.
-- **Not satisfied on evidence:** literal evidence matches something the criterion excludes.
-- **Unknown:** the selected evidence cannot establish the criterion. Absence of a mention is not proof that an account fails it.
-- **Required:** a confirmation constraint. A required unknown with handling `defer` blocks confirmation; handling `acknowledge` allows an exploratory selection with explicit acknowledgement. A required exclusion contradicted by evidence blocks confirmation.
-- **Marketer known / retrieved / both:** supplied in the brief, obtained from the chosen dataset, or both. “Retrieved” does not mean autonomously discovered online.
-- **Provisional:** an interpretation still needs semantic review. It is separate from a shortlist's draft/confirmed status.
-- **Review required:** supporting evidence is unavailable or superseded; historical identity and permitted audit information can remain while dependent wording is withheld.
+- **Satisfied:** Literal evidence matches an inclusion criterion. Semantic review stays provisional.
+- **Not satisfied on evidence:** Literal evidence matches something that the criterion excludes.
+- **Unknown:** The selected evidence cannot establish the criterion. If a mention is absent, this does not prove that an account fails the criterion.
+- **Required:** A confirmation constraint. If a required criterion is unknown and its handling is `defer`, it blocks confirmation. If its handling is `acknowledge`, an exploratory selection is permitted with an explicit acknowledgement. If evidence contradicts a required exclusion, it blocks confirmation.
+- **Marketer known / retrieved / both:** The brief supplies the account, the system gets it from the chosen dataset, or both. “Retrieved” does not mean that the system discovered the account online autonomously.
+- **Provisional:** An interpretation still needs semantic review. This status is separate from the draft or confirmed status of a shortlist.
+- **Review required:** The supporting evidence is unavailable or superseded. The historical identity and permitted audit information can stay, but the dependent wording is withheld.
 
 
 ```mermaid
@@ -56,102 +93,223 @@ flowchart LR
     Save --> Shortlist[(Draft or confirmed shortlist revision)]
 ```
 
-`prepare_comparison(campaign_id, brief_id, knowledge_run_id, actor, request_id=...)` pins the current brief, exact knowledge run, dataset ID/digest, enumerated actual observation membership, method/version, preparation actor and time. The catalog must match the brief. Old brief comparisons remain readable but cannot confirm a new decision after the campaign question changes.
+`prepare_comparison(campaign_id, brief_id, knowledge_run_id, actor, request_id=...)` pins these items:
 
-The method is explicitly `rule_based`, version `campaign-caption-comparison-v1`. Candidates come from marketer-known exact references and accounts observed within the supplied dataset/platform/publication scope. Origin is `marketer_known`, `retrieved` or `both`, relative to that campaign. A requested account without evidence is not presented as successfully discovered. A publication window with no records yields no retrieved candidates, not an assertion of no market activity.
+- the current brief
+- the exact knowledge run
+- the dataset ID and digest
+- the enumerated actual membership of observations
+- the method and version
+- the actor and time of the preparation
+
+The catalog must match the brief. Comparisons for an old brief stay readable. After the campaign question changes, they cannot confirm a new decision.
+
+The method is explicitly `rule_based`, version `campaign-caption-comparison-v1`. Candidates come from two sources: exact references that the marketer knows, and accounts that are observed in the supplied scope of dataset, platform and publication. The origin is `marketer_known`, `retrieved` or `both`, relative to that campaign. The module does not show a requested account without evidence as successfully discovered. If a publication window has no records, the result has no retrieved candidates. This is not an assertion that the market has no activity.
 
 Each criterion has one of three states:
 
 | State | Meaning |
 | --- | --- |
 | `satisfied` | A current, unambiguous interpretation supports the requested literal inclusion criterion in the selected captions |
-| `not_satisfied_on_evidence` | A requested literal exclusion is contradicted by an observed matching mention/marker |
-| `unknown` | The bounded evidence/method does not establish the criterion; absence of a match is not automatically a negative claim |
+| `not_satisfied_on_evidence` | An observed matching mention or marker contradicts a requested literal exclusion |
+| `unknown` | The bounded evidence and method do not establish the criterion. If no match is found, this is not automatically a negative claim |
 
-Supported kinds are Brand/Product/topic mentions, kana script evidence and literal PR/Qoo10 markers. Exact meaning follows the [knowledge method](knowledge.md): a family mention does not establish a variant, kana does not prove caption language or audience geography, and a PR marker does not establish a paid contract. Semantic review remains provisional. Other typed needs—caption language, audience, fees, availability, sales, history or custom criteria—remain unknown under this method.
+The supported kinds are these:
 
-Every candidate shows baseline unknown audience geography, fees, availability, sales effectiveness and complete recent-post history, plus unmet unknown criteria. The method does not calculate a global creator score, creator-average performance or sales prediction. Evidence panels return exact interpretation/source assertion IDs, original spans, source references and publication/capture times through policy-aware readers.
+- mentions of a Brand, a Product or a topic
+- evidence of kana script (the Japanese phonetic characters)
+- literal PR markers and Qoo10 markers. A PR marker is a text label in a caption that marks the post as advertising. Qoo10 is an online marketplace.
 
-Preparation checks process/retention permission and current derivations before committing source-dependent copies. It locks source support and rejects a withdrawal/correction race with `comparison_support_changed`. New work uses a new request ID and can pin a newly prepared knowledge run; repeating an identical request returns the original draft.
+The [knowledge method](knowledge.md) gives the exact meaning:
+
+- A mention of a product family (a product line) does not establish a variant (one specific version of the product, for example one shade).
+- Kana does not prove the caption language or the audience geography.
+- A PR marker does not establish a paid contract.
+
+Semantic review stays provisional. With this method, other typed needs stay unknown: caption language, audience, fees, availability, sales, history and custom criteria.
+
+By default, every candidate shows these items as unknown: audience geography, fees, availability, sales effectiveness and complete recent-post history. It also shows the unknown criteria that are not met. The method does not calculate a global creator score, a creator-average performance (an average result over all posts of a creator) or a sales prediction. Evidence panels use policy-aware readers to return these items: exact IDs of interpretations and source assertions, original spans, source references, and publication and capture times.
+
+Before preparation commits source-dependent copies, it checks the process and retention permissions and the current derivations. It locks the source support. If a withdrawal or correction races with it, preparation rejects the request with `comparison_support_changed`. New work uses a new request ID and can pin a newly prepared knowledge run. If a caller repeats an identical request, the operation returns the original draft.
 
 ## Current-KB comparison
 
-`prepare_current_comparison(campaign_id, brief_id, actor, request_id=..., interpretation_id=None, include_synthetic=False, max_age_seconds=None, connection=None)` prepares an additional comparison over current committed knowledge. It uses the exact current human brief, optionally the explicitly selected successful immutable model criteria interpretation for that same brief, and the existing deterministic caption criteria. It performs no acquisition, model dispatch, ranking or automatic shortlist save. Legacy `prepare_comparison` and its frozen-dataset behavior remain supported.
+`prepare_current_comparison(campaign_id, brief_id, actor, request_id=..., interpretation_id=None, include_synthetic=False, max_age_seconds=None, connection=None)` prepares an additional comparison over the current committed knowledge. It uses these inputs:
 
-The campaign owner calls public `KnowledgeQueries.search` and `account_support`; it never queries knowledge or ingestion tables. Retrieval derives interests from the original human brief and exact catalog, then examines a bounded committed-frontier window (default 5,000 combined metadata/candidate inspections) and pins at most 100 support bundles. It admits one best supported bundle per account before round-robin extras up to three per account; relevance prioritizes support without requiring prior brand mention. Account candidates are capped at 100, with association inspections and continuation/truncation reported separately. Generated executable profiles remain assessment input and cannot expand retrieval terms. Platform scope is enforced in retrieval and account selection; the brief's inclusive publication window applies to observed source publication dates. A configured window excludes observations whose publication date is unknown. Brand/product needs are evaluated through the recorded criteria, not inferred from language or geography. The result contains at most 100 stable platform/namespace/kind/native account identities, ordered by the pinned account-support selection, explicitly **unranked** for campaign fitness. Scope digest/compiler/catalog contexts and exact query reference are pinned in comparison coverage; retries reopen before catalog reads. Candidate and retrieval bounds are reported independently.
+- the exact current human brief
+- optionally, the successful immutable model criteria interpretation for that same brief, if a caller explicitly selects it
+- the existing deterministic caption criteria
 
-One current, process/retention-permitted ingested observation supporting an account identity suffices. Account subjects on assertions (including missing profile fields) or metrics, and observed post-author account assertions establish identity. Mutable handles and URLs do not. Full profiles, captions, interpretations, fees and history are not prerequisites. Caption claims must belong to the candidate's account/author subject and exact catalog. Unsupported or out-of-scope marketer references are recorded as `coverage.discovery_seeds`, never supported candidates. Missing attributes remain explicit gaps, including unknown contracts; kana, language and PR markers do not establish audience, contracts or sales.
+It does no acquisition, model dispatch, ranking or automatic shortlist save. Legacy `prepare_comparison` and its frozen-dataset behavior stay supported.
 
-Each candidate retains its exact actual support manifest and source capture/as-of/ingestion dates. The linked `knowledge_query` exposes publication, observation, derivation, assertion, metric and interpretation IDs, method/catalog/publication versions, original retrieval coverage and current health. Freshness uses source capture time; an omitted threshold is `not_assessed`, and ingestion/publication do not renew it. Candidate explanations preserve the selected freshness assessment. Original human/generated profiles stay exact; `execution_profile` separately records this run's actual `current-kb-caption-comparison-v1` method, brief/profile versions, unranked ordering and bounded coverage.
+The campaign owner calls public `KnowledgeQueries.search` and `account_support`. It never queries knowledge or ingestion tables. Retrieval derives interests from the original human brief and the exact catalog. Then it examines a bounded window of the committed frontier, with a default of 5,000 combined inspections of metadata and candidates.
 
-Required observed exclusions produce `excluded_on_required_evidence`; required unknowns with `defer` produce `deferred_unknown_requirements`. Otherwise the displayed assessment is `eligible_with_explicit_gaps`, retaining each criterion's acknowledge/defer policy and requirement/preference status. These states do not imply human acknowledgment or ranking. Zero candidates records `no_eligible_supported_accounts_in_campaign_scope`, preserves discovery gaps and saves a readable empty comparison, without asserting an empty market.
+Retrieval pins at most 100 support bundles. It first admits the best supported bundle for each account. Then it admits more bundles in round-robin order, up to three for each account.
 
-Preparation holds the campaign head, workspace publication frontier, source policy and exact derivation locks through the draft/result commit. A concurrent publication or withdrawal serializes before selection or after that commit. Identical retries return the original draft before checking a newer brief or KB; changed retries conflict. Reopening never refreshes membership, order, explanations, brief/profile or support. Current display/process permissions and supersession still govern visibility, and retention withdrawal permanently purges copied bodies and dependent human reasons. An explicit new request can reconsider currently permitted support.
+Relevance gives priority to support, and an earlier brand mention is not necessary. Account candidates have a maximum of 100. The result reports association inspections, continuation and truncation separately. Generated executable profiles stay assessment input and cannot expand retrieval terms.
+
+Retrieval and account selection enforce the platform scope. The inclusive publication window of the brief applies to the observed source publication dates. A configured window excludes observations whose publication date is unknown. The module evaluates brand and product needs through the recorded criteria. It does not infer them from language or geography.
+
+The result contains at most 100 stable account identities, each with a platform, namespace, kind and native ID. The pinned account-support selection gives their order. The result is explicitly **unranked** for campaign fitness (how well a creator fits the campaign). The comparison coverage pins the scope digest, the compiler and catalog contexts and the exact query reference. Retries reopen before catalog reads. The result reports candidate bounds and retrieval bounds independently.
+
+One current ingested observation that supports an account identity is sufficient, if process and retention are permitted for it. Two kinds of items establish identity. The first kind is account subjects on assertions (also with missing profile fields) or on metrics. The second kind is observed assertions about the author account of a post. Mutable handles and URLs do not establish identity. Full profiles, captions, interpretations, fees and history are not prerequisites.
+
+Caption claims must belong to the account or author subject of the candidate and to the exact catalog. The module records unsupported or out-of-scope marketer references as `coverage.discovery_seeds`, never as supported candidates. Missing attributes stay explicit gaps, and unknown contracts are also gaps. Kana, language and PR markers do not establish audience, contracts or sales.
+
+Each candidate keeps its exact actual support manifest and its source capture, as-of and ingestion dates. The linked `knowledge_query` exposes these items:
+
+- the IDs of publications, observations, derivations, assertions, metrics and interpretations
+- the method, catalog and publication versions
+- the original retrieval coverage
+- the current health
+
+Freshness uses the source capture time. If the threshold is omitted, freshness is `not_assessed`. Ingestion and publication do not renew it. Candidate explanations keep the selected freshness assessment. The original human and generated profiles stay exact. `execution_profile` separately records the actual items of this run: the `current-kb-caption-comparison-v1` method, the brief and profile versions, the unranked order and the bounded coverage.
+
+A required observed exclusion gives `excluded_on_required_evidence`. A required unknown with `defer` gives `deferred_unknown_requirements`.
+
+In all other cases, the displayed assessment is `eligible_with_explicit_gaps`. It keeps the acknowledge or defer policy of each criterion and its status as a requirement or preference. These states do not imply human acknowledgment or ranking. If there are zero candidates, the module records `no_eligible_supported_accounts_in_campaign_scope`, keeps the discovery gaps and saves a readable empty comparison. It does not assert that the market is empty.
+
+Preparation holds these locks until the draft and the result commit: the campaign head, the workspace publication frontier, the source policy and the exact derivations. A concurrent publication or withdrawal serializes before the selection or after that commit. An identical retry returns the original draft before it checks for a newer brief or KB. A changed retry conflicts.
+
+A reopen never refreshes the membership, order, explanations, brief, profile or support. The current display and process permissions and supersession still govern visibility. A retention withdrawal permanently purges copied bodies and dependent human reasons. An explicit new request can reconsider the support that is currently permitted.
 
 ## Automatic deterministic shortlist persistence
 
-`recommend(campaign_id, brief_id, automation_actor, expected_brief_version=..., expected_shortlist_version=..., request_id=..., interpretation_id=None, include_synthetic=False, max_age_seconds=None)` compares current permitted KB support and automatically saves an ordered `generated` shortlist revision in one transaction. It requires an existing human-initiated campaign and a trusted automation actor. There is no human save, review, approval, confirmation or unknown-acknowledgement action. The browser constructs its actual producer on the server; form/model strings cannot select identity, status or method.
+`recommend(campaign_id, brief_id, automation_actor, expected_brief_version=..., expected_shortlist_version=..., request_id=..., interpretation_id=None, include_synthetic=False, max_age_seconds=None)` compares the current permitted KB support. In the same transaction, it automatically saves an ordered `generated` shortlist revision. It needs an existing campaign that a human started, and a trusted automation actor. There is no action for human save, review, approval, confirmation or unknown acknowledgement. The browser makes its actual producer on the server. Strings from forms or models cannot select the identity, status or method.
 
-The operation reuses `prepare_current_comparison(..., connection=...)`, including exact query membership, source-only eligibility, selected human/generated profile, freshness and policy locks. It selects only `eligible_with_explicit_gaps` candidates, retaining their relative comparison order. Required observed exclusions and required unknowns with `defer` stay in the pinned comparison but remain unselected. Unknowns with `acknowledge` remain explicit gaps; automation never represents them as human acknowledgements. No un-ingested reference is added to make a result nonempty.
+The operation uses `prepare_current_comparison(..., connection=...)` again. It keeps these parts of its behavior: exact query membership, source-only eligibility, the selected profile (human or generated), freshness and policy locks. It selects only `eligible_with_explicit_gaps` candidates and keeps their relative order from the comparison.
 
-The revision pins actual `actor_kind=automation`, producer/time, exact brief/comparison/profile, method `current-kb-deterministic-shortlist-v1` and `ordering=comparison_order`. Ordered selections use zero-based positions, `reason_basis=automated_deterministic`, deterministic rationale, interpretation support IDs and empty `acknowledged_unknowns`. Rationale, explicit gaps, exact support manifests and query/source versions reopen through the immutable comparison, with its current policy overlay. The execution profile remains explicitly **unranked**; positions express deterministic encounter order, not an LLM assessment or global creator score.
+Required observed exclusions and required unknowns with `defer` stay in the pinned comparison, but the operation does not select them. Unknowns with `acknowledge` stay explicit gaps. Automation never represents them as human acknowledgements. The operation adds no reference that is not ingested to make a result nonempty.
 
-Every successful request saves a revision, including an empty one. Its source-free `selection_summary` preserves candidate/selected/excluded/deferred counts and the empty reason (`no_supported_candidates_in_scope` or `required_criteria_not_met`). The linked comparison retains discovery seeds and bounded coverage; emptiness does not establish an empty market or trigger acquisition.
+The revision pins these items:
 
-The outer shortlist request owns retries; its nested comparison receives a fresh server-created identity, so a client-selected comparison request cannot supply a historical assessment. The campaign head, query selection, comparison, selections and revision commit atomically while holding publication/source locks. A write failure leaves no partial comparison or shortlist. A new request checks both expected heads and the exact current brief. Identical requests reopen the original saved revision before reassessment, even after restart, a newer brief, a successor shortlist or later publications. Changed body, expected versions, profile, freshness, synthetic visibility or actor under that identity raises `shortlist_request_conflict`; stale new requests raise the corresponding brief/shortlist version conflict.
+- the actual `actor_kind=automation`
+- the producer and time
+- the exact brief, comparison and profile
+- the method `current-kb-deterministic-shortlist-v1`
+- `ordering=comparison_order`
 
-Migration preserves existing human statuses, authors, timestamps, IDs, reasons, acknowledgements and history. Legacy rows receive the factual human producer kind because the prior interface was human-only. Historical method/order/selection-summary and positions remain null; no earlier ordering or endorsement is invented. `read_campaign` exposes actual revision provenance; `read_shortlist` adds order, selected outcome, exact profiles and currently permitted rationale/gaps/manifests.
+Ordered selections use zero-based positions, `reason_basis=automated_deterministic`, a deterministic rationale, interpretation support IDs and empty `acknowledged_unknowns`. The rationale, explicit gaps, exact support manifests and query and source versions reopen through the immutable comparison, with its current policy overlay. The execution profile stays explicitly **unranked**. Positions show the deterministic encounter order. They are not an LLM assessment or a global creator score.
+
+Every successful request saves a revision, also when the revision is empty. Its source-free `selection_summary` keeps the counts of candidate, selected, excluded and deferred accounts. It also keeps the empty reason (`no_supported_candidates_in_scope` or `required_criteria_not_met`). The linked comparison keeps the discovery seeds and the bounded coverage. An empty result does not establish an empty market and does not start acquisition.
+
+The outer shortlist request owns retries. Its nested comparison gets a fresh identity that the server creates. Thus a comparison request that a client selects cannot supply a historical assessment. The campaign head, query selection, comparison, selections and revision commit atomically while the publication and source locks are held. If a write fails, no partial comparison or shortlist stays.
+
+A new request checks both expected heads and the exact current brief. An identical request reopens the original saved revision before reassessment. This is also true after a restart, a newer brief, a successor shortlist or later publications. Under that identity, a change to one of these items raises `shortlist_request_conflict`: the body, expected versions, profile, freshness, synthetic visibility or actor. A stale new request raises the related brief or shortlist version conflict.
+
+The migration keeps the existing human statuses, authors, timestamps, IDs, reasons, acknowledgements and history. Legacy rows get the factual human producer kind, because the prior interface was only for humans. For historical rows, the method, order, selection summary and positions stay null. The migration invents no earlier order or endorsement. `read_campaign` exposes the actual provenance of the revision. `read_shortlist` adds the order, the selected outcome, the exact profiles and the rationale, gaps and manifests that are currently permitted.
 
 ## Bounded supported LLM ranking
 
-`recommend_ranked(campaign_id, brief_id, automation_actor, expected_brief_version=..., expected_shortlist_version=..., request_id=..., interpretation_id=None, include_synthetic=False, max_age_seconds=None)` adds one bounded model-assessment journey. It first prepares the same deterministic current-KB comparison as `recommend`, including required exclusions and required unknowns with `defer`. Incomplete supported accounts with acknowledged-as-gap unknown policies remain eligible. Unsupported references remain discovery gaps. It uses one installed profile (`supported-criteria-order-v1`), at most 100 eligible candidates and the existing explicitly configured Responses transport; it performs no discovery, tools, secondary judge or acquisition.
+`recommend_ranked(campaign_id, brief_id, automation_actor, expected_brief_version=..., expected_shortlist_version=..., request_id=..., interpretation_id=None, include_synthetic=False, max_age_seconds=None)` adds one bounded journey in which a model assesses candidates. It first prepares the same deterministic current-KB comparison as `recommend`, with the same required exclusions and required unknowns with `defer`. Supported accounts with incomplete data stay eligible if their unknown policy accepts the unknown as a gap. Unsupported references stay discovery gaps. It uses one installed profile (`supported-criteria-order-v1`), at most 100 eligible candidates and the existing explicitly configured Responses transport. It does no discovery and no acquisition, and it uses no tools and no secondary judge.
 
-The model sees the exact brief, explicitly selected immutable human/generated criteria profile and eligible candidate inputs: account identities, deterministic criterion states, their permitted interpretation IDs, unknowns, exact support manifests and source dates. It orders every eligible candidate exactly once. The installed schema `campaign-supported-ranking-v1` permits one constrained reason per criterion: `supported_fit` only for a satisfied criterion with its own nonempty support subset; `contradicted_preference` only for an observed optional exclusion with its own citations; `limited_evidence` only for an unknown criterion without citations. Duplicate/missing/invented accounts, foreign or invented citations, omitted/foreign criteria, factual prose and authority-bearing fields invalidate the whole assessment. Reasons are rendered from validated codes by the server. Citation membership alone never validates arbitrary model prose.
+The model gets these inputs:
 
-This is a relative generated fit judgment over existing provisional caption criteria, not independent verification, a universal creator score or a richer semantic account analysis. Audience geography, fees, availability, contracts, sales effectiveness and complete recent history remain unknown. The model cannot remove recorded gaps, weaken deterministic eligibility or create human acknowledgements. The actual request has no tools/state/storage, finite byte/deadline/output bounds and no paid preflight/retry. Shared `smi_campaigns.responses` owns the concrete route/HTTP/envelope/usage mechanics; criteria interpretation preserves its public imports. Both consumers use the same `UsageAccounting` admission, metering and final-evidence reconciliation contracts.
+- the exact brief
+- the immutable human or generated criteria profile that is explicitly selected
+- the inputs of eligible candidates: account identities, deterministic criterion states, their permitted interpretation IDs, unknowns, exact support manifests and source dates
 
-A campaign-owned `campaign_ranking_assessments` claim and fresh server-owned comparison identity commit before provider I/O. Its exact request/producer identity owns every retry. Concurrent identical requests reopen the in-flight attempt; another generation is blocked while that campaign has an in-flight or interrupted claim. After monetary contention, the shared admission `dispatch_guard(connection)` reopens the exact persisted eligible inputs under current process/display/retention permission and derivation/required-interpretation health. Source locks last through dispatch commit; refusal records `ranking_support_changed_before_dispatch` with no model call, usage or outstanding liability. The durable blocked claim owns retries. No database transaction or lock spans provider I/O. Before saving, the owner repeats full input checks and rechecks current brief and shortlist heads. Stale/withdrawn results cannot publish a shortlist. Valid reported usage is still accounted when model output is invalid, incomplete, refused or stale; transport uncertainty/missing metering retains the existing cost liability.
+The model orders every eligible candidate exactly once. The installed schema `campaign-supported-ranking-v1` permits one constrained reason for each criterion:
 
-A valid result automatically saves a `generated` shortlist with actual automation producer, zero-based model order, method `current-kb-supported-ranking-responses-v1`, exact criteria and ranking profiles, model/schema/configuration, validated reasons, gaps and governed assessed inputs. The original comparison retains its truthful deterministic unranked execution; the shortlist's execution profile separately records the actual validated model ranking. An empty or fully excluded/deferred batch saves a truthful empty revision with `ranking=not_assessed_empty_batch` and `model_status=not_called_empty_batch` and `ordering=empty_eligible_batch`, without requiring a model route or creating a cost operation. It does not claim a successful nonempty LLM assessment.
+- `supported_fit` only for a satisfied criterion with its own nonempty support subset
+- `contradicted_preference` only for an observed optional exclusion with its own citations
+- `limited_evidence` only for an unknown criterion without citations
 
-`read_ranking_assessment` exposes the source-free attempt/configuration/cost/producer outcome and currently permitted candidate inputs/judgments. `read_campaign` lists attempts; `read_shortlist` links its exact assessment. Malformed, unavailable, failed, refused, incomplete, stale and uncertain outcomes remain visible with no fallback shortlist. A crash after dispatch or during final save leaves the durable claim in progress with unknown outcome; it never automatically reissues, recovers a missing response or manufactures a completed ranking. Completed retries reopen the original saved revision even after restart, new KB publications or new brief/shortlist heads; changed identity payload/actor conflicts. A fresh request checks both heads and may save an attributable successor.
+Each of these items makes the full assessment invalid:
 
-Candidate `ranking_input` and `ranking_judgment` copies inherit the exact comparison dependencies. Current display policy hides them and dependent reasons; supersession requires review; retention withdrawal purges them with the comparison body and saved reason. Permitted membership/order, producer and source-free method/cost provenance stay pinned. Restoration or retry never reconstructs purged copies from another store. Cleanup is synchronous on public reads/commit checks, with the same limits as comparison cleanup. Live credentials, rates, account readiness, receipts and human language/usefulness validation remain separate prerequisites/results; default verification uses synthetic rates/credentials and intercepted external I/O only.
+- duplicate, missing or invented accounts
+- foreign or invented citations
+- omitted or foreign criteria
+- factual prose
+- fields that carry authority
+
+The server renders the reasons from validated codes. Citation membership alone never validates arbitrary model prose.
+
+This is a relative judgment of fit that a model generates over existing provisional caption criteria. It is not independent verification, a universal creator score or a richer semantic analysis of accounts. Audience geography, fees, availability, contracts, sales effectiveness and complete recent history stay unknown. The model cannot remove recorded gaps, weaken deterministic eligibility or create human acknowledgements.
+
+The actual request has no tools, state or storage. It has finite bounds for bytes, deadline and output, and it has no paid preflight or retry. Shared `smi_campaigns.responses` owns the concrete mechanics of the route, HTTP, envelope and usage. Criteria interpretation keeps its public imports. Both consumers use the same `UsageAccounting` contracts for admission, metering and reconciliation of final evidence.
+
+Before provider I/O, a `campaign_ranking_assessments` claim that the campaign owns and a fresh comparison identity that the server owns commit. Its exact request and producer identity owns every retry. Concurrent identical requests reopen the in-flight attempt. While that campaign has an in-flight or interrupted claim, another generation is blocked.
+
+After monetary contention, the shared admission `dispatch_guard(connection)` reopens the exact persisted eligible inputs. It applies the current process, display and retention permissions and the current health of derivations and required interpretations. The source locks stay held until the dispatch commits. A refusal records `ranking_support_changed_before_dispatch` with no model call, no usage and no outstanding liability. The durable blocked claim owns retries. No database transaction or lock spans provider I/O.
+
+Before the save, the owner repeats all input checks and checks the current brief and shortlist heads again. Stale or withdrawn results cannot publish a shortlist. If the model output is invalid, incomplete, refused or stale, the owner still records valid reported usage in accounting. If the transport is uncertain or metering is missing, the existing cost liability stays.
+
+A valid result automatically saves a `generated` shortlist with these items:
+
+- the actual automation producer
+- the zero-based model order
+- the method `current-kb-supported-ranking-responses-v1`
+- the exact criteria and ranking profiles
+- the model, schema and configuration
+- the validated reasons, the gaps and the governed assessed inputs
+
+The original comparison keeps its truthful deterministic unranked execution. The execution profile of the shortlist separately records the actual validated model ranking. A batch can be empty, or all its candidates can be excluded or deferred. In that case, the operation saves a truthful empty revision with `ranking=not_assessed_empty_batch` and `model_status=not_called_empty_batch` and `ordering=empty_eligible_batch`. This needs no model route and creates no cost operation. It does not claim a successful nonempty LLM assessment.
+
+`read_ranking_assessment` exposes the source-free outcome of the attempt, configuration, cost and producer. It also exposes the candidate inputs and judgments that are currently permitted. `read_campaign` lists attempts. `read_shortlist` links its exact assessment. Malformed, unavailable, failed, refused, incomplete, stale and uncertain outcomes stay visible, with no fallback shortlist.
+
+If a crash occurs after dispatch or during the final save, the durable claim stays in progress with an unknown outcome. The owner never automatically reissues the request, recovers a missing response or invents a completed ranking. A completed retry reopens the original saved revision. This is also true after a restart, new KB publications or new brief or shortlist heads. A change to the identity payload or actor conflicts. A fresh request checks both heads and can save an attributable successor.
+
+The candidate copies `ranking_input` and `ranking_judgment` inherit the exact dependencies of the comparison. If the current display policy denies display, the owner hides them and the dependent reasons. If support is superseded, review is necessary. A retention withdrawal purges them together with the comparison body and the saved reason.
+
+The permitted membership and order, the producer and the source-free provenance of the method and cost stay pinned. Restoration or retry never reconstructs purged copies from another store. Cleanup is synchronous on public reads and commit checks, with the same limits as comparison cleanup. Live credentials, rates, account readiness, receipts and human validation of language and usefulness stay separate prerequisites or results. Default verification uses only synthetic rates and credentials and intercepted external I/O.
 
 ## Human shortlist persistence
 
-`save_shortlist(comparison_id, selections, actor, confirmed=..., expected_version=..., request_id=..., source_shortlist_id=None)` saves an unconfirmed human draft or appends a confirmed revision. The initial expected shortlist version is zero. Subsequent saves must name the current head; stale competing edits raise `shortlist_version_conflict`.
+`save_shortlist(comparison_id, selections, actor, confirmed=..., expected_version=..., request_id=..., source_shortlist_id=None)` saves an unconfirmed human draft or appends a confirmed revision. The initial expected shortlist version is zero. Each later save must name the current head. A stale competing edit raises `shortlist_version_conflict`.
 
-Optional curation supplies `source_shortlist_id`, the exact current shortlist revision from the same campaign and comparison. The submitted `Selection` tuple defines the new account order, including an empty deliberate deferral. Saving records a new human revision with that nullable predecessor link, method `human-shortlist-curation-v1`, `ordering=human_selected_order`, zero-based positions and human-supplied reasons/acknowledgements. The execution profile labels the order `human_selection`; the original comparison, generated order/producer, model assessment, exact support and absence of human review remain unchanged. Curation performs no acquisition or model I/O. A draft asserts no human review; `confirmed=True` remains a separate human decision with the requirements below.
+Curation is optional. In curation, a human selects and orders accounts from an existing shortlist. Curation supplies `source_shortlist_id`, the exact current shortlist revision from the same campaign and comparison. The submitted `Selection` tuple defines the new order of accounts. An empty tuple is permitted as a deliberate deferral. The save records a new human revision with these items:
 
-New curation checks both the current shortlist head and the source revision's version, plus the comparison's current brief. A historical source cannot be retargeted to a newer head by changing the expected version. Identical retries reopen the original before those new-save checks; changed source, ordered selections, reasons, citations, acknowledgements, synthetic visibility, confirmation, expected head or human actor under that identity conflicts. The source link is returned by both shortlist and campaign-history readers. Saves that omit it preserve the prior human operation's retry identity and unrecorded order/method. Migration adds only the nullable source link; it never infers a predecessor or order for historical rows.
+- that nullable predecessor link
+- the method `human-shortlist-curation-v1`
+- `ordering=human_selected_order`
+- zero-based positions
+- reasons and acknowledgements that the human supplies
 
-Copied and edited human reasons inherit every pinned candidate dependency, including source-only support without caption interpretations. A new curation can retain unavailable account membership without a reason, citations or acknowledgements; it cannot resubmit source-dependent text when the candidate is unavailable, superseded, unprocessable or undisplayable. Confirmed selections still require positive relevance support. Public reads and retries never reconstruct purged text.
+The execution profile labels the order `human_selection`. These items do not change: the original comparison, the generated order and producer, the model assessment, the exact support and the absence of human review. Curation does no acquisition and no model I/O. A draft asserts no human review. `confirmed=True` stays a separate human decision with the requirements below.
+
+A new curation checks the current shortlist head, the version of the source revision and the current brief of the comparison. A caller cannot retarget a historical source to a newer head through a change of the expected version. An identical retry reopens the original before those checks for a new save. Under that identity, a change to one of these items conflicts:
+
+- the source
+- the ordered selections, reasons, citations or acknowledgements
+- the synthetic visibility or the confirmation
+- the expected head or the human actor
+
+The shortlist readers and the campaign-history readers both return the source link. If a save omits it, the save keeps the retry identity of the prior human operation, and the order and method stay unrecorded. The migration adds only the nullable source link. It never infers a predecessor or an order for historical rows.
+
+Copied and edited human reasons inherit every pinned dependency of the candidate. This includes source-only support without caption interpretations. A new curation can keep the membership of an unavailable account without a reason, citations or acknowledgements. It cannot submit source-dependent text again when the candidate is unavailable, superseded, unprocessable or undisplayable. Confirmed selections still need positive relevance support. Public reads and retries never reconstruct purged text.
 
 For each confirmed account:
 
 - It must be a candidate of this exact comparison.
-- A nonempty human reason must cite at least one current positive relevance interpretation from that candidate's judgments. Invented or cross-candidate support is rejected.
-- All recorded unknowns must be acknowledged; submitted acknowledgements can reference only those declared unknowns. A required contradicted exclusion or required unknown set to `defer` prevents confirmation.
-- Its support must still be processable and displayable. The comparison's brief must still be current.
+- A nonempty human reason must cite at least one current positive relevance interpretation from the judgments of that candidate. The module rejects invented support and support from a different candidate.
+- The human must acknowledge all recorded unknowns. Submitted acknowledgements can refer only to those declared unknowns. A required contradicted exclusion or a required unknown set to `defer` prevents confirmation.
+- Its support must still be processable and displayable. The brief of the comparison must still be current.
 
-A human reason is labeled `human_supplied`; confirmation records an internal selection rather than independently validating every sentence of that reason or its supporting semantic interpretation. An empty selected set can record deliberate deferral. Automation cannot set confirmation state through this action.
+The module labels a human reason `human_supplied`. Confirmation records an internal selection. It does not independently validate each sentence of that reason or its supporting semantic interpretation. An empty selected set can record a deliberate deferral. Automation cannot set the confirmation state through this action.
 
-Saving locks the campaign head, validates expected versions and commits the revision, selected membership, exact brief/comparison links, supporting interpretation IDs, acknowledged unknowns, human actor and timestamp together. Identical request retries return the original revision even if the head subsequently advanced. Reusing an ID with a different payload or actor raises a request conflict. Request IDs are scoped to the relevant action/campaign; campaign-start IDs are workspace-scoped.
+A save locks the campaign head and validates the expected versions. Then it commits these items together:
 
-Edits, new evidence or changed judgments produce successor brief/comparison/shortlist records. Old selected membership and reviewer attribution remain inspectable. `read_campaign`, `read_comparison` and `read_shortlist` reopen database-backed records across process restarts.
+- the revision and the selected membership
+- the exact links to the brief and the comparison
+- the supporting interpretation IDs and the acknowledged unknowns
+- the human actor and the timestamp
+
+An identical request retry returns the original revision, even if the head moved forward after the save. If a caller uses an ID again with a different payload or actor, the module raises a request conflict. The scope of a request ID is the related action and campaign. The scope of a campaign-start ID is the workspace.
+
+Edits, new evidence or changed judgments create successor records for the brief, comparison and shortlist. The old selected membership and the reviewer attribution stay available for inspection. `read_campaign`, `read_comparison` and `read_shortlist` reopen the records from the database after process restarts.
 
 ## Source-policy overlays and cleanup
 
-Comparison candidates retain explicit observation, source assertion and interpretation dependencies. Copied candidate bodies, assessed ranking inputs/validated judgments and automated or human reasons inherit that support's policy. A current read checks purpose-specific permission, derivation health and surviving knowledge interpretations.
+Comparison candidates keep explicit dependencies on observations, source assertions and interpretations. Copied candidate bodies, assessed ranking inputs, validated judgments and automated or human reasons inherit the policy of that support. A current read checks the permission for the purpose, the derivation health and the knowledge interpretations that still exist.
 
-Denied support hides the candidate body, reason, evidence excerpts and dependent explanations, returning unavailable metadata. Superseded derivations require review. A retention withdrawal, expiry or revocation purges the stored candidate body and associated saved reasons. Account references, membership, order, producer, method, source-free selection counts, times and permitted audit/support IDs remain. Retrying the same request never rebuilds a purged explanation.
+If support is denied, the read hides the candidate body, the reason, the evidence excerpts and the dependent explanations. It returns metadata that shows them as unavailable. A superseded derivation needs review. A retention withdrawal, expiry or revocation purges the stored candidate body and the related saved reasons. These items stay: account references, membership, order, producer, method, source-free selection counts, times and permitted audit and support IDs. A retry of the same request never rebuilds a purged explanation.
 
-Redaction is conservative at candidate scope: if any cited observation is withdrawn, the copied candidate explanation and its saved reasons are withheld rather than guessing which sentences can survive. An explicit successor comparison can reconsider still-permitted evidence with its own provenance. Reconciliation runs synchronously on comparison/shortlist reads and saves. It does not claim a background deletion service or complete cleanup of operator-managed files.
+Redaction is conservative at the scope of a candidate. If any cited observation is withdrawn, the module withholds the copied candidate explanation and its saved reasons. It does not guess which sentences can stay. An explicit successor comparison can reconsider evidence that is still permitted, with its own provenance. Reconciliation runs synchronously on reads and saves of comparisons and shortlists. It does not claim a background deletion service or a complete cleanup of files that the operator manages.
 
 ## Local operator workflow
 
-After migrating and preparing the frozen sample's knowledge:
+Migrate the database and prepare the knowledge of the frozen sample. Then run these commands:
 
 ```bash
 uv run smi-ingest migrate
@@ -163,64 +321,166 @@ uv run smi-ingest save-shortlist COMPARISON_ID selections.json --confirm --expec
 uv run smi-ingest inspect-shortlist SHORTLIST_ID
 ```
 
-IDs come from preceding command results. `selections.json` is a list of `candidate_id`, `reason`, `support_ids` and `acknowledged_unknowns` taken from human review of that comparison. Empty selections are `[]`. Submitted selection JSON cannot supply actor or confirmation fields. The console commands run as the named trusted local human operator; `--actor` records attribution.
+The IDs come from the results of the preceding commands. `selections.json` is a list of `candidate_id`, `reason`, `support_ids` and `acknowledged_unknowns` values. A human takes these values from the review of that comparison.
 
-The [local browser surface](local-review.md) implements this workflow over the same public actions. `list_campaigns` returns heads/human brief context; `read_campaign` includes comparison/shortlist history metadata and saved original-input interpretation outcomes. [Monitoring](monitoring.md) operates independently. [Campaign planning](planning.md) adds proposed plans and human notes, using public `shortlist_support` for content-free dependencies. No action contacts creators, activates campaigns or calculates outcomes.
+An empty selection is `[]`. Submitted selection JSON cannot supply actor or confirmation fields. The console commands run as the named trusted local human operator. `--actor` records the attribution.
+
+The [local browser surface](local-review.md) implements this workflow over the same public actions. `list_campaigns` returns the heads and the human brief context. `read_campaign` includes the history metadata of comparisons and shortlists and the saved outcomes of original-input interpretations.
+
+[Monitoring](monitoring.md) (the continuous observation of market evidence) operates independently. [Campaign planning](planning.md) adds proposed plans and human notes. It uses public `shortlist_support` for content-free dependencies. No action contacts creators, activates campaigns (starts the real external campaign) or calculates outcomes (measured business results, for example sales).
 
 ## Accepted future recommendation extensions
 
-The installed deterministic and bounded supported-model methods, automatic persistence, coverage discovery and explicit regeneration preserve exact producer, support and retry contracts. Live model receipts/account readiness, richer semantic assessment and actual human usefulness remain separate future verification. Eligibility requires stable account identity and at least one permitted ingested supporting observation; full profiles/history are not required. Missing/stale attributes remain visible, and unsupported references are discovery inputs. Current policy governs pinned source-dependent text. Optional human select/reorder curation and separate confirmation retain their own attribution.
+These installed items keep the exact producer, support and retry contracts: the deterministic method, the bounded supported-model method, automatic persistence, coverage discovery and explicit regeneration. These items stay separate future verification: live model receipts and account readiness, richer semantic assessment and actual human usefulness. Eligibility needs a stable account identity and at least one permitted ingested supporting observation.
 
-Automatic persistence is internal decision support, not external campaign activation or permission to acquire additional assistant-requested evidence. Assistant enrichment approval and hybrid spending checks remain separate contracts.
+Full profiles and history are not necessary. Missing or stale attributes stay visible, and unsupported references are discovery inputs. The current policy governs pinned source-dependent text. Optional human curation (select and reorder) and the separate confirmation keep their own attribution.
+
+Automatic persistence is internal decision support. It is not the activation of an external campaign. It is also not permission to get more evidence that the assistant requests. Assistant enrichment approval and hybrid spending checks stay separate contracts.
 
 ## Bounded natural-language interpretation
 
-`CampaignStore(..., model_route=ResponsesRoute(...), model_transport=..., model_credential=...)` composes one explicitly configured OpenAI Responses route. `ResponsesHTTPTransport(enabled=False)` is a concrete fixed-endpoint HTTPS adapter, disabled by default. Trusted server composition must opt in with `enabled=True`, provider execution mode and explicit credential/configuration. There is no environment-key lookup, default model/rate, implicit retry or paid preflight. CLI/server startup without composition visibly reports the route unavailable. **All verification in this change uses simulated external connections**: no live receipt, account readiness or language/marketer-quality result is established.
+`CampaignStore(..., model_route=ResponsesRoute(...), model_transport=..., model_credential=...)` composes one explicitly configured OpenAI Responses route. `ResponsesHTTPTransport(enabled=False)` is a concrete HTTPS adapter with a fixed endpoint. It is disabled by default. The trusted server composition must opt in with `enabled=True`, the provider execution mode and an explicit credential and configuration.
 
-Provider mode supports the explicitly selected snapshot `gpt-5.4-mini-2026-03-17`, not an inferred model alias. Contract `openai-gpt-5.4-mini-2026-03-17:2026-10-20` pins the [official model documentation](https://developers.openai.com/api/docs/models/gpt-5.4-mini), verified 2026-10-20: 400,000 context, 272,000 maximum input and 128,000 maximum generated output tokens. The route must declare the full 272,000 input bound and a finite configured output cap (this journey caps it at 10,000). `truncation=disabled` prevents silently dropping constraints. This is a conservative model-input admission bound, **not** a character-derived exact token estimate. Unsupported model/contract/bounds or missing model/credential/rate classification/enablement block before transport. No commercial rates are installed: the operator explicitly supplies rate version, scope unit rate and input/cached/output weights. Cache-write input uses the uncached-input weight rather than inventing a separate price class.
+There is no lookup of environment keys, no default model or rate, no implicit retry and no paid preflight. If the CLI or server starts without this composition, it visibly reports that the route is unavailable. **All verification in this change uses simulated external connections**. This change establishes no live receipt, no account readiness and no result for language or marketer quality.
 
-The single request uses strict structured text (`text.format`), `service_tier=default`, `store=false`, `background=false`, no tools and no streaming. The concrete adapter fixes host `api.openai.com` and path `/v1/responses`, uses verified TLS, refuses non-200 responses without following redirects, closes on every outcome and enforces finite request/response byte caps plus connection/socket/deadline timeouts. No secondary retrieval, polling or hidden request occurs. Timeouts/lost acknowledgments remain uncertain consumption; client limits do not establish provider cancellation or a final-billing deadline.
+Provider mode supports the explicitly selected snapshot `gpt-5.4-mini-2026-03-17`. It does not infer a model alias. The contract `openai-gpt-5.4-mini-2026-03-17:2026-10-20` pins the [official model documentation](https://developers.openai.com/api/docs/models/gpt-5.4-mini), which was verified on 2026-10-20. The documentation gives 400,000 context tokens, 272,000 maximum input tokens and 128,000 maximum generated output tokens.
 
-`interpret_criteria(campaign_id, brief_id, human_actor, expected_version=..., request_id=...)` reads original prose from an existing human-initiated brief and commits one attempt before I/O. Identical body/actor retries reopen that outcome across restart and later brief revisions without another dispatch; changed reuse conflicts. New requests require the exact current workspace brief/version. Interrupted `in_progress` attempts remain visibly in flight or uncertain. New identities are explicit new work, not recovery permission for an earlier possible charge.
+The route must declare the full 272,000 input bound and a finite configured output cap. This journey sets the cap to 10,000. `truncation=disabled` prevents the silent loss of constraints. This is a conservative bound for the admission of model input. It is **not** an exact token estimate that is calculated from characters. These conditions block the request before transport: an unsupported model, contract or bounds, or a missing model, credential, rate classification or enablement.
 
-Successful profiles retain requirements/preferences, inclusion/exclusion, acknowledge/defer unknown policies, method `campaign-criteria-responses-v1`, schema `campaign-generated-criteria-v1`, original brief/prose linkage and exact profile revision. Generated IDs are namespaced under the interpretation identity. The profile **appends** independently validated generated criteria to unchanged human structured constraints. Human input and `model_generated` basis remain visible. Generated values are campaign needs, never source facts, task authority or approval; they cannot replace platforms, market, product scope, candidates or external-action limits. Unsupported/extra fields, authority-forging objects and malformed criteria are invalid. Existing caption-method limitations remain unchanged.
+No commercial rates are installed. The operator explicitly supplies the rate version, the scope unit rate and the weights for input, cached and output tokens. Cache-write input uses the uncached-input weight. The module does not invent a separate price class.
 
-`read_interpretation` and campaign history expose input, requester, model automation, configuration, outcome, validated profile, usage and cost-operation link. The browser displays the saved interpretation before offering separate explicit selection in `prepare_comparison(..., interpretation_id=...)`. Selection requires success for that exact campaign/brief. Comparison drafts pin the immutable profile; current-brief checks protect commit/confirmation. A successor racing transport makes the result `stale`, with no executable profile. Historical comparisons remain unchanged. A comparison using this interpretation stays rule-based and unranked; the separate installed `recommend_ranked` operation performs bounded model assessment.
+The single request uses strict structured text (`text.format`), `service_tier=default`, `store=false`, `background=false`, no tools and no streaming. The concrete adapter does these things:
 
-Durable outcomes include success, invalid/refused/incomplete, blocked, meter failure, transport uncertainty, stale and interrupted in-progress. Only matching-model `completed` or `incomplete` response envelopes with valid final usage can settle; provider mode also requires the returned standard service tier. Queued/in-progress/unknown statuses, unsupported terminal statuses, model/tier mismatch and missing/invalid usage retain the reservation and fail the expected meter. No partial count releases a full bound. Valid final usage settles even malformed/refused/incomplete/stale interpretations. Raw responses, refusal strings and provider exceptions are not retained. Explicit final operator reconciliation and separate meter-health recovery remain with [the cost owner](costs.md#responses-token-measurement-and-provider-provenance).
+- It fixes the host `api.openai.com` and the path `/v1/responses`.
+- It uses verified TLS.
+- It refuses non-200 responses and does not follow redirects.
+- It closes on every outcome.
+- It enforces finite byte caps for request and response, and timeouts for connection, socket and deadline.
 
-A simulated execution mode remains available for local fixtures with `synthetic-transport-input-bound-v1`. Its input bound is a declared fake-service contract, not proof for commercial dispatch. The transport execution mode must match the route and immutable cost-scope basis; a real HTTP adapter cannot run under synthetic classification. `interpretation_capability` inspects configuration/enablement without I/O, credentials or admission. All test keys/rates are unmistakably synthetic even when testing the provider-shaped accounting path.
+No secondary retrieval, polling or hidden request occurs. Timeouts and lost acknowledgments stay uncertain consumption. Client limits do not establish provider cancellation or a deadline for final billing.
+
+`interpret_criteria(campaign_id, brief_id, human_actor, expected_version=..., request_id=...)` reads the original prose from an existing brief that a human started. It commits one attempt before I/O. A retry with an identical body and actor reopens that outcome, also after a restart or a later brief revision. It does not dispatch again. A changed reuse conflicts.
+
+New requests need the exact current brief and version of the workspace. Interrupted `in_progress` attempts stay visibly in flight or uncertain. New identities are explicit new work. They are not permission to recover an earlier possible charge.
+
+Successful profiles keep these items:
+
+- requirements and preferences
+- inclusion and exclusion
+- the acknowledge or defer unknown policies
+- the method `campaign-criteria-responses-v1`
+- the schema `campaign-generated-criteria-v1`
+- the link to the original brief and prose
+- the exact profile revision
+
+Generated IDs are in a namespace under the interpretation identity. The profile **appends** independently validated generated criteria to the unchanged human structured constraints. The human input and the `model_generated` basis stay visible.
+
+Generated values are campaign needs. They are never source facts, task authority or approval. They cannot replace platforms, market, product scope, candidates or limits on external actions. Unsupported or extra fields, objects that forge authority and malformed criteria are invalid. The existing limitations of the caption method do not change.
+
+`read_interpretation` and the campaign history expose the input, requester, model automation, configuration, outcome, validated profile, usage and cost-operation link. The browser shows the saved interpretation first. Then it offers a separate explicit selection in `prepare_comparison(..., interpretation_id=...)`. The selection needs a success for that exact campaign and brief. Comparison drafts pin the immutable profile.
+
+Checks of the current brief protect the commit and the confirmation. If a successor races with the transport, the result becomes `stale` and has no executable profile. Historical comparisons do not change. A comparison that uses this interpretation stays rule-based and unranked. The separate installed `recommend_ranked` operation does the bounded model assessment.
+
+Durable outcomes include success, invalid, refused or incomplete results, blocked, meter failure, transport uncertainty, stale and interrupted in-progress. Only a `completed` or `incomplete` response envelope from the matching model with valid final usage can settle. Provider mode also needs the returned standard service tier. These conditions keep the reservation and fail the expected meter:
+
+- queued, in-progress or unknown statuses
+- unsupported terminal statuses
+- a mismatch of model or tier
+- missing or invalid usage
+
+No partial count releases a full bound. Valid final usage settles, also for malformed, refused, incomplete or stale interpretations. The module does not keep raw responses, refusal strings or provider exceptions. Explicit final reconciliation by the operator and separate recovery of meter health stay with [the cost owner](costs.md#responses-token-measurement-and-provider-provenance).
+
+A simulated execution mode stays available for local fixtures with `synthetic-transport-input-bound-v1`. Its input bound is a declared contract for a fake service. It is not proof for commercial dispatch.
+
+The transport execution mode must match the route and the immutable basis of the cost scope. A real HTTP adapter cannot run under synthetic classification. `interpretation_capability` inspects the configuration and enablement without I/O, credentials or admission. All test keys and rates are clearly synthetic, also in tests of the provider-shaped accounting path.
 
 ## Automatic coverage and discovery
 
-Every new deterministic or successful model recommendation atomically saves a `coverage_assessment` on its shortlist revision. The single installed sufficiency policy, `supported-campaign-coverage-v1`, requires **three deterministically eligible supported accounts**, **three eligible accounts with at least one satisfied include criterion backed by pinned interpretation support**, and **three eligible accounts whose entire pinned source support has known, nonfuture captures at most 30 days old**. These are explicit local operational thresholds, not verified marketing targets or market completeness. Literal relevance remains provisional; model order does not turn missing relevance into supported relevance. Audience, fees, contracts, availability, sales and full history remain independent unknowns. Missing/future capture times count as unknown; stale captures remain stale after a new import or publication.
+Every new deterministic recommendation and every successful model recommendation atomically saves a `coverage_assessment` on its shortlist revision. A campaign coverage assessment is a recorded judgment of whether the supported candidate set meets an explicit policy for quantity, relevance and freshness. The only installed sufficiency policy is `supported-campaign-coverage-v1`. It requires all of these:
 
-The saved object pins the complete policy, UTC assessment instant/clock basis, exact comparison ID and candidate IDs, actual counts, sufficiency and separate quantity/relevance/freshness reasons. The immutable comparison owns the exact input bodies, criterion states, source dates and support manifests; coverage stores no duplicate source text or dates. The brief's older descriptive fixed-observation profile remains the historical comparison configuration; the saved sufficiency profile describes the actual recommendation assessment. Legacy and human revisions retain null/unrecorded assessments. `read_shortlist(..., purpose='display'|'process')` overlays current support policy: if any assessed candidate is unavailable/superseded/purged, its aggregate coverage inputs and result are withheld, with the source-free policy/clock still visible. Retention cleanup remains with candidate bodies; retry never reconstructs them.
+- **three deterministically eligible supported accounts**
+- **three eligible accounts with at least one satisfied include criterion backed by pinned interpretation support**
+- **three eligible accounts whose entire pinned source support has known, nonfuture captures at most 30 days old**
 
-`CampaignRecommendations(campaigns, tasks).recommend(..., ranked=False|True)` is the public application journey used by both protected browser recommendation forms. It first commits the recommendation through `CampaignStore`, then calls `AcquisitionTasks.submit_campaign_discovery(shortlist_id, actor)`. The server configures the exact automation identity's campaign role in `TaskAuthority`; source/form/model text grants none. `require_current_brief` returns the exact human document/version while share-locking the campaign in the task admission transaction. Assistant proposals retain their separate exact human approval journey. Ordinary supplied-reference campaign tasks cannot infer keyword scope from purpose prose.
+These values are explicit local operational thresholds. They are not verified marketing targets, and they do not show market completeness. Literal relevance stays provisional.
 
-For insufficient coverage, one declared derivation (`first_human_product_else_brand_catalog_name_30_days_intersect_human_window_v1`) selects the **first human product's exact catalog name** and `product:ID` subject; a brief without products uses its exact brand name and `brand:ID`. The catalog digest and derivation version are saved. It uses the 30 days before the saved assessment instant, intersected with any human publication bounds, treating the upper bound conservatively as exclusive. An empty intersection is refused. It does not derive scope from objectives, generated criteria, audience claims or free-form assistant text, nor search every product/alias/platform. This source adapter emits TikTok records: briefs without TikTok are refused; mixed-platform briefs record TikTok as the searched subset and the other platforms as unsearched. The configured `offline-keyword-json` route, manifest/corpus digests and operator hard limits remain explicit; missing configuration, supplied-reference-only capability, source process/retention denial, stale brief or unavailable saved support records a sanitized refusal. No human assistant approval is requested for this server-established campaign need.
+The model order does not change missing relevance into supported relevance. Audience, fees, contracts, availability, sales and full history stay independent unknowns. Missing or future capture times count as unknown. Stale captures stay stale after a new import or publication.
 
-`campaign_discovery_requests` owns one immutable disposition per saved shortlist: `not_needed`, `refused` with reason, or `submitted` with the associated task. Task creation and disposition commit together. A fresh server-created nested task request prevents client request collisions; exact concurrent/restarted retries reopen the disposition before inspecting changed clocks, briefs, sources or configuration. If interrupted before admission commits, retry uses the already saved coverage and rechecks the current human brief. A failure of the second transaction leaves the saved recommendation available and its missing disposition explicit until retry. Missing authority raises an authorization error and grants no task. Same-workspace owners and the configured campaign actor are trusted application composition, not user fields.
+The saved object pins these items:
 
-`CampaignRecommendations.read` joins public shortlist and acquisition views. The saved supported shortlist, including empty, remains available while discovery is queued, running, waiting, failed or refused. Existing worker accounting owns monetary admission: an exhausted configured allowance remains a resumable waiting task with its actual reason; this operation invents no budget, price, free classification or duplicate admission layer. Correcting cost control can resume that same task. A durable source/configuration refusal remains historical; it is never silently retried under different configuration. Task completion/publication does not regenerate or modify any shortlist. Explicit regeneration and keyword due ticks are installed; continuous scheduler/dispatcher deployment remains future work. See [ADR 0010](adr/0010-save-before-coverage-discovery-admission.md).
+- the complete policy
+- the UTC assessment instant and the clock basis
+- the exact comparison ID and candidate IDs
+- the actual counts
+- the sufficiency
+- separate reasons for quantity, relevance and freshness
+
+The immutable comparison owns the exact input bodies, criterion states, source dates and support manifests. Coverage stores no duplicate source text or dates. The older descriptive fixed-observation profile of the brief stays the historical comparison configuration. The saved sufficiency profile describes the actual assessment of the recommendation. Legacy and human revisions keep null or unrecorded assessments.
+
+`read_shortlist(..., purpose='display'|'process')` applies the current support policy as an overlay. If any assessed candidate is unavailable, superseded or purged, the read withholds the aggregate coverage inputs and the result. The source-free policy and clock stay visible. Retention cleanup stays with the candidate bodies. A retry never reconstructs them.
+
+`CampaignRecommendations(campaigns, tasks).recommend(..., ranked=False|True)` is the public application journey for both protected recommendation forms in the browser. It first commits the recommendation through `CampaignStore`. Then it calls `AcquisitionTasks.submit_campaign_discovery(shortlist_id, actor)`. The server configures the campaign role of the exact automation identity in `TaskAuthority`.
+
+Text from sources, forms or models grants no role. `require_current_brief` returns the exact document and version of the human brief. It holds a share lock on the campaign in the task admission transaction. Assistant proposals keep their separate journey for exact human approval. Ordinary campaign tasks with supplied references cannot infer a keyword scope from purpose prose.
+
+If coverage is insufficient, one declared derivation (`first_human_product_else_brand_catalog_name_30_days_intersect_human_window_v1`) selects the **first human product's exact catalog name** and the `product:ID` subject. If a brief has no products, the derivation uses its exact brand name and `brand:ID`. The module saves the catalog digest and the derivation version. The derivation uses the 30 days before the saved assessment instant, intersected with any human publication bounds. It conservatively treats the upper bound as exclusive.
+
+If the intersection is empty, the module refuses the derivation. The derivation does not derive scope from objectives, generated criteria, audience claims or free-form assistant text. It also does not search every product, alias or platform. This source adapter emits TikTok records.
+
+If a brief does not include TikTok, the module refuses it. For a brief with more than one platform, the module records TikTok as the searched subset and the other platforms as unsearched. The configured `offline-keyword-json` route, the manifest and corpus digests and the operator hard limits stay explicit. Each of these conditions records a sanitized refusal:
+
+- missing configuration
+- a capability that supports only supplied references
+- a denial of source process or retention
+- a stale brief
+- unavailable saved support
+
+The server establishes this campaign need, so the module requests no human assistant approval for it.
+
+`campaign_discovery_requests` owns one immutable disposition for each saved shortlist: `not_needed`, `refused` with a reason, or `submitted` with the related task. The task creation and the disposition commit together. A fresh nested task request that the server creates prevents collisions with client requests. Exact concurrent or restarted retries reopen the disposition before they inspect changed clocks, briefs, sources or configuration.
+
+If an interruption occurs before admission commits, the retry uses the already saved coverage and checks the current human brief again. If the second transaction fails, the saved recommendation stays available, and its missing disposition stays explicit until a retry. Missing authority raises an authorization error and grants no task. Owners in the same workspace and the configured campaign actor are trusted application composition, not user fields.
+
+`CampaignRecommendations.read` joins public shortlist and acquisition views. The saved supported shortlist stays available, also when it is empty, while discovery is queued, running, waiting, failed or refused. The existing worker accounting owns monetary admission. An exhausted configured allowance stays a resumable waiting task with its actual reason. This operation invents no budget, price, free classification or duplicate admission layer. A correction of the cost control can resume that same task.
+
+A durable refusal from a source or configuration stays historical. It is never silently retried under a different configuration. Task completion or publication does not regenerate or change any shortlist. Explicit regeneration and keyword due ticks are installed. Continuous deployment of a scheduler or dispatcher stays future work. See [ADR 0010](adr/0010-save-before-coverage-discovery-admission.md).
 
 
 ## Explicit regeneration after discovery
 
-`CompletionInbox` joins the exact automatic campaign discovery task, original shortlist and publication outcomes. A usable or partial completion offers regeneration only while some exact published support remains current and displayable. A no-update/failure event offers no new usable evidence; withdrawal, expiry, display denial or supersession removes the publication navigation and regeneration offer. Events still retain only identity/task/time. Reading completion or campaign pages performs no assessment or shortlist mutation.
+`CompletionInbox` joins the exact automatic campaign discovery task, the original shortlist and the publication outcomes. A usable or partial completion offers regeneration only while some exact published support stays current and displayable. A no-update or failure event offers no new usable evidence. A withdrawal, expiry, display denial or supersession removes the publication navigation and the regeneration offer. Events still keep only the identity, task and time. A read of completion pages or campaign pages does no assessment and no shortlist mutation.
 
-`CampaignRecommendations.regeneration_offer(event_id, actor)` composes the current human brief/profile, visible succeeded current-brief interpretations, saved actual deterministic/ranked method and source-free action history. `CampaignStore.read_shortlist_context` owns this evidence-free navigation contract: exact saved method/ranked identity plus the current brief/head and interpretation views. It reads no support bodies and grants no synthetic/source display or process permission. A withdrawn or nonempty synthetic ranked original can therefore retain its method without trying to open excluded evidence merely for navigation.
+`CampaignRecommendations.regeneration_offer(event_id, actor)` composes these items:
 
-`regenerate(event_id, human, producer=trusted_automation, brief_id=..., expected_brief_version=..., expected_shortlist_version=..., request_id=..., interpretation_id=None, include_synthetic=False)` requires an explicit human action and, for a new request, the configured producer's campaign authority and a currently offered completion. The exact workspace request/body, actual human and producer, event/original-shortlist links, actual saved method and fresh server-owned recommendation request identity commit in task-owned `campaign_regeneration_requests` before assessment. Browser fields cannot choose actors, methods, provider, cost controls or acquisition authority. The current structured human profile is the default; a succeeded interpretation must be visibly inspected and explicitly selected for that same current brief.
+- the current human brief and profile
+- the visible succeeded interpretations of the current brief
+- the saved actual method (deterministic or ranked)
+- the source-free action history
 
-The action delegates to the existing deterministic or ranked recommendation operation according to the original saved method; configuring a model later does not silently change a deterministic recommendation, and missing ranked configuration never falls back. Both campaign heads and actual current support retain their existing fencing, bounded assessment, cost admission and no-reissue contracts. No transaction spans model/source I/O. A valid result saves a new attributed `generated` shortlist automatically and follows the existing save-first coverage-discovery composition. The action's source link and saved successor link connect the histories without repurposing the human-curation predecessor field. Confirmation is optional and separate.
+`CampaignStore.read_shortlist_context` owns this navigation contract, which has no evidence. The contract gives the exact saved method and ranked identity, and the views of the current brief, head and interpretations. It reads no support bodies. It grants no permission for synthetic or source display or process. Thus a withdrawn original, or a nonempty synthetic ranked original, can keep its method. The module does not try to open excluded evidence only for navigation.
 
-Completed action retries return the same source-free outcome before checking changed clocks, briefs, support or model configuration. Interrupted receipt recording reuses the persisted nested identity to reopen the campaign owner's exact result/claim; it cannot dispatch the model again. In-flight, failed, blocked or uncertain ranked outcomes remain truthful and have no successful fallback. Changed bodies/actors/producers conflict. A new stale brief/head action fails visibly; the HTTP error preserves its exact request/profile/heads and offers a reload for a fresh request. Recorded unfinished browser requests have an exact-reopen form after restart; saved outcomes link the successor and cost operation where present. Public synthetic callers retain their explicit visibility context when retrying; browser forms cannot grant it.
+`regenerate(event_id, human, producer=trusted_automation, brief_id=..., expected_brief_version=..., expected_shortlist_version=..., request_id=..., interpretation_id=None, include_synthetic=False)` needs an explicit human action. A new request also needs the campaign authority of the configured producer and a completion that is currently offered. Before assessment, these items commit in `campaign_regeneration_requests`, which the task owner owns:
 
-Regeneration can produce unchanged membership or an empty result. A completion establishes a bounded publication outcome, not improved ranking, full market coverage, human review, creator availability or campaign effectiveness. Old membership, order, methods and support remain pinned under current policy.
+- the exact workspace request and body
+- the actual human and producer
+- the links to the event and the original shortlist
+- the actual saved method
+- a fresh identity for the recommendation request, which the server owns
 
-Generated current-KB shortlists can be selected for an [operational quality packet](evaluation.md#operational-result-review-packets) through a separate optional review journey. `read_shortlist`, `read_comparison` and `read_ranking_assessment` accept `connection=None`; supplying a caller-owned local transaction retains their source-policy locks through dependent review writes. Normal calls own their transaction. This grants no model or acquisition authority and changes no historical same-corpus or human shortlist semantics.
+Browser fields cannot choose actors, methods, provider, cost controls or acquisition authority. The default is the current structured human profile. To use a succeeded interpretation, a human must visibly inspect it and explicitly select it for that same current brief.
 
+The action delegates to the existing deterministic or ranked recommendation operation. The original saved method selects the operation. If an operator configures a model later, this does not silently change a deterministic recommendation. If the ranked configuration is missing, the action never falls back. Both campaign heads and the actual current support keep their existing contracts for fencing, bounded assessment, cost admission and no reissue.
 
-Current comparisons pass their saved human brief's inclusive source-publication window into the pinned retrieval scope. Ingestion tests exact selected observed dates before knowledge spends account/member caps, so inspected out-of-window support cannot crowd out an inspected eligible account. Unknown/unselected dates fail a configured window; default no-window eligibility remains unchanged. This adds no campaign paging loop or known-account boost. Automatic compiler overflow produces bounded interests and pinned diagnostics without invalidating an otherwise valid saved brief.
+No transaction spans model or source I/O. A valid result automatically saves a new attributed `generated` shortlist. It follows the existing composition in which the save comes before coverage discovery. The source link of the action and the saved successor link connect the histories. They do not use the predecessor field for human curation for a different purpose. Confirmation is optional and separate.
+
+A retry of a completed action returns the same source-free outcome before it checks changed clocks, briefs, support or model configuration. The recording of a receipt can be interrupted. In that case, the action uses the persisted nested identity again to reopen the exact result or claim of the campaign owner. It cannot dispatch the model again. In-flight, failed, blocked or uncertain ranked outcomes stay truthful and have no successful fallback. Changed bodies, actors or producers conflict.
+
+A new action with a stale brief or head fails visibly. The HTTP error keeps its exact request, profile and heads, and offers a reload for a fresh request. Recorded unfinished browser requests have a form that reopens them exactly after a restart. Saved outcomes link the successor and the cost operation, if they exist. Public synthetic callers keep their explicit visibility context when they retry. Browser forms cannot grant it.
+
+Regeneration can give an unchanged membership or an empty result. A completion establishes a bounded publication outcome. It does not establish an improved ranking, full market coverage, human review, creator availability or campaign effectiveness (how well a campaign achieves its objective). The old membership, order, methods and support stay pinned under the current policy.
+
+A separate optional review journey can select a generated current-KB shortlist for an [operational quality packet](evaluation.md#operational-result-review-packets). `read_shortlist`, `read_comparison` and `read_ranking_assessment` accept `connection=None`. If a caller supplies a local transaction that it owns, the readers keep their source-policy locks through the dependent review writes. Normal calls own their transaction. This grants no model or acquisition authority. It changes no semantics of historical same-corpus shortlists or human shortlists.
+
+Current comparisons pass the inclusive source-publication window of their saved human brief into the pinned retrieval scope. Ingestion tests the exact selected observed dates before knowledge uses the account and member caps. Thus inspected support outside the window cannot push out an inspected eligible account. Unknown or unselected dates fail a configured window.
+
+The default eligibility without a window does not change. This adds no campaign paging loop and no boost for known accounts. Automatic compiler overflow gives bounded interests and pinned diagnostics. It does not make an otherwise valid saved brief invalid.

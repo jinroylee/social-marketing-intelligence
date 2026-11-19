@@ -2,6 +2,14 @@
 
 Status: accepted
 
-A keyword query and a mutable discovered handle cannot authorize arbitrary profile retrieval. The supported nickname fill therefore requires an exact human-approved profile URL and expected stable native ID, corroborated by the primary result, plus an operator-pinned value policy. Its single profile-only operation shares the parent's ingestion run, original remaining limits and explicitly shared declared spending allowance. This deliberately forgoes automatic handle expansion, route fallback and profile-to-post transitions.
+A keyword query and a mutable discovered handle cannot authorize arbitrary profile retrieval. (A handle is the @username of a social platform account. The account owner can change it. A profile is the public page of that account.) Thus, the supported nickname fill requires these inputs. (The nickname is the display name on the profile.)
 
-A matching native number establishes this acquisition's target scope; it does not establish account equivalence between `brightdata:tiktok-posts` and `tiktok:public`. Profile nickname support retains its own observation, unknown original capture time and provenance. Current KB support and source permissions constrain dispatch after recovery as well as initial selection. Durable stopping decisions preserve useful primary publication when further retrieval lacks value, permission, capability or budget. Pending, failed and lost supplementary responses retain their cost liability and receive no automatic poll or paid retry; final billing reconciliation cannot recover missing source evidence. See [the implemented contract](../tasks.md#one-missing-profile-nickname).
+- An exact profile URL that a human approved.
+- An expected stable native ID that the primary result corroborates.
+- A value policy that an operator pinned.
+
+The fill has a single profile-only operation. This operation shares the ingestion run of the parent, the original remaining limits and the explicitly shared declared spending allowance. On purpose, this design does not give automatic handle expansion, route fallback or profile-to-post transitions.
+
+A matching native number establishes the target scope of this acquisition. It does not establish account equivalence between `brightdata:tiktok-posts` and `tiktok:public`. The support for the profile nickname keeps its own observation, its unknown original capture time and its provenance. Current KB support and source permissions constrain the initial selection. They also constrain dispatch after recovery.
+
+A durable decision to stop keeps the useful primary publication when more retrieval has no value, permission, capability or budget. Pending, failed and lost supplementary responses keep their cost liability. They get no automatic poll and no paid retry. The final billing reconciliation cannot recover missing source evidence. See [the implemented contract](../tasks.md#one-missing-profile-nickname).

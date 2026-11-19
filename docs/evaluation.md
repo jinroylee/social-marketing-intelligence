@@ -1,26 +1,48 @@
 # Evidence and marketer quality review
 
-Technical correctness, translation-assisted language review and marketer usefulness are separate gates. Passing repository checks cannot supply human judgments or validate Japanese-original semantics. Retain actual review evidence in its permitted review environment; these are the durable review rules. Unanswered templates and obsolete execution narratives need not be retained.
+Technical correctness, translation-assisted language review and marketer usefulness are separate gates. A marketer is the end user of this system: a person who plans and evaluates brand promotion with social media creators. A creator (also called an influencer) is a person or a group that publishes content on social platforms. The [glossary](../GLOSSARY.md) defines these terms. A pass of the repository checks cannot supply human judgments. It also cannot validate Japanese-original semantics. Keep the actual review evidence in its permitted review environment. This document gives the durable review rules. It is not necessary to keep unanswered templates and obsolete execution narratives.
 
-The same-corpus procedure and recording tool below evaluate the implemented local pilot and require actual human evaluation inputs. They do not establish a mandatory runtime human-review gate for every shortlist. The [operational target](functional-requirements.md) permits automatic shortlist persistence; its methods still need quality evaluation and its authority/publication/spending boundaries need technical verification.
+The same-corpus procedure and the recording tool below evaluate the implemented local pilot. They need actual human evaluation inputs. They do not make a human-review gate mandatory at runtime for each shortlist. A shortlist is the saved list of candidate creator accounts for one campaign. A campaign is a coordinated effort for a limited time to promote a brand or a product. The [operational target](functional-requirements.md) permits automatic persistence of shortlists. Its methods still need a quality evaluation. Its boundaries for authority, publication and spending still need technical verification.
 
 ## Same-corpus two-task procedure
 
-Use one frozen dataset/digest for a product/topic investigation and a campaign. Record a named reviewer, review time, task order and prior exposure. Before assisted work, record the marketer's manual monitoring answer and account keep/exclude/defer choices, task time and inspected-post count. Prior development-set exposure must be disclosed; the review is not a controlled causal experiment.
+Use one frozen dataset and digest for a product or topic investigation and for a campaign. Record a named reviewer, the review time, the task order and the prior exposure. Before the assisted work, record the manual monitoring answer of the marketer. Also record the keep, exclude or defer choice of the marketer for each account, the task time and the count of inspected posts. A post is one content item that an account publishes on a social platform. Disclose the prior exposure to the development set. The review is not a controlled causal experiment (an experiment that proves cause and effect).
 
-Then save one investigation with a concrete source-backed finding and limits, and create/review a campaign with an exploratory shortlist or deliberate deferral. Reopen both records. Record task times without a speed threshold, inspected posts, missing evidence, corrections, useful observations, a reusable candidate decision and the reasons for those judgments.
+Then save one investigation with a concrete finding that has source support and limits. Create and review a campaign with an exploratory shortlist or a deliberate deferral. Open both records again. Record these items, without a speed threshold for the task times:
 
-Usefulness requires an actual human finding that adds useful understanding and a reusable keep/exclude/defer decision, with no uncorrected material unsupported claim or translation error detected in the chosen process. Material means an error changes a finding, candidate decision or its stated evidence/limits. Unsupported selection to manufacture a pass is invalid. No sales-improvement claim follows from this corpus.
+- The task times.
+- The inspected posts.
+- The missing evidence.
+- The corrections.
+- The useful observations.
+- A reusable candidate decision.
+- The reasons for those judgments.
+
+Usefulness needs two items from an actual human: a finding that adds useful understanding, and a reusable keep, exclude or defer decision. Also, the chosen process must not find an uncorrected material claim without support or an uncorrected material translation error. An error is material if it changes a finding, a candidate decision or the stated evidence or limits of that decision. A selection without support that you make only to get a pass is invalid. This corpus gives no claim of a sales improvement.
 
 ## Language review
 
-`smi-ingest review-packet KNOWLEDGE_RUN_ID` produces an on-demand policy-checked packet of original captions, exact interpretation spans, proposed labels and pending translation/reviewer fields. Record the translation, translator/model/method version, source assertion/observation, supported/unsupported/ambiguous/not-assessable label, ambiguity and material errors/corrections for the reviewed set.
+`smi-ingest review-packet KNOWLEDGE_RUN_ID` produces, on demand, a packet that has a policy check. The packet contains the original captions, the exact interpretation spans, the proposed labels and the pending fields for translation and reviewer. A caption is the text that an author publishes with a social media post. For the reviewed set, record these items:
 
-Translation-assisted references remain provisional development-set annotations. Record denominators and exact reviewed membership; no numeric Japanese-original accuracy threshold or generalization claim is invented. Japanese-original accuracy remains `not_validated` until qualified original-language adjudication occurs. A model's own confidence or repeated translation is not that validation.
+- The translation.
+- The version of the translator, model or method.
+- The source assertion or observation.
+- The label: supported, unsupported, ambiguous or not-assessable.
+- The ambiguity.
+- The material errors and corrections.
+
+Translation-assisted references stay provisional annotations of the development set. Record the denominators and the exact reviewed membership. This procedure invents no numeric threshold for Japanese-original accuracy and no generalization claim. Japanese-original accuracy stays `not_validated` until a qualified adjudication in the original language occurs. The confidence of a model or a repeated translation is not that validation.
 
 ## Recording and assessment
 
-[`tools/pilot_evaluation.py`](../tools/pilot_evaluation.py) initializes an unanswered review JSON and assesses recorded input. It resolves insight/finding/shortlist links against current public readers, requires the same dataset/digest and human attribution, checks reviewed caption references and keeps unavailable support from counting toward a pass. It never fills baseline, task times, translations or usefulness judgments automatically.
+[`tools/pilot_evaluation.py`](../tools/pilot_evaluation.py) initializes an unanswered review JSON and assesses the recorded input. The tool does these checks:
+
+- It resolves the links to insights, findings and shortlists against the current public readers.
+- It makes sure that the dataset, the digest and the human attribution are the same.
+- It checks the references to reviewed captions.
+- It does not count unavailable support toward a pass.
+
+The tool never fills the baseline, the task times, the translations or the usefulness judgments automatically.
 
 ```bash
 mkdir -p .scratch/evaluation
@@ -31,34 +53,43 @@ uv run --locked python tools/pilot_evaluation.py .scratch/evaluation/marketer-re
   --output .scratch/evaluation/status.json
 ```
 
-Initialization refuses to overwrite an existing human record. Omit `--init` when one already exists. Technical status comes from actual JUnit results; its scope is the automated checks, with live visual/semantic review separate. Missing input yields `pending`; an uncorrected material defect yields `failed`. Overall passes only when all three gates pass, and even then Japanese-original accuracy remains unvalidated. Local actor context is trusted operator attribution, not hosted identity verification.
+Initialization refuses to overwrite an existing human record. If a record already exists, do not use `--init`. The technical status comes from actual JUnit results. Its scope is the automated checks, and the live visual and semantic review is separate. Missing input gives `pending`. An uncorrected material defect gives `failed`. The overall result passes only when all three gates pass. Even then, Japanese-original accuracy stays unvalidated. The local actor context is trusted operator attribution, not a verification of hosted identity.
 
-Create these execution records when conducting a real review; an unanswered template or an obsolete technical report need not be retained as project state. No actual marketer usefulness/language result is established by the current repository.
+Create these execution records when you do a real review. It is not necessary to keep an unanswered template or an obsolete technical report as project state. The current repository establishes no actual result for marketer usefulness or for language.
 
-The review JSON/status contains evaluation history, not product architecture. Keep source excerpts/translations within the permitted review environment; operator-managed exports are not automatically purged. Use fresh policy-aware readers when reviewing rather than treating saved copied text as current evidence.
+The review JSON and the status contain evaluation history, not product architecture. Keep source excerpts and translations in the permitted review environment. The system does not automatically purge exports that an operator manages. When you review, use fresh readers that apply the policy. Do not use saved copied text as current evidence.
 
 ## Current human review readiness
 
-Actual review is **pending**. Packet/export software and simulated test actors are not review receipts. Select or provision actual permitted saved records through their normal public workflows; a curated sample file alone is not an imported, selected, currently permitted review corpus.
+The actual review is **pending**. The packet and export software and the simulated test actors are not review receipts. Select or provision actual permitted saved records through their normal public workflows. A curated sample file alone is not a review corpus that is imported, selected and currently permitted.
 
-A real review needs an actual named reviewer/attestation, timezone and prior exposure; identify qualified Japanese-original adjudication separately. Select exact permitted records before showing assisted results:
+A real review needs an actual named reviewer and attestation, a timezone and the prior exposure. Identify the qualified Japanese-original adjudication separately. Select the exact permitted records before you show the assisted results:
 
-- A generated current-KB recommendation (model-ranked when assessing rank/rationale), its campaign/brief/comparison/shortlist and regeneration history.
-- A saved KB answer with its exact query/input manifest and enrichment proposal/revision/digest, approval, task, completion and publication history.
-- Quantitative and semantic X alerts, their assessment/topic/revision/window/baseline memberships and saved existing-KB context. X windows retain their own sampling/coverage/retention and do not silently become the TikTok corpus.
-- The frozen dataset ID/digest and exact observations/assertions for the same-corpus investigation/campaign baseline. The legacy evaluator requires actual reviewer attribution on its linked human records; an operational generated shortlist and a human-confirmed shortlist are distinct records.
+- A generated current-KB recommendation (model-ranked when you assess the rank and the rationale), its campaign, brief, comparison and shortlist, and its regeneration history. A campaign brief is the input record that a marketer writes to start campaign planning: it gives the brand and product scope, the objective, the target market, the platforms and at least one rule to select creators.
+- A saved KB answer with its exact query and input manifest, and its enrichment proposal, revision and digest, approval, task, completion and publication history.
+- Quantitative and semantic X alerts, the memberships of their assessment, topic, revision, window and baseline, and the saved existing-KB context. X windows keep their own sampling, coverage and retention, and they do not silently become the TikTok corpus.
+- The frozen dataset ID and digest and the exact observations and assertions for the baseline of the same-corpus investigation and campaign. The legacy evaluator needs actual reviewer attribution on its linked human records. An operational generated shortlist and a shortlist that a human confirms are different records.
 
-Record baseline-before-assisted observations honestly, with actual task order/times/counts, translations and translator/method/model attribution, useful finding, reusable candidate decision or deliberate deferral, missing evidence and real campaign/assistant/alert feedback. If prior assistance prevents a valid baseline, disclose it and leave that gate pending. Missing journey states remain limitations; do not reconstruct them as historical evidence. Quantitative-alert/journey feedback goes in the actual review record/session note because the operational packet tool supports recommendation, answer and semantic alert only.
+Record the baseline observations before the assisted observations, honestly. Record these items:
 
-Keep full selected/submitted/currently countable/unavailable denominators, negative/ambiguous/not-assessable judgments and material corrections. No actual human language/usefulness gate has passed. Japanese-original accuracy remains `not_validated` without qualified original-language adjudication; recorded annotations alone establish neither source truth nor generalized accuracy, causal speed or sales.
+- The actual task order, times and counts.
+- The translations and the attribution of translator, method and model.
+- The useful finding.
+- The reusable candidate decision or the deliberate deferral.
+- The missing evidence.
+- The real feedback on the campaign, the assistant and the alerts.
 
-The [shared acceptance scenarios](implementation-spec.md#acceptance-scenarios) cover authority, eligibility, publication, recovery, costs and policy independently. Technical verification and the four quality dimensions below remain separate.
+If prior assistance prevents a valid baseline, disclose it and keep that gate pending. Missing journey states stay limitations. Do not reconstruct them as historical evidence. Put the feedback on quantitative alerts and on the journey in the actual review record or the session note. The reason is that the operational packet tool supports only the recommendation, the answer and the semantic alert.
+
+Keep the full denominators: selected, submitted, currently countable and unavailable. Also keep the negative, ambiguous and not-assessable judgments and the material corrections. No actual human gate for language or usefulness has passed. Japanese-original accuracy stays `not_validated` without a qualified adjudication in the original language. Recorded annotations alone do not establish source truth, generalized accuracy, a causal speed improvement or sales.
+
+The [shared acceptance scenarios](implementation-spec.md#acceptance-scenarios) cover authority, eligibility, publication, recovery, costs and policy independently. The technical verification and the four quality dimensions below stay separate.
 
 ## Operational result-review packets
 
-`OperationalReviews` in [`smi_review.quality`](../src/smi_review/quality/__init__.py) supplies a small public Python export/record/reopen contract for a saved generated current-KB recommendation, bounded KB answer or retained X semantic alert. [`tools/operational_quality.py`](../tools/operational_quality.py) exposes the same local journey. Existing `local-marketer-review-v1` same-corpus records and `tools/pilot_evaluation.py` remain unchanged; an operational packet does not replace the manual-before-assisted procedure.
+`OperationalReviews` in [`smi_review.quality`](../src/smi_review/quality/__init__.py) supplies a small public Python contract to export, record and reopen a review. The contract applies to a saved generated current-KB recommendation, a bounded KB answer or a retained X semantic alert. [`tools/operational_quality.py`](../tools/operational_quality.py) gives the same local journey. The existing `local-marketer-review-v1` same-corpus records and `tools/pilot_evaluation.py` stay unchanged. An operational packet does not replace the procedure that records the manual answer before the assisted answer.
 
-Run the tool against the provisioned local result workspace. Every CLI action currently calls the review owner’s `migrate()`, including `read`; use public read-only owner operations for a strictly no-migration inventory. The named `--actor` is trusted operator attribution, not hosted identity verification. `SMI_DATABASE_URL`/`SMI_DATABASE_SCHEMA` select the database without being printed. Add `--include-synthetic` before the action only when deliberately reviewing simulated evidence.
+Run the tool against the provisioned local result workspace. Each CLI action currently calls `migrate()` of the review owner, also `read`. For an inventory that has strictly no migration, use the public read-only owner operations. The named `--actor` is trusted operator attribution, not a verification of hosted identity. `SMI_DATABASE_URL`/`SMI_DATABASE_SCHEMA` select the database, and the tool does not print them. Add `--include-synthetic` before the action only when you deliberately review simulated evidence.
 
 ```bash
 uv run --locked python tools/operational_quality.py --actor ACTUAL_REVIEWER export answer ANSWER_ID --request-id EXPORT_REQUEST
@@ -66,20 +97,36 @@ uv run --locked python tools/operational_quality.py --actor ACTUAL_REVIEWER reco
 uv run --locked python tools/operational_quality.py --actor ACTUAL_REVIEWER read PACKET_ID
 ```
 
-Use `recommendation SHORTLIST_ID` or `semantic_alert ALERT_ID` instead of `answer ANSWER_ID` for the other result types. Python callers construct `OperationalReviews(db, workspace_id, recent=...)`, call `migrate()` once after the result-owner schemas exist, then `export(kind, result_id, actor, request_id=...)`, `record(packet_id, review, actor, request_id=...)` and `read(packet_id, actor)`. A supplied public `RecentMonitoring` must belong to the same database/workspace; it retains the configured retention clock. Production reads use the actual clock. No source/model transport or credentials are accepted by the review owner.
+For the other result types, use `recommendation SHORTLIST_ID` or `semantic_alert ALERT_ID` instead of `answer ANSWER_ID`. Python callers construct `OperationalReviews(db, workspace_id, recent=...)`. They call `migrate()` one time after the schemas of the result owners exist. Then they call `export(kind, result_id, actor, request_id=...)`, `record(packet_id, review, actor, request_id=...)` and `read(packet_id, actor)`. A supplied public `RecentMonitoring` must belong to the same database and workspace. It keeps the configured retention clock. Production reads use the actual clock. The review owner accepts no source or model transport and no credentials.
 
-Export pins exact reviewed membership, all actual result-input support IDs/dependencies, original result IDs and method/model/schema versions. Original text, Unicode `[start,end)` spans and capture/source-publication/ingestion dates are read afresh through their public owners. Interpretation spans belong only to the exact selected publication bundle and source assertion. Each original text retains its subject identity and that subject's source publication date; absent/conflicting dates remain unknown. Packet export time does not refresh the source or supply a human review time. Results remain provisional observed/derived/generated judgments with their original limitations.
+The export pins the exact reviewed membership, all IDs and dependencies of the actual result-input support, the original result IDs and the method, model and schema versions. The public owners read these items again: the original text, the Unicode `[start,end)` spans and the dates of capture, source publication and ingestion. Interpretation spans belong only to the exact selected publication bundle and to the source assertion. Each original text keeps its subject identity and the source publication date of that subject. Absent or conflicting dates stay unknown. The time of the packet export does not refresh the source, and it does not supply a human review time. The results stay provisional observed, derived or generated judgments with their original limitations.
 
-Copy only the returned `review_template` object into the human submission file. All its reviewer, time, translation, translator, label and material-error fields start unanswered. Supply actual values:
+Copy only the returned `review_template` object into the human submission file. All its fields for reviewer, time, translation, translator, label and material error start unanswered. Supply actual values:
 
-- `reviewer` must equal the trusted human actor; `attested` must be `true`. Supply an actual timezone-aware `reviewed_at` and the review `method_version`.
-- `denominator` must equal the complete frozen `membership` count. `items` is a unique nonempty subset of those IDs; partial review retains the complete denominator and a pending completion status.
-- Every item supplies `item_id`, the actual `translation`, a `translator` object with `actor_id`, `kind` (`human` or `automation`), `method_version` and `model_version` (required for automation; explicitly null for human translation), `label`, `ambiguity`, `material_error`, `error` and `correction`.
-- Labels use the existing compatible wire vocabulary `supported`, `unsupported`, `ambiguous`, `not_assessable`. A material error requires an explicit description. Optional ambiguity/error/correction fields are explicitly null when absent. A correction is supplied text, never inferred from a label or another model call.
-- `marketer_usefulness` stays null unless a human supplies `useful` (boolean), `rationale`, actual nonnegative `task_seconds` and actual `inspected_posts`. There is no speed target. Review submissions are bounded to 256 KiB.
+- `reviewer` must be equal to the trusted human actor. `attested` must be `true`. Supply an actual timezone-aware `reviewed_at` and the review `method_version`.
+- `denominator` must be equal to the complete frozen `membership` count. `items` is a unique nonempty subset of those IDs. A partial review keeps the complete denominator and a pending completion status.
+- Each item supplies these fields: `item_id`, the actual `translation`, a `translator` object, `label`, `ambiguity`, `material_error`, `error` and `correction`. The `translator` object has `actor_id`, `kind` (`human` or `automation`), `method_version` and `model_version`. `model_version` is required for automation and explicitly null for human translation.
+- Labels use the existing compatible wire vocabulary `supported`, `unsupported`, `ambiguous`, `not_assessable`. A material error needs an explicit description. The optional fields for ambiguity, error and correction are explicitly null when they are absent. A correction is supplied text. The system never infers it from a label or from another model call.
+- `marketer_usefulness` stays null unless a human supplies `useful` (boolean), `rationale`, the actual nonnegative `task_seconds` and the actual `inspected_posts`. There is no speed target. Review submissions have a limit of 256 KiB.
 
-Equal request retries reopen the same packet/record; changed retry bodies or authors conflict while support is available. New review requests append attributable serial revisions/corrections. Each packet admits at most 50 records and each workspace at most 5,000 packets; returned `bounds` states these limits. Exact retries remain recoverable at the limits; a new append/export beyond its limit is refused. `records` retains safe attribution/membership/history, and `review` exposes the latest currently permitted annotation body. `denominators` separately states original selected membership, submitted membership, currently countable reviewed membership and unavailable membership. `label_counts` counts only currently available annotations, including ambiguous and not-assessable items. No unsupported/unavailable item is silently counted as supported.
+Equal request retries open the same packet or record again. While support is available, retry bodies or authors that change cause a conflict. New review requests append attributable serial revisions or corrections. Each packet admits a maximum of 50 records, and each workspace admits a maximum of 5,000 packets. The returned `bounds` states these limits. Exact retries stay recoverable at the limits. The owner refuses a new append or export that goes beyond its limit. These fields give the result:
 
-Export, record and read recheck current workspace, full input process/display/retention permission and derivation health through the owning public readers, including unselected/unresolved model inputs. Source locks last through local review commits. Any unavailable input withholds dependent result/annotation bodies and countable labels; retention loss permanently clears all retained annotation bodies for the reopened packet. Safe IDs, method/attribution metadata and purge tombstones remain. An unavailable record returns `recording_status: support_unavailable` before validating submitted annotations or checking retry conflicts, so required cleanup commits even for an invalid/conflicting submission. It appends no new review. A new unavailable export creates no packet and returns a source-free unavailable outcome; retention reconciliation also clears existing review copies for that exact result. Current readers never treat saved translations as replacement source evidence. This reconciliation occurs on these public operations, without a background deletion guarantee. Exported JSON and human submission files are operator-managed copies: keep them only in the source-permitted environment, remove them when required, and reopen before use.
+- `records` keeps the safe attribution, membership and history.
+- `review` shows the latest annotation body that is currently permitted.
+- `denominators` states these memberships separately: the original selected membership, the submitted membership, the reviewed membership that is currently countable and the unavailable membership.
+- `label_counts` counts only the annotations that are currently available, also the ambiguous and not-assessable items.
 
-The four `quality` dimensions deliberately have no automatic overall pass. `technical` remains pending in this contract; assess actual automated results independently. `translation_assisted` is pending for missing/partial review, failed for an explicit uncorrected material error, and recorded when the selected set has attributed annotations without such an error. Recorded describes the supplied review, not verified source truth or numeric model accuracy. `japanese_original` remains `not_validated`; this translation-assisted journey supplies no qualified original-language adjudication. `marketer_usefulness` is pending without actual human input, failed for an explicit negative judgment or uncorrected material error, and recorded for an explicit positive judgment. No source-truth, Japanese-original accuracy, generalization, causal speed or sales claim is inferred. Software tests using synthetic actors and translations are not actual human review receipts; real named review remains a separate prerequisite.
+The owner never silently counts an unsupported or unavailable item as supported.
+
+Export, record and read check these items again through the owning public readers: the current workspace, the full permission of each input for process, display and retention, and the derivation health. The check includes the model inputs that are unselected or unresolved. Source locks stay until the local review commits. Any unavailable input withholds the dependent result bodies, annotation bodies and countable labels. A retention loss permanently clears all retained annotation bodies for the reopened packet. Safe IDs, method and attribution metadata and purge tombstones stay.
+
+An unavailable record returns `recording_status: support_unavailable` before the owner validates the submitted annotations or checks retry conflicts. Thus the required cleanup commits also for an invalid or conflicting submission. It appends no new review. A new unavailable export creates no packet and returns an unavailable outcome that is free of source content. Retention reconciliation also clears the existing review copies for that exact result. Current readers never use saved translations as replacement source evidence. This reconciliation occurs on these public operations, and there is no guarantee of deletion in the background. Exported JSON and human submission files are copies that the operator manages. Keep them only in the environment that the source permits. Remove them when necessary, and open the packet again before you use them.
+
+The four `quality` dimensions deliberately have no automatic overall pass:
+
+- `technical` stays pending in this contract. Assess the actual automated results independently.
+- `translation_assisted` is pending for a missing or partial review. It is failed for an explicit uncorrected material error. It is recorded when the selected set has attributed annotations without such an error. "Recorded" describes the supplied review, not verified source truth or a numeric model accuracy.
+- `japanese_original` stays `not_validated`. This translation-assisted journey supplies no qualified adjudication in the original language.
+- `marketer_usefulness` is pending without actual human input. It is failed for an explicit negative judgment or an uncorrected material error. It is recorded for an explicit positive judgment.
+
+The system infers no claim about source truth, Japanese-original accuracy, generalization, causal speed or sales. Software tests that use synthetic actors and translations are not receipts of actual human review. A real named review stays a separate prerequisite.

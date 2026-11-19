@@ -1,89 +1,209 @@
 # Source integrations and readiness
 
-This document describes implemented acquisition capabilities and the evidence still needed for the [operational requirements](functional-requirements.md). Source/provider availability and pricing must be verified when an integration is enabled; adapter code or a past successful request does not guarantee current access, cost or coverage.
+This document describes the implemented acquisition capabilities. It also describes the evidence that the [operational requirements](functional-requirements.md) still need. When an operator enables an integration, the operator must verify the availability and the pricing of the source or provider. Adapter code or a past successful request does not guarantee current access, cost or coverage.
 
 ## Implemented routes
 
 | Route | Supported input and result | Important boundary |
 | --- | --- | --- |
-| Offline snapshot | Import the frozen sample with exact observation/derivation membership and preserved capture times | Reproducible downstream development; no live discovery or fresh source measurement |
-| Offline keyword JSON | Deterministic all-term caption query plus exact subject and half-open publication window over a pinned synthetic corpus | Bounded local pages through configured schedule, campaign or approved tasks/normal ingestion/publication; original capture/missingness and query/selection lineage; no provider readiness or complete market claim |
-| Bright Data TikTok keyword | One authorized keyword query, at most one returned post, gated HTTPS and source-owned snapshot resume | Disabled by default; unknown capture/final charges remain unknown; simulated verification only; schedules require [explicit recorded operator activation](tasks.md#recorded-live-keyword-schedule-activation) and current runtime/spending gates |
-| TikTok public web | Collect explicitly supplied references and interpret available source fields in `web:public` | Challenges and partial coverage are explicit; selected post success does not establish complete profiles/history |
-| TikTok oEmbed | Resolve supplied video/profile references as bounded availability/operational observations | Not a retained creator-history or engagement feed; no canonical post/account facts are inferred from the embed response |
-| Bright Data TikTok | Collect a supplied creator profile and requested posts in `tiktok:public`, with bounded provider-snapshot polling/resume | Supplied-profile collection, not arbitrary keyword/creator discovery or an application job queue |
-| X | Bounded synthetic local JSON route | Separate topic/window/recent-observation storage, policy-aware timeline, one configured comparable-window volume method, one provisional metered quality-controversy method and retained distinct local alerts/notifications with bounded existing-KB context investigations and explicit selected-capture normal ingestion/publication are implemented; gated official recent-X polling software is installed with explicit activation and no live receipt; semantic shift and richer explanation remain future work. See [monitoring](monitoring.md#bounded-offline-recent-x-evidence) |
+| Offline snapshot | Import the frozen sample, with exact observation and derivation membership and with the preserved capture times | Supports reproducible downstream development. No live discovery and no fresh source measurement |
+| Offline keyword JSON | A deterministic caption query over a pinned synthetic corpus. The query must match all terms, and it has an exact subject and a half-open publication window. A caption is the text that the author publishes with a social media post (an item of content that an account publishes) | Bounded local pages. They go through configured schedule tasks, campaign tasks or approved tasks, and then through normal ingestion and publication. A campaign is an internal plan to promote a brand or product through creators (see the [glossary](../GLOSSARY.md)). Keeps the original capture, the missingness and the lineage of the query and selection. No claim of provider readiness or of a complete market |
+| Bright Data TikTok keyword | One authorized keyword query, at most one returned post, gated HTTPS and resume of the snapshot that the source owns | Disabled by default. Unknown capture times and unknown final charges stay unknown. Simulated verification only. Schedules need [explicit recorded operator activation](tasks.md#recorded-live-keyword-schedule-activation) and the current runtime and spending gates |
+| TikTok public web | Collect explicitly supplied references and interpret the available source fields in `web:public` | Challenges (anti-bot check pages) and partial coverage are explicit. Success for a selected post does not establish complete profiles or a complete history. A profile is the public account data of a creator, that is, a person or organization that publishes content |
+| TikTok oEmbed | Resolve supplied video and profile references as bounded observations of availability and operation | Not a retained feed of creator history or of engagement (the reactions of users to content, for example likes, comments and shares). The system infers no canonical post or account facts from the embed response |
+| Bright Data TikTok | Collect a supplied creator profile and the requested posts in `tiktok:public`, with bounded polling and resume of the provider snapshot | Collection of a supplied profile. Not arbitrary discovery of keywords or creators, and not an application job queue |
+| X | Bounded synthetic local JSON route | Implemented: separate storage for topics, windows and recent observations, a policy-aware timeline, one configured comparable-window volume method, one provisional metered quality-controversy method (for a public dispute about the quality of a product), and retained distinct local alerts and notifications. These have bounded investigations of existing-KB context and explicit normal ingestion and publication of selected captures. Installed: gated official recent-X polling software, with explicit activation and no live receipt. Future work: semantic shift and richer explanation. See [monitoring](monitoring.md#bounded-offline-recent-x-evidence) |
 
-See [local source commands](user-guide.md#243-direct-live-adapters-and-queued-live-keywordprofile-work), [adapter code](../src/smi_ingestion/adapters/registry.py) and [evidence contracts](evidence-sets.md). Examples under `examples/live/` are explicit network operations; the default snapshot workflow is offline. Load credentials from local configuration without printing or committing them. Existing credentials do not themselves authorize additional source calls or prove source-use clearance.
+See the [local source commands](user-guide.md#243-direct-live-adapters-and-queued-live-keywordprofile-work), the [adapter code](../src/smi_ingestion/adapters/registry.py) and the [evidence contracts](evidence-sets.md). The examples under `examples/live/` are explicit network operations. The default snapshot workflow is offline. Load credentials from the local configuration. Do not print or commit them. Existing credentials do not authorize more source calls by themselves, and they do not prove source-use clearance (permission under the source terms to use the data).
 
 ## Durable collection progress
 
-`IngestionRunner.resume(run_id, on_commit=...)` exposes evidence/canonical commit notifications; `inspect(run_id)` reads counts without I/O or state advancement. `CollectedBatch` supports a no-observation wait with an opaque checkpoint and actual request attempts. Pending waits promise safe checkpoint resume; ambiguous operations remain blocked without reissuing collection. The saved checkpoint, waiting reason and request usage commit together. The [task worker](tasks.md) exercises this contract with simulated fixture I/O and the explicitly gated keyword route below. Live route behavior is verified locally with simulated HTTP; actual source operation remains separately authorized.
+`IngestionRunner.resume(run_id, on_commit=...)` gives notifications of evidence commits and canonical commits. `inspect(run_id)` reads counts. It does no I/O and does not advance the state. `CollectedBatch` supports a wait with no observation, with an opaque checkpoint and the actual request attempts. A pending wait promises a safe resume from the checkpoint. An ambiguous operation stays blocked and does not issue the collection again. The saved checkpoint, the reason for the wait and the request usage commit together.
+
+The [task worker](tasks.md) uses this contract with simulated fixture I/O and with the explicitly gated keyword route below. The local verification of the live route behavior uses simulated HTTP. The actual source operation needs its own authorization.
 
 ## Retained Bright Data verification evidence
 
-The [redacted API/ingestion receipt](../.scratch/brightdata-source-readiness/api-retry-2026-10-12T092701Z.json) records a successful bounded profile-and-posts check: two synchronous HTTP 200 responses produced one account and ten posts; offline mapper replay resolved their identities/author links. It is an operational verification record, not a current service-health check or a completed discovery benchmark.
+The [redacted API and ingestion receipt](../.scratch/brightdata-source-readiness/api-retry-2026-10-12T092701Z.json) records a successful bounded check of a profile and its posts. Two synchronous HTTP 200 responses produced one account and ten posts. Offline mapper replay resolved their identities and author links. The receipt is a record of operational verification. It is not a current check of service health, and it is not a completed discovery benchmark.
 
-The mapper supports current and legacy provider identity fields and rejects conflicting author IDs. Keep native IDs separate from mutable handles and retain source namespaces; do not merge Bright Data and public-web accounts or metrics without supported equivalence/comparability rules. The receipt does not establish complete latest-post history, repeat freshness, broader creator coverage, actual credit consumption or monetary charges. Those gaps remain relevant to progressive acquisition and spending control.
+The mapper supports the current and the legacy identity fields of the provider. It rejects author IDs that conflict. Keep native IDs separate from handles (the user names that a platform shows, which can change). Keep the source namespaces. Do not merge Bright Data accounts or metrics with public-web accounts or metrics unless supported rules for equivalence and comparability exist.
+
+The receipt does not establish these items:
+
+- a complete history of the latest posts
+- freshness on repeated collection
+- coverage of more creators
+- the actual consumption of credits (the units of account balance that the provider deducts for usage)
+- monetary charges.
+
+These gaps stay relevant to progressive acquisition and to spending control.
 
 ## Operational work still required
 
-- Obtain separately authorized bounded live verification for the installed keyword route below. Its primary-document contract and local simulated software checks do not establish current live readiness; supplied-reference receipts remain separate.
-- Measure successful and failed requests, returned records, timestamps, missingness, repeat behavior and usable KB updates. Provider HTTP success alone is not complete or relevant evidence.
-- Configure the installed shared admission/reconciliation controls with applicable current rates/currency/period/ceilings and obtain actual billable-unit/charge evidence where derivable. Keep unknown-cost portions forecast-only; per-request bounds are not monetary enforcement.
-- The offline keyword route has [explicit capture-based avoidance](tasks.md#capture-based-discovery-avoidance), exact query/retrieval history and configurable processing context. The selected live route preserves unknown captures and cannot certify freshness; live measured behavior and expected-information-value stopping remain unverified. The one optional nickname fill has an explicit value/stopping policy; general marginal-value orchestration and automatic provider fallback remain future work.
-- Additional source routes must compose the installed durable task authorization, ingestion and KB publication. The assistant cannot use new raw fetch results before publication; X anomaly investigation cannot launch external searches.
-- Preserve policy, provenance, coverage and source-specific metric semantics through normal KB and lightweight monitoring/alert paths. Source permissions and technical access are separate configuration/validation concerns.
+- Get a bounded live verification, with its own authorization, for the installed keyword route below. The contract from the primary documentation and the local simulated software checks do not establish current live readiness. Receipts for supplied references stay separate.
+- Measure successful and failed requests, returned records, timestamps, missingness, repeat behavior and usable KB updates. HTTP success from the provider alone is not complete evidence or relevant evidence.
+- Configure the installed shared admission and reconciliation controls with the applicable current rates (the price for each unit), currency, period and ceilings. Where the system can derive it, get evidence of the actual billable units (the units for which the provider charges) and of the charges. Keep the portions with unknown cost as forecast-only. Bounds for each request are not monetary enforcement.
+- The offline keyword route has [explicit capture-based avoidance](tasks.md#capture-based-discovery-avoidance), an exact history of queries and retrievals, and a processing context that an operator can configure. The selected live route keeps capture times as unknown and cannot certify freshness. Its measured live behavior and the stop rule based on expected information value stay unverified. The one optional nickname fill has an explicit policy for value and stopping. A nickname is the display name of a TikTok account. General orchestration based on marginal value and an automatic provider fallback stay future work.
+- More source routes must compose the installed durable task authorization, ingestion and KB publication. The assistant cannot use new raw fetch results before publication. X anomaly investigation cannot start external searches.
+- Keep the policy, provenance, coverage and source-specific metric semantics through the normal KB path and through the lightweight path for monitoring and alerts. Source permissions and technical access are separate concerns for configuration and validation.
 
-Do not restore a full-profile/history prerequisite for recommendations: a stable account identity and one permitted ingested supporting observation satisfy the accepted minimum admission rule. Additional evidence improves assessment and may trigger enrichment without invalidating every incomplete account.
+Do not make a full profile or a full history a prerequisite for recommendations (ranked lists of creator accounts for a campaign) again. A stable account identity and one permitted, ingested supporting observation satisfy the accepted minimum admission rule. More evidence improves the assessment. It can trigger enrichment, but it does not make each incomplete account invalid.
 
 ## Bounded live TikTok keyword discovery
 
-Installed software supports `brightdata-tiktok-keyword`: one explicitly approved on-demand query, one provider, TikTok only, and at most **one returned post**. It uses fixed Bright Data TikTok Posts dataset `gd_lu702nij2f790tmv9h`, `POST /datasets/v3/scrape?type=discover_new&discover_by=keyword&format=json&include_errors=true`, Bearer auth and `{input:[{search_keyword:QUERY,num_of_posts:1}],limit_per_input:1}`. Primary documentation was verified **2026-10-23**: [individual schema](https://docs.brightdata.com/scrapers/gd_lu702nij2f790tmv9h.json), [sync request/status/bounds](https://docs.brightdata.com/api-reference/scrapers/synchronous-requests.md), [async parameters](https://docs.brightdata.com/api-reference/rest-api/scraper/asynchronous-requests.md), [progress](https://docs.brightdata.com/api-reference/scrapers/management-apis/monitor-progress.md), [download](https://docs.brightdata.com/api-reference/scrapers/delivery-apis/download-snapshot.md), [billing/schema distinctions](https://docs.brightdata.com/products/scrapers/scrapers-library/faqs.md). There is no live receipt for this route.
+The installed software supports `brightdata-tiktok-keyword`. Its scope is:
 
-A 200 supplies bounded JSON records. A 202 after the documented 60-second sync wait supplies an opaque snapshot handle; the transport has a finite 75-second socket timeout, 8192-byte body ceiling and 65536-byte response ceiling (exact-cap responses reject conservatively). One worker invocation makes at most one HTTP request. Persisted source checkpoints own handle/phase/step/not-before; validated Retry-After seconds govern the next progress request (ten seconds when absent). Ready status permits existing-snapshot download; a documented download 202 (not ready/building) retains that same download phase and its retry delay. Failed/canceled status is a terminal source failure; unknown/mismatched status, malformed/oversized output, HTTP errors or lost responses retain uncertainty without another POST. No redirect, retry, poll loop, rerun, fallback provider or background daemon exists. No-observation response bytes consume the original cumulative run budget.
+- one explicitly approved on-demand query
+- one provider
+- TikTok only
+- at most **one returned post**.
 
-The keyword schema lists URL/discovery-input output only; normal discovery can continue to full page collection, whose optional full fields are documented separately. URL-only results fail accurately with explicit missing fields. Publication requires valid numeric `post_id`/`profile_id`, consistent HTTPS TikTok URL and any returned username, assessable caption/creation time, local all-term caption and half-open approved-time eligibility, normal canonical rules and current policy. Valid out-of-scope rows count as returned but provide no usable update. Approved subject IDs identify investigation context without asserting a product relationship. Canonical identities use `brightdata:tiktok-posts`; numeric `play_count`, `digg_count`, `comment_count` and `collect_count` retain distinct provider definitions. Handles are never native account IDs; invalid or conflicting rows fail without invented facts.
+It uses these fixed values:
 
-Original capture and metric measurement timestamps are unknown because the documented schema does not guarantee them; retrieval time is separate metadata. Existing exact query/context history records the actual mapper and processing revision. Unknown captures prevent fresh-retrieval avoidance; unchanged valid responses can still produce an honest no-new-publication result. Historical task receipts and exact prepared support recover before missing source inputs/runtime credentials are needed.
+- the Bright Data TikTok Posts dataset `gd_lu702nij2f790tmv9h`
+- `POST /datasets/v3/scrape?type=discover_new&discover_by=keyword&format=json&include_errors=true`
+- Bearer authentication
+- `{input:[{search_keyword:QUERY,num_of_posts:1}],limit_per_input:1}`.
 
-Runtime defaults disable this route. Exact proposal approval does not supply process/server enablement, live-operation authorization, source-use authorization, credential, current policy, persisted provider-basis cost binding or shared ceiling. The review server requires `--enable-live-discovery` before accepting this configured route; it only acknowledges tasks. The separate worker requires `LiveDiscoveryConfig` gates or the explicit `run-live-discovery-task` CLI flags and transient `BRIGHT_DATA_API_TOKEN`. Source policy can independently deny/expire/revoke use. Registered schedules default offline and require [explicit recorded operator activation](tasks.md#recorded-live-keyword-schedule-activation) of this exact route; enabling the process alone grants no schedule authority.
+A review verified the primary documentation on **2026-10-23**: [individual schema](https://docs.brightdata.com/scrapers/gd_lu702nij2f790tmv9h.json), [sync request/status/bounds](https://docs.brightdata.com/api-reference/scrapers/synchronous-requests.md), [async parameters](https://docs.brightdata.com/api-reference/rest-api/scraper/asynchronous-requests.md), [progress](https://docs.brightdata.com/api-reference/scrapers/management-apis/monitor-progress.md), [download](https://docs.brightdata.com/api-reference/scrapers/delivery-apis/download-snapshot.md), [billing/schema distinctions](https://docs.brightdata.com/products/scrapers/scrapers-library/faqs.md). There is no live receipt for this route.
 
-Every HTTP attempt receives one shared configured declared-unit reservation on its task execution transaction before I/O. The scope requires provider `brightdata`, service `tiktok-keyword`, provider-reported basis, unit `declared-record-bound`, explicit rates/period/currency and ceiling. Rates and invoice charges are never defaulted. Delivered-record counts do not prove final charges; all source attempts retain dispatched commitments and awaiting-final-measurement state. Explicit provider-basis final reconciliation can settle exact liabilities, including final zero evidence, without restoring missing responses or granting dispatch. The result cap is not a verified commercial charge cap; billing lag and zero-overshoot guarantee remain unknown. [ADR 0014](adr/0014-live-discovery-response-and-billing-identity.md) records this trade-off.
+A 200 response supplies bounded JSON records. A 202 response after the documented 60-second synchronous wait supplies an opaque snapshot handle. The transport has these limits:
 
-All implementation verification uses simulated HTTP and isolated local PostgreSQL. Actual credential, source-use clearance, operation authorization, current commercial bounds/rates and bounded live receipt remain **unmet external runtime prerequisites**. Software tests do not establish service readiness, market completeness, language quality or marketer usefulness.
+- a finite socket timeout of 75 seconds
+- a body ceiling of 8192 bytes
+- a response ceiling of 65536 bytes. As a conservative rule, the transport rejects a response that is exactly at the cap.
+
+One worker invocation makes at most one HTTP request. Persisted source checkpoints own the handle, phase, step and not-before time. Validated Retry-After seconds control the time of the next progress request. If Retry-After is absent, the delay is ten seconds.
+
+A ready status permits the download of the existing snapshot. A documented download 202 (not ready/building) keeps the same download phase and its retry delay. A failed or canceled status is a terminal source failure. These conditions keep the uncertainty and do not send another POST: an unknown or mismatched status, malformed or oversized output, HTTP errors and lost responses. There is no redirect, retry, poll loop, rerun, fallback provider or background daemon. The response bytes of a response with no observation consume the original cumulative run budget.
+
+The keyword schema lists only the URL and the discovery-input output. Normal discovery can continue to the collection of full pages. Separate documentation describes the optional full fields of that collection. Results with only a URL fail accurately and show the missing fields explicitly.
+
+Publication needs all of these conditions:
+
+- a valid numeric `post_id` and `profile_id`
+- an HTTPS TikTok URL and any returned username that are consistent
+- a caption and a creation time that the system can assess
+- local eligibility: the caption contains all terms, and the time is in the half-open approved window
+- the normal canonical rules
+- the current policy.
+
+Valid rows that are out of scope count as returned, but they give no usable update. Approved subject IDs identify the investigation context. They do not assert a product relationship. Canonical identities use `brightdata:tiktok-posts`. The numeric `play_count`, `digg_count`, `comment_count` and `collect_count` keep their distinct provider definitions. Handles are never native account IDs. Invalid or conflicting rows fail, and the system invents no facts.
+
+The original capture timestamps and the metric measurement timestamps are unknown, because the documented schema does not guarantee them. The retrieval time is separate metadata. The existing exact history of queries and context records the actual mapper and processing revision. Unknown capture times prevent the avoidance of a fresh retrieval. Unchanged valid responses can still produce an honest result with no new publication. Historical task receipts and exact prepared support recover before the system needs the missing source inputs or runtime credentials.
+
+The runtime defaults disable this route. Exact approval of a proposal does not supply any of these items:
+
+- enablement of the process or server
+- authorization for live operation
+- authorization for source use
+- a credential
+- the current policy
+- a persisted cost binding on the provider basis
+- a shared ceiling.
+
+The review server needs `--enable-live-discovery` before it accepts this configured route. The server only acknowledges tasks. The separate worker needs the `LiveDiscoveryConfig` gates or the explicit `run-live-discovery-task` CLI flags, and the transient `BRIGHT_DATA_API_TOKEN`. The source policy can independently deny, expire or revoke use.
+
+Registered schedules are offline by default. They need [explicit recorded operator activation](tasks.md#recorded-live-keyword-schedule-activation) of this exact route. The enablement of the process alone grants no schedule authority.
+
+Before I/O, each HTTP attempt gets one shared, configured reservation of declared units on its task execution transaction. A reservation holds a part of the spending allowance before the final charge is known. The scope needs:
+
+- the provider `brightdata`
+- the service `tiktok-keyword`
+- the provider-reported basis
+- the unit `declared-record-bound`
+- explicit rates, period, currency and ceiling.
+
+The system never uses default values for rates and invoice charges. The count of delivered records does not prove the final charges. All source attempts keep their dispatched commitments (the amounts that the system expects to owe for dispatched calls) and their state that waits for the final measurement. An explicit final reconciliation on the provider basis can settle exact liabilities (the amounts owed), including final evidence of zero. It does not restore missing responses and does not grant a dispatch.
+
+The result cap is not a verified cap on commercial charges. The billing lag (the delay between the usage and the bill from the provider) and a guarantee of zero overshoot (no spend above the ceiling) stay unknown. [ADR 0014](adr/0014-live-discovery-response-and-billing-identity.md) records this trade-off.
+
+All implementation verification uses simulated HTTP and an isolated local PostgreSQL. These items stay **unmet external runtime prerequisites**: an actual credential, source-use clearance, operation authorization, current commercial bounds and rates, and a bounded live receipt. Software tests do not establish service readiness, market completeness, language quality or usefulness for marketers (the end users who plan the promotion of brands and products).
 
 ## Profile-only nickname supplementation
 
-The installed optional task extension uses the existing TikTok Profiles dataset `gd_l1villgoiiidt09ci` once for one exact human-approved profile URL/native ID after primary keyword evidence corroborates the target. Primary docs verified **2026-10-27**: [profile schema](https://docs.brightdata.com/scrapers/gd_l1villgoiiidt09ci.json) supplies `id`, `account_id`, `url` and `nickname`; [synchronous API](https://docs.brightdata.com/api-reference/scrapers/synchronous-requests.md) documents one-input requests, output-field filtering and 200/202 semantics. Historical profile receipts do not establish current keyword readiness, source-use permission or billing.
+The installed optional task extension uses the existing TikTok Profiles dataset `gd_l1villgoiiidt09ci` one time. It uses the dataset for one exact profile URL and native ID that a human approved, after the primary keyword evidence corroborates the target. A review verified the primary documentation on **2026-10-27**:
 
-`BrightDataTransport.fetch_profile_field` requests only `id|account_id|url|nickname` in an object body's `custom_output_fields`, one URL input and `limit_per_input=1`, using fixed-host Bearer HTTPS and the parent's strict remaining response-byte cap. It never invokes the posts dataset. `BrightDataProfileFieldCollector` retains the actual source response and retrieval time; `BrightDataNicknameMapper` verifies exact URL/stable native identity and maps only `nickname` under `tiktok:public`, without metrics. Provider output filtering is requested, not assumed infallible. Original capture/source-as-of times stay unknown. Source-specific identities and existing primary metric definitions remain separate; account equivalence is unestablished.
+- The [profile schema](https://docs.brightdata.com/scrapers/gd_l1villgoiiidt09ci.json) supplies `id`, `account_id`, `url` and `nickname`.
+- The [synchronous API](https://docs.brightdata.com/api-reference/scrapers/synchronous-requests.md) documents requests with one input, the filter for output fields and the semantics of 200 and 202.
 
-The optional task-owned policy, exact approval, runtime profile authorization, shared deferred cost binding and original run limits govern this operation; see [the complete task contract](tasks.md#one-missing-profile-nickname). A 202 response stops as pending/unresumed without polling. Invalid identity/schema, byte-bound response, HTTP failure or transport ambiguity stops without fallback/reissue and retains unknown final billing. The oEmbed adapter remains reference-only and is not a retained profile capability. No actual supplementary source receipt or marketer-quality validation is claimed.
+Historical profile receipts do not establish current keyword readiness, permission for source use or billing.
+
+`BrightDataTransport.fetch_profile_field` sends one request with these properties:
+
+- only `id|account_id|url|nickname` in the `custom_output_fields` of an object body
+- one URL input
+- `limit_per_input=1`
+- Bearer HTTPS to a fixed host
+- the strict remaining cap on response bytes from the parent.
+
+It never calls the posts dataset. `BrightDataProfileFieldCollector` keeps the actual source response and the retrieval time. `BrightDataNicknameMapper` verifies the exact URL and the stable native identity. It maps only `nickname` under `tiktok:public`, with no metrics.
+
+The transport requests the provider output filter, but it does not assume that the filter is always correct. The original capture time and the source as-of time stay unknown. Source-specific identities and the existing primary metric definitions stay separate. The equivalence of accounts is not established.
+
+These items control this operation: the optional policy that the task owns, the exact approval, the runtime profile authorization, the shared deferred cost binding and the original run limits. See [the complete task contract](tasks.md#one-missing-profile-nickname). If the response is 202, the operation stops as pending and not resumed. It does not poll.
+
+If the identity or the schema is not valid, the response reaches the byte bound, HTTP fails or the transport is ambiguous, the operation stops. It does not use a fallback and does not issue the request again. The final billing stays unknown. The oEmbed adapter stays reference-only. It is not a retained profile capability. This document claims no actual receipt from a supplementary source and no validation of quality by marketers.
 
 ## Gated official X recent search
 
-Installed software supports `x-recent-search`: fixed-host Bearer-authenticated `GET https://api.x.com/2/tweets/search/recent`, one literal-phrase query, explicit start/end, `max_results=10`, `sort_order=recency`, `post.fields=created_at,public_metrics` and no expansions. The **2026-10-28** [endpoint/OpenAPI reference](https://docs.x.com/x-api/posts/search-recent-posts) names `post.fields`; its [quickstart](https://docs.x.com/x-api/posts/search/quickstart/recent-search) still demonstrates `tweet.fields`. The current reference is selected, and actual acceptance remains an unverified live prerequisite. These are dated contract observations rather than a current provider acceptance check; the retained primary captures are indexed below.
+The installed software supports `x-recent-search`. It uses:
 
-The dated [rate-limit reference](https://docs.x.com/x-api/fundamentals/rate-limits) states 450 app requests per 15 minutes, 10–100 results and 512 ordinary-query characters; the endpoint/OpenAPI schema separately allows 4096. The software chooses a smaller local bound rather than treating that discrepancy as extra authority. The installed route uses one ten-record page and a smaller 200-character literal query plus a 2048-byte encoded-URL cap; the whole start time must remain within seven days. It waits at least 30 seconds after a cadence boundary. `data`/`meta.result_count`, numeric native IDs and bounded text/public metrics are validated. Current `repost_count`, `like_count` and `reply_count` map directly; the legacy `retweet_count` name is not substituted, and `impression_count` is not relabeled as the distinct unsupported `view_count`. An empty `meta.result_count=0` is valid; missing source fields remain unknown. `next_token` marks uncollected pagination and is never retained or followed. Pending status, HTTP/redirect/transport error, malformed data, exact-cap/oversized bytes, extra records and elapsed-deadline failures retain uncertainty without another request. See [all operational bounds](monitoring.md#gated-periodic-live-recent-x).
+- `GET https://api.x.com/2/tweets/search/recent` to a fixed host, with Bearer authentication
+- one literal-phrase query
+- an explicit start and end
+- `max_results=10`, `sort_order=recency` and `post.fields=created_at,public_metrics`
+- no expansions.
 
-The dated [pricing page](https://docs.x.com/x-api/getting-started/pricing) describes resource-based Post reads, configured credit/spending controls and soft per-UTC-day deduplication. The software does not install a commercial rate, assume repeated resources are free or infer a final invoice from returned posts. Shared declared commitments and explicit final provider reconciliation follow [the cost contract](costs.md#official-x-recent-search-commitments).
+The **2026-10-28** [endpoint/OpenAPI reference](https://docs.x.com/x-api/posts/search-recent-posts) names `post.fields`. Its [quickstart](https://docs.x.com/x-api/posts/search/quickstart/recent-search) still shows `tweet.fields`. The software selects the current reference. Actual acceptance stays an unverified live prerequisite. These items are dated observations of the contract, not a current acceptance check by the provider. The index below lists the retained primary captures.
 
-The [Developer Policy](https://docs.x.com/developer-terms/policy) imposes permitted-use, display, redistribution and current-state/deletion obligations, including applicable prompt removal within 24 hours of notice. Its X-performance benchmarking restrictions do not establish permission for this product's intended market-analysis use. Technical access alone proves neither licensing nor display/storage clearance. No automatic provider compliance feed or current-display refresh is installed. An operator must establish applicable authorization/compliance before enabling the route; the source policy remains an independent current gate. Existing withdrawal/retention propagates to selected published copies. No live receipt, actual charges, service readiness or permission approval is claimed.
+The dated [rate-limit reference](https://docs.x.com/x-api/fundamentals/rate-limits) states 450 app requests per 15 minutes, 10–100 results and 512 characters for an ordinary query. The endpoint/OpenAPI schema separately allows 4096. The software selects a smaller local bound. It does not use that difference as more authority.
+
+The installed route uses one page of ten records, a smaller literal query of 200 characters and a cap of 2048 bytes on the encoded URL. The whole start time must stay within seven days. The route waits at least 30 seconds after a cadence boundary. The route validates `data`/`meta.result_count`, numeric native IDs, and bounded text and public metrics (the counts that X shows for each post).
+
+The current `repost_count`, `like_count` and `reply_count` map directly. The route does not substitute the legacy name `retweet_count`. It does not relabel `impression_count` (the count of times that a post was shown) as the distinct, unsupported `view_count`. An empty `meta.result_count=0` is valid. Missing source fields stay unknown.
+
+`next_token` marks pagination that the route did not collect. The route never keeps or follows it. These conditions keep the uncertainty and do not send another request: a pending status, an HTTP, redirect or transport error, malformed data, bytes at the exact cap or above it, extra records and failures because the deadline elapsed. See [all operational bounds](monitoring.md#gated-periodic-live-recent-x).
+
+The dated [pricing page](https://docs.x.com/x-api/getting-started/pricing) describes resource-based pricing for Post reads, configured controls for credit and spending, and soft deduplication for each UTC day. The software does not install a commercial rate (a real price from the provider, not a synthetic test value). It does not assume that repeated resources are free. It does not infer a final invoice from returned posts. Shared declared commitments and the explicit final reconciliation with the provider follow [the cost contract](costs.md#official-x-recent-search-commitments).
+
+The [Developer Policy](https://docs.x.com/developer-terms/policy) sets obligations for permitted use, display, redistribution, current state and deletion. These obligations include fast removal where applicable, within 24 hours of notice. Its restrictions on benchmarks of X performance do not establish permission for the intended market-analysis use of this product (the study of activity in a market). Technical access alone proves no license and no clearance for display or storage. No automatic compliance feed from the provider and no refresh of the current display is installed.
+
+An operator must establish the applicable authorization and compliance before the operator enables the route. The source policy stays an independent current gate. The existing withdrawal and retention propagate to the selected published copies. This document claims no live receipt, no actual charges, no service readiness and no permission approval.
 
 ## Content-free ingestion lineage
 
-`IngestedEvidence.run_lineage(run_id, actor, include_synthetic=False)` is a workspace-scoped read of committed source history for [task lineage](tasks.md#read-only-task-pipeline-lineage). It returns run status/input completion, cumulative requests/bytes/records, full observation-state and issue counts, at most 100 observation identities and 20 newest derivations each, with truncation flags. Adapter/provider/format, mapper/processing versions and current derivation health are operational metadata. Source capture/as-of dates require current process/display/retention permission and explicit synthetic visibility; local persistence/derivation dates remain separately identified. It exposes no source wording/reference, payload, path, checkpoint, provider handle or issue/error text, advances no state and reads no source file. Its pending/ambiguous waiting projection allows installed codes only and never grants another dispatch.
+`IngestedEvidence.run_lineage(run_id, actor, include_synthetic=False)` reads the committed source history of one workspace for [task lineage](tasks.md#read-only-task-pipeline-lineage). It returns these items, with truncation flags:
+
+- the run status and the input completion
+- the cumulative requests, bytes and records
+- the full counts of observation states and of issues
+- at most 100 observation identities and the 20 newest derivations for each.
+
+The adapter, provider and format, the mapper and processing versions, and the current derivation health are operational metadata. The source capture dates and as-of dates need current process, display and retention permission and explicit synthetic visibility. The local dates of persistence and derivation have a separate identification.
+
+The operation shows no source wording or reference, no payload, path, checkpoint or provider handle, and no issue or error text. It advances no state and reads no source file. Its projection of pending or ambiguous waits allows only installed codes. It never grants another dispatch.
 
 ## Shared model transport contract
 
-The installed bounded route uses OpenAI Responses. The **2026-10-20** read-only primary-contract review selected the [create reference](https://developers.openai.com/api/reference/resources/responses/methods/create), [Structured Outputs](https://developers.openai.com/api/docs/guides/structured-outputs) and [token-counting](https://developers.openai.com/api/docs/guides/token-counting) guides. This is a dated contract basis, not current account access, live execution or pricing evidence.
+The installed bounded route uses OpenAI Responses. The read-only review of the primary contract on **2026-10-20** selected the [create reference](https://developers.openai.com/api/reference/resources/responses/methods/create), the [Structured Outputs](https://developers.openai.com/api/docs/guides/structured-outputs) guide and the [token-counting](https://developers.openai.com/api/docs/guides/token-counting) guide. This is a dated basis for the contract. It is not evidence of current account access, live execution or pricing.
 
-The route sends one HTTPS POST with bearer authentication, strict schema under `text.format`, explicit `store=false`, finite request/response/output bounds, no tools and no automatic retry. All object fields are required with explicit nullable optional values and no extra properties. Refusal, incomplete output and missing usage remain separate outcomes. Input/output/total/cache/reasoning usage is validated; generated output includes reasoning/formatting, and local character counts are not exact full-request tokens. No hidden live token-count request is issued. Exact supported model/input/context/output contracts and explicit rates/weights remain trusted configuration; [campaign interpretation](campaigns.md#bounded-natural-language-interpretation) and [accounting](costs.md#responses-token-measurement-and-provider-provenance) own those details. Schema validity cannot grant authority, weaken human criteria or establish semantic truth/usefulness.
+The route sends one HTTPS POST with these properties:
+
+- bearer authentication
+- a strict schema under `text.format`
+- an explicit `store=false`
+- finite bounds on the request, the response and the output
+- no tools
+- no automatic retry.
+
+All object fields are required. Optional values are explicit nullable values, and there are no extra properties. Refusal, incomplete output and missing usage stay separate outcomes. The route validates the input, output, total, cache and reasoning usage. The generated output includes reasoning and formatting. Local character counts are not exact token counts for the full request.
+
+The route issues no hidden live request to count tokens. The exact supported contracts for model, input, context and output, and the explicit rates and weights, stay trusted configuration. [Campaign interpretation](campaigns.md#bounded-natural-language-interpretation) and [accounting](costs.md#responses-token-measurement-and-provider-provenance) own those details. Schema validity cannot grant authority, weaken human criteria (the creator-selection rules that a marketer wrote) or establish semantic truth or usefulness.
 
 ## Reviewed primary-contract sources
 
-The primary-contract reviews used the provider-document captures below. The raw captures and their manifests, receipts and logs lived in `.scratch/operational-implementation/`, which was deliberately removed on 2026-11-05. Only the recorded sizes and SHA-256 fingerprints remain. Fetch and reverify current provider documentation when enabling a route. None of these captures is a live-operation or human-review receipt.
+The reviews of the primary contracts used the captures of provider documents below. The raw captures, with their manifests, receipts and logs, were in `.scratch/operational-implementation/`. That directory was deliberately removed on 2026-11-05. Only the recorded sizes and SHA-256 fingerprints remain. When you enable a route, fetch the current provider documentation and verify it again. None of these captures is a receipt of live operation or of human review.
 
 | Captured primary source | Captured bytes / SHA-256 |
 | --- | --- |
@@ -98,4 +218,6 @@ The primary-contract reviews used the provider-document captures below. The raw 
 
 ## Pilot file credentials
 
-The shared [pilot configuration](development.md#exact-secret-references-and-legacy-precedence) accepts an exact `credential_env` name independently for model, X recent, Bright Data keyword/profile and future email routes. File-mode profile collection receives its own named credential through the existing direct collector seam and task nickname supplementation. A declared missing/invalid profile secret fails startup and never falls back to the keyword key. Legacy trusted construction with no distinct `profile_api_key` preserves its primary-key fallback; configuration-free direct/profile and keyword CLIs retain `BRIGHTDATA_API_TOKEN` and `BRIGHT_DATA_API_TOKEN`, respectively. Secret resolution supplies no source policy, topic/schedule activation, exact target approval or spending authority. Provider access/live acceptance remains unverified by configuration readiness.
+The shared [pilot configuration](development.md#exact-secret-references-and-legacy-precedence) accepts an exact `credential_env` name independently for each of these routes: model, X recent, Bright Data keyword, Bright Data profile and the future email routes. In file mode, profile collection gets its own named credential. It gets this credential through the existing direct collector seam and through the task nickname supplementation. If a declared profile secret is missing or not valid, startup fails. It never falls back to the keyword key.
+
+Legacy trusted construction with no distinct `profile_api_key` keeps its fallback to the primary key. The configuration-free direct/profile CLI keeps `BRIGHTDATA_API_TOKEN`, and the configuration-free keyword CLI keeps `BRIGHT_DATA_API_TOKEN`. The resolution of a secret supplies no source policy, no topic or schedule activation, no exact target approval and no spending authority. Configuration readiness does not verify provider access or live acceptance.

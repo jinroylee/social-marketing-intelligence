@@ -1,46 +1,109 @@
 # Product direction and readiness
 
-The product destination is a shared intelligence foundation for brand and agency marketers: observe accessible markets, investigate signals, compare creators, plan campaigns, measure outcomes and reuse learning. Beauty in South Korea and Japan is the first proving domain, using one multilingual core model with market-specific labels, channels, taxonomies and effective-dated policies. The complete [proposal](../POPOSAL.md) and [accepted requirements](functional-requirements.md) remain authoritative.
+The product destination is a shared intelligence foundation for marketers at brands and at agencies (companies that do marketing work for brands). A marketer is the end user of the system. With this foundation, marketers can do these activities:
+
+- observe accessible markets
+- investigate market signals (patterns or changes in market activity that evidence supports, for example a sudden increase of posts about a product)
+- compare creators (people or groups that make social media content)
+- plan campaigns (internal plans to promote a brand or product with creators)
+- measure outcomes (the real commercial results of a campaign)
+- use learning again
+
+Beauty products in South Korea and Japan are the first domain that will prove the product. This domain uses one multilingual core model. Each market has its own labels, channels, taxonomies and effective-dated policies. Channels are the platforms and routes through which marketers reach people. The complete [proposal](../POPOSAL.md) and the [accepted requirements](functional-requirements.md) stay authoritative. The [glossary](../GLOSSARY.md) defines the domain terms.
 
 ## Current system
 
-The local Python/PostgreSQL application implements frozen evidence import, replay/resume, source-policy reads, Brand/Product catalogs, provisional caption rules, atomic publications and bounded literal queries. Browser/CLI workflows persist campaign briefs/criteria, deterministic or bounded supported model recommendations and automatic shortlists, optional human curation, independent snapshot investigations, proposed measurement plans and decision notes.
+The local Python and PostgreSQL application implements frozen evidence import, replay and resume, and reads that obey source policy. It also implements Brand and Product catalogs, provisional caption rules, atomic publications and bounded literal queries. Workflows in the browser and the CLI persist these records:
 
-Tasks support exact human-approved assistant enrichment, automatic campaign coverage discovery and configured keyword schedules, with bounded execution/recovery, partial outcomes, local completion inbox, shared daily unique-post admission and capture-based offline avoidance. Bounded extractive KB answers, recent X collection, configured sample-volume alerts, provisional quality-controversy alerts, existing-KB context, selected promotion, graph traversal, task lineage and quality packets are installed.
+- campaign briefs (the input records that start campaign planning) and criteria
+- deterministic recommendations, or bounded model recommendations that evidence supports
+- automatic shortlists (saved, ordered lists of candidate creator accounts)
+- optional human curation
+- independent snapshot investigations
+- proposed measurement plans and decision notes
 
-These are bounded local implementations. Compose runs only PostgreSQL; the browser, task worker and monitoring worker are explicit processes/operations. Schedule ticks acknowledge work rather than start a consumer. Optional model/live transports require explicit trusted configuration; software tests simulate external I/O. Full operational A/B/C delivery still requires the readiness evidence and broader capabilities below.
+Tasks support exact human-approved assistant enrichment, automatic campaign coverage discovery and configured keyword schedules. They have bounded execution and recovery, partial outcomes, a local completion inbox, a shared daily admission of unique posts and offline avoidance that uses captures. These capabilities are also installed:
+
+- bounded extractive KB answers
+- recent X collection
+- configured alerts on sample volume
+- provisional alerts about quality controversy (a public dispute about product quality)
+- context from the existing KB
+- selected promotion
+- graph traversal
+- task lineage
+- quality packets
+
+These are bounded local implementations. Compose runs only PostgreSQL. The browser, the task worker and the monitoring worker are explicit processes or operations. Schedule ticks acknowledge work. They do not start a consumer. Optional model and live transports need explicit trusted configuration. Software tests simulate external I/O. Full operational delivery of A/B/C still needs the readiness evidence and the broader capabilities below.
 
 ## Outstanding validation and operational work
 
 | Work | Completion evidence needed |
 | --- | --- |
-| **Actual marketer/language review — pending** | A named actual reviewer; permitted saved recommendation, answer/enrichment journey and quantitative/semantic alerts with exact corpus/window membership; honest prior-exposure/task order; manual baseline before assistance where required; real times, inspected counts, translations/method attribution, useful finding, reusable candidate decision or deliberate deferral, and explicit errors/corrections. No human quality gate has passed. Japanese-original accuracy remains unvalidated without qualified original-language adjudication. [Procedure](evaluation.md#current-human-review-readiness) |
-| **Model live readiness — unverified** | Explicit model/credential/runtime and cost scope/rate/ceiling configuration; authorized bounded acceptance of the installed input/output/usage contract; real cost evidence and human relevance/language review. Simulated schema validation establishes neither semantic entailment nor usefulness. |
-| **TikTok keyword/profile live readiness — unverified** | Source-use and live-operation authorization, actual account/credential access, exact policy and commercial bounds/rates, shared cost configuration, then separately authorized receipt of requests, returned/usable records, times, missingness and derivable charges. A historical supplied-profile receipt cannot establish keyword or nickname readiness. [Source contract](source-integrations.md) |
-| **Official X live readiness — unverified** | Approved access, intended analysis/storage/display/promotion clearance, applicable current-state/update/deletion compliance procedure, runtime/cost settings and authorized bounded parameter/response acceptance. No automatic compliance feed or current-display refresh is installed. |
-| **Commercial billing and production operation** | Verify real usage/invoice reconciliation, lag and defensible charge bounds; handle route-binding/period rotation and missing-response recovery under explicit contracts. Install and operate any continuous scheduler/dispatcher, health/telemetry, backup/restore and deletion reconciliation needed for hosted service. Existing local controls do not prove deployment readiness or zero overshoot for delayed/unbounded charges. |
+| **Actual marketer/language review — pending** | A named actual reviewer. A permitted saved recommendation, an answer and enrichment journey, and quantitative and semantic alerts, with exact membership of the corpus and window. An honest record of prior exposure and task order. A manual baseline before assistance where it is necessary. Real times, inspected counts, attribution of translations and methods, a useful finding, a reusable candidate decision or a deliberate deferral, and explicit errors and corrections. No human quality gate has passed. The accuracy for the Japanese original stays unvalidated without adjudication by a person who is qualified in the original language. [Procedure](evaluation.md#current-human-review-readiness) |
+| **Model live readiness — unverified** | Explicit configuration of the model, credentials and runtime, and of the cost scope, rate and ceiling. Authorized bounded acceptance of the installed contract for input, output and usage. Real cost evidence and human review of relevance and language. Simulated schema validation proves neither semantic entailment nor usefulness. |
+| **TikTok keyword/profile live readiness — unverified** | Authorization for source use and live operation. Actual access to the account and credentials. The exact policy, the commercial bounds and rates, and shared cost configuration. After that, a separately authorized receipt of requests, returned and usable records, times, missingness and charges that the system can derive. A historical receipt for a supplied profile cannot prove readiness for keywords or nicknames. [Source contract](source-integrations.md) |
+| **Official X live readiness — unverified** | Approved access. Clearance for the intended analysis, storage, display and promotion. The applicable compliance procedure for current state, updates and deletions. Runtime and cost settings, and authorized bounded acceptance of parameters and responses. No automatic compliance feed and no refresh of the current display is installed. |
+| **Commercial billing and production operation** | Verify the real reconciliation of usage against invoices (the bills that a provider sends), the lag and defensible charge bounds. Handle route binding, rotation of periods and recovery of missing responses under explicit contracts. Install and operate the services that a hosted service needs. Examples are a continuous scheduler or dispatcher, health and telemetry, backup and restore, and deletion reconciliation. Existing local controls do not prove deployment readiness. They do not prove zero overshoot (no spend above the ceiling) for delayed or unbounded charges. |
 
-Select or provision permitted saved records through the normal workflow before conducting review. The curated file sample is an available asset, not an imported review workspace or a human-validation receipt. [Evaluation](evaluation.md) defines the required procedure and actual reviewer inputs.
+Select or provision permitted saved records through the normal workflow before you do a review. The curated file sample is an available asset. It is not an imported review workspace, and it is not a receipt of human validation. [Evaluation](evaluation.md) defines the necessary procedure and the actual inputs from the reviewer.
 
 ## Accepted capability extensions
 
 | Area | Product destination beyond installed bounds |
 | --- | --- |
-| Market/brand intelligence | Permitted text, image, audio and video retrieval; entity resolution; aspect/topic extraction, sentiment, trend and risk investigation. Describe accessible conversation and its sampling limits rather than claiming public opinion. Evaluate Korean/Japanese methods and beauty classifiers locally. |
-| Campaign recommendations | Richer supported semantic assessment and human usefulness; objective-specific content, brand/product fit, audience relevance, collaboration history, cost, availability, performance and authenticity-risk evidence; feasible shortlist/portfolio scenarios under budget and risk constraints. Preserve incomplete-account eligibility, visible criteria, automatic saving and explicit regeneration. |
-| Knowledge assistant/retrieval | Semantic/vector retrieval, attribute-specific freshness, richer grounded synthesis and research orchestration over server-governed operations. Existing-KB reads remain immediate; each assistant-origin external enrichment keeps exact scoped approval and publication-before-answer. Tool/MCP wrappers share those contracts. |
-| Acquisition | Broader verified discovery, recency/engagement/trend selection, selective supplementary routes and expected-information-value stopping, cross-route avoidance and explicit supported response recovery. Preserve native identities, source metric semantics, unknown captures, policy and independent spending bounds. The one nickname fill is not a general progressive-acquisition planner. |
-| Monitoring | Continuous configured operation, additional quantitative metrics such as engagement, sentiment/semantic shift and broader controversy methods with explicit baselines, coverage and local evaluation; richer evidence-grounded explanation. Alert investigation remains existing-KB-only and cannot create campaigns or acquire externally. |
-| Knowledge and ontology | Supported Creator/account associations and reversible human identity corrections; Topic, Audience Segment, Social Event and dated/evidenced relationships such as Collaboration. Beauty extensions include categories, ingredients, shades, routines, concerns, sensory aspects, claims and substantiation. Localized labels and effective-dated policies extend one core. Similar handles, graph adjacency and topic references never establish identity or causation. |
-| Measurement and learning | Actual commercial outcome ingestion, descriptive performance and attribution under stated rules; randomized user/geographic lift where feasible; quasi-experiments or calibrated marketing-mix modeling when data and assumptions support them. Attribution allocates outcomes and does not establish incremental effect. Current plans/notes remain intent and human feedback. |
-| Exploration and operations | Broader graph/lineage navigation, governed operational tools, source/projection health and bounded-staleness reconciliation; hosted authentication/tenant authorization, secrets management and deployment operation. Existing explorers are bounded read projections, not a complete market or billing view. |
+| Market/brand intelligence | Retrieval of permitted text, images, audio and video. Entity resolution. Extraction of aspects and topics, and investigation of sentiment (positive or negative opinion), trends and risk. Describe the accessible conversation and its sampling limits. Do not claim that it is public opinion. Evaluate the Korean and Japanese methods and the beauty classifiers locally. |
+| Campaign recommendations | A richer semantic assessment that evidence supports, and human usefulness. Evidence about content for a specific objective (the result that the campaign must get), and about fit with the brand and product. Evidence about audience relevance (fit between the people who follow a creator and the target market) and collaboration history (prior work of a creator with brands). Evidence about cost, availability, performance and the risk of inauthentic activity (for example fake followers). Feasible shortlist and portfolio scenarios (sets of creators for one campaign) under budget and risk constraints. Keep the eligibility of incomplete accounts, the visible criteria, automatic saves and explicit regeneration. |
+| Knowledge assistant/retrieval | Semantic and vector retrieval, freshness for each attribute, richer grounded synthesis and orchestration of research over operations that the server governs. Reads of the existing KB stay immediate. Each external enrichment that comes from the assistant keeps exact scoped approval and publication before the answer. Tool and MCP wrappers share those contracts. |
+| Acquisition | Broader verified discovery. Selection by recency, engagement (the measured audience reaction to posts, for example likes and comments) and trend. Selective supplementary routes and stopping by expected information value. Avoidance across routes and explicit supported recovery of responses. Keep native identities, the metric semantics of each source, unknown captures, policy and independent spending bounds. The one nickname fill is not a general planner for progressive acquisition. |
+| Monitoring | Continuous configured operation. More quantitative metrics, for example engagement. Sentiment shift or semantic shift, and broader controversy methods, with explicit baselines, coverage and local evaluation. Richer explanation that evidence grounds. Alert investigation stays limited to the existing KB, and it cannot create campaigns or acquire data externally. |
+| Knowledge and ontology | Creator and account associations that evidence supports, and human identity corrections that a person can reverse. Topic, Audience Segment, Social Event, and dated relationships with evidence, for example Collaboration. Beauty extensions include categories, ingredients, shades (product color variants) and routines (the sequences of products that a person uses). They also include concerns (skin or hair problems that a product addresses), sensory aspects, claims and substantiation (the evidence for a product claim). Localized labels and effective-dated policies extend one core. Similar handles, graph adjacency and topic references never prove identity or causation. |
+| Measurement and learning | Ingestion of actual commercial outcomes, descriptive performance and attribution (rules that assign a result to a cause, for example to one creator) under stated rules. Randomized lift tests on users or regions where they are feasible. A lift test compares a group that sees the campaign with a group that does not. Quasi-experiments or calibrated marketing-mix modeling (statistical models that estimate the effect of each marketing channel on sales) when the data and assumptions support them. Attribution allocates outcomes. It does not prove an incremental effect (a result that does not occur without the campaign). Current plans and notes stay intent and human feedback. |
+| Exploration and operations | Broader navigation of the graph and lineage, governed operational tools, health of sources and projections, and reconciliation with bounded staleness. Hosted authentication and tenant authorization, secrets management and deployment operation. Existing explorers are bounded read projections. They are not a complete view of the market or of billing. |
 
 ## Architecture and growth choices
 
-Keep canonical evidence authoritative for KB answers and decisions, with search/vector/graph/analytics as rebuildable projections. Preserve observed, derived and human assertions, conflict history, exact support, relevant times, metric/method versions, uncertainty and current permission. Reconcile missed updates/source corrections and propagate withdrawal/deletion to every retained copy and rebuild. The separate bounded X path remains valid before full KB publication.
+Keep canonical evidence authoritative for KB answers and decisions. Search, vector, graph and analytics stay projections that the system can rebuild. Keep these items:
 
-The proposal's technology choices are **target options**, selected when measured needs justify them: a Python/FastAPI service with workers/managed queue/scheduler; managed PostgreSQL and transactional outbox; policy-controlled encrypted object storage; PostgreSQL retrieval and useful `pgvector` embeddings; Parquet/DuckDB analytics and versioned Python/SQL methods; code-native quality/health, tenant authorization, secrets and OpenTelemetry. Durable workflows, CDC/streaming, dedicated Korean/Japanese search/vector/graph systems, warehouses/model serving and specialized governance tools follow demonstrated latency, recall, replay, workload, cost or ownership needs. They are not the current deployed stack or commitments to microservices or a graph database.
+- observed, derived and human assertions
+- the history of conflicts
+- exact support
+- relevant times
+- metric and method versions
+- uncertainty
+- current permission
 
-Every consequential future output must state its decision, observed population, market/source coverage, time window, metric/method versions, evidence, freshness, uncertainty and limits. The approximate all-in operating target remains planning context; no price, currency, budget amount, retention duration, throughput or accuracy claim is invented from it. Actual derivable costs receive configured controls; unmeterable portions remain explicit forecasts.
+Reconcile missed updates and source corrections. Propagate withdrawal and deletion to every retained copy and rebuild. The separate bounded X path stays valid before full KB publication.
 
-The platform supports internal human decisions. Creator outreach, publishing, media buying, creator contracting and external campaign activation remain outside its product boundary.
+The technology choices of the proposal are **target options**. The project selects one when measured needs justify it. The options are:
+
+- a Python/FastAPI service with workers, a managed queue and a scheduler
+- managed PostgreSQL and a transactional outbox
+- encrypted object storage under policy control
+- PostgreSQL retrieval and useful `pgvector` embeddings
+- Parquet/DuckDB analytics and versioned Python and SQL methods
+- code-native quality and health, tenant authorization, secrets and OpenTelemetry
+
+Some technologies come only after demonstrated needs for latency, recall, replay, workload, cost or ownership. These are durable workflows, CDC and streaming, dedicated Korean and Japanese search, vector and graph systems, warehouses, model serving and specialized governance tools. They are not the current deployed stack. They are not commitments to microservices or to a graph database.
+
+Every consequential future output must state these items:
+
+- its decision
+- the observed population
+- the market and source coverage
+- the time window
+- the metric and method versions
+- the evidence
+- the freshness
+- the uncertainty
+- the limits
+
+The approximate all-in operating target stays planning context. Do not invent a price, currency, budget amount, retention duration, throughput or accuracy claim from it. Actual costs that the system can derive get configured controls. Portions that cannot be metered stay explicit forecasts.
+
+The platform supports internal human decisions. These activities stay outside its product boundary:
+
+- creator outreach (contact with creators)
+- publishing
+- media buying (the purchase of paid advertising space)
+- creator contracting
+- external campaign activation

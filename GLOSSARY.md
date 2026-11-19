@@ -1,186 +1,186 @@
 # Social Marketing Intelligence
 
-Shared language for evidence-backed market investigation and creator campaign decisions.
+This file gives the shared terms for market investigation and creator campaign decisions that have evidence as support.
 
 ## Language
 
 **Brand**:
-The commercial identity under which products are marketed. A brand is distinct from the company that owns or operates it.
+The commercial identity under which a company markets (sells and promotes) products. A brand is different from the company that owns or operates it. For a developer, a brand is a name and an identity, not a legal entity: one company can own many brands.
 
 **Product**:
-A marketed item or product family associated with a brand. A reference to the family does not establish an exact version, listing, variant or shade.
+An item or a product family that a brand markets. A reference to the family does not identify an exact version, listing, variant or shade (one color option of a cosmetic product).
 
 **Caption interpretation**:
-A derived claim about a reference or meaning in observed caption text, with supporting evidence and review status. A literal mention does not by itself establish the author's stance or verify the claim being discussed.
+A derived claim about a reference or a meaning in observed caption text (the text that an author publishes with a social media post). It includes its supporting evidence and its review status. A literal mention alone does not show the stance (the position or opinion) of the author, and it does not verify the claim that the author discusses.
 
 **Target market**:
-The geographic market a campaign intends to address. It is distinct from a product's origin, a post's language, and the measured location of a creator's audience.
+The geographic market that a campaign intends to address. A market is the group of possible customers in one region. The target market is different from the origin of a product, the language of a post (one content item that an account publishes on a social platform) and the measured location of the audience of a creator (the people who follow or view that creator).
 
 **Market monitoring**:
-Ongoing observation and investigation of accessible market evidence that informs marketers and the shared knowledge. It operates independently of campaign initiation and creator selection.
+The continuous observation and investigation of accessible market evidence. It gives information to marketers and to the shared knowledge. It operates independently of the start of a campaign and of creator selection.
 
 **Market signal**:
-An evidence-backed observation or interpretation of a pattern or change in accessible market activity, with its time window and coverage limits. A signal can inform a marketer's understanding without initiating a campaign.
+An observation or interpretation, with evidence as support, of a pattern or a change in accessible market activity. It includes its time window and its coverage limits. In marketing, a signal is a sign that the interest or the behavior of buyers changes. A signal can help a marketer understand the market, but it does not start a campaign.
 
 **Monitoring investigation**:
-A saved topic or product question with an evidence summary and explicit sample limits. An investigation can describe a fixed snapshot without establishing market growth or change over time.
+A saved topic question or product question with an evidence summary and explicit sample limits. An investigation can describe a fixed snapshot. Such a snapshot does not show market growth or change over time.
 
 **Monitoring promotion**:
-A deliberate selection of retained monitoring observations for shared knowledge, preserving the original evidence identity, policy and lifecycle. Selection grants no new source access and establishes no author or product association.
+A deliberate selection of retained monitoring observations for the shared knowledge. The promotion keeps the original evidence identity, policy and lifecycle. The selection gives no new source access. It does not create an association with an author or a product.
 
 **Market insight**:
-A versioned finding or summary answering a monitoring investigation, with its supporting evidence, relevant times, and coverage limits. It may inform a campaign brief without initiating a campaign.
+A versioned finding or summary that answers a monitoring investigation. It includes its supporting evidence, the relevant times and the coverage limits. It can give information to a campaign brief, but it does not start a campaign.
 
 **Campaign**:
-An internal planning context created by a marketer, described by a campaign brief and associated decision records. Its creation does not mean that an external campaign has been activated.
+An internal context in which a marketer plans a campaign. The marketer creates it, and a campaign brief and the related decision records describe it. In marketing, a campaign is a coordinated effort for a limited time to promote a brand or a product, and a creator campaign uses creators to promote it in their content. Here, the term means the internal plan context: its creation does not mean that an external campaign is active.
 
 **Campaign brief**:
-A marketer-defined statement of the brand/product scope, objective, target market, platforms, and at least one creator-selection criterion. It is the starting point for campaign planning and exploratory creator comparison even when commercial details remain unknown.
+A statement that a marketer defines. It gives the brand and product scope, the objective (the result that the campaign must get, for example more sales), the target market, the platforms and at least one creator-selection criterion (a rule to select creators). It is the start point to plan a campaign and for exploratory creator comparison, also when the commercial details are still unknown. For a developer, it is the input record that starts the campaign work.
 
 **Executable criteria interpretation**:
-A saved, versioned reading of campaign needs pinned to an exact brief and original input. Model-generated additions retain their automated basis and preserve the human constraints; they are distinct from verified source facts and grant no task authority. A later assessment explicitly selects that immutable interpretation.
+A saved, versioned reading of the campaign needs. It is pinned to an exact brief and to the original input. Additions that a model generates keep their automated basis and keep the human constraints. These additions are different from verified source facts, and they give no task authority. A later assessment explicitly selects that immutable interpretation.
 
 **Creator**:
-A person, group, or organization that creates content, distinct from any particular platform account. Accounts are linked to a creator through corroborated evidence or a recorded marketer correction.
+A person, a group or an organization that creates content, different from any one platform account. In marketing, a creator (also called an influencer) publishes content on social platforms, and brands can ask creators to promote products. An account is linked to a creator through corroborated evidence or through a marketer correction that the system records.
 
 **Creator shortlist**:
-A saved campaign-specific collection of recommended or curated platform accounts, optionally associated with corroborated creator identities, with supporting reasons and evidence. It may be saved automatically without human review or approval; inclusion does not mean the creator has agreed to participate or has been contracted.
+A saved collection of recommended or curated (selected by a human) platform accounts for one campaign. Each account can optionally have an association with a corroborated creator identity, and the shortlist includes the supporting reasons and evidence. In marketing, a shortlist is the short list of candidates that the marketer considers for a campaign. The system can save a shortlist automatically, without human review or approval. Inclusion does not mean that the creator agrees to participate or has a contract.
 
 **Ranked recommendation**:
-An ordered set of candidate accounts assessed against a campaign's criteria, with its ranking basis, supporting evidence and explicit gaps. The installed bounded model method orders deterministically eligible current-KB accounts using constrained supported-criterion judgments; its generated relative fit is distinct from source verification or human endorsement. It can be saved automatically as a shortlist; optional human curation remains a separate judgment.
+An ordered set of candidate accounts that the system assesses against the criteria of a campaign, with its ranking basis, supporting evidence and explicit gaps. The installed bounded model method orders deterministically eligible current-KB accounts with constrained supported-criterion judgments. Its generated relative fit is different from source verification and from human endorsement. The system can save it automatically as a shortlist. Optional human curation stays a separate judgment.
 
 **Campaign coverage assessment**:
-A recorded judgment of whether the supported candidate set meets an explicit quantity, relevance and freshness policy for a campaign. Its reasons and limits describe the assessed evidence; sufficiency does not establish complete market coverage or verified campaign outcomes.
+A recorded judgment that shows if the supported candidate set meets an explicit policy for quantity, relevance and freshness for a campaign. Its reasons and limits describe the assessed evidence. Sufficiency does not show complete market coverage or verified campaign outcomes (the measured results of a campaign, for example sales).
 
 **Creator discovery**:
-Finding candidate creators who are not already in the marketer's working set for a campaign. Discovery produces candidates for evaluation; it does not establish their suitability or availability.
+The search for candidate creators who are not already in the working set of the marketer (the creators that the marketer already considers) for a campaign. Discovery produces candidates for evaluation. It does not show that they are suitable or available.
 
 **Keyword discovery**:
-Finding source records through an explicit query, subject scope and time window with stated selection and coverage limits. A supplied reference or a successful profile lookup does not establish query discovery or complete market coverage.
+The search for source records through an explicit query, subject scope and time window, with stated selection and coverage limits. A supplied reference or a successful profile lookup does not show query discovery or complete market coverage.
 
 **Source retrieval receipt**:
-A record of the source operation and evidence actually returned, with its coverage and unknowns. It is distinct from a final billing report, source-use permission and a usable knowledge publication.
+A record of the source operation and of the evidence that the source actually returned, with its coverage and unknowns. It is different from a final billing report, from source-use permission and from a usable knowledge publication.
 
 **Discovery avoidance decision**:
-A recorded choice to omit unnecessary retrieval or processing based on the exact prior query, source context, capture freshness and usable evidence. Avoidance creates no new source observation or knowledge publication and grants no broader acquisition authority.
+A recorded choice to omit unnecessary retrieval or processing. The choice uses the exact prior query, the source context, the capture freshness and the usable evidence. Avoidance creates no new source observation or knowledge publication. It gives no broader acquisition authority.
 
 **Supplementation decision**:
-A recorded choice to retrieve one explicitly authorized missing field or stop further acquisition, based on existing support, freshness, permission, capability, expected information value and resource cost. Additional source support retains its own provenance and does not establish equivalence between source identities.
+A recorded choice to retrieve one explicitly authorized missing field, or to stop more acquisition. The choice uses existing support, freshness, permission, capability, expected information value and resource cost. More source support keeps its own provenance. It does not show that two source identities are equivalent.
 
 **Registered scheduled keyword**:
-An operator-authorized recurring discovery query with an explicit subject scope and a stable identity. It is independent of monitoring topics and does not restrict separately approved on-demand investigation.
+A recurring discovery query that an operator authorizes, with an explicit subject scope and a stable identity. It is independent of monitoring topics. It does not restrict on-demand investigation that has a separate approval.
 
 **Scheduled occurrence**:
-One keyword's due discovery within a particular accounting day, retaining the configuration and initiating authority that applied to it. Later keyword or configuration changes do not replace its history.
+The due discovery of one keyword within one accounting day. It keeps the configuration and the authority that started it. Later changes to the keyword or to the configuration do not replace its history.
 
 **Scheduled new-post allowance**:
-The shared daily admission limit for unique eligible new posts found across registered scheduled keywords. A new post is a previously unknown eligible post identity; a later observation of known content is a refresh. Repeated identities consume no additional admission. The allowance is distinct from requests, measured cost, per-keyword yield and guaranteed throughput.
+The shared daily admission limit for unique eligible new posts found across registered scheduled keywords. A new post is an eligible post identity that was previously unknown. A later observation of known content is a refresh. Repeated identities use no more admission. The allowance is different from requests, measured cost, per-keyword yield (the number of posts that one keyword finds) and guaranteed throughput.
 
 **Creator comparison**:
-Evaluating candidate creators against the same campaign needs using their available evidence and explicit unknowns. The candidates may come from discovery or the marketer's existing working set.
+The evaluation of candidate creators against the same campaign needs, with their available evidence and explicit unknowns. The candidates can come from discovery or from the existing working set of the marketer.
 
 **Comparison draft**:
-A provisional comparison of candidate accounts against an exact campaign brief and identified evidence, with supported judgments, reasons and unknowns. Its interpretations do not become human-reviewed facts merely because the result is saved.
+A provisional comparison of candidate accounts against an exact campaign brief and identified evidence. It includes supported judgments, reasons and unknowns. Its interpretations do not become human-reviewed facts only because the result is saved.
 
 **Shortlist revision**:
-A saved version of a campaign's recommended or curated candidate accounts, their ordering where applicable, and the decision basis. Its automated or human authorship and any optional human review remain explicit; later changes create a successor revision.
+A saved version of the recommended or curated candidate accounts of a campaign, their order where applicable, and the decision basis. Its automated or human authorship and any optional human review stay explicit. Later changes create a successor revision.
 
 **Recommendation regeneration**:
-An explicit marketer request to assess current permitted knowledge against the current campaign needs and save a successor shortlist revision. It preserves earlier recommendations and does not promise a better result or imply human endorsement.
+An explicit marketer request to assess the current permitted knowledge against the current campaign needs and to save a successor shortlist revision. It keeps the earlier recommendations. It does not promise a better result, and it does not mean human endorsement.
 
 **Enrichment proposal**:
-An assistant's proposed acquisition of missing, stale or incomplete knowledge, with a stated purpose, refresh/fill/expansion intent and subject/search scope. An immutable saved revision identifies the exact scope and resource limits a human can approve. It requires attributable human approval before becoming a submitted enrichment task.
+A proposal from an assistant to acquire missing, stale or incomplete knowledge. It has a stated purpose, a refresh/fill/expansion intent and a subject/search scope. An immutable saved revision identifies the exact scope and resource limits that a human can approve. It requires attributable human approval before it becomes a submitted enrichment task.
 
 **Enrichment approval**:
-An attributable human action authorizing one exact saved proposal revision and scope in its workspace. It is distinct from generated text, proposal creation and task submission; a single approval authorizes at most one logical task.
+An attributable human action that authorizes one exact saved proposal revision and scope in its workspace. It is different from generated text, from proposal creation and from task submission. One approval authorizes at most one logical task.
 
 **Enrichment task**:
-A scoped acquisition of additional evidence for the shared knowledge, initiated by a configured schedule, campaign coverage need or approved assistant proposal. Its completion distinguishes retrieved material from knowledge actually made available for use.
+A scoped acquisition of more evidence for the shared knowledge. A configured schedule, a campaign coverage need or an approved assistant proposal starts it. Its completion makes a distinction between retrieved material and knowledge that is actually available for use.
 
 **Task execution authority**:
-Temporary ownership of one admitted task's local effects by a worker. Handoff retains the task's original approval/scope, attempt, ingestion run and committed publication; owning execution grants no broader acquisition authority.
+The temporary ownership of the local effects of one admitted task by a worker. A handoff keeps the original approval/scope, attempt, ingestion run and committed publication of the task. Ownership of execution gives no broader acquisition authority.
 
 **Task completion event**:
-A durable identity for one enrichment task’s terminal outcome, committed with that outcome. The local inbox presents historical coverage separately from current permitted publication support; delivery retries retain the same event.
+A durable identity for the terminal outcome of one enrichment task. The system commits it with that outcome. The local inbox shows historical coverage separately from current permitted publication support. Delivery retries keep the same event.
 
 **Knowledge answer**:
-A response to a marketer’s question with identified knowledge support, relevant dates, uncertainty and missing information. Relevance selection and a source claim do not establish independent verification or complete coverage.
+A response to a question from a marketer, with identified knowledge support, relevant dates, uncertainty and missing information. Relevance selection and a source claim do not show independent verification or complete coverage.
 
 **Assistant knowledge gap**:
-Missing, ambiguous, stale or currently unavailable knowledge support that prevents a bounded answer from meeting a question. It may motivate explicitly scoped research; a model or configuration failure alone does not establish a knowledge gap.
+Knowledge support that is missing, ambiguous, stale or currently unavailable, and that prevents a bounded answer from meeting a question. It can be a reason for research with an explicit scope. A model failure or a configuration failure alone does not show a knowledge gap.
 
 **Knowledge graph**:
-A view of supported entities and their relationships, retaining the basis and evidence for each connection. Visual adjacency does not establish identity equivalence, endorsement or causation.
+A view of supported entities and their relationships. It keeps the basis and the evidence for each connection. Visual adjacency does not show identity equivalence, endorsement or causation.
 
 **Knowledge publication**:
-A versioned availability of ingested evidence and supported interpretations for knowledge-base queries. It identifies the source support and transformations that make an update usable.
+A versioned availability of ingested evidence and supported interpretations for knowledge-base queries. It identifies the source support and the transformations that make an update usable.
 
 **Monitoring topic**:
-An operator-authorized recurring market question with its own source scope, cadence, collection bounds and evidence retention. It is independent of a registered scheduled keyword or a campaign.
+A recurring market question that an operator authorizes. It has its own source scope, cadence, collection bounds and evidence retention. It is independent of a registered scheduled keyword and of a campaign.
 
 **Monitoring collection window**:
-One topic's bounded observation interval with its original configuration, actual acquisition and coverage limits. Retrying the same logical interval does not establish a new collection or a trend baseline.
+The bounded observation interval of one topic, with its original configuration, actual acquisition and coverage limits. A retry of the same logical interval does not create a new collection or a trend baseline.
 
 **Monitoring poll activation**:
-An operator's recorded authority to collect recurring bounded windows for an exact monitoring topic configuration. It is distinct from runtime access, source-use permission and spending admission.
+The recorded authority of an operator to collect recurring bounded windows for an exact monitoring topic configuration. It is different from runtime access, source-use permission and spending admission.
 
 **Monitoring poll attempt**:
-One attributable acquisition of a topic's logical collection interval, retaining its original authority, response uncertainty and resource use. A missing response does not mean that the request was free or that repeating it is authorized.
+One attributable acquisition of the logical collection interval of a topic. It keeps its original authority, response uncertainty and resource use. A missing response does not mean that the request was free or that a repeat of the request is authorized.
 
 **Monitoring observation**:
-A recent source observation used for timely monitoring and anomaly detection. It can support an alert without every observed post becoming a fully modeled knowledge-base entity.
+A recent source observation for timely monitoring and anomaly detection. It can support an alert, and not every observed post must become a fully modeled knowledge-base entity for this.
 
 **Quantitative monitoring assessment**:
-A recorded comparison of market activity within explicit observation and baseline windows, using a configured quantitative method and stated comparability and coverage limits. An inadequate or unavailable baseline is a limitation rather than evidence of change.
+A recorded comparison of market activity within explicit observation and baseline windows. A baseline window is the earlier period that the assessment compares against. The comparison uses a configured quantitative method and stated comparability and coverage limits. An inadequate or unavailable baseline is a limitation, not evidence of change.
 
 **Semantic monitoring assessment**:
-A provisional automated interpretation of meaning or positions in an explicit recent evidence sample, retaining its method, actual inputs, uncertainty and comparison limits. A possible controversy signal does not establish verified sentiment, a shared disputed claim or change over time.
+A provisional automated interpretation of meaning or positions (the opinions that authors state) in an explicit sample of recent evidence. It keeps its method, actual inputs, uncertainty and comparison limits. A possible controversy signal does not show verified sentiment (the positive or negative attitude of authors), a shared disputed claim or change over time.
 
 **Anomaly alert**:
-A retained notification of a significant quantitative or semantic anomaly, with its evidence, comparison context, method and uncertainty. It does not itself authorize further external research or campaign creation.
+A retained notification of a significant quantitative or semantic anomaly, with its evidence, comparison context, method and uncertainty. The alert alone does not authorize more external research or campaign creation.
 
 **Alert investigation**:
-A saved explanation of an anomaly alert using its original recent evidence and an exact selection of existing knowledge, with their dates, coverage and uncertainty kept distinct. Contextual similarity does not establish causation, identity equivalence or authority for further acquisition.
+A saved explanation of an anomaly alert. It uses the original recent evidence of the alert and an exact selection of existing knowledge, and it keeps their dates, coverage and uncertainty separate. Contextual similarity does not show causation, identity equivalence or authority for more acquisition.
 
 **Measurement plan**:
-A descriptive proposal for measuring a campaign's objective, with intended outcome definitions, sources, periods, matching and attribution assumptions, and known gaps. It is distinct from observed results and does not establish causal lift.
+A descriptive proposal for how to measure the objective of a campaign. It includes intended outcome definitions, sources, periods, matching and attribution assumptions, and known gaps. Attribution assigns a result, for example a sale, to the campaign or the content that caused it. The plan is different from observed results, and it does not show causal lift (the change in a result that the campaign actually caused, compared with no campaign).
 
 **Decision note**:
-Attributable human feedback, assumptions or learning attached to a campaign and relevant shortlist revision. Its author-supplied statements remain distinct from independently observed evidence.
+Attributable human feedback, assumptions or lessons that are attached to a campaign and to the relevant shortlist revision. Its statements from the author stay different from independently observed evidence.
 
 **Platform account**:
-An identity on a particular source platform under which content and account metrics are observed. It is distinct from the creator associated with it and from its mutable display name or handle.
+An identity on one source platform under which the system observes content and account metrics (for example a follower count). It is different from the creator associated with it, and from its mutable display name or handle (the unique account name on the platform).
 
 **Source reference**:
-A supplied or discovered pointer to possible evidence, such as a content URL or account handle. A reference does not establish that the resource was retrieved, is available, or belongs to a verified identity.
+A supplied or discovered pointer to possible evidence, for example a content URL or an account handle. A reference does not show that the resource was retrieved, that it is available, or that it belongs to a verified identity.
 
 **Source observation**:
-Evidence obtained through a particular acquisition route, with its source, acquisition context, relevant times, coverage, and permitted uses. An observation is distinct from the real-world account or content it describes; several observations may describe the same entity.
+Evidence from one acquisition route, with its source, acquisition context, relevant times, coverage and permitted uses. An observation is different from the real-world account or content that it describes. Several observations can describe the same entity.
 
 **Assertion**:
-An observed, derived, or human-supplied claim about an entity, retaining its evidence and relevant context. Conflicting assertions can coexist; a preferred current value does not erase the conflict or make missing evidence certain.
+An observed, derived or human-supplied claim about an entity, with its evidence and relevant context. Assertions that conflict can exist together. A preferred current value does not remove the conflict, and it does not make missing evidence certain.
 
 **Metric observation**:
-A measurement with its metric definition, value, subject, relevant time or window, and source evidence. The same label from different sources does not by itself establish comparable measurements.
+A measurement with its metric definition, value, subject, relevant time or window, and source evidence. Examples of social media metrics are views, likes and engagement rate (interactions, for example likes and comments, divided by views or followers). The same label from different sources alone does not show that the measurements are comparable.
 
 **Cost scope**:
-An operator-configured service/provider, currency and accounting period with explicit metered or forecast-only classification. Synthetic unit/rate measurements establish simulated resource costs, not commercial charges; unknown coverage, forecasts and outstanding commitments remain separate from measured actuals and enforced admission.
+A service/provider, a currency and an accounting period that an operator configures, with an explicit metered or forecast-only classification. Synthetic unit/rate measurements give simulated resource costs, not commercial charges. Unknown coverage, forecasts and outstanding commitments stay separate from measured actuals and from enforced admission.
 
 **Cost operation**:
-A stable workspace/request-bound accounting identity with actor, method and cost scope, optionally validated against an exact acquisition task/attempt. Equivalent model operations retain attribution without requiring an acquisition task.
+A stable accounting identity bound to a workspace/request, with an actor, a method and a cost scope. It can optionally be validated against an exact acquisition task/attempt. Equivalent model operations keep attribution without the need for an acquisition task.
 
 
 **Synthetic monetary admission**:
-A shared allowance decision for simulated metered work within one explicit cost scope. Its monetary ceiling includes measured spending and all outstanding commitments; task approval remains separate, and forecast-only scopes receive no monetary enforcement claim.
+A shared allowance decision for simulated metered work within one explicit cost scope. Its monetary ceiling includes measured spending and all outstanding commitments. Task approval stays separate, and forecast-only scopes get no claim of monetary enforcement.
 
 **Cost reconciliation**:
-An attributable final measurement that identifies the outstanding cost portions it settles while retaining their original evidence. A reconciled cost does not establish that a missing service response or usable knowledge has been recovered.
+An attributable final measurement that identifies the outstanding cost portions that it settles, and that keeps their original evidence. A reconciled cost does not show that a missing service response or usable knowledge is recovered.
 
 **Meter recovery**:
-An attributable confirmation that an expected cost meter is healthy again, distinct from the final accounting for its failed measurements. Restored meter health does not make an unresolved charge free.
+An attributable confirmation that an expected cost meter is healthy again. It is different from the final accounting for the failed measurements of the meter. Restored meter health does not make an unresolved charge free.
 
 **Operational quality review packet**:
-An exact saved recommendation, knowledge answer or semantic alert selected for attributable language and relevance review, with its reviewed membership, methods, source support and limitations. A packet supplies no human judgment or source-truth validation merely by being prepared.
+An exact saved recommendation, knowledge answer or semantic alert that is selected for attributable review of language and relevance. It includes its reviewed membership, methods, source support and limitations. The preparation of a packet alone supplies no human judgment and no validation of source truth.
 
 **Operational quality review record**:
-An attributable review of explicit packet members, retaining the reviewer and translation method, labels, denominator and material errors or corrections. Its recorded translation-assisted judgments, original-language validation and marketer usefulness remain distinct from technical verification and from one another.
+An attributable review of explicit packet members. It keeps the reviewer and translation method, labels, denominator and material errors or corrections. Its recorded translation-assisted judgments, original-language validation and marketer usefulness stay different from technical verification and from one another.

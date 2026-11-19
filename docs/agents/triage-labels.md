@@ -8,4 +8,4 @@
 | Ready for a human | `ready-for-human` |
 | Will not implement | `wontfix` |
 
-Tickets produced from the approved implementation breakdown need no additional triage. Implementation execution uses the `claimed` and `resolved` lifecycle states described in [the local tracker](issue-tracker.md); these are execution states rather than additional triage roles.
+Tickets that come from the approved implementation breakdown need no more triage. Implementation execution uses the `claimed` and `resolved` lifecycle states that [the local tracker](issue-tracker.md) describes. These are execution states, not more triage roles.
