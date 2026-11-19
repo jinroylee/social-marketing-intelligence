@@ -1,0 +1,96 @@
+# S19 plan notes
+
+Planning only. No product code, tests, tools, database or provider calls were changed or run. Entry HEAD `f8323afef14f0878572968c48439bf750d40a67a` on integration/pilot-roadmap. The [contract](../contracts/S19-contract.md) is proposed, not approved. It follows the recommendations below. A different answer changes the ACs/rows named in each question.
+
+## Grounding
+
+- `polling/route.py:153–158`: the live receipt already stores `pagination_remaining` (`next_token is not None`), `declared_coverage: 'partial'`, `elapsed_seconds`, `returned_records`, `synthetic: False` and sampling `literal-query-recent-page-v1`. Observations get `captured_at: None`, `metric_measured_at: None`.
+- `polling/store.py:211–212`: `retrieved_at` is overwritten with the trusted clock read **after** `collect` returns. It is therefore after the response was fully read, so it is an upper bound on provider capture/measurement. `elapsed_seconds` is the monotonic request duration measured inside `collect`. The provider's snapshot lies in about `[retrieved_at − elapsed_seconds, retrieved_at]`. I propose `retrieval_bound_seconds = elapsed_seconds` verbatim (Q7).
+- `recent/store.py:513–516`: `collection_status` stays `declared_coverage` (`partial` for live) and can only fall from `complete` to `partial`. Live windows are therefore always `partial`. Both installed methods reject non-`complete` windows (`alerts/store.py:54`, `semantic/method.py:58`). That is why no live alert can fire (gap analysis row).
+- `alerts/store.py:146`: `_read` recomputes `_evaluate` on every read with only `configuration`, not the version. A version-dispatched evaluator is required in `_read`; otherwise a live-page row would be reread under v1 and show `collection_incomplete`. Same for `notifications` (fixed "Synthetic sample…" text, line 206).
+- `semantic/method.py:250–261`: `context()` copies a fixed key list (`coverage`, `acquisition`, …). New top-level window keys do not enter the model input or `input_digest`. Existing semantic assessments therefore do not become `support_purged` after S19 (row R42). The live receipt time already reaches the model through `acquisition.retrieved_at`, so no context change is needed.
+- `semantic/store.py:434–436`: any `eligible()` limitation is a no-call. Saturation must be a separate annotation, not an `eligible()` limitation, or the lower-bound crossing in S19-A02 could never be evaluated.
+- `semantic/store.py:453`: the cost operation records `METHOD_VERSION`. The live-page owner must pass its own version (R34).
+- Owner construction: `smi_review/app.py:121–122`, `context/store.py:34–35`, `quality/store.py:48`, `store.py:47–48`. None passes a method version. S19 keeps them all on v1.
+- No `/api/v1` monitoring route exists yet. HTML `alert_views.py:35` renders `comparison` without a bound label. Product composition stays v1 in S19, so no live-page assessment reaches those views. S20 owns the rendering.
+- No existing test asserts an exact window key set (searched `set(window)`, `window.keys()`, literal dict equality). Adding top-level keys should not need any existing-test edit. `tools/h1/git_inputs.py:159` makes every `tests/` path H1-monitored, so new test files still need the human guard approval.
+- `tests/support/AGENTS.md` limits that directory to time inputs and says not to add "business-result stubs or unrelated fixture utilities". The builder location is Q6.
+- `.scratch/pilot-roadmap/orchestration-state.md:67` and `answers/00-answerer-briefing.md:76`: W02 was asked 2026-11-07 and is unanswered. The direction is "build the method versions; live enablement waits for explicit human acceptance". U3 uses its default (c)+(d) (line 77).
+
+## Design
+
+1. **Projection (recent owner).** One private helper maps a stored `acquisition` to the three fields. It accepts only the exact types in AC1/AC2 and returns `null` otherwise, without raising. This keeps window reads total when JSON is legacy or tampered (R16–R22). `read_window_in_transaction` merges the three keys at top level. Stored JSON is unchanged. No write, no backfill.
+2. **Shared sample rule (recent owner).** A public `live_page_sample(window)` returns `not_live | incomplete | complete_sample | saturated_sample` (AC4). It lives beside the window shape because S23/S24 must reuse it "rather than a second definition". The conditions are the existing coverage counters. Any withdrawal, unassessable record, truncation or provider-withheld record makes the page not a complete sample of the provider's results (Q3).
+3. **Volume live-page version.** Same comparability checks as v1. The per-window `collection_status != 'complete'` check is replaced by: offline → v1 check; live → sample rule. Saturation of either window adds `collection_saturated`. A saturated baseline is a blocking limitation. A saturated detection is evaluated with the same thresholds, as a lower bound. A crossing is `significant_change`; otherwise `not_assessable`. The comparison carries `detection_count_bound`. For complete samples the counts are exact, and the logic equals v1 on offline windows (R7). The method document is a separate dict with its own `version` and an `uncertainty` text without "Synthetic". The pair digest therefore differs, so v1 history is never reused for the other version.
+4. **Controversy live-page version.** `eligible()` becomes version-aware. For live windows it uses the sample rule. Saturation is recorded in stored `limitations` but does not block the call. At finalization, a saturated non-crossing becomes `not_assessable` / reason `collection_saturated` with status `succeeded`. Judgments stay retained and usable (Q4). Distinct-native counts on a saturated page are lower bounds, so a crossing remains valid.
+5. **Selection.** Each owner has a keyword `method_version` with exactly two accepted values and v1 default. There is no registry module, configuration key or CLI flag (Q1, Q2). Reads dispatch by the stored version. An unknown stored version is surfaced as `method_version_unsupported` rather than raising, so that one bad row cannot break `history()` (R39–R40).
+6. **Builder.** It drives the real `XRecentRoute.collect` with a patched `open_no_redirect` and a fixed monotonic clock. It then saves through `prepare_collection_in_transaction` / `save_collection_in_transaction` with `{**receipt, 'retrieved_at': …, 'operation_id': <uuid>}`, the same way `polling/store.py:211–231` does. The receipt is produced by the installed route, not copied, so it cannot drift from the route. A parity test against `RecentPolling.run_due` (R61) pins this. No cost accounting rows are created by the builder.
+7. **Docs.** Implemented behavior (projections, sample function, both versions, v1 default) goes in `docs/monitoring.md` and the three AGENTS.md files. The W02 amendment text is drafted, not applied (Q2). ADRs stay unchanged until a recorded human acceptance.
+
+Implementation order: projection + tests → sample rule + tests → builder + parity test → volume version → controversy version → docs → shared check through `tools/check.py` (playbook IMPLEM-003) → guard approval request for new `tests/` files.
+
+Rejected: storing `collection_saturated` inside `coverage` (rewrites stored coverage, changes the semantic `input_digest`). Treating `imported_at` as a receipt fallback (the spec forbids assigning a time to a legacy window). Making saturation an `eligible()` limitation (makes the controversy lower-bound path unreachable).
+
+## Questions for the product owner
+
+### Q1. W02 itself: do you accept all three parts?
+
+(a) receipt time bounds capture and metric-measurement time from above; (b) an unsaturated single page is a complete sample of the provider's recent-search results for the literal query, market coverage unknown; (c) a saturated window supports only lower-bound crossings, and a saturated baseline or non-crossing is not assessable.
+
+- Option A: accept all three (roadmap default). S19 then also needs a follow-up to apply the drafted ADR amendments and to enable the versions in product composition (S20 or a small follow-up).
+- Option B: reject. The live-page versions are not built. AC4, AC5, AC7, AC8 and rows R2–R13, R23, R25, R33–R37, R52–R60 drop. Projections, builder, docs and AC6/AC12 remain.
+- Option C: still pending (the current state). Build per the contract with no product enablement.
+- Recommendation: A. While unanswered, the contract follows C, and the result does not depend on the later answer except for enablement and ADR text.
+
+### Q2. What does "registered only when W02 is accepted" mean for S19?
+
+- Option A: both versions exist in the owners and are selectable only by a trusted `method_version` constructor argument. No product composition, configuration, CLI or HTTP path selects them. Enablement is a later change after W02 acceptance. The amendment text is drafted in the W02 decision file.
+- Option B: add an explicit gate (for example `[monitoring] live_page_methods = true` in the pilot configuration). It is refused unless W02 is recorded accepted. This touches S02 configuration and its digest, and the spec says there is no configuration edge.
+- Option C: do not merge the live-page code until W02 is accepted.
+- Recommendation: A. It matches the briefing ("draft/test disabled versions"), keeps installed v1 behavior, and keeps the acceptance tests executable. Affects AC9, AC13, R11, R30–R31.
+
+### Q3. Which live pages count as a complete or saturated sample?
+
+A live window can also lose records to native withdrawal, records without `created_at`/text (unassessable), the topic `max_records` cap (`record_limit_reached`), or provider `withheld` records (`returned_records > scanned_records`).
+
+- Option A: any of these makes the window `incomplete` (`collection_incomplete`), the same as v1 treats them.
+- Option B: treat `record_limit_reached` as saturation (lower bound) and the others as incomplete.
+- Option C: ignore withheld records (they are not shown anyway).
+- Recommendation: A. Each one breaks "complete sample of the provider's results", and B would add a second saturation meaning beyond `pagination_remaining`. Operators can avoid truncation by setting `max_records ≥ 10`. Affects AC4, R3, R49–R51.
+
+### Q4. Saturated controversy without a crossing: call or no call, and what stays?
+
+- Option A: make the one model call. A crossing gives `possible_controversy` + `collection_saturated`. A non-crossing gives status `succeeded`, outcome `not_assessable`, reason `collection_saturated`. Judgments stay retained under the normal policy lifecycle.
+- Option B: same, but clear judgments for the non-crossing case.
+- Option C: no call for saturated windows. Then no lower-bound crossing is possible, which contradicts S19-A02's "same rule holds for the controversy method".
+- Recommendation: A. The call can produce the only valid saturated claim, and retained positions are still honest exact-input judgments. Affects AC8, R57–R58.
+
+### Q5. Should v1 assessment reads also list `collection_saturated`?
+
+The spec says "project … as a typed collection_saturated limitation on window, volume and semantic reads" and also "installed v1 behavior is unchanged".
+
+- Option A: v1 `limitations` unchanged. Saturation is visible on the nested window field (`collection_saturated: true`) of every assessment read.
+- Option B: v1 reads add `collection_saturated` to their recomputed limitations (outcome unchanged).
+- Recommendation: A. v1 already reports `collection_incomplete` for every live window, and B changes installed v1 read output. Affects AC1, AC6.
+
+### Q6. Where does the shared live-shaped builder live?
+
+- Option A: new top-level `tests/live_x_support.py`, like `tests/h1_support.py` and `tests/role_worktrees_support.py`. Python tests of S20/S21/S23/S24 import it.
+- Option B: `tests/support/live_x.py`, widening `tests/support/AGENTS.md` beyond time inputs.
+- Option C: a product module (`smi_monitoring.recent.fixtures`) so non-test code (demo data, Node fixtures) can use it.
+- Recommendation: A. It keeps `tests/support` focused and ships no test helper in product code. Affects AC10.
+
+### Q7. Exact meaning of `retrieval_bound_seconds`.
+
+- Option A: the stored `elapsed_seconds` verbatim (float, 0–20). Documented as "the provider snapshot occurred no later than `metrics_retrieved_at` and no earlier than about `metrics_retrieved_at − retrieval_bound_seconds`".
+- Option B: `elapsed_seconds` rounded up to whole seconds.
+- Option C: a fixed bound (the 20-second route deadline plus the 20-second save deadline) for all live windows.
+- Recommendation: A. It uses the receipt as stored, with no invented precision. S23 can apply its own tolerance. Affects AC2, R16–R17, R46.
+
+### Q8. Exact live-page notification wording.
+
+The contract proposes `X recent-search sample volume threshold crossed: B → D distinct X posts. Market coverage is unknown.` and, when saturated, `… B → at least D distinct X posts (lower bound; more results remained). Market coverage is unknown.` For semantic, the saturated crossing appends ` Counts are lower bounds; more results remained.` to the installed provisional message.
+
+- Option A: accept these strings.
+- Option B: provide other wording (EN only now; S20 adds EN/KO catalog keys).
+- Recommendation: A. Affects R36–R37 and the semantic notification row (AC8).
