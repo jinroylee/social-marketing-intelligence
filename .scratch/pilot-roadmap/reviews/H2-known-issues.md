@@ -25,3 +25,17 @@ Votes: `reviews/H2-accept-r1/tally.txt` (if present) and the vote files in that 
 | H2-AR1-C3 | MINOR | text-unicode | Provisioned acceptance is supported for an ASCII layout path. With a non-ASCII layout path the overlap witness (`role_pytest` over `ps` output in the C locale) can fail to match and acceptance stays incomplete and nonzero (constraint 42, R141). Lifecycle commands keep their non-ASCII support (R14). |
 
 Candidate H2-AR1-C2 (PATH) was accepted as finding H2-A8 and corrected; it is not a known issue.
+
+## H2 A8 review round H2-accept-r2 (review head `503f88b`)
+
+Votes: `reviews/H2-accept-r2/tally.txt`; decisions for C1 and C3: `answers/H2-accept-decisions.md`, section "C1,C3 (H2-accept-r2)" (R142, constraints 43 and 44, two wording changes to constraint 40, all pasted).
+
+| ID | Severity | Tag | Known issue |
+| --- | --- | --- | --- |
+| H2-AR2-C1 | MINOR | hostile-input | The inherited VIRTUAL_ENV `bin` entry on a managed child's PATH is matched by text after lexical normalization (`tools/role_worktrees/runtime.py:33-45`). Another spelling of the same directory (symlinked parent, leading `//`, letter case, NFC against NFD, relative entry) stays after the role's `bin`. Intended rule per constraint 43, not a defect. No failing case exists for the documented `uv run` invocation. |
+| H2-AR2-C2 | MINOR | hostile-input | ACCEPTED finding (3 REAL votes), deferred by the product owner on 2026-11-20 (decision recorded in this session; no correction round). A layout root that contains the PATH separator `:` is admitted (`tools/role_worktrees/model.py:123-128`), so the role's `bin` PATH entry splits in `search_path` (`runtime.py:41-44`) and a bare `python3` in a managed run can resolve to another interpreter, silently or as a launch failure. The real layout (`/Users/makinarocks/smi-h2`) has no colon. Operator prerequisite until corrected: the layout root and its role environment paths must not contain `:`. Intended correction (Validator): refuse such a root at layout admission with exit 2 `invalid_input`, test first, no change to `search_path`; supporting colon roots would be a product decision. |
+| H2-AR2-C3 | MINOR | hostile-input | An inherited VIRTUAL_ENV that names a system prefix (`/usr`, `/`, `/opt/homebrew`) removes that prefix's `bin` entry from a managed child's PATH, so tools such as `git` stop resolving and the run fails visibly. Intended rule per constraint 44: the entry is removed whatever directory it names; an operator who sets such a VIRTUAL_ENV violates the documented prerequisite. The documented invocation cannot produce it. |
+
+Rejected without a known issue: H2-AR2-C4 (test-gap; NOT REAL 2, REAL 1; no existing test weakened).
+
+Pending docs: row R142 asks for two sentences in `docs/development.md` (the PATH comparison rule and the system-prefix prerequisite). They are not yet written; they go in with the next change to that section. Until then R142's documentation clause is open and the entries above carry the limits.
