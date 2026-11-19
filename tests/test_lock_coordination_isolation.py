@@ -10,6 +10,7 @@ from psycopg.conninfo import conninfo_to_dict, make_conninfo
 import pytest
 
 from conftest import DSN
+from foreign_advisory_support import overlap_two_runs
 # Aliased so pytest does not collect the originals a second time in this module.
 from test_alert_investigations import alert_case as alert_case, forbidden_transports as forbidden_transports
 from test_alert_investigations import test_source_mutation_waits_for_context_commit_then_withholds_explanation as context_commit
@@ -180,3 +181,9 @@ def test_A5_shortlist_wait_count_needs_its_own_writes(stack, monkeypatch):
     racing_writes_in_flight(monkeypatch, evidence_revoke(), (CampaignStore, 'revise_brief'))
     with foreign_waiters(150015), pytest.raises(AssertionError, match='brief/source updates did not wait for shortlist commit'):
         shortlist_commit(stack)
+
+
+# H2-A7: two role suites run this file at the same time against one server.
+
+def test_A7_two_overlapping_runs_hold_and_release_within_deadlines(monkeypatch):
+    overlap_two_runs(monkeypatch, lambda: foreign_waiters(937430))

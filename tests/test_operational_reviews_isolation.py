@@ -9,6 +9,7 @@ from psycopg.conninfo import conninfo_to_dict, make_conninfo
 import pytest
 
 from conftest import DSN
+from foreign_advisory_support import overlap_two_runs
 # Aliased so pytest does not collect the original a second time in this module.
 from test_operational_reviews import test_record_holds_full_input_policy_through_its_commit as held_through_commit
 
@@ -55,3 +56,8 @@ def test_A4_unblocked_mutation_still_fails(stack, kind, monkeypatch):
     monkeypatch.setattr(stack[1], 'revoke', lambda *args, **kwargs: None)
     with pytest.raises(AssertionError, match='source policy mutation escaped the review commit'):
         held_through_commit(stack, kind)
+
+
+def test_A7_two_overlapping_runs_hold_and_release_within_deadlines(monkeypatch):
+    """H2-A7: two role suites run this file at the same time against one server."""
+    overlap_two_runs(monkeypatch, lambda: foreign_waiter(PAUSE_KEY))
