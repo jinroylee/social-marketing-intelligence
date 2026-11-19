@@ -223,3 +223,95 @@ The witness serves one scheduled evidence run, on a layout whose path is ASCII, 
 ## ESCALATE: none
 
 No spec requirement changes. C2 applies AC18 and R67 as written; C1 and C3 set documented limits inside the plan gate's boundary. No tests were run, no application, test, tool or documentation file was edited, no lifecycle or database operation was performed, and no credential file was read. The hunt and vote files in `reviews/H2-accept-r1/` were not opened.
+
+---
+
+# C1,C3 (H2-accept-r2)
+
+Counts: two items decided. For both, the intended behaviour is the current behaviour: no code or test change, a documented limit and a known-issue entry. One added contract row (R142, documentation), two neutral constraints (43, 44), two exact wording replacements in constraint 40, zero escalations. Intent only: these are not correctness or severity votes. C2 and C4 of this round are not decided here.
+
+Cost position: neither item justifies a correction, a new full check record and a new paired acceptance run. Both decisions state the intended rule, not a deferral. They do not change if another correction is made before closure: do not add a comparison change or an environment check to that correction.
+
+## C1 — DECISION: the lexical comparison after path normalization is the intended rule
+
+Intended behaviour: managed execution removes a PATH entry when its text, after lexical path normalization, equals `<inherited VIRTUAL_ENV>/bin`. Lexical normalization means the `os.path.normpath` class: a trailing slash, a doubled inner slash, and `.` and `..` components. The tool does not resolve symlinks, does not fold letter case, does not apply Unicode normalization and does not resolve a relative entry to decide. An entry that names the same directory by another spelling is an ordinary entry: it stays, in its inherited order, after the role's environment `bin`.
+
+What stays required (already met at the review head):
+
+- The role's environment `bin` is the first entry in every case, so a bare `python`, `python3` or `pytest` runs from the role's environment.
+- Under the documented invocation the entry is removed, because `uv run` writes VIRTUAL_ENV and the PATH entry from the same string.
+
+Limit to record: when the operator's PATH names the caller's environment by a spelling that differs from VIRTUAL_ENV, a bare command whose name is absent from the role's environment can resolve to the caller's environment. The coordinator records this in `reviews/H2-known-issues.md`. `docs/development.md` states the rule in one sentence (row R142).
+
+Earlier decisions: none revised. Round-1 C2 set the finite boundary ("only the role's own `bin` and the inherited VIRTUAL_ENV's `bin` are handled; no search for other virtual environments on PATH"). This decision states how the second of those two entries is identified. Constraint 40's wording is made exact below; its decided meaning is unchanged.
+
+### Constraint 40 — exact wording change (C1)
+
+Replace the words
+
+> no entry for the `bin` directory of the inherited VIRTUAL_ENV
+
+with
+
+> no entry whose text, after lexical path normalization, equals `<inherited VIRTUAL_ENV>/bin`
+
+Row R140 uses the same phrase for the documented invocation, where the two readings give the same result. R140 needs no change.
+
+### CONSTRAINT (neutral)
+
+The inherited VIRTUAL_ENV `bin` entry is identified by text equality after lexical path normalization (trailing slash, doubled inner slash, `.` and `..` components). No symlink resolution, case folding, Unicode normalization or relative-path resolution is applied. An entry that names the same directory by another spelling stays after the role's environment `bin` and is a recorded limit, not an H2 defect.
+
+### Rationale
+
+No failing case exists for the documented invocation: four lenses looked and found none, because uv writes both values from one string. The remaining exposure needs two unusual conditions together. The operator must set a PATH spelling that differs from VIRTUAL_ENV, and the command name must be absent from the role's environment. The role's `bin` is first in every case, and the role's and the caller's environments come from the same lock, so the names agents use resolve to the role.
+
+A filesystem comparison is not a simple improvement. Symlink resolution adds filesystem access to environment construction. Case folding is correct on one volume and wrong on another. Unicode form depends on the filesystem. A relative entry is resolved by the child against the child's working directory, which is the role's tree, so for the child it does not name the caller's environment at all. Each of these is a host-dependent rule that needs its own tests and can return as a new candidate. That is the open-ended matching that the round-1 boundary excluded, and it follows the same pattern as round-0 Q2 (one named comparison, no general confusable detection).
+
+## C3 — DECISION: the entry is removed whatever directory it names; a VIRTUAL_ENV that names a system prefix is an operator prerequisite
+
+Intended behaviour: the sentence "no entry for the inherited VIRTUAL_ENV's `bin`" governs. The tool removes that entry without checking what the directory contains. The tool does not test whether the inherited VIRTUAL_ENV is a virtual environment, does not keep the entry for a system prefix and does not refuse. The sentence "no removal of CONDA_PREFIX or system directories" was a bound on what the correction may remove in addition to that one entry. It means that no other entry is removed. It does not make an exception inside the VIRTUAL_ENV rule. The same holds when CONDA_PREFIX and VIRTUAL_ENV name the same directory: the VIRTUAL_ENV rule applies and the entry is removed.
+
+Operator prerequisite: an inherited VIRTUAL_ENV, if set, names a virtual environment. A VIRTUAL_ENV that names a system prefix (for example `/usr`, `/` or `/opt/homebrew`) removes that prefix's `bin` entry from the child's PATH, and a command found only there does not start. The result is a visible failure (`launch_failure` or a failed child). It is not a wrong-source run and it never produces complete evidence.
+
+The coordinator records this in `reviews/H2-known-issues.md`. `docs/development.md` states the prerequisite in one sentence (row R142). No code change, and no change to the current behaviour.
+
+Earlier decisions: none revised in intent. The two sentences of constraint 40 were mine and their literal text disagrees for this input. The replacement below removes the disagreement.
+
+### Constraint 40 — exact wording change (C3)
+
+Replace the words
+
+> no removal of CONDA_PREFIX or system directories
+
+with
+
+> no removal of any other entry, including a CONDA_PREFIX `bin` entry and system directories
+
+No other word of constraint 40 changes. The role-`bin`-first rule, the absent-or-empty-PATH rule and the A6 conditions stay as written.
+
+### CONSTRAINT (neutral)
+
+The PATH entry that equals `<inherited VIRTUAL_ENV>/bin` is removed whatever directory it names; no other entry is removed. The tool does not test whether the inherited VIRTUAL_ENV is a virtual environment and does not refuse on it. A VIRTUAL_ENV that names a system prefix is an operator prerequisite violation and a recorded limit, not an H2 defect.
+
+### Rationale
+
+The documented invocation cannot produce this input: `uv run` replaces a foreign VIRTUAL_ENV with the control checkout's environment. The input needs an operator who exports VIRTUAL_ENV as a system prefix and then starts the tool without `uv run`. That value is already wrong for every tool that reads it.
+
+The failure is closed and visible. The run does not start, or the child fails. There is no path from this input to a run against the wrong source or to complete acceptance evidence.
+
+Keeping "an entry that is not an environment" needs a definition of an environment, a filesystem check during environment construction and new cases (a conda environment named by VIRTUAL_ENV, an environment without its marker file). The opposite failure is worse: a check that wrongly keeps the caller's real environment entry restores the silent wrong-source case that H2-A8 removed. The current rule cannot fail in that direction.
+
+### Contract row (ready to paste; covers the C1 and C3 limits)
+
+| R142 | C4.1 | Managed execution's PATH rule for the inherited VIRTUAL_ENV is installed. | `docs/development.md` accurately states: the tool removes the PATH entry that equals `<inherited VIRTUAL_ENV>/bin` by spelling after path normalization, whatever directory that is, and removes no other entry; an entry that names the same directory by another spelling (a symlinked parent, another letter case, another Unicode form, a relative entry) stays after the role's environment `bin`; an inherited VIRTUAL_ENV must name a virtual environment, and if it names a system prefix, that prefix's `bin` entry is removed and commands found only there do not start. Equivalent accurate prose is allowed; English sentence equality is not required. | AC18, AC19, R140, R141 |
+
+Timing of the docs sentences: they are documentation only. If the coordinator's process requires a new check record for a `docs/development.md` edit and does not want one now, the known-issue entries are sufficient for closure and the sentences go in with the next change to that docs section. R142 then becomes binding with that change.
+
+## CONSTRAINTS (neutral; additions ready to paste)
+
+43. The inherited VIRTUAL_ENV `bin` entry on PATH is identified by text equality after lexical path normalization (trailing slash, doubled inner slash, `.` and `..` components). No symlink resolution, case folding, Unicode normalization or relative-path resolution is applied. An entry that names the same directory by another spelling stays, in its inherited order, after the role's environment `bin`. This is a recorded limit stated in `docs/development.md`, not an H2 defect. In constraint 40, "no entry for the `bin` directory of the inherited VIRTUAL_ENV" reads "no entry whose text, after lexical path normalization, equals `<inherited VIRTUAL_ENV>/bin`".
+44. The PATH entry that equals `<inherited VIRTUAL_ENV>/bin` is removed whatever directory it names, including when CONDA_PREFIX names the same directory; no other entry is removed. The tool does not test whether the inherited VIRTUAL_ENV is a virtual environment and does not refuse or warn on it. An inherited VIRTUAL_ENV names a virtual environment; one that names a system prefix removes that prefix's `bin` entry, and the resulting start failure is a recorded limit stated in `docs/development.md`, not an H2 defect. In constraint 40, "no removal of CONDA_PREFIX or system directories" reads "no removal of any other entry, including a CONDA_PREFIX `bin` entry and system directories".
+
+## ESCALATE: none
+
+No spec requirement changes. No tests were run, no application, test, tool or documentation file was edited, no lifecycle or database operation was performed, and no credential file was read. The hunt and vote files in `reviews/H2-accept-r2/` were not opened. The code was read at review head 503f88b only to confirm that the decided rules match the current behaviour.
