@@ -1,0 +1,27 @@
+$ git rev-parse HEAD
+b79f64c6b32d0203018a2f025dce469a107f0a16
+$ dbtest_lock.sh --managed implementor -- uv run --locked python -m pytest -q -p no:cacheprovider -k A7 tests/test_lock_coordination_isolation.py tests/test_operational_reviews_isolation.py
+managed run: role=implementor run_id=implementor-20261119175415-25291 (outputs/<role>/<generation>/runs/implementor-20261119175415-25291/stdout.log)
+{"child_id": 25406, "code": 0, "database_label": "implementor", "ended_at": 1795078457.617119, "generation": "20e6ab11eb9a4409bc6791eb9d92ca71", "lock_probe": {"acquisitions": {"implementor": true, "review": true, "validator": true}, "attempt": "implementor-20261119175415-25291", "bindings": [{"credential_env": "H2_IMPLEMENTOR_DB", "label": "implementor", "role": "implementor"}, {"credential_env": "H2_REVIEW_DB", "label": "review", "role": "review"}, {"credential_env": "H2_VALIDATOR_DB", "label": "validator", "role": "validator"}], "cleanup": {"control_connection_closed": true, "probe_locks_released": true}, "fourth_review": false, "observation_id": "abe04695707746d5ab23e4a88e96bf3a", "observed_at": 1795078456.005163, "request_role": "implementor", "schema_version": 1}, "origin": "child", "output": "/Users/makinarocks/smi-h2/outputs/implementor/20e6ab11eb9a4409bc6791eb9d92ca71/runs/implementor-20261119175415-25291", "profile": "096a8d2edc4bfbdf878ffcd6d401cca532e8419e5ba4c595ab1ccbf80eb4450b", "role": "implementor", "run_id": "implementor-20261119175415-25291", "schema_version": 1, "signal": null, "source_sha": "b79f64c6b32d0203018a2f025dce469a107f0a16", "started_at": 1795078456.056363, "status": "child"}
+--- /Users/makinarocks/smi-h2/outputs/implementor/20e6ab11eb9a4409bc6791eb9d92ca71/runs/implementor-20261119175415-25291/stdout.log (tail)
+....                                                                     [100%]
+=============================== warnings summary ===============================
+../../../../environments/implementor/20e6ab11eb9a4409bc6791eb9d92ca71/lib/python3.13/site-packages/_pytest/config/__init__.py:1464
+  /Users/makinarocks/smi-h2/environments/implementor/20e6ab11eb9a4409bc6791eb9d92ca71/lib/python3.13/site-packages/_pytest/config/__init__.py:1464: PytestConfigWarning: Unknown config option: cache_dir
+  
+    self._warn_or_fail_if_strict(f"Unknown config option: {key}\n")
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+4 passed, 28 deselected, 1 warning in 0.68s
+exit=0 elapsed=2s
+
+--- full managed stdout.log (/Users/makinarocks/smi-h2/outputs/implementor/20e6ab11eb9a4409bc6791eb9d92ca71/runs/implementor-20261119175415-25291/stdout.log)
+....                                                                     [100%]
+=============================== warnings summary ===============================
+../../../../environments/implementor/20e6ab11eb9a4409bc6791eb9d92ca71/lib/python3.13/site-packages/_pytest/config/__init__.py:1464
+  /Users/makinarocks/smi-h2/environments/implementor/20e6ab11eb9a4409bc6791eb9d92ca71/lib/python3.13/site-packages/_pytest/config/__init__.py:1464: PytestConfigWarning: Unknown config option: cache_dir
+  
+    self._warn_or_fail_if_strict(f"Unknown config option: {key}\n")
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+4 passed, 28 deselected, 1 warning in 0.68s
