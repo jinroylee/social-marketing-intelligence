@@ -16,8 +16,8 @@ Source of truth for multi-agent execution of `implementation-roadmap/specs/`. Or
 
 | Harness ticket | Spec | Status | Rounds | Range | Result |
 |---|---|---|---|---|---|
-| H1 test-integrity guard + check record | `harness/tickets/H1-test-integrity-guard.md` | **review r3** — correction r2 done `4b9fcdf..bfa2fa8` (7 test-first fixes; pytest 1680, Node 49; record `9fe171958d12` exit 1 at guard: 22 PROTECTED + 8 known); review lead r3 dispatched 17:08; earlier: r2 RETRY: 7 accepted (C2,C3 MAJOR; C1,C4,C6,C7,C11 MINOR), C5,C10 rejected, C8,C9,C12 intended; closed static-evasion scope set by Answerer (D1–D7, R97–R101); correction dispatched 15:41 (5h 40%, resets 18:58); earlier: correction r1 done `eb4b625..4b9fcdf` (12 test-first fixes; C11 closed intentional via Answerer; pytest 1554, Node 49; record `802f7793712b` exit 1 at guard: 20 PROTECTED_CHANGE + tests/test_repository_checks.py TEST/ASSERTION_CHANGE); review lead r2 dispatched 15:08; earlier: r1 RETRY: 13 accepted (C4 BLOCKER; C1,C2,C3,C5 MAJOR; C6–C12,C14 MINOR; C10 via Answerer), C13 rejected (`reviews/H1-r1/accepted.md`, tally.txt); correction dispatched 13:58 after 5h reset; earlier: implemented `4403f6c..eb4b625` (25 files +2264/−50; worker_done `msg_d63d19b7c102` 12:19; pytest 1432 passed, Node 49; interim record `f74b1ad9de93` exit 1 at guard: 21 PROTECTED_CHANGE + ASSERTION/TEST_CHANGE in tests/test_repository_checks.py); review lead dispatched 12:20; earlier: contract `f5dd2a2`; Answerer gate APPROVED WITH CHANGES (`answers/H1-plan-gate.md`, 10:35); gap examiner 34 gaps / 21 intent questions (`reviews/H1-contract-gaps.md`, 10:41); Answerer gap decisions task `task_7943db27f3bd` / `ctx_62b23a071764` 10:41 (INC-020: dispatched over a benign HOLD); gap decisions `answers/H1-r0-decisions.md` 10:45 (12 added constraints; approval via external trust store `<git-common-dir>/h1-trust/context.json` provisioned only by the product owner); implementation preflight PASS 10:46 (5h 68%) and dispatched | | | |
-| H2 per-role worktrees + test databases | `harness/tickets/H2-role-worktrees.md` | queued (Phase 2) | | | |
+| H1 test-integrity guard + check record | `harness/tickets/H1-test-integrity-guard.md` | **closed 2026-11-17** with sign-off `H1-signoff-2026-11-17`; 6 rounds (5 + 1 extra granted by the user); 4 known issues; green record `a61008a` | 6 | | see `harness/metrics.md` |
+| H2 per-role worktrees + test databases | `harness/tickets/H2-role-worktrees.md` | **closed 2026-11-20** with sign-off (product owner approval after the 20-line pack); 5 review rounds, provisioned acceptance (attempt 6 complete at `503f88b`), 2 focused review rounds; green record `b6f8137` (3129 py + 49 node); known issues H2-R5-C1..C4, H2-AR2-C2; documented limits H2-AR2-C1/C3; R142 docs sentences pending | 5 + 2 | `b662c7a..503f88b` | see `harness/metrics.md` |
 | H3 docs-freshness + code registries | harness-v2 section 5 | queued (Phase 3) | | | |
 | H4 Hypothesis strategy library + metamorphic helpers | harness-v2 section 5 | queued (Phase 3) | | | |
 | H5 wider ruff, type checker, import-linter, changed-line coverage, secret/security scans | harness-v2 section 5 | queued (Phase 3) | | | |
@@ -27,12 +27,15 @@ Source of truth for multi-agent execution of `implementation-roadmap/specs/`. Or
 
 ## Agents
 
-| Role | Agent | Orca tab | Terminal handle | Context policy |
+| Role | Agent (until 2026-11-22: all on Claude Code) | Terminal (herdr) | Orca tab | Context policy |
 | --- | --- | --- | --- | --- |
-| Implementor | Codex GPT-6.1-Sol xhigh | 5292b401-6e52-4a6c-87f3-da8827be3e44 | term_6dcfd528-36b5-453d-9965-44c3ae910b2b | retained across iterations |
-| Answerer | Codex GPT-6.1-Sol xhigh | 3457a108-62ec-4824-b0fd-9194d86decca | term_847fa644-bb86-41f4-9b93-5721c0fe217d | retained |
-| Reviewer | Claude Code Sonnet 5.5 xhigh | 0b3995f8-3af2-45fd-b9d0-6535516e0581 | term_da86a67f-173b-425e-ba29-5dc300a2cad1 | fresh (`/clear`) every round |
-| Validator | Codex GPT-6.1-Sol xhigh | 3026634c-c842-4b48-a816-54c307c2e555 | term_3095ac6c-2c86-43e5-b1c9-8cb238fa6c40 | fresh (`/new`) every round |
+| Orchestrator | Claude Code (this session) | t1c | "Implementation orchestrator for roadmap" | retained |
+| Implementor | Claude Opus 5.5, high effort | t25 | "Implementor (opus)" | retained across a ticket; cwd = managed writer worktree `~/smi-h2/sources/implementor/<gen>/tree` |
+| Answerer | Claude Fable 5.2 | t24 | "Answerer (fable)" | retained; cwd = control checkout |
+| Review lead | Claude Sonnet 5.5 | t28 | "Reviewer (sonnet)" | fresh per round; cwd = managed review reader |
+| Validator | Claude Opus 5.5, medium effort | t29 | "Validator (opus)" | fresh per round; cwd = managed validator reader |
+
+Managed layout (H2, activated 2026-11-18, rebuilt 2026-11-19 after the old folder was trashed): `~/smi-h2` (read-only layout dir). Current generations: implementor `1a05a042…`, review `e724a8e0…`, validator `d2d5d6ce…` (readers at `503f88b`). Handles are in `harness/roles.json`; launchers in `~/smilaunch/`. Route role requests with `tools/route.py`/`tools/render.py --route`; waiters: `tools/wait_role.sh` (blocked + unchanged-screen watch), `tools/watch_accept.sh`. Respawn recipe: memory `role-agents-in-orca-tabs`.
 
 Context-isolation limitation: all agents share one working tree. Reviewer/Validator isolation from Implementor reasoning is enforced by fresh sessions plus instruction (do not open `implementor/` or `answers/`), not by filesystem permissions.
 
@@ -83,7 +86,7 @@ Sequential (one Implementor). Pilot build specs first in dependency order; live/
 | 4 | S04 client-foundation | pilot-build | M wayfinder | S01 | **COMPLETED** | done | 1 | 5daaa14 → 957a082 | PASS r1 |
 | 5 | S06 automated-interpretation | pilot-build | M single-pass | S01 | **COMPLETED** | done | 2 | 8b205ca → 19d5a72 | PASS r2 |
 | 6 | S07 pilot-scale-retrieval | pilot-build | L wayfinder | S01 | **COMPLETED** | done | 4 | 9677c42 → 074b901 | PASS r4 (1 extra round user-authorized) |
-| 7 | S19 monitoring-depth-and-timing | pilot-build | M single-pass | S01 | queued (Phase 3, after H1 and H2) | | | | |
+| 7 | S19 monitoring-depth-and-timing | pilot-build | M single-pass | S01 | queued (Phase 3, next) | | | | |
 | 8 | S09 local-runtime | pilot-build | L wayfinder | S02 | queued | | | | |
 | 9 | S10 workspace-and-evidence | pilot-build | M single-pass | S04 | queued | | | | |
 | 10 | S11 source-capabilities | pilot-build | M wayfinder | S02 | queued | | | | |
@@ -384,3 +387,9 @@ Sequential (one Implementor). Pilot build specs first in dependency order; live/
 - 11:2x H2 r5 Answerer: C3 in scope (R137, constraint 37: acceptance CLI argument syntax first). NEEDS ATTENTION: open C1, C2, C3, C4 (all MINOR). Process deviation: step-back note before round 4 was not requested. Asking product owner.
 - 11:3x Product owner: close H2 review loop with known issues R5-C1..C4 (reviews/H2-known-issues.md). Next: H2 close steps (coordinator activation, operator DBs, paired-reader acceptance, protected approval + sign-off, retro, metrics).
 - 12:5x H2 sign-off prep DONE: approval commit 1a904ed on approval/H2-signoff-2026-11-18, manifest fbea833b… (coordinator re-verified). Sign-off pack reviews/H2-signoff-pack.md. Waiting for product owner: approval install + DB provisioning + activation plan.
+
+
+- 2026-11-19 H2 provisioned acceptance: attempts 1–4 incomplete (A1–A7: helper bytecode, R70 env, witness `python3`, cluster-wide lock tests, uv/VIRTUAL_ENV log framing, two-suite advisory-lock deadlock); attempt 5 complete at `415e1c0`; review H2-accept-r1 (C1–C3; C2 → A8 PATH correction, C1/C3 documented limits); attempt 6 complete at `503f88b`; review H2-accept-r2 (C1–C4; C2 accepted, deferred by the owner; C4 rejected).
+- 2026-11-19/20 incidents: layout folder trashed (rebuilt); sessions mismatched after reboot (respawned fresh); worker re-synced control `.venv` (repaired); hung acceptance and voter shell (stall watchers added). Details in `harness/ledger.jsonl`.
+- 2026-11-20 H2 close: ledger (62 findings, 17 incidents), Retrospector deltas merged (23 add, 3 update), metrics row, catalog C3.4/C6.3/C7, preflight `control-venv`; product owner approved the close. Pending the owner: 4 H1 + 6 H2 PROTECTED CHANGE REQUESTS; R142 docs sentences; after 2026-11-22 ask before switching back to Codex.
+- Next: Phase 3 — S19 with harness v2 (holdout author after H2; managed worktrees now active).
