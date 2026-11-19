@@ -1,0 +1,9 @@
+$ git rev-parse HEAD
+a8de9f66aa0b490c862a6817ca6b408372198dcb
+$ dbtest_lock.sh --managed implementor -- uv run --locked python -m pytest -q tests/test_lock_coordination_isolation.py tests/test_operational_reviews_isolation.py
+managed run: role=implementor run_id=implementor-20261119183541-72359 (outputs/<role>/<generation>/runs/implementor-20261119183541-72359/stdout.log)
+{"child_id": 72420, "code": 0, "database_label": "implementor", "ended_at": 1795081200.714099, "generation": "1a05a042635841a6b68b635b5f453d4c", "lock_probe": {"acquisitions": {"implementor": true, "review": true, "validator": true}, "attempt": "implementor-20261119183541-72359", "bindings": [{"credential_env": "H2_IMPLEMENTOR_DB", "label": "implementor", "role": "implementor"}, {"credential_env": "H2_REVIEW_DB", "label": "review", "role": "review"}, {"credential_env": "H2_VALIDATOR_DB", "label": "validator", "role": "validator"}], "cleanup": {"control_connection_closed": true, "probe_locks_released": true}, "fourth_review": false, "observation_id": "bc8a4037e8f24711bfbfcb4560f28a74", "observed_at": 1795080941.901095, "request_role": "implementor", "schema_version": 1}, "origin": "child", "output": "/Users/makinarocks/smi-h2/outputs/implementor/1a05a042635841a6b68b635b5f453d4c/runs/implementor-20261119183541-72359", "profile": "2e2345176af383e6e71706740bbbbe28809ba86a99789b5981be71637597ef14", "role": "implementor", "run_id": "implementor-20261119183541-72359", "schema_version": 1, "signal": null, "source_sha": "a8de9f66aa0b490c862a6817ca6b408372198dcb", "started_at": 1795080941.938308, "status": "child"}
+--- /Users/makinarocks/smi-h2/outputs/implementor/1a05a042635841a6b68b635b5f453d4c/runs/implementor-20261119183541-72359/stdout.log (tail)
+................................                                         [100%]
+32 passed in 257.93s (0:04:17)
+exit=0 elapsed=259s
