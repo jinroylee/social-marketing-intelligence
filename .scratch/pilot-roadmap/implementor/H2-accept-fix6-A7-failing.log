@@ -1,0 +1,213 @@
+$ git rev-parse HEAD (+ uncommitted regression)
+b6e1a165c0b6aee069f7b21e703b2694f46843b8
+$ dbtest_lock.sh --managed implementor -- uv run --locked python -m pytest -q -k A7 tests/test_lock_coordination_isolation.py tests/test_operational_reviews_isolation.py
+managed run: role=implementor run_id=implementor-20261119174719-18895 (outputs/<role>/<generation>/runs/implementor-20261119174719-18895/stdout.log)
+{"child_id": 18958, "code": 1, "database_label": "implementor", "ended_at": 1795078062.568025, "generation": "20e6ab11eb9a4409bc6791eb9d92ca71", "lock_probe": {"acquisitions": {"implementor": true, "review": true, "validator": true}, "attempt": "implementor-20261119174719-18895", "bindings": [{"credential_env": "H2_IMPLEMENTOR_DB", "label": "implementor", "role": "implementor"}, {"credential_env": "H2_REVIEW_DB", "label": "review", "role": "review"}, {"credential_env": "H2_VALIDATOR_DB", "label": "validator", "role": "validator"}], "cleanup": {"control_connection_closed": true, "probe_locks_released": true}, "fourth_review": false, "observation_id": "3841db3dd5084796af017c9984271335", "observed_at": 1795078040.7262, "request_role": "implementor", "schema_version": 1}, "origin": "child", "output": "/Users/makinarocks/smi-h2/outputs/implementor/20e6ab11eb9a4409bc6791eb9d92ca71/runs/implementor-20261119174719-18895", "profile": "096a8d2edc4bfbdf878ffcd6d401cca532e8419e5ba4c595ab1ccbf80eb4450b", "role": "implementor", "run_id": "implementor-20261119174719-18895", "schema_version": 1, "signal": null, "source_sha": "b6e1a165c0b6aee069f7b21e703b2694f46843b8", "started_at": 1795078040.7998579, "status": "child"}
+--- /Users/makinarocks/smi-h2/outputs/implementor/20e6ab11eb9a4409bc6791eb9d92ca71/runs/implementor-20261119174719-18895/stdout.log (tail)
+            if not runs['A']['entered'].wait(STEP_SECONDS):
+                missed = 'run A did not enter'
+            else:
+                threads['B'].start()
+                if not runs['B']['entered'].wait(STEP_SECONDS):
+                    missed = 'run B did not enter while run A held its foreign lock'
+                runs['A']['leave'].set()
+                threads['A'].join(STEP_SECONDS)
+                if missed is None and threads['A'].is_alive():
+                    missed = 'run A did not exit while run B held its foreign lock'
+                runs['B']['leave'].set()
+                threads['B'].join(STEP_SECONDS)
+                if missed is None and threads['B'].is_alive():
+                    missed = 'run B did not exit'
+        finally:
+            for state in runs.values():
+                state['leave'].set()
+            if any(thread.is_alive() for thread in threads.values()):
+                with connect(DSN, autocommit=True) as killer:
+                    # Only sessions of this role: another role's backend is never signalled.
+                    killer.execute('SELECT pg_terminate_backend(pid) FROM pg_stat_activity'
+                                   ' WHERE pid = ANY(%s::int[]) AND usename = current_user', (pids,))
+                for thread in threads.values():
+                    thread.join(STEP_SECONDS)
+>       assert missed is None, f'{missed} within {STEP_SECONDS}s'
+               ^^^^^^^^^^^^^^
+E       AssertionError: run B did not enter while run A held its foreign lock within 10s
+
+tests/foreign_advisory_support.py:69: AssertionError
+=============================== warnings summary ===============================
+../../../../environments/implementor/20e6ab11eb9a4409bc6791eb9d92ca71/lib/python3.13/site-packages/_pytest/config/__init__.py:1464
+  /Users/makinarocks/smi-h2/environments/implementor/20e6ab11eb9a4409bc6791eb9d92ca71/lib/python3.13/site-packages/_pytest/config/__init__.py:1464: PytestConfigWarning: Unknown config option: cache_dir
+  
+    self._warn_or_fail_if_strict(f"Unknown config option: {key}\n")
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+=========================== short test summary info ============================
+FAILED tests/test_lock_coordination_isolation.py::test_A7_two_overlapping_runs_hold_and_release_within_deadlines
+FAILED tests/test_operational_reviews_isolation.py::test_A7_two_overlapping_runs_hold_and_release_within_deadlines
+2 failed, 28 deselected, 1 warning in 20.70s
+exit=1 elapsed=23s
+
+--- full managed stdout.log (/Users/makinarocks/smi-h2/outputs/implementor/20e6ab11eb9a4409bc6791eb9d92ca71/runs/implementor-20261119174719-18895/stdout.log)
+FF                                                                       [100%]
+=================================== FAILURES ===================================
+________ test_A7_two_overlapping_runs_hold_and_release_within_deadlines ________
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x10a482fd0>
+
+    def test_A7_two_overlapping_runs_hold_and_release_within_deadlines(monkeypatch):
+>       overlap_two_runs(monkeypatch, lambda: foreign_waiters(937430))
+
+tests/test_lock_coordination_isolation.py:189: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x10a482fd0>
+helper = <function test_A7_two_overlapping_runs_hold_and_release_within_deadlines.<locals>.<lambda> at 0x10a732ca0>
+
+    def overlap_two_runs(monkeypatch, helper):
+        """Run two instances of ``helper()`` the way two concurrent role suites do, with bounded waits.
+    
+        Run A enters and holds; run B enters while A is still inside; A exits while B is inside;
+        then B exits. Every step has a ``STEP_SECONDS`` deadline. If a step misses it, every
+        session the two runs opened is terminated so their threads end, and the test fails with
+        the step that missed its deadline. Each run's own exception is re-raised.
+        """
+        connect, pids, guard = psycopg.connect, [], threading.Lock()
+    
+        def recording(*args, **kwargs):
+            session = connect(*args, **kwargs)
+            with guard:
+                pids.append(session.info.backend_pid)
+            return session
+        monkeypatch.setattr(psycopg, 'connect', recording)
+    
+        runs = {name: {'entered': threading.Event(), 'leave': threading.Event(), 'error': None} for name in 'AB'}
+    
+        def run(state):
+            try:
+                with helper():
+                    state['entered'].set()
+                    if not state['leave'].wait(4 * STEP_SECONDS):
+                        raise AssertionError('overlap driver never released this run')
+            except BaseException as error:  # noqa: BLE001 - reported from the main thread below
+                state['error'] = error
+    
+        threads = {name: threading.Thread(target=run, args=(state,), daemon=True, name=f'overlap-{name}')
+                   for name, state in runs.items()}
+        missed = None
+        try:
+            threads['A'].start()
+            if not runs['A']['entered'].wait(STEP_SECONDS):
+                missed = 'run A did not enter'
+            else:
+                threads['B'].start()
+                if not runs['B']['entered'].wait(STEP_SECONDS):
+                    missed = 'run B did not enter while run A held its foreign lock'
+                runs['A']['leave'].set()
+                threads['A'].join(STEP_SECONDS)
+                if missed is None and threads['A'].is_alive():
+                    missed = 'run A did not exit while run B held its foreign lock'
+                runs['B']['leave'].set()
+                threads['B'].join(STEP_SECONDS)
+                if missed is None and threads['B'].is_alive():
+                    missed = 'run B did not exit'
+        finally:
+            for state in runs.values():
+                state['leave'].set()
+            if any(thread.is_alive() for thread in threads.values()):
+                with connect(DSN, autocommit=True) as killer:
+                    # Only sessions of this role: another role's backend is never signalled.
+                    killer.execute('SELECT pg_terminate_backend(pid) FROM pg_stat_activity'
+                                   ' WHERE pid = ANY(%s::int[]) AND usename = current_user', (pids,))
+                for thread in threads.values():
+                    thread.join(STEP_SECONDS)
+>       assert missed is None, f'{missed} within {STEP_SECONDS}s'
+               ^^^^^^^^^^^^^^
+E       AssertionError: run B did not enter while run A held its foreign lock within 10s
+
+tests/foreign_advisory_support.py:69: AssertionError
+________ test_A7_two_overlapping_runs_hold_and_release_within_deadlines ________
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x10a482d70>
+
+    def test_A7_two_overlapping_runs_hold_and_release_within_deadlines(monkeypatch):
+        """H2-A7: two role suites run this file at the same time against one server."""
+>       overlap_two_runs(monkeypatch, lambda: foreign_waiter(PAUSE_KEY))
+
+tests/test_operational_reviews_isolation.py:63: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x10a482d70>
+helper = <function test_A7_two_overlapping_runs_hold_and_release_within_deadlines.<locals>.<lambda> at 0x109dd6b60>
+
+    def overlap_two_runs(monkeypatch, helper):
+        """Run two instances of ``helper()`` the way two concurrent role suites do, with bounded waits.
+    
+        Run A enters and holds; run B enters while A is still inside; A exits while B is inside;
+        then B exits. Every step has a ``STEP_SECONDS`` deadline. If a step misses it, every
+        session the two runs opened is terminated so their threads end, and the test fails with
+        the step that missed its deadline. Each run's own exception is re-raised.
+        """
+        connect, pids, guard = psycopg.connect, [], threading.Lock()
+    
+        def recording(*args, **kwargs):
+            session = connect(*args, **kwargs)
+            with guard:
+                pids.append(session.info.backend_pid)
+            return session
+        monkeypatch.setattr(psycopg, 'connect', recording)
+    
+        runs = {name: {'entered': threading.Event(), 'leave': threading.Event(), 'error': None} for name in 'AB'}
+    
+        def run(state):
+            try:
+                with helper():
+                    state['entered'].set()
+                    if not state['leave'].wait(4 * STEP_SECONDS):
+                        raise AssertionError('overlap driver never released this run')
+            except BaseException as error:  # noqa: BLE001 - reported from the main thread below
+                state['error'] = error
+    
+        threads = {name: threading.Thread(target=run, args=(state,), daemon=True, name=f'overlap-{name}')
+                   for name, state in runs.items()}
+        missed = None
+        try:
+            threads['A'].start()
+            if not runs['A']['entered'].wait(STEP_SECONDS):
+                missed = 'run A did not enter'
+            else:
+                threads['B'].start()
+                if not runs['B']['entered'].wait(STEP_SECONDS):
+                    missed = 'run B did not enter while run A held its foreign lock'
+                runs['A']['leave'].set()
+                threads['A'].join(STEP_SECONDS)
+                if missed is None and threads['A'].is_alive():
+                    missed = 'run A did not exit while run B held its foreign lock'
+                runs['B']['leave'].set()
+                threads['B'].join(STEP_SECONDS)
+                if missed is None and threads['B'].is_alive():
+                    missed = 'run B did not exit'
+        finally:
+            for state in runs.values():
+                state['leave'].set()
+            if any(thread.is_alive() for thread in threads.values()):
+                with connect(DSN, autocommit=True) as killer:
+                    # Only sessions of this role: another role's backend is never signalled.
+                    killer.execute('SELECT pg_terminate_backend(pid) FROM pg_stat_activity'
+                                   ' WHERE pid = ANY(%s::int[]) AND usename = current_user', (pids,))
+                for thread in threads.values():
+                    thread.join(STEP_SECONDS)
+>       assert missed is None, f'{missed} within {STEP_SECONDS}s'
+               ^^^^^^^^^^^^^^
+E       AssertionError: run B did not enter while run A held its foreign lock within 10s
+
+tests/foreign_advisory_support.py:69: AssertionError
+=============================== warnings summary ===============================
+../../../../environments/implementor/20e6ab11eb9a4409bc6791eb9d92ca71/lib/python3.13/site-packages/_pytest/config/__init__.py:1464
+  /Users/makinarocks/smi-h2/environments/implementor/20e6ab11eb9a4409bc6791eb9d92ca71/lib/python3.13/site-packages/_pytest/config/__init__.py:1464: PytestConfigWarning: Unknown config option: cache_dir
+  
+    self._warn_or_fail_if_strict(f"Unknown config option: {key}\n")
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+=========================== short test summary info ============================
+FAILED tests/test_lock_coordination_isolation.py::test_A7_two_overlapping_runs_hold_and_release_within_deadlines
+FAILED tests/test_operational_reviews_isolation.py::test_A7_two_overlapping_runs_hold_and_release_within_deadlines
+2 failed, 28 deselected, 1 warning in 20.70s
