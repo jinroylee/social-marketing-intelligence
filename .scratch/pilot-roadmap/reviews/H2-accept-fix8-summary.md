@@ -1,0 +1,43 @@
+# H2-accept-fix8 summary (H2-A8)
+
+- **tools/role_worktrees/runtime.py:**
+  - `managed_environment(inherited, environment)` takes the role's dependency environment.
+  - With a non-empty inherited PATH, the child's PATH is `<environment>/bin`, then the inherited entries in order. The entry equal to `<inherited VIRTUAL_ENV>/bin` is removed, and so are other copies of the role's `bin` (both compared after `os.path.normpath`).
+  - A CONDA_PREFIX `bin` and all other entries are kept.
+  - An absent or empty PATH is unchanged.
+  - The six selection names are unchanged.
+- **tools/role_worktrees/execution.py and runtime.py callers:** `execution.run`, `reader_environment` and `Runtime.prepare` pass the role's environment. The preparation's explicit-interpreter probe is unchanged.
+- **tests/test_role_worktrees_evidence.py, 17 A8 cases:**
+  - bare `python`/`python3` in managed runs for all three roles, with and without an inherited VIRTUAL_ENV, using real interpreter environments
+  - the explicit role interpreter
+  - the A6 uv-shaped child with a bare-`python` stage, checked by `tools.h1.evidence.outcomes`
+  - the reader and preparation PATH: role bin first, VIRTUAL_ENV bin removed after normalization, CONDA_PREFIX bin kept, other entries in order
+  - absent and empty PATH
+- **Two H2 test call sites** pass the new argument: tests/test_role_worktrees.py:565 and tests/test_role_worktrees_evidence.py:112.
+- **.scratch/pilot-roadmap/contracts/H2-contract.md:** rows R140 and R141 added.
+- **.scratch/pilot-roadmap/reviews/H2-constraints.md:** constraints 40, 41 and 42 added.
+- **docs/development.md:** the H2 managed-role section states the PATH rule, the operator prerequisite for other uv/tooling variables, that output before the first runner frame makes evidence invalid, and the ASCII layout path for provisioned acceptance. The coordinator resolved the merge into the control checkout.
+- **Not changed:** `tools/h1/`, `tools/role_worktrees/AGENTS.md`/`CLAUDE.md`, and tests that existed at base b662c7a.
+- **Results:**
+  - Regression before the fix: 14 failed, 13 passed. After the fix: 27 passed.
+  - tests/test_role_worktrees*.py: 877 passed.
+  - **R140 end-to-end, managed implementor, through `dbtest_lock.sh`:**
+    - Before the fix (control tool code without A8): bare `python`, `python3` and `pytest` report the control checkout's `.venv` and `src`. The explicit interpreter and `uv run --locked` report the role's environment and source.
+    - After the fix (control 1891a5a): all five forms report the role's environment and source. PATH[0] is the role's `bin`. The control `.venv/bin` is not on PATH.
+  - **Managed proof run `implementor-20261119213150-15784`** against base b662c7a:
+    - exit 0, origin child
+    - `outcomes` verdict True
+    - Python 3129 passed, Node 49 passed
+    - `finish` offset equal to the log size
+    - guard clean
+  - **Recorder at b6f8137** against base b662c7a:
+    - exit 0, RECORDED, valid
+    - Python 3129 passed, Node 49 passed
+    - guard clean
+    - record `.scratch/pilot-roadmap/harness/check-records/b6f813720620-1795093750945950000-086a524b0a2a478fbbb504ba206f7ce0.json`
+- **Commits on integration/pilot-roadmap:**
+  - b20ecdb (test)
+  - d6bfaa4 (fix)
+  - 2612124 (contract, constraints, docs)
+  - b6f8137 (logs)
+  - then this report commit
