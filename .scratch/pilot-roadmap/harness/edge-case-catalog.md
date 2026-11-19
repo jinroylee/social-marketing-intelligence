@@ -39,7 +39,7 @@ Required rows:
 1. Deep nesting beyond the supported depth.
 2. Abbreviated or prefix-matching CLI flags (argparse `allow_abbrev`).
 3. Very large integers (more than 4,300 digits) and out-of-range numbers.
-4. Very long paths; path traversal (`..`); symlinks if paths are resolved.
+4. Very long paths; path traversal (`..`); symlinks if paths are resolved. Also case and Unicode-form aliases on case-insensitive volumes, and `..` after a symlinked component. (H2-R1-C14, H2-R3-C1, H2-R4-C4)
 5. Empty file, missing key, wrong type, duplicate key.
 6. Very large input size (rows, bytes) against the documented limit.
 
@@ -63,3 +63,14 @@ Applies when: the ticket changes a function, command or table that existing code
 Required rows:
 1. Each existing caller → its result before and after (unchanged, or the intended change).
 2. Side effects on startup or read paths (no eager directory creation, no writes on read).
+3. Each refusal (exit 1 or 2) leaves layout, state, checkout and permissions byte-identical; argument validation comes before the first filesystem access. (H2-R1-C6, H2-R1-C8, H2-R2-C4, H2-R4-C3)
+
+## C7 real-entry environment — tools that launch programs or are launched by other tools
+Origin: H1-R1-C2, H1-R1-C4, H2-R1-C4, H2-A1, H2-A2, H2-A3, H2-A6, H2-A8.
+Applies when: the code starts external programs (uv, npm, pytest, ps, python) or is itself started through `uv run`, a wrapper or a managed environment.
+Required rows:
+1. The documented invocation, run from the control checkout with the caller's VIRTUAL_ENV set and a foreign virtual environment's `bin` first on PATH.
+2. The variables the tool itself exports (for example PYTEST_ADDOPTS, PYTHONPYCACHEPREFIX, SMI_CHECK_BASE) present while its own tests run.
+3. Real executable names and versions (python3, python3.X, the installed npm's config rules), not only names the test fixtures use.
+4. Output written before a framed runner starts (warnings from the launcher) against the log-accounting rule.
+5. One non-stub launch of each external program, without databases when possible.

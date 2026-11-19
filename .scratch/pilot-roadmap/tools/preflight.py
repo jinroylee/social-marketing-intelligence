@@ -153,6 +153,14 @@ def main() -> int:
     else:
         check(cost5h == 0 and costweek == 0, "codex-quota", "not read" + ("" if cost5h == costweek == 0 else f" (need 5h {cost5h}, weekly {costweek})"))
 
+    # H2 incident (2026-11-19): a worker re-synced the control .venv so its editable install pointed at a writer tree.
+    # Hold when the control environment no longer imports the application from the control checkout's own src.
+    venv_py = REPO / ".venv" / "bin" / "python"
+    if venv_py.exists():
+        probe = run(str(venv_py), "-I", "-c", "import smi_ingestion,sys;print(smi_ingestion.__file__)")
+        want = str(REPO / "src") + "/"
+        check(probe.returncode == 0 and probe.stdout.strip().startswith(want), "control-venv",
+              "imports from the control src" if probe.returncode == 0 and probe.stdout.strip().startswith(want) else "control .venv does not import smi_ingestion from the control src (re-sync with `env -u VIRTUAL_ENV uv sync --locked --inexact`)")
     tracked = run("git", "status", "--porcelain", "--untracked-files=no").stdout.strip()
     untracked = [l[3:] for l in run("git", "status", "--porcelain").stdout.splitlines() if l.startswith("?? ")]
     stray = [u for u in untracked if not u.startswith(ALLOWED_UNTRACKED)]
