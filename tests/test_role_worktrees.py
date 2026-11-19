@@ -562,7 +562,7 @@ def test_R70_R116_acceptance_evaluator_uses_full_commands(fixture,failure):
         with (directory/'stdout.log').open('wb') as log:
             # Like execution.run, the stand-in child never inherits the outer (possibly managed) runner redirects.
             code=subprocess.run([sys.executable,str(script),'--base',sha,'--events-file',command[-1]],stdout=log,check=False,
-                env=managed_environment(os.environ)).returncode
+                env=managed_environment(os.environ,sys.prefix)).returncode
         if failure=='stage':
             frames=[json.loads(line) for line in (directory/'events.jsonl').read_text().splitlines()]
             frames[1]['exit_code']=1
