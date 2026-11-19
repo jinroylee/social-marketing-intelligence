@@ -1,16 +1,13 @@
 """H2-A5: lock-coordination test verdicts depend only on sessions of their own database."""
 
-from concurrent.futures import ThreadPoolExecutor, as_completed
-from contextlib import ExitStack, contextmanager
 import threading
 import time
 
 import psycopg
-from psycopg.conninfo import conninfo_to_dict, make_conninfo
 import pytest
 
 from conftest import DSN
-from foreign_advisory_support import overlap_two_runs
+from foreign_advisory_support import foreign_waiters as shared_foreign_waiters, overlap_two_runs
 # Aliased so pytest does not collect the originals a second time in this module.
 from test_alert_investigations import alert_case as alert_case, forbidden_transports as forbidden_transports
 from test_alert_investigations import test_source_mutation_waits_for_context_commit_then_withholds_explanation as context_commit
@@ -19,41 +16,15 @@ from test_quantitative_alerts import test_policy_mutation_waits_until_atomic_ale
 from test_recommendations import test_recommendation_holds_source_and_brief_locks_until_shortlist_commit as shortlist_commit
 from test_semantic_alerts import test_policy_mutation_waits_until_semantic_final_alert_commit as semantic_commit
 
-# The server's maintenance database: never used by any role's suite.
-FOREIGN_DATABASE = 'postgres'
 
-
-@contextmanager
 def foreign_waiters(key, waiters=3):
-    """Hold the advisory key in a different database of the same server, with sessions waiting on it.
+    """Hold the advisory key in the maintenance database with three sessions waiting on it.
 
     Three waiters satisfy both an any-database advisory-waiter probe and an any-database
-    "at least three ungranted locks, one advisory" count.
+    "at least three ungranted locks, one advisory" count. The lock is private to this run
+    (see foreign_advisory_support.foreign_waiters), so concurrent role suites do not meet.
     """
-    with psycopg.connect(DSN) as probe:
-        assert probe.execute('SELECT current_database()').fetchone()[0] != FOREIGN_DATABASE
-    foreign = make_conninfo(**{**conninfo_to_dict(DSN), 'dbname': FOREIGN_DATABASE})
-    with ExitStack() as sessions, ThreadPoolExecutor(max_workers=waiters) as pool:
-        holder = sessions.enter_context(psycopg.connect(foreign, autocommit=True))
-        waiting = [sessions.enter_context(psycopg.connect(foreign, autocommit=True)) for _ in range(waiters)]
-        holder.execute('SELECT pg_advisory_lock(%s)', (key,))
-        pending = [pool.submit(session.execute, 'SELECT pg_advisory_lock(%s)', (key,)) for session in waiting]
-        try:
-            deadline = time.monotonic() + 10
-            while holder.execute(
-                    "SELECT count(*) FROM pg_locks WHERE locktype='advisory' AND objid=%s AND NOT granted"
-                    " AND database=(SELECT oid FROM pg_database WHERE datname=current_database())",
-                    (key,)).fetchone()[0] < waiters:
-                assert time.monotonic() < deadline, 'foreign sessions did not start waiting'
-                time.sleep(0.01)
-            yield
-        finally:
-            holder.execute('SELECT pg_advisory_unlock(%s)', (key,))
-            # Waiters acquire one at a time in any order; release each as soon as it holds the key.
-            owners = dict(zip(pending, waiting, strict=True))
-            for future in as_completed(owners, timeout=30):
-                future.result()
-                owners[future].execute('SELECT pg_advisory_unlock(%s)', (key,))
+    return shared_foreign_waiters(key, waiters)
 
 
 def racing_writes_in_flight(monkeypatch, *targets):
@@ -187,3 +158,15 @@ def test_A5_shortlist_wait_count_needs_its_own_writes(stack, monkeypatch):
 
 def test_A7_two_overlapping_runs_hold_and_release_within_deadlines(monkeypatch):
     overlap_two_runs(monkeypatch, lambda: foreign_waiters(937430))
+
+
+def test_A7_foreign_waiters_still_match_any_database_probes():
+    """The private lock keeps what the A5 tests rely on: key-only probes see three foreign waiters."""
+    with foreign_waiters(937430), psycopg.connect(DSN) as observer:
+        any_database = observer.execute(
+            "SELECT count(*) FROM pg_locks WHERE locktype='advisory' AND objid=937430 AND NOT granted").fetchone()[0]
+        own_database = observer.execute(
+            "SELECT count(*) FROM pg_locks WHERE locktype='advisory' AND objid=937430 AND NOT granted"
+            " AND pid IN (SELECT pid FROM pg_stat_activity WHERE datname=current_database())").fetchone()[0]
+    assert any_database >= 3
+    assert own_database == 0
