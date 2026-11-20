@@ -49,6 +49,14 @@ if route:
         f"`{R}/tools/dbtest_lock.sh --managed {route['role']} -- <command>` (it uses your role's own database binding "
         f"{route['credential_env']} via the managed run wrapper; run outputs land under the generation's runs/ directory "
         "and are printed by the wrapper). Never print or use database variable values.\n")
+    if route["role"] == "implementor":
+        # The writer worktree sits on the product branch, which never receives the coordinator's harness updates
+        # (lessons merged after each ticket, catalog rows). Point the Implementor at the control checkout copies.
+        body += (
+            "Harness files (supersede any relative path above): read your lessons and the edge-case catalog ONLY from the control "
+            f"checkout, read-only: {R}/harness/playbook/implementor.jsonl and "
+            f"{R}/harness/edge-case-catalog.md. The copies in your worktree are older and miss lessons and "
+            "catalog rows added after your branch last received them. Read every active lesson before you start and cite the ones you apply.\n")
     Path(route["request"]).parent.mkdir(parents=True, exist_ok=False)
     Path(route["request"]).write_text(body)
     (R / "tools/tickets" / f"{args[1]}.route.json").write_text(json.dumps(route, indent=1) + "\n")
