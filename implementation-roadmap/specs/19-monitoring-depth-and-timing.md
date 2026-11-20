@@ -32,7 +32,7 @@ Read the installed foundations and gap classifications in [the requirement trace
 
 ## Owners, interfaces and data shapes
 
-Window reads gain collection_saturated: bool | null and metrics_retrieved_at plus retrieval_bound_seconds, where null means unrecorded. The method version is pinned on each assessment. The live-page versions are registered only when W02 is accepted; installed v1 behavior is unchanged.
+Window reads gain collection_saturated: bool | null and metrics_retrieved_at plus retrieval_bound_seconds, where null means unrecorded. The method version is pinned on each assessment. The live-page versions exist in the owners and are selectable only by a trusted constructor argument; no product composition, configuration, CLI or HTTP path selects them, and product enablement waits for an accepted W02. Installed v1 behavior is unchanged.
 
 Apply [the shared adapter and evidence contract](../architecture-target.md#shared-contract). Proposed names in this spec are implementation contracts for review, not installed APIs or accepted successor ADRs.
 

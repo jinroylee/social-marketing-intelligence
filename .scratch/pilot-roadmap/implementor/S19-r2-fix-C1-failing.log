@@ -1,0 +1,28 @@
+FFFFFFFF......                                                           [100%]
+=================================== FAILURES ===================================
+E   OverflowError: int too large to convert to float
+/Users/makinarocks/smi-h2/sources/implementor/1a05a042635841a6b68b635b5f453d4c/tree/src/smi_monitoring/recent/sample.py:40: OverflowError: int too large to convert to float
+E   OverflowError: int too large to convert to float
+/Users/makinarocks/smi-h2/sources/implementor/1a05a042635841a6b68b635b5f453d4c/tree/src/smi_monitoring/recent/sample.py:40: OverflowError: int too large to convert to float
+E   OverflowError: date value out of range
+/Users/makinarocks/smi-h2/sources/implementor/1a05a042635841a6b68b635b5f453d4c/tree/src/smi_monitoring/recent/route.py:28: OverflowError: date value out of range
+E   OverflowError: date value out of range
+/Users/makinarocks/smi-h2/sources/implementor/1a05a042635841a6b68b635b5f453d4c/tree/src/smi_monitoring/recent/route.py:28: OverflowError: date value out of range
+E   OverflowError: int too large to convert to float
+/Users/makinarocks/smi-h2/sources/implementor/1a05a042635841a6b68b635b5f453d4c/tree/src/smi_monitoring/recent/sample.py:40: OverflowError: int too large to convert to float
+E   OverflowError: int too large to convert to float
+/Users/makinarocks/smi-h2/sources/implementor/1a05a042635841a6b68b635b5f453d4c/tree/src/smi_monitoring/recent/sample.py:40: OverflowError: int too large to convert to float
+E   OverflowError: date value out of range
+/Users/makinarocks/smi-h2/sources/implementor/1a05a042635841a6b68b635b5f453d4c/tree/src/smi_monitoring/recent/route.py:28: OverflowError: date value out of range
+E   OverflowError: date value out of range
+/Users/makinarocks/smi-h2/sources/implementor/1a05a042635841a6b68b635b5f453d4c/tree/src/smi_monitoring/recent/route.py:28: OverflowError: date value out of range
+=========================== short test summary info ============================
+FAILED tests/test_s19_r1_fixes.py::test_r1_c1_out_of_range_receipt_values_read_as_unrecorded[elapsed_seconds-10000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000]
+FAILED tests/test_s19_r1_fixes.py::test_r1_c1_out_of_range_receipt_values_read_as_unrecorded[elapsed_seconds--10000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000]
+FAILED tests/test_s19_r1_fixes.py::test_r1_c1_out_of_range_receipt_values_read_as_unrecorded[retrieved_at-9999-12-31T23:59:59-05:00]
+FAILED tests/test_s19_r1_fixes.py::test_r1_c1_out_of_range_receipt_values_read_as_unrecorded[retrieved_at-0001-01-01T00:00:00+05:00]
+FAILED tests/test_s19_r1_fixes.py::test_r1_c1_receipt_projection_is_total_for_out_of_range_values[elapsed_seconds-10000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000]
+FAILED tests/test_s19_r1_fixes.py::test_r1_c1_receipt_projection_is_total_for_out_of_range_values[elapsed_seconds--10000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000]
+FAILED tests/test_s19_r1_fixes.py::test_r1_c1_receipt_projection_is_total_for_out_of_range_values[retrieved_at-9999-12-31T23:59:59-05:00]
+FAILED tests/test_s19_r1_fixes.py::test_r1_c1_receipt_projection_is_total_for_out_of_range_values[retrieved_at-0001-01-01T00:00:00+05:00]
+8 failed, 6 passed in 1.52s
