@@ -1,11 +1,12 @@
 """Durable topic revisions, logical collection windows and governed recent copies."""
 
+import json
 import re
 import uuid
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
-from psycopg.types.json import Jsonb
+from psycopg.types.json import Jsonb, set_json_loads
 
 from smi_ingestion.evidence_sets import ActorContext
 from smi_ingestion.dependencies import SourceDependencies
@@ -22,6 +23,23 @@ MAX_OBSERVATIONS = 20000
 MAX_TOPIC_REVISIONS = 100
 MAX_POLICIES = 50
 MAX_WITHDRAWALS = 20000
+
+
+def _window_json_loads(data):
+    """Decode one stored window row exactly as `json.loads`, except oversized integers.
+
+    An integer with more digits than the interpreter converts (4300 by default)
+    stays as its digit text, so a window read cannot fail at the decode; the
+    receipt projection then treats it as unrecorded. Smaller integers are `int`.
+    """
+    return json.loads(data, parse_int=_int_or_digits)
+
+
+def _int_or_digits(digits):
+    try:
+        return int(digits)
+    except ValueError:
+        return digits
 
 
 class RecentMonitoring:
@@ -331,7 +349,11 @@ class RecentMonitoring:
         require(purpose in {'display', 'process'}, 'invalid_evidence_purpose')
         self._lock(connection)
         self._reconcile(connection)
-        row = connection.execute('SELECT w.*,t.topic_key,r.document AS configuration FROM monitoring_windows w JOIN monitoring_topics t ON t.id=w.topic_id JOIN monitoring_topic_revisions r ON r.id=w.revision_id WHERE w.id=%s AND t.workspace_id=%s', (window_id, self.workspace_id)).fetchone()
+        # Only this cursor gets the tolerant JSON decode; the caller's connection keeps its adapters.
+        cursor = connection.cursor()
+        set_json_loads(_window_json_loads, cursor)
+        row = cursor.execute('SELECT w.*,t.topic_key,r.document AS configuration FROM monitoring_windows w JOIN monitoring_topics t ON t.id=w.topic_id JOIN monitoring_topic_revisions r ON r.id=w.revision_id WHERE w.id=%s AND t.workspace_id=%s', (window_id, self.workspace_id)).fetchone()
+        cursor.close()
         require(row is not None, 'monitoring_window_not_found')
         rows = connection.execute('SELECT o.* FROM recent_x_observations o JOIN monitoring_window_members m ON m.observation_id=o.id WHERE m.window_id=%s ORDER BY o.native_id,o.capture_id LIMIT 100', (window_id,)).fetchall()
         observations = [self._observation(connection, r, purpose) for r in rows]
