@@ -22,10 +22,12 @@ def receipt_projection(acquisition):
 
     For a live window: the stored boolean `pagination_remaining`; the stored
     timezone-aware `retrieved_at` normalized to UTC ISO-8601; and the stored finite
-    `elapsed_seconds` from 0 to 20 inclusive. Any other value, and every offline
-    window, gives `None`. `metrics_retrieved_at` is an upper bound on the provider's
-    capture and metric-measurement times only; `retrieval_bound_seconds` is the
-    duration of the one request and is not a lower bound on either time.
+    `elapsed_seconds` from 0 to 20 inclusive. Any other value (including an
+    integer too large for a float or a time outside the UTC date range), and every
+    offline window, gives `None`; the function never raises.
+    `metrics_retrieved_at` is an upper bound on the provider's capture and
+    metric-measurement times only; `retrieval_bound_seconds` is the duration of
+    the one request and is not a lower bound on either time.
     """
     unrecorded = {'collection_saturated': None, 'metrics_retrieved_at': None, 'retrieval_bound_seconds': None}
     if not isinstance(acquisition, dict) or acquisition.get('route') != LIVE_ROUTE:
@@ -34,10 +36,15 @@ def receipt_projection(acquisition):
     retrieved = acquisition.get('retrieved_at')
     try:
         retrieved = instant(retrieved).isoformat() if isinstance(retrieved, str) else None
-    except EvidenceError:
+    except (EvidenceError, OverflowError):
+        # A timezone-aware value outside the UTC date range is unrecorded, not an error.
         retrieved = None
     bound = acquisition.get('elapsed_seconds')
-    bounded = (type(bound) in (int, float) and math.isfinite(bound) and 0 <= bound <= MAX_RETRIEVAL_SECONDS)
+    try:
+        bounded = (type(bound) in (int, float) and math.isfinite(bound) and 0 <= bound <= MAX_RETRIEVAL_SECONDS)
+    except OverflowError:
+        # An integer too large for a float is out of range, so it is unrecorded.
+        bounded = False
     return {'collection_saturated': saturated if type(saturated) is bool else None,
             'metrics_retrieved_at': retrieved, 'retrieval_bound_seconds': bound if bounded else None}
 
