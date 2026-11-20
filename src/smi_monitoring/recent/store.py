@@ -13,6 +13,7 @@ from smi_ingestion.evidence import policy_from_json
 from smi_monitoring.contracts import require
 
 from .route import METRICS, OfflineXRoute, capture_fingerprint, capture_identity, fingerprint, instant, validate_records
+from .sample import receipt_projection
 
 
 MAX_TOPICS = 50
@@ -318,6 +319,10 @@ class RecentMonitoring:
     def read_window_in_transaction(self, connection, window_id, actor, *, purpose='display'):
         """Hold current policy stable through a caller's local PostgreSQL commit.
 
+        The result also projects the stored live receipt as `collection_saturated`,
+        `metrics_retrieved_at` and `retrieval_bound_seconds` (`None` = unrecorded,
+        always `None` for offline windows); see `sample.receipt_projection`.
+
         The caller supplies a connection from this database and owns commit/rollback.
         The workspace lock and reconciliation remain owned here. Perform no external
         I/O while holding this transaction; use this for atomic dependent local saves.
@@ -334,7 +339,8 @@ class RecentMonitoring:
         permissions = {use: self._allowed(policy, use) for use in ('process', 'display', 'retain')}
         return {'current_permissions': permissions, 'support_permitted': permissions[purpose] and permissions['retain'], 'window_id': str(row['id']), 'topic_key': row['topic_key'], 'topic_revision_id': str(row['revision_id']), 'configuration': row['configuration'],
                 'window_start': row['window_start'].isoformat(), 'window_end': row['window_end'].isoformat(),
-                'coverage': row['coverage'], 'acquisition': row['acquisition'], 'collected_by': row['collected_by'], 'imported_at': row['imported_at'].isoformat(), 'observations': observations}
+                'coverage': row['coverage'], 'acquisition': row['acquisition'], 'collected_by': row['collected_by'], 'imported_at': row['imported_at'].isoformat(), 'observations': observations,
+                **receipt_projection(row['acquisition'])}
 
     def timeline(self, key, actor, *, limit=50, offset=0, purpose='display'):
         """Return bounded distinct source captures; repeated membership is not new freshness."""
