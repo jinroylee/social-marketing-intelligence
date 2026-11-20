@@ -32,6 +32,30 @@ The build continues in both cases. The recommendation is not consent.
 - [Monitoring contract](../../docs/monitoring.md), [ADR 0019](../../docs/adr/0019-source-free-quantitative-alert-history.md) and [ADR 0023](../../docs/adr/0023-bounded-recent-x-poll-authority.md).
 - [Round-2 review](../../.scratch/product-design-2026-11/history/spec-review/round-2/review.md) R2-F01 and [validation](../../.scratch/product-design-2026-11/history/spec-review/round-2/validation.md) decision table 4e.
 
+## Drafted amendment (not accepted)
+
+Status of this section: drafted, not accepted. S19 wrote this text. It does not change the status of W02, and it changes no ADR. Apply it only after a recorded human acceptance of W02, in a separate change that also enables the method versions.
+
+Scope: the three rules apply only to the new method versions `distinct-post-volume-live-page-v1` and `bounded-quality-controversy-live-page-v1`. The installed `distinct-post-volume-v1` and `bounded-quality-controversy-v1` behavior and their history stay unchanged.
+
+The three rules:
+
+1. The recorded receipt time of a live page (`metrics_retrieved_at`) is an upper bound on the capture time and on the metric measurement time. It gives an upper bound only. It is not a capture time, a measurement time or a source timestamp, and it is not proof of freshness. The request duration (`retrieval_bound_seconds`) is not a lower bound on either time.
+2. An unsaturated single page (no `next_token`) is a complete sample of the recent-search results of the provider for the literal query. Market coverage stays unknown.
+3. A saturated window (a `next_token` is present) supports only a lower-bound crossing claim. A saturated baseline, or a saturated result that does not cross the threshold, is not assessable with the limitation `collection_saturated`.
+
+Draft text for [ADR 0019](../../docs/adr/0019-source-free-quantitative-alert-history.md), as a new last paragraph:
+
+> Amendment (W02): the separate method version `distinct-post-volume-live-page-v1` also accepts official recent-search pages that the shared `live_page_sample` rule classifies as complete or saturated samples. A complete sample gives an exact count. A saturated detection gives a lower-bound count that can support only a threshold crossing; a saturated baseline or a saturated non-crossing is not assessable with `collection_saturated`. Market coverage stays unknown. `distinct-post-volume-v1` and its history are unchanged.
+
+Draft text for [ADR 0023](../../docs/adr/0023-bounded-recent-x-poll-authority.md), as a new last paragraph:
+
+> Amendment (W02): the one-page rule stays. A remaining page is still a limitation, never a pagination loop. Window reads project the stored `pagination_remaining` as `collection_saturated`, and the stored receipt time as `metrics_retrieved_at`, an upper bound on capture and metric measurement time only. The live-page method versions use these projections through the shared sample rule. No receipt time is presented as a capture time, a source timestamp or freshness.
+
+Draft text for [docs/monitoring.md](../../docs/monitoring.md), to replace the sentences that say that the live-page versions are not enabled:
+
+> Decision W02 is accepted. The review application constructs the volume and controversy owners with `distinct-post-volume-live-page-v1` and `bounded-quality-controversy-live-page-v1`. Assessments that already exist keep their pinned method version and outcome.
+
 ## Comments
 
 Round 1 charted this issue as a question about metric time that blocked engagement. Round 2 made the issue wider and removed its blocker status. No human answer is recorded.
