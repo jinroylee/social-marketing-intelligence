@@ -5,7 +5,7 @@ Real PostgreSQL, simulated HTTPS only. No live provider call.
 
 import io
 import json
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timedelta
 from urllib.request import OpenerDirector
 
 import pytest
@@ -15,8 +15,8 @@ from smi_costs import CostScope, UsageAccounting
 from smi_ingestion.evidence import EvidenceError
 from smi_ingestion.evidence_sets import ActorContext
 from smi_monitoring.polling import RecentPolling
-from smi_monitoring.recent import RecentMonitoring, live_page_sample
-from support.clock import BASE
+from smi_monitoring.recent import live_page_sample
+from support.clock import BASE, Clock
 from live_x_support import (BASELINE_END, CLOCK, DETECTION_END, NEXT_TOKEN, SYNTHETIC_CONFIG, live_reply, posts_in,
                             save_live_window, x_post)
 from test_recent_monitoring import OPERATOR, READER, RECORD, SETTINGS, configured, fixture_route, no_external_io as recent_no_external_io
@@ -31,7 +31,7 @@ def live_store(stack, tmp_path, **settings):
     recent = configured(stack, tmp_path)
     if settings:
         recent.configure('cushion', {**SETTINGS, **settings}, OPERATOR, expected_version=1, request_id='s19-settings')
-    recent.clock = lambda: CLOCK
+    recent.clock = Clock(CLOCK)
     return recent
 
 
@@ -83,7 +83,12 @@ def simulate(monkeypatch, replies):
 
 
 def poll_live(poller, monkeypatch, window_end, reply, request_id, *, topic_key='cushion', expected_topic_version=1):
-    """Activate one interval, run it through the real `run_due`, then deactivate."""
+    """Activate one interval, run it through the real `run_due`, then deactivate.
+
+    The trusted clock moves 3 seconds first: the installed shared source cooldown
+    spaces dispatches at least 2 seconds apart.
+    """
+    poller.recent.clock.advance(seconds=3)
     poller.activate(topic_key, OPERATOR, expected_topic_version=expected_topic_version, first_window_end=window_end, request_id=request_id)
     sent = simulate(monkeypatch, [reply])
     result = poller.run_due(WORKER)
@@ -120,7 +125,10 @@ def test_r46_r47_live_window_projects_stored_receipt_without_capture_time(stack,
 def test_r48_offline_windows_report_all_three_projections_unrecorded(stack, tmp_path):
     recent = configured(stack, tmp_path)
     for coverage, end in (('complete', '2026-10-28T12:00:00Z'), ('partial', '2026-10-28T10:00:00Z')):
-        recent.route = fixture_route(tmp_path, [{**RECORD, 'published_at': (datetime.fromisoformat(end.replace('Z', '+00:00')) - timedelta(minutes=30)).isoformat()}], coverage)
+        published = datetime.fromisoformat(end.replace('Z', '+00:00')) - timedelta(minutes=30)
+        recent.route = fixture_route(tmp_path, [{**RECORD, 'published_at': published.isoformat(),
+                                                 'captured_at': (published + timedelta(minutes=5)).isoformat(),
+                                                 'metric_measured_at': None}], coverage)
         window = recent.read_window(recent.poll('cushion', end, OPERATOR)['window_id'], READER)
         assert {k: window[k] for k in PROJECTIONS} == dict.fromkeys(PROJECTIONS)
         assert live_page_sample(window) == 'not_live'

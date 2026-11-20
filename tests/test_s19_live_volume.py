@@ -17,7 +17,7 @@ from smi_monitoring.alerts import QuantitativeAlerts, VolumeThreshold
 from smi_monitoring.recent import live_page_sample
 from smi_monitoring.recent.route import instant
 from live_x_support import BASELINE_END, CLOCK, DETECTION_END, live_reply, posts_in, save_live_window
-from test_recent_monitoring import OPERATOR, READER, RECORD, configured, fixture_route, no_external_io as recent_no_external_io
+from test_recent_monitoring import OPERATOR, READER, RECORD, fixture_route, no_external_io as recent_no_external_io
 from test_s19_live_windows import live_store, poll_live, polling, table_text
 
 no_external_io = recent_no_external_io

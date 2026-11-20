@@ -16,7 +16,7 @@ from smi_ingestion.evidence import EvidenceError
 from smi_monitoring.recent import live_page_sample
 from smi_monitoring.semantic import ControversyThreshold, SemanticAlerts
 from live_x_support import BASELINE_END, DETECTION_END, live_reply, posts_in, save_live_window, x_post
-from test_recent_monitoring import OPERATOR, READER, RECORD, fixture_route, no_external_io as recent_no_external_io
+from test_recent_monitoring import OPERATOR, READER, no_external_io as recent_no_external_io
 from test_s19_live_windows import cost_period, live_store, poll_live, polling, table_text
 from test_s19_live_volume import NoDatabase, Unconnected, offline_window, review_app
 from test_semantic_alerts import Model
@@ -155,8 +155,8 @@ def test_r60_r75_incomplete_live_window_is_a_no_call_assessment(stack, tmp_path)
     owner, _, model = semantic(recent, LIVE)
     withheld = posts_in(DETECTION_END, 9) + [x_post(99, '2026-10-28T09:31:00Z', 'cushion withheld', withheld={'copyright': True})]
     saturated_incomplete = window(recent, records=withheld, saturated=True)
-    recent.withdraw('7', OPERATOR)
-    incomplete = window(recent, 3, end=BASELINE_END, first=6)
+    recent.withdraw('51', OPERATOR)
+    incomplete = window(recent, 3, end=BASELINE_END, first=50)
     for window_id in (saturated_incomplete, incomplete):
         assert live_page_sample(recent.read_window(window_id, READER)) == 'incomplete'
         result = detect(owner, window_id, 'incomplete-' + window_id)

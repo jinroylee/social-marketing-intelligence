@@ -97,6 +97,7 @@ def test_r26_r27_r28_r32_r72_r73_monitoring_doc_states_the_installed_contract():
                  'distinct-post-volume-v1', 'bounded-quality-controversy-v1', 'W02', 'upper bound'):
         assert fact in text, fact
     assert 'No new anomaly method or baseline claim is added.' not in text
+    assert 'This route adds no new anomaly method or baseline claim.' not in text
     assert 'no earlier than' not in text.lower()
     for sentence in re.split(r'(?<=[.!?])\s+', text):
         if 'metrics_retrieved_at' in sentence:
