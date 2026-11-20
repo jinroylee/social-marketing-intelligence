@@ -9,8 +9,15 @@ from pathlib import Path
 from psycopg.types.json import Jsonb
 
 from smi_monitoring.contracts import require
-from smi_monitoring.recent import RecentMonitoring
+from smi_monitoring.recent import RecentMonitoring, live_page_sample
 from smi_monitoring.recent.route import fingerprint, instant
+
+V1 = 'distinct-post-volume-v1'
+LIVE_PAGE = 'distinct-post-volume-live-page-v1'
+METHOD_VERSIONS = (V1, LIVE_PAGE)
+_UNCERTAINTY = {V1: 'Synthetic fixture sample only; not independent statistical proof or complete market coverage.',
+                LIVE_PAGE: 'Sample only: one recent-search page or a synthetic fixture; not independent statistical proof or complete market coverage.'}
+_OMITTED = object()
 
 
 @dataclass(frozen=True)
@@ -27,7 +34,15 @@ class VolumeThreshold:
         require(self.minimum_ratio >= 2, 'invalid_volume_threshold')
 
 
-def _evaluate(baseline, detection, configuration):
+def method_document(version, threshold):
+    """Return the exact pinned method document; v1 stays byte-identical to the installed one."""
+    return {'name': 'distinct_native_post_volume', 'version': version,
+            'metric': 'Distinct native X posts published within the scoped window; repeated captures count once.',
+            'configuration': asdict(threshold), 'significance': 'configured_threshold_signal',
+            'uncertainty': _UNCERTAINTY[version]}
+
+
+def _comparability(baseline, detection):
     limitations = []
     if baseline is None:
         limitations.append('baseline_missing')
@@ -48,6 +63,16 @@ def _evaluate(baseline, detection, configuration):
                 limitations.append(field + '_unrecorded')
             elif baseline['acquisition'][field] != detection['acquisition'][field]:
                 limitations.append(field + '_incomparable')
+    return limitations
+
+
+def _supported(window):
+    return window['support_permitted'] and all(o['body'] is not None for o in window['observations'])
+
+
+def _evaluate(baseline, detection, configuration):
+    """Installed v1: only complete samples are assessable."""
+    limitations = _comparability(baseline, detection)
     for window in (baseline, detection):
         if window is None:
             continue
@@ -68,6 +93,67 @@ def _evaluate(baseline, detection, configuration):
     return 'significant_change' if significant else 'no_change', [], comparison
 
 
+def _evaluate_live_page(baseline, detection, configuration):
+    """Live-page version: the shared sample rule replaces v1's complete-only check.
+
+    Offline windows keep the v1 rule. A live window counts only as a complete or
+    saturated sample. `collection_saturated` is listed exactly when an assessed
+    window's class is `saturated_sample`. A saturated baseline count is only a lower
+    bound, so it is rejected before the minimum check. A saturated detection count
+    is a lower bound: only a crossing is a supported claim.
+    """
+    limitations = _comparability(baseline, detection)
+    saturated = set()
+    for name, window in (('baseline', baseline), ('detection', detection)):
+        if window is None:
+            continue
+        sample = live_page_sample(window)
+        if sample == 'saturated_sample':
+            saturated.add(name)
+        elif sample == 'incomplete' or (sample == 'not_live' and window['coverage']['collection_status'] != 'complete'):
+            limitations.append('collection_incomplete')
+        if not _supported(window):
+            limitations.append('source_support_unavailable')
+    marks = ['collection_saturated'] if saturated else []
+    if limitations or 'baseline' in saturated:
+        return 'not_assessable', sorted(set(limitations + marks)), None
+    before = len({o['native_id'] for o in baseline['observations']})
+    after = len({o['native_id'] for o in detection['observations']})
+    if before < configuration['minimum_baseline_posts']:
+        return 'not_assessable', sorted({'baseline_below_minimum', *marks}), None
+    comparison = {'baseline_posts': before, 'detection_posts': after, 'increase_posts': after - before,
+                  'ratio': after / before, 'detection_count_bound': 'lower_bound' if saturated else 'exact'}
+    significant = (after - before >= configuration['minimum_increase_posts']
+                   and after >= before * configuration['minimum_ratio'])
+    if significant:
+        return 'significant_change', marks, comparison
+    if saturated:
+        return 'not_assessable', marks, None
+    return 'no_change', [], comparison
+
+
+_EVALUATORS = {V1: _evaluate, LIVE_PAGE: _evaluate_live_page}
+
+
+def _stored_version(method):
+    version = method.get('version') if isinstance(method, dict) else None
+    return version if isinstance(version, str) and version in _EVALUATORS else None
+
+
+def _message(assessment):
+    """Fixed local notification text; sample-kind wording follows stored `synthetic`."""
+    comparison = assessment['comparison']
+    if not comparison:
+        return 'Retained X volume alert. Current support unavailable; no current quantitative claim.'
+    if assessment['method']['version'] == V1:
+        return f'Synthetic sample volume threshold crossed: {comparison["baseline_posts"]} → {comparison["detection_posts"]} distinct X posts. Market coverage is unknown.'
+    kind = 'Synthetic sample' if assessment['windows']['detection']['acquisition'].get('synthetic') is True else 'X recent-search sample'
+    if comparison['detection_count_bound'] == 'lower_bound':
+        return (f'{kind} volume threshold crossed: {comparison["baseline_posts"]} → at least {comparison["detection_posts"]} distinct X posts '
+                '(lower bound; more provider results were not collected). Market coverage is unknown.')
+    return f'{kind} volume threshold crossed: {comparison["baseline_posts"]} → {comparison["detection_posts"]} distinct X posts. Market coverage is unknown.'
+
+
 class QuantitativeAlerts:
     """Assess bounded frozen windows and atomically retain one alert/notification.
 
@@ -76,7 +162,16 @@ class QuantitativeAlerts:
     is available here. Detection requires a threshold; saved reads need none.
     """
 
-    def __init__(self, recent: RecentMonitoring, *, threshold: VolumeThreshold | None = None, clock=None):
+    def __init__(self, recent: RecentMonitoring, *, threshold: VolumeThreshold | None = None, clock=None, method_version=_OMITTED):
+        """`method_version` selects `distinct-post-volume-v1` (default when omitted) or
+        `distinct-post-volume-live-page-v1`; any other value, including `None`, raises
+        `unsupported_volume_method_version` before any database use. Product
+        composition omits it while W02 is open.
+        """
+        if method_version is _OMITTED:
+            method_version = V1
+        require(type(method_version) is str and method_version in METHOD_VERSIONS, 'unsupported_volume_method_version')
+        self.method_version = method_version
         self.recent, self.db, self.workspace_id = recent, recent.db, recent.workspace_id
         self.threshold = threshold
         self.clock = clock or (lambda: datetime.now(timezone.utc))
@@ -106,10 +201,7 @@ class QuantitativeAlerts:
             baseline_window_id = str(uuid.UUID(baseline_window_id)) if baseline_window_id is not None else None
         except (ValueError, TypeError, AttributeError):
             require(False, 'invalid_monitoring_window_id')
-        method = {'name': 'distinct_native_post_volume', 'version': 'distinct-post-volume-v1',
-                  'metric': 'Distinct native X posts published within the scoped window; repeated captures count once.',
-                  'configuration': asdict(self.threshold), 'significance': 'configured_threshold_signal',
-                  'uncertainty': 'Synthetic fixture sample only; not independent statistical proof or complete market coverage.'}
+        method = method_document(self.method_version, self.threshold)
         pair = fingerprint({'detection': detection_window_id, 'baseline': baseline_window_id, 'method': method})
         request_digest = fingerprint({'pair': pair, 'actor': actor.actor_id, 'kind': actor.kind})
         with self.db.connect() as connection:
@@ -127,7 +219,7 @@ class QuantitativeAlerts:
                 count = connection.execute('SELECT count(*) AS n FROM monitoring_volume_assessments WHERE workspace_id=%s', (self.workspace_id,)).fetchone()['n']
                 require(count < 5000, 'monitoring_assessment_limit')
                 assessment_id = uuid.uuid4()
-                outcome, limitations, _ = _evaluate(windows['baseline'], windows['detection'], method['configuration'])
+                outcome, limitations, _ = _EVALUATORS[self.method_version](windows['baseline'], windows['detection'], method['configuration'])
                 now = instant(self.clock().isoformat())
                 connection.execute('INSERT INTO monitoring_volume_assessments(id,workspace_id,detection_window_id,baseline_window_id,pair_digest,method,outcome,limitations,recorded_by,actor_kind,recorded_at) VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)',
                     (assessment_id, self.workspace_id, detection_window_id, baseline_window_id, pair, Jsonb(method), outcome, Jsonb(limitations), actor.actor_id, actor.kind, now))
@@ -143,9 +235,16 @@ class QuantitativeAlerts:
         require(row is not None, 'monitoring_assessment_not_found')
         windows = self._windows(connection, row, actor, 'display')
         processing = self._windows(connection, row, actor, 'process')
-        _, limitations, comparison = _evaluate(windows['baseline'], windows['detection'], row['method']['configuration'])
-        _, process_limits, _ = _evaluate(processing['baseline'], processing['detection'], row['method']['configuration'])
-        unavailable = 'source_support_unavailable' in limitations or 'source_support_unavailable' in process_limits
+        version = _stored_version(row['method'])
+        if version is None:
+            # An unregistered stored version is reported, never re-evaluated or rewritten.
+            limitations, process_limits, comparison = ['method_version_unsupported'], [], None
+            unavailable = True
+        else:
+            evaluate = _EVALUATORS[version]
+            _, limitations, comparison = evaluate(windows['baseline'], windows['detection'], row['method']['configuration'])
+            _, process_limits, _ = evaluate(processing['baseline'], processing['detection'], row['method']['configuration'])
+            unavailable = 'source_support_unavailable' in limitations or 'source_support_unavailable' in process_limits
         if unavailable or row['outcome'] == 'not_assessable':
             comparison = None
         # Alert evidence requires both purposes. Independent recent display reads
@@ -202,9 +301,7 @@ class QuantitativeAlerts:
             result = []
             for row in rows:
                 assessment = self._read(connection, row['id'], actor)
-                comparison = assessment['comparison']
-                message = (f'Synthetic sample volume threshold crossed: {comparison["baseline_posts"]} → {comparison["detection_posts"]} distinct X posts. Market coverage is unknown.'
-                           if comparison else 'Retained X volume alert. Current support unavailable; no current quantitative claim.')
+                message = _message(assessment)
                 result.append({'notification_id': assessment['notification_id'], 'alert_id': assessment['alert_id'],
                     'created_at': assessment['recorded_at'], 'href': '/monitoring/alerts/' + assessment['alert_id'],
                     'message': message, 'current_support': assessment['current_support']})

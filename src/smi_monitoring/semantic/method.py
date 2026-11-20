@@ -6,8 +6,11 @@ from dataclasses import asdict, dataclass
 from smi_campaigns.responses import generated_document
 from smi_ingestion.evidence import EvidenceError
 from smi_monitoring.contracts import require
+from smi_monitoring.recent import live_page_sample
 
 METHOD_VERSION = 'bounded-quality-controversy-v1'
+LIVE_PAGE_VERSION = 'bounded-quality-controversy-live-page-v1'
+METHOD_VERSIONS = (METHOD_VERSION, LIVE_PAGE_VERSION)
 SCHEMA_VERSION = 'exact-post-quality-position-v1'
 POSITIONS = ('quality_concern', 'quality_counterposition', 'unresolved')
 LIMITS = ['provisional_automated_interpretation', 'semantic_entailment_not_verified',
@@ -28,9 +31,9 @@ class ControversyThreshold:
                 and sum(asdict(self).values()) <= 20, 'invalid_controversy_threshold')
 
 
-def method_document(threshold):
+def method_document(threshold, version=METHOD_VERSION):
     """Describe the exact bounded method without a generated factual narrative."""
-    return {'name': 'possible_quality_controversy', 'version': METHOD_VERSION, 'schema_version': SCHEMA_VERSION,
+    return {'name': 'possible_quality_controversy', 'version': version, 'schema_version': SCHEMA_VERSION,
             'configuration': asdict(threshold), 'significance': 'configured_mixed_position_sample_signal',
             'input_limit': 20, 'context_byte_limit': 131072,
             'uncertainty': 'Provisional model positions, not verified sentiment, controversy, statistical significance or market change.'}
@@ -50,18 +53,34 @@ def context(window):
             for o in window['observations']]}
 
 
-def eligible(window):
-    """Return explicit no-call limitations for missing, unbounded or denied inputs."""
+def eligible(window, version=METHOD_VERSION):
+    """Return explicit no-call limitations for missing, unbounded or denied inputs.
+
+    The live-page version replaces only the collection check with the shared
+    `live_page_sample` rule: offline windows keep v1's complete-only check, a
+    live window must be a complete or saturated sample. Saturation is never a
+    no-call limitation; see `saturation`.
+    """
     limits = []
     if not all(window['current_permissions'].values()) or any(o['body'] is None for o in window['observations']):
         limits.append('source_support_unavailable')
-    if window['coverage']['collection_status'] != 'complete':
+    sample = live_page_sample(window) if version == LIVE_PAGE_VERSION else 'not_live'
+    if sample == 'incomplete' or (sample == 'not_live' and window['coverage']['collection_status'] != 'complete'):
         limits.append('collection_incomplete')
     if not window['observations']:
         limits.append('no_recent_text')
     if len(window['observations']) > 20:
         limits.append('model_input_capture_limit_exceeded')
     return limits
+
+
+def saturation(window, version=METHOD_VERSION):
+    """Return `['collection_saturated']` for a live-page assessment of a saturated sample.
+
+    It is stored with the claim, whatever the later status; position counts on such
+    a window are lower bounds, so only a threshold crossing is a supported finding.
+    """
+    return ['collection_saturated'] if version == LIVE_PAGE_VERSION and live_page_sample(window) == 'saturated_sample' else []
 
 
 def request_document(route, inputs):

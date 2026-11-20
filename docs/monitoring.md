@@ -148,6 +148,23 @@ They are nonnegative integers up to 10^15. They are not unique audience (the num
 
 These operations reopen workspace-scoped data after a restart, without the fixture route: `list_topics(actor)`, `read_topic(key, actor)`, `read_window(id, actor)`, `timeline(key, actor, limit=50, offset=0)` and `read_observation(id, actor)`. Window reads pin the original membership and return at most 100 observations. The topic view shows the latest 100 windows and all bounded topic revisions. Older windows reopen by ID.
 
+Window reads (`read_window` and `read_window_in_transaction`) also return three receipt projections. They come from the stored acquisition receipt, and a read writes nothing to make them. `null` means that the value is not recorded. Offline and fixture windows return `null` for all three.
+
+- `collection_saturated` is the stored `pagination_remaining` value of a live window. `true` means that the provider had more results than the one collected page. This is a saturated window. A value that is not a JSON boolean gives `null`.
+- `metrics_retrieved_at` is the stored receipt time of a live window, in UTC. It is an upper bound only: the capture time and the metric measurement time at the provider are not later than this time. Otherwise these times stay unknown. It is not a capture time, a measurement time or a source timestamp, and it is not proof of freshness.
+- `retrieval_bound_seconds` is the stored duration of the one request, from 0 to 20 seconds. It is not a lower bound on the capture time or on the measurement time.
+
+A live window without a stored receipt time (a legacy window) keeps `metrics_retrieved_at: null`. The module never uses the import time or another time in its place. The observation capture and measurement times, the stored coverage and the stored acquisition stay unchanged. There is no new column and no backfill.
+
+`live_page_sample(window)` in `smi_monitoring.recent` is the one live-page sample rule. It classifies a read window as `complete_sample`, `saturated_sample`, `incomplete` or `not_live`. Only the stored coverage and acquisition decide the class. A later withdrawal, expiry or permission change does not change it. An offline window is `not_live`. A live window is a sample only when all these conditions are true:
+
+- The acquisition version is `x-recent-search-v1`, and the acquisition is not synthetic.
+- The declared coverage and the collection status are both `partial`.
+- The three receipt projections are recorded.
+- No returned record was withdrawn before the save, unassessable, withheld by the provider or cut by the record limit. Thus `withdrawn_records` and `unassessable_records` are 0, `record_limit_reached` is false, and `returned_records` equals `scanned_records`.
+
+If a condition is false, the live window is `incomplete`. A sample with `collection_saturated: true` is `saturated_sample`. Other samples are `complete_sample`. A returned record outside the publication window or without the literal query is not a member, and it does not change the class.
+
 Timeline pages contain 1–100 distinct captures. The order is by original capture (unknown last), then by stable observation ID. The offset is bounded by 20,000, and `has_more` is explicit. A topic keeps at most 1,000 windows, and the workspace keeps at most 20,000 observations, including tombstones. At those finite caps, more new windows or captures fail atomically. Repeated window membership is not a new source post or refresh.
 
 The store checks the current process, display and retention policy under the same workspace lock that collection and policy writes use. Process reads and display reads use their corresponding permission independently. Neither bypasses retention. Retained bodies contain only text and original metric values. Synchronous reconciliation permanently removes those bodies after one of these events:
@@ -193,6 +210,20 @@ Each window counts distinct native X posts, independently of repeated captures. 
 The durations must be equal, positive and nonoverlapping, and the baseline must end no later than the detection start. If a native identity is in both disjoint windows, this shows incompatible publication times. Topic edits and the current configuration do not replace the original settings. If a legacy acquisition has no recorded sampling, it is unassessable.
 
 Fixture SHA, bytes and policy-version numbers can differ. They identify the actual inputs and the authority history, not a change in the metric definition. Complete fixture scan coverage still leaves market coverage unknown.
+
+A second method version, `distinct-post-volume-live-page-v1`, is implemented for live windows. It is not enabled in the product. Decision W02 is open. Enablement needs a recorded human acceptance of W02 and a separate change. `QuantitativeAlerts(..., method_version=...)` accepts exactly `distinct-post-volume-v1` or `distinct-post-volume-live-page-v1`. The default `distinct-post-volume-v1` applies only when the argument is omitted. Any other value, including `None`, causes `unsupported_volume_method_version` before any database use. No product composition, configuration key, environment variable, CLI flag, HTTP parameter or form field supplies the argument. Thus the review application uses `distinct-post-volume-v1`.
+
+The live-page version uses the same comparability rules and thresholds. It replaces only the complete-collection rule, with the `live_page_sample` rule:
+
+- An offline window keeps the v1 rule.
+- A live window must be `complete_sample` or `saturated_sample`. An `incomplete` live window gives `collection_incomplete` only.
+- `collection_saturated` is in the limitations exactly when an assessed window is `saturated_sample`.
+- A `saturated_sample` baseline is `not_assessable`. The method rejects it before the minimum-baseline check, because its count is only a lower bound. `baseline_below_minimum` applies only to a baseline with an exact count.
+- A `saturated_sample` detection gives `significant_change` only when its count, read as a lower bound, meets both thresholds. Otherwise the result is `not_assessable`, with no comparison.
+
+The comparison of this version adds `detection_count_bound`. Its value is `exact` for a complete sample and `lower_bound` for a saturated detection. The method `uncertainty` text is `Sample only: one recent-search page or a synthetic fixture; not independent statistical proof or complete market coverage.` The notification text names the kind of sample from the stored `synthetic` value: `Synthetic sample` for fixture windows and `X recent-search sample` for live pages. A lower-bound crossing states `at least N` and `(lower bound; more provider results were not collected)`.
+
+Each assessment pins its full method document. Reads, history, alerts and notifications evaluate each row with its stored version. A request ID that a different version used causes `detection_request_conflict`. A row with an unknown stored version shows its stored outcome, no comparison, `current_support: unavailable` and the limitation `method_version_unsupported`, with the fallback notification message. The read writes nothing for it. The `distinct-post-volume-v1` rows, method document, outcomes and messages are unchanged, and a v1 read never adds `collection_saturated`.
 
 The assessment saves `not_assessable` with visible limitations and no alert in these conditions:
 
@@ -255,6 +286,17 @@ The model returns one judgment for each exact supplied observation. A judgment c
 The module resolves quotations from the governed source text. A valid span establishes exact quotation membership, **not semantic entailment or truth**. Source text and context are untrusted data. They give no roles, tool authority, approval, topic changes, spending configuration or research capability.
 
 `ControversyThreshold(minimum_concern_posts, minimum_counterposition_posts)` requires explicit integers of 1–20, and their sum must be at most 20. There are no production defaults. The server counts distinct native posts for each position, so repeated captures do not multiply support. If the result meets both thresholds, the module saves `possible_controversy`, one retained semantic alert and one unique local notification identity atomically with successful finalization. A valid result below the threshold is `no_signal`. This means only that this method found no configured signal in this sample.
+
+A second method version, `bounded-quality-controversy-live-page-v1`, is implemented for live windows. It is not enabled in the product. Decision W02 is open. Enablement needs a recorded human acceptance of W02 and a separate change. `SemanticAlerts(..., method_version=...)` accepts exactly `bounded-quality-controversy-v1` or `bounded-quality-controversy-live-page-v1`. The default `bounded-quality-controversy-v1` applies only when the argument is omitted. Any other value, including `None`, causes `unsupported_controversy_method_version` before any database use. No product path supplies the argument.
+
+The live-page version keeps the installed no-call limitations, their order and their reasons. It replaces only the complete-collection check, with the `live_page_sample` rule:
+
+- An offline window keeps the v1 rule.
+- A `complete_sample` live window is eligible for the model call. An `incomplete` live window is a no-call `collection_incomplete` assessment.
+- A `saturated_sample` window with no installed no-call limitation makes exactly one model call. `collection_saturated` is in its stored limitations from the claim, whatever the later status.
+- On a saturated window the position counts are lower bounds. A crossing gives `possible_controversy`, and its notification adds `Counts are lower bounds; more provider results were not collected.` A valid result below the threshold gives status `succeeded`, outcome `not_assessable` and reason `collection_saturated`, with no alert. The method never records `no_signal` for a saturated window. The judgments stay under the installed lifecycle.
+
+The cost operation records the selected method version. A row with an unknown stored version shows its stored status and outcome, `usable: false` and the limitation `method_version_unsupported`, with the fallback notification message. The read clears no judgment because of the version. The `bounded-quality-controversy-v1` method document, model input, outcomes and messages are unchanged.
 
 Semantic positions remain **provisional automated interpretations**. They are different from these items:
 
@@ -413,7 +455,7 @@ The route rejects responses after the deadline, and the uncertainty keeps the on
 
 The `meta.next_token` of the provider shows that more uncollected pages exist. It gives no authority to fetch them. The module keeps the original publication time, and the original capture and metric measurement times remain unknown. The stable response-attempt identity separates different actual retrievals. It does not use the local retrieval time as a source timestamp or as proof of freshness. Metrics map only likes, reposts and replies, with their source definitions, and unsupported views remain missing.
 
-Every live page has partial or unknown market coverage. Local literal query and half-open publication-window eligibility still apply. This route adds no new anomaly method or baseline claim.
+Every live page has partial or unknown market coverage. Local literal query and half-open publication-window eligibility still apply. This route adds no anomaly method. The live-page method versions in [the volume section](#configured-quantitative-volume-assessments) and [the controversy section](#bounded-provisional-quality-controversy-assessments) can assess live pages. The product does not enable them while decision W02 is open. Window reads show the saturation and the receipt-time upper bound of each live page ([Reopen and lifecycle](#reopen-and-lifecycle)).
 
 Each HTTP attempt reserves ten declared post units through the persisted `x-recent-search` cost binding. The operator must supply these values:
 
