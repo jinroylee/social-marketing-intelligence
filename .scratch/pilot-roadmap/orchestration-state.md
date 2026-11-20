@@ -32,10 +32,10 @@ Source of truth for multi-agent execution of `implementation-roadmap/specs/`. Or
 | Orchestrator | Claude Code (this session) | t1c | "Implementation orchestrator for roadmap" | retained |
 | Implementor | Claude Opus 5.5, high effort | t2b | "Implementor (opus)" | retained across a ticket; cwd = managed writer worktree `~/smi-h2/sources/implementor/<gen>/tree` |
 | Answerer | Claude Fable 5.2 | t24 | "Answerer (fable)" | retained; cwd = control checkout |
-| Review lead | Claude Sonnet 5.5 | t28 | "Reviewer (sonnet)" | fresh per round; cwd = managed review reader |
-| Validator | Claude Opus 5.5, medium effort | t29 | "Validator (opus)" | fresh per round; cwd = managed validator reader |
+| Review lead | Claude Sonnet 5.5 | t2c | "Reviewer (sonnet)" | fresh per round; cwd = managed review reader |
+| Validator | Claude Opus 5.5, medium effort | t2d | "Validator (opus)" | fresh per round; cwd = managed validator reader |
 
-Managed layout (H2, activated 2026-11-18, rebuilt 2026-11-19 after the old folder was trashed): `~/smi-h2` (read-only layout dir). Current generations: implementor `1a05a042…`, review `e724a8e0…`, validator `d2d5d6ce…` (readers at `503f88b`). Handles are in `harness/roles.json`; launchers in `~/smilaunch/`. Route role requests with `tools/route.py`/`tools/render.py --route`; waiters: `tools/wait_role.sh` (blocked + unchanged-screen watch), `tools/watch_accept.sh`. Respawn recipe: memory `role-agents-in-orca-tabs`.
+Managed layout (H2, activated 2026-11-18, rebuilt 2026-11-19 after the old folder was trashed): `~/smi-h2` (read-only layout dir). Current generations: implementor `1a05a042…`, review `0b19341c…`, validator `549c51437…` (readers at `357833f`, the S19 merge). Handles are in `harness/roles.json`; launchers in `~/smilaunch/`. Route role requests with `tools/route.py`/`tools/render.py --route`; waiters: `tools/wait_role.sh` (blocked + unchanged-screen watch), `tools/watch_accept.sh`. Respawn recipe: memory `role-agents-in-orca-tabs`.
 
 Context-isolation limitation: all agents share one working tree. Reviewer/Validator isolation from Implementor reasoning is enforced by fresh sessions plus instruction (do not open `implementor/` or `answers/`), not by filesystem permissions.
 
