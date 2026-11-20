@@ -1,0 +1,38 @@
+# Hunt L1 (spec intent), S19 review round 3, HEAD e1935e9
+
+Scope: correction diff `bf8894b..HEAD` (store.py loader, docs line 233, tests/test_s19_r2_fixes.py) plus the round-1/2 classes over `b1f744d..HEAD`.
+Result: no defect in the code or tests of the correction. Three MINOR documentation findings of the round-1 C2 class (a v1-only statement, unscoped, next to live-page text) in the whole of the two sections. All three are PRE-EXISTING at b1f744d in wording; the live-page text that makes them wrong was added by S19.
+
+## S19-R3-L1-1  MINOR  spec-intent (doc)  docs/monitoring.md:288
+Expected (contract R27, constraint 3 and 15, accepted round-1 C2 principle): a rule that holds only for `bounded-quality-controversy-v1` names the version or carries the live-page exception, as line 237 now does for volume.
+Actual: §Bounded provisional quality-controversy assessments line 288 ends "A valid result below the threshold is `no_signal`. This means only that this method found no configured signal in this sample." with no version. Under `bounded-quality-controversy-live-page-v1`, a valid non-crossing result on a `saturated_sample` window is outcome `not_assessable`, reason `collection_saturated`, and the method never records `no_signal` for it. The exception appears only about 15 lines later (live-page bullet "The method never records `no_signal` for a saturated window"). The volume paragraph (line 237) received the same-position exception in round 1; the semantic paragraph did not.
+Reproduction: code `src/smi_monitoring/semantic/store.py` (`if finding == 'no_signal' and saturated: finding, outcome = 'not_assessable', ...`); tests `tests/test_s19_live_semantic.py:123` and `:237` assert `not_assessable` and `!= 'no_signal'` for a saturated window. Doc literal: `grep -n "valid result below the threshold is" docs/monitoring.md` -> line 288.
+Instances: line 288 only (the same sentence in the volume section is already scoped).
+
+## S19-R3-L1-2  MINOR  spec-intent (doc)  docs/monitoring.md:269
+Expected: same as L1-1.
+Actual: line 269: "If a window is larger, empty, incomplete or currently denied by process, display or retention policy, the method saves an explicit no-call limitation." This is the v1 rule (`collection_status != 'complete'`). Every live window has stored `collection_status: partial`, so a reader applying this sentence to the live-page version concludes that no live window is eligible. Under the live-page version a `complete_sample` or `saturated_sample` live window is eligible for the model call; only a live window of sample class `incomplete` is no-call. This is the semantic twin of the accepted round-1 volume item "The collection is partial or missing" (now scoped at line 231).
+Reproduction: code `src/smi_monitoring/semantic/method.py` `eligible(window, version)` (live-page: `sample == 'incomplete'` only; v1: `collection_status != 'complete'`). Doc literal: `sed -n 269p docs/monitoring.md`.
+Instances: line 269 only.
+
+## S19-R3-L1-3  MINOR (low)  spec-intent (doc)  docs/monitoring.md:195, 200, 342
+Expected: statements about the recorded uncertainty, the kind of sample and the notification text name the version or allow for the live-page values.
+Actual:
+- line 200: "A threshold crossing ... It is an increase signal in the supplied synthetic sample." Under the live-page version a live window is a recent-search page, not synthetic; the notification says `X recent-search sample` (documented at line 224).
+- line 195 (bullet next to the bullet that names `distinct-post-volume-v1`): "the synthetic uncertainty". Under the live-page version the stored uncertainty is `Sample only: one recent-search page or a synthetic fixture; ...` (documented at line 224).
+- line 342: "Their fixed messages state a provisional possible controversy or an unavailable derived finding." Under the live-page version a saturated crossing adds the suffix `Counts are lower bounds; more provider results were not collected.` (documented at line 297).
+Reproduction: code `src/smi_monitoring/alerts/store.py:18-19` (`_UNCERTAINTY` per version) and `:150` (sample kind from stored `synthetic`); `src/smi_monitoring/semantic/store.py` (`SATURATED_MESSAGE_SUFFIX`). Doc literals: `sed -n '195p;200p;342p' docs/monitoring.md`.
+Instances: 195, 200, 342. Lowest weight of the three; each is descriptive, and the live-page text states the real value nearby.
+
+## Probes run (no finding)
+Class (a), receipts and the cursor-scoped loader (real PostgreSQL, managed wrapper, scratch probe files outside the tree):
+- tests/test_s19_r2_fixes.py: 10 passed.
+- `elapsed_seconds` of 4300 digits negative (`-999...`): stays `int`, `retrieval_bound_seconds` None, class incomplete. 5000 digits with `.5`: float, None. `1e5000` and `-1e5000` (stored by PostgreSQL as integer text of >4300 digits): digit string, None, incomplete. All read without exception.
+- Oversized integer in other window fields (coverage `scanned_records`, `withdrawn_records`, `unassessable_records`, `collection_status`; acquisition `returned_records`, `max_records`, `sampling`, `version`, `pagination_remaining`, `retrieved_at`, `synthetic`): `read_window` returns for each (value is the digit string), `live_page_sample` returns `incomplete` or `complete_sample` without exception, and live-page and v1 `detect` return `not_assessable` with sensible limitations (`collection_incomplete`, `*_incomparable`), no exception.
+- Oversized integer in the topic revision document joined by the window read (`max_records`): window read returns; `read_topic` still raises ValueError (known, constraint 30).
+- psycopg 3.3.6 source: `set_json_loads(loads, cursor)` registers subclassed json/jsonb text and binary loaders on the cursor's own adapters map; test proves the caller connection keeps the default loader and later queries (observations) use the connection adapters. `json.loads(data, parse_int=_int_or_digits)` differs from the default only when `int()` raises, so every integer of 4300 digits or fewer keeps type and value. `fetchone()` precedes `cursor.close()`; the cursor is not closed if `execute` raises, but the connection owner ends the transaction in that case (no finding).
+- Consumers of `read_window_in_transaction` (alerts store, semantic store, promotion store, review app): none depends on an exception from the decode.
+Class (c): the sentence in `plan_source.json`, `plan.json` and `specs/19-monitoring-depth-and-timing.md` equals R92 exactly (grep -c 1 each); "Live-page method versions are enabled only under an accepted W02." unchanged (1 each); `git diff b1f744d HEAD --stat -- implementation-roadmap` shows only those three plus the W02 draft; the old sentence survives only in `.scratch/product-design-2026-11/history/spec-review/round-2/validation.md:606` (chronology, outside `implementation-roadmap/`).
+Class (d): test cases separate 4300/4301 digits, both signs, 100001 digits, in-limit int type and value, connection adapters after the read, and the assessment path; a wrong implementation (global loader, over- or under-wide threshold, stringifying small ints in `elapsed_seconds`) fails one of them. No edit to an existing test file (new file only).
+Class (e): line 233 sentence keeps the eligibility clause for both versions, calls no time a capture or measurement time, makes no freshness or earliest-time claim (constraint 26); line 232 untouched; no heading change; no schema, write-path, route or shared `Database` change (constraints 4, 30, correction scope).
+Class (b), other statements checked and found scoped or true for both versions: volume lines 191-196, 205-207, 209, 229-231 (the live-page exception is stated), 232 (decided), 234-236, 237; semantic lines 262-268, 270, 288 (other sentences), 291-298.
