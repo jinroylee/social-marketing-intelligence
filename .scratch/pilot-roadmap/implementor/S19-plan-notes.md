@@ -116,3 +116,39 @@ How each decision was applied:
 Other constraint alignment: AC11 adds "or returns it in read output" (constraint 11). AC12 adds no skip/xfail/deselection and real PostgreSQL with simulated I/O only (constraints 14, 16). Interfaces already list no CLI, `/api/v1` or HTML view change (constraint 14).
 
 Not applied as written: the guard-approval sentence of Decision 6 and constraint 14 ("New `tests/` files need the exact human guard approval before the green record"). The coordinator's merge request says the guard does not flag a newly added test file, and that only edits to base test files need approval. The three AGENTS.md changes are protected-path changes signed off at close. The contract's risk flag follows the coordinator note. The constraints copy keeps the original wording verbatim. The coordinator should reconcile constraint 14 if needed.
+
+## Round-0 gap-decision merge (2026-11-20)
+
+Source: `.scratch/pilot-roadmap/answers/S19-r0-decisions.md` in the control checkout (19 gaps and 10 not-testable items decided, 0 escalations). Applied with a script in which every replacement had to match exactly once. Final contract: 13 ACs, 91 rows (R1–R91). Constraints file: 31 constraints.
+
+Contract changes applied verbatim:
+- AC wording: AC7 and AC8 replacements, AC9 replacement (exact strings only; `None` and variants raise in the constructor; no database connection opened), AC10 replacement (key-set equality excludes `operation_id`; the builder does not write it), AC4 append (class computed from stored `coverage`/`acquisition` only).
+- Changed rows R42, R43, R49, R61, R62 and R69, replaced in place.
+- Added rows R75–R91, inserted after R74.
+
+How each decision was applied:
+- **G1 / constraint 17:** AC7 replacement; R75. Older rows R16, R20 and R21 already give `incomplete` / `collection_incomplete` and stay consistent.
+- **G7, G8, G9 / constraint 19:** AC8 replacement; R81, R82 and R83.
+- **G12 / constraint 18:** AC7 replacement (reject a saturated baseline before the minimum check); R87. R10 is unchanged because its baseline is unsaturated.
+- **G14 / constraint 20:** AC4 append; R49 changed; R89.
+- **G15 / constraint 21:** added to AC9 (fallback message, `current_support: 'unavailable'`, `usable: false`, no write); R90. R39 and R40 stay consistent.
+- **G16 / constraint 22:** AC9 replacement; R91.
+- **G18 / constraint 23:** AC10 replacement; R61 changed. This supersedes the earlier design note that the builder adds a generated `operation_id`.
+- **G19 / constraint 24:** Interfaces now say no `src/smi_review/*_views.py` file changes and that the existing views render live-page rows (R86). HTML lower-bound labels are listed under Out of scope (S20). The AC5 sample-kind sentence is narrowed to owner notification messages and method-document text.
+- **Part B, the ten not-testable items:**
+  - AC10/C12 key sets: AC10 replacement and R61.
+  - C12 "each sample class": AC10 now requires `run_due` only for `complete_sample` and `saturated_sample`; `incomplete` and `not_live` use the builder, the save port or an offline fixture. This replaces my plan-gate wording, which also listed `incomplete`.
+  - AC2/C5 negatives: AC2 now states the scope and the three-part verification (constraint 26).
+  - AC13 writing rule: AC13 now names the automated checks and review reading (constraint 28).
+  - C9: closed list in AC5 (constraint 24).
+  - AC9 "before any read or write": AC9 replacement and R91.
+  - AC4 versus C6: R49 and R89.
+  - AC11: closed scan list added to AC11; R62 changed (constraint 25).
+  - R69: `invalid_form`, added to AC9 and R69 (constraint 29).
+  - AC6: verification list added to AC6 (constraint 27); R42 and R43 changed; R84.
+- **Part C:** G2 R76, G3 R77, G4 R78, G5 R79, G6 R80, G10 R84, G11 R85, G13 R88. The out-of-scope parts of G6 and G17 (empty-token rejection, absent `data`, repeated window end) are added to Out of scope and to Interfaces ("route parsing and topic/window-end identity unchanged"), per constraint 30.
+- **Revision of constraint 14 and plan-gate decision 6 / constraint 31:** the contract Risk flags sentence I wrote at the gate merge is replaced by the three sentences that constraint 31 supplies. New test files need no approval. Edits to files that exist at the base under `tests/` need exact human approval. The three AGENTS.md changes need the product owner's exact approval. The "Not applied as written" item in the plan-gate merge section above is now resolved by this revision.
+
+Constraints file: the header now names both sources. Words were replaced exactly as decided in constraints 6 (C20), 7 (C17), 8 (C19), 9 (C24), 10 (C22), 12 (C23, two replacements) and 14 (C31). Constraints 17–31 were appended verbatim. Constraints 3, 5 and 11 keep their text; their verification is stated by 25–27.
+
+Remark, not a deviation: in constraint 8, the replacement sentence from constraint 19 is "A `saturated_sample` window with none of them makes exactly one model call." Taken alone in constraint 8, "them" has no referent. Constraint 19 and contract AC8 name the three no-call limitations. I kept the decided wording verbatim.
