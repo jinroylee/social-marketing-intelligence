@@ -94,3 +94,25 @@ The contract proposes `X recent-search sample volume threshold crossed: B → D 
 - Option A: accept these strings.
 - Option B: provide other wording (EN only now; S20 adds EN/KO catalog keys).
 - Recommendation: A. Affects R36–R37 and the semantic notification row (AC8).
+
+## Plan-gate merge (2026-11-20)
+
+Source: `.scratch/pilot-roadmap/answers/S19-plan-gate.md` in the control checkout (verdict APPROVED WITH CHANGES). I read only its Contract changes, Decisions and CONSTRAINTS sections. The constraints are copied verbatim to [S19-constraints.md](../reviews/S19-constraints.md); the numbered lines are identical to the gate file.
+
+The "Contract changes" section was applied verbatim with a script: the AC2, AC8, AC9 and AC13 appends, the AC5 last-sentence replacement, changed rows R7, R37 and R66, and added rows R67–R74 (inserted after R65). Final count: 13 ACs, 74 rows. No AC or row was removed. The Status line now names the gate and the constraints file.
+
+How each decision was applied:
+
+1. **Q1 → C (W02 open).** The Status line and premise say W02 is open and the gate does not accept it. AC12 now requires the completion report to state that W02 is open, that no live provider call was made, and that no live alert, readiness or enablement is claimed (constraint 16). ADRs stay unchanged (AC13, R31).
+2. **Q2 → A (constructor argument only).** AC9 append: no environment variable, configuration key, CLI flag, HTTP parameter, form field or stored value supplies `method_version`; every `src/` construction omits it. R69 tests the call sites, the configured application and an extra form field. AC9 also states that request-ID reuse across versions conflicts (constraint 10; already row R44).
+3. **Q3 → A (all four losses give `incomplete`).** AC4 now names the four losses, states that only `pagination_remaining: true` gives saturation, and states that non-member records do not change the class, with "no second definition" (constraint 6). R67 covers the non-member case.
+4. **Q4 → A (one call, retained judgments).** AC8 append: `no_signal` is never recorded for a saturated window, judgments stay retained, and a repeated request does not make a second call. R71 covers retention and retry. AC8 also restates the `incomplete` no-call rule (constraint 8).
+5. **Q5 → A (v1 limitations unchanged).** Already in AC6; no edit needed.
+6. **Q6 → A (`tests/live_x_support.py`).** AC10 and Interfaces name the file. AC10 now adds "creates no cost rows". It also requires that at least one acceptance path for each live sample class (`complete_sample`, `saturated_sample`, `incomplete`) runs through the real `RecentPolling.run_due` (constraint 12; R68 covers the first two). `not_live` cannot come from `run_due` (offline windows come from `poll`), so the AC lists the three live classes.
+7. **Q7 → A value, changed meaning.** AC2 append: upper bound only; `retrieval_bound_seconds` is the request duration and not a lower bound; no earliest-time or freshness claim. R72 checks the docs. The Grounding and Q7 text above, which suggested a "no earlier than about" reading, is superseded. The implementation and docs must not use it.
+8. **Q8 → A with two changes.** R37 and R66 now say "more provider results were not collected". R7 fixes the "Synthetic sample" message for offline pairs under the live-page version. AC7 and AC8 now point to the exact strings (constraint 13).
+9. **Offline windows under live-page versions.** AC5 replacement: offline pairs equal v1 with `detection_count_bound: 'exact'`; sample-kind wording follows stored `acquisition.synthetic`; the exact `uncertainty` string. AC8 append: offline windows use the installed v1 eligibility. R70 covers controversy. The design in item 3 above ("an `uncertainty` text without 'Synthetic'") is superseded by that exact string.
+
+Other constraint alignment: AC11 adds "or returns it in read output" (constraint 11). AC12 adds no skip/xfail/deselection and real PostgreSQL with simulated I/O only (constraints 14, 16). Interfaces already list no CLI, `/api/v1` or HTML view change (constraint 14).
+
+Not applied as written: the guard-approval sentence of Decision 6 and constraint 14 ("New `tests/` files need the exact human guard approval before the green record"). The coordinator's merge request says the guard does not flag a newly added test file, and that only edits to base test files need approval. The three AGENTS.md changes are protected-path changes signed off at close. The contract's risk flag follows the coordinator note. The constraints copy keeps the original wording verbatim. The coordinator should reconcile constraint 14 if needed.
