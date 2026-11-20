@@ -30,7 +30,7 @@ Source of truth for multi-agent execution of `implementation-roadmap/specs/`. Or
 | Role | Agent (until 2026-11-22: all on Claude Code) | Terminal (herdr) | Orca tab | Context policy |
 | --- | --- | --- | --- | --- |
 | Orchestrator | Claude Code (this session) | t1c | "Implementation orchestrator for roadmap" | retained |
-| Implementor | Claude Opus 5.5, high effort | t2b | "Implementor (opus)" | retained across a ticket; cwd = managed writer worktree `~/smi-h2/sources/implementor/<gen>/tree` |
+| Implementor | Claude Opus 5.5, high effort | t2k | "Implementor (opus)" | retained across a ticket; cwd = managed writer worktree `~/smi-h2/sources/implementor/<gen>/tree` |
 | Answerer | Claude Fable 5.2 | t24 | "Answerer (fable)" | retained; cwd = control checkout |
 | Review lead | Claude Sonnet 5.5 | t2h | "Reviewer (sonnet)" | fresh per round; cwd = managed review reader |
 | Validator | Claude Opus 5.5, medium effort | t2j | "Validator (opus)" | fresh per round; cwd = managed validator reader |
