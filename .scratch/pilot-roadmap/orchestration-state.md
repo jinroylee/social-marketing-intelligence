@@ -6,7 +6,7 @@ Source of truth for multi-agent execution of `implementation-roadmap/specs/`. Or
 - Initial baseline: `main` @ `f73d93f` (clean working tree)
 - Integration branch: `integration/pilot-roadmap` (created from `f73d93f` by the Implementor; local only, no pushes)
 - Orca run: `run_72c6e4008d8f` (coordinator `term_93bd34c1-c2ee-4a55-bc16-afe488054b04`)
-- Completed-ticket counter: **6** (next human checkpoint at 10)
+- Completed-ticket counter: **7** (next human checkpoint at 10; S19 closed 2026-11-20)
 
 ## Harness v2 (in force from 2026-11-16)
 - Authority: `harness/harness-v2.md` (product owner, 2026-11-16) overrides the original role prompt where they differ. Overview and role tasks: `harness/README.md`.
@@ -86,7 +86,7 @@ Sequential (one Implementor). Pilot build specs first in dependency order; live/
 | 4 | S04 client-foundation | pilot-build | M wayfinder | S01 | **COMPLETED** | done | 1 | 5daaa14 → 957a082 | PASS r1 |
 | 5 | S06 automated-interpretation | pilot-build | M single-pass | S01 | **COMPLETED** | done | 2 | 8b205ca → 19d5a72 | PASS r2 |
 | 6 | S07 pilot-scale-retrieval | pilot-build | L wayfinder | S01 | **COMPLETED** | done | 4 | 9677c42 → 074b901 | PASS r4 (1 extra round user-authorized) |
-| 7 | S19 monitoring-depth-and-timing | pilot-build | M single-pass | S01 | queued (Phase 3, next) | | | | |
+| 7 | S19 monitoring-depth-and-timing | pilot-build | M single-pass | S01 | **closed 2026-11-20** with the owner's sign-off (three protected AGENTS.md approved): 3 review rounds, closed with known issues S19-R3-C1 and S19-KI-DECODE; green record `ce91372` (3337 py + 49 node); W02 stays open, no product enablement | 3 | `b1f744d..ce91372` | see `harness/metrics.md` |
 | 8 | S09 local-runtime | pilot-build | L wayfinder | S02 | queued | | | | |
 | 9 | S10 workspace-and-evidence | pilot-build | M single-pass | S04 | queued | | | | |
 | 10 | S11 source-capabilities | pilot-build | M wayfinder | S02 | queued | | | | |
@@ -393,3 +393,5 @@ Sequential (one Implementor). Pilot build specs first in dependency order; live/
 - 2026-11-19/20 incidents: layout folder trashed (rebuilt); sessions mismatched after reboot (respawned fresh); worker re-synced control `.venv` (repaired); hung acceptance and voter shell (stall watchers added). Details in `harness/ledger.jsonl`.
 - 2026-11-20 H2 close: ledger (62 findings, 17 incidents), Retrospector deltas merged (23 add, 3 update), metrics row, catalog C3.4/C6.3/C7, preflight `control-venv`; product owner approved the close. Pending the owner: 4 H1 + 6 H2 PROTECTED CHANGE REQUESTS; R142 docs sentences; after 2026-11-22 ask before switching back to Codex.
 - Next: Phase 3 — S19 with harness v2 (holdout author after H2; managed worktrees now active).
+- 2026-11-20 S19 (Phase 3, first ticket under harness v2 with managed worktrees): plan (13 AC, 91 rows) -> Answerer gate and fresh gap examiner (19 gaps) -> final contract 92 rows + 32 constraints -> holdout tests (357 cases, passed after two holdout-test fixes) -> implement -> review rounds 1-3 (14 findings, 7 accepted, all MINOR) -> owner closed the loop with known issues -> sign-off pack, approval installed on the owner's 'I approve' -> green record `ce91372`.
+- Next: Phase 3 pairs one harness ticket (H3-H6) with each spec ticket: H3 docs-freshness + code registries is next. Pending the owner: 4 H1 + 6 H2 + 4 S19 PROTECTED CHANGE REQUESTS; H2's R142 docs sentences; after 2026-11-22 ask before switching back to Codex.
