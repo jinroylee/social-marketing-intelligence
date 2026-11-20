@@ -1,0 +1,162 @@
+{
+  "candidate_sha": "e744275b10b15f8e88256db9c4b8b4dbd9feeda4",
+  "base_sha": "b1f744d27dc1ad14905acaeede913fd83a0e022c",
+  "approval_commit": "dd384b1a80f024a563dd90926081c09087a59ba6",
+  "approval_branch": "approval/S19-signoff-2026-11-20",
+  "manifest_path": "tools/check_approvals.json",
+  "manifest_sha256": "21342a28d4cdca981ab51dad069c8735f1be4e3138baeaf51302e823c3db89a0",
+  "manifest_blob": "0c912bfc77e8a53a5338393452e42f7c340097ed",
+  "paths": [
+    {
+      "path": "src/smi_monitoring/alerts/AGENTS.md",
+      "before_sha256": "081d43da443197fdd3b8e2467d82564332b26ff7f05e727a794b73705d57f605",
+      "after_sha256": "43f2ac3a5b01aae63fa6c807f0b5b64c37c13d6371008de49a2c5593818a12cc",
+      "before_mode": "100644",
+      "after_mode": "100644",
+      "rules": [
+        "PROTECTED_CHANGE"
+      ]
+    },
+    {
+      "path": "src/smi_monitoring/recent/AGENTS.md",
+      "before_sha256": "57ee3b9ab4105b7db1f5d5cf6eaccd43bfa03b6d07f9541222f68f13069d708b",
+      "after_sha256": "ee8d10e142aabd3de1c9ed640503fd93e101f45221262917036112d9cd29597c",
+      "before_mode": "100644",
+      "after_mode": "100644",
+      "rules": [
+        "PROTECTED_CHANGE"
+      ]
+    },
+    {
+      "path": "src/smi_monitoring/semantic/AGENTS.md",
+      "before_sha256": "71bca212d4227556e316f6d1c5b22a0e74b3fc1ec4c9ce2d4b69243b0f60f38f",
+      "after_sha256": "6bbd543c571b3c07068840210eee3eb8c52ef034b43fea1aca68f5767f03421b",
+      "before_mode": "100644",
+      "after_mode": "100644",
+      "rules": [
+        "PROTECTED_CHANGE"
+      ]
+    }
+  ],
+  "human_reference": {
+    "approval_commit": "dd384b1a80f024a563dd90926081c09087a59ba6",
+    "manifest_sha256": "21342a28d4cdca981ab51dad069c8735f1be4e3138baeaf51302e823c3db89a0",
+    "decision_id": "S19-signoff-2026-11-20"
+  },
+  "git_common_dir": "/Users/makinarocks/workspace/personal/social-marketing-intelligence/.git",
+  "synthetic_common_dir": "/private/var/folders/k1/6clt98bn44v86twdnxh8cx180000gn/T/s19-signoff-prep-1730rw2m/repo/.git",
+  "synthetic_has_independent_objects": true,
+  "real_trust_store_accessed": false,
+  "synthetic_prior_approvals": [
+    {
+      "approval_commit": "2bd342fe7a9bc2b6914aa2a84938091825d84bcd",
+      "manifest_sha256": "94cb1306213f16711b0cfbd9cd5edc221e07b0baf92eb0129f40ea80e2e3b83a",
+      "decision_id": "H1-signoff-2026-11-17"
+    },
+    {
+      "approval_commit": "1a904edae9525caf15d2fc1494eced57fab1b0f7",
+      "manifest_sha256": "fbea833b1cc408952291bffa0f94f21c6c6fefa57219020ab0ac44880cdbe44a",
+      "decision_id": "H2-signoff-2026-11-18"
+    }
+  ],
+  "cases": [
+    {
+      "label": "without-S19-approval-H1-H2-retained",
+      "exit_code": 1,
+      "command": [
+        "/Users/makinarocks/smi-h2/sources/implementor/1a05a042635841a6b68b635b5f453d4c/tree/.venv/bin/python3",
+        "/Users/makinarocks/smi-h2/sources/implementor/1a05a042635841a6b68b635b5f453d4c/tree/tools/check_test_integrity.py",
+        "--repo",
+        "/var/folders/k1/6clt98bn44v86twdnxh8cx180000gn/T/s19-signoff-prep-1730rw2m/repo",
+        "--base",
+        "b1f744d27dc1ad14905acaeede913fd83a0e022c",
+        "--head",
+        "e744275b10b15f8e88256db9c4b8b4dbd9feeda4"
+      ],
+      "violations": [
+        {
+          "path": "src/smi_monitoring/alerts/AGENTS.md",
+          "line": 1,
+          "rule": "PROTECTED_CHANGE"
+        },
+        {
+          "path": "src/smi_monitoring/recent/AGENTS.md",
+          "line": 1,
+          "rule": "PROTECTED_CHANGE"
+        },
+        {
+          "path": "src/smi_monitoring/semantic/AGENTS.md",
+          "line": 1,
+          "rule": "PROTECTED_CHANGE"
+        }
+      ]
+    },
+    {
+      "label": "with-S19-approval",
+      "exit_code": 0,
+      "command": [
+        "/Users/makinarocks/smi-h2/sources/implementor/1a05a042635841a6b68b635b5f453d4c/tree/.venv/bin/python3",
+        "/Users/makinarocks/smi-h2/sources/implementor/1a05a042635841a6b68b635b5f453d4c/tree/tools/check_test_integrity.py",
+        "--repo",
+        "/var/folders/k1/6clt98bn44v86twdnxh8cx180000gn/T/s19-signoff-prep-1730rw2m/repo",
+        "--base",
+        "b1f744d27dc1ad14905acaeede913fd83a0e022c",
+        "--head",
+        "e744275b10b15f8e88256db9c4b8b4dbd9feeda4"
+      ],
+      "violations": []
+    },
+    {
+      "label": "approval-branch-is-not-execution-target",
+      "exit_code": 1,
+      "command": [
+        "/Users/makinarocks/smi-h2/sources/implementor/1a05a042635841a6b68b635b5f453d4c/tree/.venv/bin/python3",
+        "/Users/makinarocks/smi-h2/sources/implementor/1a05a042635841a6b68b635b5f453d4c/tree/tools/check_test_integrity.py",
+        "--repo",
+        "/var/folders/k1/6clt98bn44v86twdnxh8cx180000gn/T/s19-signoff-prep-1730rw2m/repo",
+        "--base",
+        "b1f744d27dc1ad14905acaeede913fd83a0e022c",
+        "--head",
+        "dd384b1a80f024a563dd90926081c09087a59ba6"
+      ],
+      "violations": [
+        {
+          "path": "tools/check_approvals.json",
+          "line": 1,
+          "rule": "PROTECTED_CHANGE"
+        }
+      ]
+    },
+    {
+      "label": "S19-revoked-H1-H2-preserved",
+      "exit_code": 1,
+      "command": [
+        "/Users/makinarocks/smi-h2/sources/implementor/1a05a042635841a6b68b635b5f453d4c/tree/.venv/bin/python3",
+        "/Users/makinarocks/smi-h2/sources/implementor/1a05a042635841a6b68b635b5f453d4c/tree/tools/check_test_integrity.py",
+        "--repo",
+        "/var/folders/k1/6clt98bn44v86twdnxh8cx180000gn/T/s19-signoff-prep-1730rw2m/repo",
+        "--base",
+        "b1f744d27dc1ad14905acaeede913fd83a0e022c",
+        "--head",
+        "e744275b10b15f8e88256db9c4b8b4dbd9feeda4"
+      ],
+      "violations": [
+        {
+          "path": "src/smi_monitoring/alerts/AGENTS.md",
+          "line": 1,
+          "rule": "PROTECTED_CHANGE"
+        },
+        {
+          "path": "src/smi_monitoring/recent/AGENTS.md",
+          "line": 1,
+          "rule": "PROTECTED_CHANGE"
+        },
+        {
+          "path": "src/smi_monitoring/semantic/AGENTS.md",
+          "line": 1,
+          "rule": "PROTECTED_CHANGE"
+        }
+      ]
+    }
+  ]
+}

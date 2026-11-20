@@ -1,0 +1,41 @@
+{
+  "schema_version": 1,
+  "approvals": [
+    {
+      "ticket": "S19",
+      "base_sha": "b1f744d27dc1ad14905acaeede913fd83a0e022c",
+      "paths": [
+        {
+          "path": "src/smi_monitoring/alerts/AGENTS.md",
+          "before_sha256": "081d43da443197fdd3b8e2467d82564332b26ff7f05e727a794b73705d57f605",
+          "after_sha256": "43f2ac3a5b01aae63fa6c807f0b5b64c37c13d6371008de49a2c5593818a12cc",
+          "before_mode": "100644",
+          "after_mode": "100644",
+          "rules": [
+            "PROTECTED_CHANGE"
+          ]
+        },
+        {
+          "path": "src/smi_monitoring/recent/AGENTS.md",
+          "before_sha256": "57ee3b9ab4105b7db1f5d5cf6eaccd43bfa03b6d07f9541222f68f13069d708b",
+          "after_sha256": "ee8d10e142aabd3de1c9ed640503fd93e101f45221262917036112d9cd29597c",
+          "before_mode": "100644",
+          "after_mode": "100644",
+          "rules": [
+            "PROTECTED_CHANGE"
+          ]
+        },
+        {
+          "path": "src/smi_monitoring/semantic/AGENTS.md",
+          "before_sha256": "71bca212d4227556e316f6d1c5b22a0e74b3fc1ec4c9ce2d4b69243b0f60f38f",
+          "after_sha256": "6bbd543c571b3c07068840210eee3eb8c52ef034b43fea1aca68f5767f03421b",
+          "before_mode": "100644",
+          "after_mode": "100644",
+          "rules": [
+            "PROTECTED_CHANGE"
+          ]
+        }
+      ]
+    }
+  ]
+}
