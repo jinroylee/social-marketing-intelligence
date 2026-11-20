@@ -230,7 +230,7 @@ The assessment saves `not_assessable` with visible limitations and no alert in t
 - The baseline is absent.
 - The collection is partial or missing. This applies to `distinct-post-volume-v1`. Under `distinct-post-volume-live-page-v1`, a live window with partial collection can be assessable if its sample class is `complete_sample` or `saturated_sample`.
 - The sample is truncated.
-- The eligibility or the capture times are unknown.
+- The eligibility or the capture times are unknown. Under `distinct-post-volume-live-page-v1`, an unknown capture time does not by itself make a live window not assessable, because the sample class decides.
 - The sampling, scope or windows are incompatible.
 - The source support is unavailable.
 
