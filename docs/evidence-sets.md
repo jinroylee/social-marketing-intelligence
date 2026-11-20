@@ -1,16 +1,25 @@
 # Frozen evidence-set contract
 
-The public interface is [`smi_ingestion.evidence_sets`](../src/smi_ingestion/evidence_sets/__init__.py). It turns a portable captured export into locally addressable support for downstream knowledge and decision modules.
+The public interface is [`smi_ingestion.evidence_sets`](../src/smi_ingestion/evidence_sets/__init__.py). It changes a portable export of captured source data into support that downstream knowledge and decision modules can address locally.
 
-The [target current-KB workflows](functional-requirements.md) do not remove this fixed-input contract. Implemented bounded retrieval searches current published knowledge and pins the exact observations/assertions/method versions supporting each result. Its [query contract](knowledge.md#bounded-current-knowledge-queries) defines the retrieval-result support interface explicitly rather than treat this snapshot importer as an existing KB-wide query or mutate an imported set when new posts arrive. Source-policy checks continue to apply to both generated and human-authored results.
+The [target current-KB workflows](functional-requirements.md) do not remove this fixed-input contract. The implemented bounded retrieval searches the current published knowledge. It pins the exact observations, assertions and method versions that support each result. Its [query contract](knowledge.md#bounded-current-knowledge-queries) defines the support interface of a retrieval result explicitly. Thus the system does not use this snapshot importer as an existing query over the whole KB, and it does not change an imported set when new posts (items of content that an account publishes on a social media platform) arrive. Source-policy checks continue to apply to the results that the system generates and to the results that humans write.
 
 ## Exact ingested support
 
-The source-independent [`smi_ingestion.support`](../src/smi_ingestion/support/__init__.py) interface reads fresh ingestions and imported observations by exact IDs. `IngestedEvidence.select_run` selects applied current derivations; `read` validates explicit `SupportReference` observation/derivation/assertion/metric membership and returns process/display policy-filtered support. Caller-owned transactions retain source/derivation locks through dependent commits. Content-free current process/display/retention permission flags remain available on denied-support tombstones so consumers can purge their own retained explanations without receiving source values. It does not register a dataset or change frozen membership. Knowledge publication uses this interface; frozen pilot consumers continue to use `EvidenceSetReader`. Assertion and metric reads both include stable platform/namespace/kind/native subject identity, allowing public consumers to filter metric-only support without canonical-table access.
+The source-independent [`smi_ingestion.support`](../src/smi_ingestion/support/__init__.py) interface reads fresh ingestions and imported observations by exact IDs:
 
-`IngestedEvidence.require_run_support(run_id, references, actor, include_synthetic=False, connection=None)` validates that every exact applied observation/derivation/assertion/metric selection belongs to that workspace run. It reads no source values and remains valid after policy withdrawal or derivation supersession, supporting historical publication recovery without granting process/display or publication permission. Mismatched runs raise `ingested_support_run_mismatch`; invalid assertion/metric membership raises `invalid_support_reference`. Bounds and explicit synthetic visibility match the exact-support reader, and a caller-owned transaction retains the source/derivation locks.
+- `IngestedEvidence.select_run` selects the applied current derivations.
+- `read` validates the explicit `SupportReference` membership of observations, derivations, assertions and metrics. It returns the support that the process or display policy filters.
 
-Ingestion runs carry a trusted `workspace_id`, defaulting to `local` for existing callers. `EvidenceStore.start_run(..., workspace_id=...)` establishes it; snapshot import supplies its configured workspace. Migration preserves imported run workspace ownership. Run ownership is separate from source/canonical entity identity and does not authenticate a network caller.
+Transactions that the caller owns keep the source and derivation locks through the dependent commits. Denied-support tombstones keep the current permission flags for process, display and retention. These flags contain no content. Consumers use them to purge their own retained explanations, and the consumers do not receive source values. The interface does not register a dataset and does not change frozen membership.
+
+Knowledge publication uses this interface. Frozen pilot consumers continue to use `EvidenceSetReader`. Assertion reads and metric reads both include the stable identity of the subject: platform, namespace, kind and native ID. Thus public consumers can filter support that has only metrics, without access to the canonical tables.
+
+`IngestedEvidence.require_run_support(run_id, references, actor, include_synthetic=False, connection=None)` makes sure that each exact selection of an applied observation, derivation, assertion or metric belongs to that run of the workspace. It reads no source values. It stays valid after a policy withdrawal or after a newer derivation supersedes the old derivation. Thus it supports the recovery of historical publications, but it grants no process, display or publication permission.
+
+If the runs do not match, the operation raises `ingested_support_run_mismatch`. If the assertion or metric membership is not valid, the operation raises `invalid_support_reference`. The bounds and the explicit synthetic visibility are the same as in the exact-support reader. A transaction that the caller owns keeps the source and derivation locks.
+
+Each ingestion run has a trusted `workspace_id`. For existing callers, the default value is `local`. `EvidenceStore.start_run(..., workspace_id=...)` sets this value. Snapshot import supplies its configured workspace. Migration keeps the workspace ownership of imported runs. Run ownership is separate from the identity of source and canonical entities, and it does not authenticate a network caller.
 
 ## Import
 
@@ -26,42 +35,70 @@ result = SnapshotImporter(evidence_store).import_snapshot(
 )
 ```
 
-The importer requires a trusted human operator in its configured workspace and a policy permitting processing. Source-policy configuration describes the local processing context; it is not independent proof of source-use clearance.
+The importer needs a trusted human operator in its configured workspace. It also needs a policy that permits processing. The source-policy configuration describes the local processing context. It is not independent proof of source-use clearance (permission under the source terms to use the data).
 
-The supported format is `tiktok-caption-snapshot-v1`. Its manifest declares:
+The supported format is `tiktok-caption-snapshot-v1`. A caption is the text that the author publishes with a social media post. The manifest of this format declares these fields:
 
 | Field | Meaning |
 | --- | --- |
-| `dataset_id` | Immutable dataset identifier within the workspace |
-| `format_version` | Export interpretation contract |
-| `snapshot` | Local JSON path contained within the manifest directory |
-| `sha256` | Digest of the exact export bytes |
-| `namespace` | Source identifier namespace; this format requires `web:public` |
-| `expected_posts`, `expected_accounts` | Required complete membership and distinct author counts |
+| `dataset_id` | The immutable dataset identifier in the workspace |
+| `format_version` | The contract that tells how to interpret the export |
+| `snapshot` | The local JSON path, in the manifest directory |
+| `sha256` | The digest of the exact export bytes |
+| `namespace` | The namespace of the source identifiers. This format requires `web:public` |
+| `expected_posts`, `expected_accounts` | The required count of the complete membership and the required count of distinct authors |
 
-The export declares its dataset ID, synthetic state/type, original collection runs and records. Each record supplies a post ID, direct source URL, author native ID/handle, timezone-aware publication and capture times, original caption, metrics, and original observation/run/provider/adapter lineage. Optional curation is preserved as `development_annotation`, separate from source assertions.
+The export declares its dataset ID, its synthetic state and type, the original collection runs and the records. Each record supplies these items:
 
-This version interprets exports from the direct TikTok web mapper. Public count names map to `tiktok.web.<metric>.v1` with their original native names and count/precision semantics. A missing exported metric becomes `not_returned`; an explicit zero stays zero. Unsupported formats/namespaces/lineage fail rather than borrowing another source's semantics.
+- a post ID and the direct source URL
+- the native ID and the handle of the author (a handle is the user name that the platform shows, and it can change)
+- the publication time and the capture time, with a time zone
+- the original caption
+- the metrics (the counts that the platform shows for the post)
+- the original lineage of the observation, run, provider and adapter.
 
-Validation checks digest, schema, IDs as strings, source URL/author consistency, temporal order, nonnegative integer metrics, unique post/origin membership, declared runs and expected account counts. Duplicate JSON keys, non-finite values and undeclared manifest fields are rejected. The manifest cannot carry arbitrary source text outside member-level policy checks. Structural validation does not independently verify caption meaning or source truth.
+The importer keeps optional curation (selections or labels that a person added manually) as `development_annotation`. This data is separate from the source assertions.
+
+This version interprets exports from the direct TikTok web mapper. Each public count name maps to `tiktok.web.<metric>.v1`. The mapping keeps the original native name and the semantics of the count and of its precision. If an exported metric is missing, it becomes `not_returned`. An explicit zero stays zero. If a format, namespace or lineage is not supported, the import fails. It does not use the semantics of a different source.
+
+Validation checks these items:
+
+- the digest and the schema
+- that IDs are strings
+- that the source URL and the author agree
+- the temporal order
+- that metrics are nonnegative integers
+- that the post and origin membership is unique
+- the declared runs and the expected account counts.
+
+The importer rejects duplicate JSON keys, non-finite values and manifest fields that are not declared. The manifest cannot carry arbitrary source text outside the policy checks for each member. Structural validation does not independently verify the meaning of a caption or the truth of the source.
 
 ## Transaction and retry behavior
 
-All input validation happens before database writes. An import then holds a transaction-scoped dataset lock, creates the import run/observations, applies canonical mappings, and binds every member in one transaction. Another reader sees either no set or the complete set.
+The importer does all input validation before it writes to the database. Then the import does these steps in one transaction:
 
-The unique `(workspace_id, dataset_id)` key serializes concurrent imports. Identical export bytes and interpretation metadata return `duplicate`; changed bytes or manifest interpretation return `dataset_version_conflict`. Moving identical files to another directory does not change dataset identity. A new snapshot requires an explicit new dataset identifier.
+- It holds a dataset lock for the scope of the transaction.
+- It creates the import run and its observations.
+- It applies the canonical mappings.
+- It binds each member.
 
-Imported observations use adapter `snapshot-json`; the original provider and acquisition lineage remain visible. Their local UUIDs are distinct from origin references. Import time does not become capture time. The supplied files are not represented as retained original HTML.
+Another reader sees no set or the complete set.
 
-When retention permits, the evidence store saves each exported record as a replayable JSON payload with its own hash. Mapper replay preserves frozen membership and its original derivation pin. A failed import rolls back database rows and removes the payload files it created. A process crash can leave unreferenced files; the existing evidence reconciliation operation removes old orphan payloads. The source export and manifest are operator-managed files outside this cleanup boundary.
+The unique `(workspace_id, dataset_id)` key serializes concurrent imports. If the export bytes and the interpretation metadata are identical, the import returns `duplicate`. If the bytes or the manifest interpretation changed, the import returns `dataset_version_conflict`. A move of identical files to a different directory does not change the dataset identity. A new snapshot needs an explicit new dataset identifier.
 
-Re-import never restores revoked members or changes their existing policy. Import is not a policy-update mechanism.
+Imported observations use the adapter `snapshot-json`. The original provider and the acquisition lineage stay visible. The local UUIDs of these observations are different from the origin references. The import time does not become the capture time. The system does not represent the supplied files as retained original HTML.
 
-Retry imports with `import-snapshot`. Imported runs are atomic and do not use the live acquisition runner's `resume` operation. Retained individual observations can still use mapper `replay`.
+If retention permits, the evidence store saves each exported record as a JSON payload that it can replay. Each payload has its own hash. Mapper replay keeps the frozen membership and its original derivation pin. If an import fails, it rolls back the database rows and removes the payload files that it created.
+
+A process crash can leave files that no row references. The existing evidence reconciliation operation removes old orphan payloads. The source export and the manifest are files that the operator manages. They are outside this cleanup boundary.
+
+A re-import never restores revoked members and never changes their existing policy. Import is not a mechanism to update policy.
+
+To retry an import, use `import-snapshot`. Imported runs are atomic. They do not use the `resume` operation of the live acquisition runner. Retained individual observations can still use the mapper `replay`.
 
 ## Read
 
-`EvidenceSetReader.list_sets(actor)` lists workspace-scoped dataset IDs/digests, imported membership counts and import times without returning source values. Synthetic datasets are excluded unless requested explicitly. These counts describe original fixed membership, not current source availability; a full purpose-aware read determines usable support.
+`EvidenceSetReader.list_sets(actor)` lists the dataset IDs and digests of the workspace, the imported membership counts and the import times. It returns no source values. It does not include synthetic datasets unless the caller requests them explicitly. These counts describe the original fixed membership. They do not describe the current source availability. A full read for a stated purpose finds the usable support.
 
 ```python
 from smi_ingestion.evidence_sets import EvidenceSetReader
@@ -70,24 +107,24 @@ visible = EvidenceSetReader(database).read(dataset_id, actor, purpose="display")
 processable = EvidenceSetReader(database).read(dataset_id, actor, purpose="process")
 ```
 
-The reader uses a consistent database snapshot and returns:
+The reader uses a consistent database snapshot. It returns these items:
 
-- Dataset ID/digest, validated manifest, synthetic state, importer version and import actor/time.
-- Ordered origin-to-local observation bindings and pinned derivation IDs.
-- For permitted members: source reference, provider/adapter, source and recording times, mapper/canonical-policy versions and derivation time, source policy, actual coverage, annotations, exact assertion and metric IDs, source locators, field states and metric definitions.
-- For denied members: an unavailable-support marker and binding metadata, with no caption, source URL, metric values or annotations.
-- Total original membership and current available/unavailable member counts. These are selected observations, not population coverage.
+- The dataset ID and digest, the validated manifest, the synthetic state, the importer version, and the actor and time of the import.
+- The ordered bindings from origin observations to local observations, and the pinned derivation IDs.
+- For permitted members: the source reference, the provider and adapter, the source and recording times, the mapper and canonical-policy versions, the derivation time, the source policy, the actual coverage, the annotations, the exact assertion and metric IDs, the source locators, the field states and the metric definitions.
+- For denied members: a marker that shows that the support is unavailable, and the binding metadata. These members include no caption, source URL, metric values or annotations.
+- The total original membership, and the current counts of available and unavailable members. These counts are of selected observations. They do not show the coverage of a population.
 
-`purpose="process"` requires processing permission; `purpose="display"` requires display permission. Neither implies the other. Both honor expiry and revocation. Synthetic sets require explicit `include_synthetic=True`.
+`purpose="process"` needs processing permission. `purpose="display"` needs display permission. One permission does not imply the other. Both purposes obey expiry and revocation. Synthetic sets need an explicit `include_synthetic=True`.
 
-Assertions are read from the pinned derivation even if a newer derivation is active. Such a member reports `superseded_review_required`. Later observations and unrelated database rows cannot contaminate the set. No latest-value substitution or silent conflict resolution occurs in this reader; it exposes the pinned assertions for the downstream interpretation method.
+The reader reads assertions from the pinned derivation, also when a newer derivation is active. Such a member reports `superseded_review_required`. Later observations and unrelated database rows cannot contaminate the set. This reader does not replace values with the latest values and does not silently resolve conflicts. It gives the pinned assertions to the downstream interpretation method.
 
-The configured workspace and trusted actor context are checked before lookup. This is a local application contract, not a network authentication service. Future application entry points must resolve actor identity server-side. The administrative current-view CLI is not a substitute for this application-facing interface.
+The reader checks the configured workspace and the trusted actor context before the lookup. This is a local application contract. It is not a network authentication service. Future application entry points must resolve the actor identity on the server. The administrative CLI for the current view is not a substitute for this interface for applications.
 
-`EvidenceSetReader.statuses(dataset_id, actor)` returns content-free process/display/retention permissions and current derivation health keyed by observation ID. Dependent stores use it for cleanup and commit-time support checks. An optional caller-owned connection holds source/derivation share locks through the dependent transaction. Workspace, complete membership and synthetic-input checks still apply.
+`EvidenceSetReader.statuses(dataset_id, actor)` returns the process, display and retention permissions and the current derivation health, with the observation ID as the key. The result contains no content. Dependent stores use it for cleanup and for support checks at commit time. An optional connection that the caller owns holds the source and derivation share locks through the dependent transaction. The checks of the workspace, of the complete membership and of the synthetic input still apply.
 
 ## Failure behavior and limits
 
-Errors are explicit `EvidenceError` codes such as `snapshot_digest_mismatch`, `snapshot_membership_mismatch`, `snapshot_reference_mismatch`, `dataset_version_conflict`, `workspace_access_denied`, `evidence_set_not_found` and `evidence_set_incomplete`. CLI failures return a sanitized JSON error and nonzero exit code. Invalid input cannot publish a partially usable dataset.
+Errors are explicit `EvidenceError` codes, for example `snapshot_digest_mismatch`, `snapshot_membership_mismatch`, `snapshot_reference_mismatch`, `dataset_version_conflict`, `workspace_access_denied`, `evidence_set_not_found` and `evidence_set_incomplete`. If a CLI command fails, it returns a sanitized JSON error and a nonzero exit code. Invalid input cannot publish a dataset that is only partially usable.
 
-Current withdrawal behavior hides source-dependent output and removes retained payload files when revoked. Canonical assertion values and the original operator-managed input files are not physically erased by a frozen read. Shared knowledge applies its own [dependency-aware redaction and cleanup](knowledge.md#persistence-and-source-policy); future saved decision text requires the same contract. See [architecture](architecture.md#policy-and-operational-limits).
+The current withdrawal behavior hides the output that depends on the source. When a revocation occurs, the behavior also removes the retained payload files. A frozen read does not physically erase canonical assertion values or the original input files that the operator manages. Shared knowledge applies its own [dependency-aware redaction and cleanup](knowledge.md#persistence-and-source-policy). Future saved decision text needs the same contract. See [architecture](architecture.md#policy-and-operational-limits).

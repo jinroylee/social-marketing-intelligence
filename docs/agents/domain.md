@@ -1,5 +1,5 @@
 # Domain documentation for agents
 
-Before naming domain concepts or changing interfaces, read the root [glossary](../../GLOSSARY.md) and the [ADRs](../README.md) relevant to the owner being changed. Use the glossary's distinctions among source references, observations, interpretations, tasks, publications and decisions.
+Before you name domain concepts or change interfaces, read the root [glossary](../../GLOSSARY.md) and the [ADRs](../README.md) that apply to the owner that you change. Use the distinctions that the glossary makes among source references, observations, interpretations, tasks, publications and decisions.
 
-This is a single-context repository: `GLOSSARY.md` and `docs/adr/` are the shared vocabulary and durable decisions. Follow [the documentation index](../README.md) to the owner's current contract. Distinguish installed behavior from accepted future design and keep physical ERDs aligned with implemented schemas. Flag a material conflict with an accepted ADR rather than silently reversing it.
+This repository has a single context: `GLOSSARY.md` and `docs/adr/` are the shared vocabulary and the durable decisions. Follow [the documentation index](../README.md) to the current contract of the owner. Keep installed behavior separate from accepted future design. Keep the physical ERDs aligned with the implemented schemas. If a change has a material conflict with an accepted ADR, flag the conflict. Do not silently reverse the ADR.

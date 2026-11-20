@@ -1,137 +1,404 @@
 # Acquisition tasks
 
-[`smi_tasks`](../src/smi_tasks/__init__.py) owns durable admission and outcomes for configured schedule, campaign and exactly approved assistant submissions through explicit synthetic offline capabilities and one separately gated live on-demand keyword route. Existing campaigns, ingestion evidence and knowledge publication retain their owners. Tasks are distinct from ingestion runs and publications: accepting work does not fetch, and fetching alone does not establish usable knowledge.
+[`smi_tasks`](../src/smi_tasks/__init__.py) owns the durable admission and the outcomes of acquisition tasks. A task comes from one of these submissions: a configured schedule, a campaign, or an assistant proposal that a human approved exactly. A campaign is an internal planning record that a marketer makes for a marketing activity of a brand. Tasks use explicit synthetic offline capabilities and one live on-demand keyword route with separate gates.
+
+Existing campaigns, ingestion evidence and knowledge publication keep their owners. Tasks are distinct from ingestion runs and publications. When the module accepts work, it does not fetch. A fetch alone does not establish usable knowledge.
 
 ## Submission and authority
 
-`AcquisitionTasks(db, workspace_id="local", route=OfflineRoute(...), authority=TaskAuthority(...))` accepts trusted operator configuration. Authority defaults to no campaign submitters, human approvers or schedule operators/services. `TaskAuthority.for_human(actor_id)` assigns campaign submission and proposal approval to the named local human; `campaign_automations=frozenset({...})` separately configures specific campaign service principals. A generic automation actor, an assistant identity or a client-supplied human label grants neither role. Keep this configuration at the application composition boundary, outside assistant/model/form control. These are trusted local identities, not hosted authentication. `OfflineRoute(manifest_path, version="offline-fixture-v1", limits=RunLimits(max_requests=10, max_pages=10, max_records=10))` permits `fixture-json` supplied references or `offline-keyword-json` query discovery, always with `synthetic: true`. `capability()` reports the configured route, query support/method and an explicit unavailable reason for supplied-reference collection. Request/page/record limits are positive integers at most 100 and bytes at most 10 MiB; the default byte limit is 1 MiB. The configured manifest is at most 1 MiB. The supplied-reference route has at most 100 input items; an empty item list is a completed empty input. The keyword corpus has its separate bounds below. The one live query route below requires separate runtime gates; models remain unavailable through this task path.
+`AcquisitionTasks(db, workspace_id="local", route=OfflineRoute(...), authority=TaskAuthority(...))` accepts trusted operator configuration. By default, the authority has no campaign submitters, no human approvers and no schedule operators or services. `TaskAuthority.for_human(actor_id)` assigns campaign submission and proposal approval to the named local human.
 
-`submit_campaign(campaign_id, actor, brief_id=..., purpose=..., request_id=...)` reopens an existing workspace-owned campaign and admits only its current exact brief. The trusted caller constructs `ActorContext`; both its kind and identity must have the configured campaign role. The operation establishes `origin="campaign"` itself. The acknowledgment commits the task ID, workspace, initiating human/automation actor, campaign/brief/version, purpose, unverified input references, route/configuration version, manifest digest, request identity, resource limits, one-attempt limit and queued status. It reads configuration, without reading payloads or executing the collector. Purpose or source/model text cannot select another origin or approve assistant work.
+`campaign_automations=frozenset({...})` separately configures specific campaign service principals. A generic automation actor, an assistant identity or a human label that a client supplies grants neither role. Keep this configuration at the boundary of the application composition, outside the control of the assistant, model and forms. These are trusted local identities, not hosted authentication.
 
-The campaign owner validates and share-locks that exact current brief through `CampaignStore.require_current_brief` in the admission transaction. A concurrent revision waits until the acknowledgment commits; the task owner reads no campaign tables directly.
+`OfflineRoute(manifest_path, version="offline-fixture-v1", limits=RunLimits(max_requests=10, max_pages=10, max_records=10))` permits `fixture-json` supplied references or `offline-keyword-json` query discovery, always with `synthetic: true`. `capability()` reports the configured route, the query support and method, and an explicit reason when the collection of supplied references is unavailable. Request, page and record limits are positive integers of at most 100. The byte limit is at most 10 MiB, and the default byte limit is 1 MiB. The configured manifest is at most 1 MiB.
 
-A workspace/request identity binds that complete scope and initiator. Identical concurrent retries return one task; changed scope, configuration, limits or actor conflicts. A successful retry can reopen the original acknowledgment after the campaign has a successor brief. New submissions against the old brief fail. The queued task retains its original authorized scope. An unconfigured route, foreign workspace or unsupported route cannot dispatch work.
+The supplied-reference route has at most 100 input items. An empty item list is a completed empty input. The keyword corpus has its separate bounds, which a later section gives. The one live query route below needs separate runtime gates. Models stay unavailable through this task path.
+
+`submit_campaign(campaign_id, actor, brief_id=..., purpose=..., request_id=...)` reopens an existing campaign that the workspace owns. It admits only the current exact brief of the campaign. A campaign brief is the input record that a marketer writes to start campaign planning.
+
+The trusted caller makes `ActorContext`. Both its kind and its identity must have the configured campaign role. The operation establishes `origin="campaign"` itself. The acknowledgment commits these items:
+
+- the task ID and the workspace
+- the initiating human or automation actor
+- the campaign, brief and version
+- the purpose
+- the unverified input references
+- the route and configuration version and the manifest digest
+- the request identity
+- the resource limits and the limit of one attempt
+- the queued status
+
+It reads the configuration. It does not read payloads or execute the collector. Text from the purpose, a source or a model cannot select another origin or approve assistant work.
+
+The campaign owner validates that exact current brief and holds a share lock on it through `CampaignStore.require_current_brief` in the admission transaction. A concurrent revision waits until the acknowledgment commits. The task owner reads no campaign tables directly.
+
+A workspace and request identity binds that complete scope and initiator. Identical concurrent retries return one task. A change to the scope, configuration, limits or actor conflicts.
+
+A successful retry can reopen the original acknowledgment after the campaign has a successor brief. New submissions against the old brief fail. The queued task keeps its original authorized scope. An unconfigured route, a foreign workspace or an unsupported route cannot dispatch work.
 
 ## Supplied proposal and exact approval
 
-`EnrichmentProposal(purpose, intent, subject_ids=(), search_queries=())` supplies an explicit `refresh`, `fill` or `expansion` intent and at least one subject or search query. Each list has at most 30 unique nonempty values, each at most 500 characters; purpose is at most 1000 characters. `from_document` parses these JSON fields and rejects authority/extra fields. `save_proposal(proposal, actor, request_id=...)` saves one immutable identifiable revision. A changed proposal requires a fresh revision ID and fresh approval. Saving grants no acquisition authority and submits no task.
+`EnrichmentProposal(purpose, intent, subject_ids=(), search_queries=())` supplies an explicit `refresh`, `fill` or `expansion` intent and at least one subject or search query. An enrichment proposal is a proposed acquisition of missing, stale or incomplete knowledge (see the [glossary](../GLOSSARY.md)). Each list has at most 30 unique nonempty values, and each value has at most 500 characters. The purpose has at most 1000 characters.
 
-The saved scope includes workspace, purpose/intent, subject/search scope, the configured fixture route/version, exact supplied references, manifest digest, and resource limits. `read_proposal(id, actor)` reopens that scope, its digest, actual proposer, creation time and optional human approval/task; `list_proposals(actor)` returns at most 100 recent revision summaries. The digest pins the entire executable configuration as well as the stated intent. The `fixture-json` route executes its listed supplied references; descriptive subject/search metadata grants no query-discovery capability or semantic relevance. Explicit discovery time fields on this route fail with `keyword_discovery_unavailable_supplied_reference_route`. No conversation or model generation is installed.
+`from_document` parses these JSON fields and rejects authority fields and extra fields. `save_proposal(proposal, actor, request_id=...)` saves one immutable revision that has an identity. A changed proposal needs a fresh revision ID and a fresh approval. A save grants no acquisition authority and submits no task.
 
-`approve_proposal(id, human_actor, scope_digest=..., request_id=...)` is the explicit human action. It requires both human kind and an operator-configured approver identity and records exact revision/digest, workspace, actual human and time. Saved assistant text, a generated `approved` statement, actor kind alone and a supplied origin cannot create approval. Approval does not execute acquisition.
+The saved scope includes these items:
 
-`submit_approved(id, actor, approval_id=..., scope_digest=..., request_id=...)` requires the actual stored approval for that exact workspace/revision/digest. It submits only the saved scope and limits, establishes assistant origin itself, and retains the actual submitter separately from the human approver. A replaced manifest fails before acknowledgment; the worker checks again before collection. Current route configuration cannot broaden the saved scope. Explicit on-demand subjects/queries need no scheduled-keyword membership; registered schedule authority remains separate and is described below.
+- the workspace
+- the purpose and intent
+- the subject and search scope
+- the configured fixture route and version
+- the exact supplied references
+- the manifest digest
+- the resource limits
 
-Concurrent identical request-ID retries return the same proposal, approval or task. A changed payload under that identity conflicts. One proposal has at most one approval, and one approval has at most one logical task. Reusing an already approved proposal or submitted approval with a different request ID is explicitly rejected with `approval_request_conflict` / `task_request_conflict`; retain the original request identity for retries. Approval reads expose that identity so a human can finish an approved but not yet submitted action after restart. An approved task's scope, approver and attribution remain historical even when the server is reopened with different operator configuration.
+`read_proposal(id, actor)` reopens that scope, its digest, the actual proposer, the creation time and the optional human approval and task. `list_proposals(actor)` returns at most 100 recent revision summaries. The digest pins the full executable configuration and also the stated intent.
+
+The `fixture-json` route executes its listed supplied references. Descriptive subject and search metadata grants no query-discovery capability and no semantic relevance. Explicit discovery time fields on this route fail with `keyword_discovery_unavailable_supplied_reference_route`. No conversation and no model generation are installed.
+
+`approve_proposal(id, human_actor, scope_digest=..., request_id=...)` is the explicit human action. It needs the human kind and an approver identity that the operator configures. It records the exact revision and digest, the workspace, the actual human and the time. Saved assistant text, a generated `approved` statement, the actor kind alone and a supplied origin cannot create approval. Approval does not execute acquisition.
+
+`submit_approved(id, actor, approval_id=..., scope_digest=..., request_id=...)` needs the actual stored approval for that exact workspace, revision and digest. It submits only the saved scope and limits and establishes the assistant origin itself. It keeps the actual submitter separately from the human approver. A replaced manifest fails before acknowledgment.
+
+The worker checks again before collection. The current route configuration cannot broaden the saved scope. Explicit on-demand subjects and queries do not need to be scheduled keywords. Registered schedule authority stays separate, and a later section describes it.
+
+Concurrent identical retries with the same request ID return the same proposal, approval or task. A changed payload under that identity conflicts. One proposal has at most one approval, and one approval has at most one logical task.
+
+If a caller uses an already approved proposal or a submitted approval again with a different request ID, the module explicitly rejects it. The error is `approval_request_conflict` / `task_request_conflict`. For retries, keep the original request identity. Approval reads expose that identity, so a human can finish an approved action that is not yet submitted after a restart. The scope, approver and attribution of an approved task stay historical, also when the server starts again with a different operator configuration.
 
 ## Bounded worker and outcomes
 
-`OfflineTaskWorker(db, evidence_root, workspace_id="local").run_one(task_id, automation_actor)` executes or resumes one admitted task. It commits the attempt ID, initial worker actor, ingestion run ID and collecting phase before collection. Recovery keeps the same attempt/run and original authorized scope/limits. Attempts expose a total `recovery_count`, the most recent 20 recovery actors in `resumed_by`, and the most recent 100 phase entries. The initial producer and exact prepared support remain intact when history is bounded. The registry contains only the saved synthetic supplied-reference or keyword capability. The worker and runner verify the saved manifest digest before collection; a prepared publication or committed publication can finish without reopening the input files.
+`OfflineTaskWorker(db, evidence_root, workspace_id="local").run_one(task_id, automation_actor)` executes or resumes one admitted task. Before collection, it commits the attempt ID, the initial worker actor, the ingestion run ID and the collecting phase. Recovery keeps the same attempt and run and the original authorized scope and limits. Attempts expose a total `recovery_count`, the most recent 20 recovery actors in `resumed_by`, and the most recent 100 phase entries.
 
-The runner commits each observation with its collection checkpoint, then commits canonical mapping separately. Public `IngestionRunner.resume(run_id, on_commit=...)` reports `evidence_committed` and `canonical_committed` with the observation ID; `inspect(run_id)` reads committed counts without advancing the run. The task worker persists those phases/counts, then saves the exact ordered observation/derivation/assertion/metric selection before publication. That fenced selection transaction also pins every registered workspace catalog, sorted by ID, with digest, extraction method, `task:TASK_ID` request identity. This input checkpoint establishes no interpretation producer. Registration after that checkpoint cannot enter a resumed batch. Recovery processes retained pending evidence, reuses applied mappings and publishes the saved selection rather than collecting or selecting it again. An interrupted non-retained payload that cannot be replayed fails explicitly; recovery does not refetch it.
+The initial producer and the exact prepared support stay intact when the history is bounded. The registry contains only the saved synthetic capability for supplied references or keywords. The worker and the runner verify the saved manifest digest before collection. A prepared publication or a committed publication can finish without a reopen of the input files.
 
-Before publication, the worker calls `KnowledgeStore.prepare_support` on its ownership connection. One savepoint covers all selected catalogs. Successful run IDs, exact claim IDs, outcome and counts commit with the task's interpretation checkpoint in existing coverage JSON. The execution that commits this outcome becomes its producer atomically, including `no_catalogs` and checkpointed deterministic failure. A rolled-back interpretation transaction establishes no producer. The batch performs no external I/O. Recovery uses the checkpointed result, including `interpretation_failed`, without new extraction or catalog discovery. Publication commits those exact claim IDs with source members and the task receipt. A handoff before the interpretation commit attributes the outcome and any runs to the successor actor. Resumes after that commit retain its producer for publication and receipt recovery, even when another worker publishes. The attempt's initial acquisition worker and `resumed_by` / `recovery_count` remain separately attributable. Existing committed outcomes retain their historical authorship.
+The runner commits each observation with its collection checkpoint. Then it commits the canonical mapping separately. Public `IngestionRunner.resume(run_id, on_commit=...)` reports `evidence_committed` and `canonical_committed` with the observation ID.
 
-Task progress distinguishes collecting, evidence commit, canonical commit, publication preparation, interpretation preparation, publication commit, waiting and completion. `on_progress=callback` at trusted worker composition receives source-free task snapshots after these owner commits. Callback exceptions propagate as interruptions, retaining committed effects. The publication callback runs before the task completion acknowledgment. Publication and its task-owned `acquisition_task_publications` receipt commit together on the fenced execution session. The later terminal outcome and completion event retain that receipt.
+`inspect(run_id)` reads committed counts and does not advance the run. The task worker persists those phases and counts. Then, before publication, it saves the exact ordered selection of observations, derivations, assertions and metrics. That fenced selection transaction also pins every registered workspace catalog, sorted by ID, with its digest, its extraction method and the `task:TASK_ID` request identity.
 
-`AcquisitionTasks.read_committed_publication(task_id, actor, connection=None)` reopens a request-bound publication only when its receipt belongs to the task, its exact ordered support and claim IDs match the durable checkpoint, its producer matches the committed interpretation producer, and `IngestedEvidence.require_run_support` validates that support against the attempt's run. Knowledge-owned `preparation_metadata` additionally validates run/catalog digest/method/request/recorder/claim lineage without reading source values. It uses source-free membership/producer/coverage from `KnowledgePublications.find_request`, including after policy withdrawal. Task reads use this same validation to show publication-committed progress after a lost acknowledgment. Recovery checks it before unchanged-support filtering and retains original usable/partial outcome, support, producer and publication identity under a different recovery actor. Current availability remains separate from this historical outcome.
+This input checkpoint establishes no interpretation producer. A registration after that checkpoint cannot go into a resumed batch. Recovery processes retained pending evidence and uses applied mappings again. It publishes the saved selection, and it does not collect or select it again. If an interrupted payload is not retained and cannot be replayed, it fails explicitly. Recovery does not fetch it again.
 
-Public publication with a `task:TASK_ID` request string cannot create a task receipt, even with the same worker actor and prepared support. Collisions before collection, after preparation or racing publication fail with `publication_request_conflict`, without a task publication link or usable-update claim. A duplicate public publication is never promoted into a worker receipt. Older completed tasks retain their existing links/outcomes. A pre-repair interrupted publication with no atomic task receipt cannot establish task ownership and fails safely; request text alone cannot repair that ambiguity.
+Before publication, the worker calls `KnowledgeStore.prepare_support` on its ownership connection. One savepoint covers all selected catalogs. The successful run IDs, exact claim IDs, outcome and counts commit with the interpretation checkpoint of the task. They go into the existing coverage JSON.
 
-Coverage reports requested inputs, collected/applied/quarantined observations, remaining inputs, eligible/unchanged/unpublished/published members, request/byte use, unresolved identities, missing fields and sanitized issue codes. Remaining inputs count uncollected, pending and quarantined records; identity-free applied input is separately ineligible. A successful subset can publish even when another input fails or a bound stops collection. Unpublished support remains outside current-KB queries. Support loss after the selection checkpoint can be refused during interpretation with `knowledge_support_changed`. Loss detected at publication retains `publication_support_unavailable`. Neither refusal commits a usable update. These ordinary policy refusals remain distinct from a deterministic interpretation failure that can publish still-eligible source members.
+The execution that commits this outcome becomes its producer atomically. This includes `no_catalogs` and a checkpointed deterministic failure. A rolled-back interpretation transaction establishes no producer. The batch does no external I/O.
 
-Interpretation coverage distinguishes `pending`, `prepared`, `no_catalogs` and `interpretation_failed`. Prepared counts separate missing captions, zero literal matches, retention exclusions and claim count across caption/catalog pairs. No claims preserves the query's `caption_interpretations_not_published` unknown. More than 1,000 aggregate claims is an explicit batch failure, not a silent truncation. The task display translates only status/count labels into EN/KO and withholds the recovery manifest.
+Recovery uses the checkpointed result, also `interpretation_failed`, without new extraction or catalog discovery. Publication commits those exact claim IDs with the source members and the task receipt. If a handoff occurs before the interpretation commit, the outcome and any runs are attributed to the successor actor. A resume after that commit keeps its producer for publication and receipt recovery, also when another worker publishes. The initial acquisition worker of the attempt and `resumed_by` / `recovery_count` stay separately attributable. Existing committed outcomes keep their historical authorship.
 
-Only enumerated deterministic claim failures become `interpretation_failed`. The whole batch rolls back, while still-eligible source members publish with `partial_update`. No subset of claims from the failed batch survives. Earlier collection/mapping/limit failures retain their original phase/code; otherwise the failure phase is `interpretation`. Session/database loss, observer interruptions, source-policy loss and publication conflicts retain normal recovery/refusal semantics. A source update that cannot commit is never labeled partial success.
+Task progress shows these phases separately: collecting, evidence commit, canonical commit, publication preparation, interpretation preparation, publication commit, waiting and completion. At trusted worker composition, `on_progress=callback` receives source-free task snapshots after these owner commits. Callback exceptions propagate as interruptions, and committed effects stay. The publication callback runs before the acknowledgment of task completion. The publication and its `acquisition_task_publications` receipt, which the task owns, commit together on the fenced execution session. The later terminal outcome and completion event keep that receipt.
+
+`AcquisitionTasks.read_committed_publication(task_id, actor, connection=None)` reopens a publication that is bound to a request only when all of these conditions are true:
+
+- Its receipt belongs to the task.
+- Its exact ordered support and claim IDs match the durable checkpoint.
+- Its producer matches the committed interpretation producer.
+- `IngestedEvidence.require_run_support` validates that support against the run of the attempt.
+
+`preparation_metadata`, which the knowledge owner owns, also validates the lineage of run, catalog digest, method, request, recorder and claims. It does not read source values. The operation uses the source-free membership, producer and coverage from `KnowledgePublications.find_request`, also after a policy withdrawal.
+
+Task reads use this same validation to show progress with a committed publication after a lost acknowledgment. Recovery checks it before the filter for unchanged support. Under a different recovery actor, recovery keeps the original usable or partial outcome, the support, the producer and the publication identity. Current availability stays separate from this historical outcome.
+
+A public publication with a `task:TASK_ID` request string cannot create a task receipt, also with the same worker actor and prepared support. Collisions before collection, after preparation or in a race with publication fail with `publication_request_conflict`. They create no task publication link and no claim of a usable update.
+
+A duplicate public publication never becomes a worker receipt. Older completed tasks keep their existing links and outcomes. An interrupted publication from before the repair that has no atomic task receipt cannot establish task ownership, and it fails safely. Request text alone cannot repair that ambiguity.
+
+Coverage reports these items:
+
+- requested inputs
+- collected, applied and quarantined observations
+- remaining inputs
+- eligible, unchanged, unpublished and published members
+- the use of requests and bytes
+- unresolved identities
+- missing fields
+- sanitized issue codes
+
+Remaining inputs count uncollected, pending and quarantined records. Applied input without an identity is separately ineligible. A successful subset can publish, also when another input fails or a bound stops collection. Unpublished support stays outside current-KB queries.
+
+If support is lost after the selection checkpoint, interpretation can refuse the task with `knowledge_support_changed`. If the loss is found at publication, the task keeps `publication_support_unavailable`. Neither refusal commits a usable update. These ordinary policy refusals stay distinct from a deterministic interpretation failure, which can publish source members that are still eligible.
+
+Interpretation coverage shows `pending`, `prepared`, `no_catalogs` and `interpretation_failed` separately. Prepared counts show these items separately: missing captions, zero literal matches, retention exclusions and the claim count across pairs of caption and catalog. A caption is the text that an author publishes with a post.
+
+If there are no claims, the `caption_interpretations_not_published` unknown of the query stays. More than 1,000 aggregate claims is an explicit batch failure, not a silent truncation. The task display translates only status and count labels into EN and KO. It withholds the recovery manifest.
+
+Only enumerated deterministic claim failures become `interpretation_failed`. The full batch rolls back, but source members that are still eligible publish with `partial_update`. No subset of claims from the failed batch stays.
+
+Earlier failures of collection, mapping or limits keep their original phase and code. In other cases, the failure phase is `interpretation`. Loss of a session or database, observer interruptions, loss of source policy and publication conflicts keep the normal semantics of recovery and refusal. A source update that cannot commit never gets the label partial success.
 
 | Outcome | Meaning in this slice |
 | --- | --- |
-| `usable_update` | At least one newly usable exact selection committed, with no reported execution failure. This establishes neither complete market coverage nor business value. |
-| `partial_update` | A valid source selection committed while collection, limits, mapping or deterministic interpretation left a failed/incomplete remainder. The publication, original failed phase/code and actual coverage are retained. |
-| `no_usable_update` | Empty eligible input, no supported fields/metrics, or all eligible support is already published and currently usable, with no execution failure. No new publication or market-absence claim is created. |
-| `failure` | No newly usable subset could be committed because collection, limits, normalization, policy or publication failed. Phase/code and actual counts remain visible. |
+| `usable_update` | At least one newly usable exact selection committed, with no reported execution failure. This does not establish complete market coverage (all relevant records in the market) or business value. |
+| `partial_update` | A valid source selection committed, but collection, limits, mapping or deterministic interpretation left a failed or incomplete remainder. The publication, the original failed phase and code and the actual coverage stay. |
+| `no_usable_update` | The eligible input is empty, there are no supported fields or metrics, or all eligible support is already published and currently usable. There is no execution failure. No new publication and no claim that something is absent from the market are created. |
+| `failure` | No newly usable subset could commit, because collection, limits, normalization, policy or publication failed. The phase, code and actual counts stay visible. |
 
-`KnowledgePublications.unpublished` compares currently usable committed publications using source-owned capture/mapping/selection identities. Equal bytes, provenance, capture/source-as-of times, mapper/policy methods and selected logical fields/metrics are unchanged even when a new run produces new UUIDs. A later capture or mapping is distinct; publication/ingestion time alone establishes no new benefit. Current process permission and derivation health apply to both inputs. This is capture identity comparison, not semantic deduplication or a freshness judgment.
+`KnowledgePublications.unpublished` compares currently usable committed publications through identities of captures, mappings and selections that the source owns. If these items are equal, they are unchanged, also when a new run makes new UUIDs:
 
-`read(task_id, actor)` survives restart and returns immutable scope/attribution, durable progress and exact support/publication metadata without copying source text or payloads. `list(actor)` returns at most 100 newest workspace tasks. Publication details and `KnowledgeQueries` reopen values under current permissions with explicit synthetic visibility. Terminal retries reopen the same outcome without additional collection.
+- bytes and provenance
+- capture and source-as-of times
+- mapper and policy methods
+- selected logical fields and metrics
+
+A later capture or mapping is distinct.
+
+A publication time or ingestion time alone establishes no new benefit. The current process permission and derivation health apply to both inputs. This is a comparison of capture identities. It is not semantic deduplication or a freshness judgment.
+
+`read(task_id, actor)` is available after a restart. It returns the immutable scope and attribution, the durable progress and the exact support and publication metadata. It does not copy source text or payloads. `list(actor)` returns at most the 100 newest workspace tasks. Publication details and `KnowledgeQueries` reopen values under the current permissions, with explicit synthetic visibility. Terminal retries reopen the same outcome without more collection.
 
 ### Simulated waiting and recovery limits
 
-A trusted `collector=...` worker port can simulate fixture I/O; it still occupies only the saved synthetic collector slot and grants no live-route or admission authority. `CollectedBatch` can return no observations, an opaque next checkpoint, actual `request_attempts` and `waiting="provider_pending"` or `"provider_operation_ambiguous"`. Ingestion atomically saves the checkpoint, wait reason and usage. `provider_pending` is an adapter promise that checkpoint replay safely resumes an existing operation; it must not start another paid operation. Ambiguous operations remain waiting with `resumable=false`; repeated worker execution makes no collector call. Exhausted bounds stop pending work before another call. Task metadata exposes the reason/resumability without exposing the opaque operation handle. No real provider is enabled, and ambiguous-operation reconciliation is future route-specific work.
+A trusted `collector=...` worker port can simulate fixture I/O. It still uses only the saved synthetic collector slot. It grants no live-route authority or admission authority.
+
+`CollectedBatch` can return no observations, an opaque next checkpoint, actual `request_attempts` and `waiting="provider_pending"` or `"provider_operation_ambiguous"`. Ingestion atomically saves the checkpoint, the wait reason and the usage. `provider_pending` is a promise of the adapter that a replay of the checkpoint safely resumes an existing operation. It must not start another paid operation.
+
+Ambiguous operations stay waiting with `resumable=false`. A repeated worker execution makes no collector call. Exhausted bounds stop pending work before another call.
+
+Task metadata exposes the reason and the resumability. It does not expose the opaque operation handle. No real provider is enabled. The reconciliation of ambiguous operations is future work for each route.
 
 ## Bounded offline keyword discovery
 
-Configure `OfflineRoute` with an `offline-keyword-json` manifest to enable one deterministic synthetic query capability. `EnrichmentProposal` adds optional `published_from` and `published_before` fields. Discovery requires exactly one nonempty `search_queries` value, 1–30 exact subject IDs, and timezone-aware inclusive-from/exclusive-before timestamps spanning at most 366 days. It never derives a query from purpose prose. Existing supplied-reference proposals omit the new fields and preserve their legacy digest shape. Campaign forms without an explicit search/time scope link to the proposal journey; they cannot relabel a purpose or profile reference as discovery. Automatic campaign discovery is composed from saved coverage as described in [the coverage contract](campaigns.md#automatic-coverage-and-discovery); registered scheduled discovery uses the same exact scope below.
+To enable one deterministic synthetic query capability, configure `OfflineRoute` with an `offline-keyword-json` manifest. Keyword discovery finds source records through an explicit query, subject scope and time window. `EnrichmentProposal` adds optional `published_from` and `published_before` fields. Discovery needs these values:
 
-The manifest pins `response_path` and its exact lowercase SHA-256 `response_sha256`, plus existing provider/format/policy fields. The fixture search corpus is local, at most 1 MiB and 100 source-shaped records. Its `records` use `account`/`video` source fields, explicit `subjects`, original `captured_at`, optional `source_as_of` and `reference`; see [the example manifest](../examples/synthetic/keyword-discovery-manifest.json), [response](../examples/synthetic/keyword-discovery-response.json) and [proposal](../examples/synthetic/keyword-discovery-proposal.json). Admission reads configuration only. Corpus processing simulates the source's search: every whitespace-separated query term must occur as a case-insensitive literal caption substring, any requested subject must match exactly, and `video.published_at` must fall inside the window. Results follow source response order, with one selected record per simulated page/request. An empty valid response consumes one simulated request. The independent corpus cap bounds fixture lookup; task request/page/record/returned-byte bounds limit the resulting pages. No real provider or network is used.
+- exactly one nonempty `search_queries` value
+- 1–30 exact subject IDs
+- timezone-aware timestamps (inclusive from, exclusive before) that span at most 366 days
 
-The saved proposal digest binds scope, configuration and hard limits; a discovery execution digest additionally pins the exact executable task configuration. Submission and the worker revalidate configured capability/limits and immutable digests before new dispatch. Replaced response bytes fail with `discovery_response_changed`. Trusted source I/O injection, task-session fencing, cost admission and normal ingestion/publication remain the existing public boundaries. Bind `UsageAccounting.configure_route('offline-keyword-json', scope_id, operator, max_units='1')` to use the shared configured synthetic meter, including empty pages. No price is inferred. Lost dispatch/settlement retains its unknown liability and cannot be reissued.
+It never derives a query from purpose prose. Existing proposals for supplied references omit the new fields and keep their legacy digest shape. Campaign forms without an explicit search and time scope link to the proposal journey. They cannot give a purpose or a profile reference the label discovery.
 
-Each permitted source member carries exact query, subject/window, route/configuration, corpus digest, source/selection positions, matching/unassessable/corpus counts and `priority='source_response_order'` / `method='literal-caption-subject-time-v1'` in source-owned coverage. Native identities stay in the stable `offline-keyword:public` namespace across queries. Capture/source times and missing source fields stay distinct from local ingestion/publication times. Task coverage reports `scope='bounded_query_discovery'`, one requested query, actual returned observations/requests/bytes and missing fields; `remaining_inputs` counts quarantined/pending records plus one unresolved selection frontier when bounded work stops. It does not estimate the number of market records still missing.
+Automatic campaign discovery is composed from saved coverage, as [the coverage contract](campaigns.md#automatic-coverage-and-discovery) describes. Coverage is a recorded judgment of whether the supported candidate accounts of a campaign meet an explicit policy for quantity, relevance and freshness. Registered scheduled discovery uses the same exact scope, which a later section describes.
 
-Valid nonmatches are excluded. Missing/invalid caption, subject or publication-time selection fields are unassessable source records; they enter ordinary retained evidence/quarantine and produce sanitized `discovery_selection_unassessable` issues. A valid subset publishes as `partial_update`; entirely invalid input fails. Current process policy can prevent ingestion/publication, and current display policy governs source-owned lineage reads. Empty eligible selection and unchanged previously published captures produce `no_usable_update` without a new publication. Query wording/position alone creates no new capture identity or publication benefit. Recovery reuses committed source support, exact prepared membership and receipted publications even after fixture files disappear; it never refreshes capture dates or turns withdrawal into a false historical failure. Every result retains `market_coverage='unknown'`; complete bounded fixture selection is not market completeness.
+The manifest pins `response_path` and its exact lowercase SHA-256 `response_sha256`, and the existing provider, format and policy fields. The fixture search corpus is local, with at most 1 MiB and 100 records in the shape of the source. Its `records` use the `account` and `video` source fields, explicit `subjects`, the original `captured_at`, an optional `source_as_of` and a `reference`. See [the example manifest](../examples/synthetic/keyword-discovery-manifest.json), [response](../examples/synthetic/keyword-discovery-response.json) and [proposal](../examples/synthetic/keyword-discovery-proposal.json). Admission reads only the configuration. Corpus processing simulates the search of the source with these rules:
 
-Run the browser with `smi-review --offline-manifest examples/synthetic/keyword-discovery-manifest.json --offline-route-version offline-keyword-v1`, save/review/approve the explicit scope, then execute its task with the existing bounded worker command. The CLI `save-proposal` accepts the same example proposal and configured manifest. Neither form nor proposal accepts route, actor, origin, approval or cost configuration. Provider fallback and supplemental acquisition are outside this capability. Registered offline schedules compose it as described below.
+- Every query term that whitespace separates must occur as a case-insensitive literal substring of the caption.
+- Any requested subject must match exactly.
+- `video.published_at` must be inside the window.
+
+Results follow the response order of the source, with one selected record for each simulated page and request. An empty valid response uses one simulated request. The independent corpus cap bounds the fixture lookup. The bounds of the task for requests, pages, records and returned bytes limit the resulting pages. No real provider or network is used.
+
+The saved proposal digest binds the scope, the configuration and the hard limits. A discovery execution digest also pins the exact executable task configuration. Before a new dispatch, the submission and the worker validate the configured capability and limits and the immutable digests again. Replaced response bytes fail with `discovery_response_changed`.
+
+Trusted injection of source I/O, task-session fencing, cost admission and normal ingestion and publication stay the existing public boundaries. To use the shared configured synthetic meter, also for empty pages, bind `UsageAccounting.configure_route('offline-keyword-json', scope_id, operator, max_units='1')`. No price is inferred. A lost dispatch or settlement keeps its unknown liability and cannot be reissued.
+
+In the coverage that the source owns, each permitted source member carries these items:
+
+- the exact query, subjects and window
+- the route and configuration
+- the corpus digest
+- the source and selection positions
+- the counts of matching, unassessable and corpus records
+- `priority='source_response_order'` / `method='literal-caption-subject-time-v1'`
+
+Native identities stay in the stable `offline-keyword:public` namespace across queries. Capture and source times and missing source fields stay distinct from local ingestion and publication times. Task coverage reports `scope='bounded_query_discovery'`, one requested query, the actual returned observations, requests and bytes, and the missing fields. `remaining_inputs` counts quarantined and pending records. When bounded work stops, it also counts one unresolved selection frontier. It does not estimate the number of market records that are still missing.
+
+Valid nonmatches are excluded. If the caption, subject or publication-time selection fields are missing or invalid, the source records are unassessable. They go into ordinary retained evidence or quarantine and give sanitized `discovery_selection_unassessable` issues. A valid subset publishes as `partial_update`.
+
+Input that is fully invalid fails. The current process policy can prevent ingestion and publication. The current display policy governs reads of the lineage that the source owns. An empty eligible selection and unchanged captures that were published before give `no_usable_update` without a new publication.
+
+The wording or position of a query alone creates no new capture identity and no publication benefit. Recovery uses committed source support, exact prepared membership and publications with receipts again, also after the fixture files are removed. It never refreshes capture dates. It never changes a withdrawal into a false historical failure. Every result keeps `market_coverage='unknown'`. A complete bounded fixture selection is not market completeness.
+
+Run the browser with `smi-review --offline-manifest examples/synthetic/keyword-discovery-manifest.json --offline-route-version offline-keyword-v1`. Save, review and approve the explicit scope. Then execute its task with the existing bounded worker command.
+
+The CLI `save-proposal` accepts the same example proposal and configured manifest. The form and the proposal do not accept route, actor, origin, approval or cost configuration. Provider fallback and supplemental acquisition are outside this capability. Registered offline schedules compose it, as a later section describes.
 
 ## Capture-based discovery avoidance
 
-`OfflineRoute(..., discovery_policy=DiscoveryPolicy(max_capture_age_seconds=86400, processing_revision="canonical-v1"))` opts the offline keyword route into avoidance. The example age is operator configuration, not a product freshness promise. Ages must be integer seconds from 1 through 366 days; the nonempty processing revision is at most 100 characters. Without a policy, fresh repeats keep their bounded retrieval behavior and record `freshness_policy_unconfigured`. Newly admitted discovery scopes pin the policy and response/provider/format context alongside the existing immutable selection/configuration digest. Historical scopes are unchanged; a changed proposal/configuration needs fresh admission and exact approval where applicable. Forms cannot supply policy or processing versions.
+`OfflineRoute(..., discovery_policy=DiscoveryPolicy(max_capture_age_seconds=86400, processing_revision="canonical-v1"))` enables avoidance for the offline keyword route. Avoidance is a recorded choice to omit unnecessary retrieval or processing. The example age is operator configuration. It is not a promise of product freshness.
 
-`smi_tasks.discovery.DiscoveryHistory` owns a per-task decision before source dispatch. It compares the exact literal query, ordered subjects and publication window, manifest/input digest and provider/format, route version, hard limits, actual mapper key and canonical processing revision. Current governed source/publication operations verify the prior exact support. A successful `usable_update` **or `no_usable_update`** retrieval can support reuse when every retrieved observation has eligible currently usable published support and there was no failed/incomplete remainder. Publication links can refer to earlier authorized work; they confer no task receipt or publication ownership. Upgrade installs history without inventing old decisions: the first post-upgrade retrieval can record already published support for later avoidance.
+Ages must be integer seconds from 1 through 366 days. The nonempty processing revision has at most 100 characters. Without a policy, fresh repeats keep their bounded retrieval behavior and record `freshness_policy_unconfigured`.
 
-Every original capture must be known, no later than the trusted worker clock, and at most the configured age. A recent maximum cannot hide another unknown/old capture. Ingestion, processing, publication and skip times never refresh capture dates. Repeated skips refer back to actual retrieval history rather than extending its freshness. Empty results retain unknown capture freshness and remain eligible. Stale, unknown or future captures, changed observations/input/configuration, changed mapper or processing context, failures, partial work, and quota-excluded records remain eligible for bounded retrieval/processing. Raising a scheduled cap can therefore admit an earlier excluded record; a published subset never certifies the complete query as reusable. Canonical processing revisions use `IngestionRunner.resume(..., policy_version=...)` and the existing derivation `policy_version`; they do not relabel mapper software. A new policy revision may create new supported mapping/publication context while preserving the original capture and old result pins.
+Newly admitted discovery scopes pin the policy and the context of response, provider and format, together with the existing immutable digest of selection and configuration. Historical scopes do not change. A changed proposal or configuration needs a fresh admission and, where applicable, an exact approval. Forms cannot supply policy or processing versions.
 
-A fresh skip finishes `no_usable_update` with zero collector calls, request/byte use, new canonical effects, synthetic cost operations, daily post debits and publications. It retains the new task's original approval/campaign/schedule authority and its own attempt/run; prior support is explanatory provenance, never new task publication membership. A prior matching withdrawn source response is withheld with `prior_support_unavailable` and unavailable freshness instead of reconstructing its source copies. Historical publication outcomes remain separate from current usable links and current policy. No cross-provider/namespace merge, fallback, semantic query equivalence or concurrent cross-task retrieval guarantee is inferred.
+`smi_tasks.discovery.DiscoveryHistory` owns a decision for each task before source dispatch. It compares these items:
 
-`AcquisitionTasks.read` exposes `discovery_history`: decision/reason, freshness **at decision**, policy, exact query/retrieval context, actual decision time, prior task/publication links, actual owned publication, recorded usable-publication links plus separately recomputed current `usable_publication_ids`, processing completeness, failure/outcome and capture-basis task. Capture IDs, original times, source identities and metric definitions are reopened through source policy, without copying source values into history. Unavailable captures retain IDs/health while their source context is withheld. The task page labels prior retrieval/publication navigation separately and explicitly states when no new publication was created. Decisions survive restart; committed skips finish without input files, and uncertain cost dispatches still cannot be reissued. Every history mutation joins the existing fenced ownership transaction; no transaction spans source I/O. See [ADR 0013](adr/0013-capture-based-discovery-avoidance.md).
+- the exact literal query
+- the ordered subjects and the publication window
+- the manifest or input digest and the provider and format
+- the route version
+- the hard limits
+- the actual mapper key
+- the canonical processing revision
+
+Current governed operations for sources and publications verify the prior exact support. A successful `usable_update` **or `no_usable_update`** retrieval can support reuse if two conditions are true. Every retrieved observation must have eligible published support that is currently usable, and there must be no failed or incomplete remainder.
+
+Publication links can refer to earlier authorized work. They give no task receipt and no publication ownership. An upgrade installs the history and does not invent old decisions. The first retrieval after the upgrade can record already published support for later avoidance.
+
+Every original capture must be known, no later than the trusted worker clock and at most the configured age. A recent maximum cannot hide another capture that is unknown or old. Times of ingestion, processing, publication and skips never refresh capture dates.
+
+Repeated skips refer back to the actual retrieval history. They do not extend its freshness. Empty results keep unknown capture freshness and stay eligible. These items stay eligible for bounded retrieval and processing:
+
+- stale, unknown or future captures
+- changed observations, input or configuration
+- a changed mapper or processing context
+- failures and partial work
+- records that a quota excluded
+
+Thus an increase of a scheduled cap can admit a record that was excluded before. A published subset never certifies the complete query as reusable. Canonical processing revisions use `IngestionRunner.resume(..., policy_version=...)` and the existing derivation `policy_version`. They do not give mapper software a new label. A new policy revision can create a new context of supported mappings and publications. It keeps the original capture and the old result pins.
+
+A fresh skip finishes `no_usable_update`. It has zero of each of these items:
+
+- collector calls
+- use of requests and bytes
+- new canonical effects
+- synthetic cost operations
+- daily post debits
+- publications
+
+The skip keeps the original approval, campaign or schedule authority of the new task and its own attempt and run. Prior support is provenance that explains the decision. It is never membership of a new task publication.
+
+If a prior matching source response is withdrawn, the module withholds it with `prior_support_unavailable` and unavailable freshness. It does not reconstruct its source copies. Historical publication outcomes stay separate from current usable links and from the current policy. The module infers no merge across providers or namespaces, no fallback, no semantic equivalence of queries and no guarantee for concurrent retrieval across tasks.
+
+`AcquisitionTasks.read` exposes `discovery_history` with these items:
+
+- the decision and the reason
+- the freshness **at decision**
+- the policy
+- the exact query and retrieval context
+- the actual decision time
+- the links to prior tasks and publications
+- the actual owned publication
+- the recorded usable-publication links and the current `usable_publication_ids`, which the module calculates again separately
+- the completeness of processing
+- the failure or outcome
+- the task that is the basis for the captures
+
+Capture IDs, original times, source identities and metric definitions reopen through the source policy. The history contains no copies of source values. Unavailable captures keep their IDs and health, but their source context is withheld. The task page labels the navigation to prior retrievals and publications separately. It explicitly states when no new publication was created.
+
+Decisions are available after a restart. Committed skips finish without input files, and uncertain cost dispatches still cannot be reissued. Every mutation of the history joins the existing fenced ownership transaction. No transaction spans source I/O. See [ADR 0013](adr/0013-capture-based-discovery-avoidance.md).
 
 ## Registered offline keyword schedule
 
-`ScheduledDiscovery(tasks, clock=...)` in `smi_tasks.schedules` composes the task owner with independently owned schedule tables. `AcquisitionTasks.migrate` installs them after task tables. `configure(document, actor, expected_version=..., live=False)` requires an exact human identity in operator-owned `TaskAuthority.schedule_operators`. `tick(actor)` requires that role or an exact automation identity in `schedule_automations`. `TaskAuthority.for_human` does not grant either role. Actor labels, assistant proposals and HTTP inputs cannot configure these roles or select schedule origin.
+`ScheduledDiscovery(tasks, clock=...)` in `smi_tasks.schedules` composes the task owner with schedule tables that have an independent owner. `AcquisitionTasks.migrate` installs them after the task tables. `configure(document, actor, expected_version=..., live=False)` needs an exact human identity in `TaskAuthority.schedule_operators`, which the operator owns. `tick(actor)` needs that role or an exact automation identity in `schedule_automations`. `TaskAuthority.for_human` does not grant either role. Actor labels, assistant proposals and HTTP inputs cannot configure these roles or select the schedule origin.
 
-The configuration document contains only `timezone` (IANA), `daily_at` (`HH:MM`), `lookback_days` (integer 1–30), `daily_allowance` (integer 1–100000) and `keywords`. There are 0–10 keyword objects, each with a stable `key` (1–64 lowercase ASCII letters/digits/underscore/hyphen, starting with a letter/digit), one nonempty literal `query` (at most 500 characters) and 1–30 distinct explicit `subject_ids` (each at most 500 characters). Keys and trimmed case-insensitive query strings must be distinct in a configuration. Zero keywords pauses future work. These are separate from monitoring investigations/topics. A changed document creates a successor integer version, SHA-256 digest, actual operator and time; stale expected versions fail with `schedule_configuration_conflict`.
+The configuration document contains only these fields:
 
-The first accounting timezone remains fixed (`schedule_accounting_timezone_fixed` on change). The cadence is `daily-local-v1`, with local-midnight accounting boundaries. Each occurrence records the exact UTC day start/end, local date/timezone, due instant, configuration/digest, allowance version/value and keyword key/query/subjects. During an overlap the earlier due instant wins; a nonexistent local time moves forward by the timezone offset gap. The publication window is half-open from the due local time minus the configured calendar lookback days to the due instant, independent of tick lateness. The trusted injected clock must be aware; ticks reject clock regression. See [the accounting-day decision](adr/0011-stable-schedule-accounting-day.md).
+- `timezone` (IANA)
+- `daily_at` (`HH:MM`)
+- `lookback_days` (integer 1–30)
+- `daily_allowance` (integer 1–100000)
+- `keywords`
 
-`tick` acknowledges at most ten due current-day occurrences, with unique `(workspace, accounting_day, keyword_key)` across every configuration version. It takes the same workspace lock as configuration edits and commits occurrence dispositions and nested task acknowledgments together. A transient `pending` occurrence exists only inside this transaction; database failure rolls back the entire tick. Source/model collection does not occur in it. `AcquisitionTasks.submit_scheduled(occurrence_id, actor, connection=...)` reopens real schedule-owner authority on that transaction; it accepts no supplied query/origin/configuration context. Tasks retain `origin=schedule`, unique `schedule_occurrence_id`, actual initiator and exact `scope.schedule` authority plus `schedule-offline-v1`, immutable discovery/configuration digests, route and hard limits.
+There are 0–10 keyword objects. Each keyword object has these values:
 
-By default, only configured synthetic `offline-keyword-json` routes with process/retention permission are admitted. Explicit live activation is described below. Missing route, supplied-reference capability and policy refusal become retained `refused` occurrences with an explicit reason and no task. A refusal, keyword edit/removal/re-registration or changed daily time cannot generate another occurrence for that same key/day. A distinct key is a new registration, not a new accounting day. Earlier missed dates are not replayed; the tick reports `missed_days_not_replayed` for full intervening dates between observed ticks. Restart retains configurations, occurrences and task identities. `read(actor)` returns current settings, all immutable configuration versions and at most 100 recent occurrences with current task status; `read_occurrence(id, actor)` reopens any exact older identity. Repeated ticks expose existing status in the schedule view without creating another task. Workers execute/resume the task separately through `OfflineTaskWorker.run_one`, preserving normal bounded ingestion/publication, cost admission, no-reissue waiting and exact receipt recovery. Completion uses the existing inbox; monitoring topics and approved on-demand scope remain independent.
+- a stable `key` (1–64 lowercase ASCII letters/digits/underscore/hyphen, starting with a letter/digit)
+- one nonempty literal `query` (at most 500 characters)
+- 1–30 distinct explicit `subject_ids` (each at most 500 characters)
 
-The daily new-post allowance is enforced atomically at scheduled canonical ingestion, initially 50 total across all registered keywords and workers. `ScheduledPostAllowance` owns `scheduled_post_days` and `scheduled_post_admissions` within the schedule owner. The runner passes a `CanonicalAdmission` operation to `CanonicalWriter.apply` on the existing fenced execution connection. Normalization and current process-policy validation precede admission; canonical identity locks establish whether content is already known. The day row serializes counts across disjoint identities. Admission, source mapping status and canonical writes commit or roll back together, leaving no separate reservation to leak after failure. Collection and normalization remain outside transactions. Excluded observations retain raw evidence/checkpoints and `skipped` mapping status, with no canonical writes or publication support.
+Keys and trimmed case-insensitive query strings must be distinct in a configuration. Zero keywords pauses future work. These keywords are separate from monitoring investigations and topics. A changed document creates a successor integer version, a SHA-256 digest, the actual operator and the time. Stale expected versions fail with `schedule_configuration_conflict`.
 
-One stable `(platform, namespace, native_id, synthetic)` content identity is a post. A mapped record must identify exactly one content identity to be eligible; a missing/ambiguous identity is skipped as `ineligible_posts`. Malformed or process-denied records retain existing quarantine/failure semantics and consume no new-post admission. First successful admission of previously unknown content increments `new_posts`; already known content records `known_refreshes`, while an identity already admitted/refreshed in this day records `deduplicated_posts`. Both refresh categories may retain legitimate new observations and publish changed permitted support without increasing new-post usage. When used reaches the cap, another unknown identity records `limit_excluded_posts` and is skipped before canonical writes. Empty or entirely limit-excluded input can finish `no_usable_update`; mixed valid subsets retain their ordinary usable/partial outcome. Exclusion is final for that observation; a later configuration does not silently replay it.
+The first accounting timezone stays fixed (`schedule_accounting_timezone_fixed` on change). The cadence is `daily-local-v1`, with accounting boundaries at local midnight. Each occurrence records these items:
 
-Consumption belongs to the occurrence’s recorded workspace/day, even when execution is delayed across midnight. Configuration changes update the current accounting day’s cap/version, preserving used identities and historical day bounds. Increasing the cap opens remaining capacity; decreasing below already used retains that history with remaining zero and prevents further new admissions. Earlier days retain their last applicable cap. Removal/re-registration, new keys and process restart never reset consumption. Older task authority remains immutable, including a historical `allowance_enforcement=not_installed` marker if it predates this installation; the separate `daily_allowance.enforcement` read reports current installed enforcement. Upgrade initializes day metadata from the latest configuration recorded before each fixed day end, without fabricating retrospective debits for canonical effects committed before enforcement. Missing-day bootstrap is serialized with configuration, and cap versions advance monotonically across competing old tasks. See [the atomic admission decision](adr/0012-atomic-scheduled-post-admission.md).
+- the exact UTC start and end of the day
+- the local date and timezone
+- the due instant
+- the configuration and digest
+- the allowance version and value
+- the key, query and subjects of the keyword
 
-Schedule `read` exposes current-day `daily_allowance`, including zero used and the applicable cap before the first tick of a new day without creating work or consumption; task `read` exposes the exact task day’s current used/remaining/cap/version, aggregate disposition counts and its own `occurrence_counts`. These counts distinguish source observations, unique new posts, known refreshes and exclusions. The HTTP schedule and task views render them alongside independent hard limits and honest fewer-record outcomes. There is no promised fill, market completeness, per-keyword yield or measured throughput. Request/page/record/byte limits and monetary admission remain independent; a skipped result may still consume a real simulated request, record or cost unit.
+During an overlap, the earlier due instant wins. A local time that does not exist moves forward by the gap of the timezone offset. The publication window is half-open. It goes from the due local time minus the configured calendar lookback days to the due instant, independent of a late tick.
 
-Use `smi-review --schedule-operator --offline-manifest examples/synthetic/keyword-discovery-manifest.json --offline-route-version offline-keyword-v1` for the explicit local operator surface at `/schedules`. The default server is read-only for schedule configuration/ticks. POST settings/tick retain Host/Origin/CSRF protections and reject forged authority fields; GET never admits or executes. The default is visibly offline. The operator must explicitly select live execution and save its exact route authority as described below; no daemon or external scheduler is configured.
+The trusted injected clock must be aware. Ticks reject a clock regression. See [the accounting-day decision](adr/0011-stable-schedule-accounting-day.md).
+
+`tick` acknowledges at most ten due occurrences of the current day, with a unique `(workspace, accounting_day, keyword_key)` across every configuration version. It takes the same workspace lock as configuration edits. It commits the occurrence dispositions and the nested task acknowledgments together. A transient `pending` occurrence exists only inside this transaction. A database failure rolls back the full tick.
+
+No collection from sources or models occurs in it. `AcquisitionTasks.submit_scheduled(occurrence_id, actor, connection=...)` reopens the real authority of the schedule owner on that transaction. It accepts no supplied context for query, origin or configuration. Tasks keep `origin=schedule`, a unique `schedule_occurrence_id`, the actual initiator and the exact `scope.schedule` authority. They also keep `schedule-offline-v1`, the immutable digests of discovery and configuration, the route and the hard limits.
+
+By default, the module admits only configured synthetic `offline-keyword-json` routes with process and retention permission. A later section describes explicit live activation. A missing route, a capability for supplied references and a policy refusal become retained `refused` occurrences with an explicit reason and no task. These events cannot generate another occurrence for that same key and day:
+
+- a refusal
+- an edit, removal or new registration of a keyword
+- a changed daily time
+
+A distinct key is a new registration, not a new accounting day.
+
+The tick does not replay earlier missed dates. It reports `missed_days_not_replayed` for full dates between observed ticks. A restart keeps configurations, occurrences and task identities. `read(actor)` returns the current settings, all immutable configuration versions and at most 100 recent occurrences with the current task status. `read_occurrence(id, actor)` reopens any exact older identity. Repeated ticks show the existing status in the schedule view and create no other task.
+
+Workers execute or resume the task separately through `OfflineTaskWorker.run_one`. This keeps normal bounded ingestion and publication, cost admission, waiting without reissue and exact receipt recovery. Completion uses the existing inbox. Monitoring topics and approved on-demand scope stay independent.
+
+The daily allowance for new posts is enforced atomically at scheduled canonical ingestion. A post is one content item that an account publishes, for example a video. The initial allowance is 50 in total across all registered keywords and workers.
+
+`ScheduledPostAllowance` owns `scheduled_post_days` and `scheduled_post_admissions` in the schedule owner. The runner passes a `CanonicalAdmission` operation to `CanonicalWriter.apply` on the existing fenced execution connection. Normalization and validation against the current process policy come before admission. Canonical identity locks establish if content is already known.
+
+The day row serializes counts across disjoint identities. Admission, source mapping status and canonical writes commit or roll back together. Thus no separate reservation can leak after a failure. Collection and normalization stay outside transactions. Excluded observations keep raw evidence and checkpoints and the `skipped` mapping status. They have no canonical writes and no publication support.
+
+One stable `(platform, namespace, native_id, synthetic)` content identity is a post. To be eligible, a mapped record must identify exactly one content identity. A missing or ambiguous identity is skipped as `ineligible_posts`.
+
+Malformed records and records with denied processing keep the existing semantics of quarantine and failure. They use no new-post admission. The first successful admission of content that was unknown before increments `new_posts`. Content that is already known records `known_refreshes`. An identity that was already admitted or refreshed on this day records `deduplicated_posts`.
+
+Both refresh categories can keep legitimate new observations and publish changed permitted support. This does not increase the new-post usage. When the usage reaches the cap, another unknown identity records `limit_excluded_posts` and is skipped before canonical writes.
+
+Input that is empty or fully excluded by the limit can finish `no_usable_update`. Mixed valid subsets keep their ordinary usable or partial outcome. An exclusion is final for that observation. A later configuration does not silently replay it.
+
+The consumption belongs to the recorded workspace and day of the occurrence, also when the execution is late and goes past midnight. Configuration changes update the cap and version of the current accounting day. They keep the used identities and the historical day bounds.
+
+An increase of the cap opens the remaining capacity. A decrease below the used amount keeps that history with a remaining value of zero and prevents more new admissions. Earlier days keep their last applicable cap. Removal, a new registration, new keys and a process restart never reset the consumption.
+
+Older task authority stays immutable. This includes a historical `allowance_enforcement=not_installed` marker if the task is older than this installation. The separate `daily_allowance.enforcement` read reports the current installed enforcement.
+
+An upgrade initializes the day metadata from the latest configuration that was recorded before the end of each fixed day. It does not fabricate retrospective debits for canonical effects that committed before enforcement. The bootstrap of a missing day is serialized with the configuration. Cap versions advance monotonically across competing old tasks. See [the atomic admission decision](adr/0012-atomic-scheduled-post-admission.md).
+
+Schedule `read` exposes the current-day `daily_allowance`. This includes zero usage and the applicable cap before the first tick of a new day, and the read creates no work or consumption. Task `read` exposes the current used, remaining, cap and version values of the exact task day, the aggregate disposition counts and its own `occurrence_counts`. These counts show source observations, unique new posts, known refreshes and exclusions separately.
+
+The HTTP schedule views and task views render them together with independent hard limits and honest outcomes with fewer records. There is no promised fill, market completeness, per-keyword yield (the number of posts that one keyword finds) or measured throughput. Request, page, record and byte limits and monetary admission stay independent. A skipped result can still use a real simulated request, record or cost unit.
+
+Use `smi-review --schedule-operator --offline-manifest examples/synthetic/keyword-discovery-manifest.json --offline-route-version offline-keyword-v1` for the explicit local operator surface at `/schedules`. The default server is read-only for schedule configuration and ticks. POST settings and POST tick keep the Host, Origin and CSRF protections and reject forged authority fields.
+
+GET never admits or executes. The default is visibly offline. The operator must explicitly select live execution and save its exact route authority, as a later section describes. No daemon or external scheduler is configured.
 
 ## Competing workers and effect ownership
 
-Workers claim a task-specific PostgreSQL session advisory lock without waiting. UUID spelling is normalized before claiming and forming publication identities. The claim transaction locks the task row and rechecks its terminal outcome before recording a fresh execution ID and actual owner. A competing `run_one` returns the current task view without collecting, creating an attempt or recording a recovery. Terminal retries leave the original result unchanged. Different tasks own independent sessions and can progress concurrently, including when they refer to the same canonical account.
+Workers claim a PostgreSQL session advisory lock for the specific task, without a wait. The worker normalizes the UUID spelling before it claims the lock and forms publication identities. The claim transaction locks the task row and checks its terminal outcome again. Then it records a fresh execution ID and the actual owner.
 
-`read` exposes source-free `execution` metadata: its latest execution ID/owner and `queued`, `running`, `recoverable`, `waiting` or `completed` state. Running means PostgreSQL still holds that exact task's ownership lock. A disconnected/interrupted nonterminal task becomes recoverable; waiting preserves its safe-resume/ambiguous distinction. Phase status continues describing committed work separately from active ownership. The local detail page and CLI inspection expose both.
+A competing `run_one` returns the current task view. It does not collect, create an attempt or record a recovery. Terminal retries do not change the original result. Different tasks own independent sessions and can progress concurrently, also when they refer to the same canonical account.
 
-The lock's connection also performs every task-dependent mutation. Public `TaskExecution.transaction(phase)` yields that connection after locking the task row and validating the execution ID and nonterminal state. `IngestionRunner.resume(..., transaction=...)` uses this owner scope for evidence/checkpoints/usage, issues/quarantine, canonical application and run completion. Collector I/O and normalization occur outside database transactions; ownership is checked before dispatch and again in the effect transaction. `EvidenceStore` mutation methods and `CanonicalWriter.reconcile_applied` accept caller-owned connections. `KnowledgePublications.publish` and `unpublished` accept the same optional connection, retaining policy/support locks through the caller's commit. A token check followed by writes on a separate connection would leave a stale-write gap and does not satisfy this contract.
+`read` exposes source-free `execution` metadata: its latest execution ID and owner and the `queued`, `running`, `recoverable`, `waiting` or `completed` state. Running means that PostgreSQL still holds the ownership lock of that exact task. A nonterminal task that is disconnected or interrupted becomes recoverable. Waiting keeps its distinction between safe resume and ambiguous. The phase status continues to describe committed work separately from active ownership. The local detail page and CLI inspection expose both.
 
-Closing the ownership session releases its lock and rolls back its open transaction. The old worker cannot reconnect to commit a late result: subsequent writes raise `TaskExecutionLost`, leaving successor progress intact. A successor claims the same attempt/run and resumes committed checkpoints, exact prepared support or the existing request-bound publication. A lost publication acknowledgment retains the original publication producer and coverage. Uncommitted retained evidence files are cleaned after rollback when the worker survives; process crashes may leave orphan files for ingestion's existing reconciliation operation.
+The connection of the lock also does every mutation that depends on the task. Public `TaskExecution.transaction(phase)` yields that connection after it locks the task row and validates the execution ID and the nonterminal state. `IngestionRunner.resume(..., transaction=...)` uses this owner scope for these items: evidence, checkpoints and usage; issues and quarantine; canonical application; and run completion. Collector I/O and normalization occur outside database transactions. Ownership is checked before dispatch and again in the effect transaction. `EvidenceStore` mutation methods and `CanonicalWriter.reconcile_applied` accept connections that the caller owns.
 
-Trusted worker composition can receive `on_execution=callback`, whose `TaskExecution.disconnect()` closes that worker's ownership session, and `before_commit=callback`, which receives the source-free effect phase inside the transaction. These are local operational/diagnostic and controlled-failure ports, unavailable to forms or proposal scope. Observer exceptions propagate as interruptions and roll back the pending transaction. A before-commit observer must not recursively execute its own task while its transaction holds the task row.
+`KnowledgePublications.publish` and `unpublished` accept the same optional connection. They keep the policy and support locks until the caller commits. A token check with later writes on a separate connection leaves a stale-write gap. That design does not satisfy this contract.
 
-This protocol has no lease expiry or automatic takeover of a paused but connected worker. Handoff follows session closure/process death, or PostgreSQL detecting the disconnect; network failure detection follows database/transport configuration. It fences local committed effects, and cannot cancel an already dispatched external operation or guarantee provider-side exactly-once requests/charges. Safe provider replay still requires its adapter promise; ambiguous work remains waiting. Separate tasks can both prepare identical capture support before either publishes, producing separate attributable publications; unchanged-support filtering is not cross-task novelty admission or semantic deduplication. The completion event joins this same fenced terminal transaction. Configured synthetic monetary admission and settlement also join the ownership session, as described below. Recovery preserves the original exact schedule, campaign or human-approved proposal authority. Existing direct ingestion commands retain their independent capabilities; offline task authorization grants none of their live capabilities. See [ADR 0005](adr/0005-task-session-effect-ownership.md).
+When the ownership session closes, it releases its lock and rolls back its open transaction. The old worker cannot connect again to commit a late result. Later writes raise `TaskExecutionLost`, and the progress of the successor stays intact.
+
+A successor claims the same attempt and run. It resumes committed checkpoints, exact prepared support or the existing publication that is bound to the request. A lost publication acknowledgment keeps the original publication producer and coverage. If the worker survives, it cleans uncommitted retained evidence files after a rollback. A process crash can leave orphan files for the existing reconciliation operation of ingestion.
+
+Trusted worker composition can receive these callbacks:
+
+- `on_execution=callback`. Its `TaskExecution.disconnect()` closes the ownership session of that worker.
+- `before_commit=callback`. It receives the source-free effect phase inside the transaction.
+
+These are local ports for operations, diagnostics and controlled failures. Forms and proposal scope cannot use them. Observer exceptions propagate as interruptions and roll back the pending transaction. A before-commit observer must not recursively execute its own task while its transaction holds the task row.
+
+This protocol has no lease expiry and no automatic takeover of a worker that is paused but connected. A handoff occurs after the session closes or the process stops, or after PostgreSQL detects the disconnect. The detection of network failures follows the database and transport configuration.
+
+The protocol fences local committed effects. It cannot cancel an external operation that is already dispatched. It cannot guarantee exactly-once requests or charges on the provider side. A safe provider replay still needs the promise of its adapter. Ambiguous work stays waiting.
+
+Separate tasks can both prepare identical capture support before one of them publishes. This gives separate attributable publications. The filter for unchanged support is not novelty admission across tasks or semantic deduplication. The completion event joins this same fenced terminal transaction.
+
+Configured synthetic monetary admission and settlement also join the ownership session, as a later section describes. Recovery keeps the original exact authority of the schedule, the campaign or the proposal that a human approved. Existing direct ingestion commands keep their independent capabilities. Offline task authorization grants none of their live capabilities. See [ADR 0005](adr/0005-task-session-effect-ownership.md).
 
 ## Durable completion inbox
 
-`CompletionInbox(db, workspace_id="local")` owns the local source-free completion surface. `list(actor)` returns at most 100 events, newest first by original completion time/identity; `read(event_id, actor)` reopens one exact identity. Both require the actor's configured workspace, and foreign event IDs return `completion_event_not_found`. This is the same trusted local actor boundary as task reads, rather than hosted authentication.
+`CompletionInbox(db, workspace_id="local")` owns the local source-free completion surface. `list(actor)` returns at most 100 events, newest first by original completion time and identity. `read(event_id, actor)` reopens one exact identity. Both need the configured workspace of the actor.
 
-The worker inserts one `task_completion_events` row in `TaskExecution.transaction('completion')`, together with the terminal task outcome and attempt completion. Any exact task/publication receipt already committed atomically with publication and remains intact if terminal acknowledgment is interrupted. `UNIQUE(task_id)` makes repeated delivery and recovery one logical event. A crash before commit rolls back all of these changes; a crash after commit leaves the event readable without a worker acknowledgment. Session loss fences the actual event write along with the outcome. Event storage contains only its identity, task ID and historical completion time. The immutable terminal task remains the outcome/coverage source of truth; no notification snapshot copies source wording or task-purpose text.
+Foreign event IDs return `completion_event_not_found`. This is the same trusted local actor boundary as task reads. It is not hosted authentication.
 
-Messages distinguish usable, partial, no usable update and failure. They show actual published/remainder counts, sanitized failed phase/code, the task link and exact publication membership. Each read calls `KnowledgePublications.read(..., purpose='display')`, so display denial, expiry, withdrawal and supersession are evaluated by the source/publication owners. Publication links appear only when some pinned support is both available and current. Original published counts and outcome remain historical; current unavailable support is explicit. No retained source text, source URL or cached availability is stored in events. Existing publication/task views retain their separate policy-aware read contracts.
+The worker inserts one `task_completion_events` row in `TaskExecution.transaction('completion')`, together with the terminal task outcome and the attempt completion. Any exact receipt of task and publication already committed atomically with the publication. It stays intact if the terminal acknowledgment is interrupted.
 
-Task migration backfills already terminal tasks, using their original finish time (submission time only for legacy rows without a finish time). `reconcile(actor)` idempotently inserts missing events only for terminal tasks in its workspace and returns `created_events`; it also handles a pre-upgrade writer that finished after migration. Concurrent reconciliation/delivery preserves the existing event identity and leaves queued/waiting work untouched. Event history is retained locally; the list's 100-event bound is a display bound, with older identities still readable directly. The inbox also returns source-free automatic-campaign links and a currently permitted explicit-regeneration offer; execution belongs to [the campaign application composition](campaigns.md#explicit-regeneration-after-discovery). Read/unread flags, external transports and automatic campaign regeneration are outside this surface.
+`UNIQUE(task_id)` makes repeated delivery and recovery one logical event. A crash before the commit rolls back all of these changes. A crash after the commit leaves the event readable without a worker acknowledgment. Session loss fences the actual event write together with the outcome.
 
-The browser **Inbox** opens `/inbox` and `/inbox/EVENT_ID`, independently of configured fixture input, and links to the existing task/publication pages. Local operator commands reopen the same public operations in separate processes:
+The event storage contains only its identity, the task ID and the historical completion time. The immutable terminal task stays the source of truth for the outcome and coverage. No notification snapshot copies source wording or the text of the task purpose.
+
+Messages show usable, partial, no usable update and failure separately. They show the actual published and remainder counts, the sanitized failed phase and code, the task link and the exact publication membership. Each read calls `KnowledgePublications.read(..., purpose='display')`. Thus the source and publication owners evaluate display denial, expiry, withdrawal and supersession.
+
+Publication links appear only when some pinned support is both available and current. The original published counts and the outcome stay historical. Current unavailable support is explicit.
+
+Events store no retained source text, no source URL and no cached availability. Existing publication views and task views keep their separate policy-aware read contracts.
+
+The task migration backfills tasks that are already terminal, with their original finish time. It uses the submission time only for legacy rows without a finish time. `reconcile(actor)` idempotently inserts missing events only for terminal tasks in its workspace and returns `created_events`. It also handles a writer from before the upgrade that finished after the migration.
+
+Concurrent reconciliation or delivery keeps the existing event identity and does not change queued or waiting work. The event history stays local. The bound of 100 events in the list is a display bound, and older identities stay directly readable.
+
+The inbox also returns source-free links for automatic campaigns and an offer for explicit regeneration that is currently permitted. Regeneration is a new assessment that saves a successor shortlist. A shortlist is a saved list of candidate creator accounts for a campaign. The execution belongs to [the campaign application composition](campaigns.md#explicit-regeneration-after-discovery). Read and unread flags, external transports and automatic campaign regeneration are outside this surface.
+
+The browser **Inbox** opens `/inbox` and `/inbox/EVENT_ID`, independently of the configured fixture input. It links to the existing task and publication pages. Local operator commands reopen the same public operations in separate processes:
 
 ```bash
 uv run smi-ingest list-inbox
@@ -139,11 +406,11 @@ uv run smi-ingest inspect-completion EVENT_ID
 uv run smi-ingest reconcile-completions
 ```
 
-These commands accept `--actor` and `--workspace-id` (default `local`). Workspace selection is trusted operator configuration. No email, Slack or push transport is installed.
+These commands accept `--actor` and `--workspace-id` (default `local`). The workspace selection is trusted operator configuration. No email, Slack or push transport is installed.
 
 ## Local operation
 
-After `smi-ingest migrate`, create a campaign through the existing campaign operation. Then use its exact current brief:
+After you run `smi-ingest migrate`, create a campaign through the existing campaign operation. Then use its exact current brief:
 
 ```bash
 uv run smi-ingest submit-campaign-task CAMPAIGN_ID --brief-id BRIEF_ID --purpose "Fill campaign coverage" --request-id task-1 --offline-manifest examples/synthetic/json-manifest.json --actor local-marketer
@@ -151,9 +418,11 @@ uv run smi-ingest inspect-task TASK_ID
 uv run smi-ingest run-offline-task TASK_ID --worker-id local-offline-task-worker
 ```
 
-Submission returns immediately. Run the bounded worker separately, reusing the same command/task ID to resume interrupted work; it uses persisted configuration and needs no caller-supplied route. A failed task command exits nonzero. Operators can run `smi-review --offline-manifest examples/synthetic/json-manifest.json`; campaign pages link a same-origin/CSRF-protected submission form, `/tasks` lists work and `/tasks/TASK_ID` reopens outcomes. Inspection needs no route configuration. Browser actor, origin and limits are established by the server, with forged authority fields rejected.
+The submission returns immediately. Run the bounded worker separately. To resume interrupted work, use the same command and task ID again. The worker uses the persisted configuration and needs no route from the caller. A failed task command exits with a nonzero code.
 
-Supply and review an assistant proposal locally, then explicitly approve its exact displayed digest:
+Operators can run `smi-review --offline-manifest examples/synthetic/json-manifest.json`. Campaign pages link to a submission form with same-origin and CSRF protection. `/tasks` lists work, and `/tasks/TASK_ID` reopens outcomes. Inspection needs no route configuration. The server establishes the browser actor, origin and limits. It rejects forged authority fields.
+
+Supply and review an assistant proposal locally. Then explicitly approve its exact displayed digest:
 
 ```bash
 uv run smi-ingest save-proposal proposal.json --request-id proposal-1 --offline-manifest examples/synthetic/json-manifest.json --actor local-assistant
@@ -162,90 +431,268 @@ uv run smi-ingest approve-proposal PROPOSAL_ID --scope-digest DIGEST --request-i
 uv run smi-ingest submit-approved-task PROPOSAL_ID --approval-id APPROVAL_ID --scope-digest DIGEST --request-id assistant-task-1 --actor local-assistant
 ```
 
-`proposal.json` contains only `purpose`, `intent`, `subject_ids` and `search_queries`; the last two are JSON arrays, with at least one nonempty. The local CLI is an operator boundary: approval runs as its named human; save/submit use the named automation identity. Do not expose its approval or campaign commands as unrestricted assistant tools. In the browser, **Proposals** opens `/proposals`, `/proposals/new` saves supplied scope, and `/proposals/ID` shows the immutable revision before a checked explicit approval action. The protected approval POST saves human approval then acknowledges its one task; the original request identity permits safe completion if interrupted between those commits. Proposal and task pages reopen each other's exact links without configured route access. Existing Host/Origin/CSRF checks and escaped rendering apply.
+`proposal.json` contains only `purpose`, `intent`, `subject_ids` and `search_queries`. The last two are JSON arrays, and at least one of them must be nonempty. The local CLI is an operator boundary. Approval runs as its named human. Save and submit use the named automation identity. Do not expose its approval or campaign commands as unrestricted assistant tools.
+
+In the browser, **Proposals** opens `/proposals`. `/proposals/new` saves the supplied scope. `/proposals/ID` shows the immutable revision before a checked explicit approval action.
+
+The protected approval POST saves the human approval and then acknowledges its one task. If an interruption occurs between those commits, the original request identity permits a safe completion. The proposal pages and task pages reopen the exact links of each other without access to the configured route. The existing Host, Origin and CSRF checks and escaped rendering apply.
 
 
 ## Source-free cost attribution
 
-`resolve_cost_attribution(task_id, attempt_id, actor)` is the public task-owner seam for accounting consumers. It normalizes IDs, reopens the existing workspace task and rejects any attempt outside that task. Foreign/nonexistent tasks and attempts cannot be attached by recording arbitrary strings. The accounting owner receives this resolver by injection and stores exact logical references without task-table reads or an import cycle. [Cost records](costs.md) retain independently measured synthetic units/rates and source-free actor/method/provenance; their forecasts, declared commitments and unknown/failure coverage never change task authority. When an operator binds the synthetic fixture route through `UsageAccounting.configure_route`, the worker wraps the actual collector with the public bounded operation adapter. Admission and settlement join the task ownership connection; the full scope ceiling includes existing actuals and declared commitments. Scheduled, campaign and exactly approved assistant tasks share this guard. Missing/exhausted/paused control becomes nonterminal waiting progress with a reason and no additional collector call. Refused work can resume when control changes; dispatched/settled retry identities pause without reissuing uncertain work. Final synthetic accounting can reconcile a named lost dispatch but keeps it settled; meter recovery affects only future operations. Missing responses keep the task waiting, and neither operation bypasses task-session fencing or publication receipts. Task detail reopens current accounting bounds, billing state and health independently of saved progress. Forecast-only bindings retain independent request/record/byte limits and make no enforced monetary claim. The unbound route remains purely local file reads. See [the shared synthetic admission contract](costs.md#shared-bounded-synthetic-admission).
+`resolve_cost_attribution(task_id, attempt_id, actor)` is the public seam of the task owner for accounting consumers. It normalizes IDs, reopens the existing workspace task and rejects any attempt outside that task. A caller cannot attach foreign or nonexistent tasks and attempts through arbitrary recorded strings.
+
+The accounting owner receives this resolver by injection. It stores exact logical references without reads of task tables and without an import cycle. [Cost records](costs.md) keep independently measured synthetic units and rates and the source-free actor, method and provenance. Their forecasts, declared commitments and coverage of unknowns and failures never change task authority.
+
+When an operator binds the synthetic fixture route through `UsageAccounting.configure_route`, the worker wraps the actual collector with the public bounded operation adapter. Admission and settlement join the task ownership connection. The full scope ceiling includes the existing actuals and the declared commitments.
+
+Scheduled tasks, campaign tasks and exactly approved assistant tasks share this guard. A missing, exhausted or paused control becomes nonterminal waiting progress with a reason and no additional collector call. Refused work can resume when the control changes. Retry identities that are dispatched or settled pause and do not reissue uncertain work.
+
+Final synthetic accounting can reconcile a named lost dispatch, but it keeps the dispatch settled. Meter recovery affects only future operations. Missing responses keep the task waiting. Neither operation bypasses task-session fencing or publication receipts.
+
+The task detail reopens the current accounting bounds, billing state and health independently of the saved progress. Bindings with only forecasts keep independent limits for requests, records and bytes and make no enforced monetary claim. The unbound route stays only local file reads. See [the shared synthetic admission contract](costs.md#shared-bounded-synthetic-admission).
 
 ## Automatic campaign coverage admission
 
-`submit_campaign_discovery` requires an operator-configured campaign actor and exact saved coverage. It uses the current human brief returned/locked by `CampaignStore.require_current_brief`, rather than reading source-heavy campaign views or trusting supplied scope. `read_campaign_discovery` reopens the one-per-shortlist disposition and current task view. Its transaction owns the disposition and new task together; recommendation persistence precedes it through `CampaignRecommendations`. Missing/denied source capability records refusal; worker cost admission retains ordinary waiting/resume behavior. See the authoritative [coverage and scope contract](campaigns.md#automatic-coverage-and-discovery).
+`submit_campaign_discovery` needs a campaign actor that the operator configures and the exact saved coverage. It uses the current human brief that `CampaignStore.require_current_brief` returns and locks. It does not read campaign views with much source content, and it does not trust a supplied scope. `read_campaign_discovery` reopens the disposition (one for each shortlist) and the current task view. Its transaction owns the disposition and the new task together.
+
+The persistence of the recommendation comes before it, through `CampaignRecommendations`. A missing or denied source capability records a refusal. Worker cost admission keeps the ordinary behavior of waiting and resume. See the authoritative [coverage and scope contract](campaigns.md#automatic-coverage-and-discovery).
 
 
 ## Gated live on-demand keyword tasks
 
-The existing `OfflineRoute`/`OfflineTaskWorker` public names remain compatible. A strict manifest may instead select `brightdata-tiktok-keyword`, provider `brightdata`, format `tiktok-posts-2026-10-23`, `synthetic:false`, and one explicit `policy` object (context ID, process/retain/display booleans, optional expiry/revocation). Extra manifest/authority fields reject. `AcquisitionTasks(..., live_discovery_enabled=True)` is required when saving or newly submitting a live proposal; default configuration refuses those mutations without reading any route input at app startup. Existing tasks/receipts remain readable after source inputs disappear. Scope pins the same exact approved query/subjects/time, manifest hash, independent bounds, provider/schema, actual mapper key and optional processing/freshness policy. There is no claimed response hash for a future live result. Live on-demand admission requires exact saved human proposal approval; registered schedules require [explicit recorded operator activation](#recorded-live-keyword-schedule-activation), the trusted live mutation gate and current runtime/source/spending gates; automatic campaign discovery remains offline.
+The existing public names `OfflineRoute` and `OfflineTaskWorker` stay compatible. A strict manifest can instead select these values:
 
-`OfflineTaskWorker(..., live_discovery=LiveDiscoveryConfig(...))` defaults to disabled. Its trusted config separately requires `enabled`, `operation_authorized`, `source_use_authorized` and transient `api_key`; the worker reopens a persisted accounting route/ceiling. Missing prerequisites wait before HTTP. The public review server additionally requires `--enable-live-discovery` to configure live proposal admission. Browser form fields cannot supply route, credentials, enablement, actor, scope limits or approval authority. CLI `save-proposal` and `submit-approved-task` also require `--enable-live-discovery` for a live route. `run-live-discovery-task` accepts explicit enable/operation/source-use flags and reads `BRIGHT_DATA_API_TOKEN` transiently only when all three flags are set; ordinary `run-offline-task` supplies no live gates. Neither server configuration nor proposal approval proves source-use permission or live readiness.
+- `brightdata-tiktok-keyword`
+- provider `brightdata`
+- format `tiktok-posts-2026-10-23`
+- `synthetic:false`
+- one explicit `policy` object (context ID, process/retain/display booleans, optional expiry/revocation)
 
-The primary source collector performs one bounded HTTPS attempt per invocation; the optional exact nickname extension below can append one separately admitted profile operation under the same original limits. 202 handles, progress/download phases and Retry-After/not-before times remain opaque ingestion checkpoints. Early resume waits without another accounting operation or HTTP request. `starting`/`running` wait, `ready` enables the existing snapshot download (download 202 retains the same pending GET phase/delay), `failed`/`canceled` fail terminally, and ambiguous work retains its commitment and never reissues POST. Requests, no-observation response bytes, source records and publication counts remain distinct. Task coverage reports actual returned/selection-eligible/eligible/admitted/published/unchanged/failed record counts and source missing fields; unknown returned counts remain null. Complete valid empty/out-of-scope work is no usable update, while minimal/conflicting rows fail accurately. A single-row bound means this route cannot invent a partial multi-post success.
+The module rejects extra manifest fields and authority fields. To save a live proposal or to submit one as new, `AcquisitionTasks(..., live_discovery_enabled=True)` is necessary. The default configuration refuses those mutations, and it reads no route input at app startup. Existing tasks and receipts stay readable after the source inputs are removed. The scope pins these items:
 
-Task session fencing covers admission and source/canonical/publication/completion effects, with I/O outside transactions. Prepared support and actual task-owned publication receipts recover without needing removed manifests or runtime credentials. The actual mapper is `brightdata-tiktok-keyword:v1`; canonical processing revision remains separately pinned. Unknown capture/metric measurement times never become current through retrieval/import/publication clocks, so they cannot establish fresh avoidance. Exact prior support/history remains governed by current policy. [The verified source contract](source-integrations.md#bounded-live-tiktok-keyword-discovery) and [ADR 0014](adr/0014-live-discovery-response-and-billing-identity.md) define the external bounds, uncertainty and remaining runtime prerequisites.
+- the same exact approved query, subjects and time
+- the manifest hash
+- the independent bounds
+- the provider and schema
+- the actual mapper key
+- the optional processing and freshness policy
+
+There is no claimed response hash for a future live result. Live on-demand admission needs the exact saved human approval of the proposal. Registered schedules need [explicit recorded operator activation](#recorded-live-keyword-schedule-activation), the trusted live mutation gate and the current gates for runtime, source and spending. Automatic campaign discovery stays offline.
+
+`OfflineTaskWorker(..., live_discovery=LiveDiscoveryConfig(...))` is disabled by default. Its trusted configuration separately needs `enabled`, `operation_authorized`, `source_use_authorized` and a transient `api_key`. The worker reopens a persisted accounting route and ceiling.
+
+If a prerequisite is missing, the worker waits before HTTP. To configure live proposal admission, the public review server also needs `--enable-live-discovery`. Browser form fields cannot supply route, credentials, enablement, actor, scope limits or approval authority. The CLI commands `save-proposal` and `submit-approved-task` also need `--enable-live-discovery` for a live route.
+
+`run-live-discovery-task` accepts explicit flags for enablement, operation and source use. It reads `BRIGHT_DATA_API_TOKEN` transiently, and only when all three flags are set. The ordinary `run-offline-task` supplies no live gates. Server configuration and proposal approval do not prove source-use permission or live readiness.
+
+The primary source collector makes one bounded HTTPS attempt for each invocation. The optional exact nickname extension below can append one separately admitted profile operation under the same original limits. The 202 handles, the progress and download phases and the Retry-After and not-before times stay opaque ingestion checkpoints. An early resume waits without another accounting operation or HTTP request. The states have these effects:
+
+- `starting` and `running` wait.
+- `ready` enables the existing snapshot download. A download 202 keeps the same pending GET phase and delay.
+- `failed` and `canceled` fail terminally.
+- Ambiguous work keeps its commitment and never reissues POST.
+
+Requests, response bytes without observations, source records and publication counts stay distinct. Task coverage reports the actual counts of returned, selection-eligible, eligible, admitted, published, unchanged and failed records and the missing source fields. Unknown returned counts stay null. Complete valid work that is empty or out of scope is no usable update. Minimal or conflicting rows fail accurately. The bound of a single row means that this route cannot invent a partial success with many posts.
+
+Task session fencing covers admission and the effects on sources, canonical data, publication and completion, with I/O outside transactions. Prepared support and actual publication receipts that the task owns recover without removed manifests or runtime credentials. The actual mapper is `brightdata-tiktok-keyword:v1`. The canonical processing revision stays separately pinned.
+
+Unknown capture times and metric measurement times never become current through the clocks of retrieval, import or publication. Thus they cannot establish fresh avoidance. The current policy governs the exact prior support and history. [The verified source contract](source-integrations.md#bounded-live-tiktok-keyword-discovery) and [ADR 0014](adr/0014-live-discovery-response-and-billing-identity.md) define the external bounds, the uncertainty and the remaining runtime prerequisites.
 
 
 ## Recorded live keyword schedule activation
 
-`ScheduledDiscovery.configure(..., live=True)` requires the configured human schedule operator, the trusted `AcquisitionTasks.live_discovery_enabled=True` mutation gate and the already verified `brightdata-tiktok-keyword` route. Each save records immutable `route_authority` alongside the document: adapter, route version, exact manifest path/hash, hard request/page/record/byte limits, provider/schema and optional freshness/processing policy. The configuration digest covers this authority too. Default `live=False` records offline authority even when the process manifest happens to describe a live route; changing a manifest or enablement switch cannot activate an offline schedule. A later save with `live=False` changes future occurrences; already acknowledged tasks retain their original exact authority and may finish/recover.
+`ScheduledDiscovery.configure(..., live=True)` needs these items: the configured human schedule operator, the trusted `AcquisitionTasks.live_discovery_enabled=True` mutation gate and the already verified `brightdata-tiktok-keyword` route. Each save records an immutable `route_authority` together with the document. The authority contains these items:
 
-A live tick pins that binding into occurrence context and `scope.schedule`, with `schedule-live-v1`. Admission compares it to the same manifest snapshot used for the task, denying changed route version/hash/path/limits/policy and missing trusted mutation enablement as visible durable refusals. Each task still uses the fixed accounting day and atomic allowance across every keyword/configuration. The worker validates the binding and execution digest; neither an origin label nor a configuration edit confers broader authority. This schedule authority replaces on-demand proposal approval only for genuine schedule-owned occurrences. Current source policy, worker enablement, credentials, source-use and live-operation authorization and persisted commercial cost configuration remain independent requirements. Saving or ticking executes no source I/O.
+- the adapter and route version
+- the exact manifest path and hash
+- the hard limits for requests, pages, records and bytes
+- the provider and schema
+- the optional freshness and processing policy
 
-Before every new scheduled live POST, the worker reopens the occurrence day's shared remaining new-post allowance on its fenced connection. Exhaustion waits visibly as `scheduled_daily_new_post_allowance_exhausted`, with no HTTP or cost commitment for that request. An explicit applicable cap increase may allow the same task to continue; restart, key changes and route changes do not reset usage. This check does not reserve an unknown response as a successful post. Concurrent requests already started before exhaustion can return, and the atomic canonical admission still prevents excess new posts. Already dispatched pending snapshots may continue their bounded progress/download GETs after exhaustion, to recover that exact response rather than create new paid POST work. Every such HTTP attempt still needs its own shared monetary admission, runtime/policy gates, request/byte limits and saved not-before fence. Monetary exhaustion stops both new POST and pending GET work visibly; unknown dispatched billing commitments remain until legitimate final reconciliation.
+The configuration digest also covers this authority. The default `live=False` records offline authority, also when the process manifest describes a live route. A change of a manifest or of an enablement switch cannot activate an offline schedule. A later save with `live=False` changes future occurrences. Tasks that are already acknowledged keep their original exact authority and can finish or recover.
 
-Live coverage distinguishes `returned_records`, selection-eligible/admitted/published/unchanged records and missing/failed records. The separate daily allowance distinguishes actual unique new posts from known refreshes, deduplication and cap exclusions. A returned record excluded by the cap yields no usable update; complete empty/out-of-scope work and unchanged support do likewise, invalid work fails, and ordinary valid subsets retain their partial-update semantics. The verified route returns at most one record, so it makes no claim of a multi-record partial success or fifty-post yield. Normal capture-based avoidance remains active: unknown provider capture times cannot establish fresh reuse, and retrieval/publication clocks never substitute. See [ADR 0015](adr/0015-recorded-live-schedule-authority.md).
+A live tick pins that binding into the occurrence context and `scope.schedule`, with `schedule-live-v1`. Admission compares it to the same manifest snapshot that the task uses. It denies a changed route version, hash, path, limits or policy and a missing trusted mutation enablement as visible durable refusals.
 
-`/schedules` exposes the explicit offline/live selection under the trusted schedule operator role. Live admission also needs server `--enable-live-discovery` and a configured live manifest/version; worker execution uses the existing separately gated live command. Read-only startup reopens persisted history without reading source manifests. Technical verification uses simulated HTTPS and real PostgreSQL. Actual credentials, source-use permission, operation authorization, enabled runtime, commercial limits and a separately authorized live receipt remain unmet runtime prerequisites; this software does not establish live readiness or human quality.
+Each task still uses the fixed accounting day and the atomic allowance across every keyword and configuration. The worker validates the binding and the execution digest. An origin label or a configuration edit does not give broader authority. This schedule authority replaces on-demand proposal approval only for genuine occurrences that the schedule owns.
+
+These items stay independent requirements:
+
+- the current source policy
+- the worker enablement
+- the credentials
+- the authorization of source use and live operation
+- the persisted commercial cost configuration
+
+A save or a tick executes no source I/O.
+
+Before every new scheduled live POST, the worker reopens the shared remaining new-post allowance of the occurrence day on its fenced connection. If the allowance is exhausted, the task waits visibly as `scheduled_daily_new_post_allowance_exhausted`. There is no HTTP and no cost commitment for that request.
+
+An explicit increase of the applicable cap can let the same task continue. A restart, key changes and route changes do not reset the usage. This check does not reserve an unknown response as a successful post. Concurrent requests that started before the exhaustion can return, and the atomic canonical admission still prevents excess new posts.
+
+Pending snapshots that are already dispatched can continue their bounded progress and download GETs after the exhaustion. This recovers that exact response and creates no new paid POST work. Every such HTTP attempt still needs these items of its own:
+
+- shared monetary admission
+- runtime and policy gates
+- request and byte limits
+- a saved not-before fence
+
+Monetary exhaustion visibly stops both new POST work and pending GET work. Unknown dispatched billing commitments stay until a legitimate final reconciliation.
+
+Live coverage shows `returned_records`, the selection-eligible, admitted, published and unchanged records and the missing and failed records separately. The separate daily allowance shows actual unique new posts separately from known refreshes, deduplication and cap exclusions. A returned record that the cap excludes gives no usable update.
+
+Complete work that is empty or out of scope and unchanged support also give no usable update. Invalid work fails, and ordinary valid subsets keep their partial-update semantics. The verified route returns at most one record. Thus it makes no claim of a partial success with many records or of a yield of fifty posts.
+
+Normal capture-based avoidance stays active. Unknown provider capture times cannot establish fresh reuse, and the clocks of retrieval and publication never replace them. See [ADR 0015](adr/0015-recorded-live-schedule-authority.md).
+
+`/schedules` exposes the explicit selection of offline or live under the trusted schedule operator role. Live admission also needs the server flag `--enable-live-discovery` and a configured live manifest and version. Worker execution uses the existing live command, which has separate gates.
+
+A read-only startup reopens the persisted history and reads no source manifests. Technical verification uses simulated HTTPS and real PostgreSQL. These items stay unmet runtime prerequisites: actual credentials, source-use permission, operation authorization, an enabled runtime, commercial limits and a separately authorized live receipt. This software does not establish live readiness or human quality.
 
 ## One missing profile nickname
 
-The optional, implemented extension is one `nickname` fill through the existing Bright Data profile dataset. It is configured through trusted Python composition: `OfflineRoute(..., supplementation=SupplementationPolicy(...))`, a live keyword proposal with `profile_supplement=ProfileSupplement(profile_url, native_id)`, and `LiveDiscoveryConfig(..., profile_supplementation_authorized=True)`. Default construction grants no supplementary I/O. Existing CLI live switches alone do not enable this library-configured extension. The browser proposal form offers the exact URL/native-ID fields only when the operator installed this policy; the immutable review displays the target, field, selection policy and original limits before human approval. Policy, route, field, actor, enablement and cost configuration remain outside form/assistant authority. JSON proposals use the same exact `profile_supplement` object and reject extra authority fields.
+The optional implemented extension is one fill of the `nickname` field through the existing Bright Data profile dataset. A profile is the public account page of a creator on a platform. A creator is a person, group or organization that publishes content. The extension is configured through trusted Python composition with these items:
 
-The sole field is the provider's `nickname`, without relabeling it as a verified display name. The target must be a canonical `https://www.tiktok.com/@HANDLE` URL and a numeric stable native ID. Primary keyword support must corroborate that exact ID and handle. Query/window approval alone cannot authorize inferred or unrelated profile reads. Operator capability in a recorded schedule grants no profile-target approval; scheduled primary discovery remains unchanged even when the route's pinned configuration includes the policy.
+- `OfflineRoute(..., supplementation=SupplementationPolicy(...))`
+- a live keyword proposal with `profile_supplement=ProfileSupplement(profile_url, native_id)`
+- `LiveDiscoveryConfig(..., profile_supplementation_authorized=True)`
 
-Selection records missingness, capture freshness, permission, capability, expected information value, original remaining limits and cost basis. The default version `missing-nickname-v1` assigns one expected information-value point and requires at least one; configured zero or below-threshold value stops. These are operator estimates, not measured source quality. The default capture age is 86400 seconds. Existing permitted `tiktok:public` account/native-ID nickname support from ordinary profile publications or earlier supplementary tasks stops with `field_already_supported`, retaining fresh/stale/unknown capture status. This fill-only capability does not refresh an already supported stale field. KB lookup uses the existing bounded public literal search and exact identity/field filtering; denied or truncated scans stop conservatively rather than declaring unsupported absence. Original source capture times govern freshness; retrieval, import and publication clocks never refresh them.
+The default construction grants no supplementary I/O. The existing CLI live switches alone do not enable this extension, which the library configures. The browser proposal form offers the exact fields for URL and native ID only when the operator installed this policy. Before human approval, the immutable review shows the target, the field, the selection policy and the original limits. Policy, route, field, actor, enablement and cost configuration stay outside the authority of forms and the assistant. JSON proposals use the same exact `profile_supplement` object and reject extra authority fields.
 
-The task-owned `supplementation` read records a persisted selection/stop and its eventual result, with support IDs and source-free accounting references. Unchanged primary support, an undiscovered target, unavailable capability (including oEmbed), insufficient information value, unavailable source support, unmet runtime authorization, exhausted original limits, denied shared cost admission and source failure all remain inspectable. A selected decision survives interruption, but dispatch reopens its exact support and current runtime/source/cost gates. The separate `current_support` view reports present source availability and derivation health without copying nickname values into task metadata. Historical `field_observed` is distinct from current permission after withdrawal.
+The only field is the `nickname` of the provider. The module does not give it the label of a verified display name. The target must be a canonical `https://www.tiktok.com/@HANDLE` URL and a numeric stable native ID.
 
-One profile-only request uses the existing fixed-host Bright Data transport, one input, `limit_per_input=1` and `custom_output_fields='id|account_id|url|nickname'`. It never transitions to posts. Identity fields are required corroboration for the single requested nickname. Only that field is mapped; unexpected response fields and profile metrics confer no additional canonical facts. Valid missing nickname support remains explicitly unknown. Malformed, empty, multiple or identity-conflicted responses create no invented eligible record; an unassessable response envelope retains unknown returned count. A response reaching its strict remaining byte bound stops, retaining actual consumed bytes. Network failures retain unknown consumption where no response receipt exists.
+The primary keyword support must corroborate that exact ID and handle. An approval of the query and window alone cannot authorize inferred or unrelated profile reads. Operator capability in a recorded schedule grants no approval of a profile target. Scheduled primary discovery does not change, also when the pinned configuration of the route includes the policy.
 
-Both observations belong to the original ingestion run and exact task-owned publication. The existing cumulative request/page/record/response-byte limits are never reset. The primary keyword account remains in `brightdata:tiktok-posts`; the profile nickname remains in `tiktok:public`, with its own mapper/provenance and unknown original capture/source-as-of time. Matching native numbers establish this target's scope only: account equivalence and cross-provider metric comparability remain unestablished. No profile metrics are mapped by this extension. No oEmbed response can become retained creator/account facts through it.
+The selection records these items: missingness, capture freshness, permission, capability, expected information value, the original remaining limits and the cost basis. The default version `missing-nickname-v1` assigns one expected point of information value and needs at least one. If the configured value is zero or below the threshold, the extension stops. These values are operator estimates, not measured source quality. The default capture age is 86400 seconds.
 
-The operator must explicitly bind `brightdata-tiktok-profile` to the **same** `provider_reported` Bright Data `tiktok-keyword` / `declared-record-bound` scope used by the primary route. That service name identifies the existing local shared allowance, not a verified profile commercial contract. The operation method `brightdata-profile-nickname-http-v1` and profile route remain distinct in accounting. Every attempt retains its one-unit conservative declared commitment; response row count is never a final bill or verified charge bound. No binding, mismatched scope or denied allowance means no secondary HTTP. Costs can remain unknown indefinitely pending explicit final evidence.
+Existing permitted nickname support for a `tiktok:public` account and native ID can come from ordinary profile publications or earlier supplementary tasks. In that case, the extension stops with `field_already_supported` and keeps the fresh, stale or unknown capture status. This capability only fills. It does not refresh a stale field that is already supported.
 
-A successful subset can publish even if supplementary work fails; the task reports a partial update for a known failed source result. HTTP 202 is explicitly `provider_pending_unresumed`: this single-operation extension does not poll or recover the profile snapshot. Transport ambiguity is separately recorded. Pending/failed/lost supplementary work receives no paid reissue; a durable deferred admission prevents replay after a lost evidence commit. Original run request/byte counters describe committed ingestion receipts; supplementary metadata can separately retain a known response attempt whose evidence commit was lost. Reconciliation settles billing only. Current credentials, source-use permission, explicit operation authorization, profile authorization and commercial configuration remain unmet external prerequisites until actually supplied; simulated tests establish no live-readiness or human-quality result. See [the source contract](source-integrations.md#profile-only-nickname-supplementation) and [ADR 0016](adr/0016-explicit-bounded-profile-supplementation.md).
+The KB lookup uses the existing bounded public literal search and an exact filter on identity and field. Denied or truncated scans stop conservatively. They do not declare that support is absent. The original source capture times govern freshness. The clocks of retrieval, import and publication never refresh them.
+
+The `supplementation` read, which the task owns, records a persisted selection or stop and its later result, with support IDs and source-free accounting references. These cases all stay available for inspection:
+
+- unchanged primary support
+- a target that is not discovered
+- an unavailable capability (also oEmbed)
+- insufficient information value
+- unavailable source support
+- unmet runtime authorization
+- exhausted original limits
+- denied shared cost admission
+- source failure
+
+A selected decision stays after an interruption, but the dispatch reopens its exact support and the current gates for runtime, source and cost. The separate `current_support` view reports the present source availability and derivation health. It does not copy nickname values into task metadata. After a withdrawal, the historical `field_observed` is distinct from the current permission.
+
+One request for only the profile uses the existing Bright Data transport with a fixed host, one input, `limit_per_input=1` and `custom_output_fields='id|account_id|url|nickname'`. It never goes on to posts. The identity fields are necessary corroboration for the single requested nickname. Only that field is mapped. Unexpected response fields and profile metrics give no additional canonical facts. Valid missing nickname support stays explicitly unknown.
+
+Malformed, empty, multiple or identity-conflicted responses create no invented eligible record. A response envelope that cannot be assessed keeps an unknown returned count. A response that reaches its strict remaining byte bound stops, and the actual used bytes stay recorded. Network failures keep unknown consumption where no response receipt exists.
+
+Both observations belong to the original ingestion run and to the exact publication that the task owns. The existing cumulative limits for requests, pages, records and response bytes are never reset. The primary keyword account stays in `brightdata:tiktok-posts`. The profile nickname stays in `tiktok:public`, with its own mapper and provenance and an unknown original capture and source-as-of time.
+
+Matching native numbers establish only the scope of this target. Account equivalence and the comparability of metrics across providers stay unestablished. This extension maps no profile metrics. No oEmbed response can become retained facts about creators or accounts through it.
+
+The operator must explicitly bind `brightdata-tiktok-profile` to the **same** `provider_reported` Bright Data `tiktok-keyword` / `declared-record-bound` scope that the primary route uses. That service name identifies the existing local shared allowance. It does not identify a verified commercial contract for profiles. The operation method `brightdata-profile-nickname-http-v1` and the profile route stay distinct in accounting.
+
+Every attempt keeps its conservative declared commitment of one unit. The response row count is never a final bill or a verified bound on charges. If there is no binding, a mismatched scope or a denied allowance, there is no secondary HTTP. Costs can stay unknown for an indefinite time until explicit final evidence is available.
+
+A successful subset can publish, also if supplementary work fails. The task reports a partial update for a known failed source result. HTTP 202 is explicitly `provider_pending_unresumed`. This extension has a single operation, so it does not poll or recover the profile snapshot.
+
+Transport ambiguity is recorded separately. Pending, failed or lost supplementary work gets no paid reissue. A durable deferred admission prevents a replay after a lost evidence commit.
+
+The original request and byte counters of the run describe committed ingestion receipts. Supplementary metadata can separately keep a known response attempt whose evidence commit was lost. Reconciliation settles only billing. These items stay unmet external prerequisites until someone actually supplies them: current credentials, source-use permission, explicit operation authorization, profile authorization and commercial configuration. Simulated tests establish no result for live readiness or human quality. See [the source contract](source-integrations.md#profile-only-nickname-supplementation) and [ADR 0016](adr/0016-explicit-bounded-profile-supplementation.md).
 
 
 ## Assistant knowledge-gap enrichment
 
-`smi_tasks.assistant.AssistantEnrichment(assistant, tasks)` composes the existing `KnowledgeAssistant`, `AcquisitionTasks` and `CompletionInbox` for the same database/schema/workspace. Its `migrate()` installs answer/task prerequisites and its own linkage schema after the existing campaign/knowledge migrations; `smi-ingest migrate` includes it. It owns only the source-free linkage, not proposal/approval/task/completion tables. The answer owner has no task import or authority. See [ADR 0018](adr/0018-explicit-assistant-gap-scope.md).
+`smi_tasks.assistant.AssistantEnrichment(assistant, tasks)` composes the existing `KnowledgeAssistant`, `AcquisitionTasks` and `CompletionInbox` for the same database, schema and workspace. Its `migrate()` installs the prerequisites for answers and tasks and its own linkage schema, after the existing campaign and knowledge migrations.
 
-`context(answer_id, actor, include_synthetic=False)` reopens the original human asker's answer, current gap and newest 100 linked journeys without submitting work. Empty permitted published facts qualify as missing information. A successful selection may identify missing/ambiguous information or stale captures; subsequent current input loss qualifies as unavailable support. Generic unknown attributes beside a bounded supported answer alone do not declare a gap. Model, configuration, cost admission, invalid/incomplete output or uncertain-call failures alone do not justify acquisition. A gap is a research opportunity, not proof the source can answer the question.
+`smi-ingest migrate` includes it. It owns only the source-free linkage. It does not own the tables for proposals, approvals, tasks or completions. The answer owner has no task import and no task authority. See [ADR 0018](adr/0018-explicit-assistant-gap-scope.md).
 
-`propose(answer_id, actor, request_id=..., intent=..., subject_ids=(...), search_query=..., published_from=..., published_before=..., include_synthetic=False)` requires the original question's exact human requester/workspace and an operator-configured keyword capability. It generates a fixed source-free purpose using the gap code. The human explicitly supplies refresh/fill/expansion intent, one exact query, subjects and the existing bounded inclusive/exclusive publication window. It saves an ordinary immutable `EnrichmentProposal` through the task owner with a distinct automation proposer, original route/configuration digest and hard limits. Saving does not approve or submit anything; model/source/question prose cannot set origin, actor, route, approval, cost or limits. A fill is a bounded search for support; it promises no arbitrary profile attribute. The installed offline route remains literal caption/subject/time discovery, not semantic research.
+`context(answer_id, actor, include_synthetic=False)` reopens the answer of the original human who asked, the current gap and the newest 100 linked journeys. It submits no work. If the permitted published facts are empty, this qualifies as missing information. A successful selection can identify missing or ambiguous information or stale captures.
 
-Each workspace/request claim pins the human, answer, synthetic visibility and exact supplied body with a fresh server-owned nested proposal request. Changed retries conflict. The claim commits before proposal save; a later linkage interruption can recover through `AcquisitionTasks.find_proposal(request_id, proposer)` without needing current route files. That public task-owner read validates exact proposer identity and returns the already saved revision/configuration; it grants no approval or submission authority. The browser reopens pending source-free scope and original synthetic/request context after restart. An interrupted claim without a saved proposal may retry its original scope through the configured route. Existing proposal IDs and digests remain immutable.
+A later loss of current input qualifies as unavailable support. Generic unknown attributes beside a bounded supported answer do not declare a gap alone. Failures of the model, configuration, cost admission, invalid or incomplete output or uncertain calls do not justify acquisition alone. A gap is a research opportunity. It is not proof that the source can answer the question.
 
-`read(journey_id, actor, include_synthetic=False)` reopens the original answer, proposal, approval, actual task status and exact durable completion. `approve(journey_id, actor, scope_digest=..., request_id=..., include_synthetic=False)` requires a separate actual configured human action on the displayed exact digest. It calls the existing approval and submission owners and returns an immediate queued task acknowledgment without executing acquisition. One approval retains its original retry request and authorizes at most one logical task; interrupted approval-only saves reopen that identity. Repeated approvals cannot mint work, change origin or broaden scope. An independently scoped on-demand query may exceed registered scheduled keywords, but material expansion requires a new saved revision and fresh approval and retains all source/cost/task bounds.
+`propose(answer_id, actor, request_id=..., intent=..., subject_ids=(...), search_query=..., published_from=..., published_before=..., include_synthetic=False)` needs the exact human requester and workspace of the original question and a keyword capability that the operator configures. It generates a fixed source-free purpose from the gap code. The human explicitly supplies these items:
 
-The separately run worker retains existing session fencing, original task/run/request limits, exact task-owned publication receipt and unknown-cost no-reissue semantics. The journey never treats fetched or ingested-but-unpublished records as knowledge. `CompletionInbox.read_task(task_id, actor)` retrieves the exact task event even beyond the bounded list window; queued/waiting status is distinct from durable usable/partial/no-update/failure completion. Current publication permission determines navigation and usable support independently of historical counts. Withdrawal can remove those links and later answers' findings without altering completion identity or the original answer's membership. Only a later explicit `KnowledgeAssistant.ask` can use newly usable publications. No new model/provider, external notification or autonomous acquisition loop is installed.
+- the refresh, fill or expansion intent
+- one exact query
+- the subjects
+- the existing bounded publication window (inclusive start, exclusive end)
+
+The operation saves an ordinary immutable `EnrichmentProposal` through the task owner. The proposal has a distinct automation proposer, the original digest of the route and configuration and the hard limits.
+
+A save does not approve or submit anything. Prose from the model, a source or the question cannot set the origin, actor, route, approval, cost or limits. A fill is a bounded search for support. It promises no arbitrary profile attribute. The installed offline route stays literal discovery by caption, subject and time. It is not semantic research.
+
+Each workspace and request claim pins the human, the answer, the synthetic visibility and the exact supplied body. The claim also pins a fresh nested proposal request that the server owns. Changed retries conflict. The claim commits before the proposal save.
+
+If the linkage is interrupted later, it can recover through `AcquisitionTasks.find_proposal(request_id, proposer)` without the current route files. That public read of the task owner validates the exact proposer identity and returns the already saved revision and configuration. It grants no approval authority and no submission authority. After a restart, the browser reopens the pending source-free scope and the original synthetic and request context. An interrupted claim without a saved proposal can retry its original scope through the configured route. Existing proposal IDs and digests stay immutable.
+
+`read(journey_id, actor, include_synthetic=False)` reopens the original answer, the proposal, the approval, the actual task status and the exact durable completion. `approve(journey_id, actor, scope_digest=..., request_id=..., include_synthetic=False)` needs a separate actual action of a configured human on the exact digest that is shown. It calls the existing owners of approval and submission. It returns an immediate acknowledgment of a queued task and does not execute acquisition. One approval keeps its original retry request and authorizes at most one logical task. Interrupted saves of only the approval reopen that identity.
+
+Repeated approvals cannot create work, change the origin or broaden the scope. An on-demand query with an independent scope can go outside the registered scheduled keywords. But a material expansion needs a new saved revision and a fresh approval, and it keeps all bounds of source, cost and task.
+
+The worker runs separately. It keeps these items:
+
+- the existing session fencing
+- the original limits of task, run and request
+- the exact publication receipt that the task owns
+- the semantics of no reissue for unknown costs
+
+The journey never treats records that are fetched, or ingested but not published, as knowledge. `CompletionInbox.read_task(task_id, actor)` gets the exact task event, also outside the bounded list window. The queued or waiting status is distinct from a durable completion (usable, partial, no update or failure). The current publication permission determines navigation and usable support, independently of historical counts.
+
+A withdrawal can remove those links and the findings of later answers. It does not change the completion identity or the membership of the original answer. Only a later explicit `KnowledgeAssistant.ask` can use newly usable publications. No new model or provider, no external notification and no autonomous acquisition loop is installed.
 
 ## Read-only task pipeline lineage
 
-`TaskLineage(db, workspace_id).read(task_id, actor, include_synthetic=False)` reopens one exact task through public task, source, publication and accounting readers. It requires the trusted actor's workspace and a boolean synthetic-visibility flag. It needs no configured route, manifest, retained payload file, provider credential or transport. It creates no record and executes no acquisition/model work. The local [pipeline page](local-review.md#task-pipeline-lineage) links from task detail.
+`TaskLineage(db, workspace_id).read(task_id, actor, include_synthetic=False)` reopens one exact task through the public readers for tasks, sources, publications and accounting. It needs the workspace of the trusted actor and a boolean flag for synthetic visibility. It needs no configured route, manifest, retained payload file, provider credential or transport. It creates no record and executes no acquisition work or model work. The task detail page links to the local [pipeline page](local-review.md#task-pipeline-lineage).
 
-The projection retains original campaign/brief/version, exact approved proposal/approval/digest/approver or scheduled occurrence/configuration/keyword/day authority, actual initiating actor and route/version. It connects every recorded attempt to its original producer, start/finish times, bounded phase/recovery history, total recovery count and ingestion run. Prepared exact support remains distinct from a committed task-owned publication receipt. Recovery reuses these actual identities; a committed publication with an interrupted completion remains published with completion pending until the worker finishes. Reads do not invent a continuous successful execution.
+The projection keeps these items:
 
-Source lineage exposes up to 100 observations per run, 20 newest derivations per observation and explicit truncation, with complete persisted status counts and issue count. Observation/derivation IDs, adapter/provider/format, actual mapper software, canonical processing revision and derivation health remain distinct. Source capture/as-of dates may be unknown or withheld; local ingestion/derivation/run times are separately labeled. Only current process/display/retention permission and explicit synthetic visibility reveal source dates. Content, raw provider coverage, issue messages, checkpoints, opaque provider handles, paths and credentials are absent. Arbitrary collector failure codes become `unclassified_failure`; the source reader limits waiting codes to installed pending/ambiguous states with a safe fallback.
+- the original campaign, brief and version
+- the exact approved proposal, approval, digest and approver, or the authority of the scheduled occurrence, configuration, keyword and day
+- the actual initiating actor
+- the route and version
 
-Queue acceptance, source collection, ingestion, publication and historical completion have separate states. Partial collection can publish an ingested subset; partial ingestion retains quarantined observations; publication failure retains prepared support without a usable publication. Empty or unchanged inputs report no new update. Historical published counts remain unchanged after withdrawal, expiry or supersession. Current publication support/navigation separately requires all three current permissions and current derivation health. No source excerpt is copied into this projection; source wording stays in governed evidence pages.
+It connects every recorded attempt to these items:
 
-Lineage preserves installed S06 extraction/preparation/refusal reasons through its explicit safe-code allowlist; arbitrary codes remain `unclassified_failure`. An interpretation-phase policy refusal reports publication `not_reached`. `historical_coverage` exposes only the existing `interpretation_status` and approved scalar counts: `interpretation_members`, `interpretation_processed`, `interpretation_missing_caption`, `interpretation_zero_matches`, `interpretation_not_retained`, `interpretation_claims` and `interpretation_failed_catalogs`. Only nonnegative JSON-safe integers are projected; absent or invalid counts remain absent. Catalogs, run/claim IDs, source wording and nested interpretation coverage stay outside this scalar projection. It adds no stage or timeline.
+- its original producer
+- its start and finish times
+- its bounded history of phases and recoveries
+- its total recovery count
+- its ingestion run
 
-Costs contain the newest 100 exact task operations, with an explicit truncation flag and `recorded_attribution_only` coverage (or `unknown` when absent). Each operation retains exact attempt, actor, method, provider/service, currency/period/rates, entries/provenance, actuals, forecasts, commitments, unresolved liabilities, meter health/recovery, final reconciliation and billing lag/bound/enforcement limits. Unknown cost is never zero. Amounts across scopes/currencies/periods are not totaled. Synthetic values remain synthetic; provider-reported values do not establish verified commercial invoices, guaranteed charge bounds or zero overshoot. Final accounting can coexist with an unfinished task.
+Prepared exact support stays distinct from a committed publication receipt that the task owns. Recovery uses these actual identities again. A committed publication with an interrupted completion stays published, with the completion pending until the worker finishes. Reads do not invent a continuous successful execution.
 
-Each owner read observes its committed frontier independently. A running worker or concurrent policy/accounting mutation can change later reads; this is not an atomic cross-owner snapshot or complete audit-event log. The projection adds no schema, generic telemetry platform, second raw-fact store or graph dependency.
+Source lineage exposes up to 100 observations for each run, the 20 newest derivations for each observation and explicit truncation. It includes the complete persisted status counts and the issue count. These items stay distinct: observation and derivation IDs, the adapter, provider and format, the actual mapper software, the canonical processing revision and the derivation health. Source capture and as-of dates can be unknown or withheld. Local ingestion, derivation and run times have separate labels. Only the current process, display and retention permissions and explicit synthetic visibility show source dates.
+
+The projection contains no content, raw provider coverage, issue messages, checkpoints, opaque provider handles, paths or credentials. Arbitrary collector failure codes become `unclassified_failure`. The source reader limits waiting codes to the installed pending and ambiguous states, with a safe fallback.
+
+Queue acceptance, source collection, ingestion, publication and historical completion have separate states. Partial collection can publish an ingested subset. Partial ingestion keeps quarantined observations. A publication failure keeps the prepared support without a usable publication.
+
+Empty or unchanged inputs report no new update. Historical published counts do not change after a withdrawal, expiry or supersession. Current publication support and navigation separately need all three current permissions and the current derivation health. No source excerpt is copied into this projection. The source wording stays in the governed evidence pages.
+
+Lineage keeps the installed S06 reasons for extraction, preparation and refusal through its explicit allowlist of safe codes. Arbitrary codes stay `unclassified_failure`. A policy refusal in the interpretation phase reports the publication as `not_reached`. `historical_coverage` exposes only the existing `interpretation_status` and approved scalar counts: `interpretation_members`, `interpretation_processed`, `interpretation_missing_caption`, `interpretation_zero_matches`, `interpretation_not_retained`, `interpretation_claims` and `interpretation_failed_catalogs`.
+
+Only nonnegative JSON-safe integers are projected. Absent or invalid counts stay absent. Catalogs, run and claim IDs, source wording and nested interpretation coverage stay outside this scalar projection. It adds no stage and no timeline.
+
+Costs contain the newest 100 exact task operations, with an explicit truncation flag and `recorded_attribution_only` coverage (or `unknown` when absent). Each operation keeps these items:
+
+- the exact attempt, actor and method
+- the provider and service
+- the currency, period and rates
+- the entries and provenance
+- the actuals, forecasts and commitments
+- the unresolved liabilities
+- the meter health and recovery
+- the final reconciliation
+- the limits for billing lag, bound and enforcement
+
+Unknown cost is never zero. Amounts across scopes, currencies or periods are not added together. Synthetic values stay synthetic. Values that a provider reports do not establish verified commercial invoices, guaranteed bounds on charges or zero overshoot. Final accounting can exist together with an unfinished task.
+
+Each owner read observes its committed frontier independently. A running worker or a concurrent mutation of policy or accounting can change later reads. This is not an atomic snapshot across owners or a complete log of audit events. The projection adds no schema, no generic telemetry platform, no second store for raw facts and no graph dependency.
 
 ## Configured one-shot workers
 
-The [shared pilot composition](development.md#validated-pilot-configuration) exposes `task_worker(live=False)` for existing one-shot execution. `run-offline-task` always uses disabled live configuration even when a file enables provider routes. The live command uses independently configured enablement, operation/source-use gates and exact credential references. Trusted `LiveDiscoveryConfig.profile_api_key` supplies the distinct profile credential; only legacy construction with `None` falls back to the primary key. Persisted exact scope, original limits, current permissions, shared cost binding and no-reissue checks remain owned by tasks/supplementation. File changes never rewrite admitted work or activate schedules.
+The [shared pilot composition](development.md#validated-pilot-configuration) exposes `task_worker(live=False)` for the existing one-shot execution. `run-offline-task` always uses a disabled live configuration, also when a file enables provider routes. The live command uses independently configured enablement, gates for operation and source use and exact credential references.
+
+The trusted `LiveDiscoveryConfig.profile_api_key` supplies the distinct profile credential. Only a legacy construction with `None` falls back to the primary key. Tasks and supplementation still own the persisted exact scope, the original limits, the current permissions, the shared cost binding and the checks against reissue. File changes never rewrite admitted work or activate schedules.

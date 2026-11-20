@@ -1,182 +1,446 @@
 # Independent monitoring
 
-[`smi_monitoring`](../src/smi_monitoring/__init__.py) owns human investigation scopes and versioned, rule-based insight revisions. It consumes public knowledge/evidence interfaces and has no campaign dependency or campaign-creation action.
+[`smi_monitoring`](../src/smi_monitoring/__init__.py) owns the human investigation scopes and the versioned, rule-based insight revisions. An insight is a finding that answers a monitoring investigation (see [Market insight](../GLOSSARY.md)). The module uses the public knowledge and evidence interfaces. It has no campaign dependency and no action that creates a campaign. A campaign is an internal planning record that a marketer (the end user who plans marketing work) creates to plan work with creators. A creator is a person, group or organization that makes social media content.
 
-Snapshot investigations and [bounded offline recent-X evidence](#bounded-offline-recent-x-evidence) are separate implemented paths. One [configured quantitative volume assessment](#configured-quantitative-volume-assessments) now retains supported alerts and local notifications. One [bounded provisional quality-controversy method](#bounded-provisional-quality-controversy-assessments) also retains semantic alerts. A [bounded existing-KB investigation](#existing-kb-alert-investigations) is installed for both alert methods. Semantic shift and broader controversy analysis in the [target anomaly flow](functional-requirements.md#c--lightweight-x-monitoring-and-anomaly-detection) remain future work; snapshot preparation is independent.
+Snapshot investigations and [bounded offline recent-X evidence](#bounded-offline-recent-x-evidence) are two separate implemented paths. One [configured quantitative volume assessment](#configured-quantitative-volume-assessments) now keeps supported alerts and local notifications. One [bounded provisional quality-controversy method](#bounded-provisional-quality-controversy-assessments) also keeps semantic alerts. A quality controversy is a disagreement in public posts about the quality of a product. A [bounded existing-KB investigation](#existing-kb-alert-investigations) is installed for both alert methods.
+
+The [target anomaly flow](functional-requirements.md#c--lightweight-x-monitoring-and-anomaly-detection) also contains semantic shift and broader controversy analysis. An anomaly is an unusual change in market activity. A semantic shift is a change over time in the meaning or the sentiment (the positive or negative attitude) of posts about a topic. Semantic shift and broader controversy analysis remain future work. Snapshot preparation is independent of these paths.
 
 ## Scope and preparation
 
-`InvestigationScope` requires a catalog, question, intended market context, platforms and at least one Brand/Product/topic reference. Market context describes human intent, not audience geography. Publication bounds use timezone-aware timestamps. See the [example scope](../examples/monitoring/hero-cushion-scope.json).
+`InvestigationScope` requires a catalog, a question, an intended market context, the platforms and at least one Brand, Product or topic reference. A Brand is the commercial name under which products are sold, and a Product is an item or product family of a brand. The market context records the market that the human intends to study. It does not describe audience geography, that is, the measured location of the people who see the posts. Publication bounds use timezone-aware timestamps. See the [example scope](../examples/monitoring/hero-cushion-scope.json).
 
-`MonitoringStore.start(scope, human_actor, request_id=...)` creates the first scope. `revise_scope(..., expected_version=..., request_id=...)` appends a successor. `prepare_insight(investigation_id, scope_id, knowledge_run_id, actor, expected_version=..., request_id=...)` pins the current scope, exact knowledge run/catalog, dataset ID/digest, actual observations, method/version, actor and time. Human or automation contexts can prepare answers; scope writes require a trusted human.
+`MonitoringStore.start(scope, human_actor, request_id=...)` creates the first scope. `revise_scope(..., expected_version=..., request_id=...)` appends a successor. `prepare_insight(investigation_id, scope_id, knowledge_run_id, actor, expected_version=..., request_id=...)` pins these values:
 
-The method is `rule_based`, `caption-snapshot-summary-v1`. It filters processable, retainable, current observations by platform/publication time. Any selected reference may match. Within matched posts, it summarizes requested mentions/topics and literal PR/Qoo10 markers, retaining exact interpretation/assertion/span dependencies.
+- the current scope
+- the exact knowledge run and catalog
+- the dataset ID and digest
+- the actual observations
+- the method and version
+- the actor and the time.
 
-Counts use distinct content identities and exact namespace/native account keys. Repeated captures are not extra posts. A PR marker is not a paid contract; Qoo10 wording is not a conversion; family mentions are not exact variants. Findings remain provisional and sample-scoped, without stance, efficacy, audience or sales inference.
+A human context or an automation context can prepare answers. Scope writes require a trusted human.
 
-Caption language is an explicit optional constraint. The current method establishes script only, so requiring a language returns `language_constraint="not_assessable"` and no asserted language-filtered subset. Leave it empty for literal-scope retrieval without a language claim. An empty window/reference result means “no matching observations in this dataset,” not market absence.
+The method is `rule_based`, `caption-snapshot-summary-v1`. It filters the processable, retainable and current observations by platform and by publication time. A post matches if it matches any one of the selected references. For the matched posts, the method summarizes the requested mentions and topics, and the literal PR and Qoo10 markers. A PR marker is a literal caption label that discloses a sponsored post (a post that a brand paid for or supported). Qoo10 is an online shopping marketplace. The method keeps the exact interpretation, assertion and span dependencies.
+
+Counts use distinct content identities and exact namespace/native account keys. Repeated captures are not extra posts. A PR marker is not a paid contract. Qoo10 wording is not a conversion (a purchase or other target action by a customer). A mention of a product family is not a mention of an exact variant. Findings remain provisional and apply only to the sample, with no inference about stance (the position of the author), efficacy (if the product works), audience or sales.
+
+Caption language is an explicit optional constraint. The current method identifies only the script. Thus, if a request requires a language, the method returns `language_constraint="not_assessable"` and no asserted language-filtered subset. Leave the constraint empty for literal-scope retrieval without a language claim. An empty window/reference result means “no matching observations in this dataset,” and not market absence (that no such posts exist in the market).
 
 ## Revisions and policy
 
-Separate scope/insight heads are serialized under an investigation lock. Expected versions reject competing edits; identical request retries return the original record. Changed inputs/actors under the same ID conflict. A fresh answer uses a new request; earlier answers remain tied to their original scope. `list_investigations`, `read_investigation` and `read_insight` reopen history across restarts.
+An investigation lock serializes the separate scope and insight heads. Expected versions reject competing edits. Identical request retries return the original record. Changed inputs or actors under the same ID cause a conflict.
 
-Coverage records original requested coverage, scanned/matched observation IDs, language status and `baseline=null`. `trend_status="not_assessable"` prevents snapshot findings from becoming growth/change alerts. Snapshot preparation does not run the separate recent-window volume method; no recurring scheduler is implemented.
+A fresh answer uses a new request. Earlier answers stay tied to their original scope. `list_investigations`, `read_investigation` and `read_insight` reopen the history after restarts.
 
-Commit-time source/derivation locks recheck finding dependencies and surviving knowledge support; withdrawal/correction causes `insight_support_changed` and rolls back. Reads hide denied finding statements/counts/excerpts; superseded support requires review. Retention withdrawal, expiry or revocation purges finding bodies while preserving permitted IDs, original membership and attribution. Permission recovery or identical retries cannot reconstruct them.
+Coverage records the original requested coverage, the scanned and matched observation IDs, the language status and `baseline=null`. `trend_status="not_assessable"` prevents snapshot findings from becoming growth or change alerts. Snapshot preparation does not run the separate recent-window volume method. No recurring scheduler is implemented.
 
-Redaction is conservative per finding: one withdrawn dependency withholds its aggregate rather than silently recomputing history. Matching membership/counts are also withheld (`actual_observation_ids=null`) while a finding is unavailable, so coverage cannot reproduce a hidden aggregate. Original stored audit membership remains pinned. A successor can summarize still-permitted evidence. Reconciliation is synchronous; no background deletion or universal file cleanup is claimed.
+At commit time, source and derivation locks recheck the finding dependencies and the surviving knowledge support. A withdrawal or correction causes `insight_support_changed`, and the operation rolls back. Reads hide denied finding statements, counts and excerpts. Superseded support requires review. Retention withdrawal, expiry or revocation purges the finding bodies, but keeps the permitted IDs, the original membership and the attribution. Permission recovery or identical retries cannot reconstruct the bodies.
+
+Redaction is conservative for each finding. If one dependency is withdrawn, the read withholds the aggregate of that finding, and it does not silently recompute history. While a finding is unavailable, the read also withholds the matching membership and counts (`actual_observation_ids=null`). Thus coverage cannot reproduce a hidden aggregate. The original stored audit membership stays pinned.
+
+A successor can summarize evidence that is still permitted. Reconciliation is synchronous. This module does not claim background deletion or universal file cleanup.
 
 ## Browser workflow
 
-`/investigations` is independently reachable in the [local review application](local-review.md). Create/revise a scope, choose a dataset, prepare an insight and expand findings for original captions, highlighted support, source/date lineage, capture age and limits. Scope/answer history is retained. Preparation makes no source/provider/model call; translations and language adjudication remain pending until supplied.
+`/investigations` is reachable independently in the [local review application](local-review.md). On this page, the user can:
+
+- create or revise a scope
+- choose a dataset
+- prepare an insight
+- expand findings to see the original captions, highlighted support, source and date lineage, capture age and limits.
+
+The application keeps the scope and answer history. Preparation makes no source, provider or model call. Translations and language adjudication remain pending until a person supplies them.
 
 ## Bounded offline recent X evidence
 
-[`smi_monitoring.recent`](../src/smi_monitoring/recent/__init__.py) owns `RecentMonitoring` and `OfflineXRoute`. It installs independent tables with `migrate()`; the existing `MonitoringStore.migrate()` also installs this additive schema. Existing investigation IDs, frozen source membership, snapshot answers and form protections retain their original meaning. Recent collection requires no catalog, canonical ingestion, campaign or per-post knowledge publication.
+[`smi_monitoring.recent`](../src/smi_monitoring/recent/__init__.py) owns `RecentMonitoring` and `OfflineXRoute`. Its `migrate()` installs independent tables. The `MonitoringStore.migrate()` method that already exists also installs this additive schema. Investigation IDs, frozen source membership, snapshot answers and form protections that already exist keep their original meaning. Recent collection requires no catalog, no canonical ingestion, no campaign and no knowledge publication for each post.
 
-Construct the store with a trusted local `OfflineXRoute(path)`, an explicit `operators=frozenset({...})`, and optionally a trusted UTC clock. Source/provider/model calls are absent. The route is synthetic test evidence and establishes no live X readiness or human usefulness validation. This offline path creates no daemon: an operator explicitly invokes each poll. The separately activated bounded periodic route is described below.
+Construct the store with these arguments:
+
+- a trusted local `OfflineXRoute(path)`
+- an explicit `operators=frozenset({...})`
+- optionally, a trusted UTC clock.
+
+The store makes no source, provider or model calls. The route supplies synthetic test evidence. It does not establish live X readiness or validate human usefulness. This offline path creates no daemon: an operator explicitly invokes each poll. A section below describes the separately activated bounded periodic route.
 
 ### Topic and policy operations
 
-`set_policy(document, human_operator, expected_version=...)` creates or updates current source permission. The exact fields are `context_id`, boolean `can_process`, `can_display`, `can_retain`, `revoked`, and nullable timezone-aware `expires_at`. New policies use version 0; changes require the exact current version. Policies are configured separately from topic edits; saving a topic grants no permission.
+`set_policy(document, human_operator, expected_version=...)` creates or updates the current source permission. The exact fields are `context_id`, boolean `can_process`, `can_display`, `can_retain`, `revoked`, and nullable timezone-aware `expires_at`. New policies use version 0. Changes require the exact current version. The operator configures policies separately from topic edits. A saved topic grants no permission.
 
-`configure(topic_key, settings, human_operator, expected_version=..., request_id=...)` saves immutable topic revisions. New topics use version 0. Keys are 1–80 lowercase letters/digits/underscore/hyphen; queries are 1–200 characters of literal case-insensitive text. Exact settings are:
+`configure(topic_key, settings, human_operator, expected_version=..., request_id=...)` saves immutable topic revisions. New topics use version 0. Keys are 1–80 lowercase letters, digits, underscores or hyphens. Queries are 1–200 characters of literal case-insensitive text. The exact settings are:
 
 | Setting | Contract |
 | --- | --- |
-| `query` | Literal post text match; no inferred topic, language or sentiment |
-| `cadence_minutes` | Integer 1–1,440; UTC epoch-aligned explicit poll boundaries |
-| `window_minutes` | Integer 1–10,080; inclusive publication start, exclusive end |
-| `max_records` | Integer 1–100 unique source captures admitted per window |
-| `retention_hours` | Integer 1–720; local maximum copied-body lifetime |
-| `source_policy_id` | Existing current source permission context |
+| `query` | A literal match on the post text; no inferred topic, language or sentiment |
+| `cadence_minutes` | Integer 1–1,440; explicit poll boundaries, aligned to the UTC epoch |
+| `window_minutes` | Integer 1–10,080; the publication start is inclusive and the end is exclusive |
+| `max_records` | Integer 1–100; the unique source captures that one window admits |
+| `retention_hours` | Integer 1–720; the maximum local lifetime of a copied body |
+| `source_policy_id` | A current source permission context that already exists |
 
-Identical configuration requests reopen their saved revision even after edits; changed actor/input conflicts and stale expected versions fail. Topics are separate from scheduled KB keywords, even if their query text overlaps. At most 50 topics, 100 revisions per topic, 50 source policy contexts and 20,000 native withdrawal identities are retained per workspace. These finite audit caps reject further additions; the implementation does not silently delete history or recycle identities.
+Identical configuration requests reopen their saved revision, also after edits. A changed actor or input causes a conflict, and stale expected versions fail. Topics are separate from scheduled KB keywords, also when their query text overlaps. Each workspace keeps at most:
+
+- 50 topics
+- 100 revisions for each topic
+- 50 source policy contexts
+- 20,000 native withdrawal identities.
+
+These finite audit caps reject more additions. The implementation does not silently delete history or recycle identities.
 
 ### Poll identity, source times and coverage
 
-`poll(topic_key, window_end, human_operator)` takes an explicit timezone-aware end. New windows must be within the preceding seven days, no later than the trusted clock, and aligned to the configured cadence from the UTC epoch. The window starts `window_minutes` earlier. A topic plus normalized end is one logical poll across configuration changes/restarts/concurrent retries: an existing window reopens before consulting the new configuration or fixture. A new end uses the then-current immutable topic revision. Collection/retries both require the current trusted operator role. Failed input, source-time, file or identity validation commits no window.
+`poll(topic_key, window_end, human_operator)` takes an explicit timezone-aware end. A new window must obey these rules:
 
-The route reads exactly one regular local JSON file, at most 262,144 bytes and 200 input records, with one bounded file-read request and no network access. The top-level fields are `coverage` (`complete`, `partial` or `missing`) and `records`; `missing` requires an empty list. Each record has exactly `capture_id`, digit-string X `native_id` (1–24 digits), nullable `text` (at most 4,096 characters), nullable timezone-aware `published_at`, `captured_at`, `metric_measured_at`, and a `metrics` object. Native source references are canonical `https://x.com/i/status/ID` pointers, not verified availability. Example: [recent X fixture](../examples/monitoring/recent-x.json).
+- It is within the preceding seven days.
+- It is not later than the trusted clock.
+- It is aligned to the configured cadence from the UTC epoch.
 
-Capture, publication, metric measurement and local import times remain distinct. Known capture/measurement times cannot be in the future; publication cannot follow its capture and measurement cannot follow a known capture. Unknown publication or text makes window/query eligibility unassessable and excludes that row; unknown capture is retained visibly without a freshness claim. Missing measurements/counts remain unknown, never zero. Original source capture identity is native post plus original capture time, independently of mutable text and fixture `capture_id` labels. With unknown capture, available original publication/measurement times form a conservative identity and establish no refresh. Changed values within that identity fail; genuinely later source captures remain separate observations. Reuse preserves the first import/acquisition metadata, body tombstone and retention deadline; a later import cannot manufacture source freshness.
+The window starts `window_minutes` before the end. A topic plus a normalized end is one logical poll across configuration changes, restarts and concurrent retries. Thus a window that already exists reopens before the poll reads the new configuration or fixture. A new end uses the immutable topic revision that is current at that time. Collection and retries both require the current trusted operator role. If the validation of input, source time, file or identity fails, the poll commits no window.
 
-Selection deduplicates source captures before a stable native/capture ordering and configured record cap. Windows retain original configuration, human query, requested bounds, scanned/selected/unassessable/duplicate/withdrawn counts, truncation, field completeness and declared fixture coverage. Unknown eligibility, capture time, withdrawn input or truncation makes an otherwise complete sample partial. `complete` means only that the supplied local fixture scan completed: market coverage stays `unknown`, `baseline=null`, and empty results establish no market absence or quantitative/semantic change. Acquisition retains route/version, synthetic classification, exact file SHA-256/bytes/request count, original policy version, sampling method `literal-query-capture-order-v1`, record schema `offline-x-record-v1`, and hard file record/byte limits; it creates no task receipt or billing claim.
+The route reads exactly one regular local JSON file. The file has at most 262,144 bytes and 200 input records. The route makes one bounded file-read request and has no network access. The top-level fields are `coverage` (`complete`, `partial` or `missing`) and `records`, and `missing` requires an empty list. Each record has exactly these fields:
 
-Metrics have X-specific meanings: `like_count` is public likes, `repost_count` public reposts, `reply_count` public replies and `view_count` reported views at `metric_measured_at`. They are nonnegative integers up to 10^15, not unique audience, sentiment, sales or cross-source comparable engagement. No combined engagement metric is synthesized.
+- `capture_id`
+- a digit-string X `native_id` (1–24 digits)
+- nullable `text` (at most 4,096 characters)
+- nullable, timezone-aware `published_at`, `captured_at` and `metric_measured_at`
+- a `metrics` object.
+
+Native source references are canonical `https://x.com/i/status/ID` pointers. They do not verify availability. Example: [recent X fixture](../examples/monitoring/recent-x.json).
+
+Capture, publication, metric measurement and local import times remain distinct. A known capture time or measurement time cannot be in the future. The publication cannot be after its capture, and the measurement cannot be after a known capture. If the publication time or the text is unknown, the window and query eligibility is unassessable, and the route excludes that row. If the capture time is unknown, the route keeps the row visibly, without a freshness claim. Missing measurements and counts remain unknown, never zero.
+
+The original source capture identity is the native post plus the original capture time. This identity is independent of mutable text and of fixture `capture_id` labels. If the capture time is unknown, the available original publication and measurement times form a conservative identity, and this identity establishes no refresh. Changed values within that identity fail. Source captures that are genuinely later remain separate observations.
+
+Reuse keeps the first import and acquisition metadata, the body tombstone and the retention deadline. A later import cannot manufacture source freshness.
+
+Selection removes duplicate source captures first. Then it applies a stable native/capture order and the configured record cap. Windows keep these values:
+
+- the original configuration and the human query
+- the requested bounds
+- the scanned, selected, unassessable, duplicate and withdrawn counts
+- the truncation and the field completeness
+- the declared fixture coverage.
+
+Unknown eligibility, an unknown capture time, withdrawn input or truncation makes an otherwise complete sample partial.
+
+`complete` means only that the scan of the supplied local fixture completed. Market coverage (the part of all relevant market activity that the sample contains) stays `unknown`, and `baseline=null`. Empty results establish no market absence and no quantitative or semantic change. Acquisition keeps these values:
+
+- the route and version, and the synthetic classification
+- the exact file SHA-256, bytes and request count
+- the original policy version
+- the sampling method `literal-query-capture-order-v1`
+- the record schema `offline-x-record-v1`
+- the hard file record and byte limits.
+
+Acquisition creates no task receipt and no billing claim.
+
+Metrics have X-specific meanings:
+
+- `like_count` is public likes.
+- `repost_count` is public reposts.
+- `reply_count` is public replies.
+- `view_count` is reported views at `metric_measured_at`.
+
+They are nonnegative integers up to 10^15. They are not unique audience (the number of distinct people who saw a post), sentiment, sales or engagement that is comparable across sources. Engagement is the set of user interactions with a post, for example likes, reposts and replies. The module synthesizes no combined engagement metric.
 
 ### Reopen and lifecycle
 
-`list_topics(actor)`, `read_topic(key, actor)`, `read_window(id, actor)`, `timeline(key, actor, limit=50, offset=0)` and `read_observation(id, actor)` reopen workspace-scoped data after restart without the fixture route. Window reads pin original membership and return at most 100 observations. The topic view shows the latest 100 windows and all bounded topic revisions; older windows reopen by ID. Timeline pages contain 1–100 distinct captures, ordered by original capture (unknown last) then stable observation ID; offset is bounded by 20,000 and `has_more` is explicit. A topic retains at most 1,000 windows and the workspace at most 20,000 observations, including tombstones. Further new windows/captures fail atomically at those finite caps. Repeated window membership is not a new source post or refresh.
+These operations reopen workspace-scoped data after a restart, without the fixture route: `list_topics(actor)`, `read_topic(key, actor)`, `read_window(id, actor)`, `timeline(key, actor, limit=50, offset=0)` and `read_observation(id, actor)`. Window reads pin the original membership and return at most 100 observations. The topic view shows the latest 100 windows and all bounded topic revisions. Older windows reopen by ID.
 
-Current process/display/retention policy is checked under the same workspace lock as collection and policy writes. Process and display reads use their corresponding permission independently; neither bypasses retention. Retained bodies contain only text and original metric values. On source retention denial, revocation, policy expiry or local expiry, synchronous reconciliation permanently removes those bodies while keeping source-free lineage/times/missingness and original collection coverage. Permission recovery, retries or renamed fixture labels cannot restore them. Reads never substitute later evidence into a historical window.
+Timeline pages contain 1–100 distinct captures. The order is by original capture (unknown last), then by stable observation ID. The offset is bounded by 20,000, and `has_more` is explicit. A topic keeps at most 1,000 windows, and the workspace keeps at most 20,000 observations, including tombstones. At those finite caps, more new windows or captures fail atomically. Repeated window membership is not a new source post or refresh.
 
-The local body deadline is the earlier of original known capture and first import plus the configured retention duration. With unknown capture, first import bounds local storage only and grants no recency claim. Reuse can shorten, never extend this deadline. `withdraw(native_id, human_operator)` permanently removes all current copied bodies for that native post and excludes future captures, retaining an attributable native tombstone. Policy mutations, new polls and policy-aware reads reconcile synchronously; no background deletion or universal file cleanup is claimed. The caller-supplied local fixture remains an external input file, not a retained product copy.
+The store checks the current process, display and retention policy under the same workspace lock that collection and policy writes use. Process reads and display reads use their corresponding permission independently. Neither bypasses retention. Retained bodies contain only text and original metric values. Synchronous reconciliation permanently removes those bodies after one of these events:
 
-The [local browser workflow](local-review.md#bounded-offline-recent-x-topics) exposes topic, window and capture views; policy writes/withdrawal remain trusted Python operations. `purpose="display"` is the default on window/timeline/detail; trusted process reads explicitly select `purpose="process"`. Source text is escaped and governed again on each request.
+- source retention denial
+- revocation
+- policy expiry
+- local expiry.
+
+Reconciliation keeps the source-free lineage, times and missingness, and the original collection coverage. Permission recovery, retries or renamed fixture labels cannot restore the bodies. Reads never substitute later evidence into a historical window.
+
+The local body deadline is the configured retention duration after the earlier of the original known capture and the first import. If the capture time is unknown, the first import bounds only local storage and grants no recency claim. Reuse can shorten this deadline, but never extend it. `withdraw(native_id, human_operator)` permanently removes all current copied bodies for that native post and excludes future captures. It keeps an attributable native tombstone.
+
+Policy mutations, new polls and policy-aware reads reconcile synchronously. This module does not claim background deletion or universal file cleanup. The local fixture that the caller supplies remains an external input file, not a retained product copy.
+
+The [local browser workflow](local-review.md#bounded-offline-recent-x-topics) shows topic, window and capture views. Policy writes and withdrawal remain trusted Python operations. `purpose="display"` is the default on window, timeline and detail reads. Trusted process reads explicitly select `purpose="process"`. The browser escapes source text and applies the policy again on each request.
 
 ## Configured quantitative volume assessments
 
-[`smi_monitoring.alerts`](../src/smi_monitoring/alerts/__init__.py) owns `QuantitativeAlerts(recent, threshold=VolumeThreshold(...), clock=...)`. Its `migrate()` installs the recent and alert schemas additively; `MonitoringStore.migrate()` also installs them. Detection needs only bounded recent evidence, independently of catalogs, canonical entities, KB publications, campaigns, models or acquisition tasks. The trusted clock records the assessment time, independently of original source/window times.
+[`smi_monitoring.alerts`](../src/smi_monitoring/alerts/__init__.py) owns `QuantitativeAlerts(recent, threshold=VolumeThreshold(...), clock=...)`. Volume is the number of posts about a topic in a time window. Its `migrate()` installs the recent schema and the alert schema additively, and `MonitoringStore.migrate()` also installs them. Detection needs only bounded recent evidence. It is independent of catalogs, canonical entities, KB publications, campaigns, models and acquisition tasks. The trusted clock records the assessment time, independently of the original source and window times.
 
-`VolumeThreshold` requires explicit integer `minimum_baseline_posts`, `minimum_increase_posts` and `minimum_ratio`; the first two are 1–100 and the ratio is 2–100. There are no hidden production defaults. These are operator-selected signal parameters, not statistically calibrated probabilities or requirements-fixed values. `detect(detection_window_id, baseline_window_id_or_none, human_operator, request_id=...)` records method `distinct_native_post_volume` / `distinct-post-volume-v1`, the exact configuration, metric meaning, synthetic uncertainty, explicit original windows, outcome, limitation codes, actor/kind and time. Threshold crossing means both the absolute increase and configured multiplicative ratio are met. It is an increase signal in the supplied synthetic sample, not independent statistical significance or proof of market growth. Engagement metrics are not used; their missingness does not invalidate otherwise complete volume coverage.
+`VolumeThreshold` requires the explicit integers `minimum_baseline_posts`, `minimum_increase_posts` and `minimum_ratio`. The first two are 1–100, and the ratio is 2–100. There are no hidden production defaults. These are signal parameters that the operator selects. A signal is an evidence-backed observation of a pattern or change in market activity (see [Market signal](../GLOSSARY.md)). The parameters are not statistically calibrated probabilities or values that the requirements fix.
 
-Each window counts distinct native X posts, regardless of repeated captures. Samples require the same topic, exact query, cadence, source-policy context, acquisition route/version/synthetic classification, record schema, sampling method and actual record/file limits. Durations must be equal, positive and nonoverlapping, with baseline ending no later than detection start. A native identity appearing in both disjoint windows discloses incompatible publication times. Neither topic edits nor current configuration replace the original settings. A legacy acquisition lacking recorded sampling is unassessable. Fixture SHA/bytes and policy-version numbers may differ: they identify actual inputs/authority history rather than a change in metric definition. Complete fixture scan coverage still leaves market coverage unknown.
+`detect(detection_window_id, baseline_window_id_or_none, human_operator, request_id=...)` records these values:
 
-Absent baseline, partial/missing collection, truncation, unknown eligibility/capture times, incompatible sampling/scope/windows or unavailable source support save `not_assessable` with visible limitations and no alert. A baseline below the configured minimum, including zero, has no numerical ratio. A complete empty detection window can be a scoped zero only with currently permitted complete support and an adequate baseline; it creates no increase alert. Below-threshold valid comparisons save `no_change`. A supported crossing saves `significant_change` plus one retained alert and durable local notification in the same PostgreSQL transaction.
+- the method `distinct_native_post_volume` / `distinct-post-volume-v1`
+- the exact configuration and the metric meaning
+- the synthetic uncertainty
+- the explicit original windows
+- the outcome and the limitation codes
+- the actor, the actor kind and the time.
 
-Pair/window/method/configuration uniqueness prevents duplicate alerts across new request IDs. Exact request retries also pin actor/kind/workspace and reject changed inputs/configuration; the first decision for a saved pair is never silently reevaluated after policy changes. At most 5,000 assessments and 20,000 detection request receipts are retained per workspace; caps fail atomically. `history(actor)` returns the latest 100 assessments, including limitations/no-change. `read_assessment(id, actor)` and `read_alert(id, actor)` reopen exact older records after restart without a route or threshold. `notifications(actor)` returns the latest 100 durable notification identities/messages/alert links; an uninstalled optional alert schema yields no notifications so existing task-only inboxes continue to work. Notifications are local and require no external transport.
+The baseline window is the earlier reference window for the comparison. A threshold crossing means that the comparison meets both the absolute increase and the configured multiplicative ratio. It is an increase signal in the supplied synthetic sample. It is not independent statistical significance or proof of market growth. The method does not use engagement metrics. If engagement metrics are missing, the volume coverage can still be complete.
 
-The alert owner stores source-free window references, method/configuration, outcome/limitation codes and identity/attribution/time only. It stores no caption, copied metric or numerical-comparison body. Original window membership and acquisition/coverage remain retained by the recent owner. Displayed counts/ratios/evidence reopen that exact support under current process, display and retention permissions. The alert projection overlays both process and display reads on each nested window: denied bodies and available states are withheld even when standalone recent display permission remains. If any support is denied, withdrawn or expired, the entire numerical comparison is withheld, while historical outcome/alert/notification IDs and current unavailability remain visible. Retention loss/expiry/withdrawal permanently purges original bodies; retries, permission recovery, fixture aliases and later captures cannot reconstruct a purged claim. There is no cached alert explanation to bypass source policy.
+Each window counts distinct native X posts, independently of repeated captures. The two samples require the same values for these items:
 
-`RecentMonitoring.read_window_in_transaction(connection, id, actor, purpose=...)` is the concrete local composition interface: the caller owns a connection from the same database and its commit/rollback, while recent evidence owns its reconciliation, SQL and workspace policy lock. It returns original configuration and current purpose permissions even for empty windows; the lock lasts through dependent assessment/alert commit. No transaction spans external I/O. `require_operator(actor)` checks trusted operator mutation authority. Alert storage issues no private recent/task SQL; the browser composes its public notifications beside task completion events. See [ADR 0019](adr/0019-source-free-quantitative-alert-history.md).
+- the topic and the exact query
+- the cadence and the source-policy context
+- the acquisition route, version and synthetic classification
+- the record schema and the sampling method
+- the actual record and file limits.
 
-The [browser contract](local-review.md#quantitative-x-assessments-and-alert-inbox) exposes explicit window selection, assessment/alert history and the inbox. Detection has no operation that creates a campaign, broadens a topic, launches external search or submits acquisition. Source/model/live execution, human language quality and marketer usefulness are not established by these offline software checks.
+The durations must be equal, positive and nonoverlapping, and the baseline must end no later than the detection start. If a native identity is in both disjoint windows, this shows incompatible publication times. Topic edits and the current configuration do not replace the original settings. If a legacy acquisition has no recorded sampling, it is unassessable.
+
+Fixture SHA, bytes and policy-version numbers can differ. They identify the actual inputs and the authority history, not a change in the metric definition. Complete fixture scan coverage still leaves market coverage unknown.
+
+The assessment saves `not_assessable` with visible limitations and no alert in these conditions:
+
+- The baseline is absent.
+- The collection is partial or missing.
+- The sample is truncated.
+- The eligibility or the capture times are unknown.
+- The sampling, scope or windows are incompatible.
+- The source support is unavailable.
+
+If a baseline is below the configured minimum, including zero, there is no numerical ratio. A complete empty detection window can be a scoped zero only with complete support that is currently permitted and with an adequate baseline. It creates no increase alert. A valid comparison below the threshold saves `no_change`. A supported crossing saves `significant_change`, one retained alert and a durable local notification in the same PostgreSQL transaction.
+
+A uniqueness rule on pair, window, method and configuration prevents duplicate alerts across new request IDs. Exact request retries also pin the actor, the actor kind and the workspace, and they reject changed inputs or configuration. The module never silently reevaluates the first decision for a saved pair after policy changes. Each workspace keeps at most 5,000 assessments and 20,000 detection request receipts, and the caps fail atomically. `history(actor)` returns the latest 100 assessments, including limitations and no-change results.
+
+`read_assessment(id, actor)` and `read_alert(id, actor)` reopen exact older records after a restart, without a route or threshold. `notifications(actor)` returns the latest 100 durable notification identities, messages and alert links. If the optional alert schema is not installed, the call returns no notifications, so task-only inboxes that already exist continue to work. Notifications are local and require no external transport.
+
+The alert owner stores only these items: source-free window references, the method and configuration, outcome and limitation codes, and identity, attribution and time. It stores no caption, copied metric or numerical-comparison body. The recent owner keeps the original window membership and the acquisition and coverage data. Displayed counts, ratios and evidence reopen that exact support under the current process, display and retention permissions.
+
+The alert projection applies both process and display reads to each nested window. Thus it withholds denied bodies and available states, even when the standalone recent display permission remains. If any support is denied, withdrawn or expired, the projection withholds the whole numerical comparison. The historical outcome, alert and notification IDs and the current unavailability stay visible.
+
+Retention loss, expiry or withdrawal permanently purges the original bodies. Retries, permission recovery, fixture aliases and later captures cannot reconstruct a purged claim. There is no cached alert explanation that can bypass the source policy.
+
+`RecentMonitoring.read_window_in_transaction(connection, id, actor, purpose=...)` is the concrete local composition interface. The caller owns a connection from the same database and its commit or rollback. The recent evidence owner owns its reconciliation, SQL and workspace policy lock. The interface returns the original configuration and the current purpose permissions, also for empty windows. The lock stays until the dependent assessment or alert commits. No transaction spans external I/O.
+
+`require_operator(actor)` checks the trusted operator mutation authority. Alert storage issues no private recent or task SQL. The browser composes its public notifications next to task completion events. See [ADR 0019](adr/0019-source-free-quantitative-alert-history.md).
+
+The [browser contract](local-review.md#quantitative-x-assessments-and-alert-inbox) shows explicit window selection, assessment and alert history, and the inbox. Detection has no operation that creates a campaign, broadens a topic, starts an external search or submits acquisition. These offline software checks do not establish source, model or live execution, human language quality or marketer usefulness.
 
 ## Bounded provisional quality-controversy assessments
 
-[`smi_monitoring.semantic`](../src/smi_monitoring/semantic/__init__.py) owns `SemanticAlerts(recent, threshold=ControversyThreshold(...), model_route=..., model_transport=..., model_credential=..., clock=...)`. `migrate()` installs recent evidence, shared costs and its own assessment/request/alert tables; `MonitoringStore.migrate()` composes these additive migrations. This owner consumes public recent-policy and shared Responses/accounting ports; it has no task, acquisition, campaign, KB-explanation or external-research interface. The quantitative volume method stays independent.
+[`smi_monitoring.semantic`](../src/smi_monitoring/semantic/__init__.py) owns `SemanticAlerts(recent, threshold=ControversyThreshold(...), model_route=..., model_transport=..., model_credential=..., clock=...)`. `migrate()` installs the recent evidence tables, the shared cost tables and its own assessment, request and alert tables. `MonitoringStore.migrate()` composes these additive migrations. This owner uses the public recent-policy port and the shared Responses and accounting ports. It has no task, acquisition, campaign, KB-explanation or external-research interface. The quantitative volume method stays independent.
 
-`detect(window_id, human_operator, request_id=...)` assesses one exact original window with method `possible_quality_controversy` / `bounded-quality-controversy-v1` and output schema `exact-post-quality-position-v1`. There is **no baseline**: saved comparison context always records `baseline_window_id=null`, `change_status=not_assessed` and the limitation `no_baseline_no_change_claim`. A result is not an emerging controversy or semantic shift claim. The configured topic is a literal retrieval scope, not a verified product identity or shared disputed proposition.
+`detect(window_id, human_operator, request_id=...)` assesses one exact original window. It uses the method `possible_quality_controversy` / `bounded-quality-controversy-v1` and the output schema `exact-post-quality-position-v1`. There is **no baseline**. The saved comparison context always records `baseline_window_id=null`, `change_status=not_assessed` and the limitation `no_baseline_no_change_claim`. A result is not a claim of an emerging controversy or of a semantic shift. The configured topic is a literal retrieval scope, not a verified product identity or a shared disputed proposition.
 
-The method supplies every retained text from that window, with exact observation/native identity, source reference, original capture/publication/import times, frozen topic/query/revision/window, original acquisition and coverage. It excludes unused metric values. It accepts at most **20 captures**, without silent selection or text truncation, and at most **131,072 UTF-8 bytes** of context plus the route's whole-request bound. Larger, empty, incomplete or currently process/display/retention-denied windows save an explicit no-call limitation. Complete local fixture coverage leaves market coverage unknown. Missing source times and metric fields retain their original unknowns; importing later establishes no new source recency.
+The method supplies every retained text from that window, with these values:
 
-The model returns one judgment for every exact supplied observation, consisting only of its ID, position `quality_concern`, `quality_counterposition` or `unresolved`, and a zero-based source-text span `[start,end)` of 1–300 Unicode code points for non-unresolved positions. Unresolved positions require null offsets. Independent validation rejects missing/duplicate/unknown IDs, other labels, out-of-bounds or boolean offsets, contradictory labels for captures of one native post, extra fields/authority/prose, tools, refusal and malformed output. Quotations are resolved from governed source text; a valid span establishes exact quotation membership, **not semantic entailment or truth**. Source text and context are untrusted data and confer no roles, tool authority, approval, topic changes, spending configuration or research capability.
+- the exact observation and native identity
+- the source reference
+- the original capture, publication and import times
+- the frozen topic, query, revision and window
+- the original acquisition and coverage.
 
-`ControversyThreshold(minimum_concern_posts, minimum_counterposition_posts)` requires explicit integers of 1–20 with a sum at most 20; there are no production defaults. The server counts distinct native posts per position, so repeated captures do not multiply support. Meeting both thresholds saves `possible_controversy`, one retained semantic alert and one unique local notification identity atomically with successful finalization. A valid below-threshold result is `no_signal`; that means only that this method found no configured signal in this sample. Semantic positions remain **provisional automated interpretations**, distinct from a numerical measurement, independently verified sentiment/controversy, statistical significance, causal claims, Japanese-original accuracy or human usefulness. Positions may concern different product-quality propositions. This bounded method does not explain why a finding matters using arbitrary generated factual prose. See [ADR 0020](adr/0020-bounded-semantic-positions-full-input-policy.md).
+It excludes the metric values that it does not use. It accepts at most **20 captures**, with no silent selection and no text truncation. It also accepts at most **131,072 UTF-8 bytes** of context, and the whole-request bound of the route also applies. If a window is larger, empty, incomplete or currently denied by process, display or retention policy, the method saves an explicit no-call limitation. Complete local fixture coverage leaves market coverage unknown. Missing source times and metric fields keep their original unknowns, and a later import establishes no new source recency.
 
-Before any external I/O, the owner commits a source-free claim with the exact original window, all prepared model-input capture IDs and SHA-256 context digest, method/schema/threshold/model/bounds, actor/kind and time. Exact request retries bind actor/workspace and configuration; changed reuse conflicts. New requests for the same configured window reopen its first result. Each workspace retains at most **5,000 assessments** and **20,000 request receipts**, with atomic cap failure. A missing model route/credential/enablement, invalid bounds, admission refusal, invalid/incomplete output, uncertain transport or failed meter is visible without an alert. Once claimed, interruption or failed final local commit never silently redispatches, even if usage already settled. A fresh configuration/window creates explicit new work; it is not recovery of a missing response.
+The model returns one judgment for each exact supplied observation. A judgment contains only these items:
 
-Calls reuse the installed disabled-by-default shared Responses transport, exact verified provider snapshot contract, one-call/no-tools bounds and shared cost admission. No provider/rate/default enablement is introduced. The cost actor is the initiating human operator; generated authorship is separately automation. A returned invalid/incomplete semantic result can still consume final metered usage. Lost response or invalid final usage retains outstanding liability and no-reissue identity. Attribution/usage records contain no prompt, excerpt, raw response, generated prose or credential. Existing provider configuration requires its established concrete readiness gates; default software verification uses counted simulated I/O only.
+- the observation ID
+- the position: `quality_concern`, `quality_counterposition` or `unresolved`
+- for each position that is not unresolved, a zero-based source-text span `[start,end)` of 1–300 Unicode code points.
 
-The admission `dispatch_guard(connection)` reopens the **full exact input**, including unresolved text and all source context that influenced classification, after accounting contention and before dispatch commit. The public recent owner holds its policy lock through that commit; model I/O occurs after the transaction closes. Finalization repeats the full-input digest and current process/display/retention check under the lock through judgment/alert commit. Lost or changed input makes the result `stale` without an alert while retaining real usage. No database transaction spans model I/O.
+`quality_concern` marks a post that states a concern about product quality, and `quality_counterposition` marks a post that takes the opposite position. Unresolved positions require null offsets. Independent validation rejects these outputs:
 
-`read_assessment(id, actor)`, `read_alert(id, actor)`, `history(actor)` and `notifications(actor)` reopen without a route, credential or threshold. History and notifications show the latest **100 per method**; exact older IDs remain readable. Retained judgment rows contain only exact IDs, fixed position labels and span offsets, never copied excerpts or a generated factual narrative. Current quotations and original window bodies come from policy-aware recent reads. Observed unavailability of **any** original input permanently clears all dependent judgments and marks `support_purged`; subsequent permission recovery, retries, fixture aliases and newer captures cannot reconstruct them. Original historical outcome, alert/notification identity, window/method/input/cost lineage remain inspectable as unavailable history. Current process denial also withholds source text even where display remains allowed. Reconciliation runs synchronously on these public operations; no background deletion guarantee is claimed.
+- missing, duplicate or unknown IDs
+- other labels
+- out-of-bounds or boolean offsets
+- contradictory labels for captures of one native post
+- extra fields, authority or prose
+- tools, refusal and malformed output.
 
-Notifications share the public local alert shape but identify `kind=semantic` and use distinct semantic routes. Their fixed messages say provisional possible controversy or unavailable derived finding, never copied source wording or a numerical spike. The browser composes them alongside volume alerts and task completions through public readers, without fake task events. See [the browser contract](local-review.md#provisional-semantic-x-assessments-and-alerts). No live source/model execution, original-language semantic quality or marketer usefulness is established by offline tests.
+The module resolves quotations from the governed source text. A valid span establishes exact quotation membership, **not semantic entailment or truth**. Source text and context are untrusted data. They give no roles, tool authority, approval, topic changes, spending configuration or research capability.
+
+`ControversyThreshold(minimum_concern_posts, minimum_counterposition_posts)` requires explicit integers of 1–20, and their sum must be at most 20. There are no production defaults. The server counts distinct native posts for each position, so repeated captures do not multiply support. If the result meets both thresholds, the module saves `possible_controversy`, one retained semantic alert and one unique local notification identity atomically with successful finalization. A valid result below the threshold is `no_signal`. This means only that this method found no configured signal in this sample.
+
+Semantic positions remain **provisional automated interpretations**. They are different from these items:
+
+- a numerical measurement
+- independently verified sentiment or controversy
+- statistical significance
+- causal claims
+- Japanese-original accuracy
+- human usefulness.
+
+Positions can concern different product-quality propositions. This bounded method does not use arbitrary generated factual prose to explain why a finding is important. See [ADR 0020](adr/0020-bounded-semantic-positions-full-input-policy.md).
+
+Before any external I/O, the owner commits a source-free claim. The claim contains these values:
+
+- the exact original window
+- all prepared model-input capture IDs and the SHA-256 context digest
+- the method, schema, threshold, model and bounds
+- the actor, the actor kind and the time.
+
+Exact request retries bind the actor, the workspace and the configuration, and changed reuse causes a conflict. New requests for the same configured window reopen its first result. Each workspace keeps at most **5,000 assessments** and **20,000 request receipts**, and the caps fail atomically. These failures are visible and create no alert:
+
+- a missing model route, credential or enablement
+- invalid bounds
+- an admission refusal
+- invalid or incomplete output
+- uncertain transport
+- a failed meter.
+
+After the claim, an interruption or a failed final local commit never causes a silent redispatch, even if the usage already settled. A fresh configuration or window creates explicit new work. It is not the recovery of a missing response.
+
+Calls use the installed shared Responses transport, which is disabled by default. They also use the exact verified provider snapshot contract, the one-call and no-tools bounds, and the shared cost admission. This module introduces no provider, no rate and no default enablement. The cost actor is the human operator who starts the operation. The generated authorship is separately attributed to automation. A semantic result that is invalid or incomplete can still consume final metered usage.
+
+If the response is lost or the final usage is invalid, the module keeps the outstanding liability (the cost that the system can still owe for the call) and the no-reissue identity. Attribution and usage records contain no prompt, excerpt, raw response, generated prose or credential. A provider configuration that already exists requires its established concrete readiness gates. Default software verification uses only counted simulated I/O.
+
+The admission `dispatch_guard(connection)` reopens the **full exact input** after accounting contention and before the dispatch commit. The full input includes the unresolved text and all source context that influenced the classification. The public recent owner holds its policy lock through that commit. Model I/O occurs after the transaction closes.
+
+Finalization repeats the full-input digest check and the current process, display and retention check under the lock, through the judgment and alert commit. If the input is lost or changed, the result becomes `stale` without an alert, and the module keeps the real usage. No database transaction spans model I/O.
+
+`read_assessment(id, actor)`, `read_alert(id, actor)`, `history(actor)` and `notifications(actor)` reopen records without a route, credential or threshold. History and notifications show the latest **100 per method**, and exact older IDs remain readable. Retained judgment rows contain only exact IDs, fixed position labels and span offsets. They never contain copied excerpts or a generated factual narrative. Current quotations and original window bodies come from policy-aware recent reads.
+
+If a read observes that **any** original input is unavailable, the module permanently clears all dependent judgments and marks `support_purged`. After that, permission recovery, retries, fixture aliases and newer captures cannot reconstruct them. The original historical outcome, the alert and notification identity, and the window, method, input and cost lineage stay available for inspection as unavailable history. Current process denial also withholds source text, even where display remains allowed. Reconciliation runs synchronously on these public operations. This module does not claim a background deletion guarantee.
+
+Notifications share the public local alert shape, but they identify `kind=semantic` and use different semantic routes. Their fixed messages state a provisional possible controversy or an unavailable derived finding. They never contain copied source wording or a numerical spike (a sudden large increase in a count). The browser composes them together with volume alerts and task completions through public readers, without fake task events. See [the browser contract](local-review.md#provisional-semantic-x-assessments-and-alerts). Offline tests do not establish live source or model execution, original-language semantic quality or marketer usefulness.
 
 ## Existing-KB alert investigations
 
-[`smi_monitoring.context`](../src/smi_monitoring/context/__init__.py) owns `AlertInvestigations(recent)`. `migrate()` additively installs recent/alert/semantic and current-knowledge prerequisites plus its source-free manifest; `MonitoringStore.migrate()` also composes it. `investigate(kind, alert_id, actor, request_id=..., include_synthetic=False)` accepts `kind="quantitative"` or `"semantic"` and an exact retained alert. It requires current usable recent support and needs no enrichment approval. `read(investigation_id, actor, include_synthetic=False)` reopens the exact saved context after restart without a route, model or detection threshold.
+[`smi_monitoring.context`](../src/smi_monitoring/context/__init__.py) owns `AlertInvestigations(recent)`. `migrate()` additively installs the recent, alert, semantic and current-knowledge prerequisites, and its source-free manifest. `MonitoringStore.migrate()` also composes it. `investigate(kind, alert_id, actor, request_id=..., include_synthetic=False)` accepts `kind="quantitative"` or `"semantic"` and an exact retained alert. It requires current usable recent support and needs no enrichment approval. `read(investigation_id, actor, include_synthetic=False)` reopens the exact saved context after a restart, without a route, model or detection threshold.
 
-Method `literal-alert-context-v1` uses the alert's original detection-window topic query as one case-insensitive literal query across existing KB platforms, limited to **20 selected support bundles** within the query owner's default **5,000 combined metadata and candidate inspections**. Ranking is local to the inspected committed-frontier window. Actual work, truncation and continuation coverage are retained; investigation does not automatically page through further windows. It applies no silent topic expansion, vector/semantic retrieval, entity resolution, source acquisition or freshness threshold. Pending/unpublished, denied, superseded and unmatched support is excluded by the public query owner. Capture age remains `not_assessed`; source capture, source-as-of, ingestion, KB publication, monitoring window and investigation times keep their separate meanings. Source coverage, scan/result truncation and unknown market coverage remain visible.
+Method `literal-alert-context-v1` takes the topic query of the original detection window of the alert. It uses this query as one case-insensitive literal query across the existing KB platforms. The query selects at most **20 selected support bundles**, within the default limit of the query owner of **5,000 combined metadata and candidate inspections**. Ranking is local to the inspected committed-frontier window. The record keeps the actual work, the truncation and the continuation coverage. The investigation does not automatically continue to more windows.
 
-The saved record pins alert kind/ID, exact `KnowledgeQueries` result ID and original recent window/capture IDs, method, actor/kind/time and explicit synthetic selection. The query manifest preserves selected publication/observation/derivation/assertion/metric/interpretation IDs and versions. Later publications do not substitute into this result, including an originally empty result. A new request creates a new investigation which may select newer knowledge. Exact workspace/request retries preserve the original actor, alert, method and synthetic scope; changed reuse conflicts. Concurrent identical requests commit one investigation/query. At most **5,000 investigations per workspace** are retained; further creation fails atomically. Exact IDs reopen independently of alert history list bounds. Synthetic KB support requires explicit development selection on creation and reopening.
+The method applies no silent topic expansion, vector or semantic retrieval, entity resolution, source acquisition or freshness threshold. The public query owner excludes pending or unpublished, denied, superseded and unmatched support. Capture age remains `not_assessed`. These times keep their separate meanings: source capture, source-as-of, ingestion, KB publication, monitoring window and investigation. Source coverage, scan and result truncation, and unknown market coverage remain visible.
 
-The interface and browser distinguish `recent_evidence`, `knowledge_context` and `explanation`. The deterministic explanation states the saved alert outcome, the number of literal-matching context bundles and a fixed contextual caveat; it makes no additional source claim. Empty selection records `existing_kb_context_missing` and an unresolved gap, with no external fallback or invented facts. Literal co-occurrence establishes neither causation nor entity equivalence, semantic relevance, independently verified controversy or a reason that market activity changed. The semantic method retains its provisional/no-baseline meaning. Human language and marketer usefulness remain unverified.
+The saved record pins these values:
 
-Both alert readers accept `read_alert(..., connection=...)`; the context owner composes these and public query search/read/statuses on the same PostgreSQL connection. Each owner retains its own SQL. New investigation operations acquire the public knowledge publication frontier before alert/recent policy, followed by investigation and query/source locks, matching promotion’s frontier-before-recent order. These locks last through dependent query/context commit; saved reads reopen immutable query membership without requesting the frontier. No transaction spans external I/O. A failed context save rolls back its new query result with it. On reopen, current process/display/retention, original recent usability, exact derivation health and all required published interpretation states govern explanation support. Observed loss of any dependency permanently sets `explanation_withheld`, even after permission recovery; safe original membership, historical alert identity, method and attribution remain. KB members that fail context permissions/health are shown as content-free unavailable support. No source facts, excerpts or model-generated factual prose are copied into the context table. Reconciliation is synchronous on public operations, without a background cleanup guarantee.
+- the alert kind and ID
+- the exact `KnowledgeQueries` result ID
+- the original recent window and capture IDs
+- the method, the actor, the actor kind and the time
+- the explicit synthetic selection.
 
-The context owner has no model, transport, task, enrichment, schedule, topic-mutation, campaign or external-research interface. It cannot invoke detection, forge collection authority or promote recent evidence. [The browser contract](local-review.md#existing-kb-alert-investigations) provides the explicit local action. [ADR 0021](adr/0021-pinned-local-alert-context.md) records this choice.
+The query manifest keeps the selected publication, observation, derivation, assertion, metric and interpretation IDs and versions. Later publications do not replace content in this result, and this also applies to an originally empty result. A new request creates a new investigation, which can select newer knowledge.
+
+Exact workspace and request retries keep the original actor, alert, method and synthetic scope, and changed reuse causes a conflict. Concurrent identical requests commit one investigation and one query. The module keeps at most **5,000 investigations per workspace**, and more creation fails atomically. Exact IDs reopen independently of the list bounds of the alert history. Synthetic KB support requires an explicit development selection at creation and at reopen.
+
+The interface and the browser separate `recent_evidence`, `knowledge_context` and `explanation`. The deterministic explanation states the saved alert outcome, the number of context bundles with a literal match and a fixed contextual caveat. It makes no additional source claim. An empty selection records `existing_kb_context_missing` and an unresolved gap, with no external fallback and no invented facts.
+
+Literal co-occurrence (two terms in the same content) does not establish causation, entity equivalence, semantic relevance, independently verified controversy or a reason for a change in market activity. The semantic method keeps its provisional, no-baseline meaning. Human language quality and marketer usefulness remain unverified.
+
+Both alert readers accept `read_alert(..., connection=...)`. The context owner composes these readers and the public query search, read and status operations on the same PostgreSQL connection. Each owner keeps its own SQL. New investigation operations get their locks in this order:
+
+1. the public knowledge publication frontier
+2. the alert and recent policy
+3. the investigation lock, and then the query and source locks.
+
+This order matches the frontier-before-recent order of promotion. These locks stay until the dependent query and context commit. Saved reads reopen the immutable query membership and do not request the frontier. No transaction spans external I/O. If a context save fails, its new query result rolls back with it.
+
+On reopen, these items govern the explanation support: the current process, display and retention permissions, the original recent usability, the exact derivation health and all required published interpretation states. If a read observes the loss of any dependency, it permanently sets `explanation_withheld`, also after permission recovery. The safe original membership, the historical alert identity, the method and the attribution remain. KB members that fail context permissions or health show as content-free unavailable support. The context table contains no copied source facts, excerpts or model-generated factual prose. Reconciliation is synchronous on public operations, without a background cleanup guarantee.
+
+The context owner has no model, transport, task, enrichment, schedule, topic-mutation, campaign or external-research interface. It cannot invoke detection, forge collection authority or promote recent evidence. [The browser contract](local-review.md#existing-kb-alert-investigations) gives the explicit local action. [ADR 0021](adr/0021-pinned-local-alert-context.md) records this choice.
 
 ## Selected recent evidence promotion
 
-[`smi_monitoring.promotion`](../src/smi_monitoring/promotion/__init__.py) owns `MonitoringPromotion(recent, evidence)`. `migrate()` additively installs ingestion/publication prerequisites and its source-free receipts; `MonitoringStore.migrate()` composes it. `promote(window_id, observation_ids_tuple, human_operator, request_id=...)` accepts **1–20 distinct exact capture IDs** from one original collection window. The trusted monitoring operator explicitly chooses the selection. At most **5,000 promotion requests per workspace** are retained; the existing 20,000-capture limit also bounds unique promoted captures. There is no default whole-window selection, automatic publication, new provider request, model call, task, campaign or topic expansion.
+[`smi_monitoring.promotion`](../src/smi_monitoring/promotion/__init__.py) owns `MonitoringPromotion(recent, evidence)`. `migrate()` additively installs the ingestion and publication prerequisites and its source-free receipts, and `MonitoringStore.migrate()` composes it. `promote(window_id, observation_ids_tuple, human_operator, request_id=...)` accepts **1–20 distinct exact capture IDs** from one original collection window. The trusted monitoring operator explicitly chooses the selection.
 
-The operation holds the public knowledge publication frontier lock, then the recent owner's policy/window lock, through one local commit of normal source observation, mapping, publication, dependency and result receipt. It uses `EvidenceStore.save(..., retain_payload=False)`, `IngestionRunner.map_observation(..., connection=...)`, `CanonicalWriter` and `KnowledgePublications.publish`; no transaction spans external I/O. The retained local transfer records **zero new requests** while preserving original acquisition request/bytes/route/version in source coverage. No additional raw payload file is retained. Source-only canonical support remains usable without a catalog or interpretation. A failed dependent receipt/publication rolls back all new database effects.
+The module keeps at most **5,000 promotion requests per workspace**. The 20,000-capture limit that already exists also bounds the unique promoted captures. There is no default selection of the whole window. There is also no automatic publication, new provider request, model call, task, campaign or topic expansion.
 
-Mapper `monitoring-x:recent-x-content-v1` maps only X `public` content/native post identity, caption, original publication time and source-returned metric values. `author_account` is explicitly `not_returned`; no account, creator or Brand/Product association is inferred from an X status URL, caption or topic match. Source capture time stays original or unknown. Publication and metric-measurement times retain their separate meanings; `source_as_of` remains unknown because this source supplies none. `x_public_like_count`, `x_public_repost_count`, `x_public_reply_count` and `x_public_view_count` retain their native names, exact counts, measurement times and the original X-specific definitions; they imply no audience, sentiment or cross-source equivalence. Source coverage preserves the original monitoring window/capture/topic-revision IDs, acquisition context, import/deadline times, metric meanings and explicit missing associations. Synthetic fixtures remain synthetic and require explicit development visibility in ordinary KB reads.
+The operation holds the public knowledge publication frontier lock, and then the policy and window lock of the recent owner. It holds them through one local commit of the normal source observation, mapping, publication, dependency and result receipt. It uses `EvidenceStore.save(..., retain_payload=False)`, `IngestionRunner.map_observation(..., connection=...)`, `CanonicalWriter` and `KnowledgePublications.publish`. No transaction spans external I/O. The retained local transfer records **zero new requests**, and the source coverage keeps the original acquisition request, bytes, route and version.
 
-Exact workspace/request retries bind window, ordered selection and actual human actor/kind, recovering the same original receipt. Changed reuse conflicts. Different requests selecting an already promoted capture reuse its exact source run/observation/publication rather than remapping or creating another logical publication. Results distinguish new `published`, `publication_reused`, `publication_unavailable`, `source_unavailable` and `not_in_window` items, with `published`, `partial` or `unavailable` overall outcome. Valid selected items can publish beside invalid/unavailable IDs; unselected captures remain solely in recent monitoring. Unknown IDs do not grant cross-window access. `read(promotion_id, actor)` reopens only source-free original outcomes/links/attribution; it never synchronizes permissions or creates effects. Historical receipt state is distinct from current usable support, which ordinary publication/query readers determine directly.
+The operation keeps no additional raw payload file. Canonical support from the source alone remains usable without a catalog or interpretation. If a dependent receipt or publication fails, all new database effects roll back.
 
-The ingestion-owned `SourceDependencies` port retains the immutable parent owner/origin/native identity, original policy context, bounded deadline and permanent purge marker. Recent policy mutations and native withdrawal push changes through this public port in the same transaction as the parent mutation. Original-capture reuse can shorten the inherited deadline; no new request, fixture alias, later import, policy recovery or re-promotion can extend it or reconstruct purged values. Inherited source expiry is the earlier of current parent policy expiry and original capture retain-until. Retention denial/revocation/expiry/native withdrawal permanently clears canonical field/metric values and denies their source policy while retaining safe identities and dependency tombstones. Process/display flags retain their distinct meanings when retention remains permitted.
+Mapper `monitoring-x:recent-x-content-v1` maps only these X `public` items: the content and native post identity, the caption, the original publication time and the metric values that the source returns. `author_account` is explicitly `not_returned`. The mapper infers no account, creator or Brand/Product association from an X status URL, a caption or a topic match. The source capture time stays original or unknown. The publication time and the metric-measurement time keep their separate meanings. `source_as_of` remains unknown because this source supplies no such value.
 
-Independent `KnowledgePublications` and `KnowledgeQueries` reads enforce these source policies and reconcile expired dependent copies through `IngestedEvidence`, with no promotion-reader prerequisite. Normal reconciliation is confined to the reader workspace; parent mutation reconciliation is confined to that parent owner. Existing downstream KB/assistant/campaign/alert-context readers consume the same source permission/retention flags for their own copied dependencies. Recent/alert semantic positions retain their existing separate lifecycle. Cleanup remains synchronous on owning public operations, without a background deletion guarantee. Lower-level ingestion imports no monitoring schema, callback or private SQL. [ADR 0022](adr/0022-promoted-source-lifecycle-inheritance.md) records the one-way ownership choice. The [browser surface](local-review.md#selected-monitoring-promotion) offers explicit checkboxes and source-free saved results.
+`x_public_like_count`, `x_public_repost_count`, `x_public_reply_count` and `x_public_view_count` keep their native names, exact counts, measurement times and original X-specific definitions. They imply no audience, sentiment or cross-source equivalence. Source coverage keeps these values: the original monitoring window, capture and topic-revision IDs, the acquisition context, the import and deadline times, the metric meanings and the explicit missing associations. Synthetic fixtures remain synthetic, and ordinary KB reads require explicit development visibility for them.
+
+Exact workspace and request retries bind the window, the ordered selection and the actual human actor and actor kind. They recover the same original receipt, and changed reuse causes a conflict. If a different request selects a capture that is already promoted, it reuses the exact source run, observation and publication. It does not remap the capture or create another logical publication.
+
+Results separate these item states: new `published`, `publication_reused`, `publication_unavailable`, `source_unavailable` and `not_in_window`. The overall outcome is `published`, `partial` or `unavailable`. Valid selected items can publish next to invalid or unavailable IDs. Unselected captures stay only in recent monitoring. Unknown IDs do not grant access across windows.
+
+`read(promotion_id, actor)` reopens only the source-free original outcomes, links and attribution. It never synchronizes permissions or creates effects. The historical receipt state is different from the current usable support. The ordinary publication and query readers find the current usable support directly.
+
+The ingestion-owned `SourceDependencies` port keeps these values: the immutable parent owner, origin and native identity, the original policy context, a bounded deadline and a permanent purge marker. Recent policy mutations and native withdrawal push changes through this public port, in the same transaction as the parent mutation. Reuse of the original capture can shorten the inherited deadline. A new request, fixture alias, later import, policy recovery or re-promotion cannot extend the deadline or reconstruct purged values.
+
+The inherited source expiry is the earlier of the current parent policy expiry and the retain-until time of the original capture. Retention denial, revocation, expiry or native withdrawal permanently clears the canonical field and metric values and denies their source policy. Safe identities and dependency tombstones remain. When retention remains permitted, the process and display flags keep their separate meanings.
+
+Independent `KnowledgePublications` and `KnowledgeQueries` reads enforce these source policies. They reconcile expired dependent copies through `IngestedEvidence`, and they need no promotion reader as a prerequisite. Normal reconciliation stays in the workspace of the reader. The reconciliation of a parent mutation stays in that parent owner. The downstream KB, assistant, campaign and alert-context readers that already exist use the same source permission and retention flags for their own copied dependencies. Recent and alert semantic positions keep their separate lifecycle that already exists.
+
+Cleanup remains synchronous on the owning public operations, without a background deletion guarantee. Lower-level ingestion imports no monitoring schema, callback or private SQL. [ADR 0022](adr/0022-promoted-source-lifecycle-inheritance.md) records the one-way ownership choice. The [browser surface](local-review.md#selected-monitoring-promotion) gives explicit checkboxes and source-free saved results.
 
 ## Accepted future X anomaly path
 
-Semantic shift, broader semantic methods and free-form causal explanation remain unimplemented. Gated periodic recent-X acquisition software is installed below; actual live readiness remains unverified. Full KB modeling of every recent post is not required before the installed quantitative and provisional semantic detection. [ADR 0004](adr/0004-lightweight-monitoring-evidence.md) records the separate evidence lifecycle.
+Semantic shift, broader semantic methods and free-form causal explanation remain unimplemented. Gated periodic recent-X acquisition software is installed, as the section below describes. Actual live readiness remains unverified. The installed quantitative and provisional semantic detection does not require full KB modeling of every recent post first. [ADR 0004](adr/0004-lightweight-monitoring-evidence.md) records the separate evidence lifecycle.
 
-Installed anomaly investigation uses only existing KB context as described above. Any future richer explanation must retain the same source-policy and dependency limits; selected promotion uses normal ingestion/publication with lineage while unselected evidence remains in the recent path. The installed topic/window/timeline path grants none of those future actions.
+The installed anomaly investigation uses only existing KB context, as the sections above describe. Any future richer explanation must keep the same source-policy and dependency limits. Selected promotion uses normal ingestion and publication with lineage, and unselected evidence stays in the recent path. The installed topic, window and timeline path grants none of those future actions.
 
 ## Gated periodic live recent X
 
-The shipped CLI exposes these existing owners through `smi-ingest --config PATH activate-x-topic --topic-key KEY --expected-topic-version N --first-window-end TIME --request-id ID`, `run-x-due --once` and `deactivate-x-topic --topic-key KEY`. Follow the [operator setup and example](user-guide.md#19-configure-separate-periodic-live-x-authority). Explicit migration, topic/source-policy setup, real X binding and ceiling precede dispatch. The configured human must have monitoring-operator authority. File/runtime gates and transient credentials remain separate from activation and actual live authorization.
+The shipped CLI exposes these owners through three commands:
 
-The facade records activation/deactivation through the configured human and passes the composed allowed automation to each due selection. It accepts no actor/workspace/worker override. Results project fixed states/reasons and generated activation/window/operation/occurrence UUIDs; source records, acquisition receipts, provider handles and arbitrary errors are omitted. `not_due`, `busy`, `waiting`, `collected`, `uncertain` and failures remain distinct. One invocation is one selection pass, never a loop.
+- `smi-ingest --config PATH activate-x-topic --topic-key KEY --expected-topic-version N --first-window-end TIME --request-id ID`
+- `run-x-due --once`
+- `deactivate-x-topic --topic-key KEY`.
 
-Activation request retries preserve identity and original authority with `duplicate`; changed payload conflicts. Due invocations can advance to another eligible interval, but cannot redispatch an unknown/dispatched interval even after reconstruction or accounting reconciliation. Deactivation persists the existing disabled activation; it does not append a deactivator/timestamp receipt, cancel an in-flight request or release accounting liability. Repeating it leaves the activation disabled. Use the public polling read or topic page to inspect that state.
+Follow the [operator setup and example](user-guide.md#19-configure-separate-periodic-live-x-authority). Explicit migration, topic and source-policy setup, a real X binding and a ceiling come before dispatch. The configured human must have monitoring-operator authority. File and runtime gates and transient credentials remain separate from activation and from actual live authorization.
 
-`RecentPolling` in `smi_monitoring.polling` extends the same recent evidence owner with **one official X recent-search route**, independent of KB keywords, publications, alerts and campaigns. `MonitoringStore.migrate` installs its additive schema and shared accounting prerequisites. The installed path is disabled by default; no live-readiness receipt exists. Primary documentation was checked **2026-10-28**; see [the route contract](source-integrations.md#gated-official-x-recent-search) and [retained primary-contract evidence](source-integrations.md#retained-primary-contract-evidence).
+The facade records activation and deactivation through the configured human. It gives the composed allowed automation to each due selection. It accepts no actor, workspace or worker override. Results show fixed states and reasons, and generated activation, window, operation and occurrence UUIDs. Results omit source records, acquisition receipts, provider handles and arbitrary errors. `not_due`, `busy`, `waiting`, `collected`, `uncertain` and failures remain distinct.
+
+One invocation is one selection pass, never a loop.
+
+Activation request retries keep the identity and the original authority, with `duplicate`. A changed payload causes a conflict. Due invocations can advance to another eligible interval. However, they cannot redispatch an unknown or dispatched interval, even after reconstruction or accounting reconciliation. Deactivation persists the disabled activation that already exists. It does not append a deactivator or timestamp receipt, cancel an in-flight request or release accounting liability.
+
+A repeated deactivation leaves the activation disabled. Use the public polling read or the topic page to inspect that state.
+
+`RecentPolling` in `smi_monitoring.polling` extends the same recent evidence owner with **one official X recent-search route**. This route is independent of KB keywords, publications, alerts and campaigns. `MonitoringStore.migrate` installs its additive schema and the shared accounting prerequisites. The installed path is disabled by default, and no live-readiness receipt exists. The last check of the primary documentation was on **2026-10-28**. See [the route contract](source-integrations.md#gated-official-x-recent-search) and [retained primary-contract evidence](source-integrations.md#retained-primary-contract-evidence).
 
 The public trusted-Python operations are:
 
-- `RecentPolling(recent, config=LiveXConfig(...), workers=frozenset({...}))`: compose a recent store, explicitly allowed automation identities and transient runtime gates. All three flags default false, and credentials default absent.
-- `activate(topic_key, human_operator, expected_topic_version=..., first_window_end=..., request_id=...)`: record an immutable activation of the exact topic revision, route/version, literal query mode and bounds. Only one activation per topic can be enabled. First end is an explicit cadence boundary from the last seven days through the next cadence; the whole requested start must fit the provider's last-seven-days range. Exact retries reopen original activation even after later configuration/policy/time changes. At most 100 activation records per topic are retained.
-- `deactivate(topic_key, human_operator)`: stop future admissions. It cannot cancel a request already dispatched or settle its cost. A successor activation explicitly chooses a revision and first interval; it can skip an unavailable interval without erasing its history.
-- `run_due(automation)`: handle at most one interval ending at least 30 seconds ago. An external operator-controlled periodic invocation supplies the cadence; this module creates no daemon. At most 50 due topics are considered, ordered fairly by last visit, then original end/key. One waiting topic cannot starve the others. Successfully saved intervals advance by the pinned cadence without changing the original interval; there is no unbounded catch-up loop. An edited topic requires explicit successor activation before dispatch.
-- `read(topic_key, actor)`: reopen at most 100 source-free activations and newest 100 attempts, without runtime credentials. Each attempt retains its exact logical interval, original revision/initiator, current state/reason, dispatched worker, source-free bounded acquisition receipt and cost/window links. Older logical identities remain authoritative beyond the presentation page. Each topic retains at most 1000 attempts/windows; workspace observation capacity is checked conservatively for the possible selected page before dispatch and exactly on save.
+- `RecentPolling(recent, config=LiveXConfig(...), workers=frozenset({...}))`: Composes a recent store, the explicitly allowed automation identities and the transient runtime gates. All three flags are false by default, and credentials are absent by default.
+- `activate(topic_key, human_operator, expected_topic_version=..., first_window_end=..., request_id=...)`: Records an immutable activation of the exact topic revision, the route and version, the literal query mode and the bounds. Only one activation for each topic can be enabled. The first end is an explicit cadence boundary from the last seven days through the next cadence. The whole requested start must fit the last-seven-days range of the provider. Exact retries reopen the original activation, even after later configuration, policy or time changes. Each topic keeps at most 100 activation records.
+- `deactivate(topic_key, human_operator)`: Stops future admissions. It cannot cancel a request that is already dispatched or settle its cost. A successor activation explicitly chooses a revision and a first interval. It can skip an unavailable interval without deleting its history.
+- `run_due(automation)`: Handles at most one interval that ended at least 30 seconds ago. An external periodic invocation that the operator controls supplies the cadence, and this module creates no daemon. The operation considers at most 50 due topics, in a fair order by last visit, then by original end and key. One topic that waits cannot starve the others. Successfully saved intervals advance by the pinned cadence without a change to the original interval, and there is no unbounded catch-up loop. An edited topic requires an explicit successor activation before dispatch.
+- `read(topic_key, actor)`: Reopens at most 100 source-free activations and the newest 100 attempts, without runtime credentials. Each attempt keeps its exact logical interval, original revision and initiator, current state and reason, dispatched worker, source-free bounded acquisition receipt, and cost and window links. Older logical identities remain authoritative beyond the presentation page. Each topic keeps at most 1000 attempts and windows. The module checks the workspace observation capacity conservatively for the possible selected page before dispatch, and exactly on save.
 
-A session advisory lock coordinates one dispatcher per topic. All polling mutations, monetary admission and recent effects join short transactions on that actual ownership connection; no transaction spans HTTPS. Lost ownership cannot reconnect and commit a stale response. The recent public `prepare_collection_in_transaction` port pins configuration and validates policy/limits immediately before admission, again after shared-cost contention through its dispatch guard, and before the public `save_collection_in_transaction` commit. Policy changes, deactivation or topic edits after dispatch discard the transient response without releasing its charge commitment. Existing native withdrawal and promoted-copy inheritance remain owned by recent/ingestion.
+A session advisory lock coordinates one dispatcher for each topic. All polling mutations, monetary admission and recent effects join short transactions on that actual ownership connection. No transaction spans HTTPS. Lost ownership cannot reconnect and commit a stale response.
 
-Each attempt permits **one request**, **10 returned posts**, **2048 encoded URL bytes**, and **less than 65536 response-body bytes** (an exact-cap response is rejected). Incremental reads are at most 4096 bytes. A **20-second acceptance deadline** is checked before/after body reads and after response headers; each blocking socket operation has a **15-second timeout**. A read begun near the deadline can return later: this is not a strict 20-second cancellation guarantee. Responses past the deadline are rejected, and uncertainty preserves the one-use identity. A separate 20-second response-to-save deadline is checked after acquiring current policy locks. No redirects, pagination calls, expansions, retries, fallback route or additional source research occur.
+The public recent `prepare_collection_in_transaction` port pins the configuration. It validates the policy and the limits at these times:
 
-The provider's `meta.next_token` establishes additional uncollected pages, not authority to fetch them. Original publication time is retained; original capture/metric measurement times remain unknown. The stable response-attempt identity distinguishes separate actual retrievals without treating local retrieval time as a source timestamp or proof of freshness. Metrics map only likes, reposts and replies, retaining source definitions; unsupported views remain missing. Every live page has partial/unknown market coverage. Local literal query and half-open publication-window eligibility still apply. No new anomaly method or baseline claim is added.
+- immediately before admission
+- again after shared-cost contention, through its dispatch guard
+- before the public `save_collection_in_transaction` commit.
 
-Each HTTP attempt reserves ten declared post units through the persisted `x-recent-search` cost binding. The operator must supply provider `x`, service `recent-search`, provider-reported basis, `declared-post-bound` units, exact rate/version/currency/period and a shared ceiling. Rates are never defaulted from documentation. Returned post count is not a final bill; each response keeps `awaiting_final_measurement`. Pending/ambiguous/invalid responses, lost sessions and discarded responses keep their original liability. Such attempts never redispatch, even after final reconciliation. Refused pre-dispatch work may retry its same identity when the gate is restored. Final accounting and meter recovery use the existing [cost contract](costs.md#official-x-recent-search-commitments).
+If policy changes, deactivation or topic edits occur after dispatch, the module discards the transient response, but it does not release its charge commitment. The recent and ingestion owners keep the native withdrawal and the promoted-copy inheritance that already exist.
 
-Credential, current commercial bounds/rates, source-use/display/storage clearance, applicable deletion/update compliance, explicit operation authorization and a separately authorized bounded live receipt remain **unmet external runtime prerequisites**. Local fake-HTTP/PostgreSQL checks establish gated software behavior only, with no claim of live readiness, policy approval, complete coverage or human usefulness.
+Each attempt permits **one request**, **10 returned posts**, **2048 encoded URL bytes**, and **less than 65536 response-body bytes**. The route rejects a response at the exact cap. Each incremental read is at most 4096 bytes. The route checks a **20-second acceptance deadline** before and after body reads and after the response headers. Each blocking socket operation has a **15-second timeout**. A read that starts near the deadline can return later, so this is not a strict 20-second cancellation guarantee.
 
-Source request admission also locks one route cooldown shared across **all workspaces in this installed PostgreSQL schema**. Dispatches are spaced at least two seconds apart, conservatively bounding this installation to 450 requests per rolling 15 minutes. Cooldown refusal precedes HTTP and commits no monetary liability; the same refused identity can retry after the trusted UTC time passes. Valid bounded provider remaining/reset metadata can lengthen the delay; a 429 imposes at least 15 minutes, optionally longer for a bounded Retry-After/reset. This cannot coordinate other installations/schemas/databases or external use of a shared app credential; actual remaining app quota can therefore be lower. Such errors stay uncertain and never grant a same-attempt retry.
+The route rejects responses after the deadline, and the uncertainty keeps the one-use identity. After the route gets the current policy locks, it checks a separate 20-second deadline from response to save. No redirects, pagination calls, expansions, retries, fallback route or additional source research occur.
 
-Retained semantic alerts support the separate [operational quality packet](evaluation.md#operational-result-review-packets) journey through their existing public transactional reader. It keeps all original inputs, including unresolved positions, within current policy/retention checks. Review adds no detection, research, acquisition or verified-controversy authority.
+The `meta.next_token` of the provider shows that more uncollected pages exist. It gives no authority to fetch them. The module keeps the original publication time, and the original capture and metric measurement times remain unknown. The stable response-attempt identity separates different actual retrievals. It does not use the local retrieval time as a source timestamp or as proof of freshness. Metrics map only likes, reposts and replies, with their source definitions, and unsupported views remain missing.
+
+Every live page has partial or unknown market coverage. Local literal query and half-open publication-window eligibility still apply. This route adds no new anomaly method or baseline claim.
+
+Each HTTP attempt reserves ten declared post units through the persisted `x-recent-search` cost binding. The operator must supply these values:
+
+- provider `x`
+- service `recent-search`
+- a provider-reported basis
+- `declared-post-bound` units
+- the exact rate, version, currency and period
+- a shared ceiling (the maximum permitted spend).
+
+The module never takes default rates from documentation. The returned post count is not a final bill, and each response keeps `awaiting_final_measurement`. Pending, ambiguous or invalid responses, lost sessions and discarded responses keep their original liability. Such attempts never redispatch, even after final reconciliation (see [Cost reconciliation](../GLOSSARY.md)).
+
+If the gate is restored, refused pre-dispatch work can retry with its same identity. Final accounting and meter recovery use the [cost contract](costs.md#official-x-recent-search-commitments) that already exists.
+
+These items remain **unmet external runtime prerequisites**:
+
+- a credential
+- the current commercial bounds and rates
+- the source-use, display and storage clearance
+- the applicable deletion and update compliance
+- an explicit operation authorization
+- a separately authorized bounded live receipt.
+
+Local fake-HTTP and PostgreSQL checks establish only gated software behavior. They make no claim of live readiness, policy approval, complete coverage or human usefulness.
+
+Source request admission also locks one route cooldown that is shared across **all workspaces in this installed PostgreSQL schema**. Dispatches are at least two seconds apart. This conservatively limits this installation to 450 requests per rolling 15 minutes. A cooldown refusal occurs before HTTP and commits no monetary liability. The same refused identity can retry after the trusted UTC time passes.
+
+Valid, bounded remaining/reset metadata from the provider can make the delay longer. A 429 causes a delay of at least 15 minutes, and optionally a longer delay for a bounded Retry-After or reset value. The cooldown cannot coordinate other installations, schemas or databases, or external use of a shared app credential. Thus the actual remaining app quota can be lower. Such errors stay uncertain and never grant a retry of the same attempt.
+
+Retained semantic alerts support the separate [operational quality packet](evaluation.md#operational-result-review-packets) journey through their public transactional reader that already exists. This journey keeps all original inputs, including unresolved positions, within the current policy and retention checks. Review adds no authority for detection, research, acquisition or verified controversy.

@@ -2,7 +2,28 @@
 
 ## Implemented relational model
 
-The physical schemas are owned by [ingestion](../src/smi_ingestion/schema.sql), [shared knowledge](../src/smi_knowledge/schema.sql), [campaign decisions](../src/smi_campaigns/schema.sql), [campaign planning](../src/smi_campaigns/planning/schema.sql), [snapshot monitoring](../src/smi_monitoring/schema.sql), [recent X evidence](../src/smi_monitoring/recent/schema.sql), [quantitative alerts](../src/smi_monitoring/alerts/schema.sql), [semantic assessments](../src/smi_monitoring/semantic/schema.sql), [alert context](../src/smi_monitoring/context/schema.sql), [selected promotion](../src/smi_monitoring/promotion/schema.sql), [offline tasks](../src/smi_tasks/schema.sql), [registered keyword schedules](../src/smi_tasks/schedules/schema.sql), [discovery history](../src/smi_tasks/discovery/schema.sql), [offline costs](../src/smi_costs/schema.sql), [knowledge answers](../src/smi_assistant/schema.sql) and [assistant enrichment linkage](../src/smi_tasks/assistant/schema.sql). The diagrams cover all 85 installed tables and show primary keys, important foreign keys and ownership fields; the SQL is authoritative for complete columns and constraints. The [reading guide](#reading-the-records) follows a real sample and the [dictionary](#table-dictionary) explains every table. Graph manifests, periodic polling and operational review are additionally owned by their linked schemas below.
+These modules own the physical schemas:
+
+- [ingestion](../src/smi_ingestion/schema.sql)
+- [shared knowledge](../src/smi_knowledge/schema.sql)
+- [campaign decisions](../src/smi_campaigns/schema.sql)
+- [campaign planning](../src/smi_campaigns/planning/schema.sql)
+- [snapshot monitoring](../src/smi_monitoring/schema.sql)
+- [recent X evidence](../src/smi_monitoring/recent/schema.sql)
+- [quantitative alerts](../src/smi_monitoring/alerts/schema.sql)
+- [semantic assessments](../src/smi_monitoring/semantic/schema.sql)
+- [alert context](../src/smi_monitoring/context/schema.sql)
+- [selected promotion](../src/smi_monitoring/promotion/schema.sql)
+- [offline tasks](../src/smi_tasks/schema.sql)
+- [registered keyword schedules](../src/smi_tasks/schedules/schema.sql)
+- [discovery history](../src/smi_tasks/discovery/schema.sql)
+- [offline costs](../src/smi_costs/schema.sql)
+- [knowledge answers](../src/smi_assistant/schema.sql)
+- [assistant enrichment linkage](../src/smi_tasks/assistant/schema.sql)
+
+A campaign is a marketing effort in which a brand asks creators to promote a product. In this system, a campaign is an internal planning record that a marketer (the end user) creates. A creator is a person, group or organization that publishes content on social platforms. Monitoring (market monitoring) is the continuous observation of public social media evidence about a market. Monitoring is independent of campaigns. The [glossary](../GLOSSARY.md) gives the full definitions of these terms.
+
+The diagrams cover all 85 installed tables. They show primary keys, important foreign keys and ownership fields. The SQL is the authority for complete columns and constraints. The [reading guide](#reading-the-records) follows a real sample, and the [dictionary](#table-dictionary) explains every table. The linked schemas below also own graph manifests, periodic polling and operational review.
 
 ```mermaid
 erDiagram
@@ -141,13 +162,13 @@ erDiagram
 
 ## Identity, membership and time
 
-- Canonical entities currently have only `account` and `content` kinds. Their UUIDs are separate from native string identifiers. Synthetic evidence has separate identities even if its native strings match real records.
-- Field assertion states are `observed`, `not_returned`, `unavailable` and `removed`. Zero is a value, not a missing state. Current views may additionally report conflicts or aggregate unknowns.
-- A derivation identifies one mapper/policy interpretation of one observation. Exactly one derivation per observation can be active; old derivations remain addressable.
-- Dataset identity is `(workspace_id, dataset_id)`. It binds an immutable byte digest, manifest and import run. A member pins both the local observation and a derivation belonging to that observation through a composite foreign key.
-- Original source observation/run UUIDs are lineage metadata. They are not foreign keys into the local database. Dataset membership is not inferred from all rows sharing an account or run date.
-- `captured_at` is the source capture; `source_as_of` is a separately reported source time when known; `ingested_at` and `imported_at` are local recording times. Metrics and publication assertions retain their own time semantics.
-- Policy remains on the source observation and is evaluated at read time. A frozen member can remain addressable while its source content becomes unavailable.
+- Canonical entities have only two kinds at this time: `account` and `content`. Their UUIDs are separate from native string identifiers. Synthetic evidence has separate identities, also when its native strings match real records.
+- Field assertion states are `observed`, `not_returned`, `unavailable` and `removed`. Zero is a value, not a missing state. Current views can also report conflicts or aggregate unknowns.
+- A derivation identifies one interpretation of one observation by one mapper and policy. Exactly one derivation for each observation can be active. Old derivations stay addressable.
+- Dataset identity is `(workspace_id, dataset_id)`. It binds an immutable byte digest, a manifest and an import run. A member uses a composite foreign key to pin the local observation and a derivation of that observation.
+- The original source observation UUIDs and run UUIDs are lineage metadata. They are not foreign keys into the local database. The system does not infer dataset membership from rows that have the same account or run date.
+- `captured_at` is the source capture. `source_as_of` is a source time that the source reports separately, when it is known. `ingested_at` and `imported_at` are local record times. Metrics and publication assertions keep their own time semantics.
+- The policy stays on the source observation. The system evaluates the policy at read time. A frozen member can stay addressable when its source content becomes unavailable.
 
 ## Implemented shared knowledge model
 
@@ -298,11 +319,27 @@ erDiagram
     }
 ```
 
-Publication membership pins exact observation/derivation/assertion/metric IDs and existing interpretation IDs, independent of frozen datasets. Automated tasks pin catalog/digest/method/request selection alongside the attempt's exact prepared support. Their interpretation run/claim IDs, outcome and actual committing producer join existing coverage JSON in the later fenced interpretation commit. Successful interpretation work and its task linkage share the fenced transaction; publication and the receipt commit together later. Assertion/metric arrays are validated against their nominated derivation by the ingestion public interface before the publication transaction commits. Publications retain ordered membership, producer, method and original coverage; current reads apply source policy without copying source text. The workspace/request identity binds the payload and producer. Ingestion run workspace ownership scopes both fresh and imported support; upgrades preserve imported workspace context.
+The membership of a publication pins exact observation, derivation, assertion and metric IDs. It also pins the IDs of interpretations that already exist. This membership is independent of frozen datasets. Automated tasks pin the catalog, digest, method and request selection, together with the exact prepared support of the attempt. The later fenced interpretation commit adds these items to the coverage JSON that already exists:
 
-Query results preserve the actual bounded selection rather than only the query text. Their member rows retain exact source/interpretation IDs and source-free method, publication and freshness metadata; values are re-read through the publication owner under current policy. The public owner validates all membership against immutable publications, and source/derivation locks remain held until result commit. Workspace/request identity binds scope, purpose, synthetic mode, method and producer. New publications and withdrawal cannot rewrite prior membership or original coverage; current availability, supersession and age are separate read attributes. Query storage holds no raw source fact or interpretation-value copy.
+- Their interpretation run and claim IDs.
+- The outcome.
+- The actual producer of the commit.
 
-Catalog documents pin human-configured aliases and product specificity. Business reference IDs persist across catalog revisions. A run has exactly one input variant: a frozen `dataset_id`, or a source-free `support` array of ordered observation/derivation/assertion/metric references. Frozen run identity includes workspace, dataset, catalog, method version and preparation request ID. A partial unique index scopes workspace/catalog/method/request identity to support-based runs. Their coverage contains the stable input digest and synthetic mode for changed-input conflicts. An explicit new request creates a fresh run under unchanged semantic configuration; retries retain the original run. Each interpretation points to its exact source caption assertion and observation; source policy controls its permitted use and retained copies. Withdrawal purges values/excerpts while retaining support metadata. A separate semantic-review/correction lifecycle remains future work.
+Successful interpretation work and its task linkage use the same fenced transaction. Later, the publication and the receipt commit together. Before the publication transaction commits, the public interface of ingestion validates the assertion and metric arrays against their nominated derivation.
+
+Publications keep their ordered membership, producer, method and original coverage. Current reads apply the source policy and do not copy source text. The workspace and request identity binds the payload and the producer. The workspace that owns the ingestion run sets the scope of fresh support and imported support. Upgrades keep the imported workspace context.
+
+Query results keep the actual bounded selection, not only the query text. Their member rows keep exact source IDs and interpretation IDs. They also keep source-free metadata about method, publication and freshness. The publication owner reads the values again under the current policy. The public owner validates all membership against immutable publications. The source and derivation locks stay held until the result commits.
+
+The workspace and request identity binds the scope, purpose, synthetic mode, method and producer. New publications and withdrawal cannot rewrite prior membership or original coverage. Current availability, supersession and age are separate read attributes. Query storage holds no raw source fact and no copy of an interpretation value.
+
+Catalog documents pin aliases and product specificity that a human configures. A catalog is the configuration that lists brand, product and topic references with their aliases. A brand is the commercial name under which a company markets products. A product is an item or a product family of a brand. Business reference IDs, for example brand and product IDs, stay the same across catalog revisions.
+
+A run has exactly one input variant: a frozen `dataset_id` or a source-free `support` array. The array contains ordered references to observations, derivations, assertions and metrics. The identity of a frozen run includes the workspace, dataset, catalog, method version and preparation request ID. A partial unique index applies the workspace, catalog, method and request identity only to runs with `support` input. The coverage of these runs contains the stable input digest and the synthetic mode. The system uses them to find conflicts from changed input.
+
+An explicit new request creates a fresh run, also when the semantic configuration does not change. Retries keep the original run. Each interpretation points to its exact source caption assertion and its observation. A caption is the text that the author publishes with a social media post.
+
+The source policy controls the permitted use and the retained copies of each interpretation. Withdrawal purges values and excerpts but keeps the support metadata. A separate lifecycle for semantic review and correction is future work.
 
 ## Implemented campaign model
 
@@ -457,15 +494,44 @@ erDiagram
     }
 ```
 
-Campaign heads serialize brief/shortlist saves. Revision/request uniqueness separates a new automated recommendation or human decision from retries. `generated` revisions record the actual automation kind/producer, shortlist method, comparison ordering and source-free candidate/selection/exclusion/deferral summary. Selection positions are unique per revision and pin deterministic comparison order, validated model assessment order or an explicit human curation order. Optional `source_shortlist_id` links a newly curated revision to its exact current predecessor from the same campaign/comparison; the owner validates this under the campaign head lock. Curation records human method/order and zero-based positions without changing the predecessor or inventing human confirmation. Historical source links remain null. Existing human draft/confirmed records retain attribution and null method/order/summary/positions; migration does not infer historical order or review. Each new brief atomically saves the human document (including optional original prose) and its exact structured executable profile, with stable criterion IDs, unknown policies and installed criteria/ranking/coverage versions. The profile is one-to-one with its brief revision and contains its exact ID/version; older rows keep a null profile rather than reconstructed history. Its current ranking is explicitly unranked and coverage descriptive. Comparisons pin exact brief/profile and knowledge IDs plus dataset digest and actual member IDs. Candidate keys retain platform/namespace/native string identity; an absent requested account has no canonical account UUID. Explicit support rows bind copied bodies and automated or human reasons to their source-policy dependencies. Purging removes the source-derived copy, not the selected membership or actor history.
+Campaign heads serialize the saves of briefs and shortlists. A campaign brief is the input record that a marketer writes to start campaign planning. It gives these items:
 
-`campaign_ranking_assessments` is a durable one-call claim for an exact comparison/brief/producer/request, expected heads and assessed candidate IDs. Its optional shortlist link identifies a validated automatic save; failed/interrupted claims have no saved fallback. Configuration pins actual model/method/schema/ranking profile; logical cost-operation references preserve cost ownership without cross-owner SQL. Candidate `ranking_input` and `ranking_judgment` retain only required governed input components and validated structured judgments; they share `comparison_support` cleanup. No transaction spans provider I/O. Final publication rechecks pinned support and both heads; reported consumption remains accounted for unusable results. See [the ranking contract](campaigns.md#bounded-supported-llm-ranking).
+- The brand and product scope.
+- The objective (the business goal of the campaign).
+- The target market (the geographic market that the campaign is for).
+- The platforms.
+- At least one rule to select creators.
 
-`source_observation_dependencies` is ingestion-owned parent lifecycle metadata for transiently imported copies. `(owner_id, origin_id)` is unique; the parent capture deadline can only shorten and `purged` is permanent. Source policy expiry is the earlier of this deadline and parent policy expiry. Parent writes update the linked observation and canonical field/metric bodies atomically through a public ingestion port; independent workspace-scoped support reads reconcile elapsed expiry. It contains no parent SQL dependency or copied source wording.
+A shortlist (creator shortlist) is a saved, campaign-specific list of recommended or selected platform accounts, with reasons and evidence. Inclusion in a shortlist does not mean that the creator agreed to take part or has a contract. See the [glossary](../GLOSSARY.md) for the full definitions.
+
+Uniqueness on revision and request separates a new automated recommendation or a new human decision from retries. `generated` revisions record these items:
+
+- The actual automation kind and producer.
+- The shortlist method.
+- The comparison order.
+- A source-free summary of candidates, selections, exclusions and deferrals.
+
+Selection positions are unique in each revision. They pin one of these orders: the deterministic comparison order, the validated order of a model assessment, or an explicit human curation order. Curation is a human edit of the selected accounts and their order. The optional `source_shortlist_id` links a new curated revision to its exact current predecessor from the same campaign and comparison. The owner validates this link under the lock of the campaign head.
+
+Curation records the human method, the human order and zero-based positions. It does not change the predecessor, and it does not invent a human confirmation. Historical source links stay null. Human draft and confirmed records that already exist keep their attribution, and their method, order, summary and positions stay null. The migration does not infer a historical order or review.
+
+Each new brief atomically saves two items: the human document, with optional original prose, and its exact structured executable profile. The profile has stable criterion IDs, unknown policies and the installed versions for criteria, ranking and coverage. The profile has a one-to-one relation with its brief revision and contains its exact ID and version. Older rows keep a null profile. The system does not reconstruct their history. The current ranking of the profile is explicitly unranked, and its coverage is descriptive.
+
+Comparisons pin the exact brief, profile and knowledge IDs, the dataset digest and the actual member IDs. Candidate keys keep the platform, namespace and native string identity. If a requested account is absent, it has no canonical account UUID. Explicit support rows bind copied bodies and automated or human reasons to their dependencies on source policy. A purge removes the copy that comes from the source. It does not remove the selected membership or the actor history.
+
+`campaign_ranking_assessments` is a durable claim for one model call. The claim is for an exact comparison, brief, producer and request, with the expected heads and the assessed candidate IDs. Its optional shortlist link identifies a validated automatic save. Claims that failed or were interrupted have no saved fallback. The configuration pins the actual model, method, schema and ranking profile. Logical references to cost operations keep the cost ownership without cross-owner SQL.
+
+The candidate columns `ranking_input` and `ranking_judgment` keep only the necessary governed input components and the validated structured judgments. They use the same cleanup as `comparison_support`. No transaction stays open during provider I/O. The final publication checks the pinned support and both heads again. The accounting of the reported consumption stays, also for results that are not usable. See [the ranking contract](campaigns.md#bounded-supported-llm-ranking).
+
+`source_observation_dependencies` contains parent lifecycle metadata for temporary imported copies. Ingestion owns this table. `(owner_id, origin_id)` is unique. The parent capture deadline can only become earlier, and `purged` is permanent. The source policy expires at the earlier of two times: this deadline or the expiry of the parent policy.
+
+Parent writes use a public ingestion port to update the linked observation and the canonical field and metric bodies atomically. Independent support reads in the scope of a workspace reconcile an expiry time that is in the past. The table contains no SQL dependency on the parent and no copied source wording.
 
 ## Recent X evidence tables
 
-`monitoring_promotions` pins exact ordered selection/outcomes and human attribution per workspace/request. Its `items` JSON stores only selected IDs, bounded state codes and source/run/publication links. `monitoring_promoted_captures` owns one exact source/publication receipt per original recent capture; it is reused across later requests and cannot grant current usability. All new effects and result receipts commit atomically. See [the promotion contract](monitoring.md#selected-recent-evidence-promotion).
+`monitoring_promotions` pins the exact ordered selection, the outcomes and the human attribution for each workspace and request. A monitoring promotion is a human selection of retained monitoring observations for the shared knowledge. Its `items` JSON stores only selected IDs, bounded state codes and links to sources, runs and publications. `monitoring_promoted_captures` owns one exact receipt for source and publication for each original recent capture.
+
+Later requests use the same receipt again, and the receipt cannot grant current usability. All new effects and result receipts commit atomically. See [the promotion contract](monitoring.md#selected-recent-evidence-promotion).
 
 ```mermaid
 erDiagram
@@ -650,17 +716,46 @@ erDiagram
     }
 ```
 
-The [recent schema](../src/smi_monitoring/recent/schema.sql) is independent of canonical entities, knowledge runs/publications, campaigns and scheduled keywords. Topic/end uniqueness preserves one logical poll across configuration edits; original configuration/coverage/acquisition remain pinned. Workspace/source-capture uniqueness uses native identity and original source time rather than a fixture label, so a later import cannot restore a purged copy or refresh its first import. Current policy is a mutable versioned overlay; original acquisition records its policy version. Native withdrawal tombstones govern future captures without requiring a foreign key from an observation. Body text/metric copies purge permanently while permitted identities, original times, coverage and audit history remain. See [the contract](monitoring.md#bounded-offline-recent-x-evidence) for finite topic/revision/file/window/observation/retention/timeline limits and policy reconciliation.
+The [recent schema](../src/smi_monitoring/recent/schema.sql) is independent of canonical entities, knowledge runs, knowledge publications, campaigns and scheduled keywords. Uniqueness on topic and end keeps one logical poll when the configuration changes. The original configuration, coverage and acquisition stay pinned. Uniqueness on workspace and source capture uses the native identity and the original source time, not a fixture label. Thus, a later import cannot restore a purged copy or refresh its first import.
 
-The [quantitative alert schema](../src/smi_monitoring/alerts/schema.sql) pins exact original detection/baseline window references and source-free method/configuration/outcome/limitations. Workspace/pair-digest uniqueness prevents duplicate assessments/alerts for the same windows and configuration; workspace/request receipts separately reject changed actor/input reuse. A supported crossing inserts the one-to-one alert and unique local notification identity in the same transaction as assessment/request. No copied caption, metric or numerical comparison is stored here. Current claims reopen original windows through the recent owner's public caller-transaction read under its policy lock, so source denial/expiry/withdrawal hides the whole comparison while preserving history. The alert owner does not read task or recent tables privately; notifications enter the browser inbox through public composition. See [the quantitative contract](monitoring.md#configured-quantitative-volume-assessments) for finite history/request caps.
+The current policy is a mutable versioned overlay. The original acquisition records its policy version. Native withdrawal tombstones control future captures, and they do not need a foreign key from an observation. The system purges copies of body text and metrics permanently. The permitted identities, original times, coverage and audit history stay. See [the contract](monitoring.md#bounded-offline-recent-x-evidence) for policy reconciliation and for the finite limits on topics, revisions, files, windows, observations, retention and timelines.
 
-The [semantic schema](../src/smi_monitoring/semantic/schema.sql) pins one exact window, full prepared input IDs/digest, configured bounded quality-controversy method/schema/model, operator attribution, no-reissue claim status and shared usage/cost operation. Window/method/model configuration uniqueness owns the first assessment; exact request receipts additionally protect actor/input reuse. Successful provisional positions contain source-free IDs, fixed labels and quote offsets only. A supported configured signal inserts its one-to-one semantic alert and unique local notification identity in the same finalization transaction. All actual inputs (including unresolved text) govern dispatch, finalization and reopen through the public recent-policy lock port. Observed loss clears every dependent judgment irreversibly while retaining historical outcome/lineage and unavailable alert identity. Excerpts always resolve from current permitted original source values; no copied factual narrative is stored. Interrupted/uncertain claims cannot automatically redispatch; final metered usage may remain without a usable finding. See [the semantic contract](monitoring.md#bounded-provisional-quality-controversy-assessments).
+The [quantitative alert schema](../src/smi_monitoring/alerts/schema.sql) pins exact references to the original detection window and baseline window. It also pins the source-free method, configuration, outcome and limitations. Uniqueness on workspace and pair digest prevents duplicate assessments and alerts for the same windows and configuration. Separately, workspace and request receipts reject a reuse with a changed actor or input. A supported threshold crossing inserts the one-to-one alert and a unique local notification identity. These inserts use the same transaction as the assessment and the request.
 
-The [alert-context schema](../src/smi_monitoring/context/schema.sql) retains a logical typed alert reference (the mutually exclusive alert owners remain separate), a foreign key to its exact KB query result, original recent window/capture dependency IDs, method/actor/time and permanent explanation-withheld flag. Workspace/request uniqueness binds alert, actor, method and synthetic scope. Query/context writes share source-owner locks and one transaction; original source and KB facts remain with their owners. No copied source prose or selected numeric explanation is stored. New publications require a new investigation, and dependency loss withholds explanation without replacing original membership. See [the context contract](monitoring.md#existing-kb-alert-investigations).
+This schema stores no copied caption, metric or numerical comparison. Current claims reopen the original windows through a public read of the recent owner. This read uses the transaction of the caller and occurs under the policy lock of the owner. Thus, a source denial, expiry or withdrawal hides the whole comparison but keeps the history.
+
+The alert owner does not read task tables or recent tables privately. Notifications go into the browser inbox through public composition. See [the quantitative contract](monitoring.md#configured-quantitative-volume-assessments) for the finite caps on history and requests.
+
+The [semantic schema](../src/smi_monitoring/semantic/schema.sql) pins these items:
+
+- One exact window.
+- The full prepared input IDs and the digest.
+- The configured bounded method, schema and model for quality controversy. A quality controversy is a public dispute in posts about the quality of a product.
+- The operator attribution.
+- The no-reissue claim status.
+- The shared usage and cost operation.
+
+Uniqueness on the window, method and model configuration owns the first assessment. Exact request receipts also protect against reuse with a different actor or input. Successful provisional positions contain only source-free IDs, fixed labels and quote offsets. A supported configured signal inserts its one-to-one semantic alert and a unique local notification identity. Both inserts use the same finalization transaction.
+
+All actual inputs, also unresolved text, control dispatch, finalization and reopen through the public lock port of the recent policy. If the system observes a loss, it clears every dependent judgment permanently. It keeps the historical outcome, the lineage and the identity of the unavailable alert. Excerpts always come from the current permitted values of the original source. The schema stores no copied factual narrative.
+
+Claims that are interrupted or uncertain cannot dispatch again automatically. Final metered usage can stay without a usable finding. See [the semantic contract](monitoring.md#bounded-provisional-quality-controversy-assessments).
+
+The [alert-context schema](../src/smi_monitoring/context/schema.sql) keeps these items:
+
+- A logical typed alert reference. The alert owners are mutually exclusive and stay separate.
+- A foreign key to its exact KB query result.
+- The IDs of the original recent window and capture dependencies.
+- The method, actor and time.
+- A permanent flag that shows that the explanation is withheld.
+
+Uniqueness on workspace and request binds the alert, actor, method and synthetic scope. Query writes and context writes use the same source-owner locks and one transaction. The original source facts and KB facts stay with their owners.
+
+The schema stores no copied source prose and no selected numeric explanation. New publications need a new investigation. A dependency loss withholds the explanation but does not replace the original membership. See [the context contract](monitoring.md#existing-kb-alert-investigations).
 
 ## Periodic recent X collection tables
 
-The [polling schema](../src/smi_monitoring/polling/schema.sql) owns source-free recurring authority and one-use attempts. It reads no recent or cost SQL privately: public recent transaction ports pin source configuration/permissions and commit the window on the actual ownership session; public accounting owns monetary admission and settlement. The operation reference is an equivalent acquisition identity, independent of KB tasks.
+The [polling schema](../src/smi_monitoring/polling/schema.sql) owns source-free recurring authority and one-use attempts. It reads no recent SQL or cost SQL privately. Public transaction ports of the recent owner pin the source configuration and permissions, and they commit the window on the actual ownership session. Public accounting owns monetary admission and settlement. The operation reference is an equivalent acquisition identity, independent of KB tasks.
 
 ```mermaid
 erDiagram
@@ -706,7 +801,13 @@ erDiagram
     }
 ```
 
-`monitoring_poll_activations` pins exact topic revision and route/version/query-mode/bounds. Workspace/request is unique; a partial unique index permits one enabled activation per workspace/topic. Only next interval, fair-visit time and enabled state change; successor activation preserves prior authority. `monitoring_poll_occurrences` has a unique workspace/topic/end identity across activations, retaining original revision/initiator, source-free bounded acquisition receipt, dispatch state/reason, cost reference and original window. Exact lookup uses the whole retained history rather than the newest-100 presentation. At most 100 activations and 1000 attempts per topic are retained. `monitoring_source_cooldowns` is a single route-keyed lower bound for next admission, shared across workspaces in the installed PostgreSQL schema; admission advances it atomically and source quota responses can only lengthen it. Other installations or external app use are outside this coordination scope. No raw response, caption, pagination token or credential is stored here. The recent observation key additionally pins actual live response identity/native ID while keeping original capture/measurement time unknown; local retrieval time never replaces source time. Existing offline source-time identities are unchanged. See [the collection contract](monitoring.md#gated-periodic-live-recent-x).
+`monitoring_poll_activations` pins the exact topic revision, route, version, query mode and bounds. The workspace and request pair is unique. A partial unique index permits one enabled activation for each workspace and topic. Only the next interval, the fair-visit time and the enabled state change. A successor activation keeps the prior authority.
+
+`monitoring_poll_occurrences` has a workspace, topic and end identity that is unique across activations. Each row keeps the original revision and initiator, a source-free bounded acquisition receipt, the dispatch state and reason, the cost reference and the original window. Exact lookup uses all of the retained history, not only the newest 100 that the presentation shows. The system keeps at most 100 activations and 1000 attempts for each topic.
+
+`monitoring_source_cooldowns` is a single lower bound for the next admission, with the route as the key. In the installed PostgreSQL schema, all workspaces share it. Admission moves it forward atomically, and source quota responses can only make it longer. This coordination does not include other installations or use by external apps. These tables store no raw response, caption, pagination token or credential.
+
+The recent observation key also pins the actual identity of the live response and the native ID. The original capture time and measurement time stay unknown. Local retrieval time never replaces source time. Offline source-time identities that already exist do not change. See [the collection contract](monitoring.md#gated-periodic-live-recent-x).
 
 ## Monitoring and planning tables
 
@@ -816,11 +917,24 @@ erDiagram
     }
 ```
 
-Monitoring has no campaign foreign key. Its scope and insight heads preserve independent question/answer history. Finding bodies carry sample-derived text/counts and can be purged while support/attribution metadata remains. Plans pin a brief and relevant shortlist and remain proposed; notes pin historical shortlists and conservatively inherit selected-source dependencies. Plan/note version heads are derived under campaign locks.
+Monitoring has no foreign key to campaigns. Its scope heads and insight heads keep an independent history of questions and answers. An insight (market insight) is a versioned finding that answers a monitoring investigation. Finding bodies contain text and counts from the sample. The system can purge them and keep the support and attribution metadata.
+
+Plans pin a brief and the relevant shortlist, and they stay proposed. A plan is a measurement plan: a proposal for how to measure the result of a campaign. Notes pin historical shortlists, and they conservatively inherit the dependencies of the selected sources. A note is a decision note: human feedback or learning about a campaign. The system derives the version heads of plans and notes under campaign locks.
 
 ## Product domain model
 
-This conceptual model expresses the accepted domain. Evidence, Brand/Product references, human campaign decisions/plans/notes snapshot monitoring, bounded offline recent-X evidence and configured quantitative/provisional quality-controversy alerts/local notifications are implemented. Bounded existing-KB alert context is implemented. Creator associations, semantic shift/richer explanation and actual outcomes/attribution remain accepted future design; operational ranking/automatic shortlist persistence, bounded spending controls and recorded live schedule authority are installed as described by their current contracts; the physical diagrams describe implemented tables, including task execution ownership and independent synthetic accounting below.
+This conceptual model shows the accepted domain. These parts are implemented:
+
+- Evidence.
+- Brand and Product references.
+- Human campaign decisions, plans and notes.
+- Snapshot monitoring.
+- Bounded offline recent-X evidence.
+- Configured quantitative alerts and provisional quality-controversy alerts, with local notifications.
+
+Bounded alert context from the existing KB is also implemented. Creator associations, semantic shift and richer explanation, and actual outcomes and attribution are accepted future design. An outcome is a measured business result of a campaign, for example sales. Attribution is the method that connects such a result to a campaign or a creator.
+
+Operational ranking, automatic shortlist persistence, bounded spending controls and recorded live schedule authority are installed, as their current contracts describe. The physical diagrams describe implemented tables. These include the task execution ownership and the independent synthetic accounting below.
 
 ```mermaid
 erDiagram
@@ -843,9 +957,9 @@ erDiagram
     EvidenceSet ||--o{ InsightRevision : supports
 ```
 
-Semantic assertions connect Brand/Product/topic interpretations to exact source assertion/span references, with basis, method and review context. These relationships are owned by shared knowledge, while brief, comparison and shortlist revisions are owned by campaign decisions. The same platform account can participate in many campaign-specific comparisons without becoming globally “discovered” or “selected.”
+Semantic assertions connect interpretations of a Brand, Product or topic to exact references to source assertions and spans. They include the basis, method and review context. Shared knowledge owns these relationships. Campaign decisions own the revisions of briefs, comparisons and shortlists. A platform account is an identity on one social platform, for example a TikTok account. The same platform account can be in many campaign-specific comparisons, and this does not make it globally “discovered” or “selected.”
 
-An optional Creator association carries its own evidence, role and applicable interval. An identity correction does not rewrite historical selected account IDs. Monitoring can produce an insight without any campaign, and a campaign can start without an insight.
+An optional Creator association has its own evidence, role and applicable interval. An identity correction does not rewrite historical selected account IDs. Monitoring can produce an insight without a campaign, and a campaign can start without an insight.
 
 ## Implemented offline task model
 
@@ -1051,11 +1165,41 @@ erDiagram
     }
 ```
 
-Task admission persists its exact schedule occurrence, campaign/brief or proposal/approval basis, configuration and resource limits before returning. Proposal IDs identify immutable supplied revisions; each pins purpose, refresh/fill/expansion intent, subject/search and input scope, route/configuration and limits. Approval records the configured human, exact digest and request identity; one proposal permits at most one approval and one approval at most one task. The origin-basis constraint requires campaign plus brief for campaign tasks, approval with no campaign/brief for assistant tasks, or a schedule occurrence with no campaign/brief/approval for scheduled tasks. The migration preserves original campaign-only rows. Workspace/request identity binds the full scope and initiator. Only server-established schedule/campaign/assistant origins and the synthetic supplied-reference/query-discovery routes are installed. Discovery uses existing JSONB ownership: proposal/task `scope.discovery` pins query, subject IDs and a half-open publication-time window; `scope.execution_digest` binds the complete selection/route/limits/path. `source_observations.coverage.discovery` retains permitted source-owned query/route/method/selection lineage and bounded corpus counts; task coverage retains sanitized counts/unknown market coverage. The query route reuses existing JSONB scope/coverage ownership; registered schedules add their separate configuration/occurrence tables above. Legacy scopes/hashes remain intact. Actor roles come from trusted server configuration, separately from submitted identity metadata. Attempts retain exact run IDs, initial automation producers, recovery actors, committed phases and the exact prepared source-support selection; task/publication links are task-owned receipts committed atomically with the actual publication, before terminal acknowledgment. Task data copies no source wording. Current-policy publication reads remain responsible for values. Publication support's source-owned `content_version` fingerprint compares capture/mapping/selection identity across new run UUIDs without copying payloads; denied or superseded support does not suppress a newly usable publication. See [the task contract](tasks.md) for installed lifecycle and recovery limits. Task `progress` records the durable phase/observation frontier. A publication committed before task acknowledgment is reopened through the publication owner by request identity only after validating the task receipt, exact prepared support and source-owned attempt/run lineage. Ingestion-run `waiting` stores only a bounded reason/resumability pair; the opaque operation handle remains in its checkpoint. No-observation waits and their request usage commit together. These columns upgrade existing rows without changing their IDs or authority basis.
+Before task admission returns, it persists these items:
 
-Task `execution_id`, `execution_backend_pid` and `execution_actor` identify the latest claim. Their metadata grants no ownership by itself: the exact backend's task-specific session lock determines running state. Owner transactions validate the execution ID and nonterminal task under its row lock and use that same connection for all dependent owner mutations. Disconnected sessions become recoverable without creating another attempt. `recovery_count` retains total handoffs; `resumed_by` keeps the most recent 20 actors and `phases` the most recent 100 entries. Migration truncates legacy arrays while preserving the original producer, IDs, exact support and total known recovery count. See [ADR 0005](adr/0005-task-session-effect-ownership.md).
+- The exact schedule occurrence, the campaign and brief basis, or the proposal and approval basis.
+- The configuration.
+- The resource limits.
 
-A terminal outcome, attempt completion and one `task_completion_events` row commit on the same fenced task connection. Any task/publication receipt already committed atomically with its publication on that session; it survives a lost terminal acknowledgment. The event has one unique task reference and retains only source-free identity/time. Migration and workspace reconciliation backfill legacy terminal tasks idempotently. Inbox messages read the immutable outcome/coverage from the task and current display/support state from the publication owner, retaining historical counts while withholding unavailable publication links. See [the completion contract](tasks.md#durable-completion-inbox).
+Proposal IDs identify immutable supplied revisions. Each revision pins the purpose, the refresh, fill or expansion intent, the subject, search and input scope, the route and configuration, and the limits. Approval records the configured human, the exact digest and the request identity. One proposal permits at most one approval, and one approval permits at most one task.
+
+The origin-basis constraint requires one of these bases:
+
+- For campaign tasks: a campaign and a brief.
+- For assistant tasks: an approval, with no campaign and no brief.
+- For scheduled tasks: a schedule occurrence, with no campaign, no brief and no approval.
+
+The migration keeps the original rows that have only a campaign. The workspace and request identity binds the full scope and the initiator. Only these items are installed: schedule, campaign and assistant origins that the server establishes, and the synthetic routes for supplied references and query discovery.
+
+Discovery (keyword discovery) is a search for source records with an explicit query, subject scope and time window. Discovery uses the JSONB ownership that already exists. In a proposal or task, `scope.discovery` pins the query, the subject IDs and a half-open publication-time window. `scope.execution_digest` binds the complete selection, route, limits and path. `source_observations.coverage.discovery` keeps the permitted source-owned lineage of query, route, method and selection, and bounded corpus counts. Task coverage keeps sanitized counts and unknown market coverage.
+
+The query route uses the JSONB ownership of scope and coverage that already exists. Registered schedules add their separate configuration and occurrence tables above. Legacy scopes and hashes do not change. Actor roles come from trusted server configuration, separate from submitted identity metadata.
+
+Attempts keep the exact run IDs, the initial automation producers, the recovery actors, the committed phases and the exact prepared selection of source support. Task and publication links are receipts that the task owns. They commit atomically with the actual publication, before the terminal acknowledgment. Task data copies no source wording. Publication reads under the current policy stay responsible for values.
+
+Publication support has a source-owned `content_version` fingerprint. This fingerprint compares the capture, mapping and selection identity across new run UUIDs, and it does not copy payloads. Denied or superseded support does not suppress a publication that is newly usable. See [the task contract](tasks.md) for the installed lifecycle and recovery limits. Task `progress` records the durable frontier of phases and observations.
+
+A publication can commit before the task acknowledgment. In that case, the publication owner reopens it by request identity. It does this only after it validates the task receipt, the exact prepared support and the source-owned lineage of attempt and run.
+
+For an ingestion run, `waiting` stores only a bounded pair of reason and resumability. The opaque operation handle stays in its checkpoint. Waits with no observation and their request usage commit together. These columns upgrade rows that already exist, and they do not change the IDs or the authority basis of those rows.
+
+Task `execution_id`, `execution_backend_pid` and `execution_actor` identify the latest claim. This metadata grants no ownership by itself. The task-specific session lock of the exact backend determines the running state. Owner transactions validate the execution ID and the nonterminal task under the row lock of the task. They use that same connection for all dependent owner mutations. Disconnected sessions become recoverable, and this does not create another attempt.
+
+`recovery_count` keeps the total number of handoffs. `resumed_by` keeps the most recent 20 actors, and `phases` keeps the most recent 100 entries. Migration truncates legacy arrays. It keeps the original producer, the IDs, the exact support and the total known recovery count. See [ADR 0005](adr/0005-task-session-effect-ownership.md).
+
+A terminal outcome, the attempt completion and one `task_completion_events` row commit on the same fenced task connection. A task and publication receipt, if one exists, already committed atomically with its publication on that session. The receipt survives a lost terminal acknowledgment. The event has one unique task reference and keeps only a source-free identity and time. Migration and workspace reconciliation backfill legacy terminal tasks idempotently.
+
+Inbox messages read the immutable outcome and coverage from the task. They read the current display and support state from the publication owner. They keep historical counts and withhold publication links that are unavailable. See [the completion contract](tasks.md#durable-completion-inbox).
 
 ## Implemented offline accounting model
 
@@ -1139,13 +1283,55 @@ erDiagram
     }
 ```
 
-`cost_scopes.configuration` explicitly persists immutable provider/service, metered or forecast-only classification, currency, UTC period, unit/rate version/rate where applicable, and explicit provider-reported measurement basis for opted-in provider scopes; default synthetic documents retain their historical shape. The configuring human and time are retained. Scope identity is workspace-local; changed configuration conflicts. `cost_operations` pins one workspace/request identity to that scope, actual actor/method and either both exact task/attempt IDs or neither. Task references are logical, validated through the public task owner's injected resolver rather than a cross-owner foreign key or direct SQL. This preserves acyclic module dependencies and equivalent model attribution without a task.
+`cost_scopes.configuration` explicitly persists these immutable items:
 
-`cost_entries` has a workspace-global measurement identity and composite operation/workspace foreign key. `kind` separates usage, forecast, declared outstanding commitment, unknown and meter failure. The body stores canonical exact decimal strings, actual recorder, provenance and measurement time; usage adds unit/rate/version, derived amount and synthetic or provider-reported basis; provider usage retains source-free token/cache/reasoning counts, and final operator reports remain distinct from verified invoices; forecasts require assumptions. Repeated identities reconcile once and changed reuse conflicts without overwriting history. Totals remain per-operation/currency/period and missing categories remain unknown. Declared commitments remain outstanding until an explicit final reconciliation names them; independent usage does not retire them. `cost_ceilings` holds current trusted amount/pause control for that exact immutable currency/period scope. `cost_route_controls` permanently binds either installed synthetic offline route or the single live keyword route to one scope and its one-attempt declared bound; live source scopes require explicit provider basis and retain admissions without final usage. `cost_admissions` has one row per operation and a bounded reservation plus dispatched/settled/refused state, reason and actual dispatcher. The scope row serializes ledger writes, decisions and settlement across connections; no transaction spans external I/O. Automatic adapter settlement appends usage and replaces only its own dispatched reservation; final reconciliation can also resolve explicitly named declarations and uncertainty. Session-loss uncertainty retains liabilities and pauses replay. `cost_reconciliations` binds a workspace-global event identity to one final usage entry and exact named admission/declaration/uncertainty targets in its immutable body, with operator, final outcome, report evidence/provenance and reconciliation time. The final measurement is unique per workspace across reconciliation events; explicit targets are validated under the scope lock. An equal existing measurement retains its original recorder. Reconciliation changes active totals rather than updating/deleting the entry audit. `cost_meter_recoveries` retains workspace-global health-check identity, exact already-reconciled failure IDs, operator, evidence/provenance and recovery time; no amount or dispatch permission follows from it. Unrecovered meter failure still blocks the scope after final usage. Both new tables use composite workspace/operation references; accounting retains no task dependency. See [the accounting contract](costs.md#final-synthetic-reconciliation-and-meter-recovery).
+- The provider and service.
+- The classification as metered or forecast-only.
+- The currency.
+- The UTC period.
+- The unit, the rate version and the rate, where applicable.
+- The explicit provider-reported measurement basis, for provider scopes that opt in.
+
+Default synthetic documents keep their historical shape. The table keeps the human who configured the scope and the time. Scope identity is local to the workspace. A changed configuration causes a conflict.
+
+`cost_operations` pins one workspace and request identity to that scope and to the actual actor and method. It also pins both exact task and attempt IDs, or neither of them. Task references are logical. The injected resolver of the public task owner validates them, not a cross-owner foreign key or direct SQL. This keeps the module dependencies acyclic. It also gives equivalent model attribution without a task.
+
+`cost_entries` has a measurement identity that is unique in the workspace and a composite foreign key on operation and workspace. `kind` separates usage, forecast, declared outstanding commitment, unknown and meter failure. The body stores canonical exact decimal strings, the actual recorder, the provenance and the measurement time. Usage adds the unit, rate and version, the derived amount, and the synthetic or provider-reported basis. Provider usage keeps source-free counts of tokens, cache and reasoning. Final operator reports stay distinct from verified invoices, and forecasts need assumptions.
+
+Repeated identities reconcile one time. A reuse with changes causes a conflict and does not overwrite history. Totals stay separate for each operation, currency and period, and missing categories stay unknown. Declared commitments stay outstanding until an explicit final reconciliation names them. Independent usage does not retire them.
+
+`cost_ceilings` holds the current trusted amount and pause control for that exact immutable scope of currency and period. `cost_route_controls` permanently binds one route to one scope and to its declared bound for one attempt. The route is either of the two installed synthetic offline routes or the single live keyword route. Live source scopes need an explicit provider basis, and they keep admissions that have no final usage.
+
+`cost_admissions` has one row for each operation. The row has a bounded reservation, a dispatched, settled or refused state, a reason and the actual dispatcher. The scope row serializes ledger writes, decisions and settlement across connections. No transaction stays open during external I/O.
+
+Automatic adapter settlement appends usage and replaces only its own dispatched reservation. Final reconciliation can also resolve declarations and uncertainty that it names explicitly. Uncertainty after a session loss keeps the liabilities and pauses replay.
+
+`cost_reconciliations` binds an event identity that is unique in the workspace to one final usage entry. Its immutable body also binds exact named targets: admissions, declarations and uncertainty. The row keeps the operator, the final outcome, the report evidence and provenance, and the reconciliation time. The final measurement is unique in each workspace across reconciliation events. The system validates explicit targets under the scope lock. If an equal measurement already exists, it keeps its original recorder.
+
+Reconciliation changes the active totals. It does not update or delete the entry audit. `cost_meter_recoveries` keeps these items:
+
+- A health-check identity that is unique in the workspace.
+- The exact IDs of failures that are already reconciled.
+- The operator.
+- The evidence and provenance.
+- The recovery time.
+
+No amount and no dispatch permission come from it. A meter failure without recovery still blocks the scope after final usage.
+
+Both new tables use composite references on workspace and operation. Accounting keeps no dependency on tasks. See [the accounting contract](costs.md#final-synthetic-reconciliation-and-meter-recovery).
 
 ## Operational relationships and persistence invariants
 
-This conceptual view summarizes the [operational requirements](functional-requirements.md); its names are domain roles rather than additional SQL tables. Tasks, publications, automatic deterministic/model shortlists, coverage, schedules, monitoring/alerts, selected promotion and configured spending controls have the physical records shown elsewhere in this document. Broader semantic research, verified commercial billing and actual measurement remain future capabilities in the [roadmap](roadmap.md).
+This conceptual view gives a summary of the [operational requirements](functional-requirements.md). Its names are domain roles, not more SQL tables. Other parts of this document show the physical records for these items:
+
+- Tasks and publications.
+- Automatic deterministic and model shortlists.
+- Coverage and schedules.
+- Monitoring and alerts.
+- Selected promotion.
+- Configured spending controls.
+
+Broader semantic research, verified commercial billing and actual measurement are future capabilities in the [roadmap](roadmap.md).
 
 ```mermaid
 erDiagram
@@ -1175,44 +1361,109 @@ erDiagram
     SpendScope ||--o{ SpendForecast : forecasts
 ```
 
-Task origin distinguishes scheduled discovery, automatic campaign coverage and approved assistant enrichment. Assistant tasks require their exact scope-bound approval; the optional approval relationship does not authorize another origin to masquerade as an approved assistant task. Attempts and publications preserve retries, actual membership, failures and the distinction between retrieved versus usable knowledge.
+The task origin shows the difference between scheduled discovery, automatic campaign coverage and approved assistant enrichment. Assistant tasks need their exact approval, which is bound to the scope. The optional approval relationship does not let a task of a different origin pretend to be an approved assistant task. Attempts and publications keep retries, actual membership, failures and the difference between retrieved knowledge and usable knowledge.
 
-A ranked recommendation can be saved automatically as a shortlist revision with its producer/method, order, rationale, support and gaps. Optional human review is separate from persistence; no human record is invented for an automatic save. Stable account identity and an ingested permitted supporting observation admit incomplete profiles to ranking. The installed deterministic `recommend` and bounded supported `recommend_ranked` operations save ordered `generated` revisions automatically; richer semantic assessment and human ranking usefulness remain unvalidated/future work. See the [automatic persistence contract](campaigns.md#automatic-deterministic-shortlist-persistence).
+The system can save a ranked recommendation automatically as a shortlist revision. The revision has its producer and method, order, rationale, support and gaps. Optional human review is separate from persistence. The system does not invent a human record for an automatic save. A stable account identity and an ingested, permitted observation that supports it admit an incomplete profile to ranking. An account profile is the public data of a social media account.
 
-Monitoring observations and alert support have their own bounded lifecycle and source policy. Selected promotion does not require every X post to become a full KB entity. Detection windows retain baseline/method/time/coverage context; an alert investigation can read existing publications without initiating external acquisition.
+The installed deterministic `recommend` operation and the bounded supported `recommend_ranked` operation save ordered `generated` revisions automatically. Richer semantic assessment and the usefulness of the ranking for humans are not validated and are future work. See the [automatic persistence contract](campaigns.md#automatic-deterministic-shortlist-persistence).
 
-Spend measurements distinguish actual derived charges from forecasts, with currency, unit/rate versions, accounting periods, task/attempt attribution and meter provenance. Configured metered scopes have ceilings and coordinated in-flight commitments/reconciliation; unmeterable portions retain forecasts. These future commercial relationships do not extend the installed bounded synthetic enforcement to unbounded/delayed provider charges or prescribe particular ceiling amounts.
+Monitoring observations and alert support have their own bounded lifecycle and source policy. Selected promotion does not need every X post to become a full KB entity. Detection windows keep the context of baseline, method, time and coverage. An alert investigation can read publications that already exist, and it does not start external acquisition.
 
-Campaign criteria attempts pin exact immutable brief input and retain sanitized outcome/configuration/usage plus only a validated generated profile. `operation_id` is an accounting-owner logical reference, without a cross-owner SQL foreign key. Comparison drafts optionally pin one succeeded interpretation; null retains the original human structured-profile path. Campaign and cost SQL stay with their owners. See [the interpretation contract](campaigns.md#bounded-natural-language-interpretation).
+Spend measurements keep actual derived charges separate from forecasts. They include the currency, the unit and rate versions, the accounting periods, the attribution to task and attempt, and the meter provenance. Configured metered scopes have ceilings and coordinated in-flight commitments and reconciliation. Portions that the system cannot meter keep forecasts. These future commercial relationships do not extend the installed bounded synthetic enforcement to unbounded or delayed provider charges. They also do not prescribe particular ceiling amounts.
 
-Provider cost provenance shares the same physical accounting tables. Explicit provider-basis final reconciliation and meter recovery preserve named targets, immutable original rates, overage visibility and one-use dispatch without relabelling synthetic evidence. Accounting reports its generic declared bounded-provider contract premise; the interpretation configuration owns exact verified snapshot/input/output provenance.
+Campaign criteria attempts pin the exact immutable input of the brief. They keep the sanitized outcome, configuration and usage, and only a validated generated profile. `operation_id` is a logical reference to the accounting owner, without a cross-owner SQL foreign key. Comparison drafts can pin one interpretation that succeeded.
 
-Current-KB comparison drafts pin `knowledge_query_result_id`; their legacy `knowledge_run_id`, `dataset_id` and `dataset_digest` are null. A database check requires exactly one of these source modes. Frozen drafts keep their original run/dataset fields and a null query link. Draft coverage includes the immutable actual execution profile. `comparison_support.source_assertion_id` and `decision_note_support.source_assertion_id` are nullable for metric-only account support; the observation and linked query manifest retain exact metric/derivation identities.
+A null value keeps the original path of the human structured profile. Campaign SQL and cost SQL stay with their owners. See [the interpretation contract](campaigns.md#bounded-natural-language-interpretation).
 
-`shortlist_revisions.coverage_assessment` pins the sufficiency policy, clock, exact comparison/candidate input references and historical scalar results. Inputs remain owned by the governed comparison; current support health withholds coverage inputs/results. `campaign_discovery_requests` owns a unique immutable disposition per shortlist; its optional unique task commits atomically with submitted admission. Source/configuration refusal creates no task and never removes the saved recommendation. Task scope JSON pins the human brief, shortlist/coverage clock/profile, catalog digest, explicit derivation/query/subject/window and executable configuration. See [automatic coverage](campaigns.md#automatic-coverage-and-discovery).
+Provider cost provenance uses the same physical accounting tables. Explicit final reconciliation on a provider basis and meter recovery keep the named targets, the immutable original rates, the overage visibility and the one-use dispatch. They do not relabel synthetic evidence. Accounting reports its generic declared premise for a bounded provider contract. The interpretation configuration owns the exact verified provenance of snapshot, input and output.
+
+Current-KB comparison drafts pin `knowledge_query_result_id`. Their legacy `knowledge_run_id`, `dataset_id` and `dataset_digest` are null. A database check requires exactly one of these source modes. Frozen drafts keep their original run and dataset fields and a null query link.
+
+Draft coverage includes the immutable actual execution profile. `comparison_support.source_assertion_id` and `decision_note_support.source_assertion_id` are nullable for account support that has only metrics. The observation and the linked query manifest keep the exact metric and derivation identities.
+
+`shortlist_revisions.coverage_assessment` pins the sufficiency policy, the clock, the exact input references of comparison and candidates, and the historical scalar results. The governed comparison stays the owner of the inputs. The current support health withholds coverage inputs and results. `campaign_discovery_requests` owns one unique immutable disposition for each shortlist. Its optional unique task commits atomically with the submitted admission. A refusal because of source or configuration creates no task, and it never removes the saved recommendation.
+
+The task scope JSON pins these items:
+
+- The human brief.
+- The shortlist, the coverage clock and profile.
+- The catalog digest.
+- The explicit derivation, query, subject and window.
+- The executable configuration.
+
+See [automatic coverage](campaigns.md#automatic-coverage-and-discovery).
 
 
-`campaign_regeneration_requests` retains an explicit human action's exact source-free body/digest, actual initiator/automation producer, exact completion/original-shortlist references, saved method choice and unique server-owned nested recommendation identity. Claim commit precedes assessment; no lock/transaction spans model I/O. Nullable `outcome` holds only status/IDs/reason/cost link, never candidate/source bodies. Completed retries reopen the same result before current-context checks; unfinished receipts reopen the existing campaign-owned assessment/save. The saved successor is linked through its outcome ID and retains campaign-owned immutable support/order/producer and head fencing. Notifications remain identity/task/time only. See [regeneration](campaigns.md#explicit-regeneration-after-discovery).
+Regeneration is an explicit marketer request to assess the current knowledge again and to save a successor shortlist revision. `campaign_regeneration_requests` keeps these items for one explicit human action:
+
+- The exact source-free body and digest.
+- The actual initiator and automation producer.
+- The exact references to the completion and the original shortlist.
+- The saved method choice.
+- A unique nested recommendation identity that the server owns.
+
+The claim commits before the assessment. No lock or transaction stays open during model I/O. The nullable `outcome` holds only the status, IDs, reason and cost link. It never holds candidate bodies or source bodies. Completed retries reopen the same result before the checks of the current context. Unfinished receipts reopen the campaign-owned assessment and save that already exist.
+
+The outcome ID links the saved successor. The successor keeps the campaign-owned immutable support, order and producer, and the head fencing. Notifications contain only identity, task and time. See [regeneration](campaigns.md#explicit-regeneration-after-discovery).
 
 
-The schedule owner retains one fixed accounting timezone per workspace and immutable configuration JSON/digests/operator times. Each occurrence has a composite configuration foreign key and unique workspace/local-date/keyword key, regardless of configuration edits; its exact UTC day bounds, cadence, publication window and allowance version remain in `context`. Its optional task FK binds the submitted task atomically. Tasks retain the unique logical `schedule_occurrence_id` plus immutable `scope.schedule`; public admission validates it through the schedule owner rather than foreign-table SQL. Origin constraints distinguish schedule authority from exact campaign and human approval bases. Refused dispositions persist without a task; `pending` is transaction-local. The schedule-owned `scheduled_post_days` row keys shared workspace/day consumption and effective configuration cap. `scheduled_post_admissions` records one disposition per observation, with a partial unique index preventing a second successful new admission of the same day/platform/namespace/native/synthetic identity. The canonical owner supplies locked identity knowledge through its public admission callback; only schedule SQL lives here. Admission and canonical effects share the fenced worker transaction, while skipped observations retain no canonical derivation. Cap edits preserve used history and historical day bounds; known refresh/dedup dispositions do not debit new-post usage. Legacy day metadata is bootstrapped from the latest configuration before its recorded day end; no pre-enforcement debit is invented. Optional immutable `route_authority` pins exact explicitly activated live route/version/manifest/limits/policy; null preserves offline authority independently of process configuration. The configuration digest and occurrence context retain that binding; no new scheduling or allowance identity is introduced. See [the schedule contract](tasks.md#registered-offline-keyword-schedule).
+The schedule owner keeps one fixed accounting timezone for each workspace. It also keeps the immutable configuration JSON, the digests and the operator times. Each occurrence has a composite foreign key to the configuration. It also has a unique key on workspace, local date and keyword, independent of configuration edits. Its exact UTC day bounds, cadence, publication window and allowance version stay in `context`. Its optional task FK binds the submitted task atomically.
 
-`discovery_history` is owned by `smi_tasks.discovery`, with one decision per task and monotonic sequence for prior retrieval ordering independently of capture/clock dates. Exact query/window, input/provider/format, manifest/route/bounds and mapper/canonical-processing context are immutable decision inputs. JSON support stores only exact source IDs; source captures, namespace/native identities and metric definitions stay with ingestion and are read under current policy. Prior/usable publication links explain usable evidence separately from this task's optional actual publication receipt. `processing_complete` requires complete eligible support for every retrieved observation, successful no-failure completion and no remainder; daily exclusions and partial work cannot certify a whole query. Decisions commit before I/O and completion joins the task/event transaction. Capture-based freshness never uses `completed_at` or publication/import times; old task scopes/results remain unchanged. See [the avoidance contract](tasks.md#capture-based-discovery-avoidance).
+Tasks keep the unique logical `schedule_occurrence_id` and the immutable `scope.schedule`. Public admission validates it through the schedule owner, not through SQL on a foreign table. Origin constraints keep schedule authority separate from the exact campaign basis and the human approval basis. Refused dispositions persist without a task. `pending` is local to the transaction.
+
+The `scheduled_post_days` row belongs to the schedule owner. It is the key for the shared consumption of a workspace and day, and for the effective configuration cap. `scheduled_post_admissions` records one disposition for each observation. A partial unique index prevents a second successful new admission with the same day, platform, namespace, native and synthetic identity. The canonical owner supplies locked identity knowledge through its public admission callback. Only schedule SQL is in this schema.
+
+Admission and canonical effects use the same fenced worker transaction. Skipped observations keep no canonical derivation. Cap edits keep the used history and the historical day bounds. Known refresh and dedup dispositions do not debit the usage of new posts. The system bootstraps legacy day metadata from the latest configuration before its recorded day end. It does not invent a debit for the time before enforcement.
+
+The optional immutable `route_authority` pins the exact live route, version, manifest, limits and policy of an explicit activation. A null value keeps offline authority, independent of the process configuration. The configuration digest and the occurrence context keep that binding. The schema adds no new schedule identity or allowance identity. See [the schedule contract](tasks.md#registered-offline-keyword-schedule).
+
+`smi_tasks.discovery` owns `discovery_history`. The table has one decision for each task. Its monotonic sequence gives the order of prior retrievals, independent of capture dates and clock dates. These are immutable decision inputs:
+
+- The exact query and window.
+- The input, provider and format.
+- The manifest, route and bounds.
+- The mapper and canonical-processing context.
+
+The JSON support stores only exact source IDs. Source captures, namespace and native identities and metric definitions stay with ingestion, and the system reads them under the current policy.
+
+Links to prior and usable publications explain usable evidence. They are separate from the optional actual publication receipt of this task. `processing_complete` requires these conditions:
+
+- Complete eligible support for every retrieved observation.
+- Successful completion with no failure.
+- No remainder.
+
+Daily exclusions and partial work cannot certify a whole query. Decisions commit before I/O, and completion is part of the task and event transaction. Freshness that is based on capture never uses `completed_at` or publication or import times. Old task scopes and results do not change. See [the avoidance contract](tasks.md#capture-based-discovery-avoidance).
 
 
 ### Live keyword persistence extensions
 
-The physical ERD above is unchanged: no new table/column is introduced. `acquisition_tasks.scope` can pin the live keyword adapter/provider/schema, exact approved query and independent bounds; `discovery_history.retrieval_context` retains the actual live mapper key and explicit unknown response hash rather than a fictitious offline corpus identity. `ingestion_runs.checkpoint` owns opaque snapshot ID, phase, monotonic step and UTC not-before; source-free waiting metadata exposes resumability and byte/request totals, never credentials or opaque handles. Existing `bytes_used` now includes no-observation HTTP response bytes atomically with those checkpoints. Original source capture/measurement dates remain null when absent; separate source coverage records retrieval time, returned/eligible counts and unavailable field names.
+The physical ERD above does not change: this extension adds no new table or column. `acquisition_tasks.scope` can pin the live keyword adapter, provider and schema, the exact approved query and independent bounds. `discovery_history.retrieval_context` keeps the actual live mapper key and an explicit unknown response hash, not a fictitious identity of an offline corpus. `ingestion_runs.checkpoint` owns the opaque snapshot ID, the phase, the monotonic step and the UTC not-before time. Source-free wait metadata shows resumability and the totals of bytes and requests. It never shows credentials or opaque handles.
 
-`cost_route_controls` identifies the configured live source scope and one-unit declared attempt bound. `cost_admissions.state='dispatched'` remains an outstanding conservative liability after source responses; final usage is absent until explicit provider-basis final reconciliation. `source_observations.coverage` can carry a terminal failed/canceled provider-status observation with zero returned records; it cannot create canonical facts or a knowledge publication. Exact task-owned support/receipt/history references retain their existing physical relationships. See [the live task interface](tasks.md#gated-live-on-demand-keyword-tasks).
+The existing `bytes_used` now includes the bytes of HTTP responses with no observation, atomically with those checkpoints. If the original source capture and measurement dates are absent, they stay null. Separate source coverage records the retrieval time, the returned and eligible counts, and the names of unavailable fields.
+
+`cost_route_controls` identifies the configured live source scope and the declared bound of one unit for each attempt. After source responses, `cost_admissions.state='dispatched'` stays an outstanding conservative liability. Final usage is absent until an explicit final reconciliation on a provider basis.
+
+`source_observations.coverage` can contain a terminal failed or canceled provider-status observation with zero returned records. It cannot create canonical facts or a knowledge publication. Exact references to support, receipts and history that the task owns keep their physical relationships. See [the live task interface](tasks.md#gated-live-on-demand-keyword-tasks).
 
 ### Missing-field decision persistence
 
-`acquisition_tasks.supplementation` is a nullable task-owned JSON decision/result, added idempotently for existing databases. It retains the pinned policy, source-free checks/stopping reason, selected primary support references, exact optional supplementary support IDs and attributable accounting operation. Source wording, nickname values, credentials and provider snapshot handles remain outside it. `scope.profile_supplement` pins the exact approved reference/native ID; `scope.supplementation_policy` pins trusted field/value configuration and participates in the execution digest and recorded schedule route authority. No extra task, attempt, ingestion run or publication receipt is created. The original ingestion frontier and cumulative bounds cover both routes; canonical observations/derivations remain separate with their own namespaces and unknown capture dates. Current task reads reopen supplementary support health through ingestion rather than caching permission. See [the contract](tasks.md#one-missing-profile-nickname).
+`acquisition_tasks.supplementation` is a nullable JSON decision and result that the task owns. An idempotent change adds it to databases that already exist. It keeps these items:
+
+- The pinned policy.
+- The source-free checks and stop reason.
+- The selected primary support references.
+- The exact optional IDs of supplementary support.
+- The attributable accounting operation.
+
+Source wording, nickname values (the display names of accounts), credentials and provider snapshot handles stay outside it.
+
+`scope.profile_supplement` pins the exact approved reference and native ID. `scope.supplementation_policy` pins the trusted configuration of fields and values. It is part of the execution digest and of the recorded schedule route authority. This decision creates no extra task, attempt, ingestion run or publication receipt. The original ingestion frontier and the cumulative bounds cover both routes. Canonical observations and derivations stay separate, with their own namespaces and unknown capture dates.
+
+Current task reads reopen the health of supplementary support through ingestion. They do not cache the permission. See [the contract](tasks.md#one-missing-profile-nickname).
 
 ## Bounded knowledge answers
 
-The [assistant schema](../src/smi_assistant/schema.sql) owns one durable claim per workspace/request. The question is human input; source-dependent output stores only exact UUID selections and fixed limitation codes. Full actual source membership, versions, coverage and policy-aware values remain in the query/knowledge/evidence owners.
+The [assistant schema](../src/smi_assistant/schema.sql) owns one durable claim for each workspace and request. The question is human input. The output that depends on sources stores only exact UUID selections and fixed limitation codes. The query, knowledge and evidence owners keep the full actual source membership, versions, coverage and policy-aware values.
 
 ```mermaid
 erDiagram
@@ -1241,12 +1492,14 @@ erDiagram
     }
 ```
 
-`input_support_ids` records every actual model-input fact, including unselected support; `query_result_id` retains the full original query manifest. The immutable configuration pins method/schema/model/measurement and bounds. Claims precede I/O and exact retries never redispatch. Shared cost admission checks exact current support under source locks through dispatch commit, then finalization checks again. Current process/display permission or support loss withholds the entire derived selection without rewriting historical model/input/accounting context. Values are read afresh, so the answer table has no source text cache to purge. See [the answer interface](knowledge.md#bounded-free-form-knowledge-answers).
+`input_support_ids` records every actual fact of the model input, also support that the model did not select. `query_result_id` keeps the full original query manifest. The immutable configuration pins the method, schema, model, measurement and bounds. Claims commit before I/O, and exact retries never dispatch again. Shared cost admission checks the exact current support under source locks until the dispatch commits. Then finalization checks it again.
+
+If the current process or display permission is lost, or support is lost, the system withholds the entire derived selection. It does not rewrite the historical context of model, input and accounting. The system reads values again each time. Thus, the answer table has no cache of source text to purge. See [the answer interface](knowledge.md#bounded-free-form-knowledge-answers).
 
 
 ## Assistant enrichment linkage
 
-The [task-side assistant schema](../src/smi_tasks/assistant/schema.sql) links a human's saved answer to an exact proposal through public owners. Existing proposal, approval, task, publication and completion relationships remain unchanged.
+The [task-side assistant schema](../src/smi_tasks/assistant/schema.sql) links the saved answer of a human to an exact proposal through public owners. The relationships of proposals, approvals, tasks, publications and completions do not change.
 
 ```mermaid
 erDiagram
@@ -1268,17 +1521,28 @@ erDiagram
     }
 ```
 
-One workspace/request pins the original answer/requester, fixed gap code, exact human-supplied intent/query/subject/window body and synthetic visibility in its digest. The body contains a source-free template purpose, not copied evidence or model answer prose. A fresh nested request commits before proposal save; nullable `proposal_id` allows recovery after either save boundary. The parent owner resolves that exact proposer-bound request without rebinding saved route files. Approval and submission retain their original request identities and task bounds. No completion copy or source-value/permission cache is added; the application composes exact task/event reads and current-policy answer/publication support. See [the public contract](tasks.md#assistant-knowledge-gap-enrichment).
+One workspace and request pins these items in its digest:
 
-The implemented `knowledge_graph_searches` table stores human filter input, requester and an exact query-result ID only. Node labels, relationship values and evidence are transient public-reader projections under current policy. Multi-hop selection/filter controls remain in navigation URLs and add no persistence; no second raw-fact or edge store is introduced. See [the graph contract](knowledge.md#governed-entity-graph).
+- The original answer and requester.
+- The fixed gap code.
+- The exact body of intent, query, subject and window that a human supplied.
+- The synthetic visibility.
+
+The body contains a source-free template purpose, not copied evidence or the prose of a model answer. A fresh nested request commits before the proposal save. The nullable `proposal_id` permits recovery after either of the two save boundaries. The parent owner resolves that exact request, which is bound to the proposer, and it does not bind saved route files again.
+
+Approval and submission keep their original request identities and task bounds. The schema adds no copy of completions and no cache of source values or permissions. The application composes exact task and event reads with answer and publication support under the current policy. See [the public contract](tasks.md#assistant-knowledge-gap-enrichment).
+
+The implemented `knowledge_graph_searches` table stores only human filter input, the requester and an exact query-result ID. Node labels, relationship values and evidence are transient public-reader projections under the current policy. Multi-hop selection and filter controls stay in navigation URLs and add no persistence. The schema adds no second store for raw facts or edges. See [the graph contract](knowledge.md#governed-entity-graph).
 
 ## Task pipeline projection
 
-`TaskLineage` adds no table or physical relationship. It composes the existing `acquisition_tasks` → `acquisition_attempts` → `ingestion_runs` → `source_observations` → `derivations` identities, exact prepared support and `acquisition_task_publications` receipt → `knowledge_publications`/`knowledge_publication_support`. `cost_operations` retains its existing logical task/attempt references, validated by the task owner's public resolver at creation rather than a cross-owner accounting import or SQL foreign key. Current permissions/derivation health and accounting state are independently reopened; no copied source text or synthetic successful pipeline row is persisted. See [the task lineage contract](tasks.md#read-only-task-pipeline-lineage) for finite history limits and independent committed-frontier semantics.
+`TaskLineage` adds no table or physical relationship. It composes identities that already exist: `acquisition_tasks` → `acquisition_attempts` → `ingestion_runs` → `source_observations` → `derivations`. It also composes the exact prepared support and the `acquisition_task_publications` receipt → `knowledge_publications`/`knowledge_publication_support`.
+
+`cost_operations` keeps its logical task and attempt references. At creation, the public resolver of the task owner validates them, not a cross-owner accounting import or an SQL foreign key. The system reopens the current permissions, the derivation health and the accounting state independently. It persists no copied source text and no synthetic successful pipeline row. See [the task lineage contract](tasks.md#read-only-task-pipeline-lineage) for the finite history limits and the independent semantics of the committed frontier.
 
 ## Operational quality review records
 
-The [review schema](../src/smi_review/quality/schema.sql) adds two review-owned tables. Result IDs are logical references resolved by public workspace-scoped owners, without cross-owner SQL.
+The [review schema](../src/smi_review/quality/schema.sql) adds two tables that review owns. Result IDs are logical references. Public owners in the scope of a workspace resolve them, without cross-owner SQL.
 
 ```mermaid
 erDiagram
@@ -1308,17 +1572,21 @@ erDiagram
     }
 ```
 
-A packet's workspace/request digest pins the result kind/ID, exporter and explicit synthetic visibility. Its immutable manifest contains source-free reviewed membership, complete original input dependencies and method/model/result lineage. Exported text is a fresh public-reader projection and is never stored in this manifest. Record request identities and serial versions are packet-local; the packet lock assigns up to 50 revisions, so latest review does not depend on wall-clock ordering. Workspaces admit at most 5,000 packets, while exact retries remain recoverable at either limit; explicit reviewer/translator/method/time and reviewed IDs remain in attribution. Annotation bodies contain translations, labels, ambiguity, material errors/corrections and optional human usefulness/task measurements. Current-policy reconciliation hides bodies on any input loss and permanently nulls every retained packet annotation on retention loss, leaving `purged` tombstones. These system export/record times do not substitute for actual human review/task times. See [the review contract](evaluation.md#operational-result-review-packets).
+The workspace and request digest of a packet pins the result kind and ID, the exporter and the explicit synthetic visibility. Its immutable manifest contains the source-free reviewed membership, the complete original input dependencies and the lineage of method, model and result. Exported text is a fresh public-reader projection, and this manifest never stores it. Record request identities and serial versions are local to the packet. The packet lock assigns up to 50 revisions. Thus, the latest review does not depend on the wall-clock order.
+
+A workspace admits at most 5,000 packets, but exact retries stay recoverable at either of the two limits. The explicit reviewer, translator, method and time and the reviewed IDs stay in the attribution.
+
+Annotation bodies contain translations, labels, ambiguity, material errors and corrections, and optional human measurements of usefulness and tasks. Reconciliation under the current policy hides bodies if any input is lost. If retention is lost, it permanently sets every retained packet annotation to null and leaves `purged` tombstones. These system times of export and record do not replace the actual times of human review and tasks. See [the review contract](evaluation.md#operational-result-review-packets).
 
 ## Reading the records
 
 | Kind | Example | What it means |
 | --- | --- | --- |
-| Observed source information | A captured caption contains `ヒーロークッション`; the post displayed 1,875 views | The source reported this information at a particular time. It is not independent verification of the author's claims. |
-| Derived interpretation | A configured alias maps that caption span to the Hero Cushion product family | A named method interpreted source text. Its evidence, configuration and provisional status remain visible. |
-| Human input or decision | A marketer selects the account for further investigation and acknowledges unknown audience geography | An attributable human judgment. It does not become an observed fact or a measured outcome. |
+| Observed source information | A captured caption contains `ヒーロークッション`. The post showed 1,875 views (the number of times that the platform showed or played the post). | The source reported this information at a specific time. It does not independently verify the claims of the author. |
+| Derived interpretation | A configured alias maps that caption span to the Hero Cushion product family (a group of product variants under one product name). | A named method interpreted source text. Its evidence, configuration and provisional status stay visible. |
+| Human input or decision | A marketer selects the account for more investigation and acknowledges that the audience geography is unknown. The audience geography is the countries where the people who follow or view the account live. | An attributable human judgment. It does not become an observed fact or a measured outcome. |
 
-Keeping these separate is the reason for many of the tables. A caption, an interpretation of that caption and a decision based on that interpretation need different owners and histories.
+Many of the tables exist to keep these kinds separate. A caption, an interpretation of that caption and a decision based on that interpretation need different owners and histories.
 
 ```mermaid
 flowchart TD
@@ -1333,11 +1601,11 @@ flowchart TD
     I --> J[Proposed measurement plan and human notes]
 ```
 
-Investigations and campaigns are separate uses of shared evidence. An investigation does not automatically start a campaign, and a campaign does not require a preceding investigation.
+Investigations and campaigns are separate uses of shared evidence. An investigation does not automatically start a campaign, and a campaign does not need an earlier investigation.
 
 ### Follow one real sample post
 
-The first record in [the frozen sample](../examples/curated/jp-kbeauty-tiktok-2026-10-05/observations.json) provides these values:
+The first record in [the frozen sample](../examples/curated/jp-kbeauty-tiktok-2026-10-05/observations.json) gives these values:
 
 | Item | Captured sample value |
 | --- | --- |
@@ -1349,24 +1617,24 @@ The first record in [the frozen sample](../examples/curated/jp-kbeauty-tiktok-20
 | Caption fragments | `APRILSKINのヒーロークッション（21）`, `#pr` |
 | Sampled metrics | 1,875 views, 27 likes, 1 comment, 0 shares |
 
-These are historical sample values, not current TikTok counts. Zero shares is an observed zero. An unknown fee would remain unknown, not zero.
+These are historical sample values, not current TikTok counts. Views, likes, comments and shares are engagement metrics: counts of how users react to a post. Zero shares is an observed zero. If a fee (the payment that a creator asks for a post) is unknown, it stays unknown, not zero.
 
-For the sample and table dictionary below, `O1`, `D1`, `P1`, `A1` and similar labels are explanatory shortcuts for database UUIDs, not literal stored IDs.
+In the sample and the table dictionary below, `O1`, `D1`, `P1`, `A1` and similar labels are shortcuts for database UUIDs, not literal stored IDs.
 
-1. **Capture:** `source_observations` stores O1's acquisition metadata, capture time, permission policy and retained-payload reference. Permitted payload bytes live in the evidence directory. For this offline import, the payload is the exported JSON record, not original TikTok HTML.
-2. **Identity:** `canonical_entities` contains account A1 and post P1. `external_identities` connects them to TikTok's native string IDs. A mutable handle is recorded separately; it does not define account identity.
-3. **Normalization:** `derivations` records that mapper `snapshot-json:v1`, using canonical policy `canonical-v1`, interpreted O1 as D1. `field_assertions` records the caption, URL, publication time and author account for P1, plus the observed handle for A1. `metric_observations` contains four count records; the views record uses definition `tiktok.web.views.v1` and value `1875`.
-4. **Fixed input:** `evidence_set_members` pins O1 and D1 inside the selected dataset. Original export observation/run IDs are retained as lineage alongside the new local IDs.
-5. **Interpretation:** When preparation is requested, the catalog maps `ヒーロークッション` to product `aprilskin-hero-cushion`. The current rules identify the first occurrence at caption character range `[66, 75)`, meaning start inclusive and end exclusive. They record a product-family mention with stance `not_assessed`. A second occurrence in a hashtag is another supported span. The caption also contains a literal PR marker. This method does not turn `(21)` into a verified shade interpretation.
-6. **Campaign use:** With the [example brief](../examples/campaigns/hero-cushion-brief.json), the account has literal support for product mention and kana-script criteria. Japan audience geography remains unknown. Because the brief supplies this account and the dataset also contains it, its comparison origin is `both`.
-7. **Human decision:** A marketer could write “Investigate this account because its sampled post mentions Hero Cushion,” cite support, acknowledge unknowns and confirm an exploratory shortlist. That wording is an illustrative decision, not a decision already saved by the sample import.
-8. **Planning:** A subsequent plan could propose checking matched orders once seller data is available. A note could say to defer commercial commitment pending audience and fee information. Neither creates sales results.
+1. **Capture:** `source_observations` stores the acquisition metadata, capture time, permission policy and retained-payload reference of O1. The permitted payload bytes are in the evidence directory. For this offline import, the payload is the exported JSON record, not the original TikTok HTML.
+2. **Identity:** `canonical_entities` contains account A1 and post P1. `external_identities` connects them to the native string IDs of TikTok. The system records a mutable handle (the user name that the account owner can change) separately. The handle does not define the account identity.
+3. **Normalization:** `derivations` records that mapper `snapshot-json:v1` interpreted O1 as D1 with canonical policy `canonical-v1`. `field_assertions` records the caption, URL, publication time and author account for P1. It also records the observed handle for A1. `metric_observations` contains four count records. The views record uses definition `tiktok.web.views.v1` and value `1875`.
+4. **Fixed input:** `evidence_set_members` pins O1 and D1 in the selected dataset. The original observation IDs and run IDs of the export stay as lineage, together with the new local IDs.
+5. **Interpretation:** When a preparation request occurs, the catalog maps `ヒーロークッション` to product `aprilskin-hero-cushion`. The current rules find the first occurrence at caption character range `[66, 75)`. The start is inclusive and the end is exclusive. The rules record a product-family mention with stance `not_assessed`. The stance is the attitude of the author to the product. A second occurrence in a hashtag is another supported span. The caption also contains a literal PR marker, which is a tag that shows sponsored content. This method does not change `(21)` into a verified shade interpretation. A shade is a color variant of a cosmetic product.
+6. **Campaign use:** With the [example brief](../examples/campaigns/hero-cushion-brief.json), the account has literal support for two criteria: the product mention and the kana script (Japanese characters). The audience geography for Japan stays unknown. The brief supplies this account, and the dataset also contains it. Thus, its comparison origin is `both`.
+7. **Human decision:** A marketer can write “Investigate this account because its sampled post mentions Hero Cushion,” cite support, acknowledge unknowns and confirm an exploratory shortlist. That text is an example of a decision. The sample import does not save this decision.
+8. **Planning:** A later plan can propose a check of matched orders when seller data is available. Matched orders are sales orders that a matching rule connects to the campaign. Seller data is the order data of the merchant that sells the product. A note can say to defer a commercial commitment, for example a contract with the creator, until audience and fee information is available. Neither creates sales results.
 
-Importing the sample loads source evidence and curation annotations. It does not automatically prepare knowledge, create a campaign or save a decision. Curation annotations are separately labeled development annotations; the extraction rules read source captions and the registered catalog.
+The import of the sample loads source evidence and curation annotations. It does not automatically prepare knowledge, create a campaign or save a decision. Curation annotations are development annotations with a separate label. The extraction rules read source captions and the registered catalog.
 
 ### What an evidence set does
 
-An **evidence set is a named, fixed collection of inputs for an analysis**. Think of it as an analysis's input manifest: “Use precisely these captured observations, with these normalization versions.”
+An **evidence set is a named, fixed collection of inputs for an analysis**. It is like the input manifest of an analysis: “Use precisely these captured observations, with these normalization versions.”
 
 For the repository sample:
 
@@ -1383,86 +1651,88 @@ evidence_set_members
   ...19 selected observations from 17 accounts in total
 ```
 
-The set row describes the collection; member rows specify its exact contents. They reference the imported evidence rather than storing another complete caption copy per campaign. The current importer creates those local observations and member bindings together.
+The set row describes the collection. Member rows specify its exact contents. They refer to the imported evidence and do not store another complete copy of the caption for each campaign. The current importer creates those local observations and member bindings together.
 
-Without fixed membership, a result that queried “all posts currently in the database” could change whenever new posts arrived. Without a pinned derivation, a parser update could silently change what an old analysis meant. The set prevents both substitutions. A changed export requires an explicit new dataset ID; the importer rejects changed bytes under the existing ID.
+If membership is not fixed, a result that queried “all posts currently in the database” can change each time new posts arrive. If the derivation is not pinned, a parser update can silently change the meaning of an old analysis. The set prevents both substitutions. A changed export needs an explicit new dataset ID. The importer rejects changed bytes under the existing ID.
 
-One evidence set can support many knowledge runs, investigations and campaign comparisons. Each result records which subset its scope actually used. An ingestion run answers **which acquisition/import job ran**; an evidence set answers **which exact inputs this analysis may use**. A shortlist answers **which accounts were recommended or selected for the campaign**; the current pilot records automatic deterministic/model-ordered recommendations and human selections. They are different objects.
+One evidence set can support many knowledge runs, investigations and campaign comparisons. Each result records which subset its scope actually used.
 
-Fixed membership does not freeze permission to display evidence. Current source permissions can make a member unavailable; downstream explanations must respect that change. Corrections can also mark pinned support as requiring review rather than silently replacing it. See the [evidence-set contract](evidence-sets.md) and [policy ADR](adr/0002-pinned-support-current-policy.md).
+An ingestion run answers **which acquisition/import job ran**. An evidence set answers **which exact inputs this analysis may use**. A shortlist answers **which accounts were recommended or selected for the campaign**. The current pilot records automatic recommendations with a deterministic or model order, and human selections. These are different objects.
+
+Fixed membership does not freeze the permission to display evidence. Current source permissions can make a member unavailable, and downstream explanations must obey that change. Corrections can also mark pinned support for review. They do not silently replace it. See the [evidence-set contract](evidence-sets.md) and the [policy ADR](adr/0002-pinned-support-current-policy.md).
 
 
 ## Versions and timestamps
 
 
-- A **capture time** says when the source was observed. A **publication time** says when the post was published. An **import time** says when the local application recorded the export. A **knowledge publication time** says when an exact ingested selection became available; it does not refresh a source capture. Importing an old post today does not make it a new post or a fresh measurement.
-- A **derivation version** identifies how a source observation was normalized. A **knowledge run** identifies how its caption was interpreted using a catalog/method. A **brief revision** identifies which human question was asked. A **shortlist revision** identifies a saved set of recommendations or selections and its producer; the producer is explicitly automation or human. Legacy human ordering remains unrecorded. These are different histories.
-- A **digest** is a fingerprint used to detect changed bytes or changed request/configuration content. It is not a relevance score.
-- A **request ID** lets a retried save/preparation return its existing result instead of accidentally creating another one. An **expected version** makes an outdated form fail visibly rather than overwrite newer work.
-- Historical references are stable; permission and support health remain current. Versioning does not grant permanent access to source wording.
+- A **capture time** says when the source was observed. A **publication time** says when the post was published. An **import time** says when the local application recorded the export. A **knowledge publication time** says when an exact ingested selection became available. It does not refresh a source capture. An import of an old post today does not make it a new post or a fresh measurement.
+- A **derivation version** identifies how a source observation was normalized. A **knowledge run** identifies how its caption was interpreted with a catalog and method. A **brief revision** identifies which human question was asked. A **shortlist revision** identifies a saved set of recommendations or selections and its producer. The producer is explicitly automation or a human, and the legacy human order is not recorded. These are different histories.
+- A **digest** is a fingerprint. The system uses it to find changed bytes or changed content of a request or configuration. It is not a relevance score.
+- A **request ID** lets a retried save or preparation return its existing result. Thus, the retry does not accidentally create another result. An **expected version** makes an outdated form fail visibly, and the form does not overwrite newer work.
+- Historical references are stable. Permission and support health stay current. Versions do not grant permanent access to source wording.
 
 
 ## Table dictionary
 
 
-Most implemented tables hold supporting records for evidence, versions and explanations rather than separate user workflows. JSONB columns hold structured documents such as a brief or candidate judgment; UUID references connect those documents to their exact sources.
+Most implemented tables hold records that support evidence, versions and explanations. They do not hold separate user workflows. JSONB columns hold structured documents, for example a brief or a candidate judgment. UUID references connect those documents to their exact sources.
 
-The examples below describe row shapes. Campaign and investigation examples are illustrative; loading the sample alone does not create them. Full columns and relationships are in the [physical ERD](data-model.md) and linked SQL.
+The examples below describe row shapes. The campaign and investigation examples are only illustrations, and the sample load alone does not create them. The [physical ERD](data-model.md) and the linked SQL show the full columns and relationships.
 
 ### Acquisition, normalization and fixed inputs — 12 tables
 
-Owner: [`smi_ingestion`](../src/smi_ingestion/schema.sql), including [`evidence_sets`](../src/smi_ingestion/evidence_sets/__init__.py).
+Owner: [`smi_ingestion`](../src/smi_ingestion/schema.sql), with [`evidence_sets`](../src/smi_ingestion/evidence_sets/__init__.py).
 
 | Table | What one row stores | Example |
 | --- | --- | --- |
-| `ingestion_runs` | One workspace-owned acquisition/import job: adapter, input manifest, limits, resource use, checkpoint, optional provider wait reason/resumability and status. | The offline job that imports all 19 sample observations. Its local run differs from the export's original collection runs. |
-| `source_observation_dependencies` | A promoted source observation's one-way parent identity, native ID, policy context, earliest retain deadline and permanent purge state. | Independent KB reads enforce original monitoring withdrawal and expiry without opening a promotion page. |
-| `source_observations` | One captured source response or imported record, with acquisition lineage, times, policy, payload hash/path and coverage. | O1: the captured `guga9791` post record. |
-| `ingestion_issues` | A reported problem associated with a run and optionally an observation. | An adapter failure code and sanitized message. |
-| `canonical_entities` | A stable internal UUID for an account or a content item. It does not hold a complete mutable profile. | A1 is an account; P1 is its post. There is no implemented Creator/person entity here. |
-| `external_identities` | A native identity tuple mapped to an internal entity: platform, namespace, kind, native string ID and synthetic flag. | `tiktok / web:public / account / 6819904612390634498 / false` maps to A1. |
-| `derivations` | One mapper/policy version's normalization of one observation, with current/history status. | D1 normalizes O1 using `snapshot-json:v1`. This is source normalization, not the product-mention extraction run. |
-| `field_assertions` | One field value or explicit missing/removal state, tied to an entity, derivation and source location. | P1's caption from `$.caption`; A1's handle from `$.author.handle`. An assertion means “the source reported this.” |
-| `metric_observations` | One sourced metric value, definition, native name, precision, unit and time. | P1's `tiktok.web.views.v1 = 1875` at capture. It is not a sales result. |
-| `unresolved_candidates` | A normalization item that could not be established, including the reason and source location. | A source account reference without enough native identity information. These are not campaign candidate accounts. |
-| `evidence_sets` | One named, immutable dataset registration: manifest, byte digest, local import run and actor/time. | The 19-post sample dataset. |
-| `evidence_set_members` | One ordered dataset member, pinning its local observation and derivation plus original source IDs. | Member 0 binds O1/D1 to the original exported observation reference. |
+| `ingestion_runs` | One acquisition or import job that a workspace owns: the adapter, input manifest, limits, resource use, checkpoint, optional provider wait reason and resumability, and status. | The offline job that imports all 19 sample observations. Its local run is different from the original collection runs of the export. |
+| `source_observation_dependencies` | For a promoted source observation: the one-way parent identity, native ID, policy context, earliest retention deadline and permanent purge state. | Independent KB reads enforce the original monitoring withdrawal and expiry. They do not open a promotion page for this. |
+| `source_observations` | One captured source response or imported record, with the acquisition lineage, times, policy, payload hash and path, and coverage. | O1: the captured `guga9791` post record. |
+| `ingestion_issues` | A reported problem for a run and, optionally, for an observation. | An adapter failure code and a sanitized message. |
+| `canonical_entities` | A stable internal UUID for an account or a content item. It does not hold a complete mutable profile. | A1 is an account, and P1 is its post. This table has no implemented Creator or person entity. |
+| `external_identities` | A native identity tuple that maps to an internal entity. The tuple has the platform, namespace, kind, native string ID and synthetic flag. | `tiktok / web:public / account / 6819904612390634498 / false` maps to A1. |
+| `derivations` | The normalization of one observation by one mapper and policy version, with a current or history status. | D1 normalizes O1 with `snapshot-json:v1`. This is source normalization. It is not the run that extracts product mentions. |
+| `field_assertions` | One field value, or an explicit missing or removal state, connected to an entity, a derivation and a source location. | The caption of P1 from `$.caption`. The handle of A1 from `$.author.handle`. An assertion means “the source reported this.” |
+| `metric_observations` | One metric value from a source, with its definition, native name, precision, unit and time. | P1 has `tiktok.web.views.v1 = 1875` at capture. It is not a sales result. |
+| `unresolved_candidates` | A normalization item that normalization could not establish, with the reason and the source location. | A source account reference without sufficient native identity information. These are not campaign candidate accounts. |
+| `evidence_sets` | One named, immutable dataset registration: the manifest, byte digest, local import run, and actor and time. | The 19-post sample dataset. |
+| `evidence_set_members` | One ordered dataset member. It pins its local observation and derivation and the original source IDs. | Member 0 binds O1/D1 to the original exported observation reference. |
 
 ### Task admission, schedules and outcomes — 14 tables
 
-Owner: [`smi_tasks`](../src/smi_tasks/schema.sql); [public task contract](tasks.md).
+Owner: [`smi_tasks`](../src/smi_tasks/schema.sql). See the [public task contract](tasks.md).
 
 | Table | What one row stores | Example |
 | --- | --- | --- |
-| `enrichment_proposals` | An immutable supplied revision with purpose, refresh/fill/expansion intent, subject/search and input scope (including explicit discovery publication window), exact route/limits digest and proposer. | Save a proposal without submitting acquisition. |
-| `enrichment_approvals` | One configured human's exact workspace/revision/digest approval and original retry identity. | Approval A authorizes at most one task for proposal P. |
-| `campaign_regeneration_requests` | An explicit human regeneration request, actual producer, exact completion/original-shortlist/body, server-owned assessment retry identity and source-free outcome links. | Reopen one saved successor after restart; a discovery completion alone leaves the old result intact. |
-| `campaign_discovery_requests` | One immutable automatic enrichment disposition per saved shortlist, attributed initiator, source/configuration refusal or exact submitted task. | A thin/empty supported result stays available while its associated task is queued, running or cost waiting. |
-| `keyword_schedules` | Stable workspace accounting timezone, current configuration head and last observed tick. | Separate from monitoring; midnight local days retain exact UTC bounds. |
-| `keyword_schedule_configurations` | Immutable keyword/settings versions, digest and actual operator/time. | Up to ten current registered keywords; edits preserve earlier authority. |
-| `scheduled_post_days` | Fixed workspace/day bounds, effective cap/version and shared admission identity. | Cap edits preserve used posts; historical days retain their applicable configuration. |
-| `scheduled_post_admissions` | Per-observation new/refresh/dedup/excluded/ineligible disposition under a scheduled occurrence. | Successful new identities and canonical effects commit together; raw request/record/cost use stays independent. |
-| `keyword_schedule_occurrences` | One workspace/day/keyword-key disposition, exact configuration/day/window/allowance context and optional task. | Refusals and task history survive restart/edits; missed days are not replayed. |
-| `discovery_history` | Exact discovery query/input/processing context, policy, prior basis, capture-based avoidance decision and referenced support, usable publications and failure/outcome. | A fresh complete repeat can make zero source calls without a new publication; old/unknown capture time, quota exclusions and failures remain eligible. Current policy governs source identity/time detail. |
-| `acquisition_tasks` | A workspace/request-bound configured schedule, campaign or approved assistant task, exact brief/approval/configuration scope, initiator, hard limits, latest execution ID/session owner, durable commit/wait progress, outcome and sanitized coverage/failure. | Accepted now, executed separately through configured local supplied-reference or keyword-discovery capability. Its active PostgreSQL ownership lock distinguishes running from recoverable work. |
-| `acquisition_attempts` | One attributable worker attempt, exact ingestion run, total recovery count, most recent 20 recovery actors/100 phases, prepared support IDs and times. | Worker B resumes Worker A’s same run/support after a disconnected session; a late Worker A cannot commit local effects. A valid subset can publish with the failed remainder visible. |
-| `acquisition_task_publications` | A task-owned receipt committed atomically with its exact knowledge publication. | Task T produced publication P; recovery checks prepared support/run lineage. Public request text and fetch-only input create no receipt. |
-| `task_completion_events` | One source-free event identity/task/time, committed with a terminal outcome; one unique event per task. | Reopen usable, partial, no-update or failure in **Inbox** after restart, with historical coverage and current permitted publication links. |
+| `enrichment_proposals` | An immutable supplied revision. It has the purpose and the refresh, fill or expansion intent. It has the subject, search and input scope, with an explicit discovery publication window. It also has the exact digest of route and limits, and the proposer. | Save a proposal and do not submit acquisition. |
+| `enrichment_approvals` | The exact approval of a workspace, revision and digest by one configured human, with the original retry identity. | Approval A authorizes at most one task for proposal P. |
+| `campaign_regeneration_requests` | An explicit regeneration request from a human, with the actual producer and the exact completion, original shortlist and body. It also has the retry identity of the assessment that the server owns, and source-free outcome links. | Reopen one saved successor after restart. A discovery completion alone keeps the old result unchanged. |
+| `campaign_discovery_requests` | One immutable automatic enrichment disposition for each saved shortlist. It has the attributed initiator, and a refusal because of source or configuration or the exact submitted task. | A thin or empty supported result stays available while its associated task is queued, running or cost waiting. |
+| `keyword_schedules` | The stable accounting timezone of the workspace, the current configuration head and the last observed tick. | Separate from monitoring. Local days that start at midnight keep exact UTC bounds. |
+| `keyword_schedule_configurations` | Immutable versions of keywords and settings, the digest, and the actual operator and time. | Up to ten current registered keywords. Edits keep earlier authority. |
+| `scheduled_post_days` | Fixed bounds for the workspace and day, the effective cap and version, and the shared admission identity. | Cap edits keep used posts. Historical days keep their applicable configuration. |
+| `scheduled_post_admissions` | For each observation, a new, refresh, dedup, excluded or ineligible disposition under a scheduled occurrence. | Successful new identities and canonical effects commit together. Raw request, record and cost use stays independent. |
+| `keyword_schedule_occurrences` | One disposition for each workspace, day and keyword key, with the exact context of configuration, day, window and allowance, and an optional task. | Refusals and task history survive restarts and edits. The system does not replay missed days. |
+| `discovery_history` | The exact context of the discovery query, input and processing, the policy, the prior basis and the capture-based avoidance decision. It also has the referenced support, the usable publications and the failure or outcome. | A fresh complete repeat can make zero source calls without a new publication. Old or unknown capture time, quota exclusions and failures stay eligible. The current policy controls the detail of source identity and time. |
+| `acquisition_tasks` | A configured schedule, campaign or approved assistant task, bound to a workspace and request. It has the exact scope of brief, approval and configuration, the initiator and hard limits. It has the latest execution ID and session owner, and the durable progress of commits and waits. It also has the outcome, and the sanitized coverage and failure. | The system accepts the task now. It executes the task separately through a configured local capability for supplied references or keyword discovery. Its active PostgreSQL ownership lock shows the difference between running work and recoverable work. |
+| `acquisition_attempts` | One attributable worker attempt, with the exact ingestion run and the total recovery count. It has the most recent 20 recovery actors and 100 phases, the prepared support IDs and the times. | Worker B resumes the same run and support of Worker A after a disconnected session. A late Worker A cannot commit local effects. A valid subset can publish, and the failed remainder stays visible. |
+| `acquisition_task_publications` | A receipt that the task owns. It commits atomically with its exact knowledge publication. | Task T produced publication P. Recovery checks the prepared support and run lineage. Public request text and fetch-only input create no receipt. |
+| `task_completion_events` | One source-free event identity, task and time that commits with a terminal outcome. Each task has one unique event. | Reopen a usable, partial, no-update or failure result in **Inbox** after restart, with historical coverage and current permitted publication links. |
 
 ### Cost accounting — 8 tables
 
-Owner: [`smi_costs`](../src/smi_costs/schema.sql); [public accounting contract](costs.md).
+Owner: [`smi_costs`](../src/smi_costs/schema.sql). See the [public accounting contract](costs.md).
 
 | Table | What one row stores | Example |
 | --- | --- | --- |
-| `cost_scopes` | Immutable workspace/scope configuration: provider/service, classification, currency/period, unit/rate/version, synthetic default or explicit provider-reported basis, configuring human/time. | An operator's simulated unit rate for one accounting month; no invented commercial price. |
-| `cost_operations` | Stable workspace/request identity with actual actor/method, configured scope and optional validated exact task/attempt pair. | A synthetic model operation with no task, or a measurement attributed to the original worker attempt. |
-| `cost_entries` | Workspace-unique measurement identity, operation, distinct usage/forecast/declared-commitment/unknown/meter-failure kind, exact decimal inputs and provenance/time/recorder; provider usage adds source-free token/cache/reasoning counts. | Three synthetic units at 0.125 derive 0.375; forecasts and unresolved declared commitments remain separate. |
-| `cost_ceilings` | Current trusted scope amount, pause state, configuring human/time; scope fixes currency/period. | 0.125 synthetic allowance admits one bounded request costing 0.125. |
-| `cost_route_controls` | Immutable workspace route binding, exact cost scope and declared dispatch bound (one fixture/Bright Data unit or ten X-post units). | Every campaign/approved-assistant worker reopens the configured guard after restart. |
-| `cost_admissions` | One bounded dispatch per operation, reserved amount, dispatched/settled/refused state, reason and actual dispatcher. | A lost response retains its commitment; final reconciliation keeps the operation settled without permitting another call. |
-| `cost_reconciliations` | Immutable workspace/event identity, exact operation/final measurement and named liability targets, final outcome, operator, report evidence/provenance and time. | A final 0.125 report replaces a named 0.25 reservation; its bill cannot release another portion. |
-| `cost_meter_recoveries` | Immutable workspace/health-check identity, exact operation and already-reconciled failure IDs, operator, health evidence/provenance and time. | Late usage settles accounting while the scope remains blocked until an explicit meter-health recovery. |
+| `cost_scopes` | The immutable configuration of a workspace and scope: the provider and service, classification, currency and period, and unit, rate and version. It also has the synthetic default or an explicit provider-reported basis, and the human who configured it, with the time. | The simulated unit rate of an operator for one accounting month. It does not invent a commercial price. |
+| `cost_operations` | A stable workspace and request identity, with the actual actor and method, the configured scope and an optional validated exact pair of task and attempt. | A synthetic model operation without a task, or a measurement attributed to the original worker attempt. |
+| `cost_entries` | A measurement identity that is unique in the workspace, the operation and a distinct kind: usage, forecast, declared commitment, unknown or meter failure. It also has exact decimal inputs, and the provenance, time and recorder. Provider usage adds source-free counts of tokens, cache and reasoning. | Three synthetic units at 0.125 derive 0.375. Forecasts and unresolved declared commitments stay separate. |
+| `cost_ceilings` | The current trusted amount of the scope, the pause state, and the human who configured it, with the time. The scope sets the currency and period. | A synthetic allowance of 0.125 admits one bounded request that costs 0.125. |
+| `cost_route_controls` | An immutable route binding for the workspace, the exact cost scope and the declared dispatch bound (one fixture/Bright Data unit or ten X-post units). | Every campaign or approved-assistant worker reopens the configured guard after restart. |
+| `cost_admissions` | One bounded dispatch for each operation, with the reserved amount, the dispatched, settled or refused state, the reason and the actual dispatcher. | A lost response keeps its commitment. Final reconciliation keeps the operation settled and does not permit another call. |
+| `cost_reconciliations` | An immutable workspace and event identity, the exact operation and final measurement, and the named liability targets. It also has the final outcome, the operator, the report evidence and provenance, and the time. | A final report of 0.125 replaces a named reservation of 0.25. Its bill cannot release another portion. |
+| `cost_meter_recoveries` | An immutable workspace and health-check identity, the exact operation and the IDs of failures that are already reconciled. It also has the operator, the health evidence and provenance, and the time. | Late usage settles the accounting, but the scope stays blocked until an explicit recovery of meter health. |
 
 ### Shared business vocabulary, interpretations, publication, queries and graph — 11 tables
 
@@ -1470,19 +1740,19 @@ Owner: [`smi_knowledge`](../src/smi_knowledge/schema.sql) and its [graph manifes
 
 | Table | What one row stores | Example |
 | --- | --- | --- |
-| `knowledge_brands` | A workspace's stable human-supplied brand reference and preferred name. | `aprilskin` → APRILSKIN. |
-| `knowledge_products` | A human-supplied product reference, brand association and preferred name. | `aprilskin-hero-cushion`, associated with `aprilskin`. This is not automatically a purchasable SKU. |
-| `knowledge_catalogs` | An immutable configuration document containing brand/product/topic references and aliases, with its digest and recorder. | `beauty-caption-lexicon-v1` maps `ヒーロークッション` to the Hero Cushion family. Topics are in this document; no separate topic table exists. |
-| `knowledge_runs` | One preparation against either an exact frozen dataset or ingested support, plus catalog, method and request identity, including source-free coverage and recorder/time. | K1 ran `caption-literal-rules-v1` over the sample using the beauty catalog. |
-| `knowledge_assertions` | One derived typed interpretation with a source caption assertion, exact character span, value, provisional review status and support state. | “Span `[66,75)` is a family-level Hero Cushion mention,” supported by P1's caption. |
-| `knowledge_publications` | One committed bounded selection, with workspace/request identity, method, actual producer, coverage and publication time. | A source-only update can publish an ingested account while profile attributes remain unknown. |
-| `knowledge_publication_support` | One ordered exact observation/derivation and its selected assertion/metric IDs. | Publication member 0 pins O1/D1 without extending its frozen dataset. |
-| `knowledge_publication_interpretations` | One selected existing interpretation ID in publication order. | A provisional caption mention is usable with its exact original source dependency. |
-| `knowledge_graph_searches` | One source-free entity-search manifest: exact query result, human filters, requester and selection method/time. | A saved graph search with transient bounded traversal reopens exact support under current process/display/retention without caching labels or edges. |
-| `knowledge_query_results` | One bounded current query with workspace/request identity, purpose, filters, producer, original coverage and time. | Q1 searches recent committed publications and preserves an explicit incomplete-market limit. |
-| `knowledge_query_members` | One ordered actual source/interpretation selection plus method/publication/freshness versions, with no source-value copy. | Q1 member 0 pins O1/D1 and specific published assertion/interpretation IDs; withdrawal later redacts its values. |
+| `knowledge_brands` | A stable brand reference that a human supplies for a workspace, with the preferred name. | `aprilskin` → APRILSKIN. |
+| `knowledge_products` | A product reference that a human supplies, with the brand association and the preferred name. | `aprilskin-hero-cushion`, associated with `aprilskin`. This is not automatically a purchasable SKU (stock keeping unit: one sellable variant of a product). |
+| `knowledge_catalogs` | An immutable configuration document that contains brand, product and topic references and aliases, with its digest and recorder. | `beauty-caption-lexicon-v1` maps `ヒーロークッション` to the Hero Cushion family. Topics are in this document. No separate topic table exists. |
+| `knowledge_runs` | One preparation against an exact frozen dataset or against ingested support. It has the catalog, method and request identity, the source-free coverage, and the recorder and time. | K1 ran `caption-literal-rules-v1` over the sample with the beauty catalog. |
+| `knowledge_assertions` | One derived typed interpretation, with a source caption assertion, an exact character span, a value, a provisional review status and a support state. | “Span `[66,75)` is a family-level Hero Cushion mention,” with support from the caption of P1. |
+| `knowledge_publications` | One committed bounded selection, with the workspace and request identity, method, actual producer, coverage and publication time. | A source-only update can publish an ingested account when profile attributes stay unknown. |
+| `knowledge_publication_support` | One ordered exact observation and derivation, with its selected assertion and metric IDs. | Publication member 0 pins O1/D1 and does not extend its frozen dataset. |
+| `knowledge_publication_interpretations` | One selected interpretation ID that already exists, in publication order. | A provisional caption mention is usable with its exact original source dependency. |
+| `knowledge_graph_searches` | One source-free manifest of an entity search: the exact query result, the human filters, the requester, and the selection method and time. | A saved graph search with a transient bounded traversal reopens exact support under the current process, display and retention policy. It does not cache labels or edges. |
+| `knowledge_query_results` | One bounded current query, with the workspace and request identity, purpose, filters, producer, original coverage and time. | Q1 searches recent committed publications and keeps an explicit incomplete-market limit. |
+| `knowledge_query_members` | One ordered actual selection of source and interpretation, with the versions of method, publication and freshness. It has no copy of source values. | Q1 member 0 pins O1/D1 and specific published assertion and interpretation IDs. A later withdrawal redacts its values. |
 
-These tables are shared vocabulary and supported interpretations. They are not a vector database, an LLM's memory or an agent's internal reasoning log.
+These tables are shared vocabulary and supported interpretations. They are not a vector database, the memory of an LLM or the internal reasoning log of an agent.
 
 ### Campaign questions, comparisons and decisions — 9 tables
 
@@ -1490,15 +1760,15 @@ Owner: [`smi_campaigns`](../src/smi_campaigns/schema.sql).
 
 | Table | What one row stores | Example |
 | --- | --- | --- |
-| `campaigns` | A human-owned campaign workspace with current brief/shortlist version counters. | C1: an investigation of potential Hero Cushion accounts for Japan. |
-| `campaign_briefs` | One immutable human question, optional original prose and structured executable-profile snapshot pinned to this exact brief/version, with author/time. Older rows retain a null profile. | Brief v1: stable product/script/audience criteria and unknown policies, `structured-caption-criteria-v1`, unranked ordering and descriptive fixed-observation coverage. |
-| `campaign_ranking_assessments` | One exact-brief/current-KB assessment claim, actual automation, bounded model/method/schema/ranking profile, usage/cost linkage, status and optional saved shortlist. | Completed retries reopen; interrupted attempts never redispatch. Required unknowns can defer all accounts without a model call. |
-| `campaign_criteria_interpretations` | One exact-brief original-prose interpretation attempt, requesting human, generated provenance, sanitized outcome, explicit model/measurement-basis/weight/bounds, usage and logical cost-operation reference. Failed/interrupted attempts cannot be silently retried or assessed. | Responses generated additions preserve human constraints; concrete provider HTTP is opt-in, and all verification is simulated with no live receipt. |
-| `comparison_drafts` | One prepared comparison's exact brief, optional explicitly selected immutable criteria interpretation, either a frozen knowledge run/dataset/digest or current-KB query-result link, actual method/execution profile, coverage and preparation actor/time. | Compare brief v1 against K1, using `campaign-caption-comparison-v1`. |
-| `comparison_candidates` | One account within that comparison: native key, campaign-relative origin, order and structured criterion judgments/unknowns, plus governed exact ranking inputs and validated judgments when assessed. | A1: origin `both`; product mention satisfied; audience unknown. Deterministic encounter order is unranked; a separately validated model assessment records relative fit order. |
-| `comparison_support` | A candidate's dependencies on observations, field assertions and optional knowledge interpretations. | A1's judgment depends on O1's caption interpretation and author identity assertion; metric-only support can omit a field assertion while its query manifest pins metric IDs. |
-| `shortlist_revisions` | One immutable generated, draft or confirmed event pinned to brief/comparison, with actual producer/time, optional method/order/selection outcome and a nullable exact curation-source revision. Generated coverage pins its explicit policy/clock, comparison input references, counts and reasons; legacy/human coverage stays unrecorded. Legacy human order/source stays unrecorded. | Shortlist v1, confirmed by a named marketer. |
-| `shortlist_selections` | One selected candidate, with generated position/rationale or human curation position/reason, cited interpretation IDs and separate human acknowledgements. Legacy human positions remain null. Generated gaps/support reopen through the pinned comparison. | A1 selected for further investigation; fees and audience remain unknown. |
+| `campaigns` | A campaign workspace that a human owns, with the current version counters of the brief and shortlist. | C1: an investigation of potential Hero Cushion accounts for Japan. |
+| `campaign_briefs` | One immutable human question, optional original prose and a snapshot of the structured executable profile. The snapshot is pinned to this exact brief and version. The row has the author and time. Older rows keep a null profile. | Brief v1: stable criteria for product, script and audience, unknown policies, `structured-caption-criteria-v1`, an unranked order and descriptive coverage of fixed observations. |
+| `campaign_ranking_assessments` | One assessment claim for an exact brief and the current KB, with the actual automation and the bounded profile of model, method, schema and ranking. It also has the usage and cost linkage, the status and an optional saved shortlist. | Completed retries reopen. Interrupted attempts never dispatch again. Required unknowns can defer all accounts without a model call. |
+| `campaign_criteria_interpretations` | One attempt to interpret the original prose of an exact brief. It has the human who requested it, the generated provenance and the sanitized outcome. It has the explicit model, measurement basis, weight and bounds. It also has the usage and a logical reference to a cost operation. The system cannot silently retry or assess attempts that failed or were interrupted. | Additions that Responses generated keep the human constraints. The concrete provider HTTP is opt-in. All verification is simulated and has no live receipt. |
+| `comparison_drafts` | For one prepared comparison: the exact brief and an optional immutable criteria interpretation that was selected explicitly. It has a frozen knowledge run, dataset and digest or a current-KB query-result link. It also has the actual method and execution profile, the coverage, and the preparation actor and time. | Compare brief v1 against K1 with `campaign-caption-comparison-v1`. |
+| `comparison_candidates` | One account in that comparison: the native key, the origin relative to the campaign, the order, and the structured criterion judgments and unknowns. After an assessment, it also has the governed exact ranking inputs and the validated judgments. | A1: origin `both`. The product mention is satisfied, and the audience is unknown. The deterministic encounter order is unranked. A separately validated model assessment records the order of relative fit. |
+| `comparison_support` | The dependencies of a candidate on observations, field assertions and optional knowledge interpretations. | The judgment for A1 depends on the caption interpretation of O1 and on the author identity assertion. Support that has only metrics can omit a field assertion, and its query manifest pins the metric IDs. |
+| `shortlist_revisions` | One immutable generated, draft or confirmed event, pinned to a brief and comparison. It has the actual producer and time, an optional method, order and selection outcome, and a nullable exact curation-source revision. Generated coverage pins its explicit policy and clock, the comparison input references, the counts and the reasons. Legacy and human coverage is not recorded. The legacy human order and source are not recorded. | Shortlist v1, which a named marketer confirmed. |
+| `shortlist_selections` | One selected candidate, with a generated position and rationale or a human curation position and reason, the cited interpretation IDs and separate human acknowledgements. Legacy human positions stay null. Generated gaps and support reopen through the pinned comparison. | A1 is selected for more investigation. Fees and audience stay unknown. |
 
 ### Bounded free-form KB answers — 1 table
 
@@ -1506,30 +1776,38 @@ Owner: [`smi_assistant`](../src/smi_assistant/schema.sql).
 
 | Table | What one row stores | Example |
 | --- | --- | --- |
-| `knowledge_answers` | Human question/request identity, pinned query and all actual model-input IDs, source-free selected IDs, fixed uncertainty, immutable model/method/bounds, attributable usage/cost and outcome. | A model selects observed source values relevant to a question; withdrawing any input withholds the derived selection without rewriting history. |
+| `knowledge_answers` | The human question and request identity, the pinned query, all actual model-input IDs and the source-free selected IDs. It also has the fixed uncertainty, the immutable model, method and bounds, the attributable usage and cost, and the outcome. | A model selects observed source values that are relevant to a question. If any input is withdrawn, the system withholds the derived selection and does not rewrite history. |
 
-The browser's **Ask knowledge** form needs no enrichment approval. It selects exact published findings with dates and explicit limits; it provides no semantic search, unconstrained synthesis or independent verification. A supported gap offers separate exact keyword/subject/window scope, saved proposal review, actual human approval, immediate task status and durable actual completion. Model/configuration failure alone offers no acquisition gap; only a later explicit question uses newly usable publications. Read [the answer contract](knowledge.md#bounded-free-form-knowledge-answers).
+The **Ask knowledge** form in the browser needs no enrichment approval. It selects exact published findings with dates and explicit limits. It gives no semantic search, no unconstrained synthesis and no independent verification. A supported gap offers these separate items:
+
+- An exact scope of keyword, subject and window.
+- A review of the saved proposal.
+- An actual human approval.
+- An immediate task status.
+- A durable actual completion.
+
+A model or configuration failure alone offers no acquisition gap. Only a later explicit question uses publications that are newly usable. Read [the answer contract](knowledge.md#bounded-free-form-knowledge-answers).
 
 ### Recent X evidence, alerts and context — 14 tables
 
 | Table | Purpose | Example |
 | --- | --- | --- |
-| `monitoring_source_policies` | Current source permission with version | Offline sample may be displayed until explicit denial/expiry. |
-| `monitoring_topics` | Stable topic key and current revision | Cushion topic stays independent of campaign keywords. |
-| `monitoring_topic_revisions` | Original query/cadence/window/record/retention settings | An edited query does not replace a prior window. |
-| `monitoring_windows` | Explicit frozen interval, acquisition and original coverage | 10:00–11:00 sample is a selected baseline. |
-| `recent_x_observations` | Original native/source-time capture with governed body/tombstone | Repeated captures of one post are not new volume. |
-| `monitoring_window_members` | Original window/capture membership | Detail reopens original evidence rather than newer captures. |
-| `monitoring_x_withdrawals` | Permanent attributable native-post withdrawal | Later fixture aliases cannot restore a removed post. |
-| `monitoring_volume_assessments` | Source-free configured method, exact pair, outcome/limitations | Missing baseline is retained without a spike claim. |
-| `monitoring_detection_requests` | Exact actor/input/configuration retry receipt | Repeating a browser request reopens its assessment. |
-| `monitoring_alerts` | Atomic volume alert and durable local notification identities | A supported sample threshold crossing appears once in inbox. |
-| `monitoring_semantic_assessments` | Exact original window, all prepared input IDs/digest, method/model/bounds, no-reissue claim, fixed positions/spans and usage | A provisional possible quality-controversy signal has no baseline or verified controversy claim. |
-| `monitoring_semantic_requests` | Exact actor/window/configuration retry identity | Retrying cannot call the model again. |
-| `monitoring_semantic_alerts` | Atomic semantic alert and unique local notification identity | A distinct semantic inbox message survives as unavailable history after any input is lost. |
-| `monitoring_alert_investigations` | Exact alert kind/identity, KB query result, original recent dependencies and permanent explanation-withheld marker | New KB publications do not replace old context; missing context remains a gap. |
+| `monitoring_source_policies` | The current source permission, with its version | It is permitted to display the offline sample until an explicit denial or expiry. |
+| `monitoring_topics` | A stable topic key and the current revision | The cushion topic stays independent of campaign keywords. |
+| `monitoring_topic_revisions` | The original settings for query, cadence, window, records and retention | An edited query does not replace a prior window. |
+| `monitoring_windows` | An explicit frozen interval, the acquisition and the original coverage | The 10:00–11:00 sample is a selected baseline. |
+| `recent_x_observations` | The original capture with native identity and source time, and a governed body or tombstone | Repeated captures of one post are not new volume. |
+| `monitoring_window_members` | The original membership of a capture in a window | Detail reopens the original evidence, not newer captures. |
+| `monitoring_x_withdrawals` | A permanent attributable withdrawal of a native post | Later fixture aliases cannot restore a removed post. |
+| `monitoring_volume_assessments` | The source-free configured method, the exact pair, and the outcome and limitations | The assessment keeps a missing baseline and makes no spike claim. A spike is a sudden increase in post volume. |
+| `monitoring_detection_requests` | An exact retry receipt for actor, input and configuration | A repeated browser request reopens its assessment. |
+| `monitoring_alerts` | Atomic identities of the volume alert and the durable local notification | A supported threshold crossing in the sample shows one time in the inbox. |
+| `monitoring_semantic_assessments` | The exact original window, all prepared input IDs and the digest, the method, model and bounds, a no-reissue claim, fixed positions and spans, and usage | A provisional signal of a possible quality controversy has no baseline and no verified controversy claim. |
+| `monitoring_semantic_requests` | An exact retry identity for actor, window and configuration | A retry cannot call the model again. |
+| `monitoring_semantic_alerts` | Atomic identities of the semantic alert and a unique local notification | A distinct semantic inbox message survives as unavailable history after the loss of any input. |
+| `monitoring_alert_investigations` | The exact alert kind and identity, the KB query result, the original recent dependencies and a permanent marker that shows a withheld explanation | New KB publications do not replace old context. Missing context stays a gap. |
 
-Current numerical comparisons and semantic quotations are derived from permitted original support; denied/expired/withdrawn evidence leaves visible unavailable history. See [quantitative](monitoring.md#configured-quantitative-volume-assessments) and [semantic](monitoring.md#bounded-provisional-quality-controversy-assessments) monitoring contracts.
+The system derives current numerical comparisons and semantic quotations from permitted original support. Evidence that is denied, expired or withdrawn leaves visible unavailable history. See the [quantitative](monitoring.md#configured-quantitative-volume-assessments) and [semantic](monitoring.md#bounded-provisional-quality-controversy-assessments) monitoring contracts.
 
 ### Independent questions and snapshot answers — 5 tables
 
@@ -1537,11 +1815,11 @@ Owner: [`smi_monitoring`](../src/smi_monitoring/schema.sql).
 
 | Table | What one row stores | Example |
 | --- | --- | --- |
-| `monitoring_investigations` | A standalone human-owned investigation with current scope/insight version counters. | I1 asks which Hero Cushion mentions occur in the sample. |
-| `investigation_scopes` | One immutable question, selected references, market context, platforms and optional date/language constraints. | Hero Cushion, TikTok, intended JP context, no required language filter. |
-| `insight_revisions` | One prepared answer's exact scope, knowledge run, dataset/digest, method, coverage and limitations. | Answer v1 using `caption-snapshot-summary-v1`. |
-| `insight_findings` | One structured, source-dependent finding within an answer. | The frozen fixture supports Hero Cushion mentions in six distinct selected posts; this is not a market-share or growth estimate. |
-| `insight_support` | A finding's observation, field assertion and optional interpretation dependencies. | The caption mentions and author assertions used to count those distinct posts/accounts. |
+| `monitoring_investigations` | A standalone investigation that a human owns, with the current version counters of the scope and insight. | I1 asks which Hero Cushion mentions occur in the sample. |
+| `investigation_scopes` | One immutable question, selected references, market context, platforms and optional date and language constraints. | Hero Cushion, TikTok, the intended JP context and no required language filter. |
+| `insight_revisions` | For one prepared answer: the exact scope, knowledge run, dataset and digest, method, coverage and limitations. | Answer v1 with `caption-snapshot-summary-v1`. |
+| `insight_findings` | One structured, source-dependent finding in an answer. | The frozen fixture supports Hero Cushion mentions in six distinct selected posts. This is not an estimate of market share (the part of all sales in a market that one brand has) or of growth. |
+| `insight_support` | The dependencies of a finding on observations, field assertions and optional interpretations. | The caption mentions and author assertions that are the basis for the count of those distinct posts and accounts. |
 
 ### Measurement intent and human learning — 3 tables
 
@@ -1549,11 +1827,11 @@ Owner: [`smi_campaigns.planning`](../src/smi_campaigns/planning/schema.sql).
 
 | Table | What one row stores | Example |
 | --- | --- | --- |
-| `measurement_plan_revisions` | A human proposed plan tied to an exact campaign brief and shortlist: outcome definition, intended source, matching/attribution assumptions and gaps. | Propose matched orders and returns-adjusted revenue if seller records become available. Status remains `proposed`; no measured results are stored. |
-| `decision_note_revisions` | One human note tied to a historical shortlist, with author/time and optional citations. | “Defer commitment until audience and fee information is obtained.” |
-| `decision_note_support` | The note's source dependencies, inherited from the selected candidates as well as explicit citations. | If the selected evidence becomes unavailable, copied note text cannot bypass its policy. |
+| `measurement_plan_revisions` | A plan that a human proposed, connected to an exact campaign brief and shortlist. It has the outcome definition, the intended source, the assumptions for matching and attribution, and the gaps. | Propose matched orders and returns-adjusted revenue (revenue minus the value of returned products) if seller records become available. The status stays `proposed`, and the table stores no measured results. |
+| `decision_note_revisions` | One human note connected to a historical shortlist, with the author and time and optional citations. | “Defer commitment until audience and fee information is obtained.” |
+| `decision_note_support` | The source dependencies of the note. They come from the selected candidates and from explicit citations. | If the selected evidence becomes unavailable, copied note text cannot bypass its policy. |
 
-Support tables answer “what does this explanation depend on?” They let the system inspect, hide or purge dependent copies when permissions change. They are not additional copies of the original source text. Permitted history and membership may remain while text is withheld; implemented deletion limits are documented in [architecture](architecture.md#policy-and-operational-limits).
+Support tables answer “what does this explanation depend on?” They let the system inspect, hide or purge dependent copies when permissions change. They are not more copies of the original source text. Permitted history and membership can stay while the system withholds text. The [architecture](architecture.md#policy-and-operational-limits) document gives the implemented deletion limits.
 
 ### Selected promotion and periodic X collection — 5 tables
 
@@ -1561,11 +1839,11 @@ Owners: [promotion](../src/smi_monitoring/promotion/schema.sql) and [polling](..
 
 | Table | What one row stores | Example |
 | --- | --- | --- |
-| `monitoring_promotions` | An exact actor/request/window selection, immutable digest, outcome and per-item receipts. | Promote selected captures without another provider request; retry reopens original partial/usable results. |
-| `monitoring_promoted_captures` | One workspace/original-capture link to its normal ingestion run, source observation and publication. | A different promotion request cannot duplicate the same capture or resurrect withdrawn support. |
-| `monitoring_poll_activations` | Explicit operator authority for one topic revision/version, exact route/bounds/policy configuration, next window end and enabled state. | Runtime enablement alone cannot activate recurring collection; a topic edit needs fresh recorded authority. |
-| `monitoring_poll_occurrences` | One stable workspace/topic/window-end attempt, original activation/actor, acquisition state, reason, actual dispatcher, cost operation and optional committed window. | An uncertain dispatched attempt keeps its liability and receives no second HTTP request after restart. |
-| `monitoring_source_cooldowns` | One route-wide next-request time shared across workspaces in the installed schema. | The X route enforces local spacing/provider cooldown without claiming coordination with other installations. |
+| `monitoring_promotions` | An exact selection with actor, request and window, an immutable digest, the outcome and a receipt for each item. | Promote selected captures without another provider request. A retry reopens the original partial or usable results. |
+| `monitoring_promoted_captures` | One link from a workspace and original capture to its normal ingestion run, source observation and publication. | A different promotion request cannot duplicate the same capture or bring back withdrawn support. |
+| `monitoring_poll_activations` | Explicit operator authority for one topic revision and version, with the exact configuration of route, bounds and policy. It also has the next window end and the enabled state. | Runtime enablement alone cannot activate recurring collection. A topic edit needs fresh recorded authority. |
+| `monitoring_poll_occurrences` | One stable attempt for a workspace, topic and window end, with the original activation and actor and the acquisition state. It also has the reason, the actual dispatcher, the cost operation and an optional committed window. | An uncertain dispatched attempt keeps its liability. After restart, it gets no second HTTP request. |
+| `monitoring_source_cooldowns` | One next-request time for the whole route. In the installed schema, all workspaces share it. | The X route enforces local spacing and the provider cooldown. It does not claim coordination with other installations. |
 
 ### Assistant enrichment linkage — 1 table
 
@@ -1573,7 +1851,7 @@ Owner: [`smi_tasks.assistant`](../src/smi_tasks/assistant/schema.sql).
 
 | Table | What one row stores | Public use |
 | --- | --- | --- |
-| `assistant_enrichment_requests` | One human request links the original answer, fixed gap code and explicit keyword/subject/window input to a fresh nested proposal request and its exact immutable revision. | Reopen pending scope, review/approve once, follow task and actual completion without copying source values or changing the old answer. |
+| `assistant_enrichment_requests` | One human request. It links the original answer, the fixed gap code and the explicit keyword, subject and window input to a fresh nested proposal request. It also links them to the exact immutable revision of that request. | Reopen the pending scope. Review and approve one time. Follow the task and the actual completion. Source values are not copied, and the old answer does not change. |
 
 ### Operational quality review — 2 tables
 
@@ -1581,16 +1859,18 @@ Owner: [`smi_review.quality`](../src/smi_review/quality/schema.sql).
 
 | Table | What one row stores | Example |
 | --- | --- | --- |
-| `operational_review_packets` | One workspace/request-bound exact saved result selection and source-free membership/full-input/method manifest, synthetic context and exporter/time. | A recommendation, answer or semantic-alert packet reopens original governed text; export supplies no review judgment. |
-| `operational_review_records` | An attributable serial annotation revision, retry identity/digest, governed body and permanent purge marker. | Up to 50 actual human submissions retain the full denominator, translator/method, labels, corrections and optional measured usefulness; unavailable support cannot count as supported. |
+| `operational_review_packets` | One exact selection of a saved result, bound to a workspace and request. It has a source-free manifest of membership, full input and method, the synthetic context, and the exporter and time. | A recommendation, answer or semantic-alert packet reopens the original governed text. The export supplies no review judgment. |
+| `operational_review_records` | An attributable serial annotation revision, with the retry identity and digest, the governed body and a permanent purge marker. | Up to 50 actual human submissions keep the full denominator, the translator and method, the labels, the corrections and the optional measured usefulness. Unavailable support cannot count as supported. |
 
 ### Literal retrieval storage
 
-`source_observations.retrieval_purged` permanently denies rebuilding that observation's retained literal index. Field/metric rows own bounded versioned deduplicated term arrays and limitation flags, with core GIN overlap indexes. Metrics index native identity only. Ingestion migration backfills eligible rows under source locks. Source lifecycle reconciliation clears all derivation arrays atomically with the tombstone.
+`source_observations.retrieval_purged` permanently prevents a rebuild of the retained literal index of that observation. Field rows and metric rows own bounded, versioned, deduplicated term arrays and limitation flags, with core GIN overlap indexes. Metric rows index only the native identity. The ingestion migration backfills eligible rows under source locks. Source lifecycle reconciliation clears all derivation arrays atomically with the tombstone.
 
-`knowledge_publications.frontier_position` is a unique identity allocated under the workspace publication lock, with CACHE 1 and a workspace/frontier index. It freezes actual committed membership independently of publication timestamps. `knowledge_query_pages` stores immutable context-bound source-free reference/keyset state; the public cursor is only its UUID. Query `query_scope` holds compiler/normalization/ranking/index/context pins and controls; coverage records work, bounds and next token. No source timestamps, scores or excerpts live in page state. Existing query members remain exact owner references. [Decision](adr/0024-governed-literal-retrieval.md).
+`knowledge_publications.frontier_position` is a unique identity. The system allocates it under the workspace publication lock, with CACHE 1 and an index on workspace and frontier. It freezes the actual committed membership, independent of publication timestamps. `knowledge_query_pages` stores an immutable, source-free state of references and keysets that is bound to the context. The public cursor is only its UUID.
+
+The query column `query_scope` holds the pins and controls for compiler, normalization, ranking, index and context. Coverage records the work, the bounds and the next token. The page state contains no source timestamps, scores or excerpts. Query members that already exist stay exact owner references. [Decision](adr/0024-governed-literal-retrieval.md).
 
 
-The query scope JSON also pins optional inclusive source-publication bounds separately from capture controls. Both absent publication keys remain omitted for existing request/context compatibility. Compiler v2 records bounded generated interests and overflow diagnostics in the same immutable scope; no table/column or historical scope is backfilled. Candidate inspection exposes a source-free publication-window predicate, not copied dates.
+The query scope JSON also pins optional inclusive source-publication bounds, separate from capture controls. If both publication keys are absent, they stay omitted for compatibility with existing requests and contexts. Compiler v2 records bounded generated interests and overflow diagnostics in the same immutable scope. The change backfills no table, column or historical scope. Candidate inspection shows a source-free publication-window predicate, not copied dates.
 
-The immutable `knowledge_query_results.query_scope` JSON pins an optional automatic `matching_profile` alongside compiler/normalization/index/ranking/function-word context. New automatic scopes use observed-human-fields/native-ID verification; historical absent profiles remain absent and keep their broad selected-value semantics. Cursor context digests include a recorded profile. This adds no table, column, term-index version or migration.
+The immutable `knowledge_query_results.query_scope` JSON pins an optional automatic `matching_profile`, together with the context of compiler, normalization, index, ranking and function words. New automatic scopes use verification by observed human fields and native ID. Historical profiles that are absent stay absent, and they keep their broad semantics of selected values. Cursor context digests include a recorded profile. This adds no table, column, term-index version or migration.

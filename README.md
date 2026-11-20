@@ -1,12 +1,19 @@
 # Social Marketing Intelligence
 
-A local evidence-backed workspace for market investigation and internal campaign decisions. It preserves source provenance and current permissions across knowledge queries, campaign recommendations, approved acquisition tasks and independent monitoring.
+This is a local workspace for market investigation and internal campaign decisions. Each result in it has a link to its evidence. A campaign is a planned, paid marketing activity for a brand and its products, for example a set of sponsored posts by social media creators. In this system, a campaign is a record that the marketer plans in the workspace. See [the glossary](GLOSSARY.md) for each domain term.
 
-Start with the **[complete user and operator guide](docs/user-guide.md)** for every implemented workflow, exact commands and Python entry points, IDs to retain, execution/recovery steps and how each feature reaches storage. The [documentation index](docs/README.md) links architecture, all physical ERDs, requirements, owner contracts and durable ADRs. The [roadmap](docs/roadmap.md) distinguishes installed software from live/human readiness and future capabilities.
+The workspace keeps the source provenance and the current permissions of the data in these areas:
+
+- Knowledge queries.
+- Campaign recommendations: ranked lists of creators (social media accounts that make posts and can promote a product) for a campaign.
+- Approved acquisition tasks.
+- Independent monitoring.
+
+Start with the **[complete user and operator guide](docs/user-guide.md)**. It gives each implemented workflow, the exact commands and Python entry points, and the IDs to keep. It also gives the execution and recovery steps, and how each feature writes to storage. The [documentation index](docs/README.md) links the architecture, all physical ERDs, the requirements, the owner contracts and the durable ADRs. The [roadmap](docs/roadmap.md) separates the installed software from live and human readiness and from future capabilities.
 
 ## Quickstart
 
-Prerequisites: Python 3.12+, `uv`, and Docker with Compose (or an existing development PostgreSQL instance). From the repository root:
+Prerequisites: Python 3.12+, `uv`, and Docker with Compose. Instead of Docker, you can use a development PostgreSQL instance that you have already. Run these commands from the repository root:
 
 ```bash
 docker compose up -d --wait postgres
@@ -17,13 +24,13 @@ uv run --locked smi-ingest register-catalog examples/catalogs/beauty-v1.json
 uv run --locked smi-review --actor local-marketer
 ```
 
-Open <http://127.0.0.1:8765>. This imports a fixed offline sample of 19 posts from 17 accounts captured on 2026-10-05; no provider/model request is made. In the browser, create a brief and prepare a frozen comparison or independent investigation. Literal interpretations remain provisional; audience geography, contracts, sales and full account histories remain unknown.
+Open <http://127.0.0.1:8765>. The commands import a fixed offline sample of 19 posts from 17 accounts. The sample was captured on 2026-10-05. The import sends no request to a provider or a model. In the browser, create a brief (a campaign brief: the input record that the marketer writes to start campaign planning). Then prepare a frozen comparison or an independent investigation. Literal interpretations stay provisional. Audience geography (the locations of the people who see the posts), contracts, sales and full account histories stay unknown.
 
-For current-KB search, recommendations or answers, explicitly prepare/publish the intended support using the guide's **[complete offline walkthrough](docs/user-guide.md#4-offline-smoke-walkthrough)**. Import, knowledge preparation and publication have separate IDs. Model answers/ranking require trusted Python configuration; a key in an env file alone enables nothing.
+For current-KB search, recommendations or answers, you must explicitly prepare and publish the necessary support. Use the **[complete offline walkthrough](docs/user-guide.md#4-offline-smoke-walkthrough)** in the guide. The import, the knowledge preparation and the publication each have a different ID. Model answers and model ranking need a trusted Python configuration. A key in an env file alone enables nothing.
 
-Compose starts **PostgreSQL only**, on host `127.0.0.1:6543`; it does not launch a web service, task consumer or scheduler. `smi-review` is a separate loopback host process. Submitted tasks return `task_id` before collection; execute each through `smi-ingest run-offline-task TASK_ID`. Keyword due ticks and recent-X polling are separately invoked operations. See [start/stop/restart and environment settings](docs/user-guide.md#2-install-configure-start-and-stop).
+Compose starts **PostgreSQL only**, on host `127.0.0.1:6543`. It does not start a web service, a task consumer or a scheduler. `smi-review` is a separate loopback host process. When you submit a task, the system returns `task_id` before the collection starts. Run each task with `smi-ingest run-offline-task TASK_ID`. Keyword due ticks and recent-X polling are operations that you start separately. See [start/stop/restart and environment settings](docs/user-guide.md#2-install-configure-start-and-stop).
 
-`SMI_DATABASE_URL`, optional existing `SMI_DATABASE_SCHEMA` and `SMI_EVIDENCE_DIR` configure the application. Entry points read the process environment; use `uv run --env-file .env ...` explicitly if needed. The default local database password is a development placeholder. Keep actual credentials outside committed files. Ctrl-C stops the server; `docker compose stop postgres` stops PostgreSQL while preserving its volume.
+These variables configure the application: `SMI_DATABASE_URL`, the optional existing `SMI_DATABASE_SCHEMA`, and `SMI_EVIDENCE_DIR`. The entry points read the process environment. If necessary, use `uv run --env-file .env ...` explicitly. The default local database password is a development placeholder. Keep actual credentials outside committed files. Ctrl-C stops the server. `docker compose stop postgres` stops PostgreSQL and keeps its volume.
 
 ## Verify
 
@@ -35,9 +42,9 @@ docker compose up -d --wait postgres
 uv run --locked python tools/check.py
 ```
 
-The integrity guard runs first. Choose the intended available comparison commit with `--base REV` or `SMI_CHECK_BASE`; the default `HEAD~1` requires that parent to exist. Fetch the needed history for shallow clones; a root commit needs an explicit comparison commit. The guard never substitutes another window. See [development verification](docs/development.md) for prerequisites, approval and recorded checks.
+The integrity guard runs first. Choose the comparison commit that you intend and that is available, with `--base REV` or `SMI_CHECK_BASE`. The default is `HEAD~1`, and that parent commit must exist. For shallow clones, fetch the necessary history. For a root commit, you must give an explicit comparison commit. The guard never uses a different window as a replacement. See [development verification](docs/development.md) for prerequisites, approval and recorded checks.
 
 
-The shared local/CI checks cover lint, documentation consistency and PostgreSQL tests in isolated temporary schemas. Tests select `SMI_TEST_DATABASE_URL` separately from the application DSN. See [verification and troubleshooting](docs/user-guide.md#25-check-build-and-troubleshoot) and [development prerequisites](docs/development.md).
+The shared local/CI checks include lint, documentation consistency and PostgreSQL tests in isolated temporary schemas. The tests select `SMI_TEST_DATABASE_URL` separately from the application DSN. See [verification and troubleshooting](docs/user-guide.md#25-check-build-and-troubleshoot) and [development prerequisites](docs/development.md).
 
-Live sources/model execution are independently gated and unverified for operational readiness. Actual named human language/marketer validation remains pending. [Source integrations](docs/source-integrations.md), [cost controls](docs/costs.md) and [evaluation](docs/evaluation.md) define those boundaries; technical tests do not establish live access, source-use permission, semantic accuracy or business value.
+Live sources and model execution each have an independent gate. Their operational readiness is not verified. Validation by actual named human language reviewers and marketers is still pending. [Source integrations](docs/source-integrations.md), [cost controls](docs/costs.md) and [evaluation](docs/evaluation.md) define those limits. Technical tests do not prove live access, permission to use a source, semantic accuracy or business value.

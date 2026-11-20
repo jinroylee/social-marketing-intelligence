@@ -11,15 +11,21 @@ External evidence: the X row of [the live probes](../specs/05-live-feasibility-p
 
 ## Question
 
-The installed live X route stores every window as `partial` with unknown capture and metric-measurement times, and the installed volume and controversy methods accept only `complete` windows (ADR 0019, ADR 0020, `docs/monitoring.md`). As a result no live alert can fire. For live X windows:
+The installed live X route stores each window as `partial`, with unknown capture times and unknown metric-measurement times. The installed volume method and controversy method accept only `complete` windows (ADR 0019, ADR 0020, `docs/monitoring.md`). Thus, no live alert can fire. These questions apply to live X windows:
 
-1. May the recorded response receipt time bound capture time and metric measurement time from above?
-2. May an unsaturated single page (no `next_token`) count as a complete sample of the provider's recent-search results for the literal query, with market coverage still unknown?
-3. May a saturated window support only lower-bound crossing claims, with a saturated baseline or a saturated non-crossing result reported as not assessable?
+1. Can the recorded response receipt time be the upper bound of the capture time and of the metric measurement time?
+2. Can an unsaturated single page (no `next_token`) count as a complete sample of the recent-search results of the provider for the literal query? Market coverage (the part of all relevant posts in the target market that the sample contains) stays unknown in this case.
+3. Can a saturated window support only lower-bound crossing claims? In this case, the system reports a saturated baseline or a saturated non-crossing result as not assessable.
 
-Accepting these amends ADR 0019, ADR 0023 and `docs/monitoring.md` through new, separately versioned method rules; installed v1 behavior and history stay unchanged.
+In each question, "can" asks if the product permits the rule. If the product accepts these rules, they amend ADR 0019, ADR 0023 and `docs/monitoring.md` through new method rules that have separate versions. The installed v1 behavior and history stay the same.
 
-Recommended default: accept all three as a narrowly scoped amendment. If rejected, live windows stay not assessable, there are no live alerts and no live engagement, and monitoring readiness records `blocked_by_decision`. The build proceeds either way; the recommendation is not consent.
+Recommended default: accept all three as an amendment with a narrow scope. If the product rejects them, these results apply:
+
+- Live windows stay not assessable.
+- There are no live alerts and no live engagement. Engagement is the set of viewer actions on posts, for example likes, replies and reposts. See [the glossary](../../GLOSSARY.md).
+- Monitoring readiness records `blocked_by_decision`.
+
+The build continues in both cases. The recommendation is not consent.
 
 ## Evidence and assets
 
@@ -28,4 +34,4 @@ Recommended default: accept all three as a narrowly scoped amendment. If rejecte
 
 ## Comments
 
-Charted in round 1 as a metric-time question blocking engagement; widened and made non-blocking in round 2. No human answer has been recorded.
+Round 1 charted this issue as a question about metric time that blocked engagement. Round 2 made the issue wider and removed its blocker status. No human answer is recorded.
