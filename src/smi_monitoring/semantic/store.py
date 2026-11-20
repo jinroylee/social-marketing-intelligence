@@ -17,7 +17,11 @@ from smi_monitoring.contracts import require
 from smi_monitoring.recent import RecentMonitoring
 from smi_monitoring.recent.route import fingerprint, instant
 
-from .method import ControversyThreshold, LIMITS, METHOD_VERSION, context, eligible, method_document, request_document, significant, validate
+from .method import (ControversyThreshold, LIMITS, METHOD_VERSION, METHOD_VERSIONS, context, eligible, method_document,
+                     request_document, saturation, significant, validate)
+
+_OMITTED = object()
+SATURATED_MESSAGE_SUFFIX = ' Counts are lower bounds; more provider results were not collected.'
 
 
 class SemanticAlerts:
@@ -30,7 +34,16 @@ class SemanticAlerts:
 
     def __init__(self, recent: RecentMonitoring, *, threshold: ControversyThreshold | None = None,
                  model_route: ResponsesRoute | None = None, model_transport: ResponsesTransport | None = None,
-                 model_credential: str | None = None, clock: Callable[[], datetime] | None = None):
+                 model_credential: str | None = None, clock: Callable[[], datetime] | None = None, method_version=_OMITTED):
+        """`method_version` selects `bounded-quality-controversy-v1` (default when omitted)
+        or `bounded-quality-controversy-live-page-v1`; any other value, including
+        `None`, raises `unsupported_controversy_method_version` before any database
+        use. Product composition omits it while W02 is open.
+        """
+        if method_version is _OMITTED:
+            method_version = METHOD_VERSION
+        require(type(method_version) is str and method_version in METHOD_VERSIONS, 'unsupported_controversy_method_version')
+        self.method_version = method_version
         self.recent, self.db, self.workspace_id = recent, recent.db, recent.workspace_id
         self.threshold = threshold
         self.model_route, self.model_transport, self.model_credential = model_route, model_transport, model_credential
@@ -68,7 +81,7 @@ class SemanticAlerts:
             window_id = str(uuid.UUID(window_id))
         except (TypeError, ValueError, AttributeError):
             raise EvidenceError('invalid_monitoring_window_id') from None
-        method = method_document(self.threshold)
+        method = method_document(self.threshold, self.method_version)
         config = asdict(self.model_route) if self.model_route is not None else {}
         key = fingerprint({'window': window_id, 'method': method, 'configuration': config})
         request_digest = fingerprint({'assessment': key, 'actor': actor.actor_id, 'kind': actor.kind})
@@ -87,14 +100,16 @@ class SemanticAlerts:
                 connection.execute('INSERT INTO monitoring_semantic_assessments(id,workspace_id,window_id,assessment_digest,method,configuration,input_observation_ids,input_digest,status,outcome,limitations,recorded_by,actor_kind,recorded_at) '
                     "VALUES (%s,%s,%s,%s,%s,%s,%s,%s,'in_progress','not_assessable',%s,%s,%s,%s)",
                     (assessment_id, self.workspace_id, window_id, key, Jsonb(method), Jsonb(config),
-                     [o['observation_id'] for o in inputs['observations']], fingerprint(inputs), Jsonb(eligible(window)), actor.actor_id, actor.kind, instant(self.clock().isoformat())))
+                     [o['observation_id'] for o in inputs['observations']], fingerprint(inputs),
+                     Jsonb(eligible(window, self.method_version) + saturation(window, self.method_version)), actor.actor_id, actor.kind, instant(self.clock().isoformat())))
             count = connection.execute('SELECT count(*) AS n FROM monitoring_semantic_requests WHERE workspace_id=%s', (self.workspace_id,)).fetchone()['n']
             require(count < 20000, 'monitoring_semantic_request_limit')
             connection.execute('INSERT INTO monitoring_semantic_requests(workspace_id,request_id,request_digest,assessment_id) VALUES (%s,%s,%s,%s)',
                 (self.workspace_id, request_id, request_digest, assessment_id))
             if not fresh:
                 return self._read(connection, assessment_id, actor)
-        limitations = eligible(window)
+        limitations = eligible(window, self.method_version)
+        saturated = bool(saturation(window, self.method_version))
         outcome = {'status': 'not_assessable', 'reason': limitations[0] if limitations else None}
         if not limitations:
             try:
@@ -113,7 +128,7 @@ class SemanticAlerts:
                         connection.execute('UPDATE monitoring_semantic_assessments SET operation_id=%s WHERE id=%s', (operation_id, assessment_id))
                 outcome = execute_request(self.model_route, self.model_transport, self.model_credential,
                     UsageAccounting(self.db, self.workspace_id), actor, operation_request='semantic:' + str(assessment_id),
-                    method_version=METHOD_VERSION, request=request, validate=lambda response: validate(response, inputs), attach_operation=attach,
+                    method_version=self.method_version, request=request, validate=lambda response: validate(response, inputs), attach_operation=attach,
                     dispatch_guard=lambda connection: None if self._current(connection, window_id, actor, fingerprint(inputs)) else 'semantic_support_changed_before_dispatch')
             except EvidenceError as error:
                 outcome = {'status': 'meter_failure' if str(error) in {'synthetic_service_bound_violated', 'provider_service_bound_or_meter_violated'} else 'blocked', 'reason': str(error)}
@@ -126,6 +141,9 @@ class SemanticAlerts:
                 outcome = {**outcome, 'status': 'stale', 'reason': 'semantic_input_support_changed', 'judgments': []}
             judgments = outcome.get('judgments', [])
             finding = ('possible_controversy' if significant(judgments, inputs, method['configuration']) else 'no_signal') if outcome['status'] == 'succeeded' else 'not_assessable'
+            if finding == 'no_signal' and saturated:
+                # Lower-bound counts cannot establish the absence of a signal.
+                finding, outcome = 'not_assessable', {**outcome, 'reason': 'collection_saturated'}
             connection.execute('UPDATE monitoring_semantic_assessments SET status=%s,outcome=%s,reason=%s,configuration=%s,usage=%s,judgments=%s,support_purged=%s,finished_at=%s WHERE id=%s',
                 (outcome['status'], finding, outcome.get('reason'), Jsonb(config), Jsonb(outcome.get('usage')), Jsonb(judgments),
                  row['support_purged'] or not current, instant(self.clock().isoformat()), assessment_id))
@@ -143,7 +161,8 @@ class SemanticAlerts:
         purged = row['support_purged'] or not current
         if purged:
             connection.execute("UPDATE monitoring_semantic_assessments SET judgments='[]',support_purged=TRUE WHERE id=%s", (row['id'],))
-        usable = row['status'] == 'succeeded' and not purged
+        supported_version = isinstance(row['method'], dict) and row['method'].get('version') in METHOD_VERSIONS
+        usable = row['status'] == 'succeeded' and not purged and supported_version
         by_id = {o['observation_id']: o for o in inputs['observations']}
         judgments = [{**j, 'native_id': by_id[j['observation_id']]['native_id'],
             'excerpt': by_id[j['observation_id']]['text'][j['start']:j['end']] if j['start'] is not None else None}
@@ -158,7 +177,8 @@ class SemanticAlerts:
             'judgments': judgments, 'input_observation_ids': [str(i) for i in row['input_observation_ids']],
             'input_digest': row['input_digest'], 'method': row['method'], 'configuration': row['configuration'],
             'comparison': {'baseline_window_id': None, 'change_status': 'not_assessed'},
-            'limitations': sorted(set(LIMITS + row['limitations'] + (['semantic_input_support_unavailable'] if purged else []))),
+            'limitations': sorted(set(LIMITS + row['limitations'] + (['semantic_input_support_unavailable'] if purged else [])
+                                      + ([] if supported_version else ['method_version_unsupported']))),
             'window': window, 'recorded_by': row['recorded_by'], 'actor_kind': row['actor_kind'],
             'generated_by': {'actor_id': 'monitoring-quality-model', 'kind': 'automation'},
             'operation_id': str(row['operation_id']) if row['operation_id'] else None, 'usage': row['usage'],
@@ -198,6 +218,7 @@ class SemanticAlerts:
                 result.append({'notification_id': assessment['notification_id'], 'alert_id': assessment['alert_id'],
                     'kind': 'semantic', 'created_at': assessment['recorded_at'], 'href': '/monitoring/semantic-alerts/' + assessment['alert_id'],
                     'message': ('Provisional automated possible quality-controversy signal in the supplied X sample. No verified controversy or change-over-time claim.'
+                        + (SATURATED_MESSAGE_SUFFIX if 'collection_saturated' in assessment['limitations'] else '')
                         if assessment['usable'] else 'Retained semantic X alert. Current derived finding unavailable; original input support was lost.'),
                     'current_support': assessment['current_support']})
             return result
