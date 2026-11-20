@@ -228,13 +228,13 @@ Each assessment pins its full method document. Reads, history, alerts and notifi
 The assessment saves `not_assessable` with visible limitations and no alert in these conditions:
 
 - The baseline is absent.
-- The collection is partial or missing.
+- The collection is partial or missing. This applies to `distinct-post-volume-v1`. Under `distinct-post-volume-live-page-v1`, a live window with partial collection can be assessable if its sample class is `complete_sample` or `saturated_sample`.
 - The sample is truncated.
 - The eligibility or the capture times are unknown.
 - The sampling, scope or windows are incompatible.
 - The source support is unavailable.
 
-If a baseline is below the configured minimum, including zero, there is no numerical ratio. A complete empty detection window can be a scoped zero only with complete support that is currently permitted and with an adequate baseline. It creates no increase alert. A valid comparison below the threshold saves `no_change`. A supported crossing saves `significant_change`, one retained alert and a durable local notification in the same PostgreSQL transaction.
+If a baseline is below the configured minimum, including zero, there is no numerical ratio. A complete empty detection window can be a scoped zero only with complete support that is currently permitted and with an adequate baseline. It creates no increase alert. A valid comparison below the threshold saves `no_change`. Under `distinct-post-volume-live-page-v1`, a saturated detection below the threshold saves `not_assessable` with the limitation `collection_saturated` and no comparison, not `no_change`. A supported crossing saves `significant_change`, one retained alert and a durable local notification in the same PostgreSQL transaction.
 
 A uniqueness rule on pair, window, method and configuration prevents duplicate alerts across new request IDs. Exact request retries also pin the actor, the actor kind and the workspace, and they reject changed inputs or configuration. The module never silently reevaluates the first decision for a saved pair after policy changes. Each workspace keeps at most 5,000 assessments and 20,000 detection request receipts, and the caps fail atomically. `history(actor)` returns the latest 100 assessments, including limitations and no-change results.
 
