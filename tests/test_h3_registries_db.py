@@ -16,7 +16,7 @@ from smi_ingestion.contracts import RunLimits
 from smi_ingestion.evidence_sets import ActorContext
 from smi_ingestion.support import IngestedEvidence
 
-ACTOR = ActorContext('local', 'h3-reader', 'operator')
+ACTOR = ActorContext('local', 'h3-reader', 'human')
 
 
 def _run(evidence, tmp_path: Path) -> str:
@@ -36,7 +36,8 @@ def test_each_wait_code_is_saved_and_shown_unchanged(stack, tmp_path, code):
     assert type(lineage['waiting']['code']) is str
 
 
-@pytest.mark.parametrize('value', ['future_wait', 5, True, None, 'x' * 5000, '<script>', 10 ** 30, 1.5])
+@pytest.mark.parametrize('value', ['future_wait', 5, True, None, 'x' * 5000, '<script>', 10 ** 30, 1.5],
+                         ids=['unknown', 'int', 'bool', 'null', 'long', 'markup', 'large-int', 'float'])
 def test_tampered_stored_wait_code_gives_unclassified_wait(stack, tmp_path, value):
     """R53: an unknown or JSON-scalar code at the reader gives the documented fallback, no exception."""
     db, evidence, _, _ = stack
@@ -58,7 +59,7 @@ def test_tampered_ambiguous_wait_is_never_resumable(stack, tmp_path):
         'code': PROVIDER_OPERATION_AMBIGUOUS, 'resumable': False}
 
 
-@pytest.mark.parametrize('value', ['future_code', 'y' * 5000, '<b>cost_scope_paused</b>'])
+@pytest.mark.parametrize('value', ['future_code', 'y' * 5000, '<b>cost_scope_paused</b>'], ids=['unknown', 'long', 'markup'])
 def test_tampered_admission_reason_is_shown_as_stored_text_escaped(stack, tmp_path, value):
     """R54, R69: a refusal stores its registry code; a tampered stored reason is shown unchanged and escaped."""
     from smi_costs import SyntheticOperationAdapter, SyntheticResult

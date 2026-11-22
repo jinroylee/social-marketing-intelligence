@@ -399,7 +399,7 @@ def test_error_envelope_next_action_maps_each_registered_retry_kind():
     from smi_ingestion.evidence_sets import ActorContext
     from smi_review.api import codes
     from smi_review.api.contracts import ApiFault, RequestContext, error_envelope
-    context = RequestContext(ActorContext('w', 'a', 'operator'), frozenset())
+    context = RequestContext(ActorContext('w', 'a', 'human'), frozenset())
     for kind, action in codes.NEXT_ACTION.items():
         body = error_envelope(ApiFault('conflict', 409, kind), context, datetime(2026, 1, 1, tzinfo=timezone.utc))
         assert body['error']['retry_kind'] == kind and body['error']['next_action'] == action
