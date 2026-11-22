@@ -1,6 +1,17 @@
 # Pilot roadmap orchestration state
 
-**Handoff for a new orchestrator session: read `ORCHESTRATION.md` in this directory first** (roles, tools, the ticket loop, pitfalls, open items).
+**Handoff for a new orchestrator session: read `ORCHESTRATION.md` at the repository root first** (runbook: roles, recovery, ticket loop, pitfalls). The block below is the current position.
+
+## RESUME HERE (updated 2026-11-23 08:55)
+
+- Closed: H1, H2, S19. Open: **H3** (docs freshness and registries). Contract final (17 ACs, rows R1-R149, constraints 1-44). Implemented at integration `526e1f8` (code head `49ce4fa`);
+  records `ec4ccb7` and `49ce4fa` exit 1 with 17 PROTECTED_CHANGE + 2 TEST_CHANGE (all expected). Holdout gate: 832 of 835 passed; the agreement tests (`tests/test_h3_holdout_agreement.py`) must be rerun after the author's
+  harness fixes (a reboot interrupted the rerun); the one real gap: `src/smi_review/configuration/AGENTS.md` must name the cost, recent and polling registry modules it consumes (AC16), fix it in the first correction.
+- Next: (1) `agents.py tabs --apply`, then `agents.py ensure` once the Codex quota is back (resets 2026-11-23 08:56); (2) test whether the Codex Sol Reviewer can start independent fresh subagents; (3) rerun the agreement tests in a fresh temporary
+  worktree of `526e1f8`; (4) review round 1 for H3 (refresh readers to the coord head first); (5) close H3: owner approves 17 protected paths and the two helper lines (`tests/client/http-integration.mjs`, `tests/client/task-coverage.mjs`), then the green record.
+- Owner items pending: protected-change requests (`harness/retro/protected-change-requests.md`), H2's R142 docs sentences, H3 approvals above.
+- Record as coordinator incidents at the H3 close: the empty first implement ticket (shell heredoc), the three reboots (2026-11-19, 11-22, 11-23), the holdout harness assumptions.
+
 
 
 Source of truth for multi-agent execution of `implementation-roadmap/specs/`. Orchestrator-owned; agents read it but only the orchestrator edits it. Conversation history is not authoritative — this file is.
