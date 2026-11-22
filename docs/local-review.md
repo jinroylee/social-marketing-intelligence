@@ -553,7 +553,17 @@ Source-free envelopes have a null frontier and deadline. Governed envelopes need
 
 `receipt` is an optional projection from the actual owner, not a new receipt store. The server removes it when its governed content is withheld.
 
-Errors contain the fixed `code`, `phase`, `retry_kind` and `next_action`, and safe record and head metadata where applicable. Raw exceptions, messages, HTML, credentials, paths and provider handles are never UI error text. Unknown codes use a translated fallback. Six retry kinds stay distinct: `same-read`, `exact-local-resume`, `new-human-request`, `operator-reconciliation`, `configuration-required`, `unknown-external-response`.
+Errors contain the fixed `code`, `phase`, `retry_kind` and `next_action`, and safe record and head metadata where applicable. Raw exceptions, messages, HTML, credentials, paths and provider handles are never UI error text. Unknown codes use a translated fallback. The server changes an unknown error code to the generic fallback `unavailable` and an unknown retry kind to the generic fallback `unknown-external-response`. The error codes are:
+
+<!-- registry: api-error-codes -->
+`invalid_request`, `not_found`, `csrf_required`, `unavailable`, `conflict`, `configuration_required`, `response_too_large`.
+<!-- /registry -->
+
+Six retry kinds stay distinct:
+
+<!-- registry: api-retry-kinds -->
+`same-read`, `exact-local-resume`, `new-human-request`, `operator-reconciliation`, `configuration-required`, `unknown-external-response`.
+<!-- /registry -->
 
 `createApi` provides `read(path)`, `command(path, {target, expectedHead, payload})` and `request(handle)`. When the client prepares a command, it takes a snapshot of the inputs, freezes them and generates a UUID. A send or a deliberate retry of the same handle keeps the path, target, heads, payload and UUID. A deliberate new command needs a new handle. The client never retries commands automatically. If an output failure occurs after a possible effect, the client keeps the request identity and reports uncertainty, not a recovery hint for a new operation.
 

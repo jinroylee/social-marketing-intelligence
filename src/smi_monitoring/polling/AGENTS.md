@@ -13,3 +13,5 @@ Use fixed-host HTTPS, no redirects/retries/expansions, one ten-post page, strict
 Verify through public activation/run/read and loopback HTTP, real PostgreSQL, fake external HTTP and controllable clocks/failure boundaries. Include genuine concurrent workers, backend loss, admission-policy races, pending/no-reissue, exact bounds, restart, oldest logical identities, final reconciliation and inherited lifecycle.
 
 Source-rate admission locks one route cooldown across workspaces in this installed schema, spacing requests at least two seconds apart; provider quota/reset/429 metadata can lengthen it. Apply the cooldown in the same admission transaction and preserve zero liability on refusal. Other schemas/installations/databases and external shared-app traffic remain outside local quota coordination.
+
+`codes.py` is the polling registry: `POLLING_CODES` holds the reason codes that only polling emits, and `POLLING_STATUSES` holds the result statuses. Import the codes that the recent owner also emits from `smi_monitoring.recent.codes`. Cost refusal reasons pass through unchanged as the occurrence `reason`. Do not write a registered code or status as a literal.

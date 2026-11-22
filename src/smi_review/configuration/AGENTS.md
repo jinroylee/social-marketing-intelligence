@@ -18,3 +18,5 @@ Keep the TOML decoding/parsing error boundary separate from byte-size and owner 
 
 
 Display maximum age and revalidation interval are strict presentation integers in 1..300, with interval no greater than maximum age. Defaults 30/15 are engineering settings, not source-policy thresholds. Include them in the effective digest and safe bootstrap, and inject them into the review app without importing client/parser code into domain owners.
+
+`operator.py` builds `REASONS` (69 codes) and `STATUSES` (10 statuses) from individually named constants of the cost, recent and polling registries. An unlisted or unknown code prints `operator_command_failed`, and an unknown status prints `failed`. A new registry code does not enter `REASONS` automatically; add it by its constant name.

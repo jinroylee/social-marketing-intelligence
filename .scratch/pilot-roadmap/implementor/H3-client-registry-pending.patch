@@ -1,0 +1,96 @@
+diff --git a/src/smi_review/http.py b/src/smi_review/http.py
+index 3b25800..0a3a83a 100644
+--- a/src/smi_review/http.py
++++ b/src/smi_review/http.py
+@@ -17,7 +17,7 @@ class Response:
+ BUNDLED_ASSETS = {'/static/review.css': ('review.css', 'text/css'),
+                   '/static/review.js': ('review.js', 'text/javascript'),
+                   **{'/static/client/' + name: ('client/' + name, 'text/javascript')
+-                     for name in ('api.mjs', 'catalogs.mjs', 'i18n.mjs', 'freshness.mjs', 'shell.mjs', 'entry.mjs')}}
++                     for name in ('api.mjs', 'catalogs.mjs', 'i18n.mjs', 'freshness.mjs', 'shell.mjs', 'entry.mjs', 'registry.mjs')}}
+ 
+ 
+ def asset_response(path: str) -> Response:
+diff --git a/src/smi_review/static/client/api.mjs b/src/smi_review/static/client/api.mjs
+index f400698..0032b8b 100644
+--- a/src/smi_review/static/client/api.mjs
++++ b/src/smi_review/static/client/api.mjs
+@@ -1,6 +1,7 @@
++import {ERROR, RETRY, NEXT, RETRY_KINDS, NEXT_ACTIONS} from './registry.mjs';
++
++export {RETRY_KINDS};
+ export const MAX_BYTES = 1_048_576;
+-export const RETRY_KINDS = Object.freeze(['same-read', 'exact-local-resume', 'new-human-request',
+-  'operator-reconciliation', 'configuration-required', 'unknown-external-response']);
+ const fields = new Set(['api_version', 'kind', 'correlation_id', 'request_id', 'data', 'receipt',
+   'allowed_actions', 'checked_at', 'frontier', 'display_valid_until', 'content_state', 'error']);
+ const plain = value => value !== null && typeof value === 'object' && !Array.isArray(value);
+@@ -40,7 +41,7 @@ export function parseEnvelope(value, {requestId = null} = {}) {
+     if (!plain(error) || Object.keys(error).some(key => !['code', 'record_id', 'phase', 'retry_kind', 'expected_head', 'current_head', 'next_action'].includes(key))
+         || typeof error.code !== 'string' || !/^[a-z][a-z0-9_]{0,99}$/.test(error.code)
+         || !RETRY_KINDS.includes(error.retry_kind) || !['request', 'read', 'command', 'configuration'].includes(error.phase)
+-        || !['retry-read', 'resume-local', 'new-request', 'reconcile', 'configure', 'inspect'].includes(error.next_action)) fail();
++        || !NEXT_ACTIONS.includes(error.next_action)) fail();
+     if ('record_id' in error && !uuid(error.record_id)) fail();
+     for (const key of ['expected_head', 'current_head']) if (key in error && !Number.isSafeInteger(error[key])) fail();
+   } else if ('error' in value) fail();
+@@ -157,8 +158,8 @@ export function createApi({origin = globalThis.location?.origin, fetch: send = g
+       controller.abort();
+       await response?.body?.cancel().catch(() => {});
+       return freeze({api_version: 1, kind: 'error', content_state: 'source_free', data: {}, allowed_actions: [],
+-        error: {code: 'unavailable', phase: isCommand ? 'command' : 'read',
+-          retry_kind: isCommand ? 'unknown-external-response' : 'same-read', next_action: isCommand ? 'inspect' : 'retry-read'},
++        error: {code: ERROR.UNAVAILABLE, phase: isCommand ? 'command' : 'read',
++          retry_kind: isCommand ? RETRY.UNKNOWN_EXTERNAL_RESPONSE : RETRY.SAME_READ, next_action: isCommand ? NEXT.INSPECT : NEXT.RETRY_READ},
+         frontier: null, display_valid_until: null});
+     } finally {
+       clearTimeout(timer);
+diff --git a/src/smi_review/static/client/i18n.mjs b/src/smi_review/static/client/i18n.mjs
+index 7740cf3..c80d7ba 100644
+--- a/src/smi_review/static/client/i18n.mjs
++++ b/src/smi_review/static/client/i18n.mjs
+@@ -1,15 +1,16 @@
+ import {catalogs} from './catalogs.mjs';
++import {ERROR, RETRY} from './registry.mjs';
+ 
+ // This is the actual finite protocol-to-message map, not a parallel completeness list.
+ export const ERROR_KEYS = Object.freeze({
+-  invalid_request: 'error.invalidRequest', csrf_required: 'error.csrf', conflict: 'error.conflict',
+-  configuration_required: 'error.configuration', unavailable: 'error.unavailable',
+-  not_found: 'error.unavailable', response_too_large: 'error.unavailable',
++  [ERROR.INVALID_REQUEST]: 'error.invalidRequest', [ERROR.CSRF_REQUIRED]: 'error.csrf', [ERROR.CONFLICT]: 'error.conflict',
++  [ERROR.CONFIGURATION_REQUIRED]: 'error.configuration', [ERROR.UNAVAILABLE]: 'error.unavailable',
++  [ERROR.NOT_FOUND]: 'error.unavailable', [ERROR.RESPONSE_TOO_LARGE]: 'error.unavailable',
+ });
+ export const RETRY_KEYS = Object.freeze({
+-  'same-read': 'retry.same-read', 'exact-local-resume': 'retry.exact-local-resume',
+-  'new-human-request': 'retry.new-human-request', 'operator-reconciliation': 'retry.operator-reconciliation',
+-  'configuration-required': 'retry.configuration-required', 'unknown-external-response': 'retry.unknown-external-response',
++  [RETRY.SAME_READ]: 'retry.same-read', [RETRY.EXACT_LOCAL_RESUME]: 'retry.exact-local-resume',
++  [RETRY.NEW_HUMAN_REQUEST]: 'retry.new-human-request', [RETRY.OPERATOR_RECONCILIATION]: 'retry.operator-reconciliation',
++  [RETRY.CONFIGURATION_REQUIRED]: 'retry.configuration-required', [RETRY.UNKNOWN_EXTERNAL_RESPONSE]: 'retry.unknown-external-response',
+ });
+ 
+ const placeholders = (text) => [...new Set([...text.matchAll(/\{([a-zA-Z][a-zA-Z0-9_]*)\}/g)].map(m => m[1]))].sort();
+diff --git a/tests/client/http-integration.mjs b/tests/client/http-integration.mjs
+--- a/tests/client/http-integration.mjs
++++ b/tests/client/http-integration.mjs
+@@ -9,6 +9,6 @@ const origin = process.argv[2];
+ const directory = await mkdtemp(path.join(tmpdir(), 'smi-client-http-'));
+ try {
+-  for (const name of ['api', 'catalogs', 'i18n', 'freshness', 'shell']) {
++  for (const name of ['api', 'catalogs', 'i18n', 'freshness', 'shell', 'registry']) {
+     const response = await fetch(`${origin}/static/client/${name}.mjs`);
+     assert.equal(response.status, 200); assert.match(response.headers.get('content-type'), /text\/javascript/);
+     assert.equal(response.headers.get('cache-control'), 'no-store');
+diff --git a/tests/client/task-coverage.mjs b/tests/client/task-coverage.mjs
+--- a/tests/client/task-coverage.mjs
++++ b/tests/client/task-coverage.mjs
+@@ -9,6 +9,6 @@ const [origin, taskId] = process.argv.slice(2);
+ const directory = await mkdtemp(path.join(tmpdir(), 'smi-task-coverage-'));
+ try {
+-  for (const name of ['catalogs', 'i18n']) {
++  for (const name of ['catalogs', 'i18n', 'registry']) {
+     const response = await fetch(`${origin}/static/client/${name}.mjs`);
+     assert.equal(response.status, 200);
+     await writeFile(path.join(directory, `${name}.mjs`), await response.text());

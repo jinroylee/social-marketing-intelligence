@@ -148,7 +148,12 @@ A publication time or ingestion time alone establishes no new benefit. The curre
 
 A trusted `collector=...` worker port can simulate fixture I/O. It still uses only the saved synthetic collector slot. It grants no live-route authority or admission authority.
 
-`CollectedBatch` can return no observations, an opaque next checkpoint, actual `request_attempts` and `waiting="provider_pending"` or `"provider_operation_ambiguous"`. Ingestion atomically saves the checkpoint, the wait reason and the usage. `provider_pending` is a promise of the adapter that a replay of the checkpoint safely resumes an existing operation. It must not start another paid operation.
+`CollectedBatch` can return no observations, an opaque next checkpoint, actual `request_attempts` and `waiting="provider_pending"` or `"provider_operation_ambiguous"`. Ingestion atomically saves the checkpoint, the wait reason and the usage. `provider_pending` is a promise of the adapter that a replay of the checkpoint safely resumes an existing operation. It must not start another paid operation. The wait codes are:
+
+<!-- registry: ingestion-wait-codes -->
+- `provider_pending`
+- `provider_operation_ambiguous`
+<!-- /registry -->
 
 Ambiguous operations stay waiting with `resumable=false`. A repeated worker execution makes no collector call. Exhausted bounds stop pending work before another call.
 

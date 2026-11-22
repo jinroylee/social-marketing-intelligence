@@ -23,3 +23,5 @@ For already acquired selected local captures, `EvidenceStore.save(..., retain_pa
 
 
 The retrieval submodule owns retained bounded literal term arrays/core GIN on canonical rows. Canonical apply/remap and duplicate recovery index on the supplied transaction; migrate backfills eligible rows. Retention loss/revoke/expiry permanently tombstones the observation and clears every derivation index, including payloadless/inherited sources. Process/display denial alone does not tombstone. Never repopulate an index after policy restoration; new eligible captures are separate evidence.
+
+`codes.py` is the wait-code registry: `PROVIDER_PENDING`, `PROVIDER_OPERATION_AMBIGUOUS`, `WAIT_CODES` and `WaitCode`, the only `Literal` type of the set. Adapters, `EvidenceStore` and the support reader use these constants. The other `EvidenceError` codes of this owner are an open vocabulary outside the registry.

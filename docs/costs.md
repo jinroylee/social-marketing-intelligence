@@ -123,10 +123,13 @@ Append-only `commitment` entries stay liabilities until an explicit reconciliati
 
 The refusal reasons are:
 
+<!-- registry: cost-refusal-reasons -->
 - If a required control is missing: `cost_control_missing`.
 - If the operator paused the scope: `cost_scope_paused`.
+- If unknown coverage or a failed expected meter is not resolved: `cost_coverage_unavailable`.
 - If the bound is not sufficient: `cost_allowance_exhausted`.
 - If the accounting period is not active: `cost_accounting_period_inactive`.
+<!-- /registry -->
 
 Unknown monetary coverage never becomes a free allowance.
 

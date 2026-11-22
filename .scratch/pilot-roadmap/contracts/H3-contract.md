@@ -143,11 +143,11 @@ This is the closed list of listed consumers. Baseline lines refer to `fb3552c`. 
 | API next actions | `src/smi_review/static/client/api.mjs` envelope check (`:43`) | envelope accepted | the client returns its synthesized `unavailable` envelope | R65 |
 | Ingestion wait codes | `src/smi_ingestion/evidence.py` `EvidenceStore` save (`:196`) | stored unchanged | `EvidenceError('invalid_collection_wait')`; no write | R66, R67 |
 | Ingestion wait codes | `src/smi_ingestion/support/reader.py` `IngestedEvidence.run_lineage` (`:106`) | `waiting.code` = the code; `resumable` is true only for `provider_pending` with stored `resumable: true` | `waiting.code = 'unclassified_wait'`, `resumable: false`, for a stored object whose `code` is absent or is a JSON scalar. A stored value that is not an object, or whose `code` is a list or an object, keeps its baseline behavior and is a follow-up issue. | R53 |
-| Ingestion wait codes | task progress (`src/smi_tasks/worker.py` checkpoint `:319`, and the task progress reader) | shown unchanged | not applicable: an unknown code is refused at save (R67) | R66 |
+| Ingestion wait codes | task progress: `src/smi_tasks/worker.py` `_checkpoint` (`:319`) and `src/smi_tasks/store.py` task read (`:443`) | shown unchanged | not applicable: an unknown code is refused at save (R67) | R66 |
 | Cost codes, Recent X codes, Polling codes | `src/smi_review/configuration/operator.py` `safe_reason` (`:59`) | the code when it is in `REASONS`, otherwise `operator_command_failed` | `operator_command_failed` | R27, R70 |
 | Cost refusal reasons | `src/smi_monitoring/polling/store.py` occurrence finish (`:221`) | stored as the occurrence `reason` unchanged | passed through unchanged | R69 |
 | Cost refusal reasons | `src/smi_review/cost_views.py` | stored text shown escaped | stored text shown escaped | R54 |
-| Cost refusal reasons | task progress, `src/smi_campaigns/responses`, supplementation (`src/smi_tasks/supplementation`) | value unchanged | passed through unchanged | R54, R69 |
+| Cost refusal reasons | `src/smi_tasks/worker.py` (`:405-410`), `src/smi_tasks/store.py` (`:443`), `src/smi_campaigns/responses/__init__.py` (`:180`), `src/smi_tasks/supplementation/__init__.py` (`:189`) | value unchanged | passed through unchanged | R54, R69 |
 | Cost meter-failure reasons | `src/smi_assistant/store.py` (`:124`) | outcome `status = 'meter_failure'`, `reason` = the code | outcome `status = 'blocked'`, `reason` = the code | R68 |
 | Cost meter-failure reasons | `src/smi_campaigns/store.py` (`:223`, `:557`) | outcome `status = 'meter_failure'`, `reason` = the code | outcome `status = 'blocked'`, `reason` = the code | R68 |
 | Cost meter-failure reasons | `src/smi_monitoring/semantic/store.py` (`:134`) | outcome `status = 'meter_failure'`, `reason` = the code | outcome `status = 'blocked'`, `reason` = the code | R68 |
@@ -330,4 +330,61 @@ The Hypothesis strategy library (H4). Wider lint rules, type checking and covera
 
 ## Appendix — registry contents (AC10)
 
-For each AC10 registry and named subset: the module path, the name of the constant set and the exact codes, with the baseline `file:line` of each code that is not in the plan notes' Appendix A. For the cost registry: each `invalid_cost_<field>` field of a baseline call of the cost `text(value, field)` helper, with its baseline `file:line`. The exact file paths of the consumer-table rows that name a consumer by role. This appendix is complete before the first review round, and the first review round does not start before it is complete; a code found later is added by a contract amendment. The golden test (AC14) equals it. Until it is complete, AC10 is verified against the lower bound: the codes in the AC10 table and the plan notes' Appendix A.
+Completed during implementation, before the first review round. A code found later is added by a contract amendment. The golden test `tests/test_h3_registry_golden.py` states every set below as literals. Baseline lines refer to `fb3552c`.
+
+| Registry | Module | Set | Count |
+|---|---|---|---|
+| API error codes | `src/smi_review/api/codes.py` | `ERROR_CODES` (client order `ERROR_CODE_ORDER`) | 7 |
+| API retry kinds | `src/smi_review/api/codes.py` | `RETRY_KINDS` (client order `RETRY_KIND_ORDER`) | 6 |
+| API next actions | `src/smi_review/api/codes.py` | `NEXT_ACTION` (mapping) and `NEXT_ACTIONS` (its values) | 6 |
+| Ingestion wait codes | `src/smi_ingestion/codes.py` | `WAIT_CODES`; `Literal` alias `WaitCode` | 2 |
+| Cost codes | `src/smi_costs/codes.py` | `COST_CODES` | 62 |
+| Cost refusal reasons | `src/smi_costs/codes.py` | `REFUSAL_REASONS` | 5 |
+| Cost paused reasons | `src/smi_costs/codes.py` | `PAUSED_REASONS` | 2 |
+| Cost meter-failure reasons | `src/smi_costs/codes.py` | `METER_FAILURE_REASONS` | 2 |
+| Cost text-helper fields | `src/smi_costs/codes.py` | `INVALID_COST_FIELDS` (field → code) | 14 |
+| Recent X codes | `src/smi_monitoring/recent/codes.py` | `RECENT_X_CODES` | 44 |
+| Polling codes | `src/smi_monitoring/polling/codes.py` | `POLLING_CODES` | 34 |
+| Polling statuses | `src/smi_monitoring/polling/codes.py` | `POLLING_STATUSES` (a separate set; not part of `POLLING_CODES`) | 10 |
+
+Exact codes:
+
+- `ERROR_CODES`: `configuration_required`, `conflict`, `csrf_required`, `invalid_request`, `not_found`, `response_too_large`, `unavailable`.
+- `RETRY_KINDS`: `configuration-required`, `exact-local-resume`, `new-human-request`, `operator-reconciliation`, `same-read`, `unknown-external-response`.
+- `NEXT_ACTION`: `same-read` → `retry-read`, `exact-local-resume` → `resume-local`, `new-human-request` → `new-request`, `operator-reconciliation` → `reconcile`, `configuration-required` → `configure`, `unknown-external-response` → `inspect`.
+- `WAIT_CODES`: `provider_operation_ambiguous`, `provider_pending`.
+- `COST_CODES`: `awaiting_final_measurement`, `cost_accounting_period_inactive`, `cost_admission_conflict`, `cost_allowance_exhausted`, `cost_ceiling_scope_mismatch`, `cost_control_missing`, `cost_coverage_unavailable`, `cost_currency_mismatch`, `cost_measurement_basis_mismatch`, `cost_measurement_conflict`, `cost_measurement_outside_period`, `cost_meter_failure_already_recovered`, `cost_meter_failure_unreconciled`, `cost_meter_recovery_conflict`, `cost_operation_already_executed`, `cost_operation_conflict`, `cost_operation_in_flight_or_uncertain`, `cost_operation_not_found`, `cost_rate_version_mismatch`, `cost_reconciliation_conflict`, `cost_reconciliation_target_not_outstanding`, `cost_route_conflict`, `cost_scope_conflict`, `cost_scope_not_found`, `cost_scope_not_metered`, `cost_scope_paused`, `cost_task_attempt_required`, `cost_task_attribution_not_found`, `cost_task_resolver_unconfigured`, `forecast_scope_has_meter`, `invalid_cost_assumptions`, `invalid_cost_classification`, `invalid_cost_currency`, `invalid_cost_decimal`, `invalid_cost_evidence_id`, `invalid_cost_final_outcome`, `invalid_cost_measurement_basis`, `invalid_cost_measurement_id`, `invalid_cost_method`, `invalid_cost_pause`, `invalid_cost_period`, `invalid_cost_provenance`, `invalid_cost_provider`, `invalid_cost_rate_version`, `invalid_cost_reason`, `invalid_cost_reconciliation_id`, `invalid_cost_reconciliation_targets`, `invalid_cost_reconciliation_time`, `invalid_cost_recovery_id`, `invalid_cost_recovery_targets`, `invalid_cost_recovery_time`, `invalid_cost_request_id`, `invalid_cost_scope_id`, `invalid_cost_service`, `invalid_cost_time`, `invalid_cost_uncertainty`, `invalid_cost_unit`, `invalid_dispatch_guard_reason`, `provider_report_required`, `provider_service_bound_or_meter_violated`, `synthetic_service_bound_violated`, `unsupported_cost_route_contract`.
+- `REFUSAL_REASONS`: `cost_accounting_period_inactive`, `cost_allowance_exhausted`, `cost_control_missing`, `cost_coverage_unavailable`, `cost_scope_paused`. `PAUSED_REASONS`: `cost_operation_already_executed`, `cost_operation_in_flight_or_uncertain`. `METER_FAILURE_REASONS`: `provider_service_bound_or_meter_violated`, `synthetic_service_bound_violated`.
+- `RECENT_X_CODES`: `invalid_evidence_purpose`, `invalid_monitoring_topic`, `invalid_monitoring_topic_cadence_minutes`, `invalid_monitoring_topic_key`, `invalid_monitoring_topic_max_records`, `invalid_monitoring_topic_query`, `invalid_monitoring_topic_retention_hours`, `invalid_monitoring_topic_window_minutes`, `invalid_recent_x_capacity`, `invalid_recent_x_capture_id`, `invalid_recent_x_coverage`, `invalid_recent_x_fixture`, `invalid_recent_x_metrics`, `invalid_recent_x_native_id`, `invalid_recent_x_page`, `invalid_recent_x_policy`, `invalid_recent_x_record`, `invalid_recent_x_request`, `invalid_recent_x_source_time`, `invalid_recent_x_text`, `invalid_recent_x_time`, `invalid_recent_x_version`, `invalid_recent_x_window`, `monitoring_operator_required`, `monitoring_source_policy_not_found`, `monitoring_topic_limit`, `monitoring_topic_not_found`, `monitoring_topic_request_conflict`, `monitoring_topic_revision_limit`, `monitoring_topic_version_conflict`, `monitoring_window_not_found`, `recent_x_capture_conflict`, `recent_x_collection_not_permitted`, `recent_x_file_limit`, `recent_x_file_record_limit`, `recent_x_fixture_unavailable`, `recent_x_observation_limit`, `recent_x_observation_not_found`, `recent_x_policy_limit`, `recent_x_policy_version_conflict`, `recent_x_route_unavailable`, `recent_x_timezone_required`, `recent_x_window_limit`, `recent_x_withdrawal_limit`.
+- `POLLING_CODES`: `invalid_live_x_credential`, `invalid_live_x_gate`, `live_x_cost_configuration_required`, `live_x_credentials_required`, `live_x_disabled`, `live_x_elapsed_limit`, `live_x_indexing_delay`, `live_x_invalid_body`, `live_x_invalid_identity`, `live_x_invalid_json`, `live_x_invalid_metrics`, `live_x_invalid_pagination`, `live_x_literal_query_required`, `live_x_operation_authorization_required`, `live_x_partial_error`, `live_x_pending_or_http_uncertain`, `live_x_recent_time_limit`, `live_x_request_byte_limit`, `live_x_response_byte_limit`, `live_x_response_record_limit`, `live_x_response_unavailable`, `live_x_save_deadline`, `live_x_source_cooldown`, `live_x_source_use_authorization_required`, `live_x_transport_uncertain`, `live_x_unavailable`, `monitoring_poll_activation_conflict`, `monitoring_poll_activation_limit`, `monitoring_poll_already_active`, `monitoring_poll_authority_changed`, `monitoring_poll_occurrence_limit`, `monitoring_poll_reactivation_required`, `monitoring_poll_session_lost`, `monitoring_poll_worker_required`.
+- `POLLING_STATUSES`: `activated`, `busy`, `collected`, `deactivated`, `discarded`, `duplicate`, `not_due`, `ownership_lost`, `uncertain`, `waiting`.
+
+Codes that are not in the plan notes' Appendix A, with their baseline sites:
+
+- The 14 `invalid_cost_<field>` codes: the baseline emitted them only through `raise EvidenceError(f'invalid_cost_{field}')` at `src/smi_costs/contracts.py:13`. Fields and baseline call sites of `text(value, field)` (paths under `src/smi_costs/`):
+  - `scope_id` → `invalid_cost_scope_id`: contracts.py:72-73 (loop), store.py:151, store.py:180
+  - `provider` → `invalid_cost_provider`: contracts.py:72-73 (loop)
+  - `service` → `invalid_cost_service`: contracts.py:72-73 (loop)
+  - `unit` → `invalid_cost_unit`: contracts.py:82
+  - `rate_version` → `invalid_cost_rate_version`: contracts.py:83
+  - `measurement_id` → `invalid_cost_measurement_id`: reconciliation.py:16, reconciliation.py:84-86 (loop), store.py:293
+  - `recovery_id` → `invalid_cost_recovery_id`: reconciliation.py:31-32 (loop)
+  - `provenance` → `invalid_cost_provenance`: reconciliation.py:31-32 (loop), store.py:208, store.py:254
+  - `evidence_id` → `invalid_cost_evidence_id`: reconciliation.py:31-32 (loop), reconciliation.py:84-86 (loop)
+  - `reconciliation_id` → `invalid_cost_reconciliation_id`: reconciliation.py:84-86 (loop)
+  - `request_id` → `invalid_cost_request_id`: store.py:152
+  - `method` → `invalid_cost_method`: store.py:153
+  - `assumptions` → `invalid_cost_assumptions`: store.py:261
+  - `reason` → `invalid_cost_reason`: store.py:285
+- The 4 `invalid_monitoring_topic_<field>` codes (`invalid_monitoring_topic_cadence_minutes`, `invalid_monitoring_topic_window_minutes`, `invalid_monitoring_topic_max_records`, `invalid_monitoring_topic_retention_hours`): the baseline built them as `'invalid_monitoring_topic_' + field` at `src/smi_monitoring/recent/store.py:124-125`. At the H3 head the loop tuple binds each code constant to the target `code`.
+
+Clause (a) result at the baseline, before any site edit (R146): every recognized slot of the five owners and of `static/client/api.mjs` holds a code of its own registry, with two exceptions, both built at run time: `src/smi_costs/contracts.py:13` (f-string) and `src/smi_monitoring/recent/store.py:124` (concatenation). The `EvidenceError` codes of `src/smi_ingestion` outside the wait slots and the field-name tuples (`src/smi_costs/contracts.py:72`, `src/smi_costs/reconciliation.py:31`, `src/smi_monitoring/recent/store.py:123`) are outside the slots. At the H3 head clause (a) has no finding.
+
+Exact paths of the consumer-table rows that name a consumer by role:
+
+- Ingestion wait codes, task progress: `src/smi_tasks/worker.py` `_checkpoint` (baseline `:127-134`; call `:319-320`) writes the wait into the task progress; `src/smi_tasks/store.py` task read (baseline `:416`, `:443`) shows it unchanged.
+- Cost refusal reasons, task progress: `src/smi_tasks/worker.py` (baseline `:405-410`) stores `result['reason']` in the waiting progress; `src/smi_tasks/store.py` (baseline `:443`) shows it unchanged.
+- Cost refusal reasons, `src/smi_campaigns/responses/__init__.py` (baseline `:180`): returns `{'status': 'blocked', 'reason': result['reason']}`.
+- Cost refusal reasons, supplementation: `src/smi_tasks/supplementation/__init__.py` (baseline `:189`): `self._stop(result['reason'], ...)`.
+
+Literal exceptions (`tools/registry_literal_exceptions.toml`): `provider_operation_ambiguous` in `src/smi_ingestion/adapters/bright_data.py` (a Bright Data `profile_result` coverage outcome) and `unavailable` in `src/smi_review/static/client/freshness.mjs` (a client withhold reason).
