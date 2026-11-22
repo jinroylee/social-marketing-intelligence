@@ -8,7 +8,7 @@ import {documentFromHtml} from './elements.mjs';
 const [origin, taskId] = process.argv.slice(2);
 const directory = await mkdtemp(path.join(tmpdir(), 'smi-task-coverage-'));
 try {
-  for (const name of ['catalogs', 'i18n']) {
+  for (const name of ['catalogs', 'i18n', 'registry']) {
     const response = await fetch(`${origin}/static/client/${name}.mjs`);
     assert.equal(response.status, 200);
     await writeFile(path.join(directory, `${name}.mjs`), await response.text());

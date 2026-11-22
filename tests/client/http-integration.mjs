@@ -8,7 +8,7 @@ import {documentFromHtml} from './elements.mjs';
 const origin = process.argv[2];
 const directory = await mkdtemp(path.join(tmpdir(), 'smi-client-http-'));
 try {
-  for (const name of ['api', 'catalogs', 'i18n', 'freshness', 'shell']) {
+  for (const name of ['api', 'catalogs', 'i18n', 'freshness', 'shell', 'registry']) {
     const response = await fetch(`${origin}/static/client/${name}.mjs`);
     assert.equal(response.status, 200); assert.match(response.headers.get('content-type'), /text\/javascript/);
     assert.equal(response.headers.get('cache-control'), 'no-store');

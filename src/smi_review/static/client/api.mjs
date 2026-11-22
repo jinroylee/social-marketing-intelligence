@@ -1,6 +1,7 @@
+import {ERROR, RETRY, NEXT, RETRY_KINDS, NEXT_ACTIONS} from './registry.mjs';
+
+export {RETRY_KINDS};
 export const MAX_BYTES = 1_048_576;
-export const RETRY_KINDS = Object.freeze(['same-read', 'exact-local-resume', 'new-human-request',
-  'operator-reconciliation', 'configuration-required', 'unknown-external-response']);
 const fields = new Set(['api_version', 'kind', 'correlation_id', 'request_id', 'data', 'receipt',
   'allowed_actions', 'checked_at', 'frontier', 'display_valid_until', 'content_state', 'error']);
 const plain = value => value !== null && typeof value === 'object' && !Array.isArray(value);
@@ -40,7 +41,7 @@ export function parseEnvelope(value, {requestId = null} = {}) {
     if (!plain(error) || Object.keys(error).some(key => !['code', 'record_id', 'phase', 'retry_kind', 'expected_head', 'current_head', 'next_action'].includes(key))
         || typeof error.code !== 'string' || !/^[a-z][a-z0-9_]{0,99}$/.test(error.code)
         || !RETRY_KINDS.includes(error.retry_kind) || !['request', 'read', 'command', 'configuration'].includes(error.phase)
-        || !['retry-read', 'resume-local', 'new-request', 'reconcile', 'configure', 'inspect'].includes(error.next_action)) fail();
+        || !NEXT_ACTIONS.includes(error.next_action)) fail();
     if ('record_id' in error && !uuid(error.record_id)) fail();
     for (const key of ['expected_head', 'current_head']) if (key in error && !Number.isSafeInteger(error[key])) fail();
   } else if ('error' in value) fail();
@@ -157,8 +158,8 @@ export function createApi({origin = globalThis.location?.origin, fetch: send = g
       controller.abort();
       await response?.body?.cancel().catch(() => {});
       return freeze({api_version: 1, kind: 'error', content_state: 'source_free', data: {}, allowed_actions: [],
-        error: {code: 'unavailable', phase: isCommand ? 'command' : 'read',
-          retry_kind: isCommand ? 'unknown-external-response' : 'same-read', next_action: isCommand ? 'inspect' : 'retry-read'},
+        error: {code: ERROR.UNAVAILABLE, phase: isCommand ? 'command' : 'read',
+          retry_kind: isCommand ? RETRY.UNKNOWN_EXTERNAL_RESPONSE : RETRY.SAME_READ, next_action: isCommand ? NEXT.INSPECT : NEXT.RETRY_READ},
         frontier: null, display_valid_until: null});
     } finally {
       clearTimeout(timer);
