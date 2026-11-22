@@ -72,6 +72,24 @@ def test_no_python_literal_equals_a_registered_code_in_scope():
     assert scan.python_literals() == []
 
 
+def test_no_client_literal_equals_an_api_code_outside_the_registry_module():
+    """AC12 client, R75 and R141 on the real tree: api.mjs and i18n.mjs read every API code from registry.mjs."""
+    assert scan.client_literals() == []
+
+
+def test_client_api_and_i18n_import_the_registry_module():
+    for name in ('api.mjs', 'i18n.mjs'):
+        assert "from './registry.mjs'" in (ROOT / scan.CLIENT / name).read_text(), name
+
+
+def test_csrf_literal_added_to_a_copy_of_api_mjs_fails(tmp_path):
+    """R75: a literal 'csrf_required' in api.mjs outside the registry module fails the agreement test."""
+    root = copy_tree(tmp_path)
+    line = append(root, f'{scan.CLIENT}/api.mjs', "const stale = 'csrf_required';")
+    findings = scan.client_literals(root, exceptions=[])
+    assert [(f.path, f.line) for f in findings] == [(f'{scan.CLIENT}/api.mjs', line)]
+
+
 def test_scope_covers_owners_nested_directories_and_consumer_files():
     files = scan.scope()
     assert 'src/smi_ingestion/adapters/tiktok_keyword/__init__.py' in files['wait']
