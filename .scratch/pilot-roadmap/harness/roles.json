@@ -7,7 +7,7 @@
     "agent": "claude"
   },
   "implementor": {
-    "handle": "t2n",
+    "handle": "t2v",
     "where": "smi / Implementor",
     "agent": "claude"
   },
