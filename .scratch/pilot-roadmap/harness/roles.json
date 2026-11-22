@@ -12,9 +12,9 @@
     "agent": "claude"
   },
   "answerer": {
-    "handle": "t2m",
+    "handle": "t2t",
     "where": "smi / Answerer",
-    "agent": "claude"
+    "agent": "codex"
   },
   "validator": {
     "handle": "t2s",
