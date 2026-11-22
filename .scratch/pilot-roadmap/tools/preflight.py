@@ -135,6 +135,12 @@ def main() -> int:
     for role in CODEX_ROLES:
         if role not in screens:
             continue
+        joined = " ".join(screens[role])
+        if "hit your usage limit" in joined:
+            # A Codex tab at its usage limit looks busy or unreadable; say so plainly (and when it clears).
+            m = re.search(r"try again at ([^.]*?\d{4}[^.]*?[AP]M)", joined)
+            check(False, f"codex-usage-limit:{role}", "usage limit hit; " + (f"clears {m.group(1)}" if m else "no reset time shown"))
+            continue
         if not idle(role, screens[role]):
             check(role != target, f"full-access:{role}", "busy, not checked" + (" (dispatch target!)" if role == target else ""))
             continue
