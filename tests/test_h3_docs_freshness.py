@@ -1235,3 +1235,44 @@ def test_r98_guard_reports_protected_change(tmp_path, path):
     repo.write(path, 'after\n')
     rules = [(violation.path, violation.rule) for violation in inspect(repo.path, repo.base).violations]
     assert rules == ([] if path.endswith('registry.mjs') else [(path, 'PROTECTED_CHANGE')])
+
+
+R149_DOCUMENT = '`gone_helper_xyz` `--no-such-flag`\n'
+R149_ENTRIES = (entry(kind='name', item='gone_helper_xyz', category='history', reason='Removed earlier.')
+                + entry(kind='option', item='--no-such-flag', category='history', reason='Removed earlier.'))
+
+
+def test_r149_allowlist_text_does_not_resolve_its_own_items(tmp_path):
+    tree = allow_tree(tmp_path, R149_ENTRIES, {'docs/x.md': R149_DOCUMENT})
+    assert tree.run() == ([], 0)
+
+
+def test_r149_words_of_a_reason_resolve_nothing(tmp_path):
+    allowlist = entry(kind='name', item='gone_helper_xyz', category='history',
+                      reason='Replaced by other_absent_name earlier.')
+    tree = allow_tree(tmp_path, allowlist, {'docs/x.md': R149_DOCUMENT + '`other_absent_name`\n'})
+    lines, code = tree.run()
+    assert sorted(lines) == sorted([missing('option', '--no-such-flag'), missing('name', 'other_absent_name', 2)])
+    assert code == 1 and not [line for line in lines if line.startswith('Unused')]
+
+
+def test_r149_allowlist_path_span_resolves_because_the_file_stays_listed(tmp_path):
+    tree = allow_tree(tmp_path, R149_ENTRIES, {'docs/x.md': R149_DOCUMENT + '`tools/docs_freshness_allowlist.toml`\n'})
+    assert F.ALLOWLIST in F.read_listing(tree.path).files
+    assert tree.run() == ([], 0)
+
+
+def test_r149_a_copy_of_the_allowlist_text_at_another_path_is_corpus_text(tmp_path):
+    tree = allow_tree(tmp_path, R149_ENTRIES, {'docs/x.md': R149_DOCUMENT})
+    tree.write('tools/copy.toml', R149_ENTRIES)
+    lines, code = tree.run()
+    assert sorted(lines) == sorted(['Unused docs freshness allowlist entry: docs/x.md name "gone_helper_xyz"',
+                                    'Unused docs freshness allowlist entry: docs/x.md option "--no-such-flag"'])
+    assert code == 1
+
+
+def test_r149_development_guide_states_that_the_allowlist_is_not_source_text():
+    """AC16 and constraint 44."""
+    text = ' '.join((ROOT / 'docs/development.md').read_text().split())
+    assert ('The allowlist file `tools/docs_freshness_allowlist.toml` is never part of the source text' in text
+            and 'It stays in the repository listing' in text)

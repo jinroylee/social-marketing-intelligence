@@ -666,3 +666,69 @@ def test_recent_view_shows_each_polling_code_unchanged():
                  'periodic_polling': {'activations': [], 'occurrences': [
                      {'window_end': 'w', 'state': 'uncertain', 'reason': reason, 'window_id': None, 'operation_id': None, 'acquisition': {}}]}}
         assert f'· {reason}' in recent_views.topic(topic, {'observations': [], 'has_more': False}, 'csrf', False)
+
+
+# R148: the four topic-setting codes that the baseline built by concatenation -----------------------------
+
+TOPIC_FIELDS = (('cadence_minutes', 1440), ('window_minutes', 10080), ('max_records', 100), ('retention_hours', 720))
+
+
+def _configure(settings):
+    from smi_ingestion.evidence import EvidenceError
+    from smi_monitoring.recent.store import RecentMonitoring
+    store = RecentMonitoring.__new__(RecentMonitoring)
+    store.require_operator = lambda actor: None
+    base = {'query': 'q', 'cadence_minutes': 5, 'window_minutes': 60, 'max_records': 10, 'retention_hours': 24,
+            'source_policy_id': 'p'}
+    with pytest.raises(EvidenceError) as raised:
+        store.configure('topic', {**base, **settings}, None, expected_version=0, request_id='r')
+    return raised.value.code
+
+
+@pytest.mark.parametrize('field,high', TOPIC_FIELDS)
+@pytest.mark.parametrize('kind', ['zero', 'above', 'bool'])
+def test_r148_each_topic_field_gives_its_baseline_code_from_a_registry_constant(field, high, kind):
+    from smi_monitoring.recent import codes as recent_codes
+    value = {'zero': 0, 'above': high + 1, 'bool': True}[kind]
+    code = _configure({field: value})
+    assert code == 'invalid_monitoring_topic_' + field
+    assert type(code) is str and code == getattr(recent_codes, code.upper())
+    assert code in scan.codes('recent')
+
+
+def test_r148_four_wrong_fields_give_the_first_field_in_baseline_order():
+    assert _configure({field: 0 for field, _ in TOPIC_FIELDS}) == 'invalid_monitoring_topic_cadence_minutes'
+
+
+def test_r148_site_keeps_the_baseline_fields_limits_and_order():
+    baseline = subprocess.run(['git', 'show', 'fb3552cef73242161d8806d3ecf1ca5fe9fe3ae6:src/smi_monitoring/recent/store.py'],
+                              cwd=ROOT, capture_output=True, text=True, check=True).stdout
+    assert ("for field, low, high in (('cadence_minutes', 1, 1440), ('window_minutes', 1, 10080), "
+            "('max_records', 1, 100), ('retention_hours', 1, 720)):") in ' '.join(baseline.split())
+    assert "'invalid_monitoring_topic_' + field" in baseline
+    source = (ROOT / 'src/smi_monitoring/recent/store.py').read_text()
+    assert "'invalid_monitoring_topic_' + field" not in source
+    loops = [node for node in ast.walk(ast.parse(source)) if isinstance(node, ast.For)
+             and isinstance(node.target, ast.Tuple) and [e.id for e in node.target.elts] == ['field', 'low', 'high', 'code']]
+    assert len(loops) == 1
+    rows = [[ast.unparse(e) for e in row.elts] for row in loops[0].iter.elts]
+    assert rows == [[repr(field), '1', str(high), f'recent_codes.INVALID_MONITORING_TOPIC_{field.upper()}']
+                    for field, high in TOPIC_FIELDS]
+
+
+@pytest.mark.parametrize('text', [
+    "require(ok, 'invalid_monitoring_topic_' + field)",
+    "for field, low, high, code in (('cadence_minutes', 1, 1440, 'invalid_monitoring_topic_new'),):\n    pass",
+])
+def test_r148_built_or_unregistered_topic_code_in_a_recent_slot_fails_clause_a(tmp_path, text):
+    root = copy_tree(tmp_path, 'src/smi_monitoring/recent')
+    line = append(root, 'src/smi_monitoring/recent/store.py', text)
+    assert [(f.path, f.line) for f in scan.clause_a(root, [])] == [('src/smi_monitoring/recent/store.py', line)]
+
+
+@pytest.mark.parametrize('field', [field for field, _ in TOPIC_FIELDS])
+def test_r148_operator_reasons_do_not_gain_the_topic_codes(field):
+    from smi_review.configuration import operator
+    code = 'invalid_monitoring_topic_' + field
+    assert code not in operator.REASONS
+    assert operator.safe_reason(code) == 'operator_command_failed'
