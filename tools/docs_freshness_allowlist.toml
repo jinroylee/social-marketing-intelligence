@@ -1,0 +1,338 @@
+# Documentation freshness allowlist (tools/docs_freshness.py). Each entry needs a category and a reason.
+# Never add an entry for a mention that the document presents as an existing repository item; correct the document.
+
+[[allow]]
+document = "docs/adr/0024-governed-literal-retrieval.md"
+kind = "name"
+item = "pg_trgm"
+category = "external_name"
+reason = "PostgreSQL extension name; the ADR compares it with the installed index."
+
+[[allow]]
+document = "docs/agents/triage-labels.md"
+kind = "name"
+item = "wontfix"
+category = "external_name"
+reason = "Label name in the external issue tracker."
+
+[[allow]]
+document = "docs/campaigns.md"
+kind = "path"
+item = "selections.json"
+category = "example"
+reason = "File that the human operator writes for the command; not a repository file."
+
+[[allow]]
+document = "docs/data-model.md"
+kind = "name"
+item = "A1"
+category = "example"
+reason = "Shortcut label for a database UUID in the sample."
+
+[[allow]]
+document = "docs/data-model.md"
+kind = "name"
+item = "D1"
+category = "example"
+reason = "Shortcut label for a database UUID in the sample."
+
+[[allow]]
+document = "docs/data-model.md"
+kind = "name"
+item = "O1"
+category = "example"
+reason = "Shortcut label for a database UUID in the sample."
+
+[[allow]]
+document = "docs/data-model.md"
+kind = "name"
+item = "P1"
+category = "example"
+reason = "Shortcut label for a database UUID in the sample."
+
+[[allow]]
+document = "docs/development.md"
+kind = "name"
+item = "VARIABLE_NAME"
+category = "example"
+reason = "Placeholder for an operator-chosen environment variable name."
+
+[[allow]]
+document = "docs/development.md"
+kind = "path"
+item = ".codex/"
+category = "runtime_path"
+reason = "Agent configuration directory that the protected-path policy reserves."
+
+[[allow]]
+document = "docs/development.md"
+kind = "path"
+item = ".cursor/"
+category = "runtime_path"
+reason = "Agent configuration directory that the protected-path policy reserves."
+
+[[allow]]
+document = "docs/development.md"
+kind = "path"
+item = ".scratch/pilot-roadmap/holdout/"
+category = "runtime_path"
+reason = "Holdout root that the protected-path policy reserves before it exists."
+
+[[allow]]
+document = "docs/development.md"
+kind = "path"
+item = "environments/<role>/<generation>"
+category = "runtime_path"
+reason = "Path in the external H2 layout directory."
+
+[[allow]]
+document = "docs/development.md"
+kind = "path"
+item = "layout.json"
+category = "runtime_path"
+reason = "File in the external H2 layout directory outside the repository."
+
+[[allow]]
+document = "docs/development.md"
+kind = "path"
+item = "leases/<role>.active.json"
+category = "runtime_path"
+reason = "Lease file in the external H2 layout directory."
+
+[[allow]]
+document = "docs/development.md"
+kind = "path"
+item = "outputs/<role>/<generation>/dispatches/<dispatch_id>/request.txt"
+category = "runtime_path"
+reason = "Path in the external H2 layout directory."
+
+[[allow]]
+document = "docs/development.md"
+kind = "path"
+item = "outputs/<role>/<generation>/runs/<run_id>/stdout.log"
+category = "runtime_path"
+reason = "Path in the external H2 layout directory."
+
+[[allow]]
+document = "docs/development.md"
+kind = "path"
+item = "result.json"
+category = "runtime_path"
+reason = "Run result file in the external H2 layout directory."
+
+[[allow]]
+document = "docs/development.md"
+kind = "path"
+item = "result.md"
+category = "runtime_path"
+reason = "Dispatch result file in the external H2 layout directory."
+
+[[allow]]
+document = "docs/development.md"
+kind = "path"
+item = "sources/<role>/<generation>/tree"
+category = "runtime_path"
+reason = "Path in the external H2 layout directory."
+
+[[allow]]
+document = "docs/development.md"
+kind = "path"
+item = "state/<role>.json"
+category = "runtime_path"
+reason = "State file in the external H2 layout directory."
+
+[[allow]]
+document = "docs/development.md"
+kind = "path"
+item = "tests/test_x.py::test[password=1]"
+category = "example"
+reason = "Invented pytest node ID that shows credential-like text in a test ID."
+
+[[allow]]
+document = "docs/development.md"
+kind = "path"
+item = "tools/check_approvals.json"
+category = "runtime_path"
+reason = "Protected approval manifest that the policy reserves; it is not committed on this branch."
+
+[[allow]]
+document = "docs/knowledge.md"
+kind = "name"
+item = "CATALOG_ID"
+category = "example"
+reason = "Shell variable that the reader sets before the recipe."
+
+[[allow]]
+document = "docs/knowledge.md"
+kind = "name"
+item = "RUN_ID"
+category = "example"
+reason = "Shell variable that the reader sets before the recipe."
+
+[[allow]]
+document = "docs/knowledge.md"
+kind = "name"
+item = "SMI_INCLUDE_SYNTHETIC"
+category = "example"
+reason = "Shell variable that the documented recipe reads; the recipe is in the document."
+
+[[allow]]
+document = "docs/knowledge.md"
+kind = "name"
+item = "asterisk"
+category = "example"
+reason = "Invented query word that shows alias masking."
+
+[[allow]]
+document = "docs/knowledge.md"
+kind = "name"
+item = "isk"
+category = "example"
+reason = "Invented fragment that alias masking must not create."
+
+[[allow]]
+document = "docs/roadmap.md"
+kind = "name"
+item = "pgvector"
+category = "external_name"
+reason = "PostgreSQL extension name."
+
+[[allow]]
+document = "docs/source-integrations.md"
+kind = "name"
+item = "impression_count"
+category = "external_name"
+reason = "X API field name."
+
+[[allow]]
+document = "docs/source-integrations.md"
+kind = "name"
+item = "retweet_count"
+category = "external_name"
+reason = "X API field name."
+
+[[allow]]
+document = "docs/source-integrations.md"
+kind = "path"
+item = ".scratch/operational-implementation/"
+category = "history"
+reason = "Directory that the document says was removed on 2026-11-05."
+
+[[allow]]
+document = "docs/source-integrations.md"
+kind = "symbol"
+item = "tweet.fields"
+category = "external_name"
+reason = "X API request parameter name."
+
+[[allow]]
+document = "docs/tasks.md"
+kind = "name"
+item = "TASK_ID"
+category = "example"
+reason = "Placeholder for the ID of a submitted task."
+
+[[allow]]
+document = "docs/tasks.md"
+kind = "name"
+item = "not_installed"
+category = "history"
+reason = "Historical allowance marker of older task authority, as the document states."
+
+[[allow]]
+document = "docs/tasks.md"
+kind = "path"
+item = "proposal.json"
+category = "example"
+reason = "File that the operator writes for the CLI; not a repository file."
+
+[[allow]]
+document = "docs/user-guide.md"
+kind = "name"
+item = "CAMPAIGN_ID"
+category = "example"
+reason = "Uppercase placeholder that the guide tells the reader to replace."
+
+[[allow]]
+document = "docs/user-guide.md"
+kind = "name"
+item = "KNOWLEDGE_RUN_ID"
+category = "example"
+reason = "Uppercase placeholder that the guide tells the reader to replace."
+
+[[allow]]
+document = "docs/user-guide.md"
+kind = "name"
+item = "MANIFEST"
+category = "example"
+reason = "Uppercase placeholder for the manifest path in the table row."
+
+[[allow]]
+document = "docs/user-guide.md"
+kind = "name"
+item = "OPENAI_API_KEY"
+category = "example"
+reason = "Example name of an operator-chosen secret variable."
+
+[[allow]]
+document = "docs/user-guide.md"
+kind = "name"
+item = "SMTP_PASSWORD"
+category = "example"
+reason = "Example name of an operator-chosen secret variable."
+
+[[allow]]
+document = "docs/user-guide.md"
+kind = "name"
+item = "X_BEARER_TOKEN"
+category = "example"
+reason = "Example name of an operator-chosen secret variable."
+
+[[allow]]
+document = "docs/user-guide.md"
+kind = "name"
+item = "current_recent"
+category = "example"
+reason = "Variable of the recipe in the guide."
+
+[[allow]]
+document = "docs/user-guide.md"
+kind = "name"
+item = "current_window"
+category = "example"
+reason = "Variable of the recipe in the guide."
+
+[[allow]]
+document = "docs/user-guide.md"
+kind = "option"
+item = "--live-x"
+category = "planned"
+reason = "The guide states that no such flag is installed."
+
+[[allow]]
+document = "docs/user-guide.md"
+kind = "path"
+item = "HUMAN_REVIEW.json"
+category = "example"
+reason = "File that the reviewer writes from the template."
+
+[[allow]]
+document = "docs/user-guide.md"
+kind = "path"
+item = "YOUR_SUCCESSOR_BRIEF.json"
+category = "example"
+reason = "JSON document that the operator supplies."
+
+[[allow]]
+document = "docs/user-guide.md"
+kind = "path"
+item = "dist/"
+category = "runtime_path"
+reason = "Build output directory that uv build creates."
+
+[[allow]]
+document = "docs/user-guide.md"
+kind = "path"
+item = "selections.json"
+category = "example"
+reason = "File that the human operator writes for the command; not a repository file."
