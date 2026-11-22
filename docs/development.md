@@ -12,7 +12,7 @@ The command does these steps in this order:
 
 1. It checks test integrity.
 2. It runs the Ruff lint for correctness and syntax.
-3. It validates the local links in product documents, the coverage of physical ERD tables and the relative instruction symlinks.
+3. It validates the local links in product documents, the coverage of physical ERD tables and the relative instruction symlinks. Then it runs the documentation freshness check. To run the freshness check alone, use `uv run --locked python tools/docs_freshness.py`.
 4. It runs the Node catalog and module tests.
 5. It checks the PostgreSQL connection one time.
 6. It runs all collectable pytest tests with short tracebacks.
@@ -250,6 +250,107 @@ Result projections contain fixed statuses and reasons, generated UUIDs and selec
 
 Run `uv run --locked pytest tests/test_operator_commands.py tests/test_pilot_configuration.py tests/test_live_recent.py -q` sequentially before the full shared check. These tests use real PostgreSQL, the shipped CLI parser and server, accounting that the commands create, counted fake HTTPS and the shared controlled clock. They establish only local software behavior. Provider authorization and actual live acceptance stay separate.
 
+## Documentation freshness
+
+The freshness check fails when a checked document names an item that is not in the repository. `tools/check_docs.py` runs it after the link, ERD and symlink checks, in the `docs` stage of the shared check. Both checks always run. The installed lines come first. Each passed line prints only when its own check passes: `Documentation freshness passed.` is the passed line of the freshness check. The exit code is 1 when one of the checks fails. `uv run --locked python tools/docs_freshness.py` runs the freshness check alone. It takes no argument.
+
+The check reads the Git listing, the documents and the source text. It imports and runs no repository module. It opens no network or database connection, starts no process other than `git ls-files` and writes no file. The repository root is the parent of the tool directory, and it must have a `.git` entry. Otherwise the check prints `Docs freshness needs a Git work tree.` and exits 1. The check removes the inherited `GIT_DIR`, `GIT_WORK_TREE`, `GIT_INDEX_FILE`, `GIT_COMMON_DIR`, `GIT_OBJECT_DIRECTORY` and `GIT_NAMESPACE` variables from the `git ls-files` child.
+
+### Checked documents and examined text
+
+The checked documents are the tracked Markdown files under `docs/`, `README.md`, `GLOSSARY.md`, every `AGENTS.md` and every `README.md` under `examples/`. The check does not read `implementation-roadmap/`, `POPOSAL.md`, `FR.md`, `.scratch/` or `assets/`. It does not read a tracked document that is absent from the working tree or is not a regular file. A document larger than 8 MiB gives `Document too large for freshness check: <document>`. A document that is not UTF-8 gives `Unreadable document for freshness check: <document>`.
+
+The check examines only these items:
+
+- Inline code spans outside fenced blocks. A span stays inside one block. A blank line, a fence line, an ATX heading, a list item and a line that starts with `|` end a block. A backtick string without an equal closing string is text. A name that you write without a code span is not examined. Thus, write module names, file names and codes in code spans, also in `AGENTS.md` files.
+- Shell commands in fences whose first info word is `bash`, `sh`, `shell`, `zsh` or `console`. The check splits each line by POSIX shell quoting. It splits commands at `|`, `||`, `&&`, `;` and `&`. It removes redirections and leading `NAME=value` words. It does not read comments, here-document bodies, lines that it cannot split, or `console` lines that do not start with `$ `. It examines only commands of the command class.
+- Entity names in the `erDiagram` fences of `docs/data-model.md`. A lower-snake-case entity must be a table that a `schema.sql` creates.
+- Link targets in each `AGENTS.md` under `src/`, `tools/` and `tests/`, relative to that file.
+
+Text inside HTML comments is examined. Other fenced blocks are not examined. Lines end at LF, CRLF or CR only. One leading byte order mark is removed.
+
+### Classes and resolution
+
+The check puts each span in the first class that matches. A span that is empty, is whitespace only or has only 7 or more hexadecimal digits is not examined.
+
+1. A command starts with `smi-ingest`, `smi-review`, `python` with a `.py` path or `-m` with a module, `node` with an `.mjs` path, or `uv run` followed by one of these forms. The program must exist. The check reads the parsers statically from the entry file and from every repository file that the entry file imports. It reads string literals that start with `--` in `add_argument` calls, `--no-` forms of `BooleanOptionalAction`, `'--' + name` over a literal tuple in a `for` statement, and `--help`. Subcommands are the literal `add_parser` names and the literal `choices` of the first positional argument. Each long option word must be an option of that program with the exact spelling. The place of an option, short options, option values, placeholder subcommands such as `COMMAND` and words after `--` are not checked.
+2. An option span starts with `--`. The option must be an option of a repository program or a whole option token of the source text.
+3. A route starts with `/` or an HTTP method. It is not examined.
+4. A path has no whitespace, and it has `/` or a known file extension. It resolves in the Git index or in the untracked files that exist, relative to the root or to the document. The comparison is byte for byte. A placeholder such as `<role>` or `{id}` matches one or more characters in one segment. `*` and `**` are globs. A trailing `/` needs a directory. A path whose first segment is a placeholder is not examined. A bare file name resolves by its basename.
+5. A module is a dotted name whose first part is a package under `src/` or is `tools`. The module file must exist, or the module must bind the last part.
+6. A symbol is a dotted name or a call. For a class, each member must be defined in the class, in a repository base class or as a `self` attribute. For a table, the second part must be a column of that table. Otherwise every part must be a name. Each keyword of a call must be a parameter of one repository definition that has that name.
+7. A name is an identifier. It must be a whole token of the source text, comments included, or one of the words `None`, `True`, `False`, `null`, `true`, `false`, `undefined` and `NaN`.
+
+The source text is the tracked and untracked files under `src/`, `tools/` and `examples/`, `.github/workflows/`, `pyproject.toml`, `compose.yaml` and the Python files under `tests/` whose name does not start with `test_`. For a document under `tests/`, it also includes every file under `tests/`. Markdown files are not source text. The allowlist file `tools/docs_freshness_allowlist.toml` is never part of the source text, so an allowlist entry does not resolve its own item. It stays in the repository listing, and a path span that names it resolves. No other file leaves the source text. The check skips a source file that it cannot read or decode.
+
+### Failure lines and allowlist
+
+Each missing item gives one line: `Missing <kind> in <document>:<line>: <item>`. The kind is `path`, `command`, `option`, `module`, `symbol`, `parameter`, `name` or `table`. The item is a JSON string, and each nonprintable character is written as `\uXXXX`. Lines are sorted by document, line, kind and item, without duplicates.
+
+The tracked allowlist `tools/docs_freshness_allowlist.toml` exempts intentional mentions. Each `[[allow]]` entry has exactly the strings `document`, `kind`, `item`, `category` and `reason`. An entry exempts every line of its document with its kind and item. The category is one of these values:
+
+- `runtime_path`: a path that is not in the repository by design.
+- `history`: a removed or renamed item that the document describes as past.
+- `external_name`: a name of a third-party tool, library or service.
+- `example`: an invented value that the document uses as an illustration.
+- `planned`: an item that the document describes as not installed.
+
+An entry must not cover a mention that the document shows as an existing repository item. Correct that mention in the document. The reason has 1 to 500 characters and at least one letter or digit. An entry that matches no failure gives `Unused docs freshness allowlist entry: <document> <kind> <item>`. A missing allowlist gives no exemptions. An allowlist that is not valid gives one `Invalid docs freshness allowlist: <detail>` line and no failure lines.
+
+## Reason-code registries
+
+Each covered set of reason codes and failure codes has one registry module in the module that emits it. The registry defines each code one time as a plain `str` constant. It also defines a `frozenset` of all codes and the named subsets, built from the constants. Emitters raise, return and store the constants. Consumers import the registry module.
+
+| Registry | Module | Sets |
+|---|---|---|
+| API error codes, retry kinds and next actions | `src/smi_review/api/codes.py` | `ERROR_CODES`, `RETRY_KINDS`, `NEXT_ACTION` (mapping), `NEXT_ACTIONS` |
+| Ingestion wait codes | `src/smi_ingestion/codes.py` | `WAIT_CODES` and the `Literal` alias `WaitCode` |
+| Cost codes | `src/smi_costs/codes.py` | `COST_CODES`, `REFUSAL_REASONS`, `PAUSED_REASONS`, `METER_FAILURE_REASONS`, `INVALID_COST_FIELDS` |
+| Recent X codes | `src/smi_monitoring/recent/codes.py` | `RECENT_X_CODES` |
+| Polling codes and statuses | `src/smi_monitoring/polling/codes.py` | `POLLING_CODES`, `POLLING_STATUSES` |
+
+A code that the recent owner and the polling owner both emit is in the recent registry only. The polling owner imports it. `INVALID_COST_FIELDS` maps each field of the cost `text(value, field)` helper to its `invalid_cost_<field>` code. The helper takes the code from this mapping. An unmapped field raises `KeyError`. `operator.py` builds `REASONS` and `STATUSES` from individually named registry constants. A new registry code does not enter `REASONS` automatically.
+
+The H3 contract lists the sets that have no registry and the reason for each set. Examples are the task failure codes, the HTML error map and the other `EvidenceError` codes of `smi_ingestion`.
+
+### One spelling
+
+In an owner module (the registry directory and every directory below it), no string literal is equal to a code of its registry. The same rule applies to the files that emit or consume the set and that the contract consumer table names. A literal that is equal to a code of another owner's registry is outside the rule for that file. Test files keep their literals.
+
+`tools/registry_literal_exceptions.toml` lists the only permitted literals. These literals have the same spelling as a registered code but a different meaning. Each entry has exactly the keys `file`, `literal` and `reason`. The reason has at least one letter or digit. The agreement test fails for an entry that matches no literal in its file.
+
+### Client registry
+
+`src/smi_review/static/client/registry.mjs` is generated. Do not edit it. Make it again after a change to `src/smi_review/api/codes.py`:
+
+```bash
+uv run --locked python tools/generate_client_registry.py > src/smi_review/static/client/registry.mjs
+```
+
+The generator takes no argument. It reads the Python registry without an import, prints the module to stdout and writes no file. The same registry always gives byte-identical output. The equality test compares the tracked file with the output in memory.
+
+### Agreement test
+
+`tests/test_h3_registries.py` reads the source with `ast` and the client modules with a small lexer. It fails, with the file and line, when:
+
+- a recognized slot holds a code that is not in its registry, or holds a code that is built at run time (an f-string or a concatenation);
+- a literal breaks the one-spelling rule;
+- a listed consumer does not give its documented fallback for an unknown code;
+- a marked documented list is not equal to its registry set.
+
+The recognized slots are:
+
+- API: the `code` argument of `ApiFault` and of the router `reject`, and their defaults. The `retry_kind` argument of `ApiFault` and its default. The values of `NEXT_ACTION`. The `code`, `retry_kind` and `next_action` values of an error object in `src/smi_review/static/client/api.mjs`.
+- Ingestion waits: a `waiting=` keyword argument, and the `code` argument and default of a function with the name `wait`.
+- Cost, recent X and polling codes: the code argument of `EvidenceError` and its subclasses and of `require(condition, code)`. A dict entry or a keyword argument with the name `reason`, `code`, `failure_code` or `blocked_reason`. An assignment to a name or attribute that ends in `reason`. A string of a literal tuple that a `for` statement binds to a name that ends in `reason` or `code`. The field argument of the cost `text(value, field)` helper.
+- Polling statuses: a dict entry or a keyword argument with the name `status` in the polling owner.
+
+In a slot, the test reads the slot expression and the string leaves of conditional, `or` and `and` expressions. A slot in the polling owner also accepts a recent X code. These forms are outside the slots: positional arguments of other helper functions, values from names, calls and `getattr`, and tuples that a `for` statement binds to other names.
+
+### Documented lists
+
+A documented list is the set of code spans between `<!-- registry: <name> -->` and `<!-- /registry -->`. Each marker is the only content of its line and is outside a fenced block. Each code span in the region is a code of the named set, and the region contains all codes of the set. A code can occur more than one time. A marker that is not closed, a nested marker or an unknown name fails the test. The names are `api-error-codes`, `api-retry-kinds`, `api-next-actions`, `ingestion-wait-codes`, `cost-codes`, `cost-refusal-reasons`, `cost-paused-reasons`, `cost-meter-failure-reasons`, `recent-x-codes`, `polling-codes` and `polling-statuses`.
+
 ## Client and API verification
 
 The shared command now needs Node.js 22 or newer. Before its static-only return, it runs the actual catalog checker and `node --test`. The local tested baseline is Node `v25.2.1`. CI installs the same version with the pinned [setup-node v7.1.0](https://github.com/actions/setup-node/releases/tag/v7.1.0). CI disables the package-manager cache and installs the locked tools-only npm parser dependency. CI permits thirty minutes for the complete shared checks. The runtime uses bundled plain ES modules and local API calls, and it needs no build, CDN or downloaded font.
@@ -384,6 +485,7 @@ Protected paths are names that match without regard to ASCII case. Approval matc
 - pytest.ini, .pytest.ini, pytest.toml, .pytest.toml, tox.ini, setup.cfg, ruff.toml and .ruff.toml.
 - The complete tool.pytest/tool.ruff subtrees of pyproject.toml.
 - tools/check.py, check_docs.py, check_client.mjs, check_test_integrity.py, check_record.py, check_approvals.json, the tools package manifest/lock and the tools/h1/ parser/policy dependencies.
+- `tools/docs_freshness.py`, `tools/docs_freshness_allowlist.toml`, `tools/registry_literal_exceptions.toml` and `tools/generate_client_registry.py`. `src/smi_review/static/client/registry.mjs` is not protected. Its equality test guards it.
 - The harness replay/, lenses/, REVIEW.md, harness-v2.md and templates/validator-vote.md.
 - `.scratch/pilot-roadmap/holdout/` and harness/holdout/.
 

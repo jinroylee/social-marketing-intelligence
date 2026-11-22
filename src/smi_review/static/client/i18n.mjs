@@ -1,15 +1,16 @@
 import {catalogs} from './catalogs.mjs';
+import {ERROR, RETRY} from './registry.mjs';
 
 // This is the actual finite protocol-to-message map, not a parallel completeness list.
 export const ERROR_KEYS = Object.freeze({
-  invalid_request: 'error.invalidRequest', csrf_required: 'error.csrf', conflict: 'error.conflict',
-  configuration_required: 'error.configuration', unavailable: 'error.unavailable',
-  not_found: 'error.unavailable', response_too_large: 'error.unavailable',
+  [ERROR.INVALID_REQUEST]: 'error.invalidRequest', [ERROR.CSRF_REQUIRED]: 'error.csrf', [ERROR.CONFLICT]: 'error.conflict',
+  [ERROR.CONFIGURATION_REQUIRED]: 'error.configuration', [ERROR.UNAVAILABLE]: 'error.unavailable',
+  [ERROR.NOT_FOUND]: 'error.unavailable', [ERROR.RESPONSE_TOO_LARGE]: 'error.unavailable',
 });
 export const RETRY_KEYS = Object.freeze({
-  'same-read': 'retry.same-read', 'exact-local-resume': 'retry.exact-local-resume',
-  'new-human-request': 'retry.new-human-request', 'operator-reconciliation': 'retry.operator-reconciliation',
-  'configuration-required': 'retry.configuration-required', 'unknown-external-response': 'retry.unknown-external-response',
+  [RETRY.SAME_READ]: 'retry.same-read', [RETRY.EXACT_LOCAL_RESUME]: 'retry.exact-local-resume',
+  [RETRY.NEW_HUMAN_REQUEST]: 'retry.new-human-request', [RETRY.OPERATOR_RECONCILIATION]: 'retry.operator-reconciliation',
+  [RETRY.CONFIGURATION_REQUIRED]: 'retry.configuration-required', [RETRY.UNKNOWN_EXTERNAL_RESPONSE]: 'retry.unknown-external-response',
 });
 
 const placeholders = (text) => [...new Set([...text.matchAll(/\{([a-zA-Z][a-zA-Z0-9_]*)\}/g)].map(m => m[1]))].sort();

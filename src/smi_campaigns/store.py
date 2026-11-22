@@ -9,6 +9,7 @@ from contextlib import nullcontext
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, TYPE_CHECKING
+from smi_costs import codes as cost_codes
 
 if TYPE_CHECKING:
     from .interpretation import ResponsesRoute, ResponsesTransport
@@ -220,7 +221,7 @@ class CampaignStore:
                               UsageAccounting(self.db, self.workspace_id), worker, identity, brief, attach_operation)
         except EvidenceError as error:
             reason = str(error)
-            outcome = {'status': 'meter_failure' if reason in {'synthetic_service_bound_violated', 'provider_service_bound_or_meter_violated'} else 'blocked', 'reason': reason}
+            outcome = {'status': 'meter_failure' if reason in cost_codes.METER_FAILURE_REASONS else 'blocked', 'reason': reason}
         except Exception:
             # Provider exception messages may contain prompts/credentials. Retain only a fixed code.
             outcome = {'status': 'transport_uncertain', 'reason': 'model_transport_outcome_unknown'}
@@ -554,7 +555,7 @@ class CampaignStore:
                                   else 'ranking_support_changed_before_dispatch')
             except EvidenceError as error:
                 reason = str(error)
-                outcome = {'status': 'meter_failure' if reason in {'synthetic_service_bound_violated', 'provider_service_bound_or_meter_violated'} else 'blocked', 'reason': reason}
+                outcome = {'status': 'meter_failure' if reason in cost_codes.METER_FAILURE_REASONS else 'blocked', 'reason': reason}
             except Exception:
                 outcome = {'status': 'transport_uncertain', 'reason': 'model_transport_outcome_unknown'}
         with self.db.connect() as connection:

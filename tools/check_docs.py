@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import importlib.util
 import re
+import sys
 from pathlib import Path
 from urllib.parse import unquote
 
@@ -41,14 +43,36 @@ def check_docs(root: Path) -> list[str]:
     return errors
 
 
+def _freshness():
+    """Load the sibling freshness module from its file, without needing ``tools/`` on ``sys.path``."""
+    path = Path(__file__).resolve().with_name("docs_freshness.py")
+    name = "smi_docs_freshness"
+    if name in sys.modules:
+        return sys.modules[name]
+    spec = importlib.util.spec_from_file_location(name, path)
+    module = importlib.util.module_from_spec(spec)
+    sys.modules[name] = module  # dataclasses resolve annotations through sys.modules
+    spec.loader.exec_module(module)
+    return module
+
+
 def main() -> int:
-    """Validate the repository containing this script."""
-    errors = check_docs(Path(__file__).resolve().parents[1])
-    if errors:
-        print("\n".join(errors))
-        return 1
-    print("Documentation links, physical ERD coverage and instruction symlinks passed.")
-    return 0
+    """Run the installed checks and the freshness check for the repository containing this script.
+
+    Both checks always run. The installed lines come first; each passed line prints only when its own
+    check passes. The exit code is 1 when either check fails.
+    """
+    try:
+        sys.stdout.reconfigure(errors="backslashreplace")
+    except (AttributeError, ValueError):
+        pass
+    root = Path(__file__).resolve().parents[1]
+    errors = check_docs(root)
+    freshness = _freshness()
+    lines, code = freshness.run(root)
+    print("\n".join(errors) if errors else "Documentation links, physical ERD coverage and instruction symlinks passed.")
+    print("\n".join(lines) if lines else freshness.PASSED)
+    return 1 if errors or code else 0
 
 
 if __name__ == "__main__":

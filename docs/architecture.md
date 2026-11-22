@@ -42,9 +42,9 @@ It gives no evidence of language, quality or semantic detection. Runtime supervi
 
 The `configuration.operator.OperatorCommands` facade adapts seven explicit CLI controls to the composed public ports for accounting and polling. Named TOML cost definitions stay inert configuration until an operator selects them explicitly. Humans control scopes, bindings, ceilings and activation. Only due work uses the composed allowed automation. Domain owners keep the SQL, authorization, immutable request identities, uncertainty and locking. There is no new receipt or audit table, no automatic setup, no polling loop and no source authority. The CLI projects selected accounting fields and generated IDs with a fixed diagnostic vocabulary. [Operator contract](development.md#explicit-operator-commands).
 
-The installed client foundation uses the common server shell, one bundled navigation registry and `static/client/*.mjs`. The English legacy feature bodies stay until their owning UI specs migrate them. A locale change patches the marked chrome (the interface text that is marked for translation). It does not rebuild the controls. The approved four-colour layout has destinations on the left, work in the center and a truthful empty evidence region. API transport, catalog completeness and the scheduling of freshness are shared. They are not specific to one screen. [D1–D4 contracts and inherited obligations](local-review.md#shared-client-foundation).
+The installed client foundation uses the common server shell, one bundled navigation registry and `src/smi_review/static/client/*.mjs`. The English legacy feature bodies stay until their owning UI specs migrate them. A locale change patches the marked chrome (the interface text that is marked for translation). It does not rebuild the controls. The approved four-colour layout has destinations on the left, work in the center and a truthful empty evidence region. API transport, catalog completeness and the scheduling of freshness are shared. They are not specific to one screen. [D1–D4 contracts and inherited obligations](local-review.md#shared-client-foundation).
 
-`api/` owns these items:
+`src/smi_review/api/` owns these items:
 
 - finite `/api/v1` adapters for methods and paths
 - explicit DTO parsing

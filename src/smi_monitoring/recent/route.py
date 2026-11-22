@@ -8,6 +8,7 @@ from pathlib import Path
 
 from smi_ingestion.evidence import EvidenceError
 from smi_monitoring.contracts import require
+from smi_monitoring.recent import codes as recent_codes
 
 
 MAX_FILE_BYTES = 262144
@@ -24,10 +25,10 @@ def instant(value):
     """Normalize an explicit timezone-aware timestamp to UTC."""
     try:
         result = datetime.fromisoformat(value.replace('Z', '+00:00'))
-        require(result.utcoffset() is not None, 'recent_x_timezone_required')
+        require(result.utcoffset() is not None, recent_codes.RECENT_X_TIMEZONE_REQUIRED)
         return result.astimezone(timezone.utc)
     except (ValueError, AttributeError, TypeError) as error:
-        raise EvidenceError('invalid_recent_x_time') from error
+        raise EvidenceError(recent_codes.INVALID_RECENT_X_TIME) from error
 
 
 def fingerprint(document):
@@ -58,18 +59,18 @@ class OfflineXRoute:
     def collect(self):
         """Return validated bounded source captures and declared fixture coverage."""
         try:
-            require(self.path.is_file(), 'recent_x_fixture_unavailable')
+            require(self.path.is_file(), recent_codes.RECENT_X_FIXTURE_UNAVAILABLE)
             with self.path.open('rb') as source:
                 raw = source.read(MAX_FILE_BYTES + 1)
-            require(len(raw) <= MAX_FILE_BYTES, 'recent_x_file_limit')
+            require(len(raw) <= MAX_FILE_BYTES, recent_codes.RECENT_X_FILE_LIMIT)
             document = json.loads(raw)
         except (OSError, ValueError, UnicodeError) as error:
-            raise EvidenceError('recent_x_fixture_unavailable') from error
-        require(isinstance(document, dict) and set(document) == {'coverage', 'records'}, 'invalid_recent_x_fixture')
-        require(isinstance(document['coverage'], str) and document['coverage'] in {'complete', 'partial', 'missing'}, 'invalid_recent_x_coverage')
+            raise EvidenceError(recent_codes.RECENT_X_FIXTURE_UNAVAILABLE) from error
+        require(isinstance(document, dict) and set(document) == {'coverage', 'records'}, recent_codes.INVALID_RECENT_X_FIXTURE)
+        require(isinstance(document['coverage'], str) and document['coverage'] in {'complete', 'partial', 'missing'}, recent_codes.INVALID_RECENT_X_COVERAGE)
         records = document['records']
-        require(isinstance(records, list) and len(records) <= MAX_FILE_RECORDS, 'recent_x_file_record_limit')
-        require(document['coverage'] != 'missing' or not records, 'invalid_recent_x_coverage')
+        require(isinstance(records, list) and len(records) <= MAX_FILE_RECORDS, recent_codes.RECENT_X_FILE_RECORD_LIMIT)
+        require(document['coverage'] != 'missing' or not records, recent_codes.INVALID_RECENT_X_COVERAGE)
         validated = validate_records(records)
         return validated, {'route': 'offline-x-json', 'version': 'offline-x-v1', 'synthetic': True,
                            'fixture_sha256': hashlib.sha256(raw).hexdigest(), 'bytes_read': len(raw), 'requests': 1,
@@ -80,15 +81,15 @@ def validate_records(records):
     """Normalize bounded recent captures; source times retain their original meaning."""
     validated = []
     for record in records:
-        require(isinstance(record, dict) and set(record) == {'capture_id', 'native_id', 'text', 'published_at', 'captured_at', 'metric_measured_at', 'metrics'}, 'invalid_recent_x_record')
-        require(isinstance(record['capture_id'], str) and re.fullmatch(r'[A-Za-z0-9_.:-]{1,100}', record['capture_id']), 'invalid_recent_x_capture_id')
-        require(isinstance(record['native_id'], str) and re.fullmatch(r'[0-9]{1,24}', record['native_id']), 'invalid_recent_x_native_id')
-        require(record['text'] is None or isinstance(record['text'], str) and len(record['text']) <= 4096 and '\x00' not in record['text'], 'invalid_recent_x_text')
+        require(isinstance(record, dict) and set(record) == {'capture_id', 'native_id', 'text', 'published_at', 'captured_at', 'metric_measured_at', 'metrics'}, recent_codes.INVALID_RECENT_X_RECORD)
+        require(isinstance(record['capture_id'], str) and re.fullmatch(r'[A-Za-z0-9_.:-]{1,100}', record['capture_id']), recent_codes.INVALID_RECENT_X_CAPTURE_ID)
+        require(isinstance(record['native_id'], str) and re.fullmatch(r'[0-9]{1,24}', record['native_id']), recent_codes.INVALID_RECENT_X_NATIVE_ID)
+        require(record['text'] is None or isinstance(record['text'], str) and len(record['text']) <= 4096 and '\x00' not in record['text'], recent_codes.INVALID_RECENT_X_TEXT)
         normalized = dict(record)
         for key in ('published_at', 'captured_at', 'metric_measured_at'):
             normalized[key] = instant(record[key]).isoformat() if record[key] is not None else None
         metrics = record['metrics']
-        require(isinstance(metrics, dict) and metrics.keys() <= METRICS.keys(), 'invalid_recent_x_metrics')
-        require(all(type(v) is int and 0 <= v <= 10**15 for v in metrics.values()), 'invalid_recent_x_metrics')
+        require(isinstance(metrics, dict) and metrics.keys() <= METRICS.keys(), recent_codes.INVALID_RECENT_X_METRICS)
+        require(all(type(v) is int and 0 <= v <= 10**15 for v in metrics.values()), recent_codes.INVALID_RECENT_X_METRICS)
         validated.append(normalized)
     return validated

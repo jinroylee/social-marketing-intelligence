@@ -13,6 +13,7 @@ from smi_ingestion.evidence import EvidenceError
 from smi_ingestion.evidence_sets import ActorContext
 
 from .contracts import amount, decimal, timestamp
+from smi_costs import codes as cost_codes
 
 if TYPE_CHECKING:
     from .store import UsageAccounting
@@ -52,7 +53,7 @@ class SyntheticOperationAdapter:
 
     measurement_basis = 'synthetic'
     provenance = 'bounded-synthetic-adapter-v1'
-    failure_reason = 'synthetic_service_bound_violated'
+    failure_reason = cost_codes.SYNTHETIC_SERVICE_BOUND_VIOLATED
 
     def __init__(self, accounting: 'UsageAccounting', scope_id: str, *, max_units: str | Decimal | int):
         self.accounting, self.scope_id = accounting, scope_id
@@ -78,7 +79,7 @@ class SyntheticOperationAdapter:
         oid = operation['operation_id']
         scope = operation['scope']
         if scope.get('measurement_basis', 'synthetic') != self.measurement_basis:
-            raise EvidenceError('cost_measurement_basis_mismatch')
+            raise EvidenceError(cost_codes.COST_MEASUREMENT_BASIS_MISMATCH)
         metered = scope['classification'] == 'metered'
         with localcontext(Context(prec=80)):
             reserved = Decimal(self.max_units) * Decimal(scope['unit_rate']) if metered else None
@@ -88,19 +89,19 @@ class SyntheticOperationAdapter:
                 prior = connection.execute('SELECT * FROM cost_admissions WHERE workspace_id=%s AND operation_id=%s',
                                            (costs.workspace_id, oid)).fetchone()
                 if prior and Decimal(prior['max_units']) != Decimal(self.max_units):
-                    raise EvidenceError('cost_admission_conflict')
+                    raise EvidenceError(cost_codes.COST_ADMISSION_CONFLICT)
                 allowance = costs._allowance(connection, self.scope_id)
                 if prior and prior['state'] != 'refused':
-                    reason = 'cost_operation_already_executed' if prior['state'] == 'settled' else 'cost_operation_in_flight_or_uncertain'
+                    reason = cost_codes.COST_OPERATION_ALREADY_EXECUTED if prior['state'] == 'settled' else cost_codes.COST_OPERATION_IN_FLIGHT_OR_UNCERTAIN
                     return {'status': 'paused', 'reason': reason, 'operation_id': oid, 'allowance': allowance}
                 now = datetime.now(timezone.utc)
                 reason = (None if timestamp(scope['period_start']) <= now < timestamp(scope['period_end'])
-                          else 'cost_accounting_period_inactive')
+                          else cost_codes.COST_ACCOUNTING_PERIOD_INACTIVE)
                 if metered and reason is None:
                     reason = allowance['blocked_reason']
                     with localcontext(Context(prec=80)):
                         if reason is None and reserved > Decimal(allowance['available_amount']):
-                            reason = 'cost_allowance_exhausted'
+                            reason = cost_codes.COST_ALLOWANCE_EXHAUSTED
                 state = 'refused' if reason else 'dispatched'
                 connection.execute('INSERT INTO cost_admissions(workspace_id,operation_id,max_units,reserved_amount,state,reason,dispatched_by) VALUES (%s,%s,%s,%s,%s,%s,%s) '
                                    'ON CONFLICT (workspace_id,operation_id) DO UPDATE SET state=excluded.state,reason=excluded.reason,dispatched_by=excluded.dispatched_by,updated_at=now()',
@@ -110,7 +111,7 @@ class SyntheticOperationAdapter:
                     reason = dispatch_guard(connection)
                     if reason is not None:
                         if not isinstance(reason, str) or not reason or len(reason) > 200:
-                            raise EvidenceError('invalid_dispatch_guard_reason')
+                            raise EvidenceError(cost_codes.INVALID_DISPATCH_GUARD_REASON)
                         connection.execute("UPDATE cost_admissions SET state='refused',reason=%s WHERE workspace_id=%s AND operation_id=%s",
                                            (reason, costs.workspace_id, oid))
         if reason:
@@ -119,7 +120,7 @@ class SyntheticOperationAdapter:
         if isinstance(result, DeferredProviderResult) and isinstance(self, DeferredProviderOperationAdapter):
             # A response/record count is not a final provider bill. Keep this
             # exact reservation available for explicit final reconciliation.
-            return {'status': 'executed', 'reason': 'awaiting_final_measurement',
+            return {'status': 'executed', 'reason': cost_codes.AWAITING_FINAL_MEASUREMENT,
                     'operation_id': oid, 'allowance': costs.allowance(self.scope_id, actor), 'value': result.value}
         try:
             valid = isinstance(result, SyntheticResult) and decimal(result.units) <= Decimal(self.max_units)
@@ -168,7 +169,7 @@ class SyntheticOperationAdapter:
                                                    "WHERE r.workspace_id=%s AND r.operation_id=%s AND r.body->>'settle_admission'='true'",
                                                    (costs.workspace_id, oid)).fetchone()
                         if not final or Decimal(final['body']['units']) != units:
-                            raise EvidenceError('cost_measurement_conflict')
+                            raise EvidenceError(cost_codes.COST_MEASUREMENT_CONFLICT)
                     else:
                         costs._insert_entry(connection, oid, actor, f'admission:{oid}', 'usage', body)
                 connection.execute("UPDATE cost_admissions SET state='settled',reason=NULL,updated_at=now() WHERE workspace_id=%s AND operation_id=%s",
@@ -187,7 +188,7 @@ class ProviderOperationAdapter(SyntheticOperationAdapter):
 
     measurement_basis = 'provider_reported'
     provenance = 'openai-responses-reported-usage-v1'
-    failure_reason = 'provider_service_bound_or_meter_violated'
+    failure_reason = cost_codes.PROVIDER_SERVICE_BOUND_OR_METER_VIOLATED
 
 
 class DeferredProviderOperationAdapter(SyntheticOperationAdapter):

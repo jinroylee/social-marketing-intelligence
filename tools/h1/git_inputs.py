@@ -147,7 +147,9 @@ def protected(path):
         or parts[0] in {'.github', '.claude', '.codex', '.cursor', '.agents'}
         or low in {'.gitignore', 'pytest.ini', '.pytest.ini', 'pytest.toml', '.pytest.toml', 'tox.ini', 'setup.cfg', 'ruff.toml', '.ruff.toml',
             'tools/check.py', 'tools/check_docs.py', 'tools/check_client.mjs', 'tools/check_test_integrity.py',
-            'tools/check_record.py', 'tools/check_approvals.json', 'tools/package.json', 'tools/package-lock.json'}
+            'tools/check_record.py', 'tools/check_approvals.json', 'tools/package.json', 'tools/package-lock.json',
+            'tools/docs_freshness.py', 'tools/docs_freshness_allowlist.toml', 'tools/registry_literal_exceptions.toml',
+            'tools/generate_client_registry.py'}
         or low.startswith('tools/h1/')
         or low.startswith(('.scratch/pilot-roadmap/harness/replay/', '.scratch/pilot-roadmap/harness/lenses/',
             '.scratch/pilot-roadmap/holdout/', '.scratch/pilot-roadmap/harness/holdout/'))

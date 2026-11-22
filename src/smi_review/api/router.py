@@ -10,6 +10,7 @@ from urllib.parse import parse_qs, urlsplit
 from ..navigation import navigation
 from .contracts import (ApiFault, ApiRead, PresentationSettings, RequestContext,
     envelope, error_envelope, json_response, parse_json, request_identity)
+from smi_review.api import codes as api_codes
 
 
 def is_api_target(target: str) -> bool:
@@ -64,7 +65,7 @@ class ApiRouter:
             'presentation': {'display_max_age_seconds': self.presentation.display_max_age_seconds,
                 'revalidation_interval_seconds': self.presentation.revalidation_interval_seconds}})
 
-    def reject(self, status: int, code='invalid_request'):
+    def reject(self, status: int, code=api_codes.INVALID_REQUEST):
         """Project transport rejection without reflecting headers, bodies or exceptions."""
         context = RequestContext(self.actor, self.capabilities)
         return json_response(error_envelope(ApiFault(code, status), context, self.clock()), status)
@@ -78,11 +79,11 @@ class ApiRouter:
             if parsed.scheme or parsed.netloc or parsed.fragment or len(target.encode()) > 8192:
                 raise ApiFault()
             if not is_api_target(target):
-                raise ApiFault('not_found', 404)
+                raise ApiFault(api_codes.NOT_FOUND, 404)
             path = parsed.path.removeprefix('/api/v1')
             if method == 'POST':
                 if len(csrf_tokens) != 1 or not csrf_tokens[0].isascii() or not hmac.compare_digest(csrf_tokens[0], self.csrf):
-                    raise ApiFault('csrf_required', 403)
+                    raise ApiFault(api_codes.CSRF_REQUIRED, 403)
                 if parsed.query:
                     raise ApiFault()
                 document = parse_json(body)
@@ -90,7 +91,7 @@ class ApiRouter:
             elif method == 'GET':
                 document = parse_qs(parsed.query, keep_blank_values=True, max_num_fields=100, errors='strict')
             else:
-                raise ApiFault('not_found', 405)
+                raise ApiFault(api_codes.NOT_FOUND, 405)
             for route in self.routes:
                 matched = re.fullmatch(route.pattern, path)
                 if route.method == method and matched:
@@ -99,14 +100,14 @@ class ApiRouter:
                     result = route.execute(context, command)
                     projecting = True
                     return json_response(envelope(result, context, now=self.clock(), settings=self.presentation, request_id=identity))
-            raise ApiFault('not_found', 404)
+            raise ApiFault(api_codes.NOT_FOUND, 404)
         except ApiFault as failure:
-            projected = ApiFault('unavailable', 503, 'unknown-external-response') if projecting and method == 'POST' else failure
+            projected = ApiFault(api_codes.UNAVAILABLE, 503, api_codes.RETRY_UNKNOWN_EXTERNAL_RESPONSE) if projecting and method == 'POST' else failure
             return json_response(error_envelope(projected, context, self.clock(), request_id=identity), projected.status)
         except (ValueError, UnicodeError):
-            fault = (ApiFault('unavailable', 503, 'unknown-external-response' if method == 'POST' else 'same-read')
+            fault = (ApiFault(api_codes.UNAVAILABLE, 503, api_codes.RETRY_UNKNOWN_EXTERNAL_RESPONSE if method == 'POST' else api_codes.RETRY_SAME_READ)
                      if dispatched else ApiFault())
             return json_response(error_envelope(fault, context, self.clock(), request_id=identity), fault.status)
         except Exception:
-            fault = ApiFault('unavailable', 503, 'same-read' if method == 'GET' else 'unknown-external-response')
+            fault = ApiFault(api_codes.UNAVAILABLE, 503, api_codes.RETRY_SAME_READ if method == 'GET' else api_codes.RETRY_UNKNOWN_EXTERNAL_RESPONSE)
             return json_response(error_envelope(fault, context, self.clock(), request_id=identity), fault.status)

@@ -13,6 +13,7 @@ from smi_ingestion.evidence_sets import ActorContext
 
 from .contracts import CostScope, amount, decimal, text, timestamp
 from .reconciliation import reconcile_usage, recover_meter, resolved_entries, recovered_failures
+from smi_costs import codes as cost_codes
 
 
 class UsageAccounting:
@@ -39,39 +40,39 @@ class UsageAccounting:
                                (self.workspace_id, scope.scope_id, Jsonb(document), actor.actor_id))
             prior = connection.execute('SELECT configuration FROM cost_scopes WHERE workspace_id=%s AND scope_id=%s', (self.workspace_id, scope.scope_id)).fetchone()
             if prior['configuration'] != document:
-                raise EvidenceError('cost_scope_conflict')
+                raise EvidenceError(cost_codes.COST_SCOPE_CONFLICT)
         return document
 
     def _lock_scope(self, connection, scope_id):
         row = connection.execute('SELECT scope_id FROM cost_scopes WHERE workspace_id=%s AND scope_id=%s FOR UPDATE',
                                  (self.workspace_id, scope_id)).fetchone()
         if row is None:
-            raise EvidenceError('cost_scope_not_found')
+            raise EvidenceError(cost_codes.COST_SCOPE_NOT_FOUND)
 
     def configure_route(self, adapter_id: str, scope_id: str, actor: ActorContext, *, max_units: str | Decimal | int) -> dict:
         """Bind an installed route immutably to its trusted one-attempt declared bound."""
         actor.require_workspace(self.workspace_id, importing=True)
         units = decimal(max_units)
         if adapter_id not in {'fixture-json', 'offline-keyword-json', 'brightdata-tiktok-keyword', 'brightdata-tiktok-profile', 'x-recent-search'} or units != (10 if adapter_id == 'x-recent-search' else 1):
-            raise EvidenceError('unsupported_cost_route_contract')
+            raise EvidenceError(cost_codes.UNSUPPORTED_COST_ROUTE_CONTRACT)
         with self.db.connect() as connection:
             self._lock_scope(connection, scope_id)
             if adapter_id in {'brightdata-tiktok-keyword', 'brightdata-tiktok-profile'}:
                 scope = self._scope(connection, scope_id)
                 if (scope.get('measurement_basis') != 'provider_reported' or scope['provider'] != 'brightdata'
                         or scope['service'] != 'tiktok-keyword' or scope['unit'] != 'declared-record-bound'):
-                    raise EvidenceError('unsupported_cost_route_contract')
+                    raise EvidenceError(cost_codes.UNSUPPORTED_COST_ROUTE_CONTRACT)
             if adapter_id == 'x-recent-search':
                 scope = self._scope(connection, scope_id)
                 if (scope.get('measurement_basis') != 'provider_reported' or scope['provider'] != 'x'
                         or scope['service'] != 'recent-search' or scope['unit'] != 'declared-post-bound'):
-                    raise EvidenceError('unsupported_cost_route_contract')
+                    raise EvidenceError(cost_codes.UNSUPPORTED_COST_ROUTE_CONTRACT)
             connection.execute('INSERT INTO cost_route_controls(workspace_id,adapter_id,scope_id,max_units,operator_id) VALUES (%s,%s,%s,%s,%s) ON CONFLICT DO NOTHING',
                                (self.workspace_id, adapter_id, scope_id, units, actor.actor_id))
             prior = connection.execute('SELECT * FROM cost_route_controls WHERE workspace_id=%s AND adapter_id=%s',
                                        (self.workspace_id, adapter_id)).fetchone()
             if prior['scope_id'] != scope_id or prior['max_units'] != units:
-                raise EvidenceError('cost_route_conflict')
+                raise EvidenceError(cost_codes.COST_ROUTE_CONFLICT)
         return {'adapter_id': adapter_id, 'scope_id': scope_id, 'max_units': amount(units)}
 
     def route_control(self, adapter_id: str, actor: ActorContext) -> dict | None:
@@ -88,15 +89,15 @@ class UsageAccounting:
         actor.require_workspace(self.workspace_id, importing=True)
         value = decimal(amount)
         if type(paused) is not bool:
-            raise EvidenceError('invalid_cost_pause')
+            raise EvidenceError(cost_codes.INVALID_COST_PAUSE)
         with self.db.connect() as connection:
             self._lock_scope(connection, scope_id)
             scope = self._scope(connection, scope_id)
             if scope['classification'] != 'metered':
-                raise EvidenceError('cost_scope_not_metered')
+                raise EvidenceError(cost_codes.COST_SCOPE_NOT_METERED)
             if (currency != scope['currency'] or timestamp(period_start) != timestamp(scope['period_start'])
                     or timestamp(period_end) != timestamp(scope['period_end'])):
-                raise EvidenceError('cost_ceiling_scope_mismatch')
+                raise EvidenceError(cost_codes.COST_CEILING_SCOPE_MISMATCH)
             connection.execute('INSERT INTO cost_ceilings(workspace_id,scope_id,amount,paused,operator_id) VALUES (%s,%s,%s,%s,%s) '
                                'ON CONFLICT (workspace_id,scope_id) DO UPDATE SET amount=excluded.amount,paused=excluded.paused,operator_id=excluded.operator_id,updated_at=now()',
                                (self.workspace_id, scope_id, value, paused, actor.actor_id))
@@ -130,8 +131,8 @@ class UsageAccounting:
             available = max(Decimal(0), control['amount'] - actual - outstanding) if control else None
             over = max(Decimal(0), actual - control['amount']) if control else None
         metered = scope['classification'] == 'metered'
-        reason = ('cost_control_missing' if metered and not control else 'cost_scope_paused' if control and control['paused']
-                  else 'cost_coverage_unavailable' if metered and any(
+        reason = (cost_codes.COST_CONTROL_MISSING if metered and not control else cost_codes.COST_SCOPE_PAUSED if control and control['paused']
+                  else cost_codes.COST_COVERAGE_UNAVAILABLE if metered and any(
                       (e['kind'] == 'meter_failure' and e['measurement_id'] not in recovered)
                       or (e['kind'] in {'unknown', 'meter_failure'} and e['measurement_id'] not in resolved) for e in entries) else None)
         return {'scope_id': scope_id, 'currency': scope['currency'], 'period_start': scope['period_start'], 'period_end': scope['period_end'],
@@ -152,10 +153,10 @@ class UsageAccounting:
         text(request_id, 'request_id')
         text(method, 'method')
         if (task_id is None) != (attempt_id is None):
-            raise EvidenceError('cost_task_attempt_required')
+            raise EvidenceError(cost_codes.COST_TASK_ATTEMPT_REQUIRED)
         if task_id is not None:
             if self.task_attribution is None:
-                raise EvidenceError('cost_task_resolver_unconfigured')
+                raise EvidenceError(cost_codes.COST_TASK_RESOLVER_UNCONFIGURED)
             attribution = self.task_attribution(task_id, attempt_id, actor)
             task_id, attempt_id = attribution['task_id'], attribution['attempt_id']
         with self.db.connect() as connection:
@@ -166,7 +167,7 @@ class UsageAccounting:
             if prior:
                 previous = tuple(str(prior[k]) if prior[k] is not None else None for k in ('scope_id', 'actor_id', 'actor_kind', 'method', 'task_id', 'attempt_id'))
                 if previous != values:
-                    raise EvidenceError('cost_operation_conflict')
+                    raise EvidenceError(cost_codes.COST_OPERATION_CONFLICT)
                 operation_id = str(prior['id'])
             else:
                 operation_id = str(uuid.uuid4())
@@ -184,7 +185,7 @@ class UsageAccounting:
     def _scope(self, connection, scope_id: str) -> dict:
         row = connection.execute('SELECT configuration,operator_id,created_at FROM cost_scopes WHERE workspace_id=%s AND scope_id=%s', (self.workspace_id, scope_id)).fetchone()
         if row is None:
-            raise EvidenceError('cost_scope_not_found')
+            raise EvidenceError(cost_codes.COST_SCOPE_NOT_FOUND)
         return {**row['configuration'], 'operator_id': row['operator_id'], 'configured_at': row['created_at'].isoformat()}
 
     def record_usage(self, operation_id: str, actor: ActorContext, *, measurement_id: str,
@@ -192,19 +193,19 @@ class UsageAccounting:
         """Derive one exact synthetic amount from an explicit versioned rate and units."""
         operation = self.read(operation_id, actor)
         if operation['scope'].get('measurement_basis') == 'provider_reported':
-            raise EvidenceError('provider_report_required')
+            raise EvidenceError(cost_codes.PROVIDER_REPORT_REQUIRED)
         body = self._usage_body(operation['scope'], units, rate_version, measured_at, provenance)
         return self._record(operation['operation_id'], actor, measurement_id, 'usage', body)
 
     def _usage_body(self, scope, units, rate_version, measured_at, provenance):
         if scope['classification'] != 'metered':
-            raise EvidenceError('cost_scope_not_metered')
+            raise EvidenceError(cost_codes.COST_SCOPE_NOT_METERED)
         if rate_version != scope['rate_version']:
-            raise EvidenceError('cost_rate_version_mismatch')
+            raise EvidenceError(cost_codes.COST_RATE_VERSION_MISMATCH)
         units = decimal(units)
         at = timestamp(measured_at)
         if not timestamp(scope['period_start']) <= at < timestamp(scope['period_end']):
-            raise EvidenceError('cost_measurement_outside_period')
+            raise EvidenceError(cost_codes.COST_MEASUREMENT_OUTSIDE_PERIOD)
         text(provenance, 'provenance')
         with localcontext(Context(prec=80)):
             charge = units * Decimal(scope['unit_rate'])
@@ -250,7 +251,7 @@ class UsageAccounting:
         at = timestamp(measured_at)
         scope = operation['scope']
         if not timestamp(scope['period_start']) <= at < timestamp(scope['period_end']):
-            raise EvidenceError('cost_measurement_outside_period')
+            raise EvidenceError(cost_codes.COST_MEASUREMENT_OUTSIDE_PERIOD)
         text(provenance, 'provenance')
         return operation, {'measured_at': at.isoformat(), 'provenance': provenance}
 
@@ -271,9 +272,9 @@ class UsageAccounting:
     def _estimate(self, operation_id, actor, measurement_id, kind, value, currency, measured_at, provenance, extra):
         operation, body = self._context(operation_id, actor, measured_at, provenance)
         if currency != operation['scope']['currency']:
-            raise EvidenceError('cost_currency_mismatch')
+            raise EvidenceError(cost_codes.COST_CURRENCY_MISMATCH)
         if kind == 'commitment' and operation['scope']['classification'] != 'metered':
-            raise EvidenceError('cost_scope_not_metered')
+            raise EvidenceError(cost_codes.COST_SCOPE_NOT_METERED)
         body.update(amount=amount(decimal(value)), currency=currency, **extra)
         return self._record(operation['operation_id'], actor, measurement_id, kind, body)
 
@@ -281,11 +282,11 @@ class UsageAccounting:
                            state: str, measured_at: str, provenance: str, reason: str) -> dict:
         """Retain unknown coverage or expected-meter failure without reclassifying scope."""
         if not isinstance(state, str) or state not in {'unknown', 'meter_failure'}:
-            raise EvidenceError('invalid_cost_uncertainty')
+            raise EvidenceError(cost_codes.INVALID_COST_UNCERTAINTY)
         text(reason, 'reason')
         operation, body = self._context(operation_id, actor, measured_at, provenance)
         if state == 'meter_failure' and operation['scope']['classification'] != 'metered':
-            raise EvidenceError('cost_scope_not_metered')
+            raise EvidenceError(cost_codes.COST_SCOPE_NOT_METERED)
         return self._record(operation['operation_id'], actor, measurement_id, state, {**body, 'reason': reason})
 
     def _record(self, operation_id: str, actor: ActorContext, measurement_id: str, kind: str, body: dict) -> dict:
@@ -303,7 +304,7 @@ class UsageAccounting:
         prior = connection.execute('SELECT * FROM cost_entries WHERE workspace_id=%s AND measurement_id=%s', (self.workspace_id, measurement_id)).fetchone()
         if prior:
             if str(prior['operation_id']) != operation_id or prior['kind'] != kind or prior['body'] != body:
-                raise EvidenceError('cost_measurement_conflict')
+                raise EvidenceError(cost_codes.COST_MEASUREMENT_CONFLICT)
             return {'status': 'duplicate', 'measurement_id': measurement_id}
         connection.execute('INSERT INTO cost_entries(workspace_id,measurement_id,operation_id,kind,body) VALUES (%s,%s,%s,%s,%s)',
                            (self.workspace_id, measurement_id, operation_id, kind, Jsonb(body)))
@@ -316,7 +317,7 @@ class UsageAccounting:
             try:
                 task_id = str(uuid.UUID(task_id))
             except (ValueError, TypeError, AttributeError):
-                raise EvidenceError('cost_task_attribution_not_found') from None
+                raise EvidenceError(cost_codes.COST_TASK_ATTRIBUTION_NOT_FOUND) from None
         with self.db.connect() as connection:
             rows = connection.execute('SELECT id FROM cost_operations WHERE workspace_id=%s AND (%s::uuid IS NULL OR task_id=%s::uuid) ORDER BY created_at DESC,id DESC LIMIT 100',
                                       (self.workspace_id, task_id, task_id)).fetchall()
@@ -332,7 +333,7 @@ class UsageAccounting:
         try:
             task_id = str(uuid.UUID(task_id))
         except (ValueError, TypeError, AttributeError):
-            raise EvidenceError('cost_task_attribution_not_found') from None
+            raise EvidenceError(cost_codes.COST_TASK_ATTRIBUTION_NOT_FOUND) from None
         with self.db.connect() as connection:
             rows = connection.execute('SELECT id FROM cost_operations WHERE workspace_id=%s AND task_id=%s '
                                       'ORDER BY created_at DESC,id DESC LIMIT 101', (self.workspace_id, task_id)).fetchall()
@@ -345,11 +346,11 @@ class UsageAccounting:
         try:
             operation_id = str(uuid.UUID(operation_id))
         except (ValueError, TypeError, AttributeError):
-            raise EvidenceError('cost_operation_not_found') from None
+            raise EvidenceError(cost_codes.COST_OPERATION_NOT_FOUND) from None
         with self.db.connect() as connection:
             row = connection.execute('SELECT * FROM cost_operations WHERE workspace_id=%s AND id=%s', (self.workspace_id, operation_id)).fetchone()
             if row is None:
-                raise EvidenceError('cost_operation_not_found')
+                raise EvidenceError(cost_codes.COST_OPERATION_NOT_FOUND)
             # Keep the displayed admission and full-scope totals on the same
             # stable ledger frontier as a concurrent reservation settlement.
             self._lock_scope(connection, row['scope_id'])
@@ -372,7 +373,7 @@ class UsageAccounting:
         bounded_usage = next((e for e in entries if e['measurement_id'] == final_id and e['kind'] == 'usage'), None)
         bound_status = ('not_recorded' if not admission else 'violated'
                         if bounded_usage and Decimal(bounded_usage['units']) > admission['max_units'] else 'within_bound'
-                        if bounded_usage else 'unverified' if any(e.get('reason') in {'synthetic_service_bound_violated', 'provider_service_bound_or_meter_violated'} for e in entries)
+                        if bounded_usage else 'unverified' if any(e.get('reason') in cost_codes.METER_FAILURE_REASONS for e in entries)
                         else 'declared')
         provider_reported = scope.get('measurement_basis') == 'provider_reported'
         status = ('meter_failure' if unresolved['meter_failure_ids'] else 'unknown'
@@ -397,7 +398,7 @@ class UsageAccounting:
                            'bound_status': bound_status,
                            'billing_lag_bound': None,
                            'billing_state': 'forecast_only' if scope['classification'] == 'forecast_only'
-                           else 'awaiting_final_measurement' if pending_cost
+                           else cost_codes.AWAITING_FINAL_MEASUREMENT if pending_cost
                            else 'final_measurement_recorded' if reconciliations or admission and admission['state'] == 'settled'
                            else 'no_final_report_recorded',
                            'meter_health': 'failed' if unresolved['meter_failure_ids'] else 'recovered' if recoveries else 'no_failure_recorded',

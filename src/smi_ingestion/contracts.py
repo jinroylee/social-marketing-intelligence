@@ -4,7 +4,9 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 from datetime import datetime
-from typing import Any, Literal, Protocol
+from typing import Any, Protocol
+
+from smi_ingestion import codes as wait_codes
 
 
 @dataclass(frozen=True)
@@ -63,7 +65,7 @@ class CollectedBatch:
     items: tuple[ObservationDraft, ...]
     next_checkpoint: dict[str, Any]
     complete: bool
-    waiting: Literal['provider_pending', 'provider_operation_ambiguous'] | None = None
+    waiting: wait_codes.WaitCode | None = None
     request_attempts: int = 0
     response_bytes: int = 0  # No-observation HTTP responses still consume the byte budget.
 

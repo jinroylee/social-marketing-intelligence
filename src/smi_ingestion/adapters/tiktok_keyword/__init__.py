@@ -15,6 +15,7 @@ from ...contracts import RawObservation, RunLimits, ExternalKey, FieldCandidate,
 
 from ...contracts import CollectedBatch
 from ...evidence import EvidenceError
+from smi_ingestion import codes as wait_codes
 
 ROUTE = 'brightdata-tiktok-keyword'
 FORMAT = 'tiktok-posts-2026-10-23'
@@ -113,7 +114,7 @@ class TikTokKeywordCollector:
                               + ('?format=json' if phase == 'download' else ''), headers=headers, method='GET')
         following = {**checkpoint, 'step': step + 1}
 
-        def wait(code='provider_operation_ambiguous', consumed=0):
+        def wait(code=wait_codes.PROVIDER_OPERATION_AMBIGUOUS, consumed=0):
             return CollectedBatch((), following, False, code, 1, consumed)
 
         cap = min(65_536, limits.max_bytes)
@@ -138,14 +139,14 @@ class TikTokKeywordCollector:
             if not isinstance(retry_after, str) or re.fullmatch(r'[0-9]{1,4}', retry_after) is None or not 1 <= int(retry_after) <= 3600:
                 return wait(consumed=len(raw))
             following.update(not_before=(self.clock() + timedelta(seconds=int(retry_after))).isoformat())
-            return wait('provider_pending', len(raw))
+            return wait(wait_codes.PROVIDER_PENDING, len(raw))
         if phase == 'download' and status == 202:
             if (not isinstance(records, dict) or not isinstance(records.get('status'), str)
                     or not 1 <= len(records['status']) <= 64 or not isinstance(retry_after, str)
                     or re.fullmatch(r'[0-9]{1,4}', retry_after) is None or not 1 <= int(retry_after) <= 3600):
                 return wait(consumed=len(raw))
             following['not_before'] = (self.clock() + timedelta(seconds=int(retry_after))).isoformat()
-            return wait('provider_pending', len(raw))
+            return wait(wait_codes.PROVIDER_PENDING, len(raw))
         if status != 200:
             return wait(consumed=len(raw))
         terminal = None
@@ -160,7 +161,7 @@ class TikTokKeywordCollector:
                     return wait(consumed=len(raw))
                 following['phase'] = 'download' if records['status'] == 'ready' else 'progress'
                 following['not_before'] = (self.clock() + timedelta(seconds=0 if records['status'] == 'ready' else int(retry_after))).isoformat()
-                return wait('provider_pending', len(raw))
+                return wait(wait_codes.PROVIDER_PENDING, len(raw))
         if terminal:
             draft = self._draft(raw, manifest, {'outcome': 'snapshot_' + terminal, 'terminal_failure': terminal,
                 'http_status': 200, 'http_attempts': 1, 'row_count': 0, 'returned_records': 0,

@@ -19,6 +19,7 @@ from smi_monitoring.recent.route import fingerprint, instant
 
 from .method import (ControversyThreshold, LIMITS, METHOD_VERSION, METHOD_VERSIONS, context, eligible, method_document,
                      request_document, saturation, significant, validate)
+from smi_costs import codes as cost_codes
 
 _OMITTED = object()
 SATURATED_MESSAGE_SUFFIX = ' Counts are lower bounds; more provider results were not collected.'
@@ -131,7 +132,7 @@ class SemanticAlerts:
                     method_version=self.method_version, request=request, validate=lambda response: validate(response, inputs), attach_operation=attach,
                     dispatch_guard=lambda connection: None if self._current(connection, window_id, actor, fingerprint(inputs)) else 'semantic_support_changed_before_dispatch')
             except EvidenceError as error:
-                outcome = {'status': 'meter_failure' if str(error) in {'synthetic_service_bound_violated', 'provider_service_bound_or_meter_violated'} else 'blocked', 'reason': str(error)}
+                outcome = {'status': 'meter_failure' if str(error) in cost_codes.METER_FAILURE_REASONS else 'blocked', 'reason': str(error)}
             except Exception:
                 outcome = {'status': 'transport_uncertain', 'reason': 'model_transport_outcome_unknown'}
         with self.db.connect() as connection:

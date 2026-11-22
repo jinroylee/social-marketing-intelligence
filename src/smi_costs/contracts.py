@@ -6,25 +6,32 @@ from decimal import Decimal, InvalidOperation
 import re
 
 from smi_ingestion.evidence import EvidenceError
+from smi_costs import codes as cost_codes
 
 
 def text(value: str, field: str) -> str:
+    """Return a bounded nonblank text value or raise the field's registry code.
+
+    ``field`` must be a key of ``codes.INVALID_COST_FIELDS``; an unmapped field raises
+    ``KeyError`` before validation. No public interface passes an unmapped field.
+    """
+    code = cost_codes.INVALID_COST_FIELDS[field]
     if not isinstance(value, str) or not value.strip() or len(value) > 200:
-        raise EvidenceError(f'invalid_cost_{field}')
+        raise EvidenceError(code)
     return value
 
 
 def decimal(value: str | Decimal | int) -> Decimal:
     """Accept exact finite nonnegative inputs with at most 12 decimal places."""
     if isinstance(value, bool) or not isinstance(value, (str, Decimal, int)):
-        raise EvidenceError('invalid_cost_decimal')
+        raise EvidenceError(cost_codes.INVALID_COST_DECIMAL)
     try:
         number = Decimal(value)
     except (InvalidOperation, ValueError):
-        raise EvidenceError('invalid_cost_decimal') from None
+        raise EvidenceError(cost_codes.INVALID_COST_DECIMAL) from None
     if (not number.is_finite() or number < 0 or number > Decimal('1000000000000000000')
             or not -12 <= number.as_tuple().exponent <= 18):
-        raise EvidenceError('invalid_cost_decimal')
+        raise EvidenceError(cost_codes.INVALID_COST_DECIMAL)
     return number
 
 
@@ -39,9 +46,9 @@ def timestamp(value: str) -> datetime:
     try:
         parsed = datetime.fromisoformat(value)
     except (ValueError, TypeError):
-        raise EvidenceError('invalid_cost_time') from None
+        raise EvidenceError(cost_codes.INVALID_COST_TIME) from None
     if parsed.tzinfo is None:
-        raise EvidenceError('invalid_cost_time')
+        raise EvidenceError(cost_codes.INVALID_COST_TIME)
     return parsed.astimezone(timezone.utc)
 
 
@@ -72,22 +79,22 @@ class CostScope:
         for field in ('scope_id', 'provider', 'service'):
             text(getattr(self, field), field)
         if not isinstance(self.classification, str) or self.classification not in {'metered', 'forecast_only'}:
-            raise EvidenceError('invalid_cost_classification')
+            raise EvidenceError(cost_codes.INVALID_COST_CLASSIFICATION)
         if not isinstance(self.currency, str) or re.fullmatch('[A-Z]{3}', self.currency) is None:
-            raise EvidenceError('invalid_cost_currency')
+            raise EvidenceError(cost_codes.INVALID_COST_CURRENCY)
         start, end = timestamp(self.period_start), timestamp(self.period_end)
         if start >= end:
-            raise EvidenceError('invalid_cost_period')
+            raise EvidenceError(cost_codes.INVALID_COST_PERIOD)
         if self.classification == 'metered':
             text(self.unit, 'unit')
             text(self.rate_version, 'rate_version')
             rate = amount(decimal(self.unit_rate))
         else:
             if any(v is not None for v in (self.unit, self.rate_version, self.unit_rate)):
-                raise EvidenceError('forecast_scope_has_meter')
+                raise EvidenceError(cost_codes.FORECAST_SCOPE_HAS_METER)
             rate = None
         if not isinstance(self.measurement_basis, str) or self.measurement_basis not in {'synthetic', 'provider_reported'} or (self.measurement_basis == 'provider_reported' and self.classification != 'metered'):
-            raise EvidenceError('invalid_cost_measurement_basis')
+            raise EvidenceError(cost_codes.INVALID_COST_MEASUREMENT_BASIS)
         return {**({'measurement_basis': self.measurement_basis} if self.measurement_basis != 'synthetic' else {}), 'scope_id': self.scope_id, 'provider': self.provider, 'service': self.service,
                 'classification': self.classification, 'currency': self.currency,
                 'period_start': start.isoformat(), 'period_end': end.isoformat(),
