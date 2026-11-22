@@ -30,10 +30,10 @@ Source of truth for multi-agent execution of `implementation-roadmap/specs/`. Or
 | Role | Agent (until 2026-11-22: all on Claude Code) | Terminal (herdr) | Orca tab | Context policy |
 | --- | --- | --- | --- | --- |
 | Orchestrator | Claude Code (this session) | t1c | "Implementation orchestrator for roadmap" | retained |
-| Implementor | Claude Opus 5.5, high effort | t2k | "Implementor (opus)" | retained across a ticket; cwd = managed writer worktree `~/smi-h2/sources/implementor/<gen>/tree` |
-| Answerer | Claude Fable 5.2 | t24 | "Answerer (fable)" | retained; cwd = control checkout |
-| Review lead | Claude Sonnet 5.5 | t2h | "Reviewer (sonnet)" | fresh per round; cwd = managed review reader |
-| Validator | Claude Opus 5.5, medium effort | t2j | "Validator (opus)" | fresh per round; cwd = managed validator reader |
+| Implementor | Claude Opus 5.5, high effort | t2n | "Implementor (opus)" | retained across a ticket; cwd = managed writer worktree `~/smi-h2/sources/implementor/<gen>/tree` |
+| Answerer | Claude Fable 5.2 | t2m | "Answerer (fable)" | retained; cwd = control checkout |
+| Review lead | Claude Sonnet 5.5 | t2p | "Reviewer (sonnet)" | fresh per round; cwd = managed review reader |
+| Validator | Claude Opus 5.5, medium effort | t2q | "Validator (opus)" | fresh per round; cwd = managed validator reader |
 
 Managed layout (H2, activated 2026-11-18, rebuilt 2026-11-19 after the old folder was trashed): `~/smi-h2` (read-only layout dir). Current generations: implementor `1a05a042…`, review `0b19341c…`, validator `549c51437…` (readers at `357833f`, the S19 merge). Handles are in `harness/roles.json`; launchers in `~/smilaunch/`. Route role requests with `tools/route.py`/`tools/render.py --route`; waiters: `tools/wait_role.sh` (blocked + unchanged-screen watch), `tools/watch_accept.sh`. Respawn recipe: memory `role-agents-in-orca-tabs`.
 

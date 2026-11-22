@@ -7,22 +7,22 @@
     "agent": "claude"
   },
   "implementor": {
-    "handle": "t2k",
+    "handle": "t2n",
     "where": "smi / Implementor",
     "agent": "claude"
   },
   "answerer": {
-    "handle": "t24",
+    "handle": "t2m",
     "where": "smi / Answerer",
     "agent": "claude"
   },
   "validator": {
-    "handle": "t2j",
+    "handle": "t2q",
     "where": "smi / Validator",
     "agent": "claude"
   },
   "review_lead": {
-    "handle": "t2h",
+    "handle": "t2p",
     "where": "smi / Reviewer",
     "agent": "claude"
   }
