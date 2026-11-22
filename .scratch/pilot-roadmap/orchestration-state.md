@@ -1,5 +1,8 @@
 # Pilot roadmap orchestration state
 
+**Handoff for a new orchestrator session: read `ORCHESTRATION.md` in this directory first** (roles, tools, the ticket loop, pitfalls, open items).
+
+
 Source of truth for multi-agent execution of `implementation-roadmap/specs/`. Orchestrator-owned; agents read it but only the orchestrator edits it. Conversation history is not authoritative — this file is.
 
 - Started: 2026-11-07

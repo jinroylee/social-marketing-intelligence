@@ -1,0 +1,29 @@
+# Pending PROTECTED CHANGE REQUESTS (not applied; the product owner decides at a checkpoint)
+
+Protected: the lenses, `REVIEW.md`, section 4 of `harness-v2.md`, the Validator template (`templates/validator-vote.md`), the holdout tests, `tools/check.py`.
+Before the owner approves a change to a lens or REVIEW.md, the hunters run on `harness/replay/` three times; a changed lens must not find fewer replay defects.
+No request below has been applied. Source of each: the ticket's Retrospector summary (cited finding ids are in `harness/ledger.jsonl`).
+
+## H1 (4 requests)
+Summarized in `reviews/H1-signoff-pack.md` line 17 (lenses L2 and L3, the Validator template and one more). The full text was in the H1 Retrospector's report, which is not stored
+separately; reconstruct it from `harness/retro/H1-deltas.jsonl` (the lessons that cite the same finding ids) if the owner asks.
+
+## H2 (6 requests, Retrospector 2026-11-20)
+1. Lens L1: run the documented invocation once from the control checkout (no database) and report the differences from the controlled tests.
+2. Lens L4: when a correction changes one entry point, check that all sibling entry points apply the same rule.
+3. `REVIEW.md`: a defect that shows only in a real launch or the real caller environment is a valid finding; stub-only test coverage is a test-gap.
+4. `harness-v2.md` section 4.4: run a focused hunt on the corrections of acceptance findings before the next real acceptance attempt.
+5. `harness-v2.md` section 4.3: while the Validator runs on the Claude family, the tally records "same-family". An ACCEPT then needs at least one REAL vote with its own
+   reproduction that runs the real code path.
+6. Validator template (different content from H1's request): mark any suggestion beyond the binding decisions as non-binding.
+
+## S19 (4 requests, Retrospector 2026-11-20)
+1. `harness-v2.md` section 4.4: when one class is accepted in two consecutive rounds, the Implementor writes the whole-class step-back note before the next round, not only after round 3
+   (S19-R1-C1, S19-R2-C1, S19-R3-C1).
+2. Lens L2: treat stored database values as untrusted input and probe them through the real read path with SQL tamper, not only pure functions (S19-R2-C1, S19-R3-C1).
+3. Validator template: a correction for a hostile-input finding names the whole catalog class and every layer of the read path; a scope line that limits it to one file or field must
+   cite the decision that allows it (S19-R1-C1, S19-R2-C1).
+4. `REVIEW.md`: a sentence or instance that an accepted correction instruction explicitly excludes counts as decided in later rounds, unless there is new evidence
+   (S19-R3-C3, S19-R3-C4, S19-R3-C5, S19-R3-C6).
+
+Overlap note: H2 request 6 and S19 request 3 both change the Validator template; H2 request 4 and S19 request 1 both change section 4.4. The owner may want to merge each pair.
