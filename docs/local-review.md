@@ -513,7 +513,7 @@ Existing constructor injection stays supported.
 
 ## Shared client foundation
 
-The installed shell follows the approved layout A. It has destinations on the left, the existing workflows in the center and an evidence region on the right. The inspector currently shows a truthful empty context, and S10 supplies governed inspection. `static/client/*.mjs` are bundled ES modules with no build, CDN, downloaded fonts or browser storage. The single `navigation.json` registry defines destinations, groups, keys and English fallback labels. The existing server URLs and form enhancements stay active.
+The installed shell follows the approved layout A. It has destinations on the left, the existing workflows in the center and an evidence region on the right. The inspector currently shows a truthful empty context, and S10 supplies governed inspection. `src/smi_review/static/client/*.mjs` are bundled ES modules with no build, CDN, downloaded fonts or browser storage. The single `navigation.json` registry defines destinations, groups, keys and English fallback labels. The existing server URLs and form enhancements stay active.
 
 The shell uses Signal `#E6002A`, Petal `#F4ABAF`, Graphite `#3E3A39` and White `#FFFFFF`, system CJK fonts, text states, visible focus and reduced-motion rules. Technical checks do not establish the rendered quality.
 
