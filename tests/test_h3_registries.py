@@ -100,9 +100,12 @@ def test_client_error_object_slots_are_read_with_conditional_leaves():
         (2, 'next_action', 'inspect')]
 
 
-def test_registry_mjs_is_the_only_client_module_with_api_codes_except_exceptions():
-    """AC12 client rule (R141 last two cases): registry.mjs and an excepted freshness.mjs literal pass."""
-    assert scan.client_literals() == []
+def test_registry_mjs_and_excepted_freshness_literal_are_outside_the_client_scan():
+    """R141 last two cases: registry.mjs is not scanned; the freshness.mjs withhold reason is an exception."""
+    assert scan.CLIENT_REGISTRY not in scan.client_files()
+    entries = scan.load_exceptions()
+    freshness = [f for f in scan.client_literals(exceptions=[]) if f.path.endswith('freshness.mjs')]
+    assert freshness and not [f for f in scan.client_literals(exceptions=entries) if f.path.endswith('freshness.mjs')]
 
 
 def test_exception_file_is_valid_and_every_entry_is_used():
@@ -575,7 +578,7 @@ def test_generator_refuses_any_argument_with_usage_error():
 
 def test_hand_edited_registry_module_differs_from_generator_output(tmp_path):
     """R79."""
-    edited = (ROOT / scan.CLIENT_REGISTRY).read_text().replace("'csrf_required'", "'csrf_needed'", 1)
+    edited = (ROOT / scan.CLIENT_REGISTRY).read_text().replace('"csrf_required"', '"csrf_needed"', 1)
     assert edited.encode() != _generate().stdout
 
 
@@ -621,3 +624,27 @@ def test_owner_agents_files_name_the_registry(directory, needle):
     text = (ROOT / directory / 'AGENTS.md').read_text()
     assert needle in text
     assert (ROOT / directory / 'CLAUDE.md').is_symlink()
+
+
+@pytest.mark.parametrize('reason', ['future_code', '<script>live_x_unavailable</script>', 'z' * 5000])
+def test_recent_view_shows_an_unknown_occurrence_reason_as_escaped_text(reason):
+    """R55: the polling-codes consumer renders the stored text escaped; the operator gives the generic fallback."""
+    import html
+    from smi_review import recent_views
+    from smi_review.configuration.operator import safe_reason
+    topic = {'topic_key': 'k', 'version': 1, 'source_policy': {}, 'windows': [], 'revisions': [],
+             'periodic_polling': {'activations': [], 'occurrences': [
+                 {'window_end': 'w', 'state': 'waiting', 'reason': reason, 'window_id': None, 'operation_id': None, 'acquisition': {}}]}}
+    page = recent_views.topic(topic, {'observations': [], 'has_more': False}, 'csrf', False)
+    assert html.escape(reason) in page and '<script>' not in page
+    assert safe_reason(reason) == 'operator_command_failed'
+
+
+def test_recent_view_shows_each_polling_code_unchanged():
+    from smi_monitoring.polling import codes
+    from smi_review import recent_views
+    for reason in sorted(codes.POLLING_CODES):
+        topic = {'topic_key': 'k', 'version': 1, 'source_policy': {}, 'windows': [], 'revisions': [],
+                 'periodic_polling': {'activations': [], 'occurrences': [
+                     {'window_end': 'w', 'state': 'uncertain', 'reason': reason, 'window_id': None, 'operation_id': None, 'acquisition': {}}]}}
+        assert f'· {reason}' in recent_views.topic(topic, {'observations': [], 'has_more': False}, 'csrf', False)

@@ -395,7 +395,7 @@ def js_tokens(source: str):
             i = end
             continue
         if c in '\'"`':
-            start, start_line, j, parts = i, line, i + 1, []
+            start_line, j, parts = line, i + 1, []
             substitution = False
             while j < n and source[j] != c:
                 if source[j] == '\\':
