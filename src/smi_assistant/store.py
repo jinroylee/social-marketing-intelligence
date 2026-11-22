@@ -16,6 +16,7 @@ from smi_ingestion.evidence_sets import ActorContext
 from smi_knowledge import KnowledgeQueries, QueryScope
 
 from .answers import LIMITS, METHOD_VERSION, SCHEMA_VERSION, request_document, require, support_facts, validate
+from smi_costs import codes as cost_codes
 
 
 class KnowledgeAssistant:
@@ -121,7 +122,7 @@ class KnowledgeAssistant:
                         [f['support_id'] for f in facts], include_synthetic, connection) else 'answer_support_changed_before_dispatch')
             except EvidenceError as error:
                 code = str(error)
-                outcome = {'status': 'meter_failure' if code in {'synthetic_service_bound_violated', 'provider_service_bound_or_meter_violated'} else 'blocked', 'reason': code}
+                outcome = {'status': 'meter_failure' if code in cost_codes.METER_FAILURE_REASONS else 'blocked', 'reason': code}
             except Exception:
                 outcome = {'status': 'transport_uncertain', 'reason': 'model_transport_outcome_unknown'}
         with self.db.connect() as connection:

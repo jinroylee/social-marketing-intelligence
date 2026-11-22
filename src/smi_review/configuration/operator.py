@@ -11,6 +11,9 @@ from smi_ingestion.evidence import EvidenceError
 from .entrypoints import PilotArgumentParser, effective_config
 from .settings import ConfigurationError
 from .composition import PilotComposition, compose
+from smi_costs import codes as cost_codes
+from smi_monitoring.polling import codes as polling_codes
+from smi_monitoring.recent import codes as recent_codes
 
 
 COMMANDS = frozenset({
@@ -20,40 +23,40 @@ COMMANDS = frozenset({
 
 # Only installed contracts supply diagnostic vocabulary. Owner exception text is never output.
 REASONS = frozenset({
-    'cost_scope_conflict', 'cost_scope_not_found', 'cost_route_conflict',
-    'unsupported_cost_route_contract', 'invalid_cost_decimal', 'invalid_cost_time',
-    'cost_scope_not_metered', 'cost_ceiling_scope_mismatch', 'invalid_cost_pause',
-    'cost_control_missing', 'cost_scope_paused', 'cost_coverage_unavailable',
-    'cost_allowance_exhausted', 'cost_accounting_period_inactive', 'cost_measurement_basis_mismatch',
-    'cost_admission_conflict', 'cost_operation_already_executed', 'cost_operation_in_flight_or_uncertain',
-    'monitoring_poll_activation_conflict', 'monitoring_topic_version_conflict',
-    'monitoring_poll_already_active', 'monitoring_poll_activation_limit',
-    'monitoring_poll_reactivation_required', 'monitoring_poll_authority_changed',
-    'monitoring_poll_occurrence_limit', 'monitoring_poll_session_lost',
-    'monitoring_poll_worker_required', 'monitoring_operator_required',
-    'monitoring_topic_not_found', 'monitoring_source_policy_not_found',
-    'invalid_recent_x_version', 'invalid_recent_x_window', 'recent_x_timezone_required',
-    'recent_x_window_limit', 'recent_x_observation_limit', 'recent_x_capture_conflict', 'invalid_recent_x_request', 'invalid_recent_x_time',
-    'recent_x_collection_not_permitted', 'live_x_literal_query_required',
-    'live_x_recent_time_limit', 'live_x_indexing_delay', 'live_x_request_byte_limit',
-    'live_x_disabled', 'live_x_operation_authorization_required',
-    'live_x_source_use_authorization_required', 'live_x_credentials_required',
-    'invalid_live_x_credential', 'live_x_cost_configuration_required',
-    'live_x_source_cooldown', 'live_x_response_unavailable', 'live_x_transport_uncertain',
-    'live_x_invalid_json', 'live_x_save_deadline',
-    'live_x_response_byte_limit', 'live_x_pending_or_http_uncertain', 'live_x_partial_error',
-    'live_x_response_record_limit', 'live_x_invalid_pagination', 'live_x_invalid_identity',
-    'live_x_invalid_metrics', 'live_x_elapsed_limit', 'live_x_invalid_body', 'live_x_unavailable',
-    'invalid_recent_x_record', 'invalid_recent_x_capture_id', 'invalid_recent_x_native_id',
-    'invalid_recent_x_text', 'invalid_recent_x_metrics',
+    cost_codes.COST_SCOPE_CONFLICT, cost_codes.COST_SCOPE_NOT_FOUND, cost_codes.COST_ROUTE_CONFLICT,
+    cost_codes.UNSUPPORTED_COST_ROUTE_CONTRACT, cost_codes.INVALID_COST_DECIMAL, cost_codes.INVALID_COST_TIME,
+    cost_codes.COST_SCOPE_NOT_METERED, cost_codes.COST_CEILING_SCOPE_MISMATCH, cost_codes.INVALID_COST_PAUSE,
+    cost_codes.COST_CONTROL_MISSING, cost_codes.COST_SCOPE_PAUSED, cost_codes.COST_COVERAGE_UNAVAILABLE,
+    cost_codes.COST_ALLOWANCE_EXHAUSTED, cost_codes.COST_ACCOUNTING_PERIOD_INACTIVE, cost_codes.COST_MEASUREMENT_BASIS_MISMATCH,
+    cost_codes.COST_ADMISSION_CONFLICT, cost_codes.COST_OPERATION_ALREADY_EXECUTED, cost_codes.COST_OPERATION_IN_FLIGHT_OR_UNCERTAIN,
+    polling_codes.MONITORING_POLL_ACTIVATION_CONFLICT, recent_codes.MONITORING_TOPIC_VERSION_CONFLICT,
+    polling_codes.MONITORING_POLL_ALREADY_ACTIVE, polling_codes.MONITORING_POLL_ACTIVATION_LIMIT,
+    polling_codes.MONITORING_POLL_REACTIVATION_REQUIRED, polling_codes.MONITORING_POLL_AUTHORITY_CHANGED,
+    polling_codes.MONITORING_POLL_OCCURRENCE_LIMIT, polling_codes.MONITORING_POLL_SESSION_LOST,
+    polling_codes.MONITORING_POLL_WORKER_REQUIRED, recent_codes.MONITORING_OPERATOR_REQUIRED,
+    recent_codes.MONITORING_TOPIC_NOT_FOUND, recent_codes.MONITORING_SOURCE_POLICY_NOT_FOUND,
+    recent_codes.INVALID_RECENT_X_VERSION, recent_codes.INVALID_RECENT_X_WINDOW, recent_codes.RECENT_X_TIMEZONE_REQUIRED,
+    recent_codes.RECENT_X_WINDOW_LIMIT, recent_codes.RECENT_X_OBSERVATION_LIMIT, recent_codes.RECENT_X_CAPTURE_CONFLICT, recent_codes.INVALID_RECENT_X_REQUEST, recent_codes.INVALID_RECENT_X_TIME,
+    recent_codes.RECENT_X_COLLECTION_NOT_PERMITTED, polling_codes.LIVE_X_LITERAL_QUERY_REQUIRED,
+    polling_codes.LIVE_X_RECENT_TIME_LIMIT, polling_codes.LIVE_X_INDEXING_DELAY, polling_codes.LIVE_X_REQUEST_BYTE_LIMIT,
+    polling_codes.LIVE_X_DISABLED, polling_codes.LIVE_X_OPERATION_AUTHORIZATION_REQUIRED,
+    polling_codes.LIVE_X_SOURCE_USE_AUTHORIZATION_REQUIRED, polling_codes.LIVE_X_CREDENTIALS_REQUIRED,
+    polling_codes.INVALID_LIVE_X_CREDENTIAL, polling_codes.LIVE_X_COST_CONFIGURATION_REQUIRED,
+    polling_codes.LIVE_X_SOURCE_COOLDOWN, polling_codes.LIVE_X_RESPONSE_UNAVAILABLE, polling_codes.LIVE_X_TRANSPORT_UNCERTAIN,
+    polling_codes.LIVE_X_INVALID_JSON, polling_codes.LIVE_X_SAVE_DEADLINE,
+    polling_codes.LIVE_X_RESPONSE_BYTE_LIMIT, polling_codes.LIVE_X_PENDING_OR_HTTP_UNCERTAIN, polling_codes.LIVE_X_PARTIAL_ERROR,
+    polling_codes.LIVE_X_RESPONSE_RECORD_LIMIT, polling_codes.LIVE_X_INVALID_PAGINATION, polling_codes.LIVE_X_INVALID_IDENTITY,
+    polling_codes.LIVE_X_INVALID_METRICS, polling_codes.LIVE_X_ELAPSED_LIMIT, polling_codes.LIVE_X_INVALID_BODY, polling_codes.LIVE_X_UNAVAILABLE,
+    recent_codes.INVALID_RECENT_X_RECORD, recent_codes.INVALID_RECENT_X_CAPTURE_ID, recent_codes.INVALID_RECENT_X_NATIVE_ID,
+    recent_codes.INVALID_RECENT_X_TEXT, recent_codes.INVALID_RECENT_X_METRICS,
 })
 ALLOWANCE_FIELDS = frozenset({
     'currency', 'period_start', 'period_end', 'classification', 'ceiling_amount',
     'paused', 'actual_amount', 'outstanding_amount', 'declared_commitment_amount',
     'available_amount', 'over_ceiling_amount', 'enforced_monetary_control',
 })
-STATUSES = frozenset({'activated', 'duplicate', 'deactivated', 'not_due', 'busy',
-                      'waiting', 'collected', 'uncertain', 'discarded', 'ownership_lost'})
+STATUSES = frozenset({polling_codes.ACTIVATED, polling_codes.DUPLICATE, polling_codes.DEACTIVATED, polling_codes.NOT_DUE, polling_codes.BUSY,
+                      polling_codes.WAITING, polling_codes.COLLECTED, polling_codes.UNCERTAIN, polling_codes.DISCARDED, polling_codes.OWNERSHIP_LOST})
 
 
 def safe_reason(code: object) -> str:
@@ -162,7 +165,7 @@ def run(args: argparse.Namespace) -> int:
         config, dsn = effective_config(args)
         result = OperatorCommands(compose(config, dsn=dsn)).execute(args)
         status = result['status']
-        code = 2 if status == 'uncertain' else 1 if status in {'failed', 'discarded', 'ownership_lost'} else 0
+        code = 2 if status == polling_codes.UNCERTAIN else 1 if status in {'failed', polling_codes.DISCARDED, polling_codes.OWNERSHIP_LOST} else 0
     except ConfigurationError as error:
         reason = error.code if error.code in {'configuration_required', 'identity_override_forbidden', 'cost_definition_not_found'} else 'configuration_error'
         result, code = {'status': 'failed', 'code': reason}, 1

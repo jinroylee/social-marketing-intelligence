@@ -17,6 +17,7 @@ from ..db import Database
 from ..dependencies import SourceDependencies
 from ..evidence import EvidenceError, policy_allows, policy_from_json
 from ..evidence_sets import ActorContext
+from smi_ingestion import codes as wait_codes
 
 
 def _json_value(value: Any) -> Any:
@@ -103,8 +104,8 @@ class IngestedEvidence:
         return _json_value({'run_id': str(run['id']), 'status': run['status'], 'input_complete': run['input_complete'],
                 'created_at': run['created_at'], 'requests_used': run['requests_used'], 'bytes_used': run['bytes_used'],
                 'records_used': run['records_used'], 'counts': {r['status']: r['n'] for r in counts}, 'issue_count': issue_count,
-                'waiting': {'code': run['waiting'].get('code') if run['waiting'].get('code') in {'provider_pending', 'provider_operation_ambiguous'} else 'unclassified_wait',
-                            'resumable': run['waiting'].get('code') == 'provider_pending' and run['waiting'].get('resumable') is True} if run['waiting'] else None,
+                'waiting': {'code': run['waiting'].get('code') if run['waiting'].get('code') in {wait_codes.PROVIDER_PENDING, wait_codes.PROVIDER_OPERATION_AMBIGUOUS} else 'unclassified_wait',
+                            'resumable': run['waiting'].get('code') == wait_codes.PROVIDER_PENDING and run['waiting'].get('resumable') is True} if run['waiting'] else None,
                 'observations': observations, 'observations_truncated': len(rows) > 100,
                 'limits': {'observations': 100, 'derivations_per_observation': 20}})
 

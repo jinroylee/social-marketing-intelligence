@@ -1,0 +1,13 @@
+# Literals that have the same spelling as a registered code but another meaning (H3 AC12).
+# Each entry exempts one literal in one file from the one-spelling rule and from AC13 clause (a).
+# Keys: file, literal, reason. The agreement test fails for an entry that matches no literal.
+
+[[exception]]
+file = "src/smi_ingestion/adapters/bright_data.py"
+literal = "provider_operation_ambiguous"
+reason = "Bright Data profile_result coverage outcome in the checkpoint, not a collection wait code."
+
+[[exception]]
+file = "src/smi_review/static/client/freshness.mjs"
+literal = "unavailable"
+reason = "Client freshness withhold reason, not an API error code."

@@ -15,6 +15,7 @@ from smi_ingestion.adapters.http import open_no_redirect
 from smi_ingestion.evidence import EvidenceError
 from smi_monitoring.contracts import require
 from smi_monitoring.recent.route import instant, validate_records
+from smi_monitoring.polling import codes as polling_codes
 
 ROUTE = 'x-recent-search'
 MAX_BYTES = 65536
@@ -43,14 +44,14 @@ class LiveXConfig:
     bearer_token: str | None = field(default=None, repr=False)
 
     def __post_init__(self):
-        require(all(type(getattr(self, k)) is bool for k in ('enabled', 'operation_authorized', 'source_use_authorized')), 'invalid_live_x_gate')
+        require(all(type(getattr(self, k)) is bool for k in ('enabled', 'operation_authorized', 'source_use_authorized')), polling_codes.INVALID_LIVE_X_GATE)
 
     def unavailable_reason(self):
-        for gate, reason in (('enabled', 'live_x_disabled'), ('operation_authorized', 'live_x_operation_authorization_required'),
-                              ('source_use_authorized', 'live_x_source_use_authorization_required'), ('bearer_token', 'live_x_credentials_required')):
+        for gate, reason in (('enabled', polling_codes.LIVE_X_DISABLED), ('operation_authorized', polling_codes.LIVE_X_OPERATION_AUTHORIZATION_REQUIRED),
+                              ('source_use_authorized', polling_codes.LIVE_X_SOURCE_USE_AUTHORIZATION_REQUIRED), ('bearer_token', polling_codes.LIVE_X_CREDENTIALS_REQUIRED)):
             if not getattr(self, gate):
                 return reason
-        require(isinstance(self.bearer_token, str) and len(self.bearer_token) <= 4096 and all(33 <= ord(c) <= 126 for c in self.bearer_token), 'invalid_live_x_credential')
+        require(isinstance(self.bearer_token, str) and len(self.bearer_token) <= 4096 and all(33 <= ord(c) <= 126 for c in self.bearer_token), polling_codes.INVALID_LIVE_X_CREDENTIAL)
         return None
 
 
@@ -80,13 +81,13 @@ class XRecentRoute:
     def validate(self, prepared, now, *, activation=False):
         """Reject unsupported query/time bounds before any chargeable dispatch."""
         query = prepared['settings']['query'].strip()
-        require(all(c.isalnum() or c in ' _-' for c in query), 'live_x_literal_query_required')
-        require(instant(prepared['window_start']) >= now - timedelta(days=7), 'live_x_recent_time_limit')
-        require(activation or instant(prepared['window_end']) <= now - timedelta(seconds=30), 'live_x_indexing_delay')
+        require(all(c.isalnum() or c in ' _-' for c in query), polling_codes.LIVE_X_LITERAL_QUERY_REQUIRED)
+        require(instant(prepared['window_start']) >= now - timedelta(days=7), polling_codes.LIVE_X_RECENT_TIME_LIMIT)
+        require(activation or instant(prepared['window_end']) <= now - timedelta(seconds=30), polling_codes.LIVE_X_INDEXING_DELAY)
         params = {'query': '"' + query + '"', 'start_time': prepared['window_start'], 'end_time': prepared['window_end'],
                   'max_results': MAX_RECORDS, 'sort_order': 'recency', 'post.fields': 'created_at,public_metrics'}
         url = 'https://api.x.com/2/tweets/search/recent?' + urlencode(params)
-        require(len(url.encode()) <= 2048, 'live_x_request_byte_limit')
+        require(len(url.encode()) <= 2048, polling_codes.LIVE_X_REQUEST_BYTE_LIMIT)
         return url
 
     def collect(self, prepared, response_id, now):
@@ -98,7 +99,7 @@ class XRecentRoute:
             raise XCollectionError(str(error), receipt) from None
 
     def _collect(self, prepared, response_id, now, receipt):
-        require(self.config.unavailable_reason() is None, 'live_x_unavailable')
+        require(self.config.unavailable_reason() is None, polling_codes.LIVE_X_UNAVAILABLE)
         url = self.validate(prepared, now)
         request = Request(url, headers={'Authorization': 'Bearer ' + self.config.bearer_token, 'Accept': 'application/json', 'User-Agent': 'smi-recent-monitoring/1'})
         began = self.monotonic()
@@ -110,40 +111,40 @@ class XRecentRoute:
                 chunks = []
                 while receipt['bytes_read'] < MAX_BYTES:
                     receipt['elapsed_seconds'] = self.monotonic() - began
-                    require(receipt['elapsed_seconds'] <= MAX_SECONDS, 'live_x_elapsed_limit')
+                    require(receipt['elapsed_seconds'] <= MAX_SECONDS, polling_codes.LIVE_X_ELAPSED_LIMIT)
                     chunk = reply.read1(min(4096, MAX_BYTES - receipt['bytes_read']))
-                    require(isinstance(chunk, bytes), 'live_x_invalid_body')
+                    require(isinstance(chunk, bytes), polling_codes.LIVE_X_INVALID_BODY)
                     receipt['bytes_read'] += len(chunk)
                     chunks.append(chunk)
                     receipt['elapsed_seconds'] = self.monotonic() - began
-                    require(receipt['elapsed_seconds'] <= MAX_SECONDS, 'live_x_elapsed_limit')
+                    require(receipt['elapsed_seconds'] <= MAX_SECONDS, polling_codes.LIVE_X_ELAPSED_LIMIT)
                     if not chunk:
                         break
                 raw = b''.join(chunks)
         except HTTPError as error:
             receipt.update(response_status=error.code, cooldown_seconds=response_cooldown(error.code, error.headers, now))
-            raise EvidenceError('live_x_transport_uncertain') from None
+            raise EvidenceError(polling_codes.LIVE_X_TRANSPORT_UNCERTAIN) from None
         except (URLError, OSError, TimeoutError):
-            raise EvidenceError('live_x_transport_uncertain') from None
+            raise EvidenceError(polling_codes.LIVE_X_TRANSPORT_UNCERTAIN) from None
         receipt.update(bytes_read=len(raw), response_status=status, elapsed_seconds=self.monotonic() - began)
-        require(receipt['elapsed_seconds'] <= MAX_SECONDS, 'live_x_elapsed_limit')
-        require(len(raw) < MAX_BYTES, 'live_x_response_byte_limit')
-        require(status == 200, 'live_x_pending_or_http_uncertain')
+        require(receipt['elapsed_seconds'] <= MAX_SECONDS, polling_codes.LIVE_X_ELAPSED_LIMIT)
+        require(len(raw) < MAX_BYTES, polling_codes.LIVE_X_RESPONSE_BYTE_LIMIT)
+        require(status == 200, polling_codes.LIVE_X_PENDING_OR_HTTP_UNCERTAIN)
         try:
             document = json.loads(raw)
         except (ValueError, UnicodeError):
-            raise EvidenceError('live_x_invalid_json') from None
-        require(isinstance(document, dict) and not document.get('errors'), 'live_x_partial_error')
+            raise EvidenceError(polling_codes.LIVE_X_INVALID_JSON) from None
+        require(isinstance(document, dict) and not document.get('errors'), polling_codes.LIVE_X_PARTIAL_ERROR)
         records, meta = document.get('data', []), document.get('meta')
         require(isinstance(records, list) and len(records) <= MAX_RECORDS and isinstance(meta, dict)
-                and type(meta.get('result_count')) is int and meta['result_count'] == len(records), 'live_x_response_record_limit')
+                and type(meta.get('result_count')) is int and meta['result_count'] == len(records), polling_codes.LIVE_X_RESPONSE_RECORD_LIMIT)
         next_token = meta.get('next_token')
-        require(next_token is None or isinstance(next_token, str) and 1 <= len(next_token) <= 2048, 'live_x_invalid_pagination')
+        require(next_token is None or isinstance(next_token, str) and 1 <= len(next_token) <= 2048, polling_codes.LIVE_X_INVALID_PAGINATION)
         mapped = []
         for record in records:
-            require(isinstance(record, dict) and isinstance(record.get('id'), str) and re.fullmatch(r'[0-9]{1,19}', record['id']), 'live_x_invalid_identity')
+            require(isinstance(record, dict) and isinstance(record.get('id'), str) and re.fullmatch(r'[0-9]{1,19}', record['id']), polling_codes.LIVE_X_INVALID_IDENTITY)
             metrics = record.get('public_metrics', {})
-            require(isinstance(metrics, dict), 'live_x_invalid_metrics')
+            require(isinstance(metrics, dict), polling_codes.LIVE_X_INVALID_METRICS)
             if record.get('withheld'):
                 continue
             mapped.append({'capture_id': response_id + ':' + record['id'], 'native_id': record['id'], 'text': record.get('text'),

@@ -25,6 +25,7 @@ from smi_knowledge import KnowledgePublications, KnowledgeStore
 from .contracts import EnrichmentProposal, OfflineRoute, TaskAuthority, execution_configuration_digest
 from .execution import execution_is_running
 from .discovery import DiscoveryHistory
+from smi_costs import codes as cost_codes
 
 
 class AcquisitionTasks:
@@ -513,8 +514,8 @@ class AcquisitionTasks:
         try:
             task_id, attempt_id = str(uuid.UUID(task_id)), str(uuid.UUID(attempt_id))
         except (ValueError, TypeError, AttributeError):
-            raise EvidenceError('cost_task_attribution_not_found') from None
+            raise EvidenceError(cost_codes.COST_TASK_ATTRIBUTION_NOT_FOUND) from None
         task = self.read(task_id, actor)
         if not any(a['attempt_id'] == attempt_id for a in task['attempts']):
-            raise EvidenceError('cost_task_attribution_not_found')
+            raise EvidenceError(cost_codes.COST_TASK_ATTRIBUTION_NOT_FOUND)
         return {'task_id': task['task_id'], 'attempt_id': attempt_id}

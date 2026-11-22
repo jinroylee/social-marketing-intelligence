@@ -15,6 +15,7 @@ from smi_monitoring.contracts import require
 
 from .route import METRICS, OfflineXRoute, capture_fingerprint, capture_identity, fingerprint, instant, validate_records
 from .sample import receipt_projection
+from smi_monitoring.recent import codes as recent_codes
 
 
 MAX_TOPICS = 50
@@ -62,7 +63,7 @@ class RecentMonitoring:
     def require_operator(self, actor):
         """Require the trusted human operator for bounded monitoring mutations."""
         actor.require_workspace(self.workspace_id)
-        require(actor.kind == 'human' and actor.actor_id in self.operators, 'monitoring_operator_required')
+        require(actor.kind == 'human' and actor.actor_id in self.operators, recent_codes.MONITORING_OPERATOR_REQUIRED)
 
     def _lock(self, connection):
         connection.execute('SELECT pg_advisory_xact_lock(hashtext(%s))', ('recent-x:' + self.workspace_id,))
@@ -70,10 +71,10 @@ class RecentMonitoring:
     def set_policy(self, document, actor: ActorContext, *, expected_version: int):
         """Set current source permission explicitly; retained copies reconcile synchronously."""
         self.require_operator(actor)
-        require(type(expected_version) is int and expected_version >= 0, 'invalid_recent_x_version')
-        require(isinstance(document, dict) and set(document) == {'context_id', 'can_process', 'can_display', 'can_retain', 'expires_at', 'revoked'}, 'invalid_recent_x_policy')
-        require(isinstance(document['context_id'], str) and re.fullmatch(r'[A-Za-z0-9_.:-]{1,100}', document['context_id']), 'invalid_recent_x_policy')
-        require(all(type(document[k]) is bool for k in ('can_process', 'can_display', 'can_retain', 'revoked')), 'invalid_recent_x_policy')
+        require(type(expected_version) is int and expected_version >= 0, recent_codes.INVALID_RECENT_X_VERSION)
+        require(isinstance(document, dict) and set(document) == {'context_id', 'can_process', 'can_display', 'can_retain', 'expires_at', 'revoked'}, recent_codes.INVALID_RECENT_X_POLICY)
+        require(isinstance(document['context_id'], str) and re.fullmatch(r'[A-Za-z0-9_.:-]{1,100}', document['context_id']), recent_codes.INVALID_RECENT_X_POLICY)
+        require(all(type(document[k]) is bool for k in ('can_process', 'can_display', 'can_retain', 'revoked')), recent_codes.INVALID_RECENT_X_POLICY)
         policy = dict(document)
         if policy['expires_at'] is not None:
             policy['expires_at'] = instant(policy['expires_at']).isoformat()
@@ -84,8 +85,8 @@ class RecentMonitoring:
             version = row['version'] if row else 0
             if row is None:
                 count = connection.execute('SELECT count(*) AS n FROM monitoring_source_policies WHERE workspace_id=%s', (self.workspace_id,)).fetchone()['n']
-                require(count < MAX_POLICIES, 'recent_x_policy_limit')
-            require(version == expected_version, 'recent_x_policy_version_conflict')
+                require(count < MAX_POLICIES, recent_codes.RECENT_X_POLICY_LIMIT)
+            require(version == expected_version, recent_codes.RECENT_X_POLICY_VERSION_CONFLICT)
             connection.execute('INSERT INTO monitoring_source_policies(workspace_id,context_id,version,document,recorded_by,recorded_at) VALUES (%s,%s,%s,%s,%s,%s) '
                                'ON CONFLICT (workspace_id,context_id) DO UPDATE SET version=EXCLUDED.version,document=EXCLUDED.document,recorded_by=EXCLUDED.recorded_by,recorded_at=EXCLUDED.recorded_at',
                                (self.workspace_id, policy['context_id'], version + 1, Jsonb(policy), actor.actor_id, self._now()))
@@ -96,12 +97,12 @@ class RecentMonitoring:
     def withdraw(self, native_id, actor):
         """Permanently withdraw a native X post, including future fixture captures."""
         self.require_operator(actor)
-        require(isinstance(native_id, str) and re.fullmatch(r'[0-9]{1,24}', native_id), 'invalid_recent_x_native_id')
+        require(isinstance(native_id, str) and re.fullmatch(r'[0-9]{1,24}', native_id), recent_codes.INVALID_RECENT_X_NATIVE_ID)
         with self.db.connect() as connection:
             self._lock(connection)
             known = connection.execute('SELECT 1 FROM monitoring_x_withdrawals WHERE workspace_id=%s AND native_id=%s', (self.workspace_id, native_id)).fetchone()
             count = connection.execute('SELECT count(*) AS n FROM monitoring_x_withdrawals WHERE workspace_id=%s', (self.workspace_id,)).fetchone()['n']
-            require(known or count < MAX_WITHDRAWALS, 'recent_x_withdrawal_limit')
+            require(known or count < MAX_WITHDRAWALS, recent_codes.RECENT_X_WITHDRAWAL_LIMIT)
             connection.execute('INSERT INTO monitoring_x_withdrawals(workspace_id,native_id,withdrawn_by,withdrawn_at) VALUES (%s,%s,%s,%s) ON CONFLICT DO NOTHING', (self.workspace_id, native_id, actor.actor_id, self._now()))
             connection.execute("UPDATE recent_x_observations SET body=NULL,purged_reason='source_withdrawn' WHERE workspace_id=%s AND native_id=%s", (self.workspace_id, native_id))
             SourceDependencies().withdraw(connection, 'recent-x:' + self.workspace_id, native_id)
@@ -109,20 +110,23 @@ class RecentMonitoring:
 
     def _topic(self, connection, key):
         row = connection.execute('SELECT * FROM monitoring_topics WHERE workspace_id=%s AND topic_key=%s', (self.workspace_id, key)).fetchone()
-        require(row is not None, 'monitoring_topic_not_found')
+        require(row is not None, recent_codes.MONITORING_TOPIC_NOT_FOUND)
         return row
 
     def configure(self, key, settings, actor: ActorContext, *, expected_version: int, request_id: str):
         """Save one operator topic revision; stable topic/end identity outlives edits."""
         self.require_operator(actor)
-        require(isinstance(key, str) and re.fullmatch(r'[a-z0-9_-]{1,80}', key), 'invalid_monitoring_topic_key')
-        require(type(expected_version) is int and expected_version >= 0, 'invalid_recent_x_version')
-        require(isinstance(request_id, str) and 1 <= len(request_id) <= 200, 'invalid_recent_x_request')
-        require(isinstance(settings, dict) and set(settings) == {'query', 'cadence_minutes', 'window_minutes', 'max_records', 'retention_hours', 'source_policy_id'}, 'invalid_monitoring_topic')
-        require(isinstance(settings['query'], str) and 1 <= len(settings['query'].strip()) <= 200 and '\x00' not in settings['query'], 'invalid_monitoring_topic_query')
-        for field, low, high in (('cadence_minutes', 1, 1440), ('window_minutes', 1, 10080), ('max_records', 1, 100), ('retention_hours', 1, 720)):
-            require(type(settings[field]) is int and low <= settings[field] <= high, 'invalid_monitoring_topic_' + field)
-        require(isinstance(settings['source_policy_id'], str), 'invalid_recent_x_policy')
+        require(isinstance(key, str) and re.fullmatch(r'[a-z0-9_-]{1,80}', key), recent_codes.INVALID_MONITORING_TOPIC_KEY)
+        require(type(expected_version) is int and expected_version >= 0, recent_codes.INVALID_RECENT_X_VERSION)
+        require(isinstance(request_id, str) and 1 <= len(request_id) <= 200, recent_codes.INVALID_RECENT_X_REQUEST)
+        require(isinstance(settings, dict) and set(settings) == {'query', 'cadence_minutes', 'window_minutes', 'max_records', 'retention_hours', 'source_policy_id'}, recent_codes.INVALID_MONITORING_TOPIC)
+        require(isinstance(settings['query'], str) and 1 <= len(settings['query'].strip()) <= 200 and '\x00' not in settings['query'], recent_codes.INVALID_MONITORING_TOPIC_QUERY)
+        for field, low, high, code in (('cadence_minutes', 1, 1440, recent_codes.INVALID_MONITORING_TOPIC_CADENCE_MINUTES),
+                                       ('window_minutes', 1, 10080, recent_codes.INVALID_MONITORING_TOPIC_WINDOW_MINUTES),
+                                       ('max_records', 1, 100, recent_codes.INVALID_MONITORING_TOPIC_MAX_RECORDS),
+                                       ('retention_hours', 1, 720, recent_codes.INVALID_MONITORING_TOPIC_RETENTION_HOURS)):
+            require(type(settings[field]) is int and low <= settings[field] <= high, code)
+        require(isinstance(settings['source_policy_id'], str), recent_codes.INVALID_RECENT_X_POLICY)
         hashed = fingerprint({'settings': settings, 'expected_version': expected_version})
         with self.db.connect() as connection:
             self._lock(connection)
@@ -130,15 +134,15 @@ class RecentMonitoring:
             if row:
                 previous = connection.execute('SELECT * FROM monitoring_topic_revisions WHERE topic_id=%s AND request_id=%s', (row['id'], request_id)).fetchone()
                 if previous:
-                    require(previous['request_digest'] == hashed and previous['recorded_by'] == actor.actor_id, 'monitoring_topic_request_conflict')
+                    require(previous['request_digest'] == hashed and previous['recorded_by'] == actor.actor_id, recent_codes.MONITORING_TOPIC_REQUEST_CONFLICT)
                     return {'topic_key': key, 'version': previous['version'], 'status': 'duplicate'}
             version = row['version'] if row else 0
-            require(version == expected_version, 'monitoring_topic_version_conflict')
-            require(version < MAX_TOPIC_REVISIONS, 'monitoring_topic_revision_limit')
-            require(connection.execute('SELECT 1 FROM monitoring_source_policies WHERE workspace_id=%s AND context_id=%s', (self.workspace_id, settings['source_policy_id'])).fetchone(), 'monitoring_source_policy_not_found')
+            require(version == expected_version, recent_codes.MONITORING_TOPIC_VERSION_CONFLICT)
+            require(version < MAX_TOPIC_REVISIONS, recent_codes.MONITORING_TOPIC_REVISION_LIMIT)
+            require(connection.execute('SELECT 1 FROM monitoring_source_policies WHERE workspace_id=%s AND context_id=%s', (self.workspace_id, settings['source_policy_id'])).fetchone(), recent_codes.MONITORING_SOURCE_POLICY_NOT_FOUND)
             if row is None:
                 count = connection.execute('SELECT count(*) AS n FROM monitoring_topics WHERE workspace_id=%s', (self.workspace_id,)).fetchone()['n']
-                require(count < MAX_TOPICS, 'monitoring_topic_limit')
+                require(count < MAX_TOPICS, recent_codes.MONITORING_TOPIC_LIMIT)
                 topic_id = uuid.uuid4()
                 connection.execute('INSERT INTO monitoring_topics(id,workspace_id,topic_key,version) VALUES (%s,%s,%s,1)', (topic_id, self.workspace_id, key))
             else:
@@ -150,7 +154,7 @@ class RecentMonitoring:
 
     def _policy(self, connection, context):
         row = connection.execute('SELECT * FROM monitoring_source_policies WHERE workspace_id=%s AND context_id=%s', (self.workspace_id, context)).fetchone()
-        require(row is not None, 'monitoring_source_policy_not_found')
+        require(row is not None, recent_codes.MONITORING_SOURCE_POLICY_NOT_FOUND)
         return row['document']
 
     def read_source_policy_in_transaction(self, connection, context_id, actor):
@@ -199,7 +203,7 @@ class RecentMonitoring:
         occur in this transaction; call again immediately before dispatch and save.
         """
         actor.require_workspace(self.workspace_id)
-        require(type(max_new_records) is int and 0 <= max_new_records <= 100, 'invalid_recent_x_capacity')
+        require(type(max_new_records) is int and 0 <= max_new_records <= 100, recent_codes.INVALID_RECENT_X_CAPACITY)
         end = instant(window_end)
         self._lock(connection)
         self._reconcile(connection)
@@ -210,12 +214,12 @@ class RecentMonitoring:
         policy = self._policy(connection, settings['source_policy_id'])
         allowed = self._allowed(policy, 'process') and self._allowed(policy, 'retain')
         now = self._now()
-        require(prior or now - timedelta(days=7) <= end <= now + (timedelta(minutes=settings['cadence_minutes']) if for_activation else timedelta(0)) and int(end.timestamp()) % (settings['cadence_minutes'] * 60) == 0 and end.microsecond == 0, 'invalid_recent_x_window')
+        require(prior or now - timedelta(days=7) <= end <= now + (timedelta(minutes=settings['cadence_minutes']) if for_activation else timedelta(0)) and int(end.timestamp()) % (settings['cadence_minutes'] * 60) == 0 and end.microsecond == 0, recent_codes.INVALID_RECENT_X_WINDOW)
         count = connection.execute('SELECT count(*) AS n FROM monitoring_windows WHERE topic_id=%s', (topic['id'],)).fetchone()['n']
-        require(prior or count < MAX_WINDOWS, 'recent_x_window_limit')
+        require(prior or count < MAX_WINDOWS, recent_codes.RECENT_X_WINDOW_LIMIT)
         if not prior and max_new_records:
             observations = connection.execute('SELECT count(*) AS n FROM recent_x_observations WHERE workspace_id=%s', (self.workspace_id,)).fetchone()['n']
-            require(observations + min(settings['max_records'], max_new_records) <= MAX_OBSERVATIONS, 'recent_x_observation_limit')
+            require(observations + min(settings['max_records'], max_new_records) <= MAX_OBSERVATIONS, recent_codes.RECENT_X_OBSERVATION_LIMIT)
         policy_version = connection.execute('SELECT version FROM monitoring_source_policies WHERE workspace_id=%s AND context_id=%s', (self.workspace_id, settings['source_policy_id'])).fetchone()['version']
         return {'topic_id': str(topic['id']), 'revision_id': str(revision['id']), 'version': topic['version'], 'settings': settings,
                 'window_start': (end - timedelta(minutes=settings['window_minutes'])).isoformat(), 'window_end': end.isoformat(),
@@ -228,8 +232,8 @@ class RecentMonitoring:
             prepared = self.prepare_collection_in_transaction(connection, key, window_end, actor)
             if prepared['existing_window_id']:
                 return {'status': 'duplicate', 'window_id': prepared['existing_window_id']}
-            require(self.route is not None, 'recent_x_route_unavailable')
-            require(prepared['permitted'], 'recent_x_collection_not_permitted')
+            require(self.route is not None, recent_codes.RECENT_X_ROUTE_UNAVAILABLE)
+            require(prepared['permitted'], recent_codes.RECENT_X_COLLECTION_NOT_PERMITTED)
             records, acquisition = self.route.collect()
             acquisition.update(sampling={'method': 'literal-query-capture-order-v1', 'record_schema': 'offline-x-record-v1',
                                          'file_record_limit': 200, 'file_byte_limit': 262144})
@@ -245,8 +249,8 @@ class RecentMonitoring:
         prepared = self.prepare_collection_in_transaction(connection, key, window_end, actor)
         if prepared['existing_window_id']:
             return {'status': 'duplicate', 'window_id': prepared['existing_window_id']}
-        require(prepared['revision_id'] == revision_id, 'monitoring_topic_version_conflict')
-        require(prepared['permitted'], 'recent_x_collection_not_permitted')
+        require(prepared['revision_id'] == revision_id, recent_codes.MONITORING_TOPIC_VERSION_CONFLICT)
+        require(prepared['permitted'], recent_codes.RECENT_X_COLLECTION_NOT_PERMITTED)
         records = validate_records(records)
         end, start, now = instant(prepared['window_end']), instant(prepared['window_start']), self._now()
         settings = prepared['settings']
@@ -256,8 +260,8 @@ class RecentMonitoring:
             capture = instant(record['captured_at']) if record['captured_at'] else None
             publication = instant(record['published_at']) if record['published_at'] else None
             measurement = instant(record['metric_measured_at']) if record['metric_measured_at'] else None
-            require(capture is None or capture <= now and (publication is None or publication <= capture), 'invalid_recent_x_source_time')
-            require(measurement is None or measurement <= now and (capture is None or measurement <= capture), 'invalid_recent_x_source_time')
+            require(capture is None or capture <= now and (publication is None or publication <= capture), recent_codes.INVALID_RECENT_X_SOURCE_TIME)
+            require(measurement is None or measurement <= now and (capture is None or measurement <= capture), recent_codes.INVALID_RECENT_X_SOURCE_TIME)
         selected, unassessable, withdrawn = [], 0, 0
         withdrawn_ids = {r['native_id'] for r in connection.execute('SELECT native_id FROM monitoring_x_withdrawals WHERE workspace_id=%s', (self.workspace_id,)).fetchall()}
         for record in records:
@@ -271,7 +275,7 @@ class RecentMonitoring:
         for record in selected:
             source_key = capture_identity(record, acquisition.get('response_id'))
             prior_record = unique.get(source_key)
-            require(prior_record is None or capture_fingerprint(prior_record) == capture_fingerprint(record), 'recent_x_capture_conflict')
+            require(prior_record is None or capture_fingerprint(prior_record) == capture_fingerprint(record), recent_codes.RECENT_X_CAPTURE_CONFLICT)
             unique.setdefault(source_key, record)
         duplicates = len(selected) - len(unique)
         selected = sorted(unique.values(), key=lambda r: (r['native_id'], capture_identity(r, acquisition.get('response_id'))))
@@ -294,13 +298,13 @@ class RecentMonitoring:
             hashed = capture_fingerprint(record)
             retain_until = min(now, instant(record['captured_at'])) + timedelta(hours=settings['retention_hours']) if record['captured_at'] else now + timedelta(hours=settings['retention_hours'])
             if original:
-                require(original['capture_digest'] == hashed and original['policy_context_id'] == settings['source_policy_id'], 'recent_x_capture_conflict')
+                require(original['capture_digest'] == hashed and original['policy_context_id'] == settings['source_policy_id'], recent_codes.RECENT_X_CAPTURE_CONFLICT)
                 observation_id = original['id']
                 connection.execute('UPDATE recent_x_observations SET retain_until=LEAST(retain_until,%s) WHERE id=%s', (retain_until, observation_id))
                 SourceDependencies().shorten(connection, 'recent-x:' + self.workspace_id, str(observation_id), retain_until, now=now)
             else:
                 count = connection.execute('SELECT count(*) AS n FROM recent_x_observations WHERE workspace_id=%s', (self.workspace_id,)).fetchone()['n']
-                require(count < MAX_OBSERVATIONS, 'recent_x_observation_limit')
+                require(count < MAX_OBSERVATIONS, recent_codes.RECENT_X_OBSERVATION_LIMIT)
                 observation_id = uuid.uuid4()
                 body = {'text': record['text'], 'metrics': record['metrics']}
                 connection.execute('INSERT INTO recent_x_observations(id,workspace_id,capture_id,native_id,source_reference,capture_key,capture_digest,acquisition,missing_fields,policy_context_id,captured_at,published_at,metric_measured_at,imported_at,retain_until,body) VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)',
@@ -321,12 +325,12 @@ class RecentMonitoring:
     def read_observation(self, observation_id, actor, *, purpose='display'):
         """Reopen a single retained capture under current process/display/retention policy."""
         actor.require_workspace(self.workspace_id)
-        require(purpose in {'display', 'process'}, 'invalid_evidence_purpose')
+        require(purpose in {'display', 'process'}, recent_codes.INVALID_EVIDENCE_PURPOSE)
         with self.db.connect() as connection:
             self._lock(connection)
             self._reconcile(connection)
             row = connection.execute('SELECT * FROM recent_x_observations WHERE id=%s AND workspace_id=%s', (observation_id, self.workspace_id)).fetchone()
-            require(row is not None, 'recent_x_observation_not_found')
+            require(row is not None, recent_codes.RECENT_X_OBSERVATION_NOT_FOUND)
             return self._observation(connection, row, purpose)
 
     def read_window(self, window_id, actor, *, purpose='display'):
@@ -346,7 +350,7 @@ class RecentMonitoring:
         I/O while holding this transaction; use this for atomic dependent local saves.
         """
         actor.require_workspace(self.workspace_id)
-        require(purpose in {'display', 'process'}, 'invalid_evidence_purpose')
+        require(purpose in {'display', 'process'}, recent_codes.INVALID_EVIDENCE_PURPOSE)
         self._lock(connection)
         self._reconcile(connection)
         # Only this cursor gets the tolerant JSON decode; the caller's connection keeps its adapters.
@@ -354,7 +358,7 @@ class RecentMonitoring:
         set_json_loads(_window_json_loads, cursor)
         row = cursor.execute('SELECT w.*,t.topic_key,r.document AS configuration FROM monitoring_windows w JOIN monitoring_topics t ON t.id=w.topic_id JOIN monitoring_topic_revisions r ON r.id=w.revision_id WHERE w.id=%s AND t.workspace_id=%s', (window_id, self.workspace_id)).fetchone()
         cursor.close()
-        require(row is not None, 'monitoring_window_not_found')
+        require(row is not None, recent_codes.MONITORING_WINDOW_NOT_FOUND)
         rows = connection.execute('SELECT o.* FROM recent_x_observations o JOIN monitoring_window_members m ON m.observation_id=o.id WHERE m.window_id=%s ORDER BY o.native_id,o.capture_id LIMIT 100', (window_id,)).fetchall()
         observations = [self._observation(connection, r, purpose) for r in rows]
         policy = self._policy(connection, row['configuration']['source_policy_id'])
@@ -367,8 +371,8 @@ class RecentMonitoring:
     def timeline(self, key, actor, *, limit=50, offset=0, purpose='display'):
         """Return bounded distinct source captures; repeated membership is not new freshness."""
         actor.require_workspace(self.workspace_id)
-        require(type(limit) is int and 1 <= limit <= 100 and type(offset) is int and 0 <= offset <= MAX_OBSERVATIONS, 'invalid_recent_x_page')
-        require(purpose in {'display', 'process'}, 'invalid_evidence_purpose')
+        require(type(limit) is int and 1 <= limit <= 100 and type(offset) is int and 0 <= offset <= MAX_OBSERVATIONS, recent_codes.INVALID_RECENT_X_PAGE)
+        require(purpose in {'display', 'process'}, recent_codes.INVALID_EVIDENCE_PURPOSE)
         with self.db.connect() as connection:
             self._lock(connection)
             self._reconcile(connection)

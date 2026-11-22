@@ -9,25 +9,21 @@ import uuid
 from smi_ingestion.evidence_sets import ActorContext
 
 from ..http import Response
+from smi_review.api import codes as api_codes
+from smi_review.api.codes import ERROR_CODES, NEXT_ACTION, RETRY_KINDS
 
 MAX_BYTES = 1_048_576
 MAX_DEPTH = 32
-RETRY_KINDS = frozenset({'same-read', 'exact-local-resume', 'new-human-request',
-    'operator-reconciliation', 'configuration-required', 'unknown-external-response'})
-ERROR_CODES = frozenset({'invalid_request', 'not_found', 'csrf_required', 'unavailable',
-    'conflict', 'configuration_required', 'response_too_large'})
-NEXT_ACTION = {'same-read': 'retry-read', 'exact-local-resume': 'resume-local',
-    'new-human-request': 'new-request', 'operator-reconciliation': 'reconcile',
-    'configuration-required': 'configure', 'unknown-external-response': 'inspect'}
+
 
 
 class ApiFault(Exception):
     """A fixed boundary outcome; arbitrary exception text never enters the envelope."""
 
-    def __init__(self, code='invalid_request', status=400, retry_kind='new-human-request'):
-        self.code = code if code in ERROR_CODES else 'unavailable'
+    def __init__(self, code=api_codes.INVALID_REQUEST, status=400, retry_kind=api_codes.RETRY_NEW_HUMAN_REQUEST):
+        self.code = code if code in ERROR_CODES else api_codes.UNAVAILABLE
         self.status = status
-        self.retry_kind = retry_kind if retry_kind in RETRY_KINDS else 'unknown-external-response'
+        self.retry_kind = retry_kind if retry_kind in RETRY_KINDS else api_codes.RETRY_UNKNOWN_EXTERNAL_RESPONSE
         super().__init__(self.code)
 
 
@@ -150,7 +146,7 @@ def envelope(result: ApiRead, context: RequestContext, *, now: datetime,
     elif state == 'withheld':
         data, actions = result.metadata, ()
     elif state != 'source_free':
-        raise ApiFault('unavailable', 500, 'configuration-required')
+        raise ApiFault(api_codes.UNAVAILABLE, 500, api_codes.RETRY_CONFIGURATION_REQUIRED)
     body = {'api_version': 1, 'kind': 'command' if request_id else 'read',
         'correlation_id': context.correlation_id, 'data': data, 'allowed_actions': list(actions),
         'checked_at': checked.isoformat(), 'frontier': frontier,
@@ -175,5 +171,5 @@ def json_response(body: dict, status=200) -> Response:
     """Serialize bounded JSON without object repr fallbacks or nonfinite numbers."""
     raw = json.dumps(body, ensure_ascii=False, allow_nan=False, separators=(',', ':')).encode()
     if len(raw) > MAX_BYTES:
-        raise ApiFault('response_too_large', 500, 'configuration-required')
+        raise ApiFault(api_codes.RESPONSE_TOO_LARGE, 500, api_codes.RETRY_CONFIGURATION_REQUIRED)
     return Response(status, raw, 'application/json; charset=utf-8')

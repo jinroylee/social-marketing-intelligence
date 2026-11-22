@@ -16,6 +16,7 @@ from psycopg.types.json import Jsonb
 
 from .contracts import ObservationDraft, RawObservation, RunLimits, SourcePolicy, SourceReference
 from .db import Database
+from smi_ingestion import codes as wait_codes
 
 
 class EvidenceError(Exception):
@@ -193,12 +194,12 @@ class EvidenceStore:
         Opaque operation handles stay in ingestion. Ambiguous operations cannot
         resume automatically; a pending adapter promises checkpoint replay safety.
         """
-        if (waiting not in {None, 'provider_pending', 'provider_operation_ambiguous'}
+        if (waiting not in {None, wait_codes.PROVIDER_PENDING, wait_codes.PROVIDER_OPERATION_AMBIGUOUS}
                 or type(request_attempts) is not int or request_attempts < 0
                 or type(response_bytes) is not int or response_bytes < 0
                 or (waiting and (complete or not checkpoint or request_attempts < 1))):
             raise EvidenceError('invalid_collection_wait')
-        progress = {'code': waiting, 'resumable': waiting == 'provider_pending'} if waiting else None
+        progress = {'code': waiting, 'resumable': waiting == wait_codes.PROVIDER_PENDING} if waiting else None
         with nullcontext(connection) if connection is not None else self.db.connect() as connection:
             run = connection.execute('SELECT limits,requests_used,bytes_used FROM ingestion_runs WHERE id=%s FOR UPDATE', (run_id,)).fetchone()
             if run is None:
