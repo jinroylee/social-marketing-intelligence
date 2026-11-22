@@ -67,3 +67,47 @@ The scan covers `EvidenceError`/subclass/`ConfigurationError`/`ApiFault`/`requir
 6. `response_too_large` is both an API error code and an adapter `EvidenceError` code. This needs an exception-file entry under AC12 if the adapter is ever covered.
 7. `ingestion_runs.waiting` stored as a non-object JSON value, or with an unhashable `code` (a list), raises at `reader.py:106` (`.get` on a non-dict, or set membership of a list). This is pre-existing. H3 keeps the behaviour unchanged and adds no row that asserts the crash.
 8. Bright Data `unavailable_or_private` (`tiktok_oembed.py:159`) is not in the runner's `source_failures`. This may be intended.
+
+## Plan gate merge (2026-11-22)
+
+Source: control checkout `.scratch/pilot-roadmap/answers/H3-plan-gate.md` (APPROVED WITH CHANGES). I read only its Contract changes, Decisions and CONSTRAINTS sections. The constraints are copied to `.scratch/pilot-roadmap/reviews/H3-constraints.md`. The contract now has 17 ACs and 100 rows (R1–R100). The gap questions are decided separately; a second merge applies them.
+
+### Contract changes pasted
+
+- Definitions: Checked documents (`examples/**/README.md` is now checked), Repository listing (Git index plus existing untracked nonignored paths; equal in a full checkout and a sparse reader projection), Resolution corpus (Markdown never in it), new Crossing set, new Dropped/Masked.
+- AC3 (`Name.member/member…` is a Symbol unless it resolves as a path; inserted as a paragraph before class 4), AC4 Symbol keyword rule, AC4 Name, AC6 (`category`, five values, the "existing repository item" rule, and "unknown or missing `category`" is not valid), AC7 (CPU time, minimum of three runs, ratio ≤ 3, also under load), AC8 (real-tree failure list first; stop at more than 80 entries), AC10 (appendix), AC11, AC12, AC13 (inserted after the first sentence, which ends at case (e)), AC15, AC16, new AC17.
+- Rows R52 and R90 replaced. Rows R91–R100 added after R90.
+
+### Consistency edits (not in the pasted text)
+
+- Status line: plan gate result and the constraints path.
+- AC6 invalid list also names "an unknown category". Rows R12, R19 and R20 now give a category in their allowlist entries (AC6 requires the key).
+- AC10 table: the "at least …" code columns point to the appendix.
+- AC13 case (d) also fails when an unknown code is dropped or masked (constraint 15).
+- AC15: the new tests write nothing into the source tree, no baseline file is edited to add them, and AC17 is covered (constraints 8 and 18).
+- AC16: "the allowlist and its categories"; `tools/AGENTS.md` also names the literal-exception file and the generator (constraint 21).
+- New section "Consumer table (AC13)" and new "Appendix — registry contents (AC10)". Interfaces touched, Risk flags and Out of scope updated for AC17, `tools/h1/git_inputs.py`, the close sign-off and the follow-up issues.
+
+### How each decision was applied
+
+1. **Q1 (b).** The AC10 table is unchanged in scope. AC10 now requires the exact lists in the contract appendix before the first review round, and later codes by amendment. AC11 requires the report to list each excluded crossing set as a follow-up issue. The appendix is a placeholder now: the exact lists need the baseline emission scan, which is implementation work and is due before the first review round (constraint 11).
+2. **Q2 (a).** AC11 keeps interpretation statuses and campaign coverage reasons excluded, and now states that H3 documents no drop or `KeyError` as a fallback and adds no fallback for them. The report records each as a follow-up with its unknown-value behaviour.
+3. **Q3 (a).** New "Crossing set" definition. Test files are outside AC12 (constraint 13).
+4. **Q4 (a).** AC10 unchanged (recent owns the four shared codes); consumer table row for polling imports (R72).
+5. **Q5 (a).** AC12 append: deterministic generator, in-memory equality test, no build step; R97.
+6. **Q6 (a) with change.** Checked-documents definition; R100; Interfaces touched.
+7. **Q7 (a).** AC17, R98; AC16 protected-path list; Interfaces touched and Risk flags name `tools/h1/git_inputs.py` `protected()`.
+8. **Q8 (a), bounded.** AC4 Symbol keyword rule (closed rule; unreadable or unparsable cases are not checked); R94.
+9. **Q9 (a).** AC13 marker rule; R96.
+10. **Q10 (a).** AC11 and Out of scope: Appendix B items are follow-up issues; H3 changes only document lists.
+
+### Consumer table: what I checked and what is left
+
+- I read the baseline sites cited in the table (`api/contracts.py:28,30,170`, `client/api.mjs:40-43,160`, `client/i18n.mjs:66-71`, `evidence.py:196`, `support/reader.py:106`, `operator.py:59,143`, `polling/store.py:221`, `recent_views.py:62`, the four meter-failure sites and `smi_costs/store.py:375`).
+- Not yet located to a file and line: the task progress reader for waits and cost reasons, and the cost-reason pass-through in `smi_campaigns/responses` and supplementation (R69). The table names them by role; their exact paths go into the appendix before the first review round.
+- `ApiFault` maps an unknown code to `unavailable` and an unknown retry kind to `unknown-external-response`. Both are registered values, so they are not "masked" only as documented generic fallbacks. The implementation must make sure `docs/local-review.md` states them as generic fallbacks (AC16 marked lists).
+
+### Implementation consequences found while merging
+
+- `src/smi_ingestion/contracts.py:66` types `waiting` as `Literal['provider_pending', 'provider_operation_ambiguous']`. AC12 forbids those literals in the owner module outside the registry. A `Literal` cannot take the `str` constants, so the annotation needs another form (for example a type alias defined in the registry module). The run-time behaviour does not change.
+- `src/smi_review/static/client/freshness.mjs:73,101,136` uses `'unavailable'` as a withhold reason (another meaning). It needs an entry in `tools/registry_literal_exceptions.toml` (R77) or an exclusion from the AC12 client scan.
