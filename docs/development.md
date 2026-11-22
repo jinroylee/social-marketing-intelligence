@@ -281,7 +281,7 @@ The check puts each span in the first class that matches. A span that is empty, 
 6. A symbol is a dotted name or a call. For a class, each member must be defined in the class, in a repository base class or as a `self` attribute. For a table, the second part must be a column of that table. Otherwise every part must be a name. Each keyword of a call must be a parameter of one repository definition that has that name.
 7. A name is an identifier. It must be a whole token of the source text, comments included, or one of the words `None`, `True`, `False`, `null`, `true`, `false`, `undefined` and `NaN`.
 
-The source text is the tracked and untracked files under `src/`, `tools/` and `examples/`, `.github/workflows/`, `pyproject.toml`, `compose.yaml` and the Python files under `tests/` whose name does not start with `test_`. For a document under `tests/`, it also includes every file under `tests/`. Markdown files and the allowlist are not source text. The check skips a source file that it cannot read or decode.
+The source text is the tracked and untracked files under `src/`, `tools/` and `examples/`, `.github/workflows/`, `pyproject.toml`, `compose.yaml` and the Python files under `tests/` whose name does not start with `test_`. For a document under `tests/`, it also includes every file under `tests/`. Markdown files are not source text. The allowlist file `tools/docs_freshness_allowlist.toml` is never part of the source text, so an allowlist entry does not resolve its own item. It stays in the repository listing, and a path span that names it resolves. No other file leaves the source text. The check skips a source file that it cannot read or decode.
 
 ### Failure lines and allowlist
 

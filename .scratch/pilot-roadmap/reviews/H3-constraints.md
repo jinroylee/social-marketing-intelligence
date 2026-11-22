@@ -1,4 +1,4 @@
-# H3 binding constraints (neutral; 1–22 from the plan gate, 23–42 from the round-0 decisions)
+# H3 binding constraints (neutral; 1–22 from the plan gate, 23–42 from the round-0 decisions, 43–44 from the implementation-time decisions K1 and K2)
 
 1. The freshness check runs inside the existing `docs` stage through `tools/check_docs.py` and alone as `tools/docs_freshness.py`. `tools/check.py`, its stage names and order, and `tools/h1/evidence.py` `STAGES` are unchanged. The installed `check_docs(root)` return value and messages are unchanged.
 2. Checked documents are every tracked `*.md` under `docs/`, `README.md`, `GLOSSARY.md`, every `AGENTS.md` and `examples/**/README.md`. `implementation-roadmap/`, `POPOSAL.md`, `FR.md`, `.scratch/` and `assets/` are not checked.
@@ -42,3 +42,5 @@
 40. A stored `waiting` value that is not an object, or whose `code` is a list or an object, keeps its baseline behavior at `IngestedEvidence.run_lineage`. It is recorded as a follow-up issue. No row asserts it.
 41. An `AGENTS.md` statement is checked through its code spans and link targets. `docs/development.md` states that a name is checked only inside a code span.
 42. The generator is `tools/generate_client_registry.py`. It takes no argument, prints the module content to stdout and writes no file. The appendix gives the module path and the set names of every registry and subset before the first review round. The marker names are the closed list of AC13.
+43. Each `invalid_monitoring_topic_<field>` code of the baseline site `src/smi_monitoring/recent/store.py:124` is a constant of the recent registry. The site builds no code text. Each baseline input gives the baseline code, and the fields keep the baseline order. Operator `REASONS` does not gain these codes.
+44. `tools/docs_freshness_allowlist.toml` is not part of the resolution corpus. It stays in the repository listing. No other file under the corpus directories is removed from the corpus. `docs/development.md` states this.
