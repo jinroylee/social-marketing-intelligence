@@ -1,0 +1,30 @@
+R85 at 61efa6c1ed386233e0f1074fec94aeb92a4f0bbf: uv run --locked python tools/check.py --static --base HEAD --events-file <file>
+
+## clean environment (VIRTUAL_ENV unset)
+{"offset": 0, "kind": "start", "stage": "guard"}
+{"offset": 85, "kind": "end", "stage": "guard", "exit_code": 0}
+{"offset": 85, "kind": "start", "stage": "lint"}
+{"offset": 104, "kind": "end", "stage": "lint", "exit_code": 0}
+{"offset": 104, "kind": "start", "stage": "docs"}
+{"offset": 212, "kind": "end", "stage": "docs", "exit_code": 0}
+{"offset": 212, "kind": "start", "stage": "client_catalog"}
+{"offset": 277, "kind": "end", "stage": "client_catalog", "exit_code": 0}
+{"offset": 277, "kind": "start", "stage": "node"}
+{"offset": 4733, "kind": "end", "stage": "node", "exit_code": 0}
+{"offset": 4733, "kind": "finish", "exit_code": 0}
+exit=0
+
+## foreign virtual environment (python3 -m venv in the session scratchpad; VIRTUAL_ENV set, its bin first on PATH)
+{"offset": 0, "kind": "start", "stage": "guard"}
+{"offset": 85, "kind": "end", "stage": "guard", "exit_code": 0}
+{"offset": 85, "kind": "start", "stage": "lint"}
+{"offset": 104, "kind": "end", "stage": "lint", "exit_code": 0}
+{"offset": 104, "kind": "start", "stage": "docs"}
+{"offset": 212, "kind": "end", "stage": "docs", "exit_code": 0}
+{"offset": 212, "kind": "start", "stage": "client_catalog"}
+{"offset": 277, "kind": "end", "stage": "client_catalog", "exit_code": 0}
+{"offset": 277, "kind": "start", "stage": "node"}
+{"offset": 4728, "kind": "end", "stage": "node", "exit_code": 0}
+{"offset": 4728, "kind": "finish", "exit_code": 0}
+warning: `VIRTUAL_ENV=<scratchpad>/foreign-venv` does not match the project environment path `.venv` and will be ignored; use `--active` to target the active environment instead
+exit=0
