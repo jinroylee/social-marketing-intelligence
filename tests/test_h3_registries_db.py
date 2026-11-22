@@ -105,3 +105,54 @@ def test_each_refusal_reason_of_a_paused_scope_and_a_repeat(stack, tmp_path):
     repeat = adapter.execute(WORKER, request_id='h3-first', method='fake-v1', call=lambda bound: SyntheticResult('x', '1'))
     assert repeat['status'] == 'paused' and repeat['reason'] == codes.COST_OPERATION_ALREADY_EXECUTED
     assert repeat['reason'] in codes.PAUSED_REASONS
+
+
+def _occurrence_reasons():
+    from smi_monitoring.polling import codes
+    return [('unknown', 'future_code'), ('long', 'q' * 5000), ('markup', '<script>live_x_unavailable</script>')] + [
+        ('code-' + code, code) for code in sorted(codes.POLLING_CODES)]
+
+
+def test_stored_polling_occurrence_reasons_read_back_escaped_and_operator_fallback(stack, tmp_path):
+    """R55: occurrence reasons written by SQL are reopened by the polling read, rendered escaped
+    by the topic page over HTTP and projected by the operator command path."""
+    import argparse
+    import uuid
+    from datetime import timedelta
+    from types import SimpleNamespace
+
+    from smi_review import ReviewApp
+    from smi_review.configuration.operator import OperatorCommands
+    from test_h3_registry_golden import OPERATOR_REASONS
+    from test_live_recent import setup_polling
+    from test_recent_monitoring import NOW, READER
+    from test_review import request, running
+
+    recent, poller, _ = setup_polling(stack, tmp_path)
+    db = stack[0]
+    reasons = _occurrence_reasons()
+    with db.connect() as connection:
+        activation = connection.execute("SELECT id,topic_revision_id FROM monitoring_poll_activations WHERE topic_key='cushion'").fetchone()
+        for index, (_, reason) in enumerate(reasons):
+            connection.execute(
+                'INSERT INTO monitoring_poll_occurrences(id,workspace_id,topic_key,window_end,topic_revision_id,state,acquisition,'
+                'reason,operation_id,window_id,initiated_by,actor_kind,dispatched_by,recorded_at,activation_id) '
+                "VALUES (%s,'local','cushion',%s,%s,'waiting',%s,%s,NULL,NULL,'h3-sql','automation',NULL,%s,%s)",
+                (uuid.uuid4(), NOW - timedelta(days=30, hours=index), activation['topic_revision_id'], Jsonb({}), reason, NOW,
+                 activation['id']))
+    stored = {o['reason'] for o in poller.read('cushion', READER)['occurrences']}
+    assert stored == {reason for _, reason in reasons}
+    app = ReviewApp(db, monitoring_clock=lambda: NOW + timedelta(minutes=1))
+    with running(app) as url:
+        status, _, page = request(url, path='/monitoring/topics/cushion')
+    assert status == 200
+    for _, reason in reasons:
+        assert f'· {html.escape(reason)}' in page
+    assert '<script>live_x_unavailable</script>' not in page
+    for occurrence in poller.read('cushion', READER)['occurrences']:
+        result = {'status': occurrence['state'], 'reason': occurrence['reason']}
+        composed = SimpleNamespace(app=SimpleNamespace(recent_polling=SimpleNamespace(run_due=lambda worker, r=result: r), worker=None))
+        projected = OperatorCommands(composed).execute(argparse.Namespace(command='run-x-due'))
+        # Baseline: a polling code outside operator REASONS (for example invalid_live_x_gate) also prints the fallback.
+        expected = occurrence['reason'] if occurrence['reason'] in OPERATOR_REASONS else 'operator_command_failed'
+        assert projected == {'status': 'waiting', 'reason': expected}
