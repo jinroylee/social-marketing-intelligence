@@ -1,0 +1,623 @@
+"""H3 AC10-AC13 agreement tests over the real tree and over synthetic copies of owner modules."""
+
+from __future__ import annotations
+
+import argparse
+import ast
+import inspect
+import os
+from pathlib import Path
+import shutil
+import stat
+import subprocess
+import sys
+from types import SimpleNamespace
+import typing
+
+import pytest
+
+import h3_registry_scan as scan
+
+ROOT = scan.ROOT
+
+
+def copy_tree(tmp_path: Path, *directories: str) -> Path:
+    """Copy the registry files and the named owner directories into a synthetic root."""
+    root = tmp_path / 'repo'
+    for owner, directory in scan.OWNERS.items():
+        target = root / directory / 'codes.py'
+        target.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy(ROOT / directory / 'codes.py', target)
+    for directory in directories:
+        shutil.copytree(ROOT / directory, root / directory, dirs_exist_ok=True,
+                        ignore=shutil.ignore_patterns('__pycache__'))
+    client = root / scan.CLIENT
+    client.mkdir(parents=True, exist_ok=True)
+    if not (client / 'api.mjs').exists():
+        shutil.copy(ROOT / scan.CLIENT / 'api.mjs', client / 'api.mjs')
+    return root
+
+
+def append(root: Path, path: str, text: str) -> int:
+    """Append text to a copied file and return the line number of its first line."""
+    file = root / path
+    lines = file.read_text().splitlines()
+    file.write_text('\n'.join(lines) + '\n' + text + '\n')
+    return len(lines) + 1
+
+
+# Real tree -------------------------------------------------------------------------------------------------
+
+
+def test_clause_a_passes_on_the_real_tree_and_ignores_excluded_vocabularies():
+    """R146: no slot holds an unregistered or built code; ingestion EvidenceError codes and field tuples pass."""
+    assert scan.clause_a() == []
+
+
+def test_baseline_clause_a_result_is_the_two_built_codes():
+    """R146: the baseline result recorded before any site edit (see the contract appendix)."""
+    baseline = subprocess.run(['git', 'show', 'fb3552cef73242161d8806d3ecf1ca5fe9fe3ae6:src/smi_costs/contracts.py'],
+                              cwd=ROOT, capture_output=True, text=True, check=True)
+    tree = ast.parse(baseline.stdout)
+    built = [line for slot in scan.code_slots(tree) if not isinstance(slot, tuple)
+             for line, value in scan.leaves(slot) if value is None]
+    assert built == [13]
+    recent = ast.parse(subprocess.run(['git', 'show', 'fb3552cef73242161d8806d3ecf1ca5fe9fe3ae6:src/smi_monitoring/recent/store.py'],
+                                      cwd=ROOT, capture_output=True, text=True, check=True).stdout)
+    assert [line for slot in scan.code_slots(recent) for line, value in scan.leaves(slot) if value is None] == [124]
+
+
+def test_no_python_literal_equals_a_registered_code_in_scope():
+    """AC12 (b): owners, the shared recent emitter and every consumer-table file use registry constants."""
+    assert scan.python_literals() == []
+
+
+def test_scope_covers_owners_nested_directories_and_consumer_files():
+    files = scan.scope()
+    assert 'src/smi_ingestion/adapters/tiktok_keyword/__init__.py' in files['wait']
+    assert 'src/smi_ingestion/adapters/bright_data.py' in files['wait']
+    assert set(scan.python_files(scan.OWNERS['polling'])) <= set(files['recent'])
+    for owner, consumers in scan.CONSUMERS.items():
+        for path in consumers:
+            assert (ROOT / path).is_file(), path
+            assert path in files[owner]
+
+
+def test_client_literal_scanner_finds_every_spelling():
+    """R141 and R75: quoted, unquoted-key and plain template spellings count; a substitution does not."""
+    values = scan.codes('api')
+    source = "const a = {invalid_request: 'x'};\nif (['retry-read'].includes(a)) {}\nconst t = `csrf_required`;\n" \
+             "const u = `${x}csrf_required`;\n// 'conflict' in a comment\nconst r = /'not_found'/.test(s);\n" \
+             "error.code === \"unavailable\";\n"
+    assert sorted(scan.js_literals(source, values)) == [
+        (1, 'invalid_request'), (2, 'retry-read'), (3, 'csrf_required'), (7, 'unavailable')]
+
+
+def test_client_error_object_slots_are_read_with_conditional_leaves():
+    source = "x = {error: {code: 'unavailable', phase: p,\n retry_kind: c ? 'unknown-external-response' : 'same_read', next_action: `inspect`}};"
+    assert list(scan.client_error_slots(source)) == [
+        (1, 'code', 'unavailable'), (2, 'retry_kind', 'unknown-external-response'), (2, 'retry_kind', 'same_read'),
+        (2, 'next_action', 'inspect')]
+
+
+def test_registry_mjs_is_the_only_client_module_with_api_codes_except_exceptions():
+    """AC12 client rule (R141 last two cases): registry.mjs and an excepted freshness.mjs literal pass."""
+    assert scan.client_literals() == []
+
+
+def test_exception_file_is_valid_and_every_entry_is_used():
+    """R77: each entry matches a literal in its file."""
+    entries = scan.load_exceptions()
+    assert entries
+    assert scan.unused_exceptions() == []
+
+
+@pytest.mark.parametrize('text,detail', [
+    ('[[exception]]\nfile = "a.py"\nliteral = "x"\n', 'exactly'),
+    ('[[exception]]\nfile = "a.py"\nliteral = "x"\nreason = ""\n', 'invalid reason'),
+    ('[[exception]]\nfile = "a.py"\nliteral = "x"\nreason = "---"\n', 'invalid reason'),
+    ('[[exception]]\nfile = "a.py"\nliteral = "x"\nreason = 5\n', 'not a string'),
+    ('[[exception]]\nfile = "a.py"\nliteral = "x"\nreason = "ok"\nline = "3"\n', 'exactly'),
+    ('[[exception]]\nfile = "a.py"\nliteral = "x"\nreason = "ok"\n[[exception]]\nfile = "a.py"\nliteral = "x"\nreason = "ok"\n', 'duplicate'),
+    ('other = 1\n', 'unknown top-level key'),
+    ('a = [' * 10000, 'not valid TOML'),
+    ('[[exception]]\nfile = "a.py"\nfile = "b.py"\n', 'not valid TOML'),
+])
+def test_exception_file_validation_rules(tmp_path, text, detail):
+    (tmp_path / 'tools').mkdir()
+    (tmp_path / scan.EXCEPTIONS_FILE).write_text(text)
+    with pytest.raises(ValueError, match=detail):
+        scan.load_exceptions(tmp_path)
+
+
+def test_exception_file_byte_rules(tmp_path):
+    (tmp_path / 'tools').mkdir()
+    file = tmp_path / scan.EXCEPTIONS_FILE
+    for raw, detail in ((b'\xef\xbb\xbf\n', 'BOM'), (b'\xff\n', 'not valid TOML'), (b'#' * 1_048_577, '1 MiB')):
+        file.write_bytes(raw)
+        with pytest.raises(ValueError, match=detail):
+            scan.load_exceptions(tmp_path)
+    file.unlink()
+    file.mkdir()
+    with pytest.raises(ValueError, match='regular file'):
+        scan.load_exceptions(tmp_path)
+
+
+def test_unused_exception_entry_fails(tmp_path):
+    root = copy_tree(tmp_path, 'src/smi_costs')
+    entries = [{'file': 'src/smi_costs/store.py', 'literal': 'unavailable', 'reason': 'not present'}]
+    assert scan.unused_exceptions(root, entries) == entries
+
+
+def test_exception_entry_exempts_its_literal_from_clause_a_and_ac12(tmp_path):
+    """R77: the excepted literal passes in its file only."""
+    root = copy_tree(tmp_path, 'src/smi_costs')
+    line = append(root, 'src/smi_costs/store.py', "reason = 'cost_scope_paused'")
+    entry = [{'file': 'src/smi_costs/store.py', 'literal': 'cost_scope_paused', 'reason': 'other meaning'}]
+    assert scan.python_literals(root, entry) == []
+    assert scan.clause_a(root, entry) == []
+    assert [f.line for f in scan.python_literals(root, [])] == [line]
+
+
+# Synthetic owners: one row per mechanism (IMPLEM-005/006) ----------------------------------------------
+
+
+@pytest.mark.parametrize('text', [
+    "raise EvidenceError('cost_scope_paused')",
+    "require(False, 'cost_scope_paused')",
+    "x = {'reason': 'cost_scope_paused'}",
+    "reason = 'cost_scope_paused'",
+    "for gate, reason in (('enabled', 'cost_scope_paused'),):\n    pass",
+])
+def test_registered_literal_fails_once_per_mechanism(tmp_path, text):
+    """R73, R74: the literal is found at its file and line (AC12) while clause (a) accepts the registered code."""
+    root = copy_tree(tmp_path, 'src/smi_costs')
+    line = append(root, 'src/smi_costs/admission.py', text)
+    findings = scan.python_literals(root, [])
+    assert [(f.path, f.line) for f in findings] == [('src/smi_costs/admission.py', line)]
+    assert scan.clause_a(root, []) == []
+
+
+@pytest.mark.parametrize('text,offset', [
+    ("raise EvidenceError('cost_new_code')", 0),
+    ("reason = ('cost_new_code' if c else COST_SCOPE_PAUSED)", 0),
+    ("refuse(reason='cost_new_code')", 0),
+    ("for gate, reason in (('enabled', 'cost_new_code'),):\n    pass", 0),
+    ("x = {'blocked_reason': 'cost_new_code'}", 0),
+    ("require(ok, code='cost_new_code')", 0),
+    ("failure_code = 'x'\ny = {'failure_code': 'cost_new_code'}", 1),
+    ("status, reason = 'refused', 'cost_new_code'", 0),
+])
+def test_unregistered_code_in_each_cost_slot_fails_clause_a(tmp_path, text, offset):
+    """R76, R137: each recognized slot form names the file and line of the unregistered code."""
+    root = copy_tree(tmp_path, 'src/smi_costs')
+    line = append(root, 'src/smi_costs/store.py', text)
+    findings = scan.clause_a(root, [])
+    assert [(f.path, f.line) for f in findings] == [('src/smi_costs/store.py', line + offset)]
+    assert 'cost_new_code' in findings[0].text
+
+
+@pytest.mark.parametrize('text', [
+    "for field in ('scope_id', 'provider'):\n    pass",
+    "self._finish(i, UNCERTAIN, 'live_x_new_code')",
+])
+def test_forms_outside_the_slot_boundary_do_not_fail_clause_a(tmp_path, text):
+    """R137 fourth and fifth cases."""
+    root = copy_tree(tmp_path, 'src/smi_costs', 'src/smi_monitoring/polling')
+    append(root, 'src/smi_costs/store.py' if 'field' in text else 'src/smi_monitoring/polling/store.py', text)
+    assert scan.clause_a(root, []) == []
+
+
+@pytest.mark.parametrize('text', ["return_value = {'status': 'paused'}", "finish(status='paused')"])
+def test_unregistered_polling_status_fails_clause_a(tmp_path, text):
+    """R136."""
+    root = copy_tree(tmp_path, 'src/smi_monitoring/polling')
+    line = append(root, 'src/smi_monitoring/polling/store.py', text)
+    assert [(f.path, f.line) for f in scan.clause_a(root, [])] == [('src/smi_monitoring/polling/store.py', line)]
+
+
+def test_polling_slot_accepts_a_recent_code_but_not_a_cost_code(tmp_path):
+    root = copy_tree(tmp_path, 'src/smi_monitoring/polling')
+    append(root, 'src/smi_monitoring/polling/store.py', "require(ok, 'recent_x_collection_not_permitted')")
+    assert scan.clause_a(root, []) == []
+    line = append(root, 'src/smi_monitoring/polling/store.py', "require(ok, 'cost_scope_paused')")
+    assert [f.line for f in scan.clause_a(root, [])] == [line]
+
+
+@pytest.mark.parametrize('text', [
+    "raise EvidenceError(f'invalid_cost_{name}')",
+    "raise EvidenceError('invalid_cost_' + name)",
+    "text(x, 'workspace')",
+    "text(x, 'scope' + suffix)",
+])
+def test_built_cost_codes_and_unmapped_text_fields_fail_clause_a(tmp_path, text):
+    """R138 synthetic sites."""
+    root = copy_tree(tmp_path, 'src/smi_costs')
+    line = append(root, 'src/smi_costs/store.py', text)
+    assert [(f.path, f.line) for f in scan.clause_a(root, [])] == [('src/smi_costs/store.py', line)]
+
+
+@pytest.mark.parametrize('text', [
+    "ApiFault('unavailable', 503, 'same_read')",
+    "ApiFault(UNAVAILABLE, 503, retry_kind='same_read')",
+    "ApiFault('no_such_code')",
+    "ApiFault(code='no_such_code')",
+    "self.reject(404, 'no_such_code')",
+    "raise ApiFault(f'{x}')",
+])
+def test_unregistered_api_slot_value_fails_clause_a(tmp_path, text):
+    """R140."""
+    root = copy_tree(tmp_path, 'src/smi_review/api')
+    line = append(root, 'src/smi_review/api/router.py', text)
+    assert [(f.path, f.line) for f in scan.clause_a(root, [])] == [('src/smi_review/api/router.py', line)]
+
+
+@pytest.mark.parametrize('text', [
+    "def reject(self, status, code='no_such_code'):\n    pass",
+    "class ApiFault(Exception):\n    def __init__(self, code='no_such_code', status=400, retry_kind=RETRY):\n        pass",
+    "class ApiFault(Exception):\n    def __init__(self, code=INVALID, status=400, retry_kind='same_read'):\n        pass",
+])
+def test_unregistered_api_default_fails_clause_a(tmp_path, text):
+    root = copy_tree(tmp_path, 'src/smi_review/api')
+    line = append(root, 'src/smi_review/api/router.py', text)
+    assert {f.line for f in scan.clause_a(root, [])} <= set(range(line, line + 3))
+    assert scan.clause_a(root, [])
+
+
+def test_client_error_object_with_unregistered_value_fails_clause_a(tmp_path):
+    root = copy_tree(tmp_path, 'src/smi_review/api')
+    line = append(root, f'{scan.CLIENT}/api.mjs', "const e = {code: 'gone_code', retry_kind: RETRY.SAME_READ, next_action: 'retry_read'};")
+    assert [f.line for f in scan.clause_a(root, [])] == [line, line]
+
+
+@pytest.mark.parametrize('text', ["x = wait('provider_waiting')", "y = CollectedBatch((), {}, False, waiting='provider_waiting')",
+                                  "def wait(code='provider_waiting'):\n    pass"])
+def test_unregistered_wait_code_fails_clause_a(tmp_path, text):
+    root = copy_tree(tmp_path, 'src/smi_ingestion')
+    line = append(root, 'src/smi_ingestion/runner.py', text)
+    assert [(f.path, f.line) for f in scan.clause_a(root, [])] == [('src/smi_ingestion/runner.py', line)]
+
+
+def test_wait_literals_and_literal_types_in_ingestion_fail_ac12(tmp_path):
+    """R143 and R139: adapters are in the owner; another owner's literal needs no exception."""
+    root = copy_tree(tmp_path, 'src/smi_ingestion')
+    first = append(root, 'src/smi_ingestion/adapters/tiktok_keyword/__init__.py', "x = 'provider_pending'")
+    second = append(root, 'src/smi_ingestion/runner.py', "from typing import Literal\nW = Literal['provider_pending']")
+    append(root, 'src/smi_ingestion/adapters/bright_data.py', "y = 'response_too_large'")
+    lines = [(f.path, f.line) for f in scan.python_literals(root, scan.load_exceptions())]
+    assert lines == [('src/smi_ingestion/adapters/tiktok_keyword/__init__.py', first), ('src/smi_ingestion/runner.py', second + 1)]
+
+
+def test_ingestion_evidence_errors_and_field_name_tuples_do_not_fail_clause_a():
+    """R146: excluded vocabularies of the owners stay outside clause (a)."""
+    sources = {path: (ROOT / path).read_text() for path in ('src/smi_costs/contracts.py', 'src/smi_costs/reconciliation.py',
+                                                         'src/smi_monitoring/recent/store.py', 'src/smi_ingestion/runner.py')}
+    assert "for field in ('scope_id', 'provider', 'service')" in sources['src/smi_costs/contracts.py']
+    assert "EvidenceError('invalid_collection_wait')" in sources['src/smi_ingestion/runner.py']
+    assert scan.clause_a() == []
+
+
+# Documented lists (AC13 clause (e)) ----------------------------------------------------------------------
+
+
+def test_marked_documented_lists_equal_their_registries():
+    """R57, R58, R59."""
+    found, findings = scan.documented()
+    assert findings == []
+    names = {(path, name) for path, name, _, _ in found}
+    assert {('docs/costs.md', 'cost-refusal-reasons'), ('docs/local-review.md', 'api-error-codes'),
+            ('docs/local-review.md', 'api-retry-kinds'), ('docs/tasks.md', 'ingestion-wait-codes')} <= names
+    costs = next(listed for path, name, _, listed in found if name == 'cost-refusal-reasons')
+    assert 'cost_coverage_unavailable' in costs and len(costs) == 5
+
+
+def _document(tmp_path, text):
+    (tmp_path / 'docs').mkdir(exist_ok=True)
+    (tmp_path / 'docs/x.md').write_text(text)
+    for owner, directory in scan.OWNERS.items():
+        (tmp_path / directory).mkdir(parents=True, exist_ok=True)
+        shutil.copy(ROOT / directory / 'codes.py', tmp_path / directory / 'codes.py')
+    return scan.documented(tmp_path, ['docs/x.md'])[1]
+
+
+WAITS = '- `provider_pending`\n- `provider_operation_ambiguous`\n'
+
+
+def test_documented_list_with_extra_or_missing_code_fails(tmp_path):
+    """R60."""
+    extra = _document(tmp_path, '# T\n\n<!-- registry: ingestion-wait-codes -->\n' + WAITS + '- `refused`\n<!-- /registry -->\n')
+    assert [(f.path, f.line) for f in extra] == [('docs/x.md', 6)]
+    missing = _document(tmp_path, '<!-- registry: ingestion-wait-codes -->\n- `provider_pending`\n<!-- /registry -->\n')
+    assert [(f.path, f.line) for f in missing] == [('docs/x.md', 1)] and 'provider_operation_ambiguous' in missing[0].text
+
+
+@pytest.mark.parametrize('text,line', [
+    ('<!-- registry: ingestion-wait-codes -->\n' + WAITS, 1),
+    ('<!-- registry: ingestion-wait-codes -->\n<!-- registry: cost-codes -->\n' + WAITS + '<!-- /registry -->\n', 2),
+    ('<!-- registry: no_such_registry -->\n' + WAITS + '<!-- /registry -->\n', 1),
+    ('text\n<!-- /registry -->\n', 2),
+])
+def test_malformed_markers_fail_naming_document_and_line(tmp_path, text, line):
+    """R96."""
+    findings = _document(tmp_path, text)
+    assert ('docs/x.md', line) in [(f.path, f.line) for f in findings]
+
+
+def test_marker_text_in_code_span_or_fence_is_not_a_marker_and_repeats_pass(tmp_path):
+    """R144."""
+    text = ('Use `<!-- registry: api-error-codes -->` as the marker.\n\n```md\n<!-- registry: api-error-codes -->\n```\n\n'
+            '<!-- registry: ingestion-wait-codes -->\n| `provider_pending` | `provider_pending` |\n- `provider_operation_ambiguous`\n'
+            '<!-- /registry -->\n')
+    assert _document(tmp_path, text) == []
+
+
+def test_all_eleven_marker_names_resolve_to_registry_sets():
+    for name, (owner, attribute) in scan.MARKERS.items():
+        assert isinstance(scan.registry(owner)[attribute], frozenset), name
+    assert len(scan.MARKERS) == 11
+
+
+# Consumers: handling and documented fallbacks (AC13 (c), (d)) ----------------------------------------------
+
+
+def test_api_fault_keeps_each_registered_code_and_retry_kind():
+    """R62, R64."""
+    from smi_review.api import codes
+    from smi_review.api.contracts import ApiFault
+    for code in codes.ERROR_CODES:
+        assert ApiFault(code).code == code
+    for kind in codes.RETRY_KINDS:
+        assert ApiFault(retry_kind=kind).retry_kind == kind
+
+
+@pytest.mark.parametrize('value', ['future_code', 'constructor', '', None, 5, 'INVALID_REQUEST'])
+def test_api_fault_unknown_values_give_the_documented_generic_fallbacks(value):
+    """R63, R65: not dropped; the generic fallbacks."""
+    from smi_review.api.contracts import ApiFault
+    assert ApiFault(value).code == 'unavailable'
+    assert ApiFault(retry_kind=value).retry_kind == 'unknown-external-response'
+
+
+def test_api_defaults_and_wait_literal_alias_are_unchanged():
+    """R139."""
+    from smi_ingestion import codes as wait
+    from smi_ingestion.contracts import CollectedBatch
+    from smi_review.api.contracts import ApiFault
+    from smi_review.api.router import ApiRouter
+    fault = inspect.signature(ApiFault.__init__).parameters
+    assert (fault['code'].default, fault['status'].default, fault['retry_kind'].default) == ('invalid_request', 400, 'new-human-request')
+    assert inspect.signature(ApiRouter.reject).parameters['code'].default == 'invalid_request'
+    assert typing.get_type_hints(CollectedBatch)['waiting'] == wait.WaitCode | None
+    assert frozenset(typing.get_args(wait.WaitCode)) == wait.WAIT_CODES
+
+
+def test_error_envelope_next_action_maps_each_registered_retry_kind():
+    from datetime import datetime, timezone
+    from smi_ingestion.evidence_sets import ActorContext
+    from smi_review.api import codes
+    from smi_review.api.contracts import ApiFault, RequestContext, error_envelope
+    context = RequestContext(ActorContext('w', 'a', 'operator'), frozenset())
+    for kind, action in codes.NEXT_ACTION.items():
+        body = error_envelope(ApiFault('conflict', 409, kind), context, datetime(2026, 1, 1, tzinfo=timezone.utc))
+        assert body['error']['retry_kind'] == kind and body['error']['next_action'] == action
+
+
+@pytest.mark.parametrize('code', ['future_code', 5, None, 'invalid_recent_x_source_time', ['cost_scope_paused'], 'COST_SCOPE_PAUSED'])
+def test_safe_reason_unknown_values_give_operator_command_failed(code):
+    """R70 and R27: a code outside REASONS (also a registered one) gives the generic fallback."""
+    from smi_review.configuration.operator import safe_reason
+    assert safe_reason(code) == 'operator_command_failed'
+
+
+def test_safe_reason_keeps_every_installed_reason_and_reasons_are_named_constants():
+    """R135, R27: REASONS and STATUSES use individually named registry constants, no literal."""
+    from smi_review.configuration import operator
+    for code in operator.REASONS:
+        assert operator.safe_reason(code) == code
+    tree = ast.parse((ROOT / 'src/smi_review/configuration/operator.py').read_text())
+    for node in tree.body:
+        if isinstance(node, ast.Assign) and node.targets[0].id in {'REASONS', 'STATUSES'}:
+            elements = node.value.args[0].elts
+            assert elements and all(isinstance(e, ast.Attribute) for e in elements)
+    findings = [f for f in scan.python_literals() if f.path == 'src/smi_review/configuration/operator.py']
+    assert findings == []
+
+
+def test_a_new_cost_registry_code_does_not_enter_operator_reasons(monkeypatch):
+    """R27: REASONS is not derived from the cost set."""
+    from smi_costs import codes
+    from smi_review.configuration import operator
+    monkeypatch.setattr(codes, 'COST_NEW_CODE', 'cost_new_code', raising=False)
+    monkeypatch.setattr(codes, 'COST_CODES', codes.COST_CODES | {'cost_new_code'})
+    assert len(operator.REASONS) == 69
+    assert operator.safe_reason('cost_new_code') == 'operator_command_failed'
+
+
+class _Polling:
+    def __init__(self, result):
+        self.result = result
+
+    def run_due(self, worker):
+        return self.result
+
+
+@pytest.mark.parametrize('status,expected', [('future', 'failed'), ('UNCERTAIN', 'failed'), (None, 'failed'),
+                                              ('uncertain', 'uncertain'), ('ownership_lost', 'ownership_lost')])
+def test_operator_status_projection_uses_statuses_with_failed_fallback(status, expected):
+    """R71 and the polling-statuses consumer row."""
+    from smi_review.configuration.operator import OperatorCommands
+    composed = SimpleNamespace(app=SimpleNamespace(recent_polling=_Polling({'status': status, 'reason': 'future_code'}), worker=None))
+    projected = OperatorCommands(composed).execute(argparse.Namespace(command='run-x-due'))
+    assert projected == {'status': expected, 'reason': 'operator_command_failed'}
+
+
+def test_each_polling_status_projects_unchanged():
+    from smi_monitoring.polling import codes
+    from smi_review.configuration.operator import OperatorCommands
+    for status in codes.POLLING_STATUSES:
+        composed = SimpleNamespace(app=SimpleNamespace(recent_polling=_Polling({'status': status}), worker=None))
+        assert OperatorCommands(composed).execute(argparse.Namespace(command='run-x-due')) == {'status': status}
+
+
+def test_shared_recent_codes_are_defined_once_and_imported_by_polling():
+    """R72."""
+    from smi_monitoring.polling import codes as polling
+    from smi_monitoring.recent import codes as recent
+    shared = {'invalid_recent_x_request', 'invalid_recent_x_version', 'monitoring_topic_version_conflict', 'recent_x_collection_not_permitted'}
+    assert shared <= recent.RECENT_X_CODES and not shared & polling.POLLING_CODES
+    source = (ROOT / 'src/smi_monitoring/polling/store.py').read_text()
+    assert 'from smi_monitoring.recent import codes as recent_codes' in source
+    for code in shared:
+        assert f'recent_codes.{code.upper()}' in source
+
+
+def test_evidence_store_refuses_an_unknown_wait_before_any_write():
+    """R67: no connection is opened."""
+    from smi_ingestion.evidence import EvidenceError, EvidenceStore
+
+    class NoDatabase:
+        def connect(self):
+            raise AssertionError('no write expected')
+
+    store = EvidenceStore.__new__(EvidenceStore)
+    store.db = NoDatabase()
+    for waiting in ('future_wait', 5, 'PROVIDER_PENDING', ''):
+        with pytest.raises(EvidenceError) as raised:
+            store.advance('run', {'step': 1}, complete=False, waiting=waiting, request_attempts=1)
+        assert raised.value.code == 'invalid_collection_wait'
+
+
+def test_meter_failure_consumers_import_the_registry_subset():
+    """R68: each listed site classifies with METER_FAILURE_REASONS."""
+    for path, count in (('src/smi_assistant/store.py', 1), ('src/smi_campaigns/store.py', 2),
+                        ('src/smi_monitoring/semantic/store.py', 1), ('src/smi_costs/store.py', 1)):
+        source = (ROOT / path).read_text()
+        assert source.count('cost_codes.METER_FAILURE_REASONS') == count, path
+
+
+@pytest.mark.parametrize('field,code', [('scope_id', 'invalid_cost_scope_id'), ('rate_version', 'invalid_cost_rate_version'),
+                                        ('reason', 'invalid_cost_reason'), ('assumptions', 'invalid_cost_assumptions')])
+def test_cost_text_helper_keeps_each_baseline_code(field, code):
+    """R138: each mapped field gives its baseline code byte for byte; an unmapped field raises KeyError."""
+    from smi_costs.contracts import text
+    from smi_ingestion.evidence import EvidenceError
+    for value in ('', '   ', None, 'x' * 201):
+        with pytest.raises(EvidenceError) as raised:
+            text(value, field)
+        assert raised.value.code == code and type(raised.value.code) is str
+    assert text('ok', field) == 'ok'
+
+
+def test_cost_text_helper_unmapped_field_raises_key_error():
+    from smi_costs.contracts import text
+    with pytest.raises(KeyError):
+        text('', 'workspace')
+    with pytest.raises(KeyError):
+        text('ok', 'workspace')
+
+
+def test_cost_scope_document_keeps_field_codes():
+    from smi_costs import CostScope
+    from smi_ingestion.evidence import EvidenceError
+    base = dict(scope_id='s', provider='p', service='v', classification='metered', currency='USD',
+                period_start='2026-01-01T00:00:00+00:00', period_end='2026-02-01T00:00:00+00:00', unit='u',
+                rate_version='r', unit_rate='1')
+    for field in ('scope_id', 'provider', 'service', 'unit', 'rate_version'):
+        with pytest.raises(EvidenceError) as raised:
+            CostScope(**{**base, field: ''}).document()
+        assert raised.value.code == f'invalid_cost_{field}'
+
+
+@pytest.mark.parametrize('field,value', [('cadence_minutes', 0), ('window_minutes', 10081), ('max_records', 101), ('retention_hours', True)])
+def test_recent_topic_setting_codes_are_unchanged(field, value):
+    """The four topic-setting codes that the baseline built by concatenation."""
+    from smi_ingestion.evidence import EvidenceError
+    from smi_monitoring.recent.store import RecentMonitoring
+    store = RecentMonitoring.__new__(RecentMonitoring)
+    store.require_operator = lambda actor: None
+    settings = {'query': 'q', 'cadence_minutes': 5, 'window_minutes': 60, 'max_records': 10, 'retention_hours': 24,
+                'source_policy_id': 'p', field: value}
+    with pytest.raises(EvidenceError) as raised:
+        store.configure('topic', settings, None, expected_version=0, request_id='r')
+    assert raised.value.code == f'invalid_monitoring_topic_{field}'
+
+
+# Generator and client registry (AC12, R79, R97, R145) ------------------------------------------------------
+
+
+GENERATOR = ROOT / 'tools/generate_client_registry.py'
+
+
+def _generate(*args, cwd=None, root=ROOT):
+    return subprocess.run([sys.executable, str(root / 'tools/generate_client_registry.py'), *args], cwd=cwd or root,
+                          capture_output=True, env={**os.environ, 'PYTHONDONTWRITEBYTECODE': '1'})
+
+
+def test_registry_mjs_equals_generator_output_and_generation_is_deterministic():
+    first, second = _generate(), _generate()
+    assert first.returncode == 0 and first.stderr == b''
+    assert first.stdout == second.stdout
+    assert (ROOT / scan.CLIENT_REGISTRY).read_bytes() == first.stdout
+
+
+def test_generator_output_has_no_timestamp_or_environment_text():
+    output = _generate().stdout.decode()
+    assert str(ROOT) not in output and os.environ.get('USER', '\0') not in output
+    import re
+    assert not re.search(r'\d{4}-\d\d-\d\d', output)
+
+
+def test_generator_refuses_any_argument_with_usage_error():
+    for args in (['x'], ['--help-me'], ['--out', 'f']):
+        result = _generate(*args)
+        assert result.returncode == 2 and b'usage' in result.stderr and result.stdout == b''
+
+
+def test_hand_edited_registry_module_differs_from_generator_output(tmp_path):
+    """R79."""
+    edited = (ROOT / scan.CLIENT_REGISTRY).read_text().replace("'csrf_required'", "'csrf_needed'", 1)
+    assert edited.encode() != _generate().stdout
+
+
+def test_generator_runs_in_a_read_only_tree_and_writes_nothing(tmp_path):
+    """R97."""
+    root = tmp_path / 'tree'
+    for path in ('tools/generate_client_registry.py', 'src/smi_review/api/codes.py'):
+        (root / path).parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy(ROOT / path, root / path)
+    before = sorted(p.relative_to(root) for p in root.rglob('*'))
+    for path in root.rglob('*'):
+        path.chmod(stat.S_IREAD | stat.S_IEXEC if path.is_dir() else stat.S_IREAD)
+    try:
+        result = _generate(cwd=tmp_path, root=root)
+        assert result.returncode == 0 and result.stdout == _generate().stdout
+        assert sorted(p.relative_to(root) for p in root.rglob('*')) == before
+    finally:
+        for path in [root, *root.rglob('*')]:
+            path.chmod(stat.S_IRWXU)
+
+
+def test_client_registry_values_equal_the_python_registry():
+    from smi_review.api import codes
+    node = shutil.which('node')
+    if node is None:
+        pytest.fail('Node is required for the client registry rows')
+    script = ("import('./src/smi_review/static/client/registry.mjs').then(m => console.log(JSON.stringify("
+              "{e: m.ERROR_CODES, r: m.RETRY_KINDS, n: m.NEXT_ACTION, f: Object.isFrozen(m.ERROR_CODES) && Object.isFrozen(m.NEXT_ACTION)})))")
+    import json
+    result = json.loads(subprocess.run([node, '--input-type=module', '-e', script], cwd=ROOT, capture_output=True, check=True).stdout)
+    assert result == {'e': list(codes.ERROR_CODE_ORDER), 'r': list(codes.RETRY_KIND_ORDER), 'n': codes.NEXT_ACTION, 'f': True}
+
+
+# Documentation (AC16 owner parts) ------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize('directory,needle', [
+    ('src/smi_costs', 'codes.py'), ('src/smi_monitoring/recent', 'codes.py'), ('src/smi_monitoring/polling', 'codes.py'),
+    ('src/smi_ingestion', 'codes.py'), ('src/smi_review/api', 'codes.py'), ('src/smi_review/static/client', 'registry.mjs'),
+    ('src/smi_review/configuration', 'REASONS'),
+])
+def test_owner_agents_files_name_the_registry(directory, needle):
+    text = (ROOT / directory / 'AGENTS.md').read_text()
+    assert needle in text
+    assert (ROOT / directory / 'CLAUDE.md').is_symlink()
