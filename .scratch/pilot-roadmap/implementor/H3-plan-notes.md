@@ -111,3 +111,70 @@ Source: control checkout `.scratch/pilot-roadmap/answers/H3-plan-gate.md` (APPRO
 
 - `src/smi_ingestion/contracts.py:66` types `waiting` as `Literal['provider_pending', 'provider_operation_ambiguous']`. AC12 forbids those literals in the owner module outside the registry. A `Literal` cannot take the `str` constants, so the annotation needs another form (for example a type alias defined in the registry module). The run-time behaviour does not change.
 - `src/smi_review/static/client/freshness.mjs:73,101,136` uses `'unavailable'` as a withhold reason (another meaning). It needs an entry in `tools/registry_literal_exceptions.toml` (R77) or an exclusion from the AC12 client scan.
+
+## Round-0 decisions merge (2026-11-22)
+
+Source: control checkout `.scratch/pilot-roadmap/answers/H3-r0-decisions.md` (all sections read; its Rationale was not copied into the contract). After the merge, the contract has 17 ACs, 147 rows (R1–R147) and a 22-row consumer table. `.scratch/pilot-roadmap/reviews/H3-constraints.md` has 42 constraints: 23–42 are copied word for word, and constraint 7 now says 100 (constraint 32).
+
+### Contract text pasted (section 5)
+
+- Definitions: Resolution corpus replaced (test support files are in; skip rules for corpus files). Token, Owner module and AGENTS.md statements added. In Freshness failure line, the sentences about `<document>`, `<line>` and `<item>` are replaced by the pasted text. I also removed the old `<document>` sentence, because the pasted text restates it. I added the T7 detail "(lowercase hexadecimal; a character above U+FFFF is written as two UTF-16 units)".
+- AC2 and AC3 replaced. AC4: the Command, Option, Module, Symbol and Name items are replaced, and the Path text is appended to the existing Path item. ERD entity and AGENTS.md link target stay. The (i)–(iii) branches of Symbol are written as a nested list, with the same text.
+- Appends: AC1, AC5, AC6 (and the new `runtime_path` words), AC9, AC10, AC12, AC13 (slot table in place of the old emission-site sentences; new marker and documented-list sentence), AC16. AC8: 80 → 100.
+- The consumer-table cell for `support/reader.py` is replaced.
+- Rows R90 and R98 are replaced. Rows R101–R147 are added after R100.
+- Two rows contained raw invisible characters, which I wrote as visible escapes with the same meaning. R131's expected item was written as raw U+2028 and U+202E. T7 requires `\uXXXX`, so I wrote ` ` and `‮`. R133 inputs: `"​"` (U+200B) and `" "` (U+00A0), which are TOML escapes for the same values.
+
+### The three real-tree corrections
+
+1. AC4 Name is now the whole-token rule (C3, T8, T9, constraint 25). R3, R5 and R12 still fail under it. R127 records the stated limit: a token that is only in a comment resolves.
+2. AC13 clause (a) is now the per-registry slot table (C5, G36–G40, constraint 35). R146 records the baseline result before any site is edited.
+3. The resolution corpus includes the test support files (C4, G5, constraint 25); R106.
+
+### Not-testable items T1–T9
+
+- T1: AC10 append, plus the appendix text. The appendix gives the module path, the constant-set name and the exact codes for each registry and subset, and the cost `text` fields with `file:line`. The first review round does not start before the appendix is complete. Until then, the lower bound applies.
+- T2: consumer-table preamble. Clauses (c) and (d) are tested for each row that has a path. A row without a path at the first review round is a contract defect.
+- T3: AC12 append names `tools/generate_client_registry.py` and its command (R145). R89 now names that command.
+- T4: AC17 and the Interfaces section name `tools/generate_client_registry.py`, and R98 is replaced.
+- T5: AC6 has a two-part verification sentence: test (R95, R23) and review (R90). The "existing repository item" rule is checked by review.
+- T6: AC1 append and R132.
+- T7: Freshness failure line definition and R131.
+- T8: AC8 says 100, and so do constraint 7 and constraint 32.
+- T9: AC4 Name (token rule) and AC4 Command (static parser reading). AC9 now also says that the check uses no JavaScript parser and reads Python source with the standard library.
+
+### Conflicts C1–C9
+
+- C1: AC3 opening sentence (the hexadecimal test comes first); R101.
+- C2: the AC3 insert, scoped to spans that contain `/`; R102.
+- C3: AC4 Name.
+- C4: the corpus definition.
+- C5: AC13 slot table.
+- C6: Owner module definition. Interfaces touched already lists the adapters.
+- C7: AC10 append (one `Literal` alias in the registry module) and AC12 (defaults); R139.
+- C8: R53 is unchanged. Its listed inputs are all JSON scalars, so it already "applies to its listed inputs only". The consumer-table cell and Out of scope record the other shapes as a follow-up issue (constraint 40).
+- C9: AC4 Command, where an option resolves when any parser file of the program defines it; R115.
+
+### Questions 1–22 and gaps G1–G45
+
+Each question and gap is applied through the rows and constraints that the decisions name (section 6). The rules are in AC2, AC3, AC4, AC6, AC9, AC10, AC12 and AC13 as pasted. These are the out-of-scope items: G15 (option placement), G26 (prose without a code span), G43 (stored `waiting` shapes), the positional helper arguments in G37, and the reference definitions and targets with `)` in G25. They are now listed under Out of scope. G16 and G42 add rows only (R116, R142).
+
+### Consistency edits (not in the pasted text)
+
+- Status line: the contract is final for implementation, and it states what is due before the first review round.
+- R74: the tuple mechanism now names the target `for gate, reason in …`, because the new slot table only recognizes a tuple bound to a target that ends in `reason` or `code`.
+- Risk flags: the `.env` sentence has no "because".
+- Constraint 33 reading: the general sentence "a literal that equals a code of another owner's registry is outside AC12 for that file" is applied through the AC12 text. AC12 still covers every file that emits or consumes a set. So the four recent codes that polling emits stay under AC12 in polling (R72), and the example `response_too_large` in `src/smi_ingestion` stays outside it (R143).
+
+### Lessons applied in this merge
+
+- IMPLEM-008: R146 records the baseline result of clause (a) on the real tree, and R90 records the real-tree failure list before allowlisting.
+- IMPLEM-005/006: the slot table has one row per mechanism. R136, R137 and R140 cover each slot form. R111–R117 cover each CLI form.
+- IMPLEM-015: R128–R131 cover hostile corpus files, documents, the environment and output encoding.
+- IMPLEM-010: R129, R130 and R133 cover refusal before output.
+- IMPLEM-017: each new row names its AC, and the row-to-test map is due at handoff.
+
+### Still due before the first review round (constraint 11)
+
+- The appendix: exact code lists, constant-set names, module paths and the cost `text` fields with `file:line`.
+- The three consumer paths named by role: the task progress reader, `smi_campaigns/responses` and supplementation.
