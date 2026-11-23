@@ -17,7 +17,7 @@
     "agent": "codex"
   },
   "validator": {
-    "handle": "t2z",
+    "handle": "t30",
     "where": "smi / Validator",
     "agent": "claude"
   },

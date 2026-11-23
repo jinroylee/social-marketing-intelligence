@@ -92,7 +92,7 @@ transcript persistence; Codex agents do not and need their launcher). The reposi
      `tabs --apply` closes them. It never touches tabs of other worktrees. Do this BEFORE respawning.
    - `python3 P/tools/agents.py ensure [--role R]` respawns every missing or dead role from its launcher, skips Codex's update and hooks prompts, checks the model banner, types `/poteto-mode`
      for the Implementor, sends the role brief, replaces the Orca tab and updates `roles.json`. Healthy roles are left alone. Use `--dry-run` first.
-   - `python3 P/tools/agents.py titles` re-applies the four tab names: Claude Code and Codex rewrite their own tab titles while they work (the Claude launchers disable it for new sessions; Codex cannot be stopped).
+   - `python3 P/tools/agents.py titles` re-applies the four tab names: Claude Code and Codex rewrite their own tab titles while they work (do not set `CLAUDE_CODE_DISABLE_TERMINAL_TITLE` in a launcher: herdr then reports no status for that Claude tab and preflight holds with `idle:<role>`; run `titles` instead).
    - `ensure --force --role R` respawns a healthy role on purpose (after a reader refresh).
    - If a launcher points at a generation directory that no longer exists, fix the launcher's `cd` line first (reader refresh creates new generations: section 7).
    - Verify each agent by its banner and by a ping reply (model id, "brief understood"). Commit `roles.json` and the state file.
