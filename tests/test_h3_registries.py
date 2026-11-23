@@ -791,3 +791,10 @@ def test_c11_marked_list_in_any_agents_document_is_checked(tmp_path):
     assert scan.Finding('examples/demo/AGENTS.md', 2, wrong) in findings
     assert sorted(findings, key=str) == sorted([scan.Finding(path, 2, wrong) for path in (
         '.github/AGENTS.md', 'docs/x.md', 'examples/demo/AGENTS.md')], key=str)
+
+
+@pytest.mark.parametrize('marker', ['<!-- registry: no_such_registry -->', '<!-- registry: api-error-codes -->',
+                                    '<!-- /registry -->'])
+def test_c12_marker_text_inside_a_multiline_code_span_is_not_a_marker(tmp_path, marker):
+    """AC13 marker rule, AC2(a), constraint 39: a line inside a span open across lines is not a marker."""
+    assert _document(tmp_path, f'`Example marker:\n{marker}\n`\n') == []
