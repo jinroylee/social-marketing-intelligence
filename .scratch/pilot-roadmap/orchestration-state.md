@@ -1,3 +1,7 @@
+UPDATE 00:35 (H3 round 5 DONE: 2 ACCEPT; H3 stays OPEN; owner decision requested)
+- Round 5 (last permitted round) review at 2bd05ba: C1 (client minus: 1e-3, x--, x++ - y, 1. - y, regex operand) ACCEPT 3 REAL, severity BLOCKER (validator MINOR); C2 (member named `return` then `/ 2` read as regex, hides later code) ACCEPT 2 REAL/1 NOT REAL, severity BLOCKER by tie rule (validator MINOR). Both synthetic: no such form in the six real client files. Artifacts in reviews/H3-r5/ (tally.txt).
+- Do NOT close H3. Owner options: (1) round 6 with fixes for C1+C2, (2) replace hand-written JS reader by a real parser/tokenizer, (3) record C1/C2 as known issues and close. Waiting for the owner. No dispatch pending.
+
 
 ## UPDATE 21:55 (H3 round 5 prepared; waits for Codex window reset 00:02)
 H3-fix5 done at integration `ad742d8` (R4-C1, C3, C4, C2 fixed; 691 H3 tests; record H3-r5 valid; full suite 4028). Merged into coord `2bd05ba`. Holdout gate running (log `/private/tmp/claude-501/h3-holdout-r5.log`, expect 835). Readers refreshed: review gen 6dda7b8d… (Reviewer t39), validator gen 1dbdc445… (Validator t3b). Round-5 review ticket `tools/tickets/H3-r5-review.txt` is staged, NOT dispatched: Codex 5h is at 30% (round 4 used ~45%), resets **00:02 on 24 Nov**; dispatch at 00:03 (`dispatch.sh review_lead tools/tickets/H3-r5-review.txt vote`). Then Validator ticket `validator:H3-r5-validate` (copy of h3-validate4 with r5 names), tally. If round 5 has ACCEPT findings, do NOT close H3: ask the owner (more rounds / real JS parser / known issues).

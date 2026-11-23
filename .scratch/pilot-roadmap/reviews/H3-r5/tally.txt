@@ -1,0 +1,2 @@
+C1: ACCEPT severity=BLOCKER votes={'REAL': 3} claude-1=REAL/BLOCKER/repro claude-2=REAL/BLOCKER/repro validator=REAL/MINOR/repro
+C2: ACCEPT severity=BLOCKER votes={'NOT REAL': 1, 'REAL': 2} claude-1=NOT REAL/MINOR/repro claude-2=REAL/BLOCKER/repro validator=REAL/MINOR/repro
