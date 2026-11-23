@@ -532,28 +532,16 @@ def _is_schema_file(path: str) -> bool:
     return path == 'schema.sql' or path.endswith('/schema.sql')
 
 
-def _module_bindings(tree: ast.Module) -> set[str]:
-    names: set[str] = set()
+def _module_statements(tree: ast.Module):
+    """Yield the module-level statements: the module body and the bodies of its if, try, with and for blocks.
+
+    Function and class bodies are not module level and are not entered.
+    """
     pending = list(tree.body)
     while pending:
         statement = pending.pop()
-        if isinstance(statement, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
-            names.add(statement.name)
-        elif isinstance(statement, ast.Assign):
-            for target in statement.targets:
-                names.update(_target_names(target))
-        elif isinstance(statement, (ast.AnnAssign, ast.AugAssign, ast.For, ast.AsyncFor)):
-            names.update(_target_names(statement.target))
-            if isinstance(statement, (ast.For, ast.AsyncFor)):
-                pending.extend(statement.body + statement.orelse)
-        elif isinstance(statement, ast.Import):
-            for alias in statement.names:
-                names.add(alias.asname or alias.name.split('.')[0])
-        elif isinstance(statement, ast.ImportFrom):
-            for alias in statement.names:
-                if alias.name != '*':
-                    names.add(alias.asname or alias.name)
-        elif isinstance(statement, ast.If):
+        yield statement
+        if isinstance(statement, (ast.For, ast.AsyncFor, ast.If)):
             pending.extend(statement.body + statement.orelse)
         elif isinstance(statement, (ast.Try, getattr(ast, 'TryStar', ast.Try))):
             pending.extend(statement.body + statement.orelse + statement.finalbody)
@@ -561,7 +549,32 @@ def _module_bindings(tree: ast.Module) -> set[str]:
                 pending.extend(handler.body)
         elif isinstance(statement, (ast.With, ast.AsyncWith)):
             pending.extend(statement.body)
+
+
+def _module_bindings(tree: ast.Module) -> set[str]:
+    names: set[str] = set()
+    for statement in _module_statements(tree):
+        if isinstance(statement, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+            names.add(statement.name)
+        elif isinstance(statement, ast.Assign):
+            for target in statement.targets:
+                names.update(_target_names(target))
+        elif isinstance(statement, (ast.AnnAssign, ast.AugAssign, ast.For, ast.AsyncFor)):
+            names.update(_target_names(statement.target))
+        elif isinstance(statement, ast.Import):
+            for alias in statement.names:
+                names.add(alias.asname or alias.name.split('.')[0])
+        elif isinstance(statement, ast.ImportFrom):
+            for alias in statement.names:
+                if alias.name != '*':
+                    names.add(alias.asname or alias.name)
     return names
+
+
+def _module_functions(tree: ast.Module) -> set[str]:
+    """Return the names of the module-level ``def`` and ``async def`` statements, as a console-script target needs."""
+    return {statement.name for statement in _module_statements(tree)
+            if isinstance(statement, (ast.FunctionDef, ast.AsyncFunctionDef))}
 
 
 class Corpus:
@@ -618,6 +631,7 @@ class Corpus:
         classes: dict[str, list[ClassInfo]] = defaultdict(list)
         functions: dict[str, list[tuple[frozenset[str], bool]]] = defaultdict(list)
         bindings: dict[str, set[str]] = {}
+        module_functions: dict[str, set[str]] = {}
         parsers: dict[str, ParserInfo] = {}
         module_files: dict[str, str] = {}
         for path in self.paths(False):
@@ -635,8 +649,9 @@ class Corpus:
             for name, params, kwargs in visitor.functions:
                 functions[name].append((params, kwargs))
             bindings[module] = _module_bindings(tree)
+            module_functions[module] = _module_functions(tree)
             parsers[path] = visitor.parser
-        self._parsed = (classes, functions, bindings, parsers, module_files)
+        self._parsed = (classes, functions, bindings, parsers, module_files, module_functions)
         return self._parsed
 
     def _visit(self, path: str, module: str | None) -> tuple[ast.Module, _FileVisitor] | None:
@@ -684,6 +699,11 @@ class Corpus:
     @property
     def parsers(self) -> dict[str, ParserInfo]:
         return self._parse()[3]
+
+    @property
+    def module_functions(self) -> dict[str, set[str]]:
+        """Module name -> names of its module-level ``def`` and ``async def`` statements."""
+        return self._parse()[5]
 
     def module_path(self, dotted: str) -> str | None:
         """Return the listed file of a module or package of ``src/`` or ``tools/``."""
@@ -870,7 +890,11 @@ class Corpus:
         return self._all_options
 
     def console_script(self, name: str) -> str | None:
-        """Return the entry file of a declared console script whose target function is defined."""
+        """Return the entry file of a declared console script whose target function is defined.
+
+        The target resolves only by a module-level ``def`` or ``async def`` of its name (constraint 45); an
+        assignment, an import, a re-export, an alias or a class of that name does not resolve it.
+        """
         text = self.text('pyproject.toml')
         if text is None:
             return None
@@ -883,7 +907,7 @@ class Corpus:
             return None
         module, function = target.split(':', 1)
         path = self.module_path(module.strip())
-        if path is None or function.strip() not in self.bindings.get(module.strip(), set()):
+        if path is None or function.strip() not in self.module_functions.get(module.strip(), set()):
             return None
         return path
 
