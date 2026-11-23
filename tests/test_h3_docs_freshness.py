@@ -1342,3 +1342,22 @@ def test_c4_only_files_named_schema_sql_define_tables(tmp_path, sql_path, expect
     lines = doc_lines(tmp_path, C4_DOCUMENT, {sql_path: 'CREATE TABLE phantom_table (id TEXT);\n'},
                       document='docs/data-model.md')
     assert lines == expected
+
+
+def c5_chain(depth: int) -> str:
+    """An ordinary class chain C0..C<depth-1> and a dataclass chain D0..D<depth-1>, each class with one base."""
+    lines = ['from dataclasses import dataclass', '', '', 'class C0:', '    present = 1', '',
+             '    def __init__(self, accepted=1):', '        pass', '']
+    lines += [f'class C{index}(C{index - 1}):\n    pass\n' for index in range(1, depth)]
+    lines += ['@dataclass', 'class D0:', '    accepted: int = 1', '']
+    lines += [f'@dataclass\nclass D{index}(D{index - 1}):\n    pass\n' for index in range(1, depth)]
+    return '\n'.join(lines)
+
+
+def test_c5_deep_inheritance_resolves_without_traceback(tmp_path):
+    """AC4 Symbol (i), keyword rule and AC5: a 1,100-deep base chain resolves through Tree.run()."""
+    text = ('`C1099.present`\n\n`C1099(accepted=1)`\n\n`D1099(accepted=1)`\n\n'
+            '`C1099.absent_member`\n\n`C1099(rejected=1)`\n')
+    tree = Tree(tmp_path / 'repo', {'src/pkg/chain.py': c5_chain(1100), 'docs/x.md': text})
+    assert tree.run() == ([missing('symbol', 'C1099.absent_member', 7), missing('parameter', 'C1099(rejected=)', 9)],
+                          1)
