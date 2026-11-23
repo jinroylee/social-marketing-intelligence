@@ -1601,3 +1601,16 @@ def test_c7_real_sub_parser_choices_need_their_command_path():
     """R151 on the real smi-ingest parser."""
     text = '`smi-ingest inspect account`\n\n`smi-ingest inspect content`\n\n`smi-ingest account`\n\n`smi-ingest content`\n'
     assert real_lines(text) == [missing('command', 'smi-ingest account', 5), missing('command', 'smi-ingest content', 7)]
+
+
+# --- H3 review round 2 corrections ---------------------------------------------------------------------
+
+@pytest.mark.parametrize('text', [
+    'project = 1\n', 'project = []\n', 'project = "bad"\n', 'project = true\n', 'project = 2024-01-01\n',
+    '[project]\nscripts = 1\n', '[project]\nscripts = []\n', 'project = { scripts = "pkg.cli:main" }\n',
+    '[[project]]\nname = "x"\n',
+], ids=['int', 'array', 'string', 'boolean', 'date', 'control-scripts-int', 'scripts-array',
+        'inline-scripts-string', 'array-of-tables'])
+def test_h3r2_c2_non_table_project_is_an_undeclared_script(tmp_path, text):
+    """AC5, AC4 Command: a project or scripts value that is not a table declares no console script."""
+    assert doc_lines(tmp_path, '`smi-ingest`\n', {'pyproject.toml': text}) == [missing('command', 'smi-ingest')]

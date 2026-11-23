@@ -396,11 +396,37 @@ def client_files(root: Path = ROOT) -> list[str]:
                   if p.relative_to(root).as_posix() != CLIENT_REGISTRY)
 
 
+JS_ESCAPE = re.compile(r'\\(u\{[0-9A-Fa-f]+\}|u[0-9A-Fa-f]{4}|x[0-9A-Fa-f]{2}|\r\n|[\s\S])')
+JS_SINGLE_ESCAPES = {'n': '\n', 'r': '\r', 't': '\t', 'b': '\b', 'f': '\f', 'v': '\v', '0': '\0'}
+JS_LINE_TERMINATORS = ('\r\n', '\n', '\r', '\u2028', '\u2029')
+
+
+def _js_escape(match) -> str:
+    escape = match.group(1)
+    if escape in JS_LINE_TERMINATORS:
+        return ''
+    if escape.startswith('u{'):
+        point = int(escape[2:-1], 16)
+        return chr(point) if point <= 0x10FFFF else escape
+    if len(escape) > 1:
+        return chr(int(escape[1:], 16))
+    return JS_SINGLE_ESCAPES.get(escape, escape)
+
+
+def js_unescape(raw: str) -> str:
+    """Decode the escapes of a JavaScript string or plain template body as JavaScript decodes them.
+
+    ``\\xHH``, ``\\uHHHH`` and ``\\u{H...}`` give their code point; ``\\n \\r \\t \\b \\f \\v \\0`` give their
+    control character; a backslash before a line terminator gives nothing; any other ``\\c`` gives ``c``.
+    """
+    return JS_ESCAPE.sub(_js_escape, raw)
+
+
 def js_tokens(source: str):
     """Yield (kind, value, line) for strings, plain template strings and identifiers.
 
-    The lexer ignores comments and regular-expression literals. A template string with a
-    substitution yields kind ``template-expression`` and no value.
+    The lexer ignores comments and regular-expression literals. A string or plain template value is decoded
+    by ``js_unescape``. A template string with a substitution yields kind ``template-expression`` and no value.
     """
     i, line, n = 0, 1, len(source)
     previous = ''
@@ -438,7 +464,7 @@ def js_tokens(source: str):
                 parts.append(source[j])
                 j += 1
             raw = ''.join(parts)
-            value = re.sub(r'\\(.)', r'\1', raw)
+            value = js_unescape(raw)
             yield ('template-expression' if substitution else 'string', None if substitution else value, start_line)
             i = j + 1
             previous = 'string'
@@ -501,12 +527,103 @@ def client_literals(root: Path = ROOT, exceptions=None) -> list[Finding]:
     return findings
 
 
-def client_error_slots(source: str):
-    """Yield (line, key, value) for string leaves of ``code``/``retry_kind``/``next_action`` object entries.
+def _is(token, value: str) -> bool:
+    return token[0] == 'punct' and token[1] == value
 
-    The key is an identifier or a quoted string with exactly that value; a computed key is not a slot.
+
+def _brackets(tokens) -> dict[int, int]:
+    """Map the index of each opening bracket token to the index of its closing bracket."""
+    match, openers = {}, []
+    for index, token in enumerate(tokens):
+        if token[0] == 'punct' and token[1] in '([{':
+            openers.append(index)
+        elif token[0] == 'punct' and token[1] in ')]}' and openers:
+            match[openers.pop()] = index
+    return match
+
+
+LOGICAL_PAIRS = frozenset({('|', '|'), ('&', '&'), ('?', '?')})
+
+
+def _client_leaves(tokens, match, start: int, end: int):
+    """Yield (line, value) for the leaves of the client slot value ``tokens[start:end]``.
+
+    The grammar is the closed grammar of ``leaves``: a leaf is the whole value, a ``?:`` branch (not its
+    condition) or an operand of ``||``, ``&&`` or ``??``, recursively, through parentheses that only group. A
+    string leaf gives its value; a template with a substitution, or a concatenation with a string operand, gives
+    ``None``. A call, a subscript, an array or object literal, a member access or a ternary condition gives
+    nothing. The walk uses an explicit stack and one pass over the top-level tokens of each level.
+    """
+    def punct(index, value):
+        return start_bound <= index < end_bound and _is(tokens[index], value)
+
+    pending_ranges = [(start, end)]
+    while pending_ranges:
+        start_bound, end_bound = pending_ranges.pop()
+        while end_bound - start_bound >= 2 and _is(tokens[start_bound], '(') \
+                and match.get(start_bound) == end_bound - 1:
+            start_bound, end_bound = start_bound + 1, end_bound - 1
+        if start_bound >= end_bound:
+            continue
+        question, colon, depth, logical, plus = None, None, 0, [], []
+        index = start_bound
+        while index < end_bound:
+            token = tokens[index]
+            if token[0] == 'punct' and token[1] in '([{' and index in match:
+                index = match[index] + 1
+                continue
+            if _is(token, '?') and not punct(index - 1, '?') and not punct(index + 1, '?') \
+                    and not punct(index + 1, '.'):
+                if question is None:
+                    question = index
+                else:
+                    depth += 1
+            elif _is(token, ':') and question is not None:
+                if depth == 0:
+                    colon = index
+                    break
+                depth -= 1
+            elif question is None and index + 1 < end_bound and token[0] == 'punct' == tokens[index + 1][0] \
+                    and (token[1], tokens[index + 1][1]) in LOGICAL_PAIRS:
+                logical.append(index)
+                index += 2
+                continue
+            elif question is None and _is(token, '+') and index > start_bound:
+                plus.append(index)
+            index += 1
+        if question is not None:
+            if colon is not None:
+                pending_ranges.append((colon + 1, end_bound))
+                pending_ranges.append((question + 1, colon))
+            continue
+        if logical:
+            bounds = [start_bound - 2] + logical + [end_bound]
+            pending_ranges.extend(reversed([(a + 2, b) for a, b in zip(bounds, bounds[1:])]))
+            continue
+        if end_bound - start_bound == 1:
+            kind, value, line = tokens[start_bound]
+            if kind == 'string':
+                yield line, value
+            elif kind == 'template-expression':
+                yield line, None
+            continue
+        if plus:
+            bounds = [start_bound - 1] + plus + [end_bound]
+            strings = [tokens[a + 1] for a, b in zip(bounds, bounds[1:])
+                       if b - a == 2 and tokens[a + 1][0] in ('string', 'template-expression')]
+            if strings:
+                yield strings[0][2], None
+
+
+def client_error_slots(source: str):
+    """Yield (line, key, value) for the leaves of ``code``/``retry_kind``/``next_action`` object entries.
+
+    The key is an identifier or a quoted string with exactly that value; a computed key is not a slot. The
+    value ends at the first top-level comma or at the closing bracket of the object; ``_client_leaves`` reads
+    its leaves.
     """
     tokens = list(js_tokens(source))
+    match = _brackets(tokens)
     for index, (kind, value, line) in enumerate(tokens):
         if kind not in ('identifier', 'string') or value not in ('code', 'retry_kind', 'next_action'):
             continue
@@ -524,11 +641,9 @@ def client_error_slots(source: str):
                 depth -= 1
             elif token[0] == 'punct' and token[1] == ',' and depth == 0:
                 break
-            elif token[0] == 'string':
-                yield token[2], value, token[1]
-            elif token[0] == 'template-expression':
-                yield token[2], value, None
             j += 1
+        for leaf_line, leaf in _client_leaves(tokens, match, index + 2, j):
+            yield leaf_line, value, leaf
 
 
 def unused_exceptions(root: Path = ROOT, exceptions=None) -> list[dict[str, str]]:
@@ -555,10 +670,12 @@ FENCE = re.compile(r'^\s*(?:>\s*)*(`{3,}|~{3,})')
 
 
 def documented_lists(path: Path, relative: str):
-    """Return (regions, findings): regions are (name, line, set of code-span texts).
+    """Return (regions, findings): regions are (name, line, [(span line, span text)]).
 
     Lines split as AC2 splits them (LF, CRLF or CR). A line covered by an inline code span that opened on an
-    earlier line (the AC2(a) spans of the freshness check) is never a marker.
+    earlier line (the AC2(a) spans of the freshness check) is never a marker. A region's entries are exactly the
+    AC2(a) spans whose opening line is after the opening marker and before the closing marker; each is reported
+    at the line where it opens.
     """
     findings, regions = [], []
     fence = None
@@ -584,7 +701,9 @@ def documented_lists(path: Path, relative: str):
                 if current is None:
                     findings.append(Finding(relative, number, 'registry marker closes without an opening marker'))
                 else:
-                    regions.append(current)
+                    name, start = current
+                    entries = [(span.line, span.text.strip()) for span in spans if start < span.line < number]
+                    regions.append((name, start, entries))
                     current = None
                 continue
             if current is not None:
@@ -593,11 +712,8 @@ def documented_lists(path: Path, relative: str):
             if name not in MARKERS:
                 findings.append(Finding(relative, number, f'unknown registry marker {name!r}'))
                 continue
-            current = (name, number, [])
+            current = (name, number)
             continue
-        if current is not None:
-            for span in re.finditer(r'(`+)(.+?)\1', line):
-                current[2].append((number, span.group(2).strip()))
     if current is not None:
         findings.append(Finding(relative, current[1], 'registry marker is not closed'))
     return regions, findings

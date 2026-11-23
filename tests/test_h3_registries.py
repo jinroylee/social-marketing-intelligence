@@ -11,6 +11,7 @@ import shutil
 import stat
 import subprocess
 import sys
+import time
 from types import SimpleNamespace
 import typing
 
@@ -810,3 +811,109 @@ def test_g1_configuration_agents_file_names_each_consumed_registry_module():
     text = (ROOT / 'src/smi_review/configuration/AGENTS.md').read_text()
     assert [module for module in ('smi_costs.codes', 'smi_monitoring.recent.codes', 'smi_monitoring.polling.codes')
             if module not in text] == []
+
+
+# --- H3 review round 2 corrections -----------------------------------------------------------------------------
+
+@pytest.mark.parametrize('body,expected', [
+    (WAITS + '`gone_\nwait`\n', [(4, "'gone_ wait' is not a code of ingestion-wait-codes")]),
+    ('`\nprovider_pending\n`\n`provider_operation_ambiguous`\n', []),
+    (WAITS + '\\`gone_wait\\`\n', []),
+    (WAITS + '`gone_wait``\n', []),
+    ('`provider_pending``\n\n`provider_operation_ambiguous``\n',
+     [(1, "ingestion-wait-codes list misses ['provider_operation_ambiguous', 'provider_pending']")]),
+    (WAITS + '`gone_wait`\n', [(4, "'gone_wait' is not a code of ingestion-wait-codes")]),
+], ids=['multiline-unknown', 'multiline-known', 'escaped-backticks', 'unequal-closing', 'only-unequal', 'control'])
+def test_h3r2_c1_marked_list_entries_are_ac2_code_spans(tmp_path, body, expected):
+    """AC13 marker/list rule, AC2(a): a region's entries are exactly its AC2(a) code spans."""
+    findings = _document(tmp_path, '<!-- registry: ingestion-wait-codes -->\n' + body + '<!-- /registry -->\n')
+    assert findings == [scan.Finding('docs/x.md', line, text) for line, text in expected]
+
+
+@pytest.mark.parametrize('key', ['\\u0063ode', '\\x72etry_kind', '\\u{6e}ext_action', 'co\\de'],
+                         ids=['u-escape', 'x-escape', 'u-brace', 'identity-control'])
+def test_h3r2_c3_escaped_client_strings_are_decoded(tmp_path, key):
+    """AC13(a) slot table, AC12 client rule, constraint 38: strings are read as JavaScript decodes them."""
+    root = copy_tree(tmp_path, 'src/smi_review/api')
+    line = append(root, f'{scan.CLIENT}/api.mjs', f"const e = {{error: {{'{key}': 'gone_code'}}}};")
+    assert scan.clause_a(root, []) == [scan.Finding(f'{scan.CLIENT}/api.mjs', line, "unregistered API code 'gone_code'")]
+    assert list(scan.js_literals("const q = '\\x63onfiguration-required';", scan.codes('api'))) == [
+        (1, 'configuration-required')]
+
+
+@pytest.mark.parametrize('source,expected', [
+    ("const q = '\\x63onfiguration-required';", [(1, 'configuration-required')]),
+    ('const q = "\\u0063onfiguration-required";', [(1, 'configuration-required')]),
+    ('const q = `\\u{63}onfiguration-required`;', [(1, 'configuration-required')]),
+    ("const q = 'configuration-\\\nrequired';", [(1, 'configuration-required')]),
+    ("const q = 'configuration-\\\r\nrequired';", [(1, 'configuration-required')]),
+    ("const q = 'configuration\\-required';", [(1, 'configuration-required')]),
+    ("const q = 'configuration-required\\n';", []),
+    ("const q = 'configuration-required\\0';", []),
+], ids=['x-escape', 'u-escape', 'u-brace-template', 'line-continuation', 'crlf-continuation', 'identity-control',
+        'newline-escape-control', 'nul-escape-control'])
+def test_h3r2_c3_escaped_client_literals_are_decoded(source, expected):
+    """AC12 client rule: a decoded string literal equal to an API code is reported."""
+    assert list(scan.js_literals(source, scan.codes('api'))) == expected
+
+
+C4_NOT_LEAVES = [
+    "code: classify('transport-label')", "'retry_kind': pick('transport-label')",
+    "next_action: table['transport-label']",
+    "code: kind === 'transport-label' ? ERROR.UNAVAILABLE : ERROR.UNAVAILABLE",
+    "code: ['gone_code']", "code: {kind: 'gone_code'}", "code: 'gone_code'.trim()",
+    "code: kind === 'gone_code' && ERROR.UNAVAILABLE", "code: f(x) || g('gone_code')",
+    "code: f(`gone_${x}`)",
+]
+C4_LEAVES = [
+    ("code: (x || 'gone_code')", "unregistered API code 'gone_code'"),
+    ("code: x ? 'gone_code' : ERROR.UNAVAILABLE", "unregistered API code 'gone_code'"),
+    ("code: 'gone_code'", "unregistered API code 'gone_code'"),
+    ("code: ERROR.UNAVAILABLE || 'gone_code'", "unregistered API code 'gone_code'"),
+    ("code: x && 'gone_code'", "unregistered API code 'gone_code'"),
+    ("code: a ? b : (c ? 'gone_code' : d)", "unregistered API code 'gone_code'"),
+    ("code: (('gone_code'))", "unregistered API code 'gone_code'"),
+    ("code: x || `gone_${y}`", 'API slot builds a code at run time'),
+    ("code: 'gone_' + y", 'API slot builds a code at run time'),
+]
+
+
+@pytest.mark.parametrize('entry,text', [(entry, None) for entry in C4_NOT_LEAVES] + C4_LEAVES,
+                         ids=[f'not-leaf-{i}' for i in range(len(C4_NOT_LEAVES))] + [f'leaf-{i}' for i in range(len(C4_LEAVES))])
+def test_h3r2_c4_only_slot_leaves_of_client_error_objects_are_checked(tmp_path, entry, text):
+    """AC13 slot-expression rule, constraint 35: the client slot walk applies the closed grammar of ``leaves``."""
+    root = copy_tree(tmp_path, 'src/smi_review/api')
+    line = append(root, f'{scan.CLIENT}/api.mjs', f'const e = {{error: {{{entry}}}}};')
+    assert scan.clause_a(root, []) == ([] if text is None else [scan.Finding(f'{scan.CLIENT}/api.mjs', line, text)])
+
+
+def _c4_values(depth: int) -> dict[str, str]:
+    return {
+        'ternary-chain': ''.join(f"c{i} ? 'gone_code' : " for i in range(depth)) + 'ERROR.UNAVAILABLE',
+        'or-chain': ' || '.join(['x'] * depth + ["'gone_code'"]),
+        'nested-groups': '(' * depth + "'gone_code'" + ')' * depth,
+        'nested-branches': ''.join(f"(c{i} ? 'gone_code' : " for i in range(depth)) + 'y' + ')' * depth,
+    }
+
+
+def test_h3r2_c4_deep_client_slot_values_are_walked_without_recursion():
+    """Constraint 35 at depth: 3,000 levels give every leaf and no RecursionError."""
+    expected = {'ternary-chain': 3000, 'or-chain': 1, 'nested-groups': 1, 'nested-branches': 3000}
+    for name, value in _c4_values(3000).items():
+        leaves = list(scan.client_error_slots(f'const e = {{code: {value}}};'))
+        assert len(leaves) == expected[name] and {leaf[2] for leaf in leaves} == {'gone_code'}, name
+
+
+def test_h3r2_c4_doubling_the_slot_value_depth_keeps_time_bounded():
+    """IMPLEM-004: the leaf walk is linear in the depth of the slot value."""
+    def cost(depth):
+        sources = [f'const e = {{code: {value}}};' for value in _c4_values(depth).values()]
+        best = None
+        for _ in range(3):
+            started = time.process_time()
+            for source in sources:
+                list(scan.client_error_slots(source))
+            elapsed = time.process_time() - started
+            best = elapsed if best is None else min(best, elapsed)
+        return best
+    assert cost(8000) / max(cost(4000), 1e-6) <= 3

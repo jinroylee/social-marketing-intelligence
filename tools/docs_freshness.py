@@ -936,9 +936,11 @@ class Corpus:
         if text is None:
             return None
         try:
-            scripts = tomllib.loads(text).get('project', {}).get('scripts', {})
+            document = tomllib.loads(text)
         except (tomllib.TOMLDecodeError, ValueError, RecursionError):
             return None
+        project = document.get('project', {})
+        scripts = project.get('scripts', {}) if isinstance(project, dict) else None
         target = scripts.get(name) if isinstance(scripts, dict) else None
         if not isinstance(target, str) or ':' not in target:
             return None

@@ -1,0 +1,4 @@
+# Mutation probe: one O(n) pass over the remaining slice per level (quadratic walk).
+>       assert cost(8000) / max(cost(4000), 1e-6) <= 3
+E       assert (24.903866999999998 / 6.272699000000003) <= 3
+1 failed, 203 deselected in 95.65s (0:01:35)
