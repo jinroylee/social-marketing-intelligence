@@ -757,3 +757,16 @@ def test_c9_evidence_error_subclass_positional_code_fails_clause_a(tmp_path, own
     line = len(text.splitlines())
     assert scan.clause_a(root, exceptions=[]) == [scan.Finding(f'{owner}/probe.py', line,
                                                                f"unregistered {label} code '{code}'")]
+
+
+@pytest.mark.parametrize('quote', ["'", '"', ''], ids=['single-quoted', 'double-quoted', 'unquoted-control'])
+def test_c10_quoted_error_object_keys_are_clause_a_slots(tmp_path, quote):
+    """AC13(a) slot table: a string key code, retry_kind or next_action is a slot like the unquoted key."""
+    root = copy_tree(tmp_path, 'src/smi_review/api')
+    keys = [f'{quote}{key}{quote}' for key in ('code', 'retry_kind', 'next_action')]
+    line = append(root, f'{scan.CLIENT}/api.mjs',
+                  f"const e = {{error: {{{keys[0]}: 'gone_code', {keys[1]}: 'gone-retry', {keys[2]}: 'gone-action'}}}};")
+    path = f'{scan.CLIENT}/api.mjs'
+    assert sorted(scan.clause_a(root, []), key=str) == sorted(
+        (scan.Finding(path, line, f"unregistered API code '{value}'") for value in ('gone_code', 'gone-retry', 'gone-action')),
+        key=str)
