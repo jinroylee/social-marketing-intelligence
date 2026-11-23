@@ -1361,3 +1361,118 @@ def test_c5_deep_inheritance_resolves_without_traceback(tmp_path):
     tree = Tree(tmp_path / 'repo', {'src/pkg/chain.py': c5_chain(1100), 'docs/x.md': text})
     assert tree.run() == ([missing('symbol', 'C1099.absent_member', 7), missing('parameter', 'C1099(rejected=)', 9)],
                           1)
+
+
+def _c5_reference(graph):
+    """The recursive base walk before R1-C5, over (name, bases, members, init, dataclass, fields) definitions."""
+    infos = [dict(zip(('name', 'bases', 'members', 'init', 'dataclass', 'fields'), item)) for item in graph]
+    by_name = {}
+    for info in infos:
+        by_name.setdefault(info['name'], []).append(info)
+
+    def members(info, seen):
+        if id(info) in seen:
+            return set()
+        seen.add(id(info))
+        found = set(info['members'])
+        for base in info['bases']:
+            for base_info in by_name.get(base, []):
+                found |= members(base_info, seen)
+        return found
+
+    def parameters(info, seen):
+        if id(info) in seen:
+            return None
+        seen.add(id(info))
+        if info['init'] is not None:
+            return info['init']
+        if info['dataclass']:
+            fields = set(info['fields'])
+            for base in info['bases']:
+                for base_info in by_name.get(base, []):
+                    inherited = parameters(base_info, seen) if base_info['dataclass'] else None
+                    if inherited:
+                        fields |= inherited[0]
+            return frozenset(fields), False
+        for base in info['bases']:
+            for base_info in by_name.get(base, []):
+                inherited = parameters(base_info, seen)
+                if inherited is not None:
+                    return inherited
+        return None
+
+    return by_name, members, parameters
+
+
+def _c5_random_graph(seed):
+    import random
+    chooser = random.Random(seed)
+    names = [f'G{index}' for index in range(10)]
+    graph = []
+    for name in names:
+        for _ in range(chooser.choice((1, 1, 2))):
+            bases = chooser.sample(names, chooser.choice((0, 1, 1, 2, 3)))
+            fields = frozenset(chooser.sample(['p0', 'p1', 'p2', 'p3'], chooser.randint(0, 2)))
+            init = chooser.choice((None, None, (frozenset(chooser.sample(['p0', 'p1', 'p2', 'p3'], 2)), False),
+                                   (frozenset(['p0']), True)))
+            plain = frozenset(chooser.sample(['m0', 'm1', 'm2', 'm3'], chooser.randint(0, 2)))
+            members = plain | fields | ({'__init__'} if init else set())
+            graph.append((name, bases, members, init, chooser.random() < 0.5, fields))
+    return graph
+
+
+def _c5_source(definitions):
+    lines = ['from dataclasses import dataclass', '']
+    for name, bases, members, init, dataclass, fields in definitions:
+        lines += ['@dataclass'] if dataclass else []
+        lines.append(f'class {name}({", ".join(bases)}):' if bases else f'class {name}:')
+        lines += [f'    {field}: int = 0' for field in sorted(fields)]
+        lines += [f'    {member} = 0' for member in sorted(members - fields - {"__init__"})]
+        if init:
+            keywords = ', '.join(f'{parameter}=0' for parameter in sorted(init[0]))
+            extra = ', **options' if init[1] else ''
+            lines.append(f'    def __init__(self, {keywords}{extra}):\n        pass')
+        lines += ['    pass', '']
+    return '\n'.join(lines)
+
+
+@pytest.mark.parametrize('seed', range(12))
+def test_c5_iterative_base_walk_equals_the_recursive_walk(tmp_path, seed):
+    """IMPLEM-002: members and keyword parameters keep the results of the recursive walk (cycles, diamonds)."""
+    graph = _c5_random_graph(seed)
+    by_name, members, parameters = _c5_reference(graph)
+    files, copies = {}, {}
+    for definition in graph:
+        index = copies.setdefault(definition[0], 0)
+        copies[definition[0]] += 1
+        files.setdefault(f'src/pkg/g{index}.py', []).append(definition)
+    spans, expected = [], []
+    for name in sorted(by_name):
+        for member in ('m0', 'm1', 'm2', 'm3'):
+            spans.append(f'{name}.{member}')
+            if not any(member in members(info, set()) for info in by_name[name]):
+                expected.append(('symbol', spans[-1], len(spans)))
+        results = [parameters(info, set()) for info in by_name[name]]
+        checked = all(result is not None and not result[1] for result in results)
+        for keyword in ('p0', 'p1', 'p2', 'p3'):
+            spans.append(f'{name}({keyword}=1)')
+            if checked and not any(keyword in result[0] for result in results):
+                expected.append(('parameter', f'{name}({keyword}=)', len(spans)))
+    document = ''.join(f'`{span}`\n\n' for span in spans)
+    tree = Tree(tmp_path / 'repo', {**{path: _c5_source(items) for path, items in files.items()},
+                                    'docs/x.md': document})
+    lines = sorted(missing(kind, item, 2 * index - 1) for kind, item, index in expected)
+    assert sorted(tree.run()[0]) == lines
+
+
+def test_c5_doubling_the_base_chain_depth_keeps_time_bounded(tmp_path):
+    """IMPLEM-004: the iterative walk is linear in the chain depth."""
+    def cost(depth, name):
+        tree = Tree(tmp_path / name, {'src/pkg/chain.py': c5_chain(depth)})
+        corpus = F.Corpus(tree.path, F.read_listing(tree.path))
+        corpus.classes
+        last = f'C{depth - 1}'
+        return _cpu(lambda: (corpus.class_has_members(last, ['present']),
+                             corpus.keyword_failures(f'D{depth - 1}', 'accepted=1')))
+    ratio = cost(4000, 'large') / max(cost(2000, 'small'), 1e-6)
+    assert ratio <= 3

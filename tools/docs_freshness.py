@@ -739,39 +739,66 @@ class Corpus:
 
     # Class and callable rules
     def class_has_members(self, name: str, members: list[str]) -> bool:
-        return any(all(member in self._members(info, set()) for member in members)
+        return any(all(member in self._members(info) for member in members)
                    for info in self.classes.get(name, []))
 
-    def _members(self, info: ClassInfo, seen: set[int]) -> set[str]:
-        if id(info) in seen:
-            return set()
-        seen.add(id(info))
-        members = set(info.members)
-        for base in info.bases:
-            for base_info in self.classes.get(base, []):
-                members |= self._members(base_info, seen)
+    def _base_infos(self, info: ClassInfo) -> list[ClassInfo]:
+        """Return the repository classes of the bases of ``info``, in base order then definition order."""
+        return [base_info for base in info.bases for base_info in self.classes.get(base, [])]
+
+    def _members(self, info: ClassInfo) -> set[str]:
+        """Return the union of the members of ``info`` and of every reachable repository base class."""
+        members: set[str] = set()
+        pending, seen = [info], set()
+        while pending:
+            current = pending.pop()
+            if id(current) in seen:
+                continue
+            seen.add(id(current))
+            members |= current.members
+            pending.extend(self._base_infos(current))
         return members
 
-    def _class_parameters(self, info: ClassInfo, seen: set[int]) -> tuple[frozenset[str], bool] | None:
-        if id(info) in seen:
-            return None
-        seen.add(id(info))
+    def _class_parameters(self, info: ClassInfo) -> tuple[frozenset[str], bool] | None:
+        """Return (keyword parameters, accepts any keyword) of a class call; None when they are not known.
+
+        The walk is iterative so that a deep base chain cannot exhaust the interpreter stack. A class with an
+        ``__init__`` gives its parameters. A dataclass gives the union of its fields and of each dataclass base
+        that it reaches through dataclass bases (an ``__init__`` there gives its parameters and ends that
+        branch). Any other class gives the result of the first class, in depth-first base order, that has an
+        ``__init__`` or is a dataclass. Each class is visited once, so cycles end.
+        """
         if info.init is not None:
             return info.init
         if info.dataclass:
-            fields = set(info.fields)
-            for base in info.bases:
-                for base_info in self.classes.get(base, []):
-                    inherited = self._class_parameters(base_info, seen) if base_info.dataclass else None
-                    if inherited:
-                        fields |= inherited[0]
-            return frozenset(fields), False
-        for base in info.bases:
-            for base_info in self.classes.get(base, []):
-                inherited = self._class_parameters(base_info, seen)
-                if inherited is not None:
-                    return inherited
+            return self._dataclass_parameters(info), False
+        pending, seen = [info], set()
+        while pending:
+            current = pending.pop()
+            if id(current) in seen:
+                continue
+            seen.add(id(current))
+            if current.init is not None:
+                return current.init
+            if current.dataclass:
+                return self._dataclass_parameters(current), False
+            pending.extend(reversed(self._base_infos(current)))
         return None
+
+    def _dataclass_parameters(self, info: ClassInfo) -> frozenset[str]:
+        fields: set[str] = set()
+        pending, seen = [info], set()
+        while pending:
+            current = pending.pop()
+            if id(current) in seen:
+                continue
+            seen.add(id(current))
+            if current is not info and current.init is not None:
+                fields |= current.init[0]
+                continue
+            fields |= current.fields
+            pending.extend(base_info for base_info in self._base_infos(current) if base_info.dataclass)
+        return frozenset(fields)
 
     def keyword_failures(self, callable_name: str, argument_text: str) -> list[str] | None:
         """Return the keywords that no definition named ``callable_name`` accepts; None when not checked."""
@@ -790,7 +817,7 @@ class Corpus:
                 return None
             parameter_sets.append(params)
         for info in self.classes.get(callable_name, []):
-            result = self._class_parameters(info, set())
+            result = self._class_parameters(info)
             if result is None or result[1]:
                 return None
             parameter_sets.append(result[0])
