@@ -1312,3 +1312,15 @@ def test_c1_imports_of_an_outside_entry_resolve_only_to_src_and_tools(tmp_path):
         'tools/more.py': "import argparse\nargparse.ArgumentParser().add_subparsers().add_parser('more')\n",
         'docs/x.md': text})
     assert tree.run() == ([missing('command', 'python examples/build.py extra', 1)], 1)
+
+
+@pytest.mark.parametrize('body,expected', [
+    (['cat <<EOF', ' EOF', 'python tools/gone.py', 'EOF'], []),
+    (['cat <<EOF', 'EOF ', 'python tools/gone.py', 'EOF'], []),
+    (['cat <<EOF', '\tEOF', 'python tools/gone.py', 'EOF'], []),
+    (['cat <<-EOF', ' EOF', 'python tools/gone.py', 'EOF'], []),
+    (["cat <<' EOF '", 'body', ' EOF ', 'python tools/gone.py'], [missing('command', 'python tools/gone.py', 5)]),
+], ids=['leading-space', 'trailing-space', 'leading-tab', 'dash-leading-space', 'quoted-spaces'])
+def test_c2_here_document_ends_only_at_an_exact_delimiter_line(tmp_path, body, expected):
+    """AC2(b), constraint 23: only the exact delimiter word ends the body; <<- removes leading tabs only."""
+    assert doc_lines(tmp_path, '```sh\n' + '\n'.join(body) + '\n```\n') == expected
