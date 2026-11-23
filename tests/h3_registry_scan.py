@@ -545,13 +545,20 @@ def _brackets(tokens) -> dict[int, int]:
 LOGICAL_PAIRS = frozenset({('|', '|'), ('&', '&'), ('?', '?')})
 
 
+def _ungroup(tokens, match, start: int, end: int) -> tuple[int, int]:
+    """Return ``(start, end)`` without the parentheses that only group the whole range."""
+    while end - start >= 2 and _is(tokens[start], '(') and match.get(start) == end - 1:
+        start, end = start + 1, end - 1
+    return start, end
+
+
 def _client_leaves(tokens, match, start: int, end: int):
     """Yield (line, value) for the leaves of the client slot value ``tokens[start:end]``.
 
     The grammar is the closed grammar of ``leaves``: a leaf is the whole value, a ``?:`` branch (not its
     condition) or an operand of ``||``, ``&&`` or ``??``, recursively, through parentheses that only group. A
-    string leaf gives its value; a template with a substitution, or a concatenation with a string operand, gives
-    ``None``. A call, a subscript, an array or object literal, a member access or a ternary condition gives
+    string leaf gives its value; a template with a substitution, or a concatenation with a string operand (also
+    one inside parentheses that only group), gives ``None``. A call, a subscript, an array or object literal, a member access or a ternary condition gives
     nothing. The walk uses an explicit stack and one pass over the top-level tokens of each level.
     """
     def punct(index, value):
@@ -559,10 +566,7 @@ def _client_leaves(tokens, match, start: int, end: int):
 
     pending_ranges = [(start, end)]
     while pending_ranges:
-        start_bound, end_bound = pending_ranges.pop()
-        while end_bound - start_bound >= 2 and _is(tokens[start_bound], '(') \
-                and match.get(start_bound) == end_bound - 1:
-            start_bound, end_bound = start_bound + 1, end_bound - 1
+        start_bound, end_bound = _ungroup(tokens, match, *pending_ranges.pop())
         if start_bound >= end_bound:
             continue
         question, colon, depth, logical, plus = None, None, 0, [], []
@@ -609,8 +613,9 @@ def _client_leaves(tokens, match, start: int, end: int):
             continue
         if plus:
             bounds = [start_bound - 1] + plus + [end_bound]
-            strings = [tokens[a + 1] for a, b in zip(bounds, bounds[1:])
-                       if b - a == 2 and tokens[a + 1][0] in ('string', 'template-expression')]
+            operands = [_ungroup(tokens, match, a + 1, b) for a, b in zip(bounds, bounds[1:])]
+            strings = [tokens[a] for a, b in operands
+                       if b - a == 1 and tokens[a][0] in ('string', 'template-expression')]
             if strings:
                 yield strings[0][2], None
 
