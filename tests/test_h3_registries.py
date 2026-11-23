@@ -1051,3 +1051,34 @@ def test_h3r3_c4_template_lines_continue_through_substitutions():
     source = "const v = `a${`b\n${'c'}\n`}\n`;\nconst w = 'x';"
     assert [token for token in scan.js_tokens(source) if token[0] in ('string', 'template-expression')] == [
         ('template-expression', None, 1), ('string', 'x', 5)]
+
+
+R4_C1_PYTHON_ROWS = [
+    ("'gone_' + s + t", True), ("p + 'gone_' + s", True), ("('gone_' + s) + t", True),
+    ("f'gone_{s}' + t + u", True), ("'gone_%s' % s % t", True), ("c and ('gone_' + s + t)", True),
+    ("('gone_' + s + t) if c else COST_SCOPE_PAUSED", True), ("p + s + 'gone_'", True), ("'gone_' + x - y", False),
+]
+
+
+@pytest.mark.parametrize('expr,built', R4_C1_PYTHON_ROWS, ids=[f'python-{i}' for i in range(len(R4_C1_PYTHON_ROWS))])
+def test_h3r4_c1_concatenation_chains_build_a_code(tmp_path, expr, built):
+    """AC13 slot rule, constraint 35: a string anywhere in a flattened ``+``/``%`` chain builds a code at run time;
+    an outer ``-`` is not a concatenation."""
+    root = copy_tree(tmp_path, 'src/smi_costs')
+    line = append(root, 'src/smi_costs/store.py', f'reason = {expr}')
+    expected = [scan.Finding('src/smi_costs/store.py', line, 'cost slot builds a code at run time')] if built else []
+    assert scan.clause_a(root, []) == expected
+
+
+R4_C1_CLIENT_ENTRIES = [
+    "code: ('gone_' + s) + t", "code: t + ('gone_' + s)", "retry_kind: (('gone_' + s)) + t",
+    "next_action: c ? (('gone_' + s) + t) : ERROR.UNAVAILABLE",
+]
+
+
+@pytest.mark.parametrize('entry', R4_C1_CLIENT_ENTRIES, ids=[f'client-{i}' for i in range(len(R4_C1_CLIENT_ENTRIES))])
+def test_h3r4_c1_grouped_nested_client_concatenation_builds_a_code(tmp_path, entry):
+    """A grouped ``+`` operand that is itself a concatenation with a string builds a code at run time."""
+    root = copy_tree(tmp_path, 'src/smi_review/api')
+    line = append(root, f'{scan.CLIENT}/api.mjs', f'const e = {{error: {{{entry}}}}};')
+    assert scan.clause_a(root, []) == [scan.Finding(f'{scan.CLIENT}/api.mjs', line, 'API slot builds a code at run time')]
