@@ -349,7 +349,7 @@ In a slot, the test reads the slot expression and the string leaves of condition
 
 ### Documented lists
 
-A documented list is the set of code spans between `<!-- registry: <name> -->` and `<!-- /registry -->`. The test reads the same checked documents as the freshness check, from the Git listing. Each marker is the only content of its line and is outside a fenced block. Each code span in the region is a code of the named set, and the region contains all codes of the set. A code can occur more than one time. A marker that is not closed, a nested marker or an unknown name fails the test. The names are `api-error-codes`, `api-retry-kinds`, `api-next-actions`, `ingestion-wait-codes`, `cost-codes`, `cost-refusal-reasons`, `cost-paused-reasons`, `cost-meter-failure-reasons`, `recent-x-codes`, `polling-codes` and `polling-statuses`.
+A documented list is the set of code spans between `<!-- registry: <name> -->` and `<!-- /registry -->`. The test reads the same checked documents as the freshness check, from the Git listing. Each marker is the only content of its line and is outside a fenced block. A line inside an inline code span that continues from an earlier line is not a marker. Each code span in the region is a code of the named set, and the region contains all codes of the set. A code can occur more than one time. A marker that is not closed, a nested marker or an unknown name fails the test. The names are `api-error-codes`, `api-retry-kinds`, `api-next-actions`, `ingestion-wait-codes`, `cost-codes`, `cost-refusal-reasons`, `cost-paused-reasons`, `cost-meter-failure-reasons`, `recent-x-codes`, `polling-codes` and `polling-statuses`.
 
 ## Client and API verification
 

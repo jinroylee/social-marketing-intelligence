@@ -918,8 +918,11 @@ def _create_columns(text: str, start: int) -> set[str]:
 
 @dataclass
 class Span:
+    """An inline code span: the line of its opening backticks, its text and the line of its closing backticks."""
+
     line: int
     text: str
+    end_line: int
 
 
 @dataclass
@@ -1017,7 +1020,7 @@ def _block_spans(block: list[tuple[int, str]]) -> list[Span]:
         if len(content) >= 2 and content[0] == ' ' and content[-1] == ' ' and content.strip(' '):
             content = content[1:-1]
         line = numbers[bisect.bisect_right(starts, opening) - 1]
-        spans.append(Span(line, content))
+        spans.append(Span(line, content, numbers[bisect.bisect_right(starts, runs[closing][0]) - 1]))
         index = closing + 1
     return spans
 

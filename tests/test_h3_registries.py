@@ -798,3 +798,8 @@ def test_c11_marked_list_in_any_agents_document_is_checked(tmp_path):
 def test_c12_marker_text_inside_a_multiline_code_span_is_not_a_marker(tmp_path, marker):
     """AC13 marker rule, AC2(a), constraint 39: a line inside a span open across lines is not a marker."""
     assert _document(tmp_path, f'`Example marker:\n{marker}\n`\n') == []
+
+
+def test_c12_marker_after_a_closed_multiline_span_is_a_marker(tmp_path):
+    findings = _document(tmp_path, '`Example\nspan`\n<!-- registry: no_such_registry -->\n')
+    assert findings == [scan.Finding('docs/x.md', 3, "unknown registry marker 'no_such_registry'")]

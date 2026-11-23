@@ -555,11 +555,18 @@ FENCE = re.compile(r'^\s*(?:>\s*)*(`{3,}|~{3,})')
 
 
 def documented_lists(path: Path, relative: str):
-    """Return (regions, findings): regions are (name, line, set of code-span texts)."""
+    """Return (regions, findings): regions are (name, line, set of code-span texts).
+
+    Lines split as AC2 splits them (LF, CRLF or CR). A line covered by an inline code span that opened on an
+    earlier line (the AC2(a) spans of the freshness check) is never a marker.
+    """
     findings, regions = [], []
     fence = None
     current = None
-    for number, line in enumerate(path.read_text(encoding='utf-8').splitlines(), 1):
+    text = path.read_text(encoding='utf-8')
+    spans, _ = freshness().parse_markdown(text)
+    inside_spans = {number for span in spans for number in range(span.line + 1, span.end_line + 1)}
+    for number, line in enumerate(freshness().LINE_END.split(text), 1):
         opening = FENCE.match(line)
         if fence is not None:
             if opening and opening.group(1)[0] == fence[0] and len(opening.group(1)) >= len(fence) \
@@ -570,7 +577,7 @@ def documented_lists(path: Path, relative: str):
             fence = opening.group(1)
             continue
         stripped = line.strip()
-        marker = MARKER.fullmatch(stripped)
+        marker = MARKER.fullmatch(stripped) if number not in inside_spans else None
         if marker:
             closing, name = marker.group(1) == '/', marker.group(2)
             if closing:
