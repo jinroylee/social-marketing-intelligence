@@ -38,7 +38,7 @@ code, and you verify every agent's output yourself. Spec tickets (S01…) altern
 | --- | --- | --- | --- |
 | Orchestrator (you) | Runs the loop, tools, verification, ledger, sign-off packs | — | — |
 | Implementor | The only writer: contract, implementation (test first), corrections, approval requests, reports | launcher `~/smilaunch/ri` | holdout tests, votes, reviewers' files |
-| Answerer | The owner's proxy: decides intent (plan gate, gap questions, product decisions); writes neutral constraints apart from rationale | `ra` | — (writes only answer files) |
+| Answerer | The owner's stand-in, **light by design**: decides intent from short decision cards (plan gate, gap questions, product decisions). It knows requirements and proposals, not the code; it never opens the contract, code or old decision files | `ra` | — (writes only answer files) |
 | Reviewer (review lead) | Coordinates FRESH subagents: gap examiner, 4 lens hunters, merge, 2 blind voters per candidate; never hunts itself | `rr` | Implementor reasoning, answers, Validator work |
 | Validator | Blind third voter; reproduces each candidate; writes a correction instruction per candidate | `rv` | Claude voters' votes, hunt files, Implementor files |
 | Subagents you start yourself (Agent tool, no tab) | holdout test author, ledger extractor, Retrospector | — | as each ticket says |
@@ -103,10 +103,10 @@ transcript persistence; Codex agents do not and need their launcher). The reposi
 
 1. **Plan** — `python3 P/tools/render.py --route implementor:T-plan implementor-plan T-plan T=T SPEC=<absolute spec path>`, commit the ticket files, `P/tools/dispatch.sh implementor P/tools/tickets/T-plan.txt plan`, wait.
    Result: neutral `contracts/T-contract.md` and `implementor/T-plan-notes.md` (numbered questions). Merge integration into coord. A harness ticket (H3…H6) first needs a spec file `P/harness/tickets/<T>.md` written from harness-v2 §5.
-2. **Plan gate** — Answerer: `render.py answerer-gate T-ans-gate T=T SPEC=<abs>` (non-routed). Commit its outputs before the next dispatch. Extract its `CONSTRAINTS (neutral)` section into `reviews/T-constraints.md`.
+2. **Plan gate** — Answerer (light, see "Answerer cards" below; build cards from the plan's open decisions plus the spec requirement text, never send the full contract): `render.py answerer-gate T-ans-gate T=T SPEC=<abs>` (non-routed; the old template reads far more than the light role should: shorten it or use `answerer_ticket.py`). Commit its outputs before the next dispatch. Extract its `CONSTRAINTS (neutral)` section into `reviews/T-constraints.md`.
 3. **In parallel** — (a) Implementor merges the gate's contract changes and copies the constraints into its tree (ticket via `--body`); (b) Reviewer's gap examination (`gate-examiner` template with notes; stage spec,
    contract, constraints and the changes file in `OUT/inputs/`, `OUT` = the dispatch directory). Result `T-contract-gaps.md`.
-4. **Gap decisions** — copy the gaps to `reviews/T-contract-gaps.md`; Answerer decides questions of intent, not-testable ACs and gaps (`answers/T-r0-decisions.md`, rows and constraints numbered on);
+4. **Gap decisions** — copy the gaps to `reviews/T-contract-gaps.md`; Answerer (as cards: one card per question of intent) decides questions of intent, not-testable ACs and gaps (`answers/T-r0-decisions.md`, rows and constraints numbered on);
    Implementor merges them. The contract is final.
 5. **Holdout tests** — start a fresh subagent (Agent tool, strong model) with only contract, spec and constraints; output `~/smi-h2-holdout-reserved/T/` plus `MANIFEST.md` whose first line is `Hash base: <ticket base sha>`.
    Verify with a script that every row and AC appears and the function counts match.
@@ -117,7 +117,7 @@ transcript persistence; Codex agents do not and need their launcher). The reposi
    `env -u VIRTUAL_ENV P/tools/dbtest_lock.sh uv run --locked python -m pytest -q …`. Classify every failure: product defect, contract gap, or holdout defect (holdout authors cannot run what they write; expect fix rounds, sent with SendMessage).
 8. **Review rounds (at most 5)** — refresh both readers to the new coord head (section 7), respawn Reviewer and Validator, stage neutral inputs in `OUT/inputs/` (contract, constraints, neutral summary, check record JSON, full-suite
    log, earlier `accepted.md`, the decided and known lists in the ticket text). Reviewer writes `candidates.md` and `claude-votes.md`; then the Validator gets ONLY `candidates.md` plus the same inputs. Copy artifacts to `reviews/T-rN/`,
-   `python3 P/tools/tally.py reviews/T-rN`. ACCEPT goes to the Implementor; any PRODUCT DECISION, split or PRE-EXISTING item goes to the Answerer first. Write `reviews/T-rN/accepted.md`
+   `python3 P/tools/tally.py reviews/T-rN`. ACCEPT goes to the Implementor; any PRODUCT DECISION, split or PRE-EXISTING item goes to the Answerer first, as a card (also a non-binding point in a Validator correction instruction that changes what the code does). Write `reviews/T-rN/accepted.md`
    (finding, reproduction, binding correction instruction derived from contract rows and constraints; the Validator's extras marked non-binding) and send the correction ticket. Round 1 hunts the full range; rounds 2 to 5 the correction diff and accepted classes.
 9. **Close** — risk-tier check; ledger finding rows (extractor subagent, then verify every id, vote and result against the tally files with a script) and incident rows; Retrospector subagent writes `P/harness/retro/T-deltas.jsonl`,
    you validate it and run `python3 P/tools/playbook_merge.py … --ticket T`; catalog rows; metrics row; known-issues file; state file. If protected files changed: the Implementor writes the approval request
@@ -142,6 +142,15 @@ transcript persistence; Codex agents do not and need their launcher). The reposi
 - **Approvals:** see section 1; the existing approvals are the branches `approval/*` and the trust-store entries.
 - **Verification habit:** after every agent report, check the claim with a script or a file read (tally lines against ledger rows, hashes against git objects, counts against manifests, diffs against the base). Agents have been wrong in small ways every ticket.
 
+### Answerer cards (light role, since 2026-11-23)
+
+The owner wants the Answerer to be a decider with product intuition who knows the requirements and the proposals, not the implementation. A heavy Answerer once read the whole contract (90 KB) and its old decision files for two small questions and hit the Codex 5-hour limit before it wrote anything.
+
+1. Write one card per question in `reviews/T-rN/answerer-cards.md` (format and checklist: `harness/templates/answerer-card.md`; at most 25 lines per card, 6000 bytes in all). Verify every fact on the real tree yourself before it goes on a card.
+2. `python3 P/tools/answerer_ticket.py <ticket-id> <cards-file>` builds `tools/tickets/<ticket-id>.txt`. Dispatch with `tools/dispatch.sh answerer .scratch/pilot-roadmap/tools/tickets/<ticket-id>.txt answer`. The answer lands in `answers/<ticket-id>-decisions.md` (DECISION, RULE, WHY per card; at most 60 lines).
+3. You turn each RULE into a contract row or a neutral constraint; the Answerer writes none. Apply the checklist in the card template (closed lists, CI payloads, real-baseline result, real-launch rows, roadmap sentences).
+4. The Answerer's session context grows with every ticket. After a large ticket or a quota warning, respawn it (`agents.py ensure --force --role answerer`); nothing is lost because decisions are in files and the cards cite the relevant earlier decision.
+
 ## 8. Pitfalls (each cost time once)
 
 - Build ticket bodies in Python, never with an unquoted shell heredoc that contains backticks (the shell executes them; a parse error empties the file). Check that every section is present in the rendered ticket.
@@ -157,6 +166,7 @@ transcript persistence; Codex agents do not and need their launcher). The reposi
 - Ledger "escaped" flags and per-lens precision are judgement calls of the extractor: report them as soft evidence.
 
 ## 9. Owner decisions that outlive a session
+- **Answerer is light (2026-11-23):** a decider with product intuition who knows requirements and proposals only; decision cards in, short decisions out (see "Answerer cards"). Do not give it the contract, code or old decision files.
 
 Read `orchestration-state.md` (lineup decisions, pending approvals, pending protected-change requests in `P/harness/retro/protected-change-requests.md`), the memory index of this project
 (`~/.claude/projects/-Users-makinarocks-workspace-personal-social-marketing-intelligence/memory/MEMORY.md`) and `P/harness/models.json`. Typical standing items: the agent lineup, any owner-approved exact test-file edits waiting to be installed
