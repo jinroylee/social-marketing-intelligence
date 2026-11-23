@@ -1020,3 +1020,34 @@ def test_h3r3_c4_nested_template_lexes_as_one_token():
     strings = [token for token in tokens if token[0] in ('string', 'template-expression')]
     assert strings == [('template-expression', None, 1), ('string', 'x', 1)]
     assert tokens[tokens.index(strings[0]) + 1] == ('punct', ';', 1)
+
+
+def _c4_nested_template(depth: int) -> str:
+    return 'const v = ' + '`a${' * depth + "'`'" + '}`' * depth + "; const w = 'x';"
+
+
+def test_h3r3_c4_deep_nested_templates_are_lexed_without_recursion():
+    """A template nested 3,000 levels deep is one token and gives no RecursionError."""
+    strings = [token for token in scan.js_tokens(_c4_nested_template(3000))
+               if token[0] in ('string', 'template-expression')]
+    assert strings == [('template-expression', None, 1), ('string', 'x', 1)]
+
+
+def test_h3r3_c4_doubling_the_template_depth_keeps_time_bounded():
+    """IMPLEM-004: the template scan is linear in the nesting depth."""
+    def cost(depth):
+        source, best = _c4_nested_template(depth), None
+        for _ in range(3):
+            started = time.process_time()
+            list(scan.js_tokens(source))
+            elapsed = time.process_time() - started
+            best = elapsed if best is None else min(best, elapsed)
+        return best
+    assert cost(16000) / max(cost(8000), 1e-6) <= 3
+
+
+def test_h3r3_c4_template_lines_continue_through_substitutions():
+    """Line counting continues inside a substitution and its nested strings and templates."""
+    source = "const v = `a${`b\n${'c'}\n`}\n`;\nconst w = 'x';"
+    assert [token for token in scan.js_tokens(source) if token[0] in ('string', 'template-expression')] == [
+        ('template-expression', None, 1), ('string', 'x', 5)]

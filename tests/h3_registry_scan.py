@@ -422,11 +422,63 @@ def js_unescape(raw: str) -> str:
     return JS_ESCAPE.sub(_js_escape, raw)
 
 
+def _js_template(source: str, i: int, line: int) -> tuple[str, str | None, int, int]:
+    """Read the template that opens at ``source[i]``; return ``(kind, value, end, line)``.
+
+    A substitution ``${...}`` is a balanced region: ``{``/``}`` nest in it, and quoted strings and templates
+    (with their own substitutions) in it are skipped as whole units, with escapes honoured. The template ends at
+    the first backtick of its own text, outside every substitution. ``end`` is the index after that backtick and
+    ``line`` the line there. The walk uses an explicit stack: ``'`'`` is template text, ``'$'`` a substitution
+    and ``'{'`` a brace inside a substitution.
+    """
+    n, j, parts, substitution, stack = len(source), i + 1, [], False, ['`']
+    while j < n and stack:
+        ch = source[j]
+        if stack[-1] == '`':
+            if ch == '\\':
+                if len(stack) == 1:
+                    parts.append(source[j:j + 2])
+                else:
+                    line += source[j + 1:j + 2] == '\n'
+                j += 2
+                continue
+            if ch == '`':
+                stack.pop()
+            elif source.startswith('${', j):
+                substitution = True
+                stack.append('$')
+                j += 2
+                continue
+            elif len(stack) == 1:
+                parts.append(ch)
+            line += ch == '\n'
+            j += 1
+            continue
+        if ch in '\'"':
+            j += 1
+            while j < n and source[j] != ch:
+                step = 2 if source[j] == '\\' else 1
+                line += source.count('\n', j, j + step)
+                j += step
+        elif ch == '`':
+            stack.append('`')
+        elif ch == '{':
+            stack.append('{')
+        elif ch == '}':
+            stack.pop()
+        line += ch == '\n'
+        j += 1
+    if substitution:
+        return 'template-expression', None, j, line
+    return 'string', js_unescape(''.join(parts)), j, line
+
+
 def js_tokens(source: str):
     """Yield (kind, value, line) for strings, plain template strings and identifiers.
 
     The lexer ignores comments and regular-expression literals. A string or plain template value is decoded
-    by ``js_unescape``. A template string with a substitution yields kind ``template-expression`` and no value.
+    by ``js_unescape``. A template string with a substitution yields kind ``template-expression`` and no value;
+    ``_js_template`` reads it to the backtick that closes it, past nested templates and strings in substitutions.
     """
     i, line, n = 0, 1, len(source)
     previous = ''
@@ -449,23 +501,23 @@ def js_tokens(source: str):
             line += source.count('\n', i, end)
             i = end
             continue
-        if c in '\'"`':
+        if c == '`':
+            kind, value, i, end_line = _js_template(source, i, line)
+            yield kind, value, line
+            line, previous = end_line, 'string'
+            continue
+        if c in '\'"':
             start_line, j, parts = line, i + 1, []
-            substitution = False
             while j < n and source[j] != c:
                 if source[j] == '\\':
                     parts.append(source[j:j + 2])
                     j += 2
                     continue
-                if c == '`' and source.startswith('${', j):
-                    substitution = True
                 if source[j] == '\n':
                     line += 1
                 parts.append(source[j])
                 j += 1
-            raw = ''.join(parts)
-            value = js_unescape(raw)
-            yield ('template-expression' if substitution else 'string', None if substitution else value, start_line)
+            yield 'string', js_unescape(''.join(parts)), start_line
             i = j + 1
             previous = 'string'
             continue
