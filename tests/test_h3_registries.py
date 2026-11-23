@@ -810,3 +810,20 @@ def test_g1_configuration_agents_file_names_each_consumed_registry_module():
     text = (ROOT / 'src/smi_review/configuration/AGENTS.md').read_text()
     assert [module for module in ('smi_costs.codes', 'smi_monitoring.recent.codes', 'smi_monitoring.polling.codes')
             if module not in text] == []
+
+
+# --- H3 review round 2 corrections -----------------------------------------------------------------------------
+
+@pytest.mark.parametrize('body,expected', [
+    (WAITS + '`gone_\nwait`\n', [(4, "'gone_ wait' is not a code of ingestion-wait-codes")]),
+    ('`\nprovider_pending\n`\n`provider_operation_ambiguous`\n', []),
+    (WAITS + '\\`gone_wait\\`\n', []),
+    (WAITS + '`gone_wait``\n', []),
+    ('`provider_pending``\n\n`provider_operation_ambiguous``\n',
+     [(1, "ingestion-wait-codes list misses ['provider_operation_ambiguous', 'provider_pending']")]),
+    (WAITS + '`gone_wait`\n', [(4, "'gone_wait' is not a code of ingestion-wait-codes")]),
+], ids=['multiline-unknown', 'multiline-known', 'escaped-backticks', 'unequal-closing', 'only-unequal', 'control'])
+def test_h3r2_c1_marked_list_entries_are_ac2_code_spans(tmp_path, body, expected):
+    """AC13 marker/list rule, AC2(a): a region's entries are exactly its AC2(a) code spans."""
+    findings = _document(tmp_path, '<!-- registry: ingestion-wait-codes -->\n' + body + '<!-- /registry -->\n')
+    assert findings == [scan.Finding('docs/x.md', line, text) for line, text in expected]
