@@ -854,3 +854,33 @@ def test_h3r2_c3_escaped_client_strings_are_decoded(tmp_path, key):
 def test_h3r2_c3_escaped_client_literals_are_decoded(source, expected):
     """AC12 client rule: a decoded string literal equal to an API code is reported."""
     assert list(scan.js_literals(source, scan.codes('api'))) == expected
+
+
+C4_NOT_LEAVES = [
+    "code: classify('transport-label')", "'retry_kind': pick('transport-label')",
+    "next_action: table['transport-label']",
+    "code: kind === 'transport-label' ? ERROR.UNAVAILABLE : ERROR.UNAVAILABLE",
+    "code: ['gone_code']", "code: {kind: 'gone_code'}", "code: 'gone_code'.trim()",
+    "code: kind === 'gone_code' && ERROR.UNAVAILABLE", "code: f(x) || g('gone_code')",
+    "code: f(`gone_${x}`)",
+]
+C4_LEAVES = [
+    ("code: (x || 'gone_code')", "unregistered API code 'gone_code'"),
+    ("code: x ? 'gone_code' : ERROR.UNAVAILABLE", "unregistered API code 'gone_code'"),
+    ("code: 'gone_code'", "unregistered API code 'gone_code'"),
+    ("code: ERROR.UNAVAILABLE || 'gone_code'", "unregistered API code 'gone_code'"),
+    ("code: x && 'gone_code'", "unregistered API code 'gone_code'"),
+    ("code: a ? b : (c ? 'gone_code' : d)", "unregistered API code 'gone_code'"),
+    ("code: (('gone_code'))", "unregistered API code 'gone_code'"),
+    ("code: x || `gone_${y}`", 'API slot builds a code at run time'),
+    ("code: 'gone_' + y", 'API slot builds a code at run time'),
+]
+
+
+@pytest.mark.parametrize('entry,text', [(entry, None) for entry in C4_NOT_LEAVES] + C4_LEAVES,
+                         ids=[f'not-leaf-{i}' for i in range(len(C4_NOT_LEAVES))] + [f'leaf-{i}' for i in range(len(C4_LEAVES))])
+def test_h3r2_c4_only_slot_leaves_of_client_error_objects_are_checked(tmp_path, entry, text):
+    """AC13 slot-expression rule, constraint 35: the client slot walk applies the closed grammar of ``leaves``."""
+    root = copy_tree(tmp_path, 'src/smi_review/api')
+    line = append(root, f'{scan.CLIENT}/api.mjs', f'const e = {{error: {{{entry}}}}};')
+    assert scan.clause_a(root, []) == ([] if text is None else [scan.Finding(f'{scan.CLIENT}/api.mjs', line, text)])
