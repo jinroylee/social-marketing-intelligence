@@ -1113,7 +1113,7 @@ def shell_commands(fence: Fence) -> list[tuple[int, list[Word]]]:
             while index < len(lines):
                 body = lines[index][1]
                 index += 1
-                if (body.lstrip('\t') if tabs else body).strip() == delimiter:
+                if (body.lstrip('\t') if tabs else body) == delimiter:
                     break
     return commands
 
