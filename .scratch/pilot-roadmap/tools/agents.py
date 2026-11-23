@@ -26,7 +26,7 @@ PILOT = REPO / ".scratch/pilot-roadmap"
 HERDR = str(Path.home() / ".local/bin/herdr-core")
 LAUNCH = Path.home() / "smilaunch"
 ROLES = {  # order = tab order
-    "answerer": dict(launcher="ra", title="Answerer (astra)", label="smi / Answerer", brief="answerer", expect=r"GPT-6-Astra", kind="codex"),
+    "answerer": dict(launcher="ra", title="Answerer (fable)", label="smi / Answerer", brief="answerer", expect=r"Fable 5\.2", kind="claude"),
     "implementor": dict(launcher="ri", title="Implementor (opus)", label="smi / Implementor", brief="implementor", expect=r"Opus 5\.5", kind="claude", poteto=True),
     "review_lead": dict(launcher="rr", title="Reviewer (sol)", label="smi / Reviewer", brief="reviewer", expect=r"GPT-6\.1-Sol", kind="codex"),
     "validator": dict(launcher="rv", title="Validator (opus)", label="smi / Validator", brief="validator", expect=r"Opus 5\.5", kind="claude"),

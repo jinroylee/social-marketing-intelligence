@@ -38,7 +38,7 @@ code, and you verify every agent's output yourself. Spec tickets (S01…) altern
 | --- | --- | --- | --- |
 | Orchestrator (you) | Runs the loop, tools, verification, ledger, sign-off packs | — | — |
 | Implementor | The only writer: contract, implementation (test first), corrections, approval requests, reports | launcher `~/smilaunch/ri` | holdout tests, votes, reviewers' files |
-| Answerer | The owner's stand-in, **light by design**: decides intent from short decision cards (plan gate, gap questions, product decisions). It knows requirements and proposals, not the code; it never opens the contract, code or old decision files | `ra` | — (writes only answer files) |
+| Answerer (Claude Code, Fable 5.2 high since 2026-11-23; was Codex Astra) | The owner's stand-in, **light by design**: decides intent from short decision cards (plan gate, gap questions, product decisions). It knows requirements and proposals, not the code; it never opens the contract, code or old decision files | `ra` | — (writes only answer files) |
 | Reviewer (review lead) | Coordinates FRESH subagents: gap examiner, 4 lens hunters, merge, 2 blind voters per candidate; never hunts itself | `rr` | Implementor reasoning, answers, Validator work |
 | Validator | Blind third voter; reproduces each candidate; writes a correction instruction per candidate | `rv` | Claude voters' votes, hunt files, Implementor files |
 | Subagents you start yourself (Agent tool, no tab) | holdout test author, ledger extractor, Retrospector | — | as each ticket says |
@@ -144,7 +144,7 @@ transcript persistence; Codex agents do not and need their launcher). The reposi
 
 ### Answerer cards (light role, since 2026-11-23)
 
-The owner wants the Answerer to be a decider with product intuition who knows the requirements and the proposals, not the implementation. A heavy Answerer once read the whole contract (90 KB) and its old decision files for two small questions and hit the Codex 5-hour limit before it wrote anything.
+The owner wants the Answerer to be a decider with product intuition who knows the requirements and the proposals, not the implementation. A heavy Answerer once read the whole contract (90 KB) and its old decision files for two small questions and hit the Codex 5-hour limit before it wrote anything. Since 2026-11-23 the Answerer runs on Claude Code (Fable 5.2, high effort; launcher `ra`, preflight phase `answer` costs no Codex), so its dispatches no longer need Codex quota. The brief, the cards and the rules stay the same.
 
 1. Write one card per question in `reviews/T-rN/answerer-cards.md` (format and checklist: `harness/templates/answerer-card.md`; at most 25 lines per card, 6000 bytes in all). Verify every fact on the real tree yourself before it goes on a card.
 2. `python3 P/tools/answerer_ticket.py <ticket-id> <cards-file>` builds `tools/tickets/<ticket-id>.txt`. Dispatch with `tools/dispatch.sh answerer .scratch/pilot-roadmap/tools/tickets/<ticket-id>.txt answer`. The answer lands in `answers/<ticket-id>-decisions.md` (DECISION, RULE, WHY per card; at most 60 lines).

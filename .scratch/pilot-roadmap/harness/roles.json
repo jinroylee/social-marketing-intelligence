@@ -12,9 +12,9 @@
     "agent": "claude"
   },
   "answerer": {
-    "handle": "t31",
+    "handle": "t36",
     "where": "smi / Answerer",
-    "agent": "codex"
+    "agent": "claude"
   },
   "validator": {
     "handle": "t35",

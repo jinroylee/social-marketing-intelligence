@@ -33,7 +33,7 @@ REPO = HERE.parents[2]
 ROLES = json.loads((HERE.parent / "harness" / "roles.json").read_text())
 CODEX_ROLES = [r for r, v in ROLES.items() if isinstance(v, dict) and v.get("agent") == "codex"]
 # Estimated Codex cost per phase in percentage points (5h window, weekly). Revise from metrics.md.
-COST = {"plan": (15, 3), "answer": (10, 2), "implement": (60, 10), "correction": (40, 6), "stepback": (10, 2),
+COST = {"plan": (15, 3), "answer": (0, 0), "implement": (60, 10), "correction": (40, 6), "stepback": (10, 2),
         "vote": (25, 4), "review": (0, 0), "gate": (0, 0), "holdout": (0, 0), "retro": (0, 0)}
 HC = str(Path.home() / ".local/bin/herdr-core")  # herdr CLI (transport since 2026-11-17; was Orca)
 ALLOWED_UNTRACKED = (".scratch/pilot-roadmap/implementor/", ".scratch/pilot-roadmap/harness/check-records/")
