@@ -950,3 +950,25 @@ def test_h3r3_c1_grouped_concatenation_operands_build_a_code(tmp_path, entry):
     root = copy_tree(tmp_path, 'src/smi_review/api')
     line = append(root, f'{scan.CLIENT}/api.mjs', f'const e = {{error: {{{entry}}}}};')
     assert scan.clause_a(root, []) == [scan.Finding(f'{scan.CLIENT}/api.mjs', line, 'API slot builds a code at run time')]
+
+
+R3_C2_ROWS = [
+    ("code: 'transport-' + label === expected", None),
+    ("retry_kind: 'transport-' + label !== expected", None),
+    ("next_action: 'transport-' + label < expected", None),
+    ("code: () => value || 'transport-label'", None),
+    ("code: () => x ? 'transport-label' : y", None),
+    ("next_action: (v) => v && 'transport-label'", None),
+    ("code: x || ('gone_' + y)", 'API slot builds a code at run time'),
+    ("code: x || 'gone_code'", "unregistered API code 'gone_code'"),
+]
+
+
+@pytest.mark.parametrize('entry,text', R3_C2_ROWS,
+                         ids=[f'not-leaf-{i}' for i in range(6)] + ['control-concat', 'control-string'])
+def test_h3r3_c2_comparisons_and_arrow_functions_are_not_slot_leaves(tmp_path, entry, text):
+    """AC13 slot-expression rule, constraint 35: a comparison or an arrow function, like Python ``Compare`` and
+    ``Lambda``, has no slot leaf; the leaves inside logical operands are still checked."""
+    root = copy_tree(tmp_path, 'src/smi_review/api')
+    line = append(root, f'{scan.CLIENT}/api.mjs', f'const e = {{error: {{{entry}}}}};')
+    assert scan.clause_a(root, []) == ([] if text is None else [scan.Finding(f'{scan.CLIENT}/api.mjs', line, text)])
