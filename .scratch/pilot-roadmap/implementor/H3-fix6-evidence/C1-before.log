@@ -1,0 +1,229 @@
+managed run: role=implementor run_id=implementor-20261124074143-61868 (outputs/<role>/<generation>/runs/implementor-20261124074143-61868/stdout.log)
+{"child_id": 61951, "code": 1, "database_label": "implementor", "ended_at": 1795473707.295955, "generation": "1a05a042635841a6b68b635b5f453d4c", "lock_probe": {"acquisitions": {"implementor": true, "review": true, "validator": true}, "attempt": "implementor-20261124074143-61868", "bindings": [{"credential_env": "H2_IMPLEMENTOR_DB", "label": "implementor", "role": "implementor"}, {"credential_env": "H2_REVIEW_DB", "label": "review", "role": "review"}, {"credential_env": "H2_VALIDATOR_DB", "label": "validator", "role": "validator"}], "cleanup": {"control_connection_closed": true, "probe_locks_released": true}, "fourth_review": false, "observation_id": "c7782b3c9db94e4bb2c60b01da01c6a5", "observed_at": 1795473703.9037461, "request_role": "implementor", "schema_version": 1}, "origin": "child", "output": "/Users/makinarocks/smi-h2/outputs/implementor/1a05a042635841a6b68b635b5f453d4c/runs/implementor-20261124074143-61868", "profile": "2e2345176af383e6e71706740bbbbe28809ba86a99789b5981be71637597ef14", "role": "implementor", "run_id": "implementor-20261124074143-61868", "schema_version": 1, "signal": null, "source_sha": "19b08cb0896f469b8573010386fd603a950b0dd0", "started_at": 1795473703.947037, "status": "child"}
+--- full stdout.log of implementor-20261124074143-61868 (exit 1)
+FFFFFFFFFFF...FFFFF...FFFFFFF..FFFFFFF..FFFFFFF..                        [100%]
+=================================== FAILURES ===================================
+E   AssertionError: assert [] == [Finding(path...at run time')]
+      
+      Right contains one more item: Finding(path='src/smi_review/static/client/api.mjs', line=171, text='API slot builds a code at run time')
+      Use -v to get more diff
+/Users/makinarocks/smi-h2/sources/implementor/1a05a042635841a6b68b635b5f453d4c/tree/tests/test_h3_registries.py:1244: AssertionError: assert [] == [Finding(path...at run time')]
+E   AssertionError: assert [] == [Finding(path...at run time')]
+      
+      Right contains one more item: Finding(path='src/smi_review/static/client/api.mjs', line=171, text='API slot builds a code at run time')
+      Use -v to get more diff
+/Users/makinarocks/smi-h2/sources/implementor/1a05a042635841a6b68b635b5f453d4c/tree/tests/test_h3_registries.py:1244: AssertionError: assert [] == [Finding(path...at run time')]
+E   AssertionError: assert [] == [Finding(path...at run time')]
+      
+      Right contains one more item: Finding(path='src/smi_review/static/client/api.mjs', line=171, text='API slot builds a code at run time')
+      Use -v to get more diff
+/Users/makinarocks/smi-h2/sources/implementor/1a05a042635841a6b68b635b5f453d4c/tree/tests/test_h3_registries.py:1244: AssertionError: assert [] == [Finding(path...at run time')]
+E   AssertionError: assert [] == [Finding(path...at run time')]
+      
+      Right contains one more item: Finding(path='src/smi_review/static/client/api.mjs', line=171, text='API slot builds a code at run time')
+      Use -v to get more diff
+/Users/makinarocks/smi-h2/sources/implementor/1a05a042635841a6b68b635b5f453d4c/tree/tests/test_h3_registries.py:1244: AssertionError: assert [] == [Finding(path...at run time')]
+E   AssertionError: assert [] == [Finding(path...at run time')]
+      
+      Right contains one more item: Finding(path='src/smi_review/static/client/api.mjs', line=171, text='API slot builds a code at run time')
+      Use -v to get more diff
+/Users/makinarocks/smi-h2/sources/implementor/1a05a042635841a6b68b635b5f453d4c/tree/tests/test_h3_registries.py:1244: AssertionError: assert [] == [Finding(path...at run time')]
+E   AssertionError: assert [] == [Finding(path...at run time')]
+      
+      Right contains one more item: Finding(path='src/smi_review/static/client/api.mjs', line=171, text='API slot builds a code at run time')
+      Use -v to get more diff
+/Users/makinarocks/smi-h2/sources/implementor/1a05a042635841a6b68b635b5f453d4c/tree/tests/test_h3_registries.py:1244: AssertionError: assert [] == [Finding(path...at run time')]
+E   AssertionError: assert [] == [Finding(path...at run time')]
+      
+      Right contains one more item: Finding(path='src/smi_review/static/client/api.mjs', line=171, text='API slot builds a code at run time')
+      Use -v to get more diff
+/Users/makinarocks/smi-h2/sources/implementor/1a05a042635841a6b68b635b5f453d4c/tree/tests/test_h3_registries.py:1244: AssertionError: assert [] == [Finding(path...at run time')]
+E   AssertionError: assert [] == [Finding(path...at run time')]
+      
+      Right contains one more item: Finding(path='src/smi_review/static/client/api.mjs', line=171, text='API slot builds a code at run time')
+      Use -v to get more diff
+/Users/makinarocks/smi-h2/sources/implementor/1a05a042635841a6b68b635b5f453d4c/tree/tests/test_h3_registries.py:1244: AssertionError: assert [] == [Finding(path...at run time')]
+E   AssertionError: assert [] == [Finding(path...at run time')]
+      
+      Right contains one more item: Finding(path='src/smi_review/static/client/api.mjs', line=171, text='API slot builds a code at run time')
+      Use -v to get more diff
+/Users/makinarocks/smi-h2/sources/implementor/1a05a042635841a6b68b635b5f453d4c/tree/tests/test_h3_registries.py:1244: AssertionError: assert [] == [Finding(path...at run time')]
+E   AssertionError: assert [] == [Finding(path...at run time')]
+      
+      Right contains one more item: Finding(path='src/smi_review/static/client/api.mjs', line=171, text='API slot builds a code at run time')
+      Use -v to get more diff
+/Users/makinarocks/smi-h2/sources/implementor/1a05a042635841a6b68b635b5f453d4c/tree/tests/test_h3_registries.py:1244: AssertionError: assert [] == [Finding(path...at run time')]
+E   AssertionError: assert [] == [Finding(path...at run time')]
+      
+      Right contains one more item: Finding(path='src/smi_review/static/client/api.mjs', line=171, text='API slot builds a code at run time')
+      Use -v to get more diff
+/Users/makinarocks/smi-h2/sources/implementor/1a05a042635841a6b68b635b5f453d4c/tree/tests/test_h3_registries.py:1244: AssertionError: assert [] == [Finding(path...at run time')]
+E   AssertionError: assert [Finding(path...at run time')] == []
+      
+      Left contains one more item: Finding(path='src/smi_review/static/client/api.mjs', line=171, text='API slot builds a code at run time')
+      Use -v to get more diff
+/Users/makinarocks/smi-h2/sources/implementor/1a05a042635841a6b68b635b5f453d4c/tree/tests/test_h3_registries.py:1244: AssertionError: assert [Finding(path...at run time')] == []
+E   AssertionError: assert [Finding(path...at run time')] == []
+      
+      Left contains one more item: Finding(path='src/smi_review/static/client/api.mjs', line=171, text='API slot builds a code at run time')
+      Use -v to get more diff
+/Users/makinarocks/smi-h2/sources/implementor/1a05a042635841a6b68b635b5f453d4c/tree/tests/test_h3_registries.py:1244: AssertionError: assert [Finding(path...at run time')] == []
+E   AssertionError: assert [Finding(path...at run time')] == []
+      
+      Left contains one more item: Finding(path='src/smi_review/static/client/api.mjs', line=171, text='API slot builds a code at run time')
+      Use -v to get more diff
+/Users/makinarocks/smi-h2/sources/implementor/1a05a042635841a6b68b635b5f453d4c/tree/tests/test_h3_registries.py:1244: AssertionError: assert [Finding(path...at run time')] == []
+E   AssertionError: assert [Finding(path...at run time')] == []
+      
+      Left contains one more item: Finding(path='src/smi_review/static/client/api.mjs', line=171, text='API slot builds a code at run time')
+      Use -v to get more diff
+/Users/makinarocks/smi-h2/sources/implementor/1a05a042635841a6b68b635b5f453d4c/tree/tests/test_h3_registries.py:1244: AssertionError: assert [Finding(path...at run time')] == []
+E   AssertionError: assert [Finding(path...at run time')] == []
+      
+      Left contains one more item: Finding(path='src/smi_review/static/client/api.mjs', line=171, text='API slot builds a code at run time')
+      Use -v to get more diff
+/Users/makinarocks/smi-h2/sources/implementor/1a05a042635841a6b68b635b5f453d4c/tree/tests/test_h3_registries.py:1244: AssertionError: assert [Finding(path...at run time')] == []
+E   AssertionError: assert [] == [Finding(path...at run time')]
+      
+      Right contains one more item: Finding(path='src/smi_review/static/client/api.mjs', line=171, text='API slot builds a code at run time')
+      Use -v to get more diff
+/Users/makinarocks/smi-h2/sources/implementor/1a05a042635841a6b68b635b5f453d4c/tree/tests/test_h3_registries.py:1258: AssertionError: assert [] == [Finding(path...at run time')]
+E   AssertionError: assert [] == [Finding(path...at run time')]
+      
+      Right contains one more item: Finding(path='src/smi_review/static/client/api.mjs', line=171, text='API slot builds a code at run time')
+      Use -v to get more diff
+/Users/makinarocks/smi-h2/sources/implementor/1a05a042635841a6b68b635b5f453d4c/tree/tests/test_h3_registries.py:1258: AssertionError: assert [] == [Finding(path...at run time')]
+E   AssertionError: assert [] == [Finding(path...at run time')]
+      
+      Right contains one more item: Finding(path='src/smi_review/static/client/api.mjs', line=171, text='API slot builds a code at run time')
+      Use -v to get more diff
+/Users/makinarocks/smi-h2/sources/implementor/1a05a042635841a6b68b635b5f453d4c/tree/tests/test_h3_registries.py:1258: AssertionError: assert [] == [Finding(path...at run time')]
+E   AssertionError: assert [] == [Finding(path...at run time')]
+      
+      Right contains one more item: Finding(path='src/smi_review/static/client/api.mjs', line=171, text='API slot builds a code at run time')
+      Use -v to get more diff
+/Users/makinarocks/smi-h2/sources/implementor/1a05a042635841a6b68b635b5f453d4c/tree/tests/test_h3_registries.py:1258: AssertionError: assert [] == [Finding(path...at run time')]
+E   AssertionError: assert [Finding(path...at run time')] == []
+      
+      Left contains one more item: Finding(path='src/smi_review/static/client/api.mjs', line=171, text='API slot builds a code at run time')
+      Use -v to get more diff
+/Users/makinarocks/smi-h2/sources/implementor/1a05a042635841a6b68b635b5f453d4c/tree/tests/test_h3_registries.py:1258: AssertionError: assert [Finding(path...at run time')] == []
+E   AssertionError: assert [Finding(path...at run time')] == []
+      
+      Left contains one more item: Finding(path='src/smi_review/static/client/api.mjs', line=171, text='API slot builds a code at run time')
+      Use -v to get more diff
+/Users/makinarocks/smi-h2/sources/implementor/1a05a042635841a6b68b635b5f453d4c/tree/tests/test_h3_registries.py:1258: AssertionError: assert [Finding(path...at run time')] == []
+E   AssertionError: assert [Finding(path...at run time')] == []
+      
+      Left contains one more item: Finding(path='src/smi_review/static/client/api.mjs', line=171, text='API slot builds a code at run time')
+      Use -v to get more diff
+/Users/makinarocks/smi-h2/sources/implementor/1a05a042635841a6b68b635b5f453d4c/tree/tests/test_h3_registries.py:1258: AssertionError: assert [Finding(path...at run time')] == []
+E   AssertionError: assert [] == [Finding(path...at run time')]
+      
+      Right contains one more item: Finding(path='src/smi_review/static/client/api.mjs', line=171, text='API slot builds a code at run time')
+      Use -v to get more diff
+/Users/makinarocks/smi-h2/sources/implementor/1a05a042635841a6b68b635b5f453d4c/tree/tests/test_h3_registries.py:1258: AssertionError: assert [] == [Finding(path...at run time')]
+E   AssertionError: assert [] == [Finding(path...at run time')]
+      
+      Right contains one more item: Finding(path='src/smi_review/static/client/api.mjs', line=171, text='API slot builds a code at run time')
+      Use -v to get more diff
+/Users/makinarocks/smi-h2/sources/implementor/1a05a042635841a6b68b635b5f453d4c/tree/tests/test_h3_registries.py:1258: AssertionError: assert [] == [Finding(path...at run time')]
+E   AssertionError: assert [] == [Finding(path...at run time')]
+      
+      Right contains one more item: Finding(path='src/smi_review/static/client/api.mjs', line=171, text='API slot builds a code at run time')
+      Use -v to get more diff
+/Users/makinarocks/smi-h2/sources/implementor/1a05a042635841a6b68b635b5f453d4c/tree/tests/test_h3_registries.py:1258: AssertionError: assert [] == [Finding(path...at run time')]
+E   AssertionError: assert [] == [Finding(path...at run time')]
+      
+      Right contains one more item: Finding(path='src/smi_review/static/client/api.mjs', line=171, text='API slot builds a code at run time')
+      Use -v to get more diff
+/Users/makinarocks/smi-h2/sources/implementor/1a05a042635841a6b68b635b5f453d4c/tree/tests/test_h3_registries.py:1258: AssertionError: assert [] == [Finding(path...at run time')]
+E   AssertionError: assert [Finding(path...at run time')] == []
+      
+      Left contains one more item: Finding(path='src/smi_review/static/client/api.mjs', line=171, text='API slot builds a code at run time')
+      Use -v to get more diff
+/Users/makinarocks/smi-h2/sources/implementor/1a05a042635841a6b68b635b5f453d4c/tree/tests/test_h3_registries.py:1258: AssertionError: assert [Finding(path...at run time')] == []
+E   AssertionError: assert [Finding(path...at run time')] == []
+      
+      Left contains one more item: Finding(path='src/smi_review/static/client/api.mjs', line=171, text='API slot builds a code at run time')
+      Use -v to get more diff
+/Users/makinarocks/smi-h2/sources/implementor/1a05a042635841a6b68b635b5f453d4c/tree/tests/test_h3_registries.py:1258: AssertionError: assert [Finding(path...at run time')] == []
+E   AssertionError: assert [Finding(path...at run time')] == []
+      
+      Left contains one more item: Finding(path='src/smi_review/static/client/api.mjs', line=171, text='API slot builds a code at run time')
+      Use -v to get more diff
+/Users/makinarocks/smi-h2/sources/implementor/1a05a042635841a6b68b635b5f453d4c/tree/tests/test_h3_registries.py:1258: AssertionError: assert [Finding(path...at run time')] == []
+E   AssertionError: assert [] == [Finding(path...at run time')]
+      
+      Right contains one more item: Finding(path='src/smi_review/static/client/api.mjs', line=171, text='API slot builds a code at run time')
+      Use -v to get more diff
+/Users/makinarocks/smi-h2/sources/implementor/1a05a042635841a6b68b635b5f453d4c/tree/tests/test_h3_registries.py:1258: AssertionError: assert [] == [Finding(path...at run time')]
+E   AssertionError: assert [] == [Finding(path...at run time')]
+      
+      Right contains one more item: Finding(path='src/smi_review/static/client/api.mjs', line=171, text='API slot builds a code at run time')
+      Use -v to get more diff
+/Users/makinarocks/smi-h2/sources/implementor/1a05a042635841a6b68b635b5f453d4c/tree/tests/test_h3_registries.py:1258: AssertionError: assert [] == [Finding(path...at run time')]
+E   AssertionError: assert [] == [Finding(path...at run time')]
+      
+      Right contains one more item: Finding(path='src/smi_review/static/client/api.mjs', line=171, text='API slot builds a code at run time')
+      Use -v to get more diff
+/Users/makinarocks/smi-h2/sources/implementor/1a05a042635841a6b68b635b5f453d4c/tree/tests/test_h3_registries.py:1258: AssertionError: assert [] == [Finding(path...at run time')]
+E   AssertionError: assert [] == [Finding(path...at run time')]
+      
+      Right contains one more item: Finding(path='src/smi_review/static/client/api.mjs', line=171, text='API slot builds a code at run time')
+      Use -v to get more diff
+/Users/makinarocks/smi-h2/sources/implementor/1a05a042635841a6b68b635b5f453d4c/tree/tests/test_h3_registries.py:1258: AssertionError: assert [] == [Finding(path...at run time')]
+E   AssertionError: assert [Finding(path...at run time')] == []
+      
+      Left contains one more item: Finding(path='src/smi_review/static/client/api.mjs', line=171, text='API slot builds a code at run time')
+      Use -v to get more diff
+/Users/makinarocks/smi-h2/sources/implementor/1a05a042635841a6b68b635b5f453d4c/tree/tests/test_h3_registries.py:1258: AssertionError: assert [Finding(path...at run time')] == []
+E   AssertionError: assert [Finding(path...at run time')] == []
+      
+      Left contains one more item: Finding(path='src/smi_review/static/client/api.mjs', line=171, text='API slot builds a code at run time')
+      Use -v to get more diff
+/Users/makinarocks/smi-h2/sources/implementor/1a05a042635841a6b68b635b5f453d4c/tree/tests/test_h3_registries.py:1258: AssertionError: assert [Finding(path...at run time')] == []
+E   AssertionError: assert [Finding(path...at run time')] == []
+      
+      Left contains one more item: Finding(path='src/smi_review/static/client/api.mjs', line=171, text='API slot builds a code at run time')
+      Use -v to get more diff
+/Users/makinarocks/smi-h2/sources/implementor/1a05a042635841a6b68b635b5f453d4c/tree/tests/test_h3_registries.py:1258: AssertionError: assert [Finding(path...at run time')] == []
+=========================== short test summary info ============================
+FAILED tests/test_h3_registries.py::test_h3r5_c1_numeric_literals_and_update_operators_bound_operands[built-0]
+FAILED tests/test_h3_registries.py::test_h3r5_c1_numeric_literals_and_update_operators_bound_operands[built-1]
+FAILED tests/test_h3_registries.py::test_h3r5_c1_numeric_literals_and_update_operators_bound_operands[built-2]
+FAILED tests/test_h3_registries.py::test_h3r5_c1_numeric_literals_and_update_operators_bound_operands[built-3]
+FAILED tests/test_h3_registries.py::test_h3r5_c1_numeric_literals_and_update_operators_bound_operands[built-4]
+FAILED tests/test_h3_registries.py::test_h3r5_c1_numeric_literals_and_update_operators_bound_operands[built-5]
+FAILED tests/test_h3_registries.py::test_h3r5_c1_numeric_literals_and_update_operators_bound_operands[built-6]
+FAILED tests/test_h3_registries.py::test_h3r5_c1_numeric_literals_and_update_operators_bound_operands[built-7]
+FAILED tests/test_h3_registries.py::test_h3r5_c1_numeric_literals_and_update_operators_bound_operands[built-8]
+FAILED tests/test_h3_registries.py::test_h3r5_c1_numeric_literals_and_update_operators_bound_operands[built-9]
+FAILED tests/test_h3_registries.py::test_h3r5_c1_numeric_literals_and_update_operators_bound_operands[built-10]
+FAILED tests/test_h3_registries.py::test_h3r5_c1_numeric_literals_and_update_operators_bound_operands[numeric-0]
+FAILED tests/test_h3_registries.py::test_h3r5_c1_numeric_literals_and_update_operators_bound_operands[numeric-1]
+FAILED tests/test_h3_registries.py::test_h3r5_c1_numeric_literals_and_update_operators_bound_operands[numeric-2]
+FAILED tests/test_h3_registries.py::test_h3r5_c1_numeric_literals_and_update_operators_bound_operands[numeric-3]
+FAILED tests/test_h3_registries.py::test_h3r5_c1_numeric_literals_and_update_operators_bound_operands[numeric-4]
+FAILED tests/test_h3_registries.py::test_h3r5_r157_operand_ends_for_every_client_slot_key[r157-0]
+FAILED tests/test_h3_registries.py::test_h3r5_r157_operand_ends_for_every_client_slot_key[r157-1]
+FAILED tests/test_h3_registries.py::test_h3r5_r157_operand_ends_for_every_client_slot_key[r157-2]
+FAILED tests/test_h3_registries.py::test_h3r5_r157_operand_ends_for_every_client_slot_key[r157-3]
+FAILED tests/test_h3_registries.py::test_h3r5_r157_operand_ends_for_every_client_slot_key[r157-4]
+FAILED tests/test_h3_registries.py::test_h3r5_r157_operand_ends_for_every_client_slot_key[r157-5]
+FAILED tests/test_h3_registries.py::test_h3r5_r157_operand_ends_for_every_client_slot_key[r157-6]
+FAILED tests/test_h3_registries.py::test_h3r5_r157_operand_ends_for_every_client_slot_key[r157-9]
+FAILED tests/test_h3_registries.py::test_h3r5_r157_operand_ends_for_every_client_slot_key[r157-10]
+FAILED tests/test_h3_registries.py::test_h3r5_r157_operand_ends_for_every_client_slot_key[r157-11]
+FAILED tests/test_h3_registries.py::test_h3r5_r157_operand_ends_for_every_client_slot_key[r157-12]
+FAILED tests/test_h3_registries.py::test_h3r5_r157_operand_ends_for_every_client_slot_key[r157-13]
+FAILED tests/test_h3_registries.py::test_h3r5_r157_operand_ends_for_every_client_slot_key[r157-14]
+FAILED tests/test_h3_registries.py::test_h3r5_r157_operand_ends_for_every_client_slot_key[r157-15]
+FAILED tests/test_h3_registries.py::test_h3r5_r157_operand_ends_for_every_client_slot_key[r157-18]
+FAILED tests/test_h3_registries.py::test_h3r5_r157_operand_ends_for_every_client_slot_key[r157-19]
+FAILED tests/test_h3_registries.py::test_h3r5_r157_operand_ends_for_every_client_slot_key[r157-20]
+FAILED tests/test_h3_registries.py::test_h3r5_r157_operand_ends_for_every_client_slot_key[r157-21]
+FAILED tests/test_h3_registries.py::test_h3r5_r157_operand_ends_for_every_client_slot_key[r157-22]
+FAILED tests/test_h3_registries.py::test_h3r5_r157_operand_ends_for_every_client_slot_key[r157-23]
+FAILED tests/test_h3_registries.py::test_h3r5_r157_operand_ends_for_every_client_slot_key[r157-24]
+37 failed, 12 passed, 302 deselected in 2.48s

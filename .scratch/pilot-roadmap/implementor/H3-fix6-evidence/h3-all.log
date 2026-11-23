@@ -1,0 +1,15 @@
+managed run: role=implementor run_id=implementor-20261124075042-69997 (outputs/<role>/<generation>/runs/implementor-20261124075042-69997/stdout.log)
+{"child_id": 70080, "code": 0, "database_label": "implementor", "ended_at": 1795474313.8856058, "generation": "1a05a042635841a6b68b635b5f453d4c", "lock_probe": {"acquisitions": {"implementor": true, "review": true, "validator": true}, "attempt": "implementor-20261124075042-69997", "bindings": [{"credential_env": "H2_IMPLEMENTOR_DB", "label": "implementor", "role": "implementor"}, {"credential_env": "H2_REVIEW_DB", "label": "review", "role": "review"}, {"credential_env": "H2_VALIDATOR_DB", "label": "validator", "role": "validator"}], "cleanup": {"control_connection_closed": true, "probe_locks_released": true}, "fourth_review": false, "observation_id": "4774a94473064612a0894f3611757de5", "observed_at": 1795474243.4864771, "request_role": "implementor", "schema_version": 1}, "origin": "child", "output": "/Users/makinarocks/smi-h2/outputs/implementor/1a05a042635841a6b68b635b5f453d4c/runs/implementor-20261124075042-69997", "profile": "2e2345176af383e6e71706740bbbbe28809ba86a99789b5981be71637597ef14", "role": "implementor", "run_id": "implementor-20261124075042-69997", "schema_version": 1, "signal": null, "source_sha": "2d4c999ea2e66036298ee311d6ee635426a03281", "started_at": 1795474243.528171, "status": "child"}
+--- full stdout.log of implementor-20261124075042-69997 (exit 0)
+........................................................................ [  9%]
+........................................................................ [ 18%]
+........................................................................ [ 28%]
+........................................................................ [ 37%]
+........................................................................ [ 47%]
+........................................................................ [ 56%]
+........................................................................ [ 66%]
+........................................................................ [ 75%]
+........................................................................ [ 85%]
+........................................................................ [ 94%]
+.........................................                                [100%]
+761 passed in 69.46s (0:01:09)
