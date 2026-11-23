@@ -917,3 +917,20 @@ def test_h3r2_c4_doubling_the_slot_value_depth_keeps_time_bounded():
             best = elapsed if best is None else min(best, elapsed)
         return best
     assert cost(8000) / max(cost(4000), 1e-6) <= 3
+
+
+R154_ROWS = [
+    ("code: x ?? 'gone_code'", "unregistered API code 'gone_code'"),
+    ("retry_kind: x ?? 'gone_code'", "unregistered API code 'gone_code'"),
+    ("next_action: x ?? 'gone_code'", "unregistered API code 'gone_code'"),
+    ("code: x || 'gone_code'", "unregistered API code 'gone_code'"),
+    ('code: x ?? ERROR.UNAVAILABLE', None),
+]
+
+
+@pytest.mark.parametrize('entry,text', R154_ROWS, ids=[f'r154-{i}' for i in range(len(R154_ROWS))])
+def test_h3r3_c3_nullish_operands_are_slot_leaves(tmp_path, entry, text):
+    """Constraint 47, row R154: the operands of ``??`` are slot leaves, like those of ``||`` and ``&&``."""
+    root = copy_tree(tmp_path, 'src/smi_review/api')
+    line = append(root, f'{scan.CLIENT}/api.mjs', f'const e = {{error: {{{entry}}}}};')
+    assert scan.clause_a(root, []) == ([] if text is None else [scan.Finding(f'{scan.CLIENT}/api.mjs', line, text)])
