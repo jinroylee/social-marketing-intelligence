@@ -1521,3 +1521,83 @@ def test_c3_console_script_target_must_be_a_defined_function(tmp_path, text, res
 def test_c3_real_console_script_targets_resolve():
     """R150: the real targets smi_ingestion.cli:main and smi_review.server:main resolve."""
     assert real_lines('`smi-ingest`\n\n`smi-review`\n') == []
+
+
+C7_CHOICES = "parser = argparse.ArgumentParser()\nparser.add_argument('op', choices=('choice-command',))\n"
+C7_SPANS = '`python tools/main.py choice-command`\n\n`python tools/main.py wrong-command`\n'
+
+
+@pytest.mark.parametrize('files', [
+    {'tools/main.py': 'import argparse\nimport tools.other\n\n' + C7_CHOICES,
+     'tools/other.py': ("import argparse\n\nparser = argparse.ArgumentParser()\nsub = parser.add_subparsers()\n"
+                        "sub.add_parser('parser-command')\n")},
+    {'tools/main.py': ('import argparse\n\n' + C7_CHOICES + "other = argparse.ArgumentParser()\n"
+                       "sub = other.add_subparsers()\nsub.add_parser('parser-command')\n")},
+], ids=['imported-subparser-program', 'one-file-two-parsers'])
+def test_c7_choices_survive_an_imported_subparser_program(tmp_path, files):
+    """R152, constraint 46: choices of a parser without subparsers stay subcommands beside add_parser names."""
+    tree = Tree(tmp_path / 'repo', {**files, 'docs/x.md': C7_SPANS})
+    assert tree.run() == ([missing('command', 'python tools/main.py wrong-command', 3)], 1)
+
+
+C8_FIRST_CHOICES = ("import argparse\n\n\ndef first():\n    parser = argparse.ArgumentParser()\n"
+                    "    parser.add_argument('op', choices=('choice-command',))\n\n\n"
+                    "def second():\n    parser = argparse.ArgumentParser()\n    sub = parser.add_subparsers()\n"
+                    "    sub.add_parser('parser-command')\n")
+C8_SECOND_CHOICES = ("import argparse\n\n\ndef first():\n    parser = argparse.ArgumentParser()\n"
+                     "    parser.add_argument('path')\n\n\n"
+                     "def second():\n    parser = argparse.ArgumentParser()\n"
+                     "    parser.add_argument('op', choices=('choice-command',))\n")
+
+
+@pytest.mark.parametrize('text,spans,expected', [
+    (C8_FIRST_CHOICES, '`python tools/main.py choice-command`\n', []),
+    (C8_SECOND_CHOICES, '`python tools/main.py wrong-command`\n\n`python tools/main.py choice-command`\n',
+     [missing('command', 'python tools/main.py wrong-command', 1)]),
+    # The module scope and a function scope keep two parsers of one spelling apart.
+    ("import argparse\n\nparser = argparse.ArgumentParser()\nsub = parser.add_subparsers()\n"
+     "sub.add_parser('parser-command')\n\n\ndef main():\n    parser = argparse.ArgumentParser()\n"
+     "    parser.add_argument('op', choices=('choice-command',))\n",
+     '`python tools/main.py choice-command`\n\n`python tools/main.py parser-command`\n\n'
+     '`python tools/main.py wrong-command`\n', [missing('command', 'python tools/main.py wrong-command', 5)]),
+    # Inside one function, one spelling is one parser: its subparsers still drop its choices.
+    ("import argparse\n\n\ndef main():\n    parser = argparse.ArgumentParser()\n"
+     "    parser.add_argument('op', choices=('choice-command',))\n    sub = parser.add_subparsers()\n"
+     "    sub.add_parser('parser-command')\n",
+     '`python tools/main.py choice-command`\n\n`python tools/main.py parser-command`\n',
+     [missing('command', 'python tools/main.py choice-command', 1)]),
+], ids=['first-has-choices', 'second-has-choices', 'module-and-function', 'one-function'])
+def test_c8_parsers_in_different_functions_are_separate(tmp_path, text, spans, expected):
+    """R153, constraint 46: a parser is identified by its enclosing function or the module, plus its spelling."""
+    tree = Tree(tmp_path / 'repo', {'tools/main.py': text, 'docs/x.md': spans})
+    assert tree.run() == (expected, 1 if expected else 0)
+
+
+C7_SUB_PARSER = ('import argparse\n\n\ndef main(argv=None):\n'
+                 '    parser = argparse.ArgumentParser(prog="smi-ingest")\n'
+                 '    commands = parser.add_subparsers(dest="command", required=True)\n'
+                 '    commands.add_parser("migrate")\n'
+                 '    {made}\n'
+                 '    return parser.parse_args(argv)\n')
+
+
+@pytest.mark.parametrize('made', [
+    'inspect = commands.add_parser("inspect")\n    inspect.add_argument("kind", choices=["account", "content"])',
+    'inspect: argparse.ArgumentParser = commands.add_parser("inspect")\n'
+    '    inspect.add_argument("kind", choices=["account", "content"])',
+    'commands.add_parser("inspect").add_argument("kind", choices=["account", "content"])',
+    '(inspect := commands.add_parser("inspect")).add_argument("kind", choices=["account", "content"])',
+    'for name in ("inspect",):\n        inspect = commands.add_parser(name)\n'
+    '        inspect.add_argument("kind", choices=["account", "content"])',
+], ids=['assignment', 'annotated-assignment', 'chained-call', 'named-expression', 'loop'])
+def test_c7_sub_parser_choices_need_their_command_path(tmp_path, made):
+    """R151, constraint 46: a parser made by add_parser gives its choices only after the command path to it."""
+    text = '`smi-ingest inspect account`\n\n`smi-ingest account`\n'
+    lines = doc_lines(tmp_path, text, {'src/pkg/cli.py': C7_SUB_PARSER.format(made=made)})
+    assert lines == [missing('command', 'smi-ingest account', 3)]
+
+
+def test_c7_real_sub_parser_choices_need_their_command_path():
+    """R151 on the real smi-ingest parser."""
+    text = '`smi-ingest inspect account`\n\n`smi-ingest inspect content`\n\n`smi-ingest account`\n\n`smi-ingest content`\n'
+    assert real_lines(text) == [missing('command', 'smi-ingest account', 5), missing('command', 'smi-ingest content', 7)]
