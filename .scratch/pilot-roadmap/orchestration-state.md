@@ -45,8 +45,8 @@ Source of truth for multi-agent execution of `implementation-roadmap/specs/`. Or
 | --- | --- | --- | --- | --- |
 | Orchestrator | Claude Code (this session) | t1c | "Implementation orchestrator for roadmap" | retained |
 | Implementor | Claude Opus 5.5, high effort, /poteto-mode | t2v | "Implementor (opus)" | retained across a ticket; cwd = managed writer worktree `~/smi-h2/sources/implementor/<gen>/tree` |
-| Answerer | Codex GPT-6-Astra, high effort, Full Access | t2t | "Answerer (fable)" | retained; cwd = control checkout |
-| Review lead | Codex GPT-6.1-Sol, high effort, Full Access | t2r | "Reviewer (sonnet)" | fresh per round; cwd = managed review reader |
+| Answerer | Codex GPT-6-Astra, high effort, Full Access | t2w | "Answerer (fable)" | retained; cwd = control checkout |
+| Review lead | Codex GPT-6.1-Sol, high effort, Full Access | t2x | "Reviewer (sonnet)" | fresh per round; cwd = managed review reader |
 | Validator | Claude Opus 5.5, high effort | t2s | "Validator (opus)" | fresh per round; cwd = managed validator reader |
 
 Managed layout (H2, activated 2026-11-18, rebuilt 2026-11-19 after the old folder was trashed): `~/smi-h2` (read-only layout dir). Current generations: implementor `1a05a042…`, review `0b19341c…`, validator `549c51437…` (readers at `357833f`, the S19 merge). Handles are in `harness/roles.json`; launchers in `~/smilaunch/`. Route role requests with `tools/route.py`/`tools/render.py --route`; waiters: `tools/wait_role.sh` (blocked + unchanged-screen watch), `tools/watch_accept.sh`. Respawn recipe: memory `role-agents-in-orca-tabs`.

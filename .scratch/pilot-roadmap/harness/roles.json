@@ -12,7 +12,7 @@
     "agent": "claude"
   },
   "answerer": {
-    "handle": "t2t",
+    "handle": "t2w",
     "where": "smi / Answerer",
     "agent": "codex"
   },
@@ -22,7 +22,7 @@
     "agent": "claude"
   },
   "review_lead": {
-    "handle": "t2r",
+    "handle": "t2x",
     "where": "smi / Reviewer",
     "agent": "codex"
   }
