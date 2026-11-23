@@ -11,6 +11,7 @@ import shutil
 import stat
 import subprocess
 import sys
+import time
 from types import SimpleNamespace
 import typing
 
@@ -884,3 +885,35 @@ def test_h3r2_c4_only_slot_leaves_of_client_error_objects_are_checked(tmp_path, 
     root = copy_tree(tmp_path, 'src/smi_review/api')
     line = append(root, f'{scan.CLIENT}/api.mjs', f'const e = {{error: {{{entry}}}}};')
     assert scan.clause_a(root, []) == ([] if text is None else [scan.Finding(f'{scan.CLIENT}/api.mjs', line, text)])
+
+
+def _c4_values(depth: int) -> dict[str, str]:
+    return {
+        'ternary-chain': ''.join(f"c{i} ? 'gone_code' : " for i in range(depth)) + 'ERROR.UNAVAILABLE',
+        'or-chain': ' || '.join(['x'] * depth + ["'gone_code'"]),
+        'nested-groups': '(' * depth + "'gone_code'" + ')' * depth,
+        'nested-branches': ''.join(f"(c{i} ? 'gone_code' : " for i in range(depth)) + 'y' + ')' * depth,
+    }
+
+
+def test_h3r2_c4_deep_client_slot_values_are_walked_without_recursion():
+    """Constraint 35 at depth: 3,000 levels give every leaf and no RecursionError."""
+    expected = {'ternary-chain': 3000, 'or-chain': 1, 'nested-groups': 1, 'nested-branches': 3000}
+    for name, value in _c4_values(3000).items():
+        leaves = list(scan.client_error_slots(f'const e = {{code: {value}}};'))
+        assert len(leaves) == expected[name] and {leaf[2] for leaf in leaves} == {'gone_code'}, name
+
+
+def test_h3r2_c4_doubling_the_slot_value_depth_keeps_time_bounded():
+    """IMPLEM-004: the leaf walk is linear in the depth of the slot value."""
+    def cost(depth):
+        sources = [f'const e = {{code: {value}}};' for value in _c4_values(depth).values()]
+        best = None
+        for _ in range(3):
+            started = time.process_time()
+            for source in sources:
+                list(scan.client_error_slots(source))
+            elapsed = time.process_time() - started
+            best = elapsed if best is None else min(best, elapsed)
+        return best
+    assert cost(8000) / max(cost(4000), 1e-6) <= 3

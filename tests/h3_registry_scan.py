@@ -527,12 +527,103 @@ def client_literals(root: Path = ROOT, exceptions=None) -> list[Finding]:
     return findings
 
 
-def client_error_slots(source: str):
-    """Yield (line, key, value) for string leaves of ``code``/``retry_kind``/``next_action`` object entries.
+def _is(token, value: str) -> bool:
+    return token[0] == 'punct' and token[1] == value
 
-    The key is an identifier or a quoted string with exactly that value; a computed key is not a slot.
+
+def _brackets(tokens) -> dict[int, int]:
+    """Map the index of each opening bracket token to the index of its closing bracket."""
+    match, openers = {}, []
+    for index, token in enumerate(tokens):
+        if token[0] == 'punct' and token[1] in '([{':
+            openers.append(index)
+        elif token[0] == 'punct' and token[1] in ')]}' and openers:
+            match[openers.pop()] = index
+    return match
+
+
+LOGICAL_PAIRS = frozenset({('|', '|'), ('&', '&'), ('?', '?')})
+
+
+def _client_leaves(tokens, match, start: int, end: int):
+    """Yield (line, value) for the leaves of the client slot value ``tokens[start:end]``.
+
+    The grammar is the closed grammar of ``leaves``: a leaf is the whole value, a ``?:`` branch (not its
+    condition) or an operand of ``||``, ``&&`` or ``??``, recursively, through parentheses that only group. A
+    string leaf gives its value; a template with a substitution, or a concatenation with a string operand, gives
+    ``None``. A call, a subscript, an array or object literal, a member access or a ternary condition gives
+    nothing. The walk uses an explicit stack and one pass over the top-level tokens of each level.
+    """
+    def punct(index, value):
+        return start_bound <= index < end_bound and _is(tokens[index], value)
+
+    pending_ranges = [(start, end)]
+    while pending_ranges:
+        start_bound, end_bound = pending_ranges.pop()
+        while end_bound - start_bound >= 2 and _is(tokens[start_bound], '(') \
+                and match.get(start_bound) == end_bound - 1:
+            start_bound, end_bound = start_bound + 1, end_bound - 1
+        if start_bound >= end_bound:
+            continue
+        question, colon, depth, logical, plus = None, None, 0, [], []
+        index = start_bound
+        while index < end_bound:
+            token = tokens[index]
+            if token[0] == 'punct' and token[1] in '([{' and index in match:
+                index = match[index] + 1
+                continue
+            if _is(token, '?') and not punct(index - 1, '?') and not punct(index + 1, '?') \
+                    and not punct(index + 1, '.'):
+                if question is None:
+                    question = index
+                else:
+                    depth += 1
+            elif _is(token, ':') and question is not None:
+                if depth == 0:
+                    colon = index
+                    break
+                depth -= 1
+            elif question is None and index + 1 < end_bound and token[0] == 'punct' == tokens[index + 1][0] \
+                    and (token[1], tokens[index + 1][1]) in LOGICAL_PAIRS:
+                logical.append(index)
+                index += 2
+                continue
+            elif question is None and _is(token, '+') and index > start_bound:
+                plus.append(index)
+            index += 1
+        if question is not None:
+            if colon is not None:
+                pending_ranges.append((colon + 1, end_bound))
+                pending_ranges.append((question + 1, colon))
+            continue
+        if logical:
+            bounds = [start_bound - 2] + logical + [end_bound]
+            pending_ranges.extend(reversed([(a + 2, b) for a, b in zip(bounds, bounds[1:])]))
+            continue
+        if end_bound - start_bound == 1:
+            kind, value, line = tokens[start_bound]
+            if kind == 'string':
+                yield line, value
+            elif kind == 'template-expression':
+                yield line, None
+            continue
+        if plus:
+            bounds = [start_bound - 1] + plus + [end_bound]
+            strings = [tokens[a + 1] for a, b in zip(bounds, bounds[1:])
+                       if b - a == 2 and tokens[a + 1][0] in ('string', 'template-expression')]
+            if strings:
+                yield strings[0][2], None
+
+
+def client_error_slots(source: str):
+    """Yield (line, key, value) for the leaves of ``code``/``retry_kind``/``next_action`` object entries.
+
+    The key is an identifier or a quoted string with exactly that value; a computed key is not a slot. The
+    value ends at the first top-level comma or at the closing bracket of the object; ``_client_leaves`` reads
+    its leaves.
     """
     tokens = list(js_tokens(source))
+    match = _brackets(tokens)
     for index, (kind, value, line) in enumerate(tokens):
         if kind not in ('identifier', 'string') or value not in ('code', 'retry_kind', 'next_action'):
             continue
@@ -550,11 +641,9 @@ def client_error_slots(source: str):
                 depth -= 1
             elif token[0] == 'punct' and token[1] == ',' and depth == 0:
                 break
-            elif token[0] == 'string':
-                yield token[2], value, token[1]
-            elif token[0] == 'template-expression':
-                yield token[2], value, None
             j += 1
+        for leaf_line, leaf in _client_leaves(tokens, match, index + 2, j):
+            yield leaf_line, value, leaf
 
 
 def unused_exceptions(root: Path = ROOT, exceptions=None) -> list[dict[str, str]]:
