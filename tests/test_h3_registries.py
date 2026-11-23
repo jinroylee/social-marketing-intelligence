@@ -1014,12 +1014,14 @@ def test_h3r3_c4_nested_templates_are_one_run_time_built_leaf(tmp_path, entry):
     assert scan.clause_a(root, []) == [scan.Finding(f'{scan.CLIENT}/api.mjs', line, 'API slot builds a code at run time')]
 
 
+def _string_facts(source: str) -> list[tuple[int, str]]:
+    """Return (line, value) for each string fact that the Acorn reader gives for ``source``, in source order."""
+    return [(line, value) for _, line, value in scan.js_facts({'<source>': source})['<source>'].strings]
+
+
 def test_h3r3_c4_nested_template_lexes_as_one_token():
-    """The lexer ends a template only at a backtick outside its substitutions."""
-    tokens = list(scan.js_tokens("const v = `a${`b${c}`}`; const w = 'x';"))
-    strings = [token for token in tokens if token[0] in ('string', 'template-expression')]
-    assert strings == [('template-expression', None, 1), ('string', 'x', 1)]
-    assert tokens[tokens.index(strings[0]) + 1] == ('punct', ';', 1)
+    """A template ends only at a backtick outside its substitutions (adapted from the removed lexer to the reader)."""
+    assert _string_facts("const v = `a${`b${c}`}`; const w = 'x';") == [(1, 'x')]
 
 
 def _c4_nested_template(depth: int) -> str:
@@ -1027,20 +1029,18 @@ def _c4_nested_template(depth: int) -> str:
 
 
 def test_h3r3_c4_deep_nested_templates_are_lexed_without_recursion():
-    """A template nested 3,000 levels deep is one token and gives no RecursionError."""
-    strings = [token for token in scan.js_tokens(_c4_nested_template(3000))
-               if token[0] in ('string', 'template-expression')]
-    assert strings == [('template-expression', None, 1), ('string', 'x', 1)]
+    """A template nested 3,000 levels deep is read without a stack overflow; R159: its inner string counts."""
+    assert _string_facts(_c4_nested_template(3000)) == [(1, '`'), (1, 'x')]
 
 
 def test_h3r3_c4_doubling_the_template_depth_keeps_time_bounded():
-    """IMPLEM-004: the template scan is linear in the nesting depth."""
+    """IMPLEM-004: the template read is linear in the nesting depth (wall time, which includes the node child)."""
     def cost(depth):
         source, best = _c4_nested_template(depth), None
         for _ in range(3):
-            started = time.process_time()
-            list(scan.js_tokens(source))
-            elapsed = time.process_time() - started
+            started = time.perf_counter()
+            _string_facts(source)
+            elapsed = time.perf_counter() - started
             best = elapsed if best is None else min(best, elapsed)
         return best
     assert cost(16000) / max(cost(8000), 1e-6) <= 3
@@ -1049,8 +1049,7 @@ def test_h3r3_c4_doubling_the_template_depth_keeps_time_bounded():
 def test_h3r3_c4_template_lines_continue_through_substitutions():
     """Line counting continues inside a substitution and its nested strings and templates."""
     source = "const v = `a${`b\n${'c'}\n`}\n`;\nconst w = 'x';"
-    assert [token for token in scan.js_tokens(source) if token[0] in ('string', 'template-expression')] == [
-        ('template-expression', None, 1), ('string', 'x', 5)]
+    assert _string_facts(source) == [(2, 'c'), (5, 'x')]
 
 
 R4_C1_PYTHON_ROWS = [
@@ -1172,7 +1171,6 @@ def test_h3r4_c4_member_names_in_and_instanceof_are_not_comparisons(tmp_path, en
 R4_C4_MEMBER_OPERAND_ROWS = [
     ("code: 'gone_' + value.in - x", None),
     ("code: value.instanceof - x + 'gone_'", 'API slot builds a code at run time'),
-    ("code: 'gone_' + this.#in", 'API slot builds a code at run time'),
     ("code: 'gone_' + value.typeof", 'API slot builds a code at run time'),
 ]
 
@@ -1184,6 +1182,14 @@ def test_h3r4_c4_member_names_end_an_operand(tmp_path, entry, text):
     root = copy_tree(tmp_path, 'src/smi_review/api')
     line = append(root, f'{scan.CLIENT}/api.mjs', f'const e = {{error: {{{entry}}}}};')
     assert scan.clause_a(root, []) == ([] if text is None else [scan.Finding(f'{scan.CLIENT}/api.mjs', line, text)])
+
+
+def test_h3r4_c4_private_member_name_ends_an_operand(tmp_path):
+    """A private name ``#in`` is an operand; ES2022 needs its class, so the fixture declares it."""
+    root = copy_tree(tmp_path, 'src/smi_review/api')
+    line = append(root, f'{scan.CLIENT}/api.mjs',
+                  "class K { #in = 1; m() { return {error: {code: 'gone_' + this.#in}}; } }")
+    assert scan.clause_a(root, []) == [scan.Finding(f'{scan.CLIENT}/api.mjs', line, 'API slot builds a code at run time')]
 
 
 R4_C2_PREFIXES = [
@@ -1212,7 +1218,194 @@ R4_C2_LEXER_SOURCES = [
 
 @pytest.mark.parametrize('source', R4_C2_LEXER_SOURCES, ids=[f'lexer-{i}' for i in range(len(R4_C2_LEXER_SOURCES))])
 def test_h3r4_c2_comment_in_substitution_lexes_as_one_template(source):
-    """The lexer reads a comment or a regex literal in a substitution as one unit."""
-    tokens = list(scan.js_tokens(source))
-    strings = [token for token in tokens if token[0] in ('string', 'template-expression')]
-    assert strings == [('template-expression', None, 1), ('string', 'x', 1 + source.count('\n'))]
+    """A comment or a regex literal in a substitution is one unit (adapted from the removed lexer to the reader)."""
+    assert _string_facts(source) == [(1 + source.count('\n'), 'x')]
+
+
+# --- H3 review round 5 corrections -----------------------------------------------------------------------------
+
+R5_C1_BUILT = 'API slot builds a code at run time'
+R5_C1_ROWS = [(entry, R5_C1_BUILT) for entry in (
+    "code: 'gone_' + 1e-3", "code: 'gone_' + 1E-2", "code: 'gone_' + .1e-3", "code: 'gone_' + 1.5e-3",
+    "code: 'gone_' + x--", "code: 'gone_' + obj.return--", "code: 'gone_' + x-- + y", "retry_kind: 'gone_' + x--",
+    "next_action: 'gone_' + 1e-3", "code: c || ('gone_' + x--)", "code: c ? 'gone_' + x-- : ERROR.UNAVAILABLE",
+    "code: x - -y + 'gone_'", "code: 'gone_' + 1e+3", "code: x-- + 'gone_'",
+)] + [(entry, None) for entry in (
+    "code: 'gone_' + x++ - y", "retry_kind: 'gone_' + x++ - y", "code: 'gone_' + 1. - y",
+    "next_action: 'gone_' + 1. - y", "code: 'gone_' + /x/ - y",
+    "code: 'gone_' + (x++) - y", "code: 'gone_' + x - -y", "code: 'gone_' + 0x1e-3",
+)]
+
+
+@pytest.mark.parametrize('entry,text', R5_C1_ROWS,
+                         ids=[f'built-{i}' for i in range(11)] + [f'built-control-{i}' for i in range(3)]
+                         + [f'numeric-{i}' for i in range(5)] + [f'numeric-control-{i}' for i in range(3)])
+def test_h3r5_c1_numeric_literals_and_update_operators_bound_operands(tmp_path, entry, text):
+    """AC13(a), constraint 35, H3-R4-C3: a numeric literal (also with a signed exponent), a regex literal and a
+    postfix ``++``/``--`` end an operand; the exponent sign and ``--`` are not a binary subtraction."""
+    root = copy_tree(tmp_path, 'src/smi_review/api')
+    line = append(root, f'{scan.CLIENT}/api.mjs', f'const e = {{error: {{{entry}}}}};')
+    assert scan.clause_a(root, []) == ([] if text is None else [scan.Finding(f'{scan.CLIENT}/api.mjs', line, text)])
+
+
+R157_BUILT = ["'gone_' + 1e-3", "'gone_' + x--", "'gone_' + 1e-3 + y", "'gone_' + obj.return--"]
+R157_NUMERIC = ["'gone_' + x++ - y", "'gone_' + 1. - y", "'gone_' + /x/ - y", "'gone_' + (x++) - y", "'gone_' + 0x1e-3"]
+R157_ROWS = [(key, value, value in R157_BUILT) for key in ('code', 'retry_kind', 'next_action')
+             for value in R157_BUILT + R157_NUMERIC]
+
+
+@pytest.mark.parametrize('key,value,built', R157_ROWS, ids=[f'r157-{i}' for i in range(len(R157_ROWS))])
+def test_h3r5_r157_operand_ends_for_every_client_slot_key(tmp_path, key, value, built):
+    """Row R157: the first group builds a code at run time for each key; the second group is an outer ``-``."""
+    root = copy_tree(tmp_path, 'src/smi_review/api')
+    line = append(root, f'{scan.CLIENT}/api.mjs', f'const e = {{error: {{{key}: {value}}}}};')
+    assert scan.clause_a(root, []) == ([scan.Finding(f'{scan.CLIENT}/api.mjs', line, R5_C1_BUILT)] if built else [])
+
+
+R5_C2_PREFIXES = [
+    'const obj = {return: 4}; const v = `a_${obj.return / 2}`;',
+    'const obj = {return: 4}; const v = `a_${obj?.return / 2}`;',
+    'const obj = {return: 4}, s = 1; const v = `a_${obj.return / 2 + s}`;',
+    'const obj = {return: 4}; const v = `a_${obj.return /*c*/ / 2}`;',
+    'const obj = {return: 4}; const v = obj.return / 2;',
+]
+
+
+@pytest.mark.parametrize('prefix', R5_C2_PREFIXES, ids=[f'member-return-{i}' for i in range(len(R5_C2_PREFIXES))])
+def test_h3r5_c2_member_return_before_division_does_not_hide_later_code(tmp_path, prefix):
+    """AC12, AC13(a), row R158: ``obj.return`` is an operand, so the ``/`` after it is a division, not a regex."""
+    root = copy_tree(tmp_path, 'src/smi_review/api')
+    line = append(root, f'{scan.CLIENT}/api.mjs',
+                  prefix + "\nconst e = {error: {code: 'gone_code'}};\nconst d = 'csrf_required';")
+    k = line + 1
+    assert scan.clause_a(root, []) == [scan.Finding(f'{scan.CLIENT}/api.mjs', k, "unregistered API code 'gone_code'")]
+    assert scan.client_literals(root, []) == [
+        scan.Finding(f'{scan.CLIENT}/api.mjs', k + 1, "client literal 'csrf_required' of the API registry")]
+
+
+@pytest.mark.parametrize('source,expected', [
+    ("const v = obj.return / 2; const w = 'x';", [(1, 'x')]),
+    ("const f = () => { return /}`/.source; }; const w = 'x';", [(1, 'x')]),
+], ids=['member-return-division', 'keyword-return-regex-control'])
+def test_h3r5_c2_member_return_division_keeps_later_strings(source, expected):
+    """The reader sees the string after ``obj.return / 2``; after the keyword ``return``, ``/`` opens a regex."""
+    assert list(scan.js_literals(source, frozenset({'x'}))) == expected
+
+
+R156_INSTALL = 'npm ci --prefix tools --ignore-scripts'
+
+
+def test_h3r5_r156_client_file_that_is_not_module_text_raises_naming_the_file(tmp_path):
+    """Row R156: a client file that Acorn rejects makes the scan raise an error that names the file."""
+    root = copy_tree(tmp_path, 'src/smi_review/api')
+    append(root, f'{scan.CLIENT}/api.mjs', 'const = ;')
+    with pytest.raises(RuntimeError, match=f'{scan.CLIENT}/api.mjs'):
+        scan.clause_a(root, [])
+    with pytest.raises(RuntimeError, match=f'{scan.CLIENT}/api.mjs'):
+        scan.client_literals(root, [])
+
+
+def test_h3r5_r156_any_scanned_client_file_that_is_not_module_text_raises(tmp_path):
+    """Row R156: the literal scan raises for each client module it reads, not only for api.mjs."""
+    root = copy_tree(tmp_path, 'src/smi_review/api')
+    (root / scan.CLIENT / 'broken.mjs').write_text("const ok = 'csrf_required';\nconst = ;\n")
+    with pytest.raises(RuntimeError, match=f'{scan.CLIENT}/broken.mjs'):
+        scan.client_literals(root, [])
+
+
+def test_h3r5_r156_missing_node_raises_naming_the_program(tmp_path, monkeypatch):
+    """Row R156: without ``node`` on PATH the client scan raises; it never gives an empty result."""
+    root = copy_tree(tmp_path, 'src/smi_review/api')
+    empty = tmp_path / 'empty-bin'
+    empty.mkdir()
+    monkeypatch.setenv('PATH', str(empty))
+    with pytest.raises(RuntimeError, match='node is not on PATH'):
+        scan.clause_a(root, [])
+    with pytest.raises(RuntimeError, match='node is not on PATH'):
+        scan.client_literals(root, [])
+
+
+@pytest.mark.parametrize('version', [None, '8.14.0'], ids=['package-missing', 'other-version'])
+def test_h3r5_r156_missing_locked_acorn_raises_with_the_install_command(tmp_path, monkeypatch, version):
+    """Row R156: a tools directory without the locked Acorn 8.15.0 package makes the scan raise an error that
+    names the install command. The fixture is a temporary tools directory; the real node_modules is untouched."""
+    root = copy_tree(tmp_path, 'src/smi_review/api')
+    tools = tmp_path / 'tools'
+    tools.mkdir()
+    shutil.copy(ROOT / 'tools/package.json', tools / 'package.json')
+    if version is not None:
+        package = tools / 'node_modules/acorn'
+        package.mkdir(parents=True)
+        (package / 'package.json').write_text('{"name": "acorn", "version": "%s"}' % version)
+    monkeypatch.setattr(scan, 'JS_TOOLS', tools, raising=False)
+    with pytest.raises(RuntimeError, match=R156_INSTALL):
+        scan.clause_a(root, [])
+    with pytest.raises(RuntimeError, match=R156_INSTALL):
+        scan.client_literals(root, [])
+
+
+R155_REMOVED = ('js_tokens', '_js_template', '_js_regex_end', 'JS_REGEX_PREFIXES', '_ends_operand', '_top_level',
+                '_TopLevel', '_operands', '_ungroup', '_brackets', '_is', 'JS_PREFIX_WORDS', '_member_name',
+                'LOGICAL_PAIRS', 'js_unescape', '_js_escape', 'JS_ESCAPE', 'JS_SINGLE_ESCAPES', 'JS_LINE_TERMINATORS')
+
+
+def test_h3r5_r155_client_javascript_is_read_by_the_locked_acorn_parser():
+    """Row R155, constraint 48: the scan holds no JavaScript lexer; one tracked Node script under tests/ parses
+    each client file with the tools-locked Acorn 8.15.0 parser in ECMAScript 2022 module mode."""
+    assert [name for name in R155_REMOVED if hasattr(scan, name)] == []
+    script = ROOT / 'tests/h3_js_scan.mjs'
+    text = script.read_text()
+    assert "ecmaVersion: 2022, sourceType: 'module'" in text
+    assert "ACORN_VERSION = '8.15.0'" in text and "join(tools, 'node_modules', 'acorn')" in text
+    assert scan.JS_SCRIPT == script and scan.JS_TOOLS == ROOT / 'tools'
+    tracked = subprocess.run(['git', 'ls-files', '--error-unmatch', 'tests/h3_js_scan.mjs'], cwd=ROOT,
+                             capture_output=True, text=True)
+    assert tracked.returncode == 0, tracked.stderr
+
+
+R5_OPTIONAL_KEYWORD_PREFIXES = [
+    f'const obj = {{{name}: 4}}; const v = {value};'
+    for name in ('return', 'typeof', 'in')
+    for value in (f'`a_${{obj?.{name} / 2}}`', f'obj?.{name} / 2')
+]
+
+
+@pytest.mark.parametrize('prefix', R5_OPTIONAL_KEYWORD_PREFIXES,
+                         ids=[f'optional-{i}' for i in range(len(R5_OPTIONAL_KEYWORD_PREFIXES))])
+def test_h3r5_c2_optional_member_keyword_before_division_is_a_division(tmp_path, prefix):
+    """Constraint 49, row R158: a ``/`` after ``?.return``, ``?.typeof`` or ``?.in`` is a division, as after ``.``."""
+    root = copy_tree(tmp_path, 'src/smi_review/api')
+    line = append(root, f'{scan.CLIENT}/api.mjs',
+                  prefix + "\nconst e = {error: {code: 'gone_code'}};\nconst d = 'csrf_required';")
+    k = line + 1
+    assert scan.clause_a(root, []) == [scan.Finding(f'{scan.CLIENT}/api.mjs', k, "unregistered API code 'gone_code'")]
+    assert scan.client_literals(root, []) == [
+        scan.Finding(f'{scan.CLIENT}/api.mjs', k + 1, "client literal 'csrf_required' of the API registry")]
+
+
+def test_h3r5_c2_plain_acorn_still_rejects_an_optional_member_keyword_division():
+    """Constraint 49: without the plugin of tests/h3_js_scan.mjs, the locked Acorn rejects the valid text that the
+    plugin reads; ``node --check`` accepts it."""
+    acorn = (scan.JS_TOOLS / 'node_modules/acorn/dist/acorn.mjs').as_uri()
+    program = (f"import {{parse, version}} from {acorn!r};\n"
+               "for (const name of ['return', 'typeof', 'in']) {\n"
+               "  try { parse(`const v = obj?.${name} / 2;`, {ecmaVersion: 2022, sourceType: 'module'});"
+               " console.log(version, name, 'parsed'); }\n"
+               "  catch (problem) { console.log(version, name, problem.message); }\n}\n")
+    result = subprocess.run(['node', '--input-type=module', '-e', program], capture_output=True, text=True, check=True)
+    assert result.stdout.splitlines() == [f'8.15.0 {name} Unterminated regular expression (1:{17 + len(name)})'
+                                          for name in ('return', 'typeof', 'in')]
+    for name in ('return', 'typeof', 'in'):
+        check = subprocess.run(['node', '--input-type=module', '--check'], input=f'const v = obj?.{name} / 2;\n',
+                               capture_output=True, text=True)
+        assert check.returncode == 0, check.stderr
+
+
+def test_h3r5_r159_strings_and_properties_inside_substitutions_count(tmp_path):
+    """Row R159, constraint 49: a string and an object property inside a template substitution count."""
+    root = copy_tree(tmp_path, 'src/smi_review/api')
+    path = f'{scan.CLIENT}/api.mjs'
+    line = append(root, path, "const t = `x${'csrf_required'}`;\nconst e = {error: {x: f(`${{code: 'gone_code'}}`)}};")
+    assert scan.client_literals(root, []) == [
+        scan.Finding(path, line, "client literal 'csrf_required' of the API registry")]
+    assert scan.clause_a(root, []) == [scan.Finding(path, line + 1, "unregistered API code 'gone_code'")]

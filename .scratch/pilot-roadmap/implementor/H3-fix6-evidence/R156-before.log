@@ -1,0 +1,22 @@
+managed run: role=implementor run_id=implementor-20261124074243-62513 (outputs/<role>/<generation>/runs/implementor-20261124074243-62513/stdout.log)
+{"child_id": 62607, "code": 1, "database_label": "implementor", "ended_at": 1795473765.963893, "generation": "1a05a042635841a6b68b635b5f453d4c", "lock_probe": {"acquisitions": {"implementor": true, "review": true, "validator": true}, "attempt": "implementor-20261124074243-62513", "bindings": [{"credential_env": "H2_IMPLEMENTOR_DB", "label": "implementor", "role": "implementor"}, {"credential_env": "H2_REVIEW_DB", "label": "review", "role": "review"}, {"credential_env": "H2_VALIDATOR_DB", "label": "validator", "role": "validator"}], "cleanup": {"control_connection_closed": true, "probe_locks_released": true}, "fourth_review": false, "observation_id": "e120f334cb284d4a97d1924265a83041", "observed_at": 1795473764.6128352, "request_role": "implementor", "schema_version": 1}, "origin": "child", "output": "/Users/makinarocks/smi-h2/outputs/implementor/1a05a042635841a6b68b635b5f453d4c/runs/implementor-20261124074243-62513", "profile": "2e2345176af383e6e71706740bbbbe28809ba86a99789b5981be71637597ef14", "role": "implementor", "run_id": "implementor-20261124074243-62513", "schema_version": 1, "signal": null, "source_sha": "e5c1ec0e8b2c41b16d3c7f0e696e996de9954656", "started_at": 1795473764.668187, "status": "child"}
+--- full stdout.log of implementor-20261124074243-62513 (exit 1)
+FFFFF                                                                    [100%]
+=================================== FAILURES ===================================
+E   Failed: DID NOT RAISE RuntimeError
+/Users/makinarocks/smi-h2/sources/implementor/1a05a042635841a6b68b635b5f453d4c/tree/tests/test_h3_registries.py:1298: Failed: DID NOT RAISE RuntimeError
+E   Failed: DID NOT RAISE RuntimeError
+/Users/makinarocks/smi-h2/sources/implementor/1a05a042635841a6b68b635b5f453d4c/tree/tests/test_h3_registries.py:1308: Failed: DID NOT RAISE RuntimeError
+E   Failed: DID NOT RAISE RuntimeError
+/Users/makinarocks/smi-h2/sources/implementor/1a05a042635841a6b68b635b5f453d4c/tree/tests/test_h3_registries.py:1318: Failed: DID NOT RAISE RuntimeError
+E   Failed: DID NOT RAISE RuntimeError
+/Users/makinarocks/smi-h2/sources/implementor/1a05a042635841a6b68b635b5f453d4c/tree/tests/test_h3_registries.py:1337: Failed: DID NOT RAISE RuntimeError
+E   Failed: DID NOT RAISE RuntimeError
+/Users/makinarocks/smi-h2/sources/implementor/1a05a042635841a6b68b635b5f453d4c/tree/tests/test_h3_registries.py:1337: Failed: DID NOT RAISE RuntimeError
+=========================== short test summary info ============================
+FAILED tests/test_h3_registries.py::test_h3r5_r156_client_file_that_is_not_module_text_raises_naming_the_file
+FAILED tests/test_h3_registries.py::test_h3r5_r156_any_scanned_client_file_that_is_not_module_text_raises
+FAILED tests/test_h3_registries.py::test_h3r5_r156_missing_node_raises_naming_the_program
+FAILED tests/test_h3_registries.py::test_h3r5_r156_missing_locked_acorn_raises_with_the_install_command[package-missing]
+FAILED tests/test_h3_registries.py::test_h3r5_r156_missing_locked_acorn_raises_with_the_install_command[other-version]
+5 failed, 358 deselected in 0.37s

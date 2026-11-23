@@ -1,0 +1,17 @@
+acorn FAIL const obj = {return: 4}; const v = obj?.return / 2; -> Unterminated regular expression (1:48)
+patched OK   const obj = {return: 4}; const v = obj?.return / 2;
+acorn OK   const v = obj.return / 2;
+patched OK   const v = obj.return / 2;
+acorn FAIL const v = obj?.typeof / 2; -> Unterminated regular expression (1:23)
+patched OK   const v = obj?.typeof / 2;
+acorn FAIL const v = obj?.in / 2; -> Unterminated regular expression (1:19)
+patched OK   const v = obj?.in / 2;
+acorn OK   const v = obj?.this / 2;
+patched OK   const v = obj?.this / 2;
+acorn OK   const v = obj?.x / 2;
+patched OK   const v = obj?.x / 2;
+acorn OK   class A { #in = 1; f() { return this.#in - 1; } }
+patched OK   class A { #in = 1; f() { return this.#in - 1; } }
+acorn FAIL const e = {code: 'gone_' + this.#in}; -> Private field '#in' must be declared in an enclosing class (1:32)
+patched FAIL const e = {code: 'gone_' + this.#in}; -> Private field '#in' must be declared in an enclosing class (1:32)
+8.15.0

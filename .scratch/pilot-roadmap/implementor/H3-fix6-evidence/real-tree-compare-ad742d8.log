@@ -1,0 +1,17 @@
+src/smi_review/static/client/api.mjs strings equal | slots equal 101 0
+src/smi_review/static/client/catalogs.mjs strings equal | slots equal 204 0
+src/smi_review/static/client/entry.mjs strings equal | slots equal 10 0
+src/smi_review/static/client/freshness.mjs strings equal | slots equal 35 0
+src/smi_review/static/client/i18n.mjs strings equal | slots equal 41 0
+src/smi_review/static/client/shell.mjs strings equal | slots equal 26 0
+src/smi_review/static/client/registry.mjs strings equal | slots equal 19 0
+clause_a [] client_literals [] unused []
+"code: x + +'gone_'" old [(1, 'code', None)] new []
+"code: x = c ? 'gone_code' : y" old [(1, 'code', 'gone_code')] new []
+"\\u0063ode: 'gone_code'" old [] new [(1, 'code', 'gone_code')]
+'code: tag`gone_code`' old [] new []
+"code: `a${'gone_code'}`" old [(1, 'code', None)] new [(1, 'code', None)]
+"code: f(`${{code: 'gone_code'}}`)" old [] new [(1, 'code', 'gone_code')]
+"if (y) { code: 'gone_code' }" old slots [(1, 'code', 'gone_code')] new slots [] old lit [] new lit []
+"const t = `x${'csrf_required'}`;" old slots [] new slots [] old lit [] new lit [(1, 'csrf_required')]
+'const t = `x${ {csrf_required: 1} }`;' old slots [] new slots [] old lit [] new lit [(1, 'csrf_required')]
