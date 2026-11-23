@@ -138,8 +138,11 @@ def main() -> int:
         joined = " ".join(screens[role])
         if "hit your usage limit" in joined:
             # A Codex tab at its usage limit looks busy or unreadable; say so plainly (and when it clears).
-            m = re.search(r"try again at ([^.]*?\d{4}[^.]*?[AP]M)", joined)
-            check(False, f"codex-usage-limit:{role}", "usage limit hit; " + (f"clears {m.group(1)}" if m else "no reset time shown"))
+            m = re.search(r"try again at ([^.]*?\d{1,2}:\d{2}\s*[AP]M)", joined)
+            when = f"clears {m.group(1)}" if m else "no reset time shown"
+            # Fatal only when this dispatch needs Codex: the target is this role, or the phase has a Codex cost.
+            needs = role == target or cost5h > 0 or costweek > 0
+            check(not needs, f"codex-usage-limit:{role}", "usage limit hit; " + when + ("" if needs else " (not needed: target runs Claude Code and the phase costs no Codex)"))
             continue
         if not idle(role, screens[role]):
             check(role != target, f"full-access:{role}", "busy, not checked" + (" (dispatch target!)" if role == target else ""))
