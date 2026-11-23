@@ -1,8 +1,9 @@
 """Read-only scanner for the H3 code registries (AC10-AC13 test support).
 
-The scanner reads Python source with ``ast`` and client modules with a small
-JavaScript lexer. It never imports scanned files and never writes. Every check
-returns ``Finding`` values that name the repository-relative file and line.
+The scanner reads Python source with ``ast`` and client modules with the
+tools-locked Acorn parser, which ``tests/h3_js_scan.mjs`` runs in ``node``. It
+never imports scanned files and never writes. Every check returns ``Finding``
+values that name the repository-relative file and line.
 """
 
 from __future__ import annotations
@@ -11,10 +12,13 @@ import ast
 from dataclasses import dataclass
 import importlib
 import importlib.util
+import json
 import os
 from pathlib import Path
 import re
+import shutil
 import stat
+import subprocess
 import sys
 import tomllib
 
@@ -340,7 +344,7 @@ def clause_a(root: Path = ROOT, exceptions=None) -> list[Finding]:
         for name, expression in api_slots(tree):
             for line, value in leaves(expression):
                 check(path, line, value, api[name], 'API')
-    for line, key, value in client_error_slots((root / CLIENT / 'api.mjs').read_text()):
+    for line, key, value in client_error_slots((root / CLIENT / 'api.mjs').read_text(), f'{CLIENT}/api.mjs'):
         allowed = {'code': api['ERROR_CODES'], 'retry_kind': api['RETRY_KINDS'], 'next_action': api['NEXT_ACTIONS']}[key]
         check(f'{CLIENT}/api.mjs', line, value, allowed, 'API')
     mapping = api['NEXT_ACTION']
@@ -410,232 +414,77 @@ def client_files(root: Path = ROOT) -> list[str]:
                   if p.relative_to(root).as_posix() != CLIENT_REGISTRY)
 
 
-JS_ESCAPE = re.compile(r'\\(u\{[0-9A-Fa-f]+\}|u[0-9A-Fa-f]{4}|x[0-9A-Fa-f]{2}|\r\n|[\s\S])')
-JS_SINGLE_ESCAPES = {'n': '\n', 'r': '\r', 't': '\t', 'b': '\b', 'f': '\f', 'v': '\v', '0': '\0'}
-JS_LINE_TERMINATORS = ('\r\n', '\n', '\r', '\u2028', '\u2029')
+JS_SCRIPT = Path(__file__).with_name('h3_js_scan.mjs')
+JS_TOOLS = ROOT / 'tools'
+JS_INSTALL = 'npm ci --prefix tools --ignore-scripts'
+SLOT_KEYS = ('code', 'retry_kind', 'next_action')
+NOT_INIT = frozenset({'computed', 'shorthand', 'method', 'accessor'})
 
 
-def _js_escape(match) -> str:
-    escape = match.group(1)
-    if escape in JS_LINE_TERMINATORS:
-        return ''
-    if escape.startswith('u{'):
-        point = int(escape[2:-1], 16)
-        return chr(point) if point <= 0x10FFFF else escape
-    if len(escape) > 1:
-        return chr(int(escape[1:], 16))
-    return JS_SINGLE_ESCAPES.get(escape, escape)
+class JavaScriptReadError(RuntimeError):
+    """Client JavaScript could not be read: a file Acorn rejects, a missing ``node`` or a missing Acorn package."""
 
 
-def js_unescape(raw: str) -> str:
-    """Decode the escapes of a JavaScript string or plain template body as JavaScript decodes them.
+@dataclass(frozen=True)
+class JsFacts:
+    """The syntax facts of one client module, as ``tests/h3_js_scan.mjs`` prints them.
 
-    ``\\xHH``, ``\\uHHHH`` and ``\\u{H...}`` give their code point; ``\\n \\r \\t \\b \\f \\v \\0`` give their
-    control character; a backslash before a line terminator gives nothing; any other ``\\c`` gives ``c``.
+    ``strings`` holds ``(start, line, value)`` for each string literal and each template without a substitution.
+    ``properties`` holds ``(start, line, key_kind, key, flags, value)`` for each object property; ``value`` indexes
+    ``nodes`` (``-1`` in an object pattern). ``nodes`` is the flat expression tree of the property values.
     """
-    return JS_ESCAPE.sub(_js_escape, raw)
+
+    strings: tuple
+    properties: tuple
+    nodes: tuple
 
 
-JS_REGEX_PREFIXES = ('', '(', ',', '=', ':', '[', '!', '&', '|', '?', '{', '}', ';', 'return')
+def js_facts(sources: dict[str, str]) -> dict[str, JsFacts]:
+    """Parse each named source with the locked Acorn parser in one ``node`` run and return its facts by name.
 
-
-def _js_regex_end(source: str, j: int) -> int:
-    """Return the index after the regex literal whose ``/`` is at ``source[j]``, flags included.
-
-    The body honours ``\\`` escapes and ``[...]`` classes and stops at the line end, which it does not consume.
+    The sources are ECMAScript 2022 module text. Raises ``JavaScriptReadError`` that names the file Acorn rejects,
+    the missing ``node`` program, or the install command when the locked Acorn package is missing; it never
+    returns facts for a source that was not parsed.
     """
-    n, j, in_class = len(source), j + 1, False
-    while j < n and source[j] != '\n':
-        if source[j] == '\\':
-            j += 1 if source[j + 1:j + 2] == '\n' else 2
-            continue
-        if source[j] == '[':
-            in_class = True
-        elif source[j] == ']':
-            in_class = False
-        elif source[j] == '/' and not in_class:
-            j += 1
-            while j < n and source[j].isalpha():
-                j += 1
-            return j
-        j += 1
-    return j
+    node = shutil.which('node')
+    if node is None:
+        raise JavaScriptReadError(f'node is not on PATH: the client registry scan runs {JS_SCRIPT.name} with node')
+    names = list(sources)
+    request = json.dumps({'files': [{'name': name, 'source': sources[name]} for name in names]})
+    result = subprocess.run([node, str(JS_SCRIPT), str(JS_TOOLS)], input=request, capture_output=True,
+                            text=True, encoding='utf-8', check=False)
+    try:
+        reply = json.loads(result.stdout)
+    except ValueError:
+        reply = None
+    if result.returncode or not isinstance(reply, dict):
+        raise JavaScriptReadError(f'{JS_SCRIPT.name} failed with exit {result.returncode}: {result.stderr.strip()[-2000:]}')
+    error = reply.get('error')
+    if error is not None:
+        if error['kind'] == 'acorn':
+            raise JavaScriptReadError(f"{error['message']}; install it with {JS_INSTALL}")
+        raise JavaScriptReadError(f"{error['name']}: Acorn rejects the ECMAScript 2022 module text: {error['message']}")
+    return {name: JsFacts(tuple(map(tuple, facts['strings'])), tuple(map(tuple, facts['properties'])),
+                          tuple(facts['nodes']))
+            for name, facts in zip(names, reply['files'], strict=True)}
 
 
-def _js_template(source: str, i: int, line: int) -> tuple[str, str | None, int, int]:
-    """Read the template that opens at ``source[i]``; return ``(kind, value, end, line)``.
+def _literals(facts: JsFacts, values: frozenset[str]):
+    """Yield (line, value) for each string, plain template or unquoted object key in ``values``, in source order."""
+    found = [(start, line, value) for start, line, value in facts.strings if value in values]
+    found += [(start, line, key) for start, line, kind, key, flags, _ in facts.properties
+              if kind == 'identifier' and key in values and not NOT_INIT.intersection(flags)]
+    for _, line, value in sorted(found):
+        yield line, value
 
-    A substitution ``${...}`` is a balanced region: ``{``/``}`` nest in it, and quoted strings, templates (with
-    their own substitutions), comments and regex literals in it are skipped as whole units, with escapes
-    honoured. A ``/`` starts a regex literal when the previous significant token of the substitution is in
-    ``JS_REGEX_PREFIXES`` (``''`` right after ``${``), as in ``js_tokens``. The template ends at the first
-    backtick of its own text, outside every substitution. ``end`` is the index after that backtick and ``line``
-    the line there. The walk uses an explicit stack: ``'`'`` is template text, ``'$'`` a substitution and
-    ``'{'`` a brace inside a substitution.
+
+def js_literals(source: str, values: frozenset[str], name: str = '<source>'):
+    """Yield (line, value) for each quoted string, plain template or unquoted object key in ``values``.
+
+    Acorn decodes the escapes. A template with a substitution is not a literal; a string inside its substitution
+    is. ``name`` names the source in a ``JavaScriptReadError``.
     """
-    n, j, parts, substitution, stack = len(source), i + 1, [], False, ['`']
-    previous = ''
-    while j < n and stack:
-        ch = source[j]
-        if stack[-1] == '`':
-            if ch == '\\':
-                if len(stack) == 1:
-                    parts.append(source[j:j + 2])
-                else:
-                    line += source[j + 1:j + 2] == '\n'
-                j += 2
-                continue
-            if ch == '`':
-                stack.pop()
-                previous = 'string'
-            elif source.startswith('${', j):
-                substitution = True
-                stack.append('$')
-                previous = ''
-                j += 2
-                continue
-            elif len(stack) == 1:
-                parts.append(ch)
-            line += ch == '\n'
-            j += 1
-            continue
-        if source.startswith('//', j):
-            end = source.find('\n', j)
-            j = n if end < 0 else end
-            continue
-        if source.startswith('/*', j):
-            end = source.find('*/', j + 2)
-            end = n if end < 0 else end + 2
-            line += source.count('\n', j, end)
-            j = end
-            continue
-        if ch == '/' and previous in JS_REGEX_PREFIXES:
-            end = _js_regex_end(source, j)
-            line += source.count('\n', j, end)
-            j, previous = end, 'regex'
-            continue
-        if ch.isalpha() or ch in '_$':
-            end = j
-            while end < n and (source[end].isalnum() or source[end] in '_$'):
-                end += 1
-            previous = 'return' if source[j:end] == 'return' else 'identifier'
-            j = end
-            continue
-        if ch in '\'"':
-            j += 1
-            while j < n and source[j] != ch:
-                step = 2 if source[j] == '\\' else 1
-                line += source.count('\n', j, j + step)
-                j += step
-            previous = 'string'
-        elif ch == '`':
-            stack.append('`')
-        elif ch == '{':
-            stack.append('{')
-            previous = '{'
-        elif ch == '}':
-            stack.pop()
-            previous = '}'
-        elif not ch.isspace():
-            previous = ch
-        line += ch == '\n'
-        j += 1
-    if substitution:
-        return 'template-expression', None, j, line
-    return 'string', js_unescape(''.join(parts)), j, line
-
-
-def js_tokens(source: str):
-    """Yield (kind, value, line) for strings, plain template strings and identifiers.
-
-    The lexer ignores comments and regular-expression literals. A string or plain template value is decoded
-    by ``js_unescape``. A template string with a substitution yields kind ``template-expression`` and no value;
-    ``_js_template`` reads it to the backtick that closes it, past nested templates and strings in substitutions.
-    """
-    i, line, n = 0, 1, len(source)
-    previous = ''
-    while i < n:
-        c = source[i]
-        if c == '\n':
-            line += 1
-            i += 1
-            continue
-        if c.isspace():
-            i += 1
-            continue
-        if source.startswith('//', i):
-            i = source.find('\n', i)
-            i = n if i < 0 else i
-            continue
-        if source.startswith('/*', i):
-            end = source.find('*/', i + 2)
-            end = n if end < 0 else end + 2
-            line += source.count('\n', i, end)
-            i = end
-            continue
-        if c == '`':
-            kind, value, i, end_line = _js_template(source, i, line)
-            yield kind, value, line
-            line, previous = end_line, 'string'
-            continue
-        if c in '\'"':
-            start_line, j, parts = line, i + 1, []
-            while j < n and source[j] != c:
-                if source[j] == '\\':
-                    parts.append(source[j:j + 2])
-                    j += 2
-                    continue
-                if source[j] == '\n':
-                    line += 1
-                parts.append(source[j])
-                j += 1
-            yield 'string', js_unescape(''.join(parts)), start_line
-            i = j + 1
-            previous = 'string'
-            continue
-        if c == '/' and previous in JS_REGEX_PREFIXES:
-            j, in_class = i + 1, False
-            while j < n and source[j] != '\n':
-                if source[j] == '\\':
-                    j += 2
-                    continue
-                if source[j] == '[':
-                    in_class = True
-                elif source[j] == ']':
-                    in_class = False
-                elif source[j] == '/' and not in_class:
-                    break
-                j += 1
-            i = j + 1
-            while i < n and source[i].isalpha():
-                i += 1
-            previous = 'regex'
-            continue
-        if c.isalpha() or c in '_$':
-            j = i
-            while j < n and (source[j].isalnum() or source[j] in '_$'):
-                j += 1
-            word = source[i:j]
-            yield ('identifier', word, line)
-            previous = 'return' if word == 'return' else 'identifier'
-            i = j
-            continue
-        yield ('punct', c, line)
-        previous = c
-        i += 1
-
-
-def js_literals(source: str, values: frozenset[str]):
-    """Yield (line, value) for each quoted string, plain template or unquoted object key in ``values``."""
-    tokens = list(js_tokens(source))
-    for index, (kind, value, line) in enumerate(tokens):
-        if kind == 'string' and value in values:
-            yield line, value
-        elif kind == 'identifier' and value in values:
-            before = tokens[index - 1] if index else ('punct', '{', line)
-            after = tokens[index + 1] if index + 1 < len(tokens) else ('punct', '', line)
-            if after[:2] == ('punct', ':') and before[:2] in (('punct', '{'), ('punct', ',')):
-                yield line, value
+    yield from _literals(js_facts({name: source})[name], values)
 
 
 def client_literals(root: Path = ROOT, exceptions=None) -> list[Finding]:
@@ -643,262 +492,96 @@ def client_literals(root: Path = ROOT, exceptions=None) -> list[Finding]:
     exceptions = load_exceptions(root) if exceptions is None else exceptions
     exempt = _exempt(exceptions)
     values = codes('api', root)
+    facts = js_facts({path: (root / path).read_text() for path in client_files(root)})
     findings = []
-    for path in client_files(root):
-        for line, value in js_literals((root / path).read_text(), values):
+    for path, file_facts in facts.items():
+        for line, value in _literals(file_facts, values):
             if (path, value) not in exempt:
                 findings.append(Finding(path, line, f'client literal {value!r} of the API registry'))
     return findings
 
 
-def _is(token, value: str) -> bool:
-    return token[0] == 'punct' and token[1] == value
+def _concatenation_line(nodes, index: int) -> int | None:
+    """Return the line of the first string operand of the ``+`` chain ``nodes[index]``, or ``None``.
 
-
-def _brackets(tokens) -> dict[int, int]:
-    """Map the index of each opening bracket token to the index of its closing bracket."""
-    match, openers = {}, []
-    for index, token in enumerate(tokens):
-        if token[0] == 'punct' and token[1] in '([{':
-            openers.append(index)
-        elif token[0] == 'punct' and token[1] in ')]}' and openers:
-            match[openers.pop()] = index
-    return match
-
-
-LOGICAL_PAIRS = frozenset({('|', '|'), ('&', '&'), ('?', '?')})
-
-
-def _ungroup(tokens, match, start: int, end: int) -> tuple[int, int]:
-    """Return ``(start, end)`` without the parentheses that only group the whole range."""
-    while end - start >= 2 and _is(tokens[start], '(') and match.get(start) == end - 1:
-        start, end = start + 1, end - 1
-    return start, end
-
-
-@dataclass(frozen=True)
-class _TopLevel:
-    """The top-level operators of one token range of a client slot value."""
-
-    question: int | None
-    colon: int | None
-    logical: tuple[int, ...]
-    plus: tuple[int, ...]
-    arrow: bool
-    compare: bool
-    numeric: bool
-
-
-JS_PREFIX_WORDS = frozenset({
-    'await', 'case', 'delete', 'do', 'else', 'in', 'instanceof', 'new', 'return', 'throw', 'typeof', 'void', 'yield'})
-
-
-def _member_name(tokens, index: int) -> bool:
-    """Return whether the identifier ``tokens[index]`` is a member name: it follows ``.`` (also ``?.``) or ``#``."""
-    return index > 0 and tokens[index - 1][0] == 'punct' and tokens[index - 1][1] in '.#'
-
-
-def _ends_operand(tokens, index: int) -> bool:
-    """Return whether ``tokens[index]`` can be the last token of an operand, so that a ``-`` after it is binary."""
-    kind, value, _ = tokens[index]
-    if kind in ('string', 'template-expression'):
-        return True
-    if kind == 'identifier':
-        return value not in JS_PREFIX_WORDS or _member_name(tokens, index)
-    return value in ')]}' or value.isdigit()
-
-
-def _top_level(tokens, match, start: int, end: int) -> _TopLevel:
-    """Scan the top-level tokens of ``tokens[start:end]`` once; brackets are skipped through ``match``.
-
-    It records the first ternary ``?`` and its ``:``, the ``||``/``&&``/``??`` positions, an arrow ``=>``, a
-    comparison (``==``, ``===``, ``!=``, ``!==``, ``<``, ``>``, ``<=``, ``>=``, and ``in`` or ``instanceof`` that
-    is not a member name) and a
-    numeric outer operator before any ``?``. A numeric outer operator is a shift (``<<``, ``>>``, ``>>>``), a
-    single ``|``, ``&`` or ``^``, or a binary ``-`` that is the last top-level additive operator. ``+`` and binary
-    ``-`` are left-associative, so ``plus`` holds only the ``+`` positions after the last binary ``-``: the part
-    before the first of them is one operand.
+    An operand is a string operand when it is a string or a template, or when it is itself a ``+`` with a string
+    operand. Parentheses that only group are not in the tree. The walk uses an explicit stack, left to right.
     """
-    def punct(index, value):
-        return start <= index < end and _is(tokens[index], value)
-
-    question, colon, depth, logical, plus = None, None, 0, [], []
-    arrow = compare = shift_or_bitwise = False
-    minus = None
-    index = start
-    while index < end:
-        token = tokens[index]
-        if token[0] == 'punct' and token[1] in '([{' and index in match:
-            index = match[index] + 1
-            continue
-        if _is(token, '?') and not punct(index - 1, '?') and not punct(index + 1, '?') \
-                and not punct(index + 1, '.'):
-            if question is None:
-                question = index
-            else:
-                depth += 1
-        elif _is(token, ':') and question is not None:
-            if depth == 0:
-                colon = index
-                break
-            depth -= 1
-        elif question is None and index + 1 < end and token[0] == 'punct' == tokens[index + 1][0] \
-                and (token[1], tokens[index + 1][1]) in LOGICAL_PAIRS:
-            logical.append(index)
-            index += 2
-            continue
-        elif question is None and _is(token, '=') and punct(index + 1, '>'):
-            arrow = True
-            break
-        elif question is None and (_is(token, '=') or _is(token, '!')) and punct(index + 1, '='):
-            compare = True
-            index += 1
-            while punct(index, '='):
-                index += 1
-            continue
-        elif question is None and token[0] == 'punct' and token[1] in '<>':
-            if punct(index + 1, token[1]):
-                shift_or_bitwise = True
-                while punct(index, token[1]):
-                    index += 1
-                continue
-            compare = True
-        elif question is None and token[0] == 'punct' and token[1] in '|&^':
-            shift_or_bitwise = True
-        elif question is None and token[0] == 'identifier' and token[1] in ('in', 'instanceof') \
-                and not _member_name(tokens, index):
-            compare = True
-        elif question is None and _is(token, '-') and index > start and _ends_operand(tokens, index - 1):
-            minus = index
-        elif question is None and _is(token, '+') and index > start:
-            plus.append(index)
-        index += 1
-    if minus is not None:
-        plus = [position for position in plus if position > minus]
-    numeric = shift_or_bitwise or (minus is not None and not plus)
-    return _TopLevel(question, colon, tuple(logical), tuple(plus), arrow, compare, numeric)
-
-
-def _operands(start: int, end: int, operators) -> list[tuple[int, int]]:
-    """Return the ranges between the one-token ``operators`` of ``tokens[start:end]``, left to right."""
-    bounds = [start - 1, *operators, end]
-    return [(a + 1, b) for a, b in zip(bounds, bounds[1:])]
-
-
-def _concatenation_line(tokens, match, start: int, end: int, plus) -> int | None:
-    """Return the line of the first string operand of the ``+`` chain of ``tokens[start:end]``, or ``None``.
-
-    An operand is a string operand when, after ``_ungroup``, it is one ``string`` or ``template-expression``
-    token, or when it is itself a ``+`` chain (no ``?:``, logical operator, arrow, comparison or numeric outer
-    operator at its top level) with a string operand. The walk uses an explicit stack, left to right.
-    """
-    pending = list(reversed(_operands(start, end, plus)))
+    pending = [index]
     while pending:
-        a, b = _ungroup(tokens, match, *pending.pop())
-        if b - a == 1:
-            if tokens[a][0] in ('string', 'template-expression'):
-                return tokens[a][2]
-            continue
-        if b - a < 1:
-            continue
-        inner = _top_level(tokens, match, a, b)
-        if inner.question is None and not (inner.logical or inner.arrow or inner.compare or inner.numeric) \
-                and inner.plus:
-            pending.extend(reversed(_operands(a, b, inner.plus)))
+        node = nodes[pending.pop()]
+        if node[0] in ('string', 'template'):
+            return node[1]
+        if node[0] == 'binary' and node[2] == '+':
+            pending += [node[4], node[3]]
     return None
 
 
-def _client_leaves(tokens, match, start: int, end: int):
-    """Yield (line, value) for the leaves of the client slot value ``tokens[start:end]``.
+def _client_leaves(nodes, index: int):
+    """Yield (line, value) for the leaves of the client slot value ``nodes[index]``.
 
     The grammar is the closed grammar of ``leaves``: a leaf is the whole value, a ``?:`` branch (not its
-    condition) or an operand of ``||``, ``&&`` or ``??``, recursively, through parentheses that only group. A
-    string leaf gives its value; a template with a substitution, or a concatenation with a string operand (also
-    one inside parentheses that only group or inside a nested concatenation, see ``_concatenation_line``),
-    gives ``None``. A call, a subscript, an array or object literal, a member access or a ternary condition gives
-    nothing. Like Python ``Lambda`` and ``Compare``, an arrow function (a top-level ``=>`` before any ``?:``
-    split) and a comparison (a top-level ``==``, ``===``, ``!=``, ``!==``, ``<``, ``>``, ``<=``, ``>=``, ``in``
-    or ``instanceof`` in a range without ``?:`` or logical operators) give nothing. In such a range, a shift, a
-    bitwise operator or an outer subtraction (see ``_top_level``) also gives nothing. The walk uses an explicit
-    stack and one ``_top_level`` pass over each level.
+    condition) or an operand of ``||``, ``&&`` or ``??``, recursively; parentheses that only group are not in the
+    tree. A string or a template without a substitution gives its value; a template with a substitution, or a
+    ``+`` with a string operand (see ``_concatenation_line``), gives ``None``. Every other expression gives
+    nothing: a call, a member access, a subscript, an array or object literal, an arrow function, an assignment, a
+    unary or update expression, and a binary expression other than ``+``, that is a comparison, a shift, a
+    bitwise operator or an outer subtraction (``+`` and ``-`` group to the left, so ``'a' + x - y`` is a ``-``).
+    The walk uses an explicit stack.
     """
-    pending_ranges = [(start, end)]
-    while pending_ranges:
-        start_bound, end_bound = _ungroup(tokens, match, *pending_ranges.pop())
-        if start_bound >= end_bound:
-            continue
-        top = _top_level(tokens, match, start_bound, end_bound)
-        if top.arrow:
-            continue
-        if top.question is not None:
-            if top.colon is not None:
-                pending_ranges.append((top.colon + 1, end_bound))
-                pending_ranges.append((top.question + 1, top.colon))
-            continue
-        if top.logical:
-            bounds = [start_bound - 2, *top.logical, end_bound]
-            pending_ranges.extend(reversed([(a + 2, b) for a, b in zip(bounds, bounds[1:])]))
-            continue
-        if top.compare or top.numeric:
-            continue
-        if end_bound - start_bound == 1:
-            kind, value, line = tokens[start_bound]
-            if kind == 'string':
-                yield line, value
-            elif kind == 'template-expression':
-                yield line, None
-            continue
-        if top.plus:
-            line = _concatenation_line(tokens, match, start_bound, end_bound, top.plus)
-            if line is not None:
-                yield line, None
+    pending = [index]
+    while pending:
+        at = pending.pop()
+        node = nodes[at]
+        kind, line = node[0], node[1]
+        if kind == 'conditional':
+            pending += [node[4], node[3]]
+        elif kind == 'logical':
+            pending += [node[4], node[3]]
+        elif kind == 'string':
+            yield line, node[2]
+        elif kind == 'template':
+            yield line, node[3] if node[2] == 0 else None
+        elif kind == 'binary' and node[2] == '+':
+            built = _concatenation_line(nodes, at)
+            if built is not None:
+                yield built, None
 
 
-def client_error_slots(source: str):
+def _error_slots(facts: JsFacts):
+    for _, _, kind, key, flags, value in facts.properties:
+        if kind in ('identifier', 'string') and key in SLOT_KEYS and value >= 0 and not NOT_INIT.intersection(flags):
+            for line, leaf in _client_leaves(facts.nodes, value):
+                yield line, key, leaf
+
+
+def client_error_slots(source: str, name: str = '<source>'):
     """Yield (line, key, value) for the leaves of ``code``/``retry_kind``/``next_action`` object entries.
 
-    The key is an identifier or a quoted string with exactly that value; a computed key is not a slot. The
-    value ends at the first top-level comma or at the closing bracket of the object; ``_client_leaves`` reads
-    its leaves.
+    The key of an object-literal property is an identifier or a string with exactly that value; a computed key,
+    a shorthand, a method and an accessor are not slots. ``_client_leaves`` reads the leaves of the value.
+    ``name`` names the source in a ``JavaScriptReadError``.
     """
-    tokens = list(js_tokens(source))
-    match = _brackets(tokens)
-    for index, (kind, value, line) in enumerate(tokens):
-        if kind not in ('identifier', 'string') or value not in ('code', 'retry_kind', 'next_action'):
-            continue
-        if index + 1 >= len(tokens) or tokens[index + 1][:2] != ('punct', ':') or tokens[index - 1][:2] not in (
-                ('punct', '{'), ('punct', ',')):
-            continue
-        depth, j = 0, index + 2
-        while j < len(tokens):
-            token = tokens[j]
-            if token[0] == 'punct' and token[1] in '([{':
-                depth += 1
-            elif token[0] == 'punct' and token[1] in ')]}':
-                if depth == 0:
-                    break
-                depth -= 1
-            elif token[0] == 'punct' and token[1] == ',' and depth == 0:
-                break
-            j += 1
-        for leaf_line, leaf in _client_leaves(tokens, match, index + 2, j):
-            yield leaf_line, value, leaf
+    yield from _error_slots(js_facts({name: source})[name])
 
 
 def unused_exceptions(root: Path = ROOT, exceptions=None) -> list[dict[str, str]]:
     """Return exception entries whose literal does not occur in their file."""
     exceptions = load_exceptions(root) if exceptions is None else exceptions
     all_codes = frozenset().union(*(codes(owner, root) for owner in OWNERS))
+    readable = [entry for entry in exceptions if (root / entry['file']).is_file() and entry['literal'] in all_codes]
+    scripts = js_facts({entry['file']: (root / entry['file']).read_text() for entry in readable
+                        if not entry['file'].endswith('.py')})
     unused = []
     for entry in exceptions:
-        path = root / entry['file']
-        if not path.is_file() or entry['literal'] not in all_codes:
+        if entry not in readable:
             unused.append(entry)
             continue
+        path = root / entry['file']
         if path.suffix == '.py':
             found = any(isinstance(n, ast.Constant) and n.value == entry['literal'] for n in ast.walk(ast.parse(path.read_text())))
         else:
-            found = any(v == entry['literal'] for _, v in js_literals(path.read_text(), frozenset({entry['literal']})))
+            found = any(value == entry['literal'] for _, value in _literals(scripts[entry['file']], frozenset({entry['literal']})))
         if not found:
             unused.append(entry)
     return unused
