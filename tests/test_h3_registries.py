@@ -1167,3 +1167,20 @@ def test_h3r4_c4_member_names_in_and_instanceof_are_not_comparisons(tmp_path, en
     root = copy_tree(tmp_path, 'src/smi_review/api')
     line = append(root, f'{scan.CLIENT}/api.mjs', f'const e = {{error: {{{entry}}}}};')
     assert scan.clause_a(root, []) == ([] if text is None else [scan.Finding(f'{scan.CLIENT}/api.mjs', line, text)])
+
+
+R4_C4_MEMBER_OPERAND_ROWS = [
+    ("code: 'gone_' + value.in - x", None),
+    ("code: value.instanceof - x + 'gone_'", 'API slot builds a code at run time'),
+    ("code: 'gone_' + this.#in", 'API slot builds a code at run time'),
+    ("code: 'gone_' + value.typeof", 'API slot builds a code at run time'),
+]
+
+
+@pytest.mark.parametrize('entry,text', R4_C4_MEMBER_OPERAND_ROWS,
+                         ids=[f'member-operand-{i}' for i in range(len(R4_C4_MEMBER_OPERAND_ROWS))])
+def test_h3r4_c4_member_names_end_an_operand(tmp_path, entry, text):
+    """A member name that spells an operator word ends an operand, so a ``-`` after it is binary."""
+    root = copy_tree(tmp_path, 'src/smi_review/api')
+    line = append(root, f'{scan.CLIENT}/api.mjs', f'const e = {{error: {{{entry}}}}};')
+    assert scan.clause_a(root, []) == ([] if text is None else [scan.Finding(f'{scan.CLIENT}/api.mjs', line, text)])

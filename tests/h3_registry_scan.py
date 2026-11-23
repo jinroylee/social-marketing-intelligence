@@ -635,13 +635,18 @@ JS_PREFIX_WORDS = frozenset({
     'await', 'case', 'delete', 'do', 'else', 'in', 'instanceof', 'new', 'return', 'throw', 'typeof', 'void', 'yield'})
 
 
-def _ends_operand(token) -> bool:
-    """Return whether ``token`` can be the last token of an operand, so that a ``-`` after it is binary."""
-    kind, value, _ = token
+def _member_name(tokens, index: int) -> bool:
+    """Return whether the identifier ``tokens[index]`` is a member name: it follows ``.`` (also ``?.``) or ``#``."""
+    return index > 0 and tokens[index - 1][0] == 'punct' and tokens[index - 1][1] in '.#'
+
+
+def _ends_operand(tokens, index: int) -> bool:
+    """Return whether ``tokens[index]`` can be the last token of an operand, so that a ``-`` after it is binary."""
+    kind, value, _ = tokens[index]
     if kind in ('string', 'template-expression'):
         return True
     if kind == 'identifier':
-        return value not in JS_PREFIX_WORDS
+        return value not in JS_PREFIX_WORDS or _member_name(tokens, index)
     return value in ')]}' or value.isdigit()
 
 
@@ -649,7 +654,8 @@ def _top_level(tokens, match, start: int, end: int) -> _TopLevel:
     """Scan the top-level tokens of ``tokens[start:end]`` once; brackets are skipped through ``match``.
 
     It records the first ternary ``?`` and its ``:``, the ``||``/``&&``/``??`` positions, an arrow ``=>``, a
-    comparison (``==``, ``===``, ``!=``, ``!==``, ``<``, ``>``, ``<=``, ``>=``, ``in``, ``instanceof``) and a
+    comparison (``==``, ``===``, ``!=``, ``!==``, ``<``, ``>``, ``<=``, ``>=``, and ``in`` or ``instanceof`` that
+    is not a member name) and a
     numeric outer operator before any ``?``. A numeric outer operator is a shift (``<<``, ``>>``, ``>>>``), a
     single ``|``, ``&`` or ``^``, or a binary ``-`` that is the last top-level additive operator. ``+`` and binary
     ``-`` are left-associative, so ``plus`` holds only the ``+`` positions after the last binary ``-``: the part
@@ -701,9 +707,10 @@ def _top_level(tokens, match, start: int, end: int) -> _TopLevel:
             compare = True
         elif question is None and token[0] == 'punct' and token[1] in '|&^':
             shift_or_bitwise = True
-        elif question is None and token[0] == 'identifier' and token[1] in ('in', 'instanceof'):
+        elif question is None and token[0] == 'identifier' and token[1] in ('in', 'instanceof') \
+                and not _member_name(tokens, index):
             compare = True
-        elif question is None and _is(token, '-') and index > start and _ends_operand(tokens[index - 1]):
+        elif question is None and _is(token, '-') and index > start and _ends_operand(tokens, index - 1):
             minus = index
         elif question is None and _is(token, '+') and index > start:
             plus.append(index)
