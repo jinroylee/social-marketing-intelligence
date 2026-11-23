@@ -567,6 +567,7 @@ class Corpus:
         self._texts: dict[str, str | None] = {}
         self._tokens: dict[bool, frozenset[str]] = {}
         self._parsed = None
+        self._entry_parsers: dict[str, ParserInfo | None] = {}
 
     def text(self, path: str) -> str | None:
         if path not in self._texts:
@@ -619,19 +620,10 @@ class Corpus:
                 continue
             if path.startswith('src/') or path.startswith('tools/'):
                 module_files.setdefault(module, path)
-            text = self.text(path)
-            if text is None:
+            visited = self._visit(path, module)
+            if visited is None:
                 continue
-            try:
-                tree = ast.parse(text)
-            except (SyntaxError, ValueError, RecursionError, MemoryError):
-                continue
-            visitor = _FileVisitor(module, path.endswith('/__init__.py'), path)
-            try:
-                visitor.visit(tree)
-            except RecursionError:
-                continue
-            visitor.finish()
+            tree, visitor = visited
             for info in visitor.classes:
                 classes[info.name].append(info)
             for name, params, kwargs in visitor.functions:
@@ -640,6 +632,36 @@ class Corpus:
             parsers[path] = visitor.parser
         self._parsed = (classes, functions, bindings, parsers, module_files)
         return self._parsed
+
+    def _visit(self, path: str, module: str | None) -> tuple[ast.Module, _FileVisitor] | None:
+        """Parse and visit one file under the corpus read rules; None when it cannot be read or parsed."""
+        text = self.text(path)
+        if text is None:
+            return None
+        try:
+            tree = ast.parse(text)
+        except (SyntaxError, ValueError, RecursionError, MemoryError):
+            return None
+        visitor = _FileVisitor(module, path.endswith('/__init__.py'), path)
+        try:
+            visitor.visit(tree)
+        except RecursionError:
+            return None
+        visitor.finish()
+        return tree, visitor
+
+    def _entry_parser(self, path: str) -> ParserInfo | None:
+        """Return the argparse facts of a listed program entry file, whatever its directory or file name.
+
+        A file without a module name is parsed only here, for its own facts: it adds no classes, functions or
+        module bindings to the corpus.
+        """
+        if path in self.parsers:
+            return self.parsers[path]
+        if path not in self._entry_parsers:
+            visited = self._visit(path, None)
+            self._entry_parsers[path] = visited[1].parser if visited else None
+        return self._entry_parsers[path]
 
     @property
     def classes(self) -> dict[str, list[ClassInfo]]:
@@ -783,7 +805,7 @@ class Corpus:
             if path in seen:
                 continue
             seen.add(path)
-            info = self.parsers.get(path)
+            info = self._entry_parser(path) if path in entry_paths else self.parsers.get(path)
             if info is None:
                 continue
             combined.has_add_argument |= info.has_add_argument

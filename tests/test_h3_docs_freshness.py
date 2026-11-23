@@ -1293,3 +1293,22 @@ def test_c1_entry_parser_is_read_for_any_listed_script(tmp_path, entry_path):
     tree = Tree(tmp_path / 'repo', {entry_path: C1_ENTRY, 'tools/other.py': (
         "import argparse\nargparse.ArgumentParser().add_argument('--foreign')\n"), 'docs/x.md': text})
     assert tree.run() == ([missing('command', f'python {entry_path} gone', 1), missing('option', '--foreign', 3)], 1)
+
+
+@pytest.mark.parametrize('data', [b'def broken(:\n', b'\xff\xfe' + C1_ENTRY.encode()])
+def test_c1_unreadable_entry_outside_the_modules_gives_no_facts(tmp_path, data):
+    text = '`python examples/build.py gone`\n\n`python examples/build.py --enabled`\n'
+    tree = Tree(tmp_path / 'repo', {'examples/build.py': data, 'tools/other.py': 'OPTION = "--enabled"\n',
+                                    'docs/x.md': text})
+    assert tree.run() == ([], 0)
+
+
+def test_c1_imports_of_an_outside_entry_resolve_only_to_src_and_tools(tmp_path):
+    entry_text = C1_ENTRY + 'import helper\nimport tools.more\n'
+    text = '`python examples/build.py extra`\n\n`python examples/build.py more`\n'
+    tree = Tree(tmp_path / 'repo', {
+        'examples/build.py': entry_text,
+        'examples/helper.py': "import argparse\nargparse.ArgumentParser().add_subparsers().add_parser('extra')\n",
+        'tools/more.py': "import argparse\nargparse.ArgumentParser().add_subparsers().add_parser('more')\n",
+        'docs/x.md': text})
+    assert tree.run() == ([missing('command', 'python examples/build.py extra', 1)], 1)
