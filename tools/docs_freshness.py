@@ -571,6 +571,7 @@ class Corpus:
         self.root, self.listing = root, listing
         self._texts: dict[str, str | None] = {}
         self._tokens: dict[bool, frozenset[str]] = {}
+        self._option_tokens: dict[bool, frozenset[str]] = {}
         self._parsed = None
         self._entry_parsers: dict[str, ParserInfo | None] = {}
 
@@ -599,16 +600,16 @@ class Corpus:
             self._tokens[include_tests] = frozenset(tokens)
         return self._tokens[include_tests]
 
-    @property
-    def option_tokens(self) -> frozenset[str]:
-        if not hasattr(self, '_option_tokens'):
+    def option_tokens(self, include_tests: bool) -> frozenset[str]:
+        """Return the whole option tokens of the source text of one corpus context, as ``tokens`` does."""
+        if include_tests not in self._option_tokens:
             found: set[str] = set()
-            for path in self.paths(False):
+            for path in self.paths(include_tests):
                 text = self.text(path)
                 if text is not None:
                     found.update(OPTION_TOKEN.findall(text))
-            self._option_tokens = frozenset(found)
-        return self._option_tokens
+            self._option_tokens[include_tests] = frozenset(found)
+        return self._option_tokens[include_tests]
 
     # Python facts
     def _parse(self):
@@ -1276,7 +1277,7 @@ class Resolver:
                 if facts.has_add_argument:
                     known = option in facts.options or option == '--help'
                 else:
-                    known = self.option(option)
+                    known = self.option(option, include_tests)
                 if not known:
                     failures.append(Failure(document, line, 'option', option))
                 elif '=' not in word and facts.options.get(option, False):
@@ -1310,8 +1311,8 @@ class Resolver:
                 return [candidate] if kind == 'python' else []
         return None
 
-    def option(self, option: str) -> bool:
-        return option in self.corpus.all_options or option in self.corpus.option_tokens
+    def option(self, option: str, include_tests: bool) -> bool:
+        return option in self.corpus.all_options or option in self.corpus.option_tokens(include_tests)
 
     # spans
     def span(self, raw: str, document: str, line: int, include_tests: bool) -> list[Failure]:
@@ -1339,7 +1340,7 @@ class Resolver:
             for part in re.split(r'[\s/]+', text):
                 if part.startswith('--') and len(part) > 2:
                     option = part.split('=', 1)[0]
-                    if not self.option(option):
+                    if not self.option(option, include_tests):
                         failures.append(Failure(document, line, 'option', option))
             return failures
         slash = SLASH_SYMBOL.fullmatch(text)
