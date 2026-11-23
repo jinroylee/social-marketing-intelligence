@@ -1486,3 +1486,38 @@ def test_c6_option_resolves_in_the_test_document_corpus(tmp_path):
         'tests/AGENTS.md': '`test_only_name`\n\n`--test-only-flag`\n\n`python tools/empty.py --test-only-flag`\n',
         'docs/x.md': '`test_only_name`\n\n`--test-only-flag`\n'})
     assert tree.run() == ([missing('name', 'test_only_name', 1), missing('option', '--test-only-flag', 3)], 1)
+
+
+# Rows of R150 and constraint 45; the old binding rule accepted every one of these texts except the last four.
+C3_TARGETS = [
+    ('def main():\n    pass\n', True),
+    ('async def main():\n    pass\n', True),
+    ('if True:\n    def main():\n        pass\n', True),
+    ('try:\n    def main():\n        pass\nexcept ImportError:\n    pass\n', True),
+    ('try:\n    pass\nexcept ImportError:\n    def main():\n        pass\nfinally:\n    pass\n', True),
+    ('import contextlib\nwith contextlib.suppress(Exception):\n    def main():\n        pass\n', True),
+    ('main = 5\n', False),
+    ('main = [1, 2]\n', False),
+    ('main: int = 5\n', False),
+    ('import os as main\n', False),
+    ('from os.path import join as main\n', False),
+    ('main = print\n', False),
+    ('class main:\n    pass\n', False),
+    ('for main in (1, 2):\n    pass\n', False),
+    ('', False),
+    ('class Box:\n    def main(self):\n        pass\n', False),
+    ('def outer():\n    def main():\n        pass\n', False),
+    ('def other():\n    pass\n', False),
+]
+
+
+@pytest.mark.parametrize('text,resolves', C3_TARGETS, ids=[f'row{index}' for index in range(len(C3_TARGETS))])
+def test_c3_console_script_target_must_be_a_defined_function(tmp_path, text, resolves):
+    """R150, constraint 45: the target resolves only by a module-level def or async def of its name."""
+    lines = doc_lines(tmp_path, '`smi-ingest`\n', {'src/pkg/cli.py': text})
+    assert lines == ([] if resolves else [missing('command', 'smi-ingest')])
+
+
+def test_c3_real_console_script_targets_resolve():
+    """R150: the real targets smi_ingestion.cli:main and smi_review.server:main resolve."""
+    assert real_lines('`smi-ingest`\n\n`smi-review`\n') == []
