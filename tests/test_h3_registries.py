@@ -827,3 +827,30 @@ def test_h3r2_c1_marked_list_entries_are_ac2_code_spans(tmp_path, body, expected
     """AC13 marker/list rule, AC2(a): a region's entries are exactly its AC2(a) code spans."""
     findings = _document(tmp_path, '<!-- registry: ingestion-wait-codes -->\n' + body + '<!-- /registry -->\n')
     assert findings == [scan.Finding('docs/x.md', line, text) for line, text in expected]
+
+
+@pytest.mark.parametrize('key', ['\\u0063ode', '\\x72etry_kind', '\\u{6e}ext_action', 'co\\de'],
+                         ids=['u-escape', 'x-escape', 'u-brace', 'identity-control'])
+def test_h3r2_c3_escaped_client_strings_are_decoded(tmp_path, key):
+    """AC13(a) slot table, AC12 client rule, constraint 38: strings are read as JavaScript decodes them."""
+    root = copy_tree(tmp_path, 'src/smi_review/api')
+    line = append(root, f'{scan.CLIENT}/api.mjs', f"const e = {{error: {{'{key}': 'gone_code'}}}};")
+    assert scan.clause_a(root, []) == [scan.Finding(f'{scan.CLIENT}/api.mjs', line, "unregistered API code 'gone_code'")]
+    assert list(scan.js_literals("const q = '\\x63onfiguration-required';", scan.codes('api'))) == [
+        (1, 'configuration-required')]
+
+
+@pytest.mark.parametrize('source,expected', [
+    ("const q = '\\x63onfiguration-required';", [(1, 'configuration-required')]),
+    ('const q = "\\u0063onfiguration-required";', [(1, 'configuration-required')]),
+    ('const q = `\\u{63}onfiguration-required`;', [(1, 'configuration-required')]),
+    ("const q = 'configuration-\\\nrequired';", [(1, 'configuration-required')]),
+    ("const q = 'configuration-\\\r\nrequired';", [(1, 'configuration-required')]),
+    ("const q = 'configuration\\-required';", [(1, 'configuration-required')]),
+    ("const q = 'configuration-required\\n';", []),
+    ("const q = 'configuration-required\\0';", []),
+], ids=['x-escape', 'u-escape', 'u-brace-template', 'line-continuation', 'crlf-continuation', 'identity-control',
+        'newline-escape-control', 'nul-escape-control'])
+def test_h3r2_c3_escaped_client_literals_are_decoded(source, expected):
+    """AC12 client rule: a decoded string literal equal to an API code is reported."""
+    assert list(scan.js_literals(source, scan.codes('api'))) == expected
