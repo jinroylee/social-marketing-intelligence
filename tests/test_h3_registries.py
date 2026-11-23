@@ -1338,3 +1338,22 @@ def test_h3r5_r156_missing_locked_acorn_raises_with_the_install_command(tmp_path
         scan.clause_a(root, [])
     with pytest.raises(RuntimeError, match=R156_INSTALL):
         scan.client_literals(root, [])
+
+
+R155_REMOVED = ('js_tokens', '_js_template', '_js_regex_end', 'JS_REGEX_PREFIXES', '_ends_operand', '_top_level',
+                '_TopLevel', '_operands', '_ungroup', '_brackets', '_is', 'JS_PREFIX_WORDS', '_member_name',
+                'LOGICAL_PAIRS', 'js_unescape', '_js_escape', 'JS_ESCAPE', 'JS_SINGLE_ESCAPES', 'JS_LINE_TERMINATORS')
+
+
+def test_h3r5_r155_client_javascript_is_read_by_the_locked_acorn_parser():
+    """Row R155, constraint 48: the scan holds no JavaScript lexer; one tracked Node script under tests/ parses
+    each client file with the tools-locked Acorn 8.15.0 parser in ECMAScript 2022 module mode."""
+    assert [name for name in R155_REMOVED if hasattr(scan, name)] == []
+    script = ROOT / 'tests/h3_js_scan.mjs'
+    text = script.read_text()
+    assert "ecmaVersion: 2022, sourceType: 'module'" in text
+    assert "ACORN_VERSION = '8.15.0'" in text and "join(tools, 'node_modules', 'acorn')" in text
+    assert scan.JS_SCRIPT == script and scan.JS_TOOLS == ROOT / 'tools'
+    tracked = subprocess.run(['git', 'ls-files', '--error-unmatch', 'tests/h3_js_scan.mjs'], cwd=ROOT,
+                             capture_output=True, text=True)
+    assert tracked.returncode == 0, tracked.stderr
