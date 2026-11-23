@@ -555,10 +555,12 @@ FENCE = re.compile(r'^\s*(?:>\s*)*(`{3,}|~{3,})')
 
 
 def documented_lists(path: Path, relative: str):
-    """Return (regions, findings): regions are (name, line, set of code-span texts).
+    """Return (regions, findings): regions are (name, line, [(span line, span text)]).
 
     Lines split as AC2 splits them (LF, CRLF or CR). A line covered by an inline code span that opened on an
-    earlier line (the AC2(a) spans of the freshness check) is never a marker.
+    earlier line (the AC2(a) spans of the freshness check) is never a marker. A region's entries are exactly the
+    AC2(a) spans whose opening line is after the opening marker and before the closing marker; each is reported
+    at the line where it opens.
     """
     findings, regions = [], []
     fence = None
@@ -584,7 +586,9 @@ def documented_lists(path: Path, relative: str):
                 if current is None:
                     findings.append(Finding(relative, number, 'registry marker closes without an opening marker'))
                 else:
-                    regions.append(current)
+                    name, start = current
+                    entries = [(span.line, span.text.strip()) for span in spans if start < span.line < number]
+                    regions.append((name, start, entries))
                     current = None
                 continue
             if current is not None:
@@ -593,11 +597,8 @@ def documented_lists(path: Path, relative: str):
             if name not in MARKERS:
                 findings.append(Finding(relative, number, f'unknown registry marker {name!r}'))
                 continue
-            current = (name, number, [])
+            current = (name, number)
             continue
-        if current is not None:
-            for span in re.finditer(r'(`+)(.+?)\1', line):
-                current[2].append((number, span.group(2).strip()))
     if current is not None:
         findings.append(Finding(relative, current[1], 'registry marker is not closed'))
     return regions, findings
