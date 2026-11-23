@@ -396,11 +396,37 @@ def client_files(root: Path = ROOT) -> list[str]:
                   if p.relative_to(root).as_posix() != CLIENT_REGISTRY)
 
 
+JS_ESCAPE = re.compile(r'\\(u\{[0-9A-Fa-f]+\}|u[0-9A-Fa-f]{4}|x[0-9A-Fa-f]{2}|\r\n|[\s\S])')
+JS_SINGLE_ESCAPES = {'n': '\n', 'r': '\r', 't': '\t', 'b': '\b', 'f': '\f', 'v': '\v', '0': '\0'}
+JS_LINE_TERMINATORS = ('\r\n', '\n', '\r', '\u2028', '\u2029')
+
+
+def _js_escape(match) -> str:
+    escape = match.group(1)
+    if escape in JS_LINE_TERMINATORS:
+        return ''
+    if escape.startswith('u{'):
+        point = int(escape[2:-1], 16)
+        return chr(point) if point <= 0x10FFFF else escape
+    if len(escape) > 1:
+        return chr(int(escape[1:], 16))
+    return JS_SINGLE_ESCAPES.get(escape, escape)
+
+
+def js_unescape(raw: str) -> str:
+    """Decode the escapes of a JavaScript string or plain template body as JavaScript decodes them.
+
+    ``\\xHH``, ``\\uHHHH`` and ``\\u{H...}`` give their code point; ``\\n \\r \\t \\b \\f \\v \\0`` give their
+    control character; a backslash before a line terminator gives nothing; any other ``\\c`` gives ``c``.
+    """
+    return JS_ESCAPE.sub(_js_escape, raw)
+
+
 def js_tokens(source: str):
     """Yield (kind, value, line) for strings, plain template strings and identifiers.
 
-    The lexer ignores comments and regular-expression literals. A template string with a
-    substitution yields kind ``template-expression`` and no value.
+    The lexer ignores comments and regular-expression literals. A string or plain template value is decoded
+    by ``js_unescape``. A template string with a substitution yields kind ``template-expression`` and no value.
     """
     i, line, n = 0, 1, len(source)
     previous = ''
@@ -438,7 +464,7 @@ def js_tokens(source: str):
                 parts.append(source[j])
                 j += 1
             raw = ''.join(parts)
-            value = re.sub(r'\\(.)', r'\1', raw)
+            value = js_unescape(raw)
             yield ('template-expression' if substitution else 'string', None if substitution else value, start_line)
             i = j + 1
             previous = 'string'
