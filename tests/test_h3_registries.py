@@ -1286,3 +1286,55 @@ def test_h3r5_c2_member_return_before_division_does_not_hide_later_code(tmp_path
 def test_h3r5_c2_member_return_division_keeps_later_strings(source, expected):
     """The reader sees the string after ``obj.return / 2``; after the keyword ``return``, ``/`` opens a regex."""
     assert list(scan.js_literals(source, frozenset({'x'}))) == expected
+
+
+R156_INSTALL = 'npm ci --prefix tools --ignore-scripts'
+
+
+def test_h3r5_r156_client_file_that_is_not_module_text_raises_naming_the_file(tmp_path):
+    """Row R156: a client file that Acorn rejects makes the scan raise an error that names the file."""
+    root = copy_tree(tmp_path, 'src/smi_review/api')
+    append(root, f'{scan.CLIENT}/api.mjs', 'const = ;')
+    with pytest.raises(RuntimeError, match=f'{scan.CLIENT}/api.mjs'):
+        scan.clause_a(root, [])
+    with pytest.raises(RuntimeError, match=f'{scan.CLIENT}/api.mjs'):
+        scan.client_literals(root, [])
+
+
+def test_h3r5_r156_any_scanned_client_file_that_is_not_module_text_raises(tmp_path):
+    """Row R156: the literal scan raises for each client module it reads, not only for api.mjs."""
+    root = copy_tree(tmp_path, 'src/smi_review/api')
+    (root / scan.CLIENT / 'broken.mjs').write_text("const ok = 'csrf_required';\nconst = ;\n")
+    with pytest.raises(RuntimeError, match=f'{scan.CLIENT}/broken.mjs'):
+        scan.client_literals(root, [])
+
+
+def test_h3r5_r156_missing_node_raises_naming_the_program(tmp_path, monkeypatch):
+    """Row R156: without ``node`` on PATH the client scan raises; it never gives an empty result."""
+    root = copy_tree(tmp_path, 'src/smi_review/api')
+    empty = tmp_path / 'empty-bin'
+    empty.mkdir()
+    monkeypatch.setenv('PATH', str(empty))
+    with pytest.raises(RuntimeError, match='node is not on PATH'):
+        scan.clause_a(root, [])
+    with pytest.raises(RuntimeError, match='node is not on PATH'):
+        scan.client_literals(root, [])
+
+
+@pytest.mark.parametrize('version', [None, '8.14.0'], ids=['package-missing', 'other-version'])
+def test_h3r5_r156_missing_locked_acorn_raises_with_the_install_command(tmp_path, monkeypatch, version):
+    """Row R156: a tools directory without the locked Acorn 8.15.0 package makes the scan raise an error that
+    names the install command. The fixture is a temporary tools directory; the real node_modules is untouched."""
+    root = copy_tree(tmp_path, 'src/smi_review/api')
+    tools = tmp_path / 'tools'
+    tools.mkdir()
+    shutil.copy(ROOT / 'tools/package.json', tools / 'package.json')
+    if version is not None:
+        package = tools / 'node_modules/acorn'
+        package.mkdir(parents=True)
+        (package / 'package.json').write_text('{"name": "acorn", "version": "%s"}' % version)
+    monkeypatch.setattr(scan, 'JS_TOOLS', tools, raising=False)
+    with pytest.raises(RuntimeError, match=R156_INSTALL):
+        scan.clause_a(root, [])
+    with pytest.raises(RuntimeError, match=R156_INSTALL):
+        scan.client_literals(root, [])
