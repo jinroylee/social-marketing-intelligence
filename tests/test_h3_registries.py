@@ -1216,3 +1216,43 @@ def test_h3r4_c2_comment_in_substitution_lexes_as_one_template(source):
     tokens = list(scan.js_tokens(source))
     strings = [token for token in tokens if token[0] in ('string', 'template-expression')]
     assert strings == [('template-expression', None, 1), ('string', 'x', 1 + source.count('\n'))]
+
+
+# --- H3 review round 5 corrections -----------------------------------------------------------------------------
+
+R5_C1_BUILT = 'API slot builds a code at run time'
+R5_C1_ROWS = [(entry, R5_C1_BUILT) for entry in (
+    "code: 'gone_' + 1e-3", "code: 'gone_' + 1E-2", "code: 'gone_' + .1e-3", "code: 'gone_' + 1.5e-3",
+    "code: 'gone_' + x--", "code: 'gone_' + obj.return--", "code: 'gone_' + x-- + y", "retry_kind: 'gone_' + x--",
+    "next_action: 'gone_' + 1e-3", "code: c || ('gone_' + x--)", "code: c ? 'gone_' + x-- : ERROR.UNAVAILABLE",
+    "code: x - -y + 'gone_'", "code: 'gone_' + 1e+3", "code: x-- + 'gone_'",
+)] + [(entry, None) for entry in (
+    "code: 'gone_' + x++ - y", "retry_kind: 'gone_' + x++ - y", "code: 'gone_' + 1. - y",
+    "next_action: 'gone_' + 1. - y", "code: 'gone_' + /x/ - y",
+    "code: 'gone_' + (x++) - y", "code: 'gone_' + x - -y", "code: 'gone_' + 0x1e-3",
+)]
+
+
+@pytest.mark.parametrize('entry,text', R5_C1_ROWS,
+                         ids=[f'built-{i}' for i in range(11)] + [f'built-control-{i}' for i in range(3)]
+                         + [f'numeric-{i}' for i in range(5)] + [f'numeric-control-{i}' for i in range(3)])
+def test_h3r5_c1_numeric_literals_and_update_operators_bound_operands(tmp_path, entry, text):
+    """AC13(a), constraint 35, H3-R4-C3: a numeric literal (also with a signed exponent), a regex literal and a
+    postfix ``++``/``--`` end an operand; the exponent sign and ``--`` are not a binary subtraction."""
+    root = copy_tree(tmp_path, 'src/smi_review/api')
+    line = append(root, f'{scan.CLIENT}/api.mjs', f'const e = {{error: {{{entry}}}}};')
+    assert scan.clause_a(root, []) == ([] if text is None else [scan.Finding(f'{scan.CLIENT}/api.mjs', line, text)])
+
+
+R157_BUILT = ["'gone_' + 1e-3", "'gone_' + x--", "'gone_' + 1e-3 + y", "'gone_' + obj.return--"]
+R157_NUMERIC = ["'gone_' + x++ - y", "'gone_' + 1. - y", "'gone_' + /x/ - y", "'gone_' + (x++) - y", "'gone_' + 0x1e-3"]
+R157_ROWS = [(key, value, value in R157_BUILT) for key in ('code', 'retry_kind', 'next_action')
+             for value in R157_BUILT + R157_NUMERIC]
+
+
+@pytest.mark.parametrize('key,value,built', R157_ROWS, ids=[f'r157-{i}' for i in range(len(R157_ROWS))])
+def test_h3r5_r157_operand_ends_for_every_client_slot_key(tmp_path, key, value, built):
+    """Row R157: the first group builds a code at run time for each key; the second group is an outer ``-``."""
+    root = copy_tree(tmp_path, 'src/smi_review/api')
+    line = append(root, f'{scan.CLIENT}/api.mjs', f'const e = {{error: {{{key}: {value}}}}};')
+    assert scan.clause_a(root, []) == ([scan.Finding(f'{scan.CLIENT}/api.mjs', line, R5_C1_BUILT)] if built else [])
