@@ -1256,3 +1256,33 @@ def test_h3r5_r157_operand_ends_for_every_client_slot_key(tmp_path, key, value, 
     root = copy_tree(tmp_path, 'src/smi_review/api')
     line = append(root, f'{scan.CLIENT}/api.mjs', f'const e = {{error: {{{key}: {value}}}}};')
     assert scan.clause_a(root, []) == ([scan.Finding(f'{scan.CLIENT}/api.mjs', line, R5_C1_BUILT)] if built else [])
+
+
+R5_C2_PREFIXES = [
+    'const obj = {return: 4}; const v = `a_${obj.return / 2}`;',
+    'const obj = {return: 4}; const v = `a_${obj?.return / 2}`;',
+    'const obj = {return: 4}, s = 1; const v = `a_${obj.return / 2 + s}`;',
+    'const obj = {return: 4}; const v = `a_${obj.return /*c*/ / 2}`;',
+    'const obj = {return: 4}; const v = obj.return / 2;',
+]
+
+
+@pytest.mark.parametrize('prefix', R5_C2_PREFIXES, ids=[f'member-return-{i}' for i in range(len(R5_C2_PREFIXES))])
+def test_h3r5_c2_member_return_before_division_does_not_hide_later_code(tmp_path, prefix):
+    """AC12, AC13(a), row R158: ``obj.return`` is an operand, so the ``/`` after it is a division, not a regex."""
+    root = copy_tree(tmp_path, 'src/smi_review/api')
+    line = append(root, f'{scan.CLIENT}/api.mjs',
+                  prefix + "\nconst e = {error: {code: 'gone_code'}};\nconst d = 'csrf_required';")
+    k = line + 1
+    assert scan.clause_a(root, []) == [scan.Finding(f'{scan.CLIENT}/api.mjs', k, "unregistered API code 'gone_code'")]
+    assert scan.client_literals(root, []) == [
+        scan.Finding(f'{scan.CLIENT}/api.mjs', k + 1, "client literal 'csrf_required' of the API registry")]
+
+
+@pytest.mark.parametrize('source,expected', [
+    ("const v = obj.return / 2; const w = 'x';", [(1, 'x')]),
+    ("const f = () => { return /}`/.source; }; const w = 'x';", [(1, 'x')]),
+], ids=['member-return-division', 'keyword-return-regex-control'])
+def test_h3r5_c2_member_return_division_keeps_later_strings(source, expected):
+    """The reader sees the string after ``obj.return / 2``; after the keyword ``return``, ``/`` opens a regex."""
+    assert list(scan.js_literals(source, frozenset({'x'}))) == expected
