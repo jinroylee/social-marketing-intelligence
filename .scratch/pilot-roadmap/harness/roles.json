@@ -12,7 +12,7 @@
     "agent": "claude"
   },
   "answerer": {
-    "handle": "t2w",
+    "handle": "t31",
     "where": "smi / Answerer",
     "agent": "codex"
   },
