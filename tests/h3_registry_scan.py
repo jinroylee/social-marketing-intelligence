@@ -497,10 +497,13 @@ def client_literals(root: Path = ROOT, exceptions=None) -> list[Finding]:
 
 
 def client_error_slots(source: str):
-    """Yield (line, key, value) for string leaves of ``code``/``retry_kind``/``next_action`` object entries."""
+    """Yield (line, key, value) for string leaves of ``code``/``retry_kind``/``next_action`` object entries.
+
+    The key is an identifier or a quoted string with exactly that value; a computed key is not a slot.
+    """
     tokens = list(js_tokens(source))
     for index, (kind, value, line) in enumerate(tokens):
-        if kind != 'identifier' or value not in ('code', 'retry_kind', 'next_action'):
+        if kind not in ('identifier', 'string') or value not in ('code', 'retry_kind', 'next_action'):
             continue
         if index + 1 >= len(tokens) or tokens[index + 1][:2] != ('punct', ':') or tokens[index - 1][:2] not in (
                 ('punct', '{'), ('punct', ',')):

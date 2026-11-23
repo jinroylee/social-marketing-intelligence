@@ -340,7 +340,7 @@ The generator takes no argument. It reads the Python registry without an import,
 
 The recognized slots are:
 
-- API: the `code` argument of `ApiFault` and of the router `reject`, and their defaults. The `retry_kind` argument of `ApiFault` and its default. The values of `NEXT_ACTION`. The `code`, `retry_kind` and `next_action` values of an error object in `src/smi_review/static/client/api.mjs`.
+- API: the `code` argument of `ApiFault` and of the router `reject`, and their defaults. The `retry_kind` argument of `ApiFault` and its default. The values of `NEXT_ACTION`. The `code`, `retry_kind` and `next_action` values of an error object in `src/smi_review/static/client/api.mjs`, with an unquoted or a quoted key.
 - Ingestion waits: a `waiting=` keyword argument, and the `code` argument and default of a function with the name `wait`.
 - Cost, recent X and polling codes: the first positional argument or the `code=` keyword of `EvidenceError` and of each direct or transitive subclass that a Python file under `src/` defines. The code argument of `require(condition, code)`. A dict entry or a keyword argument with the name `reason`, `code`, `failure_code` or `blocked_reason`. An assignment to a name or attribute that ends in `reason`. A string of a literal tuple that a `for` statement binds to a name that ends in `reason` or `code`. The field argument of the cost `text(value, field)` helper.
 - Polling statuses: a dict entry or a keyword argument with the name `status` in the polling owner.
