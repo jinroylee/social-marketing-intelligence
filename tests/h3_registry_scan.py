@@ -436,16 +436,45 @@ def js_unescape(raw: str) -> str:
     return JS_ESCAPE.sub(_js_escape, raw)
 
 
+JS_REGEX_PREFIXES = ('', '(', ',', '=', ':', '[', '!', '&', '|', '?', '{', '}', ';', 'return')
+
+
+def _js_regex_end(source: str, j: int) -> int:
+    """Return the index after the regex literal whose ``/`` is at ``source[j]``, flags included.
+
+    The body honours ``\\`` escapes and ``[...]`` classes and stops at the line end, which it does not consume.
+    """
+    n, j, in_class = len(source), j + 1, False
+    while j < n and source[j] != '\n':
+        if source[j] == '\\':
+            j += 1 if source[j + 1:j + 2] == '\n' else 2
+            continue
+        if source[j] == '[':
+            in_class = True
+        elif source[j] == ']':
+            in_class = False
+        elif source[j] == '/' and not in_class:
+            j += 1
+            while j < n and source[j].isalpha():
+                j += 1
+            return j
+        j += 1
+    return j
+
+
 def _js_template(source: str, i: int, line: int) -> tuple[str, str | None, int, int]:
     """Read the template that opens at ``source[i]``; return ``(kind, value, end, line)``.
 
-    A substitution ``${...}`` is a balanced region: ``{``/``}`` nest in it, and quoted strings and templates
-    (with their own substitutions) in it are skipped as whole units, with escapes honoured. The template ends at
-    the first backtick of its own text, outside every substitution. ``end`` is the index after that backtick and
-    ``line`` the line there. The walk uses an explicit stack: ``'`'`` is template text, ``'$'`` a substitution
-    and ``'{'`` a brace inside a substitution.
+    A substitution ``${...}`` is a balanced region: ``{``/``}`` nest in it, and quoted strings, templates (with
+    their own substitutions), comments and regex literals in it are skipped as whole units, with escapes
+    honoured. A ``/`` starts a regex literal when the previous significant token of the substitution is in
+    ``JS_REGEX_PREFIXES`` (``''`` right after ``${``), as in ``js_tokens``. The template ends at the first
+    backtick of its own text, outside every substitution. ``end`` is the index after that backtick and ``line``
+    the line there. The walk uses an explicit stack: ``'`'`` is template text, ``'$'`` a substitution and
+    ``'{'`` a brace inside a substitution.
     """
     n, j, parts, substitution, stack = len(source), i + 1, [], False, ['`']
+    previous = ''
     while j < n and stack:
         ch = source[j]
         if stack[-1] == '`':
@@ -458,9 +487,11 @@ def _js_template(source: str, i: int, line: int) -> tuple[str, str | None, int, 
                 continue
             if ch == '`':
                 stack.pop()
+                previous = 'string'
             elif source.startswith('${', j):
                 substitution = True
                 stack.append('$')
+                previous = ''
                 j += 2
                 continue
             elif len(stack) == 1:
@@ -468,18 +499,45 @@ def _js_template(source: str, i: int, line: int) -> tuple[str, str | None, int, 
             line += ch == '\n'
             j += 1
             continue
+        if source.startswith('//', j):
+            end = source.find('\n', j)
+            j = n if end < 0 else end
+            continue
+        if source.startswith('/*', j):
+            end = source.find('*/', j + 2)
+            end = n if end < 0 else end + 2
+            line += source.count('\n', j, end)
+            j = end
+            continue
+        if ch == '/' and previous in JS_REGEX_PREFIXES:
+            end = _js_regex_end(source, j)
+            line += source.count('\n', j, end)
+            j, previous = end, 'regex'
+            continue
+        if ch.isalpha() or ch in '_$':
+            end = j
+            while end < n and (source[end].isalnum() or source[end] in '_$'):
+                end += 1
+            previous = 'return' if source[j:end] == 'return' else 'identifier'
+            j = end
+            continue
         if ch in '\'"':
             j += 1
             while j < n and source[j] != ch:
                 step = 2 if source[j] == '\\' else 1
                 line += source.count('\n', j, j + step)
                 j += step
+            previous = 'string'
         elif ch == '`':
             stack.append('`')
         elif ch == '{':
             stack.append('{')
+            previous = '{'
         elif ch == '}':
             stack.pop()
+            previous = '}'
+        elif not ch.isspace():
+            previous = ch
         line += ch == '\n'
         j += 1
     if substitution:
@@ -535,7 +593,7 @@ def js_tokens(source: str):
             i = j + 1
             previous = 'string'
             continue
-        if c == '/' and previous in ('', '(', ',', '=', ':', '[', '!', '&', '|', '?', '{', '}', ';', 'return'):
+        if c == '/' and previous in JS_REGEX_PREFIXES:
             j, in_class = i + 1, False
             while j < n and source[j] != '\n':
                 if source[j] == '\\':
