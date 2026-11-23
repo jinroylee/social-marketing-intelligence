@@ -1476,3 +1476,13 @@ def test_c5_doubling_the_base_chain_depth_keeps_time_bounded(tmp_path):
                              corpus.keyword_failures(f'D{depth - 1}', 'accepted=1')))
     ratio = cost(4000, 'large') / max(cost(2000, 'small'), 1e-6)
     assert ratio <= 3
+
+
+def test_c6_option_resolves_in_the_test_document_corpus(tmp_path):
+    """Resolution corpus, AC4 Option: a document under tests/ reads option tokens of every file under tests/."""
+    tree = Tree(tmp_path / 'repo', {
+        'tests/test_flags.py': 'FLAG = "--test-only-flag"\ntest_only_name = 1\n',
+        'tools/empty.py': 'VALUE = 1\n',
+        'tests/AGENTS.md': '`test_only_name`\n\n`--test-only-flag`\n\n`python tools/empty.py --test-only-flag`\n',
+        'docs/x.md': '`test_only_name`\n\n`--test-only-flag`\n'})
+    assert tree.run() == ([missing('name', 'test_only_name', 1), missing('option', '--test-only-flag', 3)], 1)
