@@ -770,3 +770,24 @@ def test_c10_quoted_error_object_keys_are_clause_a_slots(tmp_path, quote):
     assert sorted(scan.clause_a(root, []), key=str) == sorted(
         (scan.Finding(path, line, f"unregistered API code '{value}'") for value in ('gone_code', 'gone-retry', 'gone-action')),
         key=str)
+
+
+C11_LIST = '<!-- registry: ingestion-wait-codes -->\n- `gone_wait`\n' + WAITS + '<!-- /registry -->\n'
+
+
+def test_c11_marked_list_in_any_agents_document_is_checked(tmp_path):
+    """Checked documents, constraint 2, AC13(e): the scan reads the freshness check's tracked document set."""
+    root = copy_tree(tmp_path)
+    for document in ('docs/x.md', 'examples/demo/AGENTS.md', '.github/AGENTS.md', '.scratch/notes/AGENTS.md'):
+        (root / document).parent.mkdir(parents=True, exist_ok=True)
+        (root / document).write_text(C11_LIST)
+    (root / 'examples/demo/CLAUDE.md').symlink_to('AGENTS.md')
+    git = ['git', '-c', 'user.email=fixture@example.invalid', '-c', 'user.name=Fixture']
+    environment = {key: value for key, value in os.environ.items() if not key.startswith('GIT_')}
+    subprocess.run([*git, 'init', '-q'], cwd=root, env=environment, check=True)
+    subprocess.run([*git, 'add', '-A'], cwd=root, env=environment, check=True)
+    findings = scan.documented(root)[1]
+    wrong = "'gone_wait' is not a code of ingestion-wait-codes"
+    assert scan.Finding('examples/demo/AGENTS.md', 2, wrong) in findings
+    assert sorted(findings, key=str) == sorted([scan.Finding(path, 2, wrong) for path in (
+        '.github/AGENTS.md', 'docs/x.md', 'examples/demo/AGENTS.md')], key=str)
