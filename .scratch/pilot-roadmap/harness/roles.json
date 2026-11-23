@@ -17,12 +17,12 @@
     "agent": "codex"
   },
   "validator": {
-    "handle": "t33",
+    "handle": "t35",
     "where": "smi / Validator",
     "agent": "claude"
   },
   "review_lead": {
-    "handle": "t32",
+    "handle": "t34",
     "where": "smi / Reviewer",
     "agent": "codex"
   }
