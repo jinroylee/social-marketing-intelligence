@@ -527,6 +527,11 @@ def _target_names(target) -> set[str]:
     return set()
 
 
+def _is_schema_file(path: str) -> bool:
+    """Return whether a corpus path is a schema file: its basename is exactly ``schema.sql``."""
+    return path == 'schema.sql' or path.endswith('/schema.sql')
+
+
 def _module_bindings(tree: ast.Module) -> set[str]:
     names: set[str] = set()
     pending = list(tree.body)
@@ -708,7 +713,7 @@ class Corpus:
         if not hasattr(self, '_tables'):
             tables: dict[str, set[str]] = {}
             for path in self.paths(False):
-                if not path.endswith('schema.sql'):
+                if not _is_schema_file(path):
                     continue
                 text = self.text(path)
                 if text is None:
@@ -727,7 +732,7 @@ class Corpus:
         if not hasattr(self, '_created'):
             names = set()
             for path in self.paths(False):
-                if path.endswith('schema.sql') and (text := self.text(path)) is not None:
+                if _is_schema_file(path) and (text := self.text(path)) is not None:
                     names.update(match.group(1) for match in CREATE_TABLE.finditer(text))
             self._created = frozenset(names)
         return self._created
