@@ -48,7 +48,11 @@ if route:
         f"`dispatch_id: {route['dispatch_id']}`. Run database-touching commands only through "
         f"`{R}/tools/dbtest_lock.sh --managed {route['role']} -- <command>` (it uses your role's own database binding "
         f"{route['credential_env']} via the managed run wrapper; run outputs land under the generation's runs/ directory "
-        "and are printed by the wrapper). Never print or use database variable values.\n")
+        "and are printed by the wrapper). Never print or use database variable values."
+        + (" The selected inputs listed above are only the files that happen to be present in your worktree: they do NOT restrict the task. "
+           "Every input path that the ticket body above names (for example files staged under OUT/inputs/, the harness lens, template and "
+           "catalog files, the spec) is authorized; this note changes only your source worktree, pinned SHA, output directory, result path, "
+           "identity lines and database wrapper.\n" if route["role"] != "implementor" else "\n"))
     if route["role"] == "implementor":
         # The writer worktree sits on the product branch, which never receives the coordinator's harness updates
         # (lessons merged after each ticket, catalog rows). Point the Implementor at the control checkout copies.
