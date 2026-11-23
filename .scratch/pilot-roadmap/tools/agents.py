@@ -4,7 +4,8 @@
 Usage (from anywhere):
   python3 .scratch/pilot-roadmap/tools/agents.py status
   python3 .scratch/pilot-roadmap/tools/agents.py tabs [--apply]
-  python3 .scratch/pilot-roadmap/tools/agents.py ensure [--role ROLE ...] [--dry-run] [--no-brief]
+  python3 .scratch/pilot-roadmap/tools/agents.py titles
+  python3 .scratch/pilot-roadmap/tools/agents.py ensure [--role ROLE ...] [--dry-run] [--no-brief] [--force]
 
 status  Read-only. One line per role: herdr terminal, what runs in it, banner model, Codex usage limit, Orca tab, roles.json handle.
 tabs    Lists the Orca tabs of this project. With --apply closes every tab that is not the orchestrator or one of the four
@@ -90,6 +91,34 @@ def attach_running(addr):
     return bool(re.search(rf"herdr-core attach {re.escape(addr)}\b", run("ps", "-axo", "command").stdout))
 
 
+TABMAP = LAUNCH / "orca-tabs.json"  # role -> Orca terminal handle (titles drift: the agents rewrite them)
+
+
+def tab_map():
+    try:
+        return json.loads(TABMAP.read_text())
+    except Exception:
+        return {}
+
+
+def save_tab(role, handle):
+    m = tab_map(); m[role] = handle
+    TABMAP.write_text(json.dumps(m, indent=1) + "\n")
+
+
+def role_tab(role, tabs=None):
+    """The Orca tab of a role: by saved handle, else by exact title."""
+    tabs = tabs if tabs is not None else orca_tabs()
+    h = tab_map().get(role)
+    for t in tabs:
+        if h and t["handle"] == h:
+            return t
+    for t in tabs:
+        if t.get("title") == ROLES[role]["title"]:
+            return t
+    return None
+
+
 def roles_json():
     return json.loads((PILOT / "harness/roles.json").read_text())
 
@@ -114,7 +143,7 @@ def cmd_status(_):
         info = f"USAGE LIMIT until {lim}" if lim else (banner(text) or "no banner on screen")
         fg = foreground(addr).split()
         run_ = " ".join(fg[:3])[:26] or "?"
-        has_tab = any(t.get("title") == cfg["title"] for t in tabs) and attach_running(addr)
+        has_tab = role_tab(role, tabs) is not None and attach_running(addr)
         match = "ok" if rj.get(role, {}).get("handle") == addr else f"DIFFERS ({rj.get(role, {}).get('handle')})"
         print(f"{role:12} {addr:6} {run_:26} {info[:44]:44} {'yes' if has_tab else 'NO':9} {match}")
     pg = run("docker", "ps", "--format", "{{.Names}} {{.Status}}", "--filter", "name=postgres")
@@ -124,7 +153,7 @@ def cmd_status(_):
 def is_leftover(tab):
     title = tab.get("title") or ""
     wt = tab.get("worktreePath") or ""
-    if title.startswith(ORCH_TITLE) or title in {c["title"] for c in ROLES.values()}:
+    if title.startswith(ORCH_TITLE) or title in {c["title"] for c in ROLES.values()} or tab["handle"] in tab_map().values():
         return False
     return wt == str(REPO) or wt.startswith(str(Path.home() / "smi-h2"))
 
@@ -140,6 +169,20 @@ def cmd_tabs(a):
     for t in left:
         run("orca", "terminal", "close", "--terminal", t["handle"], "--json")
     print(f"closed {len(left)} tab(s).")
+
+
+def cmd_titles(_):
+    """Re-apply the four role titles (Claude Code and Codex rewrite their own tab titles while they work)."""
+    tabs = orca_tabs()
+    for role, cfg in ROLES.items():
+        tab = role_tab(role, tabs)
+        if not tab:
+            print(f"{role}: no tab"); continue
+        if tab.get("title") != cfg["title"]:
+            run("orca", "terminal", "rename", "--terminal", tab["handle"], "--title", cfg["title"], "--json")
+            print(f"{role}: renamed '{tab.get('title')}' -> '{cfg['title']}'")
+        else:
+            print(f"{role}: ok")
 
 
 def handle_prompts(addr):
@@ -166,15 +209,17 @@ def wait_banner(addr, expect, timeout=120):
 
 def make_tab(role, addr):
     cfg = ROLES[role]
-    for t in orca_tabs():
-        if t.get("title") == cfg["title"]:
-            run("orca", "terminal", "close", "--terminal", t["handle"], "--json")
+    old_tab = role_tab(role)
+    if old_tab:
+        run("orca", "terminal", "close", "--terminal", old_tab["handle"], "--json")
     out = run("orca", "terminal", "create", "--worktree", f"path:{REPO}", "--title", cfg["title"], "--command", f"{HERDR} attach {addr}", "--json")
     handle = json.loads(out.stdout)["result"]["terminal"]["handle"]
+    save_tab(role, handle)
     time.sleep(14)  # the login shell needs time before it accepts the typed command
     run("orca", "terminal", "send", "--terminal", handle, "--text", "", "--enter", "--json")
     for _ in range(20):
         if attach_running(addr):
+            run("orca", "terminal", "rename", "--terminal", handle, "--title", cfg["title"], "--json")
             return True
         time.sleep(4)
     return False
@@ -191,16 +236,16 @@ def send_brief(role, addr):
     hc("send", addr, (base / "COMMON.md").read_text() + "\n" + (base / f"{ROLES[role]['brief']}.md").read_text() + "\n\n" + extra)
 
 
-def ensure_role(role, dry, brief):
+def ensure_role(role, dry, brief, force=False):
     cfg = ROLES[role]
     tree = launcher_tree(role)
     if tree is None or not tree.exists():
         return f"{role}: launcher {cfg['launcher']} points to a missing directory ({tree}); fix the generation in the launcher first"
     addr = role_terminal(role)
-    if addr:
+    if addr and not force:
         fg = foreground(addr)
         if ("claude" in fg or "codex" in fg) and re.search(cfg["expect"], screen(addr)):
-            has_tab = any(t.get("title") == cfg["title"] for t in orca_tabs()) and attach_running(addr)
+            has_tab = role_tab(role) is not None and attach_running(addr)
             if has_tab:
                 return f"{role}: healthy at {addr} (left alone)"
             if dry:
@@ -238,7 +283,7 @@ def ensure_role(role, dry, brief):
 
 def cmd_ensure(a):
     for role in (a.role or list(ROLES)):
-        print(ensure_role(role, a.dry_run, not a.no_brief))
+        print(ensure_role(role, a.dry_run, not a.no_brief, a.force))
 
 
 def main():
@@ -246,8 +291,9 @@ def main():
     s = p.add_subparsers(dest="cmd", required=True)
     s.add_parser("status").set_defaults(fn=cmd_status)
     t = s.add_parser("tabs"); t.add_argument("--apply", action="store_true"); t.set_defaults(fn=cmd_tabs)
+    s.add_parser("titles").set_defaults(fn=cmd_titles)
     e = s.add_parser("ensure"); e.add_argument("--role", action="append", choices=list(ROLES)); e.add_argument("--dry-run", action="store_true")
-    e.add_argument("--no-brief", action="store_true"); e.set_defaults(fn=cmd_ensure)
+    e.add_argument("--no-brief", action="store_true"); e.add_argument("--force", action="store_true", help="respawn even healthy roles"); e.set_defaults(fn=cmd_ensure)
     a = p.parse_args()
     a.fn(a)
 
