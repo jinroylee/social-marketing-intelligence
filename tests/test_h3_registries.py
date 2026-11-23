@@ -1114,3 +1114,21 @@ def test_h3r4_c1_doubling_the_chain_depth_keeps_time_bounded():
             best = elapsed if best is None else min(best, elapsed)
         return best
     assert cost(8000) / max(cost(4000), 1e-6) <= 3
+
+
+R4_C3_ROWS = [(entry, None) for entry in (
+    "code: 'gone_' + x - y", "code: 'gone_' + x << 1", "code: 'gone_' + x >> 1", "code: 'gone_' + x >>> 1",
+    "code: 'gone_' + x | 1", "code: 'gone_' + x & 1", "code: 'gone_' + x ^ 1", "code: x << y + 'gone_'",
+    "retry_kind: 'gone_' + x >> 1", "next_action: x || ('gone_' + y | 1)",
+    "code: x ? 'gone_' + y >> 1 : ERROR.UNAVAILABLE",
+)] + [(entry, 'API slot builds a code at run time') for entry in (
+    "code: x - y + 'gone_'", "code: 'gone_' + x * y", "code: 'gone_' + -x",
+)]
+
+
+@pytest.mark.parametrize('entry,text', R4_C3_ROWS, ids=[f'numeric-{i}' for i in range(11)] + [f'control-{i}' for i in range(3)])
+def test_h3r4_c3_numeric_outer_operators_are_not_slot_leaves(tmp_path, entry, text):
+    """A shift, a bitwise operator or an outer subtraction makes the value a number, as in Python: no leaf."""
+    root = copy_tree(tmp_path, 'src/smi_review/api')
+    line = append(root, f'{scan.CLIENT}/api.mjs', f'const e = {{error: {{{entry}}}}};')
+    assert scan.clause_a(root, []) == ([] if text is None else [scan.Finding(f'{scan.CLIENT}/api.mjs', line, text)])
