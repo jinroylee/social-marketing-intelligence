@@ -1,0 +1,28 @@
+F                                                                        [100%]
+=================================== FAILURES ===================================
+____________ test_c11_marked_list_in_any_agents_document_is_checked ____________
+
+tmp_path = PosixPath('/private/var/folders/k1/6clt98bn44v86twdnxh8cx180000gn/T/pytest-of-makinarocks/pytest-72/test_c11_marked_list_in_any_ag0')
+
+    def test_c11_marked_list_in_any_agents_document_is_checked(tmp_path):
+        """Checked documents, constraint 2, AC13(e): the scan reads the freshness check's tracked document set."""
+        root = copy_tree(tmp_path)
+        for document in ('docs/x.md', 'examples/demo/AGENTS.md', '.github/AGENTS.md', '.scratch/notes/AGENTS.md'):
+            (root / document).parent.mkdir(parents=True, exist_ok=True)
+            (root / document).write_text(C11_LIST)
+        (root / 'examples/demo/CLAUDE.md').symlink_to('AGENTS.md')
+        git = ['git', '-c', 'user.email=fixture@example.invalid', '-c', 'user.name=Fixture']
+        environment = {key: value for key, value in os.environ.items() if not key.startswith('GIT_')}
+        subprocess.run([*git, 'init', '-q'], cwd=root, env=environment, check=True)
+        subprocess.run([*git, 'add', '-A'], cwd=root, env=environment, check=True)
+        findings = scan.documented(root)[1]
+        wrong = "'gone_wait' is not a code of ingestion-wait-codes"
+>       assert scan.Finding('examples/demo/AGENTS.md', 2, wrong) in findings
+E       assert Finding(path='examples/demo/AGENTS.md', line=2, text="'gone_wait' is not a code of ingestion-wait-codes") in [Finding(path='docs/x.md', line=2, text="'gone_wait' is not a code of ingestion-wait-codes")]
+E        +  where Finding(path='examples/demo/AGENTS.md', line=2, text="'gone_wait' is not a code of ingestion-wait-codes") = <class 'h3_registry_scan.Finding'>('examples/demo/AGENTS.md', 2, "'gone_wait' is not a code of ingestion-wait-codes")
+E        +    where <class 'h3_registry_scan.Finding'> = scan.Finding
+
+tests/test_h3_registries.py:791: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_h3_registries.py::test_c11_marked_list_in_any_agents_document_is_checked
+1 failed, 159 deselected in 0.15s

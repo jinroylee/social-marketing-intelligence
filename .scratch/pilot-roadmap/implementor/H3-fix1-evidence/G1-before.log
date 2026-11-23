@@ -1,0 +1,18 @@
+F                                                                        [100%]
+=================================== FAILURES ===================================
+____ test_g1_configuration_agents_file_names_each_consumed_registry_module _____
+
+    def test_g1_configuration_agents_file_names_each_consumed_registry_module():
+        """AC16: the src/smi_review/configuration owner file states the registry modules that operator.py consumes."""
+        text = (ROOT / 'src/smi_review/configuration/AGENTS.md').read_text()
+>       assert [module for module in ('smi_costs.codes', 'smi_monitoring.recent.codes', 'smi_monitoring.polling.codes')
+                if module not in text] == []
+E       AssertionError: assert ['smi_costs.c...olling.codes'] == []
+E         
+E         Left contains 3 more items, first extra item: 'smi_costs.codes'
+E         Use -v to get more diff
+
+tests/test_h3_registries.py:811: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_h3_registries.py::test_g1_configuration_agents_file_names_each_consumed_registry_module
+1 failed, 164 deselected in 0.10s

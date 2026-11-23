@@ -1,0 +1,23 @@
+F                                                                        [100%]
+=================================== FAILURES ===================================
+_____________ test_c6_option_resolves_in_the_test_document_corpus ______________
+
+tmp_path = PosixPath('/private/var/folders/k1/6clt98bn44v86twdnxh8cx180000gn/T/pytest-of-makinarocks/pytest-62/test_c6_option_resolves_in_the0')
+
+    def test_c6_option_resolves_in_the_test_document_corpus(tmp_path):
+        """Resolution corpus, AC4 Option: a document under tests/ reads option tokens of every file under tests/."""
+        tree = Tree(tmp_path / 'repo', {
+            'tests/test_flags.py': 'FLAG = "--test-only-flag"\ntest_only_name = 1\n',
+            'tools/empty.py': 'VALUE = 1\n',
+            'tests/AGENTS.md': '`test_only_name`\n\n`--test-only-flag`\n\n`python tools/empty.py --test-only-flag`\n',
+            'docs/x.md': '`test_only_name`\n\n`--test-only-flag`\n'})
+>       assert tree.run() == ([missing('name', 'test_only_name', 1), missing('option', '--test-only-flag', 3)], 1)
+E       assert (['Missing na...ly-flag"'], 1) == (['Missing na...ly-flag"'], 1)
+E         
+E         At index 0 diff: ['Missing name in docs/x.md:1: "test_only_name"', 'Missing option in docs/x.md:3: "--test-only-flag"', 'Missing option in tests/AGENTS.md:3: "--test-only-flag"', 'Missing option in tests/AGENTS.md:5: "--test-only-flag"'] != ['Missing name in docs/x.md:1: "test_only_name"', 'Missing option in docs/x.md:3: "--test-only-flag"']
+E         Use -v to get more diff
+
+tests/test_h3_docs_freshness.py:1488: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_h3_docs_freshness.py::test_c6_option_resolves_in_the_test_document_corpus
+1 failed, 301 deselected in 0.27s
