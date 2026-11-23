@@ -1324,3 +1324,21 @@ def test_c1_imports_of_an_outside_entry_resolve_only_to_src_and_tools(tmp_path):
 def test_c2_here_document_ends_only_at_an_exact_delimiter_line(tmp_path, body, expected):
     """AC2(b), constraint 23: only the exact delimiter word ends the body; <<- removes leading tabs only."""
     assert doc_lines(tmp_path, '```sh\n' + '\n'.join(body) + '\n```\n') == expected
+
+
+C4_DOCUMENT = ('```mermaid\nerDiagram\n  phantom_table {\n    text id\n  }\n```\n\n'
+               '`phantom_table.id`\n\n`phantom_table.gone_col`\n')
+
+
+@pytest.mark.parametrize('sql_path,expected', [
+    ('src/pkg/old_schema.sql', [missing('table', 'phantom_table', 3, 'docs/data-model.md'),
+                                missing('symbol', 'phantom_table.gone_col', 10, 'docs/data-model.md')]),
+    ('src/pkg/legacy-schema.sql', [missing('table', 'phantom_table', 3, 'docs/data-model.md'),
+                                   missing('symbol', 'phantom_table.gone_col', 10, 'docs/data-model.md')]),
+    ('src/pkg/schema.sql', [missing('table', 'phantom_table.gone_col', 10, 'docs/data-model.md')]),
+])
+def test_c4_only_files_named_schema_sql_define_tables(tmp_path, sql_path, expected):
+    """AC4 ERD entity and Symbol (ii): a schema file has the basename schema.sql exactly."""
+    lines = doc_lines(tmp_path, C4_DOCUMENT, {sql_path: 'CREATE TABLE phantom_table (id TEXT);\n'},
+                      document='docs/data-model.md')
+    assert lines == expected
