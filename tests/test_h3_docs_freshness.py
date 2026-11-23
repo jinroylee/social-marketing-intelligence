@@ -1276,3 +1276,20 @@ def test_r149_development_guide_states_that_the_allowlist_is_not_source_text():
     text = ' '.join((ROOT / 'docs/development.md').read_text().split())
     assert ('The allowlist file `tools/docs_freshness_allowlist.toml` is never part of the source text' in text
             and 'It stays in the repository listing' in text)
+
+
+# --- H3 review round 1 corrections ---------------------------------------------------------------------
+
+C1_ENTRY = ("import argparse\np = argparse.ArgumentParser()\ns = p.add_subparsers()\nb = s.add_parser('build')\n"
+            "b.add_argument('--enabled', action='store_true')\n")
+
+
+@pytest.mark.parametrize('entry_path', ['tools/build.py', 'examples/build.py', 'tests/support/build.py',
+                                        'tools/build-tool.py', 'scripts/build.py', 'src/pkg/my-cli.py',
+                                        'tests/test_cli.py'])
+def test_c1_entry_parser_is_read_for_any_listed_script(tmp_path, entry_path):
+    """AC4 Command, constraint 24: the listed entry file gives its parser facts wherever it is."""
+    text = f'`python {entry_path} gone`\n\n`python {entry_path} --foreign`\n\n`python {entry_path} build --enabled`\n'
+    tree = Tree(tmp_path / 'repo', {entry_path: C1_ENTRY, 'tools/other.py': (
+        "import argparse\nargparse.ArgumentParser().add_argument('--foreign')\n"), 'docs/x.md': text})
+    assert tree.run() == ([missing('command', f'python {entry_path} gone', 1), missing('option', '--foreign', 3)], 1)
