@@ -1,3 +1,6 @@
+
+## UPDATE 14:05 (H3 Part 2 dispatched)
+Codex reset done. Answerer respawned fresh at t31 (light role) and decided H3-A (b: only a real def counts) and H3-B (choices only after their command path). Contract rows R150-R153 and constraints 45-46 added. Implementor ticket H3-fix2 (C3, C7/C8, then recorder H3-r2 and ONE full managed suite, ~40-50 min) dispatched 14:04 to t2v. Next: wait for `~/smi-h2/outputs/implementor/1a05a042635841a6b68b635b5f453d4c/dispatches/H3-fix2/result.md`, verify head and holdout gate, refresh readers (new generations, update launchers rr/rv, respawn Reviewer/Validator, fix route terminal handles), check Codex quota (round needs most of a 5h window), run review round 2.
 # Pilot roadmap orchestration state
 
 **Handoff for a new orchestrator session: read `ORCHESTRATION.md` at the repository root first** (runbook: roles, recovery, ticket loop, pitfalls). The block below is the current position.
