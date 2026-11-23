@@ -732,3 +732,28 @@ def test_r148_operator_reasons_do_not_gain_the_topic_codes(field):
     code = 'invalid_monitoring_topic_' + field
     assert code not in operator.REASONS
     assert operator.safe_reason(code) == 'operator_command_failed'
+
+
+# H3 review round 1 corrections ----------------------------------------------------------------------------
+
+C9_OWNERS = [('src/smi_costs', 'cost', 'cost_new_code'), ('src/smi_monitoring/recent', 'recent', 'recent_new_code'),
+             ('src/smi_monitoring/polling', 'polling', 'polling_new_code')]
+C9_FORMS = {
+    'direct-local-subclass': "class Probe(EvidenceError):\n    pass\n\n\nraise Probe('{code}')\n",
+    'transitive-subclass': "class A(EvidenceError):\n    pass\n\n\nclass B(A):\n    pass\n\n\nraise B('{code}')\n",
+    'attribute-base': "class A(errors.EvidenceError):\n    pass\n\n\nclass B(A):\n    pass\n\n\nraise B('{code}')\n",
+    'subclass-code-keyword': "class A(EvidenceError):\n    pass\n\n\nclass B(A):\n    pass\n\n\nraise B(code='{code}')\n",
+    'direct-evidence-error': "raise EvidenceError('{code}')\n",
+}
+
+
+@pytest.mark.parametrize('form', sorted(C9_FORMS))
+@pytest.mark.parametrize('owner,label,code', C9_OWNERS)
+def test_c9_evidence_error_subclass_positional_code_fails_clause_a(tmp_path, owner, label, code, form):
+    """AC13(a) slot table, constraint 35: EvidenceError and each direct or transitive subclass hold a code."""
+    root = copy_tree(tmp_path)
+    text = C9_FORMS[form].format(code=code)
+    (root / owner / 'probe.py').write_text(text)
+    line = len(text.splitlines())
+    assert scan.clause_a(root, exceptions=[]) == [scan.Finding(f'{owner}/probe.py', line,
+                                                               f"unregistered {label} code '{code}'")]
