@@ -1051,3 +1051,168 @@ def test_h3r3_c4_template_lines_continue_through_substitutions():
     source = "const v = `a${`b\n${'c'}\n`}\n`;\nconst w = 'x';"
     assert [token for token in scan.js_tokens(source) if token[0] in ('string', 'template-expression')] == [
         ('template-expression', None, 1), ('string', 'x', 5)]
+
+
+R4_C1_PYTHON_ROWS = [
+    ("'gone_' + s + t", True), ("p + 'gone_' + s", True), ("('gone_' + s) + t", True),
+    ("f'gone_{s}' + t + u", True), ("'gone_%s' % s % t", True), ("c and ('gone_' + s + t)", True),
+    ("('gone_' + s + t) if c else COST_SCOPE_PAUSED", True), ("p + s + 'gone_'", True), ("'gone_' + x - y", False),
+]
+
+
+@pytest.mark.parametrize('expr,built', R4_C1_PYTHON_ROWS, ids=[f'python-{i}' for i in range(len(R4_C1_PYTHON_ROWS))])
+def test_h3r4_c1_concatenation_chains_build_a_code(tmp_path, expr, built):
+    """AC13 slot rule, constraint 35: a string anywhere in a flattened ``+``/``%`` chain builds a code at run time;
+    an outer ``-`` is not a concatenation."""
+    root = copy_tree(tmp_path, 'src/smi_costs')
+    line = append(root, 'src/smi_costs/store.py', f'reason = {expr}')
+    expected = [scan.Finding('src/smi_costs/store.py', line, 'cost slot builds a code at run time')] if built else []
+    assert scan.clause_a(root, []) == expected
+
+
+R4_C1_CLIENT_ENTRIES = [
+    "code: ('gone_' + s) + t", "code: t + ('gone_' + s)", "retry_kind: (('gone_' + s)) + t",
+    "next_action: c ? (('gone_' + s) + t) : ERROR.UNAVAILABLE",
+]
+
+
+@pytest.mark.parametrize('entry', R4_C1_CLIENT_ENTRIES, ids=[f'client-{i}' for i in range(len(R4_C1_CLIENT_ENTRIES))])
+def test_h3r4_c1_grouped_nested_client_concatenation_builds_a_code(tmp_path, entry):
+    """A grouped ``+`` operand that is itself a concatenation with a string builds a code at run time."""
+    root = copy_tree(tmp_path, 'src/smi_review/api')
+    line = append(root, f'{scan.CLIENT}/api.mjs', f'const e = {{error: {{{entry}}}}};')
+    assert scan.clause_a(root, []) == [scan.Finding(f'{scan.CLIENT}/api.mjs', line, 'API slot builds a code at run time')]
+
+
+def _r4_c1_python_chain(depth: int) -> ast.BinOp:
+    node = ast.Constant('gone_', lineno=1, col_offset=0)
+    for index in range(depth):
+        op = ast.Add() if index % 2 else ast.Mod()
+        node = ast.BinOp(node, op, ast.Name('s', ast.Load(), lineno=1, col_offset=0), lineno=1, col_offset=0)
+    return node
+
+
+def _r4_c1_client_chain(depth: int) -> str:
+    return 'const e = {code: ' + '(' * depth + "'gone_' + s" + ') + t' * depth + '};'
+
+
+def test_h3r4_c1_deep_concatenation_chains_are_walked_without_recursion():
+    """A chain 3,000 operations deep gives one run-time-built leaf in Python and in the client."""
+    assert list(scan.leaves(_r4_c1_python_chain(3000))) == [(1, None)]
+    assert [value for _, _, value in scan.client_error_slots(_r4_c1_client_chain(3000))] == [None]
+
+
+def test_h3r4_c1_doubling_the_chain_depth_keeps_time_bounded():
+    """IMPLEM-004: both chain walks are linear in the chain depth."""
+    def cost(depth):
+        node, source, best = _r4_c1_python_chain(depth), _r4_c1_client_chain(depth), None
+        for _ in range(3):
+            started = time.process_time()
+            list(scan.leaves(node))
+            list(scan.client_error_slots(source))
+            elapsed = time.process_time() - started
+            best = elapsed if best is None else min(best, elapsed)
+        return best
+    assert cost(8000) / max(cost(4000), 1e-6) <= 3
+
+
+R4_C3_ROWS = [(entry, None) for entry in (
+    "code: 'gone_' + x - y", "code: 'gone_' + x << 1", "code: 'gone_' + x >> 1", "code: 'gone_' + x >>> 1",
+    "code: 'gone_' + x | 1", "code: 'gone_' + x & 1", "code: 'gone_' + x ^ 1", "code: x << y + 'gone_'",
+    "retry_kind: 'gone_' + x >> 1", "next_action: x || ('gone_' + y | 1)",
+    "code: x ? 'gone_' + y >> 1 : ERROR.UNAVAILABLE",
+)] + [(entry, 'API slot builds a code at run time') for entry in (
+    "code: x - y + 'gone_'", "code: 'gone_' + x * y", "code: 'gone_' + -x",
+)]
+
+
+@pytest.mark.parametrize('entry,text', R4_C3_ROWS, ids=[f'numeric-{i}' for i in range(11)] + [f'control-{i}' for i in range(3)])
+def test_h3r4_c3_numeric_outer_operators_are_not_slot_leaves(tmp_path, entry, text):
+    """A shift, a bitwise operator or an outer subtraction makes the value a number, as in Python: no leaf."""
+    root = copy_tree(tmp_path, 'src/smi_review/api')
+    line = append(root, f'{scan.CLIENT}/api.mjs', f'const e = {{error: {{{entry}}}}};')
+    assert scan.clause_a(root, []) == ([] if text is None else [scan.Finding(f'{scan.CLIENT}/api.mjs', line, text)])
+
+
+R4_C3_ASSOCIATIVITY_ROWS = [
+    ("code: a - 'gone_' + c", None),
+    ("code: a + 'gone_' - c + d", None),
+    ("code: a - b + c + 'gone_'", 'API slot builds a code at run time'),
+    ("code: x-- + 'gone_'", 'API slot builds a code at run time'),
+    ("code: 'gone_' + (x - 1)", 'API slot builds a code at run time'),
+    ("code: 1 - x + 'gone_'", 'API slot builds a code at run time'),
+    ("code: typeof - x + 'gone_'", 'API slot builds a code at run time'),
+]
+
+
+@pytest.mark.parametrize('entry,text', R4_C3_ASSOCIATIVITY_ROWS,
+                         ids=[f'associativity-{i}' for i in range(len(R4_C3_ASSOCIATIVITY_ROWS))])
+def test_h3r4_c3_subtraction_follows_left_associativity(tmp_path, entry, text):
+    """``+`` and binary ``-`` group to the left, as Python ``BinOp`` does: the operand after the last ``-`` belongs
+    to the subtraction, and only later ``+`` operands are concatenation operands."""
+    root = copy_tree(tmp_path, 'src/smi_review/api')
+    line = append(root, f'{scan.CLIENT}/api.mjs', f'const e = {{error: {{{entry}}}}};')
+    assert scan.clause_a(root, []) == ([] if text is None else [scan.Finding(f'{scan.CLIENT}/api.mjs', line, text)])
+
+
+R4_C4_ROWS = [(entry, 'API slot builds a code at run time') for entry in (
+    "code: 'gone_' + value.in", "code: value.instanceof + 'gone_'", "code: 'gone_' + value?.in",
+    "retry_kind: 'gone_' + value.in", "next_action: value.instanceof + 'gone_'",
+)] + [("code: 'gone_' + value in table", None)]
+
+
+@pytest.mark.parametrize('entry,text', R4_C4_ROWS, ids=[f'member-{i}' for i in range(5)] + ['control-in'])
+def test_h3r4_c4_member_names_in_and_instanceof_are_not_comparisons(tmp_path, entry, text):
+    """A member name ``in`` or ``instanceof`` after ``.`` is an operand, not a membership operator."""
+    root = copy_tree(tmp_path, 'src/smi_review/api')
+    line = append(root, f'{scan.CLIENT}/api.mjs', f'const e = {{error: {{{entry}}}}};')
+    assert scan.clause_a(root, []) == ([] if text is None else [scan.Finding(f'{scan.CLIENT}/api.mjs', line, text)])
+
+
+R4_C4_MEMBER_OPERAND_ROWS = [
+    ("code: 'gone_' + value.in - x", None),
+    ("code: value.instanceof - x + 'gone_'", 'API slot builds a code at run time'),
+    ("code: 'gone_' + this.#in", 'API slot builds a code at run time'),
+    ("code: 'gone_' + value.typeof", 'API slot builds a code at run time'),
+]
+
+
+@pytest.mark.parametrize('entry,text', R4_C4_MEMBER_OPERAND_ROWS,
+                         ids=[f'member-operand-{i}' for i in range(len(R4_C4_MEMBER_OPERAND_ROWS))])
+def test_h3r4_c4_member_names_end_an_operand(tmp_path, entry, text):
+    """A member name that spells an operator word ends an operand, so a ``-`` after it is binary."""
+    root = copy_tree(tmp_path, 'src/smi_review/api')
+    line = append(root, f'{scan.CLIENT}/api.mjs', f'const e = {{error: {{{entry}}}}};')
+    assert scan.clause_a(root, []) == ([] if text is None else [scan.Finding(f'{scan.CLIENT}/api.mjs', line, text)])
+
+
+R4_C2_PREFIXES = [
+    'const v = `a_${/* { */ s}`;', 'const v = `a_${/* }` */ s}`;', 'const v = `a_${// {\ns}`;',
+    'const v = `a_${/{/.source}`;', 'const v = `a_${/[{]/.source}`;', 'const v = `a_${/`/.source}`;',
+]
+
+
+@pytest.mark.parametrize('prefix', R4_C2_PREFIXES, ids=[f'substitution-{i}' for i in range(len(R4_C2_PREFIXES))])
+def test_h3r4_c2_comments_and_regex_in_substitutions_do_not_hide_later_code(tmp_path, prefix):
+    """A comment or regex literal in a substitution is one unit: its braces, quotes and backticks are not structure."""
+    root = copy_tree(tmp_path, 'src/smi_review/api')
+    line = append(root, f'{scan.CLIENT}/api.mjs',
+                  prefix + "\nconst e = {error: {code: 'gone_code'}};\nconst d = 'csrf_required';")
+    k = line + 1 + prefix.count('\n')
+    assert scan.clause_a(root, []) == [scan.Finding(f'{scan.CLIENT}/api.mjs', k, "unregistered API code 'gone_code'")]
+    assert scan.client_literals(root, []) == [
+        scan.Finding(f'{scan.CLIENT}/api.mjs', k + 1, "client literal 'csrf_required' of the API registry")]
+
+
+R4_C2_LEXER_SOURCES = [
+    "const v = `a${/* } */ b}`; const w = 'x';", "const v = `a${/* { */ b}`; const w = 'x';",
+    "const v = `a${/{/.test(b)}`; const w = 'x';", "const v = `a${b // {\n}`; const w = 'x';",
+]
+
+
+@pytest.mark.parametrize('source', R4_C2_LEXER_SOURCES, ids=[f'lexer-{i}' for i in range(len(R4_C2_LEXER_SOURCES))])
+def test_h3r4_c2_comment_in_substitution_lexes_as_one_template(source):
+    """The lexer reads a comment or a regex literal in a substitution as one unit."""
+    tokens = list(scan.js_tokens(source))
+    strings = [token for token in tokens if token[0] in ('string', 'template-expression')]
+    assert strings == [('template-expression', None, 1), ('string', 'x', 1 + source.count('\n'))]

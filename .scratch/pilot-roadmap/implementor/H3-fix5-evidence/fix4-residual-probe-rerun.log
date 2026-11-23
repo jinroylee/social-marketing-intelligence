@@ -1,0 +1,8 @@
+'gone_' + x >> 1             | client=[] | python ('gone_' + x) >> 1 -> []
+'gone_' + x | 0              | client=[] | python ('gone_' + x) | 0 -> []
+'gone_' + x & 1              | client=[] | python ('gone_' + x) & 1 -> []
+'gone_' + x ^ 1              | client=[] | python ('gone_' + x) ^ 1 -> []
+(x, 'gone_code')             | client=[] | python (x, 'gone_code') -> []
+x = 'gone_code'              | client=[] | python (x := 'gone_code') -> []
+x += 'gone_'                 | client=[] | python None -> None
+'gone_' + x + y              | client=[None] | python 'gone_' + x + y -> [None]
