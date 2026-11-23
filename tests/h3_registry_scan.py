@@ -72,7 +72,7 @@ CONSUMERS = {
 }
 # The polling owner emits the recent codes that both owners share.
 EXTRA_EMITTERS = {'recent': ('polling',)}
-ERROR_CALLS = frozenset({'EvidenceError', 'XCollectionError', 'InterpretationFailure'})
+ERROR_BASE = 'EvidenceError'
 CODE_SLOTS = frozenset({'reason', 'code', 'failure_code', 'blocked_reason'})
 
 
@@ -148,17 +148,40 @@ def _ends(node, suffixes) -> bool:
     return name is not None and name.endswith(suffixes)
 
 
-def code_slots(tree: ast.AST, *, statuses: bool = False):
-    """Yield slot expressions of the cost, recent and polling owners (AC13 slot table)."""
+def error_classes(root: Path = ROOT) -> frozenset[str]:
+    """Return ``EvidenceError`` and the names of its direct and transitive subclasses under ``src/``.
+
+    A base is matched by its name (``ast.Name`` id or ``ast.Attribute`` attr), as the slot table reads calls.
+    """
+    bases: dict[str, set[str]] = {}
+    for path in python_files('src', root):
+        for node in ast.walk(ast.parse((root / path).read_text(), path)):
+            if isinstance(node, ast.ClassDef):
+                bases.setdefault(node.name, set()).update(filter(None, map(_name, node.bases)))
+    found = {ERROR_BASE}
+    while True:
+        added = {name for name, names in bases.items() if name not in found and names & found}
+        if not added:
+            return frozenset(found)
+        found |= added
+
+
+def code_slots(tree: ast.AST, *, statuses: bool = False, errors: frozenset[str] | None = None):
+    """Yield slot expressions of the cost, recent and polling owners (AC13 slot table).
+
+    ``errors`` names the classes whose first positional argument or ``code=`` keyword is a code slot; it
+    defaults to ``error_classes()`` of the real tree.
+    """
+    errors = error_classes() if errors is None else errors
     for node in ast.walk(tree):
         if isinstance(node, ast.Call):
             name = _name(node.func)
-            if name in ERROR_CALLS:
+            if name in errors:
                 yield from _positional(node, 0, 'code')
             if name == 'require':
                 yield from _positional(node, 1, 'code')
             for item in node.keywords:
-                if item.arg in CODE_SLOTS and not (name in ERROR_CALLS and item.arg == 'code') \
+                if item.arg in CODE_SLOTS and not (name in errors and item.arg == 'code') \
                         and not (name == 'require' and item.arg == 'code'):
                     yield item.value
                 if statuses and item.arg == 'status':
@@ -313,10 +336,11 @@ def clause_a(root: Path = ROOT, exceptions=None) -> list[Finding]:
     cost = registry('cost', root)
     polling = registry('polling', root)
     allowed = {'cost': cost['COST_CODES'], 'recent': recent, 'polling': polling['POLLING_CODES'] | recent}
+    errors = error_classes(root)
     for owner in ('cost', 'recent', 'polling'):
         for path in python_files(OWNERS[owner], root):
             tree = ast.parse((root / path).read_text(), path)
-            for slot in code_slots(tree, statuses=owner == 'polling'):
+            for slot in code_slots(tree, statuses=owner == 'polling', errors=errors):
                 if isinstance(slot, tuple):
                     for line, value in leaves(slot[1]):
                         check(path, line, value, polling['POLLING_STATUSES'], 'status')
