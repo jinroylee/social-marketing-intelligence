@@ -972,3 +972,27 @@ def test_h3r3_c2_comparisons_and_arrow_functions_are_not_slot_leaves(tmp_path, e
     root = copy_tree(tmp_path, 'src/smi_review/api')
     line = append(root, f'{scan.CLIENT}/api.mjs', f'const e = {{error: {{{entry}}}}};')
     assert scan.clause_a(root, []) == ([] if text is None else [scan.Finding(f'{scan.CLIENT}/api.mjs', line, text)])
+
+
+R3_C2_PRECEDENCE_ROWS = [
+    ("code: x ? () => 'transport-label' : 'gone_code'", "unregistered API code 'gone_code'"),
+    ("code: x ? 'gone_code' : (v) => v || 'transport-label'", "unregistered API code 'gone_code'"),
+    ("code: a === b || 'gone_code'", "unregistered API code 'gone_code'"),
+    ("code: a === b ? 'gone_code' : ERROR.UNAVAILABLE", "unregistered API code 'gone_code'"),
+    ("code: 'gone_' + (a < b)", 'API slot builds a code at run time'),
+    ("code: 'gone_' + (x >> 1)", 'API slot builds a code at run time'),
+    ("code: x = 'gone_code'", None),
+    ("code: 'transport-label' in table", None),
+    ("code: label instanceof Error", None),
+    ("code: 'transport-' + label >= expected", None),
+]
+
+
+@pytest.mark.parametrize('entry,text', R3_C2_PRECEDENCE_ROWS,
+                         ids=[f'precedence-{i}' for i in range(len(R3_C2_PRECEDENCE_ROWS))])
+def test_h3r3_c2_arrow_and_comparison_follow_javascript_precedence(tmp_path, entry, text):
+    """An arrow in a ``?:`` branch hides only that branch; ``?:`` and logical operators split before a comparison;
+    a grouped comparison and a shift in a concatenation do not hide it; a plain assignment is unchanged."""
+    root = copy_tree(tmp_path, 'src/smi_review/api')
+    line = append(root, f'{scan.CLIENT}/api.mjs', f'const e = {{error: {{{entry}}}}};')
+    assert scan.clause_a(root, []) == ([] if text is None else [scan.Finding(f'{scan.CLIENT}/api.mjs', line, text)])

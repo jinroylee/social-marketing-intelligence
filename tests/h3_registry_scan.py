@@ -558,7 +558,10 @@ def _client_leaves(tokens, match, start: int, end: int):
     The grammar is the closed grammar of ``leaves``: a leaf is the whole value, a ``?:`` branch (not its
     condition) or an operand of ``||``, ``&&`` or ``??``, recursively, through parentheses that only group. A
     string leaf gives its value; a template with a substitution, or a concatenation with a string operand (also
-    one inside parentheses that only group), gives ``None``. A call, a subscript, an array or object literal, a member access or a ternary condition gives
+    one inside parentheses that only group), gives ``None``. A call, a subscript, an array or object literal, a
+    member access or a ternary condition gives nothing. Like Python ``Lambda`` and ``Compare``, an arrow function
+    (a top-level ``=>`` before any ``?:`` split) and a comparison (a top-level ``==``, ``===``, ``!=``, ``!==``,
+    ``<``, ``>``, ``<=``, ``>=``, ``in`` or ``instanceof`` in a range without ``?:`` or logical operators) give
     nothing. The walk uses an explicit stack and one pass over the top-level tokens of each level.
     """
     def punct(index, value):
@@ -570,6 +573,7 @@ def _client_leaves(tokens, match, start: int, end: int):
         if start_bound >= end_bound:
             continue
         question, colon, depth, logical, plus = None, None, 0, [], []
+        arrow = compare = False
         index = start_bound
         while index < end_bound:
             token = tokens[index]
@@ -592,9 +596,28 @@ def _client_leaves(tokens, match, start: int, end: int):
                 logical.append(index)
                 index += 2
                 continue
+            elif question is None and _is(token, '=') and punct(index + 1, '>'):
+                arrow = True
+                break
+            elif question is None and (_is(token, '=') or _is(token, '!')) and punct(index + 1, '='):
+                compare = True
+                index += 1
+                while punct(index, '='):
+                    index += 1
+                continue
+            elif question is None and token[0] == 'punct' and token[1] in '<>':
+                if punct(index + 1, token[1]):
+                    while punct(index, token[1]):
+                        index += 1
+                    continue
+                compare = True
+            elif question is None and token[0] == 'identifier' and token[1] in ('in', 'instanceof'):
+                compare = True
             elif question is None and _is(token, '+') and index > start_bound:
                 plus.append(index)
             index += 1
+        if arrow:
+            continue
         if question is not None:
             if colon is not None:
                 pending_ranges.append((colon + 1, end_bound))
@@ -603,6 +626,8 @@ def _client_leaves(tokens, match, start: int, end: int):
         if logical:
             bounds = [start_bound - 2] + logical + [end_bound]
             pending_ranges.extend(reversed([(a + 2, b) for a, b in zip(bounds, bounds[1:])]))
+            continue
+        if compare:
             continue
         if end_bound - start_bound == 1:
             kind, value, line = tokens[start_bound]
