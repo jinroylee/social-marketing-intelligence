@@ -1,4 +1,7 @@
 
+## UPDATE 17:50 (Answerer changed; Reviewer blocked by Codex limit)
+Owner request: Answerer is now **Claude Code Fable 5.2 high** (t36; launcher `ra`, backup `ra.codex-astra-backup`; agents.py/roles.json/preflight updated; same brief and rules; old Astra tab closed). Round 3 review: hunters done (4 candidates in `~/smi-h2/outputs/review/e02e3e4d…/dispatches/H3-r3-review/candidates.md`), 3 of 8 voters started when the Codex 5-hour limit hit at ~17:40; **resets 19:01**. At 19:02 send the Reviewer (t34) a message to continue: check which votes exist (`vote-*`, `voter-*`), restart missing voters (3 at a time), then write claude-votes.md and result.md. Then Validator ticket `validator:H3-r3-validate` (phase review).
+
 ## UPDATE 17:13 (H3 review round 3 dispatched)
 H3-fix3 done at integration `33a3ff2` (R2-C1..C4 fixed; 593 H3 tests; record H3-r3 valid, 19 expected diagnostics; full suite 3930 passed). Holdout gate 835/835. Merged into coord (`a88e145`). Readers refreshed: review gen e02e3e4d… (Reviewer t34), validator gen cf15383e… (Validator t35). Round-3 review ticket `tools/tickets/H3-r3-review.txt` dispatched 17:12 (scope `2cc39e7..HEAD` + round-2 classes). Next: wait result.md at `~/smi-h2/outputs/review/e02e3e4d…/dispatches/H3-r3-review/`; Validator ticket route `validator:H3-r3-validate` (phase review; inputs = same as staged, plus candidates.md only); tally; if no ACCEPT → close H3 (step 9); else corrections (max 5 rounds).
 
