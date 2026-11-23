@@ -7,7 +7,7 @@ Rules: a delta without evidence is rejected; every evidence ID must exist in har
 at most 20 active lessons per role (an add beyond 20 is rejected and reported).
 Lesson line: {"id","role","text","evidence","status":"active|retired","added","updated","history":[...]}.
 """
-import argparse, json, sys
+import argparse, json
 from datetime import date
 from pathlib import Path
 

@@ -2,13 +2,13 @@
 
 **Handoff for a new orchestrator session: read `ORCHESTRATION.md` at the repository root first** (runbook: roles, recovery, ticket loop, pitfalls). The block below is the current position.
 
-## RESUME HERE (updated 2026-11-23 08:55)
+## RESUME HERE (updated 2026-11-23 10:56)
 
-- Closed: H1, H2, S19. Open: **H3** (docs freshness and registries). Contract final (17 ACs, rows R1-R149, constraints 1-44). Implemented at integration `526e1f8` (code head `49ce4fa`);
-  records `ec4ccb7` and `49ce4fa` exit 1 with 17 PROTECTED_CHANGE + 2 TEST_CHANGE (all expected). Holdout gate: 832 of 835 passed; the agreement tests (`tests/test_h3_holdout_agreement.py`) must be rerun after the author's
-  harness fixes (a reboot interrupted the rerun); the one real gap: `src/smi_review/configuration/AGENTS.md` must name the cost, recent and polling registry modules it consumes (AC16), fix it in the first correction.
-- Next: (1) `agents.py tabs --apply`, then `agents.py ensure` once the Codex quota is back (resets 2026-11-23 08:56); (2) test whether the Codex Sol Reviewer can start independent fresh subagents; (3) rerun the agreement tests in a fresh temporary
-  worktree of `526e1f8`; (4) review round 1 for H3 (refresh readers to the coord head first); (5) close H3: owner approves 17 protected paths and the two helper lines (`tests/client/http-integration.mjs`, `tests/client/task-coverage.mjs`), then the green record.
+- Closed: H1, H2, S19. Open: **H3** (docs freshness and registries). Contract final (17 ACs, rows R1-R149, constraints 1-44). Review round 1 done (`reviews/H3-r1/`, 12 candidates, tally 12 ACCEPT).
+  Correction PART 1 done by the Implementor at integration `793499a` (C1, C2, C4, C5, C6, C9, C10, C11, C12 and G1 = AC16; 514 H3 tests pass; guard = the same 19 expected diagnostics). Holdout gate: **835 of 835 pass at 793499a**.
+- Waiting: Codex 5-hour window is empty until **13:59** (Answerer and Reviewer are Codex). The Answerer is now LIGHT (decision cards; see ORCHESTRATION.md "Answerer cards"). Cards for H3-A (C3) and H3-B (C7/C8) are in `reviews/H3-r1/answerer-cards.md`; ticket `tools/tickets/H3-rev1-ans.txt` (answer file `answers/H3-rev1-ans-decisions.md`).
+- Next: (1) after 13:59: `agents.py ensure --force --role answerer`, then `tools/dispatch.sh answerer .scratch/pilot-roadmap/tools/tickets/H3-rev1-ans.txt answer`; (2) turn its RULEs into contract rows (new from R150) and constraints (new from 45) and send them with PART 2 of `reviews/H3-r1/accepted.md` (C3, class C7/C8) to the Implementor as ticket H3-fix2 (same worktree, HEAD 793499a); that ticket also runs the product recorder (`--base fb3552cef73242161d8806d3ecf1ca5fe9fe3ae6 --label H3-r2`) and ONE full managed suite;
+  (3) review round 2 (refresh both readers first; the Reviewer needs most of a Codex 5-hour window per round, so check the quota; hunters run 3+1); (4) close H3: ledger rows (extractor subagent + script check), incidents (empty first implement ticket, three reboots, holdout harness assumptions, Codex review lead limits already in ledger, preflight phase mistake, launcher title variable breaking herdr status, split correction ticket during the Codex lockout), Retrospector, playbook merge, metrics, known issues, sign-off pack (17 protected paths + 2 helper lines), approval request branch, green record `H3-final`.
 - Owner items pending: protected-change requests (`harness/retro/protected-change-requests.md`), H2's R142 docs sentences, H3 approvals above.
 - Record as coordinator incidents at the H3 close: the empty first implement ticket (shell heredoc), the three reboots (2026-11-19, 11-22, 11-23), the holdout harness assumptions.
 
