@@ -1,0 +1,4 @@
+C1: ACCEPT severity=BLOCKER votes={'REAL': 3} claude-1=REAL/BLOCKER/repro claude-2=REAL/BLOCKER/repro validator=REAL/MAJOR/repro
+C2: ACCEPT severity=MAJOR votes={'REAL': 3} claude-1=REAL/MAJOR/repro claude-2=REAL/MAJOR/repro validator=REAL/MINOR/repro
+C3: ACCEPT severity=MAJOR votes={'REAL': 2, 'NOT REAL': 1} claude-1=REAL/MAJOR/repro claude-2=REAL/MAJOR/repro validator=NOT REAL/none/repro
+C4: ACCEPT severity=BLOCKER votes={'REAL': 3} claude-1=REAL/BLOCKER/repro claude-2=REAL/BLOCKER/repro validator=REAL/MAJOR/repro
