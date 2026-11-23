@@ -996,3 +996,27 @@ def test_h3r3_c2_arrow_and_comparison_follow_javascript_precedence(tmp_path, ent
     root = copy_tree(tmp_path, 'src/smi_review/api')
     line = append(root, f'{scan.CLIENT}/api.mjs', f'const e = {{error: {{{entry}}}}};')
     assert scan.clause_a(root, []) == ([] if text is None else [scan.Finding(f'{scan.CLIENT}/api.mjs', line, text)])
+
+
+R3_C4_ENTRIES = [
+    'code: `gone_${`inner_${suffix}`}`', 'code: `gone_${`inner`}`', "code: `gone_${'`'}`",
+    'code: x ? `gone_${`inner_${suffix}`}` : ERROR.UNAVAILABLE', 'retry_kind: `gone_${`i${suffix}`}`',
+    'next_action: `gone_${`i${suffix}`}`',
+]
+
+
+@pytest.mark.parametrize('entry', R3_C4_ENTRIES, ids=[f'nested-{i}' for i in range(len(R3_C4_ENTRIES))])
+def test_h3r3_c4_nested_templates_are_one_run_time_built_leaf(tmp_path, entry):
+    """AC13 slot rule, constraint 35: a template whose substitution holds a template or a quoted backtick is one
+    template with a substitution, so it builds a code at run time."""
+    root = copy_tree(tmp_path, 'src/smi_review/api')
+    line = append(root, f'{scan.CLIENT}/api.mjs', f'const e = {{error: {{{entry}}}}};')
+    assert scan.clause_a(root, []) == [scan.Finding(f'{scan.CLIENT}/api.mjs', line, 'API slot builds a code at run time')]
+
+
+def test_h3r3_c4_nested_template_lexes_as_one_token():
+    """The lexer ends a template only at a backtick outside its substitutions."""
+    tokens = list(scan.js_tokens("const v = `a${`b${c}`}`; const w = 'x';"))
+    strings = [token for token in tokens if token[0] in ('string', 'template-expression')]
+    assert strings == [('template-expression', None, 1), ('string', 'x', 1)]
+    assert tokens[tokens.index(strings[0]) + 1] == ('punct', ';', 1)
