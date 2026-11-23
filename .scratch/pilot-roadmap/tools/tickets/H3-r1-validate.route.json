@@ -8,7 +8,7 @@
  "result": "/Users/makinarocks/smi-h2/outputs/validator/fc031583170d42d8b9a5e24634c4033b/dispatches/H3-r1-validate/result.md",
  "terminal": {
   "agent": "claude",
-  "handle": "t2z",
+  "handle": "t30",
   "where": "smi / Validator"
  },
  "database_label": "validator",
