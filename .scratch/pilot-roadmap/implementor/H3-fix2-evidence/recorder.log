@@ -1,0 +1,24 @@
+managed run: role=implementor run_id=implementor-20261123141225-44201 (outputs/<role>/<generation>/runs/implementor-20261123141225-44201/stdout.log)
+{"child_id": 44336, "code": 1, "database_label": "implementor", "ended_at": 1795410751.003614, "generation": "1a05a042635841a6b68b635b5f453d4c", "lock_probe": {"acquisitions": {"implementor": true, "review": true, "validator": true}, "attempt": "implementor-20261123141225-44201", "bindings": [{"credential_env": "H2_IMPLEMENTOR_DB", "label": "implementor", "role": "implementor"}, {"credential_env": "H2_REVIEW_DB", "label": "review", "role": "review"}, {"credential_env": "H2_VALIDATOR_DB", "label": "validator", "role": "validator"}], "cleanup": {"control_connection_closed": true, "probe_locks_released": true}, "fourth_review": false, "observation_id": "8aa3d185ce4e412c921232348b2d5514", "observed_at": 1795410746.982152, "request_role": "implementor", "schema_version": 1}, "origin": "child", "output": "/Users/makinarocks/smi-h2/outputs/implementor/1a05a042635841a6b68b635b5f453d4c/runs/implementor-20261123141225-44201", "profile": "2e2345176af383e6e71706740bbbbe28809ba86a99789b5981be71637597ef14", "role": "implementor", "run_id": "implementor-20261123141225-44201", "schema_version": 1, "signal": null, "source_sha": "4cfebd5d02a1abaab44051e38865fbe8be73cdf1", "started_at": 1795410747.0381281, "status": "child"}
+--- /Users/makinarocks/smi-h2/outputs/implementor/1a05a042635841a6b68b635b5f453d4c/runs/implementor-20261123141225-44201/stdout.log (tail)
+comparison base=fb3552cef73242161d8806d3ecf1ca5fe9fe3ae6 head=working-tree-and-index
+"src/smi_campaigns/interpretation/AGENTS.md":1: PROTECTED_CHANGE: Restore the change or request exact product-owner approval; agents cannot grant it.
+"src/smi_costs/AGENTS.md":1: PROTECTED_CHANGE: Restore the change or request exact product-owner approval; agents cannot grant it.
+"src/smi_ingestion/AGENTS.md":1: PROTECTED_CHANGE: Restore the change or request exact product-owner approval; agents cannot grant it.
+"src/smi_knowledge/queries/AGENTS.md":1: PROTECTED_CHANGE: Restore the change or request exact product-owner approval; agents cannot grant it.
+"src/smi_monitoring/polling/AGENTS.md":1: PROTECTED_CHANGE: Restore the change or request exact product-owner approval; agents cannot grant it.
+"src/smi_monitoring/recent/AGENTS.md":1: PROTECTED_CHANGE: Restore the change or request exact product-owner approval; agents cannot grant it.
+"src/smi_monitoring/semantic/AGENTS.md":1: PROTECTED_CHANGE: Restore the change or request exact product-owner approval; agents cannot grant it.
+"src/smi_review/api/AGENTS.md":1: PROTECTED_CHANGE: Restore the change or request exact product-owner approval; agents cannot grant it.
+"src/smi_review/configuration/AGENTS.md":1: PROTECTED_CHANGE: Restore the change or request exact product-owner approval; agents cannot grant it.
+"src/smi_review/static/client/AGENTS.md":1: PROTECTED_CHANGE: Restore the change or request exact product-owner approval; agents cannot grant it.
+"tests/client/http-integration.mjs":10: TEST_CHANGE: Restore the change or request exact product-owner approval; agents cannot grant it.
+"tests/client/task-coverage.mjs":10: TEST_CHANGE: Restore the change or request exact product-owner approval; agents cannot grant it.
+"tools/AGENTS.md":1: PROTECTED_CHANGE: Restore the change or request exact product-owner approval; agents cannot grant it.
+"tools/check_docs.py":1: PROTECTED_CHANGE: Restore the change or request exact product-owner approval; agents cannot grant it.
+"tools/docs_freshness.py":1: PROTECTED_CHANGE: Restore the change or request exact product-owner approval; agents cannot grant it.
+"tools/docs_freshness_allowlist.toml":1: PROTECTED_CHANGE: Restore the change or request exact product-owner approval; agents cannot grant it.
+"tools/generate_client_registry.py":1: PROTECTED_CHANGE: Restore the change or request exact product-owner approval; agents cannot grant it.
+"tools/h1/git_inputs.py":1: PROTECTED_CHANGE: Restore the change or request exact product-owner approval; agents cannot grant it.
+"tools/registry_literal_exceptions.toml":1: PROTECTED_CHANGE: Restore the change or request exact product-owner approval; agents cannot grant it.
+check_record: CHECK_FAILED record=/Users/makinarocks/workspace/personal/social-marketing-intelligence/.scratch/pilot-roadmap/harness/check-records/4cfebd5d02a1-1795410747987292000-8c501144df7448909d2a153ba20fb5d8.json

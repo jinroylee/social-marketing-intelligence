@@ -1,0 +1,130 @@
+.FFFFFF                                                                  [100%]
+=================================== FAILURES ===================================
+____ test_c1_entry_parser_is_read_for_any_listed_script[examples/build.py] _____
+
+tmp_path = PosixPath('/private/var/folders/k1/6clt98bn44v86twdnxh8cx180000gn/T/pytest-of-makinarocks/pytest-48/test_c1_entry_parser_is_read_f1')
+entry_path = 'examples/build.py'
+
+    @pytest.mark.parametrize('entry_path', ['tools/build.py', 'examples/build.py', 'tests/support/build.py',
+                                            'tools/build-tool.py', 'scripts/build.py', 'src/pkg/my-cli.py',
+                                            'tests/test_cli.py'])
+    def test_c1_entry_parser_is_read_for_any_listed_script(tmp_path, entry_path):
+        """AC4 Command, constraint 24: the listed entry file gives its parser facts wherever it is."""
+        text = f'`python {entry_path} gone`\n\n`python {entry_path} --foreign`\n\n`python {entry_path} build --enabled`\n'
+        tree = Tree(tmp_path / 'repo', {entry_path: C1_ENTRY, 'tools/other.py': (
+            "import argparse\nargparse.ArgumentParser().add_argument('--foreign')\n"), 'docs/x.md': text})
+>       assert tree.run() == ([missing('command', f'python {entry_path} gone', 1), missing('option', '--foreign', 3)], 1)
+E       assert ([], 0) == (['Missing co...foreign"'], 1)
+E         
+E         At index 0 diff: [] != ['Missing command in docs/x.md:1: "python examples/build.py gone"', 'Missing option in docs/x.md:3: "--foreign"']
+E         Use -v to get more diff
+
+tests/test_h3_docs_freshness.py:1295: AssertionError
+__ test_c1_entry_parser_is_read_for_any_listed_script[tests/support/build.py] __
+
+tmp_path = PosixPath('/private/var/folders/k1/6clt98bn44v86twdnxh8cx180000gn/T/pytest-of-makinarocks/pytest-48/test_c1_entry_parser_is_read_f2')
+entry_path = 'tests/support/build.py'
+
+    @pytest.mark.parametrize('entry_path', ['tools/build.py', 'examples/build.py', 'tests/support/build.py',
+                                            'tools/build-tool.py', 'scripts/build.py', 'src/pkg/my-cli.py',
+                                            'tests/test_cli.py'])
+    def test_c1_entry_parser_is_read_for_any_listed_script(tmp_path, entry_path):
+        """AC4 Command, constraint 24: the listed entry file gives its parser facts wherever it is."""
+        text = f'`python {entry_path} gone`\n\n`python {entry_path} --foreign`\n\n`python {entry_path} build --enabled`\n'
+        tree = Tree(tmp_path / 'repo', {entry_path: C1_ENTRY, 'tools/other.py': (
+            "import argparse\nargparse.ArgumentParser().add_argument('--foreign')\n"), 'docs/x.md': text})
+>       assert tree.run() == ([missing('command', f'python {entry_path} gone', 1), missing('option', '--foreign', 3)], 1)
+E       assert ([], 0) == (['Missing co...foreign"'], 1)
+E         
+E         At index 0 diff: [] != ['Missing command in docs/x.md:1: "python tests/support/build.py gone"', 'Missing option in docs/x.md:3: "--foreign"']
+E         Use -v to get more diff
+
+tests/test_h3_docs_freshness.py:1295: AssertionError
+___ test_c1_entry_parser_is_read_for_any_listed_script[tools/build-tool.py] ____
+
+tmp_path = PosixPath('/private/var/folders/k1/6clt98bn44v86twdnxh8cx180000gn/T/pytest-of-makinarocks/pytest-48/test_c1_entry_parser_is_read_f3')
+entry_path = 'tools/build-tool.py'
+
+    @pytest.mark.parametrize('entry_path', ['tools/build.py', 'examples/build.py', 'tests/support/build.py',
+                                            'tools/build-tool.py', 'scripts/build.py', 'src/pkg/my-cli.py',
+                                            'tests/test_cli.py'])
+    def test_c1_entry_parser_is_read_for_any_listed_script(tmp_path, entry_path):
+        """AC4 Command, constraint 24: the listed entry file gives its parser facts wherever it is."""
+        text = f'`python {entry_path} gone`\n\n`python {entry_path} --foreign`\n\n`python {entry_path} build --enabled`\n'
+        tree = Tree(tmp_path / 'repo', {entry_path: C1_ENTRY, 'tools/other.py': (
+            "import argparse\nargparse.ArgumentParser().add_argument('--foreign')\n"), 'docs/x.md': text})
+>       assert tree.run() == ([missing('command', f'python {entry_path} gone', 1), missing('option', '--foreign', 3)], 1)
+E       assert ([], 0) == (['Missing co...foreign"'], 1)
+E         
+E         At index 0 diff: [] != ['Missing command in docs/x.md:1: "python tools/build-tool.py gone"', 'Missing option in docs/x.md:3: "--foreign"']
+E         Use -v to get more diff
+
+tests/test_h3_docs_freshness.py:1295: AssertionError
+_____ test_c1_entry_parser_is_read_for_any_listed_script[scripts/build.py] _____
+
+tmp_path = PosixPath('/private/var/folders/k1/6clt98bn44v86twdnxh8cx180000gn/T/pytest-of-makinarocks/pytest-48/test_c1_entry_parser_is_read_f4')
+entry_path = 'scripts/build.py'
+
+    @pytest.mark.parametrize('entry_path', ['tools/build.py', 'examples/build.py', 'tests/support/build.py',
+                                            'tools/build-tool.py', 'scripts/build.py', 'src/pkg/my-cli.py',
+                                            'tests/test_cli.py'])
+    def test_c1_entry_parser_is_read_for_any_listed_script(tmp_path, entry_path):
+        """AC4 Command, constraint 24: the listed entry file gives its parser facts wherever it is."""
+        text = f'`python {entry_path} gone`\n\n`python {entry_path} --foreign`\n\n`python {entry_path} build --enabled`\n'
+        tree = Tree(tmp_path / 'repo', {entry_path: C1_ENTRY, 'tools/other.py': (
+            "import argparse\nargparse.ArgumentParser().add_argument('--foreign')\n"), 'docs/x.md': text})
+>       assert tree.run() == ([missing('command', f'python {entry_path} gone', 1), missing('option', '--foreign', 3)], 1)
+E       assert (['Missing op...enabled"'], 1) == (['Missing co...foreign"'], 1)
+E         
+E         At index 0 diff: ['Missing option in docs/x.md:5: "--enabled"'] != ['Missing command in docs/x.md:1: "python scripts/build.py gone"', 'Missing option in docs/x.md:3: "--foreign"']
+E         Use -v to get more diff
+
+tests/test_h3_docs_freshness.py:1295: AssertionError
+____ test_c1_entry_parser_is_read_for_any_listed_script[src/pkg/my-cli.py] _____
+
+tmp_path = PosixPath('/private/var/folders/k1/6clt98bn44v86twdnxh8cx180000gn/T/pytest-of-makinarocks/pytest-48/test_c1_entry_parser_is_read_f5')
+entry_path = 'src/pkg/my-cli.py'
+
+    @pytest.mark.parametrize('entry_path', ['tools/build.py', 'examples/build.py', 'tests/support/build.py',
+                                            'tools/build-tool.py', 'scripts/build.py', 'src/pkg/my-cli.py',
+                                            'tests/test_cli.py'])
+    def test_c1_entry_parser_is_read_for_any_listed_script(tmp_path, entry_path):
+        """AC4 Command, constraint 24: the listed entry file gives its parser facts wherever it is."""
+        text = f'`python {entry_path} gone`\n\n`python {entry_path} --foreign`\n\n`python {entry_path} build --enabled`\n'
+        tree = Tree(tmp_path / 'repo', {entry_path: C1_ENTRY, 'tools/other.py': (
+            "import argparse\nargparse.ArgumentParser().add_argument('--foreign')\n"), 'docs/x.md': text})
+>       assert tree.run() == ([missing('command', f'python {entry_path} gone', 1), missing('option', '--foreign', 3)], 1)
+E       assert ([], 0) == (['Missing co...foreign"'], 1)
+E         
+E         At index 0 diff: [] != ['Missing command in docs/x.md:1: "python src/pkg/my-cli.py gone"', 'Missing option in docs/x.md:3: "--foreign"']
+E         Use -v to get more diff
+
+tests/test_h3_docs_freshness.py:1295: AssertionError
+____ test_c1_entry_parser_is_read_for_any_listed_script[tests/test_cli.py] _____
+
+tmp_path = PosixPath('/private/var/folders/k1/6clt98bn44v86twdnxh8cx180000gn/T/pytest-of-makinarocks/pytest-48/test_c1_entry_parser_is_read_f6')
+entry_path = 'tests/test_cli.py'
+
+    @pytest.mark.parametrize('entry_path', ['tools/build.py', 'examples/build.py', 'tests/support/build.py',
+                                            'tools/build-tool.py', 'scripts/build.py', 'src/pkg/my-cli.py',
+                                            'tests/test_cli.py'])
+    def test_c1_entry_parser_is_read_for_any_listed_script(tmp_path, entry_path):
+        """AC4 Command, constraint 24: the listed entry file gives its parser facts wherever it is."""
+        text = f'`python {entry_path} gone`\n\n`python {entry_path} --foreign`\n\n`python {entry_path} build --enabled`\n'
+        tree = Tree(tmp_path / 'repo', {entry_path: C1_ENTRY, 'tools/other.py': (
+            "import argparse\nargparse.ArgumentParser().add_argument('--foreign')\n"), 'docs/x.md': text})
+>       assert tree.run() == ([missing('command', f'python {entry_path} gone', 1), missing('option', '--foreign', 3)], 1)
+E       assert (['Missing op...enabled"'], 1) == (['Missing co...foreign"'], 1)
+E         
+E         At index 0 diff: ['Missing option in docs/x.md:5: "--enabled"'] != ['Missing command in docs/x.md:1: "python tests/test_cli.py gone"', 'Missing option in docs/x.md:3: "--foreign"']
+E         Use -v to get more diff
+
+tests/test_h3_docs_freshness.py:1295: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_h3_docs_freshness.py::test_c1_entry_parser_is_read_for_any_listed_script[examples/build.py]
+FAILED tests/test_h3_docs_freshness.py::test_c1_entry_parser_is_read_for_any_listed_script[tests/support/build.py]
+FAILED tests/test_h3_docs_freshness.py::test_c1_entry_parser_is_read_for_any_listed_script[tools/build-tool.py]
+FAILED tests/test_h3_docs_freshness.py::test_c1_entry_parser_is_read_for_any_listed_script[scripts/build.py]
+FAILED tests/test_h3_docs_freshness.py::test_c1_entry_parser_is_read_for_any_listed_script[src/pkg/my-cli.py]
+FAILED tests/test_h3_docs_freshness.py::test_c1_entry_parser_is_read_for_any_listed_script[tests/test_cli.py]
+6 failed, 1 passed, 269 deselected in 1.69s

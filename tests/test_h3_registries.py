@@ -732,3 +732,81 @@ def test_r148_operator_reasons_do_not_gain_the_topic_codes(field):
     code = 'invalid_monitoring_topic_' + field
     assert code not in operator.REASONS
     assert operator.safe_reason(code) == 'operator_command_failed'
+
+
+# H3 review round 1 corrections ----------------------------------------------------------------------------
+
+C9_OWNERS = [('src/smi_costs', 'cost', 'cost_new_code'), ('src/smi_monitoring/recent', 'recent', 'recent_new_code'),
+             ('src/smi_monitoring/polling', 'polling', 'polling_new_code')]
+C9_FORMS = {
+    'direct-local-subclass': "class Probe(EvidenceError):\n    pass\n\n\nraise Probe('{code}')\n",
+    'transitive-subclass': "class A(EvidenceError):\n    pass\n\n\nclass B(A):\n    pass\n\n\nraise B('{code}')\n",
+    'attribute-base': "class A(errors.EvidenceError):\n    pass\n\n\nclass B(A):\n    pass\n\n\nraise B('{code}')\n",
+    'subclass-code-keyword': "class A(EvidenceError):\n    pass\n\n\nclass B(A):\n    pass\n\n\nraise B(code='{code}')\n",
+    'direct-evidence-error': "raise EvidenceError('{code}')\n",
+}
+
+
+@pytest.mark.parametrize('form', sorted(C9_FORMS))
+@pytest.mark.parametrize('owner,label,code', C9_OWNERS)
+def test_c9_evidence_error_subclass_positional_code_fails_clause_a(tmp_path, owner, label, code, form):
+    """AC13(a) slot table, constraint 35: EvidenceError and each direct or transitive subclass hold a code."""
+    root = copy_tree(tmp_path)
+    text = C9_FORMS[form].format(code=code)
+    (root / owner / 'probe.py').write_text(text)
+    line = len(text.splitlines())
+    assert scan.clause_a(root, exceptions=[]) == [scan.Finding(f'{owner}/probe.py', line,
+                                                               f"unregistered {label} code '{code}'")]
+
+
+@pytest.mark.parametrize('quote', ["'", '"', ''], ids=['single-quoted', 'double-quoted', 'unquoted-control'])
+def test_c10_quoted_error_object_keys_are_clause_a_slots(tmp_path, quote):
+    """AC13(a) slot table: a string key code, retry_kind or next_action is a slot like the unquoted key."""
+    root = copy_tree(tmp_path, 'src/smi_review/api')
+    keys = [f'{quote}{key}{quote}' for key in ('code', 'retry_kind', 'next_action')]
+    line = append(root, f'{scan.CLIENT}/api.mjs',
+                  f"const e = {{error: {{{keys[0]}: 'gone_code', {keys[1]}: 'gone-retry', {keys[2]}: 'gone-action'}}}};")
+    path = f'{scan.CLIENT}/api.mjs'
+    assert sorted(scan.clause_a(root, []), key=str) == sorted(
+        (scan.Finding(path, line, f"unregistered API code '{value}'") for value in ('gone_code', 'gone-retry', 'gone-action')),
+        key=str)
+
+
+C11_LIST = '<!-- registry: ingestion-wait-codes -->\n- `gone_wait`\n' + WAITS + '<!-- /registry -->\n'
+
+
+def test_c11_marked_list_in_any_agents_document_is_checked(tmp_path):
+    """Checked documents, constraint 2, AC13(e): the scan reads the freshness check's tracked document set."""
+    root = copy_tree(tmp_path)
+    for document in ('docs/x.md', 'examples/demo/AGENTS.md', '.github/AGENTS.md', '.scratch/notes/AGENTS.md'):
+        (root / document).parent.mkdir(parents=True, exist_ok=True)
+        (root / document).write_text(C11_LIST)
+    (root / 'examples/demo/CLAUDE.md').symlink_to('AGENTS.md')
+    git = ['git', '-c', 'user.email=fixture@example.invalid', '-c', 'user.name=Fixture']
+    environment = {key: value for key, value in os.environ.items() if not key.startswith('GIT_')}
+    subprocess.run([*git, 'init', '-q'], cwd=root, env=environment, check=True)
+    subprocess.run([*git, 'add', '-A'], cwd=root, env=environment, check=True)
+    findings = scan.documented(root)[1]
+    wrong = "'gone_wait' is not a code of ingestion-wait-codes"
+    assert scan.Finding('examples/demo/AGENTS.md', 2, wrong) in findings
+    assert sorted(findings, key=str) == sorted([scan.Finding(path, 2, wrong) for path in (
+        '.github/AGENTS.md', 'docs/x.md', 'examples/demo/AGENTS.md')], key=str)
+
+
+@pytest.mark.parametrize('marker', ['<!-- registry: no_such_registry -->', '<!-- registry: api-error-codes -->',
+                                    '<!-- /registry -->'])
+def test_c12_marker_text_inside_a_multiline_code_span_is_not_a_marker(tmp_path, marker):
+    """AC13 marker rule, AC2(a), constraint 39: a line inside a span open across lines is not a marker."""
+    assert _document(tmp_path, f'`Example marker:\n{marker}\n`\n') == []
+
+
+def test_c12_marker_after_a_closed_multiline_span_is_a_marker(tmp_path):
+    findings = _document(tmp_path, '`Example\nspan`\n<!-- registry: no_such_registry -->\n')
+    assert findings == [scan.Finding('docs/x.md', 3, "unknown registry marker 'no_such_registry'")]
+
+
+def test_g1_configuration_agents_file_names_each_consumed_registry_module():
+    """AC16: the src/smi_review/configuration owner file states the registry modules that operator.py consumes."""
+    text = (ROOT / 'src/smi_review/configuration/AGENTS.md').read_text()
+    assert [module for module in ('smi_costs.codes', 'smi_monitoring.recent.codes', 'smi_monitoring.polling.codes')
+            if module not in text] == []

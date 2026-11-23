@@ -1,0 +1,2934 @@
+F                                                                        [100%]
+=================================== FAILURES ===================================
+_____________ test_c5_deep_inheritance_resolves_without_traceback ______________
+
+tmp_path = PosixPath('/private/var/folders/k1/6clt98bn44v86twdnxh8cx180000gn/T/pytest-of-makinarocks/pytest-57/test_c5_deep_inheritance_resol0')
+
+    def test_c5_deep_inheritance_resolves_without_traceback(tmp_path):
+        """AC4 Symbol (i), keyword rule and AC5: a 1,100-deep base chain resolves through Tree.run()."""
+        text = ('`C1099.present`\n\n`C1099(accepted=1)`\n\n`D1099(accepted=1)`\n\n'
+                '`C1099.absent_member`\n\n`C1099(rejected=1)`\n')
+        tree = Tree(tmp_path / 'repo', {'src/pkg/chain.py': c5_chain(1100), 'docs/x.md': text})
+>       assert tree.run() == ([missing('symbol', 'C1099.absent_member', 7), missing('parameter', 'C1099(rejected=)', 9)],
+               ^^^^^^^^^^
+                              1)
+
+tests/test_h3_docs_freshness.py:1362: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+tests/test_h3_docs_freshness.py:123: in run
+    return freshness().run(self.path)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:1528: in run
+    failures.update(check_document(resolver, document, text))
+                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:1484: in check_document
+    for failure in resolver.span(span.text, document, 0, include_tests)]
+                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:1330: in span
+    return self.symbol(symbol, text, document, line, include_tests)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:1358: in symbol
+    if not self.corpus.class_has_members(first, members):
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:742: in class_has_members
+    return any(all(member in self._members(info, set()) for member in members)
+tools/docs_freshness.py:742: in <genexpr>
+    return any(all(member in self._members(info, set()) for member in members)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:742: in <genexpr>
+    return any(all(member in self._members(info, set()) for member in members)
+                             ^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:752: in _members
+    members |= self._members(base_info, seen)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tools/docs_freshness.py:751: in _members
+    for base_info in self.classes.get(base, []):
+                     ^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <smi_docs_freshness.Corpus object at 0x107a8cad0>
+
+    @property
+    def classes(self) -> dict[str, list[ClassInfo]]:
+>       return self._parse()[0]
+               ^^^^^^^^^^^^^
+E       RecursionError: maximum recursion depth exceeded
+
+tools/docs_freshness.py:673: RecursionError
+=========================== short test summary info ============================
+FAILED tests/test_h3_docs_freshness.py::test_c5_deep_inheritance_resolves_without_traceback
+1 failed, 287 deselected in 6.50s

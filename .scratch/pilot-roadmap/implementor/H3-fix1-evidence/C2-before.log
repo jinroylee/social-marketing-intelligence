@@ -1,0 +1,115 @@
+..FFFFF                                                                  [100%]
+=================================== FAILURES ===================================
+__ test_c2_here_document_ends_only_at_an_exact_delimiter_line[leading-space] ___
+
+tmp_path = PosixPath('/private/var/folders/k1/6clt98bn44v86twdnxh8cx180000gn/T/pytest-of-makinarocks/pytest-53/test_c2_here_document_ends_onl0')
+body = ['cat <<EOF', ' EOF', 'python tools/gone.py', 'EOF'], expected = []
+
+    @pytest.mark.parametrize('body,expected', [
+        (['cat <<EOF', ' EOF', 'python tools/gone.py', 'EOF'], []),
+        (['cat <<EOF', 'EOF ', 'python tools/gone.py', 'EOF'], []),
+        (['cat <<EOF', '\tEOF', 'python tools/gone.py', 'EOF'], []),
+        (['cat <<-EOF', ' EOF', 'python tools/gone.py', 'EOF'], []),
+        (["cat <<' EOF '", 'body', ' EOF ', 'python tools/gone.py'], [missing('command', 'python tools/gone.py', 5)]),
+    ], ids=['leading-space', 'trailing-space', 'leading-tab', 'dash-leading-space', 'quoted-spaces'])
+    def test_c2_here_document_ends_only_at_an_exact_delimiter_line(tmp_path, body, expected):
+        """AC2(b), constraint 23: only the exact delimiter word ends the body; <<- removes leading tabs only."""
+>       assert doc_lines(tmp_path, '```sh\n' + '\n'.join(body) + '\n```\n') == expected
+E       assert ['Missing com...ols/gone.py"'] == []
+E         
+E         Left contains one more item: 'Missing command in docs/x.md:4: "python tools/gone.py"'
+E         Use -v to get more diff
+
+tests/test_h3_docs_freshness.py:1326: AssertionError
+__ test_c2_here_document_ends_only_at_an_exact_delimiter_line[trailing-space] __
+
+tmp_path = PosixPath('/private/var/folders/k1/6clt98bn44v86twdnxh8cx180000gn/T/pytest-of-makinarocks/pytest-53/test_c2_here_document_ends_onl1')
+body = ['cat <<EOF', 'EOF ', 'python tools/gone.py', 'EOF'], expected = []
+
+    @pytest.mark.parametrize('body,expected', [
+        (['cat <<EOF', ' EOF', 'python tools/gone.py', 'EOF'], []),
+        (['cat <<EOF', 'EOF ', 'python tools/gone.py', 'EOF'], []),
+        (['cat <<EOF', '\tEOF', 'python tools/gone.py', 'EOF'], []),
+        (['cat <<-EOF', ' EOF', 'python tools/gone.py', 'EOF'], []),
+        (["cat <<' EOF '", 'body', ' EOF ', 'python tools/gone.py'], [missing('command', 'python tools/gone.py', 5)]),
+    ], ids=['leading-space', 'trailing-space', 'leading-tab', 'dash-leading-space', 'quoted-spaces'])
+    def test_c2_here_document_ends_only_at_an_exact_delimiter_line(tmp_path, body, expected):
+        """AC2(b), constraint 23: only the exact delimiter word ends the body; <<- removes leading tabs only."""
+>       assert doc_lines(tmp_path, '```sh\n' + '\n'.join(body) + '\n```\n') == expected
+E       assert ['Missing com...ols/gone.py"'] == []
+E         
+E         Left contains one more item: 'Missing command in docs/x.md:4: "python tools/gone.py"'
+E         Use -v to get more diff
+
+tests/test_h3_docs_freshness.py:1326: AssertionError
+___ test_c2_here_document_ends_only_at_an_exact_delimiter_line[leading-tab] ____
+
+tmp_path = PosixPath('/private/var/folders/k1/6clt98bn44v86twdnxh8cx180000gn/T/pytest-of-makinarocks/pytest-53/test_c2_here_document_ends_onl2')
+body = ['cat <<EOF', '\tEOF', 'python tools/gone.py', 'EOF'], expected = []
+
+    @pytest.mark.parametrize('body,expected', [
+        (['cat <<EOF', ' EOF', 'python tools/gone.py', 'EOF'], []),
+        (['cat <<EOF', 'EOF ', 'python tools/gone.py', 'EOF'], []),
+        (['cat <<EOF', '\tEOF', 'python tools/gone.py', 'EOF'], []),
+        (['cat <<-EOF', ' EOF', 'python tools/gone.py', 'EOF'], []),
+        (["cat <<' EOF '", 'body', ' EOF ', 'python tools/gone.py'], [missing('command', 'python tools/gone.py', 5)]),
+    ], ids=['leading-space', 'trailing-space', 'leading-tab', 'dash-leading-space', 'quoted-spaces'])
+    def test_c2_here_document_ends_only_at_an_exact_delimiter_line(tmp_path, body, expected):
+        """AC2(b), constraint 23: only the exact delimiter word ends the body; <<- removes leading tabs only."""
+>       assert doc_lines(tmp_path, '```sh\n' + '\n'.join(body) + '\n```\n') == expected
+E       assert ['Missing com...ols/gone.py"'] == []
+E         
+E         Left contains one more item: 'Missing command in docs/x.md:4: "python tools/gone.py"'
+E         Use -v to get more diff
+
+tests/test_h3_docs_freshness.py:1326: AssertionError
+_ test_c2_here_document_ends_only_at_an_exact_delimiter_line[dash-leading-space] _
+
+tmp_path = PosixPath('/private/var/folders/k1/6clt98bn44v86twdnxh8cx180000gn/T/pytest-of-makinarocks/pytest-53/test_c2_here_document_ends_onl3')
+body = ['cat <<-EOF', ' EOF', 'python tools/gone.py', 'EOF'], expected = []
+
+    @pytest.mark.parametrize('body,expected', [
+        (['cat <<EOF', ' EOF', 'python tools/gone.py', 'EOF'], []),
+        (['cat <<EOF', 'EOF ', 'python tools/gone.py', 'EOF'], []),
+        (['cat <<EOF', '\tEOF', 'python tools/gone.py', 'EOF'], []),
+        (['cat <<-EOF', ' EOF', 'python tools/gone.py', 'EOF'], []),
+        (["cat <<' EOF '", 'body', ' EOF ', 'python tools/gone.py'], [missing('command', 'python tools/gone.py', 5)]),
+    ], ids=['leading-space', 'trailing-space', 'leading-tab', 'dash-leading-space', 'quoted-spaces'])
+    def test_c2_here_document_ends_only_at_an_exact_delimiter_line(tmp_path, body, expected):
+        """AC2(b), constraint 23: only the exact delimiter word ends the body; <<- removes leading tabs only."""
+>       assert doc_lines(tmp_path, '```sh\n' + '\n'.join(body) + '\n```\n') == expected
+E       assert ['Missing com...ols/gone.py"'] == []
+E         
+E         Left contains one more item: 'Missing command in docs/x.md:4: "python tools/gone.py"'
+E         Use -v to get more diff
+
+tests/test_h3_docs_freshness.py:1326: AssertionError
+__ test_c2_here_document_ends_only_at_an_exact_delimiter_line[quoted-spaces] ___
+
+tmp_path = PosixPath('/private/var/folders/k1/6clt98bn44v86twdnxh8cx180000gn/T/pytest-of-makinarocks/pytest-53/test_c2_here_document_ends_onl4')
+body = ["cat <<' EOF '", 'body', ' EOF ', 'python tools/gone.py']
+expected = ['Missing command in docs/x.md:5: "python tools/gone.py"']
+
+    @pytest.mark.parametrize('body,expected', [
+        (['cat <<EOF', ' EOF', 'python tools/gone.py', 'EOF'], []),
+        (['cat <<EOF', 'EOF ', 'python tools/gone.py', 'EOF'], []),
+        (['cat <<EOF', '\tEOF', 'python tools/gone.py', 'EOF'], []),
+        (['cat <<-EOF', ' EOF', 'python tools/gone.py', 'EOF'], []),
+        (["cat <<' EOF '", 'body', ' EOF ', 'python tools/gone.py'], [missing('command', 'python tools/gone.py', 5)]),
+    ], ids=['leading-space', 'trailing-space', 'leading-tab', 'dash-leading-space', 'quoted-spaces'])
+    def test_c2_here_document_ends_only_at_an_exact_delimiter_line(tmp_path, body, expected):
+        """AC2(b), constraint 23: only the exact delimiter word ends the body; <<- removes leading tabs only."""
+>       assert doc_lines(tmp_path, '```sh\n' + '\n'.join(body) + '\n```\n') == expected
+E       assert [] == ['Missing com...ols/gone.py"']
+E         
+E         Right contains one more item: 'Missing command in docs/x.md:5: "python tools/gone.py"'
+E         Use -v to get more diff
+
+tests/test_h3_docs_freshness.py:1326: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_h3_docs_freshness.py::test_c2_here_document_ends_only_at_an_exact_delimiter_line[leading-space]
+FAILED tests/test_h3_docs_freshness.py::test_c2_here_document_ends_only_at_an_exact_delimiter_line[trailing-space]
+FAILED tests/test_h3_docs_freshness.py::test_c2_here_document_ends_only_at_an_exact_delimiter_line[leading-tab]
+FAILED tests/test_h3_docs_freshness.py::test_c2_here_document_ends_only_at_an_exact_delimiter_line[dash-leading-space]
+FAILED tests/test_h3_docs_freshness.py::test_c2_here_document_ends_only_at_an_exact_delimiter_line[quoted-spaces]
+5 failed, 2 passed, 277 deselected in 0.57s

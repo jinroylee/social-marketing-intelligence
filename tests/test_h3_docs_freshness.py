@@ -1276,3 +1276,328 @@ def test_r149_development_guide_states_that_the_allowlist_is_not_source_text():
     text = ' '.join((ROOT / 'docs/development.md').read_text().split())
     assert ('The allowlist file `tools/docs_freshness_allowlist.toml` is never part of the source text' in text
             and 'It stays in the repository listing' in text)
+
+
+# --- H3 review round 1 corrections ---------------------------------------------------------------------
+
+C1_ENTRY = ("import argparse\np = argparse.ArgumentParser()\ns = p.add_subparsers()\nb = s.add_parser('build')\n"
+            "b.add_argument('--enabled', action='store_true')\n")
+
+
+@pytest.mark.parametrize('entry_path', ['tools/build.py', 'examples/build.py', 'tests/support/build.py',
+                                        'tools/build-tool.py', 'scripts/build.py', 'src/pkg/my-cli.py',
+                                        'tests/test_cli.py'])
+def test_c1_entry_parser_is_read_for_any_listed_script(tmp_path, entry_path):
+    """AC4 Command, constraint 24: the listed entry file gives its parser facts wherever it is."""
+    text = f'`python {entry_path} gone`\n\n`python {entry_path} --foreign`\n\n`python {entry_path} build --enabled`\n'
+    tree = Tree(tmp_path / 'repo', {entry_path: C1_ENTRY, 'tools/other.py': (
+        "import argparse\nargparse.ArgumentParser().add_argument('--foreign')\n"), 'docs/x.md': text})
+    assert tree.run() == ([missing('command', f'python {entry_path} gone', 1), missing('option', '--foreign', 3)], 1)
+
+
+@pytest.mark.parametrize('data', [b'def broken(:\n', b'\xff\xfe' + C1_ENTRY.encode()])
+def test_c1_unreadable_entry_outside_the_modules_gives_no_facts(tmp_path, data):
+    text = '`python examples/build.py gone`\n\n`python examples/build.py --enabled`\n'
+    tree = Tree(tmp_path / 'repo', {'examples/build.py': data, 'tools/other.py': 'OPTION = "--enabled"\n',
+                                    'docs/x.md': text})
+    assert tree.run() == ([], 0)
+
+
+def test_c1_imports_of_an_outside_entry_resolve_only_to_src_and_tools(tmp_path):
+    entry_text = C1_ENTRY + 'import helper\nimport tools.more\n'
+    text = '`python examples/build.py extra`\n\n`python examples/build.py more`\n'
+    tree = Tree(tmp_path / 'repo', {
+        'examples/build.py': entry_text,
+        'examples/helper.py': "import argparse\nargparse.ArgumentParser().add_subparsers().add_parser('extra')\n",
+        'tools/more.py': "import argparse\nargparse.ArgumentParser().add_subparsers().add_parser('more')\n",
+        'docs/x.md': text})
+    assert tree.run() == ([missing('command', 'python examples/build.py extra', 1)], 1)
+
+
+@pytest.mark.parametrize('body,expected', [
+    (['cat <<EOF', ' EOF', 'python tools/gone.py', 'EOF'], []),
+    (['cat <<EOF', 'EOF ', 'python tools/gone.py', 'EOF'], []),
+    (['cat <<EOF', '\tEOF', 'python tools/gone.py', 'EOF'], []),
+    (['cat <<-EOF', ' EOF', 'python tools/gone.py', 'EOF'], []),
+    (["cat <<' EOF '", 'body', ' EOF ', 'python tools/gone.py'], [missing('command', 'python tools/gone.py', 5)]),
+], ids=['leading-space', 'trailing-space', 'leading-tab', 'dash-leading-space', 'quoted-spaces'])
+def test_c2_here_document_ends_only_at_an_exact_delimiter_line(tmp_path, body, expected):
+    """AC2(b), constraint 23: only the exact delimiter word ends the body; <<- removes leading tabs only."""
+    assert doc_lines(tmp_path, '```sh\n' + '\n'.join(body) + '\n```\n') == expected
+
+
+C4_DOCUMENT = ('```mermaid\nerDiagram\n  phantom_table {\n    text id\n  }\n```\n\n'
+               '`phantom_table.id`\n\n`phantom_table.gone_col`\n')
+
+
+@pytest.mark.parametrize('sql_path,expected', [
+    ('src/pkg/old_schema.sql', [missing('table', 'phantom_table', 3, 'docs/data-model.md'),
+                                missing('symbol', 'phantom_table.gone_col', 10, 'docs/data-model.md')]),
+    ('src/pkg/legacy-schema.sql', [missing('table', 'phantom_table', 3, 'docs/data-model.md'),
+                                   missing('symbol', 'phantom_table.gone_col', 10, 'docs/data-model.md')]),
+    ('src/pkg/schema.sql', [missing('table', 'phantom_table.gone_col', 10, 'docs/data-model.md')]),
+])
+def test_c4_only_files_named_schema_sql_define_tables(tmp_path, sql_path, expected):
+    """AC4 ERD entity and Symbol (ii): a schema file has the basename schema.sql exactly."""
+    lines = doc_lines(tmp_path, C4_DOCUMENT, {sql_path: 'CREATE TABLE phantom_table (id TEXT);\n'},
+                      document='docs/data-model.md')
+    assert lines == expected
+
+
+def c5_chain(depth: int) -> str:
+    """An ordinary class chain C0..C<depth-1> and a dataclass chain D0..D<depth-1>, each class with one base."""
+    lines = ['from dataclasses import dataclass', '', '', 'class C0:', '    present = 1', '',
+             '    def __init__(self, accepted=1):', '        pass', '']
+    lines += [f'class C{index}(C{index - 1}):\n    pass\n' for index in range(1, depth)]
+    lines += ['@dataclass', 'class D0:', '    accepted: int = 1', '']
+    lines += [f'@dataclass\nclass D{index}(D{index - 1}):\n    pass\n' for index in range(1, depth)]
+    return '\n'.join(lines)
+
+
+def test_c5_deep_inheritance_resolves_without_traceback(tmp_path):
+    """AC4 Symbol (i), keyword rule and AC5: a 1,100-deep base chain resolves through Tree.run()."""
+    text = ('`C1099.present`\n\n`C1099(accepted=1)`\n\n`D1099(accepted=1)`\n\n'
+            '`C1099.absent_member`\n\n`C1099(rejected=1)`\n')
+    tree = Tree(tmp_path / 'repo', {'src/pkg/chain.py': c5_chain(1100), 'docs/x.md': text})
+    assert tree.run() == ([missing('symbol', 'C1099.absent_member', 7), missing('parameter', 'C1099(rejected=)', 9)],
+                          1)
+
+
+def _c5_reference(graph):
+    """The recursive base walk before R1-C5, over (name, bases, members, init, dataclass, fields) definitions."""
+    infos = [dict(zip(('name', 'bases', 'members', 'init', 'dataclass', 'fields'), item)) for item in graph]
+    by_name = {}
+    for info in infos:
+        by_name.setdefault(info['name'], []).append(info)
+
+    def members(info, seen):
+        if id(info) in seen:
+            return set()
+        seen.add(id(info))
+        found = set(info['members'])
+        for base in info['bases']:
+            for base_info in by_name.get(base, []):
+                found |= members(base_info, seen)
+        return found
+
+    def parameters(info, seen):
+        if id(info) in seen:
+            return None
+        seen.add(id(info))
+        if info['init'] is not None:
+            return info['init']
+        if info['dataclass']:
+            fields = set(info['fields'])
+            for base in info['bases']:
+                for base_info in by_name.get(base, []):
+                    inherited = parameters(base_info, seen) if base_info['dataclass'] else None
+                    if inherited:
+                        fields |= inherited[0]
+            return frozenset(fields), False
+        for base in info['bases']:
+            for base_info in by_name.get(base, []):
+                inherited = parameters(base_info, seen)
+                if inherited is not None:
+                    return inherited
+        return None
+
+    return by_name, members, parameters
+
+
+def _c5_random_graph(seed):
+    import random
+    chooser = random.Random(seed)
+    names = [f'G{index}' for index in range(10)]
+    graph = []
+    for name in names:
+        for _ in range(chooser.choice((1, 1, 2))):
+            bases = chooser.sample(names, chooser.choice((0, 1, 1, 2, 3)))
+            fields = frozenset(chooser.sample(['p0', 'p1', 'p2', 'p3'], chooser.randint(0, 2)))
+            init = chooser.choice((None, None, (frozenset(chooser.sample(['p0', 'p1', 'p2', 'p3'], 2)), False),
+                                   (frozenset(['p0']), True)))
+            plain = frozenset(chooser.sample(['m0', 'm1', 'm2', 'm3'], chooser.randint(0, 2)))
+            members = plain | fields | ({'__init__'} if init else set())
+            graph.append((name, bases, members, init, chooser.random() < 0.5, fields))
+    return graph
+
+
+def _c5_source(definitions):
+    lines = ['from dataclasses import dataclass', '']
+    for name, bases, members, init, dataclass, fields in definitions:
+        lines += ['@dataclass'] if dataclass else []
+        lines.append(f'class {name}({", ".join(bases)}):' if bases else f'class {name}:')
+        lines += [f'    {field}: int = 0' for field in sorted(fields)]
+        lines += [f'    {member} = 0' for member in sorted(members - fields - {"__init__"})]
+        if init:
+            keywords = ', '.join(f'{parameter}=0' for parameter in sorted(init[0]))
+            extra = ', **options' if init[1] else ''
+            lines.append(f'    def __init__(self, {keywords}{extra}):\n        pass')
+        lines += ['    pass', '']
+    return '\n'.join(lines)
+
+
+@pytest.mark.parametrize('seed', range(12))
+def test_c5_iterative_base_walk_equals_the_recursive_walk(tmp_path, seed):
+    """IMPLEM-002: members and keyword parameters keep the results of the recursive walk (cycles, diamonds)."""
+    graph = _c5_random_graph(seed)
+    by_name, members, parameters = _c5_reference(graph)
+    files, copies = {}, {}
+    for definition in graph:
+        index = copies.setdefault(definition[0], 0)
+        copies[definition[0]] += 1
+        files.setdefault(f'src/pkg/g{index}.py', []).append(definition)
+    spans, expected = [], []
+    for name in sorted(by_name):
+        for member in ('m0', 'm1', 'm2', 'm3'):
+            spans.append(f'{name}.{member}')
+            if not any(member in members(info, set()) for info in by_name[name]):
+                expected.append(('symbol', spans[-1], len(spans)))
+        results = [parameters(info, set()) for info in by_name[name]]
+        checked = all(result is not None and not result[1] for result in results)
+        for keyword in ('p0', 'p1', 'p2', 'p3'):
+            spans.append(f'{name}({keyword}=1)')
+            if checked and not any(keyword in result[0] for result in results):
+                expected.append(('parameter', f'{name}({keyword}=)', len(spans)))
+    document = ''.join(f'`{span}`\n\n' for span in spans)
+    tree = Tree(tmp_path / 'repo', {**{path: _c5_source(items) for path, items in files.items()},
+                                    'docs/x.md': document})
+    lines = sorted(missing(kind, item, 2 * index - 1) for kind, item, index in expected)
+    assert sorted(tree.run()[0]) == lines
+
+
+def test_c5_doubling_the_base_chain_depth_keeps_time_bounded(tmp_path):
+    """IMPLEM-004: the iterative walk is linear in the chain depth."""
+    def cost(depth, name):
+        tree = Tree(tmp_path / name, {'src/pkg/chain.py': c5_chain(depth)})
+        corpus = F.Corpus(tree.path, F.read_listing(tree.path))
+        corpus.classes
+        last = f'C{depth - 1}'
+        return _cpu(lambda: (corpus.class_has_members(last, ['present']),
+                             corpus.keyword_failures(f'D{depth - 1}', 'accepted=1')))
+    ratio = cost(4000, 'large') / max(cost(2000, 'small'), 1e-6)
+    assert ratio <= 3
+
+
+def test_c6_option_resolves_in_the_test_document_corpus(tmp_path):
+    """Resolution corpus, AC4 Option: a document under tests/ reads option tokens of every file under tests/."""
+    tree = Tree(tmp_path / 'repo', {
+        'tests/test_flags.py': 'FLAG = "--test-only-flag"\ntest_only_name = 1\n',
+        'tools/empty.py': 'VALUE = 1\n',
+        'tests/AGENTS.md': '`test_only_name`\n\n`--test-only-flag`\n\n`python tools/empty.py --test-only-flag`\n',
+        'docs/x.md': '`test_only_name`\n\n`--test-only-flag`\n'})
+    assert tree.run() == ([missing('name', 'test_only_name', 1), missing('option', '--test-only-flag', 3)], 1)
+
+
+# Rows of R150 and constraint 45; the old binding rule accepted every one of these texts except the last four.
+C3_TARGETS = [
+    ('def main():\n    pass\n', True),
+    ('async def main():\n    pass\n', True),
+    ('if True:\n    def main():\n        pass\n', True),
+    ('try:\n    def main():\n        pass\nexcept ImportError:\n    pass\n', True),
+    ('try:\n    pass\nexcept ImportError:\n    def main():\n        pass\nfinally:\n    pass\n', True),
+    ('import contextlib\nwith contextlib.suppress(Exception):\n    def main():\n        pass\n', True),
+    ('main = 5\n', False),
+    ('main = [1, 2]\n', False),
+    ('main: int = 5\n', False),
+    ('import os as main\n', False),
+    ('from os.path import join as main\n', False),
+    ('main = print\n', False),
+    ('class main:\n    pass\n', False),
+    ('for main in (1, 2):\n    pass\n', False),
+    ('', False),
+    ('class Box:\n    def main(self):\n        pass\n', False),
+    ('def outer():\n    def main():\n        pass\n', False),
+    ('def other():\n    pass\n', False),
+]
+
+
+@pytest.mark.parametrize('text,resolves', C3_TARGETS, ids=[f'row{index}' for index in range(len(C3_TARGETS))])
+def test_c3_console_script_target_must_be_a_defined_function(tmp_path, text, resolves):
+    """R150, constraint 45: the target resolves only by a module-level def or async def of its name."""
+    lines = doc_lines(tmp_path, '`smi-ingest`\n', {'src/pkg/cli.py': text})
+    assert lines == ([] if resolves else [missing('command', 'smi-ingest')])
+
+
+def test_c3_real_console_script_targets_resolve():
+    """R150: the real targets smi_ingestion.cli:main and smi_review.server:main resolve."""
+    assert real_lines('`smi-ingest`\n\n`smi-review`\n') == []
+
+
+C7_CHOICES = "parser = argparse.ArgumentParser()\nparser.add_argument('op', choices=('choice-command',))\n"
+C7_SPANS = '`python tools/main.py choice-command`\n\n`python tools/main.py wrong-command`\n'
+
+
+@pytest.mark.parametrize('files', [
+    {'tools/main.py': 'import argparse\nimport tools.other\n\n' + C7_CHOICES,
+     'tools/other.py': ("import argparse\n\nparser = argparse.ArgumentParser()\nsub = parser.add_subparsers()\n"
+                        "sub.add_parser('parser-command')\n")},
+    {'tools/main.py': ('import argparse\n\n' + C7_CHOICES + "other = argparse.ArgumentParser()\n"
+                       "sub = other.add_subparsers()\nsub.add_parser('parser-command')\n")},
+], ids=['imported-subparser-program', 'one-file-two-parsers'])
+def test_c7_choices_survive_an_imported_subparser_program(tmp_path, files):
+    """R152, constraint 46: choices of a parser without subparsers stay subcommands beside add_parser names."""
+    tree = Tree(tmp_path / 'repo', {**files, 'docs/x.md': C7_SPANS})
+    assert tree.run() == ([missing('command', 'python tools/main.py wrong-command', 3)], 1)
+
+
+C8_FIRST_CHOICES = ("import argparse\n\n\ndef first():\n    parser = argparse.ArgumentParser()\n"
+                    "    parser.add_argument('op', choices=('choice-command',))\n\n\n"
+                    "def second():\n    parser = argparse.ArgumentParser()\n    sub = parser.add_subparsers()\n"
+                    "    sub.add_parser('parser-command')\n")
+C8_SECOND_CHOICES = ("import argparse\n\n\ndef first():\n    parser = argparse.ArgumentParser()\n"
+                     "    parser.add_argument('path')\n\n\n"
+                     "def second():\n    parser = argparse.ArgumentParser()\n"
+                     "    parser.add_argument('op', choices=('choice-command',))\n")
+
+
+@pytest.mark.parametrize('text,spans,expected', [
+    (C8_FIRST_CHOICES, '`python tools/main.py choice-command`\n', []),
+    (C8_SECOND_CHOICES, '`python tools/main.py wrong-command`\n\n`python tools/main.py choice-command`\n',
+     [missing('command', 'python tools/main.py wrong-command', 1)]),
+    # The module scope and a function scope keep two parsers of one spelling apart.
+    ("import argparse\n\nparser = argparse.ArgumentParser()\nsub = parser.add_subparsers()\n"
+     "sub.add_parser('parser-command')\n\n\ndef main():\n    parser = argparse.ArgumentParser()\n"
+     "    parser.add_argument('op', choices=('choice-command',))\n",
+     '`python tools/main.py choice-command`\n\n`python tools/main.py parser-command`\n\n'
+     '`python tools/main.py wrong-command`\n', [missing('command', 'python tools/main.py wrong-command', 5)]),
+    # Inside one function, one spelling is one parser: its subparsers still drop its choices.
+    ("import argparse\n\n\ndef main():\n    parser = argparse.ArgumentParser()\n"
+     "    parser.add_argument('op', choices=('choice-command',))\n    sub = parser.add_subparsers()\n"
+     "    sub.add_parser('parser-command')\n",
+     '`python tools/main.py choice-command`\n\n`python tools/main.py parser-command`\n',
+     [missing('command', 'python tools/main.py choice-command', 1)]),
+], ids=['first-has-choices', 'second-has-choices', 'module-and-function', 'one-function'])
+def test_c8_parsers_in_different_functions_are_separate(tmp_path, text, spans, expected):
+    """R153, constraint 46: a parser is identified by its enclosing function or the module, plus its spelling."""
+    tree = Tree(tmp_path / 'repo', {'tools/main.py': text, 'docs/x.md': spans})
+    assert tree.run() == (expected, 1 if expected else 0)
+
+
+C7_SUB_PARSER = ('import argparse\n\n\ndef main(argv=None):\n'
+                 '    parser = argparse.ArgumentParser(prog="smi-ingest")\n'
+                 '    commands = parser.add_subparsers(dest="command", required=True)\n'
+                 '    commands.add_parser("migrate")\n'
+                 '    {made}\n'
+                 '    return parser.parse_args(argv)\n')
+
+
+@pytest.mark.parametrize('made', [
+    'inspect = commands.add_parser("inspect")\n    inspect.add_argument("kind", choices=["account", "content"])',
+    'inspect: argparse.ArgumentParser = commands.add_parser("inspect")\n'
+    '    inspect.add_argument("kind", choices=["account", "content"])',
+    'commands.add_parser("inspect").add_argument("kind", choices=["account", "content"])',
+    '(inspect := commands.add_parser("inspect")).add_argument("kind", choices=["account", "content"])',
+    'for name in ("inspect",):\n        inspect = commands.add_parser(name)\n'
+    '        inspect.add_argument("kind", choices=["account", "content"])',
+], ids=['assignment', 'annotated-assignment', 'chained-call', 'named-expression', 'loop'])
+def test_c7_sub_parser_choices_need_their_command_path(tmp_path, made):
+    """R151, constraint 46: a parser made by add_parser gives its choices only after the command path to it."""
+    text = '`smi-ingest inspect account`\n\n`smi-ingest account`\n'
+    lines = doc_lines(tmp_path, text, {'src/pkg/cli.py': C7_SUB_PARSER.format(made=made)})
+    assert lines == [missing('command', 'smi-ingest account', 3)]
+
+
+def test_c7_real_sub_parser_choices_need_their_command_path():
+    """R151 on the real smi-ingest parser."""
+    text = '`smi-ingest inspect account`\n\n`smi-ingest inspect content`\n\n`smi-ingest account`\n\n`smi-ingest content`\n'
+    assert real_lines(text) == [missing('command', 'smi-ingest account', 5), missing('command', 'smi-ingest content', 7)]

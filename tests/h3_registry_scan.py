@@ -10,14 +10,19 @@ from __future__ import annotations
 import ast
 from dataclasses import dataclass
 import importlib
+import importlib.util
+import os
 from pathlib import Path
 import re
+import stat
+import sys
 import tomllib
 
 ROOT = Path(__file__).resolve().parents[1]
 EXCEPTIONS_FILE = 'tools/registry_literal_exceptions.toml'
 CLIENT = 'src/smi_review/static/client'
 CLIENT_REGISTRY = f'{CLIENT}/registry.mjs'
+FRESHNESS = ROOT / 'tools/docs_freshness.py'
 
 
 @dataclass(frozen=True)
@@ -72,7 +77,7 @@ CONSUMERS = {
 }
 # The polling owner emits the recent codes that both owners share.
 EXTRA_EMITTERS = {'recent': ('polling',)}
-ERROR_CALLS = frozenset({'EvidenceError', 'XCollectionError', 'InterpretationFailure'})
+ERROR_BASE = 'EvidenceError'
 CODE_SLOTS = frozenset({'reason', 'code', 'failure_code', 'blocked_reason'})
 
 
@@ -148,17 +153,40 @@ def _ends(node, suffixes) -> bool:
     return name is not None and name.endswith(suffixes)
 
 
-def code_slots(tree: ast.AST, *, statuses: bool = False):
-    """Yield slot expressions of the cost, recent and polling owners (AC13 slot table)."""
+def error_classes(root: Path = ROOT) -> frozenset[str]:
+    """Return ``EvidenceError`` and the names of its direct and transitive subclasses under ``src/``.
+
+    A base is matched by its name (``ast.Name`` id or ``ast.Attribute`` attr), as the slot table reads calls.
+    """
+    bases: dict[str, set[str]] = {}
+    for path in python_files('src', root):
+        for node in ast.walk(ast.parse((root / path).read_text(), path)):
+            if isinstance(node, ast.ClassDef):
+                bases.setdefault(node.name, set()).update(filter(None, map(_name, node.bases)))
+    found = {ERROR_BASE}
+    while True:
+        added = {name for name, names in bases.items() if name not in found and names & found}
+        if not added:
+            return frozenset(found)
+        found |= added
+
+
+def code_slots(tree: ast.AST, *, statuses: bool = False, errors: frozenset[str] | None = None):
+    """Yield slot expressions of the cost, recent and polling owners (AC13 slot table).
+
+    ``errors`` names the classes whose first positional argument or ``code=`` keyword is a code slot; it
+    defaults to ``error_classes()`` of the real tree.
+    """
+    errors = error_classes() if errors is None else errors
     for node in ast.walk(tree):
         if isinstance(node, ast.Call):
             name = _name(node.func)
-            if name in ERROR_CALLS:
+            if name in errors:
                 yield from _positional(node, 0, 'code')
             if name == 'require':
                 yield from _positional(node, 1, 'code')
             for item in node.keywords:
-                if item.arg in CODE_SLOTS and not (name in ERROR_CALLS and item.arg == 'code') \
+                if item.arg in CODE_SLOTS and not (name in errors and item.arg == 'code') \
                         and not (name == 'require' and item.arg == 'code'):
                     yield item.value
                 if statuses and item.arg == 'status':
@@ -313,10 +341,11 @@ def clause_a(root: Path = ROOT, exceptions=None) -> list[Finding]:
     cost = registry('cost', root)
     polling = registry('polling', root)
     allowed = {'cost': cost['COST_CODES'], 'recent': recent, 'polling': polling['POLLING_CODES'] | recent}
+    errors = error_classes(root)
     for owner in ('cost', 'recent', 'polling'):
         for path in python_files(OWNERS[owner], root):
             tree = ast.parse((root / path).read_text(), path)
-            for slot in code_slots(tree, statuses=owner == 'polling'):
+            for slot in code_slots(tree, statuses=owner == 'polling', errors=errors):
                 if isinstance(slot, tuple):
                     for line, value in leaves(slot[1]):
                         check(path, line, value, polling['POLLING_STATUSES'], 'status')
@@ -473,10 +502,13 @@ def client_literals(root: Path = ROOT, exceptions=None) -> list[Finding]:
 
 
 def client_error_slots(source: str):
-    """Yield (line, key, value) for string leaves of ``code``/``retry_kind``/``next_action`` object entries."""
+    """Yield (line, key, value) for string leaves of ``code``/``retry_kind``/``next_action`` object entries.
+
+    The key is an identifier or a quoted string with exactly that value; a computed key is not a slot.
+    """
     tokens = list(js_tokens(source))
     for index, (kind, value, line) in enumerate(tokens):
-        if kind != 'identifier' or value not in ('code', 'retry_kind', 'next_action'):
+        if kind not in ('identifier', 'string') or value not in ('code', 'retry_kind', 'next_action'):
             continue
         if index + 1 >= len(tokens) or tokens[index + 1][:2] != ('punct', ':') or tokens[index - 1][:2] not in (
                 ('punct', '{'), ('punct', ',')):
@@ -523,11 +555,18 @@ FENCE = re.compile(r'^\s*(?:>\s*)*(`{3,}|~{3,})')
 
 
 def documented_lists(path: Path, relative: str):
-    """Return (regions, findings): regions are (name, line, set of code-span texts)."""
+    """Return (regions, findings): regions are (name, line, set of code-span texts).
+
+    Lines split as AC2 splits them (LF, CRLF or CR). A line covered by an inline code span that opened on an
+    earlier line (the AC2(a) spans of the freshness check) is never a marker.
+    """
     findings, regions = [], []
     fence = None
     current = None
-    for number, line in enumerate(path.read_text(encoding='utf-8').splitlines(), 1):
+    text = path.read_text(encoding='utf-8')
+    spans, _ = freshness().parse_markdown(text)
+    inside_spans = {number for span in spans for number in range(span.line + 1, span.end_line + 1)}
+    for number, line in enumerate(freshness().LINE_END.split(text), 1):
         opening = FENCE.match(line)
         if fence is not None:
             if opening and opening.group(1)[0] == fence[0] and len(opening.group(1)) >= len(fence) \
@@ -538,7 +577,7 @@ def documented_lists(path: Path, relative: str):
             fence = opening.group(1)
             continue
         stripped = line.strip()
-        marker = MARKER.fullmatch(stripped)
+        marker = MARKER.fullmatch(stripped) if number not in inside_spans else None
         if marker:
             closing, name = marker.group(1) == '/', marker.group(2)
             if closing:
@@ -564,14 +603,26 @@ def documented_lists(path: Path, relative: str):
     return regions, findings
 
 
+def freshness():
+    """Load ``tools/docs_freshness.py`` from its file location, as ``tools/check_docs.py`` does."""
+    name = 'smi_docs_freshness'
+    if name not in sys.modules:
+        spec = importlib.util.spec_from_file_location(name, FRESHNESS)
+        module = importlib.util.module_from_spec(spec)
+        sys.modules[name] = module
+        spec.loader.exec_module(module)
+    return sys.modules[name]
+
+
 def checked_documents(root: Path = ROOT) -> list[str]:
-    """Tracked-style document set: docs/**, README, GLOSSARY, every AGENTS.md and examples READMEs."""
-    paths = {p for p in (root / 'docs').rglob('*.md')}
-    paths |= {root / 'README.md', root / 'GLOSSARY.md'}
-    for directory in ('', 'src', 'tools', 'tests', 'docs'):
-        paths |= set((root / directory).rglob('AGENTS.md')) if directory else {root / 'AGENTS.md'}
-    paths |= set((root / 'examples').rglob('README.md'))
-    return sorted(p.relative_to(root).as_posix() for p in paths if p.is_file())
+    """Return the checked documents of the freshness check that are regular files of the working tree.
+
+    The set comes from the Git listing of ``root`` through the freshness check's own definition, so the two
+    checks read the same documents.
+    """
+    module = freshness()
+    return [path for path in module.checked_documents(module.read_listing(root))
+            if os.path.lexists(root / path) and stat.S_ISREG(os.lstat(root / path).st_mode)]
 
 
 def documented(root: Path = ROOT, documents=None) -> tuple[list[tuple[str, str, int, frozenset[str]]], list[Finding]]:

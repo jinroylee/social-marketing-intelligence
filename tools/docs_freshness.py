@@ -285,9 +285,8 @@ class ParserInfo:
     has_add_argument: bool = False
     options: dict[str, bool] = field(default_factory=dict)  # option -> takes a value
     short_options: dict[str, bool] = field(default_factory=dict)
-    subcommands: set[str] = field(default_factory=set)
-    has_add_parser: bool = False
-    choices: set[str] = field(default_factory=set)
+    subcommands: set[str] = field(default_factory=set)  # literal add_parser names
+    choices: set[str] = field(default_factory=set)  # first positional choices of top-level parsers without subparsers
     imports: set[str] = field(default_factory=set)  # absolute module names
 
 
@@ -312,6 +311,13 @@ def _action(call: ast.Call):
     return None
 
 
+def _made_by_add_parser(node) -> bool:
+    """Return whether an expression is an ``add_parser`` call, directly or through a named expression."""
+    if isinstance(node, ast.NamedExpr):
+        node = node.value
+    return isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute) and node.func.attr == 'add_parser'
+
+
 def _module_name(path: str) -> str | None:
     if not path.endswith('.py'):
         return None
@@ -329,7 +335,11 @@ def _module_name(path: str) -> str | None:
 
 
 class _FileVisitor(ast.NodeVisitor):
-    """Collect definitions, module bindings and argparse facts of one parsed file."""
+    """Collect definitions, module bindings and argparse facts of one parsed file.
+
+    A parser is identified by its scope (the nearest enclosing function, or the module) and its spelling
+    (constraint 46). Its first positional choices and its ``add_subparsers`` call belong to it alone.
+    """
 
     def __init__(self, module: str | None, package: bool, path: str):
         self.module, self.package, self.path = module, package, path
@@ -337,8 +347,13 @@ class _FileVisitor(ast.NodeVisitor):
         self.functions: list[tuple[str, frozenset[str], bool]] = []
         self.parser = ParserInfo()
         self.loops: list[tuple[str, list[str]]] = []
-        self.receivers_with_subparsers: set[str] = set()
-        self.first_positional: dict[str, list[str] | None] = {}
+        self.scopes: list[ast.AST | None] = [None]  # None is the module scope
+        self.receivers_with_subparsers: set[tuple[ast.AST | None, str]] = set()
+        self.sub_parsers: set[tuple[ast.AST | None, str]] = set()  # parsers made by add_parser
+        self.first_positional: dict[tuple[ast.AST | None, str], list[str] | None] = {}
+
+    def _parser_key(self, receiver) -> tuple[ast.AST | None, str]:
+        return self.scopes[-1], ast.unparse(receiver)
 
     # definitions
     def visit_ClassDef(self, node: ast.ClassDef):
@@ -373,7 +388,9 @@ class _FileVisitor(ast.NodeVisitor):
     def visit_FunctionDef(self, node):
         params, kwargs = _parameters(node.args)
         self.functions.append((node.name, params, kwargs))
+        self.scopes.append(node)
         self.generic_visit(node)
+        self.scopes.pop()
 
     visit_AsyncFunctionDef = visit_FunctionDef
 
@@ -403,6 +420,21 @@ class _FileVisitor(ast.NodeVisitor):
                 self.parser.imports.add('.'.join(parts + [alias.name]))
 
     # argparse
+    def visit_Assign(self, node: ast.Assign):
+        if _made_by_add_parser(node.value):
+            self.sub_parsers.update(self._parser_key(target) for target in node.targets)
+        self.generic_visit(node)
+
+    def visit_AnnAssign(self, node: ast.AnnAssign):
+        if node.value is not None and _made_by_add_parser(node.value):
+            self.sub_parsers.add(self._parser_key(node.target))
+        self.generic_visit(node)
+
+    def visit_NamedExpr(self, node: ast.NamedExpr):
+        if _made_by_add_parser(node.value):
+            self.sub_parsers.add(self._parser_key(node.target))
+        self.generic_visit(node)
+
     def visit_For(self, node: ast.For):
         bindings = _loop_bindings(node.target, node.iter)
         self.loops.extend(bindings)
@@ -430,11 +462,12 @@ class _FileVisitor(ast.NodeVisitor):
     def visit_Call(self, node: ast.Call):
         function = node.func
         if isinstance(function, ast.Attribute):
-            receiver = ast.unparse(function.value)
+            receiver = self._parser_key(function.value)
             if function.attr == 'add_argument':
+                if _made_by_add_parser(function.value):
+                    self.sub_parsers.add(receiver)
                 self._add_argument(node, receiver)
             elif function.attr == 'add_parser':
-                self.parser.has_add_parser = True
                 if node.args and isinstance(node.args[0], ast.Constant) and isinstance(node.args[0].value, str):
                     self.parser.subcommands.add(node.args[0].value)
                 elif node.args:
@@ -443,7 +476,7 @@ class _FileVisitor(ast.NodeVisitor):
                 self.receivers_with_subparsers.add(receiver)
         self.generic_visit(node)
 
-    def _add_argument(self, node: ast.Call, receiver: str):
+    def _add_argument(self, node: ast.Call, receiver: tuple[ast.AST | None, str]):
         self.parser.has_add_argument = True
         action = _action(node)
         zero = action in ZERO_ARITY_ACTIONS or action == 'boolean'
@@ -469,8 +502,13 @@ class _FileVisitor(ast.NodeVisitor):
                 self.parser.short_options[name] = self.parser.short_options.get(name, False) or not zero
 
     def finish(self):
+        """Add the first positional choices of each top-level parser that has no subparsers.
+
+        A parser made by ``add_parser`` gives its choices only after the command path to it, so its choices
+        never join the words accepted at the start of the command.
+        """
         for receiver, choices in self.first_positional.items():
-            if choices and receiver not in self.receivers_with_subparsers:
+            if choices and receiver not in self.receivers_with_subparsers and receiver not in self.sub_parsers:
                 self.parser.choices.update(choices)
 
 
@@ -527,28 +565,21 @@ def _target_names(target) -> set[str]:
     return set()
 
 
-def _module_bindings(tree: ast.Module) -> set[str]:
-    names: set[str] = set()
+def _is_schema_file(path: str) -> bool:
+    """Return whether a corpus path is a schema file: its basename is exactly ``schema.sql``."""
+    return path == 'schema.sql' or path.endswith('/schema.sql')
+
+
+def _module_statements(tree: ast.Module):
+    """Yield the module-level statements: the module body and the bodies of its if, try, with and for blocks.
+
+    Function and class bodies are not module level and are not entered.
+    """
     pending = list(tree.body)
     while pending:
         statement = pending.pop()
-        if isinstance(statement, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
-            names.add(statement.name)
-        elif isinstance(statement, ast.Assign):
-            for target in statement.targets:
-                names.update(_target_names(target))
-        elif isinstance(statement, (ast.AnnAssign, ast.AugAssign, ast.For, ast.AsyncFor)):
-            names.update(_target_names(statement.target))
-            if isinstance(statement, (ast.For, ast.AsyncFor)):
-                pending.extend(statement.body + statement.orelse)
-        elif isinstance(statement, ast.Import):
-            for alias in statement.names:
-                names.add(alias.asname or alias.name.split('.')[0])
-        elif isinstance(statement, ast.ImportFrom):
-            for alias in statement.names:
-                if alias.name != '*':
-                    names.add(alias.asname or alias.name)
-        elif isinstance(statement, ast.If):
+        yield statement
+        if isinstance(statement, (ast.For, ast.AsyncFor, ast.If)):
             pending.extend(statement.body + statement.orelse)
         elif isinstance(statement, (ast.Try, getattr(ast, 'TryStar', ast.Try))):
             pending.extend(statement.body + statement.orelse + statement.finalbody)
@@ -556,7 +587,32 @@ def _module_bindings(tree: ast.Module) -> set[str]:
                 pending.extend(handler.body)
         elif isinstance(statement, (ast.With, ast.AsyncWith)):
             pending.extend(statement.body)
+
+
+def _module_bindings(tree: ast.Module) -> set[str]:
+    names: set[str] = set()
+    for statement in _module_statements(tree):
+        if isinstance(statement, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+            names.add(statement.name)
+        elif isinstance(statement, ast.Assign):
+            for target in statement.targets:
+                names.update(_target_names(target))
+        elif isinstance(statement, (ast.AnnAssign, ast.AugAssign, ast.For, ast.AsyncFor)):
+            names.update(_target_names(statement.target))
+        elif isinstance(statement, ast.Import):
+            for alias in statement.names:
+                names.add(alias.asname or alias.name.split('.')[0])
+        elif isinstance(statement, ast.ImportFrom):
+            for alias in statement.names:
+                if alias.name != '*':
+                    names.add(alias.asname or alias.name)
     return names
+
+
+def _module_functions(tree: ast.Module) -> set[str]:
+    """Return the names of the module-level ``def`` and ``async def`` statements, as a console-script target needs."""
+    return {statement.name for statement in _module_statements(tree)
+            if isinstance(statement, (ast.FunctionDef, ast.AsyncFunctionDef))}
 
 
 class Corpus:
@@ -566,7 +622,9 @@ class Corpus:
         self.root, self.listing = root, listing
         self._texts: dict[str, str | None] = {}
         self._tokens: dict[bool, frozenset[str]] = {}
+        self._option_tokens: dict[bool, frozenset[str]] = {}
         self._parsed = None
+        self._entry_parsers: dict[str, ParserInfo | None] = {}
 
     def text(self, path: str) -> str | None:
         if path not in self._texts:
@@ -593,16 +651,16 @@ class Corpus:
             self._tokens[include_tests] = frozenset(tokens)
         return self._tokens[include_tests]
 
-    @property
-    def option_tokens(self) -> frozenset[str]:
-        if not hasattr(self, '_option_tokens'):
+    def option_tokens(self, include_tests: bool) -> frozenset[str]:
+        """Return the whole option tokens of the source text of one corpus context, as ``tokens`` does."""
+        if include_tests not in self._option_tokens:
             found: set[str] = set()
-            for path in self.paths(False):
+            for path in self.paths(include_tests):
                 text = self.text(path)
                 if text is not None:
                     found.update(OPTION_TOKEN.findall(text))
-            self._option_tokens = frozenset(found)
-        return self._option_tokens
+            self._option_tokens[include_tests] = frozenset(found)
+        return self._option_tokens[include_tests]
 
     # Python facts
     def _parse(self):
@@ -611,6 +669,7 @@ class Corpus:
         classes: dict[str, list[ClassInfo]] = defaultdict(list)
         functions: dict[str, list[tuple[frozenset[str], bool]]] = defaultdict(list)
         bindings: dict[str, set[str]] = {}
+        module_functions: dict[str, set[str]] = {}
         parsers: dict[str, ParserInfo] = {}
         module_files: dict[str, str] = {}
         for path in self.paths(False):
@@ -619,27 +678,49 @@ class Corpus:
                 continue
             if path.startswith('src/') or path.startswith('tools/'):
                 module_files.setdefault(module, path)
-            text = self.text(path)
-            if text is None:
+            visited = self._visit(path, module)
+            if visited is None:
                 continue
-            try:
-                tree = ast.parse(text)
-            except (SyntaxError, ValueError, RecursionError, MemoryError):
-                continue
-            visitor = _FileVisitor(module, path.endswith('/__init__.py'), path)
-            try:
-                visitor.visit(tree)
-            except RecursionError:
-                continue
-            visitor.finish()
+            tree, visitor = visited
             for info in visitor.classes:
                 classes[info.name].append(info)
             for name, params, kwargs in visitor.functions:
                 functions[name].append((params, kwargs))
             bindings[module] = _module_bindings(tree)
+            module_functions[module] = _module_functions(tree)
             parsers[path] = visitor.parser
-        self._parsed = (classes, functions, bindings, parsers, module_files)
+        self._parsed = (classes, functions, bindings, parsers, module_files, module_functions)
         return self._parsed
+
+    def _visit(self, path: str, module: str | None) -> tuple[ast.Module, _FileVisitor] | None:
+        """Parse and visit one file under the corpus read rules; None when it cannot be read or parsed."""
+        text = self.text(path)
+        if text is None:
+            return None
+        try:
+            tree = ast.parse(text)
+        except (SyntaxError, ValueError, RecursionError, MemoryError):
+            return None
+        visitor = _FileVisitor(module, path.endswith('/__init__.py'), path)
+        try:
+            visitor.visit(tree)
+        except RecursionError:
+            return None
+        visitor.finish()
+        return tree, visitor
+
+    def _entry_parser(self, path: str) -> ParserInfo | None:
+        """Return the argparse facts of a listed program entry file, whatever its directory or file name.
+
+        A file without a module name is parsed only here, for its own facts: it adds no classes, functions or
+        module bindings to the corpus.
+        """
+        if path in self.parsers:
+            return self.parsers[path]
+        if path not in self._entry_parsers:
+            visited = self._visit(path, None)
+            self._entry_parsers[path] = visited[1].parser if visited else None
+        return self._entry_parsers[path]
 
     @property
     def classes(self) -> dict[str, list[ClassInfo]]:
@@ -656,6 +737,11 @@ class Corpus:
     @property
     def parsers(self) -> dict[str, ParserInfo]:
         return self._parse()[3]
+
+    @property
+    def module_functions(self) -> dict[str, set[str]]:
+        """Module name -> names of its module-level ``def`` and ``async def`` statements."""
+        return self._parse()[5]
 
     def module_path(self, dotted: str) -> str | None:
         """Return the listed file of a module or package of ``src/`` or ``tools/``."""
@@ -686,7 +772,7 @@ class Corpus:
         if not hasattr(self, '_tables'):
             tables: dict[str, set[str]] = {}
             for path in self.paths(False):
-                if not path.endswith('schema.sql'):
+                if not _is_schema_file(path):
                     continue
                 text = self.text(path)
                 if text is None:
@@ -705,46 +791,73 @@ class Corpus:
         if not hasattr(self, '_created'):
             names = set()
             for path in self.paths(False):
-                if path.endswith('schema.sql') and (text := self.text(path)) is not None:
+                if _is_schema_file(path) and (text := self.text(path)) is not None:
                     names.update(match.group(1) for match in CREATE_TABLE.finditer(text))
             self._created = frozenset(names)
         return self._created
 
     # Class and callable rules
     def class_has_members(self, name: str, members: list[str]) -> bool:
-        return any(all(member in self._members(info, set()) for member in members)
+        return any(all(member in self._members(info) for member in members)
                    for info in self.classes.get(name, []))
 
-    def _members(self, info: ClassInfo, seen: set[int]) -> set[str]:
-        if id(info) in seen:
-            return set()
-        seen.add(id(info))
-        members = set(info.members)
-        for base in info.bases:
-            for base_info in self.classes.get(base, []):
-                members |= self._members(base_info, seen)
+    def _base_infos(self, info: ClassInfo) -> list[ClassInfo]:
+        """Return the repository classes of the bases of ``info``, in base order then definition order."""
+        return [base_info for base in info.bases for base_info in self.classes.get(base, [])]
+
+    def _members(self, info: ClassInfo) -> set[str]:
+        """Return the union of the members of ``info`` and of every reachable repository base class."""
+        members: set[str] = set()
+        pending, seen = [info], set()
+        while pending:
+            current = pending.pop()
+            if id(current) in seen:
+                continue
+            seen.add(id(current))
+            members |= current.members
+            pending.extend(self._base_infos(current))
         return members
 
-    def _class_parameters(self, info: ClassInfo, seen: set[int]) -> tuple[frozenset[str], bool] | None:
-        if id(info) in seen:
-            return None
-        seen.add(id(info))
+    def _class_parameters(self, info: ClassInfo) -> tuple[frozenset[str], bool] | None:
+        """Return (keyword parameters, accepts any keyword) of a class call; None when they are not known.
+
+        The walk is iterative so that a deep base chain cannot exhaust the interpreter stack. A class with an
+        ``__init__`` gives its parameters. A dataclass gives the union of its fields and of each dataclass base
+        that it reaches through dataclass bases (an ``__init__`` there gives its parameters and ends that
+        branch). Any other class gives the result of the first class, in depth-first base order, that has an
+        ``__init__`` or is a dataclass. Each class is visited once, so cycles end.
+        """
         if info.init is not None:
             return info.init
         if info.dataclass:
-            fields = set(info.fields)
-            for base in info.bases:
-                for base_info in self.classes.get(base, []):
-                    inherited = self._class_parameters(base_info, seen) if base_info.dataclass else None
-                    if inherited:
-                        fields |= inherited[0]
-            return frozenset(fields), False
-        for base in info.bases:
-            for base_info in self.classes.get(base, []):
-                inherited = self._class_parameters(base_info, seen)
-                if inherited is not None:
-                    return inherited
+            return self._dataclass_parameters(info), False
+        pending, seen = [info], set()
+        while pending:
+            current = pending.pop()
+            if id(current) in seen:
+                continue
+            seen.add(id(current))
+            if current.init is not None:
+                return current.init
+            if current.dataclass:
+                return self._dataclass_parameters(current), False
+            pending.extend(reversed(self._base_infos(current)))
         return None
+
+    def _dataclass_parameters(self, info: ClassInfo) -> frozenset[str]:
+        fields: set[str] = set()
+        pending, seen = [info], set()
+        while pending:
+            current = pending.pop()
+            if id(current) in seen:
+                continue
+            seen.add(id(current))
+            if current is not info and current.init is not None:
+                fields |= current.init[0]
+                continue
+            fields |= current.fields
+            pending.extend(base_info for base_info in self._base_infos(current) if base_info.dataclass)
+        return frozenset(fields)
 
     def keyword_failures(self, callable_name: str, argument_text: str) -> list[str] | None:
         """Return the keywords that no definition named ``callable_name`` accepts; None when not checked."""
@@ -763,7 +876,7 @@ class Corpus:
                 return None
             parameter_sets.append(params)
         for info in self.classes.get(callable_name, []):
-            result = self._class_parameters(info, set())
+            result = self._class_parameters(info)
             if result is None or result[1]:
                 return None
             parameter_sets.append(result[0])
@@ -783,11 +896,10 @@ class Corpus:
             if path in seen:
                 continue
             seen.add(path)
-            info = self.parsers.get(path)
+            info = self._entry_parser(path) if path in entry_paths else self.parsers.get(path)
             if info is None:
                 continue
             combined.has_add_argument |= info.has_add_argument
-            combined.has_add_parser |= info.has_add_parser
             for option, value in info.options.items():
                 combined.options[option] = combined.options.get(option, False) or value
             for option, value in info.short_options.items():
@@ -815,7 +927,11 @@ class Corpus:
         return self._all_options
 
     def console_script(self, name: str) -> str | None:
-        """Return the entry file of a declared console script whose target function is defined."""
+        """Return the entry file of a declared console script whose target function is defined.
+
+        The target resolves only by a module-level ``def`` or ``async def`` of its name (constraint 45); an
+        assignment, an import, a re-export, an alias or a class of that name does not resolve it.
+        """
         text = self.text('pyproject.toml')
         if text is None:
             return None
@@ -828,7 +944,7 @@ class Corpus:
             return None
         module, function = target.split(':', 1)
         path = self.module_path(module.strip())
-        if path is None or function.strip() not in self.bindings.get(module.strip(), set()):
+        if path is None or function.strip() not in self.module_functions.get(module.strip(), set()):
             return None
         return path
 
@@ -863,8 +979,11 @@ def _create_columns(text: str, start: int) -> set[str]:
 
 @dataclass
 class Span:
+    """An inline code span: the line of its opening backticks, its text and the line of its closing backticks."""
+
     line: int
     text: str
+    end_line: int
 
 
 @dataclass
@@ -962,7 +1081,7 @@ def _block_spans(block: list[tuple[int, str]]) -> list[Span]:
         if len(content) >= 2 and content[0] == ' ' and content[-1] == ' ' and content.strip(' '):
             content = content[1:-1]
         line = numbers[bisect.bisect_right(starts, opening) - 1]
-        spans.append(Span(line, content))
+        spans.append(Span(line, content, numbers[bisect.bisect_right(starts, runs[closing][0]) - 1]))
         index = closing + 1
     return spans
 
@@ -1091,7 +1210,7 @@ def shell_commands(fence: Fence) -> list[tuple[int, list[Word]]]:
             while index < len(lines):
                 body = lines[index][1]
                 index += 1
-                if (body.lstrip('\t') if tabs else body).strip() == delimiter:
+                if (body.lstrip('\t') if tabs else body) == delimiter:
                     break
     return commands
 
@@ -1209,7 +1328,7 @@ class Resolver:
         if entries is None:
             return [Failure(document, line, 'command', item)]
         facts = self.corpus.parser_facts(entries) if entries else ParserInfo()
-        subcommands = facts.subcommands if facts.has_add_parser else facts.subcommands | facts.choices
+        subcommands = facts.subcommands | facts.choices
         failures, rest = [], values[index + consumed:]
         subcommand_seen, position = False, 0
         while position < len(rest):
@@ -1222,7 +1341,7 @@ class Resolver:
                 if facts.has_add_argument:
                     known = option in facts.options or option == '--help'
                 else:
-                    known = self.option(option)
+                    known = self.option(option, include_tests)
                 if not known:
                     failures.append(Failure(document, line, 'option', option))
                 elif '=' not in word and facts.options.get(option, False):
@@ -1256,8 +1375,8 @@ class Resolver:
                 return [candidate] if kind == 'python' else []
         return None
 
-    def option(self, option: str) -> bool:
-        return option in self.corpus.all_options or option in self.corpus.option_tokens
+    def option(self, option: str, include_tests: bool) -> bool:
+        return option in self.corpus.all_options or option in self.corpus.option_tokens(include_tests)
 
     # spans
     def span(self, raw: str, document: str, line: int, include_tests: bool) -> list[Failure]:
@@ -1285,7 +1404,7 @@ class Resolver:
             for part in re.split(r'[\s/]+', text):
                 if part.startswith('--') and len(part) > 2:
                     option = part.split('=', 1)[0]
-                    if not self.option(option):
+                    if not self.option(option, include_tests):
                         failures.append(Failure(document, line, 'option', option))
             return failures
         slash = SLASH_SYMBOL.fullmatch(text)

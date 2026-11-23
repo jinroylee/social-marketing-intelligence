@@ -1,0 +1,211 @@
+.F.F.FF.F.FF.F.F                                                         [100%]
+=================================== FAILURES ===================================
+_ test_c9_evidence_error_subclass_positional_code_fails_clause_a[src/smi_costs-cost-cost_new_code-attribute-base] _
+
+tmp_path = PosixPath('/private/var/folders/k1/6clt98bn44v86twdnxh8cx180000gn/T/pytest-of-makinarocks/pytest-65/test_c9_evidence_error_subclas0')
+owner = 'src/smi_costs', label = 'cost', code = 'cost_new_code'
+form = 'attribute-base'
+
+    @pytest.mark.parametrize('form', sorted(C9_FORMS))
+    @pytest.mark.parametrize('owner,label,code', C9_OWNERS)
+    def test_c9_evidence_error_subclass_positional_code_fails_clause_a(tmp_path, owner, label, code, form):
+        """AC13(a) slot table, constraint 35: EvidenceError and each direct or transitive subclass hold a code."""
+        root = copy_tree(tmp_path)
+        text = C9_FORMS[form].format(code=code)
+        (root / owner / 'probe.py').write_text(text)
+        line = len(text.splitlines())
+>       assert scan.clause_a(root, exceptions=[]) == [scan.Finding(f'{owner}/probe.py', line,
+                                                                   f"unregistered {label} code '{code}'")]
+E       assert [] == [Finding(path...t_new_code'")]
+E         
+E         Right contains one more item: Finding(path='src/smi_costs/probe.py', line=9, text="unregistered cost code 'cost_new_code'")
+E         Use -v to get more diff
+
+tests/test_h3_registries.py:758: AssertionError
+_ test_c9_evidence_error_subclass_positional_code_fails_clause_a[src/smi_costs-cost-cost_new_code-direct-local-subclass] _
+
+tmp_path = PosixPath('/private/var/folders/k1/6clt98bn44v86twdnxh8cx180000gn/T/pytest-of-makinarocks/pytest-65/test_c9_evidence_error_subclas2')
+owner = 'src/smi_costs', label = 'cost', code = 'cost_new_code'
+form = 'direct-local-subclass'
+
+    @pytest.mark.parametrize('form', sorted(C9_FORMS))
+    @pytest.mark.parametrize('owner,label,code', C9_OWNERS)
+    def test_c9_evidence_error_subclass_positional_code_fails_clause_a(tmp_path, owner, label, code, form):
+        """AC13(a) slot table, constraint 35: EvidenceError and each direct or transitive subclass hold a code."""
+        root = copy_tree(tmp_path)
+        text = C9_FORMS[form].format(code=code)
+        (root / owner / 'probe.py').write_text(text)
+        line = len(text.splitlines())
+>       assert scan.clause_a(root, exceptions=[]) == [scan.Finding(f'{owner}/probe.py', line,
+                                                                   f"unregistered {label} code '{code}'")]
+E       assert [] == [Finding(path...t_new_code'")]
+E         
+E         Right contains one more item: Finding(path='src/smi_costs/probe.py', line=5, text="unregistered cost code 'cost_new_code'")
+E         Use -v to get more diff
+
+tests/test_h3_registries.py:758: AssertionError
+_ test_c9_evidence_error_subclass_positional_code_fails_clause_a[src/smi_costs-cost-cost_new_code-transitive-subclass] _
+
+tmp_path = PosixPath('/private/var/folders/k1/6clt98bn44v86twdnxh8cx180000gn/T/pytest-of-makinarocks/pytest-65/test_c9_evidence_error_subclas4')
+owner = 'src/smi_costs', label = 'cost', code = 'cost_new_code'
+form = 'transitive-subclass'
+
+    @pytest.mark.parametrize('form', sorted(C9_FORMS))
+    @pytest.mark.parametrize('owner,label,code', C9_OWNERS)
+    def test_c9_evidence_error_subclass_positional_code_fails_clause_a(tmp_path, owner, label, code, form):
+        """AC13(a) slot table, constraint 35: EvidenceError and each direct or transitive subclass hold a code."""
+        root = copy_tree(tmp_path)
+        text = C9_FORMS[form].format(code=code)
+        (root / owner / 'probe.py').write_text(text)
+        line = len(text.splitlines())
+>       assert scan.clause_a(root, exceptions=[]) == [scan.Finding(f'{owner}/probe.py', line,
+                                                                   f"unregistered {label} code '{code}'")]
+E       assert [] == [Finding(path...t_new_code'")]
+E         
+E         Right contains one more item: Finding(path='src/smi_costs/probe.py', line=9, text="unregistered cost code 'cost_new_code'")
+E         Use -v to get more diff
+
+tests/test_h3_registries.py:758: AssertionError
+_ test_c9_evidence_error_subclass_positional_code_fails_clause_a[src/smi_monitoring/recent-recent-recent_new_code-attribute-base] _
+
+tmp_path = PosixPath('/private/var/folders/k1/6clt98bn44v86twdnxh8cx180000gn/T/pytest-of-makinarocks/pytest-65/test_c9_evidence_error_subclas5')
+owner = 'src/smi_monitoring/recent', label = 'recent', code = 'recent_new_code'
+form = 'attribute-base'
+
+    @pytest.mark.parametrize('form', sorted(C9_FORMS))
+    @pytest.mark.parametrize('owner,label,code', C9_OWNERS)
+    def test_c9_evidence_error_subclass_positional_code_fails_clause_a(tmp_path, owner, label, code, form):
+        """AC13(a) slot table, constraint 35: EvidenceError and each direct or transitive subclass hold a code."""
+        root = copy_tree(tmp_path)
+        text = C9_FORMS[form].format(code=code)
+        (root / owner / 'probe.py').write_text(text)
+        line = len(text.splitlines())
+>       assert scan.clause_a(root, exceptions=[]) == [scan.Finding(f'{owner}/probe.py', line,
+                                                                   f"unregistered {label} code '{code}'")]
+E       assert [] == [Finding(path...t_new_code'")]
+E         
+E         Right contains one more item: Finding(path='src/smi_monitoring/recent/probe.py', line=9, text="unregistered recent code 'recent_new_code'")
+E         Use -v to get more diff
+
+tests/test_h3_registries.py:758: AssertionError
+_ test_c9_evidence_error_subclass_positional_code_fails_clause_a[src/smi_monitoring/recent-recent-recent_new_code-direct-local-subclass] _
+
+tmp_path = PosixPath('/private/var/folders/k1/6clt98bn44v86twdnxh8cx180000gn/T/pytest-of-makinarocks/pytest-65/test_c9_evidence_error_subclas7')
+owner = 'src/smi_monitoring/recent', label = 'recent', code = 'recent_new_code'
+form = 'direct-local-subclass'
+
+    @pytest.mark.parametrize('form', sorted(C9_FORMS))
+    @pytest.mark.parametrize('owner,label,code', C9_OWNERS)
+    def test_c9_evidence_error_subclass_positional_code_fails_clause_a(tmp_path, owner, label, code, form):
+        """AC13(a) slot table, constraint 35: EvidenceError and each direct or transitive subclass hold a code."""
+        root = copy_tree(tmp_path)
+        text = C9_FORMS[form].format(code=code)
+        (root / owner / 'probe.py').write_text(text)
+        line = len(text.splitlines())
+>       assert scan.clause_a(root, exceptions=[]) == [scan.Finding(f'{owner}/probe.py', line,
+                                                                   f"unregistered {label} code '{code}'")]
+E       assert [] == [Finding(path...t_new_code'")]
+E         
+E         Right contains one more item: Finding(path='src/smi_monitoring/recent/probe.py', line=5, text="unregistered recent code 'recent_new_code'")
+E         Use -v to get more diff
+
+tests/test_h3_registries.py:758: AssertionError
+_ test_c9_evidence_error_subclass_positional_code_fails_clause_a[src/smi_monitoring/recent-recent-recent_new_code-transitive-subclass] _
+
+tmp_path = PosixPath('/private/var/folders/k1/6clt98bn44v86twdnxh8cx180000gn/T/pytest-of-makinarocks/pytest-65/test_c9_evidence_error_subclas9')
+owner = 'src/smi_monitoring/recent', label = 'recent', code = 'recent_new_code'
+form = 'transitive-subclass'
+
+    @pytest.mark.parametrize('form', sorted(C9_FORMS))
+    @pytest.mark.parametrize('owner,label,code', C9_OWNERS)
+    def test_c9_evidence_error_subclass_positional_code_fails_clause_a(tmp_path, owner, label, code, form):
+        """AC13(a) slot table, constraint 35: EvidenceError and each direct or transitive subclass hold a code."""
+        root = copy_tree(tmp_path)
+        text = C9_FORMS[form].format(code=code)
+        (root / owner / 'probe.py').write_text(text)
+        line = len(text.splitlines())
+>       assert scan.clause_a(root, exceptions=[]) == [scan.Finding(f'{owner}/probe.py', line,
+                                                                   f"unregistered {label} code '{code}'")]
+E       assert [] == [Finding(path...t_new_code'")]
+E         
+E         Right contains one more item: Finding(path='src/smi_monitoring/recent/probe.py', line=9, text="unregistered recent code 'recent_new_code'")
+E         Use -v to get more diff
+
+tests/test_h3_registries.py:758: AssertionError
+_ test_c9_evidence_error_subclass_positional_code_fails_clause_a[src/smi_monitoring/polling-polling-polling_new_code-attribute-base] _
+
+tmp_path = PosixPath('/private/var/folders/k1/6clt98bn44v86twdnxh8cx180000gn/T/pytest-of-makinarocks/pytest-65/test_c9_evidence_error_subclas10')
+owner = 'src/smi_monitoring/polling', label = 'polling'
+code = 'polling_new_code', form = 'attribute-base'
+
+    @pytest.mark.parametrize('form', sorted(C9_FORMS))
+    @pytest.mark.parametrize('owner,label,code', C9_OWNERS)
+    def test_c9_evidence_error_subclass_positional_code_fails_clause_a(tmp_path, owner, label, code, form):
+        """AC13(a) slot table, constraint 35: EvidenceError and each direct or transitive subclass hold a code."""
+        root = copy_tree(tmp_path)
+        text = C9_FORMS[form].format(code=code)
+        (root / owner / 'probe.py').write_text(text)
+        line = len(text.splitlines())
+>       assert scan.clause_a(root, exceptions=[]) == [scan.Finding(f'{owner}/probe.py', line,
+                                                                   f"unregistered {label} code '{code}'")]
+E       assert [] == [Finding(path...g_new_code'")]
+E         
+E         Right contains one more item: Finding(path='src/smi_monitoring/polling/probe.py', line=9, text="unregistered polling code 'polling_new_code'")
+E         Use -v to get more diff
+
+tests/test_h3_registries.py:758: AssertionError
+_ test_c9_evidence_error_subclass_positional_code_fails_clause_a[src/smi_monitoring/polling-polling-polling_new_code-direct-local-subclass] _
+
+tmp_path = PosixPath('/private/var/folders/k1/6clt98bn44v86twdnxh8cx180000gn/T/pytest-of-makinarocks/pytest-65/test_c9_evidence_error_subclas12')
+owner = 'src/smi_monitoring/polling', label = 'polling'
+code = 'polling_new_code', form = 'direct-local-subclass'
+
+    @pytest.mark.parametrize('form', sorted(C9_FORMS))
+    @pytest.mark.parametrize('owner,label,code', C9_OWNERS)
+    def test_c9_evidence_error_subclass_positional_code_fails_clause_a(tmp_path, owner, label, code, form):
+        """AC13(a) slot table, constraint 35: EvidenceError and each direct or transitive subclass hold a code."""
+        root = copy_tree(tmp_path)
+        text = C9_FORMS[form].format(code=code)
+        (root / owner / 'probe.py').write_text(text)
+        line = len(text.splitlines())
+>       assert scan.clause_a(root, exceptions=[]) == [scan.Finding(f'{owner}/probe.py', line,
+                                                                   f"unregistered {label} code '{code}'")]
+E       assert [] == [Finding(path...g_new_code'")]
+E         
+E         Right contains one more item: Finding(path='src/smi_monitoring/polling/probe.py', line=5, text="unregistered polling code 'polling_new_code'")
+E         Use -v to get more diff
+
+tests/test_h3_registries.py:758: AssertionError
+_ test_c9_evidence_error_subclass_positional_code_fails_clause_a[src/smi_monitoring/polling-polling-polling_new_code-transitive-subclass] _
+
+tmp_path = PosixPath('/private/var/folders/k1/6clt98bn44v86twdnxh8cx180000gn/T/pytest-of-makinarocks/pytest-65/test_c9_evidence_error_subclas14')
+owner = 'src/smi_monitoring/polling', label = 'polling'
+code = 'polling_new_code', form = 'transitive-subclass'
+
+    @pytest.mark.parametrize('form', sorted(C9_FORMS))
+    @pytest.mark.parametrize('owner,label,code', C9_OWNERS)
+    def test_c9_evidence_error_subclass_positional_code_fails_clause_a(tmp_path, owner, label, code, form):
+        """AC13(a) slot table, constraint 35: EvidenceError and each direct or transitive subclass hold a code."""
+        root = copy_tree(tmp_path)
+        text = C9_FORMS[form].format(code=code)
+        (root / owner / 'probe.py').write_text(text)
+        line = len(text.splitlines())
+>       assert scan.clause_a(root, exceptions=[]) == [scan.Finding(f'{owner}/probe.py', line,
+                                                                   f"unregistered {label} code '{code}'")]
+E       assert [] == [Finding(path...g_new_code'")]
+E         
+E         Right contains one more item: Finding(path='src/smi_monitoring/polling/probe.py', line=9, text="unregistered polling code 'polling_new_code'")
+E         Use -v to get more diff
+
+tests/test_h3_registries.py:758: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_h3_registries.py::test_c9_evidence_error_subclass_positional_code_fails_clause_a[src/smi_costs-cost-cost_new_code-attribute-base]
+FAILED tests/test_h3_registries.py::test_c9_evidence_error_subclass_positional_code_fails_clause_a[src/smi_costs-cost-cost_new_code-direct-local-subclass]
+FAILED tests/test_h3_registries.py::test_c9_evidence_error_subclass_positional_code_fails_clause_a[src/smi_costs-cost-cost_new_code-transitive-subclass]
+FAILED tests/test_h3_registries.py::test_c9_evidence_error_subclass_positional_code_fails_clause_a[src/smi_monitoring/recent-recent-recent_new_code-attribute-base]
+FAILED tests/test_h3_registries.py::test_c9_evidence_error_subclass_positional_code_fails_clause_a[src/smi_monitoring/recent-recent-recent_new_code-direct-local-subclass]
+FAILED tests/test_h3_registries.py::test_c9_evidence_error_subclass_positional_code_fails_clause_a[src/smi_monitoring/recent-recent-recent_new_code-transitive-subclass]
+FAILED tests/test_h3_registries.py::test_c9_evidence_error_subclass_positional_code_fails_clause_a[src/smi_monitoring/polling-polling-polling_new_code-attribute-base]
+FAILED tests/test_h3_registries.py::test_c9_evidence_error_subclass_positional_code_fails_clause_a[src/smi_monitoring/polling-polling-polling_new_code-direct-local-subclass]
+FAILED tests/test_h3_registries.py::test_c9_evidence_error_subclass_positional_code_fails_clause_a[src/smi_monitoring/polling-polling-polling_new_code-transitive-subclass]
+9 failed, 7 passed, 140 deselected in 0.34s
