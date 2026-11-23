@@ -123,10 +123,24 @@ def leaves(node):
             yield from leaves(value)
     elif isinstance(node, ast.JoinedStr):
         yield node.lineno, None
-    elif isinstance(node, ast.BinOp) and isinstance(node.op, (ast.Add, ast.Mod)) and any(
-            isinstance(side, (ast.Constant, ast.JoinedStr)) and not isinstance(getattr(side, 'value', ''), (int, float))
-            for side in (node.left, node.right)):
+    elif isinstance(node, ast.BinOp) and isinstance(node.op, (ast.Add, ast.Mod)) and _concatenates_text(node):
         yield node.lineno, None
+
+
+def _concatenates_text(node: ast.BinOp) -> bool:
+    """Return whether an operand of the flattened ``+``/``%`` chain of ``node`` is a ``str`` constant or an f-string.
+
+    The chain is the nested ``BinOp`` nodes with op ``Add`` or ``Mod``, through both children; a ``BinOp`` with
+    another op is one operand. The walk uses an explicit stack.
+    """
+    pending = [node]
+    while pending:
+        item = pending.pop()
+        if isinstance(item, ast.BinOp) and isinstance(item.op, (ast.Add, ast.Mod)):
+            pending.extend((item.right, item.left))
+        elif isinstance(item, ast.JoinedStr) or isinstance(item, ast.Constant) and isinstance(item.value, str):
+            return True
+    return False
 
 
 def _positional(call: ast.Call, index: int, keyword: str):
@@ -604,82 +618,134 @@ def _ungroup(tokens, match, start: int, end: int) -> tuple[int, int]:
     return start, end
 
 
+@dataclass(frozen=True)
+class _TopLevel:
+    """The top-level operators of one token range of a client slot value."""
+
+    question: int | None
+    colon: int | None
+    logical: tuple[int, ...]
+    plus: tuple[int, ...]
+    arrow: bool
+    compare: bool
+
+
+def _top_level(tokens, match, start: int, end: int) -> _TopLevel:
+    """Scan the top-level tokens of ``tokens[start:end]`` once; brackets are skipped through ``match``.
+
+    It records the first ternary ``?`` and its ``:``, the ``||``/``&&``/``??`` positions and the binary ``+``
+    positions before any ``?``, an arrow ``=>`` before any ``?``, and a comparison (``==``, ``===``, ``!=``,
+    ``!==``, ``<``, ``>``, ``<=``, ``>=``, ``in``, ``instanceof``) before any ``?``.
+    """
+    def punct(index, value):
+        return start <= index < end and _is(tokens[index], value)
+
+    question, colon, depth, logical, plus = None, None, 0, [], []
+    arrow = compare = False
+    index = start
+    while index < end:
+        token = tokens[index]
+        if token[0] == 'punct' and token[1] in '([{' and index in match:
+            index = match[index] + 1
+            continue
+        if _is(token, '?') and not punct(index - 1, '?') and not punct(index + 1, '?') \
+                and not punct(index + 1, '.'):
+            if question is None:
+                question = index
+            else:
+                depth += 1
+        elif _is(token, ':') and question is not None:
+            if depth == 0:
+                colon = index
+                break
+            depth -= 1
+        elif question is None and index + 1 < end and token[0] == 'punct' == tokens[index + 1][0] \
+                and (token[1], tokens[index + 1][1]) in LOGICAL_PAIRS:
+            logical.append(index)
+            index += 2
+            continue
+        elif question is None and _is(token, '=') and punct(index + 1, '>'):
+            arrow = True
+            break
+        elif question is None and (_is(token, '=') or _is(token, '!')) and punct(index + 1, '='):
+            compare = True
+            index += 1
+            while punct(index, '='):
+                index += 1
+            continue
+        elif question is None and token[0] == 'punct' and token[1] in '<>':
+            if punct(index + 1, token[1]):
+                while punct(index, token[1]):
+                    index += 1
+                continue
+            compare = True
+        elif question is None and token[0] == 'identifier' and token[1] in ('in', 'instanceof'):
+            compare = True
+        elif question is None and _is(token, '+') and index > start:
+            plus.append(index)
+        index += 1
+    return _TopLevel(question, colon, tuple(logical), tuple(plus), arrow, compare)
+
+
+def _operands(start: int, end: int, operators) -> list[tuple[int, int]]:
+    """Return the ranges between the one-token ``operators`` of ``tokens[start:end]``, left to right."""
+    bounds = [start - 1, *operators, end]
+    return [(a + 1, b) for a, b in zip(bounds, bounds[1:])]
+
+
+def _concatenation_line(tokens, match, start: int, end: int, plus) -> int | None:
+    """Return the line of the first string operand of the ``+`` chain of ``tokens[start:end]``, or ``None``.
+
+    An operand is a string operand when, after ``_ungroup``, it is one ``string`` or ``template-expression``
+    token, or when it is itself a ``+`` chain (no ``?:``, logical operator, arrow or comparison at its top
+    level) with a string operand. The walk uses an explicit stack, left to right.
+    """
+    pending = list(reversed(_operands(start, end, plus)))
+    while pending:
+        a, b = _ungroup(tokens, match, *pending.pop())
+        if b - a == 1:
+            if tokens[a][0] in ('string', 'template-expression'):
+                return tokens[a][2]
+            continue
+        if b - a < 1:
+            continue
+        inner = _top_level(tokens, match, a, b)
+        if inner.question is None and not (inner.logical or inner.arrow or inner.compare) and inner.plus:
+            pending.extend(reversed(_operands(a, b, inner.plus)))
+    return None
+
+
 def _client_leaves(tokens, match, start: int, end: int):
     """Yield (line, value) for the leaves of the client slot value ``tokens[start:end]``.
 
     The grammar is the closed grammar of ``leaves``: a leaf is the whole value, a ``?:`` branch (not its
     condition) or an operand of ``||``, ``&&`` or ``??``, recursively, through parentheses that only group. A
     string leaf gives its value; a template with a substitution, or a concatenation with a string operand (also
-    one inside parentheses that only group), gives ``None``. A call, a subscript, an array or object literal, a
-    member access or a ternary condition gives nothing. Like Python ``Lambda`` and ``Compare``, an arrow function
-    (a top-level ``=>`` before any ``?:`` split) and a comparison (a top-level ``==``, ``===``, ``!=``, ``!==``,
-    ``<``, ``>``, ``<=``, ``>=``, ``in`` or ``instanceof`` in a range without ``?:`` or logical operators) give
-    nothing. The walk uses an explicit stack and one pass over the top-level tokens of each level.
+    one inside parentheses that only group or inside a nested concatenation, see ``_concatenation_line``),
+    gives ``None``. A call, a subscript, an array or object literal, a member access or a ternary condition gives
+    nothing. Like Python ``Lambda`` and ``Compare``, an arrow function (a top-level ``=>`` before any ``?:``
+    split) and a comparison (a top-level ``==``, ``===``, ``!=``, ``!==``, ``<``, ``>``, ``<=``, ``>=``, ``in``
+    or ``instanceof`` in a range without ``?:`` or logical operators) give nothing. The walk uses an explicit
+    stack and one ``_top_level`` pass over each level.
     """
-    def punct(index, value):
-        return start_bound <= index < end_bound and _is(tokens[index], value)
-
     pending_ranges = [(start, end)]
     while pending_ranges:
         start_bound, end_bound = _ungroup(tokens, match, *pending_ranges.pop())
         if start_bound >= end_bound:
             continue
-        question, colon, depth, logical, plus = None, None, 0, [], []
-        arrow = compare = False
-        index = start_bound
-        while index < end_bound:
-            token = tokens[index]
-            if token[0] == 'punct' and token[1] in '([{' and index in match:
-                index = match[index] + 1
-                continue
-            if _is(token, '?') and not punct(index - 1, '?') and not punct(index + 1, '?') \
-                    and not punct(index + 1, '.'):
-                if question is None:
-                    question = index
-                else:
-                    depth += 1
-            elif _is(token, ':') and question is not None:
-                if depth == 0:
-                    colon = index
-                    break
-                depth -= 1
-            elif question is None and index + 1 < end_bound and token[0] == 'punct' == tokens[index + 1][0] \
-                    and (token[1], tokens[index + 1][1]) in LOGICAL_PAIRS:
-                logical.append(index)
-                index += 2
-                continue
-            elif question is None and _is(token, '=') and punct(index + 1, '>'):
-                arrow = True
-                break
-            elif question is None and (_is(token, '=') or _is(token, '!')) and punct(index + 1, '='):
-                compare = True
-                index += 1
-                while punct(index, '='):
-                    index += 1
-                continue
-            elif question is None and token[0] == 'punct' and token[1] in '<>':
-                if punct(index + 1, token[1]):
-                    while punct(index, token[1]):
-                        index += 1
-                    continue
-                compare = True
-            elif question is None and token[0] == 'identifier' and token[1] in ('in', 'instanceof'):
-                compare = True
-            elif question is None and _is(token, '+') and index > start_bound:
-                plus.append(index)
-            index += 1
-        if arrow:
+        top = _top_level(tokens, match, start_bound, end_bound)
+        if top.arrow:
             continue
-        if question is not None:
-            if colon is not None:
-                pending_ranges.append((colon + 1, end_bound))
-                pending_ranges.append((question + 1, colon))
+        if top.question is not None:
+            if top.colon is not None:
+                pending_ranges.append((top.colon + 1, end_bound))
+                pending_ranges.append((top.question + 1, top.colon))
             continue
-        if logical:
-            bounds = [start_bound - 2] + logical + [end_bound]
+        if top.logical:
+            bounds = [start_bound - 2, *top.logical, end_bound]
             pending_ranges.extend(reversed([(a + 2, b) for a, b in zip(bounds, bounds[1:])]))
             continue
-        if compare:
+        if top.compare:
             continue
         if end_bound - start_bound == 1:
             kind, value, line = tokens[start_bound]
@@ -688,13 +754,10 @@ def _client_leaves(tokens, match, start: int, end: int):
             elif kind == 'template-expression':
                 yield line, None
             continue
-        if plus:
-            bounds = [start_bound - 1] + plus + [end_bound]
-            operands = [_ungroup(tokens, match, a + 1, b) for a, b in zip(bounds, bounds[1:])]
-            strings = [tokens[a] for a, b in operands
-                       if b - a == 1 and tokens[a][0] in ('string', 'template-expression')]
-            if strings:
-                yield strings[0][2], None
+        if top.plus:
+            line = _concatenation_line(tokens, match, start_bound, end_bound, top.plus)
+            if line is not None:
+                yield line, None
 
 
 def client_error_slots(source: str):

@@ -1082,3 +1082,35 @@ def test_h3r4_c1_grouped_nested_client_concatenation_builds_a_code(tmp_path, ent
     root = copy_tree(tmp_path, 'src/smi_review/api')
     line = append(root, f'{scan.CLIENT}/api.mjs', f'const e = {{error: {{{entry}}}}};')
     assert scan.clause_a(root, []) == [scan.Finding(f'{scan.CLIENT}/api.mjs', line, 'API slot builds a code at run time')]
+
+
+def _r4_c1_python_chain(depth: int) -> ast.BinOp:
+    node = ast.Constant('gone_', lineno=1, col_offset=0)
+    for index in range(depth):
+        op = ast.Add() if index % 2 else ast.Mod()
+        node = ast.BinOp(node, op, ast.Name('s', ast.Load(), lineno=1, col_offset=0), lineno=1, col_offset=0)
+    return node
+
+
+def _r4_c1_client_chain(depth: int) -> str:
+    return 'const e = {code: ' + '(' * depth + "'gone_' + s" + ') + t' * depth + '};'
+
+
+def test_h3r4_c1_deep_concatenation_chains_are_walked_without_recursion():
+    """A chain 3,000 operations deep gives one run-time-built leaf in Python and in the client."""
+    assert list(scan.leaves(_r4_c1_python_chain(3000))) == [(1, None)]
+    assert [value for _, _, value in scan.client_error_slots(_r4_c1_client_chain(3000))] == [None]
+
+
+def test_h3r4_c1_doubling_the_chain_depth_keeps_time_bounded():
+    """IMPLEM-004: both chain walks are linear in the chain depth."""
+    def cost(depth):
+        node, source, best = _r4_c1_python_chain(depth), _r4_c1_client_chain(depth), None
+        for _ in range(3):
+            started = time.process_time()
+            list(scan.leaves(node))
+            list(scan.client_error_slots(source))
+            elapsed = time.process_time() - started
+            best = elapsed if best is None else min(best, elapsed)
+        return best
+    assert cost(8000) / max(cost(4000), 1e-6) <= 3
