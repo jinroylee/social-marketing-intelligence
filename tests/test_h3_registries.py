@@ -934,3 +934,19 @@ def test_h3r3_c3_nullish_operands_are_slot_leaves(tmp_path, entry, text):
     root = copy_tree(tmp_path, 'src/smi_review/api')
     line = append(root, f'{scan.CLIENT}/api.mjs', f'const e = {{error: {{{entry}}}}};')
     assert scan.clause_a(root, []) == ([] if text is None else [scan.Finding(f'{scan.CLIENT}/api.mjs', line, text)])
+
+
+R3_C1_ENTRIES = [
+    "code: ('gone_') + suffix", "code: prefix + ('gone_')", "code: ('gone_') + (suffix)",
+    "code: (`gone_${x}`) + suffix", "code: ((('gone_'))) + suffix", "retry_kind: ('gone_') + suffix",
+    "'next_action': ('gone_') + suffix", "code: x || ('gone_') + suffix",
+    "code: x ? ('gone_') + suffix : ERROR.UNAVAILABLE",
+]
+
+
+@pytest.mark.parametrize('entry', R3_C1_ENTRIES, ids=[f'grouped-{i}' for i in range(len(R3_C1_ENTRIES))])
+def test_h3r3_c1_grouped_concatenation_operands_build_a_code(tmp_path, entry):
+    """AC13 slot rule, constraint 35: a concatenation operand that is a grouped string builds a code at run time."""
+    root = copy_tree(tmp_path, 'src/smi_review/api')
+    line = append(root, f'{scan.CLIENT}/api.mjs', f'const e = {{error: {{{entry}}}}};')
+    assert scan.clause_a(root, []) == [scan.Finding(f'{scan.CLIENT}/api.mjs', line, 'API slot builds a code at run time')]
