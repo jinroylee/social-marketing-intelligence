@@ -1,4 +1,7 @@
 
+## UPDATE 15:23 (H3 review round 2 dispatched)
+H3-fix2 done at integration `2cc39e7` (C3, C7/C8; 545 H3 tests; record H3-r2 valid, 19 expected diagnostics; full suite 3882 passed). Holdout gate 835/835. Integration merged into coord (`0d76953`). Readers refreshed: review gen 531ae5f6… (Reviewer t32), validator gen 4c5597fd… (Validator t33); launchers rr/rv updated. Round-2 review ticket `tools/tickets/H3-r2-review.txt` dispatched 15:22 to t32 (inputs staged in `OUT/inputs/`, OUT=`~/smi-h2/outputs/review/531ae5f6…/dispatches/H3-r2-review`). Next: wait for result.md; copy candidates.md to the Validator OUT (route `validator:H3-r2-validate`, phase `review`, ONLY candidates + same inputs), tally, Answerer cards for PRODUCT DECISION/PRE-EXISTING, corrections or close.
+
 ## UPDATE 14:05 (H3 Part 2 dispatched)
 Codex reset done. Answerer respawned fresh at t31 (light role) and decided H3-A (b: only a real def counts) and H3-B (choices only after their command path). Contract rows R150-R153 and constraints 45-46 added. Implementor ticket H3-fix2 (C3, C7/C8, then recorder H3-r2 and ONE full managed suite, ~40-50 min) dispatched 14:04 to t2v. Next: wait for `~/smi-h2/outputs/implementor/1a05a042635841a6b68b635b5f453d4c/dispatches/H3-fix2/result.md`, verify head and holdout gate, refresh readers (new generations, update launchers rr/rv, respawn Reviewer/Validator, fix route terminal handles), check Codex quota (round needs most of a 5h window), run review round 2.
 # Pilot roadmap orchestration state
