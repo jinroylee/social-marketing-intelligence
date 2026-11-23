@@ -803,3 +803,10 @@ def test_c12_marker_text_inside_a_multiline_code_span_is_not_a_marker(tmp_path, 
 def test_c12_marker_after_a_closed_multiline_span_is_a_marker(tmp_path):
     findings = _document(tmp_path, '`Example\nspan`\n<!-- registry: no_such_registry -->\n')
     assert findings == [scan.Finding('docs/x.md', 3, "unknown registry marker 'no_such_registry'")]
+
+
+def test_g1_configuration_agents_file_names_each_consumed_registry_module():
+    """AC16: the src/smi_review/configuration owner file states the registry modules that operator.py consumes."""
+    text = (ROOT / 'src/smi_review/configuration/AGENTS.md').read_text()
+    assert [module for module in ('smi_costs.codes', 'smi_monitoring.recent.codes', 'smi_monitoring.polling.codes')
+            if module not in text] == []
