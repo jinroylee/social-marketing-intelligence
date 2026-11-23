@@ -1,0 +1,8 @@
+src/smi_review/static/client/api.mjs tokens 2366 same | slots 0 same
+src/smi_review/static/client/catalogs.mjs tokens 440 same | slots 0 same
+src/smi_review/static/client/entry.mjs tokens 140 same | slots 0 same
+src/smi_review/static/client/freshness.mjs tokens 1770 same | slots 0 same
+src/smi_review/static/client/i18n.mjs tokens 873 same | slots 0 same
+src/smi_review/static/client/shell.mjs tokens 547 same | slots 0 same
+files 6 tokens-same 6 slots-same 6
+clause_a [] client_literals [] documented ([('docs/costs.md', 'cost-refusal-reasons', 126, frozenset({'cost_allowance_exhausted', 'cost_control_missing', 'cost_coverage_unavailable', 'cost_scope_paused', 'cost_accounting_period_inactive'})), ('docs/local-review.md', 'api-error-codes', 558, frozenset({'csrf_required', 'conflict', 'unavailable', 'invalid_request', 'not_found', 'configuration_required', 'response_too_large'})), ('docs/local-review.md', 'api-retry-kinds', 564, frozenset({'operator-reconciliation', 'new-human-request', 'same-read', 'unknown-external-response', 'exact-local-resume', 'configuration-required'})), ('docs/tasks.md', 'ingestion-wait-codes', 153, frozenset({'provider_operation_ambiguous', 'provider_pending'}))], [])

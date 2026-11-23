@@ -917,3 +917,137 @@ def test_h3r2_c4_doubling_the_slot_value_depth_keeps_time_bounded():
             best = elapsed if best is None else min(best, elapsed)
         return best
     assert cost(8000) / max(cost(4000), 1e-6) <= 3
+
+
+R154_ROWS = [
+    ("code: x ?? 'gone_code'", "unregistered API code 'gone_code'"),
+    ("retry_kind: x ?? 'gone_code'", "unregistered API code 'gone_code'"),
+    ("next_action: x ?? 'gone_code'", "unregistered API code 'gone_code'"),
+    ("code: x || 'gone_code'", "unregistered API code 'gone_code'"),
+    ('code: x ?? ERROR.UNAVAILABLE', None),
+]
+
+
+@pytest.mark.parametrize('entry,text', R154_ROWS, ids=[f'r154-{i}' for i in range(len(R154_ROWS))])
+def test_h3r3_c3_nullish_operands_are_slot_leaves(tmp_path, entry, text):
+    """Constraint 47, row R154: the operands of ``??`` are slot leaves, like those of ``||`` and ``&&``."""
+    root = copy_tree(tmp_path, 'src/smi_review/api')
+    line = append(root, f'{scan.CLIENT}/api.mjs', f'const e = {{error: {{{entry}}}}};')
+    assert scan.clause_a(root, []) == ([] if text is None else [scan.Finding(f'{scan.CLIENT}/api.mjs', line, text)])
+
+
+R3_C1_ENTRIES = [
+    "code: ('gone_') + suffix", "code: prefix + ('gone_')", "code: ('gone_') + (suffix)",
+    "code: (`gone_${x}`) + suffix", "code: ((('gone_'))) + suffix", "retry_kind: ('gone_') + suffix",
+    "'next_action': ('gone_') + suffix", "code: x || ('gone_') + suffix",
+    "code: x ? ('gone_') + suffix : ERROR.UNAVAILABLE",
+]
+
+
+@pytest.mark.parametrize('entry', R3_C1_ENTRIES, ids=[f'grouped-{i}' for i in range(len(R3_C1_ENTRIES))])
+def test_h3r3_c1_grouped_concatenation_operands_build_a_code(tmp_path, entry):
+    """AC13 slot rule, constraint 35: a concatenation operand that is a grouped string builds a code at run time."""
+    root = copy_tree(tmp_path, 'src/smi_review/api')
+    line = append(root, f'{scan.CLIENT}/api.mjs', f'const e = {{error: {{{entry}}}}};')
+    assert scan.clause_a(root, []) == [scan.Finding(f'{scan.CLIENT}/api.mjs', line, 'API slot builds a code at run time')]
+
+
+R3_C2_ROWS = [
+    ("code: 'transport-' + label === expected", None),
+    ("retry_kind: 'transport-' + label !== expected", None),
+    ("next_action: 'transport-' + label < expected", None),
+    ("code: () => value || 'transport-label'", None),
+    ("code: () => x ? 'transport-label' : y", None),
+    ("next_action: (v) => v && 'transport-label'", None),
+    ("code: x || ('gone_' + y)", 'API slot builds a code at run time'),
+    ("code: x || 'gone_code'", "unregistered API code 'gone_code'"),
+]
+
+
+@pytest.mark.parametrize('entry,text', R3_C2_ROWS,
+                         ids=[f'not-leaf-{i}' for i in range(6)] + ['control-concat', 'control-string'])
+def test_h3r3_c2_comparisons_and_arrow_functions_are_not_slot_leaves(tmp_path, entry, text):
+    """AC13 slot-expression rule, constraint 35: a comparison or an arrow function, like Python ``Compare`` and
+    ``Lambda``, has no slot leaf; the leaves inside logical operands are still checked."""
+    root = copy_tree(tmp_path, 'src/smi_review/api')
+    line = append(root, f'{scan.CLIENT}/api.mjs', f'const e = {{error: {{{entry}}}}};')
+    assert scan.clause_a(root, []) == ([] if text is None else [scan.Finding(f'{scan.CLIENT}/api.mjs', line, text)])
+
+
+R3_C2_PRECEDENCE_ROWS = [
+    ("code: x ? () => 'transport-label' : 'gone_code'", "unregistered API code 'gone_code'"),
+    ("code: x ? 'gone_code' : (v) => v || 'transport-label'", "unregistered API code 'gone_code'"),
+    ("code: a === b || 'gone_code'", "unregistered API code 'gone_code'"),
+    ("code: a === b ? 'gone_code' : ERROR.UNAVAILABLE", "unregistered API code 'gone_code'"),
+    ("code: 'gone_' + (a < b)", 'API slot builds a code at run time'),
+    ("code: 'gone_' + (x >> 1)", 'API slot builds a code at run time'),
+    ("code: x = 'gone_code'", None),
+    ("code: 'transport-label' in table", None),
+    ("code: label instanceof Error", None),
+    ("code: 'transport-' + label >= expected", None),
+]
+
+
+@pytest.mark.parametrize('entry,text', R3_C2_PRECEDENCE_ROWS,
+                         ids=[f'precedence-{i}' for i in range(len(R3_C2_PRECEDENCE_ROWS))])
+def test_h3r3_c2_arrow_and_comparison_follow_javascript_precedence(tmp_path, entry, text):
+    """An arrow in a ``?:`` branch hides only that branch; ``?:`` and logical operators split before a comparison;
+    a grouped comparison and a shift in a concatenation do not hide it; a plain assignment is unchanged."""
+    root = copy_tree(tmp_path, 'src/smi_review/api')
+    line = append(root, f'{scan.CLIENT}/api.mjs', f'const e = {{error: {{{entry}}}}};')
+    assert scan.clause_a(root, []) == ([] if text is None else [scan.Finding(f'{scan.CLIENT}/api.mjs', line, text)])
+
+
+R3_C4_ENTRIES = [
+    'code: `gone_${`inner_${suffix}`}`', 'code: `gone_${`inner`}`', "code: `gone_${'`'}`",
+    'code: x ? `gone_${`inner_${suffix}`}` : ERROR.UNAVAILABLE', 'retry_kind: `gone_${`i${suffix}`}`',
+    'next_action: `gone_${`i${suffix}`}`',
+]
+
+
+@pytest.mark.parametrize('entry', R3_C4_ENTRIES, ids=[f'nested-{i}' for i in range(len(R3_C4_ENTRIES))])
+def test_h3r3_c4_nested_templates_are_one_run_time_built_leaf(tmp_path, entry):
+    """AC13 slot rule, constraint 35: a template whose substitution holds a template or a quoted backtick is one
+    template with a substitution, so it builds a code at run time."""
+    root = copy_tree(tmp_path, 'src/smi_review/api')
+    line = append(root, f'{scan.CLIENT}/api.mjs', f'const e = {{error: {{{entry}}}}};')
+    assert scan.clause_a(root, []) == [scan.Finding(f'{scan.CLIENT}/api.mjs', line, 'API slot builds a code at run time')]
+
+
+def test_h3r3_c4_nested_template_lexes_as_one_token():
+    """The lexer ends a template only at a backtick outside its substitutions."""
+    tokens = list(scan.js_tokens("const v = `a${`b${c}`}`; const w = 'x';"))
+    strings = [token for token in tokens if token[0] in ('string', 'template-expression')]
+    assert strings == [('template-expression', None, 1), ('string', 'x', 1)]
+    assert tokens[tokens.index(strings[0]) + 1] == ('punct', ';', 1)
+
+
+def _c4_nested_template(depth: int) -> str:
+    return 'const v = ' + '`a${' * depth + "'`'" + '}`' * depth + "; const w = 'x';"
+
+
+def test_h3r3_c4_deep_nested_templates_are_lexed_without_recursion():
+    """A template nested 3,000 levels deep is one token and gives no RecursionError."""
+    strings = [token for token in scan.js_tokens(_c4_nested_template(3000))
+               if token[0] in ('string', 'template-expression')]
+    assert strings == [('template-expression', None, 1), ('string', 'x', 1)]
+
+
+def test_h3r3_c4_doubling_the_template_depth_keeps_time_bounded():
+    """IMPLEM-004: the template scan is linear in the nesting depth."""
+    def cost(depth):
+        source, best = _c4_nested_template(depth), None
+        for _ in range(3):
+            started = time.process_time()
+            list(scan.js_tokens(source))
+            elapsed = time.process_time() - started
+            best = elapsed if best is None else min(best, elapsed)
+        return best
+    assert cost(16000) / max(cost(8000), 1e-6) <= 3
+
+
+def test_h3r3_c4_template_lines_continue_through_substitutions():
+    """Line counting continues inside a substitution and its nested strings and templates."""
+    source = "const v = `a${`b\n${'c'}\n`}\n`;\nconst w = 'x';"
+    assert [token for token in scan.js_tokens(source) if token[0] in ('string', 'template-expression')] == [
+        ('template-expression', None, 1), ('string', 'x', 5)]

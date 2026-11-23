@@ -422,11 +422,63 @@ def js_unescape(raw: str) -> str:
     return JS_ESCAPE.sub(_js_escape, raw)
 
 
+def _js_template(source: str, i: int, line: int) -> tuple[str, str | None, int, int]:
+    """Read the template that opens at ``source[i]``; return ``(kind, value, end, line)``.
+
+    A substitution ``${...}`` is a balanced region: ``{``/``}`` nest in it, and quoted strings and templates
+    (with their own substitutions) in it are skipped as whole units, with escapes honoured. The template ends at
+    the first backtick of its own text, outside every substitution. ``end`` is the index after that backtick and
+    ``line`` the line there. The walk uses an explicit stack: ``'`'`` is template text, ``'$'`` a substitution
+    and ``'{'`` a brace inside a substitution.
+    """
+    n, j, parts, substitution, stack = len(source), i + 1, [], False, ['`']
+    while j < n and stack:
+        ch = source[j]
+        if stack[-1] == '`':
+            if ch == '\\':
+                if len(stack) == 1:
+                    parts.append(source[j:j + 2])
+                else:
+                    line += source[j + 1:j + 2] == '\n'
+                j += 2
+                continue
+            if ch == '`':
+                stack.pop()
+            elif source.startswith('${', j):
+                substitution = True
+                stack.append('$')
+                j += 2
+                continue
+            elif len(stack) == 1:
+                parts.append(ch)
+            line += ch == '\n'
+            j += 1
+            continue
+        if ch in '\'"':
+            j += 1
+            while j < n and source[j] != ch:
+                step = 2 if source[j] == '\\' else 1
+                line += source.count('\n', j, j + step)
+                j += step
+        elif ch == '`':
+            stack.append('`')
+        elif ch == '{':
+            stack.append('{')
+        elif ch == '}':
+            stack.pop()
+        line += ch == '\n'
+        j += 1
+    if substitution:
+        return 'template-expression', None, j, line
+    return 'string', js_unescape(''.join(parts)), j, line
+
+
 def js_tokens(source: str):
     """Yield (kind, value, line) for strings, plain template strings and identifiers.
 
     The lexer ignores comments and regular-expression literals. A string or plain template value is decoded
-    by ``js_unescape``. A template string with a substitution yields kind ``template-expression`` and no value.
+    by ``js_unescape``. A template string with a substitution yields kind ``template-expression`` and no value;
+    ``_js_template`` reads it to the backtick that closes it, past nested templates and strings in substitutions.
     """
     i, line, n = 0, 1, len(source)
     previous = ''
@@ -449,23 +501,23 @@ def js_tokens(source: str):
             line += source.count('\n', i, end)
             i = end
             continue
-        if c in '\'"`':
+        if c == '`':
+            kind, value, i, end_line = _js_template(source, i, line)
+            yield kind, value, line
+            line, previous = end_line, 'string'
+            continue
+        if c in '\'"':
             start_line, j, parts = line, i + 1, []
-            substitution = False
             while j < n and source[j] != c:
                 if source[j] == '\\':
                     parts.append(source[j:j + 2])
                     j += 2
                     continue
-                if c == '`' and source.startswith('${', j):
-                    substitution = True
                 if source[j] == '\n':
                     line += 1
                 parts.append(source[j])
                 j += 1
-            raw = ''.join(parts)
-            value = js_unescape(raw)
-            yield ('template-expression' if substitution else 'string', None if substitution else value, start_line)
+            yield 'string', js_unescape(''.join(parts)), start_line
             i = j + 1
             previous = 'string'
             continue
@@ -545,13 +597,23 @@ def _brackets(tokens) -> dict[int, int]:
 LOGICAL_PAIRS = frozenset({('|', '|'), ('&', '&'), ('?', '?')})
 
 
+def _ungroup(tokens, match, start: int, end: int) -> tuple[int, int]:
+    """Return ``(start, end)`` without the parentheses that only group the whole range."""
+    while end - start >= 2 and _is(tokens[start], '(') and match.get(start) == end - 1:
+        start, end = start + 1, end - 1
+    return start, end
+
+
 def _client_leaves(tokens, match, start: int, end: int):
     """Yield (line, value) for the leaves of the client slot value ``tokens[start:end]``.
 
     The grammar is the closed grammar of ``leaves``: a leaf is the whole value, a ``?:`` branch (not its
     condition) or an operand of ``||``, ``&&`` or ``??``, recursively, through parentheses that only group. A
-    string leaf gives its value; a template with a substitution, or a concatenation with a string operand, gives
-    ``None``. A call, a subscript, an array or object literal, a member access or a ternary condition gives
+    string leaf gives its value; a template with a substitution, or a concatenation with a string operand (also
+    one inside parentheses that only group), gives ``None``. A call, a subscript, an array or object literal, a
+    member access or a ternary condition gives nothing. Like Python ``Lambda`` and ``Compare``, an arrow function
+    (a top-level ``=>`` before any ``?:`` split) and a comparison (a top-level ``==``, ``===``, ``!=``, ``!==``,
+    ``<``, ``>``, ``<=``, ``>=``, ``in`` or ``instanceof`` in a range without ``?:`` or logical operators) give
     nothing. The walk uses an explicit stack and one pass over the top-level tokens of each level.
     """
     def punct(index, value):
@@ -559,13 +621,11 @@ def _client_leaves(tokens, match, start: int, end: int):
 
     pending_ranges = [(start, end)]
     while pending_ranges:
-        start_bound, end_bound = pending_ranges.pop()
-        while end_bound - start_bound >= 2 and _is(tokens[start_bound], '(') \
-                and match.get(start_bound) == end_bound - 1:
-            start_bound, end_bound = start_bound + 1, end_bound - 1
+        start_bound, end_bound = _ungroup(tokens, match, *pending_ranges.pop())
         if start_bound >= end_bound:
             continue
         question, colon, depth, logical, plus = None, None, 0, [], []
+        arrow = compare = False
         index = start_bound
         while index < end_bound:
             token = tokens[index]
@@ -588,9 +648,28 @@ def _client_leaves(tokens, match, start: int, end: int):
                 logical.append(index)
                 index += 2
                 continue
+            elif question is None and _is(token, '=') and punct(index + 1, '>'):
+                arrow = True
+                break
+            elif question is None and (_is(token, '=') or _is(token, '!')) and punct(index + 1, '='):
+                compare = True
+                index += 1
+                while punct(index, '='):
+                    index += 1
+                continue
+            elif question is None and token[0] == 'punct' and token[1] in '<>':
+                if punct(index + 1, token[1]):
+                    while punct(index, token[1]):
+                        index += 1
+                    continue
+                compare = True
+            elif question is None and token[0] == 'identifier' and token[1] in ('in', 'instanceof'):
+                compare = True
             elif question is None and _is(token, '+') and index > start_bound:
                 plus.append(index)
             index += 1
+        if arrow:
+            continue
         if question is not None:
             if colon is not None:
                 pending_ranges.append((colon + 1, end_bound))
@@ -599,6 +678,8 @@ def _client_leaves(tokens, match, start: int, end: int):
         if logical:
             bounds = [start_bound - 2] + logical + [end_bound]
             pending_ranges.extend(reversed([(a + 2, b) for a, b in zip(bounds, bounds[1:])]))
+            continue
+        if compare:
             continue
         if end_bound - start_bound == 1:
             kind, value, line = tokens[start_bound]
@@ -609,8 +690,9 @@ def _client_leaves(tokens, match, start: int, end: int):
             continue
         if plus:
             bounds = [start_bound - 1] + plus + [end_bound]
-            strings = [tokens[a + 1] for a, b in zip(bounds, bounds[1:])
-                       if b - a == 2 and tokens[a + 1][0] in ('string', 'template-expression')]
+            operands = [_ungroup(tokens, match, a + 1, b) for a, b in zip(bounds, bounds[1:])]
+            strings = [tokens[a] for a, b in operands
+                       if b - a == 1 and tokens[a][0] in ('string', 'template-expression')]
             if strings:
                 yield strings[0][2], None
 

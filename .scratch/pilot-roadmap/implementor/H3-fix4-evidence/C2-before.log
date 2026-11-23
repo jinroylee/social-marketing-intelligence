@@ -1,0 +1,43 @@
+managed run: role=implementor run_id=implementor-20261123191959-95435 (outputs/<role>/<generation>/runs/implementor-20261123191959-95435/stdout.log)
+{"child_id": 95522, "code": 1, "database_label": "implementor", "ended_at": 1795429201.60831, "generation": "1a05a042635841a6b68b635b5f453d4c", "lock_probe": {"acquisitions": {"implementor": true, "review": true, "validator": true}, "attempt": "implementor-20261123191959-95435", "bindings": [{"credential_env": "H2_IMPLEMENTOR_DB", "label": "implementor", "role": "implementor"}, {"credential_env": "H2_REVIEW_DB", "label": "review", "role": "review"}, {"credential_env": "H2_VALIDATOR_DB", "label": "validator", "role": "validator"}], "cleanup": {"control_connection_closed": true, "probe_locks_released": true}, "fourth_review": false, "observation_id": "b5214af3fe5f4a1bb3267c2da3436fcf", "observed_at": 1795429200.371586, "request_role": "implementor", "schema_version": 1}, "origin": "child", "output": "/Users/makinarocks/smi-h2/outputs/implementor/1a05a042635841a6b68b635b5f453d4c/runs/implementor-20261123191959-95435", "profile": "2e2345176af383e6e71706740bbbbe28809ba86a99789b5981be71637597ef14", "role": "implementor", "run_id": "implementor-20261123191959-95435", "schema_version": 1, "signal": null, "source_sha": "45fcf14d972a61bcf2f9a6ebaa3ee170a389eea2", "started_at": 1795429200.413912, "status": "child"}
+--- /Users/makinarocks/smi-h2/outputs/implementor/1a05a042635841a6b68b635b5f453d4c/runs/implementor-20261123191959-95435/stdout.log (tail)
+FFFFFF..                                                                 [100%]
+=================================== FAILURES ===================================
+E   AssertionError: assert [Finding(path...at run time')] == []
+      
+      Left contains one more item: Finding(path='src/smi_review/static/client/api.mjs', line=171, text='API slot builds a code at run time')
+      Use -v to get more diff
+/Users/makinarocks/smi-h2/sources/implementor/1a05a042635841a6b68b635b5f453d4c/tree/tests/test_h3_registries.py:974: AssertionError: assert [Finding(path...at run time')] == []
+E   AssertionError: assert [Finding(path...at run time')] == []
+      
+      Left contains one more item: Finding(path='src/smi_review/static/client/api.mjs', line=171, text='API slot builds a code at run time')
+      Use -v to get more diff
+/Users/makinarocks/smi-h2/sources/implementor/1a05a042635841a6b68b635b5f453d4c/tree/tests/test_h3_registries.py:974: AssertionError: assert [Finding(path...at run time')] == []
+E   AssertionError: assert [Finding(path...at run time')] == []
+      
+      Left contains one more item: Finding(path='src/smi_review/static/client/api.mjs', line=171, text='API slot builds a code at run time')
+      Use -v to get more diff
+/Users/makinarocks/smi-h2/sources/implementor/1a05a042635841a6b68b635b5f453d4c/tree/tests/test_h3_registries.py:974: AssertionError: assert [Finding(path...at run time')] == []
+E   assert [Finding(path...port-label'")] == []
+      
+      Left contains one more item: Finding(path='src/smi_review/static/client/api.mjs', line=171, text="unregistered API code 'transport-label'")
+      Use -v to get more diff
+/Users/makinarocks/smi-h2/sources/implementor/1a05a042635841a6b68b635b5f453d4c/tree/tests/test_h3_registries.py:974: assert [Finding(path...port-label'")] == []
+E   assert [Finding(path...port-label'")] == []
+      
+      Left contains one more item: Finding(path='src/smi_review/static/client/api.mjs', line=171, text="unregistered API code 'transport-label'")
+      Use -v to get more diff
+/Users/makinarocks/smi-h2/sources/implementor/1a05a042635841a6b68b635b5f453d4c/tree/tests/test_h3_registries.py:974: assert [Finding(path...port-label'")] == []
+E   assert [Finding(path...port-label'")] == []
+      
+      Left contains one more item: Finding(path='src/smi_review/static/client/api.mjs', line=171, text="unregistered API code 'transport-label'")
+      Use -v to get more diff
+/Users/makinarocks/smi-h2/sources/implementor/1a05a042635841a6b68b635b5f453d4c/tree/tests/test_h3_registries.py:974: assert [Finding(path...port-label'")] == []
+=========================== short test summary info ============================
+FAILED tests/test_h3_registries.py::test_h3r3_c2_comparisons_and_arrow_functions_are_not_slot_leaves[not-leaf-0]
+FAILED tests/test_h3_registries.py::test_h3r3_c2_comparisons_and_arrow_functions_are_not_slot_leaves[not-leaf-1]
+FAILED tests/test_h3_registries.py::test_h3r3_c2_comparisons_and_arrow_functions_are_not_slot_leaves[not-leaf-2]
+FAILED tests/test_h3_registries.py::test_h3r3_c2_comparisons_and_arrow_functions_are_not_slot_leaves[not-leaf-3]
+FAILED tests/test_h3_registries.py::test_h3r3_c2_comparisons_and_arrow_functions_are_not_slot_leaves[not-leaf-4]
+FAILED tests/test_h3_registries.py::test_h3r3_c2_comparisons_and_arrow_functions_are_not_slot_leaves[not-leaf-5]
+6 failed, 2 passed, 218 deselected in 0.35s
