@@ -628,20 +628,39 @@ class _TopLevel:
     plus: tuple[int, ...]
     arrow: bool
     compare: bool
+    numeric: bool
+
+
+JS_PREFIX_WORDS = frozenset({
+    'await', 'case', 'delete', 'do', 'else', 'in', 'instanceof', 'new', 'return', 'throw', 'typeof', 'void', 'yield'})
+
+
+def _ends_operand(token) -> bool:
+    """Return whether ``token`` can be the last token of an operand, so that a ``-`` after it is binary."""
+    kind, value, _ = token
+    if kind in ('string', 'template-expression'):
+        return True
+    if kind == 'identifier':
+        return value not in JS_PREFIX_WORDS
+    return value in ')]}' or value.isdigit()
 
 
 def _top_level(tokens, match, start: int, end: int) -> _TopLevel:
     """Scan the top-level tokens of ``tokens[start:end]`` once; brackets are skipped through ``match``.
 
-    It records the first ternary ``?`` and its ``:``, the ``||``/``&&``/``??`` positions and the binary ``+``
-    positions before any ``?``, an arrow ``=>`` before any ``?``, and a comparison (``==``, ``===``, ``!=``,
-    ``!==``, ``<``, ``>``, ``<=``, ``>=``, ``in``, ``instanceof``) before any ``?``.
+    It records the first ternary ``?`` and its ``:``, the ``||``/``&&``/``??`` positions, an arrow ``=>``, a
+    comparison (``==``, ``===``, ``!=``, ``!==``, ``<``, ``>``, ``<=``, ``>=``, ``in``, ``instanceof``) and a
+    numeric outer operator before any ``?``. A numeric outer operator is a shift (``<<``, ``>>``, ``>>>``), a
+    single ``|``, ``&`` or ``^``, or a binary ``-`` that is the last top-level additive operator. ``+`` and binary
+    ``-`` are left-associative, so ``plus`` holds only the ``+`` positions after the last binary ``-``: the part
+    before the first of them is one operand.
     """
     def punct(index, value):
         return start <= index < end and _is(tokens[index], value)
 
     question, colon, depth, logical, plus = None, None, 0, [], []
-    arrow = compare = False
+    arrow = compare = shift_or_bitwise = False
+    minus = None
     index = start
     while index < end:
         token = tokens[index]
@@ -675,16 +694,24 @@ def _top_level(tokens, match, start: int, end: int) -> _TopLevel:
             continue
         elif question is None and token[0] == 'punct' and token[1] in '<>':
             if punct(index + 1, token[1]):
+                shift_or_bitwise = True
                 while punct(index, token[1]):
                     index += 1
                 continue
             compare = True
+        elif question is None and token[0] == 'punct' and token[1] in '|&^':
+            shift_or_bitwise = True
         elif question is None and token[0] == 'identifier' and token[1] in ('in', 'instanceof'):
             compare = True
+        elif question is None and _is(token, '-') and index > start and _ends_operand(tokens[index - 1]):
+            minus = index
         elif question is None and _is(token, '+') and index > start:
             plus.append(index)
         index += 1
-    return _TopLevel(question, colon, tuple(logical), tuple(plus), arrow, compare)
+    if minus is not None:
+        plus = [position for position in plus if position > minus]
+    numeric = shift_or_bitwise or (minus is not None and not plus)
+    return _TopLevel(question, colon, tuple(logical), tuple(plus), arrow, compare, numeric)
 
 
 def _operands(start: int, end: int, operators) -> list[tuple[int, int]]:
@@ -697,8 +724,8 @@ def _concatenation_line(tokens, match, start: int, end: int, plus) -> int | None
     """Return the line of the first string operand of the ``+`` chain of ``tokens[start:end]``, or ``None``.
 
     An operand is a string operand when, after ``_ungroup``, it is one ``string`` or ``template-expression``
-    token, or when it is itself a ``+`` chain (no ``?:``, logical operator, arrow or comparison at its top
-    level) with a string operand. The walk uses an explicit stack, left to right.
+    token, or when it is itself a ``+`` chain (no ``?:``, logical operator, arrow, comparison or numeric outer
+    operator at its top level) with a string operand. The walk uses an explicit stack, left to right.
     """
     pending = list(reversed(_operands(start, end, plus)))
     while pending:
@@ -710,7 +737,8 @@ def _concatenation_line(tokens, match, start: int, end: int, plus) -> int | None
         if b - a < 1:
             continue
         inner = _top_level(tokens, match, a, b)
-        if inner.question is None and not (inner.logical or inner.arrow or inner.compare) and inner.plus:
+        if inner.question is None and not (inner.logical or inner.arrow or inner.compare or inner.numeric) \
+                and inner.plus:
             pending.extend(reversed(_operands(a, b, inner.plus)))
     return None
 
@@ -725,7 +753,8 @@ def _client_leaves(tokens, match, start: int, end: int):
     gives ``None``. A call, a subscript, an array or object literal, a member access or a ternary condition gives
     nothing. Like Python ``Lambda`` and ``Compare``, an arrow function (a top-level ``=>`` before any ``?:``
     split) and a comparison (a top-level ``==``, ``===``, ``!=``, ``!==``, ``<``, ``>``, ``<=``, ``>=``, ``in``
-    or ``instanceof`` in a range without ``?:`` or logical operators) give nothing. The walk uses an explicit
+    or ``instanceof`` in a range without ``?:`` or logical operators) give nothing. In such a range, a shift, a
+    bitwise operator or an outer subtraction (see ``_top_level``) also gives nothing. The walk uses an explicit
     stack and one ``_top_level`` pass over each level.
     """
     pending_ranges = [(start, end)]
@@ -745,7 +774,7 @@ def _client_leaves(tokens, match, start: int, end: int):
             bounds = [start_bound - 2, *top.logical, end_bound]
             pending_ranges.extend(reversed([(a + 2, b) for a, b in zip(bounds, bounds[1:])]))
             continue
-        if top.compare:
+        if top.compare or top.numeric:
             continue
         if end_bound - start_bound == 1:
             kind, value, line = tokens[start_bound]

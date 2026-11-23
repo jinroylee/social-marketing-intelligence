@@ -1132,3 +1132,24 @@ def test_h3r4_c3_numeric_outer_operators_are_not_slot_leaves(tmp_path, entry, te
     root = copy_tree(tmp_path, 'src/smi_review/api')
     line = append(root, f'{scan.CLIENT}/api.mjs', f'const e = {{error: {{{entry}}}}};')
     assert scan.clause_a(root, []) == ([] if text is None else [scan.Finding(f'{scan.CLIENT}/api.mjs', line, text)])
+
+
+R4_C3_ASSOCIATIVITY_ROWS = [
+    ("code: a - 'gone_' + c", None),
+    ("code: a + 'gone_' - c + d", None),
+    ("code: a - b + c + 'gone_'", 'API slot builds a code at run time'),
+    ("code: x-- + 'gone_'", 'API slot builds a code at run time'),
+    ("code: 'gone_' + (x - 1)", 'API slot builds a code at run time'),
+    ("code: 1 - x + 'gone_'", 'API slot builds a code at run time'),
+    ("code: typeof - x + 'gone_'", 'API slot builds a code at run time'),
+]
+
+
+@pytest.mark.parametrize('entry,text', R4_C3_ASSOCIATIVITY_ROWS,
+                         ids=[f'associativity-{i}' for i in range(len(R4_C3_ASSOCIATIVITY_ROWS))])
+def test_h3r4_c3_subtraction_follows_left_associativity(tmp_path, entry, text):
+    """``+`` and binary ``-`` group to the left, as Python ``BinOp`` does: the operand after the last ``-`` belongs
+    to the subtraction, and only later ``+`` operands are concatenation operands."""
+    root = copy_tree(tmp_path, 'src/smi_review/api')
+    line = append(root, f'{scan.CLIENT}/api.mjs', f'const e = {{error: {{{entry}}}}};')
+    assert scan.clause_a(root, []) == ([] if text is None else [scan.Finding(f'{scan.CLIENT}/api.mjs', line, text)])
