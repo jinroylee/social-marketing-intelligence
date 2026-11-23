@@ -10,14 +10,19 @@ from __future__ import annotations
 import ast
 from dataclasses import dataclass
 import importlib
+import importlib.util
+import os
 from pathlib import Path
 import re
+import stat
+import sys
 import tomllib
 
 ROOT = Path(__file__).resolve().parents[1]
 EXCEPTIONS_FILE = 'tools/registry_literal_exceptions.toml'
 CLIENT = 'src/smi_review/static/client'
 CLIENT_REGISTRY = f'{CLIENT}/registry.mjs'
+FRESHNESS = ROOT / 'tools/docs_freshness.py'
 
 
 @dataclass(frozen=True)
@@ -591,14 +596,26 @@ def documented_lists(path: Path, relative: str):
     return regions, findings
 
 
+def freshness():
+    """Load ``tools/docs_freshness.py`` from its file location, as ``tools/check_docs.py`` does."""
+    name = 'smi_docs_freshness'
+    if name not in sys.modules:
+        spec = importlib.util.spec_from_file_location(name, FRESHNESS)
+        module = importlib.util.module_from_spec(spec)
+        sys.modules[name] = module
+        spec.loader.exec_module(module)
+    return sys.modules[name]
+
+
 def checked_documents(root: Path = ROOT) -> list[str]:
-    """Tracked-style document set: docs/**, README, GLOSSARY, every AGENTS.md and examples READMEs."""
-    paths = {p for p in (root / 'docs').rglob('*.md')}
-    paths |= {root / 'README.md', root / 'GLOSSARY.md'}
-    for directory in ('', 'src', 'tools', 'tests', 'docs'):
-        paths |= set((root / directory).rglob('AGENTS.md')) if directory else {root / 'AGENTS.md'}
-    paths |= set((root / 'examples').rglob('README.md'))
-    return sorted(p.relative_to(root).as_posix() for p in paths if p.is_file())
+    """Return the checked documents of the freshness check that are regular files of the working tree.
+
+    The set comes from the Git listing of ``root`` through the freshness check's own definition, so the two
+    checks read the same documents.
+    """
+    module = freshness()
+    return [path for path in module.checked_documents(module.read_listing(root))
+            if os.path.lexists(root / path) and stat.S_ISREG(os.lstat(root / path).st_mode)]
 
 
 def documented(root: Path = ROOT, documents=None) -> tuple[list[tuple[str, str, int, frozenset[str]]], list[Finding]]:
