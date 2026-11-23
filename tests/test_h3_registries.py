@@ -1184,3 +1184,35 @@ def test_h3r4_c4_member_names_end_an_operand(tmp_path, entry, text):
     root = copy_tree(tmp_path, 'src/smi_review/api')
     line = append(root, f'{scan.CLIENT}/api.mjs', f'const e = {{error: {{{entry}}}}};')
     assert scan.clause_a(root, []) == ([] if text is None else [scan.Finding(f'{scan.CLIENT}/api.mjs', line, text)])
+
+
+R4_C2_PREFIXES = [
+    'const v = `a_${/* { */ s}`;', 'const v = `a_${/* }` */ s}`;', 'const v = `a_${// {\ns}`;',
+    'const v = `a_${/{/.source}`;', 'const v = `a_${/[{]/.source}`;', 'const v = `a_${/`/.source}`;',
+]
+
+
+@pytest.mark.parametrize('prefix', R4_C2_PREFIXES, ids=[f'substitution-{i}' for i in range(len(R4_C2_PREFIXES))])
+def test_h3r4_c2_comments_and_regex_in_substitutions_do_not_hide_later_code(tmp_path, prefix):
+    """A comment or regex literal in a substitution is one unit: its braces, quotes and backticks are not structure."""
+    root = copy_tree(tmp_path, 'src/smi_review/api')
+    line = append(root, f'{scan.CLIENT}/api.mjs',
+                  prefix + "\nconst e = {error: {code: 'gone_code'}};\nconst d = 'csrf_required';")
+    k = line + 1 + prefix.count('\n')
+    assert scan.clause_a(root, []) == [scan.Finding(f'{scan.CLIENT}/api.mjs', k, "unregistered API code 'gone_code'")]
+    assert scan.client_literals(root, []) == [
+        scan.Finding(f'{scan.CLIENT}/api.mjs', k + 1, "client literal 'csrf_required' of the API registry")]
+
+
+R4_C2_LEXER_SOURCES = [
+    "const v = `a${/* } */ b}`; const w = 'x';", "const v = `a${/* { */ b}`; const w = 'x';",
+    "const v = `a${/{/.test(b)}`; const w = 'x';", "const v = `a${b // {\n}`; const w = 'x';",
+]
+
+
+@pytest.mark.parametrize('source', R4_C2_LEXER_SOURCES, ids=[f'lexer-{i}' for i in range(len(R4_C2_LEXER_SOURCES))])
+def test_h3r4_c2_comment_in_substitution_lexes_as_one_template(source):
+    """The lexer reads a comment or a regex literal in a substitution as one unit."""
+    tokens = list(scan.js_tokens(source))
+    strings = [token for token in tokens if token[0] in ('string', 'template-expression')]
+    assert strings == [('template-expression', None, 1), ('string', 'x', 1 + source.count('\n'))]
