@@ -1153,3 +1153,17 @@ def test_h3r4_c3_subtraction_follows_left_associativity(tmp_path, entry, text):
     root = copy_tree(tmp_path, 'src/smi_review/api')
     line = append(root, f'{scan.CLIENT}/api.mjs', f'const e = {{error: {{{entry}}}}};')
     assert scan.clause_a(root, []) == ([] if text is None else [scan.Finding(f'{scan.CLIENT}/api.mjs', line, text)])
+
+
+R4_C4_ROWS = [(entry, 'API slot builds a code at run time') for entry in (
+    "code: 'gone_' + value.in", "code: value.instanceof + 'gone_'", "code: 'gone_' + value?.in",
+    "retry_kind: 'gone_' + value.in", "next_action: value.instanceof + 'gone_'",
+)] + [("code: 'gone_' + value in table", None)]
+
+
+@pytest.mark.parametrize('entry,text', R4_C4_ROWS, ids=[f'member-{i}' for i in range(5)] + ['control-in'])
+def test_h3r4_c4_member_names_in_and_instanceof_are_not_comparisons(tmp_path, entry, text):
+    """A member name ``in`` or ``instanceof`` after ``.`` is an operand, not a membership operator."""
+    root = copy_tree(tmp_path, 'src/smi_review/api')
+    line = append(root, f'{scan.CLIENT}/api.mjs', f'const e = {{error: {{{entry}}}}};')
+    assert scan.clause_a(root, []) == ([] if text is None else [scan.Finding(f'{scan.CLIENT}/api.mjs', line, text)])
