@@ -471,7 +471,8 @@ class LocalRuntime:
             remaining = any(counts[key] == bound for key in ('expired', 'removed_orphan_files', 'purged_interpretations'))
             succeeded = True
             turn.attempted = 1
-        except EvidenceError:
+        except EvidenceError as error:
+            turn.fail(error.code)  # the component is blocked (AC7) and this run counts failed
             raise
         except _LOCAL_FAILURES:
             turn.fail(codes.RUNTIME_COMPONENT_FAILED)
