@@ -1,0 +1,50 @@
+== case 1: synthetic context absent (no H3 approval)
+context: ls: /private/tmp/claude-501/-Users-makinarocks-smi-h2-sources-implementor-1a05a042635841a6b68b635b5f453d4c-tree/588fa634-1239-4257-ae23-2d95b364ea0d/scratchpad/synth/.git/h1-trust/context.json: No such file or directory
+comparison base=fb3552cef73242161d8806d3ecf1ca5fe9fe3ae6 head=2a87ad2c07625eff194a05c1cb0fc7646e766325
+"src/smi_campaigns/interpretation/AGENTS.md":1: PROTECTED_CHANGE: Restore the change or request exact product-owner approval; agents cannot grant it.
+"src/smi_costs/AGENTS.md":1: PROTECTED_CHANGE: Restore the change or request exact product-owner approval; agents cannot grant it.
+"src/smi_ingestion/AGENTS.md":1: PROTECTED_CHANGE: Restore the change or request exact product-owner approval; agents cannot grant it.
+"src/smi_knowledge/queries/AGENTS.md":1: PROTECTED_CHANGE: Restore the change or request exact product-owner approval; agents cannot grant it.
+"src/smi_monitoring/polling/AGENTS.md":1: PROTECTED_CHANGE: Restore the change or request exact product-owner approval; agents cannot grant it.
+"src/smi_monitoring/recent/AGENTS.md":1: PROTECTED_CHANGE: Restore the change or request exact product-owner approval; agents cannot grant it.
+"src/smi_monitoring/semantic/AGENTS.md":1: PROTECTED_CHANGE: Restore the change or request exact product-owner approval; agents cannot grant it.
+"src/smi_review/api/AGENTS.md":1: PROTECTED_CHANGE: Restore the change or request exact product-owner approval; agents cannot grant it.
+"src/smi_review/configuration/AGENTS.md":1: PROTECTED_CHANGE: Restore the change or request exact product-owner approval; agents cannot grant it.
+"src/smi_review/static/client/AGENTS.md":1: PROTECTED_CHANGE: Restore the change or request exact product-owner approval; agents cannot grant it.
+"tests/client/http-integration.mjs":10: TEST_CHANGE: Restore the change or request exact product-owner approval; agents cannot grant it.
+"tests/client/task-coverage.mjs":10: TEST_CHANGE: Restore the change or request exact product-owner approval; agents cannot grant it.
+"tools/AGENTS.md":1: PROTECTED_CHANGE: Restore the change or request exact product-owner approval; agents cannot grant it.
+"tools/check_docs.py":1: PROTECTED_CHANGE: Restore the change or request exact product-owner approval; agents cannot grant it.
+"tools/docs_freshness.py":1: PROTECTED_CHANGE: Restore the change or request exact product-owner approval; agents cannot grant it.
+"tools/docs_freshness_allowlist.toml":1: PROTECTED_CHANGE: Restore the change or request exact product-owner approval; agents cannot grant it.
+"tools/generate_client_registry.py":1: PROTECTED_CHANGE: Restore the change or request exact product-owner approval; agents cannot grant it.
+"tools/h1/git_inputs.py":1: PROTECTED_CHANGE: Restore the change or request exact product-owner approval; agents cannot grant it.
+"tools/registry_literal_exceptions.toml":1: PROTECTED_CHANGE: Restore the change or request exact product-owner approval; agents cannot grant it.
+exit=1
+== case 2: synthetic context with the H3 approval
+{"schema_version": 1, "approvals": [{"approval_commit": "e827bc537e3e4ba02334238cacc75f26ef84232b", "manifest_sha256": "302c3e028c53cab580020f6c9f256138669547ecb3099ede051c1c1a8e52f2be", "decision_id": "H3-signoff-2026-11-24"}], "revoked": []}
+comparison base=fb3552cef73242161d8806d3ecf1ca5fe9fe3ae6 head=2a87ad2c07625eff194a05c1cb0fc7646e766325
+exit=0
+== case 3: synthetic context with the H3 decision_id revoked
+{"schema_version": 1, "approvals": [{"approval_commit": "e827bc537e3e4ba02334238cacc75f26ef84232b", "manifest_sha256": "302c3e028c53cab580020f6c9f256138669547ecb3099ede051c1c1a8e52f2be", "decision_id": "H3-signoff-2026-11-24"}], "revoked": ["H3-signoff-2026-11-24"]}
+comparison base=fb3552cef73242161d8806d3ecf1ca5fe9fe3ae6 head=2a87ad2c07625eff194a05c1cb0fc7646e766325
+"src/smi_campaigns/interpretation/AGENTS.md":1: PROTECTED_CHANGE: Restore the change or request exact product-owner approval; agents cannot grant it.
+"src/smi_costs/AGENTS.md":1: PROTECTED_CHANGE: Restore the change or request exact product-owner approval; agents cannot grant it.
+"src/smi_ingestion/AGENTS.md":1: PROTECTED_CHANGE: Restore the change or request exact product-owner approval; agents cannot grant it.
+"src/smi_knowledge/queries/AGENTS.md":1: PROTECTED_CHANGE: Restore the change or request exact product-owner approval; agents cannot grant it.
+"src/smi_monitoring/polling/AGENTS.md":1: PROTECTED_CHANGE: Restore the change or request exact product-owner approval; agents cannot grant it.
+"src/smi_monitoring/recent/AGENTS.md":1: PROTECTED_CHANGE: Restore the change or request exact product-owner approval; agents cannot grant it.
+"src/smi_monitoring/semantic/AGENTS.md":1: PROTECTED_CHANGE: Restore the change or request exact product-owner approval; agents cannot grant it.
+"src/smi_review/api/AGENTS.md":1: PROTECTED_CHANGE: Restore the change or request exact product-owner approval; agents cannot grant it.
+"src/smi_review/configuration/AGENTS.md":1: PROTECTED_CHANGE: Restore the change or request exact product-owner approval; agents cannot grant it.
+"src/smi_review/static/client/AGENTS.md":1: PROTECTED_CHANGE: Restore the change or request exact product-owner approval; agents cannot grant it.
+"tests/client/http-integration.mjs":10: TEST_CHANGE: Restore the change or request exact product-owner approval; agents cannot grant it.
+"tests/client/task-coverage.mjs":10: TEST_CHANGE: Restore the change or request exact product-owner approval; agents cannot grant it.
+"tools/AGENTS.md":1: PROTECTED_CHANGE: Restore the change or request exact product-owner approval; agents cannot grant it.
+"tools/check_docs.py":1: PROTECTED_CHANGE: Restore the change or request exact product-owner approval; agents cannot grant it.
+"tools/docs_freshness.py":1: PROTECTED_CHANGE: Restore the change or request exact product-owner approval; agents cannot grant it.
+"tools/docs_freshness_allowlist.toml":1: PROTECTED_CHANGE: Restore the change or request exact product-owner approval; agents cannot grant it.
+"tools/generate_client_registry.py":1: PROTECTED_CHANGE: Restore the change or request exact product-owner approval; agents cannot grant it.
+"tools/h1/git_inputs.py":1: PROTECTED_CHANGE: Restore the change or request exact product-owner approval; agents cannot grant it.
+"tools/registry_literal_exceptions.toml":1: PROTECTED_CHANGE: Restore the change or request exact product-owner approval; agents cannot grant it.
+exit=1
