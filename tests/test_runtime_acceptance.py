@@ -164,3 +164,23 @@ def test_r38_operator_run_x_due_keeps_its_worker_and_result(stack, tmp_path, mon
     result = poller.run_due(existing)
     assert result['status'] == 'collected'
     assert poller.read('cushion', READER)['occurrences'][0]['initiated_by'] == 'local-rule-preparation'
+
+
+def test_r15_a_day_without_any_runtime_is_not_replayed(stack, tmp_path, monkeypatch):
+    pilot = Pilot(stack, tmp_path, monkeypatch, schedule_clock=Clock(DUE - timedelta(days=1)))
+    calls = []
+    original = pilot.schedule.tick
+
+    def tick(actor):
+        result = original(actor)
+        calls.append(result)
+        return result
+    pilot.schedule.tick = tick
+    with pilot.runtime(settings(components=('schedule',))) as rt:
+        rt.tick(RUNTIME)
+        pilot.schedule_clock.advance(2 * 86400)
+        result = rt.tick(RUNTIME)
+    days = sorted(o['accounting_day'] for o in pilot.schedule.read(HUMAN)['occurrences'])
+    assert days == ['2026-10-03', '2026-10-05']
+    assert calls[-1]['missed_days_not_replayed'] == 1
+    assert result['components']['schedule']['attempted'] == 1
