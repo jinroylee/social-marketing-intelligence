@@ -13,12 +13,15 @@ flowchart LR
     Browser --> Owners[Public application and domain owners]
     CLI --> Owners
     Worker[Explicit bounded worker invocation] --> Owners
+    Runtime[smi-runtime: one local process] --> Owners
     Owners --> PG[(PostgreSQL)]
     Owners --> Files[Permitted payload files]
     Owners -->|explicitly configured and gated| External[Source / Responses transport]
 ```
 
-`compose.yaml` starts **PostgreSQL only**, and binds it to `127.0.0.1:6543`. By default, `smi-review` runs a separate standard-library HTTP server on `127.0.0.1:8765`. No queue consumer, dispatcher, cron service or scheduler daemon is deployed. A submission acknowledges durable work. `OfflineTaskWorker.run_one(task_id, actor)` executes or resumes one named task. The keyword `tick` acknowledges due work, but it does not collect. `RecentPolling.run_due` is a bounded monitoring worker that an operator invokes separately.
+`compose.yaml` starts **PostgreSQL only**, and binds it to `127.0.0.1:6543`. By default, `smi-review` runs a separate standard-library HTTP server on `127.0.0.1:8765`. A submission acknowledges durable work. `OfflineTaskWorker.run_one(task_id, actor)` executes or resumes one named task. The keyword `tick` acknowledges due work, but it does not collect. `RecentPolling.run_due` is a bounded monitoring worker.
+
+The optional `smi-runtime run` process calls these same public operations continuously, under one configured automation. It is one process with one main loop and a bounded thread pool for task executions. PostgreSQL stays the only durable work source. There is no broker, workflow engine or separate service for each component. A service manager (launchd or systemd, as the [operator guide](user-guide.md#24-continuous-local-runtime) documents) restarts the process. The review server does not start or stop it. See [the runtime owner](../src/smi_runtime/AGENTS.md).
 
 The default development path imports frozen evidence and does deterministic local work. Model operations need an explicitly configured Responses route. Live sources also need these items:
 
@@ -71,6 +74,7 @@ The governed controller uses local generations, public owner metadata, monotonic
 | `smi_tasks.schedules` / `discovery` / `supplementation` | Keyword authority and day allowance, avoidance that uses captures, and one exact approved choice for a missing field | Task composition and public ports for sources, canonical data and costs |
 | `smi_costs` | Configuration of scopes and rates, usage, forecasts, commitments, admission, final reconciliation and meter recovery | PostgreSQL and an injected resolver for task attribution |
 | `smi_monitoring` | Frozen investigations. Separate recent X evidence, volume alerts and provisional semantic alerts, KB context, promotion and gated periodic polling | Public knowledge and evidence, shared Responses and cost ports |
+| `smi_runtime` | The continuous local runtime: fixed-order ticks over schedule, tasks, polling, volume and maintenance, heartbeats, per-instance health and bounded maintenance records | Public task, schedule, polling, alert, evidence and knowledge operations. Its own runtime tables only |
 | `smi_review.configuration` | Bounded versioned settings, explicit overrides, shared composition, selection of the fixture model and readiness without source data | Public owner constructors and readers. No business SQL or activation |
 | `smi_review` / `quality` | Local forms and governed views. Operational review packets and human annotations | Public owners. Each owner keeps its own persistence |
 

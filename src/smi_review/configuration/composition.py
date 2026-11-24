@@ -15,7 +15,14 @@ from smi_ingestion.evidence import EvidenceError, EvidenceStore
 from smi_ingestion.runner import IngestionRunner
 from smi_monitoring.polling import LiveXConfig, RecentPolling
 from smi_monitoring.recent import OfflineXRoute
-from smi_tasks import LiveDiscoveryConfig, OfflineTaskWorker
+from smi_ingestion.evidence_sets import EvidenceSetReader
+from smi_knowledge import KnowledgeStore
+from smi_monitoring.alerts import QuantitativeAlerts
+from smi_monitoring.recent import RecentMonitoring
+from smi_runtime import LocalRuntime
+from smi_runtime import codes as runtime_codes
+from smi_tasks import AcquisitionTasks, LiveDiscoveryConfig, OfflineTaskWorker, TaskAuthority
+from smi_tasks.schedules import ScheduledDiscovery
 
 from ..app import ReviewApp
 from .settings import ConfigurationError, PilotConfig
@@ -54,6 +61,39 @@ class PilotComposition:
     def readiness(self):
         """Re-read local prerequisites without dispatch, activation or business setup."""
         return readiness(self.config, environ=self._environment, database=self.db)
+
+    def runtime(self, *, clock=None, monotonic=None):
+        """Construct the configured continuous runtime; ``runtime_unconfigured`` without `[runtime]`.
+
+        Only the configured runtime automation gains schedule-tick, runnable-listing,
+        polling-worker and volume-detection authority, in these runtime owners only.
+        Construction opens no connection and starts no work.
+        """
+        settings = self.config.runtime
+        if settings is None:
+            raise ConfigurationError(runtime_codes.RUNTIME_UNCONFIGURED, 'runtime')
+        config, db, workspace = self.config, self.db, self.config.workspace_id
+        automation = settings.automation_id
+        keyword = config.route('brightdata_keyword')
+        tasks = AcquisitionTasks(db, workspace, route=config.offline_route,
+            live_discovery_enabled=keyword.enabled and keyword.mode == 'provider',
+            authority=TaskAuthority(schedule_automations=frozenset({automation}), runtime_automations=frozenset({automation})))
+        recent = RecentMonitoring(db, workspace)
+        x = config.route('x_recent')
+        polling = RecentPolling(recent, config=LiveXConfig(x.enabled and x.mode == 'provider', x.operation_authorized,
+            x.source_use_authorized, self._environment.get(x.credential_env)), workers=frozenset({self.app.worker.actor_id, automation}))
+        alerts = QuantitativeAlerts(recent, threshold=config.volume_threshold, clock=clock, automations=frozenset({automation}))
+        components = settings.components
+        maintenance = runtime_codes.MAINTENANCE in components
+        return LocalRuntime(db, workspace, settings, interval_seconds=config.runtime_interval_seconds,
+            configuration_digest=config.digest, tasks=tasks,
+            worker_factory=lambda: OfflineTaskWorker(db, config.evidence_dir, workspace, live_discovery=self.live_discovery),
+            schedule=ScheduledDiscovery(tasks, clock=clock) if runtime_codes.SCHEDULE in components else None,
+            polling=polling, recent=recent, alerts=alerts,
+            evidence=EvidenceStore(db, config.evidence_dir) if maintenance else None,
+            knowledge=KnowledgeStore(db, workspace) if maintenance else None,
+            evidence_sets=EvidenceSetReader(db, workspace) if maintenance else None,
+            clock=clock, monotonic=monotonic)
 
 
 def compose(config: PilotConfig, *, environ=None, dsn=None, legacy_profile_credentials=False) -> PilotComposition:

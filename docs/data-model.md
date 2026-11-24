@@ -809,6 +809,61 @@ erDiagram
 
 The recent observation key also pins the actual identity of the live response and the native ID. The original capture time and measurement time stay unknown. Local retrieval time never replaces source time. Offline source-time identities that already exist do not change. See [the collection contract](monitoring.md#gated-periodic-live-recent-x).
 
+## Continuous runtime tables
+
+The [runtime schema](../src/smi_runtime/schema.sql) stores source-free process records only. Owners keep their work tables and their lock tables. The runtime never writes task, schedule, polling, alert or evidence rows directly.
+
+```mermaid
+erDiagram
+    runtime_instances ||--o{ runtime_component_states : reports
+    runtime_instances ||--o{ runtime_maintenance_runs : records
+    runtime_instances {
+        uuid id PK
+        text workspace_id
+        text automation_id
+        text configuration_digest
+        text_array components
+        integer interval_seconds
+        integer backend_pid
+        timestamptz started_at
+        timestamptz heartbeat_at
+        timestamptz last_tick_at
+        timestamptz last_successful_tick_at
+        timestamptz next_due_at
+        timestamptz stopped_at
+    }
+    runtime_component_states {
+        uuid instance_id PK, FK
+        text component PK
+        boolean enabled
+        text state
+        text reason
+        timestamptz last_attempt_at
+        timestamptz last_success_at
+        timestamptz next_due_at
+    }
+    runtime_maintenance_runs {
+        uuid id PK
+        text workspace_id
+        uuid instance_id FK
+        timestamptz started_at
+        timestamptz finished_at
+        boolean succeeded
+        integer expired
+        integer removed_orphan_files
+        integer purged_interpretations
+        integer datasets_reconciled
+        boolean remaining
+        text dataset_cursor
+    }
+```
+
+`runtime_instances` has one row for each started process. The row keeps the configured automation, the configuration digest, the enabled components, the interval, the PostgreSQL backend that holds the instance session lock, the heartbeat, the last tick and the last tick with zero failed items. A clean stop sets `stopped_at`. A process death leaves `stopped_at` empty and releases the session lock, so health reports the instance as `stale`.
+
+`runtime_component_states` has one row for each component name of each instance: `schedule`, `tasks`, `polling`, `volume` and `maintenance`. The state and the reason come from the closed runtime registry. A disabled component has the state `disabled`.
+
+`runtime_maintenance_runs` records each maintenance run with its counts of changed items, `remaining` and the dataset cursor of the knowledge stage. The newest successful run sets the next maintenance time. None of these tables has a JSON column, a source value, a payload path, a DSN or a credential.
+
 ## Monitoring and planning tables
 
 ```mermaid

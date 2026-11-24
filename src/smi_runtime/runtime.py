@@ -1,0 +1,474 @@
+"""Bounded local runtime: one process, one main loop and a bounded task thread pool.
+
+``LocalRuntime`` composes public owners only: the schedule tick, task eligibility
+and the worker's ``run_one``, recent polling, volume detection and the existing
+expire/reconcile/reconcile-knowledge operations. Owners keep their locks and SQL;
+the runtime records only source-free heartbeats, component states and maintenance
+counts. Each tick runs the enabled components in a fixed order and starts nothing
+new after its monotonic time budget.
+"""
+
+from collections.abc import Callable
+from concurrent.futures import FIRST_COMPLETED, Future, ThreadPoolExecutor, wait
+from datetime import datetime, timedelta, timezone
+import threading
+import time
+import uuid
+from zoneinfo import ZoneInfo
+
+import psycopg
+
+from smi_ingestion.evidence import EvidenceError
+from smi_ingestion.evidence_sets import ActorContext
+from smi_monitoring.polling import codes as polling_codes
+from smi_tasks import runnable as eligibility
+
+from . import codes
+from .settings import RuntimeSettings, TickBounds
+from .store import RuntimeStore, instance_lock_name, maintenance_lock_name
+
+_COUNTS = ('attempted', 'busy', 'waiting', 'failed')
+_LOCAL_FAILURES = (psycopg.OperationalError, OSError)
+
+
+def _utc(value: datetime) -> datetime:
+    if not isinstance(value, datetime) or value.tzinfo is None:
+        raise EvidenceError(codes.INVALID_TICK_BOUNDS)
+    return value.astimezone(timezone.utc)
+
+
+def _iso(value):
+    return value.astimezone(timezone.utc).isoformat() if value else None
+
+
+def _earliest(*values):
+    present = [v for v in values if v is not None]
+    return min(present) if present else None
+
+
+class _Turn:
+    """Counts and reasons of one component turn."""
+
+    def __init__(self):
+        self.attempted = self.busy = self.waiting = self.failed = 0
+        self.waiting_reason = self.failed_reason = self.busy_reason = self.note = None
+        self.next_due = None
+
+    def wait(self, reason, count=1):
+        self.waiting += count
+        if self.waiting_reason is None and reason is not None:
+            self.waiting_reason = reason
+
+    def fail(self, reason):
+        self.failed += 1
+        if self.failed_reason is None:
+            self.failed_reason = reason
+
+
+class LocalRuntime:
+    """Run enabled components for one workspace under its configured automation.
+
+    ``worker_factory`` returns a fresh ``OfflineTaskWorker`` for each task execution.
+    Components that are not configured receive ``None`` owners. ``clock`` is the
+    trusted wall clock; ``monotonic`` measures each tick's time budget.
+    """
+
+    def __init__(self, db, workspace_id: str, settings: RuntimeSettings, *, interval_seconds: int, configuration_digest: str,
+                 tasks, worker_factory: Callable[[], object] | None = None, schedule=None, polling=None, recent=None, alerts=None,
+                 evidence=None, knowledge=None, evidence_sets=None, clock: Callable[[], datetime] | None = None,
+                 monotonic: Callable[[], float] | None = None):
+        if not isinstance(settings, RuntimeSettings) or type(interval_seconds) is not int or not 1 <= interval_seconds <= 3600:
+            raise EvidenceError(codes.INVALID_TICK_BOUNDS)
+        self.db, self.workspace_id, self.settings = db, workspace_id, settings
+        self.interval_seconds, self.configuration_digest = interval_seconds, configuration_digest
+        self.tasks, self.worker_factory, self.schedule, self.polling = tasks, worker_factory, schedule, polling
+        self.recent, self.alerts, self.evidence, self.knowledge, self.evidence_sets = recent, alerts, evidence, knowledge, evidence_sets
+        self.clock = clock or (lambda: datetime.now(timezone.utc))
+        self.monotonic = monotonic or time.monotonic
+        self.actor = ActorContext(workspace_id, settings.automation_id, 'automation')
+        self.store = RuntimeStore(db, workspace_id)
+        self.instance_id = None
+        self._session = None
+        self._pool = None
+        self._guard = threading.Lock()
+        self._inflight: dict[str, Future] = {}
+        self._finished: list[tuple[str, object]] = []
+        self._task_backoff: dict[str, tuple[str, int, datetime]] = {}
+        self._component_backoff: dict[str, tuple[int, datetime]] = {}
+        self._blocked: dict[str, str] = {}
+        self._volume_failed: set[str] = set()
+        self._collected: list[str] = []
+        self._candidates: list[str] = []
+        self._started = 0
+
+    # Lifecycle.
+    def migrate(self):
+        """Install the runtime schema additively."""
+        self.store.migrate()
+
+    def start(self):
+        """Record a new instance and hold its session lock until stop or process death."""
+        if self.instance_id is not None:
+            return self
+        session = self.db.connect()
+        try:
+            session.commit()
+            session.autocommit = True
+            instance_id = str(uuid.uuid4())
+            session.execute('SELECT pg_advisory_lock(hashtextextended(%s,0))', (instance_lock_name(self.workspace_id, instance_id),))
+            pid = session.execute('SELECT pg_backend_pid() AS pid').fetchone()['pid']
+            with self.db.connect() as connection:
+                self.store.insert_instance(connection, instance_id=instance_id, automation_id=self.settings.automation_id,
+                    digest=self.configuration_digest, components=self.settings.components, interval_seconds=self.interval_seconds,
+                    backend_pid=pid, now=_utc(self.clock()))
+        except BaseException:
+            session.close()
+            raise
+        self._session, self.instance_id = session, instance_id
+        self._pool = ThreadPoolExecutor(max_workers=self.settings.tick.max_concurrency, thread_name_prefix='smi-runtime-task')
+        return self
+
+    def wait(self, timeout: float | None = None) -> bool:
+        """Wait for in-flight task executions, heartbeating at most every interval; True when none remain."""
+        deadline = None if timeout is None else self.monotonic() + timeout
+        while True:
+            with self._guard:
+                pending = list(self._inflight.values())
+            if not pending:
+                return True
+            remaining = None if deadline is None else deadline - self.monotonic()
+            if remaining is not None and remaining <= 0:
+                return False
+            step = self.interval_seconds if remaining is None else min(self.interval_seconds, remaining)
+            wait(pending, timeout=step, return_when=FIRST_COMPLETED)
+            self._heartbeat()
+
+    def stop(self):
+        """Finish in-flight tasks, record a clean stop and release the instance lock."""
+        if self.instance_id is None:
+            return
+        try:
+            self.wait()
+            self._pool.shutdown(wait=True)
+            with self.db.connect() as connection:
+                self.store.stop(connection, self.instance_id, _utc(self.clock()))
+        finally:
+            try:
+                self._session.close()
+            finally:
+                self._session = None
+                self.instance_id = None
+
+    def __enter__(self):
+        return self.start()
+
+    def __exit__(self, *exc):
+        self.stop()
+        return False
+
+    def _heartbeat(self):
+        if self.instance_id is None:
+            return
+        with self.db.connect() as connection:
+            self.store.heartbeat(connection, self.instance_id, _utc(self.clock()))
+
+    # Authority.
+    def _require(self, actor):
+        actor.require_workspace(self.workspace_id)
+        if actor.kind != 'automation' or actor.actor_id != self.settings.automation_id:
+            raise EvidenceError(codes.RUNTIME_ACTOR_REQUIRED)
+
+    # Tick.
+    def tick(self, actor: ActorContext, bounds: TickBounds | None = None) -> dict:
+        """Run each enabled component once within ``bounds`` and record the result.
+
+        Task executions start without blocking the later components; free pool slots
+        are refilled after each later turn and, at the end, until the time budget.
+        """
+        self._require(actor)
+        if self.instance_id is None:
+            raise EvidenceError(codes.RUNTIME_INSTANCE_NOT_STARTED)
+        bounds = bounds or self.settings.tick
+        if not isinstance(bounds, TickBounds):
+            raise EvidenceError(codes.INVALID_TICK_BOUNDS)
+        deadline = self.monotonic() + bounds.max_seconds
+        now = _utc(self.clock())
+        self._collected, self._candidates, self._started = [], [], 0
+        turns = {}
+        for name in codes.COMPONENTS:
+            if name in self.settings.components:
+                turns[name] = self._turn(name, bounds, deadline, now)
+                if name != codes.TASKS and codes.TASKS in turns:
+                    self._refill(turns[codes.TASKS], bounds, deadline, block=False)
+        if codes.TASKS in turns:
+            self._refill(turns[codes.TASKS], bounds, deadline, block=True)
+            self._harvest(turns[codes.TASKS][1])
+        components = {name: self._finish(name, *turn, now) for name, turn in turns.items()}
+        interval_due = now + timedelta(seconds=self.interval_seconds)
+        failed = sum(c['failed'] for c in components.values())
+        next_due = _earliest(interval_due, *(c['_due'] for c in components.values()))
+        stored = {name: {'state': c['state'], 'reason': c['reason'], 'next_due': c['_due']} for name, c in components.items()}
+        with self.db.connect() as connection:
+            self.store.record_tick(connection, self.instance_id, now=now, successful=failed == 0, next_due=next_due, components=stored)
+        for c in components.values():
+            c['next_due'] = _iso(c.pop('_due'))
+        return {**{key: sum(c[key] for c in components.values()) for key in _COUNTS}, 'next_due': _iso(next_due), 'components': components}
+
+    def _turn(self, name, bounds, deadline, now):
+        """Return (forced state or None, turn, forced reason, forced due)."""
+        if name in self._blocked:
+            return codes.BLOCKED, _Turn(), self._blocked[name], None
+        backoff = self._component_backoff.get(name)
+        if backoff and backoff[1] > now:
+            return codes.FAILING, _Turn(), codes.RUNTIME_COMPONENT_FAILED, backoff[1]
+        turn = _Turn()
+        try:
+            getattr(self, '_' + name)(turn, bounds, deadline, now)
+        except EvidenceError as error:
+            self._blocked[name] = error.code
+            return codes.BLOCKED, turn, error.code, None
+        except _LOCAL_FAILURES:
+            count = (backoff[0] if backoff else 0) + 1
+            delay = min(self.interval_seconds * 2 ** (count - 1), self.settings.max_backoff_seconds)
+            due = now + timedelta(seconds=delay)
+            self._component_backoff[name] = (count, due)
+            return codes.FAILING, turn, codes.RUNTIME_COMPONENT_FAILED, due
+        self._component_backoff.pop(name, None)
+        return None, turn, None, None
+
+    def _finish(self, name, forced, turn, reason, due, now):
+        if forced is not None:
+            state = forced
+        elif turn.busy and not turn.attempted:
+            state, reason = codes.BUSY, turn.busy_reason
+        elif turn.waiting and not turn.attempted:
+            state, reason = codes.WAITING, turn.waiting_reason
+        else:
+            state, reason = codes.HEALTHY, turn.failed_reason if turn.failed else turn.note
+        if forced is None:
+            due = turn.next_due if turn.next_due is not None else now + timedelta(seconds=self.interval_seconds)
+        return {'state': state, 'attempted': turn.attempted, 'busy': turn.busy, 'waiting': turn.waiting,
+                'failed': turn.failed, 'reason': reason, '_due': due}
+
+    # Components.
+    def _schedule(self, turn, bounds, deadline, now):
+        result = self.schedule.tick(self.actor)
+        turn.attempted = len(result['created_occurrences'])
+        schedule = result['schedule']
+        document, zone = schedule.get('document'), schedule.get('accounting_timezone')
+        if document and zone:
+            hour, minute = (int(part) for part in document['daily_at'].split(':'))
+            local = now.astimezone(ZoneInfo(zone))
+            due = local.replace(hour=hour, minute=minute, second=0, microsecond=0)
+            if due <= local:
+                due += timedelta(days=1)
+            turn.next_due = due.astimezone(timezone.utc)
+
+    def _tasks(self, turn, bounds, deadline, now):
+        self._harvest(turn)
+        with self._guard:
+            turn.busy += len(self._inflight)
+        candidates, cursor, pages = [], None, 0
+        while len(candidates) < bounds.max_tasks and pages < 50:
+            page = self.tasks.runnable(self.actor, cursor, 100, now=now, diagnostics=True)
+            pages += 1
+            for reason in (eligibility.RUNTIME_WAIT_UNREADABLE, eligibility.RUNTIME_WAIT_UNRECOGNIZED):
+                if page['excluded'].get(reason) and turn.note is None:
+                    turn.note = reason
+            if page['next_not_before']:
+                turn.next_due = _earliest(turn.next_due, datetime.fromisoformat(page['next_not_before']))
+            with self._guard:
+                for item in page['tasks']:
+                    backoff = self._task_backoff.get(item['task_id'])
+                    if item['task_id'] in self._inflight:
+                        continue
+                    if backoff and backoff[2] > now:
+                        turn.next_due = _earliest(turn.next_due, backoff[2])
+                        continue
+                    candidates.append(item['task_id'])
+            cursor = page['cursor']
+            if cursor is None:
+                break
+        self._candidates = candidates[:bounds.max_tasks]
+        self._refill((None, turn), bounds, deadline, block=False)
+
+    def _refill(self, entry, bounds, deadline, *, block):
+        """Start candidates into free slots, up to ``max_tasks`` for the tick and before the deadline."""
+        turn = entry[1]
+        while self._candidates and self._started < bounds.max_tasks and self.monotonic() < deadline:
+            with self._guard:
+                free = self.settings.tick.max_concurrency - len(self._inflight)
+                pending = list(self._inflight.values())
+            if free <= 0:
+                if not block:
+                    return
+                wait(pending, timeout=max(0.0, min(1.0, deadline - self.monotonic())), return_when=FIRST_COMPLETED)
+                self._harvest(turn)
+                continue
+            task_id = self._candidates.pop(0)
+            with self._guard:
+                self._inflight[task_id] = self._pool.submit(self._execute, task_id)
+            self._started += 1
+            turn.attempted += 1
+
+    def _execute(self, task_id):
+        try:
+            view = self.worker_factory().run_one(task_id, self.actor)
+        except Exception as error:  # an item failure; recorded, never re-raised into the loop
+            outcome = error
+        else:
+            outcome = view
+        finished = _utc(self.clock())
+        with self._guard:
+            self._inflight.pop(task_id, None)
+            self._finished.append((task_id, outcome))
+            if isinstance(outcome, dict) and outcome.get('status') == codes.TASK_STATUS_WAITING:
+                code = self._waiting_code(outcome)
+                previous = self._task_backoff.get(task_id)
+                count = previous[1] + 1 if previous and previous[0] == code else 1
+                delay = min(self.interval_seconds * 2 ** (count - 1), self.settings.max_backoff_seconds)
+                self._task_backoff[task_id] = (code, count, finished + timedelta(seconds=delay))
+            else:
+                self._task_backoff.pop(task_id, None)
+        return outcome
+
+    @staticmethod
+    def _waiting_code(view):
+        progress = view.get('progress') if isinstance(view.get('progress'), dict) else {}
+        code = progress.get('code', progress.get('reason'))
+        return code if isinstance(code, str) else None
+
+    def _harvest(self, turn):
+        with self._guard:
+            finished, self._finished = self._finished, []
+        for _, outcome in finished:
+            if isinstance(outcome, BaseException):
+                turn.fail(outcome.code if isinstance(outcome, EvidenceError) else codes.RUNTIME_COMPONENT_FAILED)
+            elif outcome.get('outcome') == codes.TASK_OUTCOME_FAILURE:
+                turn.fail((outcome.get('failure') or {}).get('code'))
+            elif outcome.get('execution', {}).get('state') == codes.TASK_EXECUTION_RUNNING:
+                turn.busy += 1
+            elif outcome.get('status') == codes.TASK_STATUS_WAITING:
+                turn.wait(self._waiting_code(outcome))
+
+    def _polling(self, turn, bounds, deadline, now):
+        calls = 0
+        while calls < bounds.max_polls and self.monotonic() < deadline:
+            result = self.polling.run_due(self.actor)
+            calls += 1
+            status = result['status']
+            if status == polling_codes.NOT_DUE:
+                break
+            if status in (polling_codes.COLLECTED, polling_codes.DUPLICATE):
+                turn.attempted += 1
+                if status == polling_codes.COLLECTED:
+                    self._collected.append(str(result['window_id']))
+            elif status == polling_codes.BUSY:
+                turn.busy += 1
+                break
+            elif status in (polling_codes.WAITING, polling_codes.UNCERTAIN, polling_codes.DISCARDED):
+                turn.wait(result.get('reason'))
+            else:
+                turn.fail(result.get('reason'))
+        due = self.polling.next_due(self.actor)
+        turn.next_due = datetime.fromisoformat(due) if due else None
+
+    def _volume(self, turn, bounds, deadline, now):
+        windows = self.polling.collected_windows(self.actor)
+        cadences = {}
+        for topic in sorted({w['topic_key'] for w in windows}):
+            for revision in self.recent.read_topic(topic, self.actor)['revisions']:
+                cadences[revision['id']] = revision['document']['cadence_minutes']
+        by_end = {(w['activation_id'], w['window_end']): w for w in windows}
+        method = self.alerts.method_version
+        pairs = []
+        for window in windows:
+            cadence = cadences.get(window['topic_revision_id'])
+            end = datetime.fromisoformat(window['window_end'])
+            baseline = by_end.get((window['activation_id'], (end - timedelta(minutes=cadence)).isoformat())) if cadence else None
+            if baseline is None:
+                if window['window_id'] in self._collected:
+                    turn.wait(codes.VOLUME_BASELINE_UNAVAILABLE)
+                continue
+            pairs.append((window['window_id'], baseline['window_id'], f"runtime-volume:{method}:{window['window_id']}:{baseline['window_id']}"))
+        done = self.alerts.requested([request for _, _, request in pairs], self.actor)
+        pending = [pair for pair in pairs if pair[2] not in done and pair[0] not in self._volume_failed]
+        for index, (detection, baseline, request) in enumerate(pending):
+            if self.monotonic() >= deadline:
+                turn.wait(None, len(pending) - index)
+                break
+            try:
+                self.alerts.detect(detection, baseline, self.actor, request_id=request)
+            except EvidenceError as error:
+                self._volume_failed.add(detection)
+                turn.fail(error.code)
+            else:
+                turn.attempted += 1
+
+    def _maintenance(self, turn, bounds, deadline, now):
+        cadence = self.settings.maintenance.cadence_seconds
+        with self.db.connect() as connection:
+            last, cursor = self.store.last_maintenance(connection)
+        if last is not None and last + timedelta(seconds=cadence) > now:
+            turn.next_due = last + timedelta(seconds=cadence)
+            return
+        lock = self.db.connect()
+        try:
+            lock.commit()
+            lock.autocommit = True
+            granted = lock.execute('SELECT pg_try_advisory_lock(hashtextextended(%s,0)) AS granted',
+                                   (maintenance_lock_name(self.workspace_id),)).fetchone()['granted']
+            if not granted:
+                turn.busy, turn.busy_reason = 1, codes.RUNTIME_MAINTENANCE_BUSY
+                turn.next_due = now + timedelta(seconds=self.interval_seconds)
+                return
+            self._maintain(turn, now, cursor)
+            turn.next_due = now + timedelta(seconds=cadence)
+        finally:
+            lock.close()
+
+    def _maintain(self, turn, now, cursor):
+        bound = self.settings.maintenance.max_items
+        started = _utc(self.clock())
+        counts = {'expired': 0, 'removed_orphan_files': 0, 'purged_interpretations': 0, 'datasets_reconciled': 0}
+        succeeded, remaining = False, False
+        try:
+            counts['expired'] = self.evidence.expire(limit=bound, workspace_id=self.workspace_id)
+            counts['removed_orphan_files'] = self.evidence.reconcile_orphans(limit=bound)
+            datasets = sorted(item['dataset_id'] for item in self.evidence_sets.list_sets(self.actor, include_synthetic=True))
+            ordered = [d for d in datasets if cursor is None or d >= cursor] or datasets
+            left, next_cursor = bound, None
+            for dataset in ordered:
+                purged = self.knowledge.reconcile(dataset, self.actor, include_synthetic=True, limit=left)
+                counts['purged_interpretations'] += purged
+                counts['datasets_reconciled'] += 1
+                left -= purged
+                if left == 0:
+                    next_cursor = dataset
+                    break
+            cursor = next_cursor
+            remaining = any(counts[key] == bound for key in ('expired', 'removed_orphan_files', 'purged_interpretations'))
+            succeeded = True
+            turn.attempted = 1
+        except EvidenceError:
+            raise
+        except _LOCAL_FAILURES:
+            turn.fail(codes.RUNTIME_COMPONENT_FAILED)
+            raise
+        finally:
+            with self.db.connect() as connection:
+                self.store.record_maintenance(connection, instance_id=self.instance_id, started_at=started, finished_at=_utc(self.clock()),
+                                              succeeded=succeeded, counts=counts, remaining=remaining, cursor=cursor)
+
+    # Reads.
+    def health(self, actor: ActorContext) -> dict:
+        """Return source-free per-instance health; writes nothing."""
+        actor.require_workspace(self.workspace_id)
+        return self.store.health(_utc(self.clock()))
+
+    # Loop.
+    def run(self, stop: threading.Event, *, sleep: Callable[[float], None] | None = None):
+        """Tick every interval until ``stop`` is set; then finish in-flight work."""
+        while not stop.is_set():
+            self.tick(self.actor)
+            stop.wait(self.interval_seconds) if sleep is None else sleep(self.interval_seconds)

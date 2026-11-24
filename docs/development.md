@@ -105,6 +105,8 @@ Readiness is available before startup is successful. Migration stays the separat
 - The configuration digest.
 - The unverified provider acceptance.
 
+The `runtime` section of readiness has two shapes. Without a `[runtime]` table it is `{"installed": true, "state": "blocked", "missing_prerequisites": ["runtime"]}`. With the table it is `{"installed": true, "state": "configured", "automation_id": ..., "components": [...], "restart_policy": ...}`. The `configured` state claims no live readiness: each route keeps its own state. Readiness reads no runtime table. Use `smi-runtime health` for the instances, heartbeats and component states.
+
 There is no global live-ready flag. These conditions do not cause automatic setup: a missing database or schema, catalog, scope or binding, an incompatible scope basis or rate, an absent ceiling, an inactive cost period and a current accounting blockage. Readiness uses public reads in the workspace scope. It never creates operations, activates topics or schedules, collects evidence or calls a provider.
 
 ### TOML version 1
@@ -183,7 +185,10 @@ The fixture model does not understand prose, judge relevance or establish the qu
 | `offline.limits` | Strict positive 64-bit integers `max_requests`, `max_pages`, `max_records`, `max_bytes`. The existing task owner enforces its smaller hard limits. Only the supplied keys override each consumer. Omitted or empty fields keep the task defaults (ten records) and the general ingestion defaults (100 records). `max_requests = 3` does not change those record defaults |
 | `offline.supplementation` | Only the existing `SupplementationPolicy` keys: `version`, `field`, `route`, `max_capture_age_seconds`, `expected_information_value`, `minimum_information_value`. Owner validation keeps the scope to nicknames only |
 | `monitoring` | Optional `volume` with `minimum_baseline_posts`, `minimum_increase_posts`, `minimum_ratio`. Optional `controversy` with `minimum_concern_posts`, `minimum_counterposition_posts`. The existing owner bounds apply |
-| `defaults` | `topic_cadence_minutes = 60` (1–1440), `topic_window_minutes = 120` (1–10080), `topic_max_records = 50` (1–100), `topic_retention_hours = 24` (1–720), `runtime_interval_seconds = 60` (1–3600, kept for S09). Topic values fill only new topic forms. Continuous runtime is not installed |
+| `defaults` | `topic_cadence_minutes = 60` (1–1440), `topic_window_minutes = 120` (1–10080), `topic_max_records = 50` (1–100), `topic_retention_hours = 24` (1–720), `runtime_interval_seconds = 60` (1–3600). Topic values fill only new topic forms. `runtime_interval_seconds` is the time between two ticks of `smi-runtime run` |
+| `runtime` | Optional. Without it, `smi-runtime tick` and `smi-runtime run` exit 1 with `runtime_unconfigured`. When present, every key is required and has no default: `automation_id` (a text that is not `local.actor_id`), `components` (a non-empty list of distinct names from `schedule`, `tasks`, `polling`, `volume`, `maintenance`), `restart_policy` (`on-failure`, `always` or `never`) and `max_backoff_seconds` (60–86400) |
+| `runtime.tick` | Required with `runtime`: `max_tasks` (1–100), `max_polls` (1–50), `max_concurrency` (1–8), `max_seconds` (1–3600) |
+| `runtime.maintenance` | Required when `components` contains `maintenance`, and refused otherwise: `cadence_seconds` (60–86400), `max_items` (1–10000). Each of the three maintenance stages has its own `max_items` bound, counted in items changed. Thus one run can change up to 3 × `max_items` items |
 
 The bound catalog is the default for new campaign and investigation forms. The catalog must exist in the trusted workspace. There is no automatic registration or substitution. An older valid saved brief keeps its own catalog and stays usable when the default changes. A brief (campaign brief) is the input record that a marketer (the end user) writes to start campaign planning. File edits never rewrite the history of admitted tasks, windows, occurrences, topics or schedules.
 

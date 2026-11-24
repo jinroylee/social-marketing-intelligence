@@ -28,7 +28,8 @@ You choose the request IDs, for example `guide-campaign-1`. Keep them for retrie
 | Recent X topics, windows and timelines | [16](#16-configure-and-poll-recent-x-offline) | Separate bounded synthetic route, policy and retention |
 | Quantitative and provisional semantic alerts | [17](#17-assess-volume-and-provisional-quality-positions) | Explicit thresholds. Model configuration only for semantic positions |
 | Alert KB context and selected promotion | [18](#18-investigate-alerts-and-promote-selected-captures) | Existing KB only. Explicit promotion of 1–20 captures |
-| Periodic live X polling | [19](#19-configure-separate-periodic-live-x-authority) | Explicit CLI or Python worker. No daemon and no verified live readiness |
+| Periodic live X polling | [19](#19-configure-separate-periodic-live-x-authority) | Explicit CLI, Python worker or the continuous runtime. No verified live readiness |
+| Continuous local runtime | [2.4](#24-continuous-local-runtime) | One configured process: due schedules, admitted tasks, polling, volume and maintenance |
 | Graph search/traversal and task lineage | [20](#20-explore-the-graph-and-task-lineage) | Bounded, governed read projections |
 | Proposed measurement and decision notes | [21](#21-record-measurement-intent-and-human-learning) | Human intent and feedback. No ingestion of commercial outcomes |
 | Usage, forecasts, ceilings, reconciliation and meter recovery | [22](#22-configure-and-inspect-costs) | Explicit scope and rates. Synthetic or provider-reported basis |
@@ -80,10 +81,107 @@ The server prints its URL and the configured reviewer. It uses a threaded HTTP s
 | One offline task | `uv run --locked smi-ingest run-offline-task TASK_ID` | Exits after the bounded execution, wait or outcome of that task |
 | Keyword due check | `ScheduledDiscovery.tick(actor)` or **Acknowledge due tasks** | Returns task acknowledgments. It does not collect |
 | Periodic recent-X work | `RecentPolling.run_due(automation)` | Handles at most one due interval for each invocation |
+| Continuous local runtime | `uv run --locked smi-runtime run --config pilot.toml` | SIGTERM or Ctrl-C. It finishes the tasks that execute, records a clean stop and exits 0. See [2.4](#24-continuous-local-runtime) |
 
-There is **no continuous queue consumer, automatic dispatcher, cron service or scheduler daemon**. A web server that runs does not execute queued tasks, tick keyword schedules or poll X. An operator must invoke the worker or the tick explicitly. Alternatively, the operator supplies an external scheduler under the documented authority. PostgreSQL revisions and task receipts stay after process restarts. If replay is necessary, raw evidence also needs the same retained evidence directory.
+The web server does not execute queued tasks, tick keyword schedules or poll X. Without `smi-runtime`, an operator invokes the worker or the tick explicitly. With `smi-runtime run`, one configured process does this work continuously. PostgreSQL revisions and task receipts stay after process restarts. If replay is necessary, raw evidence also needs the same retained evidence directory.
 
 A server restart rotates the CSRF tokens. Reload the forms before you save. Do not use `docker compose down -v` as a routine stop. This command removes the database volume.
+
+### 2.4 Continuous local runtime
+
+`smi-runtime` advances due keyword schedules, executes admitted tasks, polls activated topics, registers volume detection and does bounded lifecycle maintenance. It uses the same public operations as the commands above, under one configured automation. It needs the `[runtime]` table of the [pilot configuration](development.md#toml-version-1). Without that table, `tick` and `run` exit 1 with `{"status": "blocked", "code": "runtime_unconfigured"}` and do not connect to the database.
+
+```toml
+[defaults]
+runtime_interval_seconds = 60
+
+[runtime]
+automation_id = "local-runtime"
+components = ["schedule", "tasks", "polling", "volume", "maintenance"]
+restart_policy = "on-failure"
+max_backoff_seconds = 600
+
+[runtime.tick]
+max_tasks = 3
+max_polls = 2
+max_concurrency = 2
+max_seconds = 30
+
+[runtime.maintenance]
+cadence_seconds = 3600
+max_items = 10
+```
+
+Run `uv run --locked smi-ingest --config pilot.toml migrate` first. Then use one of these commands:
+
+| Command | What it does |
+| --- | --- |
+| `uv run --locked smi-runtime tick --config pilot.toml` | One finite tick. It waits for the tasks that it started, records a clean stop and prints the tick result |
+| `uv run --locked smi-runtime run --config pilot.toml` | A tick every `defaults.runtime_interval_seconds` until SIGTERM or SIGINT |
+| `uv run --locked smi-runtime health --config pilot.toml` | The source-free health of the runtime instances. It writes nothing |
+
+All three accept `--dsn` and `--schema`. Spell flags and subcommands completely: an abbreviation exits 2 with `{"status": "failed", "code": "invalid_arguments"}`.
+
+Each tick runs the enabled components in the order `schedule`, `tasks`, `polling`, `volume`, `maintenance`. The `tasks` component starts at most `max_tasks` task executions, with at most `max_concurrency` at the same time, and does not wait for them. Nothing new starts after `max_seconds`. A slow source therefore holds one task slot only. The tick result has the counts `attempted`, `busy`, `waiting` and `failed`, `next_due`, and one entry for each component with its state and reason. A component state is one of `healthy`, `waiting`, `busy`, `failing`, `blocked`, `disabled` or `never_run`. A local database or file error gives `failing` and a capped exponential retry. An owner refusal gives `blocked` with the owner code until the next process start.
+
+The runtime authority is the configured automation, not the browser human. The runtime can tick schedules, list and resume eligible tasks, call `run_due` and call volume detection. It cannot configure schedules, activate or deactivate topics, approve scope or change policies. To pause a topic, deactivate it. To pause a schedule, save it with zero keywords. Both stop future admission only. Work that is already admitted keeps its original day, activation and scope. A change to the configuration file takes effect when the process starts again. Each instance records its configuration digest.
+
+The maintenance component calls the existing expire, orphan-file reconcile and reconcile-knowledge operations on its cadence. Each stage changes at most `max_items` items in one run, so one run changes at most 3 × `max_items` items. `health` shows the counts of the latest run and `remaining`, which is true when a stage used its full bound.
+
+Health lists each running instance with its own components, then the newest stopped and stale instances, up to 20. An instance is `running` while it holds its session lock and its heartbeat is newer than 3 × the interval. It is `stopped` after a clean stop and `stale` after a process death or a long pause. The top-level `next_due` is the earliest next due time of the running instances.
+
+A service manager restarts the process. `restart_policy` selects the restart setting:
+
+| `restart_policy` | launchd KeepAlive value | systemd Restart value |
+| --- | --- | --- |
+| `on-failure` | a dictionary with SuccessfulExit set to false | on-failure |
+| `always` | true | always |
+| `never` | false | no |
+
+A launchd agent for macOS (`~/Library/LaunchAgents/local.smi-runtime.plist`):
+
+```xml
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>Label</key>
+  <string>local.smi-runtime</string>
+  <key>WorkingDirectory</key>
+  <string>/path/to/social-marketing-intelligence</string>
+  <key>ProgramArguments</key>
+  <array>
+    <string>uv</string>
+    <string>run</string>
+    <string>--locked</string>
+    <string>smi-runtime</string>
+    <string>run</string>
+    <string>--config</string>
+    <string>pilot.toml</string>
+  </array>
+  <key>KeepAlive</key>
+  <dict><key>SuccessfulExit</key><false/></dict>
+</dict>
+</plist>
+```
+
+A systemd user unit for Linux (`~/.config/systemd/user/smi-runtime.service`):
+
+```ini
+[Unit]
+Description=Social marketing intelligence local runtime
+
+[Service]
+WorkingDirectory=/path/to/social-marketing-intelligence
+ExecStart=uv run --locked smi-runtime run --config pilot.toml
+Restart=on-failure
+KillSignal=SIGTERM
+
+[Install]
+WantedBy=default.target
+```
+
+Set the environment references of the configuration in the service environment. Never put a secret value in these files. A restart of `smi-review` does not stop the runtime.
 
 ## 3. Understand actors, IDs and time
 
@@ -883,7 +981,7 @@ uv run --locked smi-ingest --config pilot.toml run-x-due --once
 uv run --locked smi-ingest --config pilot.toml deactivate-x-topic --topic-key cushion
 ```
 
-Choose a timezone-aware first end that aligns to the topic cadence and is inside the supported rolling range of seven days. Each due invocation permits one bounded selection pass under the composed automation identity `local-rule-preparation`. It is not a daemon. Activation and deactivation use the configured human. A repeat of an activation request reopens the same activation with `duplicate`. A changed payload under that request causes a conflict.
+Choose a timezone-aware first end that aligns to the topic cadence and is inside the supported rolling range of seven days. Each due invocation permits one bounded selection pass under the composed automation identity `local-rule-preparation`. The command itself does not loop. The [continuous runtime](#24-continuous-local-runtime) can make the same call under its own configured automation. Activation and deactivation use the configured human. A repeat of an activation request reopens the same activation with `duplicate`. A changed payload under that request causes a conflict.
 
 Each new due invocation can select another eligible interval. It obeys the indexing delay, the cooldown and the remaining commitments. Unknown or dispatched intervals never dispatch again, also after a restart or a final accounting reconciliation. A repeated deactivation leaves the activation disabled. To confirm, inspect `/monitoring/topics/TOPIC_KEY` or `RecentPolling.read`.
 
@@ -1177,7 +1275,7 @@ Explicit flags override the corresponding file fields and update the effective n
 
 The shipped fixture model demonstrates three local workflows with published support and synthetic accounting. It returns additive criteria that the operator configures. It keeps the deterministic candidate order and selects the first exact support ID. Treat these as composition checks. They do not show language understanding, recommendation quality or a useful semantic answer.
 
-The independent validators that exist, the source policy and the explicit interpretation selection stay authoritative. Email transmission and a continuous runtime are still not installed.
+The independent validators that exist, the source policy and the explicit interpretation selection stay authoritative. Email transmission is still not installed.
 
 ### 24.1 Explicit local simulated model setup
 

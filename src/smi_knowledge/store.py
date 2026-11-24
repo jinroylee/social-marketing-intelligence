@@ -250,28 +250,40 @@ class KnowledgeStore:
                 'method_version': run['method_version'], 'request_id': run['request_id'],
                 'recorded_by': run['recorded_by'], 'interpretation_ids': [str(c['id']) for c in claims]}
 
-    def reconcile(self, dataset_id: str, actor: ActorContext, *, include_synthetic: bool = False) -> int:
-        """Purge retained interpretation values/excerpts whose support no longer permits retention."""
+    def reconcile(self, dataset_id: str, actor: ActorContext, *, include_synthetic: bool = False, limit: int | None = None) -> int:
+        """Purge retained interpretation values/excerpts whose support no longer permits retention.
+
+        ``limit`` purges at most that many interpretations (in assertion ID order);
+        without it every eligible interpretation of the dataset is purged.
+        """
         actor.require_workspace(self.workspace_id)
+        if limit is not None and (type(limit) is not int or limit < 1):
+            raise EvidenceError('invalid_maintenance_limit')
         with self.db.connect() as connection:
             statuses = self.evidence.statuses(dataset_id, actor, include_synthetic=include_synthetic, connection=connection)
             withdrawn = [obs for obs, state in statuses.items() if not state["can_retain"]]
-            return self._purge_withdrawn(connection, withdrawn)
+            return self._purge_withdrawn(connection, withdrawn, limit=limit)
 
-    def _purge_withdrawn(self, connection, observation_ids):
+    def _purge_withdrawn(self, connection, observation_ids, *, limit=None):
         if not observation_ids:
             return 0
         # Disjoint public claim selections still share the same source copies.
         # Lock all affected copies in one order before purging any of them.
-        connection.execute(
+        selected = connection.execute(
             'SELECT a.id FROM knowledge_assertions a JOIN knowledge_runs r ON r.id=a.run_id '
-            'WHERE r.workspace_id=%s AND a.observation_id=ANY(%s::uuid[]) ORDER BY a.id FOR UPDATE OF a',
-            (self.workspace_id, sorted(observation_ids)))
+            "WHERE r.workspace_id=%s AND a.observation_id=ANY(%s::uuid[]) ORDER BY a.id FOR UPDATE OF a",
+            (self.workspace_id, sorted(observation_ids))).fetchall()
+        if limit is None:
+            result = connection.execute(
+                "UPDATE knowledge_assertions a SET value=NULL,excerpt=NULL,support_state='withdrawn' "
+                "FROM knowledge_runs r WHERE r.id=a.run_id AND r.workspace_id=%s "
+                "AND a.observation_id=ANY(%s::uuid[]) AND a.support_state<>'withdrawn'",
+                (self.workspace_id, sorted(observation_ids)))
+            return result.rowcount
         result = connection.execute(
-            "UPDATE knowledge_assertions a SET value=NULL,excerpt=NULL,support_state='withdrawn' "
-            "FROM knowledge_runs r WHERE r.id=a.run_id AND r.workspace_id=%s "
-            "AND a.observation_id=ANY(%s::uuid[]) AND a.support_state<>'withdrawn'",
-            (self.workspace_id, sorted(observation_ids)))
+            "UPDATE knowledge_assertions SET value=NULL,excerpt=NULL,support_state='withdrawn' WHERE id IN ("
+            "SELECT id FROM knowledge_assertions WHERE id=ANY(%s::uuid[]) AND support_state<>'withdrawn' ORDER BY id LIMIT %s)",
+            ([row['id'] for row in selected], limit))
         return result.rowcount
 
     def prepare(

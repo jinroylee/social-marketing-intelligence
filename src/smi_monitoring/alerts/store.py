@@ -162,7 +162,8 @@ class QuantitativeAlerts:
     is available here. Detection requires a threshold; saved reads need none.
     """
 
-    def __init__(self, recent: RecentMonitoring, *, threshold: VolumeThreshold | None = None, clock=None, method_version=_OMITTED):
+    def __init__(self, recent: RecentMonitoring, *, threshold: VolumeThreshold | None = None, clock=None, method_version=_OMITTED,
+                 automations=frozenset()):
         """`method_version` selects `distinct-post-volume-v1` (default when omitted) or
         `distinct-post-volume-live-page-v1`; any other value, including `None`, raises
         `unsupported_volume_method_version` before any database use. Product
@@ -175,6 +176,8 @@ class QuantitativeAlerts:
         self.recent, self.db, self.workspace_id = recent, recent.db, recent.workspace_id
         self.threshold = threshold
         self.clock = clock or (lambda: datetime.now(timezone.utc))
+        # Trusted composition may name continuous-runtime automations; forms cannot.
+        self.automations = frozenset(automations)
 
     def migrate(self):
         """Add retained assessment/request/alert identities after the recent schema."""
@@ -193,7 +196,10 @@ class QuantitativeAlerts:
         actor under the same request conflict. New requests for a saved pair retain
         its first decision, including any original limitation.
         """
-        self.recent.require_operator(actor)
+        if actor.kind == 'automation' and actor.actor_id in self.automations:
+            actor.require_workspace(self.workspace_id)
+        else:
+            self.recent.require_operator(actor)
         require(self.threshold is not None, 'volume_threshold_unconfigured')
         require(isinstance(request_id, str) and 1 <= len(request_id) <= 200, 'invalid_detection_request')
         try:
@@ -229,6 +235,19 @@ class QuantitativeAlerts:
             require(count < 20000, 'monitoring_detection_request_limit')
             connection.execute('INSERT INTO monitoring_detection_requests(workspace_id,request_id,request_digest,assessment_id) VALUES (%s,%s,%s,%s)', (self.workspace_id, request_id, request_digest, assessment_id))
             return self._read(connection, assessment_id, actor)
+
+    def requested(self, request_ids, actor):
+        """Return the subset of exact detection request IDs that already have an assessment."""
+        actor.require_workspace(self.workspace_id)
+        ids = sorted({r for r in request_ids if isinstance(r, str)})
+        if not ids:
+            return frozenset()
+        with self.db.connect() as connection:
+            if connection.execute("SELECT to_regclass('monitoring_detection_requests') AS table_name").fetchone()['table_name'] is None:
+                return frozenset()
+            rows = connection.execute('SELECT request_id FROM monitoring_detection_requests WHERE workspace_id=%s AND request_id=ANY(%s)',
+                                      (self.workspace_id, ids)).fetchall()
+        return frozenset(r['request_id'] for r in rows)
 
     def _read(self, connection, assessment_id, actor):
         row = connection.execute('SELECT a.*,l.id AS alert_id,l.notification_id FROM monitoring_volume_assessments a LEFT JOIN monitoring_alerts l ON l.assessment_id=a.id WHERE a.id=%s AND a.workspace_id=%s', (assessment_id, self.workspace_id)).fetchone()

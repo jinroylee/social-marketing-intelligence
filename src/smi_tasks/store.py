@@ -3,7 +3,7 @@
 import hashlib
 import json
 from dataclasses import asdict
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 import uuid
 from contextlib import nullcontext
@@ -401,6 +401,35 @@ class AcquisitionTasks:
         with self.db.connect() as connection:
             rows = connection.execute('SELECT id,status,outcome,submitted_at FROM acquisition_tasks WHERE workspace_id=%s ORDER BY submitted_at DESC,id DESC LIMIT 100', (self.workspace_id,)).fetchall()
         return [{'task_id': str(r['id']), 'status': r['status'], 'outcome': r['outcome'], 'submitted_at': r['submitted_at'].isoformat()} for r in rows]
+
+    def runnable(self, actor: ActorContext, cursor: str | None = None, limit: int = 100, *, now: datetime | None = None,
+                 diagnostics: bool = False) -> dict[str, Any]:
+        """Return eligible stable task IDs with retry dispositions, without changing any row.
+
+        Order is ``(submitted_at, id)``, strictly after ``cursor``; ``limit`` (1-100)
+        counts eligible tasks only. ``start`` is queued work, ``resume`` is committed
+        progress that no live session holds and ``resume_wait`` is an explicitly
+        resumable wait in the closed retryable set whose not-before time has passed.
+        Terminal, held, ambiguous, unknown and unreadable waits are never returned.
+        ``next_not_before`` is the earliest future not-before time of an otherwise
+        eligible wait. ``diagnostics`` adds exclusion-reason counts for the runtime.
+        """
+        from . import runnable as eligibility
+        actor.require_workspace(self.workspace_id)
+        self.authority.require_runtime(actor)
+        if type(limit) is not int or not 1 <= limit <= 100:
+            raise EvidenceError(eligibility.INVALID_RUNNABLE_LIMIT)
+        after = eligibility.decode_cursor(cursor)
+        now = now or datetime.now(timezone.utc)
+        if now.tzinfo is None:
+            raise EvidenceError(eligibility.INVALID_RUNNABLE_CURSOR)
+        with self.db.connect() as connection:
+            eligible, next_cursor, next_due, excluded = eligibility.scan(connection, self.workspace_id, after, limit, now)
+        result = {'tasks': [{'task_id': task_id, 'disposition': disposition} for task_id, disposition in eligible],
+                  'cursor': next_cursor, 'next_not_before': next_due.isoformat() if next_due else None}
+        if diagnostics:
+            result['excluded'] = dict(sorted(excluded.items()))
+        return result
 
     def read(self, task_id: str, actor: ActorContext) -> dict[str, Any]:
         """Reopen exact task metadata and sanitized run/publication lineage after restart."""

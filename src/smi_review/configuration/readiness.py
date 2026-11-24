@@ -11,6 +11,7 @@ from smi_ingestion.db import Database
 from smi_ingestion.evidence import EvidenceError
 from smi_ingestion.evidence_sets import ActorContext
 from smi_knowledge import KnowledgeStore
+from smi_runtime import codes as runtime_codes
 
 from .credentials import LOCAL_DATABASE_URL, secret_errors
 
@@ -132,5 +133,12 @@ def readiness(config, *, environ=None, database=None):
             rows[name]['recorded_authority'] = 'required_per_topic_or_schedule_and_task'
         if name == 'model' and setting.mode == 'simulated':
             rows[name]['unsupported_capabilities'] = ['semantic_detection', 'language_understanding', 'recommendation_quality']
-    return {'configuration_digest': config.digest, 'routes': rows,
-            'runtime': {'installed': False, 'reason': 'continuous_runtime_uninstalled'}}
+    return {'configuration_digest': config.digest, 'routes': rows, 'runtime': runtime_readiness(config)}
+
+
+def runtime_readiness(config):
+    """Project the configured runtime without claiming live readiness or reading the database."""
+    if config.runtime is None:
+        return {'installed': True, 'state': runtime_codes.READINESS_BLOCKED, 'missing_prerequisites': ['runtime']}
+    return {'installed': True, 'state': runtime_codes.READINESS_CONFIGURED, 'automation_id': config.runtime.automation_id,
+            'components': list(config.runtime.components), 'restart_policy': config.runtime.restart_policy}

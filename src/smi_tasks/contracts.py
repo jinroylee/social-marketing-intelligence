@@ -128,6 +128,7 @@ class TaskAuthority:
     proposal_approvers: frozenset[str] = frozenset()
     schedule_operators: frozenset[str] = frozenset()
     schedule_automations: frozenset[str] = frozenset()
+    runtime_automations: frozenset[str] = frozenset()
 
     @classmethod
     def for_human(cls, actor_id: str) -> 'TaskAuthority':
@@ -150,6 +151,11 @@ class TaskAuthority:
         """Only an operator-configured human may change registered keyword authority."""
         if actor.kind != 'human' or actor.actor_id not in self.schedule_operators:
             raise EvidenceError('schedule_operator_authority_required')
+
+    def require_runtime(self, actor: ActorContext) -> None:
+        """Only a configured continuous-runtime automation may list runnable task identities."""
+        if actor.kind != 'automation' or actor.actor_id not in self.runtime_automations:
+            raise EvidenceError('runtime_actor_required')
 
     def require_schedule_tick(self, actor: ActorContext) -> None:
         """Tick authority is a configured human operator or an exact scheduled service."""

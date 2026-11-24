@@ -8,6 +8,7 @@ dependencies = ["psycopg[binary]>=3.2,<4"]
 [project.scripts]
 smi-ingest = "smi_ingestion.cli:main"
 smi-review = "smi_review.server:main"
+smi-runtime = "smi_runtime.cli:main"
 
 [build-system]
 requires = ["hatchling"]
@@ -20,7 +21,7 @@ dev = [
 ]
 
 [tool.hatch.build.targets.wheel]
-packages = ["src/smi_assistant", "src/smi_ingestion", "src/smi_knowledge", "src/smi_campaigns", "src/smi_monitoring", "src/smi_review", "src/smi_tasks", "src/smi_costs"]
+packages = ["src/smi_assistant", "src/smi_ingestion", "src/smi_knowledge", "src/smi_campaigns", "src/smi_monitoring", "src/smi_review", "src/smi_tasks", "src/smi_costs", "src/smi_runtime"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

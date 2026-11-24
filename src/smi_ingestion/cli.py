@@ -213,6 +213,8 @@ def main(argv: list[str] | None = None) -> int:
             app.tasks.migrate()
             app.costs.migrate()
             app.enrichment.migrate()
+            from smi_runtime import migrate as migrate_runtime
+            migrate_runtime(db)
             result = {"status": "migrated"}
         elif args.command in {"save-proposal", "inspect-proposal", "approve-proposal", "submit-approved-task"}:
             route = config.offline_route if args.command == "save-proposal" else None

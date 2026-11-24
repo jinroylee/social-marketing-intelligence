@@ -18,6 +18,8 @@ from smi_monitoring.alerts import VolumeThreshold
 from smi_monitoring.semantic import ControversyThreshold
 from smi_tasks import OfflineRoute
 from smi_tasks.supplementation import SupplementationPolicy
+from smi_runtime import codes as runtime_codes
+from smi_runtime.settings import BACKOFF_LIMITS, MAINTENANCE_LIMITS, TICK_LIMITS, MaintenanceBounds, RuntimeSettings, TickBounds
 
 
 class ConfigurationError(ValueError):
@@ -108,6 +110,38 @@ class RouteSettings:
                    fixture=(base / fixture).resolve() if fixture else None, **gates)
 
 
+def _runtime(document, actor):
+    """Validate the optional `[runtime]` table; every key is required and has no default."""
+    section = table(document, ('automation_id', 'components', 'restart_policy', 'max_backoff_seconds', 'tick', 'maintenance'), 'runtime')
+    automation = text(section.get('automation_id'), 'runtime.automation_id')
+    if automation == actor:
+        # The configured human holds the schedule and monitoring operator roles.
+        raise ConfigurationError(runtime_codes.INVALID_RUNTIME_ACTOR, 'runtime.automation_id')
+    components = section.get('components')
+    if not isinstance(components, list) or not components or any(not isinstance(name, str) for name in components):
+        raise ConfigurationError(runtime_codes.INVALID_RUNTIME_COMPONENTS, 'runtime.components')
+    if any(name not in runtime_codes.COMPONENTS for name in components):
+        raise ConfigurationError(runtime_codes.RUNTIME_COMPONENT_UNINSTALLED, 'runtime.components')
+    if len(set(components)) != len(components):
+        raise ConfigurationError(runtime_codes.INVALID_RUNTIME_COMPONENTS, 'runtime.components')
+    policy = section.get('restart_policy')
+    if not isinstance(policy, str) or policy not in runtime_codes.RESTART_POLICIES:
+        raise ConfigurationError('invalid_text', 'runtime.restart_policy')
+    backoff = integer(section.get('max_backoff_seconds'), 'runtime.max_backoff_seconds', *BACKOFF_LIMITS)
+    if 'tick' not in section:
+        raise ConfigurationError('invalid_table', 'runtime.tick')
+    tick = table(section['tick'], tuple(TICK_LIMITS), 'runtime.tick')
+    bounds = TickBounds(**{name: integer(tick.get(name), 'runtime.tick.' + name, *limits) for name, limits in TICK_LIMITS.items()})
+    if ('maintenance' in section) != (runtime_codes.MAINTENANCE in components):
+        raise ConfigurationError(runtime_codes.INVALID_RUNTIME_COMPONENTS, 'runtime.maintenance')
+    maintenance = None
+    if 'maintenance' in section:
+        values = table(section['maintenance'], tuple(MAINTENANCE_LIMITS), 'runtime.maintenance')
+        maintenance = MaintenanceBounds(**{name: integer(values.get(name), 'runtime.maintenance.' + name, *limits)
+                                           for name, limits in MAINTENANCE_LIMITS.items()})
+    return RuntimeSettings(automation, tuple(components), policy, backoff, bounds, maintenance)
+
+
 @dataclass(frozen=True, repr=False)
 class PilotConfig:
     """Validated immutable configuration. Its repr exposes only the non-secret digest."""
@@ -137,6 +171,7 @@ class PilotConfig:
     _document: str
     _base: Path
     _database_identity: tuple[tuple[str, str], ...] = ()
+    runtime: RuntimeSettings | None = None
 
     def __repr__(self):
         return f'PilotConfig(digest={self.digest!r})'
@@ -165,7 +200,7 @@ class PilotConfig:
     @classmethod
     def from_document(cls, document: dict, *, base: Path | None = None) -> PilotConfig:
         """Validate the same effective contract for files and legacy CLI adapters."""
-        doc = table(document, ('version', 'local', 'database', 'review', 'routes', 'offline', 'monitoring', 'defaults', 'cost_scopes'), 'configuration')
+        doc = table(document, ('version', 'local', 'database', 'review', 'routes', 'offline', 'monitoring', 'defaults', 'cost_scopes', 'runtime'), 'configuration')
         if type(doc.get('version')) is not int or doc['version'] != 1:
             raise ConfigurationError('unsupported_version')
         base = (base or Path.cwd()).resolve()
@@ -266,6 +301,7 @@ class PilotConfig:
         topic = tuple((k, integer(defaults.get('topic_' + k, default), 'defaults.topic_' + k, 1, cap)) for k, default, cap in (
             ('cadence_minutes', 60, 1440), ('window_minutes', 120, 10080), ('max_records', 50, 100), ('retention_hours', 24, 720)))
         interval = integer(defaults.get('runtime_interval_seconds', 60), 'defaults.runtime_interval_seconds', 1, 3600)
+        runtime = _runtime(doc['runtime'], actor) if 'runtime' in doc else None
         canonical = json.dumps(doc, sort_keys=True, separators=(',', ':'))
         effective = {'actor': actor, 'workspace': workspace, 'database_url_env': env, 'schema': schema,
             'catalog': catalog, 'evidence_dir': str((base / evidence).resolve()), 'port': port,
@@ -276,10 +312,12 @@ class PilotConfig:
             'model': asdict(model_route) if model_route else None, 'criteria': criteria,
             'offline': asdict(offline_route) if offline_route else None, 'limits': asdict(limits),
             'volume': asdict(volume) if volume else None, 'controversy': asdict(controversy) if controversy else None,
-            'topic_defaults': topic, 'runtime_interval_seconds': interval, 'version': 1}
+            'topic_defaults': topic, 'runtime_interval_seconds': interval, 'version': 1,
+            'runtime': runtime.document() if runtime else None}
         digest = hashlib.sha256(json.dumps(effective, sort_keys=True, default=str, separators=(',', ':')).encode()).hexdigest()
         return cls(digest, actor, workspace, env, schema, (base / evidence).resolve(), port, display_age, revalidation, schedule, monitoring, catalog,
-                   tuple(parsed), tuple(scopes), model_route, criteria, offline_route, limits, volume, controversy, topic, interval, canonical, base)
+                   tuple(parsed), tuple(scopes), model_route, criteria, offline_route, limits, volume, controversy, topic, interval, canonical, base,
+                   runtime=runtime)
 
     def override(self, updates: dict[str, dict], *, database_identity=()) -> PilotConfig:
         """Apply explicit CLI fields through the same validator and refresh the effective digest."""
