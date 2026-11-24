@@ -1,0 +1,12 @@
+$ uv run --locked smi-ingest --config pilot.toml migrate
+exit 0
+{"status": "migrated"}
+$ uv run --locked smi-runtime tick --config pilot.toml
+exit 0
+{"attempted": 1, "busy": 0, "components": {"maintenance": {"attempted": 1, "busy": 0, "failed": 0, "next_due": "2026-11-24T11:27:39.795903+00:00", "reason": null, "state": "healthy", "waiting": 0}, "tasks": {"attempted": 0, "busy": 0, "failed": 0, "next_due": "2026-11-24T10:27:40.795903+00:00", "reason": null, "state": "healthy", "waiting": 0}}, "failed": 0, "next_due": "2026-11-24T10:27:40.795903+00:00", "waiting": 0}
+$ uv run --locked smi-runtime health --config pilot.toml
+exit 0
+{"instances": [{"automation_id": "local-runtime", "components": {"maintenance": {"enabled": true, "last_attempt_at": "2026-11-24T10:27:39.795903+00:00", "last_success_at": "2026-11-24T10:27:39.795903+00:00", "next_due": "2026-11-24T11:27:39.795903+00:00", "reason": null, "state": "healthy"}, "polling": {"enabled": false, "last_attempt_at": null, "last_success_at": null, "next_due": null, "reason": null, "state": "disabled"}, "schedule": {"enabled": false, "last_attempt_at": null, "last_success_at": null, "next_due": null, "reason": null, "state": "disabled"}, "tasks": {"enabled": true, "last_attempt_at": "2026-11-24T10:27:39.795903+00:00", "last_success_at": "2026-11-24T10:27:39.795903+00:00", "next_due": "2026-11-24T10:27:40.795903+00:00", "reason": null, "state": "healthy"}, "volume": {"enabled": false, "last_attempt_at": null, "last_success_at": null, "next_due": null, "reason": null, "state": "disabled"}}, "configuration_digest": "b869180db0436e5999ad086eb2137d95070d452fafa12afec385a6a578817f54", "heartbeat_at": "2026-11-24T10:27:39.852535+00:00", "instance_id": "de369c92-5422-4915-995a-91ae96325580", "last_successful_tick_at": "2026-11-24T10:27:39.795903+00:00", "last_tick_at": "2026-11-24T10:27:39.795903+00:00", "next_due": "2026-11-24T10:27:40.795903+00:00", "started_at": "2026-11-24T10:27:39.790066+00:00", "state": "stopped", "stopped_at": "2026-11-24T10:27:39.852535+00:00"}], "maintenance": {"datasets_reconciled": 0, "expired": 0, "finished_at": "2026-11-24T10:27:39.
+$ uv run --locked smi-runtime tic --config pilot.toml
+exit 2
+{"code": "invalid_arguments", "status": "failed"}
