@@ -3,7 +3,12 @@ NEXT (2026-11-24 15:50; written for a fresh session, v2.1 section 7)
 - Done: H1, H2, H3 closed; v2.1 committed (3984024). Now: S09 local-runtime, lane FULL (size L), phase PLAN (contract) dispatched to the Implementor as S09-plan.
 - Order (v2.1 section 2): S09 -> H5 (check speed + static tools; harness lane, no holdout, lenses L1+L3, max 2 rounds) -> one spec ticket -> H4 -> spec tickets only. Do NOT start H6 (owner decides at the checkpoint).
 - Render review rounds with LENSES=... (new required placeholder). tally.py now prints validator_severity and SPREAD.
-- Open owner questions: tally.py/REVIEW.md severity rule wording (see UPDATE 15:50).
+- Open owner questions: tally.py/REVIEW.md severity rule wording (see UPDATE 18:05 (S09 contract FINAL; holdout tests being written)
+- S09 plan gate done: Answerer 12 cards (all (a)); gap examination (Reviewer t3f, gen 545edd1a, one GPT subagent authorized after a QUESTION): 10 gaps, 3 questions, 3 untestable ACs; round-0 decisions all (a); contract final at integration 1c48ead: 17 ACs, 68 rows, 15 constraints (reviews/S09-constraints.md). Lane FULL.
+- Holdout author (Agent subagent, opus) running; output ~/smi-h2-holdout-reserved/S09/ (Hash base: 1c48ead...). NEXT: verify MANIFEST (every AC/row), then the S09-implement ticket (base 1c48ead), then holdout gate, then review rounds with LENSES=L1,L2,L3,L4.
+- Fix at close: templates/gate-examiner.md says "Claude subagent" but the Reviewer is Codex (use "fresh subagent").
+
+UPDATE 15:50).
 
 UPDATE 15:50 (HARNESS V2.1 ADOPTED)
 - Owner's v2.1 read in full; static documents examined and committed (3984024). Added a stale-prose class to lens L3 (v2.1 section 4.1 replay examination: replay S03-R2-F1 and S07-R2-F2 are doc-drift cases that no H3 check catches). No registry-drift replay case exists.
