@@ -136,3 +136,62 @@ Source: `answers/S09-ans-gate-decisions.md`, cards S09-L and S09-Q1 to S09-Q11, 
 - **Q11 (constraint 11):** AC7 now states that a resume of a gate-waiting task makes no source dispatch while the gate is closed. R42 adds "zero provider requests".
 
 The result is 17 ACs (unchanged) and 57 rows (R57 added). No decision was left unapplied. The gap-examination decisions will be applied by a separate merge task.
+
+## Gap examination and decisions applied (S09-r0-merge)
+
+Sources: `reviews/S09-contract-gaps.md` (G1–G10, three questions, AC5/AC9/AC10 not testable) and `answers/S09-r0-ans-decisions.md` (S09-G-Q1 to S09-G-Q3, each option (a)). I read only the DECISION and RULE lines of the answers. The constraints copy is updated to 15 (13–15 are the new decisions). All ten gaps have a reachable input, so each has a row (R58–R68).
+
+**Gaps**
+- **G1, workspace boundary:**
+  - AC4, AC5 and AC10 apply the installed workspace check first (`workspace_access_denied`, with no IDs or work).
+  - Row R58.
+  - Settled by the spec's §Invariants and the installed actor boundary.
+- **G2, eligibility vs page:**
+  - AC4 "Page": `limit` counts eligible tasks only.
+  - Row R59.
+  - Settled by the spec's fair ordering and not-before handling.
+- **G3, cursor ties:**
+  - AC4 "Cursor" encodes `submitted_at` and `id`.
+  - Row R60.
+  - Settled by the contract's existing `(submitted_at, id)` order.
+- **G4, slow polling vs task admission:**
+  - The AC5 order is now `schedule`, `tasks`, `polling`, `volume`, `maintenance`. The `tasks` component submits to the pool without waiting.
+  - AC6 states that task submission comes before polling, and adds the free-slot start rule (no pool queue). That rule keeps R4 (the third task starts when a slot frees) and the deadline rule consistent.
+  - R9 was rewritten for the new order. New row R61.
+  - Settled by the spec: §UI reads ("a slow source must not starve polling or delivery") and S09-A03. The order was the contract's own choice, not a spec rule.
+- **G5, death after dispatch before a durable response:**
+  - The installed cost owner returns `paused` with `cost_operation_in_flight_or_uncertain` for a dispatched identity (`smi_costs/admission.py`). The worker then records `waiting` with `resumable: false` (`worker.py`, the `_CostDispatchBlocked` branch).
+  - AC11 now separates the two death boundaries.
+  - Row R62.
+  - Settled by the spec (§Failure and recovery: no reissue; wait for verified owner recovery) and the installed owner behaviour.
+- **G6, maintenance allocation:**
+  - Applied by decision S09-G-Q1 (constraint 13). AC9 now has per-stage bounds counted in items changed, the unit of each stage, the partial-dataset cursor rule and "up to 3 × `max_items`". The per-stage `remaining` rule is restated.
+  - AC16 makes docs/development.md state the 3× rule.
+  - Rows R63 (the gap's input) and R64 (a partially purged dataset resumes at its cursor and wraps). R13 is qualified to expiry-only input.
+- **G7, volume after restart:**
+  - Applied by decision S09-G-Q2 (constraint 14). AC8 now scans saved windows that have a baseline and no volume result on every tick, in window-end then ID order, stopping at `max_seconds`, through public owner reads, with no runtime table.
+  - Row R65.
+  - "Within the tick bound" is applied as the existing `max_seconds` time budget, because the tick has no count bound for volume calls. If the owner meant a count bound, this needs a new key.
+- **G8, previous activation:**
+  - AC8 states that a window of an earlier activation is never a baseline.
+  - Row R66.
+  - Settled by the plan-gate rule (same topic and activation).
+- **G9, `progress` shape and the `reason` field:**
+  - AC4 "Waiting code": `code` when present, otherwise `reason`; it must be a string. Both present and different gives `runtime_wait_unrecognized`. A non-object `progress` gives `runtime_wait_unreadable`.
+  - Row R67.
+  - Settled by the spec's "explicitly safe" retry rule (fail closed).
+- **G10, health with concurrent configurations:**
+  - Applied by decision S09-G-Q3 (constraint 15). AC10 health is now `{instances, maintenance, next_due}`. Each instance has its own components, the top-level `next_due` is the earliest over the running instances, and no component map is merged.
+  - R29 was reworded per instance. New row R68.
+
+**ACs made testable**
+- **AC5:** it now defines item calls and component calls, counts for every component (schedule, polling, tasks, volume, maintenance) and the component-state precedence (blocked > failing > busy > waiting > healthy) with the reasons, plus `disabled` and `never_run`.
+- **AC9:** see G6.
+- **AC10:** see G10.
+
+**Counts:** 17 ACs (unchanged numbering) and 68 rows (R58–R68 added). No gap is left unsettled.
+
+**Lessons applied:**
+- IMPLEM-015: one C3.7 row per stored field and shape (R67).
+- IMPLEM-016: the per-stage bound wording goes into docs/development.md.
+- IMPLEM-017: each gap maps to a row and an AC.
