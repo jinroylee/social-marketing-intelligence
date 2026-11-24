@@ -2,7 +2,8 @@
 
 argv[1] is a JSON spec: `argv` (smi-runtime arguments), optional `phase`/`action`/`marker`
 (a worker `before_commit` hook that kills, hangs or sleeps once at that phase), optional
-`http_log` and `http_reply` (a simulated HTTPS boundary that records each request).
+`http_log` and `http_reply` (a simulated HTTPS boundary that records each request), and
+optional `result` (a file that receives the command's return code).
 No credential, trust store or real network endpoint is used.
 """
 
@@ -67,6 +68,14 @@ def compose(config, *, dsn=None):
     return _Composition(real(config, dsn=dsn))
 
 
-from smi_runtime.cli import main  # noqa: E402
+def child():
+    """Run the command; record its return code in `spec['result']` (this file never exits the process itself)."""
+    from smi_runtime.cli import main
+    code = main(spec['argv'], compose=compose)
+    if spec.get('result'):
+        Path(spec['result']).write_text(str(code))
+    return code
 
-sys.exit(main(spec['argv'], compose=compose))
+
+if __name__ == '__main__':
+    child()

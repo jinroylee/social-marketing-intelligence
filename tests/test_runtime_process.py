@@ -109,7 +109,8 @@ def test_r45_sigterm_finishes_the_executing_task_records_a_stop_and_exits_0(stac
     (task,) = h.queue(1)
     h.runtime()
     marker = tmp_path / 'executing'
-    process = spawn(h.db, config(tmp_path, h.manifest), phase='completion', action='sleep', seconds=2, marker=str(marker))
+    result = tmp_path / 'result'
+    process = spawn(h.db, config(tmp_path, h.manifest), phase='completion', action='sleep', seconds=2, marker=str(marker), result=str(result))
     try:
         until(marker.exists, what='an executing task')
         process.send_signal(signal.SIGTERM)
@@ -117,6 +118,8 @@ def test_r45_sigterm_finishes_the_executing_task_records_a_stop_and_exits_0(stac
     finally:
         stop(process)
     assert process.returncode == 0, process.stderr.read()
+    assert result.read_text() == '0'
+    assert json.loads(process.stdout.read()) == {'status': 'stopped'}
     assert h.tasks.read(task, HUMAN)['status'] == 'completed'
     assert instance_states(h) == ['stopped']
 
