@@ -19,3 +19,4 @@ only the lines whose class occurred in 2 or more spec tickets. A preflight item 
 - Dispatch preflight: map role to phase and refuse a mismatch. (incident PREFLIGHT PHASE MISTAKE, H3; seen once)
 - Launcher preflight: grep launcher scripts for the name CLAUDE_CODE_DISABLE_TERMINAL_TITLE (name only). (incident LAUNCHER TITLE VARIABLE REGRESSION, H3; seen once)
 - Quota preflight: estimate one Codex review round at about 45% of a 5-hour window before dispatch. (incidents CODEX LIMIT HIT MID ROUND 3 and CODEX REVIEW LEAD LIMITS AND LITERAL READING, H3; seen twice — eligible now)
+- Dispatch preflight: make the Codex cost table depend on the target agent (Claude target = 0). With the Codex 5h window near empty, the vote/correction phases HELD Claude dispatches; S09 round 1 used the zero-cost phase `review` for the Validator and the Implementor (S09-r1-validate, S09-fix1). (incident CODEX QUOTA HOLD FOR CLAUDE TARGET, S09; seen once)
