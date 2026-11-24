@@ -399,3 +399,51 @@ def test_g1_ac5_a_run_one_exception_fails_only_that_item(stack, tmp_path, error)
     assert h.tasks.read(healthy, HUMAN)['status'] == 'completed'
     assert result['components']['tasks']['state'] != 'failing'
     assert 'runtime_item_failed' in codes.RUNTIME_CODES
+
+
+def test_ac6_an_explicit_lower_tick_concurrency_bound_is_honoured(stack, tmp_path):
+    h = Harness(stack, tmp_path)
+    ids = h.queue(2)
+    gates = {task: threading.Event() for task in ids}
+    active, peak, lock = [0], [0], threading.Lock()
+
+    def hold(task):
+        with lock:
+            active[0] += 1
+            peak[0] = max(peak[0], active[0])
+        gates[task].wait(10)
+        with lock:
+            active[0] -= 1
+    h.before_run = hold
+    with h.runtime(settings(max_tasks=3, max_concurrency=2)) as rt:
+        holder = {}
+        ticking = threading.Thread(target=lambda: holder.setdefault('result', rt.tick(RUNTIME, TickBounds(3, 2, 1, 30))))
+        ticking.start()
+        deadline = time.monotonic() + 10
+        while not h.calls and time.monotonic() < deadline:
+            time.sleep(0.01)
+        time.sleep(0.3)
+        assert len(h.calls) == 1
+        gates[h.calls[0]].set()
+        deadline = time.monotonic() + 10
+        while len(h.calls) < 2 and time.monotonic() < deadline:
+            time.sleep(0.01)
+        for gate in gates.values():
+            gate.set()
+        ticking.join(10)
+        rt.wait()
+    assert peak[0] == 1
+    assert holder['result']['components']['tasks']['attempted'] == 2
+
+
+@pytest.mark.parametrize('concurrency', [3, 8])
+def test_ac6_a_tick_concurrency_bound_above_the_pool_is_refused_before_any_work(stack, tmp_path, concurrency):
+    h = Harness(stack, tmp_path)
+    h.queue(1)
+    polling = _polling()
+    with h.runtime(settings(components=('tasks', 'polling'), max_concurrency=2), polling=polling) as rt:
+        with pytest.raises(EvidenceError, match='invalid_tick_bounds'):
+            rt.tick(RUNTIME, TickBounds(3, 2, concurrency, 30))
+        with h.db.connect() as connection:
+            assert connection.execute('SELECT last_tick_at FROM runtime_instances').fetchone()['last_tick_at'] is None
+    assert h.calls == [] and polling.calls == []
