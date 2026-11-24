@@ -1,0 +1,40 @@
+                rt.tick(RUNTIME)
+                life.clock.advance(3600)
+        runs = life.runs()
+        # Ruling G1-R64: the D2 call is on the last dataset and uses exactly the remaining bound, so the cursor
+        # returns to the first dataset and run 3 starts at D1.
+>       assert [(r['purged_interpretations'], r['remaining'], r['dataset_cursor']) for r in runs] == [
+            (2, True, 'D1'), (2, True, None), (0, False, None)]
+E       AssertionError: assert [(2, True, 'D... False, None)] == [(2, True, 'D... False, None)]
+E         
+E         At index 1 diff: (2, True, 'D2') != (2, True, None)
+E         Use -v to get more diff
+
+tests/test_runtime_maintenance.py:152: AssertionError
+______ test_g1_r64_only_the_last_dataset_returns_the_cursor_to_the_first _______
+
+stack = (<smi_ingestion.db.Database object at 0x10a78be60>, <smi_ingestion.evidence.EvidenceStore object at 0x10a78b950>, <smi...runner.IngestionRunner object at 0x10a77cef0>, <smi_ingestion.adapters.registry.AdapterRegistry object at 0x10a7889b0>)
+tmp_path = PosixPath('/private/var/folders/k1/6clt98bn44v86twdnxh8cx180000gn/T/pytest-of-makinarocks/pytest-479/test_g1_r64_only_the_last_data0')
+
+    def test_g1_r64_only_the_last_dataset_returns_the_cursor_to_the_first(stack, tmp_path):
+        life = Lifecycle(stack, tmp_path, max_items=2, knowledge=False)
+        knowledge, sets, calls = _knowledge_spy({'D1': 1, 'D2': 1, 'D3': 3})
+        with life.harness.runtime(settings(components=('maintenance',), maintenance=life.bounds), clock=life.clock,
+                                  evidence=life.evidence, knowledge=knowledge, evidence_sets=sets) as rt:
+            for _ in range(3):
+                rt.tick(RUNTIME)
+                life.clock.advance(3600)
+        runs = life.runs()
+        # D2 is not the last dataset: using the remaining bound there keeps the cursor at D2.
+        # D3 is the last dataset: using exactly the remaining bound there returns the cursor to the first dataset.
+>       assert [(r['purged_interpretations'], r['dataset_cursor']) for r in runs] == [(2, 'D2'), (2, None), (1, None)]
+E       AssertionError: assert [(2, 'D2'), (...'), (1, None)] == [(2, 'D2'), (...e), (1, None)]
+E         
+E         At index 1 diff: (2, 'D3') != (2, None)
+E         Use -v to get more diff
+
+tests/test_runtime_maintenance.py:169: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_runtime_maintenance.py::test_r64_a_partially_purged_dataset_resumes_at_its_cursor
+FAILED tests/test_runtime_maintenance.py::test_g1_r64_only_the_last_dataset_returns_the_cursor_to_the_first
+2 failed, 1 passed, 12 deselected in 2.41s
