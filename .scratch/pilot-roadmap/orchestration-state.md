@@ -1,3 +1,7 @@
+UPDATE 15:30 (H3 CLOSED by the owner's "approved")
+- H3 closed 2026-11-24. Counter stays 7 (harness tickets do not count; correcting my earlier note that said 8). Phase 3 rule (harness-v2 line 220): one H3-H6 ticket after each spec ticket, so the NEXT ticket is spec S09 (row 8), then H4.
+- Pending owner items: protected-change requests file (H1 4, H2 6, S19 4, H3 4), H2 R142 docs sentences, optional harness-v2 sections 3/4.2/4.3 (heavier Answerer text), optional steadier timing method for test_c5_doubling_… (flaky under load).
+
 UPDATE 13:30 (H3 CLOSE PREPARED; waits for the owner's sign-off)
 - Owner closed the loop with known issues after round 6 (reviews/H3-known-issues.md). Ledger: 28 finding rows + 11 incident rows appended (252 lines; backup /private/tmp/claude-501/ledger.before-H3.jsonl). Retrospector: 9 deltas merged (IMPLEM-018, IMPLEM-011 updated, ANSWER-006/007, GATEEX-009, HOLDOU-006/007, REVIEW-004, HUNTER-004); catalog rows C3.8, C3.9, C5.3, C7.6; protected-change requests H3 (4) added; metrics row added.
 - Approval request verified: branch approval/H3-signoff-2026-11-24 commit e827bc5 (manifest SHA-256 302c3e02…), 19 paths (17 PROTECTED_CHANGE + 2 TEST_CHANGE). Sign-off pack: reviews/H3-signoff-pack.md (20 lines). Coord head merges integration 51164c8.
@@ -50,7 +54,7 @@ Codex reset done. Answerer respawned fresh at t31 (light role) and decided H3-A 
 
 ## RESUME HERE (updated 2026-11-23 10:56)
 
-- Closed: H1, H2, S19. Open: **H3** (docs freshness and registries). Contract final (17 ACs, rows R1-R149, constraints 1-44). Review round 1 done (`reviews/H3-r1/`, 12 candidates, tally 12 ACCEPT).
+- Closed: H1, H2, S19, H3 (2026-11-24). Open: none; next spec ticket S09 (row 8), then one of H4-H6. Contract final (17 ACs, rows R1-R149, constraints 1-44). Review round 1 done (`reviews/H3-r1/`, 12 candidates, tally 12 ACCEPT).
   Correction PART 1 done by the Implementor at integration `793499a` (C1, C2, C4, C5, C6, C9, C10, C11, C12 and G1 = AC16; 514 H3 tests pass; guard = the same 19 expected diagnostics). Holdout gate: **835 of 835 pass at 793499a**.
 - Waiting: Codex 5-hour window is empty until **13:59** (Answerer and Reviewer are Codex). The Answerer is now LIGHT (decision cards; see ORCHESTRATION.md "Answerer cards"). Cards for H3-A (C3) and H3-B (C7/C8) are in `reviews/H3-r1/answerer-cards.md`; ticket `tools/tickets/H3-rev1-ans.txt` (answer file `answers/H3-rev1-ans-decisions.md`).
 - Next: (1) after 13:59: `agents.py ensure --force --role answerer`, then `tools/dispatch.sh answerer .scratch/pilot-roadmap/tools/tickets/H3-rev1-ans.txt answer`; (2) turn its RULEs into contract rows (new from R150) and constraints (new from 45) and send them with PART 2 of `reviews/H3-r1/accepted.md` (C3, class C7/C8) to the Implementor as ticket H3-fix2 (same worktree, HEAD 793499a); that ticket also runs the product recorder (`--base fb3552cef73242161d8806d3ecf1ca5fe9fe3ae6 --label H3-r2`) and ONE full managed suite;
@@ -66,7 +70,7 @@ Source of truth for multi-agent execution of `implementation-roadmap/specs/`. Or
 - Initial baseline: `main` @ `f73d93f` (clean working tree)
 - Integration branch: `integration/pilot-roadmap` (created from `f73d93f` by the Implementor; local only, no pushes)
 - Orca run: `run_72c6e4008d8f` (coordinator `term_93bd34c1-c2ee-4a55-bc16-afe488054b04`)
-- Completed-ticket counter: **7** (next human checkpoint at 10; S19 closed 2026-11-20)
+- Completed-ticket counter: **7** (next human checkpoint at 10; S19 closed 2026-11-20; harness tickets H1-H3 do not count)
 
 ## Harness v2 (in force from 2026-11-16)
 - Authority: `harness/harness-v2.md` (product owner, 2026-11-16) overrides the original role prompt where they differ. Overview and role tasks: `harness/README.md`.
@@ -78,7 +82,7 @@ Source of truth for multi-agent execution of `implementation-roadmap/specs/`. Or
 |---|---|---|---|---|---|
 | H1 test-integrity guard + check record | `harness/tickets/H1-test-integrity-guard.md` | **closed 2026-11-17** with sign-off `H1-signoff-2026-11-17`; 6 rounds (5 + 1 extra granted by the user); 4 known issues; green record `a61008a` | 6 | | see `harness/metrics.md` |
 | H2 per-role worktrees + test databases | `harness/tickets/H2-role-worktrees.md` | **closed 2026-11-20** with sign-off (product owner approval after the 20-line pack); 5 review rounds, provisioned acceptance (attempt 6 complete at `503f88b`), 2 focused review rounds; green record `b6f8137` (3129 py + 49 node); known issues H2-R5-C1..C4, H2-AR2-C2; documented limits H2-AR2-C1/C3; R142 docs sentences pending | 5 + 2 | `b662c7a..503f88b` | see `harness/metrics.md` |
-| H3 docs-freshness + code registries | harness-v2 section 5 | queued (Phase 3) | | | |
+| H3 docs-freshness + code registries | `harness/tickets/H3-docs-freshness-registries.md` | **closed 2026-11-24** with sign-off `H3-signoff-2026-11-24` (owner approved; 19 protected paths); 6 review rounds, 28 accepted findings; closed with known issues H3-R6-C1, H3-R6-C2; green record `50cab75` (4098 py + 53 node, label H3-final) | 6 | `fb3552c..2a87ad2` (code), `50cab75` (record head) | see `harness/metrics.md` |
 | H4 Hypothesis strategy library + metamorphic helpers | harness-v2 section 5 | queued (Phase 3) | | | |
 | H5 wider ruff, type checker, import-linter, changed-line coverage, secret/security scans | harness-v2 section 5 | queued (Phase 3) | | | |
 | H6 mutation testing on changed modules | harness-v2 section 5 | queued (Phase 3) | | | |
