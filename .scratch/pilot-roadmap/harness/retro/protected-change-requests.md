@@ -27,3 +27,9 @@ separately; reconstruct it from `harness/retro/H1-deltas.jsonl` (the lessons tha
    (S19-R3-C3, S19-R3-C4, S19-R3-C5, S19-R3-C6).
 
 Overlap note: H2 request 6 and S19 request 3 both change the Validator template; H2 request 4 and S19 request 1 both change section 4.4. The owner may want to merge each pair.
+
+## H3 (4 requests, Retrospector 2026-11-24)
+1. `REVIEW.md` tally rule: record the Validator's severity next to the voters' most common severity; when they differ by two levels, or the input does not occur in the real tree, list the finding as "BLOCKER by tally, validator MAJOR/MINOR" (H3-R4-C3, H3-R5-C1, H3-R5-C2, H3-R6-C1, H3-R6-C2).
+2. Lens L4: add a probe: when a test helper reads a grammar that the checked tool also reads, or two checks share flags, probe inputs on which the two readers must differ (H3-R1-C11, H3-R2-C1, H3-R6-C2).
+3. Validator template: for a class of three or more siblings, the correction instruction names the step-back method (real parser or total boundary) instead of the next variant (H3-R3-C1, H3-R4-C2, H3-R5-C1).
+4. Holdout support: generalise `link_tool_parser` (added to the H3 holdout support on 2026-11-24) so every ticket's copies receive declared untracked tool dependencies (H3 holdout incident).
