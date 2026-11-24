@@ -465,3 +465,7 @@ UPDATE 13:55 (H3 approval installed by the coordinator on the owner's instructio
 UPDATE 14:40 (H3-record attempt 1 BLOCKED: one timing test)
 - Recorder on 51164c8: 4097 passed, 1 failed (test_c5_doubling_the_base_chain_depth_keeps_time_bounded, ratio 3.74 vs bound 3, CPU-timing under load; passed in the fix6 runs), node 53 pass, guard clean (approval covers all 19). Record file committed.
 - H3-record2 dispatched at 14:40: 5 diagnostic runs of that one test, then recorder --rerun once. If it fails again: stop, ask the owner (option: owner-approved change of the test's timing method = correction ticket). Incident to log at close: FLAKY TIMING TEST.
+
+UPDATE 15:05 (H3 GREEN RECORD DONE; waits for the owner's "approved")
+- H3-record attempt 1 (51164c8): CHECK_FAILED on one load-dependent timing test (ratio 3.74 vs 3). Attempt 2 (--rerun, head 50cab75, .scratch-only change): record 50cab759…json valid true, exit 0, label H3-final, 4098 python passed, node 53 pass, no guard diagnostic. Product diff 2a87ad2..integration (non-.scratch) is empty (verified from the repo root). Incident logged in the ledger.
+- NEXT: after the owner says "approved": mark H3 closed in the state table, completed-ticket row 8 and counter 8, then start H4 (see harness-v2 section 5).
