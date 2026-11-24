@@ -1,0 +1,6 @@
+# S09 known issues (accepted findings that were not corrected)
+
+Source: review round 2 (harness v2.1 section 4.2: MINOR findings in rounds 2 and 3 are recorded, not corrected). Evidence: reviews/S09-r2/candidates.md and reviews/S09-r2/validator-vote.md. Both findings were introduced by the round-1 correction and need synthetic input.
+
+- **S09-R2-C2 (MINOR):** `src/smi_monitoring/polling/store.py:118-119`. The new keyset cursor parser does not catch `OverflowError`. A caller that passes `after=['9999-12-31T23:59:59-05:00', id]` or `['0001-01-01T00:00:00+05:00', id]` gets a raw `OverflowError`, not `invalid_recent_x_window`. The runtime only passes cursors that `collected_windows` returned, so no runtime path reaches it. Fix when the polling owner is next changed: add `OverflowError` to the caught exceptions and a test with the two values.
+- **S09-R2-C3 (MINOR):** `src/smi_runtime/runtime.py:410-422`. When the volume deadline is reached at a page boundary, candidates on pages not yet read are not counted as waiting, so the component can show healthy with `waiting = 0`. The next tick restarts at the oldest page. Reproduces only with a slow page read and a large history; no detection is lost. Fix: count waiting from the remaining pages, or report the component as waiting when the deadline stopped the walk.
