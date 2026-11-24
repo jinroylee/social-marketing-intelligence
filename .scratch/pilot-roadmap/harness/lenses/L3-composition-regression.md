@@ -6,7 +6,10 @@ Your only question: do the parts compose correctly, and did existing behaviour c
 - Explicit inputs that derived or default behaviour drops or overrides.
 - Every caller and consumer of a changed function, command, table or code list: run or read it before and after
   (`git show <base>:path`), and report changed behaviour the spec did not ask for, including new side effects.
-Tags you will mostly use: composition-order, behaviour-change.
+- Prose that a change makes stale (v2.1 section 4.1; the docs-freshness check does not catch these): a sentence that names the
+  ticket as future or pending work although the change ships it (replay S03-R2-F1), and a number, limit or default stated in docs,
+  docstrings or user-visible copy after the code changed it (replay S07-R2-F2). `git grep` the old number and the ticket name.
+Tags you will mostly use: composition-order, behaviour-change, doc-drift (stale prose only).
 
 ## Inputs you receive
 The spec, the approved contract (criteria + edge-case table), the product-owner constraints (no reasons),

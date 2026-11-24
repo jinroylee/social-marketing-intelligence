@@ -2,6 +2,8 @@
 
 Protected file (harness v2, section 7). Change only with the product owner's approval at a checkpoint,
 after a replay run (3 runs; the changed text must not find fewer replay defects).
+Last change: harness v2.1 section 4.3 (owner approval 2026-11-24): severity on synthetic input, tie rule, Validator severity.
+These changes alter severity only, not what a finding is, so no replay run was needed.
 
 ## A finding is
 A difference between what the spec, the approved contract or a documented interface requires and
@@ -27,6 +29,10 @@ constraints explicitly allow.
    - BLOCKER: an acceptance criterion fails, data loss/corruption, secret exposure, or the check fails.
    - MAJOR: wrong result on a reachable input the spec or contract covers.
    - MINOR: wrong result on a rare reachable input, or doc drift that misstates behaviour.
+   - A finding that reproduces only on synthetic input is MINOR at most. Synthetic input is input that no file in
+     the tree and no documented caller or user path can produce. Say in the finding whether the input is real or synthetic.
+   - When the REAL votes do not agree on severity, the tally uses the lower one. `accepted.md` shows the Validator's
+     severity next to the tally severity.
 2. `file:line` at the review head.
 3. Expected behaviour (cite the spec section, contract row or doc) and actual behaviour.
 4. A reproduction: a probe command with its literal output, or a failing test (path and output).

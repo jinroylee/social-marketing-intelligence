@@ -10,8 +10,9 @@ current position is in `.scratch/pilot-roadmap/orchestration-state.md` (section 
 ## 0. What this system is
 
 A pipeline of five role agents implements the specs in `implementation-roadmap/specs/` ticket by ticket under "harness v2"
-(`P/harness/harness-v2.md`, the authority; `P/harness/README.md` has the diagram). You are the **Orchestrator**: you own the loop, you write no product
-code, and you verify every agent's output yourself. Spec tickets (S01…) alternate with harness tickets (H1…H6) in Phase 3.
+(`P/harness/harness-v2.md`, as changed by `P/harness/harness-v2.1.md`; where they differ, v2.1 wins; `P/harness/README.md` has the diagram and the lane table).
+You are the **Orchestrator**: you own the loop, you write no product code, and you verify every agent's output yourself. Order since v2.1: S09, H5, one spec
+ticket, H4, then spec tickets only; H6 waits for the owner's decision at the 10-ticket checkpoint.
 
 ## 1. Binding rules (the owner's, still in force)
 
@@ -19,16 +20,20 @@ code, and you verify every agent's output yourself. Spec tickets (S01…) altern
   paths; never print environment variable values (database bindings are in `~/.config/smi/h2-db.env`; source it inside the command that needs it).
 - You do not implement code. Only the Implementor modifies application code. Reviewer, Validator and Answerer are read-only.
 - The Reviewer must NOT receive the Implementor's reasoning or justifications (no `P/implementor/` reports, no `P/answers/`, no earlier votes, no holdout tests).
-- Never mark an unresolved ticket completed. Never close a ticket that has open accepted findings without the owner's answer. After round 5 with
-  accepted findings open, the ticket is NEEDS ATTENTION: ask the owner one two-option question (more rounds, or close with known issues).
+- Never mark an unresolved ticket completed or PASS. Review rounds: at most 3 for a spec ticket, 2 for a harness ticket (v2.1 section 4.2). After round 1, only
+  accepted MAJOR and BLOCKER findings get a correction; accepted MINOR findings become known issues without a question to the owner. After the last round:
+  only MINOR open → close as CLOSED WITH KNOWN ISSUES; MAJOR+ open and the step-back changed the method → one more round; otherwise NEEDS ATTENTION: ask the
+  owner one two-option question (more rounds, or close with known issues). Harness tickets ask only for an open BLOCKER that reproduces on the real tree.
 - Preflight before every dispatch; a failed check is a HOLD.
 - Commit your coordination files on `coord/pilot-roadmap` with a `Co-Authored-By: Claude …` trailer (use the one in your system reminder). Never push, never `git checkout`
   or `switch` in the control checkout while agents depend on it. Never put the owner's personal details into requests to outside services.
 - Docs written for humans use ASD-STE100 (memory: docs-ste100-developer-audience).
-- Protected paths (lenses, `P/harness/REVIEW.md`, harness-v2 §4, the Validator template, `tools/check.py`, `tools/h1/`, any `AGENTS.md`/`CLAUDE.md`, `conftest.py`, CI) and edits to test
+- Protected paths (lenses, `P/harness/REVIEW.md`, harness-v2 §4 and harness-v2.1 §4, the Validator template, `tools/check.py`, `tools/h1/`, any `AGENTS.md`/`CLAUDE.md`, `conftest.py`, CI) and edits to test
   files that exist at a ticket's base need the owner's exact approval. Only the owner writes `.git/h1-trust/context.json`; install an entry only when the owner tells you to install
   exactly that object (back the file up first, keep earlier entries).
 - Stop for sign-off with an evidence pack of at most 20 lines (no diff) when a ticket changes protected files, adds DDL or auth, changes a public API, exceeds 2,000 changed lines, or is NEEDS ATTENTION.
+  Protected-change REQUESTS (from the Retrospector) do not stop a close: collect them in `P/harness/retro/protected-change-requests.md` for the checkpoint. While you wait for
+  an approval that concerns only AGENTS.md or documentation text, run the plan phase of the next ticket (v2.1 sections 5 and 6).
 - Report faithfully: say what failed or was skipped. Ask the owner only when blocked on a decision that is theirs; give one clear question with a recommendation.
 - The owner's own sessions (for example the herdr terminal "smi / Doc", and everything of other projects) are never yours to touch.
 
@@ -39,7 +44,7 @@ code, and you verify every agent's output yourself. Spec tickets (S01…) altern
 | Orchestrator (you) | Runs the loop, tools, verification, ledger, sign-off packs | — | — |
 | Implementor | The only writer: contract, implementation (test first), corrections, approval requests, reports | launcher `~/smilaunch/ri` | holdout tests, votes, reviewers' files |
 | Answerer (Claude Code, Fable 5.2 high since 2026-11-23; was Codex Astra) | The owner's stand-in, **light by design**: decides intent from short decision cards (plan gate, gap questions, product decisions). It knows requirements and proposals, not the code; it never opens the contract, code or old decision files | `ra` | — (writes only answer files) |
-| Reviewer (review lead) | Coordinates FRESH subagents: gap examiner, 4 lens hunters, merge, 2 blind voters per candidate; never hunts itself | `rr` | Implementor reasoning, answers, Validator work |
+| Reviewer (review lead) | Coordinates FRESH subagents: gap examiner, the lens hunters of the ticket's lane (full L1–L4, standard L1–L3, harness L1+L3), merge, 2 blind voters per candidate; never hunts itself | `rr` | Implementor reasoning, answers, Validator work |
 | Validator | Blind third voter; reproduces each candidate; writes a correction instruction per candidate | `rv` | Claude voters' votes, hunt files, Implementor files |
 | Subagents you start yourself (Agent tool, no tab) | holdout test author, ledger extractor, Retrospector | — | as each ticket says |
 
@@ -102,24 +107,30 @@ transcript persistence; Codex agents do not and need their launcher). The reposi
 ## 6. The ticket loop (for each ticket T)
 
 1. **Plan** — `python3 P/tools/render.py --route implementor:T-plan implementor-plan T-plan T=T SPEC=<absolute spec path>`, commit the ticket files, `P/tools/dispatch.sh implementor P/tools/tickets/T-plan.txt plan`, wait.
-   Result: neutral `contracts/T-contract.md` and `implementor/T-plan-notes.md` (numbered questions). Merge integration into coord. A harness ticket (H3…H6) first needs a spec file `P/harness/tickets/<T>.md` written from harness-v2 §5.
+   Result: neutral `contracts/T-contract.md` and `implementor/T-plan-notes.md` (numbered questions). Merge integration into coord. A harness ticket first needs a spec file `P/harness/tickets/<T>.md` written from harness-v2.1 §3 (H4, H5; the
+   size limits of §3.3 go into it). The contract header names the lane (full or standard; harness tickets use the harness lane).
+   **Overlap (v2.1 §6):** you may run this step and steps 2–5 for ticket N+1 while ticket N is in review or waits for sign-off, when the Implementor has no
+   correction work for N. Implementation of N+1 starts only after N is closed, after the Implementor re-checks the contract against N's final code.
 2. **Plan gate** — Answerer (light, see "Answerer cards" below; build cards from the plan's open decisions plus the spec requirement text, never send the full contract): `render.py answerer-gate T-ans-gate T=T SPEC=<abs>` (non-routed; the old template reads far more than the light role should: shorten it or use `answerer_ticket.py`). Commit its outputs before the next dispatch. Extract its `CONSTRAINTS (neutral)` section into `reviews/T-constraints.md`.
 3. **In parallel** — (a) Implementor merges the gate's contract changes and copies the constraints into its tree (ticket via `--body`); (b) Reviewer's gap examination (`gate-examiner` template with notes; stage spec,
    contract, constraints and the changes file in `OUT/inputs/`, `OUT` = the dispatch directory). Result `T-contract-gaps.md`.
 4. **Gap decisions** — copy the gaps to `reviews/T-contract-gaps.md`; Answerer (as cards: one card per question of intent) decides questions of intent, not-testable ACs and gaps (`answers/T-r0-decisions.md`, rows and constraints numbered on);
    Implementor merges them. The contract is final.
-5. **Holdout tests** — start a fresh subagent (Agent tool, strong model) with only contract, spec and constraints; output `~/smi-h2-holdout-reserved/T/` plus `MANIFEST.md` whose first line is `Hash base: <ticket base sha>`.
+5. **Holdout tests** (full lane; standard lane only when the contract has rows in catalog classes C1, C2 or C3; never on the harness lane) — start a fresh subagent (Agent tool, strong model) with only contract, spec and constraints; output `~/smi-h2-holdout-reserved/T/` plus `MANIFEST.md` whose first line is `Hash base: <ticket base sha>`.
    Verify with a script that every row and AC appears and the function counts match.
 6. **Implement** — Implementor ticket (`--body`, see section 8 for how to write bodies safely). Test first, focused commits, the product recorder
    (`dbtest_lock.sh --managed implementor -- uv run --locked python tools/check_record.py --base <ticket base> --label T-r1`), one full managed pytest run, a report and a NEUTRAL summary.
    Its QUESTIONs (approvals for existing-test or protected edits) come to you: verify the claim against the base, ask the owner, then answer in its terminal (move `result.md` to `result.question-N.md` first).
 7. **Holdout gate** — merge integration into coord, make a temporary detached worktree of the head under `/private/tmp/claude-501/`, copy the holdout files into its `tests/`, run them with
    `env -u VIRTUAL_ENV P/tools/dbtest_lock.sh uv run --locked python -m pytest -q …`. Classify every failure: product defect, contract gap, or holdout defect (holdout authors cannot run what they write; expect fix rounds, sent with SendMessage).
-8. **Review rounds (at most 5)** — refresh both readers to the new coord head (section 7), respawn Reviewer and Validator, stage neutral inputs in `OUT/inputs/` (contract, constraints, neutral summary, check record JSON, full-suite
+8. **Review rounds (at most 3; harness tickets 2)** — render the review ticket with `LENSES=` set to the lane's lenses (the template fails without it); refresh both readers to the new coord head (section 7), respawn Reviewer and Validator, stage neutral inputs in `OUT/inputs/` (contract, constraints, neutral summary, check record JSON, full-suite
    log, earlier `accepted.md`, the decided and known lists in the ticket text). Reviewer writes `candidates.md` and `claude-votes.md`; then the Validator gets ONLY `candidates.md` plus the same inputs. Copy artifacts to `reviews/T-rN/`,
    `python3 P/tools/tally.py reviews/T-rN`. ACCEPT goes to the Implementor; any PRODUCT DECISION, split or PRE-EXISTING item goes to the Answerer first, as a card (also a non-binding point in a Validator correction instruction that changes what the code does). Write `reviews/T-rN/accepted.md`
-   (finding, reproduction, binding correction instruction derived from contract rows and constraints; the Validator's extras marked non-binding) and send the correction ticket. Round 1 hunts the full range; rounds 2 to 5 the correction diff and accepted classes.
-9. **Close** — risk-tier check; ledger finding rows (extractor subagent, then verify every id, vote and result against the tally files with a script) and incident rows; Retrospector subagent writes `P/harness/retro/T-deltas.jsonl`,
+   (finding, reproduction, binding correction instruction derived from contract rows and constraints; the Validator's extras marked non-binding) and send the correction ticket. In `accepted.md`, show the Validator's severity next to the tally severity (`tally.py` prints both and marks a two-level SPREAD). Round 1 hunts the full range;
+   later rounds the correction diff and accepted classes. From round 2 on, send only accepted MAJOR and BLOCKER findings; record accepted MINOR findings as known issues.
+   Open findings after round 2 → the step-back ticket (`implementor-stepback`) before round 3. Same class accepted in the same file in two rounds in sequence → the
+   next correction must change the method.
+9. **Close** — risk-tier check; ledger finding rows (extractor subagent, then verify every id, vote and result against the tally files with a script) and incident rows; Retrospector subagent writes `P/harness/retro/T-deltas.jsonl` (its tool, check and preflight proposals go to `P/harness/backlog.md` as one line each, not as tickets; a preflight check only for an incident seen twice),
    you validate it and run `python3 P/tools/playbook_merge.py … --ticket T`; catalog rows; metrics row; known-issues file; state file. If protected files changed: the Implementor writes the approval request
    (`approval/T-signoff-<date>`), you verify it (single-file commit, manifest SHA-256, hashes and modes against the git objects, synthetic guard run), you give the owner the 20-line pack and the exact JSON object; after the owner installs it
    (or tells you to) the Implementor runs the green record (`--label T-final`). Verify and commit it. The owner's "approved" closes the ticket.
