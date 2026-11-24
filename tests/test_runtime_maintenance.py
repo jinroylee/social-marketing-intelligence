@@ -279,3 +279,18 @@ def test_r51_variant_a_run_completed_between_the_cadence_read_and_the_lock_is_no
     assert len(life.runs()) == 1
     assert (component['attempted'], component['failed']) == (0, 0)
     assert component['next_due'] == (START + timedelta(seconds=3600)).isoformat()
+
+
+def test_ac5_a_stage_evidence_error_counts_the_run_failed_and_the_tick_unsuccessful(stack, tmp_path):
+    life = Lifecycle(stack, tmp_path, knowledge=False)
+    failing = Spy(expire=EvidenceError('workspace_access_denied'), reconcile_orphans=0)
+    with life.harness.runtime(settings(components=('maintenance',), maintenance=life.bounds), clock=life.clock,
+                              evidence=failing, knowledge=life.knowledge, evidence_sets=EvidenceSetReader(life.db)) as rt:
+        result = rt.tick(RUNTIME)
+        health = rt.health(RUNTIME)
+    component = result['components']['maintenance']
+    assert (component['state'], component['reason'], component['failed']) == ('blocked', 'workspace_access_denied', 1)
+    assert result['failed'] == 1
+    assert health['instances'][0]['last_successful_tick_at'] is None
+    (run,) = life.runs()
+    assert run['succeeded'] is False
