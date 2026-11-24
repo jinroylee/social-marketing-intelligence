@@ -9,7 +9,7 @@ import pytest
 
 from smi_ingestion.evidence import EvidenceError
 from smi_ingestion.evidence_sets import ActorContext
-from smi_runtime import TickBounds, codes
+from smi_runtime import LocalRuntime, TickBounds, codes
 from runtime_support import RUNTIME, START, Clock, Harness, LiveHarness, Monotonic, Spy, set_progress, settings
 from test_tasks import HUMAN
 
@@ -467,3 +467,169 @@ def test_r1_c3_class_tasks_behind_more_than_fifty_pages_of_backoff_are_still_sta
         rt.tick(RUNTIME)
         rt.wait()
     assert h.calls == [ids[5100]]
+
+
+@pytest.mark.parametrize('error,state,reason', [
+    (psycopg.OperationalError('database unavailable'), 'failing', 'runtime_component_failed'),
+    (OSError('disk'), 'failing', 'runtime_component_failed'),
+    (EvidenceError('monitoring_poll_worker_required'), 'blocked', 'monitoring_poll_worker_required'),
+], ids=['OperationalError', 'OSError', 'EvidenceError'])
+def test_ac5_a_raised_run_due_counts_failed_and_the_tick_is_not_successful(stack, tmp_path, error, state, reason):
+    h = Harness(stack, tmp_path)
+    polling = _polling(run_due=error)
+    with h.runtime(settings(components=('polling',)), polling=polling) as rt:
+        result = rt.tick(RUNTIME)
+        health = rt.health(RUNTIME)
+    component = result['components']['polling']
+    assert (component['failed'], result['failed']) == (1, 1)
+    assert (component['state'], component['reason']) == (state, reason)
+    assert health['instances'][0]['last_successful_tick_at'] is None
+
+
+def test_ac5_a_run_due_skipped_by_backoff_makes_no_call_and_counts_none(stack, tmp_path):
+    h = Harness(stack, tmp_path)
+    clock = Clock()
+    polling = _polling(run_due=psycopg.OperationalError('database unavailable'))
+    with h.runtime(settings(components=('polling',)), clock=clock, polling=polling) as rt:
+        rt.tick(RUNTIME)
+        clock.advance(30)
+        again = rt.tick(RUNTIME)
+    assert polling.calls.count('run_due') == 1
+    assert (again['components']['polling']['failed'], again['components']['polling']['state']) == (0, 'failing')
+
+
+# R2-C1 class test: every owner call site of runtime.py with its contract failure-count rule.
+COUNTS, ITEM, NONE, LIFECYCLE = 'counts one failure', 'item: counts one failure', 'counts none', 'not a component call'
+CALL_SITES = {
+    'schedule.tick': ('schedule', NONE, 'AC5: schedule failed stays 0'),
+    'tasks.runnable': ('tasks', NONE, 'no contract count rule'),
+    'worker_factory().run_one': ('tasks', ITEM, 'AC5 item (G1-AC5)'),
+    'polling.run_due': ('polling', COUNTS, 'AC5 (R2-C1)'),
+    'polling.next_due': ('polling', NONE, 'no contract count rule'),
+    'polling.collected_windows': ('volume', NONE, 'no contract count rule (candidate read)'),
+    'recent.read_topic': ('volume', NONE, 'no contract count rule (candidate read)'),
+    'alerts.requested': ('volume', NONE, 'no contract count rule (candidate read)'),
+    'alerts.detect': ('volume', ITEM, 'AC5 item, AC8'),
+    'store.last_maintenance': ('maintenance', NONE, 'no contract count rule (record read)'),
+    'evidence.expire': ('maintenance', COUNTS, 'AC5 stage (R1-C4)'),
+    'evidence.reconcile_orphans': ('maintenance', COUNTS, 'AC5 stage (R1-C4)'),
+    'evidence_sets.list_sets': ('maintenance', COUNTS, 'AC5 stage, inside the knowledge stage (R1-C4)'),
+    'knowledge.reconcile': ('maintenance', COUNTS, 'AC5 stage (R1-C4)'),
+    'store.record_maintenance': ('maintenance', NONE, 'no contract count rule (record write)'),
+    'db.connect': ('maintenance', NONE, 'no contract count rule (lock and record connections)'),
+    'alerts.method_version': (None, LIFECYCLE, 'an attribute read, not a call'),
+    'store.migrate': (None, LIFECYCLE, 'outside AC5'),
+    'store.insert_instance': (None, LIFECYCLE, 'outside AC5'),
+    'store.heartbeat': (None, LIFECYCLE, 'outside AC5'),
+    'store.record_tick': (None, LIFECYCLE, 'outside AC5'),
+    'store.stop': (None, LIFECYCLE, 'outside AC5'),
+    'store.health': (None, LIFECYCLE, 'outside AC5'),
+}
+OWNERS = ('schedule', 'tasks', 'polling', 'recent', 'alerts', 'evidence', 'evidence_sets', 'knowledge', 'store', 'db')
+
+
+def test_r2_c1_class_the_call_site_table_covers_every_owner_call_in_runtime_py():
+    import re
+    from pathlib import Path
+    source = (Path(__file__).parents[1] / 'src/smi_runtime/runtime.py').read_text()
+    found = {f'{owner}.{method}' for owner, method in re.findall(r'self\.(' + '|'.join(OWNERS) + r')\.(\w+)\b', source)}
+    found |= {f'worker_factory().{method}' for method in re.findall(r'self\.worker_factory\(\)\.(\w+)\b', source)}
+    assert found == set(CALL_SITES), 'a call site in runtime.py is missing from the contract table (or is stale)'
+
+
+class _Owner:
+    """A stub owner: each method returns its benign value, or raises when it is the injected site."""
+
+    def __init__(self, name, inject, **methods):
+        self._name, self._inject, self._methods = name, inject, methods
+        self.method_version = 'distinct-post-volume-v1'
+
+    def __getattr__(self, method):
+        if method.startswith('_') or method not in self._methods:
+            raise AttributeError(method)
+
+        def call(*args, **kwargs):
+            site, error = self._inject
+            if site == f'{self._name}.{method}':
+                raise error
+            value = self._methods[method]
+            return value(*args, **kwargs) if callable(value) else value
+        return call
+
+
+def _class_cases():
+    kinds = [psycopg.OperationalError('injected'), OSError('injected'), EvidenceError('workspace_access_denied')]
+    for site, (component, rule, _) in CALL_SITES.items():
+        if rule == LIFECYCLE:
+            continue
+        for error in kinds + ([RuntimeError('injected')] if rule == ITEM else []):
+            yield pytest.param(site, error, id=f'{site}-{type(error).__name__}')
+
+
+@pytest.mark.parametrize('site,error', list(_class_cases()))
+def test_r2_c1_class_every_component_call_site_follows_its_declared_failure_rule(stack, tmp_path, site, error):
+    from smi_runtime import MaintenanceBounds
+    import inspect as stack_inspect
+    h = Harness(stack, tmp_path)
+    component, rule, _ = CALL_SITES[site]
+    inject = (site, error)
+    clock = Clock()
+    pages = iter([[{'task_id': '00000000-0000-0000-0000-000000000001', 'disposition': 'start'},
+                   {'task_id': '00000000-0000-0000-0000-000000000002', 'disposition': 'start'}]])
+    done_view = {'status': 'completed', 'outcome': 'usable_update', 'execution': {'state': 'completed'}, 'progress': {}}
+    tasks = _Owner('tasks', inject, runnable=lambda *a, **k: {'tasks': next(pages, []), 'cursor': None,
+                                                             'next_not_before': None, 'excluded': {}})
+
+    class Worker:
+        def run_one(self, task_id, actor):
+            if site == 'worker_factory().run_one' and task_id.endswith('1'):
+                raise error
+            return done_view
+    window = {'topic_key': 't', 'activation_id': 'a', 'topic_revision_id': 'r', 'window_end': '2026-10-28T10:00:00+00:00',
+              'window_id': 'D', 'previous_window_end': '2026-10-28T09:00:00+00:00', 'previous_window_id': 'B'}
+    owners = {
+        'schedule': _Owner('schedule', inject, tick={'created_occurrences': [], 'schedule': {}}),
+        'polling': _Owner('polling', inject, run_due={'status': 'not_due'}, next_due=None,
+                          collected_windows={'windows': [window], 'next': None}),
+        'recent': _Owner('recent', inject, read_topic={'revisions': [{'id': 'r', 'document': {'cadence_minutes': 60}}]}),
+        'alerts': _Owner('alerts', inject, requested=frozenset(), detect={}),
+        'evidence': _Owner('evidence', inject, expire=0, reconcile_orphans=0),
+        'evidence_sets': _Owner('evidence_sets', inject, list_sets=[{'dataset_id': 'd1'}]),
+        'knowledge': _Owner('knowledge', inject, reconcile=0),
+    }
+    rt = LocalRuntime(h.db, 'local', settings(components=('schedule', 'tasks', 'polling', 'volume', 'maintenance'),
+                                              max_concurrency=1, maintenance=MaintenanceBounds(3600, 10)),
+                      interval_seconds=60, configuration_digest='class', tasks=tasks, worker_factory=Worker, clock=clock, **owners)
+    rt.migrate()
+    with rt:
+        if site.startswith('store.'):
+            method = site.split('.', 1)[1]
+            original = getattr(rt.store, method)
+
+            def failing(*args, **kwargs):
+                raise error
+            setattr(rt.store, method, failing)
+        if site == 'db.connect':
+            real = rt.db.connect
+
+            def connect(*args, **kwargs):
+                if any(frame.function.startswith('_maintenance') for frame in stack_inspect.stack()[1:4]):
+                    raise error
+                return real(*args, **kwargs)
+            rt.db.connect = connect
+        result = rt.tick(RUNTIME)
+        if site.startswith('store.'):
+            setattr(rt.store, method, original)
+        if site == 'db.connect':
+            rt.db.connect = real
+        rt.wait()
+        health = rt.health(RUNTIME)
+    expected = 0 if rule == NONE else 1
+    turn = result['components'][component]
+    assert (turn['failed'], result['failed']) == (expected, expected), f'{site}: {CALL_SITES[site][2]}'
+    if rule == ITEM:
+        assert turn['state'] == 'healthy'
+    else:
+        assert turn['state'] == ('blocked' if isinstance(error, EvidenceError) else 'failing')
+    successful = health['instances'][0]['last_successful_tick_at']
+    assert (successful is None) == (expected == 1)
