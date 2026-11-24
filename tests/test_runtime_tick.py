@@ -379,3 +379,24 @@ def test_schedule_counts_created_occurrences_and_reports_the_next_daily_instant(
     assert (component['state'], component['attempted'], component['busy'], component['waiting'], component['failed']) == ('healthy', 2, 0, 0, 0)
     # 10:00 UTC is 19:00 in Seoul; the next 09:00 Seoul is 00:00 UTC on the next day.
     assert component['next_due'] == '2026-10-29T00:00:00+00:00'
+
+
+@pytest.mark.parametrize('error', [RuntimeError('simulated worker defect'), OSError('simulated local file error')], ids=['RuntimeError', 'OSError'])
+def test_g1_ac5_a_run_one_exception_fails_only_that_item(stack, tmp_path, error):
+    h = Harness(stack, tmp_path)
+    broken, healthy = h.queue(2)
+
+    def fail(task):
+        if task == broken:
+            raise error
+    h.before_run = fail
+    with h.runtime(settings(max_tasks=2, max_concurrency=1)) as rt:
+        rt.tick(RUNTIME)
+        rt.wait()
+        result = rt.tick(RUNTIME)
+        rt.wait()
+    tasks = result['components']['tasks']
+    assert (tasks['state'], tasks['failed'], tasks['reason']) == ('healthy', 1, 'runtime_item_failed')
+    assert h.tasks.read(healthy, HUMAN)['status'] == 'completed'
+    assert result['components']['tasks']['state'] != 'failing'
+    assert 'runtime_item_failed' in codes.RUNTIME_CODES

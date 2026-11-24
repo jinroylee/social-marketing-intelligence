@@ -66,7 +66,7 @@ def test_a_tick_with_a_failed_task_keeps_the_previous_successful_tick(stack, tmp
         clock.advance(60)
         result = rt.tick(RUNTIME)
     assert result['components']['tasks']['failed'] == 1
-    assert result['components']['tasks']['reason'] == 'runtime_component_failed'
+    assert result['components']['tasks']['reason'] == 'runtime_item_failed'
     (row,) = _rows(h.db, 'runtime_instances')
     assert row['last_tick_at'] == START + timedelta(seconds=120)
     assert row['last_successful_tick_at'] == START + timedelta(seconds=60)
