@@ -430,6 +430,12 @@ class LocalRuntime:
                 turn.busy, turn.busy_reason = 1, codes.RUNTIME_MAINTENANCE_BUSY
                 turn.next_due = now + timedelta(seconds=self.interval_seconds)
                 return
+            # Decide again under the lock: another instance may have finished a run after the fast-path read.
+            with self.db.connect() as connection:
+                last, cursor = self.store.last_maintenance(connection)
+            if last is not None and last + timedelta(seconds=cadence) > now:
+                turn.next_due = last + timedelta(seconds=cadence)
+                return
             self._maintain(turn, now, cursor)
             turn.next_due = now + timedelta(seconds=cadence)
         finally:
