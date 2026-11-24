@@ -9,7 +9,7 @@ import pytest
 
 from smi_ingestion.evidence import EvidenceError
 from smi_ingestion.evidence_sets import ActorContext
-from smi_runtime import TickBounds
+from smi_runtime import TickBounds, codes
 from runtime_support import RUNTIME, START, Clock, Harness, LiveHarness, Monotonic, Spy, set_progress, settings
 from test_tasks import HUMAN
 
@@ -391,8 +391,7 @@ def test_g1_ac5_a_run_one_exception_fails_only_that_item(stack, tmp_path, error)
             raise error
     h.before_run = fail
     with h.runtime(settings(max_tasks=2, max_concurrency=1)) as rt:
-        rt.tick(RUNTIME)
-        rt.wait()
+        # With one slot, the tick waits for the failed item to free it, so this tick counts the failure.
         result = rt.tick(RUNTIME)
         rt.wait()
     tasks = result['components']['tasks']
