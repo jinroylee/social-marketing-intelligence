@@ -12,3 +12,6 @@
 10. Treat an instance as stale when it holds the lock and its heartbeat is older than 3 × the tick interval.
 11. Retry a task that waits on a configuration gate under the capped backoff, with no dispatch while the gate is closed.
 12. The lane is full: 4 review lenses and holdout tests.
+13. Give each maintenance stage its own bound of the configured size, counted in items changed, and document that one run may change up to 3 times the bound.
+14. On each tick, find saved windows that have a baseline but no volume result and run the volume step for them within the tick bound, with the exact request ID and no new table.
+15. Health lists each running instance with its own components, and the top-level next-due is the earliest next-due of all instances.
