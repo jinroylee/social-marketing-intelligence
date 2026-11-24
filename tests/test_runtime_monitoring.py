@@ -3,6 +3,7 @@
 from datetime import timedelta
 
 import pytest
+from psycopg.types.json import Jsonb
 
 from smi_monitoring.alerts import QuantitativeAlerts, VolumeThreshold
 from smi_monitoring.polling import RecentPolling
@@ -219,3 +220,41 @@ def test_g1_ac5_a_detect_exception_fails_only_that_window_and_it_is_not_called_a
     assert again['components']['volume']['failed'] == 0
     assert called == [second, third]
 
+
+
+def _clone_older_unpaired_windows(db, count, cadence_minutes=60):
+    """Add `count` collected windows of the same topic and activation, older than B and two cadences apart."""
+    with db.connect() as connection:
+        base = connection.execute("SELECT * FROM monitoring_poll_occurrences WHERE state='collected' ORDER BY window_end LIMIT 1").fetchone()
+        window = connection.execute('SELECT * FROM monitoring_windows WHERE id=%s', (base['window_id'],)).fetchone()
+        connection.execute(
+            "WITH series AS (SELECT n, gen_random_uuid() AS wid, %s::timestamptz - (n * 2 * %s) * interval '1 minute' AS ending "
+            "FROM generate_series(1, %s) AS n), "
+            "windows AS (INSERT INTO monitoring_windows(id,topic_id,revision_id,window_start,window_end,coverage,acquisition,collected_by,imported_at) "
+            "SELECT wid,%s,%s,ending - interval '2 hours',ending,%s,%s,%s,%s FROM series RETURNING id,window_end) "
+            "INSERT INTO monitoring_poll_occurrences(id,activation_id,workspace_id,topic_key,window_end,topic_revision_id,state,acquisition,"
+            "initiated_by,actor_kind,recorded_at,window_id) SELECT gen_random_uuid(),%s,%s,%s,window_end,%s,'collected','{}',%s,%s,now(),id FROM windows",
+            (window['window_end'], cadence_minutes, count, window['topic_id'], window['revision_id'], Jsonb(window['coverage']),
+             Jsonb(window['acquisition']), window['collected_by'], window['imported_at'],
+             base['activation_id'], base['workspace_id'], base['topic_key'], base['topic_revision_id'], base['initiated_by'], base['actor_kind']))
+        return connection.execute("SELECT count(*) AS n FROM monitoring_poll_occurrences WHERE state='collected'").fetchone()['n']
+
+
+def test_ac8_windows_beyond_5000_saved_windows_are_still_detected(stack, tmp_path, monkeypatch):
+    h = Harness(stack, tmp_path)
+    m = Monitoring(stack, tmp_path, monkeypatch)
+    with h.runtime(settings(components=('polling', 'volume'), max_polls=1), clock=m.clock, **m.owners()) as rt:
+        m.reply(1)
+        rt.tick(RUNTIME)
+        assert _clone_older_unpaired_windows(h.db, 5000) == 5001
+        m.clock.advance(3600)
+        m.reply(1)
+        result = rt.tick(RUNTIME)
+        again = rt.tick(RUNTIME)
+    newest = sorted(m.polling.read('cushion', READER)['occurrences'], key=lambda o: o['window_end'], reverse=True)[:2]
+    detection, baseline = (o['window_id'] for o in newest)
+    assert result['components']['volume']['attempted'] == 1
+    assert [(str(r['detection_window_id']), str(r['baseline_window_id'])) for r in _assessments(h.db)] == [(detection, baseline)]
+    request = f'runtime-volume:{METHOD}:{detection}:{baseline}'
+    assert m.alerts.requested([request], READER) == {request}
+    assert again['components']['volume']['attempted'] == 0
