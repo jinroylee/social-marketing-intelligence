@@ -28,6 +28,31 @@ from .settings import RuntimeSettings, TickBounds
 from .store import RuntimeStore, instance_lock_name, maintenance_lock_name
 
 _COUNTS = ('attempted', 'busy', 'waiting', 'failed')
+
+# The one boundary that decides whether a raised owner call counts a failure (AC5, AC7, AC10).
+# COUNTS: the raise counts one failure, then propagates to `_turn` for the AC7 state.
+# ITEM: the raise counts one failure and the component continues with its other items.
+# NO_COUNT: the raise propagates and counts nothing (the contract has no count rule, or AC5 says 0).
+COUNTS, ITEM, NO_COUNT = 'counts', 'item', 'no_count'
+CALL_RULES = {
+    'schedule.tick': NO_COUNT,               # AC5: schedule failed stays 0
+    'tasks.runnable': NO_COUNT,              # no contract count rule
+    'tasks.run_one': ITEM,                   # AC5 item
+    'polling.run_due': COUNTS,               # AC5 (S09-R2-C1)
+    'polling.next_due': NO_COUNT,            # no contract count rule
+    'polling.collected_windows': NO_COUNT,   # no contract count rule (volume candidate read)
+    'recent.read_topic': NO_COUNT,           # no contract count rule (volume candidate read)
+    'alerts.requested': NO_COUNT,            # no contract count rule (volume candidate read)
+    'alerts.detect': ITEM,                   # AC5 item, AC8
+    'store.last_maintenance': NO_COUNT,      # no contract count rule (record read)
+    'maintenance.lock': NO_COUNT,            # no contract count rule (lock)
+    'evidence.expire': COUNTS,               # AC5 maintenance stage (S09-R1-C4)
+    'evidence.reconcile_orphans': COUNTS,    # AC5 maintenance stage
+    'evidence_sets.list_sets': COUNTS,       # AC5 maintenance stage (inside the knowledge stage)
+    'knowledge.reconcile': COUNTS,           # AC5 maintenance stage
+    'store.record_maintenance': NO_COUNT,    # no contract count rule (record write)
+}
+_ITEM_FAILED = object()
 VOLUME_PAGE = 1000
 _LOCAL_FAILURES = (psycopg.OperationalError, OSError)
 
@@ -255,9 +280,33 @@ class LocalRuntime:
         return {'state': state, 'attempted': turn.attempted, 'busy': turn.busy, 'waiting': turn.waiting,
                 'failed': turn.failed, 'reason': reason, '_due': due}
 
+    # The call boundary.
+    def _call(self, turn, site, function, *args, **kwargs):
+        """Call one owner operation of a component; ``CALL_RULES[site]`` alone decides the failure count.
+
+        A site that is not declared raises ``KeyError`` before the call. An ``ITEM`` raise returns
+        ``_ITEM_FAILED``; every other raise propagates unchanged after the count.
+        """
+        rule = CALL_RULES[site]
+        try:
+            return function(*args, **kwargs)
+        except Exception as error:
+            self._account(turn, site, error)
+            if rule == ITEM:
+                return _ITEM_FAILED
+            raise
+
+    def _account(self, turn, site, error):
+        """Count a raised call of ``site`` on ``turn`` by its declared rule (also used for pool items)."""
+        rule = CALL_RULES[site]
+        if rule == ITEM:
+            turn.fail(self._item_code(error))
+        elif rule == COUNTS:
+            turn.fail(error.code if isinstance(error, EvidenceError) else codes.RUNTIME_COMPONENT_FAILED)
+
     # Components.
     def _schedule(self, turn, bounds, deadline, now):
-        result = self.schedule.tick(self.actor)
+        result = self._call(turn, 'schedule.tick', self.schedule.tick, self.actor)
         turn.attempted = len(result['created_occurrences'])
         schedule = result['schedule']
         document, zone = schedule.get('document'), schedule.get('accounting_timezone')
@@ -276,7 +325,7 @@ class LocalRuntime:
         candidates, cursor = [], None
         # Follow every page: tasks held in backoff or in flight must not hide later eligible tasks.
         while len(candidates) < bounds.max_tasks and self.monotonic() < deadline:
-            page = self.tasks.runnable(self.actor, cursor, 100, now=now, diagnostics=True)
+            page = self._call(turn, 'tasks.runnable', self.tasks.runnable, self.actor, cursor, 100, now=now, diagnostics=True)
             for reason in (eligibility.RUNTIME_WAIT_UNREADABLE, eligibility.RUNTIME_WAIT_UNRECOGNIZED):
                 if page['excluded'].get(reason) and turn.note is None:
                     turn.note = reason
@@ -355,7 +404,7 @@ class LocalRuntime:
             finished, self._finished = self._finished, []
         for _, outcome in finished:
             if isinstance(outcome, BaseException):
-                turn.fail(self._item_code(outcome))
+                self._account(turn, 'tasks.run_one', outcome)
             elif outcome.get('outcome') == codes.TASK_OUTCOME_FAILURE:
                 turn.fail((outcome.get('failure') or {}).get('code'))
             elif outcome.get('execution', {}).get('state') == codes.TASK_EXECUTION_RUNNING:
@@ -366,7 +415,7 @@ class LocalRuntime:
     def _polling(self, turn, bounds, deadline, now):
         calls = 0
         while calls < bounds.max_polls and self.monotonic() < deadline:
-            result = self.polling.run_due(self.actor)
+            result = self._call(turn, 'polling.run_due', self.polling.run_due, self.actor)
             calls += 1
             status = result['status']
             if status == polling_codes.NOT_DUE:
@@ -382,16 +431,16 @@ class LocalRuntime:
                 turn.wait(result.get('reason'))
             else:
                 turn.fail(result.get('reason'))
-        due = self.polling.next_due(self.actor)
+        due = self._call(turn, 'polling.next_due', self.polling.next_due, self.actor)
         turn.next_due = datetime.fromisoformat(due) if due else None
 
     def _volume(self, turn, bounds, deadline, now):
         """Follow every page of collected windows; detect each unassessed same-activation pair in order."""
         method, cadences, after = self.alerts.method_version, {}, None
         while True:
-            page = self.polling.collected_windows(self.actor, after=after, limit=VOLUME_PAGE)
+            page = self._call(turn, 'polling.collected_windows', self.polling.collected_windows, self.actor, after=after, limit=VOLUME_PAGE)
             for topic in sorted({w['topic_key'] for w in page['windows']} - {t for t, _ in cadences}):
-                for revision in self.recent.read_topic(topic, self.actor)['revisions']:
+                for revision in self._call(turn, 'recent.read_topic', self.recent.read_topic, topic, self.actor)['revisions']:
                     cadences[(topic, revision['id'])] = revision['document']['cadence_minutes']
             pairs = []
             for window in page['windows']:
@@ -404,17 +453,14 @@ class LocalRuntime:
                     continue
                 pairs.append((window['window_id'], window['previous_window_id'],
                               f"runtime-volume:{method}:{window['window_id']}:{window['previous_window_id']}"))
-            done = self.alerts.requested([request for _, _, request in pairs], self.actor)
+            done = self._call(turn, 'alerts.requested', self.alerts.requested, [request for _, _, request in pairs], self.actor)
             pending = [pair for pair in pairs if pair[2] not in done and pair[0] not in self._volume_failed]
             for index, (detection, baseline, request) in enumerate(pending):
                 if self.monotonic() >= deadline:
                     turn.wait(None, len(pending) - index)
                     return
-                try:
-                    self.alerts.detect(detection, baseline, self.actor, request_id=request)
-                except Exception as error:  # an item failure: this window is not called again in this instance
-                    self._volume_failed.add(detection)
-                    turn.fail(self._item_code(error))
+                if self._call(turn, 'alerts.detect', self.alerts.detect, detection, baseline, self.actor, request_id=request) is _ITEM_FAILED:
+                    self._volume_failed.add(detection)  # not called again in this instance
                 else:
                     turn.attempted += 1
             after = page['next']
@@ -423,24 +469,18 @@ class LocalRuntime:
 
     def _maintenance(self, turn, bounds, deadline, now):
         cadence = self.settings.maintenance.cadence_seconds
-        with self.db.connect() as connection:
-            last, cursor = self.store.last_maintenance(connection)
+        last, cursor = self._call(turn, 'store.last_maintenance', self._maintenance_last)
         if last is not None and last + timedelta(seconds=cadence) > now:
             turn.next_due = last + timedelta(seconds=cadence)
             return
-        lock = self.db.connect()
+        lock, granted = self._call(turn, 'maintenance.lock', self._maintenance_lock)
         try:
-            lock.commit()
-            lock.autocommit = True
-            granted = lock.execute('SELECT pg_try_advisory_lock(hashtextextended(%s,0)) AS granted',
-                                   (maintenance_lock_name(self.workspace_id),)).fetchone()['granted']
             if not granted:
                 turn.busy, turn.busy_reason = 1, codes.RUNTIME_MAINTENANCE_BUSY
                 turn.next_due = now + timedelta(seconds=self.interval_seconds)
                 return
             # Decide again under the lock: another instance may have finished a run after the fast-path read.
-            with self.db.connect() as connection:
-                last, cursor = self.store.last_maintenance(connection)
+            last, cursor = self._call(turn, 'store.last_maintenance', self._maintenance_last)
             if last is not None and last + timedelta(seconds=cadence) > now:
                 turn.next_due = last + timedelta(seconds=cadence)
                 return
@@ -449,19 +489,42 @@ class LocalRuntime:
         finally:
             lock.close()
 
+    def _maintenance_last(self):
+        with self.db.connect() as connection:
+            return self.store.last_maintenance(connection)
+
+    def _maintenance_lock(self):
+        """Return the lock session and whether the workspace maintenance try-lock was granted."""
+        lock = self.db.connect()
+        try:
+            lock.commit()
+            lock.autocommit = True
+            granted = lock.execute('SELECT pg_try_advisory_lock(hashtextextended(%s,0)) AS granted',
+                                   (maintenance_lock_name(self.workspace_id),)).fetchone()['granted']
+        except BaseException:
+            lock.close()
+            raise
+        return lock, granted
+
+    def _maintenance_record(self, **values):
+        with self.db.connect() as connection:
+            self.store.record_maintenance(connection, **values)
+
     def _maintain(self, turn, now, cursor):
+        """Run the three stages; each stage call counts its own failure at the call boundary (``COUNTS``)."""
         bound = self.settings.maintenance.max_items
         started = _utc(self.clock())
         counts = {'expired': 0, 'removed_orphan_files': 0, 'purged_interpretations': 0, 'datasets_reconciled': 0}
         succeeded, remaining = False, False
         try:
-            counts['expired'] = self.evidence.expire(limit=bound, workspace_id=self.workspace_id)
-            counts['removed_orphan_files'] = self.evidence.reconcile_orphans(limit=bound)
-            datasets = sorted(item['dataset_id'] for item in self.evidence_sets.list_sets(self.actor, include_synthetic=True))
+            counts['expired'] = self._call(turn, 'evidence.expire', self.evidence.expire, limit=bound, workspace_id=self.workspace_id)
+            counts['removed_orphan_files'] = self._call(turn, 'evidence.reconcile_orphans', self.evidence.reconcile_orphans, limit=bound)
+            sets = self._call(turn, 'evidence_sets.list_sets', self.evidence_sets.list_sets, self.actor, include_synthetic=True)
+            datasets = sorted(item['dataset_id'] for item in sets)
             ordered = [d for d in datasets if cursor is None or d >= cursor] or datasets
             left, next_cursor = bound, None
             for dataset in ordered:
-                purged = self.knowledge.reconcile(dataset, self.actor, include_synthetic=True, limit=left)
+                purged = self._call(turn, 'knowledge.reconcile', self.knowledge.reconcile, dataset, self.actor, include_synthetic=True, limit=left)
                 counts['purged_interpretations'] += purged
                 counts['datasets_reconciled'] += 1
                 left -= purged
@@ -474,16 +537,9 @@ class LocalRuntime:
             remaining = any(counts[key] == bound for key in ('expired', 'removed_orphan_files', 'purged_interpretations'))
             succeeded = True
             turn.attempted = 1
-        except EvidenceError as error:
-            turn.fail(error.code)  # the component is blocked (AC7) and this run counts failed
-            raise
-        except _LOCAL_FAILURES:
-            turn.fail(codes.RUNTIME_COMPONENT_FAILED)
-            raise
         finally:
-            with self.db.connect() as connection:
-                self.store.record_maintenance(connection, instance_id=self.instance_id, started_at=started, finished_at=_utc(self.clock()),
-                                              succeeded=succeeded, counts=counts, remaining=remaining, cursor=cursor)
+            self._call(turn, 'store.record_maintenance', self._maintenance_record, instance_id=self.instance_id, started_at=started,
+                       finished_at=_utc(self.clock()), succeeded=succeeded, counts=counts, remaining=remaining, cursor=cursor)
 
     # Reads.
     def health(self, actor: ActorContext) -> dict:
