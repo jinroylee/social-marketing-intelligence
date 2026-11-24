@@ -5,7 +5,7 @@ NEXT (2026-11-24 15:50; written for a fresh session, v2.1 section 7)
 - Render review rounds with LENSES=... (new required placeholder). tally.py now prints validator_severity and SPREAD.
 - Open owner questions: tally.py/REVIEW.md severity rule wording (see UPDATE 18:05 (S09 contract FINAL; holdout tests being written)
 - S09 plan gate done: Answerer 12 cards (all (a)); gap examination (Reviewer t3f, gen 545edd1a, one GPT subagent authorized after a QUESTION): 10 gaps, 3 questions, 3 untestable ACs; round-0 decisions all (a); contract final at integration 1c48ead: 17 ACs, 68 rows, 15 constraints (reviews/S09-constraints.md). Lane FULL.
-- Holdout author (Agent subagent, opus) running; output ~/smi-h2-holdout-reserved/S09/ (Hash base: 1c48ead...). NEXT: verify MANIFEST (every AC/row), then the S09-implement ticket (base 1c48ead), then holdout gate, then review rounds with LENSES=L1,L2,L3,L4.
+- S09 IMPLEMENTED (Implementor DONE 2026-11-24 20:12): code head 2ae4954, report head 4bb8f75, record valid (8 PROTECTED_CHANGE only), full suite 4332 passed. Coord merged (fc124af). HOLDOUT GATE round 1: 57 failed/147 passed; classified H-A (runtime owners vs app owners, A6/A7), H-B (HttpBoundary fake), H-C (docs literals) = holdout defects; author (a4b3d4dca258b0867) repairing + diagnosing config digest, R19 hostile shapes, R64 (AC9 vs R64 cursor text, contract conflict?). Detached worktree /private/tmp/claude-501/s09-holdout-wt (remove at gate end). NEXT: holdout round 2, then review rounds LENSES=L1,L2,L3,L4 (max 3 rounds, v2.1).
 - Fix at close: templates/gate-examiner.md says "Claude subagent" but the Reviewer is Codex (use "fresh subagent").
 
 UPDATE 15:50).
