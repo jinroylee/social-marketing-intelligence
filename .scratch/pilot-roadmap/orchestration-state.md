@@ -1,3 +1,15 @@
+NEXT (2026-11-24 15:50; written for a fresh session, v2.1 section 7)
+- Rules: read ORCHESTRATION.md, then harness/harness-v2.1.md (wins over harness-v2.md). Lanes, 3 rounds, lower-severity tie rule, backlog.md, plan-phase overlap are in force. Counter 7; checkpoint at 10.
+- Done: H1, H2, H3 closed; v2.1 committed (3984024). Now: S09 local-runtime, lane FULL (size L), phase PLAN (contract) dispatched to the Implementor as S09-plan.
+- Order (v2.1 section 2): S09 -> H5 (check speed + static tools; harness lane, no holdout, lenses L1+L3, max 2 rounds) -> one spec ticket -> H4 -> spec tickets only. Do NOT start H6 (owner decides at the checkpoint).
+- Render review rounds with LENSES=... (new required placeholder). tally.py now prints validator_severity and SPREAD.
+- Open owner questions: tally.py/REVIEW.md severity rule wording (see UPDATE 15:50).
+
+UPDATE 15:50 (HARNESS V2.1 ADOPTED)
+- Owner's v2.1 read in full; static documents examined and committed (3984024). Added a stale-prose class to lens L3 (v2.1 section 4.1 replay examination: replay S03-R2-F1 and S07-R2-F2 are doc-drift cases that no H3 check catches). No registry-drift replay case exists.
+- Mismatch found: v2.1 section 4.3 says "if the REAL votes do not agree about severity, use the lower"; tally.py and README implement "most common among REAL votes, tie -> lower". They differ when 2 votes say BLOCKER and 1 says MAJOR (v2.1 literal: MAJOR; tally: BLOCKER). Waiting for the owner's choice; until then the tally rule stands and accepted.md shows the Validator severity beside it.
+- S09 lane FULL (size L); the Answerer confirms at the gate.
+
 UPDATE 15:30 (H3 CLOSED by the owner's "approved")
 - H3 closed 2026-11-24. Counter stays 7 (harness tickets do not count; correcting my earlier note that said 8). Phase 3 rule (harness-v2 line 220): one H3-H6 ticket after each spec ticket, so the NEXT ticket is spec S09 (row 8), then H4.
 - Pending owner items: protected-change requests file (H1 4, H2 6, S19 4, H3 4), H2 R142 docs sentences, optional harness-v2 sections 3/4.2/4.3 (heavier Answerer text), optional steadier timing method for test_c5_doubling_… (flaky under load).
