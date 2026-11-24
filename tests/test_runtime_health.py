@@ -288,7 +288,9 @@ def test_ac15_unregistered_emitted_codes_are_stored_as_registered_codes_so_tick_
     polling = Spy(run_due=EvidenceError('component_code_not_in_any_registry'), next_due=None,
                   collected_windows={'windows': [], 'next': None})
     with h.runtime(settings(components=('tasks', 'polling'), max_concurrency=1, max_tasks=1), polling=polling) as rt:
-        result = rt.tick(RUNTIME)
+        rt.tick(RUNTIME)
+        rt.wait()
+        result = rt.tick(RUNTIME)  # harvests the failed item of the first tick
         health = rt.health(HUMAN)['instances'][0]['components']
     assert result['components']['tasks']['reason'] == health['tasks']['reason'] == 'runtime_item_failed'
     assert (result['components']['polling']['state'], result['components']['polling']['reason']) == ('blocked', 'runtime_component_failed')

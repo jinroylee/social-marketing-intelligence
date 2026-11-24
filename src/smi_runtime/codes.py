@@ -10,6 +10,7 @@ from smi_ingestion import codes as wait_codes
 from smi_monitoring.polling import codes as polling_codes
 from smi_monitoring.recent import codes as recent_codes
 from smi_tasks import runnable as eligibility
+from smi_tasks.lineage import TASK_FAILURE_CODES
 
 # Components, in the fixed tick order.
 SCHEDULE = 'schedule'
@@ -102,6 +103,19 @@ OWNER_REFUSAL_CODES = frozenset({
     VOLUME_THRESHOLD_UNCONFIGURED,
 })
 
+# QuantitativeAlerts.detect refusal codes (the alert owner has no registry module).
+DETECTION_REQUEST_CONFLICT = 'detection_request_conflict'
+MONITORING_ASSESSMENT_LIMIT = 'monitoring_assessment_limit'
+MONITORING_DETECTION_REQUEST_LIMIT = 'monitoring_detection_request_limit'
+INVALID_DETECTION_REQUEST = 'invalid_detection_request'
+INVALID_MONITORING_WINDOW_ID = 'invalid_monitoring_window_id'
+MONITORING_ASSESSMENT_NOT_FOUND = 'monitoring_assessment_not_found'
+ALERT_DETECT_REFUSAL_CODES = frozenset({
+    DETECTION_REQUEST_CONFLICT, MONITORING_ASSESSMENT_LIMIT, MONITORING_DETECTION_REQUEST_LIMIT, INVALID_DETECTION_REQUEST,
+    INVALID_MONITORING_WINDOW_ID, MONITORING_ASSESSMENT_NOT_FOUND, VOLUME_THRESHOLD_UNCONFIGURED,
+})
+
 # Every string a stored component reason may hold; anything else reads as UNRECOGNIZED.
 STORED_REASONS = (RUNTIME_CODES | RETRYABLE_WAIT_CODES | NEVER_RETRIED_WAIT_CODES | OWNER_REFUSAL_CODES
+                  | ALERT_DETECT_REFUSAL_CODES | TASK_FAILURE_CODES
                   | cost_codes.COST_CODES | polling_codes.POLLING_CODES | recent_codes.RECENT_X_CODES)

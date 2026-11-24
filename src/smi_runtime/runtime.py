@@ -239,14 +239,17 @@ class LocalRuntime:
         return None, turn, None, None
 
     def _finish(self, name, forced, turn, reason, due, now):
+        # Every reported reason is a registered code, so the tick result and the stored health agree.
         if forced is not None:
-            state = forced
+            state, fallback = forced, codes.RUNTIME_COMPONENT_FAILED
         elif turn.busy and not turn.attempted:
-            state, reason = codes.BUSY, turn.busy_reason
+            state, reason, fallback = codes.BUSY, turn.busy_reason, codes.RUNTIME_COMPONENT_FAILED
         elif turn.waiting and not turn.attempted:
-            state, reason = codes.WAITING, turn.waiting_reason
+            state, reason, fallback = codes.WAITING, turn.waiting_reason, codes.RUNTIME_WAIT_UNRECOGNIZED
         else:
-            state, reason = codes.HEALTHY, turn.failed_reason if turn.failed else turn.note
+            state, reason, fallback = codes.HEALTHY, turn.failed_reason if turn.failed else turn.note, codes.RUNTIME_ITEM_FAILED
+        if reason is not None and reason not in codes.STORED_REASONS:
+            reason = fallback
         if forced is None:
             due = turn.next_due if turn.next_due is not None else now + timedelta(seconds=self.interval_seconds)
         return {'state': state, 'attempted': turn.attempted, 'busy': turn.busy, 'waiting': turn.waiting,
