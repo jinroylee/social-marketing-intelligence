@@ -2,7 +2,7 @@
 
 Lane: full — size L; migration, automation authority and protected AGENTS.md files.
 
-Status: draft for the plan gate. Source spec: `implementation-roadmap/specs/09-local-runtime.md`, cited below as "S09 §<section>". Open product-owner questions Q1–Q11 are in `.scratch/pilot-roadmap/implementor/S09-plan-notes.md`. A criterion or row marked "(Qn)" states the recommended option of that question and changes if the answer differs.
+Status: plan-gate decisions applied (`.scratch/pilot-roadmap/answers/S09-ans-gate-decisions.md`, cards S09-L and S09-Q1 to S09-Q11, each option (a)). Binding constraints 1–12: `.scratch/pilot-roadmap/reviews/S09-constraints.md`. Source spec: `implementation-roadmap/specs/09-local-runtime.md`, cited below as "S09 §<section>".
 
 ## Objective
 
@@ -19,7 +19,7 @@ The local pilot advances due discovery, executes admitted tasks and monitors top
   - `[runtime]`: `automation_id = "local-runtime"`, `components = ["schedule", "tasks", "polling", "volume", "maintenance"]`, `restart_policy = "on-failure"`, `max_backoff_seconds = 600`
   - `[runtime.tick]`: `max_tasks = 3`, `max_polls = 2`, `max_concurrency = 2`, `max_seconds = 30`
   - `[runtime.maintenance]`: `cadence_seconds = 3600`, `max_items = 10`
-  - `defaults.runtime_interval_seconds = 60`, a simulated `brightdata_keyword` route, and an `x_recent` route in `provider` mode with a simulated HTTP transport at the trusted test seam (Q1).
+  - `defaults.runtime_interval_seconds = 60`, a simulated `brightdata_keyword` route, and an `x_recent` route in `provider` mode with a simulated HTTP transport at the trusted test seam.
 
 ## Acceptance criteria
 
@@ -41,7 +41,7 @@ The local pilot advances due discovery, executes admitted tasks and monitors top
 3. **AC3 — Composition and authority.** `compose` constructs the runtime owners with the runtime automation in all of these:
    - `TaskAuthority.schedule_automations`
    - `RecentPolling(workers=...)`, beside the existing worker
-   - the volume owner's automation set (Q5)
+   - the volume owner's automation set
 
    No other automation ID gains schedule, polling or detection authority. Human actors keep their installed authority. `ScheduledDiscovery.configure`, `RecentPolling.activate` and `deactivate` stay human-only. The runtime never converts a task origin, broadens a saved scope, or reads actor, origin, route or approval from stored payloads. [S09 §Invariants and authorization; §Owners.]
 4. **AC4 — runnable.** `AcquisitionTasks.runnable(actor, cursor, limit)`:
@@ -59,7 +59,7 @@ The local pilot advances due discovery, executes admitted tasks and monitors top
    - **Returns:** exactly the keys `attempted`, `busy`, `waiting`, `failed`, `next_due` and `components`. `components` maps each configured component to `{"state", "attempted", "busy", "waiting", "failed", "reason", "next_due"}`. The top-level counts are the sums.
    - **Counts per component:**
      - `schedule`: `attempted` is the number of created occurrences.
-     - `polling`: each `run_due` result is counted by status. `collected` and `duplicate` count as attempted, `busy` as busy, and `waiting`, `uncertain` and `discarded` as waiting. `ownership_lost` and a raised exception count as failed. `not_due` ends the polling loop without a count. There are at most `max_polls` calls.
+     - `polling`: the runtime collects recent-X windows only through `RecentPolling.run_due`. When a live gate is absent, `run_due` returns `waiting` with the installed gate reason and collects nothing. Each `run_due` result is counted by status. `collected` and `duplicate` count as attempted, `busy` as busy, and `waiting`, `uncertain` and `discarded` as waiting. `ownership_lost` and a raised exception count as failed. `not_due` ends the polling loop without a count. There are at most `max_polls` calls.
      - `tasks`: each started `run_one` counts as attempted. A result whose `execution.state` is `running` under another session counts as busy. A waiting result counts as waiting. Outcome `failure` or a raised exception counts as failed. A task still executing from an earlier tick counts as busy.
    - **`next_due`:** the earliest of the next interval, `next_not_before`, the next maintenance cadence, the next activation `next_window_end`, and the schedule's next `daily_at` instant. [S09 §Owners; S09-A01.]
 6. **AC6 — Budgets and fairness.** For each tick:
@@ -67,23 +67,24 @@ The local pilot advances due discovery, executes admitted tasks and monitors top
    - It starts no new `run_one` and no new `run_due` after `max_seconds` of trusted monotonic time.
    - A task that is still executing occupies one pool slot across ticks. It does not stop polling, schedule ticks or heartbeats.
    - Polling fairness is the installed `run_due` order. [S09 §UI reads; S09-A03.]
-7. **AC7 — Retry classification and backoff.** A task with disposition `resume_wait` is resumed at most once per due time. If the resume returns the same waiting code again, that task's next resume in this instance waits interval × 2^(n−1) seconds, capped at `max_backoff_seconds`, where n ≥ 1 is the number of consecutive same-code returns. Backoff state is held per instance (Q8). A component call that raises `psycopg.OperationalError` or `OSError` makes the component `failing`, and its next call waits under the same capped exponential rule. A component call that raises `EvidenceError` makes the component `blocked` with that code, and it is not retried in this instance. The runtime never retries `provider_operation_ambiguous`, an uncertain or dispatched poll occurrence, or terminal work. [S09 §Failure and recovery.]
-8. **AC8 — Volume handler (Q5).** After a polling result `collected` with window D, the volume component calls `QuantitativeAlerts.detect(D, B, runtime automation, request_id="runtime-volume:<method>:<D>:<B>")`. B is the saved window of the same topic and activation whose end is D's end minus the topic cadence. It uses the configured method version (v1). Without B, it makes no call, and its component reason is `volume_baseline_unavailable`. A repeated tick reopens the same assessment and creates no second assessment row. [S09 §Owners.]
+7. **AC7 — Retry classification and backoff.** A task with disposition `resume_wait` is resumed at most once per due time. If the resume returns the same waiting code again, that task's next resume in this instance waits interval × 2^(n−1) seconds, capped at `max_backoff_seconds`, where n ≥ 1 is the number of consecutive same-code returns. Backoff state is held in memory per instance. A new instance has no backoff state and resumes each due task at once. A resume of a task that waits on a configuration gate makes no source dispatch while the gate is closed. A component call that raises `psycopg.OperationalError` or `OSError` makes the component `failing`, and its next call waits under the same capped exponential rule. A component call that raises `EvidenceError` makes the component `blocked` with that code, and it is not retried in this instance. The runtime never retries `provider_operation_ambiguous`, an uncertain or dispatched poll occurrence, or terminal work. [S09 §Failure and recovery.]
+8. **AC8 — Volume handler.** After a polling result `collected` with window D, the volume component calls `QuantitativeAlerts.detect(D, B, runtime automation, request_id="runtime-volume:<method>:<D>:<B>")`. B is the saved window of the same topic and activation whose end is D's end minus the topic cadence. It uses the configured method version (v1). Without B, it makes no call, and its component reason is `volume_baseline_unavailable`. A repeated tick reopens the same assessment and creates no second assessment row. [S09 §Owners.]
 9. **AC9 — Maintenance.** The `maintenance` component runs when at least `cadence_seconds` have passed since the last successful maintenance run of the workspace.
    - **Lock:** it holds the session advisory try-lock `runtime-maintenance:<workspace>`. Without the lock it is `busy`, with reason `runtime_maintenance_busy`.
-   - **Calls,** in this order, with a shared bound of `max_items` per run (Q2, Q3):
+   - **Calls,** in this order, with a shared bound of `max_items` per run:
      - `EvidenceStore.expire(limit=..., workspace_id=...)`
      - `EvidenceStore.reconcile_orphans(limit=...)`
      - `KnowledgeStore.reconcile(dataset_id, actor, limit=...)` for the workspace datasets of `EvidenceSetReader.list_sets`, in dataset ID order, continuing from a stored dataset cursor
    - **Record:** each run writes one `runtime_maintenance_runs` row with `expired`, `removed_orphan_files`, `purged_interpretations`, `datasets_reconciled` and `remaining`. `remaining` is true when a call used its full bound.
-   - **Scope:** no new lifecycle rule is added. The existing CLI commands `expire`, `reconcile` and `reconcile-knowledge` give byte-identical output. [S09 §Scope; S09-A05.]
+   - **Scope:** the `limit` and `workspace_id` parameters are optional and keyword-only. Without them, each operation behaves as installed. No new lifecycle rule is added. The existing CLI commands `expire`, `reconcile` and `reconcile-knowledge` pass no limit or workspace filter and give byte-identical output.
+   - **Known gap:** task-built knowledge runs (`dataset_id` NULL) are not reconciled by reconcile-knowledge. [S09 §Scope; S09-A05.]
 10. **AC10 — Instance, heartbeat and health.**
     - **Start:** the instance inserts one `runtime_instances` row and takes its session lock.
     - **Heartbeat:** it updates `heartbeat_at` at each tick and at most every interval while a pool task executes. A tick that ends with zero `failed` updates `last_successful_tick_at`.
     - **Stop:** a clean stop (SIGTERM, SIGINT or the end of the finite tick) waits for in-flight tasks, sets `stopped_at`, releases the lock and exits 0.
     - **`LocalRuntime.health(actor)`:** it requires an actor of the workspace and returns:
       - `{"runtime": {...newest instance}, "instances": [up to 20 newest], "components": {name: {"enabled", "state", "last_attempt_at", "last_success_at", "reason", "next_due"}}, "maintenance": {latest run counts and "remaining"}, "next_due"}`
-      - Instance `state` is `running` when its lock is held and `heartbeat_at` is within 3 × interval of the trusted clock (Q10). It is `stopped` when `stopped_at` is set. Otherwise it is `stale`.
+      - Instance `state` is `running` when its lock is held and `heartbeat_at` is within 3 × interval of the trusted clock. It is `stopped` when `stopped_at` is set. Otherwise it is `stale`.
       - Component `state` is one of `never_run`, `healthy`, `waiting`, `busy`, `failing`, `blocked` or `disabled`.
     - **Source-free:** health writes nothing and reads no source text, credential or payload. [S09 §Data migration; §UI reads; §Failure and recovery.]
 11. **AC11 — Multi-runtime safety.** Two instances with the same configuration run at the same time with at most one effect per identity:
@@ -106,8 +107,8 @@ The local pilot advances due discovery, executes admitted tasks and monitors top
       - `tick` runs one tick, waits for the tasks it started, stops cleanly and prints the AC5 result as JSON with exit 0.
       - `run` loops a tick every interval until a signal.
       - `health` prints AC10 health with exit 0.
-    - **Errors:** invalid arguments, including abbreviated flags and abbreviated subcommands (Q9), give exit 2 and `{"status": "failed", "code": "invalid_arguments"}` before any file or database access. An unexpected error gives exit 1 and `{"status": "failed", "code": "runtime_command_failed"}` with no raw exception text.
-    - **Service definition:** `docs/user-guide.md` gives one launchd and one systemd service definition. They run `uv run --locked smi-runtime run --config <path>`, and their restart settings correspond to each `restart_policy` value (Q7). [S09 §Scope; §Data migration.]
+    - **Errors:** invalid arguments, including abbreviated flags and abbreviated subcommands, give exit 2 and `{"status": "failed", "code": "invalid_arguments"}` before any file or database access. An unexpected error gives exit 1 and `{"status": "failed", "code": "runtime_command_failed"}` with no raw exception text.
+    - **Service definition:** `docs/user-guide.md` gives one launchd and one systemd service definition. They run `uv run --locked smi-runtime run --config <path>`, and their restart settings correspond to each `restart_policy` value. A test checks that the command in each definition equals the tested command. [S09 §Scope; §Data migration.]
 14. **AC14 — Schema.**
     - `src/smi_runtime/schema.sql` adds `runtime_instances`, `runtime_component_states` and `runtime_maintenance_runs`, with `CREATE TABLE IF NOT EXISTS`.
     - The tables use typed columns and no JSON columns. They store no source text, credential, DSN or payload.
@@ -116,14 +117,14 @@ The local pilot advances due discovery, executes admitted tasks and monitors top
 16. **AC16 — Documentation.**
     - **New files:** `src/smi_runtime/AGENTS.md`, with a sibling relative `CLAUDE.md` symlink.
     - **Updated docs:**
-      - `docs/tasks.md`: runnable, the dispositions, W and the backoff.
+      - `docs/tasks.md`: runnable, the dispositions, W and the backoff. It also records the gap "task-built knowledge runs (dataset_id NULL) are not reconciled by reconcile-knowledge".
       - `docs/monitoring.md`: runtime polling and the volume handler.
       - `docs/architecture.md`: the module and its dependencies.
       - `docs/development.md`: the `[runtime]` table, its bounds and the readiness `runtime` projection. This replaces "Continuous runtime is not installed" and "kept for S09".
       - `docs/user-guide.md`: start, stop, health and the service definitions.
       - `docs/data-model.md`: the runtime tables.
     - **AGENTS.md:** the tasks, schedules, polling, alerts, ingestion and configuration AGENTS.md files state the new automation authority and the limit parameters. [S09 §Data migration and documentation.]
-17. **AC17 — Verification.** Public operations are verified with real PostgreSQL and simulated external I/O. A02 uses real `smi-runtime` subprocesses and a real process kill. No live provider call is made, and no live readiness is claimed. Existing tests pass unmodified. [S09 §Completion evidence.]
+17. **AC17 — Verification.** Public operations are verified with real PostgreSQL and simulated external I/O. A02 uses real `smi-runtime` subprocesses and a real process kill. No live provider call is made, and no live readiness is claimed. Existing tests pass unmodified. The final implementation report records the gap "task-built knowledge runs (dataset_id NULL) are not reconciled by reconcile-knowledge". [S09 §Completion evidence.]
 
 ## Edge-case table
 
@@ -144,7 +145,7 @@ The local pilot advances due discovery, executes admitted tasks and monitors top
 | R13 | C2.2 | Maintenance `max_items = 2`; 5 expired observations | runs 1–3 expire 2, 2, 1; `remaining` true, true, false | AC9 |
 | R14 | C2.6 literal vs derived | Waiting `provider_pending` task with `retry_not_before` = clock + 300 s | not in `tasks`; `next_not_before` = that instant; at clock + 300 s, disposition `resume_wait` | AC4, AC5 |
 | R15 | C2.6 | Runtime absent for all of day D; first tick on D+1 after `daily_at` | only D+1 occurrences; `missed_days_not_replayed = 1`; no D occurrence | AC12 |
-| R16 | C3.2 abbreviated flags | `smi-runtime tick --conf f.toml`; `smi-runtime ti --config f.toml` (Q9) | exit 2, `{"status": "failed", "code": "invalid_arguments"}`; no database connection | AC13 |
+| R16 | C3.2 abbreviated flags | `smi-runtime tick --conf f.toml`; `smi-runtime ti --config f.toml` | exit 2, `{"status": "failed", "code": "invalid_arguments"}`; no database connection | AC13 |
 | R17 | C3.5 | `[runtime.tick]` with `max_task = 3` (unknown key) | `unknown_key` with `runtime.tick` | AC1 |
 | R18 | C3.5 | The `automation_id` key appears twice in `[runtime]` | `configuration_unreadable` | AC1 |
 | R19 | C3.5 | `components = []`; `["tasks", "tasks"]`; `["tasks", 1]`; `["delivery"]`; `["Tasks"]` | `invalid_runtime_components` ×3; `runtime_component_uninstalled` ×2 | AC1 |
@@ -167,10 +168,10 @@ The local pilot advances due discovery, executes admitted tasks and monitors top
 | R36 | C6.1 caller | `readiness()` before and after | before `{"installed": false, "reason": "continuous_runtime_uninstalled"}`; after the AC2 shapes; route sections unchanged | AC2 |
 | R37 | C6.1 | Human schedule operator `POST /schedules/tick`; automation `local-other` calls `ScheduledDiscovery.tick` | unchanged; `schedule_tick_authority_required` | AC3 |
 | R38 | C6.1 | `smi-ingest run-x-due --once` with the existing worker | unchanged result and authority | AC3 |
-| R39 | C6.1 | `smi-ingest expire`, `reconcile`, `reconcile-knowledge <id>` on the same state as before | byte-identical JSON output and effects (Q2, Q3) | AC9 |
+| R39 | C6.1 | `smi-ingest expire`, `reconcile`, `reconcile-knowledge <id>` on the same state as before | byte-identical JSON output and effects | AC9 |
 | R40 | C6.2 no writes on read | `health()`, `smi-runtime health`, `smi-runtime --help`, `import smi_runtime`, readiness | zero rows written; no directory created (the evidence directory does not appear) | AC10, AC13 |
 | R41 | C6.3 refusal | `smi-runtime tick` with `runtime_unconfigured`, with an invalid argument plus an unreachable DSN | exit 1 / exit 2 (`invalid_arguments`); zero runtime rows; no evidence directory; no migration | AC2, AC13 |
-| R42 | C6.1 | A gate-waiting task (`live_discovery_disabled`) over 10 ticks of 60 s, `max_backoff_seconds = 600` | `run_one` at ticks 0, 1, 3, 7; `recovery_count` = 4 (resume times 0, 60, 180, 420 s) | AC7 |
+| R42 | C6.1 | A gate-waiting task (`live_discovery_disabled`) over 10 ticks of 60 s, `max_backoff_seconds = 600` | `run_one` at ticks 0, 1, 3, 7; `recovery_count` = 4 (resume times 0, 60, 180, 420 s); zero provider requests; after a restart at 480 s, the new instance resumes it at once | AC7 |
 | R43 | C7.1 | `uv run --locked smi-runtime tick --config f.toml` from the control checkout, with a foreign `VIRTUAL_ENV` and a foreign `bin` first on PATH | the project interpreter runs; exit 0; AC5 JSON | AC13 |
 | R44 | C7.5 real launch | Two real `smi-runtime run` subprocesses; SIGKILL one inside the task `before_commit` effect boundary (trusted test seam) | 1 observation and 1 cost receipt; the other instance completes the task; the killed instance reads `stale`; its lock is absent from `pg_locks` | AC10, AC11 |
 | R45 | C7.5 | SIGTERM to `smi-runtime run` while a task executes | the task finishes; `stopped_at` is set; exit 0; health `stopped` | AC10 |
@@ -183,8 +184,9 @@ The local pilot advances due discovery, executes admitted tasks and monitors top
 | R52 | C2.1 | A failed task; a `completed` task; an `uncertain` poll occurrence | never in `runnable`; never redispatched | AC4, AC7 |
 | R53 | C2.4 | Component `polling` raises `psycopg.OperationalError` three times | `failing`; next calls at +60, +120, +240 s; `tasks` component keeps running each tick | AC7 |
 | R54 | C2.4 | Component `polling` raises `EvidenceError('monitoring_poll_worker_required')` | `blocked` with that reason; not called again in this instance | AC7 |
-| R55 | C2.1 | Volume: collected window D with baseline B; repeated tick; D without B | one assessment with request ID `runtime-volume:distinct-post-volume-v1:<D>:<B>`; the repeat reopens it; without B, no call and `volume_baseline_unavailable` (Q5) | AC8 |
+| R55 | C2.1 | Volume: collected window D with baseline B; repeated tick; D without B | one assessment with request ID `runtime-volume:distinct-post-volume-v1:<D>:<B>`; the repeat reopens it; without B, no call and `volume_baseline_unavailable` | AC8 |
 | R56 | C2.1 | `tick` and `health` called by the human `local.actor_id` | `runtime_actor_required` for `tick`; `health` returns | AC5, AC10 |
+| R57 | C6.1 | Standard configuration with `x_recent.mode = "simulated"`; one active topic with a due window | `polling` state `waiting` with the installed gate reason `live_x_disabled`; no window is saved; no HTTP request | AC5 |
 
 - **C1 not applicable:** the runtime does not match, normalize or index human text.
 - **C3.4 not applicable:** the runtime adds no file path input; S02 path rules are unchanged.
@@ -204,10 +206,10 @@ The local pilot advances due discovery, executes admitted tasks and monitors top
   - `TaskAuthority.schedule_automations` composition
 - **`smi_monitoring`:**
   - the `RecentPolling` workers set
-  - the `QuantitativeAlerts` automation authority (Q5)
+  - the `QuantitativeAlerts` automation authority
 - **Maintenance operations:**
-  - `smi_ingestion.EvidenceStore.expire(limit=, workspace_id=)` and `reconcile_orphans(limit=)` (Q2, Q3)
-  - `smi_knowledge.KnowledgeStore.reconcile(..., limit=)` (Q2)
+  - `smi_ingestion.EvidenceStore.expire(limit=, workspace_id=)` and `reconcile_orphans(limit=)`
+  - `smi_knowledge.KnowledgeStore.reconcile(..., limit=)`
 - **`smi_review.configuration`:**
   - `[runtime]` settings and the digest
   - composition
@@ -229,12 +231,12 @@ The local pilot advances due discovery, executes admitted tasks and monitors top
 - A schedule pause flag (pause is the installed zero-keyword configuration).
 - Changes to owner lock or work tables.
 - New lifecycle rules.
-- Reconciliation of knowledge runs without a dataset (Q4).
+- Reconciliation of task-built knowledge runs (`dataset_id` NULL). Follow-up ticket: "Reconcile task-built knowledge runs (dataset_id NULL) after source withdrawal or expiry", to be filed in the local tracker.
 
 ## Risk flags
 
 - **Migration/DDL:** yes. Three new runtime tables.
-- **Auth, secrets, credentials or live provider:** yes, authorization. The runtime automation gains schedule-tick, polling-worker and (Q5) volume-detection authority. There is no change to secrets, credentials or live-provider gates.
+- **Auth, secrets, credentials or live provider:** yes, authorization. The runtime automation gains schedule-tick, polling-worker and volume-detection authority. There is no change to secrets, credentials or live-provider gates.
 - **Public `/api/v1` change:** no.
 - **tools/check.py, CI, agent configuration or protected files:** yes, protected files. There is a new `src/smi_runtime/AGENTS.md` and `CLAUDE.md`, and the tasks, schedules, polling, alerts, ingestion and configuration AGENTS.md files are updated. There is no change to `tools/check.py`, CI or the guard.
 - **Expected product diff size:** about 1,800–2,600 changed lines including tests. This can be more than 2,000.

@@ -109,3 +109,30 @@ Contract: `.scratch/pilot-roadmap/contracts/S09-contract.md`, with 17 ACs and 56
 - **Authority:** three owners gain an automation actor (AC3).
 - **Protected files:** the new and updated AGENTS.md files need exact human approval before the green record. The approval must be prepared before handoff.
 - **Real-process tests:** A02 kill tests use real subprocesses and `pg_locks`. Keep them scoped to the test schema's sessions (IMPLEM-012).
+
+## Plan-gate decisions applied (S09-gate-merge)
+
+Source: `answers/S09-ans-gate-decisions.md`, cards S09-L and S09-Q1 to S09-Q11, all option (a). I read only the DECISION and RULE lines. The binding constraints are copied to `reviews/S09-constraints.md` (1–12). Every "(Qn)" marker was removed from the contract. The status line now cites the decisions and constraints.
+
+- **S09-L, full lane (constraint 12):** the header was already `Lane: full`. Unchanged.
+- **Q1 (constraint 1):** the marker was removed from the standard configuration.
+  - AC5 `polling` now states that windows are collected only through `run_due`, and that an absent live gate gives `waiting` with the installed gate reason and no collection.
+  - The draft did not state this case, so one row was added: R57 (`x_recent.mode = "simulated"` gives `waiting`/`live_x_disabled`, no window, no HTTP request).
+- **Q2 (constraint 2):** AC9 now states that the `limit` and `workspace_id` parameters are optional and keyword-only, that the operations behave as installed without them, and that the CLI passes neither. The markers were removed from AC9, R39 and Interfaces.
+- **Q3 (constraint 3):** covered by the AC9 text above (`expire(limit=..., workspace_id=...)`, CLI unchanged). The markers were removed.
+- **Q4 (constraint 4):**
+  - AC9 adds a "Known gap" line.
+  - AC16 makes `docs/tasks.md` record the exact gap sentence.
+  - AC17 makes the final report record it.
+  - Out of scope names the follow-up ticket "Reconcile task-built knowledge runs (dataset_id NULL) after source withdrawal or expiry", to be filed in the local tracker.
+  - A05 stays tested with dataset-backed knowledge (R50).
+  - The rule "keep the 3 existing operations unchanged" is applied together with constraint 2: their installed behaviour is unchanged when no limit or workspace filter is given (AC9, R39).
+- **Q5 (constraint 5):** the rule equals the draft AC8 (same topic window one cadence earlier, request ID from the method and both windows, no call without a baseline). Only the markers were removed (AC3, AC8, R55, Interfaces, Risk flags).
+- **Q6 (constraint 6):** the rule equals the draft AC6 (one process, main loop, bounded task thread pool). Unchanged.
+- **Q7 (constraint 7):** AC13 now states the test that the command in each definition equals the tested command. R46 already verified it. The marker was removed.
+- **Q8 (constraint 8):** AC7 now states that backoff is held in memory per instance and that a new instance resumes each due task at once. R42 adds the restart-at-480 s resume.
+- **Q9 (constraint 9):** the rule equals the draft AC13 and R16 (exit 2). The markers were removed.
+- **Q10 (constraint 10):** the rule equals the draft AC10 (lock held and heartbeat older than 3 × interval gives `stale`). The marker was removed.
+- **Q11 (constraint 11):** AC7 now states that a resume of a gate-waiting task makes no source dispatch while the gate is closed. R42 adds "zero provider requests".
+
+The result is 17 ACs (unchanged) and 57 rows (R57 added). No decision was left unapplied. The gap-examination decisions will be applied by a separate merge task.
