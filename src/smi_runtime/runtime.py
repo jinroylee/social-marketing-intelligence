@@ -312,13 +312,15 @@ class LocalRuntime:
             turn.attempted += 1
 
     def _execute(self, task_id):
+        """Run one item call. Any ``Exception`` fails only this item; the slot is always released."""
         try:
-            view = self.worker_factory().run_one(task_id, self.actor)
+            outcome = self.worker_factory().run_one(task_id, self.actor)
         except Exception as error:  # an item failure; recorded, never re-raised into the loop
             outcome = error
-        else:
-            outcome = view
-        finished = _utc(self.clock())
+        try:
+            finished = _utc(self.clock())
+        except Exception:
+            finished = datetime.now(timezone.utc)
         with self._guard:
             self._inflight.pop(task_id, None)
             self._finished.append((task_id, outcome))
@@ -333,6 +335,11 @@ class LocalRuntime:
         return outcome
 
     @staticmethod
+    def _item_code(error):
+        """The owner code of an item ``EvidenceError``, otherwise the stable ``runtime_item_failed``."""
+        return error.code if isinstance(error, EvidenceError) else codes.RUNTIME_ITEM_FAILED
+
+    @staticmethod
     def _waiting_code(view):
         progress = view.get('progress') if isinstance(view.get('progress'), dict) else {}
         code = progress.get('code', progress.get('reason'))
@@ -343,7 +350,7 @@ class LocalRuntime:
             finished, self._finished = self._finished, []
         for _, outcome in finished:
             if isinstance(outcome, BaseException):
-                turn.fail(outcome.code if isinstance(outcome, EvidenceError) else codes.RUNTIME_COMPONENT_FAILED)
+                turn.fail(self._item_code(outcome))
             elif outcome.get('outcome') == codes.TASK_OUTCOME_FAILURE:
                 turn.fail((outcome.get('failure') or {}).get('code'))
             elif outcome.get('execution', {}).get('state') == codes.TASK_EXECUTION_RUNNING:
@@ -399,9 +406,9 @@ class LocalRuntime:
                 break
             try:
                 self.alerts.detect(detection, baseline, self.actor, request_id=request)
-            except EvidenceError as error:
+            except Exception as error:  # an item failure: this window is not called again in this instance
                 self._volume_failed.add(detection)
-                turn.fail(error.code)
+                turn.fail(self._item_code(error))
             else:
                 turn.attempted += 1
 
@@ -444,7 +451,9 @@ class LocalRuntime:
                 counts['datasets_reconciled'] += 1
                 left -= purged
                 if left == 0:
-                    next_cursor = dataset
+                    # A spent bound on the last dataset returns the cursor to the first dataset;
+                    # on any other dataset the next run continues at that dataset.
+                    next_cursor = None if dataset == datasets[-1] else dataset
                     break
             cursor = next_cursor
             remaining = any(counts[key] == bound for key in ('expired', 'removed_orphan_files', 'purged_interpretations'))

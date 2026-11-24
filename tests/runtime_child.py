@@ -38,6 +38,9 @@ def before_commit(phase):
     action = spec.get('action')
     if action == 'kill':
         os.kill(os.getpid(), signal.SIGKILL)
+        # Delivery is asynchronous: never return into the transaction, or it could commit first.
+        while True:
+            time.sleep(1)
     elif action == 'hang':
         time.sleep(600)
     elif action == 'sleep':

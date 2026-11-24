@@ -1,0 +1,8 @@
+  
+    self._warn_or_fail_if_strict(f"Unknown config option: {key}\n")
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+=========================== short test summary info ============================
+FAILED ../../../../../../../private/tmp/claude-501/-Users-makinarocks-smi-h2-sources-implementor-1a05a042635841a6b68b635b5f453d4c-tree/588fa634-1239-4257-ae23-2d95b364ea0d/scratchpad/prefix/tests/test_runtime_tick.py::test_g1_ac5_a_run_one_exception_fails_only_that_item[RuntimeError]
+FAILED ../../../../../../../private/tmp/claude-501/-Users-makinarocks-smi-h2-sources-implementor-1a05a042635841a6b68b635b5f453d4c-tree/588fa634-1239-4257-ae23-2d95b364ea0d/scratchpad/prefix/tests/test_runtime_tick.py::test_g1_ac5_a_run_one_exception_fails_only_that_item[OSError]
+2 failed, 35 deselected, 1 warning in 1.82s

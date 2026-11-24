@@ -189,3 +189,33 @@ def test_volume_authority_is_only_the_configured_automation(stack, tmp_path, mon
     detection, baseline = (o['window_id'] for o in sorted(m.polling.read('cushion', READER)['occurrences'], key=lambda o: o['window_end'], reverse=True))
     with pytest.raises(EvidenceError, match='monitoring_operator_required'):
         m.alerts.detect(detection, baseline, ActorContext('local', 'local-other', actor_kind), request_id='x')
+
+
+@pytest.mark.parametrize('error', [RuntimeError('simulated owner defect'), OSError('simulated local file error')], ids=['RuntimeError', 'OSError'])
+def test_g1_ac5_a_detect_exception_fails_only_that_window_and_it_is_not_called_again(stack, tmp_path, monkeypatch, error):
+    h = Harness(stack, tmp_path)
+    m = Monitoring(stack, tmp_path, monkeypatch)
+    with h.runtime(settings(components=('polling',), max_polls=1), clock=m.clock, **m.owners()) as rt:
+        _collect_two(h, m, rt)
+        m.reply(1)
+        m.clock.advance(3600)
+        rt.tick(RUNTIME)
+    ends = sorted(m.polling.read('cushion', READER)['occurrences'], key=lambda o: o['window_end'])
+    first, second, third = (o['window_id'] for o in ends)
+    original, called = m.alerts.detect, []
+
+    def detect(detection, baseline, actor, *, request_id):
+        called.append(detection)
+        if detection == second:
+            raise error
+        return original(detection, baseline, actor, request_id=request_id)
+    m.alerts.detect = detect
+    with h.runtime(settings(components=('volume',)), clock=m.clock, **m.owners()) as rt:
+        result = rt.tick(RUNTIME)
+        again = rt.tick(RUNTIME)
+    volume = result['components']['volume']
+    assert (volume['state'], volume['attempted'], volume['failed'], volume['reason']) == ('healthy', 1, 1, 'runtime_item_failed')
+    assert [(str(r['detection_window_id']), str(r['baseline_window_id'])) for r in _assessments(h.db)] == [(third, second)]
+    assert again['components']['volume']['failed'] == 0
+    assert called == [second, third]
+
