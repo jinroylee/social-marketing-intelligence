@@ -987,7 +987,7 @@ Each new due invocation can select another eligible interval. It obeys the index
 
 The system creates no separate receipt for the deactivator or the timestamp. Deactivation stops future dispatch. It cannot cancel an in-flight request, and it releases no liability.
 
-**Status.** The software is installed and disabled by default. Live readiness and the current acceptance of the account, the use rights and the commercial terms are not verified. This is separate from the offline manual poll, the registered keyword schedules and the acquisition task authority. There is no `smi-review --live-x` flag, and this guide supplies no continuous process.
+**Status.** The software is installed and disabled by default. Live readiness and the current acceptance of the account, the use rights and the commercial terms are not verified. This is separate from the offline manual poll, the registered keyword schedules and the acquisition task authority. There is no `smi-review --live-x` flag. Live X polling runs continuously only through the optional `smi-runtime run` process of [section 2.4](#24-continuous-local-runtime), and its default gates stay closed.
 
 **Prerequisites/setup.** A trusted operator needs these items:
 
