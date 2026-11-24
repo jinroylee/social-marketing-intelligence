@@ -1,0 +1,7 @@
+E   AssertionError: assert ('unrecognize...unrecognized') == ('healthy', 'input_changed')
+E   AttributeError: module 'smi_tasks.lineage' has no attribute 'TASK_FAILURE_CODES'. Did you mean: '_FAILURE_CODES'?
+E   AssertionError: assert ('unrecognize...unrecognized') == ('healthy', 'input_changed')
+E   AssertionError: assert ('unrecognize...unrecognized') == ('healthy', '...est_conflict')
+E   AssertionError: assert ('unrecognize...unrecognized') == ('healthy', '...ng_window_id')
+E   AssertionError: assert 'owner_code_n..._any_registry' == 'runtime_reason_unrecognized'
+6 failed, 18 deselected, 1 warning in 3.29s

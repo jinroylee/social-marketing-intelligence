@@ -1,0 +1,10 @@
+F                                                                        [100%]
+=================================== FAILURES ===================================
+E   AssertionError: assert ('blocked', '...ss_denied', 0) == ('blocked', '...ss_denied', 1)
+      
+      At index 2 diff: 0 != 1
+      Use -v to get more diff
+/Users/makinarocks/smi-h2/sources/implementor/1a05a042635841a6b68b635b5f453d4c/tree/tests/test_runtime_maintenance.py:292: AssertionError: assert ('blocked', '...ss_denied', 0) == ('blocked', '...ss_denied', 1)
+=========================== short test summary info ============================
+FAILED tests/test_runtime_maintenance.py::test_ac5_a_stage_evidence_error_counts_the_run_failed_and_the_tick_unsuccessful
+1 failed, 16 deselected in 1.01s

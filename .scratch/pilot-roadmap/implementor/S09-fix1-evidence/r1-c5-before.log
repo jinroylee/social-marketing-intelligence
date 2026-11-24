@@ -1,0 +1,15 @@
+F                                                                        [100%]
+=================================== FAILURES ===================================
+E   AssertionError: docs/architecture.md
+    assert 'Runtime sup...uninstalled.' not in '# System ar... separate.\n'
+      
+      'Runtime supervisio...t stay uninstalled.' is contained here:
+        etection. Runtime supervision and email transport stay uninstalled.
+        
+        The `configuration.operator.OperatorCommands` facade adapts seven explicit CLI controls to the composed public ports for accounting and polling. Named TOML cost definitions stay inert configuration until an operator selects them explicitly. Humans control scopes, bindings, ceilings and activation. Only due work uses the composed allowed automation. Domain owners keep the SQL, authorization, immutable request identities, uncertainty and lo...
+      
+      ...Full output truncated (172 lines hidden), use '-vv' to show
+/Users/makinarocks/smi-h2/sources/implementor/1a05a042635841a6b68b635b5f453d4c/tree/tests/test_runtime_docs.py:139: AssertionError: docs/architecture.md
+=========================== short test summary info ============================
+FAILED tests/test_runtime_docs.py::test_no_active_doc_says_the_continuous_runtime_is_absent
+1 failed, 6 deselected in 0.32s

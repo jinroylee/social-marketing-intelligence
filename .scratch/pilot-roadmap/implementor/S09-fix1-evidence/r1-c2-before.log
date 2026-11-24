@@ -1,0 +1,10 @@
+F                                                                        [100%]
+=================================== FAILURES ===================================
+E   AssertionError: assert 2 == 1
+     +  where 2 = len([{'id': UUID('3c6ee3c5-2e2e-474f-9a93-e3d4cff1d9bf'), 'workspace_id': 'local', 'instance_id': UUID('86c1934c-d4f4-4753...3d-b0a7e1317cde'), 'started_at': datetime.datetime(2026, 10, 28, 10, 0, tzinfo=zoneinfo.ZoneInfo(key='Etc/UTC')), ...}])
+     +    where [{'id': UUID('3c6ee3c5-2e2e-474f-9a93-e3d4cff1d9bf'), 'workspace_id': 'local', 'instance_id': UUID('86c1934c-d4f4-4753...3d-b0a7e1317cde'), 'started_at': datetime.datetime(2026, 10, 28, 10, 0, tzinfo=zoneinfo.ZoneInfo(key='Etc/UTC')), ...}] = runs()
+     +      where runs = <test_runtime_maintenance.Lifecycle object at 0x10bd32510>.runs
+/Users/makinarocks/smi-h2/sources/implementor/1a05a042635841a6b68b635b5f453d4c/tree/tests/test_runtime_maintenance.py:279: AssertionError: assert 2 == 1
+=========================== short test summary info ============================
+FAILED tests/test_runtime_maintenance.py::test_r51_variant_a_run_completed_between_the_cadence_read_and_the_lock_is_not_repeated
+1 failed, 15 deselected in 1.19s

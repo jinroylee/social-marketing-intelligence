@@ -1,0 +1,34 @@
+FFFFFF                                                                   [100%]
+=================================== FAILURES ===================================
+E   AssertionError: assert ('unrecognize...unrecognized') == ('healthy', 'input_changed')
+      
+      At index 0 diff: 'unrecognized' != 'healthy'
+      Use -v to get more diff
+/Users/makinarocks/smi-h2/sources/implementor/1a05a042635841a6b68b635b5f453d4c/tree/tests/test_runtime_health.py:247: AssertionError: assert ('unrecognize...unrecognized') == ('healthy', 'input_changed')
+E   AttributeError: module 'smi_tasks.lineage' has no attribute 'TASK_FAILURE_CODES'. Did you mean: '_FAILURE_CODES'?
+/Users/makinarocks/smi-h2/sources/implementor/1a05a042635841a6b68b635b5f453d4c/tree/tests/test_runtime_health.py:260: AttributeError: module 'smi_tasks.lineage' has no attribute 'TASK_FAILURE_CODES'. Did you mean: '_FAILURE_CODES'?
+E   AssertionError: assert ('unrecognize...unrecognized') == ('healthy', 'input_changed')
+      
+      At index 0 diff: 'unrecognized' != 'healthy'
+      Use -v to get more diff
+/Users/makinarocks/smi-h2/sources/implementor/1a05a042635841a6b68b635b5f453d4c/tree/tests/test_runtime_health.py:276: AssertionError: assert ('unrecognize...unrecognized') == ('healthy', 'input_changed')
+E   AssertionError: assert ('unrecognize...unrecognized') == ('healthy', '...est_conflict')
+      
+      At index 0 diff: 'unrecognized' != 'healthy'
+      Use -v to get more diff
+/Users/makinarocks/smi-h2/sources/implementor/1a05a042635841a6b68b635b5f453d4c/tree/tests/test_runtime_health.py:276: AssertionError: assert ('unrecognize...unrecognized') == ('healthy', '...est_conflict')
+E   AssertionError: assert ('unrecognize...unrecognized') == ('healthy', '...ng_window_id')
+      
+      At index 0 diff: 'unrecognized' != 'healthy'
+      Use -v to get more diff
+/Users/makinarocks/smi-h2/sources/implementor/1a05a042635841a6b68b635b5f453d4c/tree/tests/test_runtime_health.py:276: AssertionError: assert ('unrecognize...unrecognized') == ('healthy', '...ng_window_id')
+E   AssertionError: assert None == 'runtime_item_failed'
+/Users/makinarocks/smi-h2/sources/implementor/1a05a042635841a6b68b635b5f453d4c/tree/tests/test_runtime_health.py:293: AssertionError: assert None == 'runtime_item_failed'
+=========================== short test summary info ============================
+FAILED tests/test_runtime_health.py::test_ac10_a_real_task_failure_code_reads_back_in_health
+FAILED tests/test_runtime_health.py::test_ac15_every_task_failure_code_and_alert_detect_refusal_is_a_stored_reason
+FAILED tests/test_runtime_health.py::test_ac10_registered_owner_item_codes_read_back_unchanged[input_changed]
+FAILED tests/test_runtime_health.py::test_ac10_registered_owner_item_codes_read_back_unchanged[detection_request_conflict]
+FAILED tests/test_runtime_health.py::test_ac10_registered_owner_item_codes_read_back_unchanged[invalid_monitoring_window_id]
+FAILED tests/test_runtime_health.py::test_ac15_unregistered_emitted_codes_are_stored_as_registered_codes_so_tick_and_health_agree
+6 failed, 18 deselected in 3.53s
