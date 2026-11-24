@@ -447,3 +447,23 @@ def test_ac6_a_tick_concurrency_bound_above_the_pool_is_refused_before_any_work(
         with h.db.connect() as connection:
             assert connection.execute('SELECT last_tick_at FROM runtime_instances').fetchone()['last_tick_at'] is None
     assert h.calls == [] and polling.calls == []
+
+
+def test_r1_c3_class_tasks_behind_more_than_fifty_pages_of_backoff_are_still_started(stack, tmp_path):
+    import uuid
+    h = Harness(stack, tmp_path)
+    ids = [str(uuid.UUID(int=n + 1)) for n in range(5101)]
+    pages = [ids[i:i + 100] for i in range(0, len(ids), 100)]
+
+    def runnable(actor, cursor, limit, **kwargs):
+        index = int(cursor or 0)
+        return {'tasks': [{'task_id': t, 'disposition': 'resume_wait'} for t in pages[index]],
+                'cursor': str(index + 1) if index + 1 < len(pages) else None, 'next_not_before': None, 'excluded': {}}
+    h.runtime_tasks.runnable = runnable
+    h.before_run = lambda task: None
+    with h.runtime(settings(max_tasks=1, max_concurrency=1)) as rt:
+        later = START + timedelta(days=1)
+        rt._task_backoff.update({task: ('live_discovery_disabled', 1, later) for task in ids[:5100]})
+        rt.tick(RUNTIME)
+        rt.wait()
+    assert h.calls == [ids[5100]]
