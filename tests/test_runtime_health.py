@@ -226,3 +226,77 @@ def test_health_is_source_free(stack, tmp_path):
         text = repr(rt.health(ActorContext('local', 'reader', 'human')))
     for forbidden in ('postgresql://', 'local_only_change_me', 'account.json', 'offline-account'):
         assert forbidden not in text
+
+
+def test_ac10_a_real_task_failure_code_reads_back_in_health(stack, tmp_path):
+    import json
+    h = Harness(stack, tmp_path)
+    (task,) = h.queue(1)
+    body = json.loads(h.manifest.read_text())
+    body['adapter'] = 'tiktok-web'
+    body['items'] = [{'reference': 'https://www.tiktok.com/@live'}]
+    h.manifest.write_text(json.dumps(body))
+    with h.runtime() as rt:
+        first = rt.tick(RUNTIME)
+        rt.wait()
+        second = rt.tick(RUNTIME)
+        reasons = [r['components']['tasks']['reason'] for r in (first, second) if r['components']['tasks']['failed']]
+        component = rt.health(HUMAN)['instances'][0]['components']['tasks']
+    assert h.tasks.read(task, HUMAN)['failure'] == {'phase': 'collection', 'code': 'input_changed'}
+    assert reasons == ['input_changed']
+    assert (component['state'], component['reason']) == ('healthy', 'input_changed')
+
+
+def test_ac15_every_task_failure_code_and_alert_detect_refusal_is_a_stored_reason():
+    from smi_tasks import lineage
+    task_codes = {'normalization_failed', 'source_unavailable', 'input_changed', 'offline_input_unavailable',
+                  'processing_not_permitted', 'record_limit_reached', 'request_limit_reached', 'byte_limit_reached',
+                  'incomplete_input', 'publication_support_unavailable', 'publication_request_conflict',
+                  'ingested_support_not_found', 'evidence_unavailable', 'replay_unavailable', 'unsupported_task_route',
+                  'discovery_selection_unassessable', 'supplementary_source_failure', 'provider_snapshot_failed',
+                  'provider_snapshot_canceled', 'provider_snapshot_pending_limit', 'invalid_interpretation_support',
+                  'invalid_interpretation_value', 'invalid_interpretation_caption', 'interpretation_selection_limit',
+                  'knowledge_support_changed', 'knowledge_preparation_method_changed', 'knowledge_preparation_request_conflict'}
+    assert lineage.TASK_FAILURE_CODES == task_codes
+    alert_codes = {'detection_request_conflict', 'monitoring_assessment_limit', 'monitoring_detection_request_limit',
+                   'invalid_detection_request', 'invalid_monitoring_window_id', 'volume_threshold_unconfigured',
+                   'monitoring_assessment_not_found', 'monitoring_operator_required'}
+    assert codes.ALERT_DETECT_REFUSAL_CODES >= alert_codes - {'volume_threshold_unconfigured', 'monitoring_operator_required'}
+    assert task_codes | alert_codes <= codes.STORED_REASONS
+    assert 'retry_later' not in codes.STORED_REASONS
+
+
+@pytest.mark.parametrize('code', ['input_changed', 'detection_request_conflict', 'invalid_monitoring_window_id'])
+def test_ac10_registered_owner_item_codes_read_back_unchanged(stack, tmp_path, code):
+    h = Harness(stack, tmp_path)
+    with h.runtime() as rt:
+        with h.db.connect() as connection:
+            connection.execute("UPDATE runtime_component_states SET state='healthy',reason=%s WHERE component='tasks'", (code,))
+        component = rt.health(HUMAN)['instances'][0]['components']['tasks']
+    assert (component['state'], component['reason']) == ('healthy', code)
+
+
+def test_ac15_unregistered_emitted_codes_are_stored_as_registered_codes_so_tick_and_health_agree(stack, tmp_path):
+    from smi_ingestion.evidence import EvidenceError
+    from runtime_support import Spy
+    h = Harness(stack, tmp_path)
+    h.queue(1)
+
+    def fail(task):
+        raise EvidenceError('owner_code_not_in_any_registry')
+    h.before_run = fail
+    polling = Spy(run_due=EvidenceError('component_code_not_in_any_registry'), next_due=None,
+                  collected_windows={'windows': [], 'next': None})
+    with h.runtime(settings(components=('tasks', 'polling'), max_concurrency=1, max_tasks=1), polling=polling) as rt:
+        result = rt.tick(RUNTIME)
+        health = rt.health(HUMAN)['instances'][0]['components']
+    assert result['components']['tasks']['reason'] == health['tasks']['reason'] == 'runtime_item_failed'
+    assert (result['components']['polling']['state'], result['components']['polling']['reason']) == ('blocked', 'runtime_component_failed')
+    assert (health['polling']['state'], health['polling']['reason']) == ('blocked', 'runtime_component_failed')
+    waiting = Spy(run_due={'status': 'waiting', 'reason': 'waiting_code_not_in_any_registry'}, next_due=None,
+                  collected_windows={'windows': [], 'next': None})
+    with h.runtime(settings(components=('polling',), max_polls=1), polling=waiting) as rt:
+        component = rt.tick(RUNTIME)['components']['polling']
+        stored = rt.health(HUMAN)['instances'][0]['components']['polling']
+    assert (component['state'], component['reason']) == ('waiting', 'runtime_wait_unrecognized')
+    assert (stored['state'], stored['reason']) == ('waiting', 'runtime_wait_unrecognized')
