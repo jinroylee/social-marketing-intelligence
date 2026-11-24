@@ -41,7 +41,7 @@ Both `smi-review` and `smi-ingest` use `smi_review.configuration`. `PilotConfig.
 - deterministic ranking by input ID
 - answer selection that uses the first support
 
-It gives no evidence of language, quality or semantic detection. Runtime supervision and email transport stay uninstalled.
+It gives no evidence of language, quality or semantic detection. The optional `smi-runtime run` process gives continuous local operation, and the launchd or systemd definitions of the [operator guide](user-guide.md#24-continuous-local-runtime) supervise it. Email transport stays uninstalled.
 
 The `configuration.operator.OperatorCommands` facade adapts seven explicit CLI controls to the composed public ports for accounting and polling. Named TOML cost definitions stay inert configuration until an operator selects them explicitly. Humans control scopes, bindings, ceilings and activation. Only due work uses the composed allowed automation. Domain owners keep the SQL, authorization, immutable request identities, uncertainty and locking. There is no new receipt or audit table, no automatic setup, no polling loop and no source authority. The CLI projects selected accounting fields and generated IDs with a fixed diagnostic vocabulary. [Operator contract](development.md#explicit-operator-commands).
 

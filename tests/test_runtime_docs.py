@@ -129,3 +129,12 @@ def test_r30_package_script_and_migration_install_the_runtime():
     assert 'smi-runtime = "smi_runtime.cli:main"' in pyproject
     assert '"src/smi_runtime"' in pyproject
     assert 'migrate_runtime(db)' in (ROOT / 'src/smi_ingestion/cli.py').read_text()
+
+
+def test_no_active_doc_says_the_continuous_runtime_is_absent():
+    stale = {'docs/architecture.md': 'Runtime supervision and email transport stay uninstalled.',
+             'docs/campaigns.md': 'Continuous deployment of a scheduler or dispatcher stays future work.',
+             'docs/user-guide.md': 'this guide supplies no continuous process'}
+    for path, phrase in stale.items():
+        assert phrase not in (ROOT / path).read_text(), path
+    assert 'Email transport stays uninstalled.' in (ROOT / 'docs/architecture.md').read_text()

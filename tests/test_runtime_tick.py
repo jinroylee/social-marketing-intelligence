@@ -19,7 +19,7 @@ COMPONENT_KEYS = {'state', 'attempted', 'busy', 'waiting', 'failed', 'reason', '
 
 def _polling(**overrides):
     return Spy(run_due=overrides.pop('run_due', {'status': 'not_due'}), next_due=overrides.pop('next_due', None),
-               collected_windows=overrides.pop('collected_windows', []), **overrides)
+               collected_windows=overrides.pop('collected_windows', {'windows': [], 'next': None}), **overrides)
 
 
 def _schedule(created=0, **document):
@@ -56,7 +56,7 @@ def test_component_order_is_schedule_tasks_polling_volume(stack, tmp_path):
     order = []
     schedule = Spy(tick=lambda actor: order.append('schedule') or {'created_occurrences': [], 'schedule': {}})
     polling = Spy(run_due=lambda actor: order.append('polling') or {'status': 'not_due'}, next_due=None,
-                  collected_windows=lambda actor: order.append('volume') or [])
+                  collected_windows=lambda actor, **kwargs: order.append('volume') or {'windows': [], 'next': None})
     h.runtime_tasks.runnable = lambda *a, **k: order.append('tasks') or {'tasks': [], 'cursor': None, 'next_not_before': None, 'excluded': {}}
     alerts = Spy(requested=frozenset(), method_version='distinct-post-volume-v1')
     with h.runtime(settings(components=('volume', 'polling', 'tasks', 'schedule')), schedule=schedule, polling=polling,
@@ -399,3 +399,71 @@ def test_g1_ac5_a_run_one_exception_fails_only_that_item(stack, tmp_path, error)
     assert h.tasks.read(healthy, HUMAN)['status'] == 'completed'
     assert result['components']['tasks']['state'] != 'failing'
     assert 'runtime_item_failed' in codes.RUNTIME_CODES
+
+
+def test_ac6_an_explicit_lower_tick_concurrency_bound_is_honoured(stack, tmp_path):
+    h = Harness(stack, tmp_path)
+    ids = h.queue(2)
+    gates = {task: threading.Event() for task in ids}
+    active, peak, lock = [0], [0], threading.Lock()
+
+    def hold(task):
+        with lock:
+            active[0] += 1
+            peak[0] = max(peak[0], active[0])
+        gates[task].wait(10)
+        with lock:
+            active[0] -= 1
+    h.before_run = hold
+    with h.runtime(settings(max_tasks=3, max_concurrency=2)) as rt:
+        holder = {}
+        ticking = threading.Thread(target=lambda: holder.setdefault('result', rt.tick(RUNTIME, TickBounds(3, 2, 1, 30))))
+        ticking.start()
+        deadline = time.monotonic() + 10
+        while not h.calls and time.monotonic() < deadline:
+            time.sleep(0.01)
+        time.sleep(0.3)
+        assert len(h.calls) == 1
+        gates[h.calls[0]].set()
+        deadline = time.monotonic() + 10
+        while len(h.calls) < 2 and time.monotonic() < deadline:
+            time.sleep(0.01)
+        for gate in gates.values():
+            gate.set()
+        ticking.join(10)
+        rt.wait()
+    assert peak[0] == 1
+    assert holder['result']['components']['tasks']['attempted'] == 2
+
+
+@pytest.mark.parametrize('concurrency', [3, 8])
+def test_ac6_a_tick_concurrency_bound_above_the_pool_is_refused_before_any_work(stack, tmp_path, concurrency):
+    h = Harness(stack, tmp_path)
+    h.queue(1)
+    polling = _polling()
+    with h.runtime(settings(components=('tasks', 'polling'), max_concurrency=2), polling=polling) as rt:
+        with pytest.raises(EvidenceError, match='invalid_tick_bounds'):
+            rt.tick(RUNTIME, TickBounds(3, 2, concurrency, 30))
+        with h.db.connect() as connection:
+            assert connection.execute('SELECT last_tick_at FROM runtime_instances').fetchone()['last_tick_at'] is None
+    assert h.calls == [] and polling.calls == []
+
+
+def test_r1_c3_class_tasks_behind_more_than_fifty_pages_of_backoff_are_still_started(stack, tmp_path):
+    import uuid
+    h = Harness(stack, tmp_path)
+    ids = [str(uuid.UUID(int=n + 1)) for n in range(5101)]
+    pages = [ids[i:i + 100] for i in range(0, len(ids), 100)]
+
+    def runnable(actor, cursor, limit, **kwargs):
+        index = int(cursor or 0)
+        return {'tasks': [{'task_id': t, 'disposition': 'resume_wait'} for t in pages[index]],
+                'cursor': str(index + 1) if index + 1 < len(pages) else None, 'next_not_before': None, 'excluded': {}}
+    h.runtime_tasks.runnable = runnable
+    h.before_run = lambda task: None
+    with h.runtime(settings(max_tasks=1, max_concurrency=1)) as rt:
+        later = START + timedelta(days=1)
+        rt._task_backoff.update({task: ('live_discovery_disabled', 1, later) for task in ids[:5100]})
+        rt.tick(RUNTIME)
+        rt.wait()
+    assert h.calls == [ids[5100]]

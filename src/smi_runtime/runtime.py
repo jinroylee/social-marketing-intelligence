@@ -28,6 +28,7 @@ from .settings import RuntimeSettings, TickBounds
 from .store import RuntimeStore, instance_lock_name, maintenance_lock_name
 
 _COUNTS = ('attempted', 'busy', 'waiting', 'failed')
+VOLUME_PAGE = 1000
 _LOCAL_FAILURES = (psycopg.OperationalError, OSError)
 
 
@@ -189,7 +190,8 @@ class LocalRuntime:
         if self.instance_id is None:
             raise EvidenceError(codes.RUNTIME_INSTANCE_NOT_STARTED)
         bounds = bounds or self.settings.tick
-        if not isinstance(bounds, TickBounds):
+        if not isinstance(bounds, TickBounds) or bounds.max_concurrency > self.settings.tick.max_concurrency:
+            # The pool has the configured size; a larger bound for one tick is refused before any work.
             raise EvidenceError(codes.INVALID_TICK_BOUNDS)
         deadline = self.monotonic() + bounds.max_seconds
         now = _utc(self.clock())
@@ -237,14 +239,17 @@ class LocalRuntime:
         return None, turn, None, None
 
     def _finish(self, name, forced, turn, reason, due, now):
+        # Every reported reason is a registered code, so the tick result and the stored health agree.
         if forced is not None:
-            state = forced
+            state, fallback = forced, codes.RUNTIME_COMPONENT_FAILED
         elif turn.busy and not turn.attempted:
-            state, reason = codes.BUSY, turn.busy_reason
+            state, reason, fallback = codes.BUSY, turn.busy_reason, codes.RUNTIME_COMPONENT_FAILED
         elif turn.waiting and not turn.attempted:
-            state, reason = codes.WAITING, turn.waiting_reason
+            state, reason, fallback = codes.WAITING, turn.waiting_reason, codes.RUNTIME_WAIT_UNRECOGNIZED
         else:
-            state, reason = codes.HEALTHY, turn.failed_reason if turn.failed else turn.note
+            state, reason, fallback = codes.HEALTHY, turn.failed_reason if turn.failed else turn.note, codes.RUNTIME_ITEM_FAILED
+        if reason is not None and reason not in codes.STORED_REASONS:
+            reason = fallback
         if forced is None:
             due = turn.next_due if turn.next_due is not None else now + timedelta(seconds=self.interval_seconds)
         return {'state': state, 'attempted': turn.attempted, 'busy': turn.busy, 'waiting': turn.waiting,
@@ -268,10 +273,10 @@ class LocalRuntime:
         self._harvest(turn)
         with self._guard:
             turn.busy += len(self._inflight)
-        candidates, cursor, pages = [], None, 0
-        while len(candidates) < bounds.max_tasks and pages < 50:
+        candidates, cursor = [], None
+        # Follow every page: tasks held in backoff or in flight must not hide later eligible tasks.
+        while len(candidates) < bounds.max_tasks and self.monotonic() < deadline:
             page = self.tasks.runnable(self.actor, cursor, 100, now=now, diagnostics=True)
-            pages += 1
             for reason in (eligibility.RUNTIME_WAIT_UNREADABLE, eligibility.RUNTIME_WAIT_UNRECOGNIZED):
                 if page['excluded'].get(reason) and turn.note is None:
                     turn.note = reason
@@ -297,7 +302,7 @@ class LocalRuntime:
         turn = entry[1]
         while self._candidates and self._started < bounds.max_tasks and self.monotonic() < deadline:
             with self._guard:
-                free = self.settings.tick.max_concurrency - len(self._inflight)
+                free = bounds.max_concurrency - len(self._inflight)
                 pending = list(self._inflight.values())
             if free <= 0:
                 if not block:
@@ -381,36 +386,40 @@ class LocalRuntime:
         turn.next_due = datetime.fromisoformat(due) if due else None
 
     def _volume(self, turn, bounds, deadline, now):
-        windows = self.polling.collected_windows(self.actor)
-        cadences = {}
-        for topic in sorted({w['topic_key'] for w in windows}):
-            for revision in self.recent.read_topic(topic, self.actor)['revisions']:
-                cadences[revision['id']] = revision['document']['cadence_minutes']
-        by_end = {(w['activation_id'], w['window_end']): w for w in windows}
-        method = self.alerts.method_version
-        pairs = []
-        for window in windows:
-            cadence = cadences.get(window['topic_revision_id'])
-            end = datetime.fromisoformat(window['window_end'])
-            baseline = by_end.get((window['activation_id'], (end - timedelta(minutes=cadence)).isoformat())) if cadence else None
-            if baseline is None:
-                if window['window_id'] in self._collected:
-                    turn.wait(codes.VOLUME_BASELINE_UNAVAILABLE)
-                continue
-            pairs.append((window['window_id'], baseline['window_id'], f"runtime-volume:{method}:{window['window_id']}:{baseline['window_id']}"))
-        done = self.alerts.requested([request for _, _, request in pairs], self.actor)
-        pending = [pair for pair in pairs if pair[2] not in done and pair[0] not in self._volume_failed]
-        for index, (detection, baseline, request) in enumerate(pending):
-            if self.monotonic() >= deadline:
-                turn.wait(None, len(pending) - index)
-                break
-            try:
-                self.alerts.detect(detection, baseline, self.actor, request_id=request)
-            except Exception as error:  # an item failure: this window is not called again in this instance
-                self._volume_failed.add(detection)
-                turn.fail(self._item_code(error))
-            else:
-                turn.attempted += 1
+        """Follow every page of collected windows; detect each unassessed same-activation pair in order."""
+        method, cadences, after = self.alerts.method_version, {}, None
+        while True:
+            page = self.polling.collected_windows(self.actor, after=after, limit=VOLUME_PAGE)
+            for topic in sorted({w['topic_key'] for w in page['windows']} - {t for t, _ in cadences}):
+                for revision in self.recent.read_topic(topic, self.actor)['revisions']:
+                    cadences[(topic, revision['id'])] = revision['document']['cadence_minutes']
+            pairs = []
+            for window in page['windows']:
+                cadence = cadences.get((window['topic_key'], window['topic_revision_id']))
+                expected = datetime.fromisoformat(window['window_end']) - timedelta(minutes=cadence) if cadence else None
+                previous = datetime.fromisoformat(window['previous_window_end']) if window['previous_window_end'] else None
+                if window['previous_window_id'] is None or expected is None or previous != expected:
+                    if window['window_id'] in self._collected:
+                        turn.wait(codes.VOLUME_BASELINE_UNAVAILABLE)
+                    continue
+                pairs.append((window['window_id'], window['previous_window_id'],
+                              f"runtime-volume:{method}:{window['window_id']}:{window['previous_window_id']}"))
+            done = self.alerts.requested([request for _, _, request in pairs], self.actor)
+            pending = [pair for pair in pairs if pair[2] not in done and pair[0] not in self._volume_failed]
+            for index, (detection, baseline, request) in enumerate(pending):
+                if self.monotonic() >= deadline:
+                    turn.wait(None, len(pending) - index)
+                    return
+                try:
+                    self.alerts.detect(detection, baseline, self.actor, request_id=request)
+                except Exception as error:  # an item failure: this window is not called again in this instance
+                    self._volume_failed.add(detection)
+                    turn.fail(self._item_code(error))
+                else:
+                    turn.attempted += 1
+            after = page['next']
+            if after is None or self.monotonic() >= deadline:
+                return
 
     def _maintenance(self, turn, bounds, deadline, now):
         cadence = self.settings.maintenance.cadence_seconds
@@ -428,6 +437,12 @@ class LocalRuntime:
             if not granted:
                 turn.busy, turn.busy_reason = 1, codes.RUNTIME_MAINTENANCE_BUSY
                 turn.next_due = now + timedelta(seconds=self.interval_seconds)
+                return
+            # Decide again under the lock: another instance may have finished a run after the fast-path read.
+            with self.db.connect() as connection:
+                last, cursor = self.store.last_maintenance(connection)
+            if last is not None and last + timedelta(seconds=cadence) > now:
+                turn.next_due = last + timedelta(seconds=cadence)
                 return
             self._maintain(turn, now, cursor)
             turn.next_due = now + timedelta(seconds=cadence)
@@ -459,7 +474,8 @@ class LocalRuntime:
             remaining = any(counts[key] == bound for key in ('expired', 'removed_orphan_files', 'purged_interpretations'))
             succeeded = True
             turn.attempted = 1
-        except EvidenceError:
+        except EvidenceError as error:
+            turn.fail(error.code)  # the component is blocked (AC7) and this run counts failed
             raise
         except _LOCAL_FAILURES:
             turn.fail(codes.RUNTIME_COMPONENT_FAILED)

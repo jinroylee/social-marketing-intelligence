@@ -443,7 +443,7 @@ If an interruption occurs before admission commits, the retry uses the already s
 
 `CampaignRecommendations.read` joins public shortlist and acquisition views. The saved supported shortlist stays available, also when it is empty, while discovery is queued, running, waiting, failed or refused. The existing worker accounting owns monetary admission. An exhausted configured allowance stays a resumable waiting task with its actual reason. This operation invents no budget, price, free classification or duplicate admission layer. A correction of the cost control can resume that same task.
 
-A durable refusal from a source or configuration stays historical. It is never silently retried under a different configuration. Task completion or publication does not regenerate or change any shortlist. Explicit regeneration and keyword due ticks are installed. Continuous deployment of a scheduler or dispatcher stays future work. See [ADR 0010](adr/0010-save-before-coverage-discovery-admission.md).
+A durable refusal from a source or configuration stays historical. It is never silently retried under a different configuration. Task completion or publication does not regenerate or change any shortlist. Explicit regeneration and keyword due ticks are installed. The optional `smi-runtime run` process ticks the keyword schedules and executes admitted tasks continuously under its configured automation, as the [operator guide](user-guide.md#24-continuous-local-runtime) describes. A hosted scheduler or dispatcher stays future work. See [ADR 0010](adr/0010-save-before-coverage-discovery-admission.md).
 
 
 ## Explicit regeneration after discovery

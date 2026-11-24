@@ -14,7 +14,8 @@ from ..store import AcquisitionTasks
 
 # Collectors may supply arbitrary exception codes. Only installed operational
 # reasons belong in this source-free view; exception text is never evidence.
-_FAILURE_CODES = frozenset({'normalization_failed', 'source_unavailable', 'input_changed', 'offline_input_unavailable',
+# Every installed task failure code; the projection maps any other stored code to `unclassified_failure`.
+TASK_FAILURE_CODES = frozenset({'normalization_failed', 'source_unavailable', 'input_changed', 'offline_input_unavailable',
     'processing_not_permitted', 'record_limit_reached', 'request_limit_reached', 'byte_limit_reached',
     'incomplete_input', 'publication_support_unavailable', 'publication_request_conflict',
     'ingested_support_not_found', 'evidence_unavailable', 'replay_unavailable', 'unsupported_task_route',
@@ -23,6 +24,7 @@ _FAILURE_CODES = frozenset({'normalization_failed', 'source_unavailable', 'input
     'invalid_interpretation_support', 'invalid_interpretation_value', 'invalid_interpretation_caption',
     'interpretation_selection_limit', 'knowledge_support_changed', 'knowledge_preparation_method_changed',
     'knowledge_preparation_request_conflict'})
+_FAILURE_CODES = TASK_FAILURE_CODES
 _COVERAGE_KEYS = ('collected_observations', 'ingested_observations', 'published_members', 'quarantined_observations',
     'requested_inputs', 'remaining_inputs', 'requests_used', 'bytes_used', 'eligible_members', 'unchanged_members',
     'unpublished_members', 'ineligible_observations', 'returned_records', 'eligible_records', 'admitted_records',
