@@ -147,10 +147,27 @@ def test_r64_a_partially_purged_dataset_resumes_at_its_cursor(stack, tmp_path):
             rt.tick(RUNTIME)
             life.clock.advance(3600)
     runs = life.runs()
+    # Ruling G1-R64: the D2 call is on the last dataset and uses exactly the remaining bound, so the cursor
+    # returns to the first dataset and run 3 starts at D1.
     assert [(r['purged_interpretations'], r['remaining'], r['dataset_cursor']) for r in runs] == [
-        (2, True, 'D1'), (2, True, 'D2'), (0, False, None)]
-    assert calls == [('D1', 2), ('D1', 2), ('D2', 1), ('D2', 2)]
-    assert [r['datasets_reconciled'] for r in runs] == [1, 2, 1]
+        (2, True, 'D1'), (2, True, None), (0, False, None)]
+    assert calls == [('D1', 2), ('D1', 2), ('D2', 1), ('D1', 2), ('D2', 2)]
+    assert [r['datasets_reconciled'] for r in runs] == [1, 2, 2]
+
+
+def test_g1_r64_only_the_last_dataset_returns_the_cursor_to_the_first(stack, tmp_path):
+    life = Lifecycle(stack, tmp_path, max_items=2, knowledge=False)
+    knowledge, sets, calls = _knowledge_spy({'D1': 1, 'D2': 1, 'D3': 3})
+    with life.harness.runtime(settings(components=('maintenance',), maintenance=life.bounds), clock=life.clock,
+                              evidence=life.evidence, knowledge=knowledge, evidence_sets=sets) as rt:
+        for _ in range(3):
+            rt.tick(RUNTIME)
+            life.clock.advance(3600)
+    runs = life.runs()
+    # D2 is not the last dataset: using the remaining bound there keeps the cursor at D2.
+    # D3 is the last dataset: using exactly the remaining bound there returns the cursor to the first dataset.
+    assert [(r['purged_interpretations'], r['dataset_cursor']) for r in runs] == [(2, 'D2'), (2, None), (1, None)]
+    assert calls == [('D1', 2), ('D2', 1), ('D2', 2), ('D3', 2), ('D1', 2), ('D2', 2), ('D3', 2)]
 
 
 def test_r64_variant_a_dataset_with_nothing_to_purge_counts_zero_and_the_cursor_wraps(stack, tmp_path):
