@@ -189,7 +189,8 @@ class LocalRuntime:
         if self.instance_id is None:
             raise EvidenceError(codes.RUNTIME_INSTANCE_NOT_STARTED)
         bounds = bounds or self.settings.tick
-        if not isinstance(bounds, TickBounds):
+        if not isinstance(bounds, TickBounds) or bounds.max_concurrency > self.settings.tick.max_concurrency:
+            # The pool has the configured size; a larger bound for one tick is refused before any work.
             raise EvidenceError(codes.INVALID_TICK_BOUNDS)
         deadline = self.monotonic() + bounds.max_seconds
         now = _utc(self.clock())
@@ -297,7 +298,7 @@ class LocalRuntime:
         turn = entry[1]
         while self._candidates and self._started < bounds.max_tasks and self.monotonic() < deadline:
             with self._guard:
-                free = self.settings.tick.max_concurrency - len(self._inflight)
+                free = bounds.max_concurrency - len(self._inflight)
                 pending = list(self._inflight.values())
             if free <= 0:
                 if not block:
