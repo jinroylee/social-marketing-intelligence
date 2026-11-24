@@ -284,19 +284,38 @@ class EvidenceStore:
         if observation.payload_path:
             Path(observation.payload_path).unlink(missing_ok=True)
 
-    def expire(self) -> int:
+    def expire(self, *, limit: int | None = None, workspace_id: str | None = None) -> int:
+        """Revoke observations whose retention deadline passed; return how many were expired.
+
+        Without arguments this covers every workspace with no bound, as the CLI does.
+        A continuous runtime passes ``limit`` (at most that many, in ID order) and its
+        own ``workspace_id``. The lifecycle effect of each expiry is unchanged.
+        """
+        if limit is not None and (type(limit) is not int or limit < 1):
+            raise EvidenceError('invalid_maintenance_limit')
+        query = ("SELECT o.id FROM source_observations o WHERE (NOT o.retrieval_purged OR o.payload_path IS NOT NULL) "
+                 "AND (o.policy->>'expires_at') IS NOT NULL "
+                 "AND (o.policy->>'expires_at')::timestamptz <= now()")
+        parameters = []
+        if workspace_id is not None:
+            query += " AND o.run_id IN (SELECT id FROM ingestion_runs WHERE workspace_id=%s)"
+            parameters.append(workspace_id)
+        if limit is not None:
+            query += " ORDER BY o.id LIMIT %s"
+            parameters.append(limit)
         with self.db.connect() as connection:
-            rows = connection.execute(
-                "SELECT id FROM source_observations WHERE (NOT retrieval_purged OR payload_path IS NOT NULL) "
-                "AND (policy->>'expires_at') IS NOT NULL "
-                "AND (policy->>'expires_at')::timestamptz <= now()"
-            ).fetchall()
+            rows = connection.execute(query, parameters).fetchall()
         for row in rows:
             self.revoke(str(row["id"]))
         return len(rows)
 
-    def reconcile_orphans(self, minimum_age_seconds: int = 60) -> int:
-        """Remove only old, task-shaped files absent from committed metadata."""
+    def reconcile_orphans(self, minimum_age_seconds: int = 60, *, limit: int | None = None) -> int:
+        """Remove only old, task-shaped files absent from committed metadata.
+
+        ``limit`` stops after that many removed files; without it there is no bound.
+        """
+        if limit is not None and (type(limit) is not int or limit < 1):
+            raise EvidenceError('invalid_maintenance_limit')
         with self.db.connect() as connection:
             rows = connection.execute(
                 "SELECT payload_path FROM source_observations WHERE payload_path IS NOT NULL"
@@ -315,4 +334,6 @@ class EvidenceStore:
                     continue
                 path.unlink(missing_ok=True)
                 removed += 1
+                if limit is not None and removed >= limit:
+                    return removed
         return removed

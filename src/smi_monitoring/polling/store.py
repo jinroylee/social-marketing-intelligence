@@ -98,6 +98,33 @@ class RecentPolling:
             return {k: v.isoformat() if hasattr(v, 'isoformat') else str(v) if isinstance(v, uuid.UUID) else v for k, v in row.items() if k != 'request_digest'}
         return {'topic_key': key, 'activations': [document(a) for a in activations], 'occurrences': [document(o) for o in occurrences]}
 
+    def collected_windows(self, actor, *, limit=5000):
+        """Return source-free collected identities, oldest first, for runtime handlers.
+
+        Each item has ``topic_key``, ``activation_id``, ``topic_revision_id``,
+        ``window_end`` and ``window_id``. Reading writes nothing and needs no credential.
+        """
+        actor.require_workspace(self.workspace_id)
+        require(type(limit) is int and 1 <= limit <= 5000, recent_codes.INVALID_RECENT_X_CAPACITY)
+        with self.db.connect() as connection:
+            if connection.execute("SELECT to_regclass('monitoring_poll_occurrences') AS table_name").fetchone()['table_name'] is None:
+                return []
+            rows = connection.execute("SELECT topic_key,activation_id,topic_revision_id,window_end,window_id FROM monitoring_poll_occurrences "
+                                      "WHERE workspace_id=%s AND state='collected' AND window_id IS NOT NULL ORDER BY window_end,window_id LIMIT %s",
+                                      (self.workspace_id, limit)).fetchall()
+        return [{'topic_key': r['topic_key'], 'activation_id': str(r['activation_id']), 'topic_revision_id': str(r['topic_revision_id']),
+                 'window_end': r['window_end'].isoformat(), 'window_id': str(r['window_id'])} for r in rows]
+
+    def next_due(self, actor):
+        """Return the earliest instant at which an enabled activation becomes due, or None."""
+        actor.require_workspace(self.workspace_id)
+        with self.db.connect() as connection:
+            if connection.execute("SELECT to_regclass('monitoring_poll_activations') AS table_name").fetchone()['table_name'] is None:
+                return None
+            row = connection.execute('SELECT min(next_window_end) AS due FROM monitoring_poll_activations WHERE workspace_id=%s AND enabled',
+                                     (self.workspace_id,)).fetchone()
+        return (row['due'] + timedelta(seconds=30)).isoformat() if row['due'] else None
+
     def run_due(self, actor):
         """Attempt one due interval; concurrent workers return busy and losses never reissue.
 
