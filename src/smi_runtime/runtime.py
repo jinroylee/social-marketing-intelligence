@@ -444,7 +444,9 @@ class LocalRuntime:
                 counts['datasets_reconciled'] += 1
                 left -= purged
                 if left == 0:
-                    next_cursor = dataset
+                    # A spent bound on the last dataset returns the cursor to the first dataset;
+                    # on any other dataset the next run continues at that dataset.
+                    next_cursor = None if dataset == datasets[-1] else dataset
                     break
             cursor = next_cursor
             remaining = any(counts[key] == bound for key in ('expired', 'removed_orphan_files', 'purged_interpretations'))
