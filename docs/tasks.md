@@ -346,7 +346,7 @@ The HTTP schedule views and task views render them together with independent har
 
 Use `smi-review --schedule-operator --offline-manifest examples/synthetic/keyword-discovery-manifest.json --offline-route-version offline-keyword-v1` for the explicit local operator surface at `/schedules`. The default server is read-only for schedule configuration and ticks. POST settings and POST tick keep the Host, Origin and CSRF protections and reject forged authority fields.
 
-GET never admits or executes. The default is visibly offline. The operator must explicitly select live execution and save its exact route authority, as a later section describes. No daemon or external scheduler is configured.
+GET never admits or executes. The default is visibly offline. The operator must explicitly select live execution and save its exact route authority, as a later section describes. The server does not tick the schedule. The separate [continuous runtime](#continuous-runtime-eligibility) can tick it under its configured automation.
 
 ## Competing workers and effect ownership
 
@@ -701,3 +701,24 @@ Each owner read observes its committed frontier independently. A running worker 
 The [shared pilot composition](development.md#validated-pilot-configuration) exposes `task_worker(live=False)` for the existing one-shot execution. `run-offline-task` always uses a disabled live configuration, also when a file enables provider routes. The live command uses independently configured enablement, gates for operation and source use and exact credential references.
 
 The trusted `LiveDiscoveryConfig.profile_api_key` supplies the distinct profile credential. Only a legacy construction with `None` falls back to the primary key. Tasks and supplementation still own the persisted exact scope, the original limits, the current permissions, the shared cost binding and the checks against reissue. File changes never rewrite admitted work or activate schedules.
+
+## Continuous runtime eligibility
+
+The separate `smi-runtime` process (owner [`smi_runtime`](../src/smi_runtime/AGENTS.md)) executes admitted tasks without a manual command for each task. It reads eligible work through `AcquisitionTasks.runnable(actor, cursor, limit)` and calls the existing `OfflineTaskWorker.run_one` for each returned ID. The task owner keeps its admission, scope, locks and SQL. The runtime never changes a task origin, broadens a saved scope or revives terminal work.
+
+`runnable` needs an automation actor that `TaskAuthority.runtime_automations` names. The installed workspace check comes first: an actor of another workspace gets `workspace_access_denied` and no task ID. Otherwise the refusal is `runtime_actor_required`. `limit` is 1–100, and other values give `invalid_runnable_limit`. A malformed cursor gives `invalid_runnable_cursor`. The result is `{"tasks": [{"task_id", "disposition"}], "cursor", "next_not_before"}`, in `(submitted_at, id)` order, strictly after the cursor. The cursor holds both values, so tasks with equal submission times come back once each, in ID order. `limit` counts eligible tasks only. Excluded tasks never fill the page or hide a later task. The read changes no row and no `recovery_count`.
+
+| Disposition | Condition |
+| --- | --- |
+| `start` | Status `queued` |
+| `resume` | A status other than `queued` and `waiting`, with no outcome and no live execution session |
+| `resume_wait` | Status `waiting`; `progress.resumable` is JSON `true`; the waiting code is in the retryable set W; and `progress.retry_not_before` is absent or a timezone-aware instant that is not later than the trusted clock |
+
+The waiting code is `progress.code` when that key is present, otherwise `progress.reason`. It must be a JSON string. Both keys with different values, a code that is not a string or a code outside W excludes the task with the reason `runtime_wait_unrecognized`. A `progress` value that is not a JSON object, or a `retry_not_before` that is not a readable timezone-aware string, excludes the task with the reason `runtime_wait_unreadable`. The runtime reads these progress facts as PostgreSQL text and JSON types, so a tampered stored number or nesting never raises. `next_not_before` is the earliest future readable `retry_not_before` of an otherwise eligible waiting task.
+
+W is the closed set `smi_tasks.runnable.RETRYABLE_WAIT_CODES`: `provider_pending`, the keyword adapter gates `live_discovery_disabled`, `live_operation_authorization_required`, `live_source_use_authorization_required`, `live_discovery_credentials_required`, `source_policy_disallows_discovery`, `live_discovery_cost_configuration_required` and `provider_retry_not_due`, the worker wait `scheduled_daily_new_post_allowance_exhausted`, and the cost refusal reasons `smi_costs.codes.REFUSAL_REASONS`. `provider_operation_ambiguous` and the cost reasons for an identity that already has a dispatch decision are not in W. Such a task waits for verified owner recovery and is never resumed by the runtime. A resume of a task that waits on a closed gate makes no source request: the worker checks the gates before dispatch.
+
+The runtime spaces repeated resumes. When a resumed task returns the same waiting code again, its next resume waits `defaults.runtime_interval_seconds` × 2^(n−1) seconds, capped at `runtime.max_backoff_seconds`, where n is the count of consecutive returns of that code. This backoff state is in the memory of each runtime instance. A new instance resumes each due task at once.
+
+Known gap: task-built knowledge runs (dataset_id NULL) are not reconciled by reconcile-knowledge. The runtime maintenance component calls `KnowledgeStore.reconcile` only for the datasets of `EvidenceSetReader.list_sets`. Current reads of task-built runs still recheck source policy.
+
