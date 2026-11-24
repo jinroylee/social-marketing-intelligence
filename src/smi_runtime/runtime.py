@@ -270,10 +270,10 @@ class LocalRuntime:
         self._harvest(turn)
         with self._guard:
             turn.busy += len(self._inflight)
-        candidates, cursor, pages = [], None, 0
-        while len(candidates) < bounds.max_tasks and pages < 50:
+        candidates, cursor = [], None
+        # Follow every page: tasks held in backoff or in flight must not hide later eligible tasks.
+        while len(candidates) < bounds.max_tasks and self.monotonic() < deadline:
             page = self.tasks.runnable(self.actor, cursor, 100, now=now, diagnostics=True)
-            pages += 1
             for reason in (eligibility.RUNTIME_WAIT_UNREADABLE, eligibility.RUNTIME_WAIT_UNRECOGNIZED):
                 if page['excluded'].get(reason) and turn.note is None:
                     turn.note = reason
