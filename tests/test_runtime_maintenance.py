@@ -257,3 +257,25 @@ def test_r39_existing_cli_commands_keep_their_unbounded_all_workspace_output(sta
     assert json.loads(expired.stdout) == {'status': 'expired', 'count': 2}
     assert json.loads(reconciled.stdout) == {'status': 'reconciled', 'removed_orphan_files': 2}
     assert json.loads(knowledge.stdout) == {'status': 'reconciled', 'purged_interpretations': purgeable}
+
+
+def test_r51_variant_a_run_completed_between_the_cadence_read_and_the_lock_is_not_repeated(stack, tmp_path):
+    life = Lifecycle(stack, tmp_path, knowledge=False)
+    a, b = life.runtime().start(), life.runtime().start()
+    try:
+        original, reads = b.store.last_maintenance, []
+
+        def racing(connection):
+            value = original(connection)
+            reads.append(value)
+            if len(reads) == 1:
+                a.tick(RUNTIME)  # another instance completes a full run after b's first read
+            return value
+        b.store.last_maintenance = racing
+        component = b.tick(RUNTIME)['components']['maintenance']
+    finally:
+        a.stop()
+        b.stop()
+    assert len(life.runs()) == 1
+    assert (component['attempted'], component['failed']) == (0, 0)
+    assert component['next_due'] == (START + timedelta(seconds=3600)).isoformat()
