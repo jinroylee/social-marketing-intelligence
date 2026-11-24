@@ -98,22 +98,45 @@ class RecentPolling:
             return {k: v.isoformat() if hasattr(v, 'isoformat') else str(v) if isinstance(v, uuid.UUID) else v for k, v in row.items() if k != 'request_digest'}
         return {'topic_key': key, 'activations': [document(a) for a in activations], 'occurrences': [document(o) for o in occurrences]}
 
-    def collected_windows(self, actor, *, limit=5000):
-        """Return source-free collected identities, oldest first, for runtime handlers.
+    def collected_windows(self, actor, *, after=None, limit=1000):
+        """Return one keyset page of collected identities, oldest first, for runtime handlers.
 
-        Each item has ``topic_key``, ``activation_id``, ``topic_revision_id``,
-        ``window_end`` and ``window_id``. Reading writes nothing and needs no credential.
+        The result is ``{'windows': [...], 'next': [window_end, window_id] | None}`` in
+        ``(window_end, window_id)`` order, strictly after ``after``. Each item has
+        ``topic_key``, ``activation_id``, ``topic_revision_id``, ``window_end``,
+        ``window_id`` and the same-activation collected predecessor with the greatest
+        earlier end (``previous_window_end``/``previous_window_id``, or ``None``).
+        Following ``next`` until ``None`` visits every collected window, however many
+        exist. Reading writes nothing and needs no credential.
         """
         actor.require_workspace(self.workspace_id)
         require(type(limit) is int and 1 <= limit <= 5000, recent_codes.INVALID_RECENT_X_CAPACITY)
+        position = None
+        if after is not None:
+            try:
+                end, window_id = after
+                position = (instant(end), str(uuid.UUID(window_id)))
+            except (TypeError, ValueError, AttributeError, EvidenceError):
+                require(False, recent_codes.INVALID_RECENT_X_WINDOW)
         with self.db.connect() as connection:
             if connection.execute("SELECT to_regclass('monitoring_poll_occurrences') AS table_name").fetchone()['table_name'] is None:
-                return []
-            rows = connection.execute("SELECT topic_key,activation_id,topic_revision_id,window_end,window_id FROM monitoring_poll_occurrences "
-                                      "WHERE workspace_id=%s AND state='collected' AND window_id IS NOT NULL ORDER BY window_end,window_id LIMIT %s",
-                                      (self.workspace_id, limit)).fetchall()
-        return [{'topic_key': r['topic_key'], 'activation_id': str(r['activation_id']), 'topic_revision_id': str(r['topic_revision_id']),
-                 'window_end': r['window_end'].isoformat(), 'window_id': str(r['window_id'])} for r in rows]
+                return {'windows': [], 'next': None}
+            rows = connection.execute(
+                "SELECT o.topic_key,o.activation_id,o.topic_revision_id,o.window_end,o.window_id,p.window_end AS previous_window_end,"
+                "p.window_id AS previous_window_id FROM monitoring_poll_occurrences o LEFT JOIN LATERAL ("
+                "SELECT q.window_end,q.window_id FROM monitoring_poll_occurrences q WHERE q.workspace_id=o.workspace_id "
+                "AND q.activation_id=o.activation_id AND q.state='collected' AND q.window_id IS NOT NULL AND q.window_end<o.window_end "
+                "ORDER BY q.window_end DESC LIMIT 1) p ON true "
+                "WHERE o.workspace_id=%s AND o.state='collected' AND o.window_id IS NOT NULL "
+                "AND (%s::timestamptz IS NULL OR (o.window_end,o.window_id) > (%s::timestamptz,%s::uuid)) "
+                "ORDER BY o.window_end,o.window_id LIMIT %s",
+                (self.workspace_id, position and position[0], position and position[0], position and position[1], limit)).fetchall()
+        items = [{'topic_key': r['topic_key'], 'activation_id': str(r['activation_id']), 'topic_revision_id': str(r['topic_revision_id']),
+                  'window_end': r['window_end'].isoformat(), 'window_id': str(r['window_id']),
+                  'previous_window_end': r['previous_window_end'].isoformat() if r['previous_window_end'] else None,
+                  'previous_window_id': str(r['previous_window_id']) if r['previous_window_id'] else None} for r in rows]
+        last = items[-1] if len(items) == limit else None
+        return {'windows': items, 'next': [last['window_end'], last['window_id']] if last else None}
 
     def next_due(self, actor):
         """Return the earliest instant at which an enabled activation becomes due, or None."""

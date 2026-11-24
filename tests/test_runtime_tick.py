@@ -19,7 +19,7 @@ COMPONENT_KEYS = {'state', 'attempted', 'busy', 'waiting', 'failed', 'reason', '
 
 def _polling(**overrides):
     return Spy(run_due=overrides.pop('run_due', {'status': 'not_due'}), next_due=overrides.pop('next_due', None),
-               collected_windows=overrides.pop('collected_windows', []), **overrides)
+               collected_windows=overrides.pop('collected_windows', {'windows': [], 'next': None}), **overrides)
 
 
 def _schedule(created=0, **document):
@@ -56,7 +56,7 @@ def test_component_order_is_schedule_tasks_polling_volume(stack, tmp_path):
     order = []
     schedule = Spy(tick=lambda actor: order.append('schedule') or {'created_occurrences': [], 'schedule': {}})
     polling = Spy(run_due=lambda actor: order.append('polling') or {'status': 'not_due'}, next_due=None,
-                  collected_windows=lambda actor: order.append('volume') or [])
+                  collected_windows=lambda actor, **kwargs: order.append('volume') or {'windows': [], 'next': None})
     h.runtime_tasks.runnable = lambda *a, **k: order.append('tasks') or {'tasks': [], 'cursor': None, 'next_not_before': None, 'excluded': {}}
     alerts = Spy(requested=frozenset(), method_version='distinct-post-volume-v1')
     with h.runtime(settings(components=('volume', 'polling', 'tasks', 'schedule')), schedule=schedule, polling=polling,

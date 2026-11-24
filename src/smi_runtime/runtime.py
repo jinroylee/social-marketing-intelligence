@@ -28,6 +28,7 @@ from .settings import RuntimeSettings, TickBounds
 from .store import RuntimeStore, instance_lock_name, maintenance_lock_name
 
 _COUNTS = ('attempted', 'busy', 'waiting', 'failed')
+VOLUME_PAGE = 1000
 _LOCAL_FAILURES = (psycopg.OperationalError, OSError)
 
 
@@ -382,36 +383,40 @@ class LocalRuntime:
         turn.next_due = datetime.fromisoformat(due) if due else None
 
     def _volume(self, turn, bounds, deadline, now):
-        windows = self.polling.collected_windows(self.actor)
-        cadences = {}
-        for topic in sorted({w['topic_key'] for w in windows}):
-            for revision in self.recent.read_topic(topic, self.actor)['revisions']:
-                cadences[revision['id']] = revision['document']['cadence_minutes']
-        by_end = {(w['activation_id'], w['window_end']): w for w in windows}
-        method = self.alerts.method_version
-        pairs = []
-        for window in windows:
-            cadence = cadences.get(window['topic_revision_id'])
-            end = datetime.fromisoformat(window['window_end'])
-            baseline = by_end.get((window['activation_id'], (end - timedelta(minutes=cadence)).isoformat())) if cadence else None
-            if baseline is None:
-                if window['window_id'] in self._collected:
-                    turn.wait(codes.VOLUME_BASELINE_UNAVAILABLE)
-                continue
-            pairs.append((window['window_id'], baseline['window_id'], f"runtime-volume:{method}:{window['window_id']}:{baseline['window_id']}"))
-        done = self.alerts.requested([request for _, _, request in pairs], self.actor)
-        pending = [pair for pair in pairs if pair[2] not in done and pair[0] not in self._volume_failed]
-        for index, (detection, baseline, request) in enumerate(pending):
-            if self.monotonic() >= deadline:
-                turn.wait(None, len(pending) - index)
-                break
-            try:
-                self.alerts.detect(detection, baseline, self.actor, request_id=request)
-            except Exception as error:  # an item failure: this window is not called again in this instance
-                self._volume_failed.add(detection)
-                turn.fail(self._item_code(error))
-            else:
-                turn.attempted += 1
+        """Follow every page of collected windows; detect each unassessed same-activation pair in order."""
+        method, cadences, after = self.alerts.method_version, {}, None
+        while True:
+            page = self.polling.collected_windows(self.actor, after=after, limit=VOLUME_PAGE)
+            for topic in sorted({w['topic_key'] for w in page['windows']} - {t for t, _ in cadences}):
+                for revision in self.recent.read_topic(topic, self.actor)['revisions']:
+                    cadences[(topic, revision['id'])] = revision['document']['cadence_minutes']
+            pairs = []
+            for window in page['windows']:
+                cadence = cadences.get((window['topic_key'], window['topic_revision_id']))
+                expected = datetime.fromisoformat(window['window_end']) - timedelta(minutes=cadence) if cadence else None
+                previous = datetime.fromisoformat(window['previous_window_end']) if window['previous_window_end'] else None
+                if window['previous_window_id'] is None or expected is None or previous != expected:
+                    if window['window_id'] in self._collected:
+                        turn.wait(codes.VOLUME_BASELINE_UNAVAILABLE)
+                    continue
+                pairs.append((window['window_id'], window['previous_window_id'],
+                              f"runtime-volume:{method}:{window['window_id']}:{window['previous_window_id']}"))
+            done = self.alerts.requested([request for _, _, request in pairs], self.actor)
+            pending = [pair for pair in pairs if pair[2] not in done and pair[0] not in self._volume_failed]
+            for index, (detection, baseline, request) in enumerate(pending):
+                if self.monotonic() >= deadline:
+                    turn.wait(None, len(pending) - index)
+                    return
+                try:
+                    self.alerts.detect(detection, baseline, self.actor, request_id=request)
+                except Exception as error:  # an item failure: this window is not called again in this instance
+                    self._volume_failed.add(detection)
+                    turn.fail(self._item_code(error))
+                else:
+                    turn.attempted += 1
+            after = page['next']
+            if after is None or self.monotonic() >= deadline:
+                return
 
     def _maintenance(self, turn, bounds, deadline, now):
         cadence = self.settings.maintenance.cadence_seconds

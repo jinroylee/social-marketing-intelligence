@@ -243,12 +243,12 @@ def _clone_older_unpaired_windows(db, count, cadence_minutes=60):
 def test_ac8_windows_beyond_5000_saved_windows_are_still_detected(stack, tmp_path, monkeypatch):
     h = Harness(stack, tmp_path)
     m = Monitoring(stack, tmp_path, monkeypatch)
-    with h.runtime(settings(components=('polling', 'volume'), max_polls=1), clock=m.clock, **m.owners()) as rt:
-        m.reply(1)
-        rt.tick(RUNTIME)
-        assert _clone_older_unpaired_windows(h.db, 5000) == 5001
-        m.clock.advance(3600)
-        m.reply(1)
+    # B and D are collected first (the polling owner keeps at most 1000 attempts per topic, so the 5000 older
+    # same-topic windows are added afterwards); then the volume component must still find (D, B).
+    with h.runtime(settings(components=('polling',), max_polls=1), clock=m.clock, **m.owners()) as rt:
+        _collect_two(h, m, rt)
+    assert _clone_older_unpaired_windows(h.db, 5000) == 5002
+    with h.runtime(settings(components=('volume',)), clock=m.clock, **m.owners()) as rt:
         result = rt.tick(RUNTIME)
         again = rt.tick(RUNTIME)
     newest = sorted(m.polling.read('cushion', READER)['occurrences'], key=lambda o: o['window_end'], reverse=True)[:2]
