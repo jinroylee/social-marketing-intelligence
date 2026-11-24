@@ -1,0 +1,26 @@
+# S09 round 3 plan gate
+
+Activation (read-only source):
+
+```text
+pwd: /Users/makinarocks/smi-h2/sources/review/878565cb7f7047a4b133204c3020fb59/tree
+HEAD: b41035fa071f9c9849b4db0e4e9f58e9eb77fef2
+branch: [empty; detached HEAD]
+```
+
+Scope: contract completeness for the round-3 correction and the accepted exception-accounting class only. Read the staged S09 spec, contract, constraints, neutral summaries, accepted findings, decided points, known issues, check record and full-suite result, plus harness REVIEW.md and the edge-case catalog. No implementation was inspected, no tests were run, and no source file was changed. These are intent questions and missing contract cases, not implementation findings or votes. No answers are required before the implementation review proceeds.
+
+## Gap table
+
+| ID | Kind and contract anchor | Missing case or ambiguous requirement | Intent question / concrete acceptance row needed |
+|---|---|---|---|
+| PG1 | Undefined outcome; AC5 state precedence, AC7, S09-R2-C1 | The accepted correction says **any Exception** raised by `run_due` counts one failure; maintenance stages also count failure for an ordinary exception. AC7 and the component-state precedence specify only `EvidenceError`, `OperationalError` and `OSError`. They do not give a state, reason, continuation policy or retry disposition for a different component exception such as `RuntimeError`. The failed-count requirement is testable, but a complete expected tick/health outcome is not uniquely specified. | For `run_due` and a maintenance stage raising `RuntimeError`, does tick return with a component state and retry policy, or propagate to the command-error boundary? State the exact tick/CLI result, whether later components run, the next-call rule, and the health projection. Preserve the already binding one-failure rule. |
+| PG2 | Call classification question; AC5, AC9, S09-R2-C1 method change, S09-r3-summary | AC9 stage 3 obtains datasets from `EvidenceSetReader.list_sets` before invoking `KnowledgeStore.reconcile`. AC5 names maintenance **stage calls**, while the accepted method change says all other calls without a contract count rule retain no count. The round-3 summary classifies `list_sets` as `COUNTS`, but the contract does not expressly say whether this dataset-list read is itself a counted stage or a supporting read. This is an ambiguity between normative text and the neutral description, not a claim about code. | Explicitly classify `list_sets` against the stage boundary. Add a row where only this read raises: exact maintenance failed count, component state/reason, run-record status and `last_successful_tick_at`. The class test must use that contract decision as its oracle. |
+| PG3 | Missing compound-failure case; AC5, AC7, AC9 record rule, S09-R1-C4, S09-R2-C1 | A counted maintenance-stage failure can be followed by a second failure while recording the unsuccessful run or releasing the lock. The accepted rules establish that the stage contributes one failure and supporting record/lock calls contribute no additional count. They do not say which error controls the final state/reason/backoff when both fail. AC9's unconditional “each run writes one” record also has no observable fallback when that write itself fails. | Add compound rows: stage `EvidenceError` then record `OperationalError`, and stage `OSError` then lock-release `EvidenceError`. State error precedence, whether later components run, whether any record is required or absence is permitted, and the health/last-success outcome. Keep the established count at one rather than double counting. |
+| PG4 | Missing cross-tick attribution case; AC5 tasks, AC6 pool, AC10 heartbeat, S09-R2-C1 class-test requirement | A `run_one` may start in tick T, remain busy across ticks, and raise after T has returned. The contract does not identify which turn owns that failure, when the stored reason changes, or which successful-tick timestamp must remain unchanged. The required immediate exception-injection matrix does not by itself define this asynchronous case. | Hold a task across T and T+1, release it with an exception between ticks, then run T+2. Specify per-tick attempted/busy/failed, when health records the item reason, and which ticks may update `last_successful_tick_at`. Also define whether “first failed item” means submission order or observed completion order when multiple pool items fail. |
+
+## Resolved rules retained
+
+The following are already decisions, not gaps: item exceptions count only their item and preserve the item/component distinction; polling calls that returned before a later raise keep their counts; backoff/blocked skips make no owner call and count zero; schedule exceptions retain zero failures; supporting calls without a count rule retain their existing zero-count behavior; registered reasons must read back unchanged in health. The known cursor-overflow and volume page-boundary issues are excluded.
+
+The source-scan/table requirement is testable as a structural regression gate, but its exception-result oracle must come from the contract decisions above rather than from `CALL_RULES` itself. No additional claim is made about the actual scan or test implementation.
