@@ -26,7 +26,7 @@ COVERAGE_FAIL_UNDER = 90
 CHANGED_ROOTS = ('src/', 'tools/')
 
 # Each static tool runs as a module of the project interpreter and prints its locked version first.
-_TYPES = '''import importlib.metadata as m, pathlib, subprocess, sys
+_TYPES = '''import importlib.metadata as m, pathlib, re, subprocess, sys
 from tools.check import changed_python_files
 try:
     files = changed_python_files(pathlib.Path.cwd(), sys.argv[1])
@@ -39,8 +39,9 @@ if files:
     out, err, code = api.run(files)
     sys.stdout.write(out)
     sys.stderr.write(err)
-    # mypy only warns about an unknown configuration key; the stage treats it as a configuration error.
-    sys.exit(code or (2 if 'Unrecognized option' in err else 0))
+    # mypy only warns about configuration errors (an unknown key, an invalid value); the stage fails on any of
+    # them, while mypy's own nonzero code still wins.
+    sys.exit(code or (2 if re.search(r'^[^\\n]+: \\[mypy\\]: ', err, re.MULTILINE) else 0))
 '''
 _IMPORTS = '''import importlib.metadata as m, sys
 print(f"import-linter {m.version('import-linter')}", flush=True)
