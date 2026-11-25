@@ -161,6 +161,21 @@ def test_r9_an_abbreviated_flag_is_refused_unchanged():
     assert result.returncode == 2 and 'INPUT_INVALID' in result.stdout + result.stderr
 
 
+def test_static_with_parallel_is_refused_as_invalid_input():
+    """R1-C7 (Answerer decision (a)): the two options cannot be combined; refused before the guard."""
+    result = subprocess.run([sys.executable, str(ROOT / 'tools/check.py'), '--static', '--parallel'], cwd=ROOT,
+                            capture_output=True, text=True, timeout=SECONDS)
+    assert result.returncode == 2 and 'INPUT_INVALID' in result.stdout + result.stderr
+    assert 'comparison base=' not in result.stdout  # The guard did not start.
+
+
+def test_static_with_parallel_is_refused_in_process_before_the_guard(monkeypatch, capsys):
+    monkeypatch.setattr(checks, 'inspect', lambda *args: pytest.fail('the guard ran'))
+    with pytest.raises(SystemExit) as raised:
+        checks.main(['--parallel', '--static'])
+    assert raised.value.code == 2 and 'INPUT_INVALID' in capsys.readouterr().out
+
+
 def test_r29_every_python_stage_uses_the_project_interpreter_despite_a_foreign_path(monkeypatch, tmp_path):
     foreign = tmp_path / 'foreign-bin'
     foreign.mkdir()
