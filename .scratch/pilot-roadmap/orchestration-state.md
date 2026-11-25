@@ -162,7 +162,7 @@ Source of truth for multi-agent execution of `implementation-roadmap/specs/`. Or
 - Initial baseline: `main` @ `f73d93f` (clean working tree)
 - Integration branch: `integration/pilot-roadmap` (created from `f73d93f` by the Implementor; local only, no pushes)
 - Orca run: `run_72c6e4008d8f` (coordinator `term_93bd34c1-c2ee-4a55-bc16-afe488054b04`)
-- Completed-ticket counter: **7** (next human checkpoint at 10; S19 closed 2026-11-20; harness tickets H1-H3 do not count)
+- Completed-ticket counter: **8** (next human checkpoint at 10; S09 closed 2026-11-25; harness tickets H1-H5 do not count)
 
 ## Harness v2 (in force from 2026-11-16)
 - Authority: `harness/harness-v2.md` (product owner, 2026-11-16) overrides the original role prompt where they differ. Overview and role tasks: `harness/README.md`.
@@ -176,7 +176,7 @@ Source of truth for multi-agent execution of `implementation-roadmap/specs/`. Or
 | H2 per-role worktrees + test databases | `harness/tickets/H2-role-worktrees.md` | **closed 2026-11-20** with sign-off (product owner approval after the 20-line pack); 5 review rounds, provisioned acceptance (attempt 6 complete at `503f88b`), 2 focused review rounds; green record `b6f8137` (3129 py + 49 node); known issues H2-R5-C1..C4, H2-AR2-C2; documented limits H2-AR2-C1/C3; R142 docs sentences pending | 5 + 2 | `b662c7a..503f88b` | see `harness/metrics.md` |
 | H3 docs-freshness + code registries | `harness/tickets/H3-docs-freshness-registries.md` | **closed 2026-11-24** with sign-off `H3-signoff-2026-11-24` (owner approved; 19 protected paths); 6 review rounds, 28 accepted findings; closed with known issues H3-R6-C1, H3-R6-C2; green record `50cab75` (4098 py + 53 node, label H3-final) | 6 | `fb3552c..2a87ad2` (code), `50cab75` (record head) | see `harness/metrics.md` |
 | H4 Hypothesis strategy library + metamorphic helpers | harness-v2 section 5 | queued (Phase 3) | | | |
-| H5 wider ruff, type checker, import-linter, changed-line coverage, secret/security scans | harness-v2 section 5 | queued (Phase 3) | | | |
+| H5 wider ruff, type checker, import-linter, changed-line coverage, secret/security scans | harness-v2 section 5, `contracts/H5-contract.md` | **closed 2026-11-26** with sign-off `H5-signoff-2026-11-25` (owner approved; 7 protected paths, 5 test edits); 2 review rounds (lane L1+L3), closed with known issues H5-R2-C1..C4; AC1/AC4 (15 min) not met: serial run 44 min until PostgreSQL runs natively; green record `85e99e3` (4496 py + 53 node, label H5-final) | 2 | `4a8935e..a22ed9e` (code), `85e99e3` (record head) | see `harness/metrics.md` |
 | H6 mutation testing on changed modules | harness-v2 section 5 | queued (Phase 3) | | | |
 
 - Phase 1 complete 2026-11-16 10:03 KST, commit `c221087`. Ledger back-fill: 24 findings (22 accepted), 19 incidents; 15 replay cases.
@@ -243,7 +243,7 @@ Sequential (one Implementor). Pilot build specs first in dependency order; live/
 | 5 | S06 automated-interpretation | pilot-build | M single-pass | S01 | **COMPLETED** | done | 2 | 8b205ca → 19d5a72 | PASS r2 |
 | 6 | S07 pilot-scale-retrieval | pilot-build | L wayfinder | S01 | **COMPLETED** | done | 4 | 9677c42 → 074b901 | PASS r4 (1 extra round user-authorized) |
 | 7 | S19 monitoring-depth-and-timing | pilot-build | M single-pass | S01 | **closed 2026-11-20** with the owner's sign-off (three protected AGENTS.md approved): 3 review rounds, closed with known issues S19-R3-C1 and S19-KI-DECODE; green record `ce91372` (3337 py + 49 node); W02 stays open, no product enablement | 3 | `b1f744d..ce91372` | see `harness/metrics.md` |
-| 8 | S09 local-runtime | pilot-build | L wayfinder | S02 | queued | | | | |
+| 8 | S09 local-runtime | pilot-build | L wayfinder | S02 | **closed 2026-11-25** with the owner's 'approved': 3 review rounds, closed with known issues (reviews/S09-known-issues.md); green record S09-final (4406 py + 53 node) | done | 3 | | |
 | 9 | S10 workspace-and-evidence | pilot-build | M single-pass | S04 | queued | | | | |
 | 10 | S11 source-capabilities | pilot-build | M wayfinder | S02 | queued | | | | |
 | 11 | S17 graph-reads | pilot-build | M wayfinder | S07 | queued | | | | |
