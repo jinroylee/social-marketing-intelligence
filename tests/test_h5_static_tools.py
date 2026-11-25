@@ -11,6 +11,7 @@ import os
 from pathlib import Path
 import re
 import shutil
+import stat
 import subprocess
 import sys
 import tomllib
@@ -347,9 +348,16 @@ def lint_imports(copy: Path) -> subprocess.CompletedProcess:
 
 
 def copy_sources(root: Path, target: Path) -> None:
-    """Copy ``root``'s ``src/`` and ``pyproject.toml`` to ``target`` for the import-contract rows."""
-    shutil.copytree(root / 'src', target / 'src', ignore=shutil.ignore_patterns('__pycache__', '*.pyc'))
-    shutil.copy(root / 'pyproject.toml', target / 'pyproject.toml')
+    """Copy ``root``'s ``src/`` and ``pyproject.toml`` to ``target`` for the import-contract rows.
+
+    File contents are copied without their modes, and every copied path gets the owner's write bit, so a copy
+    from a read-only review reader can be changed by the tests.
+    """
+    shutil.copytree(root / 'src', target / 'src', ignore=shutil.ignore_patterns('__pycache__', '*.pyc'),
+                    copy_function=shutil.copyfile)
+    shutil.copyfile(root / 'pyproject.toml', target / 'pyproject.toml')
+    for path in [target, *target.rglob('*')]:
+        path.chmod(path.stat().st_mode | stat.S_IWUSR)
 
 
 @pytest.fixture
