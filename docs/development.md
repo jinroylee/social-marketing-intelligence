@@ -10,24 +10,28 @@ uv run --locked python tools/check.py
 
 The command does these steps in this order:
 
-1. It checks test integrity.
-2. It runs the Ruff lint for correctness and syntax.
-3. It validates the local links in product documents, the coverage of physical ERD tables and the relative instruction symlinks. Then it runs the documentation freshness check. To run the freshness check alone, use `uv run --locked python tools/docs_freshness.py`.
-4. It runs the Node catalog and module tests.
-5. It checks the PostgreSQL connection one time.
-6. It runs all collectable pytest tests with short tracebacks.
+1. `guard`: it checks test integrity.
+2. `lint`: it runs the Ruff lint with the rule sets of the [Ruff baseline](#ruff-rule-sets-and-baseline).
+3. `types`: it runs mypy on the [changed Python files](#type-check-of-changed-files).
+4. `imports`: it runs the [import contracts](#import-contracts) with import-linter.
+5. `docs`: it validates the local links in product documents, the coverage of physical ERD tables and the relative instruction symlinks. Then it runs the documentation freshness check. To run the freshness check alone, use `uv run --locked python tools/docs_freshness.py`.
+6. `client_catalog` and `node`: it runs the Node catalog and module tests.
+7. `database`: it checks the PostgreSQL connection one time.
+8. `python`: it runs all collectable pytest tests [in parallel](#parallel-tests-and-worker-databases) with short tracebacks, and it measures coverage.
+9. `coverage`: it checks the [coverage of the changed lines](#changed-line-coverage).
 
-The tests use temporary schemas and remove them after execution.
+The command stops at the first stage that fails. The tests use temporary schemas and remove them after execution.
 
 Start the local database with `docker compose up -d --wait postgres`. You can also configure `SMI_TEST_DATABASE_URL` for a different PostgreSQL instance for development or test. If the preflight fails, the command gives one sanitized message that tells you what to do. Then it stops before the tests that need the database.
 
-To run the lint, documentation, catalog and Node module checks without PostgreSQL, use `uv run --locked python tools/check.py --static`. The test prerequisites are deliberate. A missing database causes a failed check. The command does not silently skip the test suite.
+To run the lint, type, import, documentation, catalog and Node module checks without PostgreSQL, use `uv run --locked python tools/check.py --static`. It does not run the `database`, `python` and `coverage` stages. The test prerequisites are deliberate. A missing database causes a failed check. The command does not silently skip the test suite.
 
 The [CI workflow](../.github/workflows/checks.yml) runs on pushes and pull requests. It does these steps:
 
 - It supplies PostgreSQL 16.
 - It installs the tools-only parser with `npm ci --prefix tools --ignore-scripts`.
 - It supplies `SMI_CHECK_BASE` from the event comparison that it selects.
+- It audits the locked Python dependencies in a separate step. See [dependency audit](#dependency-audit-and-known-limits).
 - It starts this same command with locked dependencies.
 
 The configured workflow becomes active when you push the change to the repository. The branch-protection requirements stay a part of the configuration of the repository host.
@@ -53,7 +57,7 @@ SMI_TEST_CLOCK_SHIFT_DAYS=90 uv run --locked pytest -v -m 'clock_sensitive and n
 
 The verbose session header records the unshifted base, the day offset and the effective base. To compare two runs from exactly the same instant, set `SMI_TEST_CLOCK_BASE` to a real aware UTC instant. Capture that instant for the verification run, and use it in the two commands. By default, the clock always captures the current instant. The day offset applies one time.
 
-Run these commands sequentially against one shared or unconfigured database pool. The H2 exception below applies only to verified separate role databases after coordinator activation. Separate test schemas share PostgreSQL session advisory locks, which have keys for workspace and topic. Thus suite processes that run in parallel can interfere.
+Run these commands sequentially against one shared or unconfigured database pool. The H2 exception below applies only to verified separate role databases after coordinator activation. Separate test schemas share PostgreSQL session advisory locks, which have keys for workspace and topic. Thus separate suite processes that run in parallel against one database can interfere. The pytest-xdist workers of one run do not interfere, because each worker uses [its own database](#parallel-tests-and-worker-databases).
 
 The subset includes these cases:
 
@@ -74,13 +78,93 @@ To list each failure before a fixture conversion, run the full suite without `--
 uv run --locked pytest -q --tb=short
 ```
 
-Keep each node ID that fails, and classify it as clock-aging or as a different defect. The shared check runs all collectable tests in a started pytest stage with short tracebacks. It continues after ordinary collection errors. It does not stop at the first failure.
+Keep each node ID that fails, and classify it as clock-aging or as a different defect. The shared check runs all collectable tests in parallel in a started pytest stage with short tracebacks. It continues after ordinary collection errors. It does not stop at the first failure.
 
 ## Verified baseline
 
 On 2026-11-07, `uv run --locked python tools/check.py` passed the lint, the documentation consistency, the real PostgreSQL preflight and all 911 tests. The normal and the +90-day controlled-clock selections each passed all 332 selected tests from the same recorded real UTC base. The full shared check includes the separate cases for the default clock, subprocess, CLI, historical calendar and DST. No product policy for freshness, retention or windows changed.
 
 These results describe that verification run. Before you report a new baseline, run the commands again against the current code and database.
+
+## Parallel tests and static tools
+
+### Parallel tests and worker databases
+
+The `python` stage runs pytest in the project interpreter with the options of this command. The worker count comes from the CPU count (`-n auto`). There is no separate variable for it.
+
+```bash
+uv run --locked pytest -p xdist -p pytest_cov -p worker_databases -n auto -q --tb=short --maxfail=0 --continue-on-collection-errors --cov
+```
+
+The stage also writes the coverage XML into the temporary directory of the run. The explicit `-p` options load pytest-xdist and pytest-cov also when `PYTEST_DISABLE_PLUGIN_AUTOLOAD` is set. Every collected test runs. The record keeps the counters of the xdist terminal summary as pytest reports them. `errors` counts error reports of collection, setup and teardown. A test that passes and has a teardown error counts one `passed` and one `errors`. Any `failed` or `errors` fails the stage.
+
+The plugin [`tests/worker_databases.py`](../tests/worker_databases.py) gives each xdist worker its own PostgreSQL database. `[tool.pytest.ini_options]` in `pyproject.toml` loads it with `addopts`, so a direct `uv run --locked pytest -n auto` also loads it. These are its rules:
+
+- In a worker, `SMI_TEST_DATABASE_URL` names the database `<database>_<worker id>`. For the database smi, worker gw0 uses smi_gw0.
+- The worker creates its database before its first test. If a database with that name stays from an interrupted run, the worker drops it first. The worker drops its database at the end of the session. A worker that gets no test creates no database.
+- Each worker takes advisory locks only in its own database. Tests that read `pg_locks` filter the rows to their own database. The cluster-wide `pg_locks` view still shows the locks of other workers.
+- The role of `SMI_TEST_DATABASE_URL` needs the CREATEDB privilege. Without it, the run stops one time with `Test PostgreSQL cannot create worker databases; grant CREATEDB or run without xdist.` It does not run the tests serially. The message contains no connection details.
+- Without xdist (`-n 0` or a plain `uv run --locked pytest`), the tests use the configured database unchanged.
+
+### Ruff rule sets and baseline
+
+`[tool.ruff.lint]` selects the rule sets `E9`, `F`, `B`, `S`, `UP`, `SIM` and `PERF`. `[tool.ruff.lint.per-file-ignores]` is the baseline. It has one entry for each file that had violations at the H5 base, with the exact rule codes of that file. A new violation of a code that the entry of a file does not list fails the `lint` stage. One path-scoped entry, `"tests/**/*.py" = ["S101", "S603"]`, allows the pytest `assert` statement and subprocess children in all test files. Code under `src/` and `tools/` has no such entry.
+
+Known limit: the baseline has the granularity of a file and a code. A new violation of a code that the entry of that file already lists passes. Ruff has no line-level baseline. A line-level comparator would be a custom tool.
+
+### Type check of changed files
+
+The `types` stage runs mypy with `[tool.mypy]` (`follow_imports = "silent"`, `ignore_missing_imports = true`) on the changed Python files only. These are the changed Python files:
+
+- Python files under `src/` and `tools/` that are added, modified or renamed (the new path) between the base and the working tree. The comparison is direct, without a merge base.
+- Untracked Python files under `src/` and `tools/` that Git does not ignore.
+
+Deleted paths are left out. Files under `tests/` are not checked. When no changed Python file remains, the stage does not start mypy, prints `0 changed Python files` and passes. One mypy error in a changed file fails the stage. The mypy cache stays in the temporary directory of the run.
+
+### Import contracts
+
+The `imports` stage runs import-linter with `[tool.importlinter]` in `pyproject.toml`, without a cache. Each contract is a forbidden-import contract from a dependency statement in an `AGENTS.md` file or in these documents:
+
+| Contract | Source | Forbidden | Exception |
+|---|---|---|---|
+| I1 | `smi_costs` | `smi_tasks` | none |
+| I2 | `smi_campaigns` | `smi_tasks` | none |
+| I3 | `smi_assistant` | `smi_tasks` | none |
+| I4 | `smi_knowledge` | `smi_tasks` | none |
+| I5 | `smi_monitoring` | `smi_campaigns` | imports of `smi_campaigns.responses` |
+| I6 | `smi_runtime` | `smi_review` | `smi_runtime.cli` imports `smi_review.configuration` |
+| I7 | the domain owners | `smi_review` | `smi_ingestion.cli` and `smi_runtime.cli` import `smi_review.configuration` |
+| I8 | `smi_review.configuration` | the entry-point modules | none |
+| I9 | `smi_ingestion` | `smi_monitoring` | none; direct imports only |
+| I10 | `smi_review.app` | `smi_review.configuration.settings` and `smi_review.configuration.entrypoints` | none |
+| I11 | `smi_tasks.schedules` | every other `smi_tasks` module | none; imports for type checking only are allowed |
+
+The domain owners are `smi_ingestion`, `smi_knowledge`, `smi_campaigns`, `smi_tasks`, `smi_monitoring`, `smi_costs`, `smi_assistant` and `smi_runtime`. Every contract except I9 also checks indirect imports. Imports inside `if TYPE_CHECKING:` blocks do not count for any contract. An import that breaks a contract fails the stage and names the contract.
+
+The import check does not enforce the statement of `src/smi_tasks/AGENTS.md` that keeps the public `resolve_cost_attribution` seam free of accounting imports. That seam is a method of a module that imports accounting code. The statement stays a review rule.
+
+### Changed-line coverage
+
+The `python` stage measures coverage with pytest-cov across the workers. `[tool.coverage.run]` measures `src` and `tools` and sets `patch = ["subprocess"]`, so subprocess CLI tests also count. The `coverage` stage then runs diff-cover against the base:
+
+```bash
+diff-cover coverage.xml --compare-branch=BASE --diff-range-notation=.. --include-untracked --total-percent-float --fail-under=90
+```
+
+The `..` notation compares the base directly, without a merge base. Below 90 % of the changed lines, the stage fails and prints the lines that are not covered. When no changed line of `src/` or `tools/` has coverage information, the stage passes. The coverage files stay in the temporary directory of the run. `--static` does not measure coverage.
+
+### Dependency audit and known limits
+
+The CI workflow has a separate step that runs pip-audit on the exact packages of `uv.lock`:
+
+```bash
+uv export --locked --no-emit-project --format requirements-txt --output-file locked-requirements.txt
+uv run --locked pip-audit --disable-pip --require-hashes --requirement locked-requirements.txt
+```
+
+A reported vulnerability fails the step and the CI job. pip-audit gets its advisory data from the network. Thus the shared check and the recorder do not run it, and they need no network.
+
+Known limit: gitleaks is not part of the checks. It does not install from `uv.lock`.
 
 ## Validated pilot configuration
 
