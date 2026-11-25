@@ -101,27 +101,19 @@ def imports_command() -> list[str]:
     return [sys.executable, '-c', _IMPORTS]
 
 
-def worker_count() -> int:
-    """Return the xdist worker count: a quarter of the CPU count, at least 1 and at most 3.
-
-    Through Docker Desktop's port forwarding, about 300 new test connections per second (12 workers) make the
-    host-to-container forwarder drop new connections for seconds at a time; at most 3 workers reduce, but on
-    that machine do not remove, those resets.
-    """
-    return min(3, max(1, (os.cpu_count() or 1) // 4))
-
-
 def pytest_command(root: Path, coverage_xml: Path) -> list[str]:
-    """Return the parallel python stage command; every collected test runs and coverage is measured.
+    """Return the python stage command; every collected test runs serially and coverage is measured.
 
-    The worker database plugin is loaded explicitly when the checked tree has ``tests/worker_databases.py``.
-    ``--dist loadgroup`` keeps the tests of one ``xdist_group`` (the database-creating child runs) on one worker.
+    The stage runs without ``-n`` (decision H5-N1): through Docker Desktop's port forwarding, the test suite's
+    connection churn in parallel runs makes the host-to-container forwarder drop new connections. pytest-xdist and
+    the worker database plugin (loaded explicitly when the checked tree has ``tests/worker_databases.py``) stay
+    loaded, so a direct ``pytest -n N --dist loadgroup`` against a native test PostgreSQL uses one database per worker.
     """
     plugins = ['-p', 'xdist', '-p', 'pytest_cov']
     if (root / 'tests/worker_databases.py').is_file():
         plugins += ['-p', 'worker_databases']
-    return [sys.executable, '-m', 'pytest', *plugins, '-n', str(worker_count()), '--dist', 'loadgroup', '-q',
-            '--tb=short', '--maxfail=0', '--continue-on-collection-errors', '--cov', f'--cov-report=xml:{coverage_xml}']
+    return [sys.executable, '-m', 'pytest', *plugins, '-q', '--tb=short', '--maxfail=0',
+            '--continue-on-collection-errors', '--cov', f'--cov-report=xml:{coverage_xml}']
 
 
 def coverage_command(coverage_xml: Path, base: str) -> list[str]:

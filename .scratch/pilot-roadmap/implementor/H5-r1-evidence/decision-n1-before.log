@@ -1,0 +1,20 @@
+FFFF                                                                     [100%]
+=================================== FAILURES ===================================
+E   AssertionError: assert ('-n' not in ['/Users/makinarocks/smi-h2/environments/implementor/1a05a042635841a6b68b635b5f453d4c/bin/python', '-m', 'pytest', '-p', 'xdist', '-p', ...])
+/Users/makinarocks/smi-h2/sources/implementor/1a05a042635841a6b68b635b5f453d4c/tree/tests/test_h5_check_speed.py:110: AssertionError: assert ('-n' not in ['/Users/makinarocks/smi-h2/environments/implementor/1a05a042635841a6b68b635b5f453d4c/bin/python', '-m', 'pytest', '-p', 'xdist', '-p', ...])
+E   AssertionError: assert (2 == 1)
+     +  where 2 = len({('/Users/makinarocks/smi-h2/environments/implementor/1a05a042635841a6b68b635b5f453d4c/bin/python', '-m', 'pytest', '-...mi-h2/environments/implementor/1a05a042635841a6b68b635b5f453d4c/bin/python', '-m', 'pytest', '-p', 'xdist', '-p', ...)})
+/Users/makinarocks/smi-h2/sources/implementor/1a05a042635841a6b68b635b5f453d4c/tree/tests/test_h5_check_speed.py:457: AssertionError: assert (2 == 1)
+E   AssertionError: assert ('-n' not in ['/Users/makinarocks/smi-h2/environments/implementor/1a05a042635841a6b68b635b5f453d4c/bin/python', '-m', 'pytest', '-p', 'xdist', '-p', ...])
+----------------------------- Captured stdout call -----------------------------
+comparison base=X head=working
+/Users/makinarocks/smi-h2/sources/implementor/1a05a042635841a6b68b635b5f453d4c/tree/tests/test_h5_static_tools.py:119: AssertionError: assert ('-n' not in ['/Users/makinarocks/smi-h2/environments/implementor/1a05a042635841a6b68b635b5f453d4c/bin/python', '-m', 'pytest', '-p', 'xdist', '-p', ...])
+E   AssertionError: runs serially
+    assert 'runs serially' in '# Development verification\n\nRun the same check command that CI uses:\n\n```bash\nuv sync --locked\nnpm ci --prefix ...he tool constructs internal lifecycle responses under their existing admission and does not get the admission again.\n'
+/Users/makinarocks/smi-h2/sources/implementor/1a05a042635841a6b68b635b5f453d4c/tree/tests/test_h5_static_tools.py:459: AssertionError: runs serially
+=========================== short test summary info ============================
+FAILED tests/test_h5_check_speed.py::test_r1_the_python_stage_runs_serially_and_keeps_every_test_flag
+FAILED tests/test_h5_check_speed.py::test_ac1_the_stage_does_not_depend_on_the_cpu_count
+FAILED tests/test_h5_static_tools.py::test_r1_r21_one_resolved_base_feeds_types_coverage_and_descendants
+FAILED tests/test_h5_static_tools.py::test_r17_the_docs_name_each_command_configuration_and_failure_rule
+4 failed in 18.87s

@@ -10,7 +10,7 @@ The ticket changes tools/check.py, CI and protected configuration.
 
 Status: plan-gate decisions merged.
 - Source spec: `.scratch/pilot-roadmap/harness/tickets/H5-check-speed-static-tools.md`, cited below as "H5 §<section> <n>".
-- Binding decisions: `.scratch/pilot-roadmap/reviews/H5-constraints.md` (H5-L, H5-Q1 to H5-Q10, H5-G-Q1 to H5-G-Q4, H5-A7-Q1 to H5-A7-Q4, H5-B4, H5-B6, H5-C5, H5-E, H5-LM).
+- Binding decisions: `.scratch/pilot-roadmap/reviews/H5-constraints.md` (H5-L, H5-Q1 to H5-Q10, H5-G-Q1 to H5-G-Q4, H5-A7-Q1 to H5-A7-Q4, H5-B4, H5-B6, H5-C5, H5-E, H5-LM, H5-N1).
 - Gap table: `reviews/H5-gate/H5-contract-gaps.md` (G1–G7).
 - Dependency statements are read at `27686fd`. Its `src/` and `docs/` are identical to the reviewed source `b41035f`.
 
@@ -39,8 +39,7 @@ Make the full check faster, then add standard static tools that fail on new prob
 ## Acceptance criteria
 
 1. **AC1 — Parallel full run.**
-   - The python stage of the full check runs pytest with pytest-xdist.
-     - It passes `-n` with a worker count derived from the CPU count, min(3, max(1, cpu_count // 4)), with no new variable (H5-Q2, H5-LM).
+   - The python stage of the full check runs pytest **serially**, with no `-n` (H5-N1). It loads pytest-xdist and the worker database plugin, so an explicit `-n N --dist loadgroup` run uses one database per worker. That run is documented as needing a native test PostgreSQL. There is no new variable (H5-Q2).
      - It keeps `--maxfail=0` and `--continue-on-collection-errors`, and it never passes `--maxfail=1`.
    - Every collected item runs. In a run where no item has a setup error, `passed + failed + skipped + xfailed + xpassed` equals the item count of `pytest --collect-only -q` at the same head.
    - `errors` is the native count of error reports (collection, setup and teardown). It is not part of that item equation.
@@ -49,7 +48,7 @@ Make the full check faster, then add standard static tools that fail on new prob
    - [H5 §Check speed 1, 2; G4.]
 2. **AC2 — One database per worker (H5-Q1, H5-G-Q2).**
    - Each worker uses its own PostgreSQL database, derived from `SMI_TEST_DATABASE_URL` and named `<database>_<worker id>`. The worker creates it before its first test, and the xdist controller drops every worker database once at session end, after all workers are down (H5-E).
-   - The python stage passes `--dist loadgroup`. The tests that start child runs with worker databases share one `xdist_group`, so the run creates or drops at most one database at a time (H5-E).
+   - An explicit parallel run passes `--dist loadgroup` (the stage itself is serial, H5-N1). The tests that start child runs with worker databases share one `xdist_group`, so the run creates or drops at most one database at a time (H5-E).
    - The plugin puts `tests/test_lock_coordination_isolation.py` and `tests/test_operational_reviews_isolation.py` into one `xdist_group` through `pytest_collection_modifyitems`, without editing them (H5-LM).
    - A database left over from an earlier run is dropped and created again.
    - Each worker takes advisory locks only in its own database.
@@ -74,7 +73,7 @@ Make the full check faster, then add standard static tools that fail on new prob
    - The implementation report states the record duration before H5 and after H5, on this machine, through the managed wrapper.
      - Before: the latest S09 full record, `27686fd`, `duration_s` 3630.0.
      - The orchestrator writes the metrics row.
-   - The target is ≤ 15 minutes. A result above the target is reported with the slowest 20 test durations (`--durations=20`). It is not a failure of the check.
+   - The target is ≤ 15 minutes. With the serial stage (H5-N1) the target is not expected to be met on this machine; the report states the measured time. A result above the target is reported with the slowest 20 test durations (`--durations=20`). It is not a failure of the check.
    - [H5 §Check speed 4.]
 5. **AC5 — Ruff rule sets with a baseline (H5-Q3).**
    - `[tool.ruff.lint] select` is `["E9", "F", "B", "S", "UP", "SIM", "PERF"]`.
@@ -175,7 +174,7 @@ Make the full check faster, then add standard static tools that fail on new prob
 
 | Row | Catalog class | Input (concrete) | Expected output (exact value, error code or "unchanged") | AC |
 |---|---|---|---|---|
-| R1 | C2.1 explicit + derived | `tools/check.py --base X` with a full run | pytest gets `-n` and keeps `--maxfail=0 --continue-on-collection-errors`; diff-cover and mypy use base X, not `HEAD~1` | AC1, AC6, AC8 |
+| R1 | C2.1 explicit + derived | `tools/check.py --base X` with a full run | pytest runs serially (no `-n`, H5-N1) and keeps `--maxfail=0 --continue-on-collection-errors`; diff-cover and mypy use base X, not `HEAD~1` | AC1, AC6, AC8 |
 | R2 | C2.2 cap + window | 1 test fails, 1 module has a collection error, among ~4400 tests under xdist | all other items run; `errors` = 1 for the collection error; `passed + failed + skipped + xfailed + xpassed` equals the `--collect-only` item count without the uncollectable module; exit 1 | AC1 |
 | R3 | C2.3 metamorphic | Add one new ruff B-violation to a baselined file whose entry lacks `B` | lint fails (exit 1); removing it passes again | AC5 |
 | R4 | C2.3 | Add one S-violation to a file whose per-file entry already lists that S code | lint passes (the documented file-and-code baseline limit) | AC5 |

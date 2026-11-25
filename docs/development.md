@@ -15,7 +15,7 @@ The command does these steps in this order:
 3. `docs`: it validates the local links in product documents, the coverage of physical ERD tables and the relative instruction symlinks. Then it runs the documentation freshness check. To run the freshness check alone, use `uv run --locked python tools/docs_freshness.py`.
 4. `client_catalog` and `node`: it runs the Node catalog and module tests.
 5. `database`: it checks the PostgreSQL connection one time.
-6. `python`: it runs all collectable pytest tests [in parallel](#parallel-tests-and-worker-databases) with short tracebacks, and it measures coverage.
+6. `python`: it runs all collectable pytest tests serially with short tracebacks, and it measures coverage. See [parallel tests](#parallel-tests-and-worker-databases) for an explicit parallel run.
 7. `coverage`: it checks the [coverage of the changed lines](#changed-line-coverage).
 
 The command stops at the first stage that fails. The tests use temporary schemas and remove them after execution.
@@ -76,7 +76,7 @@ To list each failure before a fixture conversion, run the full suite without `--
 uv run --locked pytest -q --tb=short
 ```
 
-Keep each node ID that fails, and classify it as clock-aging or as a different defect. The shared check runs all collectable tests in parallel in a started pytest stage with short tracebacks. It continues after ordinary collection errors. It does not stop at the first failure.
+Keep each node ID that fails, and classify it as clock-aging or as a different defect. The shared check runs all collectable tests serially in a started pytest stage with short tracebacks. It continues after ordinary collection errors. It does not stop at the first failure.
 
 ## Verified baseline
 
@@ -88,11 +88,13 @@ These results describe that verification run. Before you report a new baseline, 
 
 ### Parallel tests and worker databases
 
-The `python` stage runs pytest in the project interpreter with the options of this command. The worker count is min(3, max(1, cpu_count // 4)): a quarter of the CPU count, at least 1 and at most 3. There is no separate variable for it. A direct pytest call can still give its own `-n`.
+The `python` stage runs serially. It runs pytest in the project interpreter with the options of this command, and with no `-n`:
 
 ```bash
-uv run --locked pytest -p xdist -p pytest_cov -p worker_databases -n 3 --dist loadgroup -q --tb=short --maxfail=0 --continue-on-collection-errors --cov
+uv run --locked pytest -p xdist -p pytest_cov -p worker_databases -q --tb=short --maxfail=0 --continue-on-collection-errors --cov
 ```
+
+pytest-xdist and the worker database plugin stay loaded. An explicit parallel run adds `-n 3 --dist loadgroup`. It needs a test PostgreSQL that runs natively, without Docker Desktop's port forwarding (see below). The shared check has no variable for the worker count.
 
 The stage also writes the coverage XML into the temporary directory of the run. The explicit `-p` options load pytest-xdist and pytest-cov also when `PYTEST_DISABLE_PLUGIN_AUTOLOAD` is set. Every collected test runs. The record keeps the counters of the xdist terminal summary as pytest reports them. `errors` counts error reports of collection, setup and teardown. A test that passes and has a teardown error counts one `passed` and one `errors`. Any `failed` or `errors` fails the stage.
 
@@ -106,7 +108,7 @@ The plugin [`tests/worker_databases.py`](../tests/worker_databases.py) gives eac
 - The role of `SMI_TEST_DATABASE_URL` needs the CREATEDB privilege. Without it, the run stops one time with `Test PostgreSQL cannot create worker databases; grant CREATEDB or run without xdist.` It does not run the tests serially. The message contains no connection details.
 - Without xdist (`-n 0` or a plain `uv run --locked pytest`), the tests use the configured database unchanged.
 
-The tests open a new PostgreSQL connection for each database operation. With 12 workers, that is about 300 new connections per second. On this development machine the test PostgreSQL runs in Docker Desktop. Its host-to-container port forwarding then drops new connections for 0.5 to 6 seconds at a time: the client reports `server closed the connection unexpectedly`, and the server logs nothing. The serial run avoids this. A low worker count reduces it, so the stage uses at most 3 workers. On this machine, 3 workers still lost connections twice in one full run. Running the test PostgreSQL natively, without Docker Desktop's port forwarding, is the known remedy.
+The tests open a new PostgreSQL connection for each database operation. With 12 workers, that is about 300 new connections per second. On this development machine the test PostgreSQL runs in Docker Desktop. Its host-to-container port forwarding then drops new connections for 0.5 to 6 seconds at a time: the client reports `server closed the connection unexpectedly`, and the server logs nothing. The serial run avoids this, so the `python` stage runs serially. A low worker count only reduces it: on this machine, 3 workers still lost connections twice in one full run. Running the test PostgreSQL natively, without Docker Desktop's port forwarding, is the known remedy and the condition for an explicit parallel run.
 
 The plugin also puts the two foreign-waiter isolation modules, `tests/test_lock_coordination_isolation.py` and `tests/test_operational_reviews_isolation.py`, into one `xdist_group`. Their many concurrent sessions and 10-second deadlines thus never run on several workers at the same time.
 
