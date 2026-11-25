@@ -90,7 +90,8 @@ def pytest_configure(config):
         # An unavailable database fails the tests themselves; the shared check's database stage reports it first.
         return
     if not allowed:
-        pytest.exit(MESSAGE, returncode=pytest.ExitCode.USAGE_ERROR)
+        # A usage error prints the message one time and ends the run with exit 4 before any worker starts.
+        raise pytest.UsageError(MESSAGE)
 
 
 @pytest.fixture(scope='session', autouse=True)
