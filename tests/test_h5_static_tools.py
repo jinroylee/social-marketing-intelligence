@@ -346,17 +346,45 @@ def lint_imports(copy: Path) -> subprocess.CompletedProcess:
     return subprocess.run(checks.imports_command(), cwd=copy, env=env, capture_output=True, text=True, timeout=SECONDS)
 
 
+def copy_sources(root: Path, target: Path) -> None:
+    """Copy ``root``'s ``src/`` and ``pyproject.toml`` to ``target`` for the import-contract rows."""
+    shutil.copytree(root / 'src', target / 'src', ignore=shutil.ignore_patterns('__pycache__', '*.pyc'))
+    shutil.copy(root / 'pyproject.toml', target / 'pyproject.toml')
+
+
 @pytest.fixture
 def source_copy(tmp_path):
     copy = tmp_path / 'copy'
-    shutil.copytree(ROOT / 'src', copy / 'src', ignore=shutil.ignore_patterns('__pycache__', '*.pyc'))
-    shutil.copy(ROOT / 'pyproject.toml', copy / 'pyproject.toml')
+    copy_sources(ROOT, copy)
     return copy
 
 
 def append(copy: Path, module: str, text: str) -> None:
     path = copy / 'src' / module
     path.write_text(path.read_text() + '\n' + text + '\n')
+
+
+def test_source_copy_is_writable_from_a_read_only_tree(tmp_path):
+    """R1-C2: a review reader's tree is read-only; the copy must still be owner-writable."""
+    source, target = tmp_path / 'reader', tmp_path / 'copy'
+    (source / 'src/pkg').mkdir(parents=True)
+    (source / 'src/pkg/m.py').write_text('VALUE = 1\n')
+    (source / 'pyproject.toml').write_text('[project]\nname = "probe"\n')
+    files, directories = [source / 'src/pkg/m.py', source / 'pyproject.toml'], [source / 'src/pkg', source / 'src', source]
+    for path in files:
+        path.chmod(0o444)
+    for path in directories:
+        path.chmod(0o555)
+    try:
+        copy_sources(source, target)
+        assert os.access(target / 'src/pkg/m.py', os.W_OK) and os.access(target / 'pyproject.toml', os.W_OK)
+        append(target, 'pkg/m.py', 'ADDED = 2')
+        assert (target / 'src/pkg/m.py').read_text().endswith('ADDED = 2\n')
+    finally:
+        for path in [*directories, *(p for p in (target, target / 'src', target / 'src/pkg') if p.exists())]:
+            path.chmod(0o755)
+        for path in [*files, *(p for p in (target / 'src/pkg/m.py', target / 'pyproject.toml') if p.exists())]:
+            path.chmod(0o644)
 
 
 def broken(result: subprocess.CompletedProcess) -> list[str]:
