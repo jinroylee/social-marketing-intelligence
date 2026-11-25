@@ -22,7 +22,7 @@
   "agent": "claude"
  },
  "review_lead": {
-  "handle": "t3s",
+  "handle": "t3v",
   "where": "smi / Reviewer fallback",
   "agent": "claude"
  }
