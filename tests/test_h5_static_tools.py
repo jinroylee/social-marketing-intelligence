@@ -626,3 +626,11 @@ def test_r19_docs_state_the_current_check_and_options():
     if '`--parallel`' in line:
         after = line[line.index('`--parallel`'):].split('. ', 1)[1] if '. ' in line[line.index('`--parallel`'):] else ''
         assert not after.startswith('It does not run'), line
+
+
+def test_r12_the_documented_python_stage_command_keeps_coverage_out_of_the_tree():
+    """R1-C8: the printed stage command sets COVERAGE_FILE outside the tree (.gitignore stays unchanged)."""
+    blocks = re.findall(r'```bash\n(.*?)```', (ROOT / 'docs/development.md').read_text(), flags=re.DOTALL)
+    block = next(block for block in blocks if '-p worker_databases' in block)
+    match = re.search(r'COVERAGE_FILE="\$\(mktemp -d\)/\.coverage"\s+uv run --locked pytest', block)
+    assert match, block
