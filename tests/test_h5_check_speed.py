@@ -106,7 +106,7 @@ def worker_databases_left(base: str) -> list[str]:
 def test_r1_the_python_stage_runs_xdist_and_keeps_every_test_flag(tmp_path):
     command = checks.pytest_command(ROOT, tmp_path / 'coverage.xml')
     assert command[:3] == [sys.executable, '-m', 'pytest']
-    assert command[command.index('-n') + 1] == 'auto'  # H5-Q2: the CPU count, no new variable.
+    assert command[command.index('-n') + 1] == str(checks.worker_count())  # H5-Q2: from the CPU count, no variable.
     assert '--maxfail=0' in command and '--continue-on-collection-errors' in command and '--maxfail=1' not in command
     assert command[3:9] == ['-p', 'xdist', '-p', 'pytest_cov', '-p', 'worker_databases']
     assert command[command.index('--dist') + 1] == 'loadgroup'  # xdist_group tests share one worker.
@@ -382,7 +382,8 @@ DATABASE_CHILD_TESTS = (
     'test_r15_a_database_left_by_an_interrupted_run_is_recreated',
     'test_r44_a_lock_of_another_worker_is_absent_from_a_filtered_observation',
     'test_ac2_worker_databases_are_dropped_once_by_the_controller_after_all_workers',
-    'test_r1_the_stage_runs_one_xdist_group_on_one_worker')
+    'test_r1_the_stage_runs_one_xdist_group_on_one_worker',
+    'test_ac1_the_isolation_modules_run_on_one_worker')
 
 
 def test_the_database_creating_child_tests_share_one_xdist_group():
@@ -443,3 +444,33 @@ def test_ac2_worker_databases_are_dropped_once_by_the_controller_after_all_worke
                        child_environment(H5_PREFIX=prefix))
     assert result.returncode == 0 and summary(result)['passed'] == 2, result.stdout[-3000:]
     assert worker_databases_left(database_name(DSN)) == []  # The controller dropped both at the end.
+
+
+# --- decision (l) + (m): fewer workers, isolation modules together ---------------------------------------
+
+@pytest.mark.parametrize(('cpus', 'workers'), [(None, 1), (1, 1), (4, 1), (7, 1), (8, 2), (12, 3), (16, 3), (64, 3)])
+def test_ac1_the_worker_count_is_a_quarter_of_the_cpus_between_one_and_three(monkeypatch, cpus, workers):
+    monkeypatch.setattr(checks.os, 'cpu_count', lambda: cpus)
+    assert checks.worker_count() == workers
+    command = checks.pytest_command(ROOT, Path('coverage.xml'))
+    assert command[command.index('-n') + 1] == str(workers)
+
+
+@CHILD_DATABASES
+def test_ac1_the_isolation_modules_run_on_one_worker(tmp_path):
+    """The plugin puts the two foreign-waiter isolation modules into one xdist group without editing them."""
+    body = """\
+        import os
+        import pytest
+
+        @pytest.mark.parametrize('number', range(3))
+        def test_member(number):
+            with open(os.environ['H5_REPORT'], 'a') as report:
+                report.write(os.environ['PYTEST_XDIST_WORKER'] + '\\n')
+        """
+    root = project(tmp_path, {'test_lock_coordination_isolation.py': body, 'test_operational_reviews_isolation.py': body,
+                              'test_other.py': 'def test_other():\n    pass\n'})
+    report = tmp_path / 'workers.txt'
+    result = run_child(root, stage_flags(tmp_path / 'coverage.xml', '3'), child_environment(H5_REPORT=str(report)))
+    workers = report.read_text().split()
+    assert result.returncode == 0 and len(workers) == 6 and len(set(workers)) == 1, result.stdout[-2000:]

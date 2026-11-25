@@ -116,7 +116,8 @@ def test_r1_r21_one_resolved_base_feeds_types_coverage_and_descendants(monkeypat
     assert '--compare-branch=X' in commands['coverage'] and '--diff-range-notation=..' in commands['coverage']
     assert {environment['SMI_CHECK_BASE'] for environment in environments} == {'X'}
     python = commands['python']
-    assert python[python.index('-n') + 1] == 'auto' and '--maxfail=0' in python and '--continue-on-collection-errors' in python
+    assert python[python.index('-n') + 1] == str(checks.worker_count())
+    assert '--maxfail=0' in python and '--continue-on-collection-errors' in python
 
 
 def test_r10_a_failing_stage_stops_every_later_stage(monkeypatch):
@@ -453,7 +454,7 @@ DEVELOPMENT = (ROOT / 'docs/development.md').read_text()
 
 
 def test_r17_the_docs_name_each_command_configuration_and_failure_rule():
-    for item in ('-n auto', '`tests/worker_databases.py`', 'CREATEDB', '[tool.ruff.lint.per-file-ignores]', '[tool.mypy]',
+    for item in ('min(3, max(1, cpu_count // 4))', '`tests/worker_databases.py`', 'CREATEDB', '[tool.ruff.lint.per-file-ignores]', '[tool.mypy]',
                  '0 changed Python files', '[tool.importlinter]', 'names the contract', '--fail-under=90',
                  '--diff-range-notation=..', 'pip-audit --disable-pip --require-hashes', 'gitleaks', 'Known limit'):
         assert item in DEVELOPMENT, item
