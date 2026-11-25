@@ -112,3 +112,75 @@ Contract: `.scratch/pilot-roadmap/contracts/H5-contract.md`, with 13 ACs and 38 
 - **Coverage cost** may push the record above 15 minutes (Q5). The report then shows `--durations=20`.
 - **Protected changes:** `tools/check.py`, `tools/h1/evidence.py`, `conftest.py`, `pyproject` ruff/pytest subtrees, CI, AGENTS.md, plus the approved base-test edits (Q7, Q8). Close needs sign-off.
 - **Hidden shared state:** xdist can expose tests that depend on order or on shared process state, beyond advisory locks. These appear only in the first parallel run, and the fix is per test.
+
+## Round-0 merge (ticket H5-r0-merge)
+
+### Inputs
+
+- `reviews/H5-gate/H5-contract-gaps.md`, from the control checkout. It is identical to the Reviewer's output copy.
+- The DECISION and RULE lines of `answers/H5-ans-gate-decisions.md` (H5-L, H5-Q1 to H5-Q10) and `answers/H5-r0-ans-decisions.md` (H5-G-Q1 to H5-G-Q4, all (a)).
+- `reviews/H5-constraints.md`. The ticket says 14 constraints; the file has 15 lines: H5-L, Q1–Q10 and G-Q1–G-Q4. It is copied unchanged.
+
+### Lessons applied
+
+- IMPLEM-008: each import contract was applied to the real `src/` import graph at `27686fd`, including indirect chains.
+- IMPLEM-015: one row per changed-file input kind (untracked, deleted).
+- IMPLEM-017: each per-kind count or outcome clause (AC1 counters, AC6 file count) has a row.
+
+### Decisions applied
+
+- **H5-L:** the lane header states lenses L1 and L3, at most 2 rounds, no holdout tests and owner sign-off at close.
+- **Q1 to Q10:** each "(Qn) recommended option" marker is replaced by the decided rule.
+  - Q1: AC2.
+  - Q2: AC1, CPU-derived worker count.
+  - Q3: AC5, no source line changes, known limit in the docs.
+  - Q4: AC6.
+  - Q5: AC8.
+  - Q6 (b): AC9, AC10, Out of scope.
+  - Q7: AC11 `STAGES`.
+  - Q8: AC3.
+  - Q9: AC4, the orchestrator writes the metrics row.
+  - Q10: AC7.
+- **G-Q1 to G-Q4:** AC2 (G-Q2), the definition of changed Python files and AC6 (G-Q3, G-Q4), and the Risk-flags edit table (G-Q1).
+
+### Gaps applied
+
+| Gap | Applied in |
+|---|---|
+| G1 | AC9 (CI-only `pip-audit` on `uv.lock`, failing on a finding), AC10 (the CI exception to the download ban), AC11 (the audit step is outside the shared command), Out of scope, rows R39 and R40. `pip-audit` is a locked dev dependency, so AC10's "`uv sync --locked` installs every new tool" still holds. |
+| G2 | AC3 names the two converted tests and the three unchanged elapsed-time tests. The unchanged ones were found by searching `tests/` for `process_time`/`perf_counter` and `def test_*time_bounded/linear*`, which gives five tests in two files. Rows R35, R36 and R41. |
+| G3 | Risk-flags table: `tests/test_h1_integration.py` lines 19, 22 and 23 (`calls[-1]` → selection by stage name), and `tests/test_h3_docs_freshness.py` lines 1164 and 1174. Row R42. |
+| G4 | AC1 separates the item equation (no setup error) from the native `errors` counter. R2 is restated; R43 covers the teardown error (`passed` 1, `errors` 1, exit 1). |
+| G5 | AC2: locks only in the worker's own database, and observations filtered to it; the cluster-wide view is not asserted. Row R44. |
+| G6 | Changed-Python-file definition (untracked, not ignored); row R45. |
+| G7 | Definition (deleted paths left out), AC6 (`0` files, mypy not called) and R6. Row R46. |
+
+The edge-case table now has 46 rows, above 40. The coordinator is told this in the result.
+
+### AC7 derivation
+
+- **Source of statements:** every sentence with "import" or "dependency" in `src/**/AGENTS.md`, plus the matching sentences in `docs/architecture.md`, `docs/costs.md`, `docs/monitoring.md`, `docs/data-model.md` and ADR 0022, all at `27686fd`.
+- **Import graph:** built with `ast` from `src/`. Direct and indirect chains were computed for each contract, with the named exceptions as ignored import edges.
+- **Contracts I1 to I8** have no chain at `27686fd`, so `lint-imports` would exit 0.
+- **Open points (not chosen; asked in the result):**
+  1. **I9, `smi_ingestion` ↛ `smi_monitoring`:** no direct import exists. The entry point `smi_ingestion.cli` reaches `smi_monitoring` indirectly in two ways:
+     - `smi_ingestion.cli → smi_runtime → smi_runtime.runtime → smi_monitoring.polling.codes`;
+     - `… → smi_runtime.codes → smi_monitoring.recent.codes`.
+
+     The H5-Q10 exceptions do not cover `smi_ingestion.cli → smi_runtime`. With import-linter's default indirect checking the contract fails at the head.
+  2. **`ReviewApp` clause** ("domain stores and `ReviewApp` must not import its parser or CLI adapters"): the source and target scope are open. Possible sources are `smi_review.app` only, or all `smi_review` modules except the entry points. Possible targets are all of `smi_review.configuration`, or only its parser and CLI-adapter modules. Every candidate has no chain at the head.
+  3. **`src/smi_tasks/schedules/AGENTS.md`** ("Keep runtime imports acyclic through injection/type-only task references"): `smi_tasks.schedules` imports `smi_tasks` only under `TYPE_CHECKING` today. It is open whether this is a forbidden-import contract (with type-checking imports excluded) or not an import contract.
+  4. **`src/smi_tasks/AGENTS.md`** ("keep this public seam free of accounting imports"): `resolve_cost_attribution` is a method of `smi_tasks.store`, and that module imports `smi_costs` (`UsageAccounting`, `codes`). A module-level contract fails at the head without a product change (AC13).
+
+### AC7 open points settled (answers/H5-r1-ans-decisions.md, DECISION and RULE lines)
+
+| Decision | Applied in |
+|---|---|
+| H5-A7-Q1 (b) | I9 covers every `smi_ingestion` module with no ignored edge and `allow_indirect_imports = true`. The other contracts keep indirect checking. At `27686fd` no `smi_ingestion` module imports `smi_monitoring` directly. Row R47. |
+| H5-A7-Q2 (b) | I10: `smi_review.app` ↛ `smi_review.configuration.settings` and `.entrypoints`. There is no direct or indirect chain at `27686fd`. Row R48. |
+| H5-A7-Q3 (a) | I11: `smi_tasks.schedules` ↛ the eleven other `smi_tasks` modules and the package root, with type-checking imports excluded. Row R49. |
+| H5-A7-Q4 (a) | AC7 "not a contract" bullet and AC12 docs bullet. No product module changes. |
+
+- **I11 runtime imports:** `smi_tasks.schedules` and `smi_tasks.schedules.allowance` import only non-CLI `smi_ingestion` modules at run time, and those modules do not reach `smi_tasks`. The one type-checking import is `smi_tasks.schedules` → `smi_tasks`.
+- **Root option:** import-linter's `exclude_type_checking_imports` is a root option. Because that is the only type-checking import in `src/`, the option leaves I1–I10 unchanged at the head. AC7 states this.
+- **Totals:** 13 ACs, 49 edge-case rows (above 40), 11 import contracts, and 19 constraint lines.
