@@ -370,6 +370,16 @@ def test_r10_an_unknown_mypy_option_fails_the_types_stage_with_its_message(tmp_p
     assert result.returncode == 2 and 'Unrecognized option: no_such_option' in result.stderr
 
 
+@pytest.mark.parametrize(('line', 'message'), [('follow_imports = "bogus"', 'invalid choice'),
+                                              ('ignore_missing_imports = "maybe"', 'Not a boolean')])
+def test_r10_an_invalid_mypy_option_value_fails_the_types_stage(tmp_path, line, message):
+    """R1-C4: any mypy configuration diagnostic fails the stage with exit 2 and keeps mypy's message."""
+    repo = Repo(tmp_path / 'repo', {'pyproject.toml': '[tool.mypy]\n' + line + '\n', 'src/m.py': 'VALUE = 1\n'})
+    repo.write('src/m.py', 'VALUE: int = 2\n')
+    result = types_run(repo.path, repo.base)
+    assert result.returncode == 2 and message in result.stderr, result.stdout + result.stderr
+
+
 def test_ac6_the_mypy_configuration_is_the_contract_configuration():
     mypy = PYPROJECT['tool']['mypy']
     assert (mypy['follow_imports'], mypy['ignore_missing_imports']) == ('silent', True)
