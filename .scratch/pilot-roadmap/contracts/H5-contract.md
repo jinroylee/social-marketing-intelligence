@@ -10,7 +10,7 @@ The ticket changes tools/check.py, CI and protected configuration.
 
 Status: plan-gate decisions merged.
 - Source spec: `.scratch/pilot-roadmap/harness/tickets/H5-check-speed-static-tools.md`, cited below as "H5 §<section> <n>".
-- Binding decisions: `.scratch/pilot-roadmap/reviews/H5-constraints.md` (H5-L, H5-Q1 to H5-Q10, H5-G-Q1 to H5-G-Q4, H5-A7-Q1 to H5-A7-Q4, H5-B4, H5-B6, H5-C5, H5-E).
+- Binding decisions: `.scratch/pilot-roadmap/reviews/H5-constraints.md` (H5-L, H5-Q1 to H5-Q10, H5-G-Q1 to H5-G-Q4, H5-A7-Q1 to H5-A7-Q4, H5-B4, H5-B6, H5-C5, H5-E, H5-LM).
 - Gap table: `reviews/H5-gate/H5-contract-gaps.md` (G1–G7).
 - Dependency statements are read at `27686fd`. Its `src/` and `docs/` are identical to the reviewed source `b41035f`.
 
@@ -40,7 +40,7 @@ Make the full check faster, then add standard static tools that fail on new prob
 
 1. **AC1 — Parallel full run.**
    - The python stage of the full check runs pytest with pytest-xdist.
-     - It passes `-n` with a worker count derived from the CPU count, with no new variable (H5-Q2).
+     - It passes `-n` with a worker count derived from the CPU count, min(3, max(1, cpu_count // 4)), with no new variable (H5-Q2, H5-LM).
      - It keeps `--maxfail=0` and `--continue-on-collection-errors`, and it never passes `--maxfail=1`.
    - Every collected item runs. In a run where no item has a setup error, `passed + failed + skipped + xfailed + xpassed` equals the item count of `pytest --collect-only -q` at the same head.
    - `errors` is the native count of error reports (collection, setup and teardown). It is not part of that item equation.
@@ -50,6 +50,7 @@ Make the full check faster, then add standard static tools that fail on new prob
 2. **AC2 — One database per worker (H5-Q1, H5-G-Q2).**
    - Each worker uses its own PostgreSQL database, derived from `SMI_TEST_DATABASE_URL` and named `<database>_<worker id>`. The worker creates it before its first test, and the xdist controller drops every worker database once at session end, after all workers are down (H5-E).
    - The python stage passes `--dist loadgroup`. The tests that start child runs with worker databases share one `xdist_group`, so the run creates or drops at most one database at a time (H5-E).
+   - The plugin puts `tests/test_lock_coordination_isolation.py` and `tests/test_operational_reviews_isolation.py` into one `xdist_group` through `pytest_collection_modifyitems`, without editing them (H5-LM).
    - A database left over from an earlier run is dropped and created again.
    - Each worker takes advisory locks only in its own database.
    - Every lock observation that a test makes (`pg_locks` reads) is filtered to that worker's database.

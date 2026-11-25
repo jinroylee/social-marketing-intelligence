@@ -1,0 +1,48 @@
+F.FFFFFFFFF                                                              [100%]
+=================================== FAILURES ===================================
+E   AttributeError: module 'tools.check' has no attribute 'worker_count'
+/Users/makinarocks/smi-h2/sources/implementor/1a05a042635841a6b68b635b5f453d4c/tree/tests/test_h5_check_speed.py:109: AttributeError: module 'tools.check' has no attribute 'worker_count'
+E   AttributeError: module 'tools.check' has no attribute 'worker_count'
+/Users/makinarocks/smi-h2/sources/implementor/1a05a042635841a6b68b635b5f453d4c/tree/tests/test_h5_check_speed.py:454: AttributeError: module 'tools.check' has no attribute 'worker_count'
+E   AttributeError: module 'tools.check' has no attribute 'worker_count'
+/Users/makinarocks/smi-h2/sources/implementor/1a05a042635841a6b68b635b5f453d4c/tree/tests/test_h5_check_speed.py:454: AttributeError: module 'tools.check' has no attribute 'worker_count'
+E   AttributeError: module 'tools.check' has no attribute 'worker_count'
+/Users/makinarocks/smi-h2/sources/implementor/1a05a042635841a6b68b635b5f453d4c/tree/tests/test_h5_check_speed.py:454: AttributeError: module 'tools.check' has no attribute 'worker_count'
+E   AttributeError: module 'tools.check' has no attribute 'worker_count'
+/Users/makinarocks/smi-h2/sources/implementor/1a05a042635841a6b68b635b5f453d4c/tree/tests/test_h5_check_speed.py:454: AttributeError: module 'tools.check' has no attribute 'worker_count'
+E   AttributeError: module 'tools.check' has no attribute 'worker_count'
+/Users/makinarocks/smi-h2/sources/implementor/1a05a042635841a6b68b635b5f453d4c/tree/tests/test_h5_check_speed.py:454: AttributeError: module 'tools.check' has no attribute 'worker_count'
+E   AttributeError: module 'tools.check' has no attribute 'worker_count'
+/Users/makinarocks/smi-h2/sources/implementor/1a05a042635841a6b68b635b5f453d4c/tree/tests/test_h5_check_speed.py:454: AttributeError: module 'tools.check' has no attribute 'worker_count'
+E   AttributeError: module 'tools.check' has no attribute 'worker_count'
+/Users/makinarocks/smi-h2/sources/implementor/1a05a042635841a6b68b635b5f453d4c/tree/tests/test_h5_check_speed.py:454: AttributeError: module 'tools.check' has no attribute 'worker_count'
+E   AttributeError: module 'tools.check' has no attribute 'worker_count'
+/Users/makinarocks/smi-h2/sources/implementor/1a05a042635841a6b68b635b5f453d4c/tree/tests/test_h5_check_speed.py:454: AttributeError: module 'tools.check' has no attribute 'worker_count'
+E   AssertionError: bringing up nodes...
+      bringing up nodes...
+      
+      .......                                                                  [100%]
+      ================================ tests coverage ================================
+      ______________ coverage: platform darwin, python 3.12.12-final-0 _______________
+      
+      Coverage XML written to file /private/var/folders/k1/6clt98bn44v86twdnxh8cx180000gn/T/pytest-of-makinarocks/pytest-766/test_ac1_the_isolation_modules0/coverage.xml
+      7 passed in 21.97s
+      
+    assert (0 == 0 and 6 == 6 and 3 == 1)
+     +  where 0 = CompletedProcess(args=['/Users/makinarocks/smi-h2/environments/implementor/1a05a042635841a6b68b635b5f453d4c/bin/python...00gn/T/pytest-of-makinarocks/pytest-766/test_ac1_the_isolation_modules0/coverage.xml\n7 passed in 21.97s\n', stderr='').returncode
+     +  and   6 = len(['gw2', 'gw0', 'gw1', 'gw2', 'gw1', 'gw0'])
+     +  and   3 = len({'gw0', 'gw1', 'gw2'})
+     +    where {'gw0', 'gw1', 'gw2'} = set(['gw2', 'gw0', 'gw1', 'gw2', 'gw1', 'gw0'])
+/Users/makinarocks/smi-h2/sources/implementor/1a05a042635841a6b68b635b5f453d4c/tree/tests/test_h5_check_speed.py:476: AssertionError: bringing up nodes...
+=========================== short test summary info ============================
+FAILED tests/test_h5_check_speed.py::test_r1_the_python_stage_runs_xdist_and_keeps_every_test_flag
+FAILED tests/test_h5_check_speed.py::test_ac1_the_worker_count_is_a_quarter_of_the_cpus_between_one_and_three[None-1]
+FAILED tests/test_h5_check_speed.py::test_ac1_the_worker_count_is_a_quarter_of_the_cpus_between_one_and_three[1-1]
+FAILED tests/test_h5_check_speed.py::test_ac1_the_worker_count_is_a_quarter_of_the_cpus_between_one_and_three[4-1]
+FAILED tests/test_h5_check_speed.py::test_ac1_the_worker_count_is_a_quarter_of_the_cpus_between_one_and_three[7-1]
+FAILED tests/test_h5_check_speed.py::test_ac1_the_worker_count_is_a_quarter_of_the_cpus_between_one_and_three[8-2]
+FAILED tests/test_h5_check_speed.py::test_ac1_the_worker_count_is_a_quarter_of_the_cpus_between_one_and_three[12-3]
+FAILED tests/test_h5_check_speed.py::test_ac1_the_worker_count_is_a_quarter_of_the_cpus_between_one_and_three[16-3]
+FAILED tests/test_h5_check_speed.py::test_ac1_the_worker_count_is_a_quarter_of_the_cpus_between_one_and_three[64-3]
+FAILED tests/test_h5_check_speed.py::test_ac1_the_isolation_modules_run_on_one_worker
+10 failed, 1 passed, 16 deselected in 22.58s

@@ -101,6 +101,15 @@ def imports_command() -> list[str]:
     return [sys.executable, '-c', _IMPORTS]
 
 
+def worker_count() -> int:
+    """Return the xdist worker count: a quarter of the CPU count, at least 1 and at most 3.
+
+    Through Docker Desktop's port forwarding, about 300 new test connections per second (12 workers) make the
+    host-to-container forwarder drop new connections for seconds at a time; at most 3 workers stay below that.
+    """
+    return min(3, max(1, (os.cpu_count() or 1) // 4))
+
+
 def pytest_command(root: Path, coverage_xml: Path) -> list[str]:
     """Return the parallel python stage command; every collected test runs and coverage is measured.
 
@@ -110,8 +119,8 @@ def pytest_command(root: Path, coverage_xml: Path) -> list[str]:
     plugins = ['-p', 'xdist', '-p', 'pytest_cov']
     if (root / 'tests/worker_databases.py').is_file():
         plugins += ['-p', 'worker_databases']
-    return [sys.executable, '-m', 'pytest', *plugins, '-n', 'auto', '--dist', 'loadgroup', '-q', '--tb=short',
-            '--maxfail=0', '--continue-on-collection-errors', '--cov', f'--cov-report=xml:{coverage_xml}']
+    return [sys.executable, '-m', 'pytest', *plugins, '-n', str(worker_count()), '--dist', 'loadgroup', '-q',
+            '--tb=short', '--maxfail=0', '--continue-on-collection-errors', '--cov', f'--cov-report=xml:{coverage_xml}']
 
 
 def coverage_command(coverage_xml: Path, base: str) -> list[str]:

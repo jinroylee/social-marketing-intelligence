@@ -88,15 +88,15 @@ These results describe that verification run. Before you report a new baseline, 
 
 ### Parallel tests and worker databases
 
-The `python` stage runs pytest in the project interpreter with the options of this command. The worker count comes from the CPU count (`-n auto`). There is no separate variable for it.
+The `python` stage runs pytest in the project interpreter with the options of this command. The worker count is min(3, max(1, cpu_count // 4)): a quarter of the CPU count, at least 1 and at most 3. There is no separate variable for it. A direct pytest call can still give its own `-n`.
 
 ```bash
-uv run --locked pytest -p xdist -p pytest_cov -p worker_databases -n auto --dist loadgroup -q --tb=short --maxfail=0 --continue-on-collection-errors --cov
+uv run --locked pytest -p xdist -p pytest_cov -p worker_databases -n 3 --dist loadgroup -q --tb=short --maxfail=0 --continue-on-collection-errors --cov
 ```
 
 The stage also writes the coverage XML into the temporary directory of the run. The explicit `-p` options load pytest-xdist and pytest-cov also when `PYTEST_DISABLE_PLUGIN_AUTOLOAD` is set. Every collected test runs. The record keeps the counters of the xdist terminal summary as pytest reports them. `errors` counts error reports of collection, setup and teardown. A test that passes and has a teardown error counts one `passed` and one `errors`. Any `failed` or `errors` fails the stage.
 
-The plugin [`tests/worker_databases.py`](../tests/worker_databases.py) gives each xdist worker its own PostgreSQL database. `[tool.pytest.ini_options]` in `pyproject.toml` loads it with `addopts`, so a direct `uv run --locked pytest -n auto` also loads it. These are its rules:
+The plugin [`tests/worker_databases.py`](../tests/worker_databases.py) gives each xdist worker its own PostgreSQL database. `[tool.pytest.ini_options]` in `pyproject.toml` loads it with `addopts`, so a direct `uv run --locked pytest -n 3` also loads it. These are its rules:
 
 - In a worker, `SMI_TEST_DATABASE_URL` names the database `<database>_<worker id>`. For the database smi, worker gw0 uses smi_gw0.
 - The worker creates its database before its first test. If a database with that name stays from an interrupted run, the worker drops it first. A worker that gets no test creates no database.
@@ -106,15 +106,11 @@ The plugin [`tests/worker_databases.py`](../tests/worker_databases.py) gives eac
 - The role of `SMI_TEST_DATABASE_URL` needs the CREATEDB privilege. Without it, the run stops one time with `Test PostgreSQL cannot create worker databases; grant CREATEDB or run without xdist.` It does not run the tests serially. The message contains no connection details.
 - Without xdist (`-n 0` or a plain `uv run --locked pytest`), the tests use the configured database unchanged.
 
-The parallel run writes much more data per second than the serial run. On this development machine, the test PostgreSQL runs in Docker Desktop. With the default settings, its long checkpoints there interrupt client connections: `server closed the connection unexpectedly`, with no entry in the server log. For the parallel run, the disposable test server therefore uses these settings, which its operator sets with `ALTER SYSTEM` and a reload:
+The tests open a new PostgreSQL connection for each database operation. With 12 workers, that is about 300 new connections per second. On this development machine the test PostgreSQL runs in Docker Desktop. Its host-to-container port forwarding then drops new connections for 0.5 to 6 seconds at a time: the client reports `server closed the connection unexpectedly`, and the server logs nothing. The serial run and a low worker count avoid this, so the stage uses at most 3 workers. Running the test PostgreSQL natively, without Docker Desktop's port forwarding, is the known remedy.
 
-- fsync off
-- synchronous_commit off
-- full_page_writes off
-- a larger max_wal_size
-- a longer checkpoint_timeout
+The plugin also puts the two foreign-waiter isolation modules, `tests/test_lock_coordination_isolation.py` and `tests/test_operational_reviews_isolation.py`, into one `xdist_group`. Their many concurrent sessions and 10-second deadlines thus never run on several workers at the same time.
 
-These settings are only for a disposable test server whose data can be lost. Never use them for a server with data that must survive a crash.
+Optional advice: a disposable test server can also run with fsync off, synchronous_commit off, full_page_writes off, a larger max_wal_size and a longer checkpoint_timeout. This makes checkpoints fast, but it does not stop the forwarding resets. Use these settings only for a disposable test server whose data can be lost, never for a server with data that must survive a crash.
 
 ### Ruff rule sets and baseline
 
