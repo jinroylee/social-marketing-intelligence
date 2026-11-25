@@ -17,12 +17,12 @@
   "agent": "claude"
  },
  "validator": {
-  "handle": "t3n",
+  "handle": "t3r",
   "where": "smi / Validator",
   "agent": "claude"
  },
  "review_lead": {
-  "handle": "t3p",
+  "handle": "t3q",
   "where": "smi / Reviewer fallback",
   "agent": "claude"
  }
