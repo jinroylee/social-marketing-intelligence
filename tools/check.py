@@ -133,8 +133,10 @@ def coverage_command(coverage_xml: Path, base: str) -> list[str]:
 def main(argv=None) -> int:
     """Run the shared stages; only the recorder requests a separate framing file."""
     parser = Parser(description=__doc__, allow_abbrev=False)
-    parser.add_argument('--static', action='store_true')
-    parser.add_argument('--parallel', action='store_true')
+    # --static has no python stage, so --parallel cannot apply: the pair is refused as invalid input (H5-R1-C7).
+    modes = parser.add_mutually_exclusive_group()
+    modes.add_argument('--static', action='store_true')
+    modes.add_argument('--parallel', action='store_true')
     parser.add_argument('--base')
     parser.add_argument('--events-file', type=Path)
     args = parser.parse_args(argv)

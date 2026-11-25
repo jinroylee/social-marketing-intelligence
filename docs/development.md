@@ -22,7 +22,7 @@ The command stops at the first stage that fails. The tests use temporary schemas
 
 Start the local database with `docker compose up -d --wait postgres`. You can also configure `SMI_TEST_DATABASE_URL` for a different PostgreSQL instance for development or test. If the preflight fails, the command gives one sanitized message that tells you what to do. Then it stops before the tests that need the database.
 
-To run the lint, type, import, documentation, catalog and Node module checks without PostgreSQL, use `uv run --locked python tools/check.py --static`. `--static` does not run the `database`, `python` and `coverage` stages. `--parallel` asks for a parallel python stage (see [parallel tests](#parallel-tests-and-worker-databases)). The test prerequisites are deliberate. A missing database causes a failed check. The command does not silently skip the test suite.
+To run the lint, type, import, documentation, catalog and Node module checks without PostgreSQL, use `uv run --locked python tools/check.py --static`. `--static` does not run the `database`, `python` and `coverage` stages. `--parallel` asks for a parallel python stage (see [parallel tests](#parallel-tests-and-worker-databases)). `--static` and `--parallel` cannot be combined: the pair exits 2 with `INPUT_INVALID` before the guard starts. The test prerequisites are deliberate. A missing database causes a failed check. The command does not silently skip the test suite.
 
 The [CI workflow](../.github/workflows/checks.yml) runs on pushes and pull requests. It does these steps:
 

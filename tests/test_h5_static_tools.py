@@ -173,7 +173,8 @@ def test_static_with_parallel_is_refused_in_process_before_the_guard(monkeypatch
     monkeypatch.setattr(checks, 'inspect', lambda *args: pytest.fail('the guard ran'))
     with pytest.raises(SystemExit) as raised:
         checks.main(['--parallel', '--static'])
-    assert raised.value.code == 2 and 'INPUT_INVALID' in capsys.readouterr().out
+    captured = capsys.readouterr()
+    assert raised.value.code == 2 and 'INPUT_INVALID' in captured.out + captured.err
 
 
 def test_r29_every_python_stage_uses_the_project_interpreter_despite_a_foreign_path(monkeypatch, tmp_path):
