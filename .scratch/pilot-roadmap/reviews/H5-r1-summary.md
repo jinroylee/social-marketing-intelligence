@@ -89,3 +89,9 @@ These are added with exact versions:
   - `test_ac2_worker_databases_are_dropped_once_by_the_controller_after_all_workers`, `test_r1_the_stage_runs_one_xdist_group_on_one_worker` and `test_the_database_creating_child_tests_share_one_xdist_group`.
   - The child-run tests carry `xdist_group('h5_child_databases')`.
   - The contract (AC2) and constraint H5-E are updated.
+
+## Later runs
+
+- **Leftovers:** the 14 leftover worker databases were listed, found unused and dropped (0 remain).
+- **Docs:** docs/development.md states that the parallel run on this machine uses a disposable test server with fsync, synchronous_commit and full_page_writes off, a larger max_wal_size and a longer checkpoint_timeout.
+- **Third full parallel run** (with those settings): 3755 passed, 43 failed, 704 errors in 374.61 s.

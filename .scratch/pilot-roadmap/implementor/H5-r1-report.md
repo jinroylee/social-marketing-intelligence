@@ -315,3 +315,32 @@ After that, one bounded command through the managed wrapper, with nothing else r
 - listed again: **REMAINING 0**.
 
 All 14 were dropped. No other database was touched, and no lease remained.
+
+## Tuned test server, and the third full parallel run
+
+### Settings
+
+Read with SHOW: `fsync` off, `synchronous_commit` off, `full_page_writes` off, `max_wal_size` 8GB, `checkpoint_timeout` 30min, `shared_buffers` 128MB, `max_connections` 100. Leftover worker databases before the run: 0.
+
+### Run
+
+- **Command:** run `implementor-20261125150417-81134`, `full-run.py` with the 1500 s limit over its process group. It ended by itself, the wrapper exited normally, and no lease or helper remained.
+- **Result:** **3755 passed, 43 failed, 704 errors in 374.61 s (6:14)**, exit 1. The coverage stage did not run. Logs: `full-run-3.*`, `postgres-log-full-run-3.txt`.
+
+### Failure types
+
+- 731 failure lines are `server closed the connection unexpectedly`. PostgreSQL logged nothing for them.
+- 12 failures are the existing test `tests/test_role_worktrees_round1.py::test_metadata_fifo_refused_promptly[*]`: its child process timed out under the CPU load ("metadata open blocked on a special file"). This is a load-timing failure, not a reset.
+- The remaining failures follow from the resets, or are load deadlines (`run A did not enter within 10s`).
+
+### Findings
+
+1. **The checkpoint hypothesis is refuted.** With fsync off, every checkpoint now syncs in about 0.001 s. The start-up chain of immediate checkpoints (06:04:58–06:05:16 UTC) is short.
+2. **The reset bursts recur at the same progress positions.** Run 2 had them at about 6–11 %, 54–63 % and 96–100 %. Run 3 has them at about 6–11 %, 54–63 % and 95–100 %. That makes the trigger depend on the order of the tests rather than on I/O: probably specific tests that run just before each burst. The `-n 4` run had its bursts at other positions (its order differs).
+3. **The tests in flight at a burst are not known.** The diagnostic plugin recorded only finished reports.
+
+### Options
+
+- **(i)** One instrumented full run that records each test's start and end per worker, to name the tests in flight at the first reset of each burst. Then a targeted fix or decision.
+- **(ii)** Accept the parallel run as a known limit on this machine for now. AC1/AC4 stay unmet here, and the shared check would need a decision about its default.
+- **(iii)** The load-timing failures (`test_metadata_fifo_refused_promptly`, the A5/A7 isolation deadlines) also need a decision. They are existing tests, so they need owner approval to change, or a lower worker count.
