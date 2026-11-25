@@ -365,11 +365,14 @@ def test_r35_the_converted_counts_are_deterministic(tmp_path):
         request = json.dumps({'files': [{'name': '<source>', 'source': source}]})
         result = subprocess.run([shutil.which('node'), '--import', spy, str(scan.JS_SCRIPT), str(scan.JS_TOOLS)],
                                 input=request, capture_output=True, text=True, encoding='utf-8', check=True)
+        reply = json.loads(result.stdout)  # R1-C3: the reader must actually read the source.
+        assert 'error' not in reply and [(l, v) for _, l, v in reply['files'][0]['strings']] == [(1, '`'), (1, 'x')], reply
         return int(result.stderr.split()[-1])
 
     assert [visits(50) for _ in range(3)] == [100] * 3  # Two walks of 50 classes each.
     counts = [steps(40) for _ in range(3)]
-    assert len(set(counts)) == 1 and counts[0] - steps(0) == 2 * (steps(20) - steps(0))
+    base = steps(0)
+    assert len(set(counts)) == 1 and steps(20) - base > 0 and counts[0] - base == 2 * (steps(20) - base)
 
 
 # --- decision (e): no database churn while other workers run ---------------------------------------------
