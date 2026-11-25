@@ -165,9 +165,12 @@ def test_r32_xdist_and_coverage_output_stays_inside_the_python_frame(tmp_path):
     with log.open('wb') as stdout:
         child = subprocess.run([sys.executable, '-c', script], stdout=stdout, stderr=subprocess.STDOUT,
                                env=child_environment(COVERAGE_FILE=str(tmp_path / '.coverage-child')), timeout=CHILD_SECONDS)
-    text = log.read_text()
-    assert 'created: 2/2 workers' in text or '2 workers [1 item]' in text
-    counts, states, valid = outcomes(log, load_frames(frames), child.returncode)
+    data, loaded = log.read_bytes(), load_frames(frames)
+    start = next(f['offset'] for f in loaded if f['kind'] == 'start' and f['stage'] == 'python')
+    end = next(f['offset'] for f in loaded if f['kind'] == 'end' and f['stage'] == 'python')
+    for line in (b'bringing up nodes', b'Coverage XML written'):  # xdist start-up and pytest-cov output.
+        assert start <= data.index(line) < end, line
+    counts, states, valid = outcomes(log, loaded, child.returncode)
     assert child.returncode == 0 and valid and states == {'python': 'completed', 'node': 'completed'}
     assert counts['python']['passed'] == 1
 
