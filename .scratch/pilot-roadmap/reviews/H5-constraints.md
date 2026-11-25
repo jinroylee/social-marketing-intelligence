@@ -11,3 +11,7 @@
 - H5-Q8: Measure a count of work instead of time in the CPU-timing test and in the template-depth test, change only the measurement method, and list both edits for owner sign-off at close.
 - H5-Q9: The Implementor reports the record durations before and after; the orchestrator writes the metrics row.
 - H5-Q10: Write a forbidden-import contract for each stated dependency rule with only the two named exceptions, and correct the one AGENTS.md sentence so that it agrees with the real CLI import.
+- H5-G-Q1: The Implementor may also change the expectation lines of the two tests named in the card (the stage arrays and the pytest-command selection), changes nothing else in them, and lists each edit with file, lines and reason for owner sign-off at close.
+- H5-G-Q2: Each worker takes locks only in its own database and filters its lock observations to that database; the cluster-wide view is not required to hide other workers.
+- H5-G-Q3: The changed-file list for the types stage includes new untracked Python files under src/ and tools/, and a type error in one of them fails the check.
+- H5-G-Q4: Deleted paths are left out of the changed-file list, and when no changed Python file remains the types stage passes and records a count of 0 files.
