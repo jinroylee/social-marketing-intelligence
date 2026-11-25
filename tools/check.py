@@ -105,7 +105,8 @@ def worker_count() -> int:
     """Return the xdist worker count: a quarter of the CPU count, at least 1 and at most 3.
 
     Through Docker Desktop's port forwarding, about 300 new test connections per second (12 workers) make the
-    host-to-container forwarder drop new connections for seconds at a time; at most 3 workers stay below that.
+    host-to-container forwarder drop new connections for seconds at a time; at most 3 workers reduce, but on
+    that machine do not remove, those resets.
     """
     return min(3, max(1, (os.cpu_count() or 1) // 4))
 

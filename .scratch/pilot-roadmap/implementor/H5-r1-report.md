@@ -397,3 +397,45 @@ Four bursts of `server closed the connection unexpectedly`, at 52.8–58.8 s (18
 
 - `tests/test_role_worktrees_round1.py::test_metadata_fifo_refused_promptly[*]`: its child times out under the CPU load. That was 12 parameter cases in run 3 and 1 in this run.
 - `tests/test_lock_coordination_isolation.py::test_A5_*`, `tests/test_operational_reviews_isolation.py::test_A7_*` and `run A did not enter within 10s`: 10 s deadlines under load. Some of these also coincide with the resets.
+
+## Decision (l) + (m), the last experiment
+
+### Code
+
+Fix commit `2384dff`, after the failing regression `8ee0ccf`:
+- `tools/check.py` `worker_count()` is `min(3, max(1, cpu_count // 4))`; there is no new variable, and a direct pytest call can still give `-n`. On this machine it gives 3.
+- `tests/worker_databases.py` `pytest_collection_modifyitems` (tryfirst) marks every item of `tests/test_lock_coordination_isolation.py` and `tests/test_operational_reviews_isolation.py` with `xdist_group('isolation_modules')`. No existing test is edited.
+- Docs, contract AC1/AC2 and constraint H5-LM are updated.
+
+New tests:
+- `test_ac1_the_worker_count_is_a_quarter_of_the_cpus_between_one_and_three[*]` (8 cases)
+- `test_ac1_the_isolation_modules_run_on_one_worker`
+
+Before the fix, 10 failed (`decision-lm-before.log`). After the fix, 76 passed (`decision-lm-after.log`).
+
+### Full parallel run 4
+
+- **Run:** implementor-20261125152454-79304 with 3 workers, `full-run.py` with the 1500 s group limit and the per-test trace. It ended by itself; no lease or helper remained.
+- **Result:** **4101 passed, 7 failed, 375 errors in 758.20 s (12:38)**, exit 1. The coverage stage did not run. Files: `run4/`.
+- **Failure types:** 379 failure lines are the same `server closed the connection unexpectedly`.
+- **Bursts:** 2 instead of 3–4: at 444.1 s (211 reports, about 56–62 %) and at 749.4 s (168 reports, about 96–100 %).
+- **Tests in flight on all 3 workers:**
+
+| Burst | Tests in flight |
+|---|---|
+| 444.1 s | `test_pilot_configuration.py::test_catalog_default_change_preserves_older_brief_and_new_form_defaults`, `test_operator_commands.py::test_command_created_model_controls_enable_shipped_three_journeys`, `test_pilot_configuration.py::test_shipped_file_server_runs_three_simulated_journeys_with_exact_support` |
+| 749.4 s | `test_schedules.py::test_ten_keywords_are_bounded_and_unconfigured_labels_cannot_forge_schedule_authority`, `test_schedule_allowance.py::test_initial_fifty_is_one_total_across_ten_registered_keywords`, `test_schedules.py::test_scheduled_worker_uses_shared_cost_guard_and_never_reissues_an_uncertain_dispatch` |
+
+  These are long journey tests with many operations. The 7 failed tests are exactly those 6 in-flight tests plus `test_h1_round6.py::test_runner_forwards_flushed_output_before_child_exit`.
+- **Load-timing failures:** none of the A5/A7 isolation tests failed: the group worked. `test_metadata_fifo_refused_promptly` did not fail at 3 workers.
+
+### Conclusion
+
+At 3 workers the forwarding resets are fewer but not gone. The run is not green. AC4 is not judged; the parallel time 12:38 is not a valid green time. By the coordinator's plan, the next step is option (n).
+
+docs/development.md records the finding:
+- the host-to-container forwarding resets at about 300 new connections per second;
+- the serial run avoids them;
+- a low worker count reduces them, but here 3 workers still lost connections twice;
+- running the test PostgreSQL natively is the known remedy;
+- the test-server tuning is optional advice only.
