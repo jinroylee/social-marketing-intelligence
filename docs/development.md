@@ -91,7 +91,7 @@ These results describe that verification run. Before you report a new baseline, 
 The `python` stage runs pytest in the project interpreter with the options of this command. The worker count comes from the CPU count (`-n auto`). There is no separate variable for it.
 
 ```bash
-uv run --locked pytest -p xdist -p pytest_cov -p worker_databases -n auto -q --tb=short --maxfail=0 --continue-on-collection-errors --cov
+uv run --locked pytest -p xdist -p pytest_cov -p worker_databases -n auto --dist loadgroup -q --tb=short --maxfail=0 --continue-on-collection-errors --cov
 ```
 
 The stage also writes the coverage XML into the temporary directory of the run. The explicit `-p` options load pytest-xdist and pytest-cov also when `PYTEST_DISABLE_PLUGIN_AUTOLOAD` is set. Every collected test runs. The record keeps the counters of the xdist terminal summary as pytest reports them. `errors` counts error reports of collection, setup and teardown. A test that passes and has a teardown error counts one `passed` and one `errors`. Any `failed` or `errors` fails the stage.
@@ -99,7 +99,9 @@ The stage also writes the coverage XML into the temporary directory of the run. 
 The plugin [`tests/worker_databases.py`](../tests/worker_databases.py) gives each xdist worker its own PostgreSQL database. `[tool.pytest.ini_options]` in `pyproject.toml` loads it with `addopts`, so a direct `uv run --locked pytest -n auto` also loads it. These are its rules:
 
 - In a worker, `SMI_TEST_DATABASE_URL` names the database `<database>_<worker id>`. For the database smi, worker gw0 uses smi_gw0.
-- The worker creates its database before its first test. If a database with that name stays from an interrupted run, the worker drops it first. The worker drops its database at the end of the session. A worker that gets no test creates no database.
+- The worker creates its database before its first test. If a database with that name stays from an interrupted run, the worker drops it first. A worker that gets no test creates no database.
+- The xdist controller drops every worker database one time, after all workers are down. xdist stops an idle worker early, and each `DROP DATABASE` forces an immediate checkpoint, so no worker drops a database while other workers still run tests.
+- `--dist loadgroup` runs the tests of one `xdist_group` on one worker. The tests that start child pytest runs with worker databases share one group, so the suite never creates or drops several databases at the same time.
 - Each worker takes advisory locks only in its own database. Tests that read `pg_locks` filter the rows to their own database. The cluster-wide `pg_locks` view still shows the locks of other workers.
 - The role of `SMI_TEST_DATABASE_URL` needs the CREATEDB privilege. Without it, the run stops one time with `Test PostgreSQL cannot create worker databases; grant CREATEDB or run without xdist.` It does not run the tests serially. The message contains no connection details.
 - Without xdist (`-n 0` or a plain `uv run --locked pytest`), the tests use the configured database unchanged.

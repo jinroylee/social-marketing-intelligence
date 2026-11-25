@@ -84,6 +84,17 @@ def collected(root: Path) -> int:
     return sum(1 for line in result.stdout.splitlines() if '::' in line)
 
 
+def drop_child_databases(base: str) -> None:
+    """Drop databases that interrupted child runs left in this process's child namespace ``<base>_gw*``.
+
+    Under xdist ``base`` is this worker's own database, and only the one ``h5_child_databases`` group uses
+    that namespace, one test at a time.
+    """
+    with psycopg.connect(DSN, autocommit=True) as connection:
+        for name in worker_databases_left(base):
+            connection.execute(sql.SQL('DROP DATABASE IF EXISTS {} WITH (FORCE)').format(sql.Identifier(name)))
+
+
 def worker_databases_left(base: str) -> list[str]:
     pattern = base.replace('_', r'\_') + r'\_gw%'
     with psycopg.connect(DSN) as connection:
@@ -232,7 +243,9 @@ DATABASE_TEST = '''\
     '''
 
 
-def database_report(tmp_path: Path, workers: str | None) -> tuple:
+def database_report(tmp_path: Path, workers: str | None, *, clear: bool = True) -> tuple:
+    if clear:
+        drop_child_databases(database_name(DSN))
     root = project(tmp_path, {'test_database.py': DATABASE_TEST})
     report = tmp_path / 'report.txt'
     arguments = ['-m', 'pytest', '-p', 'xdist', '-p', 'worker_databases', '-q', *(['-n', workers] if workers else [])]
@@ -264,6 +277,7 @@ def test_r7_workers_without_a_test_create_no_database(tmp_path):
 @CHILD_DATABASES
 def test_r15_a_database_left_by_an_interrupted_run_is_recreated(tmp_path):
     stale = f'{database_name(DSN)}_gw0'
+    drop_child_databases(database_name(DSN))
     with psycopg.connect(DSN, autocommit=True) as connection:
         connection.execute(sql.SQL('DROP DATABASE IF EXISTS {} WITH (FORCE)').format(sql.Identifier(stale)))
         connection.execute(sql.SQL('CREATE DATABASE {}').format(sql.Identifier(stale)))
@@ -271,7 +285,7 @@ def test_r15_a_database_left_by_an_interrupted_run_is_recreated(tmp_path):
         with psycopg.connect(W.worker_database({'PYTEST_XDIST_WORKER': 'gw0', 'SMI_TEST_DATABASE_URL': DSN}).dsn,
                              autocommit=True) as connection:
             connection.execute('CREATE TABLE h5_stale_marker (id int)')
-        current, _, _, marker = database_report(tmp_path, '1')
+        current, _, _, marker = database_report(tmp_path, '1', clear=False)
         assert current == stale and marker is None
     finally:
         with psycopg.connect(DSN, autocommit=True) as connection:
@@ -424,6 +438,7 @@ def test_ac2_worker_databases_are_dropped_once_by_the_controller_after_all_worke
                     time.sleep(0.2)
         """})
     prefix = f'{database_name(DSN)}_'
+    drop_child_databases(database_name(DSN))
     result = run_child(root, ['-m', 'pytest', '-p', 'xdist', '-p', 'worker_databases', '-q', '-n', '2'],
                        child_environment(H5_PREFIX=prefix))
     assert result.returncode == 0 and summary(result)['passed'] == 2, result.stdout[-3000:]

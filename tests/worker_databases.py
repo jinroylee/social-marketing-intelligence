@@ -4,9 +4,11 @@
 imported before ``conftest.py`` in every process. In an xdist worker it points
 ``SMI_TEST_DATABASE_URL`` at ``<database>_<worker id>`` before ``conftest.py`` reads the variable.
 The worker creates that database when it sets up its first test (a database left over from an
-interrupted run is dropped first) and drops it at session end, so a worker that receives no test
-creates none. Advisory locks, ``pg_locks`` rows of that database and test schemas then belong to
-one worker. Without xdist (``-n 0`` or a plain ``pytest`` call) nothing changes.
+interrupted run is dropped first), so a worker that receives no test creates none. The xdist
+controller drops every worker database once, after all workers are down: xdist ends an idle worker
+early, and a drop (which forces an immediate checkpoint) must not run while other workers test.
+Advisory locks, ``pg_locks`` rows of that database and test schemas then belong to one worker.
+Without xdist (``-n 0`` or a plain ``pytest`` call) nothing changes.
 
 A pytest child started by a test inherits ``SMI_TEST_WORKER_DATABASE`` and keeps the inherited
 worker database. When xdist distributes tests, the controller first checks that the configured
@@ -19,6 +21,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 import getpass
 import os
+import sys
 
 import psycopg
 from psycopg import sql
@@ -29,7 +32,9 @@ DEFAULT_DSN = 'postgresql://smi:local_only_change_me@127.0.0.1:6543/smi'
 VARIABLE = 'SMI_TEST_DATABASE_URL'
 MARKER = 'SMI_TEST_WORKER_DATABASE'
 MESSAGE = 'Test PostgreSQL cannot create worker databases; grant CREATEDB or run without xdist.'
+LEFT = 'Test PostgreSQL worker databases could not be dropped; the next run drops and recreates them.'
 CONNECT_SECONDS = 10
+_WORKERS = pytest.StashKey[set]()
 
 
 @dataclass(frozen=True)
@@ -79,6 +84,34 @@ if TARGET is not None:
     os.environ[MARKER] = TARGET.name
 
 
+def _controller(config) -> bool:
+    """Whether ``config`` is the controller of a distributed run of this process tree."""
+    return (not hasattr(config, 'workerinput') and MARKER not in os.environ
+            and config.pluginmanager.has_plugin('dsession'))
+
+
+@pytest.hookimpl(optionalhook=True)
+def pytest_testnodeready(node):
+    """Remember each worker that started, so that the controller can drop its database at the end."""
+    node.config.stash.setdefault(_WORKERS, set()).add(node.workerinput['workerid'])
+
+
+@pytest.hookimpl(trylast=True)
+def pytest_sessionfinish(session):
+    """On the controller, after every worker is down, drop each started worker's database once."""
+    config = session.config
+    if not _controller(config):
+        return
+    base = os.environ.get(VARIABLE, DEFAULT_DSN)
+    try:
+        for worker in sorted(config.stash.get(_WORKERS, set())):
+            target = worker_database({'PYTEST_XDIST_WORKER': worker, VARIABLE: base})
+            if target is not None:
+                _drop(target)
+    except (psycopg.Error, ValueError):
+        print(LEFT, file=sys.stderr)
+
+
 @pytest.hookimpl(tryfirst=True)
 def pytest_sessionstart(session):
     """Stop a distributed run once, before any worker starts, when worker databases cannot be created.
@@ -87,7 +120,7 @@ def pytest_sessionstart(session):
     (``trylast``) session start, so this check runs after the first and before the second.
     """
     config = session.config
-    if hasattr(config, 'workerinput') or MARKER in os.environ or not config.pluginmanager.has_plugin('dsession'):
+    if not _controller(config):
         return
     try:
         allowed = role_can_create(os.environ.get(VARIABLE, DEFAULT_DSN))
@@ -101,15 +134,11 @@ def pytest_sessionstart(session):
 
 @pytest.fixture(scope='session', autouse=True)
 def _worker_database():
-    """Create this worker's database before its first test and drop it at session end."""
+    """Create this worker's database before its first test; the controller drops it after the run."""
     if TARGET is None:
-        yield None
-        return
+        return None
     try:
         _recreate(TARGET)
     except psycopg.Error:
         raise RuntimeError(MESSAGE) from None
-    try:
-        yield TARGET.name
-    finally:
-        _drop(TARGET)
+    return TARGET.name
