@@ -91,8 +91,10 @@ These results describe that verification run. Before you report a new baseline, 
 The `python` stage runs serially. It runs pytest in the project interpreter with the options of this command, and with no `-n`:
 
 ```bash
-uv run --locked pytest -p xdist -p pytest_cov -p worker_databases -q --tb=short --maxfail=0 --continue-on-collection-errors --cov
+COVERAGE_FILE="$(mktemp -d)/.coverage" uv run --locked pytest -p xdist -p pytest_cov -p worker_databases -q --tb=short --maxfail=0 --continue-on-collection-errors --cov
 ```
+
+`COVERAGE_FILE` keeps the coverage data outside the tree, as the stage itself does: `.coverage` is not an ignored file.
 
 pytest-xdist and the worker database plugin stay loaded. To ask for a parallel run, use `uv run --locked python tools/check.py --parallel`. It adds `-n <workers> --dist loadgroup`, with min(3, max(1, cpu_count // 4)) workers: a quarter of the CPU count, at least 1 and at most 3. On a 12-CPU machine that gives `-n 3 --dist loadgroup`. There is no variable for the worker count. A parallel run needs a test PostgreSQL that runs natively, without Docker Desktop's port forwarding (see below). On this development machine the parallel mode is a documented known limit until the test PostgreSQL moves out of the Docker Desktop forwarder.
 
