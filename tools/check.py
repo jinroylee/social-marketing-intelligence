@@ -9,6 +9,7 @@ from pathlib import Path
 import shutil
 import subprocess
 import sys
+import tempfile
 
 import psycopg
 
@@ -18,6 +19,39 @@ if __package__ in {None, ''}:
 from tools.check_test_integrity import Parser
 from tools.h1.events import Runner
 from tools.h1.guard import inspect
+
+# Changed-line coverage threshold of the coverage stage, in percent.
+COVERAGE_FAIL_UNDER = 90
+# Directories whose Python files are changed files for the types stage.
+CHANGED_ROOTS = ('src/', 'tools/')
+
+# Each static tool runs as a module of the project interpreter and prints its locked version first.
+_TYPES = '''import importlib.metadata as m, pathlib, subprocess, sys
+from tools.check import changed_python_files
+try:
+    files = changed_python_files(pathlib.Path.cwd(), sys.argv[1])
+except (OSError, subprocess.CalledProcessError):
+    print('Changed Python files are unavailable from Git.', file=sys.stderr)
+    sys.exit(2)
+print(f"mypy {m.version('mypy')}: {len(files)} changed Python files", flush=True)
+if files:
+    from mypy import api
+    out, err, code = api.run(files)
+    sys.stdout.write(out)
+    sys.stderr.write(err)
+    # mypy only warns about an unknown configuration key; the stage treats it as a configuration error.
+    sys.exit(code or (2 if 'Unrecognized option' in err else 0))
+'''
+_IMPORTS = '''import importlib.metadata as m, sys
+print(f"import-linter {m.version('import-linter')}", flush=True)
+from importlinter.cli import lint_imports_command
+lint_imports_command(['--no-cache'], prog_name='lint-imports')
+'''
+_COVERAGE = '''import importlib.metadata as m, runpy, sys
+print(f"diff-cover {m.version('diff-cover')}", flush=True)
+sys.argv = ['diff-cover', *sys.argv[1:]]
+runpy.run_module('diff_cover.diff_cover_tool', run_name='__main__', alter_sys=True)
+'''
 
 
 def database_ready() -> bool:
@@ -31,6 +65,54 @@ def database_ready() -> bool:
               'or configure SMI_TEST_DATABASE_URL.', file=sys.stderr)
         return False
     return True
+
+
+def changed_python_files(root: Path, base: str) -> list[str]:
+    """Return the changed Python files under ``src/`` and ``tools/``, sorted.
+
+    A file is changed when it was added, modified or renamed (its new path) between ``base`` and the
+    working tree, compared directly without a merge base, or when it is untracked and not ignored.
+    Deleted paths are left out. Raises ``subprocess.CalledProcessError`` or ``OSError`` when Git fails.
+    """
+    git = shutil.which('git')
+    if git is None:
+        raise OSError('git is not on PATH')
+
+    def names(*args: str) -> list[str]:
+        output = subprocess.run([git, '-C', str(root), *args], capture_output=True, check=True).stdout
+        return [os.fsdecode(name) for name in output.split(b'\0') if name]
+
+    paths = names('diff', '--name-only', '-z', '--no-ext-diff', '--diff-filter=d', base, '--')
+    paths += names('ls-files', '-z', '--others', '--exclude-standard', '--', *CHANGED_ROOTS)
+    return sorted({path for path in paths
+                   if path.endswith('.py') and path.startswith(CHANGED_ROOTS) and (root / path).is_file()})
+
+
+def types_command(base: str) -> list[str]:
+    """Return the types stage command: mypy on the files that ``changed_python_files`` gives, or 0 files.
+
+    The child runs in the repository root, computes the changed files itself and exits 2 when Git fails.
+    """
+    return [sys.executable, '-c', _TYPES, base]
+
+
+def imports_command() -> list[str]:
+    """Return the imports stage command: import-linter with the tracked contracts and no cache."""
+    return [sys.executable, '-c', _IMPORTS]
+
+
+def pytest_command(coverage_xml: Path) -> list[str]:
+    """Return the parallel python stage command; every collected test runs and coverage is measured."""
+    return [sys.executable, '-m', 'pytest', '-p', 'xdist', '-p', 'pytest_cov', '-p', 'worker_databases',
+            '-n', 'auto', '-q', '--tb=short', '--maxfail=0', '--continue-on-collection-errors',
+            '--cov', f'--cov-report=xml:{coverage_xml}']
+
+
+def coverage_command(coverage_xml: Path, base: str) -> list[str]:
+    """Return the coverage stage command: diff-cover of the changed lines against ``base``, directly."""
+    return [sys.executable, '-c', _COVERAGE, str(coverage_xml), f'--compare-branch={base}',
+            '--diff-range-notation=..', '--include-untracked', '--total-percent-float',
+            f'--fail-under={COVERAGE_FAIL_UNDER}']
 
 
 def main(argv=None) -> int:
@@ -56,34 +138,63 @@ def main(argv=None) -> int:
         return runner.finish(result.exit_code)
     # Descendant repository-check invocations keep the same chosen baseline.
     os.environ['SMI_CHECK_BASE'] = result.base
+    with tempfile.TemporaryDirectory(prefix='smi-check-') as name:
+        temporary = Path(name)
+        with _environment(MYPY_CACHE_DIR=str(temporary / 'mypy'), COVERAGE_FILE=str(temporary / '.coverage')):
+            return runner.finish(_stages(runner, root, result.base, temporary, args.static))
+
+
+@contextlib.contextmanager
+def _environment(**values: str):
+    """Set ``values`` in ``os.environ`` for the stage children and restore the previous values afterwards."""
+    previous = {key: os.environ.get(key) for key in values}
+    os.environ.update(values)
+    try:
+        yield
+    finally:
+        for key, value in previous.items():
+            if value is None:
+                os.environ.pop(key, None)
+            else:
+                os.environ[key] = value
+
+
+def _stages(runner: Runner, root: Path, base: str, temporary: Path, static: bool) -> int:
+    """Run every stage after the guard in order; tool caches and coverage files stay in ``temporary``."""
+    code = runner.run('lint', [sys.executable, '-m', 'ruff', 'check', 'src', 'tests', 'tools'], cwd=root)
+    if code:
+        return code
     for stage, command in (
-        ('lint', [sys.executable, '-m', 'ruff', 'check', 'src', 'tests', 'tools']),
+        ('types', types_command(base)),
+        ('imports', imports_command()),
         ('docs', [sys.executable, str(root / 'tools/check_docs.py')]),
     ):
         code = runner.run(stage, command, cwd=root)
         if code:
-            return runner.finish(code)
+            return code
     node = shutil.which('node')
     try:
-        version = subprocess.run([node, '--version'], capture_output=True, check=True) if node else None
-        if version is None or int(version.stdout.strip().removeprefix(b'v').split(b'.')[0]) < 22:
+        if node is None:
+            raise ValueError
+        version = subprocess.run([node, '--version'], capture_output=True, check=True)
+        if int(version.stdout.strip().removeprefix(b'v').split(b'.')[0]) < 22:
             raise ValueError
     except (OSError, ValueError, subprocess.CalledProcessError):
         runner.write(b'Node.js 22 or newer is required. Install Node and rerun the shared check.\n', stderr=True)
-        return runner.finish(1)
+        return 1
     tests = sorted(str(path) for path in (root / 'tests/client').glob('*.test.mjs'))
     if not tests:
         runner.write(b'Client module tests are missing.\n', stderr=True)
-        return runner.finish(1)
+        return 1
     for stage, command in (
         ('client_catalog', [node, str(root / 'tools/check_client.mjs')]),
         ('node', [node, '--test', *tests]),
     ):
         code = runner.run(stage, command, cwd=root)
         if code:
-            return runner.finish(code)
-    if args.static:
-        return runner.finish(0)
+            return code
+    if static:
+        return 0
     runner.event(kind='start', stage='database')
     captured = io.StringIO()
     with contextlib.redirect_stderr(captured):
@@ -91,9 +202,12 @@ def main(argv=None) -> int:
     runner.write(captured.getvalue().encode(), stderr=True)
     runner.event(kind='end', stage='database', exit_code=0 if ready else 1)
     if not ready:
-        return runner.finish(1)
-    return runner.finish(runner.run('python', [sys.executable, '-m', 'pytest', '-q', '--tb=short',
-        '--maxfail=0', '--continue-on-collection-errors'], cwd=root))
+        return 1
+    coverage_xml = temporary / 'coverage.xml'
+    code = runner.run('python', pytest_command(coverage_xml), cwd=root)
+    if code:
+        return code
+    return runner.run('coverage', coverage_command(coverage_xml, base), cwd=root)
 
 
 if __name__ == '__main__':

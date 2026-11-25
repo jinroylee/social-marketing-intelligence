@@ -8,7 +8,7 @@ from .common import Invalid, encoded
 
 PYTHON = ('passed', 'failed', 'errors', 'skipped', 'xfailed', 'xpassed', 'deselected')
 NODE = ('pass', 'fail', 'cancelled')
-STAGES = ('guard', 'lint', 'docs', 'client_catalog', 'node', 'database', 'python')
+STAGES = ('guard', 'lint', 'types', 'imports', 'docs', 'client_catalog', 'node', 'database', 'python', 'coverage')
 ANSI = re.compile(r'\x1b\[[0-?]*[ -/]*[@-~]')
 
 
