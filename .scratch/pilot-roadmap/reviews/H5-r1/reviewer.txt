@@ -1,0 +1,1 @@
+reviewer=fallback model=claude-fable-5-2 effort=medium
