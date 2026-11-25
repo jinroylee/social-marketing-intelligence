@@ -199,6 +199,70 @@ def test_r23_a_complete_ten_stage_run_is_a_valid_success_and_seven_stages_are_no
     assert outcomes(log, frames, 0)[2] is False  # A success needs all ten stages; the recorder stays strict.
 
 
+# --- R1-C1: the stage paths that end the check early ----------------------------------------------------
+
+def controlled_main(monkeypatch, capfd, argv, *, node='/controlled/node', ready=True, file=None):
+    """Run ``checks.main`` with the guard, the stage children and the node version controlled.
+
+    Unlike ``recorded_main`` it can remove ``node``, make the database unavailable or move ``tools/check.py``.
+    Returns the exit code, the stages that started and the captured standard error.
+    """
+    calls = []
+    monkeypatch.setenv('SMI_CHECK_BASE', 'previous')
+    which = shutil.which
+    with monkeypatch.context() as patch:
+        patch.setattr(checks, 'inspect', lambda *args: SimpleNamespace(base='b', head='h', violations=[], exit_code=0))
+        patch.setattr(checks.Runner, 'run', lambda self, stage, command, *, cwd: calls.append(stage) or 0)
+        patch.setattr(checks.shutil, 'which', lambda name: node if name == 'node' else which(name))
+        patch.setattr(checks.subprocess, 'run', lambda *args, **kwargs: SimpleNamespace(stdout=b'v25.2.1'))
+        patch.setattr(checks, 'database_ready', lambda: ready)
+        if file is not None:
+            patch.setattr(checks, '__file__', str(file))
+        code = checks.main(argv)
+    return code, calls, capfd.readouterr().err
+
+
+def test_changed_python_files_without_git_raises_oserror(monkeypatch, tmp_path):
+    monkeypatch.setattr(checks.shutil, 'which', lambda name: None)
+    with pytest.raises(OSError):
+        checks.changed_python_files(tmp_path, 'HEAD')
+
+
+def test_environment_removes_a_key_that_was_absent(monkeypatch):
+    monkeypatch.delenv('H5_PROBE', raising=False)
+    with checks._environment(H5_PROBE='x'):
+        assert os.environ['H5_PROBE'] == 'x'
+    assert 'H5_PROBE' not in os.environ
+
+
+def test_a_failing_lint_stops_every_later_stage(monkeypatch):
+    code, calls, _, database = recorded_main(monkeypatch, [], fail='lint')
+    assert code == 2 and [stage for stage, _ in calls] == ['lint'] and database == []
+
+
+def test_a_failing_client_catalog_stops_before_node(monkeypatch):
+    code, calls, _, database = recorded_main(monkeypatch, [], fail='client_catalog')
+    assert code == 2 and [stage for stage, _ in calls][-1] == 'client_catalog' and database == []
+
+
+def test_a_missing_node_stops_the_check_with_its_message(monkeypatch, capfd):
+    code, calls, err = controlled_main(monkeypatch, capfd, [], node=None)
+    assert code == 1 and 'Node.js 22 or newer is required' in err
+    assert calls == ['lint', 'types', 'imports', 'docs']
+
+
+def test_missing_client_module_tests_stop_the_check(monkeypatch, capfd, tmp_path):
+    (tmp_path / 'tools').mkdir()
+    code, calls, err = controlled_main(monkeypatch, capfd, [], file=tmp_path / 'tools/check.py')
+    assert code == 1 and 'Client module tests are missing.' in err
+    assert calls == ['lint', 'types', 'imports', 'docs']
+
+
+def test_an_unavailable_database_stops_before_the_python_stage(monkeypatch, capfd):
+    code, calls, _ = controlled_main(monkeypatch, capfd, [], ready=False)
+    assert code == 1 and calls == ['lint', 'types', 'imports', 'docs', 'client_catalog', 'node']
+
+
 # --- AC5: ruff rule sets and baseline -------------------------------------------------------------------
 
 def ruff_stdin(path: str, source: str) -> subprocess.CompletedProcess:
