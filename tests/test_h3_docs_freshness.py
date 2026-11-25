@@ -1161,7 +1161,7 @@ def test_r84_shared_check_stages_are_unchanged_and_docs_failure_stops(monkeypatc
     from types import SimpleNamespace
     import tools.check as checks
     from tools.h1.evidence import STAGES
-    assert STAGES == ('guard', 'lint', 'docs', 'client_catalog', 'node', 'database', 'python')
+    assert STAGES == ('guard', 'lint', 'types', 'imports', 'docs', 'client_catalog', 'node', 'database', 'python', 'coverage')
     seen = []
 
     def run(self, stage, command, cwd=None):
@@ -1171,7 +1171,7 @@ def test_r84_shared_check_stages_are_unchanged_and_docs_failure_stops(monkeypatc
     monkeypatch.setattr(checks, 'inspect', lambda *args: SimpleNamespace(base='b', head='h', violations=[], exit_code=0))
     monkeypatch.setattr(checks.Runner, 'run', run)
     assert checks.main(['--static']) == 1
-    assert seen == [('lint', 'tools'), ('docs', str(ROOT / 'tools/check_docs.py'))]
+    assert seen == [('lint', 'tools'), ('types', 'b'), ('imports', checks.imports_command()[-1]), ('docs', str(ROOT / 'tools/check_docs.py'))]
 
 
 def test_r80_installed_check_docs_result_is_unchanged(tmp_path):
@@ -1466,16 +1466,16 @@ def test_c5_iterative_base_walk_equals_the_recursive_walk(tmp_path, seed):
 
 
 def test_c5_doubling_the_base_chain_depth_keeps_time_bounded(tmp_path):
-    """IMPLEM-004: the iterative walk is linear in the chain depth."""
+    """IMPLEM-004: the iterative walk is linear in the chain depth (counted class visits, not CPU time)."""
     def cost(depth, name):
         tree = Tree(tmp_path / name, {'src/pkg/chain.py': c5_chain(depth)})
         corpus = F.Corpus(tree.path, F.read_listing(tree.path))
         corpus.classes
-        last = f'C{depth - 1}'
-        return _cpu(lambda: (corpus.class_has_members(last, ['present']),
-                             corpus.keyword_failures(f'D{depth - 1}', 'accepted=1')))
-    ratio = cost(4000, 'large') / max(cost(2000, 'small'), 1e-6)
-    assert ratio <= 3
+        last, visits, base_infos = f'C{depth - 1}', [], corpus._base_infos
+        corpus._base_infos = lambda info: visits.append(info) or base_infos(info)  # One call per visited class.
+        corpus.class_has_members(last, ['present']), corpus.keyword_failures(f'D{depth - 1}', 'accepted=1')
+        return len(visits)
+    assert abs(cost(4000, 'large') - 2 * cost(2000, 'small')) <= 2
 
 
 def test_c6_option_resolves_in_the_test_document_corpus(tmp_path):

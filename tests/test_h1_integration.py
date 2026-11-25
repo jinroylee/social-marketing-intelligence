@@ -16,11 +16,11 @@ def test_R38_R39_shared_order_static_and_default(monkeypatch,capsys):
     monkeypatch.setattr(checks.subprocess,'run',lambda *args,**kwargs:SimpleNamespace(stdout=b'v25.2.1'))
     monkeypatch.setattr(checks,'database_ready',lambda:(calls.append('database') or True))
     assert checks.main(['--static'])==0
-    assert [v if isinstance(v,str) else v[0] for v in calls]==['guard','lint','docs','client_catalog','node']
+    assert [v if isinstance(v,str) else v[0] for v in calls]==['guard','lint','types','imports','docs','client_catalog','node']
     calls.clear()
     assert checks.main([])==0
-    assert [v if isinstance(v,str) else v[0] for v in calls]==['guard','lint','docs','client_catalog','node','database','python']
-    command=calls[-1][1]
+    assert [v if isinstance(v,str) else v[0] for v in calls]==['guard','lint','types','imports','docs','client_catalog','node','database','python','coverage']
+    command=dict(v for v in calls if not isinstance(v,str))['python']
     assert '--maxfail=0' in command and '--continue-on-collection-errors' in command and '--maxfail=1' not in command
     calls.clear()
     monkeypatch.setattr(checks,'inspect',lambda *args:SimpleNamespace(base='controlled-base',head='working',violations=[SimpleNamespace(render=lambda:'future guard diagnostic')],exit_code=1))
