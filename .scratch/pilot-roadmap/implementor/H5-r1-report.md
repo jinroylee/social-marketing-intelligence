@@ -184,3 +184,16 @@ The parallel full run is not green because of connection resets that the server 
 - (b) Give the local PostgreSQL more resources, or run it outside Docker Desktop (owner infrastructure), then rerun.
 - (c) Derive a lower worker count from the CPU count (for example half), still with no new variable (H5-Q2), then rerun.
 - (d) Investigate the port forwarding first, with a bounded diagnostic that stays below `max_connections`.
+
+## Diagnostic (coordinator decision: (d), then (c)) — blocked
+
+- **Docker (read-only):**
+  - `docker info`: 12 CPUs and 8217165824 bytes (7.65 GiB) of memory for the Docker Desktop VM, shared by 4 PostgreSQL containers.
+  - The SMI container `postgres:16` has no CPU or memory limit and `ShmSize` 67108864 (64 MiB). It uses 3.27 GiB at idle, and its port is 127.0.0.1:6543 → 5432.
+  - The host has 12 CPUs and 36 GiB.
+- **Blocker:** the wrapper refuses new managed runs with `{"status": "active_or_stale", "code": 1}`.
+  - The cause is my earlier heavy probe (`diagnostic/churn2.py`, run `implementor-20261125133304-51933`). It hung after a child process failed to connect, and I stopped its Python process tree.
+  - `/Users/makinarocks/smi-h2/leases/implementor.active.json` still names that run, with process groups 52023 and 52026.
+  - Group 52026 is gone. Group 52023 is still alive: `tools/role_worktrees/database.py` from the control checkout, with ppid 1.
+  - Under docs/development.md "H2 stale ownership and source drift", the coordinator verifies and stops the recorded groups, including the database helper, and removes the stale record. I changed neither.
+- **Not started yet:** the three short diagnostic runs (`-n 4`, `-n 6` and `-n 12`, with the `diagnostic/driver.py` sampler and the `diagnostic/h5_diag_plugin.py` event recorder) and the full run.
