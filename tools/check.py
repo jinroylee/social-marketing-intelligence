@@ -101,11 +101,16 @@ def imports_command() -> list[str]:
     return [sys.executable, '-c', _IMPORTS]
 
 
-def pytest_command(coverage_xml: Path) -> list[str]:
-    """Return the parallel python stage command; every collected test runs and coverage is measured."""
-    return [sys.executable, '-m', 'pytest', '-p', 'xdist', '-p', 'pytest_cov', '-p', 'worker_databases',
-            '-n', 'auto', '-q', '--tb=short', '--maxfail=0', '--continue-on-collection-errors',
-            '--cov', f'--cov-report=xml:{coverage_xml}']
+def pytest_command(root: Path, coverage_xml: Path) -> list[str]:
+    """Return the parallel python stage command; every collected test runs and coverage is measured.
+
+    The worker database plugin is loaded explicitly when the checked tree has ``tests/worker_databases.py``.
+    """
+    plugins = ['-p', 'xdist', '-p', 'pytest_cov']
+    if (root / 'tests/worker_databases.py').is_file():
+        plugins += ['-p', 'worker_databases']
+    return [sys.executable, '-m', 'pytest', *plugins, '-n', 'auto', '-q', '--tb=short', '--maxfail=0',
+            '--continue-on-collection-errors', '--cov', f'--cov-report=xml:{coverage_xml}']
 
 
 def coverage_command(coverage_xml: Path, base: str) -> list[str]:
@@ -204,7 +209,7 @@ def _stages(runner: Runner, root: Path, base: str, temporary: Path, static: bool
     if not ready:
         return 1
     coverage_xml = temporary / 'coverage.xml'
-    code = runner.run('python', pytest_command(coverage_xml), cwd=root)
+    code = runner.run('python', pytest_command(root, coverage_xml), cwd=root)
     if code:
         return code
     return runner.run('coverage', coverage_command(coverage_xml, base), cwd=root)

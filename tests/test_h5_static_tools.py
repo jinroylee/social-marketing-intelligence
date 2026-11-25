@@ -323,8 +323,10 @@ def test_ac8_coverage_configuration_counts_subprocesses_and_skips_static(monkeyp
 
 
 def test_r12_the_coverage_report_is_written_in_the_run_directory_not_the_tree(tmp_path):
-    command = checks.pytest_command(tmp_path / 'run' / 'coverage.xml')
+    command = checks.pytest_command(ROOT, tmp_path / 'run' / 'coverage.xml')
     assert '--cov' in command and f'--cov-report=xml:{tmp_path / "run" / "coverage.xml"}' in command
+    assert '-p' in checks.pytest_command(tmp_path, tmp_path / 'c.xml') and 'worker_databases' not in checks.pytest_command(
+        tmp_path, tmp_path / 'c.xml')  # A checked tree without the plugin file (a synthetic repository) does not load it.
     assert not (ROOT / 'coverage.xml').exists() and not (ROOT / '.coverage').exists()
 
 
@@ -460,7 +462,7 @@ def test_r17_the_docs_name_each_command_configuration_and_failure_rule():
 def test_r18_the_docs_show_the_configured_values():
     select = PYPROJECT['tool']['ruff']['lint']['select']
     assert 'selects the rule sets ' + ', '.join(f'`{code}`' for code in select[:-1]) + f' and `{select[-1]}`' in DEVELOPMENT
-    listed = re.findall(r'^\d+\. ((?:`\w+`(?: and )?)+):', DEVELOPMENT, flags=re.MULTILINE)
+    listed = re.findall(r'^\d+\. ((?:`\w+`(?:, | and )?)+):', DEVELOPMENT, flags=re.MULTILINE)
     assert [stage for item in listed for stage in re.findall(r'`(\w+)`', item)] == list(STAGES)
     assert f'Below {checks.COVERAGE_FAIL_UNDER} %' in DEVELOPMENT
     assert all(f'| I{n} |' in DEVELOPMENT for n in range(1, 12))

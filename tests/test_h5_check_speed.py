@@ -41,13 +41,13 @@ def child_environment(**extra: str) -> dict[str, str]:
     """This process's environment for a child pytest run that is not an xdist worker of this run."""
     environment = {key: value for key, value in os.environ.items()
                    if not key.startswith('PYTEST_XDIST_') and key not in {W.MARKER, 'PYTEST_ADDOPTS', 'PYTEST_PLUGINS'}}
-    environment.update(SMI_TEST_DATABASE_URL=DSN, PYTHONPATH=str(ROOT / 'tests'), **extra)
+    environment.update({'SMI_TEST_DATABASE_URL': DSN, 'PYTHONPATH': str(ROOT / 'tests'), **extra})
     return environment
 
 
 def stage_flags(coverage_xml: Path, workers: str) -> list[str]:
     """The python stage arguments of ``tools/check.py`` after the interpreter, with ``workers`` for ``-n``."""
-    command = checks.pytest_command(coverage_xml)
+    command = checks.pytest_command(ROOT, coverage_xml)
     index = command.index('-n')
     return [*command[1:index + 1], workers, *command[index + 2:]]
 
@@ -89,7 +89,7 @@ def worker_databases_left(base: str) -> list[str]:
 # --- AC1: every collected item runs; native counters -------------------------------------------------------
 
 def test_r1_the_python_stage_runs_xdist_and_keeps_every_test_flag(tmp_path):
-    command = checks.pytest_command(tmp_path / 'coverage.xml')
+    command = checks.pytest_command(ROOT, tmp_path / 'coverage.xml')
     assert command[:3] == [sys.executable, '-m', 'pytest']
     assert command[command.index('-n') + 1] == 'auto'  # H5-Q2: the CPU count, no new variable.
     assert '--maxfail=0' in command and '--continue-on-collection-errors' in command and '--maxfail=1' not in command

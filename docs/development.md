@@ -11,14 +11,12 @@ uv run --locked python tools/check.py
 The command does these steps in this order:
 
 1. `guard`: it checks test integrity.
-2. `lint`: it runs the Ruff lint with the rule sets of the [Ruff baseline](#ruff-rule-sets-and-baseline).
-3. `types`: it runs mypy on the [changed Python files](#type-check-of-changed-files).
-4. `imports`: it runs the [import contracts](#import-contracts) with import-linter.
-5. `docs`: it validates the local links in product documents, the coverage of physical ERD tables and the relative instruction symlinks. Then it runs the documentation freshness check. To run the freshness check alone, use `uv run --locked python tools/docs_freshness.py`.
-6. `client_catalog` and `node`: it runs the Node catalog and module tests.
-7. `database`: it checks the PostgreSQL connection one time.
-8. `python`: it runs all collectable pytest tests [in parallel](#parallel-tests-and-worker-databases) with short tracebacks, and it measures coverage.
-9. `coverage`: it checks the [coverage of the changed lines](#changed-line-coverage).
+2. `lint`, `types` and `imports`: it runs the Ruff lint with the rule sets of the [Ruff baseline](#ruff-rule-sets-and-baseline). Then it runs mypy on the [changed Python files](#type-check-of-changed-files) and the [import contracts](#import-contracts) with import-linter.
+3. `docs`: it validates the local links in product documents, the coverage of physical ERD tables and the relative instruction symlinks. Then it runs the documentation freshness check. To run the freshness check alone, use `uv run --locked python tools/docs_freshness.py`.
+4. `client_catalog` and `node`: it runs the Node catalog and module tests.
+5. `database`: it checks the PostgreSQL connection one time.
+6. `python`: it runs all collectable pytest tests [in parallel](#parallel-tests-and-worker-databases) with short tracebacks, and it measures coverage.
+7. `coverage`: it checks the [coverage of the changed lines](#changed-line-coverage).
 
 The command stops at the first stage that fails. The tests use temporary schemas and remove them after execution.
 
