@@ -1,0 +1,17 @@
+F                                                                        [100%]
+=================================== FAILURES ===================================
+E   AssertionError: assert (False)
+     +  where False = <built-in function access>((PosixPath('/private/var/folders/k1/6clt98bn44v86twdnxh8cx180000gn/T/pytest-of-makinarocks/pytest-862/test_source_copy_is_writable_f0/copy') / 'src/pkg/m.py'), 2)
+     +    where <built-in function access> = os.access
+     +    and   2 = os.W_OK
+/Users/makinarocks/smi-h2/sources/implementor/1a05a042635841a6b68b635b5f453d4c/tree/tests/test_h5_static_tools.py:380: AssertionError: assert (False)
+=============================== warnings summary ===============================
+../../../../environments/implementor/1a05a042635841a6b68b635b5f453d4c/lib/python3.12/site-packages/_pytest/config/__init__.py:1464
+  /Users/makinarocks/smi-h2/environments/implementor/1a05a042635841a6b68b635b5f453d4c/lib/python3.12/site-packages/_pytest/config/__init__.py:1464: PytestConfigWarning: Unknown config option: cache_dir
+  
+    self._warn_or_fail_if_strict(f"Unknown config option: {key}\n")
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+=========================== short test summary info ============================
+FAILED tests/test_h5_static_tools.py::test_source_copy_is_writable_from_a_read_only_tree
+1 failed, 1 warning in 1.99s
