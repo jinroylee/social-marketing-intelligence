@@ -40,7 +40,7 @@ You choose the request IDs, for example `guide-campaign-1`. Keep them for retrie
 
 ### 2.1 Prerequisites and settings
 
-Use Python **3.12 or newer** and `uv`. Also use an operational Docker and Compose installation, or a PostgreSQL development instance that you already have. The project depends on Psycopg. The development tools add pytest and Ruff. The deterministic offline path does not need an LLM key. There is no Node or frontend build step.
+Use Python **3.12 or newer** and `uv`. Also use an operational Docker and Compose installation, or a PostgreSQL development instance that you already have. The project depends on Psycopg. The development tools are pytest, Ruff and the static tools of the check: mypy, import-linter, diff-cover, pytest-xdist, pytest-cov and pip-audit. The deterministic offline path does not need an LLM key. There is no Node or frontend build step.
 
 | Setting / option | Default and effect |
 | --- | --- |
@@ -1442,16 +1442,19 @@ The integrity guard runs first. Choose the intended available comparison commit 
 See [development verification](development.md) for prerequisites, approval and recorded checks.
 
 
-The shared local and CI command runs these checks:
+The shared local and CI command runs these stages in this order. [Development verification](development.md) gives the details of each stage.
 
-- Ruff lint for correctness and syntax
-- local documentation links
-- physical ERD table coverage
-- relative instruction symlinks
-- one sanitized PostgreSQL preflight
-- pytest
+1. `guard`: the integrity guard.
+2. `lint`: the Ruff lint with the rule sets E9, F, B, S, UP, SIM and PERF.
+3. `types`: mypy on the changed Python files.
+4. `imports`: the import contracts.
+5. `docs`: local documentation links, physical ERD table coverage, relative instruction symlinks and documentation freshness.
+6. `client_catalog` and `node`: the Node catalog and module tests.
+7. `database`: one sanitized PostgreSQL preflight.
+8. `python`: pytest, which runs serially and measures coverage.
+9. `coverage`: the coverage of the changed lines (90 % or more).
 
-`--static` omits the database tests. PostgreSQL tests create and drop unique temporary schemas. They need a development or test database with permission to create and drop schemas. To use another test instance, set **`SMI_TEST_DATABASE_URL`** explicitly. If you set only the application `SMI_DATABASE_URL`, it does not select the test instance.
+`--static` does not run the `database`, `python` and `coverage` stages. PostgreSQL tests create and drop unique temporary schemas. They need a development or test database with permission to create and drop schemas. To use another test instance, set **`SMI_TEST_DATABASE_URL`** explicitly. If you set only the application `SMI_DATABASE_URL`, it does not select the test instance.
 
 Tests do not seed the review workspace of a user. Broad verification uses real PostgreSQL with simulated source and model I/O. A suite that passes does not prove provider account readiness, Japanese semantics, marketer usefulness or live performance. Historical test counts are not a new run.
 

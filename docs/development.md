@@ -22,7 +22,7 @@ The command stops at the first stage that fails. The tests use temporary schemas
 
 Start the local database with `docker compose up -d --wait postgres`. You can also configure `SMI_TEST_DATABASE_URL` for a different PostgreSQL instance for development or test. If the preflight fails, the command gives one sanitized message that tells you what to do. Then it stops before the tests that need the database.
 
-To run the lint, type, import, documentation, catalog and Node module checks without PostgreSQL, use `uv run --locked python tools/check.py --static`. `--parallel` asks for a parallel python stage (see [parallel tests](#parallel-tests-and-worker-databases)). It does not run the `database`, `python` and `coverage` stages. The test prerequisites are deliberate. A missing database causes a failed check. The command does not silently skip the test suite.
+To run the lint, type, import, documentation, catalog and Node module checks without PostgreSQL, use `uv run --locked python tools/check.py --static`. `--static` does not run the `database`, `python` and `coverage` stages. `--parallel` asks for a parallel python stage (see [parallel tests](#parallel-tests-and-worker-databases)). The test prerequisites are deliberate. A missing database causes a failed check. The command does not silently skip the test suite.
 
 The [CI workflow](../.github/workflows/checks.yml) runs on pushes and pull requests. It does these steps:
 
@@ -479,7 +479,7 @@ The benchmark records these items separately: first observations, p50, p95, max,
 
 After `uv sync --locked`, install the locked tools-only parser with `npm ci --prefix tools --ignore-scripts`. Acorn **8.15.0** parses ECMAScript 2022 and does not import the inspected modules. `.mjs` and `.js` use module mode. `.cjs` uses script mode. The Python checks use `ast` and `tokenize`, also for encoding cookies and BOMs. A check does not download a parser.
 
-`uv run --locked python tools/check_test_integrity.py --base REV [--head REV]` inspects the selected direct comparison. `uv run --locked python tools/check.py [--base REV] [--static]` first starts the same guard. Use the complete flag names. An explicit `--base` overrides `SMI_CHECK_BASE`. If neither is set, the guard uses `HEAD~1`. Empty, missing or non-commit bases fail closed.
+`uv run --locked python tools/check_test_integrity.py --base REV [--head REV]` inspects the selected direct comparison. `uv run --locked python tools/check.py [--base REV] [--static] [--parallel]` first starts the same guard. Use the complete flag names. An explicit `--base` overrides `SMI_CHECK_BASE`. If neither is set, the guard uses `HEAD~1`. Empty, missing or non-commit bases fail closed.
 
 There is no implicit merge-base, no ancestry requirement, no automatic fetch and no fallback. Working-tree mode compares base to index and base to working tree separately. This includes nonignored new test files and protected files. CI fetches the history and supplies its event baseline. Nested invocations of the shared check keep the resolved baseline.
 
