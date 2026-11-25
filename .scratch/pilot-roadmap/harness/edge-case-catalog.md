@@ -31,6 +31,8 @@ Required rows:
 4. Input that exceeds a bound: bounded result with a diagnostic, or the named error — not an unhandled exception.
 5. Partial configuration (one table/section present, another absent): the bound is not widened.
 6. Graph or seed inputs that switch between literal and derived semantics.
+7. An explicit per-call bound beside a configured setting is tested below, equal to and above the setting, and every calculation reads the explicit value; a value above the setting gives the named error before any work. (S09-R1-C1, S07-R1-F1)
+8. An owner read with an internal cap, page or prefix (LIMIT, first N) is tested with more items than the cap and the wanted item behind it; the item is reached or counted as waiting, and a deadline at a page boundary still counts the unread candidates. (S09-R1-C3, S09-R2-C3, S07-R1-F2, S07-R1-F5)
 
 ## C3 hostile-input — parsers, CLI, config, file paths
 Origin: S02-R1-F1, S02-R1-F2, S02-R2-F1, S02-R2-F2, H3-R1-C3, H3-R3-C1, H3-R5-C1.
@@ -53,6 +55,7 @@ Required rows:
 1. Each changed public behaviour → the doc/ADR/AGENTS.md that states it, and the new text.
 2. Each version label, code list or limit that docs repeat → the value docs must show.
 3. When a second version or mode is added, each sentence in a touched section that states an old-version rule names its version or carries the exception. (S19-R1-C2, S19-R2-C2)
+4. When a ticket installs a feature that active docs call absent or future, run `git grep` for the absence phrases and add one row per hit with the new text or the reason to keep it. (S09-R1-C5, S03-R2-F1)
 
 ## C5 registry-drift — code lists that must agree across modules
 Origin: S03-R1-V1, S06-R1-F2, H3-R1-C11, H3-R6-C2.
@@ -61,6 +64,7 @@ Required rows:
 1. Each new or changed code → every emitter and every consumer, and the consumer's behaviour for it.
 2. An unknown code at the consumer → the documented fallback (not a masked or dropped reason).
 3. When a test helper and the checked tool read one grammar, or two checks share flags, use one shared reader, or add rows on which the two readers must differ (slot-only exclusions must not leak into a literal check). (H3-R1-C11, H3-R2-C1, H3-R6-C2)
+4. A code that one module stores from another module's output round-trips the owner's complete code set through the stored-reason registry and the reader unchanged; a code outside the set is stored as a registered code. (S09-R1-C6, S06-R1-F2)
 
 ## C6 behaviour-change — existing paths and consumers
 Origin: S02-R2-F4, S06-R1-F1.

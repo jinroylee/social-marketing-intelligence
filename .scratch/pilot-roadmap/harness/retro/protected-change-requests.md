@@ -33,3 +33,11 @@ Overlap note: H2 request 6 and S19 request 3 both change the Validator template;
 2. Lens L4: add a probe: when a test helper reads a grammar that the checked tool also reads, or two checks share flags, probe inputs on which the two readers must differ (H3-R1-C11, H3-R2-C1, H3-R6-C2).
 3. Validator template: for a class of three or more siblings, the correction instruction names the step-back method (real parser or total boundary) instead of the next variant (H3-R3-C1, H3-R4-C2, H3-R5-C1).
 4. Holdout support: generalise `link_tool_parser` (added to the H3 holdout support on 2026-11-24) so every ticket's copies receive declared untracked tool dependencies (H3 holdout incident).
+
+## S09 (6 requests, Retrospector 2026-11-25)
+1. Lens L4: add a probe for each call boundary that classifies exceptions, with one exception outside the listed kinds (RecursionError from a 20,000-deep JSON body) at every declared site. (S09-R3-C3, S09-R2-C1)
+2. Lens L3: add a probe that raises a second exception from a finally or cleanup path after a first stage exception, and compares state and retries. (S09-R3-C2)
+3. `REVIEW.md` candidate origin tags: a further instance of an accepted class carries the root finding ID; UNFIXED-ACCEPTED only when the exact reproduction still fails. (S09-R2-C1, S09-R3-C2, S09-R3-C3)
+4. `REVIEW.md` tally rule: the ticket severity is the lowest REAL severity, shown beside the tally severity (matches H3 request 1 and the tally.py backlog line). (S09-R1-C1, C2, C3, C6)
+5. Validator template: a correction instruction for a class accepted in an earlier round names the one-boundary method and marks per-site mechanisms non-binding (extends H3 request 3). (S09-R1-C4, S09-R2-C1)
+6. Holdout tests (next ticket with exception rules): for each AC clause that says a raised exception counts as failed, assert the component count, the tick count and `last_successful_tick_at`. (S09-R2-C1, S09-R1-C4)
