@@ -1,3 +1,10 @@
+NEXT (2026-11-25 11:40; written for a fresh session, v2.1 section 7)
+- S09 CLOSED 2026-11-25 by the owner's 'approved' (CLOSED WITH KNOWN ISSUES: reviews/S09-known-issues.md; approval S09-signoff-2026-11-25 installed; green record S09-final valid, 4406 python + 53 node). COUNTER: 8 closed spec tickets; owner checkpoint at 10 (H6 decision and protected-change requests).
+- NOW: H5 (harness lane, L1+L3, no holdout, max 2 rounds): plan phase complete (contracts/H5-contract.md, reviews/H5-constraints.md 19 lines, integration 4a8935e). Next: implementation dispatch to the Implementor (phase implement; zero-cost `review` only if the Codex quota holds it, owner-allowed and logged in harness/backlog.md). Then review, then one spec ticket, then H4. Do NOT start H6.
+- Open for the owner at H5 close: sign-off for widened base-test edits (test_h1_integration.py 19,22,23; test_h3_docs_freshness.py 1164,1174), CREATEDB prerequisite for per-worker DBs.
+- A fresh session can resume from here (read ORCHESTRATION.md, harness-v2.1.md, this block).
+
+PREVIOUS NEXT (2026-11-25 11:25)
 NEXT (2026-11-25 11:25; written for a fresh session, v2.1 section 7)
 - S09 GREEN RECORD verified and merged (see below). WAITING FOR THE OWNER'S WORD 'approved' to close S09 (counter 7 -> 8). At close: update this block, tell the owner a fresh session is possible.
 - H5 PLAN PHASE COMPLETE 11:25: H5-r0-merge DONE (integration 4a8935e, merged into coord): contracts/H5-contract.md 13 ACs, 49 rows, 11 import contracts I1-I11; reviews/H5-constraints.md 19 lines (A7-Q1..Q4 from answers/H5-r1-ans-decisions.md: I9 direct-only, I10 ReviewApp parser+CLI only, I11 schedules type-checking excluded, Q4 no contract + docs note). Lane HARNESS (L1+L3, no holdout, max 2 rounds). Open: CREATEDB prerequisite for per-worker DBs (tell the owner if granting); H5-G-Q1 widened base-test edits (test_h1_integration.py 19,22,23; test_h3_docs_freshness.py 1164,1174) need the owner's sign-off at H5 close.
