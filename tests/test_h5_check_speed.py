@@ -485,3 +485,11 @@ def test_ac1_the_isolation_modules_run_on_one_worker(tmp_path):
     result = run_child(root, stage_flags(tmp_path / 'coverage.xml', '3'), child_environment(H5_REPORT=str(report)))
     workers = report.read_text().split()
     assert result.returncode == 0 and len(workers) == 6 and len(set(workers)) == 1, result.stdout[-2000:]
+
+
+def test_r41_the_template_count_fails_on_a_reader_error_reply(monkeypatch, tmp_path):
+    """R1-C3: a reader that reads nothing (an error reply) must fail the converted template-depth test."""
+    import test_h3_registries as registries
+    monkeypatch.setattr(registries.scan, 'JS_TOOLS', tmp_path)  # No locked Acorn there: the reader replies an error.
+    with pytest.raises((AssertionError, registries.scan.JavaScriptReadError)):
+        registries.test_h3r3_c4_doubling_the_template_depth_keeps_time_bounded()
