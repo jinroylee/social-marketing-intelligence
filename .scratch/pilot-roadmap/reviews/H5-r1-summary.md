@@ -54,7 +54,7 @@ These are added with exact versions:
 - **`imports`:** import-linter with contracts I1–I11, `--no-cache`, and `exclude_type_checking_imports = true`.
   - I9 checks direct imports only.
   - The stage prints the import-linter version.
-- **`python`:** `pytest -p xdist -p pytest_cov -p worker_databases -n auto -q --tb=short --maxfail=0 --continue-on-collection-errors --cov --cov-report=xml:<run>/coverage.xml`.
+- **`python`:** `pytest -p xdist -p pytest_cov -p worker_databases -n auto --dist loadgroup -q --tb=short --maxfail=0 --continue-on-collection-errors --cov --cov-report=xml:<run>/coverage.xml`.
 - **`coverage`:** `diff-cover <run>/coverage.xml --compare-branch=<base> --diff-range-notation=.. --include-untracked --total-percent-float --fail-under=90`. It prints the diff-cover version.
 - **Run directory:** the run uses a temporary directory, created after the guard passes and removed at the end. It holds `MYPY_CACHE_DIR` and `COVERAGE_FILE`, which are restored after the run.
 
@@ -65,7 +65,8 @@ These are added with exact versions:
 ### `tests/worker_databases.py`
 
 - In an xdist worker it sets `SMI_TEST_DATABASE_URL` to `<database>_<worker id>` before `conftest.py` is imported.
-- It drops a stale database of that name and creates it before the worker's first test, and drops it at session end.
+- It drops a stale database of that name and creates it before the worker's first test.
+- The xdist controller drops every started worker's database once in `pytest_sessionfinish`, after all workers are down. When that fails, it prints `Test PostgreSQL worker databases could not be dropped; the next run drops and recreates them.`
 - On the controller, when xdist distributes tests and the role has neither CREATEDB nor superuser, the run exits once with `Test PostgreSQL cannot create worker databases; grant CREATEDB or run without xdist.`
 - A child process that inherits `SMI_TEST_WORKER_DATABASE` keeps the inherited database.
 - Without xdist nothing changes.
@@ -84,3 +85,7 @@ These are added with exact versions:
 - `tests/test_h5_check_speed.py`: the R1, R2, R7, R14, R15, R16, R25, R28, R30, R32, R35, R43 and R44 rows, plus AC2 derivation tests.
 - `tests/test_h5_static_tools.py`: the R1, R3–R6, R8–R13, R17–R24, R26, R27, R29, R31, R33, R34 and R37–R49 rows, plus AC5–AC8 configuration tests.
 - R36 and R41 are the converted base tests. R42 is the two edited base stage tests.
+- Decision (e):
+  - `test_ac2_worker_databases_are_dropped_once_by_the_controller_after_all_workers`, `test_r1_the_stage_runs_one_xdist_group_on_one_worker` and `test_the_database_creating_child_tests_share_one_xdist_group`.
+  - The child-run tests carry `xdist_group('h5_child_databases')`.
+  - The contract (AC2) and constraint H5-E are updated.
