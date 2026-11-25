@@ -1,0 +1,29 @@
+synthetic git-common-dir: <scratchpad>/s09/synth/.git
+== case 1: synthetic context absent (no S09 approval)
+ls: <scratchpad>/s09/synth/.git/h1-trust: No such file or directory
+comparison base=1c48eadbc34189cbf865c9ba261a7db10a37949e head=1af7ed16ffb4cfa5e6990d3069ebdb3ad6e04dd9
+"src/smi_ingestion/AGENTS.md":1: PROTECTED_CHANGE: Restore the change or request exact product-owner approval; agents cannot grant it.
+"src/smi_monitoring/alerts/AGENTS.md":1: PROTECTED_CHANGE: Restore the change or request exact product-owner approval; agents cannot grant it.
+"src/smi_monitoring/polling/AGENTS.md":1: PROTECTED_CHANGE: Restore the change or request exact product-owner approval; agents cannot grant it.
+"src/smi_review/configuration/AGENTS.md":1: PROTECTED_CHANGE: Restore the change or request exact product-owner approval; agents cannot grant it.
+"src/smi_runtime/AGENTS.md":1: PROTECTED_CHANGE: Restore the change or request exact product-owner approval; agents cannot grant it.
+"src/smi_runtime/CLAUDE.md":1: PROTECTED_CHANGE: Restore the change or request exact product-owner approval; agents cannot grant it.
+"src/smi_tasks/AGENTS.md":1: PROTECTED_CHANGE: Restore the change or request exact product-owner approval; agents cannot grant it.
+"src/smi_tasks/schedules/AGENTS.md":1: PROTECTED_CHANGE: Restore the change or request exact product-owner approval; agents cannot grant it.
+exit=1
+== case 2: synthetic context with the S09 approval
+{"schema_version": 1, "approvals": [{"approval_commit": "f9529a265729eb0a6ea611fe0aedd683c777341b", "manifest_sha256": "c6102458c25019b95af0fa9fdfc5e1ed2f6f6bcb8978938d3a1514ca89d0948f", "decision_id": "S09-signoff-2026-11-25"}], "revoked": []}
+comparison base=1c48eadbc34189cbf865c9ba261a7db10a37949e head=1af7ed16ffb4cfa5e6990d3069ebdb3ad6e04dd9
+exit=0
+== case 3: synthetic context with the S09 decision_id revoked
+{"schema_version": 1, "approvals": [{"approval_commit": "f9529a265729eb0a6ea611fe0aedd683c777341b", "manifest_sha256": "c6102458c25019b95af0fa9fdfc5e1ed2f6f6bcb8978938d3a1514ca89d0948f", "decision_id": "S09-signoff-2026-11-25"}], "revoked": ["S09-signoff-2026-11-25"]}
+comparison base=1c48eadbc34189cbf865c9ba261a7db10a37949e head=1af7ed16ffb4cfa5e6990d3069ebdb3ad6e04dd9
+"src/smi_ingestion/AGENTS.md":1: PROTECTED_CHANGE: Restore the change or request exact product-owner approval; agents cannot grant it.
+"src/smi_monitoring/alerts/AGENTS.md":1: PROTECTED_CHANGE: Restore the change or request exact product-owner approval; agents cannot grant it.
+"src/smi_monitoring/polling/AGENTS.md":1: PROTECTED_CHANGE: Restore the change or request exact product-owner approval; agents cannot grant it.
+"src/smi_review/configuration/AGENTS.md":1: PROTECTED_CHANGE: Restore the change or request exact product-owner approval; agents cannot grant it.
+"src/smi_runtime/AGENTS.md":1: PROTECTED_CHANGE: Restore the change or request exact product-owner approval; agents cannot grant it.
+"src/smi_runtime/CLAUDE.md":1: PROTECTED_CHANGE: Restore the change or request exact product-owner approval; agents cannot grant it.
+"src/smi_tasks/AGENTS.md":1: PROTECTED_CHANGE: Restore the change or request exact product-owner approval; agents cannot grant it.
+"src/smi_tasks/schedules/AGENTS.md":1: PROTECTED_CHANGE: Restore the change or request exact product-owner approval; agents cannot grant it.
+exit=1
