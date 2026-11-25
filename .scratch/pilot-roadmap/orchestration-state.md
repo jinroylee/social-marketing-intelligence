@@ -1,3 +1,7 @@
+NEXT (2026-11-25 11:05; written for a fresh session, v2.1 section 7)
+- S09 GREEN RECORD DONE 11:00: label S09-final, sha 27686fd, valid, exit 0, 4406 python + 53 node pass, no guard diagnostic; committed (d9f3969), integration merged into coord (adaf70a). WAITING FOR THE OWNER'S WORD 'approved' to close S09 (counter 7 -> 8). At close: update this block, tell the owner a fresh session is possible.
+- H5-r0-merge dispatched to the Implementor 11:05 under zero-cost phase `review` (owner-allowed, logged in harness/backlog.md): result ~/smi-h2/outputs/implementor/1a05a042635841a6b68b635b5f453d4c/dispatches/H5-r0-merge/result.md. After it: verify contract/constraints merged, answer any QUESTION. H5 implementation only after S09 closes ('approved'). Do NOT start H6.
+
 NEXT (2026-11-25 09:30; written for a fresh session, v2.1 section 7)
 - Rules: read ORCHESTRATION.md, then harness/harness-v2.1.md (wins over harness-v2.md). Counter: 7 closed spec tickets; S09 becomes the 8th when the owner says approved (checkpoint at 10: owner decides H6 and the protected-change requests in harness/retro/protected-change-requests.md).
 - S09 STATE: review loop ENDED after round 3 (CLOSED WITH KNOWN ISSUES, reviews/S09-known-issues.md: R2-C2, R2-C3, R3-C1..C4; owner confirmed R3-C3 as known issue 2026-11-25). Ledger rows, incidents, Retrospector deltas (merged), catalog rows, backlog lines, protected-change requests, metrics row done. Code head 7dae98c (integration 27686fd, coord merged). Record S09-r3 valid (8 PROTECTED_CHANGE only); 4406 passed; holdout 206 pass.
