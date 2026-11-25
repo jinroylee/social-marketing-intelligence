@@ -244,3 +244,48 @@ The parallel full run is not green because of connection resets that the server 
 ### Not done
 
 Because (1) shows the resets do not track the worker count, I did not apply option (c). I made no code change and no full run.
+
+## Decision (e) applied, and the second full parallel run
+
+### Code
+
+Fix commit `8adc0db`, after the failing regression `96c0398`:
+- `tests/worker_databases.py`:
+  - Workers only create their database.
+  - The xdist controller remembers each started worker (`pytest_testnodeready`) and drops every worker database once in `pytest_sessionfinish`, after all workers are down. If that drop fails, it prints the fixed line `Test PostgreSQL worker databases could not be dropped; the next run drops and recreates them.`
+- `tools/check.py`: the python stage adds `--dist loadgroup`.
+- `tests/test_h5_check_speed.py`:
+  - The 9 database-creating child-run tests and the 2 new tests carry `xdist_group('h5_child_databases')`.
+  - The tests that count child databases first drop leftovers in their own `<database>_gw*` namespace.
+- Docs, contract AC2 and constraint H5-E are updated.
+
+### New tests
+
+- `test_ac2_worker_databases_are_dropped_once_by_the_controller_after_all_workers`
+- `test_r1_the_stage_runs_one_xdist_group_on_one_worker`
+- `test_the_database_creating_child_tests_share_one_xdist_group`
+- `test_r1_…` now also checks `--dist loadgroup`.
+
+Before the fix, 3 failed: `decision-e-before.log`. The controller-drop test showed "… was dropped while this worker still runs". After the fix, `test_h5_check_speed.py`, `test_h5_static_tools.py`, `test_h1_integration.py` and r56 gave **66 passed** (`decision-e-after.log`).
+
+### Full parallel run 2
+
+- **Command:** run `implementor-20261125144556-80521`, script `full-run.py` with a 1500 s limit over its own process group. It ended by itself, the wrapper exited normally, and no lease or helper remained.
+- **Result:** **3769 passed, 25 failed, 706 errors in 361.06 s (6:01)**, exit 1. The coverage stage did not run. Logs: `full-run-2.stdout.log`, `full-run-2-failures.txt`.
+- **Failure types:** 729 failure lines are `server closed the connection unexpectedly`. The rest are their effects: a 10 s entry deadline, a `database_error` status, and a child exit.
+- **Bursts, from the progress output:** about 6–11 %, 54–63 % and 96–100 %. The server log (`postgres-log-full-run-2.txt`) shows the I/O behind each one:
+  - **Start:** 05:46:10–05:46:52 UTC, a chain of about 12 back-to-back `immediate force wait` checkpoints, each writing 2,600–11,900 buffers with a 0.5–3.8 s sync. These are the workers' `DROP DATABASE … WITH (FORCE)` of the leftover databases of the earlier killed runs, before their `CREATE`.
+  - **Middle:** the child-run group's create and drop (FORCE terminations at 05:48:41 and 05:48:42).
+  - **End:** a WAL checkpoint from 05:51:20 to 05:52:00 (write 23.2 s, sync 16.3 s) while workers still ran. The controller's final drop then also hit a reset and printed its fixed line, so **14 worker databases remain** (`<database>_gw*`). The next parallel run drops them at its start again.
+- **Server settings:** `shared_buffers` 128MB, `max_wal_size` 1GB, `fsync` on, `max_connections` 100. These are defaults in the Docker Desktop container.
+
+### Conclusion
+
+The change removed the mid-run drops that my code added. The resets still follow checkpoint I/O in the Docker Desktop VM: start-up drops of leftover databases, the child group, and WAL checkpoints with tens of seconds of write and sync. The serial runs never reset (S09: 4406 passed).
+
+On this machine, a green parallel run needs an infrastructure change, which is the owner's:
+- PostgreSQL settings for the test server, for example `fsync=off`, `synchronous_commit=off`, `full_page_writes=off` and a larger `max_wal_size` (all only for the disposable test server);
+- or more Docker Desktop disk and CPU;
+- or PostgreSQL outside Docker Desktop.
+
+AC4 (≤ 15 minutes) is not shown: 6:01, but not green.
