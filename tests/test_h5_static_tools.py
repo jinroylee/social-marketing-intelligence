@@ -487,9 +487,12 @@ def test_r37_an_import_that_breaks_a_contract_fails_and_names_it(source_copy):
     assert result.returncode == 1 and broken(result)[0] == 'I1'  # I2 and I3 also break: they import accounting.
 
 
-@pytest.mark.parametrize(('target', 'expected'), [('smi_campaigns.responses', []), ('smi_campaigns.store', ['I5'])])
-def test_r38_monitoring_may_import_only_the_shared_responses_transport(source_copy, target, expected):
-    append(source_copy, 'smi_monitoring/store.py', f'import {target}')
+@pytest.mark.parametrize(('module', 'target', 'expected'), [
+    ('smi_monitoring/store.py', 'smi_campaigns.responses', []), ('smi_monitoring/store.py', 'smi_campaigns.store', ['I5']),
+    ('smi_monitoring/__init__.py', 'smi_campaigns.responses', []),  # R1-C5: the package module too.
+    ('smi_monitoring/__init__.py', 'smi_campaigns.store', ['I5'])])
+def test_r38_monitoring_may_import_only_the_shared_responses_transport(source_copy, module, target, expected):
+    append(source_copy, module, f'import {target}')
     result = lint_imports(source_copy)
     assert broken(result) == expected and result.returncode == (1 if expected else 0)
 
