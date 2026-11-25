@@ -597,3 +597,16 @@ def test_r19_old_sentences_are_rescoped():
     assert 'Thus suite processes that run in parallel can interfere.' not in DEVELOPMENT
     for path in ('tools/AGENTS.md', 'tools/h1/AGENTS.md'):
         assert '`types`, `imports`' in (ROOT / path).read_text(), path
+
+
+def test_r19_docs_state_the_current_check_and_options():
+    """R1-C6: no stale stage list or tool list; the synopsis names --parallel; the --static sentence is whole."""
+    guide = (ROOT / 'docs/user-guide.md').read_text()
+    assert 'Ruff lint for correctness and syntax' not in guide
+    assert 'The development tools add pytest and Ruff.' not in guide
+    development = (ROOT / 'docs/development.md').read_text()
+    assert '[--static] [--parallel]' in development
+    line = next(text for text in development.splitlines() if 'tools/check.py --static`' in text)
+    if '`--parallel`' in line:
+        after = line[line.index('`--parallel`'):].split('. ', 1)[1] if '. ' in line[line.index('`--parallel`'):] else ''
+        assert not after.startswith('It does not run'), line
