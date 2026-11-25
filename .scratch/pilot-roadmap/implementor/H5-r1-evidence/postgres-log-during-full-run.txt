@@ -1,0 +1,59 @@
+2026-11-25 04:25:29.893 UTC [99136] ERROR:  interrupt
+2026-11-25 04:25:29.893 UTC [99136] CONTEXT:  PL/pgSQL function interrupt_admission() line 1 at RAISE
+2026-11-25 04:25:29.893 UTC [99136] STATEMENT:  INSERT INTO campaign_discovery_requests(shortlist_id,workspace_id,initiator_id,initiator_kind,status,reason,task_id) VALUES ($1,$2,$3,$4,$5,$6,$7)
+2026-11-25 04:25:31.421 UTC [99258] FATAL:  password authentication failed for user "…"
+2026-11-25 04:25:31.421 UTC [99258] DETAIL:  Connection matched file "…" line 128: "…"
+2026-11-25 04:25:43.553 UTC [407] ERROR:  simulated context failure
+2026-11-25 04:25:43.553 UTC [407] CONTEXT:  PL/pgSQL function fail_context() line 1 at RAISE
+2026-11-25 04:25:43.553 UTC [407] STATEMENT:  INSERT INTO monitoring_alert_investigations(id,workspace_id,request_id,request_digest,alert_kind,alert_id,query_result_id,recent_dependencies,method_version,include_synthetic,recorded_by,actor_kind,recorded_at) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)
+2026-11-25 04:25:45.537 UTC [549] ERROR:  simulated context failure
+2026-11-25 04:25:45.537 UTC [549] CONTEXT:  PL/pgSQL function fail_context() line 1 at RAISE
+2026-11-25 04:25:45.537 UTC [549] STATEMENT:  INSERT INTO monitoring_alert_investigations(id,workspace_id,request_id,request_digest,alert_kind,alert_id,query_result_id,recent_dependencies,method_version,include_synthetic,recorded_by,actor_kind,recorded_at) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)
+2026-11-25 04:26:03.416 UTC [33] LOG:  checkpoint starting: immediate force wait
+2026-11-25 04:26:16.787 UTC [33] LOG:  checkpoint complete: wrote 13711 buffers (83.7%); 0 WAL file(s) added, 0 removed, 24 recycled; write=0.528 s, sync=12.272 s, total=13.374 s; sync files=42749, longest=0.023 s, average=0.001 s; distance=383224 kB, estimate=383224 kB; lsn=3D/58BF1E90, redo lsn=3D/543C9778
+2026-11-25 04:26:18.723 UTC [33] LOG:  checkpoint starting: immediate force wait
+2026-11-25 04:26:23.021 UTC [33] LOG:  checkpoint complete: wrote 6917 buffers (42.2%); 0 WAL file(s) added, 0 removed, 5 recycled; write=0.260 s, sync=3.953 s, total=4.299 s; sync files=10761, longest=0.018 s, average=0.001 s; distance=94403 kB, estimate=354342 kB; lsn=3D/5BDF9FE8, redo lsn=3D/59FFA568
+2026-11-25 04:26:23.691 UTC [4070] FATAL:  terminating connection due to administrator command
+2026-11-25 04:26:24.692 UTC [33] LOG:  checkpoint starting: immediate force wait
+2026-11-25 04:26:26.652 UTC [33] LOG:  checkpoint complete: wrote 4098 buffers (25.0%); 0 WAL file(s) added, 0 removed, 3 recycled; write=0.134 s, sync=1.743 s, total=1.961 s; sync files=4790, longest=0.019 s, average=0.001 s; distance=48786 kB, estimate=323787 kB; lsn=3D/5ED7D688, redo lsn=3D/5CF9F040
+2026-11-25 04:26:28.028 UTC [33] LOG:  checkpoint starting: immediate force wait
+2026-11-25 04:26:30.023 UTC [33] LOG:  checkpoint complete: wrote 6306 buffers (38.5%); 0 WAL file(s) added, 0 removed, 4 recycled; write=0.208 s, sync=1.718 s, total=1.995 s; sync files=4575, longest=0.007 s, average=0.001 s; distance=52993 kB, estimate=296707 kB; lsn=3D/620A3020, redo lsn=3D/6035F608
+2026-11-25 04:26:31.433 UTC [33] LOG:  checkpoint starting: immediate force wait
+2026-11-25 04:26:33.193 UTC [33] LOG:  checkpoint complete: wrote 4608 buffers (28.1%); 0 WAL file(s) added, 0 removed, 3 recycled; write=0.129 s, sync=1.565 s, total=1.760 s; sync files=4319, longest=0.014 s, average=0.001 s; distance=48075 kB, estimate=271844 kB; lsn=3D/64C2EB10, redo lsn=3D/63252538
+2026-11-25 04:26:35.410 UTC [33] LOG:  checkpoint starting: immediate force wait
+2026-11-25 04:26:37.648 UTC [33] LOG:  checkpoint complete: wrote 5328 buffers (32.5%); 0 WAL file(s) added, 0 removed, 3 recycled; write=0.197 s, sync=1.978 s, total=2.239 s; sync files=6321, longest=0.016 s, average=0.001 s; distance=61030 kB, estimate=250763 kB; lsn=3D/695412E0, redo lsn=3D/66DEBE70
+2026-11-25 04:26:39.024 UTC [33] LOG:  checkpoint starting: immediate force wait
+2026-11-25 04:26:41.038 UTC [33] LOG:  checkpoint complete: wrote 5712 buffers (34.9%); 0 WAL file(s) added, 1 removed, 3 recycled; write=0.220 s, sync=1.714 s, total=2.015 s; sync files=5494, longest=0.011 s, average=0.001 s; distance=58836 kB, estimate=231570 kB; lsn=3D/6C646F88, redo lsn=3D/6A761110
+2026-11-25 04:26:42.180 UTC [8334] ERROR:  lost action acknowledgment
+2026-11-25 04:26:42.180 UTC [8334] CONTEXT:  PL/pgSQL function interrupt_regeneration() line 1 at RAISE
+2026-11-25 04:26:42.180 UTC [8334] STATEMENT:  UPDATE campaign_regeneration_requests SET outcome=$1 WHERE workspace_id=$2 AND request_id=$3 AND outcome IS NULL
+2026-11-25 04:26:42.222 UTC [33] LOG:  checkpoint starting: immediate force wait
+2026-11-25 04:26:44.277 UTC [33] LOG:  checkpoint complete: wrote 4705 buffers (28.7%); 0 WAL file(s) added, 3 removed, 0 recycled; write=0.224 s, sync=1.765 s, total=2.056 s; sync files=4147, longest=0.044 s, average=0.001 s; distance=47522 kB, estimate=213165 kB; lsn=3D/6F4F5728, redo lsn=3D/6D5C9990
+2026-11-25 04:26:44.398 UTC [33] LOG:  checkpoint starting: immediate force wait
+2026-11-25 04:26:45.860 UTC [33] LOG:  checkpoint complete: wrote 4176 buffers (25.5%); 0 WAL file(s) added, 2 removed, 0 recycled; write=0.179 s, sync=1.228 s, total=1.462 s; sync files=3308, longest=0.009 s, average=0.001 s; distance=37929 kB, estimate=195642 kB; lsn=3D/71A4FA48, redo lsn=3D/6FAD3F88
+2026-11-25 04:26:46.140 UTC [9360] ERROR:  simulated linkage interruption
+2026-11-25 04:26:46.140 UTC [9360] CONTEXT:  PL/pgSQL function fail_proposal_link() line 1 at RAISE
+2026-11-25 04:26:46.140 UTC [9360] STATEMENT:  UPDATE assistant_enrichment_requests SET proposal_id=$1 WHERE id=$2 AND proposal_id IS NULL
+2026-11-25 04:26:47.174 UTC [33] LOG:  checkpoint starting: immediate force wait
+2026-11-25 04:26:48.794 UTC [33] LOG:  checkpoint complete: wrote 5308 buffers (32.4%); 0 WAL file(s) added, 1 removed, 2 recycled; write=0.182 s, sync=1.404 s, total=1.620 s; sync files=4429, longest=0.006 s, average=0.001 s; distance=53605 kB, estimate=181438 kB; lsn=3D/74D8A8A8, redo lsn=3D/72F2D720
+2026-11-25 04:26:48.796 UTC [33] LOG:  checkpoint starting: immediate force wait
+2026-11-25 04:26:49.468 UTC [10365] ERROR:  interrupted receipt
+2026-11-25 04:26:49.468 UTC [10365] CONTEXT:  PL/pgSQL function interrupt_action_receipt() line 1 at RAISE
+2026-11-25 04:26:49.468 UTC [10365] STATEMENT:  UPDATE campaign_regeneration_requests SET outcome=$1 WHERE workspace_id=$2 AND request_id=$3 AND outcome IS NULL
+2026-11-25 04:26:49.569 UTC [33] LOG:  checkpoint complete: wrote 4230 buffers (25.8%); 0 WAL file(s) added, 2 removed, 0 recycled; write=0.094 s, sync=0.635 s, total=0.773 s; sync files=2987, longest=0.004 s, average=0.001 s; distance=31149 kB, estimate=166409 kB; lsn=3D/759E32E8, redo lsn=3D/74D98B58
+2026-11-25 04:26:54.234 UTC [11447] ERROR:  relation "…" does not exist at character 22
+2026-11-25 04:26:54.234 UTC [11447] STATEMENT:  SELECT document FROM knowledge_catalogs WHERE workspace_id=$1 AND catalog_id=$2
+2026-11-25 04:26:54.250 UTC [11451] ERROR:  relation "…" does not exist at character 50
+2026-11-25 04:26:54.250 UTC [11451] STATEMENT:  SELECT configuration,operator_id,created_at FROM cost_scopes WHERE workspace_id=$1 AND scope_id=$2
+2026-11-25 04:27:44.240 UTC [15775] ERROR:  simulated final write failure
+2026-11-25 04:27:44.240 UTC [15775] CONTEXT:  PL/pgSQL function fail_ranked_save() line 1 at RAISE
+2026-11-25 04:27:44.240 UTC [15775] STATEMENT:  INSERT INTO shortlist_revisions(id,campaign_id,brief_id,comparison_id,version,status,request_id,request_digest,recorded_by,actor_kind,method_version,ordering,selection_summary) VALUES ($1,$2,$3,$4,$5,'generated',$6,$7,$8,'automation',$9,$10,$11)
+2026-11-25 04:29:46.658 UTC [33] LOG:  checkpoint starting: wal
+2026-11-25 04:30:06.072 UTC [24431] ERROR:  new row for relation "…" violates check constraint "…"
+2026-11-25 04:30:06.072 UTC [24431] DETAIL:  Failing row contains …
+2026-11-25 04:30:06.072 UTC [24431] STATEMENT:  INSERT INTO monitoring_promotions(id,workspace_id,request_id,request_digest,window_id,recorded_by,outcome,items) VALUES ($1,$2,$3,$4,$5,$6,$7,$8) RETURNING *
+2026-11-25 04:30:28.533 UTC [33] LOG:  checkpoint complete: wrote 5217 buffers (31.8%); 0 WAL file(s) added, 7 removed, 26 recycled; write=27.463 s, sync=14.006 s, total=41.876 s; sync files=115660, longest=0.061 s, average=0.001 s; distance=526889 kB, estimate=526889 kB; lsn=3D/BA4DDAC8, redo lsn=3D/95023310
+2026-11-25 04:30:28.542 UTC [33] LOG:  checkpoint starting: wal
+2026-11-25 04:30:30.712 UTC [33] LOG:  checkpoint complete: wrote 12274 buffers (74.9%); 0 WAL file(s) added, 0 removed, 37 recycled; write=1.233 s, sync=0.574 s, total=2.171 s; sync files=17156, longest=0.074 s, average=0.001 s; distance=611067 kB, estimate=611067 kB; lsn=3D/BA83CD50, redo lsn=3D/BA4E1FC0
+2026-11-25 04:30:30.714 UTC [33] LOG:  checkpoint starting: immediate force wait
+2026-11-25 04:30:30.718 UTC [33] LOG:  checkpoint complete: wrote 6 buffers (0.0%); 0 WAL file(s) added, 0 removed, 0 recycled; write=0.002 s, sync=0.001 s, total=0.004 s; sync files=5, longest=0.001 s, average=0.001 s; distance=3435 kB, estimate=550304 kB; lsn=3D/BA83CE00, redo lsn=3D/BA83CDC8
