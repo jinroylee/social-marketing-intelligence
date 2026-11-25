@@ -79,9 +79,14 @@ if TARGET is not None:
     os.environ[MARKER] = TARGET.name
 
 
-@pytest.hookimpl(trylast=True)
-def pytest_configure(config):
-    """Stop a distributed run once, before any worker starts, when worker databases cannot be created."""
+@pytest.hookimpl(tryfirst=True)
+def pytest_sessionstart(session):
+    """Stop a distributed run once, before any worker starts, when worker databases cannot be created.
+
+    xdist registers its ``dsession`` plugin during configuration and starts the workers in its own
+    (``trylast``) session start, so this check runs after the first and before the second.
+    """
+    config = session.config
     if hasattr(config, 'workerinput') or MARKER in os.environ or not config.pluginmanager.has_plugin('dsession'):
         return
     try:
