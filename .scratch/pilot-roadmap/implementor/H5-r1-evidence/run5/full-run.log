@@ -1,0 +1,44 @@
+managed run: role=implementor run_id=implementor-20261125154905-87322 (outputs/<role>/<generation>/runs/implementor-20261125154905-87322/stdout.log)
+{"child_id": 87448, "code": 1, "database_label": "implementor", "ended_at": 1795592393.396605, "generation": "1a05a042635841a6b68b635b5f453d4c", "lock_probe": {"acquisitions": {"implementor": true, "review": true, "validator": true}, "attempt": "implementor-20261125154905-87322", "bindings": [{"credential_env": "H2_IMPLEMENTOR_DB", "label": "implementor", "role": "implementor"}, {"credential_env": "H2_REVIEW_DB", "label": "review", "role": "review"}, {"credential_env": "H2_VALIDATOR_DB", "label": "validator", "role": "validator"}], "cleanup": {"control_connection_closed": true, "probe_locks_released": true}, "fourth_review": false, "observation_id": "abaa6f37c9fd42dd9e4230f7f48b5428", "observed_at": 1795589346.3997598, "request_role": "implementor", "schema_version": 1}, "origin": "child", "output": "/Users/makinarocks/smi-h2/outputs/implementor/1a05a042635841a6b68b635b5f453d4c/runs/implementor-20261125154905-87322", "profile": "2e2345176af383e6e71706740bbbbe28809ba86a99789b5981be71637597ef14", "role": "implementor", "run_id": "implementor-20261125154905-87322", "schema_version": 1, "signal": null, "source_sha": "430e504a5750c665b8f4f9d6a8550eadef42d2aa", "started_at": 1795589346.456543, "status": "child"}
+--- /Users/makinarocks/smi-h2/outputs/implementor/1a05a042635841a6b68b635b5f453d4c/runs/implementor-20261125154905-87322/stdout.log (tail)
+........................................................................ [ 66%]
+........................................................................ [ 67%]
+........................................................................ [ 69%]
+........................................................................ [ 70%]
+........................................................................ [ 72%]
+........................................................................ [ 74%]
+........................................................................ [ 75%]
+........................................................................ [ 77%]
+........................................................................ [ 78%]
+........................................................................ [ 80%]
+........................................................................ [ 82%]
+........................................................................ [ 83%]
+........................................................................ [ 85%]
+........................................................................ [ 86%]
+........................................................................ [ 88%]
+........................................................................ [ 90%]
+........................................................................ [ 91%]
+........................................................................ [ 93%]
+........................................................................ [ 95%]
+........................................................................ [ 96%]
+........................................................................ [ 98%]
+........................................................................ [ 99%]
+......                                                                   [100%]
+=================================== FAILURES ===================================
+____________ test_runner_forwards_flushed_output_before_child_exit _____________
+tests/test_h1_round6.py:231: in test_runner_forwards_flushed_output_before_child_exit
+    output=live_payload(program,tmp_path,ready,release,lambda:None)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/test_h1_round6.py:198: in live_payload
+    group=os.getpgid(int(ready.read_text()))
+                     ^^^^^^^^^^^^^^^^^^^^^^
+E   ValueError: invalid literal for int() with base 10: ''
+================================ tests coverage ================================
+______________ coverage: platform darwin, python 3.12.12-final-0 _______________
+
+Coverage XML written to file /var/folders/k1/6clt98bn44v86twdnxh8cx180000gn/T/smi-h5-full-k591ap01/coverage.xml
+=========================== short test summary info ============================
+FAILED tests/test_h1_round6.py::test_runner_forwards_flushed_output_before_child_exit
+1 failed, 4469 passed in 3044.98s (0:50:44)
+== python exit=1 seconds=3046.3
+wrapper_exit=1

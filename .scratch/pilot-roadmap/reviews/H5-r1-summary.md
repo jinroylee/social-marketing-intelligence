@@ -100,3 +100,8 @@ These are added with exact versions:
   - The plugin marks the two isolation modules with `xdist_group('isolation_modules')` in `pytest_collection_modifyitems`.
   - Docs, contract AC1/AC2 and constraint H5-LM are updated.
 - **Fourth full parallel run** (3 workers): 4101 passed, 7 failed, 375 errors in 758.20 s.
+- **Owner decision (n1):**
+  - The python stage runs serially by default (no `-n`).
+  - `tools/check.py --parallel` adds `-n <min(3, max(1, cpu_count // 4))> --dist loadgroup`.
+  - Contract AC1/AC2/AC4/R1/R7, docs, tools/AGENTS.md and constraint H5-N1 are updated.
+- **Full serial run** (python stage with coverage): 4469 passed, 1 failed (`tests/test_h1_round6.py::test_runner_forwards_flushed_output_before_child_exit`; it passed when rerun alone), 0 errors, in 3044.98 s. The coverage stage did not run.

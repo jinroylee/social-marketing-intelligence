@@ -439,3 +439,47 @@ docs/development.md records the finding:
 - a low worker count reduces them, but here 3 workers still lost connections twice;
 - running the test PostgreSQL natively is the known remedy;
 - the test-server tuning is optional advice only.
+
+## Owner decision (n1): a serial default, with parallel on request
+
+### Code
+
+- **Serial default:** `c7f19e4`/`5ded654` (failing regression) and `430e504` (fix). The python stage of `tools/check.py` runs serially by default.
+- **Parallel on request:** `41b19c1` (failing regression) and `1f65007` (fix). `tools/check.py --parallel` asks for a parallel stage: `-n <worker_count()> --dist loadgroup`, with `worker_count()` = min(3, max(1, cpu_count // 4)) and no new variable.
+- **Unchanged:**
+  - pytest-xdist and the worker database plugin stay loaded;
+  - the parallel-mode tests stay (plugin, per-worker databases, the CREATEDB refusal, the xdist groups), and they use real child runs with `-n`;
+  - the check passes its own stages serially.
+- **Decisions and docs:** contract AC1, AC2, AC4 and R1/R7, docs/development.md, tools/AGENTS.md and the H5-N1 constraint line are updated. After the fix, 80 tests passed (`decision-n1-owner-after.log`).
+
+### The one full managed run (serial python stage, then the coverage stage)
+
+- **Run:** implementor-20261125154905-87322, `full-run.py`.
+  - The run started before the owner's text arrived, with a 5400 s whole-group limit instead of 4500 s. It took 3046 s, inside both.
+  - The serial command is identical at the code head; `--parallel` changes only the opt-in path.
+- **Result:** **4469 passed, 1 failed, 0 errors in 3044.98 s (50:44)**, exit 1. There was no connection reset. Files: `run5/`.
+- **The one failure:** the existing base test `tests/test_h1_round6.py::test_runner_forwards_flushed_output_before_child_exit`.
+  - Error: `ValueError: invalid literal for int() with base 10: ''` at line 198.
+  - Cause: the producer child creates the ready file before it writes its PID (lines 180–184), and the parent reads as soon as the file exists (lines 193–198). Coverage's subprocess measurement makes children start more slowly, which widens that window.
+  - It is a race in the base test, and I did not edit it.
+- **Rerun:** that test alone, with the stage's own options (serial, `--cov`), passed (`run5/rerun-h1-round6.log`, run implementor-20261125164121-13705).
+- **Coverage stage:** it did not run, because the stage stops after a failed python stage, and the coverage data of the run was in its removed temporary directory. So the changed-line coverage of H5 is **not measured** yet.
+
+### Speed
+
+| Run | Time | Result |
+|---|---|---|
+| Before H5: S09 serial full pytest | 2600 s | green |
+| Before H5: S09 record (serial) | 3630 s | green |
+| H5 serial python stage, with coverage | 3045 s (50:44) | 1 base-test race |
+| H5 parallel, 12 workers | 361–375 s | resets |
+| H5 parallel, 3 workers | 758 s | resets |
+
+AC4 (≤ 15 minutes) is not met here. It is a documented known limit (H5-N1).
+
+### Known limits
+
+- **Parallel mode:** off by default on this machine. Docker Desktop forwarding resets at about 300 new connections per second; the remedy is a native test PostgreSQL. `--parallel` stays available.
+- **Load-timing tests under parallel load:** the A5/A7 isolation 10 s deadlines, and `test_metadata_fifo_refused_promptly` at 12 workers.
+- **Ready-file race:** `test_runner_forwards_flushed_output_before_child_exit` reads its ready file before the PID is written. It is a base-test race made more likely by coverage's subprocess start-up.
+- **Others:** the ruff file-and-code baseline, gitleaks not added, pip-audit in CI only, and the `resolve_cost_attribution` seam statement not enforced.
