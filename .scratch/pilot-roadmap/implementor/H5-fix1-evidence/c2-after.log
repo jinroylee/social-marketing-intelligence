@@ -1,0 +1,9 @@
+............                                                             [100%]
+=============================== warnings summary ===============================
+../../../../environments/implementor/1a05a042635841a6b68b635b5f453d4c/lib/python3.12/site-packages/_pytest/config/__init__.py:1464
+  /Users/makinarocks/smi-h2/environments/implementor/1a05a042635841a6b68b635b5f453d4c/lib/python3.12/site-packages/_pytest/config/__init__.py:1464: PytestConfigWarning: Unknown config option: cache_dir
+  
+    self._warn_or_fail_if_strict(f"Unknown config option: {key}\n")
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+12 passed, 34 deselected, 1 warning in 4.34s

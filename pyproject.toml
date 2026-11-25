@@ -268,7 +268,8 @@ name = "I5 monitoring has no campaign dependency except the shared Responses tra
 type = "forbidden"
 source_modules = ["smi_monitoring"]
 forbidden_modules = ["smi_campaigns"]
-ignore_imports = ["smi_monitoring.** -> smi_campaigns.responses", "smi_monitoring.** -> smi_campaigns.responses.**"]
+ignore_imports = ["smi_monitoring -> smi_campaigns.responses", "smi_monitoring -> smi_campaigns.responses.**",
+                  "smi_monitoring.** -> smi_campaigns.responses", "smi_monitoring.** -> smi_campaigns.responses.**"]
 unmatched_ignore_imports_alerting = "none"
 
 [[tool.importlinter.contracts]]

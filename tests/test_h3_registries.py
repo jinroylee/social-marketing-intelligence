@@ -1043,9 +1043,12 @@ def test_h3r3_c4_doubling_the_template_depth_keeps_time_bounded():
         request = json.dumps({'files': [{'name': '<source>', 'source': _c4_nested_template(depth)}]})
         result = subprocess.run([shutil.which('node'), '--import', spy, str(scan.JS_SCRIPT), str(scan.JS_TOOLS)],
                                 input=request, capture_output=True, text=True, encoding='utf-8', check=True)
+        reply = json.loads(result.stdout)  # The reader must actually read: no error reply, the expected facts.
+        assert 'error' not in reply and [(l, v) for _, l, v in reply['files'][0]['strings']] == [(1, '`'), (1, 'x')], reply
         return int(result.stderr.split()[-1])
     base = cost(0)  # The steps of the read that do not depend on the depth.
-    assert abs((cost(16000) - base) - 2 * (cost(8000) - base)) <= 2
+    half, full = cost(8000) - base, cost(16000) - base
+    assert half > 0 and abs(full - 2 * half) <= 2
 
 
 def test_h3r3_c4_template_lines_continue_through_substitutions():

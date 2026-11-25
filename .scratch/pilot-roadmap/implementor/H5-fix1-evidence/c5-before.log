@@ -1,0 +1,17 @@
+..F.                                                                     [100%]
+=================================== FAILURES ===================================
+E   AssertionError: assert (['I5'] == []
+      
+      Left contains one more item: 'I5'
+      Use -v to get more diff)
+/Users/makinarocks/smi-h2/sources/implementor/1a05a042635841a6b68b635b5f453d4c/tree/tests/test_h5_static_tools.py:497: AssertionError: assert (['I5'] == []
+=============================== warnings summary ===============================
+../../../../environments/implementor/1a05a042635841a6b68b635b5f453d4c/lib/python3.12/site-packages/_pytest/config/__init__.py:1464
+  /Users/makinarocks/smi-h2/environments/implementor/1a05a042635841a6b68b635b5f453d4c/lib/python3.12/site-packages/_pytest/config/__init__.py:1464: PytestConfigWarning: Unknown config option: cache_dir
+  
+    self._warn_or_fail_if_strict(f"Unknown config option: {key}\n")
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+=========================== short test summary info ============================
+FAILED tests/test_h5_static_tools.py::test_r38_monitoring_may_import_only_the_shared_responses_transport[smi_monitoring/__init__.py-smi_campaigns.responses-expected2]
+1 failed, 3 passed, 53 deselected, 1 warning in 1.06s

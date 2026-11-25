@@ -11,6 +11,7 @@ import os
 from pathlib import Path
 import re
 import shutil
+import stat
 import subprocess
 import sys
 import tomllib
@@ -160,6 +161,22 @@ def test_r9_an_abbreviated_flag_is_refused_unchanged():
     assert result.returncode == 2 and 'INPUT_INVALID' in result.stdout + result.stderr
 
 
+def test_static_with_parallel_is_refused_as_invalid_input():
+    """R1-C7 (Answerer decision (a)): the two options cannot be combined; refused before the guard."""
+    result = subprocess.run([sys.executable, str(ROOT / 'tools/check.py'), '--static', '--parallel'], cwd=ROOT,
+                            capture_output=True, text=True, timeout=SECONDS)
+    assert result.returncode == 2 and 'INPUT_INVALID' in result.stdout + result.stderr
+    assert 'comparison base=' not in result.stdout  # The guard did not start.
+
+
+def test_static_with_parallel_is_refused_in_process_before_the_guard(monkeypatch, capsys):
+    monkeypatch.setattr(checks, 'inspect', lambda *args: pytest.fail('the guard ran'))
+    with pytest.raises(SystemExit) as raised:
+        checks.main(['--parallel', '--static'])
+    captured = capsys.readouterr()
+    assert raised.value.code == 2 and 'INPUT_INVALID' in captured.out + captured.err
+
+
 def test_r29_every_python_stage_uses_the_project_interpreter_despite_a_foreign_path(monkeypatch, tmp_path):
     foreign = tmp_path / 'foreign-bin'
     foreign.mkdir()
@@ -196,6 +213,70 @@ def test_r23_a_complete_ten_stage_run_is_a_valid_success_and_seven_stages_are_no
     old = ['guard', 'lint', 'docs', 'client_catalog', 'node', 'database', 'python']
     log, frames = frames_log(tmp_path, old[:2])
     assert outcomes(log, frames, 0)[2] is False  # A success needs all ten stages; the recorder stays strict.
+
+
+# --- R1-C1: the stage paths that end the check early ----------------------------------------------------
+
+def controlled_main(monkeypatch, capfd, argv, *, node='/controlled/node', ready=True, file=None):
+    """Run ``checks.main`` with the guard, the stage children and the node version controlled.
+
+    Unlike ``recorded_main`` it can remove ``node``, make the database unavailable or move ``tools/check.py``.
+    Returns the exit code, the stages that started and the captured standard error.
+    """
+    calls = []
+    monkeypatch.setenv('SMI_CHECK_BASE', 'previous')
+    which = shutil.which
+    with monkeypatch.context() as patch:
+        patch.setattr(checks, 'inspect', lambda *args: SimpleNamespace(base='b', head='h', violations=[], exit_code=0))
+        patch.setattr(checks.Runner, 'run', lambda self, stage, command, *, cwd: calls.append(stage) or 0)
+        patch.setattr(checks.shutil, 'which', lambda name: node if name == 'node' else which(name))
+        patch.setattr(checks.subprocess, 'run', lambda *args, **kwargs: SimpleNamespace(stdout=b'v25.2.1'))
+        patch.setattr(checks, 'database_ready', lambda: ready)
+        if file is not None:
+            patch.setattr(checks, '__file__', str(file))
+        code = checks.main(argv)
+    return code, calls, capfd.readouterr().err
+
+
+def test_changed_python_files_without_git_raises_oserror(monkeypatch, tmp_path):
+    monkeypatch.setattr(checks.shutil, 'which', lambda name: None)
+    with pytest.raises(OSError):
+        checks.changed_python_files(tmp_path, 'HEAD')
+
+
+def test_environment_removes_a_key_that_was_absent(monkeypatch):
+    monkeypatch.delenv('H5_PROBE', raising=False)
+    with checks._environment(H5_PROBE='x'):
+        assert os.environ['H5_PROBE'] == 'x'
+    assert 'H5_PROBE' not in os.environ
+
+
+def test_a_failing_lint_stops_every_later_stage(monkeypatch):
+    code, calls, _, database = recorded_main(monkeypatch, [], fail='lint')
+    assert code == 2 and [stage for stage, _ in calls] == ['lint'] and database == []
+
+
+def test_a_failing_client_catalog_stops_before_node(monkeypatch):
+    code, calls, _, database = recorded_main(monkeypatch, [], fail='client_catalog')
+    assert code == 2 and [stage for stage, _ in calls][-1] == 'client_catalog' and database == []
+
+
+def test_a_missing_node_stops_the_check_with_its_message(monkeypatch, capfd):
+    code, calls, err = controlled_main(monkeypatch, capfd, [], node=None)
+    assert code == 1 and 'Node.js 22 or newer is required' in err
+    assert calls == ['lint', 'types', 'imports', 'docs']
+
+
+def test_missing_client_module_tests_stop_the_check(monkeypatch, capfd, tmp_path):
+    (tmp_path / 'tools').mkdir()
+    code, calls, err = controlled_main(monkeypatch, capfd, [], file=tmp_path / 'tools/check.py')
+    assert code == 1 and 'Client module tests are missing.' in err
+    assert calls == ['lint', 'types', 'imports', 'docs']
+
+
+def test_an_unavailable_database_stops_before_the_python_stage(monkeypatch, capfd):
+    code, calls, _ = controlled_main(monkeypatch, capfd, [], ready=False)
+    assert code == 1 and calls == ['lint', 'types', 'imports', 'docs', 'client_catalog', 'node']
 
 
 # --- AC5: ruff rule sets and baseline -------------------------------------------------------------------
@@ -305,6 +386,16 @@ def test_r10_an_unknown_mypy_option_fails_the_types_stage_with_its_message(tmp_p
     assert result.returncode == 2 and 'Unrecognized option: no_such_option' in result.stderr
 
 
+@pytest.mark.parametrize(('line', 'message'), [('follow_imports = "bogus"', 'invalid choice'),
+                                              ('ignore_missing_imports = "maybe"', 'Not a boolean')])
+def test_r10_an_invalid_mypy_option_value_fails_the_types_stage(tmp_path, line, message):
+    """R1-C4: any mypy configuration diagnostic fails the stage with exit 2 and keeps mypy's message."""
+    repo = Repo(tmp_path / 'repo', {'pyproject.toml': '[tool.mypy]\n' + line + '\n', 'src/m.py': 'VALUE = 1\n'})
+    repo.write('src/m.py', 'VALUE: int = 2\n')
+    result = types_run(repo.path, repo.base)
+    assert result.returncode == 2 and message in result.stderr, result.stdout + result.stderr
+
+
 def test_ac6_the_mypy_configuration_is_the_contract_configuration():
     mypy = PYPROJECT['tool']['mypy']
     assert (mypy['follow_imports'], mypy['ignore_missing_imports']) == ('silent', True)
@@ -346,17 +437,52 @@ def lint_imports(copy: Path) -> subprocess.CompletedProcess:
     return subprocess.run(checks.imports_command(), cwd=copy, env=env, capture_output=True, text=True, timeout=SECONDS)
 
 
+def copy_sources(root: Path, target: Path) -> None:
+    """Copy ``root``'s ``src/`` and ``pyproject.toml`` to ``target`` for the import-contract rows.
+
+    File contents are copied without their modes, and every copied path gets the owner's write bit, so a copy
+    from a read-only review reader can be changed by the tests.
+    """
+    shutil.copytree(root / 'src', target / 'src', ignore=shutil.ignore_patterns('__pycache__', '*.pyc'),
+                    copy_function=shutil.copyfile)
+    shutil.copyfile(root / 'pyproject.toml', target / 'pyproject.toml')
+    for path in [target, *target.rglob('*')]:
+        path.chmod(path.stat().st_mode | stat.S_IWUSR)
+
+
 @pytest.fixture
 def source_copy(tmp_path):
     copy = tmp_path / 'copy'
-    shutil.copytree(ROOT / 'src', copy / 'src', ignore=shutil.ignore_patterns('__pycache__', '*.pyc'))
-    shutil.copy(ROOT / 'pyproject.toml', copy / 'pyproject.toml')
+    copy_sources(ROOT, copy)
     return copy
 
 
 def append(copy: Path, module: str, text: str) -> None:
     path = copy / 'src' / module
     path.write_text(path.read_text() + '\n' + text + '\n')
+
+
+def test_source_copy_is_writable_from_a_read_only_tree(tmp_path):
+    """R1-C2: a review reader's tree is read-only; the copy must still be owner-writable."""
+    source, target = tmp_path / 'reader', tmp_path / 'copy'
+    (source / 'src/pkg').mkdir(parents=True)
+    (source / 'src/pkg/m.py').write_text('VALUE = 1\n')
+    (source / 'pyproject.toml').write_text('[project]\nname = "probe"\n')
+    files, directories = [source / 'src/pkg/m.py', source / 'pyproject.toml'], [source / 'src/pkg', source / 'src', source]
+    for path in files:
+        path.chmod(0o444)
+    for path in directories:
+        path.chmod(0o555)
+    try:
+        copy_sources(source, target)
+        assert os.access(target / 'src/pkg/m.py', os.W_OK) and os.access(target / 'pyproject.toml', os.W_OK)
+        append(target, 'pkg/m.py', 'ADDED = 2')
+        assert (target / 'src/pkg/m.py').read_text().endswith('ADDED = 2\n')
+    finally:
+        for path in [*directories, *(p for p in (target, target / 'src', target / 'src/pkg') if p.exists())]:
+            path.chmod(0o755)
+        for path in [*files, *(p for p in (target / 'src/pkg/m.py', target / 'pyproject.toml') if p.exists())]:
+            path.chmod(0o644)
 
 
 def broken(result: subprocess.CompletedProcess) -> list[str]:
@@ -377,9 +503,12 @@ def test_r37_an_import_that_breaks_a_contract_fails_and_names_it(source_copy):
     assert result.returncode == 1 and broken(result)[0] == 'I1'  # I2 and I3 also break: they import accounting.
 
 
-@pytest.mark.parametrize(('target', 'expected'), [('smi_campaigns.responses', []), ('smi_campaigns.store', ['I5'])])
-def test_r38_monitoring_may_import_only_the_shared_responses_transport(source_copy, target, expected):
-    append(source_copy, 'smi_monitoring/store.py', f'import {target}')
+@pytest.mark.parametrize(('module', 'target', 'expected'), [
+    ('smi_monitoring/store.py', 'smi_campaigns.responses', []), ('smi_monitoring/store.py', 'smi_campaigns.store', ['I5']),
+    ('smi_monitoring/__init__.py', 'smi_campaigns.responses', []),  # R1-C5: the package module too.
+    ('smi_monitoring/__init__.py', 'smi_campaigns.store', ['I5'])])
+def test_r38_monitoring_may_import_only_the_shared_responses_transport(source_copy, module, target, expected):
+    append(source_copy, module, f'import {target}')
     result = lint_imports(source_copy)
     assert broken(result) == expected and result.returncode == (1 if expected else 0)
 
@@ -484,3 +613,24 @@ def test_r19_old_sentences_are_rescoped():
     assert 'Thus suite processes that run in parallel can interfere.' not in DEVELOPMENT
     for path in ('tools/AGENTS.md', 'tools/h1/AGENTS.md'):
         assert '`types`, `imports`' in (ROOT / path).read_text(), path
+
+
+def test_r19_docs_state_the_current_check_and_options():
+    """R1-C6: no stale stage list or tool list; the synopsis names --parallel; the --static sentence is whole."""
+    guide = (ROOT / 'docs/user-guide.md').read_text()
+    assert 'Ruff lint for correctness and syntax' not in guide
+    assert 'The development tools add pytest and Ruff.' not in guide
+    development = (ROOT / 'docs/development.md').read_text()
+    assert '[--static] [--parallel]' in development
+    line = next(text for text in development.splitlines() if 'tools/check.py --static`' in text)
+    if '`--parallel`' in line:
+        after = line[line.index('`--parallel`'):].split('. ', 1)[1] if '. ' in line[line.index('`--parallel`'):] else ''
+        assert not after.startswith('It does not run'), line
+
+
+def test_r12_the_documented_python_stage_command_keeps_coverage_out_of_the_tree():
+    """R1-C8: the printed stage command sets COVERAGE_FILE outside the tree (.gitignore stays unchanged)."""
+    blocks = re.findall(r'```bash\n(.*?)```', (ROOT / 'docs/development.md').read_text(), flags=re.DOTALL)
+    block = next(block for block in blocks if '-p worker_databases' in block)
+    match = re.search(r'COVERAGE_FILE="\$\(mktemp -d\)/\.coverage"\s+uv run --locked pytest', block)
+    assert match, block

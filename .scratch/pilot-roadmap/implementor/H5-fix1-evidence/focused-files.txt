@@ -1,0 +1,1 @@
+tests/test_h5_static_tools.py tests/test_h5_check_speed.py tests/test_h1_integration.py tests/test_h3_docs_freshness.py::test_r84_shared_check_stages_are_unchanged_and_docs_failure_stops
