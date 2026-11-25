@@ -75,7 +75,7 @@ Required rows:
 3. Each refusal (exit 1 or 2) leaves layout, state, checkout and permissions byte-identical; argument validation comes before the first filesystem access. (H2-R1-C6, H2-R1-C8, H2-R2-C4, H2-R4-C3)
 
 ## C7 real-entry environment — tools that launch programs or are launched by other tools
-Origin: H1-R1-C2, H1-R1-C4, H2-R1-C4, H2-A1, H2-A2, H2-A3, H2-A6, H2-A8, H3 holdout 2026-11-24.
+Origin: H1-R1-C2, H1-R1-C4, H2-R1-C4, H2-A1, H2-A2, H2-A3, H2-A6, H2-A8, H3 holdout 2026-11-24, H5-R1-C2.
 Applies when: the code starts external programs (uv, npm, pytest, ps, python) or is itself started through `uv run`, a wrapper or a managed environment.
 Required rows:
 1. The documented invocation, run from the control checkout with the caller's VIRTUAL_ENV set and a foreign virtual environment's `bin` first on PATH.
@@ -83,5 +83,5 @@ Required rows:
 3. Real executable names and versions (python3, python3.X, the installed npm's config rules), not only names the test fixtures use.
 4. Output written before a framed runner starts (warnings from the launcher) against the log-accounting rule.
 5. One non-stub launch of each external program, without databases when possible.
-6. A holdout or review copy of the tree receives the untracked tool dependencies that the tool needs (locked node_modules), and a smoke call proves the tool runs in the copy; a fail-closed read error must not hide mutation results. (H3 holdout, 2026-11-24)
+6. A holdout or review copy of the tree receives the untracked tool dependencies that the tool needs (locked node_modules), and a smoke call proves the tool runs in the copy; a fail-closed read error must not hide mutation results; and copied files are owner-writable when the source tree is read-only (0444 readers). (H3 holdout, 2026-11-24; H5-R1-C2)
 

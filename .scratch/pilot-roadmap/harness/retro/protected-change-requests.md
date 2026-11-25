@@ -41,3 +41,10 @@ Overlap note: H2 request 6 and S19 request 3 both change the Validator template;
 4. `REVIEW.md` tally rule: the ticket severity is the lowest REAL severity, shown beside the tally severity (matches H3 request 1 and the tally.py backlog line). (S09-R1-C1, C2, C3, C6)
 5. Validator template: a correction instruction for a class accepted in an earlier round names the one-boundary method and marks per-site mechanisms non-binding (extends H3 request 3). (S09-R1-C4, S09-R2-C1)
 6. Holdout tests (next ticket with exception rules): for each AC clause that says a raised exception counts as failed, assert the component count, the tick count and `last_successful_tick_at`. (S09-R2-C1, S09-R1-C4)
+
+## H5 (5 requests, Retrospector 2026-11-25)
+1. Lens L3: add a probe: run each documented user command in a clean copy and compare git status including ignored files. (H5-R1-C8, H5-R2-C2)
+2. Lens L1: add a probe: run each new gate or threshold stage on the ticket's own range and report the figure beside the threshold. (H5-R1-C1, H5-R2-C3)
+3. `tally.py` and `REVIEW.md`: for ANSWERER (PRODUCT DECISION) outcomes the tally severity prints '-'; print the Validator's severity so the ledger needs no soft judgement. (H5-R1-C7, H5-R2-C4)
+4. H5's own protected files, follow-up ticket with owner sign-off: `tools/check.py:44` (the types stage should fail on a nonzero mypy exit, not only on a text pattern; H5-R2-C1, H5-R1-C4) and `pyproject.toml:230` (coverage source should include new unimported directories; H5-R2-C3).
+5. `tools/check_record.py` and `tools/h1/recording.py`: a record is always serial; add a `--parallel` pass-through only after the test PostgreSQL runs natively (H5-R2-C4, product decision).
