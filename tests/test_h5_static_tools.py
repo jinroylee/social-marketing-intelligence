@@ -97,6 +97,15 @@ def frames_log(tmp_path: Path, stages, *, python=b'4 passed in 0.10s\n', node=b'
 
 # --- AC11: stages, record, base ---------------------------------------------------------------------------
 
+def test_ac1_parallel_is_asked_for_with_one_option_and_the_default_is_serial(monkeypatch):
+    _, serial, _, _ = recorded_main(monkeypatch, [])
+    _, parallel, _, _ = recorded_main(monkeypatch, ['--parallel'])
+    assert '-n' not in dict(serial)['python']
+    python = dict(parallel)['python']
+    assert python[python.index('-n') + 1] == str(checks.worker_count()) and '--dist' in python
+    assert [stage for stage, _ in serial] == [stage for stage, _ in parallel]
+
+
 def test_r24_static_runs_the_static_stages_in_order_without_database_python_or_coverage(monkeypatch):
     code, calls, _, database = recorded_main(monkeypatch, ['--static'])
     assert code == 0 and ['guard'] + [stage for stage, _ in calls] == STATIC and database == []
@@ -453,7 +462,7 @@ DEVELOPMENT = (ROOT / 'docs/development.md').read_text()
 
 
 def test_r17_the_docs_name_each_command_configuration_and_failure_rule():
-    for item in ('-n 3 --dist loadgroup', 'runs serially', '`tests/worker_databases.py`', 'CREATEDB', '[tool.ruff.lint.per-file-ignores]', '[tool.mypy]',
+    for item in ('tools/check.py --parallel', 'min(3, max(1, cpu_count // 4))', 'runs serially', '`tests/worker_databases.py`', 'CREATEDB', '[tool.ruff.lint.per-file-ignores]', '[tool.mypy]',
                  '0 changed Python files', '[tool.importlinter]', 'names the contract', '--fail-under=90',
                  '--diff-range-notation=..', 'pip-audit --disable-pip --require-hashes', 'gitleaks', 'Known limit'):
         assert item in DEVELOPMENT, item

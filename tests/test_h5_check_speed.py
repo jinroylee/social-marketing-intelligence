@@ -50,11 +50,13 @@ def child_environment(**extra: str) -> dict[str, str]:
 
 
 def stage_flags(coverage_xml: Path, workers: str) -> list[str]:
-    """The python stage arguments of ``tools/check.py`` after the interpreter, run in parallel with ``workers``.
+    """The ``--parallel`` python stage arguments of ``tools/check.py`` after the interpreter, with ``workers`` for ``-n``.
 
-    The stage itself is serial (H5-N1); the documented explicit parallel run adds ``-n N --dist loadgroup``.
+    The stage is serial by default (H5-N1); ``tools/check.py --parallel`` adds ``-n <worker_count()> --dist loadgroup``.
     """
-    return [*checks.pytest_command(ROOT, coverage_xml)[1:], '-n', workers, '--dist', 'loadgroup']
+    command = checks.pytest_command(ROOT, coverage_xml, parallel=True)
+    index = command.index('-n')
+    return [*command[1:index + 1], workers, *command[index + 2:]]
 
 
 def project(tmp_path: Path, files: dict[str, str]) -> Path:
@@ -448,14 +450,21 @@ def test_ac2_worker_databases_are_dropped_once_by_the_controller_after_all_worke
 
 # --- decision (l), (n1): isolation modules together; serial stage ---------------------------------------
 
-def test_ac1_the_stage_does_not_depend_on_the_cpu_count(monkeypatch):
-    """H5-N1: the shared check never derives a worker count; a direct pytest call may give its own -n."""
+def test_ac1_the_default_stage_is_serial_whatever_the_cpu_count(monkeypatch):
+    """H5-N1: without --parallel the stage never passes -n."""
     commands = set()
     for cpus in (None, 1, 12, 64):
         monkeypatch.setattr(checks.os, 'cpu_count', lambda cpus=cpus: cpus)
         commands.add(tuple(checks.pytest_command(ROOT, Path('coverage.xml'))))
-    assert len(commands) == 1 and '-n' not in next(iter(commands))
-    assert not hasattr(checks, 'worker_count')
+    assert len(commands) == 1 and '-n' not in next(iter(commands)) and '--dist' not in next(iter(commands))
+
+
+@pytest.mark.parametrize(('cpus', 'workers'), [(None, 1), (1, 1), (4, 1), (7, 1), (8, 2), (12, 3), (16, 3), (64, 3)])
+def test_ac1_the_parallel_worker_count_is_a_quarter_of_the_cpus_between_one_and_three(monkeypatch, cpus, workers):
+    monkeypatch.setattr(checks.os, 'cpu_count', lambda: cpus)
+    assert checks.worker_count() == workers
+    command = checks.pytest_command(ROOT, Path('coverage.xml'), parallel=True)
+    assert command[command.index('-n') + 1] == str(workers) and command[command.index('--dist') + 1] == 'loadgroup'
 
 
 @CHILD_DATABASES

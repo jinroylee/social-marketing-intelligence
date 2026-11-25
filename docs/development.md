@@ -22,7 +22,7 @@ The command stops at the first stage that fails. The tests use temporary schemas
 
 Start the local database with `docker compose up -d --wait postgres`. You can also configure `SMI_TEST_DATABASE_URL` for a different PostgreSQL instance for development or test. If the preflight fails, the command gives one sanitized message that tells you what to do. Then it stops before the tests that need the database.
 
-To run the lint, type, import, documentation, catalog and Node module checks without PostgreSQL, use `uv run --locked python tools/check.py --static`. It does not run the `database`, `python` and `coverage` stages. The test prerequisites are deliberate. A missing database causes a failed check. The command does not silently skip the test suite.
+To run the lint, type, import, documentation, catalog and Node module checks without PostgreSQL, use `uv run --locked python tools/check.py --static`. `--parallel` asks for a parallel python stage (see [parallel tests](#parallel-tests-and-worker-databases)). It does not run the `database`, `python` and `coverage` stages. The test prerequisites are deliberate. A missing database causes a failed check. The command does not silently skip the test suite.
 
 The [CI workflow](../.github/workflows/checks.yml) runs on pushes and pull requests. It does these steps:
 
@@ -94,7 +94,7 @@ The `python` stage runs serially. It runs pytest in the project interpreter with
 uv run --locked pytest -p xdist -p pytest_cov -p worker_databases -q --tb=short --maxfail=0 --continue-on-collection-errors --cov
 ```
 
-pytest-xdist and the worker database plugin stay loaded. An explicit parallel run adds `-n 3 --dist loadgroup`. It needs a test PostgreSQL that runs natively, without Docker Desktop's port forwarding (see below). The shared check has no variable for the worker count.
+pytest-xdist and the worker database plugin stay loaded. To ask for a parallel run, use `uv run --locked python tools/check.py --parallel`. It adds `-n <workers> --dist loadgroup`, with min(3, max(1, cpu_count // 4)) workers: a quarter of the CPU count, at least 1 and at most 3. On a 12-CPU machine that gives `-n 3 --dist loadgroup`. There is no variable for the worker count. A parallel run needs a test PostgreSQL that runs natively, without Docker Desktop's port forwarding (see below). On this development machine the parallel mode is a documented known limit until the test PostgreSQL moves out of the Docker Desktop forwarder.
 
 The stage also writes the coverage XML into the temporary directory of the run. The explicit `-p` options load pytest-xdist and pytest-cov also when `PYTEST_DISABLE_PLUGIN_AUTOLOAD` is set. Every collected test runs. The record keeps the counters of the xdist terminal summary as pytest reports them. `errors` counts error reports of collection, setup and teardown. A test that passes and has a teardown error counts one `passed` and one `errors`. Any `failed` or `errors` fails the stage.
 

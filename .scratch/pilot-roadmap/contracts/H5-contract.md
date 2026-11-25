@@ -39,7 +39,7 @@ Make the full check faster, then add standard static tools that fail on new prob
 ## Acceptance criteria
 
 1. **AC1 — Parallel full run.**
-   - The python stage of the full check runs pytest **serially**, with no `-n` (H5-N1). It loads pytest-xdist and the worker database plugin, so an explicit `-n N --dist loadgroup` run uses one database per worker. That run is documented as needing a native test PostgreSQL. There is no new variable (H5-Q2).
+   - The python stage of the full check runs pytest **serially** by default, with no `-n` (H5-N1). `tools/check.py --parallel` asks for a parallel stage: `-n min(3, max(1, cpu_count // 4)) --dist loadgroup` (H5-LM, H5-N1). There is no new variable (H5-Q2). The parallel mode is documented as needing a test PostgreSQL that runs natively. On this development machine AC1's parallel run is a documented known limit until the owner moves PostgreSQL out of the Docker Desktop forwarder.
      - It keeps `--maxfail=0` and `--continue-on-collection-errors`, and it never passes `--maxfail=1`.
    - Every collected item runs. In a run where no item has a setup error, `passed + failed + skipped + xfailed + xpassed` equals the item count of `pytest --collect-only -q` at the same head.
    - `errors` is the native count of error reports (collection, setup and teardown). It is not part of that item equation.
@@ -48,7 +48,7 @@ Make the full check faster, then add standard static tools that fail on new prob
    - [H5 §Check speed 1, 2; G4.]
 2. **AC2 — One database per worker (H5-Q1, H5-G-Q2).**
    - Each worker uses its own PostgreSQL database, derived from `SMI_TEST_DATABASE_URL` and named `<database>_<worker id>`. The worker creates it before its first test, and the xdist controller drops every worker database once at session end, after all workers are down (H5-E).
-   - An explicit parallel run passes `--dist loadgroup` (the stage itself is serial, H5-N1). The tests that start child runs with worker databases share one `xdist_group`, so the run creates or drops at most one database at a time (H5-E).
+   - A `--parallel` run passes `--dist loadgroup` (the default stage is serial, H5-N1). The tests that start child runs with worker databases share one `xdist_group`, so the run creates or drops at most one database at a time (H5-E).
    - The plugin puts `tests/test_lock_coordination_isolation.py` and `tests/test_operational_reviews_isolation.py` into one `xdist_group` through `pytest_collection_modifyitems`, without editing them (H5-LM).
    - A database left over from an earlier run is dropped and created again.
    - Each worker takes advisory locks only in its own database.
@@ -73,7 +73,7 @@ Make the full check faster, then add standard static tools that fail on new prob
    - The implementation report states the record duration before H5 and after H5, on this machine, through the managed wrapper.
      - Before: the latest S09 full record, `27686fd`, `duration_s` 3630.0.
      - The orchestrator writes the metrics row.
-   - The target is ≤ 15 minutes. With the serial stage (H5-N1) the target is not expected to be met on this machine; the report states the measured time. A result above the target is reported with the slowest 20 test durations (`--durations=20`). It is not a failure of the check.
+   - The target is ≤ 15 minutes. With the serial stage (H5-N1), AC4 is a documented known limit on this machine until the owner moves PostgreSQL out of the Docker Desktop forwarder; the report states the measured times. A result above the target is reported with the slowest 20 test durations (`--durations=20`). It is not a failure of the check.
    - [H5 §Check speed 4.]
 5. **AC5 — Ruff rule sets with a baseline (H5-Q3).**
    - `[tool.ruff.lint] select` is `["E9", "F", "B", "S", "UP", "SIM", "PERF"]`.
@@ -180,7 +180,7 @@ Make the full check faster, then add standard static tools that fail on new prob
 | R4 | C2.3 | Add one S-violation to a file whose per-file entry already lists that S code | lint passes (the documented file-and-code baseline limit) | AC5 |
 | R5 | C2.4 bound | Changed lines covered at 89.9 % vs 90.0 % | stage fails at 89.9 %; passes at 90.0 % | AC8 |
 | R6 | C2.5 partial config | No changed Python file (docs-only change) | types: mypy not called, `0` files recorded, exit 0; coverage: no lines, exit 0 | AC6, AC8 |
-| R7 | C2.4 | `-n` worker count larger than the test count (a filtered run) | the run completes; unused workers create no database | AC1, AC2 |
+| R7 | C2.4 | `-n` worker count larger than the test count (a filtered parallel run) | the run completes; unused workers create no database | AC1, AC2 |
 | R8 | C2.1 | A changed file under `tests/` only | mypy checks no test file (`0` files); diff-cover counts only `src/` and `tools/` lines | AC6, AC8 |
 | R9 | C3.2 abbreviated flags | `tools/check.py --stat` | exit 2 `INPUT_INVALID` (unchanged) | AC11 |
 | R10 | C3.5 config errors | `pyproject.toml` `[tool.mypy]` with an unknown key; `.importlinter` with an unknown module | stage exits non-zero with the tool's message; no later stage runs | AC6, AC7 |

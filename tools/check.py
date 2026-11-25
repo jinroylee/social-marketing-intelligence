@@ -101,18 +101,24 @@ def imports_command() -> list[str]:
     return [sys.executable, '-c', _IMPORTS]
 
 
-def pytest_command(root: Path, coverage_xml: Path) -> list[str]:
-    """Return the python stage command; every collected test runs serially and coverage is measured.
+def worker_count() -> int:
+    """Return the worker count of a ``--parallel`` run: a quarter of the CPU count, at least 1 and at most 3."""
+    return min(3, max(1, (os.cpu_count() or 1) // 4))
 
-    The stage runs without ``-n`` (decision H5-N1): through Docker Desktop's port forwarding, the test suite's
-    connection churn in parallel runs makes the host-to-container forwarder drop new connections. pytest-xdist and
-    the worker database plugin (loaded explicitly when the checked tree has ``tests/worker_databases.py``) stay
-    loaded, so a direct ``pytest -n N --dist loadgroup`` against a native test PostgreSQL uses one database per worker.
+
+def pytest_command(root: Path, coverage_xml: Path, *, parallel: bool = False) -> list[str]:
+    """Return the python stage command; every collected test runs and coverage is measured.
+
+    The stage is serial by default (decision H5-N1): through Docker Desktop's port forwarding, the suite's connection
+    churn in parallel runs makes the host-to-container forwarder drop new connections. ``parallel`` (the
+    ``--parallel`` option) adds ``-n <worker_count()> --dist loadgroup``; it needs a test PostgreSQL that runs
+    natively. The worker database plugin is loaded explicitly when the checked tree has ``tests/worker_databases.py``.
     """
     plugins = ['-p', 'xdist', '-p', 'pytest_cov']
     if (root / 'tests/worker_databases.py').is_file():
         plugins += ['-p', 'worker_databases']
-    return [sys.executable, '-m', 'pytest', *plugins, '-q', '--tb=short', '--maxfail=0',
+    workers = ['-n', str(worker_count()), '--dist', 'loadgroup'] if parallel else []
+    return [sys.executable, '-m', 'pytest', *plugins, *workers, '-q', '--tb=short', '--maxfail=0',
             '--continue-on-collection-errors', '--cov', f'--cov-report=xml:{coverage_xml}']
 
 
@@ -127,6 +133,7 @@ def main(argv=None) -> int:
     """Run the shared stages; only the recorder requests a separate framing file."""
     parser = Parser(description=__doc__, allow_abbrev=False)
     parser.add_argument('--static', action='store_true')
+    parser.add_argument('--parallel', action='store_true')
     parser.add_argument('--base')
     parser.add_argument('--events-file', type=Path)
     args = parser.parse_args(argv)
@@ -149,7 +156,7 @@ def main(argv=None) -> int:
     with tempfile.TemporaryDirectory(prefix='smi-check-') as name:
         temporary = Path(name)
         with _environment(MYPY_CACHE_DIR=str(temporary / 'mypy'), COVERAGE_FILE=str(temporary / '.coverage')):
-            return runner.finish(_stages(runner, root, result.base, temporary, args.static))
+            return runner.finish(_stages(runner, root, result.base, temporary, args.static, args.parallel))
 
 
 @contextlib.contextmanager
@@ -167,7 +174,7 @@ def _environment(**values: str):
                 os.environ[key] = value
 
 
-def _stages(runner: Runner, root: Path, base: str, temporary: Path, static: bool) -> int:
+def _stages(runner: Runner, root: Path, base: str, temporary: Path, static: bool, parallel: bool = False) -> int:
     """Run every stage after the guard in order; tool caches and coverage files stay in ``temporary``."""
     code = runner.run('lint', [sys.executable, '-m', 'ruff', 'check', 'src', 'tests', 'tools'], cwd=root)
     if code:
@@ -212,7 +219,7 @@ def _stages(runner: Runner, root: Path, base: str, temporary: Path, static: bool
     if not ready:
         return 1
     coverage_xml = temporary / 'coverage.xml'
-    code = runner.run('python', pytest_command(root, coverage_xml), cwd=root)
+    code = runner.run('python', pytest_command(root, coverage_xml, parallel=parallel), cwd=root)
     if code:
         return code
     return runner.run('coverage', coverage_command(coverage_xml, base), cwd=root)
