@@ -1,0 +1,59 @@
+F.FF                                                                     [100%]
+=================================== FAILURES ===================================
+E   ValueError: '--dist' is not in list
+/Users/makinarocks/smi-h2/sources/implementor/1a05a042635841a6b68b635b5f453d4c/tree/tests/test_h5_check_speed.py:101: ValueError: '--dist' is not in list
+E   AssertionError: bringing up nodes...
+      bringing up nodes...
+      
+      ....                                                                     [100%]
+      ================================ tests coverage ================================
+      ______________ coverage: platform darwin, python 3.12.12-final-0 _______________
+      
+      Coverage XML written to file /private/var/folders/k1/6clt98bn44v86twdnxh8cx180000gn/T/pytest-of-makinarocks/pytest-680/test_r1_the_stage_runs_one_xdi0/coverage.xml
+      4 passed in 0.87s
+      
+    assert (0 == 0 and 4 == 4 and 2 == 1)
+     +  where 0 = CompletedProcess(args=['/Users/makinarocks/smi-h2/environments/implementor/1a05a042635841a6b68b635b5f453d4c/bin/python...000gn/T/pytest-of-makinarocks/pytest-680/test_r1_the_stage_runs_one_xdi0/coverage.xml\n4 passed in 0.87s\n', stderr='').returncode
+     +  and   4 = len(['gw1', 'gw0', 'gw1', 'gw0'])
+     +  and   2 = len({'gw0', 'gw1'})
+     +    where {'gw0', 'gw1'} = set(['gw1', 'gw0', 'gw1', 'gw0'])
+/Users/makinarocks/smi-h2/sources/implementor/1a05a042635841a6b68b635b5f453d4c/tree/tests/test_h5_check_speed.py:396: AssertionError: bringing up nodes...
+E   AssertionError: bringing up nodes...
+      bringing up nodes...
+      
+      .F                                                                       [100%]
+      =================================== FAILURES ===================================
+      __________________________________ test_slow ___________________________________
+      [gw1] darwin -- Python 3.12.12 /Users/makinarocks/smi-h2/environments/implementor/1a05a042635841a6b68b635b5f453d4c/bin/python
+      
+          def test_slow():
+              own = os.environ['PYTEST_XDIST_WORKER']
+              other = os.environ['H5_PREFIX'] + ('gw0' if own == 'gw1' else 'gw1')
+              with psycopg.connect(os.environ['SMI_TEST_DATABASE_URL']) as connection:
+                  exists = lambda: connection.execute('SELECT count(*) FROM pg_database WHERE datname = %s',
+                                                      (other,)).fetchone()[0] == 1
+                  deadline = time.monotonic() + 30
+                  while not exists():
+                      assert time.monotonic() < deadline, 'the other worker never created its database'
+                      time.sleep(0.1)
+                  # The other worker is now idle and shut down early; its database must stay until the run ends.
+                  until = time.monotonic() + 6
+                  while time.monotonic() < until:
+      >               assert exists(), f'{other} was dropped while this worker still runs'
+      E               AssertionError: smi_h2_implementor_gw0 was dropped while this worker still runs
+      E               assert False
+      E                +  where False = <function test_slow.<locals>.<lambda> at 0x10bf97b00>()
+      
+      tests/test_order.py:21: AssertionError
+      =========================== short test summary info ============================
+      FAILED tests/test_order.py::test_slow - AssertionError: smi_h2_implementor_gw...
+      1 failed, 1 passed in 0.60s
+      
+    assert (1 == 0)
+     +  where 1 = CompletedProcess(args=['/Users/makinarocks/smi-h2/environments/implementor/1a05a042635841a6b68b635b5f453d4c/bin/python...D tests/test_order.py::test_slow - AssertionError: smi_h2_implementor_gw...\n1 failed, 1 passed in 0.60s\n", stderr='').returncode
+/Users/makinarocks/smi-h2/sources/implementor/1a05a042635841a6b68b635b5f453d4c/tree/tests/test_h5_check_speed.py:429: AssertionError: bringing up nodes...
+=========================== short test summary info ============================
+FAILED tests/test_h5_check_speed.py::test_r1_the_python_stage_runs_xdist_and_keeps_every_test_flag
+FAILED tests/test_h5_check_speed.py::test_r1_the_stage_runs_one_xdist_group_on_one_worker
+FAILED tests/test_h5_check_speed.py::test_ac2_worker_databases_are_dropped_once_by_the_controller_after_all_workers
+3 failed, 1 passed in 2.28s
