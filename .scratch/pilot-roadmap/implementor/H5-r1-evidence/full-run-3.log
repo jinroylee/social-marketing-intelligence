@@ -1,0 +1,44 @@
+managed run: role=implementor run_id=implementor-20261125150417-81134 (outputs/<role>/<generation>/runs/implementor-20261125150417-81134/stdout.log)
+{"child_id": 81246, "code": 1, "database_label": "implementor", "ended_at": 1795587035.317355, "generation": "1a05a042635841a6b68b635b5f453d4c", "lock_probe": {"acquisitions": {"implementor": true, "review": true, "validator": true}, "attempt": "implementor-20261125150417-81134", "bindings": [{"credential_env": "H2_IMPLEMENTOR_DB", "label": "implementor", "role": "implementor"}, {"credential_env": "H2_REVIEW_DB", "label": "review", "role": "review"}, {"credential_env": "H2_VALIDATOR_DB", "label": "validator", "role": "validator"}], "cleanup": {"control_connection_closed": true, "probe_locks_released": true}, "fourth_review": false, "observation_id": "e3d85ed75603449c8507ec5310af5e04", "observed_at": 1795586659.017569, "request_role": "implementor", "schema_version": 1}, "origin": "child", "output": "/Users/makinarocks/smi-h2/outputs/implementor/1a05a042635841a6b68b635b5f453d4c/runs/implementor-20261125150417-81134", "profile": "2e2345176af383e6e71706740bbbbe28809ba86a99789b5981be71637597ef14", "role": "implementor", "run_id": "implementor-20261125150417-81134", "schema_version": 1, "signal": null, "source_sha": "3ced3de1b03e90ee4bd17e96e4d77ee40c8d7b93", "started_at": 1795586659.0638201, "status": "child"}
+--- /Users/makinarocks/smi-h2/outputs/implementor/1a05a042635841a6b68b635b5f453d4c/runs/implementor-20261125150417-81134/stdout.log (tail)
+ERROR tests/test_tasks.py::test_campaign_task_errors_preserve_edits_and_identity_with_server_owned_basis
+ERROR tests/test_tasks.py::test_proposal_validation_preserves_editable_escaped_scope_and_retry_identity
+ERROR tests/test_tasks.py::test_approval_errors_reopen_exact_scope_and_original_action_after_submission_failure
+ERROR tests/test_tasks.py::test_campaign_only_database_upgrades_without_changing_existing_task_basis
+ERROR tests/test_tasks.py::test_withdrawal_at_publication_boundary_reports_unpublished_support_without_query_visibility
+ERROR tests/test_tasks.py::test_operator_saves_reviews_approves_and_submits_exact_proposal_in_separate_processes
+ERROR tests/test_tasks.py::test_pending_collection_resumes_saved_operation_and_ambiguous_operation_never_reissues
+ERROR tests/test_tasks.py::test_mixed_mapping_failure_publishes_only_valid_support_and_reports_remainder
+ERROR tests/test_tasks.py::test_local_supplied_proposal_requires_exact_review_and_reopens_approval_after_restart
+ERROR tests/test_tasks.py::test_approval_only_restart_reuses_original_human_action_to_finish_submission
+ERROR tests/test_tasks.py::test_interrupted_partial_publication_reopens_committed_coverage_without_inputs
+ERROR tests/test_tasks.py::test_worker_recovers_committed_evidence_without_refetching_or_replacing_attempt
+ERROR tests/test_task_lineage.py::test_partial_ingestion_and_publication_failure_have_distinct_historical_paths
+ERROR tests/test_tasks.py::test_public_publication_request_text_cannot_authorize_an_empty_task_update
+ERROR tests/test_tasks.py::test_waiting_operation_stops_at_persisted_request_bound_without_another_call
+ERROR tests/test_tasks.py::test_public_publication_cannot_claim_prepared_task_support_without_worker_receipt[exact_prepared]
+ERROR tests/test_tasks.py::test_public_publication_cannot_claim_prepared_task_support_without_worker_receipt[unrelated_prepared]
+ERROR tests/test_tasks.py::test_worker_recovers_canonical_and_publication_commits_with_exact_support
+ERROR tests/test_tasks.py::test_public_publication_cannot_claim_prepared_task_support_without_worker_receipt[exact_race]
+ERROR tests/test_tiktok_oembed.py::test_live_shaped_video_and_profile_resolve_without_retaining_returned_content
+ERROR tests/test_tiktok_oembed.py::test_invalid_batch_is_rejected_before_network
+ERROR tests/test_task_lineage.py::test_expiry_withholds_current_navigation_without_changing_historical_completion
+ERROR tests/test_tiktok_oembed.py::test_oembed_attempt_cap_cannot_be_raised_by_cli_limits
+ERROR tests/test_tiktok_oembed.py::test_one_transient_retry_consumes_request_budget
+ERROR tests/test_tiktok_oembed.py::test_rate_limit_stops_without_retry_or_fetching_next_reference
+ERROR tests/test_tasks.py::test_lost_acknowledgment_recovers_receipted_publication_after_policy_withdrawal
+ERROR tests/test_tiktok_oembed.py::test_unavailable_reference_is_recorded_without_claiming_deletion
+ERROR tests/test_tiktok_oembed.py::test_wrong_video_identity_is_quarantined_without_canonical_write
+ERROR tests/test_tiktok_web.py::test_missing_or_invalid_web_fields_are_reported[True]
+ERROR tests/test_verification_clock.py::test_public_query_and_assistant_keep_source_capture_freshness[None-unknown]
+ERROR tests/test_verification_clock.py::test_public_query_and_assistant_keep_source_capture_freshness[31-stale]
+ERROR tests/test_tiktok_web.py::test_missing_or_invalid_web_fields_are_reported[False]
+ERROR tests/test_tiktok_web.py::test_challenge_at_request_limit_does_not_add_limit_issue
+ERROR tests/test_verification_clock.py::test_unbound_default_clock_and_public_query_follow_real_utc
+ERROR tests/test_verification_clock.py::test_ingestion_later_clock_purges_support_despite_earlier_parent_clock
+ERROR tests/test_verification_clock.py::test_accounting_admission_crosses_start_and_end_without_extra_external_calls
+ERROR tests/test_verification_clock.py::test_public_query_and_assistant_keep_source_capture_freshness[1-fresh]
+ERROR tests/test_verification_clock.py::test_live_window_crosses_rolling_seven_day_boundary_without_another_request
+43 failed, 3755 passed, 704 errors in 374.61s (0:06:14)
+== python exit=1 seconds=375.6
+wrapper_exit=1

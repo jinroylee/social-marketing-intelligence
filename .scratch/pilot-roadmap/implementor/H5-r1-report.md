@@ -184,3 +184,163 @@ The parallel full run is not green because of connection resets that the server 
 - (b) Give the local PostgreSQL more resources, or run it outside Docker Desktop (owner infrastructure), then rerun.
 - (c) Derive a lower worker count from the CPU count (for example half), still with no new variable (H5-Q2), then rerun.
 - (d) Investigate the port forwarding first, with a bounded diagnostic that stays below `max_connections`.
+
+## Diagnostic (coordinator decision: (d), then (c))
+
+### Setup
+
+- **Docker (read-only):**
+  - The Docker Desktop VM has 12 CPUs and 7.65 GiB of memory, shared by 4 PostgreSQL containers.
+  - The SMI `postgres:16` container on 127.0.0.1:6543 has no CPU or memory limit, a 64 MiB `/dev/shm`, and `max_connections` 100.
+  - The host has 12 CPUs and 36 GiB, ephemeral ports 49152–65535, and a TCP MSL of 15 s.
+- **Tools:** `diagnostic/driver.py` samples, every second:
+  - `pg_stat_activity` (total sessions, worker sessions, peak sessions per worker database, the number of worker databases);
+  - `docker stats`;
+  - the host TCP states on port 6543.
+
+  `diagnostic/h5_diag_plugin.py` records each test report with its wall time, worker and whether it is a connection reset.
+- **First lease:** the first lease (my over-limit probe `churn2.py`) was recovered by the coordinator.
+
+### Run 1: `-n 4`, the whole suite (`diagnostic/run-n4-full-suite/`)
+
+- **Scope:** this was meant to be a subset. A zsh no-match error in the cleanup command left the module list unset, so the whole suite ran.
+- **Result:** 4202 passed, 7 failed, 266 errors in 607 s.
+  - Peak sessions were 17 (at most 8 in worker databases, at most 5 per worker), far below `max_connections` 100.
+  - Container memory stayed at 3.27–3.54 GiB of 7.65 GiB.
+- **Reset timing:** the resets come in instants, not spread out.
+  - There were 134 reports at 332.5 s and 406 at 607 s (the end of the run). These counts include the controller's copies.
+  - All 4 workers, each with its own database, reset in the same second.
+- **Server log:** nothing at those instants (05:02:05 and 05:06:39 UTC).
+  - A WAL checkpoint ran from 05:01:41 to 05:06:29, with a 46.4 s write. That covers the first instant and ends 10 s before the second.
+  - Worker-database creates and drops of child runs at 208–222 s caused no reset.
+- **Conclusion:** the resets do **not** depend on the worker count (4 workers also reset) or on the number of connections.
+
+### Run 2: `-n 6`, the subset of errored modules plus `tests/test_h5_check_speed.py` (`diagnostic/run-n6-subset/`)
+
+- **Earlier attempt:** a first attempt collected no tests (zsh does not split `$M`), so it does not count.
+- **What happened:**
+  - About 50 s after the start, 5 workers ran child-run tests of `test_h5_check_speed.py` at the same time. Each child creates and drops worker databases, and the server logged two `terminating connection due to administrator command` lines (`DROP DATABASE … WITH (FORCE)` in the children) at 05:12:54 UTC.
+  - Reset reports followed (28), and then **every worker blocked**: 6–8 s of CPU in 25 minutes and no further report.
+  - The server log has only two more test errors (05:13:09 and 05:13:11) and then nothing until a timed checkpoint at 05:17:37.
+- **Ending:** the driver's `timeout 1500` ended the wrapper, not the run. I stopped my own run's process group (61732).
+- **New lease:** the database helper (PID 61730, ppid 1) is still alive, and `/Users/makinarocks/smi-h2/leases/implementor.active.json` names run `implementor-20261125141233-61633` with groups [61730, 61732]. Group 61732 is now empty. This is the same situation as before, and recovery is the coordinator's.
+- **Run 3** (`-n 12`) was not done.
+
+### Findings
+
+1. The resets do not track the worker count. They happen at `-n 4` and at `-n 12`, with at most 17 sessions.
+2. They are invisible to PostgreSQL, simultaneous across all worker databases, and come with the client's `server closed the connection unexpectedly`. This points at the host-to-container forwarding path, not at the server or at one database.
+3. They line up with heavy write phases inside the Docker VM:
+   - long checkpoints: a 46 s write at `-n 4`; 27 s and 12 s at `-n 12`;
+   - the end of a run, when every worker drops its database and each `DROP DATABASE` forces an immediate checkpoint;
+   - mid-run bursts of child-run database creates and drops (`-n 6`).
+
+   At `-n 6` this ended in a stall in which nothing was forwarded any more.
+4. **Contributors in my code:**
+   - `tests/worker_databases.py` drops each worker's database at the end of that worker, while other workers still run. Each drop forces an immediate checkpoint.
+   - The child-run tests of `tests/test_h5_check_speed.py` (R2, R7, R15, R16, R25, R30, R32, R43, R44) each create and drop 1–2 databases while the suite runs.
+5. Connections not closed or pool size per worker: not a cause. At most 5 sessions per worker.
+
+### Not done
+
+Because (1) shows the resets do not track the worker count, I did not apply option (c). I made no code change and no full run.
+
+## Decision (e) applied, and the second full parallel run
+
+### Code
+
+Fix commit `8adc0db`, after the failing regression `96c0398`:
+- `tests/worker_databases.py`:
+  - Workers only create their database.
+  - The xdist controller remembers each started worker (`pytest_testnodeready`) and drops every worker database once in `pytest_sessionfinish`, after all workers are down. If that drop fails, it prints the fixed line `Test PostgreSQL worker databases could not be dropped; the next run drops and recreates them.`
+- `tools/check.py`: the python stage adds `--dist loadgroup`.
+- `tests/test_h5_check_speed.py`:
+  - The 9 database-creating child-run tests and the 2 new tests carry `xdist_group('h5_child_databases')`.
+  - The tests that count child databases first drop leftovers in their own `<database>_gw*` namespace.
+- Docs, contract AC2 and constraint H5-E are updated.
+
+### New tests
+
+- `test_ac2_worker_databases_are_dropped_once_by_the_controller_after_all_workers`
+- `test_r1_the_stage_runs_one_xdist_group_on_one_worker`
+- `test_the_database_creating_child_tests_share_one_xdist_group`
+- `test_r1_…` now also checks `--dist loadgroup`.
+
+Before the fix, 3 failed: `decision-e-before.log`. The controller-drop test showed "… was dropped while this worker still runs". After the fix, `test_h5_check_speed.py`, `test_h5_static_tools.py`, `test_h1_integration.py` and r56 gave **66 passed** (`decision-e-after.log`).
+
+### Full parallel run 2
+
+- **Command:** run `implementor-20261125144556-80521`, script `full-run.py` with a 1500 s limit over its own process group. It ended by itself, the wrapper exited normally, and no lease or helper remained.
+- **Result:** **3769 passed, 25 failed, 706 errors in 361.06 s (6:01)**, exit 1. The coverage stage did not run. Logs: `full-run-2.stdout.log`, `full-run-2-failures.txt`.
+- **Failure types:** 729 failure lines are `server closed the connection unexpectedly`. The rest are their effects: a 10 s entry deadline, a `database_error` status, and a child exit.
+- **Bursts, from the progress output:** about 6–11 %, 54–63 % and 96–100 %. The server log (`postgres-log-full-run-2.txt`) shows the I/O behind each one:
+  - **Start:** 05:46:10–05:46:52 UTC, a chain of about 12 back-to-back `immediate force wait` checkpoints, each writing 2,600–11,900 buffers with a 0.5–3.8 s sync. These are the workers' `DROP DATABASE … WITH (FORCE)` of the leftover databases of the earlier killed runs, before their `CREATE`.
+  - **Middle:** the child-run group's create and drop (FORCE terminations at 05:48:41 and 05:48:42).
+  - **End:** a WAL checkpoint from 05:51:20 to 05:52:00 (write 23.2 s, sync 16.3 s) while workers still ran. The controller's final drop then also hit a reset and printed its fixed line, so **14 worker databases remain** (`<database>_gw*`). The next parallel run drops them at its start again.
+- **Server settings:** `shared_buffers` 128MB, `max_wal_size` 1GB, `fsync` on, `max_connections` 100. These are defaults in the Docker Desktop container.
+
+### Conclusion
+
+The change removed the mid-run drops that my code added. The resets still follow checkpoint I/O in the Docker Desktop VM: start-up drops of leftover databases, the child group, and WAL checkpoints with tens of seconds of write and sync. The serial runs never reset (S09: 4406 passed).
+
+On this machine, a green parallel run needs an infrastructure change, which is the owner's:
+- PostgreSQL settings for the test server, for example `fsync=off`, `synchronous_commit=off`, `full_page_writes=off` and a larger `max_wal_size` (all only for the disposable test server);
+- or more Docker Desktop disk and CPU;
+- or PostgreSQL outside Docker Desktop.
+
+AC4 (≤ 15 minutes) is not shown: 6:01, but not green.
+
+## Leftover worker databases (decision (h))
+
+Listed before the drop (names only; pattern `^<database>(_gw<n>)+$`), each with its session count:
+
+- `smi_h2_implementor_gw0`: 0 sessions
+- `smi_h2_implementor_gw0_gw0`: 0 sessions
+- `smi_h2_implementor_gw0_gw1`: 0 sessions
+- `smi_h2_implementor_gw1`: 0 sessions
+- `smi_h2_implementor_gw10`: 0 sessions
+- `smi_h2_implementor_gw11`: 0 sessions
+- `smi_h2_implementor_gw2`: 0 sessions
+- `smi_h2_implementor_gw3`: 0 sessions
+- `smi_h2_implementor_gw4`: 0 sessions
+- `smi_h2_implementor_gw5`: 0 sessions
+- `smi_h2_implementor_gw6`: 0 sessions
+- `smi_h2_implementor_gw7`: 0 sessions
+- `smi_h2_implementor_gw8`: 0 sessions
+- `smi_h2_implementor_gw9`: 0 sessions
+
+After that, one bounded command through the managed wrapper, with nothing else running, did the following:
+- re-checked each name for sessions (there were none);
+- ran `DROP DATABASE IF EXISTS` for each, without FORCE, with `lock_timeout` 10 s and `statement_timeout` 120 s;
+- listed again: **REMAINING 0**.
+
+All 14 were dropped. No other database was touched, and no lease remained.
+
+## Tuned test server, and the third full parallel run
+
+### Settings
+
+Read with SHOW: `fsync` off, `synchronous_commit` off, `full_page_writes` off, `max_wal_size` 8GB, `checkpoint_timeout` 30min, `shared_buffers` 128MB, `max_connections` 100. Leftover worker databases before the run: 0.
+
+### Run
+
+- **Command:** run `implementor-20261125150417-81134`, `full-run.py` with the 1500 s limit over its process group. It ended by itself, the wrapper exited normally, and no lease or helper remained.
+- **Result:** **3755 passed, 43 failed, 704 errors in 374.61 s (6:14)**, exit 1. The coverage stage did not run. Logs: `full-run-3.*`, `postgres-log-full-run-3.txt`.
+
+### Failure types
+
+- 731 failure lines are `server closed the connection unexpectedly`. PostgreSQL logged nothing for them.
+- 12 failures are the existing test `tests/test_role_worktrees_round1.py::test_metadata_fifo_refused_promptly[*]`: its child process timed out under the CPU load ("metadata open blocked on a special file"). This is a load-timing failure, not a reset.
+- The remaining failures follow from the resets, or are load deadlines (`run A did not enter within 10s`).
+
+### Findings
+
+1. **The checkpoint hypothesis is refuted.** With fsync off, every checkpoint now syncs in about 0.001 s. The start-up chain of immediate checkpoints (06:04:58–06:05:16 UTC) is short.
+2. **The reset bursts recur at the same progress positions.** Run 2 had them at about 6–11 %, 54–63 % and 96–100 %. Run 3 has them at about 6–11 %, 54–63 % and 95–100 %. That makes the trigger depend on the order of the tests rather than on I/O: probably specific tests that run just before each burst. The `-n 4` run had its bursts at other positions (its order differs).
+3. **The tests in flight at a burst are not known.** The diagnostic plugin recorded only finished reports.
+
+### Options
+
+- **(i)** One instrumented full run that records each test's start and end per worker, to name the tests in flight at the first reset of each burst. Then a targeted fix or decision.
+- **(ii)** Accept the parallel run as a known limit on this machine for now. AC1/AC4 stay unmet here, and the shared check would need a decision about its default.
+- **(iii)** The load-timing failures (`test_metadata_fifo_refused_promptly`, the A5/A7 isolation deadlines) also need a decision. They are existing tests, so they need owner approval to change, or a lower worker count.

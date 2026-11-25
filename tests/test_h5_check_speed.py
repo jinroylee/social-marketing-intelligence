@@ -18,6 +18,7 @@ import textwrap
 import psycopg
 from psycopg import sql
 from psycopg.conninfo import conninfo_to_dict
+import pytest
 
 from conftest import DSN
 import worker_databases as W
@@ -30,6 +31,9 @@ import tools.check as checks
 from tools.h1.evidence import STAGES, load_frames, outcomes, python_counts
 
 CHILD_SECONDS = 300
+# Child runs that create and drop worker databases run one at a time on one worker (--dist loadgroup), so the
+# suite never creates or drops several databases at once (H5 decision (e)).
+CHILD_DATABASES = pytest.mark.xdist_group('h5_child_databases')
 NODE_SUMMARY = 'ℹ tests 1\nℹ pass 1\nℹ fail 0\nℹ cancelled 0\n'.encode()
 
 
@@ -80,6 +84,17 @@ def collected(root: Path) -> int:
     return sum(1 for line in result.stdout.splitlines() if '::' in line)
 
 
+def drop_child_databases(base: str) -> None:
+    """Drop databases that interrupted child runs left in this process's child namespace ``<base>_gw*``.
+
+    Under xdist ``base`` is this worker's own database, and only the one ``h5_child_databases`` group uses
+    that namespace, one test at a time.
+    """
+    with psycopg.connect(DSN, autocommit=True) as connection:
+        for name in worker_databases_left(base):
+            connection.execute(sql.SQL('DROP DATABASE IF EXISTS {} WITH (FORCE)').format(sql.Identifier(name)))
+
+
 def worker_databases_left(base: str) -> list[str]:
     pattern = base.replace('_', r'\_') + r'\_gw%'
     with psycopg.connect(DSN) as connection:
@@ -94,8 +109,10 @@ def test_r1_the_python_stage_runs_xdist_and_keeps_every_test_flag(tmp_path):
     assert command[command.index('-n') + 1] == 'auto'  # H5-Q2: the CPU count, no new variable.
     assert '--maxfail=0' in command and '--continue-on-collection-errors' in command and '--maxfail=1' not in command
     assert command[3:9] == ['-p', 'xdist', '-p', 'pytest_cov', '-p', 'worker_databases']
+    assert command[command.index('--dist') + 1] == 'loadgroup'  # xdist_group tests share one worker.
 
 
+@CHILD_DATABASES
 def test_r2_a_failure_and_a_collection_error_leave_every_other_item_run(tmp_path):
     root = project(tmp_path, {
         'test_ok.py': 'def test_one():\n    pass\n\ndef test_two():\n    pass\n',
@@ -109,6 +126,7 @@ def test_r2_a_failure_and_a_collection_error_leave_every_other_item_run(tmp_path
     assert items == collected(root) == 3  # The uncollectable module contributes its error, not items.
 
 
+@CHILD_DATABASES
 def test_r43_a_teardown_error_keeps_passed_and_errors_as_pytest_reports_them(tmp_path):
     root = project(tmp_path, {'test_teardown.py': '''\
         import pytest
@@ -128,6 +146,7 @@ def test_r43_a_teardown_error_keeps_passed_and_errors_as_pytest_reports_them(tmp
     assert collected(root) == 1
 
 
+@CHILD_DATABASES
 def test_r16_support_helpers_are_imported_not_collected_under_xdist(tmp_path):
     root = project(tmp_path, {'test_a.py': 'from a_support import VALUE\n\ndef test_a():\n    assert VALUE == 1\n',
                               'a_support.py': 'VALUE = 1\n\ndef test_hidden():\n    raise AssertionError\n'})
@@ -135,6 +154,7 @@ def test_r16_support_helpers_are_imported_not_collected_under_xdist(tmp_path):
     assert result.returncode == 0 and summary(result)['passed'] == 1
 
 
+@CHILD_DATABASES
 def test_r30_explicit_plugins_load_when_plugin_autoload_is_disabled(tmp_path):
     root = project(tmp_path, {'test_a.py': 'import os\n\ndef test_a():\n    assert os.environ["PYTEST_XDIST_WORKER"].startswith("gw")\n'})
     result = run_child(root, stage_flags(tmp_path / 'coverage.xml', '2'),
@@ -144,6 +164,7 @@ def test_r30_explicit_plugins_load_when_plugin_autoload_is_disabled(tmp_path):
     assert not list(root.glob('.coverage*'))
 
 
+@CHILD_DATABASES
 def test_r32_xdist_and_coverage_output_stays_inside_the_python_frame(tmp_path):
     root = project(tmp_path, {'test_a.py': 'def test_a():\n    pass\n'})
     log, frames = tmp_path / 'stdout.log', tmp_path / 'frames.jsonl'
@@ -222,7 +243,9 @@ DATABASE_TEST = '''\
     '''
 
 
-def database_report(tmp_path: Path, workers: str | None) -> tuple:
+def database_report(tmp_path: Path, workers: str | None, *, clear: bool = True) -> tuple:
+    if clear:
+        drop_child_databases(database_name(DSN))
     root = project(tmp_path, {'test_database.py': DATABASE_TEST})
     report = tmp_path / 'report.txt'
     arguments = ['-m', 'pytest', '-p', 'xdist', '-p', 'worker_databases', '-q', *(['-n', workers] if workers else [])]
@@ -237,20 +260,24 @@ def test_r25_r28_without_xdist_the_configured_database_is_used_unchanged(tmp_pat
     assert (current, worker, existing) == (database_name(DSN), None, [])
 
 
+@CHILD_DATABASES
 def test_r25_with_xdist_the_worker_uses_its_own_database(tmp_path):
     current, worker, existing, _ = database_report(tmp_path, '1')
     assert worker == 'gw0' and current == f'{database_name(DSN)}_gw0' and existing == [current]
     assert worker_databases_left(database_name(DSN)) == []  # Dropped at session end.
 
 
+@CHILD_DATABASES
 def test_r7_workers_without_a_test_create_no_database(tmp_path):
     current, worker, existing, _ = database_report(tmp_path, '3')
     assert existing == [current] == [f'{database_name(DSN)}_{worker}']
     assert worker_databases_left(database_name(DSN)) == []
 
 
+@CHILD_DATABASES
 def test_r15_a_database_left_by_an_interrupted_run_is_recreated(tmp_path):
     stale = f'{database_name(DSN)}_gw0'
+    drop_child_databases(database_name(DSN))
     with psycopg.connect(DSN, autocommit=True) as connection:
         connection.execute(sql.SQL('DROP DATABASE IF EXISTS {} WITH (FORCE)').format(sql.Identifier(stale)))
         connection.execute(sql.SQL('CREATE DATABASE {}').format(sql.Identifier(stale)))
@@ -258,13 +285,14 @@ def test_r15_a_database_left_by_an_interrupted_run_is_recreated(tmp_path):
         with psycopg.connect(W.worker_database({'PYTEST_XDIST_WORKER': 'gw0', 'SMI_TEST_DATABASE_URL': DSN}).dsn,
                              autocommit=True) as connection:
             connection.execute('CREATE TABLE h5_stale_marker (id int)')
-        current, _, _, marker = database_report(tmp_path, '1')
+        current, _, _, marker = database_report(tmp_path, '1', clear=False)
         assert current == stale and marker is None
     finally:
         with psycopg.connect(DSN, autocommit=True) as connection:
             connection.execute(sql.SQL('DROP DATABASE IF EXISTS {} WITH (FORCE)').format(sql.Identifier(stale)))
 
 
+@CHILD_DATABASES
 def test_r44_a_lock_of_another_worker_is_absent_from_a_filtered_observation(tmp_path):
     root = project(tmp_path, {'test_locks.py': '''\
         import json, os, time
@@ -340,3 +368,78 @@ def test_r35_the_converted_counts_are_deterministic(tmp_path):
     assert [visits(50) for _ in range(3)] == [100] * 3  # Two walks of 50 classes each.
     counts = [steps(40) for _ in range(3)]
     assert len(set(counts)) == 1 and counts[0] - steps(0) == 2 * (steps(20) - steps(0))
+
+
+# --- decision (e): no database churn while other workers run ---------------------------------------------
+
+DATABASE_CHILD_TESTS = (
+    'test_r2_a_failure_and_a_collection_error_leave_every_other_item_run',
+    'test_r43_a_teardown_error_keeps_passed_and_errors_as_pytest_reports_them',
+    'test_r16_support_helpers_are_imported_not_collected_under_xdist',
+    'test_r30_explicit_plugins_load_when_plugin_autoload_is_disabled',
+    'test_r32_xdist_and_coverage_output_stays_inside_the_python_frame',
+    'test_r25_with_xdist_the_worker_uses_its_own_database', 'test_r7_workers_without_a_test_create_no_database',
+    'test_r15_a_database_left_by_an_interrupted_run_is_recreated',
+    'test_r44_a_lock_of_another_worker_is_absent_from_a_filtered_observation',
+    'test_ac2_worker_databases_are_dropped_once_by_the_controller_after_all_workers',
+    'test_r1_the_stage_runs_one_xdist_group_on_one_worker')
+
+
+def test_the_database_creating_child_tests_share_one_xdist_group():
+    module = sys.modules[__name__]
+    for name in DATABASE_CHILD_TESTS:
+        marks = [mark for mark in getattr(module, name).pytestmark if mark.name == 'xdist_group']
+        assert [mark.args for mark in marks] == [('h5_child_databases',)], name
+
+
+@CHILD_DATABASES
+def test_r1_the_stage_runs_one_xdist_group_on_one_worker(tmp_path):
+    root = project(tmp_path, {'test_group.py': """\
+        import os
+        import pytest
+
+        @pytest.mark.xdist_group('one')
+        @pytest.mark.parametrize('number', range(4))
+        def test_member(number):
+            with open(os.environ['H5_REPORT'], 'a') as report:
+                report.write(os.environ['PYTEST_XDIST_WORKER'] + '\\n')
+        """})
+    report = tmp_path / 'workers.txt'
+    result = run_child(root, stage_flags(tmp_path / 'coverage.xml', '2'), child_environment(H5_REPORT=str(report)))
+    workers = report.read_text().split()
+    assert result.returncode == 0 and len(workers) == 4 and len(set(workers)) == 1, result.stdout[-2000:]
+
+
+@CHILD_DATABASES
+def test_ac2_worker_databases_are_dropped_once_by_the_controller_after_all_workers(tmp_path):
+    """xdist ends an idle worker early; its database stays until the controller drops all of them at the end."""
+    root = project(tmp_path, {'test_order.py': """\
+        import os
+        import time
+        import psycopg
+
+        def test_fast():
+            pass
+
+        def test_slow():
+            own = os.environ['PYTEST_XDIST_WORKER']
+            other = os.environ['H5_PREFIX'] + ('gw0' if own == 'gw1' else 'gw1')
+            with psycopg.connect(os.environ['SMI_TEST_DATABASE_URL']) as connection:
+                exists = lambda: connection.execute('SELECT count(*) FROM pg_database WHERE datname = %s',
+                                                    (other,)).fetchone()[0] == 1
+                deadline = time.monotonic() + 30
+                while not exists():
+                    assert time.monotonic() < deadline, 'the other worker never created its database'
+                    time.sleep(0.1)
+                # The other worker is now idle and shut down early; its database must stay until the run ends.
+                until = time.monotonic() + 6
+                while time.monotonic() < until:
+                    assert exists(), f'{other} was dropped while this worker still runs'
+                    time.sleep(0.2)
+        """})
+    prefix = f'{database_name(DSN)}_'
+    drop_child_databases(database_name(DSN))
+    result = run_child(root, ['-m', 'pytest', '-p', 'xdist', '-p', 'worker_databases', '-q', '-n', '2'],
+                       child_environment(H5_PREFIX=prefix))
+    assert result.returncode == 0 and summary(result)['passed'] == 2, result.stdout[-3000:]
+    assert worker_databases_left(database_name(DSN)) == []  # The controller dropped both at the end.

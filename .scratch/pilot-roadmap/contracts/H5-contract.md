@@ -10,7 +10,7 @@ The ticket changes tools/check.py, CI and protected configuration.
 
 Status: plan-gate decisions merged.
 - Source spec: `.scratch/pilot-roadmap/harness/tickets/H5-check-speed-static-tools.md`, cited below as "H5 §<section> <n>".
-- Binding decisions: `.scratch/pilot-roadmap/reviews/H5-constraints.md` (H5-L, H5-Q1 to H5-Q10, H5-G-Q1 to H5-G-Q4, H5-A7-Q1 to H5-A7-Q4, H5-B4, H5-B6, H5-C5).
+- Binding decisions: `.scratch/pilot-roadmap/reviews/H5-constraints.md` (H5-L, H5-Q1 to H5-Q10, H5-G-Q1 to H5-G-Q4, H5-A7-Q1 to H5-A7-Q4, H5-B4, H5-B6, H5-C5, H5-E).
 - Gap table: `reviews/H5-gate/H5-contract-gaps.md` (G1–G7).
 - Dependency statements are read at `27686fd`. Its `src/` and `docs/` are identical to the reviewed source `b41035f`.
 
@@ -48,7 +48,8 @@ Make the full check faster, then add standard static tools that fail on new prob
    - `failed > 0` or `errors > 0` fails the python stage.
    - [H5 §Check speed 1, 2; G4.]
 2. **AC2 — One database per worker (H5-Q1, H5-G-Q2).**
-   - Each worker uses its own PostgreSQL database, derived from `SMI_TEST_DATABASE_URL` and named `<database>_<worker id>`. The test setup creates it at session start and drops it at session end.
+   - Each worker uses its own PostgreSQL database, derived from `SMI_TEST_DATABASE_URL` and named `<database>_<worker id>`. The worker creates it before its first test, and the xdist controller drops every worker database once at session end, after all workers are down (H5-E).
+   - The python stage passes `--dist loadgroup`. The tests that start child runs with worker databases share one `xdist_group`, so the run creates or drops at most one database at a time (H5-E).
    - A database left over from an earlier run is dropped and created again.
    - Each worker takes advisory locks only in its own database.
    - Every lock observation that a test makes (`pg_locks` reads) is filtered to that worker's database.
