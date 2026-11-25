@@ -1,0 +1,40 @@
+== types exit=0
+mypy 2.4.1: 2 changed Python files
+Success: no issues found in 2 source files
+
+
+== imports exit=0
+import-linter 2.17
+
+╔══╗─────────▶╔╗ ╔╗      ╔╗◀───┐
+╚╣╠╝◀─────┐  ╔╝╚╗║║────▶╔╝╚╗   │
+ ║║   ╔══╦══╦╩╗╔╝║║  ╔╦═╩╗╔╝╔═╦══╗
+ ║║╔══╣╔╗║╔╗║╔╣║ ║║ ╔╬╣╔╗║║ ║│║╔═╝
+╔╣╠╣║║║╚╝║╚╝║║║╚╗║╚═╝║║║║║╚╗║═╣║
+╚══╩╩╩╣╔═╩══╩╝╚═╝╚═══╩╩╝╚╩═╩╩═╩╝
+  └──▶║║                    ▲ 
+      ╚╝────────────────────┘
+
+
+---------
+Contracts
+---------
+
+Analyzed 157 files, 599 dependencies.
+-------------------------------------
+
+I1 accounting imports no task code KEPT
+I2 campaign core imports no tasks KEPT
+I3 the answer owner imports no tasks KEPT
+I4 knowledge imports no tasks KEPT
+I5 monitoring has no campaign dependency except the shared Responses transport KEPT (2 ignored imports)
+I6 the runtime imports no review code except its CLI entry point's configurationKEPT (1 ignored import)
+I7 domain owners import no review code except the entry points' configuration KEPT (5 ignored imports)
+I8 configuration imports no entry point KEPT
+I9 lower-level ingestion imports no monitoring (direct imports) KEPT
+I10 ReviewApp imports no configuration parser or CLI adapters KEPT
+I11 schedules import no other task module at run time KEPT
+
+Contracts: 11 kept, 0 broken.
+
+
