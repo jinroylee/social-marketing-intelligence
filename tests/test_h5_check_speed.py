@@ -452,7 +452,7 @@ def test_ac1_the_stage_does_not_depend_on_the_cpu_count(monkeypatch):
     """H5-N1: the shared check never derives a worker count; a direct pytest call may give its own -n."""
     commands = set()
     for cpus in (None, 1, 12, 64):
-        monkeypatch.setattr(checks.os, 'cpu_count', lambda: cpus)
+        monkeypatch.setattr(checks.os, 'cpu_count', lambda cpus=cpus: cpus)
         commands.add(tuple(checks.pytest_command(ROOT, Path('coverage.xml'))))
     assert len(commands) == 1 and '-n' not in next(iter(commands))
     assert not hasattr(checks, 'worker_count')
