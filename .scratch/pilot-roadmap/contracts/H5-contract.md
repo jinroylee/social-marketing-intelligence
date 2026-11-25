@@ -10,7 +10,7 @@ The ticket changes tools/check.py, CI and protected configuration.
 
 Status: plan-gate decisions merged.
 - Source spec: `.scratch/pilot-roadmap/harness/tickets/H5-check-speed-static-tools.md`, cited below as "H5 §<section> <n>".
-- Binding decisions: `.scratch/pilot-roadmap/reviews/H5-constraints.md` (H5-L, H5-Q1 to H5-Q10, H5-G-Q1 to H5-G-Q4, H5-A7-Q1 to H5-A7-Q4).
+- Binding decisions: `.scratch/pilot-roadmap/reviews/H5-constraints.md` (H5-L, H5-Q1 to H5-Q10, H5-G-Q1 to H5-G-Q4, H5-A7-Q1 to H5-A7-Q4, H5-B4, H5-B6, H5-C5).
 - Gap table: `reviews/H5-gate/H5-contract-gaps.md` (G1–G7).
 - Dependency statements are read at `27686fd`. Its `src/` and `docs/` are identical to the reviewed source `b41035f`.
 
@@ -78,6 +78,7 @@ Make the full check faster, then add standard static tools that fail on new prob
    - `[tool.ruff.lint] select` is `["E9", "F", "B", "S", "UP", "SIM", "PERF"]`.
    - The existing violations are listed in `[tool.ruff.lint.per-file-ignores]`: one entry for each file that has violations at the H5 base, with the exact rule codes found there.
    - No source line changes, and no `noqa` is added.
+   - One path-scoped entry `"tests/**/*.py" = ["S101", "S603"]` is added beside the baseline (H5-C5). Code under `src/` and `tools/` has no path-scoped entry.
    - `ruff check src tests tools` exits 0 at the H5 head. A new violation of a selected rule, in a file whose entry does not list that code, exits 1.
    - `docs/development.md` records the file-and-code granularity of the baseline as a known limit.
    - [H5 §Static tools 5.]
@@ -219,7 +220,7 @@ Make the full check faster, then add standard static tools that fail on new prob
 | R45 | C3.9 near-miss | Untracked `tools/h5_probe.py` containing `value: int = "bad"`; then `tools/check.py --static` against the unchanged base | the types stage checks that file, reports the error and exits 1 | AC6 |
 | R46 | C3.4 paths | Delete tracked `tools/benchmark_retrieval.py` with no other Python change; then `tools/check.py --static` | the deleted path is not passed to mypy; types passes, records `0` files, exit 0 | AC6 |
 | R47 | C3.9 near-miss | The existing indirect chain `smi_ingestion.cli → smi_runtime → smi_runtime.runtime → smi_monitoring.polling.codes` vs a new direct `from smi_monitoring.recent import codes` in `smi_ingestion.evidence` | the first passes I9 (direct only); the second fails I9; `lint-imports` exit 1 naming I9 | AC7 |
-| R48 | C3.9 near-miss | `smi_review.app` importing `smi_review.configuration.readiness` vs `smi_review.configuration.settings` (or `.entrypoints`) | the first passes I10; the second fails I10; exit 1 naming I10 | AC7 |
+| R48 | C3.9 near-miss | `smi_review.app` importing `smi_review.configuration.simulation` vs `smi_review.configuration.settings` (or `.entrypoints`) | the first passes I10; the second fails I10; exit 1 naming I10 | AC7 |
 | R49 | C3.9 near-miss | In `smi_tasks.schedules`, `from smi_tasks.store import AcquisitionTasks` under `if TYPE_CHECKING:` vs at module level | the first passes I11; the second fails I11; exit 1 naming I11 | AC7 |
 
 - **C1 not applicable:** no human text is matched, normalized or indexed.
