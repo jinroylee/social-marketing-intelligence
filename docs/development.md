@@ -108,11 +108,11 @@ The plugin [`tests/worker_databases.py`](../tests/worker_databases.py) gives eac
 
 The parallel run writes much more data per second than the serial run. On this development machine, the test PostgreSQL runs in Docker Desktop. With the default settings, its long checkpoints there interrupt client connections: `server closed the connection unexpectedly`, with no entry in the server log. For the parallel run, the disposable test server therefore uses these settings, which its operator sets with `ALTER SYSTEM` and a reload:
 
-- `fsync = off`
-- `synchronous_commit = off`
-- `full_page_writes = off`
-- a larger `max_wal_size`
-- a longer `checkpoint_timeout`
+- fsync off
+- synchronous_commit off
+- full_page_writes off
+- a larger max_wal_size
+- a longer checkpoint_timeout
 
 These settings are only for a disposable test server whose data can be lost. Never use them for a server with data that must survive a crash.
 
