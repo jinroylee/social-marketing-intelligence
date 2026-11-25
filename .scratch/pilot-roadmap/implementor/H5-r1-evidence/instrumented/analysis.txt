@@ -1,0 +1,117 @@
+resets 728 bursts [(52.83, 58.81, 186), (156.21, 159.21, 320), (166.27, 166.29, 2), (328.99, 329.58, 220)]
+
+=== burst at 52.83s (first reset on gw1: tests/test_client_foundation.py::test_effective_bounds_enter_digest_and_safe_bootstrap)
+  in flight gw0: since   2.01s  tests/test_h5_check_speed.py::test_ac2_worker_databases_are_dropped_once_by_the_controller_after_all_workers@h5_child_da
+  in flight gw1: since   0.04s  tests/test_client_foundation.py::test_effective_bounds_enter_digest_and_safe_bootstrap
+  in flight gw2: since   0.99s  tests/test_client_foundation.py::test_post_effect_output_failure_preserves_identity_and_never_suggests_a_new_operation
+  in flight gw3: since   1.78s  tests/test_client_foundation.py::test_fixed_retry_errors_preserve_all_six_kinds[configuration-required]
+  in flight gw4: since   1.71s  tests/test_client_foundation.py::test_fixed_retry_errors_preserve_all_six_kinds[exact-local-resume]
+  in flight gw5: since   1.81s  tests/test_client_foundation.py::test_json_depth_boundary_and_governed_projection_never_invents_a_lease
+  in flight gw6: since   1.21s  tests/test_client_foundation.py::test_fixed_retry_errors_preserve_all_six_kinds[unknown-external-response]
+  in flight gw7: since   1.61s  tests/test_client_foundation.py::test_fixed_retry_errors_preserve_all_six_kinds[new-human-request]
+  in flight gw8: since   0.21s  tests/test_completion_inbox.py::test_completion_messages_distinguish_actual_terminal_outcomes[partial-partial_update-Par
+  in flight gw9: since   0.09s  tests/test_completion_inbox.py::test_completion_messages_distinguish_actual_terminal_outcomes[failed-failure-Task failed
+  in flight gw10: since   1.27s  tests/test_client_foundation.py::test_fixed_retry_errors_preserve_all_six_kinds[same-read]
+  in flight gw11: since   0.21s  tests/test_completion_inbox.py::test_completion_transaction_fences_event_and_outcome_together_under_concurrent_handoff
+  ended in the 10 s before: 61
+    (1.27, 'gw10', 'tests/test_client_foundation.py::test_http_write_security_rejects_before_owner[headers2-403]')
+    (1.21, 'gw6', 'tests/test_client_foundation.py::test_http_write_security_rejects_before_owner[headers3-403]')
+    (0.99, 'gw2', 'tests/test_client_foundation.py::test_http_write_security_rejects_before_owner[headers4-403]')
+    (0.82, 'gw8', 'tests/test_client_foundation.py::test_http_write_security_rejects_before_owner[headers5-403]')
+    (0.82, 'gw8', 'tests/test_client_foundation.py::test_freshness_configuration_is_strict[review0]')
+    (0.5, 'gw9', 'tests/test_client_foundation.py::test_http_write_security_rejects_before_owner[headers6-415]')
+    (0.5, 'gw9', 'tests/test_client_foundation.py::test_freshness_configuration_is_strict[review1]')
+    (0.22, 'gw11', 'tests/test_client_foundation.py::test_http_write_security_rejects_before_owner[headers7-413]')
+    (0.21, 'gw11', 'tests/test_client_foundation.py::test_freshness_configuration_is_strict[review2]')
+    (0.21, 'gw8', 'tests/test_completion_inbox.py::test_completion_messages_distinguish_actual_terminal_outcomes[usable-usable_up')
+    (0.09, 'gw9', 'tests/test_completion_inbox.py::test_completion_messages_distinguish_actual_terminal_outcomes[empty-no_usable_')
+    (0.04, 'gw1', 'tests/test_client_foundation.py::test_http_write_security_rejects_before_owner[headers8-400]')
+  sessions -15..+3 s: [(37.9, 21), (38.4, 20), (38.9, 22), (39.5, 19), (40.0, 20), (40.5, 19), (41.0, 22), (41.5, 26), (42.0, 23), (42.5, 20), (43.0, 20), (43.5, 22), (44.0, 19), (44.6, 20), (45.1, 19), (45.6, 22), (46.1, 18), (46.6, 16), (47.1, 15), (47.6, 16), (48.1, 16), (48.6, 17), (49.1, 17), (49.6, 16), (50.1, 18), (50.6, 14), (51.1, 17), (51.7, 17), (52.2, 19), (52.7, 17), (53.2, 10), (53.7, 10), (54.2, 10), (54.7, 10), (55.2, 10), (55.7, 10)]
+  tcp -6..+2 s: [(47.1, {'ESTABLISHED': 20, 'LISTEN': 1, 'TIME_WAIT': 8176}), (47.6, {'ESTABLISHED': 24, 'LISTEN': 1, 'TIME_WAIT': 8243}), (48.1, {'ESTABLISHED': 26, 'LAST_ACK': 1, 'FIN_WAIT_2': 1, 'LISTEN': 1, 'TIME_WAIT': 7953}), (48.6, {'ESTABLISHED': 22, 'LISTEN': 1, 'TIME_WAIT': 8016}), (49.2, {'ESTABLISHED': 24, 'LISTEN': 1, 'TIME_WAIT': 7759}), (49.7, {'ESTABLISHED': 24, 'LISTEN': 1, 'TIME_WAIT': 7809}), (50.2, {'ESTABLISHED': 26, 'LISTEN': 1, 'TIME_WAIT': 7501}), (50.8, {'ESTABLISHED': 22, 'LISTEN': 1, 'TIME_WAIT': 7557}), (51.3, {'ESTABLISHED': 26, 'LISTEN': 1, 'TIME_WAIT': 7225}), (51.8, {'ESTABLISHED': 28, 'LISTEN': 1, 'TIME_WAIT': 7263}), (52.4, {'ESTABLISHED': 24, 'LISTEN': 1, 'TIME_WAIT': 6967}), (52.9, {'ESTABLISHED': 14, 'LISTEN': 1, 'TIME_WAIT': 7099}), (53.4, {'ESTABLISHED': 10, 'LISTEN': 1, 'TIME_WAIT': 6888}), (54.0, {'ESTABLISHED': 10, 'LISTEN': 1, 'TIME_WAIT': 6888}), (54.5, {'ESTABLISHED': 10, 'LISTEN': 1, 'TIME_WAIT': 6514})]
+
+=== burst at 156.21s (first reset on gw0: tests/test_lock_coordination_isolation.py::test_A5_context_pause_probe_needs_its_own_write)
+  in flight gw0: since   8.64s  tests/test_lock_coordination_isolation.py::test_A5_context_pause_probe_needs_its_own_writer[quantitative-recent]
+  in flight gw1: since  11.86s  tests/test_lock_coordination_isolation.py::test_A5_quantitative_pause_probe_needs_its_own_writer
+  in flight gw2: since   1.74s  tests/test_monitoring_planning.py::test_planning_concurrency_conflicts_invalid_refs_and_human_only_writes
+  in flight gw3: since  10.35s  tests/test_lock_coordination_isolation.py::test_A5_context_pause_probe_needs_its_own_writer[semantic-recent]
+  in flight gw4: since   7.52s  tests/test_lock_coordination_isolation.py::test_A5_comparison_gate_probe_needs_its_own_writer
+  in flight gw5: since  13.62s  tests/test_live_recent.py::test_pending_identity_older_than_presentation_page_never_obtains_new_cost_dispatch
+  in flight gw6: since   2.29s  tests/test_monitoring_planning.py::test_corrected_derivation_requires_review_without_substituting_new_caption
+  in flight gw7: since  10.24s  tests/test_lock_coordination_isolation.py::test_A5_context_pause_probe_needs_its_own_writer[quantitative-knowledge]
+  in flight gw8: since  10.37s  tests/test_lock_coordination_isolation.py::test_A5_context_pause_probe_needs_its_own_writer[semantic-knowledge]
+  in flight gw9: since  11.66s  tests/test_lock_coordination_isolation.py::test_A5_semantic_pause_probe_needs_its_own_writer
+  in flight gw10: since   0.12s  tests/test_monitoring_planning.py::test_note_text_inherits_all_selected_dependencies_even_without_explicit_citations[cha
+  in flight gw11: since   8.78s  tests/test_lock_coordination_isolation.py::test_A5_shortlist_wait_count_needs_its_own_writes
+  ended in the 10 s before: 22
+    (6.6, 'gw10', 'tests/test_lock_coordination_isolation.py::test_A5_context_unblocked_mutation_still_fails[quantitative-recent]')
+    (6.28, 'gw6', 'tests/test_lock_coordination_isolation.py::test_A5_context_unblocked_mutation_still_fails[semantic-recent]')
+    (5.81, 'gw2', 'tests/test_monitoring_planning.py::test_insight_retries_conflicts_scope_successors_and_actor_separation')
+    (4.59, 'gw6', 'tests/test_monitoring_planning.py::test_repeated_captures_are_not_additional_posts')
+    (4.53, 'gw10', 'tests/test_monitoring_planning.py::test_independent_snapshot_counts_exact_support_and_reopen_without_campaign')
+    (3.53, 'gw2', 'tests/test_monitoring_planning.py::test_saved_findings_withhold_and_purge_copies_without_rewriting_counts[chan')
+    (2.29, 'gw6', 'tests/test_monitoring_planning.py::test_saved_findings_withhold_and_purge_copies_without_rewriting_counts[chan')
+    (2.23, 'gw10', 'tests/test_monitoring_planning.py::test_saved_findings_withhold_and_purge_copies_without_rewriting_counts[chan')
+    (1.74, 'gw2', 'tests/test_monitoring_planning.py::test_support_withdrawal_before_insight_commit_rolls_back')
+    (1.74, 'gw2', 'tests/test_monitoring_planning.py::test_measurement_plan_rejects_outcome_and_actor_fields[revenue]')
+    (0.13, 'gw10', 'tests/test_monitoring_planning.py::test_proposed_measurement_missing_sources_and_human_notes_reopen_exactly')
+    (0.13, 'gw10', 'tests/test_monitoring_planning.py::test_measurement_plan_rejects_outcome_and_actor_fields[actor_id]')
+  sessions -15..+3 s: [(141.2, 26), (141.7, 22), (142.2, 17), (142.7, 20), (143.2, 16), (143.7, 21), (144.2, 19), (144.8, 30), (145.3, 41), (145.8, 51), (146.3, 35), (146.8, 45), (147.3, 57), (147.8, 46), (148.3, 55), (148.8, 57), (149.3, 55), (149.8, 55), (150.3, 56), (150.8, 56), (151.3, 55), (151.8, 56), (152.3, 55), (152.8, 56), (153.3, 55), (153.9, 55), (154.4, 56), (154.9, 54), (155.4, 54), (155.9, 56), (156.4, 21), (156.9, 20), (157.4, 20), (157.9, 20), (158.4, 15), (158.9, 14)]
+  tcp -6..+2 s: [(150.5, {'ESTABLISHED': 108, 'LISTEN': 1, 'TIME_WAIT': 7934}), (151.0, {'ESTABLISHED': 105, 'FIN_WAIT_1': 1, 'LISTEN': 1, 'TIME_WAIT': 8176}), (151.5, {'ESTABLISHED': 102, 'CLOSE_WAIT': 1, 'FIN_WAIT_2': 2, 'LAST_ACK': 1, 'LISTEN': 1, 'TIME_WAIT': 8430}), (152.1, {'ESTABLISHED': 108, 'CLOSE_WAIT': 1, 'FIN_WAIT_2': 1, 'LISTEN': 1, 'TIME_WAIT': 8651}), (152.6, {'ESTABLISHED': 102, 'LISTEN': 1, 'TIME_WAIT': 8861}), (153.1, {'ESTABLISHED': 110, 'LISTEN': 1, 'TIME_WAIT': 9107}), (153.7, {'ESTABLISHED': 100, 'LAST_ACK': 1, 'FIN_WAIT_2': 1, 'LISTEN': 1, 'TIME_WAIT': 9354}), (154.2, {'ESTABLISHED': 100, 'CLOSE_WAIT': 1, 'FIN_WAIT_2': 1, 'LISTEN': 1, 'TIME_WAIT': 9606}), (154.7, {'SYN_SENT': 1, 'ESTABLISHED': 100, 'CLOSE_WAIT': 1, 'FIN_WAIT_2': 2, 'LAST_ACK': 1, 'LISTEN': 1, 'TIME_WAIT': 9813}), (155.3, {'ESTABLISHED': 112, 'LISTEN': 1, 'TIME_WAIT': 10044}), (155.8, {'ESTABLISHED': 98, 'LISTEN': 1, 'TIME_WAIT': 10292}), (156.3, {'ESTABLISHED': 34, 'LISTEN': 1, 'TIME_WAIT': 10571}), (156.9, {'ESTABLISHED': 30, 'LISTEN': 1, 'TIME_WAIT': 10683}), (157.4, {'ESTABLISHED': 30, 'LISTEN': 1, 'TIME_WAIT': 10838}), (158.0, {'ESTABLISHED': 20, 'LISTEN': 1, 'TIME_WAIT': 10844})]
+
+=== burst at 166.27s (first reset on gw0: tests/test_monitoring_planning.py::test_empty_window_and_unresolved_language_do_not_establ)
+  in flight gw0: since   0.03s  tests/test_monitoring_planning.py::test_empty_window_and_unresolved_language_do_not_establish_market_absence[scope1-True
+  in flight gw1: since   0.21s  tests/test_role_worktrees.py::test_literal_unicode_paths[R119-names1-False]
+  in flight gw2: since   0.23s  tests/test_role_worktrees.py::test_bounded_metadata[R04]
+  in flight gw3: since   0.72s  tests/test_role_worktrees.py::test_projection_inputs[R92]
+  in flight gw4: since   0.36s  tests/test_role_worktrees.py::test_literal_unicode_paths[R118-names0-False]
+  in flight gw5: since   0.40s  tests/test_role_worktrees.py::test_projection_inputs[R111]
+  in flight gw6: since   0.80s  tests/test_role_worktrees.py::test_projection_inputs[R90]
+  in flight gw7: since   0.69s  tests/test_role_worktrees.py::test_projection_inputs[R93]
+  in flight gw8: since   0.75s  tests/test_role_worktrees.py::test_projection_inputs[R91]
+  in flight gw9: since   9.86s  tests/test_operational_reviews_isolation.py::test_A7_two_overlapping_runs_hold_and_release_within_deadlines
+  in flight gw10: since   0.16s  tests/test_role_worktrees.py::test_literal_unicode_paths[R121-names3-False]
+  in flight gw11: since   0.15s  tests/test_role_worktrees.py::test_literal_unicode_paths[R120-names2-True]
+  ended in the 10 s before: 446
+    (0.8, 'gw6', 'tests/test_role_worktrees.py::test_projection_inputs[R53]')
+    (0.75, 'gw8', 'tests/test_role_worktrees.py::test_projection_inputs[R54]')
+    (0.72, 'gw3', 'tests/test_role_worktrees.py::test_projection_inputs[R55]')
+    (0.69, 'gw7', 'tests/test_role_worktrees.py::test_projection_inputs[R57]')
+    (0.69, 'gw2', 'tests/test_role_worktrees.py::test_projection_inputs[R56]')
+    (0.4, 'gw5', 'tests/test_role_worktrees.py::test_projection_inputs[R83]')
+    (0.36, 'gw4', 'tests/test_role_worktrees.py::test_projection_inputs[R81]')
+    (0.23, 'gw2', 'tests/test_role_worktrees.py::test_projection_inputs[R109]')
+    (0.21, 'gw1', 'tests/test_role_worktrees.py::test_projection_inputs[R89]')
+    (0.17, 'gw10', 'tests/test_role_worktrees.py::test_projection_inputs[R110]')
+    (0.15, 'gw11', 'tests/test_role_worktrees.py::test_projection_inputs[R88]')
+    (0.03, 'gw0', 'tests/test_lock_coordination_isolation.py::test_A7_two_overlapping_runs_hold_and_release_within_deadlines')
+  sessions -15..+3 s: [(151.3, 55), (151.8, 56), (152.3, 55), (152.8, 56), (153.3, 55), (153.9, 55), (154.4, 56), (154.9, 54), (155.4, 54), (155.9, 56), (156.4, 21), (156.9, 20), (157.4, 20), (157.9, 20), (158.4, 15), (158.9, 14), (159.4, 9), (160.0, 9), (160.5, 9), (161.0, 9), (161.5, 9), (162.0, 10), (162.5, 9), (163.0, 9), (163.5, 9), (164.0, 9), (164.5, 9), (165.1, 10), (165.6, 9), (166.1, 9), (166.6, 9), (167.1, 9), (167.6, 9), (168.1, 9), (168.6, 10), (169.1, 9)]
+  tcp -6..+2 s: [(160.7, {'ESTABLISHED': 8, 'LISTEN': 1, 'TIME_WAIT': 10683}), (161.3, {'ESTABLISHED': 8, 'LISTEN': 1, 'TIME_WAIT': 10531}), (161.8, {'ESTABLISHED': 8, 'LISTEN': 1, 'TIME_WAIT': 10531}), (162.4, {'ESTABLISHED': 8, 'LISTEN': 1, 'TIME_WAIT': 10253}), (162.9, {'ESTABLISHED': 8, 'LISTEN': 1, 'TIME_WAIT': 10253}), (163.4, {'ESTABLISHED': 8, 'LISTEN': 1, 'TIME_WAIT': 10021}), (164.0, {'ESTABLISHED': 8, 'LISTEN': 1, 'TIME_WAIT': 10021}), (164.5, {'ESTABLISHED': 8, 'LISTEN': 1, 'TIME_WAIT': 9843}), (165.1, {'ESTABLISHED': 8, 'LISTEN': 1, 'TIME_WAIT': 9843}), (165.6, {'ESTABLISHED': 8, 'LISTEN': 1, 'TIME_WAIT': 9693}), (166.1, {'ESTABLISHED': 8, 'LISTEN': 1, 'TIME_WAIT': 9693}), (166.7, {'ESTABLISHED': 8, 'LISTEN': 1, 'TIME_WAIT': 9488}), (167.2, {'ESTABLISHED': 8, 'LISTEN': 1, 'TIME_WAIT': 9177}), (167.8, {'ESTABLISHED': 8, 'LISTEN': 1, 'TIME_WAIT': 9177})]
+
+=== burst at 328.99s (first reset on gw7: tests/test_s19_r2_fixes.py::test_r2_c1_integers_within_the_digit_limit_read_exactly_as_bef)
+  in flight gw0: since   0.25s  tests/test_s19_r2_fixes.py::test_r2_c1_huge_integer_window_still_assesses_without_exception
+  in flight gw1: since   0.15s  tests/test_s19_r2_fixes.py::test_r2_c1_integers_within_the_digit_limit_read_exactly_as_before['20'-20]
+  in flight gw2: since   0.78s  tests/test_s19_r1_proofs.py::test_r69_semantic_form_and_query_method_version_are_rejected
+  in flight gw3: since  24.80s  tests/test_runtime_monitoring.py::test_ac8_windows_beyond_5000_saved_windows_are_still_detected
+  in flight gw4: since   0.20s  tests/test_s19_r2_fixes.py::test_r2_c1_integers_within_the_digit_limit_read_exactly_as_before['21'-None]
+  in flight gw5: since   0.71s  tests/test_s19_r1_proofs.py::test_r33_semantic_investigation_shows_collection_saturated
+  in flight gw6: since   0.32s  tests/test_s19_r2_fixes.py::test_r2_c1_integer_beyond_the_digit_limit_reads_as_unrecorded[repeat('9',5000)]
+  in flight gw7: since   0.19s  tests/test_s19_r2_fixes.py::test_r2_c1_integers_within_the_digit_limit_read_exactly_as_before['0'-0]
+  in flight gw8: since   0.97s  tests/test_s19_live_windows.py::test_r61_builder_receipt_matches_run_due_except_operation_id
+  in flight gw9: since   0.24s  tests/test_s19_r2_fixes.py::test_r2_c1_integer_beyond_the_digit_limit_reads_as_unrecorded[repeat('9',4301)]
+  in flight gw10: since  12.96s  tests/test_s07_r1_fixes.py::test_publication_window_precedes_account_caps_and_pins_exact_retries
+  in flight gw11: since   0.08s  tests/test_schedule_allowance.py::test_shared_allowance_excludes_new_canonical_posts_before_writes_and_reports_fewer_res
+  ended in the 10 s before: 199
+    (0.46, 'gw0', 'tests/test_s19_live_windows.py::test_ac4_each_acquisition_condition_is_required[returned_records-99]')
+    (0.32, 'gw6', 'tests/test_s19_r1_proofs.py::test_r92_builder_still_saves_a_live_window_for_later_specs')
+    (0.25, 'gw0', 'tests/test_s19_live_windows.py::test_r8_builder_rejects_more_than_one_page_of_records')
+    (0.25, 'gw0', 'tests/test_s19_r1_fixes.py::test_r1_c1_in_range_values_keep_their_previous_projection[retrieved_at-9999-12-31T')
+    (0.24, 'gw9', "tests/test_s19_r2_fixes.py::test_r2_c1_integer_beyond_the_digit_limit_reads_as_unrecorded[('-'||repeat('9',500")
+    (0.2, 'gw4', "tests/test_s19_r2_fixes.py::test_r2_c1_integers_within_the_digit_limit_read_exactly_as_before['-1'-None]")
+    (0.19, 'gw7', "tests/test_s19_r2_fixes.py::test_r2_c1_integers_within_the_digit_limit_read_exactly_as_before[repeat('9',4300)")
+    (0.15, 'gw1', "tests/test_s19_r2_fixes.py::test_r2_c1_integer_beyond_the_digit_limit_reads_as_unrecorded[('1'||repeat('0',100")
+    (0.09, 'gw11', 'tests/test_s19_live_windows.py::test_r47_r62_saturated_poll_sends_one_request_and_never_keeps_the_token')
+    (0.09, 'gw11', 'tests/test_s19_r1_fixes.py::test_r1_c1_receipt_projection_is_total_for_out_of_range_values[retrieved_at-0001-0')
+    (0.09, 'gw11', 'tests/test_s19_regression_docs.py::test_r29_module_instructions_name_the_new_interfaces')
+    (0.08, 'gw11', 'tests/test_s19_regression_docs.py::test_r24_json_documents_keep_one_value_per_key')
+  sessions -15..+3 s: [(314.1, 18), (314.6, 21), (315.1, 22), (315.6, 23), (316.1, 22), (316.6, 18), (317.1, 22), (317.6, 22), (318.1, 21), (318.6, 21), (319.2, 20), (319.7, 21), (320.2, 22), (320.7, 21), (321.2, 24), (321.7, 23), (322.2, 20), (322.7, 20), (323.2, 22), (323.8, 18), (324.3, 19), (324.8, 21), (325.3, 22), (325.8, 21), (326.3, 17), (326.8, 17), (327.3, 20), (327.9, 19), (328.4, 16), (328.9, 22), (329.4, 10), (329.9, 10), (330.4, 9), (330.9, 9), (331.4, 9), (331.9, 10)]
+  tcp -6..+2 s: [(323.1, {'ESTABLISHED': 34, 'LISTEN': 1, 'TIME_WAIT': 8731}), (323.7, {'ESTABLISHED': 34, 'LISTEN': 1, 'TIME_WAIT': 8893}), (324.2, {'ESTABLISHED': 32, 'LISTEN': 1, 'TIME_WAIT': 9054}), (324.7, {'ESTABLISHED': 34, 'LAST_ACK': 1, 'FIN_WAIT_2': 1, 'LISTEN': 1, 'TIME_WAIT': 9212}), (325.3, {'ESTABLISHED': 36, 'LAST_ACK': 1, 'LISTEN': 1, 'TIME_WAIT': 9402}), (325.8, {'ESTABLISHED': 32, 'LISTEN': 1, 'TIME_WAIT': 9566}), (326.4, {'ESTABLISHED': 36, 'CLOSE_WAIT': 1, 'FIN_WAIT_2': 1, 'LISTEN': 1, 'TIME_WAIT': 9732}), (326.9, {'ESTABLISHED': 34, 'LISTEN': 1, 'TIME_WAIT': 9844}), (327.5, {'ESTABLISHED': 33, 'FIN_WAIT_1': 1, 'LISTEN': 1, 'TIME_WAIT': 9879}), (328.0, {'ESTABLISHED': 34, 'LISTEN': 1, 'TIME_WAIT': 10072}), (328.5, {'ESTABLISHED': 34, 'CLOSE_WAIT': 1, 'FIN_WAIT_2': 1, 'LISTEN': 1, 'TIME_WAIT': 10080}), (329.1, {'ESTABLISHED': 14, 'FIN_WAIT_2': 2, 'CLOSE_WAIT': 2, 'LISTEN': 1, 'TIME_WAIT': 10278}), (329.7, {'ESTABLISHED': 8, 'LISTEN': 1, 'TIME_WAIT': 10250}), (330.2, {'ESTABLISHED': 8, 'LISTEN': 1, 'TIME_WAIT': 10250}), (330.7, {'ESTABLISHED': 8, 'LISTEN': 1, 'TIME_WAIT': 10015})]

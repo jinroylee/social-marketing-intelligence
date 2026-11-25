@@ -344,3 +344,56 @@ Read with SHOW: `fsync` off, `synchronous_commit` off, `full_page_writes` off, `
 - **(i)** One instrumented full run that records each test's start and end per worker, to name the tests in flight at the first reset of each burst. Then a targeted fix or decision.
 - **(ii)** Accept the parallel run as a known limit on this machine for now. AC1/AC4 stay unmet here, and the shared check would need a decision about its default.
 - **(iii)** The load-timing failures (`test_metadata_fifo_refused_promptly`, the A5/A7 isolation deadlines) also need a decision. They are existing tests, so they need owner approval to change, or a lower worker count.
+
+## Step 0 and the instrumented full parallel run (decision (i))
+
+### Step 0: read-only search (`git grep` over tracked tests, helpers, `tools/` and `src/`)
+
+The search covered backend termination and cancellation, `pg_reload_conf`, `ALTER SYSTEM`, `pg_ctl`, `docker`, `socat`, port blocking, process kills, socket patches and bad ports.
+
+| Found | What it does to connections | Window |
+|---|---|---|
+| `tests/foreign_advisory_support.py:88,149` (used by `test_lock_coordination_isolation.py` and `test_operational_reviews_isolation.py`) | `pg_cancel_backend`/`pg_terminate_backend` only for its own waiter PIDs, and only `usename = current_user`. Waiters connect to the `postgres` database. | 54–63 % |
+| `tests/test_live_recent.py:205,482` | `pg_terminate_backend` of one known backend PID. | 54–63 % |
+| `tests/test_alert_investigations.py:57`, `test_monitoring_promotion.py:34`, `test_recent_monitoring.py:28`, `test_h3_docs_freshness.py:1069` | Patch `socket.socket.connect` (loopback only, or refuse) in their own process. | various |
+| `tests/test_pilot_configuration.py:199,732,820`, `test_operator_commands.py:350`, `test_repository_checks.py:15`, `test_runtime_cli.py:63` | Bad port `127.0.0.1:1`, not port 6543. | 54–63 % (configuration), others |
+| `tests/runtime_child.py:40`, `test_runtime_process.py`, `test_task_concurrency.py`, `test_h1_round3/6.py`, role worktree tests | Kill their own child processes. | various, `test_task_concurrency` at 96–100 % |
+
+No tracked test, helper or tool reloads the server, changes server settings, uses Docker, a proxy or port blocking, or terminates sessions of other databases or roles.
+
+### Instrumented run
+
+- **Run:** implementor-20261125151352-…, script `instrumented/instrumented-run.py` with the 1500 s group limit, and plugin `instrumented/h5_trace_plugin.py` recording each test's start and end per worker.
+- **Samplers:** `pg_stat_activity` every 0.25 s, and the host TCP states on port 6543 every 0.5 s.
+- **Result:** **3769 passed, 28 failed, 705 errors in 331.88 s.** It ended by itself, and no lease or helper remained.
+- **Files:** `instrumented/run/` and `instrumented/analysis.txt`.
+
+### Bursts
+
+Four bursts of `server closed the connection unexpectedly`, at 52.8–58.8 s (186 reports), 156.2–159.2 s (320), 166.3 s (2) and 329.0–329.6 s (220).
+
+| Burst | Tests in flight at the first reset (12 workers) |
+|---|---|
+| 52.8 s | 8 × `test_client_foundation.py` (HTTP write security, retry kinds, bounds), 3 × `test_completion_inbox.py`, and on gw0 the H5 child-group test `test_ac2_worker_databases_are_dropped_once_by_the_controller_after_all_workers` |
+| 156.2 s | 8 × `test_lock_coordination_isolation.py::test_A5_*` (foreign waiters), 3 × `test_monitoring_planning.py`, 1 × `test_live_recent.py` |
+| 166.3 s | 10 × `test_role_worktrees.py` projection and path tests, 1 × `test_operational_reviews_isolation.py::test_A7_…`, 1 × `test_monitoring_planning.py` |
+| 329.0 s | 7 × `test_s19_r2_fixes.py` / `test_s19_r1_proofs.py`, `test_s19_live_windows.py`, `test_schedule_allowance.py`, `test_s07_r1_fixes.py`, `test_runtime_monitoring.py` (saturated windows) |
+
+### What the samples show
+
+1. **No single test or module is in flight at every burst.** The H5 tests are in flight only in the first burst, on one worker.
+2. **Connection churn on port 6543 is very high.** The host shows up to **10,844 TIME_WAIT** sockets to 127.0.0.1:6543 (about 7,000–10,800 during the busy phases; ephemeral range 49152–65535, MSL 15 s, so TIME_WAIT lasts 30 s). That is roughly 300–360 new connections per second at 12 workers. The cause is the existing code's one-connection-per-operation pattern: the `stack` fixture, `Database` and the owners open a new connection for each operation.
+3. **Peak database sessions are only 62**, below `max_connections` 100. At the A5 burst there were 54–56 sessions and about 100–112 established TCP connections.
+4. **Each burst is a 0.5–6 s window** in which new connection attempts are accepted and closed before PostgreSQL sees them (no server log entry). Established counts drop at the same moment, but my one long-lived sampler connection survived every burst. This fits the Docker Desktop forwarder failing to open new forwarded flows under this churn, for example a port or state table inside the VM, and then recovering as connections expire.
+5. **The position in the run repeats** because the churn profile follows the test order.
+
+### Conclusion
+
+- **No H5 test causes it.** There is nothing in my code to fix.
+- **No single existing test causes it either.** The trigger is the aggregate connection churn of the whole suite at 12 workers through Docker Desktop's port forwarding. At `-n 4` it also happened, just less often.
+- **The A5 isolation tests make one burst worse:** 8 of them in parallel, each with foreign waiters, give the session peak of 62.
+
+### Load-timing failures (separate, not changed)
+
+- `tests/test_role_worktrees_round1.py::test_metadata_fifo_refused_promptly[*]`: its child times out under the CPU load. That was 12 parameter cases in run 3 and 1 in this run.
+- `tests/test_lock_coordination_isolation.py::test_A5_*`, `tests/test_operational_reviews_isolation.py::test_A7_*` and `run A did not enter within 10s`: 10 s deadlines under load. Some of these also coincide with the resets.

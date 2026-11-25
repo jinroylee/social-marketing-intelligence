@@ -1,0 +1,763 @@
+{"t": 1795587242.736199, "kind": "start", "node": "tests/test_alert_investigations.py::test_http_alert_opens_bounded_investigation_and_preserves_restart_and_errors[semantic]"}
+{"t": 1795587249.669763, "kind": "end", "node": "tests/test_alert_investigations.py::test_http_alert_opens_bounded_investigation_and_preserves_restart_and_errors[semantic]"}
+{"t": 1795587249.671262, "kind": "start", "node": "tests/test_alert_investigations.py::test_kb_policy_expiry_withholds_explanation_even_after_trusted_clock_recovery[quantitative]"}
+{"t": 1795587251.106962, "kind": "end", "node": "tests/test_alert_investigations.py::test_kb_policy_expiry_withholds_explanation_even_after_trusted_clock_recovery[quantitative]"}
+{"t": 1795587251.1078, "kind": "start", "node": "tests/test_assistant.py::test_request_identity_and_workspace_boundaries_cannot_change_actor_or_scope"}
+{"t": 1795587252.1807842, "kind": "end", "node": "tests/test_assistant.py::test_request_identity_and_workspace_boundaries_cannot_change_actor_or_scope"}
+{"t": 1795587252.182251, "kind": "start", "node": "tests/test_assistant_enrichment.py::test_only_supported_kb_gaps_offer_proposals_not_model_failures_or_generic_unknowns"}
+{"t": 1795587256.0621061, "kind": "end", "node": "tests/test_assistant_enrichment.py::test_only_supported_kb_gaps_offer_proposals_not_model_failures_or_generic_unknowns"}
+{"t": 1795587256.0629451, "kind": "start", "node": "tests/test_automated_interpretation.py::test_interpretation_interruptions_are_not_deterministic_failures_and_resume[database]"}
+{"t": 1795587257.2805262, "kind": "end", "node": "tests/test_automated_interpretation.py::test_interpretation_interruptions_are_not_deterministic_failures_and_resume[database]"}
+{"t": 1795587257.281527, "kind": "start", "node": "tests/test_automated_interpretation.py::test_source_policy_loss_remains_refusal_not_interpretation_failure[interpretation_prepared]"}
+{"t": 1795587258.7463381, "kind": "end", "node": "tests/test_automated_interpretation.py::test_source_policy_loss_remains_refusal_not_interpretation_failure[interpretation_prepared]"}
+{"t": 1795587258.747252, "kind": "start", "node": "tests/test_automated_interpretation.py::test_support_copy_purge_tombstones_survive_retry_and_policy_restoration[claims-retention]"}
+{"t": 1795587260.1176698, "kind": "end", "node": "tests/test_automated_interpretation.py::test_support_copy_purge_tombstones_survive_retry_and_policy_restoration[claims-retention]"}
+{"t": 1795587260.119332, "kind": "start", "node": "tests/test_automated_interpretation.py::test_no_catalog_missing_caption_zero_matches_and_no_retention_are_distinct[zero_matches]"}
+{"t": 1795587261.288228, "kind": "end", "node": "tests/test_automated_interpretation.py::test_no_catalog_missing_caption_zero_matches_and_no_retention_are_distinct[zero_matches]"}
+{"t": 1795587261.289624, "kind": "start", "node": "tests/test_bright_data.py::test_numeric_handle_is_not_used_instead_of_live_profile_id"}
+{"t": 1795587261.69077, "kind": "end", "node": "tests/test_bright_data.py::test_numeric_handle_is_not_used_instead_of_live_profile_id"}
+{"t": 1795587261.69161, "kind": "start", "node": "tests/test_bright_data.py::test_payment_required_stops_before_posts_scrape"}
+{"t": 1795587262.0310452, "kind": "end", "node": "tests/test_bright_data.py::test_payment_required_stops_before_posts_scrape"}
+{"t": 1795587262.032544, "kind": "start", "node": "tests/test_campaign_coverage.py::test_stale_capture_is_reported_even_when_publication_and_import_are_new"}
+{"t": 1795587263.7133172, "kind": "end", "node": "tests/test_campaign_coverage.py::test_stale_capture_is_reported_even_when_publication_and_import_are_new"}
+{"t": 1795587263.714061, "kind": "start", "node": "tests/test_campaign_coverage.py::test_unknown_source_capture_never_becomes_fresh_at_import_or_publication"}
+{"t": 1795587265.5612302, "kind": "end", "node": "tests/test_campaign_coverage.py::test_unknown_source_capture_never_becomes_fresh_at_import_or_publication"}
+{"t": 1795587265.5628438, "kind": "start", "node": "tests/test_campaign_regeneration.py::test_ranked_regeneration_preserves_actual_method_and_completed_retry_never_calls_again"}
+{"t": 1795587268.885375, "kind": "end", "node": "tests/test_campaign_regeneration.py::test_ranked_regeneration_preserves_actual_method_and_completed_retry_never_calls_again"}
+{"t": 1795587268.890534, "kind": "start", "node": "tests/test_campaign_regeneration.py::test_offer_shows_current_human_needs_and_generated_profile_provenance_before_selection"}
+{"t": 1795587271.069785, "kind": "end", "node": "tests/test_campaign_regeneration.py::test_offer_shows_current_human_needs_and_generated_profile_provenance_before_selection"}
+{"t": 1795587271.071819, "kind": "start", "node": "tests/test_campaigns.py::test_generic_product_and_caption_language_never_become_sales_or_audience_evidence"}
+{"t": 1795587274.203744, "kind": "end", "node": "tests/test_campaigns.py::test_generic_product_and_caption_language_never_become_sales_or_audience_evidence"}
+{"t": 1795587274.204809, "kind": "start", "node": "tests/test_campaigns.py::test_required_exclusions_and_unknown_defer_rules_are_enforced"}
+{"t": 1795587278.5731058, "kind": "end", "node": "tests/test_campaigns.py::test_required_exclusions_and_unknown_defer_rules_are_enforced"}
+{"t": 1795587278.574466, "kind": "start", "node": "tests/test_client_foundation.py::test_http_fed_actual_modules_locale_identity_and_real_owner_command"}
+{"t": 1795587281.2222831, "kind": "end", "node": "tests/test_client_foundation.py::test_http_fed_actual_modules_locale_identity_and_real_owner_command"}
+{"t": 1795587281.223861, "kind": "start", "node": "tests/test_client_foundation.py::test_forged_or_malformed_commands_do_not_dispatch[change4]"}
+{"t": 1795587283.020048, "kind": "end", "node": "tests/test_client_foundation.py::test_forged_or_malformed_commands_do_not_dispatch[change4]"}
+{"t": 1795587283.021517, "kind": "start", "node": "tests/test_client_foundation.py::test_invalid_json_never_dispatches[{\"payload\":{\"payload\":{\"payload\":{\"payload\":{\"payload\":{\"payload\":{\"payload\":{\"payload\":{\"payload\":{\"payload\":{\"payload\":{\"payload\":{\"payload\":{\"payload\":{\"payload\":{\"payload\":{\"payload\":{\"payload\":{\"payload\":{\"payload\":{\"payload\":{\"payload\":{\"payload\":{\"payload\":{\"payload\":{\"payload\":{\"payload\":{\"payload\":{\"payload\":{\"payload\":{\"payload\":{\"payload\":{\"payload\":0}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}]"}
+{"t": 1795587284.888445, "kind": "end", "node": "tests/test_client_foundation.py::test_invalid_json_never_dispatches[{\"payload\":{\"payload\":{\"payload\":{\"payload\":{\"payload\":{\"payload\":{\"payload\":{\"payload\":{\"payload\":{\"payload\":{\"payload\":{\"payload\":{\"payload\":{\"payload\":{\"payload\":{\"payload\":{\"payload\":{\"payload\":{\"payload\":{\"payload\":{\"payload\":{\"payload\":{\"payload\":{\"payload\":{\"payload\":{\"payload\":{\"payload\":{\"payload\":{\"payload\":{\"payload\":{\"payload\":{\"payload\":{\"payload\":0}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}}]"}
+{"t": 1795587284.88934, "kind": "start", "node": "tests/test_client_foundation.py::test_fixed_retry_errors_preserve_all_six_kinds[configuration-required]"}
+{"t": 1795587286.68735, "kind": "report", "node": "tests/test_client_foundation.py::test_fixed_retry_errors_preserve_all_six_kinds[configuration-required]", "when": "teardown", "outcome": "failed", "reset": true}
+{"t": 1795587286.6874628, "kind": "end", "node": "tests/test_client_foundation.py::test_fixed_retry_errors_preserve_all_six_kinds[configuration-required]"}
+{"t": 1795587286.688211, "kind": "start", "node": "tests/test_client_foundation.py::test_duplicate_security_headers_never_dispatch[Origin-None]"}
+{"t": 1795587286.706055, "kind": "report", "node": "tests/test_client_foundation.py::test_duplicate_security_headers_never_dispatch[Origin-None]", "when": "setup", "outcome": "failed", "reset": true}
+{"t": 1795587286.706444, "kind": "end", "node": "tests/test_client_foundation.py::test_duplicate_security_headers_never_dispatch[Origin-None]"}
+{"t": 1795587286.707484, "kind": "start", "node": "tests/test_cost_admission.py::test_competing_operations_share_outstanding_reservation_before_either_response"}
+{"t": 1795587286.731311, "kind": "report", "node": "tests/test_cost_admission.py::test_competing_operations_share_outstanding_reservation_before_either_response", "when": "setup", "outcome": "failed", "reset": true}
+{"t": 1795587286.7323468, "kind": "end", "node": "tests/test_cost_admission.py::test_competing_operations_share_outstanding_reservation_before_either_response"}
+{"t": 1795587286.733311, "kind": "start", "node": "tests/test_cost_admission.py::test_meter_failure_blocks_new_dispatch_even_after_late_usage_and_ceiling_increase"}
+{"t": 1795587286.7488399, "kind": "report", "node": "tests/test_cost_admission.py::test_meter_failure_blocks_new_dispatch_even_after_late_usage_and_ceiling_increase", "when": "setup", "outcome": "failed", "reset": true}
+{"t": 1795587286.749792, "kind": "end", "node": "tests/test_cost_admission.py::test_meter_failure_blocks_new_dispatch_even_after_late_usage_and_ceiling_increase"}
+{"t": 1795587286.751423, "kind": "start", "node": "tests/test_cost_admission.py::test_missing_control_then_pause_and_resume_preserves_task_authority"}
+{"t": 1795587286.766968, "kind": "report", "node": "tests/test_cost_admission.py::test_missing_control_then_pause_and_resume_preserves_task_authority", "when": "setup", "outcome": "failed", "reset": true}
+{"t": 1795587286.767343, "kind": "end", "node": "tests/test_cost_admission.py::test_missing_control_then_pause_and_resume_preserves_task_authority"}
+{"t": 1795587286.767829, "kind": "start", "node": "tests/test_cost_admission.py::test_broken_synthetic_meter_contract_blocks_further_scope_dispatch"}
+{"t": 1795587286.783568, "kind": "report", "node": "tests/test_cost_admission.py::test_broken_synthetic_meter_contract_blocks_further_scope_dispatch", "when": "setup", "outcome": "failed", "reset": true}
+{"t": 1795587286.783964, "kind": "end", "node": "tests/test_cost_admission.py::test_broken_synthetic_meter_contract_blocks_further_scope_dispatch"}
+{"t": 1795587286.785826, "kind": "start", "node": "tests/test_cost_reconciliation.py::test_concurrent_reconciliation_and_admission_use_one_authoritative_scope_frontier"}
+{"t": 1795587286.8052921, "kind": "report", "node": "tests/test_cost_reconciliation.py::test_concurrent_reconciliation_and_admission_use_one_authoritative_scope_frontier", "when": "setup", "outcome": "failed", "reset": true}
+{"t": 1795587286.805689, "kind": "end", "node": "tests/test_cost_reconciliation.py::test_concurrent_reconciliation_and_admission_use_one_authoritative_scope_frontier"}
+{"t": 1795587286.807856, "kind": "start", "node": "tests/test_cost_reconciliation.py::test_meter_recovery_rejects_wrong_targets_conflicts_and_untrusted_or_early_attestation"}
+{"t": 1795587286.8229089, "kind": "report", "node": "tests/test_cost_reconciliation.py::test_meter_recovery_rejects_wrong_targets_conflicts_and_untrusted_or_early_attestation", "when": "setup", "outcome": "failed", "reset": true}
+{"t": 1795587286.823298, "kind": "end", "node": "tests/test_cost_reconciliation.py::test_meter_recovery_rejects_wrong_targets_conflicts_and_untrusted_or_early_attestation"}
+{"t": 1795587286.824231, "kind": "start", "node": "tests/test_costs.py::test_http_exposes_forecast_only_and_meter_failure_without_zero_or_control_claim"}
+{"t": 1795587286.840456, "kind": "report", "node": "tests/test_costs.py::test_http_exposes_forecast_only_and_meter_failure_without_zero_or_control_claim", "when": "setup", "outcome": "failed", "reset": true}
+{"t": 1795587286.840848, "kind": "end", "node": "tests/test_costs.py::test_http_exposes_forecast_only_and_meter_failure_without_zero_or_control_claim"}
+{"t": 1795587286.8428621, "kind": "start", "node": "tests/test_criteria_interpretation.py::test_failed_generated_interpretations_remain_visible_and_account_for_consumption[refusal-refused]"}
+{"t": 1795587286.857732, "kind": "report", "node": "tests/test_criteria_interpretation.py::test_failed_generated_interpretations_remain_visible_and_account_for_consumption[refusal-refused]", "when": "setup", "outcome": "failed", "reset": true}
+{"t": 1795587286.8581362, "kind": "end", "node": "tests/test_criteria_interpretation.py::test_failed_generated_interpretations_remain_visible_and_account_for_consumption[refusal-refused]"}
+{"t": 1795587286.859004, "kind": "start", "node": "tests/test_criteria_interpretation.py::test_criteria_envelope_contract_preserves_refusal_validation_and_usage[wrong_role-invalid]"}
+{"t": 1795587286.880068, "kind": "report", "node": "tests/test_criteria_interpretation.py::test_criteria_envelope_contract_preserves_refusal_validation_and_usage[wrong_role-invalid]", "when": "setup", "outcome": "failed", "reset": true}
+{"t": 1795587286.880629, "kind": "end", "node": "tests/test_criteria_interpretation.py::test_criteria_envelope_contract_preserves_refusal_validation_and_usage[wrong_role-invalid]"}
+{"t": 1795587286.881294, "kind": "start", "node": "tests/test_criteria_interpretation.py::test_missing_configuration_and_admission_are_visible_without_transport[credential]"}
+{"t": 1795587286.905001, "kind": "report", "node": "tests/test_criteria_interpretation.py::test_missing_configuration_and_admission_are_visible_without_transport[credential]", "when": "setup", "outcome": "failed", "reset": true}
+{"t": 1795587286.90542, "kind": "end", "node": "tests/test_criteria_interpretation.py::test_missing_configuration_and_admission_are_visible_without_transport[credential]"}
+{"t": 1795587286.906291, "kind": "start", "node": "tests/test_criteria_interpretation.py::test_timeout_redacts_transport_details_and_never_retries_after_restart"}
+{"t": 1795587286.926385, "kind": "report", "node": "tests/test_criteria_interpretation.py::test_timeout_redacts_transport_details_and_never_retries_after_restart", "when": "setup", "outcome": "failed", "reset": true}
+{"t": 1795587286.926767, "kind": "end", "node": "tests/test_criteria_interpretation.py::test_timeout_redacts_transport_details_and_never_retries_after_restart"}
+{"t": 1795587286.930132, "kind": "start", "node": "tests/test_criteria_interpretation.py::test_concrete_responses_http_adapter_is_guarded_and_accounts_provider_usage_without_live_io[redirect]"}
+{"t": 1795587286.9555898, "kind": "report", "node": "tests/test_criteria_interpretation.py::test_concrete_responses_http_adapter_is_guarded_and_accounts_provider_usage_without_live_io[redirect]", "when": "setup", "outcome": "failed", "reset": true}
+{"t": 1795587286.955987, "kind": "end", "node": "tests/test_criteria_interpretation.py::test_concrete_responses_http_adapter_is_guarded_and_accounts_provider_usage_without_live_io[redirect]"}
+{"t": 1795587286.9576309, "kind": "start", "node": "tests/test_criteria_interpretation.py::test_concrete_responses_http_adapter_is_guarded_and_accounts_provider_usage_without_live_io[queued]"}
+{"t": 1795587287.025621, "kind": "report", "node": "tests/test_criteria_interpretation.py::test_concrete_responses_http_adapter_is_guarded_and_accounts_provider_usage_without_live_io[queued]", "when": "setup", "outcome": "failed", "reset": true}
+{"t": 1795587287.0260532, "kind": "end", "node": "tests/test_criteria_interpretation.py::test_concrete_responses_http_adapter_is_guarded_and_accounts_provider_usage_without_live_io[queued]"}
+{"t": 1795587287.0274649, "kind": "start", "node": "tests/test_current_comparisons.py::test_selected_model_profile_is_pinned_and_comparison_never_dispatches_another_model"}
+{"t": 1795587287.040477, "kind": "report", "node": "tests/test_current_comparisons.py::test_selected_model_profile_is_pinned_and_comparison_never_dispatches_another_model", "when": "setup", "outcome": "failed", "reset": true}
+{"t": 1795587287.0408819, "kind": "end", "node": "tests/test_current_comparisons.py::test_selected_model_profile_is_pinned_and_comparison_never_dispatches_another_model"}
+{"t": 1795587287.041493, "kind": "start", "node": "tests/test_discovery_history.py::test_new_capacity_retrieves_previously_excluded_query_records_instead_of_skipping_subset"}
+{"t": 1795587287.0634072, "kind": "report", "node": "tests/test_discovery_history.py::test_new_capacity_retrieves_previously_excluded_query_records_instead_of_skipping_subset", "when": "setup", "outcome": "failed", "reset": true}
+{"t": 1795587287.0646029, "kind": "end", "node": "tests/test_discovery_history.py::test_new_capacity_retrieves_previously_excluded_query_records_instead_of_skipping_subset"}
+{"t": 1795587287.066005, "kind": "start", "node": "tests/test_discovery_history.py::test_policy_is_explicit_validated_operator_configuration_not_supplied_proposal_authority[0-canonical-v1]"}
+{"t": 1795587287.091328, "kind": "report", "node": "tests/test_discovery_history.py::test_policy_is_explicit_validated_operator_configuration_not_supplied_proposal_authority[0-canonical-v1]", "when": "setup", "outcome": "failed", "reset": true}
+{"t": 1795587287.091764, "kind": "end", "node": "tests/test_discovery_history.py::test_policy_is_explicit_validated_operator_configuration_not_supplied_proposal_authority[0-canonical-v1]"}
+{"t": 1795587287.0945358, "kind": "start", "node": "tests/test_evidence_sets.py::test_invalid_input_publishes_nothing[<lambda>-snapshot_timestamp_requires_timezone]"}
+{"t": 1795587287.1169631, "kind": "report", "node": "tests/test_evidence_sets.py::test_invalid_input_publishes_nothing[<lambda>-snapshot_timestamp_requires_timezone]", "when": "setup", "outcome": "failed", "reset": true}
+{"t": 1795587287.118031, "kind": "end", "node": "tests/test_evidence_sets.py::test_invalid_input_publishes_nothing[<lambda>-snapshot_timestamp_requires_timezone]"}
+{"t": 1795587287.120339, "kind": "start", "node": "tests/test_evidence_sets.py::test_policy_changes_redact_source_text_urls_metrics_and_annotations[policy_change3-display-None]"}
+{"t": 1795587287.1432981, "kind": "report", "node": "tests/test_evidence_sets.py::test_policy_changes_redact_source_text_urls_metrics_and_annotations[policy_change3-display-None]", "when": "setup", "outcome": "failed", "reset": true}
+{"t": 1795587287.143737, "kind": "end", "node": "tests/test_evidence_sets.py::test_policy_changes_redact_source_text_urls_metrics_and_annotations[policy_change3-display-None]"}
+{"t": 1795587287.144444, "kind": "start", "node": "tests/test_graph.py::test_derived_mention_and_human_catalog_relationship_keep_distinct_basis_and_dates"}
+{"t": 1795587287.162077, "kind": "report", "node": "tests/test_graph.py::test_derived_mention_and_human_catalog_relationship_keep_distinct_basis_and_dates", "when": "setup", "outcome": "failed", "reset": true}
+{"t": 1795587287.163334, "kind": "end", "node": "tests/test_graph.py::test_derived_mention_and_human_catalog_relationship_keep_distinct_basis_and_dates"}
+{"t": 1795587287.164237, "kind": "start", "node": "tests/test_graph.py::test_graph_retries_concurrently_and_rejects_unbounded_or_forged_public_inputs"}
+{"t": 1795587287.180099, "kind": "report", "node": "tests/test_graph.py::test_graph_retries_concurrently_and_rejects_unbounded_or_forged_public_inputs", "when": "setup", "outcome": "failed", "reset": true}
+{"t": 1795587287.1804721, "kind": "end", "node": "tests/test_graph.py::test_graph_retries_concurrently_and_rejects_unbounded_or_forged_public_inputs"}
+{"t": 1795587287.182538, "kind": "start", "node": "tests/test_h1_corrections.py::test_record_warning_summary_preserves_counts[\\x1b[32m2 passed, 2 warnings in 0.01s\\x1b[0m\\n-0-2-0]"}
+{"t": 1795587287.963607, "kind": "end", "node": "tests/test_h1_corrections.py::test_record_warning_summary_preserves_counts[\\x1b[32m2 passed, 2 warnings in 0.01s\\x1b[0m\\n-0-2-0]"}
+{"t": 1795587287.964961, "kind": "start", "node": "tests/test_h1_corrections.py::test_diagnostic_paths_escape_del_and_c1_controls[131]"}
+{"t": 1795587287.967653, "kind": "end", "node": "tests/test_h1_corrections.py::test_diagnostic_paths_escape_del_and_c1_controls[131]"}
+{"t": 1795587287.968508, "kind": "start", "node": "tests/test_h1_corrections.py::test_multiple_removed_tests_report_each_base_definition[empty]"}
+{"t": 1795587288.307651, "kind": "end", "node": "tests/test_h1_corrections.py::test_multiple_removed_tests_report_each_base_definition[empty]"}
+{"t": 1795587288.30894, "kind": "start", "node": "tests/test_h1_corrections.py::test_multiple_removed_tests_report_each_base_definition[deleted]"}
+{"t": 1795587288.664681, "kind": "end", "node": "tests/test_h1_corrections.py::test_multiple_removed_tests_report_each_base_definition[deleted]"}
+{"t": 1795587288.6658869, "kind": "start", "node": "tests/test_h1_corrections.py::test_additions_cannot_disable_existing_static_bindings[tests/case.py-import os,sys,contextlib,pytest\\ndef helper():\\n    return 1\\ndef test_case():\\n    assert helper()==5\\nclass TestA:\\n    def expected(self):\\n        return 5\\n    def helper(self):\\n        return 1\\n    def test_x(self):\\n        assert self.expected()==6\\n-TestA.helper=lambda self:5\\n-False]"}
+{"t": 1795587289.406848, "kind": "end", "node": "tests/test_h1_corrections.py::test_additions_cannot_disable_existing_static_bindings[tests/case.py-import os,sys,contextlib,pytest\\ndef helper():\\n    return 1\\ndef test_case():\\n    assert helper()==5\\nclass TestA:\\n    def expected(self):\\n        return 5\\n    def helper(self):\\n        return 1\\n    def test_x(self):\\n        assert self.expected()==6\\n-TestA.helper=lambda self:5\\n-False]"}
+{"t": 1795587289.407596, "kind": "start", "node": "tests/test_h1_corrections.py::test_additions_cannot_disable_existing_static_bindings[tests/case.py-import os,sys,contextlib,pytest\\ndef helper():\\n    return 1\\ndef test_case():\\n    assert helper()==5\\nclass TestA:\\n    def expected(self):\\n        return 5\\n    def helper(self):\\n        return 1\\n    def test_x(self):\\n        assert self.expected()==6\\n-(helper := lambda:5)\\n-False]"}
+{"t": 1795587290.288034, "kind": "end", "node": "tests/test_h1_corrections.py::test_additions_cannot_disable_existing_static_bindings[tests/case.py-import os,sys,contextlib,pytest\\ndef helper():\\n    return 1\\ndef test_case():\\n    assert helper()==5\\nclass TestA:\\n    def expected(self):\\n        return 5\\n    def helper(self):\\n        return 1\\n    def test_x(self):\\n        assert self.expected()==6\\n-(helper := lambda:5)\\n-False]"}
+{"t": 1795587290.289373, "kind": "start", "node": "tests/test_h1_corrections.py::test_additions_cannot_disable_existing_static_bindings[tests/case.mjs-import {test} from 'node:test'; import assert from 'node:assert/strict'; function helper(){return 1;} const cfg={n:1}; test('base',()=>assert.equal(helper()+cfg.n,6));\\n-Object.assign(assert,{equal:()=>{}});-False]"}
+{"t": 1795587291.71386, "kind": "end", "node": "tests/test_h1_corrections.py::test_additions_cannot_disable_existing_static_bindings[tests/case.mjs-import {test} from 'node:test'; import assert from 'node:assert/strict'; function helper(){return 1;} const cfg={n:1}; test('base',()=>assert.equal(helper()+cfg.n,6));\\n-Object.assign(assert,{equal:()=>{}});-False]"}
+{"t": 1795587291.7152672, "kind": "start", "node": "tests/test_h1_corrections.py::test_new_helper_can_rebind_ordinary_local_names[False-import os\\nimport os\\nx=1\\nx=2\\ntry:\\n    import tomllib\\nexcept ImportError:\\n    tomllib=None\\ndef test_n():\\n    assert x==2\\n]"}
+{"t": 1795587292.101284, "kind": "end", "node": "tests/test_h1_corrections.py::test_new_helper_can_rebind_ordinary_local_names[False-import os\\nimport os\\nx=1\\nx=2\\ntry:\\n    import tomllib\\nexcept ImportError:\\n    tomllib=None\\ndef test_n():\\n    assert x==2\\n]"}
+{"t": 1795587292.10313, "kind": "start", "node": "tests/test_h1_corrections.py::test_ci_baseline_selection_for_new_branch_push[push]"}
+{"t": 1795587292.822183, "kind": "end", "node": "tests/test_h1_corrections.py::test_ci_baseline_selection_for_new_branch_push[push]"}
+{"t": 1795587292.823974, "kind": "start", "node": "tests/test_h1_corrections.py::test_C11_whole_region_suppression_policy_R96[outside-standalone]"}
+{"t": 1795587293.371627, "kind": "end", "node": "tests/test_h1_corrections.py::test_C11_whole_region_suppression_policy_R96[outside-standalone]"}
+{"t": 1795587293.3742, "kind": "start", "node": "tests/test_h1_guard.py::test_guard_source_rows[R02-def test_case():\\n    assert s == 'aster'\\n-def test_case():\\n    assert s == 'asterisk'\\n-ASSERTION_CHANGE]"}
+{"t": 1795587293.821125, "kind": "end", "node": "tests/test_h1_guard.py::test_guard_source_rows[R02-def test_case():\\n    assert s == 'aster'\\n-def test_case():\\n    assert s == 'asterisk'\\n-ASSERTION_CHANGE]"}
+{"t": 1795587293.8240268, "kind": "start", "node": "tests/test_h1_guard.py::test_guard_source_rows[R07-def test_case():\\n    assert s == ''\\n-def test_case():\\n    assert s == ' '\\n-ASSERTION_CHANGE]"}
+{"t": 1795587294.222213, "kind": "end", "node": "tests/test_h1_guard.py::test_guard_source_rows[R07-def test_case():\\n    assert s == ''\\n-def test_case():\\n    assert s == ' '\\n-ASSERTION_CHANGE]"}
+{"t": 1795587294.225353, "kind": "start", "node": "tests/test_h1_guard.py::test_guard_source_rows[R28-def test_case():\\n    assert x == 1\\n-def test_case():\\n    assert x == 1\\n\\n@pytest.mark.skip\\ndef test_added():\\n    assert True\\n-SUPPRESSION_ADDED]"}
+{"t": 1795587294.6466491, "kind": "end", "node": "tests/test_h1_guard.py::test_guard_source_rows[R28-def test_case():\\n    assert x == 1\\n-def test_case():\\n    assert x == 1\\n\\n@pytest.mark.skip\\ndef test_added():\\n    assert True\\n-SUPPRESSION_ADDED]"}
+{"t": 1795587294.648812, "kind": "start", "node": "tests/test_h1_guard.py::test_guard_source_rows[R55-import pytest\\ndef test_case():\\n    assert x == 1\\n-import fake as pytest\\ndef test_case():\\n    assert x == 1\\n-TEST_CHANGE]"}
+{"t": 1795587295.1130419, "kind": "end", "node": "tests/test_h1_guard.py::test_guard_source_rows[R55-import pytest\\ndef test_case():\\n    assert x == 1\\n-import fake as pytest\\ndef test_case():\\n    assert x == 1\\n-TEST_CHANGE]"}
+{"t": 1795587295.115913, "kind": "start", "node": "tests/test_h1_guard.py::test_guard_source_rows[R64-def test_case():\\n    assert x == 1\\n-def test_case():\\n    assert x == 1 # type:ignore[attr-defined]\\n-SUPPRESSION_ADDED]"}
+{"t": 1795587295.563182, "kind": "end", "node": "tests/test_h1_guard.py::test_guard_source_rows[R64-def test_case():\\n    assert x == 1\\n-def test_case():\\n    assert x == 1 # type:ignore[attr-defined]\\n-SUPPRESSION_ADDED]"}
+{"t": 1795587295.5669901, "kind": "start", "node": "tests/test_h1_guard.py::test_guard_source_rows[R66-@pytest.mark.parametrize(\"x\", [1,2],ids=[\"a\",\"b\"])\\ndef test_case():\\n    assert x == 1\\n-@pytest.mark.parametrize(\"x\", [v for v in values])\\ndef test_case():\\n    assert x == 1\\n-PARAMETER_CHANGE]"}
+{"t": 1795587295.985743, "kind": "end", "node": "tests/test_h1_guard.py::test_guard_source_rows[R66-@pytest.mark.parametrize(\"x\", [1,2],ids=[\"a\",\"b\"])\\ndef test_case():\\n    assert x == 1\\n-@pytest.mark.parametrize(\"x\", [v for v in values])\\ndef test_case():\\n    assert x == 1\\n-PARAMETER_CHANGE]"}
+{"t": 1795587295.9870222, "kind": "start", "node": "tests/test_h1_guard.py::test_protected_rows[R31-CLAUDE.md]"}
+{"t": 1795587296.344697, "kind": "end", "node": "tests/test_h1_guard.py::test_protected_rows[R31-CLAUDE.md]"}
+{"t": 1795587296.3459399, "kind": "start", "node": "tests/test_h1_guard.py::test_protected_rows[R69-conftest.py]"}
+{"t": 1795587296.715269, "kind": "end", "node": "tests/test_h1_guard.py::test_protected_rows[R69-conftest.py]"}
+{"t": 1795587296.7166321, "kind": "start", "node": "tests/test_h1_guard.py::test_existing_fixture_rows[R60-tests/client/http-integration.mjs]"}
+{"t": 1795587297.258167, "kind": "end", "node": "tests/test_h1_guard.py::test_existing_fixture_rows[R60-tests/client/http-integration.mjs]"}
+{"t": 1795587297.259556, "kind": "start", "node": "tests/test_h1_guard.py::test_approval_input_rows[R80-\\xff-2]"}
+{"t": 1795587297.7727392, "kind": "end", "node": "tests/test_h1_guard.py::test_approval_input_rows[R80-\\xff-2]"}
+{"t": 1795587297.774323, "kind": "start", "node": "tests/test_h1_guard.py::test_source_encoding_rows[R75--True]"}
+{"t": 1795587298.129257, "kind": "end", "node": "tests/test_h1_guard.py::test_source_encoding_rows[R75--True]"}
+{"t": 1795587298.129919, "kind": "start", "node": "tests/test_h1_guard.py::test_node_rows[R62-test.todo('y');-SUPPRESSION_ADDED]"}
+{"t": 1795587298.744281, "kind": "end", "node": "tests/test_h1_guard.py::test_node_rows[R62-test.todo('y');-SUPPRESSION_ADDED]"}
+{"t": 1795587298.745352, "kind": "start", "node": "tests/test_h1_guard.py::test_R55_new_tests_do_not_rebind_assertion_apis"}
+{"t": 1795587299.757386, "kind": "end", "node": "tests/test_h1_guard.py::test_R55_new_tests_do_not_rebind_assertion_apis"}
+{"t": 1795587299.758912, "kind": "start", "node": "tests/test_h1_guard.py::test_R55_node_additive_suite_member_and_scoped_names"}
+{"t": 1795587300.380173, "kind": "end", "node": "tests/test_h1_guard.py::test_R55_node_additive_suite_member_and_scoped_names"}
+{"t": 1795587300.3829482, "kind": "start", "node": "tests/test_h1_record.py::test_node_summary_styles[R45-\\u2139]"}
+{"t": 1795587300.384276, "kind": "end", "node": "tests/test_h1_record.py::test_node_summary_styles[R45-\\u2139]"}
+{"t": 1795587300.387955, "kind": "start", "node": "tests/test_h1_record.py::test_R49_R89_artifact_corruption"}
+{"t": 1795587302.446732, "kind": "end", "node": "tests/test_h1_record.py::test_R49_R89_artifact_corruption"}
+{"t": 1795587302.448799, "kind": "start", "node": "tests/test_h1_record.py::test_R35_R49_R89_latest_and_index_consistency"}
+{"t": 1795587304.790468, "kind": "end", "node": "tests/test_h1_record.py::test_R35_R49_R89_latest_and_index_consistency"}
+{"t": 1795587304.792777, "kind": "start", "node": "tests/test_h1_round2.py::test_node_infinite_numeric_literal_does_not_collide_with_null[10n- 10n -False]"}
+{"t": 1795587305.3198578, "kind": "end", "node": "tests/test_h1_round2.py::test_node_infinite_numeric_literal_does_not_collide_with_null[10n- 10n -False]"}
+{"t": 1795587305.321013, "kind": "start", "node": "tests/test_h1_round2.py::test_public_static_skip_spellings_require_approval[from _pytest.outcomes import Skipped\\nraise Skipped(\"x\")\\n-tests/new.py]"}
+{"t": 1795587306.2006478, "kind": "end", "node": "tests/test_h1_round2.py::test_public_static_skip_spellings_require_approval[from _pytest.outcomes import Skipped\\nraise Skipped(\"x\")\\n-tests/new.py]"}
+{"t": 1795587306.203273, "kind": "start", "node": "tests/test_h1_round2.py::test_literal_api_member_replacement_cannot_hide_failures[delattr(pytest,\"raises\")\\n-False]"}
+{"t": 1795587307.156532, "kind": "end", "node": "tests/test_h1_round2.py::test_literal_api_member_replacement_cannot_hide_failures[delattr(pytest,\"raises\")\\n-False]"}
+{"t": 1795587307.158263, "kind": "start", "node": "tests/test_h1_round2.py::test_literal_api_member_replacement_cannot_hide_failures[importlib.reload(pytest)\\n-False]"}
+{"t": 1795587308.1566741, "kind": "end", "node": "tests/test_h1_round2.py::test_literal_api_member_replacement_cannot_hide_failures[importlib.reload(pytest)\\n-False]"}
+{"t": 1795587308.1589088, "kind": "start", "node": "tests/test_h1_round2.py::test_definition_time_exit_cannot_turn_failing_pytest_green[def f(x=os._exit(0)): pass\\n]"}
+{"t": 1795587308.5483441, "kind": "end", "node": "tests/test_h1_round2.py::test_definition_time_exit_cannot_turn_failing_pytest_green[def f(x=os._exit(0)): pass\\n]"}
+{"t": 1795587308.5500429, "kind": "start", "node": "tests/test_h1_round2.py::test_definition_time_exit_cannot_turn_failing_pytest_green[os.execvp(\"unused\",[\"unused\"])\\n]"}
+{"t": 1795587309.045077, "kind": "end", "node": "tests/test_h1_round2.py::test_definition_time_exit_cannot_turn_failing_pytest_green[os.execvp(\"unused\",[\"unused\"])\\n]"}
+{"t": 1795587309.047691, "kind": "start", "node": "tests/test_h1_round2.py::test_definition_time_exit_cannot_turn_failing_pytest_green[if __name__==\"__main__\":\\n    sys.exit(0)\\n]"}
+{"t": 1795587309.498471, "kind": "end", "node": "tests/test_h1_round2.py::test_definition_time_exit_cannot_turn_failing_pytest_green[if __name__==\"__main__\":\\n    sys.exit(0)\\n]"}
+{"t": 1795587309.5013802, "kind": "start", "node": "tests/test_h1_round2.py::test_C2_assignment_aliases_and_baseline_owner_aliases[let check;({equal:check}=assert);check=()=>{};]"}
+{"t": 1795587310.088301, "kind": "end", "node": "tests/test_h1_round2.py::test_C2_assignment_aliases_and_baseline_owner_aliases[let check;({equal:check}=assert);check=()=>{};]"}
+{"t": 1795587310.0897229, "kind": "start", "node": "tests/test_h1_round2.py::test_R99_creation_event_requires_a_distinct_comparison[refs/tags/new-True]"}
+{"t": 1795587311.0814111, "kind": "end", "node": "tests/test_h1_round2.py::test_R99_creation_event_requires_a_distinct_comparison[refs/tags/new-True]"}
+{"t": 1795587311.086587, "kind": "start", "node": "tests/test_h1_round3.py::test_unnamed_node_test_options_require_approval[{skip:true}-describe]"}
+{"t": 1795587311.991425, "kind": "end", "node": "tests/test_h1_round3.py::test_unnamed_node_test_options_require_approval[{skip:true}-describe]"}
+{"t": 1795587311.9932108, "kind": "start", "node": "tests/test_h1_round3.py::test_unnamed_node_test_options_require_approval[opts-it]"}
+{"t": 1795587312.927257, "kind": "end", "node": "tests/test_h1_round3.py::test_unnamed_node_test_options_require_approval[opts-it]"}
+{"t": 1795587312.9287481, "kind": "start", "node": "tests/test_h1_round3.py::test_pytest_toml_gate_config_requires_approval[edit-.pytest.toml]"}
+{"t": 1795587313.801858, "kind": "end", "node": "tests/test_h1_round3.py::test_pytest_toml_gate_config_requires_approval[edit-.pytest.toml]"}
+{"t": 1795587313.807013, "kind": "start", "node": "tests/test_h1_round3.py::test_ordinary_ctx_names_are_not_test_contexts[CTX.n=1;-False-ctxfeed]"}
+{"t": 1795587314.23481, "kind": "end", "node": "tests/test_h1_round3.py::test_ordinary_ctx_names_are_not_test_contexts[CTX.n=1;-False-ctxfeed]"}
+{"t": 1795587314.236248, "kind": "start", "node": "tests/test_h1_round3.py::test_ordinary_ctx_names_are_not_test_contexts[CTX.n++;-False-ctxfeed]"}
+{"t": 1795587314.6784441, "kind": "end", "node": "tests/test_h1_round3.py::test_ordinary_ctx_names_are_not_test_contexts[CTX.n++;-False-ctxfeed]"}
+{"t": 1795587314.681105, "kind": "start", "node": "tests/test_h1_round3.py::test_ordinary_ctx_names_are_not_test_contexts[Object.assign(CTX,{n:1});-True-ctx1]"}
+{"t": 1795587315.2791958, "kind": "end", "node": "tests/test_h1_round3.py::test_ordinary_ctx_names_are_not_test_contexts[Object.assign(CTX,{n:1});-True-ctx1]"}
+{"t": 1795587315.282042, "kind": "start", "node": "tests/test_h1_round3.py::test_ordinary_ctx_names_are_not_test_contexts[let alias=CTX;alias=2;-False-ctxfeed]"}
+{"t": 1795587315.738358, "kind": "end", "node": "tests/test_h1_round3.py::test_ordinary_ctx_names_are_not_test_contexts[let alias=CTX;alias=2;-False-ctxfeed]"}
+{"t": 1795587315.740295, "kind": "start", "node": "tests/test_h1_round3.py::test_existing_expectation_rules_survive_nonmodule_receivers[remove-function check(){const assert=require('assert');\\nassert.throws(()=>f());}\\n-function check(){const assert=require('assert');\\nwork();}\\n-tests/a.cjs-EXCEPTION_GUARD_CHANGE-2]"}
+{"t": 1795587317.967375, "kind": "end", "node": "tests/test_h1_round3.py::test_existing_expectation_rules_survive_nonmodule_receivers[remove-function check(){const assert=require('assert');\\nassert.throws(()=>f());}\\n-function check(){const assert=require('assert');\\nwork();}\\n-tests/a.cjs-EXCEPTION_GUARD_CHANGE-2]"}
+{"t": 1795587317.969196, "kind": "start", "node": "tests/test_h1_round3.py::test_existing_expectation_rules_survive_nonmodule_receivers[change-async function check(){const {default:assert}=await import('node:assert/strict');\\nassert.equal(f(),1);}-async function check(){const {default:assert}=await import('node:assert/strict');\\nwork();}-tests/a.mjs-ASSERTION_CHANGE-2]"}
+{"t": 1795587319.9256809, "kind": "end", "node": "tests/test_h1_round3.py::test_existing_expectation_rules_survive_nonmodule_receivers[change-async function check(){const {default:assert}=await import('node:assert/strict');\\nassert.equal(f(),1);}-async function check(){const {default:assert}=await import('node:assert/strict');\\nwork();}-tests/a.mjs-ASSERTION_CHANGE-2]"}
+{"t": 1795587319.927383, "kind": "start", "node": "tests/test_h1_round3.py::test_node_for_in_of_cannot_rebind_baseline[for([helper] of [[()=>2]]);]"}
+{"t": 1795587321.130835, "kind": "end", "node": "tests/test_h1_round3.py::test_node_for_in_of_cannot_rebind_baseline[for([helper] of [[()=>2]]);]"}
+{"t": 1795587321.1329138, "kind": "start", "node": "tests/test_h1_round3.py::test_known_python_api_canonical_modules_require_approval[from unittest.case import *\\n@expectedFailure\\ndef test_a(): pass\\n]"}
+{"t": 1795587321.889436, "kind": "end", "node": "tests/test_h1_round3.py::test_known_python_api_canonical_modules_require_approval[from unittest.case import *\\n@expectedFailure\\ndef test_a(): pass\\n]"}
+{"t": 1795587321.891707, "kind": "start", "node": "tests/test_h1_round3.py::test_R102_listed_baseline_owner_writes_in_added_bodies[const cfg={};cfg.a=1-tests/a.mjs-import test from 'node:test';const cfg={a:0};\\n-None]"}
+{"t": 1795587322.45229, "kind": "end", "node": "tests/test_h1_round3.py::test_R102_listed_baseline_owner_writes_in_added_bodies[const cfg={};cfg.a=1-tests/a.mjs-import test from 'node:test';const cfg={a:0};\\n-None]"}
+{"t": 1795587322.45583, "kind": "start", "node": "tests/test_h1_round4.py::test_supported_node_suite_import_forms_allow_inner_additions[False-describe-style4]"}
+{"t": 1795587323.032655, "kind": "end", "node": "tests/test_h1_round4.py::test_supported_node_suite_import_forms_allow_inner_additions[False-describe-style4]"}
+{"t": 1795587323.034178, "kind": "start", "node": "tests/test_h1_round4.py::test_supported_node_suite_import_forms_allow_inner_additions[False-context-style6]"}
+{"t": 1795587323.523791, "kind": "end", "node": "tests/test_h1_round4.py::test_supported_node_suite_import_forms_allow_inner_additions[False-context-style6]"}
+{"t": 1795587323.527019, "kind": "start", "node": "tests/test_h1_round4.py::test_supported_node_suite_import_forms_allow_inner_additions[True-describe-style4]"}
+{"t": 1795587324.705125, "kind": "end", "node": "tests/test_h1_round4.py::test_supported_node_suite_import_forms_allow_inner_additions[True-describe-style4]"}
+{"t": 1795587324.7067451, "kind": "start", "node": "tests/test_h1_round4.py::test_supported_node_suite_import_forms_allow_inner_additions[True-context-style6]"}
+{"t": 1795587325.843172, "kind": "end", "node": "tests/test_h1_round4.py::test_supported_node_suite_import_forms_allow_inner_additions[True-context-style6]"}
+{"t": 1795587325.844627, "kind": "start", "node": "tests/test_h1_round4.py::test_supported_suite_callbacks_reject_collection_termination[process.exit(0)-describe-style7]"}
+{"t": 1795587326.928277, "kind": "end", "node": "tests/test_h1_round4.py::test_supported_suite_callbacks_reject_collection_termination[process.exit(0)-describe-style7]"}
+{"t": 1795587326.930321, "kind": "start", "node": "tests/test_h1_round4.py::test_supported_suite_callbacks_reject_collection_termination[process.exit(0)-context-style9]"}
+{"t": 1795587328.1144671, "kind": "end", "node": "tests/test_h1_round4.py::test_supported_suite_callbacks_reject_collection_termination[process.exit(0)-context-style9]"}
+{"t": 1795587328.115405, "kind": "start", "node": "tests/test_h1_round4.py::test_supported_suite_callbacks_reject_collection_termination[process.reallyExit(0)-describe-style10]"}
+{"t": 1795587329.320425, "kind": "end", "node": "tests/test_h1_round4.py::test_supported_suite_callbacks_reject_collection_termination[process.reallyExit(0)-describe-style10]"}
+{"t": 1795587329.323817, "kind": "start", "node": "tests/test_h1_round4.py::test_supported_suite_callbacks_reject_collection_termination[stop(0)-describe-style0]"}
+{"t": 1795587330.513473, "kind": "end", "node": "tests/test_h1_round4.py::test_supported_suite_callbacks_reject_collection_termination[stop(0)-describe-style0]"}
+{"t": 1795587330.514691, "kind": "start", "node": "tests/test_h1_round4.py::test_supported_suite_callbacks_reject_collection_termination[stop(0)-context-style1]"}
+{"t": 1795587331.63695, "kind": "end", "node": "tests/test_h1_round4.py::test_supported_suite_callbacks_reject_collection_termination[stop(0)-context-style1]"}
+{"t": 1795587331.6380968, "kind": "start", "node": "tests/test_h1_round4.py::test_suppression_marker_embedded_after_cjk_comment_text[tests/new.py-value=1 # \\u6ce8MARKER\\n-pragma: no cover]"}
+{"t": 1795587332.337541, "kind": "end", "node": "tests/test_h1_round4.py::test_suppression_marker_embedded_after_cjk_comment_text[tests/new.py-value=1 # \\u6ce8MARKER\\n-pragma: no cover]"}
+{"t": 1795587332.3386722, "kind": "start", "node": "tests/test_h1_round4.py::test_C5_marker_vocabulary_controls[type: ignored]"}
+{"t": 1795587332.7311518, "kind": "end", "node": "tests/test_h1_round4.py::test_C5_marker_vocabulary_controls[type: ignored]"}
+{"t": 1795587332.7333288, "kind": "start", "node": "tests/test_h1_round4.py::test_nested_lambda_default_termination_requires_approval[lambda *,x=stop():1]"}
+{"t": 1795587333.576801, "kind": "end", "node": "tests/test_h1_round4.py::test_nested_lambda_default_termination_requires_approval[lambda *,x=stop():1]"}
+{"t": 1795587333.578088, "kind": "start", "node": "tests/test_h1_round4.py::test_C7_explicit_default_and_implicit_dispatch_boundaries[@sys.exit\\ndef helper(): pass\\n-False]"}
+{"t": 1795587333.93411, "kind": "end", "node": "tests/test_h1_round4.py::test_C7_explicit_default_and_implicit_dispatch_boundaries[@sys.exit\\ndef helper(): pass\\n-False]"}
+{"t": 1795587333.935416, "kind": "start", "node": "tests/test_h1_round4.py::test_node_template_titles_do_not_become_options[T('extra'+'case',()=>{});-style3]"}
+{"t": 1795587334.3121762, "kind": "end", "node": "tests/test_h1_round4.py::test_node_template_titles_do_not_become_options[T('extra'+'case',()=>{});-style3]"}
+{"t": 1795587334.313403, "kind": "start", "node": "tests/test_h1_round4.py::test_node_template_titles_do_not_become_options[for(const title of ['a','b'])T(title,()=>{});-style2]"}
+{"t": 1795587334.716384, "kind": "end", "node": "tests/test_h1_round4.py::test_node_template_titles_do_not_become_options[for(const title of ['a','b'])T(title,()=>{});-style2]"}
+{"t": 1795587334.717911, "kind": "start", "node": "tests/test_h1_round4.py::test_node_template_titles_do_not_become_options[function callback(){};T(callback);-style3]"}
+{"t": 1795587335.122412, "kind": "end", "node": "tests/test_h1_round4.py::test_node_template_titles_do_not_become_options[function callback(){};T(callback);-style3]"}
+{"t": 1795587335.124137, "kind": "start", "node": "tests/test_h1_round4.py::test_node_template_titles_do_not_become_options[const callback=function(){};T(callback);-style3]"}
+{"t": 1795587335.509156, "kind": "end", "node": "tests/test_h1_round4.py::test_node_template_titles_do_not_become_options[const callback=function(){};T(callback);-style3]"}
+{"t": 1795587335.510689, "kind": "start", "node": "tests/test_h1_round4.py::test_node_template_titles_do_not_become_options[T('outer',async(t)=>{await t.test(`sub ${1}`,()=>{});});-style0]"}
+{"t": 1795587335.937296, "kind": "end", "node": "tests/test_h1_round4.py::test_node_template_titles_do_not_become_options[T('outer',async(t)=>{await t.test(`sub ${1}`,()=>{});});-style0]"}
+{"t": 1795587335.939125, "kind": "start", "node": "tests/test_h1_round4.py::test_C1_binding_limits_keep_unknown_options_refusal[const first=()=>{};const callback=first;test(callback);]"}
+{"t": 1795587336.789876, "kind": "end", "node": "tests/test_h1_round4.py::test_C1_binding_limits_keep_unknown_options_refusal[const first=()=>{};const callback=first;test(callback);]"}
+{"t": 1795587336.794253, "kind": "start", "node": "tests/test_h1_round4.py::test_C1_known_titles_do_not_clear_true_or_unknown_options[{...unknown}]"}
+{"t": 1795587337.684743, "kind": "end", "node": "tests/test_h1_round4.py::test_C1_known_titles_do_not_clear_true_or_unknown_options[{...unknown}]"}
+{"t": 1795587337.6879292, "kind": "start", "node": "tests/test_h1_round4.py::test_C1_redefined_function_does_not_inherit_callback_fact"}
+{"t": 1795587338.644289, "kind": "end", "node": "tests/test_h1_round4.py::test_C1_redefined_function_does_not_inherit_callback_fact"}
+{"t": 1795587338.6464388, "kind": "start", "node": "tests/test_h1_round6.py::test_named_and_namespace_default_test_identity_preserves_integrity[.skip('new',()=>{})-form10]"}
+{"t": 1795587339.5585768, "kind": "end", "node": "tests/test_h1_round6.py::test_named_and_namespace_default_test_identity_preserves_integrity[.skip('new',()=>{})-form10]"}
+{"t": 1795587339.559801, "kind": "start", "node": "tests/test_h1_round6.py::test_named_and_namespace_default_test_identity_preserves_integrity[('new',{skip:true},()=>{})-form4]"}
+{"t": 1795587340.409832, "kind": "end", "node": "tests/test_h1_round6.py::test_named_and_namespace_default_test_identity_preserves_integrity[('new',{skip:true},()=>{})-form4]"}
+{"t": 1795587340.410902, "kind": "start", "node": "tests/test_h1_round6.py::test_named_and_namespace_default_test_identity_preserves_integrity[('new',{skip:true},()=>{})-form16]"}
+{"t": 1795587341.284182, "kind": "end", "node": "tests/test_h1_round6.py::test_named_and_namespace_default_test_identity_preserves_integrity[('new',{skip:true},()=>{})-form16]"}
+{"t": 1795587341.28558, "kind": "start", "node": "tests/test_h1_round6.py::test_C1_default_and_suite_duplicate_titles_share_canonical_identity[form10]"}
+{"t": 1795587342.473662, "kind": "end", "node": "tests/test_h1_round6.py::test_C1_default_and_suite_duplicate_titles_share_canonical_identity[form10]"}
+{"t": 1795587342.474972, "kind": "start", "node": "tests/test_h1_round6.py::test_C1_distinct_names_false_options_and_known_titles_remain_clean[form5]"}
+{"t": 1795587342.894681, "kind": "end", "node": "tests/test_h1_round6.py::test_C1_distinct_names_false_options_and_known_titles_remain_clean[form5]"}
+{"t": 1795587342.896035, "kind": "start", "node": "tests/test_h1_round6.py::test_C1_distinct_names_false_options_and_known_titles_remain_clean[form17]"}
+{"t": 1795587343.3279328, "kind": "end", "node": "tests/test_h1_round6.py::test_C1_distinct_names_false_options_and_known_titles_remain_clean[form17]"}
+{"t": 1795587343.329877, "kind": "start", "node": "tests/test_h1_round6.py::test_C1_suite_additions_keep_describe_region_policy[False-form5]"}
+{"t": 1795587343.8442838, "kind": "end", "node": "tests/test_h1_round6.py::test_C1_suite_additions_keep_describe_region_policy[False-form5]"}
+{"t": 1795587343.845834, "kind": "start", "node": "tests/test_h1_round6.py::test_C1_suite_additions_keep_describe_region_policy[True-form7]"}
+{"t": 1795587344.907205, "kind": "end", "node": "tests/test_h1_round6.py::test_C1_suite_additions_keep_describe_region_policy[True-form7]"}
+{"t": 1795587344.910251, "kind": "start", "node": "tests/test_h1_round6.py::test_C1_default_members_keep_known_suppression_forms[T('g',{['skip']:true},()=>{})]"}
+{"t": 1795587345.73565, "kind": "end", "node": "tests/test_h1_round6.py::test_C1_default_members_keep_known_suppression_forms[T('g',{['skip']:true},()=>{})]"}
+{"t": 1795587345.7370281, "kind": "start", "node": "tests/test_h1_round6.py::test_C1_unknown_members_hooks_and_mock_do_not_become_definitions[T.mock.fn(unknown)]"}
+{"t": 1795587346.143488, "kind": "end", "node": "tests/test_h1_round6.py::test_C1_unknown_members_hooks_and_mock_do_not_become_definitions[T.mock.fn(unknown)]"}
+{"t": 1795587346.1452281, "kind": "start", "node": "tests/test_h1_round6.py::test_static_template_test_titles_reject_duplicates[newfile-api0]"}
+{"t": 1795587346.988069, "kind": "end", "node": "tests/test_h1_round6.py::test_static_template_test_titles_reject_duplicates[newfile-api0]"}
+{"t": 1795587346.989664, "kind": "start", "node": "tests/test_h1_round6.py::test_C2_distinct_static_names_and_nonstatic_titles_stay_clean[api1]"}
+{"t": 1795587347.3945038, "kind": "end", "node": "tests/test_h1_round6.py::test_C2_distinct_static_names_and_nonstatic_titles_stay_clean[api1]"}
+{"t": 1795587347.396081, "kind": "start", "node": "tests/test_h3_docs_freshness.py::test_r3_prefix_and_extension_of_a_name_do_not_resolve[check_doc]"}
+{"t": 1795587347.517641, "kind": "end", "node": "tests/test_h3_docs_freshness.py::test_r3_prefix_and_extension_of_a_name_do_not_resolve[check_doc]"}
+{"t": 1795587347.5202, "kind": "start", "node": "tests/test_h3_docs_freshness.py::test_r5_unaccented_name_does_not_match_an_accented_token[cafe_mode]"}
+{"t": 1795587347.630524, "kind": "end", "node": "tests/test_h3_docs_freshness.py::test_r5_unaccented_name_does_not_match_an_accented_token[cafe_mode]"}
+{"t": 1795587347.6314209, "kind": "start", "node": "tests/test_h3_docs_freshness.py::test_r8_case_variant_of_a_listed_path[tools/CHECK.py]"}
+{"t": 1795587347.7257679, "kind": "end", "node": "tests/test_h3_docs_freshness.py::test_r8_case_variant_of_a_listed_path[tools/CHECK.py]"}
+{"t": 1795587347.727201, "kind": "start", "node": "tests/test_h3_docs_freshness.py::test_r11_empty_whitespace_punctuation_and_emoji_spans[` `]"}
+{"t": 1795587347.840491, "kind": "end", "node": "tests/test_h3_docs_freshness.py::test_r11_empty_whitespace_punctuation_and_emoji_spans[` `]"}
+{"t": 1795587347.842407, "kind": "start", "node": "tests/test_h3_docs_freshness.py::test_r11_empty_whitespace_punctuation_and_emoji_spans[`   `]"}
+{"t": 1795587347.9573, "kind": "end", "node": "tests/test_h3_docs_freshness.py::test_r11_empty_whitespace_punctuation_and_emoji_spans[`   `]"}
+{"t": 1795587347.958667, "kind": "start", "node": "tests/test_h3_docs_freshness.py::test_r14_escaped_backticks_open_no_span"}
+{"t": 1795587348.083589, "kind": "end", "node": "tests/test_h3_docs_freshness.py::test_r14_escaped_backticks_open_no_span"}
+{"t": 1795587348.085025, "kind": "start", "node": "tests/test_h3_docs_freshness.py::test_r24_very_long_path_span"}
+{"t": 1795587348.202367, "kind": "end", "node": "tests/test_h3_docs_freshness.py::test_r24_very_long_path_span"}
+{"t": 1795587348.205389, "kind": "start", "node": "tests/test_h3_docs_freshness.py::test_r35_r36_r37_r38_resolving_command_and_option_forms[uv run --locked python tools/check.py --static]"}
+{"t": 1795587349.320715, "kind": "end", "node": "tests/test_h3_docs_freshness.py::test_r35_r36_r37_r38_resolving_command_and_option_forms[uv run --locked python tools/check.py --static]"}
+{"t": 1795587349.322096, "kind": "start", "node": "tests/test_h3_docs_freshness.py::test_r44_paths_relative_to_a_nested_agents_file"}
+{"t": 1795587349.440589, "kind": "end", "node": "tests/test_h3_docs_freshness.py::test_r44_paths_relative_to_a_nested_agents_file"}
+{"t": 1795587349.4424489, "kind": "start", "node": "tests/test_h3_docs_freshness.py::test_r147_call_shaped_tokens"}
+{"t": 1795587349.588501, "kind": "end", "node": "tests/test_h3_docs_freshness.py::test_r147_call_shaped_tokens"}
+{"t": 1795587349.590394, "kind": "start", "node": "tests/test_h3_docs_freshness.py::test_name_class_key_value_and_empty_call[check_docs='check_docs'-items3]"}
+{"t": 1795587349.7382011, "kind": "end", "node": "tests/test_h3_docs_freshness.py::test_name_class_key_value_and_empty_call[check_docs='check_docs'-items3]"}
+{"t": 1795587349.739564, "kind": "start", "node": "tests/test_h3_docs_freshness.py::test_r107_name_prefix_in_a_span"}
+{"t": 1795587349.8862479, "kind": "end", "node": "tests/test_h3_docs_freshness.py::test_r107_name_prefix_in_a_span"}
+{"t": 1795587349.887868, "kind": "start", "node": "tests/test_h3_docs_freshness.py::test_shell_fence_non_command_lines_are_not_examined"}
+{"t": 1795587350.03406, "kind": "end", "node": "tests/test_h3_docs_freshness.py::test_shell_fence_non_command_lines_are_not_examined"}
+{"t": 1795587350.035871, "kind": "start", "node": "tests/test_h3_docs_freshness.py::test_r111_r113_console_scripts[smi-review --no-port-expected9]"}
+{"t": 1795587350.176429, "kind": "end", "node": "tests/test_h3_docs_freshness.py::test_r111_r113_console_scripts[smi-review --no-port-expected9]"}
+{"t": 1795587350.178996, "kind": "start", "node": "tests/test_h3_docs_freshness.py::test_r113_static_parser_forms_of_the_real_tree[smi-review --no-schedule-operator-expected1]"}
+{"t": 1795587350.186857, "kind": "end", "node": "tests/test_h3_docs_freshness.py::test_r113_static_parser_forms_of_the_real_tree[smi-review --no-schedule-operator-expected1]"}
+{"t": 1795587350.1888351, "kind": "start", "node": "tests/test_h3_docs_freshness.py::test_r115_words_after_double_dash_and_option_placement[smi-ingest --actor a migrate]"}
+{"t": 1795587350.1994739, "kind": "end", "node": "tests/test_h3_docs_freshness.py::test_r115_words_after_double_dash_and_option_placement[smi-ingest --actor a migrate]"}
+{"t": 1795587350.2000809, "kind": "start", "node": "tests/test_h3_docs_freshness.py::test_r116_external_module_needs_an_external_name_entry"}
+{"t": 1795587350.3667169, "kind": "end", "node": "tests/test_h3_docs_freshness.py::test_r116_external_module_needs_an_external_name_entry"}
+{"t": 1795587350.368476, "kind": "start", "node": "tests/test_h3_docs_freshness.py::test_r117_uv_run_prefix[uv run --python 3.12 python tools/gone.py-expected2]"}
+{"t": 1795587350.513684, "kind": "end", "node": "tests/test_h3_docs_freshness.py::test_r117_uv_run_prefix[uv run --python 3.12 python tools/gone.py-expected2]"}
+{"t": 1795587350.51673, "kind": "start", "node": "tests/test_h3_docs_freshness.py::test_r120_root_directories_and_suffix_spans[src/pkg/-expected3]"}
+{"t": 1795587350.643402, "kind": "end", "node": "tests/test_h3_docs_freshness.py::test_r120_root_directories_and_suffix_spans[src/pkg/-expected3]"}
+{"t": 1795587350.6455228, "kind": "start", "node": "tests/test_h3_docs_freshness.py::test_r123_span_continued_inside_a_block_quote"}
+{"t": 1795587350.769543, "kind": "end", "node": "tests/test_h3_docs_freshness.py::test_r123_span_continued_inside_a_block_quote"}
+{"t": 1795587350.771242, "kind": "start", "node": "tests/test_h3_docs_freshness.py::test_r32_deeply_nested_inline_tables"}
+{"t": 1795587350.911509, "kind": "end", "node": "tests/test_h3_docs_freshness.py::test_r32_deeply_nested_inline_tables"}
+{"t": 1795587350.913434, "kind": "start", "node": "tests/test_h3_docs_freshness.py::test_r47_invalid_entries[[[allow]]\\ndocument = \"docs/x.md\"\\nkind = \"name\"\\nitem = \"pgvector\"\\ncategory = \"external_name\"\\nreason = 5\\n]"}
+{"t": 1795587351.048791, "kind": "end", "node": "tests/test_h3_docs_freshness.py::test_r47_invalid_entries[[[allow]]\\ndocument = \"docs/x.md\"\\nkind = \"name\"\\nitem = \"pgvector\"\\ncategory = \"external_name\"\\nreason = 5\\n]"}
+{"t": 1795587351.0519118, "kind": "start", "node": "tests/test_h3_docs_freshness.py::test_r47_reason_of_exactly_500_characters_is_valid"}
+{"t": 1795587351.171221, "kind": "end", "node": "tests/test_h3_docs_freshness.py::test_r47_reason_of_exactly_500_characters_is_valid"}
+{"t": 1795587351.1729422, "kind": "start", "node": "tests/test_h3_docs_freshness.py::test_invalid_allowlist_hides_freshness_failures"}
+{"t": 1795587351.294146, "kind": "end", "node": "tests/test_h3_docs_freshness.py::test_invalid_allowlist_hides_freshness_failures"}
+{"t": 1795587351.29517, "kind": "start", "node": "tests/test_h3_docs_freshness.py::test_r52_run_time_is_linear_in_document_size[\\\\` \\\\\\\\` \\\\` \\\\\\\\` \\\\` \\\\\\\\` \\\\` \\\\\\\\` \\\\` \\\\\\\\` \\\\` \\\\\\\\` \\\\` \\\\\\\\` \\\\` \\\\\\\\` \\\\` \\\\\\\\` \\\\` \\\\\\\\` \\\\` \\\\\\\\` \\\\` \\\\\\\\` \\\\` \\\\\\\\` \\\\` \\\\\\\\` \\\\` \\\\\\\\` \\\\` \\\\\\\\` \\\\` \\\\\\\\` \\\\` \\\\\\\\` \\\\` \\\\\\\\` \\\\` \\\\\\\\` \\n]"}
+{"t": 1795587360.861732, "kind": "end", "node": "tests/test_h3_docs_freshness.py::test_r52_run_time_is_linear_in_document_size[\\\\` \\\\\\\\` \\\\` \\\\\\\\` \\\\` \\\\\\\\` \\\\` \\\\\\\\` \\\\` \\\\\\\\` \\\\` \\\\\\\\` \\\\` \\\\\\\\` \\\\` \\\\\\\\` \\\\` \\\\\\\\` \\\\` \\\\\\\\` \\\\` \\\\\\\\` \\\\` \\\\\\\\` \\\\` \\\\\\\\` \\\\` \\\\\\\\` \\\\` \\\\\\\\` \\\\` \\\\\\\\` \\\\` \\\\\\\\` \\\\` \\\\\\\\` \\\\` \\\\\\\\` \\\\` \\\\\\\\` \\n]"}
+{"t": 1795587360.863269, "kind": "start", "node": "tests/test_h3_docs_freshness.py::test_freshness_script_takes_no_arguments[arguments1]"}
+{"t": 1795587361.138428, "kind": "end", "node": "tests/test_h3_docs_freshness.py::test_freshness_script_takes_no_arguments[arguments1]"}
+{"t": 1795587361.141153, "kind": "start", "node": "tests/test_h3_registries_db.py::test_tampered_stored_wait_code_gives_unclassified_wait[float]"}
+{"t": 1795587361.3355122, "kind": "end", "node": "tests/test_h3_registries_db.py::test_tampered_stored_wait_code_gives_unclassified_wait[float]"}
+{"t": 1795587361.341588, "kind": "start", "node": "tests/test_h3_registry_golden.py::test_each_registry_set_equals_its_baseline_literals[cost.METER_FAILURE_REASONS]"}
+{"t": 1795587361.343462, "kind": "end", "node": "tests/test_h3_registry_golden.py::test_each_registry_set_equals_its_baseline_literals[cost.METER_FAILURE_REASONS]"}
+{"t": 1795587361.344919, "kind": "start", "node": "tests/test_h5_static_tools.py::test_r22_a_frame_with_an_unknown_stage_is_record_invalid"}
+{"t": 1795587361.3477561, "kind": "end", "node": "tests/test_h5_static_tools.py::test_r22_a_frame_with_an_unknown_stage_is_record_invalid"}
+{"t": 1795587361.3486059, "kind": "start", "node": "tests/test_h5_static_tools.py::test_r20_frames_out_of_the_stage_order_are_record_invalid"}
+{"t": 1795587361.3512058, "kind": "end", "node": "tests/test_h5_static_tools.py::test_r20_frames_out_of_the_stage_order_are_record_invalid"}
+{"t": 1795587361.353027, "kind": "start", "node": "tests/test_h5_static_tools.py::test_r23_a_complete_ten_stage_run_is_a_valid_success_and_seven_stages_are_not"}
+{"t": 1795587361.35831, "kind": "end", "node": "tests/test_h5_static_tools.py::test_r23_a_complete_ten_stage_run_is_a_valid_success_and_seven_stages_are_not"}
+{"t": 1795587361.360054, "kind": "start", "node": "tests/test_h5_static_tools.py::test_ac5_the_rule_sets_and_one_baseline_entry_per_file_with_exact_codes"}
+{"t": 1795587361.688482, "kind": "end", "node": "tests/test_h5_static_tools.py::test_ac5_the_rule_sets_and_one_baseline_entry_per_file_with_exact_codes"}
+{"t": 1795587361.6899168, "kind": "start", "node": "tests/test_h5_static_tools.py::test_r3_a_new_code_in_a_baselined_file_fails_and_its_removal_passes"}
+{"t": 1795587361.937011, "kind": "end", "node": "tests/test_h5_static_tools.py::test_r3_a_new_code_in_a_baselined_file_fails_and_its_removal_passes"}
+{"t": 1795587361.937886, "kind": "start", "node": "tests/test_h5_static_tools.py::test_r11_an_entry_for_a_missing_file_is_ignored_by_ruff_and_by_the_docs_check"}
+{"t": 1795587362.167207, "kind": "end", "node": "tests/test_h5_static_tools.py::test_r11_an_entry_for_a_missing_file_is_ignored_by_ruff_and_by_the_docs_check"}
+{"t": 1795587362.168845, "kind": "start", "node": "tests/test_h5_static_tools.py::test_r46_a_deleted_file_is_left_out_and_no_file_passes_with_zero"}
+{"t": 1795587362.919136, "kind": "end", "node": "tests/test_h5_static_tools.py::test_r46_a_deleted_file_is_left_out_and_no_file_passes_with_zero"}
+{"t": 1795587362.92197, "kind": "start", "node": "tests/test_h5_static_tools.py::test_r47_ingestion_to_monitoring_checks_direct_imports_only"}
+{"t": 1795587364.711284, "kind": "end", "node": "tests/test_h5_static_tools.py::test_r47_ingestion_to_monitoring_checks_direct_imports_only"}
+{"t": 1795587364.718466, "kind": "start", "node": "tests/test_h5_static_tools.py::test_r10_an_unknown_module_in_the_import_contracts_fails_the_imports_stage"}
+{"t": 1795587365.4276211, "kind": "end", "node": "tests/test_h5_static_tools.py::test_r10_an_unknown_module_in_the_import_contracts_fails_the_imports_stage"}
+{"t": 1795587365.429667, "kind": "start", "node": "tests/test_keyword_discovery.py::test_worker_revalidates_immutable_discovery_configuration_before_source_dispatch[limits-invalid_task_limits]"}
+{"t": 1795587366.300193, "kind": "end", "node": "tests/test_keyword_discovery.py::test_worker_revalidates_immutable_discovery_configuration_before_source_dispatch[limits-invalid_task_limits]"}
+{"t": 1795587366.302063, "kind": "start", "node": "tests/test_knowledge.py::test_new_request_recovers_denied_inputs_without_mutating_prior_run[19]"}
+{"t": 1795587368.982223, "kind": "end", "node": "tests/test_knowledge.py::test_new_request_recovers_denied_inputs_without_mutating_prior_run[19]"}
+{"t": 1795587368.983532, "kind": "start", "node": "tests/test_knowledge.py::test_superseded_source_requires_review_and_never_substitutes_new_caption"}
+{"t": 1795587370.7938921, "kind": "end", "node": "tests/test_knowledge.py::test_superseded_source_requires_review_and_never_substitutes_new_caption"}
+{"t": 1795587370.794838, "kind": "start", "node": "tests/test_knowledge_queries.py::test_retry_conflict_and_invalid_scopes_do_not_change_a_pinned_result"}
+{"t": 1795587371.246652, "kind": "end", "node": "tests/test_knowledge_queries.py::test_retry_conflict_and_invalid_scopes_do_not_change_a_pinned_result"}
+{"t": 1795587371.247555, "kind": "start", "node": "tests/test_live_discovery.py::test_minimal_schema_and_conflicting_records_never_become_invented_usable_facts[value7]"}
+{"t": 1795587372.249208, "kind": "end", "node": "tests/test_live_discovery.py::test_minimal_schema_and_conflicting_records_never_become_invented_usable_facts[value7]"}
+{"t": 1795587372.2504199, "kind": "start", "node": "tests/test_live_discovery.py::test_http_reviews_live_contract_without_synthetic_or_readiness_claims_and_protects_server_config"}
+{"t": 1795587374.58928, "kind": "end", "node": "tests/test_live_discovery.py::test_http_reviews_live_contract_without_synthetic_or_readiness_claims_and_protects_server_config"}
+{"t": 1795587374.590639, "kind": "start", "node": "tests/test_live_discovery.py::test_ambiguous_or_unbounded_response_retains_liability_and_never_blindly_retries[response8]"}
+{"t": 1795587375.7644842, "kind": "end", "node": "tests/test_live_discovery.py::test_ambiguous_or_unbounded_response_retains_liability_and_never_blindly_retries[response8]"}
+{"t": 1795587375.765831, "kind": "start", "node": "tests/test_live_recent.py::test_failed_bounded_responses_stop_without_reissue_or_source_copy[reply2-live_x_response_record_limit]"}
+{"t": 1795587376.341982, "kind": "end", "node": "tests/test_live_recent.py::test_failed_bounded_responses_stop_without_reissue_or_source_copy[reply2-live_x_response_record_limit]"}
+{"t": 1795587376.343319, "kind": "start", "node": "tests/test_live_recent.py::test_historical_offline_window_retries_before_current_age_and_configuration"}
+{"t": 1795587376.61235, "kind": "end", "node": "tests/test_live_recent.py::test_historical_offline_window_retries_before_current_age_and_configuration"}
+{"t": 1795587376.613371, "kind": "start", "node": "tests/test_live_recent.py::test_source_rate_cooldown_is_shared_before_admission_and_expires"}
+{"t": 1795587377.590514, "kind": "end", "node": "tests/test_live_recent.py::test_source_rate_cooldown_is_shared_before_admission_and_expires"}
+{"t": 1795587377.592188, "kind": "start", "node": "tests/test_live_schedules.py::test_explicit_activation_records_exact_authority_and_publishes_with_shared_daily_counts"}
+{"t": 1795587378.8202398, "kind": "end", "node": "tests/test_live_schedules.py::test_explicit_activation_records_exact_authority_and_publishes_with_shared_daily_counts"}
+{"t": 1795587378.821214, "kind": "start", "node": "tests/test_lock_coordination_isolation.py::test_A5_semantic_pause_ignores_another_databases_waiters"}
+{"t": 1795587379.7027168, "kind": "end", "node": "tests/test_lock_coordination_isolation.py::test_A5_semantic_pause_ignores_another_databases_waiters"}
+{"t": 1795587379.703707, "kind": "start", "node": "tests/test_lock_coordination_isolation.py::test_A5_context_pause_probe_needs_its_own_writer[semantic-recent]"}
+{"t": 1795587390.051148, "kind": "report", "node": "tests/test_lock_coordination_isolation.py::test_A5_context_pause_probe_needs_its_own_writer[semantic-recent]", "when": "call", "outcome": "failed", "reset": true}
+{"t": 1795587390.065173, "kind": "report", "node": "tests/test_lock_coordination_isolation.py::test_A5_context_pause_probe_needs_its_own_writer[semantic-recent]", "when": "teardown", "outcome": "failed", "reset": true}
+{"t": 1795587390.065294, "kind": "end", "node": "tests/test_lock_coordination_isolation.py::test_A5_context_pause_probe_needs_its_own_writer[semantic-recent]"}
+{"t": 1795587390.066544, "kind": "start", "node": "tests/test_lock_coordination_isolation.py::test_A5_shortlist_pause_ignores_another_databases_waiters"}
+{"t": 1795587390.0798268, "kind": "report", "node": "tests/test_lock_coordination_isolation.py::test_A5_shortlist_pause_ignores_another_databases_waiters", "when": "setup", "outcome": "failed", "reset": true}
+{"t": 1795587390.0802639, "kind": "end", "node": "tests/test_lock_coordination_isolation.py::test_A5_shortlist_pause_ignores_another_databases_waiters"}
+{"t": 1795587390.081627, "kind": "start", "node": "tests/test_monitoring_planning.py::test_other_category_market_uses_same_monitoring_campaign_and_plan_objects"}
+{"t": 1795587390.094315, "kind": "report", "node": "tests/test_monitoring_planning.py::test_other_category_market_uses_same_monitoring_campaign_and_plan_objects", "when": "setup", "outcome": "failed", "reset": true}
+{"t": 1795587390.094709, "kind": "end", "node": "tests/test_monitoring_planning.py::test_other_category_market_uses_same_monitoring_campaign_and_plan_objects"}
+{"t": 1795587390.0954502, "kind": "start", "node": "tests/test_monitoring_promotion.py::test_selected_capture_publishes_content_without_inventing_an_account_and_reopens"}
+{"t": 1795587390.1107311, "kind": "report", "node": "tests/test_monitoring_promotion.py::test_selected_capture_publishes_content_without_inventing_an_account_and_reopens", "when": "setup", "outcome": "failed", "reset": true}
+{"t": 1795587390.111124, "kind": "end", "node": "tests/test_monitoring_promotion.py::test_selected_capture_publishes_content_without_inventing_an_account_and_reopens"}
+{"t": 1795587390.112072, "kind": "start", "node": "tests/test_monitoring_promotion.py::test_native_withdrawal_immediately_denies_promoted_kb_and_cannot_reconstruct"}
+{"t": 1795587390.124438, "kind": "report", "node": "tests/test_monitoring_promotion.py::test_native_withdrawal_immediately_denies_promoted_kb_and_cannot_reconstruct", "when": "setup", "outcome": "failed", "reset": true}
+{"t": 1795587390.124841, "kind": "end", "node": "tests/test_monitoring_promotion.py::test_native_withdrawal_immediately_denies_promoted_kb_and_cannot_reconstruct"}
+{"t": 1795587390.1258821, "kind": "start", "node": "tests/test_monitoring_promotion.py::test_time_expiry_is_enforced_by_independent_kb_reads_before_permission_recovery"}
+{"t": 1795587390.139188, "kind": "report", "node": "tests/test_monitoring_promotion.py::test_time_expiry_is_enforced_by_independent_kb_reads_before_permission_recovery", "when": "setup", "outcome": "failed", "reset": true}
+{"t": 1795587390.139603, "kind": "end", "node": "tests/test_monitoring_promotion.py::test_time_expiry_is_enforced_by_independent_kb_reads_before_permission_recovery"}
+{"t": 1795587390.1418939, "kind": "start", "node": "tests/test_monitoring_promotion.py::test_policy_mutation_contending_with_inflight_mapping_governs_committed_kb_immediately"}
+{"t": 1795587390.178078, "kind": "report", "node": "tests/test_monitoring_promotion.py::test_policy_mutation_contending_with_inflight_mapping_governs_committed_kb_immediately", "when": "setup", "outcome": "failed", "reset": true}
+{"t": 1795587390.178472, "kind": "end", "node": "tests/test_monitoring_promotion.py::test_policy_mutation_contending_with_inflight_mapping_governs_committed_kb_immediately"}
+{"t": 1795587390.180245, "kind": "start", "node": "tests/test_operational_reviews.py::test_review_requires_actual_attribution_exact_membership_and_explicit_human_inputs[label]"}
+{"t": 1795587390.210402, "kind": "report", "node": "tests/test_operational_reviews.py::test_review_requires_actual_attribution_exact_membership_and_explicit_human_inputs[label]", "when": "setup", "outcome": "failed", "reset": true}
+{"t": 1795587390.211298, "kind": "end", "node": "tests/test_operational_reviews.py::test_review_requires_actual_attribution_exact_membership_and_explicit_human_inputs[label]"}
+{"t": 1795587390.2146602, "kind": "start", "node": "tests/test_operational_reviews.py::test_current_recent_permissions_rechecked_on_export_record_and_read[change4]"}
+{"t": 1795587390.2295969, "kind": "report", "node": "tests/test_operational_reviews.py::test_current_recent_permissions_rechecked_on_export_record_and_read[change4]", "when": "setup", "outcome": "failed", "reset": true}
+{"t": 1795587390.230051, "kind": "end", "node": "tests/test_operational_reviews.py::test_current_recent_permissions_rechecked_on_export_record_and_read[change4]"}
+{"t": 1795587390.232577, "kind": "start", "node": "tests/test_operational_reviews_isolation.py::test_A4_commit_pause_ignores_another_databases_waiter[answer]"}
+{"t": 1795587390.24632, "kind": "report", "node": "tests/test_operational_reviews_isolation.py::test_A4_commit_pause_ignores_another_databases_waiter[answer]", "when": "setup", "outcome": "failed", "reset": true}
+{"t": 1795587390.246718, "kind": "end", "node": "tests/test_operational_reviews_isolation.py::test_A4_commit_pause_ignores_another_databases_waiter[answer]"}
+{"t": 1795587390.248925, "kind": "start", "node": "tests/test_operational_reviews_isolation.py::test_A7_foreign_waiter_still_matches_a_key_only_probe"}
+{"t": 1795587390.2688498, "kind": "report", "node": "tests/test_operational_reviews_isolation.py::test_A7_foreign_waiter_still_matches_a_key_only_probe", "when": "call", "outcome": "failed", "reset": true}
+{"t": 1795587390.269217, "kind": "end", "node": "tests/test_operational_reviews_isolation.py::test_A7_foreign_waiter_still_matches_a_key_only_probe"}
+{"t": 1795587390.270232, "kind": "start", "node": "tests/test_operator_commands.py::test_all_named_definitions_validate_before_any_command[change6]"}
+{"t": 1795587390.2727401, "kind": "end", "node": "tests/test_operator_commands.py::test_all_named_definitions_validate_before_any_command[change6]"}
+{"t": 1795587390.273946, "kind": "start", "node": "tests/test_operator_commands.py::test_parse_failures_reject_identity_and_never_echo_input[args7]"}
+{"t": 1795587390.288434, "kind": "report", "node": "tests/test_operator_commands.py::test_parse_failures_reject_identity_and_never_echo_input[args7]", "when": "setup", "outcome": "failed", "reset": true}
+{"t": 1795587390.2888489, "kind": "end", "node": "tests/test_operator_commands.py::test_parse_failures_reject_identity_and_never_echo_input[args7]"}
+{"t": 1795587390.289649, "kind": "start", "node": "tests/test_operator_commands.py::test_ceiling_requires_exactly_one_pause_state_before_mutation[pause0]"}
+{"t": 1795587390.301564, "kind": "report", "node": "tests/test_operator_commands.py::test_ceiling_requires_exactly_one_pause_state_before_mutation[pause0]", "when": "setup", "outcome": "failed", "reset": true}
+{"t": 1795587390.3019679, "kind": "end", "node": "tests/test_operator_commands.py::test_ceiling_requires_exactly_one_pause_state_before_mutation[pause0]"}
+{"t": 1795587390.3027132, "kind": "start", "node": "tests/test_pilot_configuration.py::test_strict_bounded_file_rejects_invalid_effective_settings[doc2-unknown_key:configuration]"}
+{"t": 1795587390.305315, "kind": "end", "node": "tests/test_pilot_configuration.py::test_strict_bounded_file_rejects_invalid_effective_settings[doc2-unknown_key:configuration]"}
+{"t": 1795587390.306018, "kind": "start", "node": "tests/test_pilot_configuration.py::test_strict_bounded_file_rejects_invalid_effective_settings[doc8-model_contract_required]"}
+{"t": 1795587390.308526, "kind": "end", "node": "tests/test_pilot_configuration.py::test_strict_bounded_file_rejects_invalid_effective_settings[doc8-model_contract_required]"}
+{"t": 1795587390.30964, "kind": "start", "node": "tests/test_pilot_configuration.py::test_bounded_malformed_and_missing_secret_startup_are_named_and_redacted"}
+{"t": 1795587390.325589, "kind": "end", "node": "tests/test_pilot_configuration.py::test_bounded_malformed_and_missing_secret_startup_are_named_and_redacted"}
+{"t": 1795587390.326333, "kind": "start", "node": "tests/test_pilot_configuration.py::test_live_x_config_and_edits_create_no_activation_or_requests"}
+{"t": 1795587390.339961, "kind": "report", "node": "tests/test_pilot_configuration.py::test_live_x_config_and_edits_create_no_activation_or_requests", "when": "setup", "outcome": "failed", "reset": true}
+{"t": 1795587390.340339, "kind": "end", "node": "tests/test_pilot_configuration.py::test_live_x_config_and_edits_create_no_activation_or_requests"}
+{"t": 1795587390.342088, "kind": "start", "node": "tests/test_pilot_configuration.py::test_nested_invalid_settings_fail_shipped_startup_before_io[section1-invalid_bound:offline.limits.max_requests]"}
+{"t": 1795587390.344828, "kind": "end", "node": "tests/test_pilot_configuration.py::test_nested_invalid_settings_fail_shipped_startup_before_io[section1-invalid_bound:offline.limits.max_requests]"}
+{"t": 1795587390.345854, "kind": "start", "node": "tests/test_pilot_configuration.py::test_parser_recursion_is_sanitized_at_loader_and_shipped_entrypoints[loader]"}
+{"t": 1795587390.350407, "kind": "end", "node": "tests/test_pilot_configuration.py::test_parser_recursion_is_sanitized_at_loader_and_shipped_entrypoints[loader]"}
+{"t": 1795587390.351987, "kind": "start", "node": "tests/test_pilot_configuration.py::test_parsed_flag_negative_live_abbreviations_keep_independent_overrides[--no-authorize-source-use---no-authorize-source-source_use_authorized]"}
+{"t": 1795587390.37864, "kind": "end", "node": "tests/test_pilot_configuration.py::test_parsed_flag_negative_live_abbreviations_keep_independent_overrides[--no-authorize-source-use---no-authorize-source-source_use_authorized]"}
+{"t": 1795587390.380034, "kind": "start", "node": "tests/test_pilot_configuration.py::test_command_defaults_and_environment_remain_legacy_when_options_omitted[command1-local-marketer]"}
+{"t": 1795587390.3921978, "kind": "end", "node": "tests/test_pilot_configuration.py::test_command_defaults_and_environment_remain_legacy_when_options_omitted[command1-local-marketer]"}
+{"t": 1795587390.393301, "kind": "start", "node": "tests/test_pilot_configuration.py::test_long_filesystem_paths_reach_shipped_composition[review-manifest]"}
+{"t": 1795587390.3985019, "kind": "end", "node": "tests/test_pilot_configuration.py::test_long_filesystem_paths_reach_shipped_composition[review-manifest]"}
+{"t": 1795587390.399293, "kind": "start", "node": "tests/test_pilot_configuration.py::test_deep_cwd_default_evidence_path_reaches_database_operation"}
+{"t": 1795587390.411304, "kind": "end", "node": "tests/test_pilot_configuration.py::test_deep_cwd_default_evidence_path_reaches_database_operation"}
+{"t": 1795587390.411917, "kind": "start", "node": "tests/test_pilot_configuration.py::test_path_validation_retains_type_nonblank_and_control_checks[42-fixture]"}
+{"t": 1795587390.4136362, "kind": "end", "node": "tests/test_pilot_configuration.py::test_path_validation_retains_type_nonblank_and_control_checks[42-fixture]"}
+{"t": 1795587390.4145489, "kind": "start", "node": "tests/test_pilot_configuration.py::test_partial_limits_preserve_each_consumers_omitted_defaults[None]"}
+{"t": 1795587390.41805, "kind": "end", "node": "tests/test_pilot_configuration.py::test_partial_limits_preserve_each_consumers_omitted_defaults[None]"}
+{"t": 1795587390.418947, "kind": "start", "node": "tests/test_pilot_configuration.py::test_partial_limits_preserve_each_consumers_omitted_defaults[bounds2]"}
+{"t": 1795587390.4214, "kind": "end", "node": "tests/test_pilot_configuration.py::test_partial_limits_preserve_each_consumers_omitted_defaults[bounds2]"}
+{"t": 1795587390.422279, "kind": "start", "node": "tests/test_pilot_configuration.py::test_composition_and_its_readiness_do_not_materialize_unused_storage[False]"}
+{"t": 1795587390.424505, "kind": "end", "node": "tests/test_pilot_configuration.py::test_composition_and_its_readiness_do_not_materialize_unused_storage[False]"}
+{"t": 1795587390.425981, "kind": "start", "node": "tests/test_pilot_configuration.py::test_non_evidence_cli_paths_do_not_require_or_create_payload_storage[False-command0]"}
+{"t": 1795587390.438928, "kind": "end", "node": "tests/test_pilot_configuration.py::test_non_evidence_cli_paths_do_not_require_or_create_payload_storage[False-command0]"}
+{"t": 1795587390.440215, "kind": "start", "node": "tests/test_pilot_configuration.py::test_non_evidence_cli_paths_do_not_require_or_create_payload_storage[True-command0]"}
+{"t": 1795587390.452589, "kind": "end", "node": "tests/test_pilot_configuration.py::test_non_evidence_cli_paths_do_not_require_or_create_payload_storage[True-command0]"}
+{"t": 1795587390.45326, "kind": "start", "node": "tests/test_pilot_configuration.py::test_ingestion_and_worker_use_configured_roots_and_preserve_admitted_limits"}
+{"t": 1795587390.467368, "kind": "report", "node": "tests/test_pilot_configuration.py::test_ingestion_and_worker_use_configured_roots_and_preserve_admitted_limits", "when": "setup", "outcome": "failed", "reset": true}
+{"t": 1795587390.4686, "kind": "end", "node": "tests/test_pilot_configuration.py::test_ingestion_and_worker_use_configured_roots_and_preserve_admitted_limits"}
+{"t": 1795587390.469759, "kind": "start", "node": "tests/test_pilot_evaluation.py::test_review_links_resolve_same_corpus_and_current_human_records"}
+{"t": 1795587390.482704, "kind": "report", "node": "tests/test_pilot_evaluation.py::test_review_links_resolve_same_corpus_and_current_human_records", "when": "setup", "outcome": "failed", "reset": true}
+{"t": 1795587390.483074, "kind": "end", "node": "tests/test_pilot_evaluation.py::test_review_links_resolve_same_corpus_and_current_human_records"}
+{"t": 1795587390.4838011, "kind": "start", "node": "tests/test_pilot_retrieval.py::test_work_budget_advances_through_rejected_and_duplicate_candidates[5000]"}
+{"t": 1795587390.49554, "kind": "report", "node": "tests/test_pilot_retrieval.py::test_work_budget_advances_through_rejected_and_duplicate_candidates[5000]", "when": "setup", "outcome": "failed", "reset": true}
+{"t": 1795587390.495906, "kind": "end", "node": "tests/test_pilot_retrieval.py::test_work_budget_advances_through_rejected_and_duplicate_candidates[5000]"}
+{"t": 1795587390.496404, "kind": "start", "node": "tests/test_pilot_retrieval.py::test_selected_fields_only_and_cjk_fields_do_not_combine_grams"}
+{"t": 1795587390.508749, "kind": "report", "node": "tests/test_pilot_retrieval.py::test_selected_fields_only_and_cjk_fields_do_not_combine_grams", "when": "setup", "outcome": "failed", "reset": true}
+{"t": 1795587390.509139, "kind": "end", "node": "tests/test_pilot_retrieval.py::test_selected_fields_only_and_cjk_fields_do_not_combine_grams"}
+{"t": 1795587390.510046, "kind": "start", "node": "tests/test_pilot_retrieval.py::test_physical_purge_and_rebuild_remap_cannot_resurrect_observation[expiry]"}
+{"t": 1795587390.529685, "kind": "report", "node": "tests/test_pilot_retrieval.py::test_physical_purge_and_rebuild_remap_cannot_resurrect_observation[expiry]", "when": "setup", "outcome": "failed", "reset": true}
+{"t": 1795587390.5300632, "kind": "end", "node": "tests/test_pilot_retrieval.py::test_physical_purge_and_rebuild_remap_cannot_resurrect_observation[expiry]"}
+{"t": 1795587390.531264, "kind": "start", "node": "tests/test_pilot_retrieval.py::test_inherited_deadline_reconciles_before_index_admission"}
+{"t": 1795587390.551467, "kind": "report", "node": "tests/test_pilot_retrieval.py::test_inherited_deadline_reconciles_before_index_admission", "when": "setup", "outcome": "failed", "reset": true}
+{"t": 1795587390.551838, "kind": "end", "node": "tests/test_pilot_retrieval.py::test_inherited_deadline_reconciles_before_index_admission"}
+{"t": 1795587390.552477, "kind": "start", "node": "tests/test_pilot_retrieval.py::test_capture_order_uses_valid_source_time_then_stable_ids"}
+{"t": 1795587390.56629, "kind": "report", "node": "tests/test_pilot_retrieval.py::test_capture_order_uses_valid_source_time_then_stable_ids", "when": "setup", "outcome": "failed", "reset": true}
+{"t": 1795587390.566677, "kind": "end", "node": "tests/test_pilot_retrieval.py::test_capture_order_uses_valid_source_time_then_stable_ids"}
+{"t": 1795587390.5672, "kind": "start", "node": "tests/test_pilot_retrieval.py::test_legacy_retry_does_not_accept_new_controls_or_recompile_context"}
+{"t": 1795587390.58112, "kind": "report", "node": "tests/test_pilot_retrieval.py::test_legacy_retry_does_not_accept_new_controls_or_recompile_context", "when": "setup", "outcome": "failed", "reset": true}
+{"t": 1795587390.5815601, "kind": "end", "node": "tests/test_pilot_retrieval.py::test_legacy_retry_does_not_accept_new_controls_or_recompile_context"}
+{"t": 1795587390.5825212, "kind": "start", "node": "tests/test_pilot_retrieval.py::test_legacy_answer_keeps_old_purpose_guard_while_new_indexed_answer_requires_retention"}
+{"t": 1795587390.5949628, "kind": "report", "node": "tests/test_pilot_retrieval.py::test_legacy_answer_keeps_old_purpose_guard_while_new_indexed_answer_requires_retention", "when": "setup", "outcome": "failed", "reset": true}
+{"t": 1795587390.595343, "kind": "end", "node": "tests/test_pilot_retrieval.py::test_legacy_answer_keeps_old_purpose_guard_while_new_indexed_answer_requires_retention"}
+{"t": 1795587390.596363, "kind": "start", "node": "tests/test_pilot_retrieval.py::test_healthy_historical_materialization_keeps_compatible_source_share_locks"}
+{"t": 1795587390.612215, "kind": "report", "node": "tests/test_pilot_retrieval.py::test_healthy_historical_materialization_keeps_compatible_source_share_locks", "when": "setup", "outcome": "failed", "reset": true}
+{"t": 1795587390.612604, "kind": "end", "node": "tests/test_pilot_retrieval.py::test_healthy_historical_materialization_keeps_compatible_source_share_locks"}
+{"t": 1795587390.614092, "kind": "start", "node": "tests/test_pipeline.py::test_refresh_keeps_history_and_missing_does_not_erase"}
+{"t": 1795587390.633037, "kind": "report", "node": "tests/test_pipeline.py::test_refresh_keeps_history_and_missing_does_not_erase", "when": "setup", "outcome": "failed", "reset": true}
+{"t": 1795587390.6334689, "kind": "end", "node": "tests/test_pipeline.py::test_refresh_keeps_history_and_missing_does_not_erase"}
+{"t": 1795587390.634209, "kind": "start", "node": "tests/test_pipeline.py::test_expired_evidence_is_not_read_or_replayed"}
+{"t": 1795587390.647546, "kind": "report", "node": "tests/test_pipeline.py::test_expired_evidence_is_not_read_or_replayed", "when": "setup", "outcome": "failed", "reset": true}
+{"t": 1795587390.648274, "kind": "end", "node": "tests/test_pipeline.py::test_expired_evidence_is_not_read_or_replayed"}
+{"t": 1795587390.649042, "kind": "start", "node": "tests/test_pipeline.py::test_manifest_change_rejects_resume"}
+{"t": 1795587390.666705, "kind": "report", "node": "tests/test_pipeline.py::test_manifest_change_rejects_resume", "when": "setup", "outcome": "failed", "reset": true}
+{"t": 1795587390.667109, "kind": "end", "node": "tests/test_pipeline.py::test_manifest_change_rejects_resume"}
+{"t": 1795587390.668942, "kind": "start", "node": "tests/test_pipeline.py::test_missing_stable_id_is_inspectable_without_inventing_identity"}
+{"t": 1795587390.688662, "kind": "report", "node": "tests/test_pipeline.py::test_missing_stable_id_is_inspectable_without_inventing_identity", "when": "setup", "outcome": "failed", "reset": true}
+{"t": 1795587390.689058, "kind": "end", "node": "tests/test_pipeline.py::test_missing_stable_id_is_inspectable_without_inventing_identity"}
+{"t": 1795587390.690073, "kind": "start", "node": "tests/test_pipeline.py::test_resume_final_capture_at_limit_without_collecting_again[record]"}
+{"t": 1795587390.7154958, "kind": "report", "node": "tests/test_pipeline.py::test_resume_final_capture_at_limit_without_collecting_again[record]", "when": "setup", "outcome": "failed", "reset": true}
+{"t": 1795587390.715913, "kind": "end", "node": "tests/test_pipeline.py::test_resume_final_capture_at_limit_without_collecting_again[record]"}
+{"t": 1795587390.718166, "kind": "start", "node": "tests/test_pipeline.py::test_final_capture_observation_checkpoint_and_completion_share_caller_transaction[commit]"}
+{"t": 1795587390.736236, "kind": "report", "node": "tests/test_pipeline.py::test_final_capture_observation_checkpoint_and_completion_share_caller_transaction[commit]", "when": "setup", "outcome": "failed", "reset": true}
+{"t": 1795587390.7366002, "kind": "end", "node": "tests/test_pipeline.py::test_final_capture_observation_checkpoint_and_completion_share_caller_transaction[commit]"}
+{"t": 1795587390.7373729, "kind": "start", "node": "tests/test_pipeline.py::test_committed_transient_derivation_survives_interrupted_run[False]"}
+{"t": 1795587390.75107, "kind": "report", "node": "tests/test_pipeline.py::test_committed_transient_derivation_survives_interrupted_run[False]", "when": "setup", "outcome": "failed", "reset": true}
+{"t": 1795587390.7514281, "kind": "end", "node": "tests/test_pipeline.py::test_committed_transient_derivation_survives_interrupted_run[False]"}
+{"t": 1795587390.752776, "kind": "start", "node": "tests/test_pipeline.py::test_byte_limit_rejects_input_before_storing_it"}
+{"t": 1795587390.773581, "kind": "report", "node": "tests/test_pipeline.py::test_byte_limit_rejects_input_before_storing_it", "when": "setup", "outcome": "failed", "reset": true}
+{"t": 1795587390.7740438, "kind": "end", "node": "tests/test_pipeline.py::test_byte_limit_rejects_input_before_storing_it"}
+{"t": 1795587390.775529, "kind": "start", "node": "tests/test_pipeline.py::test_duplicate_concurrent_apply_uses_one_derivation"}
+{"t": 1795587390.801961, "kind": "report", "node": "tests/test_pipeline.py::test_duplicate_concurrent_apply_uses_one_derivation", "when": "setup", "outcome": "failed", "reset": true}
+{"t": 1795587390.802405, "kind": "end", "node": "tests/test_pipeline.py::test_duplicate_concurrent_apply_uses_one_derivation"}
+{"t": 1795587390.80413, "kind": "start", "node": "tests/test_pipeline.py::test_source_time_beats_later_capture_when_measurements_are_comparable"}
+{"t": 1795587390.824399, "kind": "report", "node": "tests/test_pipeline.py::test_source_time_beats_later_capture_when_measurements_are_comparable", "when": "setup", "outcome": "failed", "reset": true}
+{"t": 1795587390.824807, "kind": "end", "node": "tests/test_pipeline.py::test_source_time_beats_later_capture_when_measurements_are_comparable"}
+{"t": 1795587390.8261561, "kind": "start", "node": "tests/test_publications.py::test_source_free_publication_recovery_validates_exact_run_lineage_after_withdrawal"}
+{"t": 1795587390.843519, "kind": "report", "node": "tests/test_publications.py::test_source_free_publication_recovery_validates_exact_run_lineage_after_withdrawal", "when": "setup", "outcome": "failed", "reset": true}
+{"t": 1795587390.843928, "kind": "end", "node": "tests/test_publications.py::test_source_free_publication_recovery_validates_exact_run_lineage_after_withdrawal"}
+{"t": 1795587390.8457239, "kind": "start", "node": "tests/test_publications.py::test_display_permission_cannot_authorize_new_publication"}
+{"t": 1795587390.8671858, "kind": "report", "node": "tests/test_publications.py::test_display_permission_cannot_authorize_new_publication", "when": "setup", "outcome": "failed", "reset": true}
+{"t": 1795587390.8675861, "kind": "end", "node": "tests/test_publications.py::test_display_permission_cannot_authorize_new_publication"}
+{"t": 1795587390.868969, "kind": "start", "node": "tests/test_quantitative_alerts.py::test_sampling_changes_and_incomplete_windows_record_limitations_without_alert"}
+{"t": 1795587390.8873081, "kind": "report", "node": "tests/test_quantitative_alerts.py::test_sampling_changes_and_incomplete_windows_record_limitations_without_alert", "when": "setup", "outcome": "failed", "reset": true}
+{"t": 1795587390.88769, "kind": "end", "node": "tests/test_quantitative_alerts.py::test_sampling_changes_and_incomplete_windows_record_limitations_without_alert"}
+{"t": 1795587390.88891, "kind": "start", "node": "tests/test_quantitative_alerts.py::test_local_expiry_withholds_retained_alert_and_clock_recovery_cannot_restore_it"}
+{"t": 1795587390.904617, "kind": "report", "node": "tests/test_quantitative_alerts.py::test_local_expiry_withholds_retained_alert_and_clock_recovery_cannot_restore_it", "when": "setup", "outcome": "failed", "reset": true}
+{"t": 1795587390.904989, "kind": "end", "node": "tests/test_quantitative_alerts.py::test_local_expiry_withholds_retained_alert_and_clock_recovery_cannot_restore_it"}
+{"t": 1795587390.905656, "kind": "start", "node": "tests/test_ranked_recommendations.py::test_invalid_or_unsupported_output_never_saves_a_successful_fallback_and_still_accounts_usage[invented]"}
+{"t": 1795587390.928728, "kind": "report", "node": "tests/test_ranked_recommendations.py::test_invalid_or_unsupported_output_never_saves_a_successful_fallback_and_still_accounts_usage[invented]", "when": "setup", "outcome": "failed", "reset": true}
+{"t": 1795587390.92911, "kind": "end", "node": "tests/test_ranked_recommendations.py::test_invalid_or_unsupported_output_never_saves_a_successful_fallback_and_still_accounts_usage[invented]"}
+{"t": 1795587390.930558, "kind": "start", "node": "tests/test_ranked_recommendations.py::test_invalid_or_unsupported_output_never_saves_a_successful_fallback_and_still_accounts_usage[foreign_criterion]"}
+{"t": 1795587390.948722, "kind": "report", "node": "tests/test_ranked_recommendations.py::test_invalid_or_unsupported_output_never_saves_a_successful_fallback_and_still_accounts_usage[foreign_criterion]", "when": "setup", "outcome": "failed", "reset": true}
+{"t": 1795587390.949596, "kind": "end", "node": "tests/test_ranked_recommendations.py::test_invalid_or_unsupported_output_never_saves_a_successful_fallback_and_still_accounts_usage[foreign_criterion]"}
+{"t": 1795587390.950675, "kind": "start", "node": "tests/test_ranked_recommendations.py::test_missing_config_or_shared_admission_stops_dispatch_and_retains_visible_attempt[credential]"}
+{"t": 1795587390.9691808, "kind": "report", "node": "tests/test_ranked_recommendations.py::test_missing_config_or_shared_admission_stops_dispatch_and_retains_visible_attempt[credential]", "when": "setup", "outcome": "failed", "reset": true}
+{"t": 1795587390.969596, "kind": "end", "node": "tests/test_ranked_recommendations.py::test_missing_config_or_shared_admission_stops_dispatch_and_retains_visible_attempt[credential]"}
+{"t": 1795587390.971033, "kind": "start", "node": "tests/test_ranked_recommendations.py::test_current_policy_hides_and_retention_purges_assessed_inputs_judgments_and_reasons"}
+{"t": 1795587390.9880462, "kind": "report", "node": "tests/test_ranked_recommendations.py::test_current_policy_hides_and_retention_purges_assessed_inputs_judgments_and_reasons", "when": "setup", "outcome": "failed", "reset": true}
+{"t": 1795587390.988436, "kind": "end", "node": "tests/test_ranked_recommendations.py::test_current_policy_hides_and_retention_purges_assessed_inputs_judgments_and_reasons"}
+{"t": 1795587390.990761, "kind": "start", "node": "tests/test_ranked_recommendations.py::test_refused_malformed_or_tool_shaped_output_is_visible_without_retaining_raw_text[refusal]"}
+{"t": 1795587391.0059881, "kind": "report", "node": "tests/test_ranked_recommendations.py::test_refused_malformed_or_tool_shaped_output_is_visible_without_retaining_raw_text[refusal]", "when": "setup", "outcome": "failed", "reset": true}
+{"t": 1795587391.0064142, "kind": "end", "node": "tests/test_ranked_recommendations.py::test_refused_malformed_or_tool_shaped_output_is_visible_without_retaining_raw_text[refusal]"}
+{"t": 1795587391.007738, "kind": "start", "node": "tests/test_recent_monitoring.py::test_missing_fields_partial_bounds_and_original_acquisition_remain_visible"}
+{"t": 1795587391.029187, "kind": "report", "node": "tests/test_recent_monitoring.py::test_missing_fields_partial_bounds_and_original_acquisition_remain_visible", "when": "setup", "outcome": "failed", "reset": true}
+{"t": 1795587391.029614, "kind": "end", "node": "tests/test_recent_monitoring.py::test_missing_fields_partial_bounds_and_original_acquisition_remain_visible"}
+{"t": 1795587391.03125, "kind": "start", "node": "tests/test_recent_monitoring.py::test_retention_uses_original_capture_and_never_refreshes_import_on_later_window"}
+{"t": 1795587391.0530958, "kind": "report", "node": "tests/test_recent_monitoring.py::test_retention_uses_original_capture_and_never_refreshes_import_on_later_window", "when": "setup", "outcome": "failed", "reset": true}
+{"t": 1795587391.053472, "kind": "end", "node": "tests/test_recent_monitoring.py::test_retention_uses_original_capture_and_never_refreshes_import_on_later_window"}
+{"t": 1795587391.0562408, "kind": "start", "node": "tests/test_recent_monitoring.py::test_retention_purge_cannot_be_reconstructed_with_an_alias_capture_label"}
+{"t": 1795587391.079092, "kind": "report", "node": "tests/test_recent_monitoring.py::test_retention_purge_cannot_be_reconstructed_with_an_alias_capture_label", "when": "setup", "outcome": "failed", "reset": true}
+{"t": 1795587391.079479, "kind": "end", "node": "tests/test_recent_monitoring.py::test_retention_purge_cannot_be_reconstructed_with_an_alias_capture_label"}
+{"t": 1795587391.0810611, "kind": "start", "node": "tests/test_recommendations.py::test_recommendation_automatically_saves_order_and_actual_automation_without_human_review"}
+{"t": 1795587391.095689, "kind": "report", "node": "tests/test_recommendations.py::test_recommendation_automatically_saves_order_and_actual_automation_without_human_review", "when": "setup", "outcome": "failed", "reset": true}
+{"t": 1795587391.096056, "kind": "end", "node": "tests/test_recommendations.py::test_recommendation_automatically_saves_order_and_actual_automation_without_human_review"}
+{"t": 1795587391.0985441, "kind": "start", "node": "tests/test_recommendations.py::test_exact_selected_model_profile_is_saved_without_another_model_dispatch"}
+{"t": 1795587391.119282, "kind": "report", "node": "tests/test_recommendations.py::test_exact_selected_model_profile_is_saved_without_another_model_dispatch", "when": "setup", "outcome": "failed", "reset": true}
+{"t": 1795587391.1196558, "kind": "end", "node": "tests/test_recommendations.py::test_exact_selected_model_profile_is_saved_without_another_model_dispatch"}
+{"t": 1795587391.121601, "kind": "start", "node": "tests/test_retrieval_terms.py::test_logical_runs_require_distinct_grams_and_single_field[\\ud55c\\uad6d\\uc5b4-\\ud55c\\uad6d\\uc5b4-True]"}
+{"t": 1795587391.1235058, "kind": "end", "node": "tests/test_retrieval_terms.py::test_logical_runs_require_distinct_grams_and_single_field[\\ud55c\\uad6d\\uc5b4-\\ud55c\\uad6d\\uc5b4-True]"}
+{"t": 1795587391.1256802, "kind": "start", "node": "tests/test_review.py::test_http_rejections_offer_trusted_recovery_navigation[headers1-403]"}
+{"t": 1795587391.140546, "kind": "report", "node": "tests/test_review.py::test_http_rejections_offer_trusted_recovery_navigation[headers1-403]", "when": "setup", "outcome": "failed", "reset": true}
+{"t": 1795587391.140913, "kind": "end", "node": "tests/test_review.py::test_http_rejections_offer_trusted_recovery_navigation[headers1-403]"}
+{"t": 1795587391.1419652, "kind": "start", "node": "tests/test_review.py::test_invalid_brief_is_visible_and_preserves_human_inputs[criterion_0_label]"}
+{"t": 1795587391.156533, "kind": "report", "node": "tests/test_review.py::test_invalid_brief_is_visible_and_preserves_human_inputs[criterion_0_label]", "when": "setup", "outcome": "failed", "reset": true}
+{"t": 1795587391.157548, "kind": "end", "node": "tests/test_review.py::test_invalid_brief_is_visible_and_preserves_human_inputs[criterion_0_label]"}
+{"t": 1795587391.1586492, "kind": "start", "node": "tests/test_review.py::test_http_boundary_rejects_foreign_or_forged_decision_writes[csrf]"}
+{"t": 1795587391.176994, "kind": "report", "node": "tests/test_review.py::test_http_boundary_rejects_foreign_or_forged_decision_writes[csrf]", "when": "setup", "outcome": "failed", "reset": true}
+{"t": 1795587391.177721, "kind": "end", "node": "tests/test_review.py::test_http_boundary_rejects_foreign_or_forged_decision_writes[csrf]"}
+{"t": 1795587391.178902, "kind": "start", "node": "tests/test_review.py::test_escaped_data_and_fixed_asset_routes"}
+{"t": 1795587391.192925, "kind": "report", "node": "tests/test_review.py::test_escaped_data_and_fixed_asset_routes", "when": "setup", "outcome": "failed", "reset": true}
+{"t": 1795587391.193323, "kind": "end", "node": "tests/test_review.py::test_escaped_data_and_fixed_asset_routes"}
+{"t": 1795587391.194251, "kind": "start", "node": "tests/test_role_worktrees.py::test_layout_roundtrip[R14]"}
+{"t": 1795587394.351305, "kind": "end", "node": "tests/test_role_worktrees.py::test_layout_roundtrip[R14]"}
+{"t": 1795587394.3524039, "kind": "start", "node": "tests/test_role_worktrees.py::test_layout_roundtrip[R61]"}
+{"t": 1795587397.281108, "kind": "end", "node": "tests/test_role_worktrees.py::test_layout_roundtrip[R61]"}
+{"t": 1795587397.282634, "kind": "start", "node": "tests/test_role_worktrees.py::test_actual_identity_read_only[R43]"}
+{"t": 1795587398.3954968, "kind": "end", "node": "tests/test_role_worktrees.py::test_actual_identity_read_only[R43]"}
+{"t": 1795587398.3969321, "kind": "start", "node": "tests/test_role_worktrees.py::test_projection_inputs[R55]"}
+{"t": 1795587399.39083, "kind": "end", "node": "tests/test_role_worktrees.py::test_projection_inputs[R55]"}
+{"t": 1795587399.392649, "kind": "start", "node": "tests/test_role_worktrees.py::test_projection_inputs[R92]"}
+{"t": 1795587400.3841732, "kind": "end", "node": "tests/test_role_worktrees.py::test_projection_inputs[R92]"}
+{"t": 1795587400.385872, "kind": "start", "node": "tests/test_role_worktrees.py::test_literal_unicode_paths[R124-names6-False]"}
+{"t": 1795587401.489111, "kind": "end", "node": "tests/test_role_worktrees.py::test_literal_unicode_paths[R124-names6-False]"}
+{"t": 1795587401.4904609, "kind": "start", "node": "tests/test_role_worktrees.py::test_cli_and_paths[R79]"}
+{"t": 1795587402.118749, "kind": "end", "node": "tests/test_role_worktrees.py::test_cli_and_paths[R79]"}
+{"t": 1795587402.120545, "kind": "start", "node": "tests/test_role_worktrees.py::test_managed_command_ports[R67]"}
+{"t": 1795587404.318742, "kind": "end", "node": "tests/test_role_worktrees.py::test_managed_command_ports[R67]"}
+{"t": 1795587404.3197608, "kind": "start", "node": "tests/test_role_worktrees.py::test_legacy_and_handoff_contracts[R19]"}
+{"t": 1795587404.655621, "kind": "end", "node": "tests/test_role_worktrees.py::test_legacy_and_handoff_contracts[R19]"}
+{"t": 1795587404.6570911, "kind": "start", "node": "tests/test_role_worktrees.py::test_R51_R58_R90_R93_initial_refresh_exclusion_matrix[review]"}
+{"t": 1795587407.448574, "kind": "end", "node": "tests/test_role_worktrees.py::test_R51_R58_R90_R93_initial_refresh_exclusion_matrix[review]"}
+{"t": 1795587407.451204, "kind": "start", "node": "tests/test_role_worktrees.py::test_R120_R122_unicode_controls[names3-True]"}
+{"t": 1795587408.0143209, "kind": "end", "node": "tests/test_role_worktrees.py::test_R120_R122_unicode_controls[names3-True]"}
+{"t": 1795587408.016737, "kind": "start", "node": "tests/test_role_worktrees.py::test_R79_R80_link_resolution_is_bounded[64]"}
+{"t": 1795587410.151773, "kind": "end", "node": "tests/test_role_worktrees.py::test_R79_R80_link_resolution_is_bounded[64]"}
+{"t": 1795587410.1535099, "kind": "start", "node": "tests/test_role_worktrees.py::test_R20_R35_writer_run_reports_actual_committed_tip"}
+{"t": 1795587411.400481, "kind": "end", "node": "tests/test_role_worktrees.py::test_R20_R35_writer_run_reports_actual_committed_tip"}
+{"t": 1795587411.4025621, "kind": "start", "node": "tests/test_role_worktrees_evidence.py::test_A6_documented_invocation_environment_is_not_inherited"}
+{"t": 1795587416.441938, "kind": "end", "node": "tests/test_role_worktrees_evidence.py::test_A6_documented_invocation_environment_is_not_inherited"}
+{"t": 1795587416.444182, "kind": "start", "node": "tests/test_role_worktrees_evidence.py::test_A6_managed_environment_drops_environment_selection[UV_WORKING_DIRECTORY]"}
+{"t": 1795587416.446219, "kind": "end", "node": "tests/test_role_worktrees_evidence.py::test_A6_managed_environment_drops_environment_selection[UV_WORKING_DIRECTORY]"}
+{"t": 1795587416.448399, "kind": "start", "node": "tests/test_role_worktrees_round1.py::test_C1_historical_holdout_still_refused[holdout]"}
+{"t": 1795587417.141005, "kind": "end", "node": "tests/test_role_worktrees_round1.py::test_C1_historical_holdout_still_refused[holdout]"}
+{"t": 1795587417.145312, "kind": "start", "node": "tests/test_role_worktrees_round1.py::test_C1_historical_holdout_still_refused[harness/holdout]"}
+{"t": 1795587418.2150168, "kind": "end", "node": "tests/test_role_worktrees_round1.py::test_C1_historical_holdout_still_refused[harness/holdout]"}
+{"t": 1795587418.216455, "kind": "start", "node": "tests/test_role_worktrees_round1.py::test_reader_public_directory_symlink[file-review]"}
+{"t": 1795587420.8936052, "kind": "end", "node": "tests/test_role_worktrees_round1.py::test_reader_public_directory_symlink[file-review]"}
+{"t": 1795587420.8961668, "kind": "start", "node": "tests/test_role_worktrees_round1.py::test_reader_public_directory_symlink[directory-chain-validator]"}
+{"t": 1795587424.024298, "kind": "end", "node": "tests/test_role_worktrees_round1.py::test_reader_public_directory_symlink[directory-chain-validator]"}
+{"t": 1795587424.0494561, "kind": "start", "node": "tests/test_role_worktrees_round1.py::test_layout_rejects_filesystem_alias_overlap[input-control-case]"}
+{"t": 1795587424.963199, "kind": "end", "node": "tests/test_role_worktrees_round1.py::test_layout_rejects_filesystem_alias_overlap[input-control-case]"}
+{"t": 1795587424.96624, "kind": "start", "node": "tests/test_role_worktrees_round1.py::test_absent_run_and_remove_preserve_uninitialized_layout[run-False-review]"}
+{"t": 1795587425.599755, "kind": "end", "node": "tests/test_role_worktrees_round1.py::test_absent_run_and_remove_preserve_uninitialized_layout[run-False-review]"}
+{"t": 1795587425.6017, "kind": "start", "node": "tests/test_role_worktrees_round1.py::test_absent_run_and_remove_preserve_uninitialized_layout[run-True-implementor]"}
+{"t": 1795587427.863978, "kind": "end", "node": "tests/test_role_worktrees_round1.py::test_absent_run_and_remove_preserve_uninitialized_layout[run-True-implementor]"}
+{"t": 1795587427.8652742, "kind": "start", "node": "tests/test_role_worktrees_round1.py::test_absent_run_and_remove_preserve_uninitialized_layout[remove-False-review]"}
+{"t": 1795587428.561096, "kind": "end", "node": "tests/test_role_worktrees_round1.py::test_absent_run_and_remove_preserve_uninitialized_layout[remove-False-review]"}
+{"t": 1795587428.563041, "kind": "start", "node": "tests/test_role_worktrees_round1.py::test_credential_token_spellings[DB_PASSWORD=SYNTHETIC]"}
+{"t": 1795587429.331529, "kind": "end", "node": "tests/test_role_worktrees_round1.py::test_credential_token_spellings[DB_PASSWORD=SYNTHETIC]"}
+{"t": 1795587429.332691, "kind": "start", "node": "tests/test_role_worktrees_round1.py::test_credential_token_spellings[PostgreSQL://u:SYNTHETIC@localhost/db]"}
+{"t": 1795587430.086698, "kind": "end", "node": "tests/test_role_worktrees_round1.py::test_credential_token_spellings[PostgreSQL://u:SYNTHETIC@localhost/db]"}
+{"t": 1795587430.088176, "kind": "start", "node": "tests/test_role_worktrees_round1.py::test_C16_safe_argument_policy[--verbose]"}
+{"t": 1795587430.667553, "kind": "end", "node": "tests/test_role_worktrees_round1.py::test_C16_safe_argument_policy[--verbose]"}
+{"t": 1795587430.6714811, "kind": "start", "node": "tests/test_role_worktrees_round1.py::test_cli_explicit_empty_run_id[xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx]"}
+{"t": 1795587431.304142, "kind": "end", "node": "tests/test_role_worktrees_round1.py::test_cli_explicit_empty_run_id[xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx]"}
+{"t": 1795587431.3064692, "kind": "start", "node": "tests/test_role_worktrees_round1.py::test_metadata_lone_surrogates_exit_two[roles_file-\\ud800]"}
+{"t": 1795587431.978648, "kind": "end", "node": "tests/test_role_worktrees_round1.py::test_metadata_lone_surrogates_exit_two[roles_file-\\ud800]"}
+{"t": 1795587431.9814038, "kind": "start", "node": "tests/test_role_worktrees_round1.py::test_metadata_lone_surrogates_exit_two[external-\\udfff]"}
+{"t": 1795587432.652503, "kind": "end", "node": "tests/test_role_worktrees_round1.py::test_metadata_lone_surrogates_exit_two[external-\\udfff]"}
+{"t": 1795587432.655964, "kind": "start", "node": "tests/test_role_worktrees_round1.py::test_C18_unicode_controls_and_long_path"}
+{"t": 1795587433.4099069, "kind": "end", "node": "tests/test_role_worktrees_round1.py::test_C18_unicode_controls_and_long_path"}
+{"t": 1795587433.412132, "kind": "start", "node": "tests/test_role_worktrees_round1.py::test_metadata_fifo_refused_promptly[symlink-state]"}
+{"t": 1795587437.867585, "kind": "report", "node": "tests/test_role_worktrees_round1.py::test_metadata_fifo_refused_promptly[symlink-state]", "when": "call", "outcome": "failed", "reset": false}
+{"t": 1795587437.885132, "kind": "end", "node": "tests/test_role_worktrees_round1.py::test_metadata_fifo_refused_promptly[symlink-state]"}
+{"t": 1795587437.889149, "kind": "start", "node": "tests/test_role_worktrees_round1.py::test_earlier_vote_selection_refused[H1/claude-votes.md-review]"}
+{"t": 1795587440.4071732, "kind": "end", "node": "tests/test_role_worktrees_round1.py::test_earlier_vote_selection_refused[H1/claude-votes.md-review]"}
+{"t": 1795587440.408064, "kind": "start", "node": "tests/test_role_worktrees_round1.py::test_lifecycle_response_schema[absent-status-validator]"}
+{"t": 1795587441.1591501, "kind": "end", "node": "tests/test_role_worktrees_round1.py::test_lifecycle_response_schema[absent-status-validator]"}
+{"t": 1795587441.1608908, "kind": "start", "node": "tests/test_role_worktrees_round1.py::test_lifecycle_response_schema[create-review]"}
+{"t": 1795587443.31568, "kind": "end", "node": "tests/test_role_worktrees_round1.py::test_lifecycle_response_schema[create-review]"}
+{"t": 1795587443.317705, "kind": "start", "node": "tests/test_role_worktrees_round1.py::test_lifecycle_response_schema[status-validator]"}
+{"t": 1795587446.182962, "kind": "end", "node": "tests/test_role_worktrees_round1.py::test_lifecycle_response_schema[status-validator]"}
+{"t": 1795587446.184386, "kind": "start", "node": "tests/test_role_worktrees_round1.py::test_explicit_profile_reconfigure[validator-optional]"}
+{"t": 1795587454.0705202, "kind": "end", "node": "tests/test_role_worktrees_round1.py::test_explicit_profile_reconfigure[validator-optional]"}
+{"t": 1795587454.072407, "kind": "start", "node": "tests/test_role_worktrees_round1.py::test_explicit_profile_reconfigure[validator-credential_env]"}
+{"t": 1795587461.771712, "kind": "end", "node": "tests/test_role_worktrees_round1.py::test_explicit_profile_reconfigure[validator-credential_env]"}
+{"t": 1795587461.778836, "kind": "start", "node": "tests/test_role_worktrees_round1.py::test_acceptance_retains_lock_probe_attestation[cleanup]"}
+{"t": 1795587470.581974, "kind": "end", "node": "tests/test_role_worktrees_round1.py::test_acceptance_retains_lock_probe_attestation[cleanup]"}
+{"t": 1795587470.585152, "kind": "start", "node": "tests/test_role_worktrees_round1.py::test_C11_documentation_rows_reject_missing_contract[commands-R18]"}
+{"t": 1795587471.46766, "kind": "end", "node": "tests/test_role_worktrees_round1.py::test_C11_documentation_rows_reject_missing_contract[commands-R18]"}
+{"t": 1795587471.4717062, "kind": "start", "node": "tests/test_role_worktrees_round2.py::test_password_assignments_after_other_fields_refuse_before_launch[absolute-x password = SYNTHETIC]"}
+{"t": 1795587472.237282, "kind": "end", "node": "tests/test_role_worktrees_round2.py::test_password_assignments_after_other_fields_refuse_before_launch[absolute-x password = SYNTHETIC]"}
+{"t": 1795587472.2464461, "kind": "start", "node": "tests/test_role_worktrees_round2.py::test_password_assignments_after_other_fields_refuse_before_launch[absolute-postgresql+asyncpg://u:SYNTHETIC@localhost/db]"}
+{"t": 1795587472.991392, "kind": "end", "node": "tests/test_role_worktrees_round2.py::test_password_assignments_after_other_fields_refuse_before_launch[absolute-postgresql+asyncpg://u:SYNTHETIC@localhost/db]"}
+{"t": 1795587473.0265658, "kind": "start", "node": "tests/test_role_worktrees_round2.py::test_password_assignments_after_other_fields_refuse_before_launch[required-SMI_TEST_DATABASE_URL=host=h password=SYNTHETIC]"}
+{"t": 1795587473.8280902, "kind": "end", "node": "tests/test_role_worktrees_round2.py::test_password_assignments_after_other_fields_refuse_before_launch[required-SMI_TEST_DATABASE_URL=host=h password=SYNTHETIC]"}
+{"t": 1795587473.829979, "kind": "start", "node": "tests/test_role_worktrees_round2.py::test_password_assignments_after_other_fields_refuse_before_launch[required-postgresql+asyncpg://u:SYNTHETIC@localhost/db]"}
+{"t": 1795587474.5989451, "kind": "end", "node": "tests/test_role_worktrees_round2.py::test_password_assignments_after_other_fields_refuse_before_launch[required-postgresql+asyncpg://u:SYNTHETIC@localhost/db]"}
+{"t": 1795587474.600406, "kind": "start", "node": "tests/test_role_worktrees_round2.py::test_password_assignments_after_other_fields_refuse_before_launch[optional-PGPASSWORD=SYNTHETIC]"}
+{"t": 1795587475.479826, "kind": "end", "node": "tests/test_role_worktrees_round2.py::test_password_assignments_after_other_fields_refuse_before_launch[optional-PGPASSWORD=SYNTHETIC]"}
+{"t": 1795587475.4822662, "kind": "start", "node": "tests/test_role_worktrees_round2.py::test_C1_ordinary_argument_controls[tests/password_policy.py]"}
+{"t": 1795587476.363725, "kind": "end", "node": "tests/test_role_worktrees_round2.py::test_C1_ordinary_argument_controls[tests/password_policy.py]"}
+{"t": 1795587476.368417, "kind": "start", "node": "tests/test_role_worktrees_round2.py::test_writer_holdout_links_refuse_before_checkout[False-relative-create]"}
+{"t": 1795587478.235921, "kind": "end", "node": "tests/test_role_worktrees_round2.py::test_writer_holdout_links_refuse_before_checkout[False-relative-create]"}
+{"t": 1795587478.237966, "kind": "start", "node": "tests/test_role_worktrees_round2.py::test_writer_holdout_links_refuse_before_checkout[True-chain-refresh]"}
+{"t": 1795587482.7801301, "kind": "end", "node": "tests/test_role_worktrees_round2.py::test_writer_holdout_links_refuse_before_checkout[True-chain-refresh]"}
+{"t": 1795587482.787086, "kind": "start", "node": "tests/test_role_worktrees_round2.py::test_absent_refresh_preserves_layout_entries_and_modes[False-implementor]"}
+{"t": 1795587483.759112, "kind": "end", "node": "tests/test_role_worktrees_round2.py::test_absent_refresh_preserves_layout_entries_and_modes[False-implementor]"}
+{"t": 1795587483.76295, "kind": "start", "node": "tests/test_role_worktrees_round2.py::test_non_utf8_document_refuses_cleanly[refresh-validator]"}
+{"t": 1795587489.396339, "kind": "end", "node": "tests/test_role_worktrees_round2.py::test_non_utf8_document_refuses_cleanly[refresh-validator]"}
+{"t": 1795587489.4071229, "kind": "start", "node": "tests/test_role_worktrees_round2.py::test_C5_preparation_encoding_failure_cleans_registration[partial-checkout-refresh-validator]"}
+{"t": 1795587493.796638, "kind": "end", "node": "tests/test_role_worktrees_round2.py::test_C5_preparation_encoding_failure_cleans_registration[partial-checkout-refresh-validator]"}
+{"t": 1795587493.798683, "kind": "start", "node": "tests/test_role_worktrees_round2.py::test_vote_artifact_grammar_overrides_explicit_selection[votes-L1.md-required-review]"}
+{"t": 1795587497.1755252, "kind": "end", "node": "tests/test_role_worktrees_round2.py::test_vote_artifact_grammar_overrides_explicit_selection[votes-L1.md-required-review]"}
+{"t": 1795587497.179159, "kind": "start", "node": "tests/test_role_worktrees_round2.py::test_vote_artifact_grammar_overrides_explicit_selection[votes/id-claude-1.md-required-review]"}
+{"t": 1795587500.068417, "kind": "end", "node": "tests/test_role_worktrees_round2.py::test_vote_artifact_grammar_overrides_explicit_selection[votes/id-claude-1.md-required-review]"}
+{"t": 1795587500.078444, "kind": "start", "node": "tests/test_role_worktrees_round2.py::test_vote_artifact_grammar_overrides_explicit_selection[Caf\\xe9/VoTe.audit.md-optional-validator]"}
+{"t": 1795587501.920088, "kind": "end", "node": "tests/test_role_worktrees_round2.py::test_vote_artifact_grammar_overrides_explicit_selection[Caf\\xe9/VoTe.audit.md-optional-validator]"}
+{"t": 1795587501.9219468, "kind": "start", "node": "tests/test_role_worktrees_round2.py::test_vote_artifact_grammar_overrides_explicit_selection[vote-validator.md-optional-review]"}
+{"t": 1795587503.896357, "kind": "end", "node": "tests/test_role_worktrees_round2.py::test_vote_artifact_grammar_overrides_explicit_selection[vote-validator.md-optional-review]"}
+{"t": 1795587503.8976169, "kind": "start", "node": "tests/test_role_worktrees_round2.py::test_C7_vote_document_and_symlink_boundaries[symlink-validator]"}
+{"t": 1795587504.469165, "kind": "end", "node": "tests/test_role_worktrees_round2.py::test_C7_vote_document_and_symlink_boundaries[symlink-validator]"}
+{"t": 1795587504.471005, "kind": "start", "node": "tests/test_role_worktrees_round3.py::test_writer_holdout_aliases_refuse_before_publication[False-ancestor-create]"}
+{"t": 1795587505.205964, "kind": "end", "node": "tests/test_role_worktrees_round3.py::test_writer_holdout_aliases_refuse_before_publication[False-ancestor-create]"}
+{"t": 1795587505.220068, "kind": "start", "node": "tests/test_role_worktrees_round3.py::test_writer_holdout_aliases_refuse_before_publication[False-unicode-create]"}
+{"t": 1795587505.920487, "kind": "end", "node": "tests/test_role_worktrees_round3.py::test_writer_holdout_aliases_refuse_before_publication[False-unicode-create]"}
+{"t": 1795587505.922088, "kind": "start", "node": "tests/test_role_worktrees_round3.py::test_writer_holdout_aliases_refuse_before_publication[True-case-create]"}
+{"t": 1795587506.632322, "kind": "end", "node": "tests/test_role_worktrees_round3.py::test_writer_holdout_aliases_refuse_before_publication[True-case-create]"}
+{"t": 1795587506.635464, "kind": "start", "node": "tests/test_role_worktrees_round3.py::test_writer_holdout_aliases_refuse_before_publication[True-ancestor-refresh]"}
+{"t": 1795587508.160542, "kind": "end", "node": "tests/test_role_worktrees_round3.py::test_writer_holdout_aliases_refuse_before_publication[True-ancestor-refresh]"}
+{"t": 1795587508.161831, "kind": "start", "node": "tests/test_role_worktrees_round3.py::test_writer_holdout_aliases_refuse_before_publication[True-unicode-status]"}
+{"t": 1795587509.227006, "kind": "end", "node": "tests/test_role_worktrees_round3.py::test_writer_holdout_aliases_refuse_before_publication[True-unicode-status]"}
+{"t": 1795587509.229281, "kind": "start", "node": "tests/test_role_worktrees_round3.py::test_C2_metadata_open_errno_is_operational[review.json]"}
+{"t": 1795587509.539903, "kind": "end", "node": "tests/test_role_worktrees_round3.py::test_C2_metadata_open_errno_is_operational[review.json]"}
+{"t": 1795587509.543075, "kind": "start", "node": "tests/test_role_worktrees_round3.py::test_generation_mkdir_failure_preserves_ready_parent[EDQUOT-refresh-validator]"}
+{"t": 1795587512.807198, "kind": "end", "node": "tests/test_role_worktrees_round3.py::test_generation_mkdir_failure_preserves_ready_parent[EDQUOT-refresh-validator]"}
+{"t": 1795587512.810574, "kind": "start", "node": "tests/test_role_worktrees_round3.py::test_generation_mkdir_failure_preserves_ready_parent[ENAMETOOLONG-refresh-review]"}
+{"t": 1795587516.025048, "kind": "end", "node": "tests/test_role_worktrees_round3.py::test_generation_mkdir_failure_preserves_ready_parent[ENAMETOOLONG-refresh-review]"}
+{"t": 1795587516.026438, "kind": "start", "node": "tests/test_role_worktrees_round3.py::test_documented_writer_holdout_link_refusal[create-docs/development.md]"}
+{"t": 1795587516.630684, "kind": "end", "node": "tests/test_role_worktrees_round3.py::test_documented_writer_holdout_link_refusal[create-docs/development.md]"}
+{"t": 1795587516.6319659, "kind": "start", "node": "tests/test_role_worktrees_round3.py::test_hidden_raw_git_names_follow_approved_policy[.scratch/pilot-roadmap/answers/-create-review]"}
+{"t": 1795587518.3689852, "kind": "end", "node": "tests/test_role_worktrees_round3.py::test_hidden_raw_git_names_follow_approved_policy[.scratch/pilot-roadmap/answers/-create-review]"}
+{"t": 1795587518.370823, "kind": "start", "node": "tests/test_role_worktrees_round3.py::test_hidden_raw_git_names_follow_approved_policy[.scratch/pilot-roadmap/implementor/-create-review]"}
+{"t": 1795587520.161489, "kind": "end", "node": "tests/test_role_worktrees_round3.py::test_hidden_raw_git_names_follow_approved_policy[.scratch/pilot-roadmap/implementor/-create-review]"}
+{"t": 1795587520.163368, "kind": "start", "node": "tests/test_role_worktrees_round4.py::test_unicode_attached_password_assignments_refused[password--e\\u0301]"}
+{"t": 1795587520.6019971, "kind": "end", "node": "tests/test_role_worktrees_round4.py::test_unicode_attached_password_assignments_refused[password--e\\u0301]"}
+{"t": 1795587520.60323, "kind": "start", "node": "tests/test_role_worktrees_round4.py::test_unicode_attached_password_assignments_refused[PGPASSWORD--\\xe9]"}
+{"t": 1795587521.018322, "kind": "end", "node": "tests/test_role_worktrees_round4.py::test_unicode_attached_password_assignments_refused[PGPASSWORD--\\xe9]"}
+{"t": 1795587521.019584, "kind": "start", "node": "tests/test_role_worktrees_round4.py::test_unicode_attached_password_assignments_refused[PGPASSWORD---\\ube44\\ubc00]"}
+{"t": 1795587521.4261482, "kind": "end", "node": "tests/test_role_worktrees_round4.py::test_unicode_attached_password_assignments_refused[PGPASSWORD---\\ube44\\ubc00]"}
+{"t": 1795587521.427586, "kind": "start", "node": "tests/test_role_worktrees_round4.py::test_unicode_attached_password_assignments_refused[PGPASSWORD----\\u65e5\\u672c]"}
+{"t": 1795587521.8460858, "kind": "end", "node": "tests/test_role_worktrees_round4.py::test_unicode_attached_password_assignments_refused[PGPASSWORD----\\u65e5\\u672c]"}
+{"t": 1795587521.8474162, "kind": "start", "node": "tests/test_role_worktrees_round4.py::test_C1_bracket_and_word_controls[\\ube44\\ubc00]"}
+{"t": 1795587522.196797, "kind": "end", "node": "tests/test_role_worktrees_round4.py::test_C1_bracket_and_word_controls[\\ube44\\ubc00]"}
+{"t": 1795587522.1977978, "kind": "start", "node": "tests/test_role_worktrees_round4.py::test_unrelated_writer_link_metadata_errors_preserve_lifecycle[blocked-status]"}
+{"t": 1795587523.525367, "kind": "end", "node": "tests/test_role_worktrees_round4.py::test_unrelated_writer_link_metadata_errors_preserve_lifecycle[blocked-status]"}
+{"t": 1795587523.5264692, "kind": "start", "node": "tests/test_role_worktrees_round4.py::test_unrelated_writer_link_metadata_errors_preserve_lifecycle[missing-refresh]"}
+{"t": 1795587525.280021, "kind": "end", "node": "tests/test_role_worktrees_round4.py::test_unrelated_writer_link_metadata_errors_preserve_lifecycle[missing-refresh]"}
+{"t": 1795587525.2818718, "kind": "start", "node": "tests/test_role_worktrees_round4.py::test_writer_host_alias_dotdot_holdout_refused[False-relative-status]"}
+{"t": 1795587526.512338, "kind": "end", "node": "tests/test_role_worktrees_round4.py::test_writer_host_alias_dotdot_holdout_refused[False-relative-status]"}
+{"t": 1795587526.513189, "kind": "start", "node": "tests/test_role_worktrees_round4.py::test_invalid_operation_arguments_precede_layout_load[credential-missing]"}
+{"t": 1795587526.861522, "kind": "end", "node": "tests/test_role_worktrees_round4.py::test_invalid_operation_arguments_precede_layout_load[credential-missing]"}
+{"t": 1795587526.8647091, "kind": "start", "node": "tests/test_role_worktrees_round4.py::test_invalid_operation_arguments_precede_layout_load[malformed-unreadable]"}
+{"t": 1795587527.3265128, "kind": "end", "node": "tests/test_role_worktrees_round4.py::test_invalid_operation_arguments_precede_layout_load[malformed-unreadable]"}
+{"t": 1795587527.328182, "kind": "start", "node": "tests/test_role_worktrees_round4.py::test_invalid_operation_arguments_precede_layout_load[option-unreadable]"}
+{"t": 1795587527.695014, "kind": "end", "node": "tests/test_role_worktrees_round4.py::test_invalid_operation_arguments_precede_layout_load[option-unreadable]"}
+{"t": 1795587527.6975842, "kind": "start", "node": "tests/test_role_worktrees_round4.py::test_status_during_reader_refresh_has_transient_semantics[True-validator]"}
+{"t": 1795587531.256525, "kind": "end", "node": "tests/test_role_worktrees_round4.py::test_status_during_reader_refresh_has_transient_semantics[True-validator]"}
+{"t": 1795587531.2588, "kind": "start", "node": "tests/test_role_worktrees_round4.py::test_output_mkdir_refusal_retains_observed_receipt[acceptance-True-ENAMETOOLONG]"}
+{"t": 1795587535.1323562, "kind": "end", "node": "tests/test_role_worktrees_round4.py::test_output_mkdir_refusal_retains_observed_receipt[acceptance-True-ENAMETOOLONG]"}
+{"t": 1795587535.134827, "kind": "start", "node": "tests/test_runtime_config.py::test_r19_component_lists[[\"delivery\"]-runtime_component_uninstalled]"}
+{"t": 1795587535.1396291, "kind": "end", "node": "tests/test_runtime_config.py::test_r19_component_lists[[\"delivery\"]-runtime_component_uninstalled]"}
+{"t": 1795587535.141351, "kind": "start", "node": "tests/test_runtime_maintenance.py::test_maintenance_limits_must_be_positive_integers[1.5]"}
+{"t": 1795587535.370214, "kind": "end", "node": "tests/test_runtime_maintenance.py::test_maintenance_limits_must_be_positive_integers[1.5]"}
+{"t": 1795587535.3715441, "kind": "start", "node": "tests/test_runtime_maintenance.py::test_maintenance_limits_must_be_positive_integers[2]"}
+{"t": 1795587535.501011, "kind": "end", "node": "tests/test_runtime_maintenance.py::test_maintenance_limits_must_be_positive_integers[2]"}
+{"t": 1795587535.502701, "kind": "start", "node": "tests/test_runtime_maintenance.py::test_r51_variant_a_run_completed_between_the_cadence_read_and_the_lock_is_not_repeated"}
+{"t": 1795587536.299645, "kind": "end", "node": "tests/test_runtime_maintenance.py::test_r51_variant_a_run_completed_between_the_cadence_read_and_the_lock_is_not_repeated"}
+{"t": 1795587536.301078, "kind": "start", "node": "tests/test_runtime_monitoring.py::test_r65_a_window_collected_before_a_process_death_is_handled_after_restart"}
+{"t": 1795587538.0339231, "kind": "end", "node": "tests/test_runtime_monitoring.py::test_r65_a_window_collected_before_a_process_death_is_handled_after_restart"}
+{"t": 1795587538.0350661, "kind": "start", "node": "tests/test_runtime_monitoring.py::test_ac8_windows_beyond_5000_saved_windows_are_still_detected"}
+{"t": 1795587563.023307, "kind": "report", "node": "tests/test_runtime_monitoring.py::test_ac8_windows_beyond_5000_saved_windows_are_still_detected", "when": "call", "outcome": "failed", "reset": true}
+{"t": 1795587563.042014, "kind": "report", "node": "tests/test_runtime_monitoring.py::test_ac8_windows_beyond_5000_saved_windows_are_still_detected", "when": "teardown", "outcome": "failed", "reset": true}
+{"t": 1795587563.046017, "kind": "end", "node": "tests/test_runtime_monitoring.py::test_ac8_windows_beyond_5000_saved_windows_are_still_detected"}
+{"t": 1795587563.047818, "kind": "start", "node": "tests/test_runtime_runnable.py::test_r10_variant_malformed_cursor_is_refused[2026-10-28T10:00:00+00:00|not-a-uuid]"}
+{"t": 1795587563.0729039, "kind": "report", "node": "tests/test_runtime_runnable.py::test_r10_variant_malformed_cursor_is_refused[2026-10-28T10:00:00+00:00|not-a-uuid]", "when": "setup", "outcome": "failed", "reset": true}
+{"t": 1795587563.073293, "kind": "end", "node": "tests/test_runtime_runnable.py::test_r10_variant_malformed_cursor_is_refused[2026-10-28T10:00:00+00:00|not-a-uuid]"}
+{"t": 1795587563.075186, "kind": "start", "node": "tests/test_shortlist_curation.py::test_supported_human_reasons_keep_exact_citations_and_confirmation_is_a_separate_action"}
+{"t": 1795587563.100652, "kind": "report", "node": "tests/test_shortlist_curation.py::test_supported_human_reasons_keep_exact_citations_and_confirmation_is_a_separate_action", "when": "setup", "outcome": "failed", "reset": true}
+{"t": 1795587563.101056, "kind": "end", "node": "tests/test_shortlist_curation.py::test_supported_human_reasons_keep_exact_citations_and_confirmation_is_a_separate_action"}
+{"t": 1795587563.104488, "kind": "start", "node": "tests/test_supplementation.py::test_selected_profile_resumes_only_with_current_runtime_permission[False]"}
+{"t": 1795587563.1228669, "kind": "report", "node": "tests/test_supplementation.py::test_selected_profile_resumes_only_with_current_runtime_permission[False]", "when": "setup", "outcome": "failed", "reset": true}
+{"t": 1795587563.123287, "kind": "end", "node": "tests/test_supplementation.py::test_selected_profile_resumes_only_with_current_runtime_permission[False]"}
+{"t": 1795587563.130838, "kind": "start", "node": "tests/test_supplementation.py::test_recorded_live_schedule_keeps_primary_policy_without_inventing_profile_approval"}
+{"t": 1795587563.149153, "kind": "report", "node": "tests/test_supplementation.py::test_recorded_live_schedule_keeps_primary_policy_without_inventing_profile_approval", "when": "setup", "outcome": "failed", "reset": true}
+{"t": 1795587563.149528, "kind": "end", "node": "tests/test_supplementation.py::test_recorded_live_schedule_keeps_primary_policy_without_inventing_profile_approval"}
+{"t": 1795587563.1614609, "kind": "start", "node": "tests/test_task_concurrency.py::test_session_loss_before_owner_commit_rolls_back_effect_and_allows_handoff[completion]"}
+{"t": 1795587563.193259, "kind": "report", "node": "tests/test_task_concurrency.py::test_session_loss_before_owner_commit_rolls_back_effect_and_allows_handoff[completion]", "when": "setup", "outcome": "failed", "reset": true}
+{"t": 1795587563.19364, "kind": "end", "node": "tests/test_task_concurrency.py::test_session_loss_before_owner_commit_rolls_back_effect_and_allows_handoff[completion]"}
+{"t": 1795587563.197927, "kind": "start", "node": "tests/test_task_lineage.py::test_early_support_refusal_remains_not_reached_in_lineage"}
+{"t": 1795587563.224719, "kind": "report", "node": "tests/test_task_lineage.py::test_early_support_refusal_remains_not_reached_in_lineage", "when": "setup", "outcome": "failed", "reset": true}
+{"t": 1795587563.231473, "kind": "end", "node": "tests/test_task_lineage.py::test_early_support_refusal_remains_not_reached_in_lineage"}
+{"t": 1795587563.234891, "kind": "start", "node": "tests/test_task_lineage.py::test_cost_attribution_window_reports_truncation_without_inventing_complete_or_zero_cost"}
+{"t": 1795587563.2530491, "kind": "report", "node": "tests/test_task_lineage.py::test_cost_attribution_window_reports_truncation_without_inventing_complete_or_zero_cost", "when": "setup", "outcome": "failed", "reset": true}
+{"t": 1795587563.2553039, "kind": "end", "node": "tests/test_task_lineage.py::test_cost_attribution_window_reports_truncation_without_inventing_complete_or_zero_cost"}
+{"t": 1795587563.258641, "kind": "start", "node": "tests/test_tasks.py::test_local_supplied_proposal_requires_exact_review_and_reopens_approval_after_restart"}
+{"t": 1795587563.285543, "kind": "report", "node": "tests/test_tasks.py::test_local_supplied_proposal_requires_exact_review_and_reopens_approval_after_restart", "when": "setup", "outcome": "failed", "reset": true}
+{"t": 1795587563.28595, "kind": "end", "node": "tests/test_tasks.py::test_local_supplied_proposal_requires_exact_review_and_reopens_approval_after_restart"}
+{"t": 1795587563.288051, "kind": "start", "node": "tests/test_tasks.py::test_mixed_mapping_failure_publishes_only_valid_support_and_reports_remainder"}
+{"t": 1795587563.3150778, "kind": "report", "node": "tests/test_tasks.py::test_mixed_mapping_failure_publishes_only_valid_support_and_reports_remainder", "when": "setup", "outcome": "failed", "reset": true}
+{"t": 1795587563.3154712, "kind": "end", "node": "tests/test_tasks.py::test_mixed_mapping_failure_publishes_only_valid_support_and_reports_remainder"}
+{"t": 1795587563.317895, "kind": "start", "node": "tests/test_tiktok_oembed.py::test_live_shaped_video_and_profile_resolve_without_retaining_returned_content"}
+{"t": 1795587563.343152, "kind": "report", "node": "tests/test_tiktok_oembed.py::test_live_shaped_video_and_profile_resolve_without_retaining_returned_content", "when": "setup", "outcome": "failed", "reset": true}
+{"t": 1795587563.3453288, "kind": "end", "node": "tests/test_tiktok_oembed.py::test_live_shaped_video_and_profile_resolve_without_retaining_returned_content"}
+{"t": 1795587563.3508759, "kind": "start", "node": "tests/test_tiktok_web.py::test_profile_post_url_requires_returned_matching_permalink"}
+{"t": 1795587563.353149, "kind": "end", "node": "tests/test_tiktok_web.py::test_profile_post_url_requires_returned_matching_permalink"}
+{"t": 1795587563.3563578, "kind": "start", "node": "tests/test_verification_clock.py::test_unbound_default_clock_and_public_query_follow_real_utc"}
+{"t": 1795587563.392606, "kind": "report", "node": "tests/test_verification_clock.py::test_unbound_default_clock_and_public_query_follow_real_utc", "when": "setup", "outcome": "failed", "reset": true}
+{"t": 1795587563.3944588, "kind": "end", "node": "tests/test_verification_clock.py::test_unbound_default_clock_and_public_query_follow_real_utc"}
