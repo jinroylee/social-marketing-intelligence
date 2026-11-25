@@ -95,3 +95,8 @@ These are added with exact versions:
 - **Leftovers:** the 14 leftover worker databases were listed, found unused and dropped (0 remain).
 - **Docs:** docs/development.md states that the parallel run on this machine uses a disposable test server with fsync, synchronous_commit and full_page_writes off, a larger max_wal_size and a longer checkpoint_timeout.
 - **Third full parallel run** (with those settings): 3755 passed, 43 failed, 704 errors in 374.61 s.
+- **Decision (l) + (m):**
+  - `worker_count()` is `min(3, max(1, cpu_count // 4))`, and the python stage uses `-n <worker_count()>`.
+  - The plugin marks the two isolation modules with `xdist_group('isolation_modules')` in `pytest_collection_modifyitems`.
+  - Docs, contract AC1/AC2 and constraint H5-LM are updated.
+- **Fourth full parallel run** (3 workers): 4101 passed, 7 failed, 375 errors in 758.20 s.

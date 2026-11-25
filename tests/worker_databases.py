@@ -14,6 +14,10 @@ A pytest child started by a test inherits ``SMI_TEST_WORKER_DATABASE`` and keeps
 worker database. When xdist distributes tests, the controller first checks that the configured
 role may create databases; otherwise the run stops once with ``MESSAGE`` and never runs serially.
 No connection string is printed.
+
+The plugin also puts the two foreign-waiter isolation modules (``ISOLATION_MODULES``) into one ``xdist_group``,
+so that with ``--dist loadgroup`` their many concurrent sessions and 10 s deadlines never run on several
+workers at once. The test modules themselves are unchanged.
 """
 
 from __future__ import annotations
@@ -35,6 +39,8 @@ MESSAGE = 'Test PostgreSQL cannot create worker databases; grant CREATEDB or run
 LEFT = 'Test PostgreSQL worker databases could not be dropped; the next run drops and recreates them.'
 CONNECT_SECONDS = 10
 _WORKERS = pytest.StashKey[set]()
+ISOLATION_MODULES = frozenset({'test_lock_coordination_isolation.py', 'test_operational_reviews_isolation.py'})
+ISOLATION_GROUP = 'isolation_modules'
 
 
 @dataclass(frozen=True)
@@ -82,6 +88,14 @@ TARGET = worker_database(os.environ)
 if TARGET is not None:
     os.environ[VARIABLE] = TARGET.dsn
     os.environ[MARKER] = TARGET.name
+
+
+@pytest.hookimpl(tryfirst=True)
+def pytest_collection_modifyitems(config, items):
+    """Mark every test of the isolation modules with one xdist group, before xdist reads the group marks."""
+    for item in items:
+        if item.path.name in ISOLATION_MODULES:
+            item.add_marker(pytest.mark.xdist_group(ISOLATION_GROUP))
 
 
 def _controller(config) -> bool:
