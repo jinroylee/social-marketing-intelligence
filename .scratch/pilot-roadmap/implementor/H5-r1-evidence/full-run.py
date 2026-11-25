@@ -9,11 +9,18 @@ from pathlib import Path
 root = Path.cwd(); sys.path.insert(0, str(root))
 import tools.check as c
 base, limit = sys.argv[1], float(sys.argv[2])
+trace = Path(sys.argv[3]).resolve() if len(sys.argv) > 3 else None  # optional per-test trace directory
 deadline = time.monotonic() + limit
 with tempfile.TemporaryDirectory(prefix='smi-h5-full-') as name:
     run = Path(name); xml = run / 'coverage.xml'
     env = {**os.environ, 'COVERAGE_FILE': str(run / '.coverage'), 'SMI_CHECK_BASE': base}
-    for stage, command in (('python', c.pytest_command(root, xml)), ('coverage', c.coverage_command(xml, base))):
+    python = c.pytest_command(root, xml)
+    if trace is not None:
+        trace.mkdir(parents=True, exist_ok=True)
+        python += ['-p', 'h5_trace_plugin']
+        env.update(H5_TRACE_DIRECTORY=str(trace), PYTHONPATH=os.pathsep.join(
+            [str(Path(__file__).resolve().parent / 'instrumented'), str(root / 'tests')]))
+    for stage, command in (('python', python), ('coverage', c.coverage_command(xml, base))):
         print(f'== {stage}: {" ".join(command[:3])} ... ({len(command)} arguments)', flush=True)
         started = time.monotonic()
         process = subprocess.Popen(command, cwd=root, env=env, start_new_session=True)
