@@ -1,4 +1,11 @@
-NEXT (2026-11-26 08:27; written for a fresh session, v2.1 section 7)
+NEXT (2026-11-26 08:32; written for a fresh session, v2.1 section 7)
+- S10 PLAN GATE DONE: Answerer decided all cards (a): answers/S10-ans-gate-decisions.md plus the Q8 correction answers/S10-ans-gate-q8b-decisions.md (guidance shows when dataset OR catalog count is zero, as views.py:125). Neutral constraints: reviews/S10-constraints.md (10 lines). Lane FULL. Q9 of the plan notes (approval of protected AGENTS.md files and existing-test edits) is the OWNER's: put it in the S10 sign-off pack, not to the Answerer.
+- GAP EXAMINATION DISPATCHED 08:30 (review lead = fallback Fable medium, NEW tab t3v on review reader generation ac19b191 = coord 009eb68; roles.json review_lead handle t3v; Orca tab 'Reviewer fallback (fable)'; launchers ~/smilaunch/rf and rr point at ac19b191). Result ~/smi-h2/outputs/review/ac19b1917ed640f09e7c3e5da080ae30/dispatches/S10-gate/result.md; output OUT/S10-contract-gaps.md (inputs staged in OUT/inputs/).
+- NEXT: copy OUT/S10-contract-gaps.md to reviews/S10-gate/ (and reviews/S10-contract-gaps.md), build round-0 Answerer cards for its questions of intent (checklist in harness/templates/answerer-card.md; the Answerer takes cards only, never old-template tickets), Implementor merge ticket (plan phase; contract rows, constraints, Q8b), then implementation, review rounds, close. Counter 8; do NOT start H6; H7 queued.
+- LESSON: Answerer tickets must be built with tools/answerer_ticket.py from a cards file; the answerer-gate template is the old format.
+- A fresh session can resume from here.
+
+PREVIOUS NEXT (2026-11-26 08:27)
 - S10 PLAN DONE 08:24 (integration 2621414, merged into coord): contracts/S10-contract.md (Lane full; 14 ACs, 50 rows R1-R50; C1, C7 n/a), implementor/S10-plan-notes.md (9 questions S10-Q1..Q9, each with a recommendation first). ANSWERER PLAN GATE DISPATCHED 08:25 (t36, ticket tools/tickets/S10-ans-gate.txt, result dispatch/S10-ans-gate.result.md, answer file answers/S10-plan-gate.md).
 - NEXT: read the gate answer (VERDICT, LANE, CONSTRAINTS; ESCALATE only if the spec must change), copy the CONSTRAINTS into reviews/S10-constraints.md, run the gap examiner (fresh Reviewer fallback t3s, phase gate; harness/templates/gate-examiner.md; reader generation may need a refresh to the coord head), round-0 Answerer cards, Implementor merge ticket (plan phase), then implementation, review rounds, close (as H5/S09). Counter 8; do NOT start H6; H7 queued.
 - A fresh session can resume from here.
