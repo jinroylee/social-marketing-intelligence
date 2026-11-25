@@ -106,6 +106,16 @@ The plugin [`tests/worker_databases.py`](../tests/worker_databases.py) gives eac
 - The role of `SMI_TEST_DATABASE_URL` needs the CREATEDB privilege. Without it, the run stops one time with `Test PostgreSQL cannot create worker databases; grant CREATEDB or run without xdist.` It does not run the tests serially. The message contains no connection details.
 - Without xdist (`-n 0` or a plain `uv run --locked pytest`), the tests use the configured database unchanged.
 
+The parallel run writes much more data per second than the serial run. On this development machine, the test PostgreSQL runs in Docker Desktop. With the default settings, its long checkpoints there interrupt client connections: `server closed the connection unexpectedly`, with no entry in the server log. For the parallel run, the disposable test server therefore uses these settings, which its operator sets with `ALTER SYSTEM` and a reload:
+
+- `fsync = off`
+- `synchronous_commit = off`
+- `full_page_writes = off`
+- a larger `max_wal_size`
+- a longer `checkpoint_timeout`
+
+These settings are only for a disposable test server whose data can be lost. Never use them for a server with data that must survive a crash.
+
 ### Ruff rule sets and baseline
 
 `[tool.ruff.lint]` selects the rule sets `E9`, `F`, `B`, `S`, `UP`, `SIM` and `PERF`. `[tool.ruff.lint.per-file-ignores]` is the baseline. It has one entry for each file that had violations at the H5 base, with the exact rule codes of that file. A new violation of a code that the entry of a file does not list fails the `lint` stage. One path-scoped entry, `"tests/**/*.py" = ["S101", "S603"]`, allows the pytest `assert` statement and subprocess children in all test files. Code under `src/` and `tools/` has no such entry.

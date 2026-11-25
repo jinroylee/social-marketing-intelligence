@@ -289,3 +289,29 @@ On this machine, a green parallel run needs an infrastructure change, which is t
 - or PostgreSQL outside Docker Desktop.
 
 AC4 (≤ 15 minutes) is not shown: 6:01, but not green.
+
+## Leftover worker databases (decision (h))
+
+Listed before the drop (names only; pattern `^<database>(_gw<n>)+$`), each with its session count:
+
+- `smi_h2_implementor_gw0`: 0 sessions
+- `smi_h2_implementor_gw0_gw0`: 0 sessions
+- `smi_h2_implementor_gw0_gw1`: 0 sessions
+- `smi_h2_implementor_gw1`: 0 sessions
+- `smi_h2_implementor_gw10`: 0 sessions
+- `smi_h2_implementor_gw11`: 0 sessions
+- `smi_h2_implementor_gw2`: 0 sessions
+- `smi_h2_implementor_gw3`: 0 sessions
+- `smi_h2_implementor_gw4`: 0 sessions
+- `smi_h2_implementor_gw5`: 0 sessions
+- `smi_h2_implementor_gw6`: 0 sessions
+- `smi_h2_implementor_gw7`: 0 sessions
+- `smi_h2_implementor_gw8`: 0 sessions
+- `smi_h2_implementor_gw9`: 0 sessions
+
+After that, one bounded command through the managed wrapper, with nothing else running, did the following:
+- re-checked each name for sessions (there were none);
+- ran `DROP DATABASE IF EXISTS` for each, without FORCE, with `lock_timeout` 10 s and `statement_timeout` 120 s;
+- listed again: **REMAINING 0**.
+
+All 14 were dropped. No other database was touched, and no lease remained.
