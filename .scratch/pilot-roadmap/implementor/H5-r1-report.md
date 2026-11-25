@@ -363,7 +363,7 @@ No tracked test, helper or tool reloads the server, changes server settings, use
 
 ### Instrumented run
 
-- **Run:** implementor-20261125151352-…, script `instrumented/instrumented-run.py` with the 1500 s group limit, and plugin `instrumented/h5_trace_plugin.py` recording each test's start and end per worker.
+- **Run:** implementor-20261125151352-80301, script `instrumented/instrumented-run.py` with the 1500 s group limit, and plugin `instrumented/h5_trace_plugin.py` recording each test's start and end per worker.
 - **Samplers:** `pg_stat_activity` every 0.25 s, and the host TCP states on port 6543 every 0.5 s.
 - **Result:** **3769 passed, 28 failed, 705 errors in 331.88 s.** It ended by itself, and no lease or helper remained.
 - **Files:** `instrumented/run/` and `instrumented/analysis.txt`.
