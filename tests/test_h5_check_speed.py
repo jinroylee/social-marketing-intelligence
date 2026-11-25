@@ -50,10 +50,11 @@ def child_environment(**extra: str) -> dict[str, str]:
 
 
 def stage_flags(coverage_xml: Path, workers: str) -> list[str]:
-    """The python stage arguments of ``tools/check.py`` after the interpreter, with ``workers`` for ``-n``."""
-    command = checks.pytest_command(ROOT, coverage_xml)
-    index = command.index('-n')
-    return [*command[1:index + 1], workers, *command[index + 2:]]
+    """The python stage arguments of ``tools/check.py`` after the interpreter, run in parallel with ``workers``.
+
+    The stage itself is serial (H5-N1); the documented explicit parallel run adds ``-n N --dist loadgroup``.
+    """
+    return [*checks.pytest_command(ROOT, coverage_xml)[1:], '-n', workers, '--dist', 'loadgroup']
 
 
 def project(tmp_path: Path, files: dict[str, str]) -> Path:
@@ -103,13 +104,12 @@ def worker_databases_left(base: str) -> list[str]:
 
 # --- AC1: every collected item runs; native counters -------------------------------------------------------
 
-def test_r1_the_python_stage_runs_xdist_and_keeps_every_test_flag(tmp_path):
+def test_r1_the_python_stage_runs_serially_and_keeps_every_test_flag(tmp_path):
     command = checks.pytest_command(ROOT, tmp_path / 'coverage.xml')
     assert command[:3] == [sys.executable, '-m', 'pytest']
-    assert command[command.index('-n') + 1] == str(checks.worker_count())  # H5-Q2: from the CPU count, no variable.
+    assert '-n' not in command and '--dist' not in command  # H5-N1: serial by default; no variable.
     assert '--maxfail=0' in command and '--continue-on-collection-errors' in command and '--maxfail=1' not in command
     assert command[3:9] == ['-p', 'xdist', '-p', 'pytest_cov', '-p', 'worker_databases']
-    assert command[command.index('--dist') + 1] == 'loadgroup'  # xdist_group tests share one worker.
 
 
 @CHILD_DATABASES
@@ -446,14 +446,16 @@ def test_ac2_worker_databases_are_dropped_once_by_the_controller_after_all_worke
     assert worker_databases_left(database_name(DSN)) == []  # The controller dropped both at the end.
 
 
-# --- decision (l) + (m): fewer workers, isolation modules together ---------------------------------------
+# --- decision (l), (n1): isolation modules together; serial stage ---------------------------------------
 
-@pytest.mark.parametrize(('cpus', 'workers'), [(None, 1), (1, 1), (4, 1), (7, 1), (8, 2), (12, 3), (16, 3), (64, 3)])
-def test_ac1_the_worker_count_is_a_quarter_of_the_cpus_between_one_and_three(monkeypatch, cpus, workers):
-    monkeypatch.setattr(checks.os, 'cpu_count', lambda: cpus)
-    assert checks.worker_count() == workers
-    command = checks.pytest_command(ROOT, Path('coverage.xml'))
-    assert command[command.index('-n') + 1] == str(workers)
+def test_ac1_the_stage_does_not_depend_on_the_cpu_count(monkeypatch):
+    """H5-N1: the shared check never derives a worker count; a direct pytest call may give its own -n."""
+    commands = set()
+    for cpus in (None, 1, 12, 64):
+        monkeypatch.setattr(checks.os, 'cpu_count', lambda: cpus)
+        commands.add(tuple(checks.pytest_command(ROOT, Path('coverage.xml'))))
+    assert len(commands) == 1 and '-n' not in next(iter(commands))
+    assert not hasattr(checks, 'worker_count')
 
 
 @CHILD_DATABASES
