@@ -185,15 +185,62 @@ The parallel full run is not green because of connection resets that the server 
 - (c) Derive a lower worker count from the CPU count (for example half), still with no new variable (H5-Q2), then rerun.
 - (d) Investigate the port forwarding first, with a bounded diagnostic that stays below `max_connections`.
 
-## Diagnostic (coordinator decision: (d), then (c)) — blocked
+## Diagnostic (coordinator decision: (d), then (c))
+
+### Setup
 
 - **Docker (read-only):**
-  - `docker info`: 12 CPUs and 8217165824 bytes (7.65 GiB) of memory for the Docker Desktop VM, shared by 4 PostgreSQL containers.
-  - The SMI container `postgres:16` has no CPU or memory limit and `ShmSize` 67108864 (64 MiB). It uses 3.27 GiB at idle, and its port is 127.0.0.1:6543 → 5432.
-  - The host has 12 CPUs and 36 GiB.
-- **Blocker:** the wrapper refuses new managed runs with `{"status": "active_or_stale", "code": 1}`.
-  - The cause is my earlier heavy probe (`diagnostic/churn2.py`, run `implementor-20261125133304-51933`). It hung after a child process failed to connect, and I stopped its Python process tree.
-  - `/Users/makinarocks/smi-h2/leases/implementor.active.json` still names that run, with process groups 52023 and 52026.
-  - Group 52026 is gone. Group 52023 is still alive: `tools/role_worktrees/database.py` from the control checkout, with ppid 1.
-  - Under docs/development.md "H2 stale ownership and source drift", the coordinator verifies and stops the recorded groups, including the database helper, and removes the stale record. I changed neither.
-- **Not started yet:** the three short diagnostic runs (`-n 4`, `-n 6` and `-n 12`, with the `diagnostic/driver.py` sampler and the `diagnostic/h5_diag_plugin.py` event recorder) and the full run.
+  - The Docker Desktop VM has 12 CPUs and 7.65 GiB of memory, shared by 4 PostgreSQL containers.
+  - The SMI `postgres:16` container on 127.0.0.1:6543 has no CPU or memory limit, a 64 MiB `/dev/shm`, and `max_connections` 100.
+  - The host has 12 CPUs and 36 GiB, ephemeral ports 49152–65535, and a TCP MSL of 15 s.
+- **Tools:** `diagnostic/driver.py` samples, every second:
+  - `pg_stat_activity` (total sessions, worker sessions, peak sessions per worker database, the number of worker databases);
+  - `docker stats`;
+  - the host TCP states on port 6543.
+
+  `diagnostic/h5_diag_plugin.py` records each test report with its wall time, worker and whether it is a connection reset.
+- **First lease:** the first lease (my over-limit probe `churn2.py`) was recovered by the coordinator.
+
+### Run 1: `-n 4`, the whole suite (`diagnostic/run-n4-full-suite/`)
+
+- **Scope:** this was meant to be a subset. A zsh no-match error in the cleanup command left the module list unset, so the whole suite ran.
+- **Result:** 4202 passed, 7 failed, 266 errors in 607 s.
+  - Peak sessions were 17 (at most 8 in worker databases, at most 5 per worker), far below `max_connections` 100.
+  - Container memory stayed at 3.27–3.54 GiB of 7.65 GiB.
+- **Reset timing:** the resets come in instants, not spread out.
+  - There were 134 reports at 332.5 s and 406 at 607 s (the end of the run). These counts include the controller's copies.
+  - All 4 workers, each with its own database, reset in the same second.
+- **Server log:** nothing at those instants (05:02:05 and 05:06:39 UTC).
+  - A WAL checkpoint ran from 05:01:41 to 05:06:29, with a 46.4 s write. That covers the first instant and ends 10 s before the second.
+  - Worker-database creates and drops of child runs at 208–222 s caused no reset.
+- **Conclusion:** the resets do **not** depend on the worker count (4 workers also reset) or on the number of connections.
+
+### Run 2: `-n 6`, the subset of errored modules plus `tests/test_h5_check_speed.py` (`diagnostic/run-n6-subset/`)
+
+- **Earlier attempt:** a first attempt collected no tests (zsh does not split `$M`), so it does not count.
+- **What happened:**
+  - About 50 s after the start, 5 workers ran child-run tests of `test_h5_check_speed.py` at the same time. Each child creates and drops worker databases, and the server logged two `terminating connection due to administrator command` lines (`DROP DATABASE … WITH (FORCE)` in the children) at 05:12:54 UTC.
+  - Reset reports followed (28), and then **every worker blocked**: 6–8 s of CPU in 25 minutes and no further report.
+  - The server log has only two more test errors (05:13:09 and 05:13:11) and then nothing until a timed checkpoint at 05:17:37.
+- **Ending:** the driver's `timeout 1500` ended the wrapper, not the run. I stopped my own run's process group (61732).
+- **New lease:** the database helper (PID 61730, ppid 1) is still alive, and `/Users/makinarocks/smi-h2/leases/implementor.active.json` names run `implementor-20261125141233-61633` with groups [61730, 61732]. Group 61732 is now empty. This is the same situation as before, and recovery is the coordinator's.
+- **Run 3** (`-n 12`) was not done.
+
+### Findings
+
+1. The resets do not track the worker count. They happen at `-n 4` and at `-n 12`, with at most 17 sessions.
+2. They are invisible to PostgreSQL, simultaneous across all worker databases, and come with the client's `server closed the connection unexpectedly`. This points at the host-to-container forwarding path, not at the server or at one database.
+3. They line up with heavy write phases inside the Docker VM:
+   - long checkpoints: a 46 s write at `-n 4`; 27 s and 12 s at `-n 12`;
+   - the end of a run, when every worker drops its database and each `DROP DATABASE` forces an immediate checkpoint;
+   - mid-run bursts of child-run database creates and drops (`-n 6`).
+
+   At `-n 6` this ended in a stall in which nothing was forwarded any more.
+4. **Contributors in my code:**
+   - `tests/worker_databases.py` drops each worker's database at the end of that worker, while other workers still run. Each drop forces an immediate checkpoint.
+   - The child-run tests of `tests/test_h5_check_speed.py` (R2, R7, R15, R16, R25, R30, R32, R43, R44) each create and drop 1–2 databases while the suite runs.
+5. Connections not closed or pool size per worker: not a cause. At most 5 sessions per worker.
+
+### Not done
+
+Because (1) shows the resets do not track the worker count, I did not apply option (c). I made no code change and no full run.
