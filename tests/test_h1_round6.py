@@ -244,7 +244,7 @@ p=argparse.ArgumentParser();p.add_argument('--base');p.add_argument('--events-fi
 r=Runner(a.events_file)
 code=r.run('guard',[sys.executable,'-c',{producer(ready,release)!r}],cwd='.')
 if code:sys.exit(r.finish(code))
-for stage in ('lint','docs','client_catalog','node','database','python'):
+for stage in ('lint','types','imports','docs','client_catalog','node','database','python','coverage'):
     r.event(kind='start',stage=stage)
     if stage=='node':r.write({NODE_SUMMARY!r})
     if stage=='python':r.write({PYTHON_SUMMARY!r})

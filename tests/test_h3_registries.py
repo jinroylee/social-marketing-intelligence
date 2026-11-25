@@ -1034,16 +1034,18 @@ def test_h3r3_c4_deep_nested_templates_are_lexed_without_recursion():
 
 
 def test_h3r3_c4_doubling_the_template_depth_keeps_time_bounded():
-    """IMPLEM-004: the template read is linear in the nesting depth (wall time, which includes the node child)."""
+    """IMPLEM-004: the template read is linear in the nesting depth (counted reader steps, not wall time)."""
+    import json, urllib.parse  # A counting spy: the reader's worker thread counts its Array pop steps.
+    spy = 'data:text/javascript,' + urllib.parse.quote('import {isMainThread} from "node:worker_threads"; if (!isMainThread) {'
+        ' const pop = Array.prototype.pop; let n = 0; Array.prototype.pop = function () { n += 1; return pop.call(this); };'
+        ' process.on("exit", () => process.stderr.write(`steps ${n}\\n`)); }')
     def cost(depth):
-        source, best = _c4_nested_template(depth), None
-        for _ in range(3):
-            started = time.perf_counter()
-            _string_facts(source)
-            elapsed = time.perf_counter() - started
-            best = elapsed if best is None else min(best, elapsed)
-        return best
-    assert cost(16000) / max(cost(8000), 1e-6) <= 3
+        request = json.dumps({'files': [{'name': '<source>', 'source': _c4_nested_template(depth)}]})
+        result = subprocess.run([shutil.which('node'), '--import', spy, str(scan.JS_SCRIPT), str(scan.JS_TOOLS)],
+                                input=request, capture_output=True, text=True, encoding='utf-8', check=True)
+        return int(result.stderr.split()[-1])
+    base = cost(0)  # The steps of the read that do not depend on the depth.
+    assert abs((cost(16000) - base) - 2 * (cost(8000) - base)) <= 2
 
 
 def test_h3r3_c4_template_lines_continue_through_substitutions():

@@ -19,3 +19,6 @@
 - H5-A7-Q2: The ReviewApp module must not import the configuration parser module or the configuration CLI adapters module; other configuration modules are not forbidden by this contract.
 - H5-A7-Q3: Add a contract that the task schedules package must not import the other task modules, with type-checking imports excluded.
 - H5-A7-Q4: Write no contract for the tasks public seam statement, keep it as a review rule, change no product module, and record in the docs that this statement is not enforced by the import check.
+- H5-B4: Put the per-worker database setup in a new test plugin file that both the shared check and a direct parallel pytest run load, change no existing test file, and list the pytest configuration edit for owner sign-off at close.
+- H5-B6: The Implementor may change exactly the two stage-list lines named in the card to the new 10-stage list, changes nothing else in those files, keeps the recorder strict, and lists each edit with file, line and reason for owner sign-off at close.
+- H5-C5: Ignore only the assert rule and the subprocess-call rule of the security set for all test files through one path-scoped entry, keep product and tools code fully checked, fix every other finding in new tests in the code, and record the entry in the developer guide.

@@ -40,6 +40,12 @@ jobs:
           package-manager-cache: false
       - run: uv sync --locked
       - run: npm ci --prefix tools --ignore-scripts
+      # CI-only dependency audit (H5): pip-audit checks the exact packages of uv.lock against the advisory
+      # service and fails on a finding. The shared check below runs no audit and needs no network.
+      - name: Audit locked Python dependencies
+        run: |
+          uv export --locked --no-emit-project --format requirements-txt --output-file "$RUNNER_TEMP/locked-requirements.txt"
+          uv run --locked pip-audit --disable-pip --require-hashes --requirement "$RUNNER_TEMP/locked-requirements.txt"
       - name: Select comparison and run checks
         run: |
           comparison="$(uv run --locked python -m tools.h1.ci)"

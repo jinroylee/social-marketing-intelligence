@@ -1,0 +1,6 @@
+   Building smi-ingestion @ file:///Users/makinarocks/smi-h2/sources/implementor/1a05a042635841a6b68b635b5f453d4c/tree
+      Built smi-ingestion @ file:///Users/makinarocks/smi-h2/sources/implementor/1a05a042635841a6b68b635b5f453d4c/tree
+Uninstalled 1 package in 1ms
+Installed 1 package in 1ms
+All checks passed!
+ruff exit=0

@@ -91,7 +91,7 @@ assert all(k not in os.environ for k in %r)
 events=open(a.events_file,'xb');offset=0
 def frame(**v):
     events.write((json.dumps(dict(offset=offset,**v))+'\\n').encode());events.flush()
-for stage in ('guard','lint','docs','client_catalog','node','database','python'):
+for stage in ('guard','lint','types','imports','docs','client_catalog','node','database','python','coverage'):
     frame(kind='start',stage=stage)
     data=%r if stage=='node' else %r+%r if stage=='python' else b''
     time.sleep(%r if stage=='python' else 0)

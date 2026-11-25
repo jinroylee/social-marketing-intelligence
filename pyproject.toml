@@ -16,7 +16,14 @@ build-backend = "hatchling.build"
 
 [dependency-groups]
 dev = [
+    "coverage==7.17.5",
+    "diff-cover==11.0.4",
+    "import-linter==2.17",
+    "mypy==2.4.1",
+    "pip-audit==2.10.1",
     "pytest>=8,<10",
+    "pytest-cov==7.1.0",
+    "pytest-xdist==3.8.0",
     "ruff>=0.12,<1",
 ]
 
@@ -25,6 +32,9 @@ packages = ["src/smi_assistant", "src/smi_ingestion", "src/smi_knowledge", "src/
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+# tests/worker_databases.py gives each pytest-xdist worker its own database (H5); without xdist it changes nothing.
+pythonpath = ["tests"]
+addopts = ["-p", "worker_databases"]
 markers = [
     "clock_sensitive: relative eligibility fixtures verified with a shifted shared clock",
     "unbound_clock: exercise production default clocks without test datetime bindings",
@@ -35,4 +45,277 @@ markers = [
 target-version = "py312"
 
 [tool.ruff.lint]
-select = ["E9", "F"]
+select = ["E9", "F", "B", "S", "UP", "SIM", "PERF"]
+
+[tool.ruff.lint.per-file-ignores]
+# Test files (H5-C5): pytest assertions and subprocess children are the test style; src/ and tools/ stay fully checked.
+"tests/**/*.py" = ["S101", "S603"]
+# Baseline (H5): the existing violations of the added rule sets at the H5 base, one entry per file with
+# the exact codes found there. A new violation of a code that a file's entry does not list fails.
+"src/smi_campaigns/comparison.py" = ["PERF401"]
+"src/smi_campaigns/planning/store.py" = ["S608"]
+"src/smi_campaigns/store.py" = ["S608", "UP017"]
+"src/smi_costs/admission.py" = ["SIM117", "UP017"]
+"src/smi_costs/contracts.py" = ["UP017"]
+"src/smi_ingestion/adapters/bright_data.py" = ["S310", "UP017", "UP035"]
+"src/smi_ingestion/adapters/tiktok_keyword/__init__.py" = ["SIM102", "UP017"]
+"src/smi_ingestion/adapters/tiktok_oembed.py" = ["S310", "UP017", "UP035"]
+"src/smi_ingestion/adapters/tiktok_web.py" = ["S310", "UP017", "UP035"]
+"src/smi_ingestion/dependencies.py" = ["S608", "UP017"]
+"src/smi_ingestion/evidence.py" = ["UP017"]
+"src/smi_ingestion/retrieval/candidates.py" = ["S608", "UP017"]
+"src/smi_ingestion/retrieval/lifecycle.py" = ["S608"]
+"src/smi_knowledge/extraction.py" = ["PERF401"]
+"src/smi_knowledge/publications/store.py" = ["B905", "S608"]
+"src/smi_knowledge/queries/scope.py" = ["SIM102", "SIM905"]
+"src/smi_knowledge/queries/selection.py" = ["B905", "SIM103"]
+"src/smi_knowledge/queries/store.py" = ["UP017"]
+"src/smi_knowledge/store.py" = ["B905", "S608"]
+"src/smi_monitoring/alerts/store.py" = ["PERF401", "UP017"]
+"src/smi_monitoring/context/store.py" = ["UP017"]
+"src/smi_monitoring/polling/route.py" = ["S310"]
+"src/smi_monitoring/polling/store.py" = ["SIM105"]
+"src/smi_monitoring/recent/route.py" = ["UP017"]
+"src/smi_monitoring/recent/store.py" = ["UP017"]
+"src/smi_monitoring/semantic/store.py" = ["UP017"]
+"src/smi_monitoring/store.py" = ["S608"]
+"src/smi_monitoring/summary.py" = ["B007", "PERF102"]
+"src/smi_review/api/contracts.py" = ["UP017"]
+"src/smi_review/api/router.py" = ["UP017", "UP035"]
+"src/smi_review/app.py" = ["B905"]
+"src/smi_review/configuration/entrypoints.py" = ["SIM102"]
+"src/smi_review/configuration/operator.py" = ["SIM105"]
+"src/smi_review/configuration/readiness.py" = ["PERF401", "UP017"]
+"src/smi_review/configuration/settings.py" = ["B023"]
+"src/smi_review/views.py" = ["UP017"]
+"src/smi_runtime/cli.py" = ["UP017"]
+"src/smi_runtime/runtime.py" = ["UP017"]
+"src/smi_runtime/store.py" = ["UP017"]
+"src/smi_tasks/discovery/history.py" = ["B905", "S608"]
+"src/smi_tasks/runnable.py" = ["S608", "UP017"]
+"src/smi_tasks/schedules/__init__.py" = ["UP017"]
+"src/smi_tasks/schedules/allowance.py" = ["UP017"]
+"src/smi_tasks/store.py" = ["UP017"]
+"src/smi_tasks/worker.py" = ["B904", "UP017"]
+"tests/foreign_advisory_support.py" = ["S101", "S608"]
+"tests/h1_support.py" = ["B008", "S101", "S603", "S607", "UP031"]
+"tests/h3_registry_scan.py" = ["B905", "PERF401", "S102", "S603", "SIM114", "UP028"]
+"tests/live_x_support.py" = ["S101", "S105", "S106", "UP017"]
+"tests/role_worktrees_support.py" = ["S106"]
+"tests/runtime_support.py" = ["UP017"]
+"tests/support/clock.py" = ["UP017"]
+"tests/support/retrieval.py" = ["B905", "UP017"]
+"tests/test_alert_investigations.py" = ["S101"]
+"tests/test_assistant.py" = ["S101", "UP017"]
+"tests/test_assistant_enrichment.py" = ["S101"]
+"tests/test_automated_interpretation.py" = ["S101", "S603", "S607", "SIM117"]
+"tests/test_bright_data.py" = ["S101", "S106", "S107", "UP017"]
+"tests/test_campaign_coverage.py" = ["S101"]
+"tests/test_campaign_regeneration.py" = ["S101"]
+"tests/test_campaigns.py" = ["S101"]
+"tests/test_cli.py" = ["S101", "S105", "S603"]
+"tests/test_client_foundation.py" = ["S101", "S105", "S603", "UP017"]
+"tests/test_completion_inbox.py" = ["S101", "S603"]
+"tests/test_cost_admission.py" = ["B023", "S101"]
+"tests/test_cost_reconciliation.py" = ["S101"]
+"tests/test_costs.py" = ["S101"]
+"tests/test_criteria_interpretation.py" = ["S101"]
+"tests/test_current_comparisons.py" = ["S101", "UP017"]
+"tests/test_discovery_history.py" = ["S101", "UP017"]
+"tests/test_evidence_sets.py" = ["S101"]
+"tests/test_graph.py" = ["S101", "UP017"]
+"tests/test_h1_corrections.py" = ["S101", "S603", "S607"]
+"tests/test_h1_guard.py" = ["S101", "S603"]
+"tests/test_h1_integration.py" = ["S101"]
+"tests/test_h1_record.py" = ["S101", "S603"]
+"tests/test_h1_round2.py" = ["S101", "S603"]
+"tests/test_h1_round3.py" = ["S101", "S603"]
+"tests/test_h1_round4.py" = ["S101"]
+"tests/test_h1_round6.py" = ["B905", "S101", "S603", "SIM105"]
+"tests/test_h3_docs_freshness.py" = ["B018", "B905", "S101", "S311", "S603", "S607"]
+"tests/test_h3_registries.py" = ["B007", "PERF102", "S101", "S603", "S607", "SIM300", "UP017", "UP031"]
+"tests/test_h3_registries_db.py" = ["S101"]
+"tests/test_h3_registry_golden.py" = ["S101"]
+"tests/test_http.py" = ["S101"]
+"tests/test_keyword_discovery.py" = ["S101"]
+"tests/test_knowledge.py" = ["B905", "S101"]
+"tests/test_knowledge_queries.py" = ["S101", "UP017"]
+"tests/test_live_discovery.py" = ["S101", "UP017"]
+"tests/test_live_recent.py" = ["S101"]
+"tests/test_live_schedules.py" = ["S101"]
+"tests/test_lock_coordination_isolation.py" = ["S101"]
+"tests/test_monitoring_planning.py" = ["S101", "S608"]
+"tests/test_monitoring_promotion.py" = ["S101", "SIM117"]
+"tests/test_operational_reviews.py" = ["S101", "S603"]
+"tests/test_operational_reviews_isolation.py" = ["S101"]
+"tests/test_operator_commands.py" = ["S101", "S105", "S603"]
+"tests/test_pilot_configuration.py" = ["S101", "S603"]
+"tests/test_pilot_evaluation.py" = ["S101"]
+"tests/test_pilot_retrieval.py" = ["S101", "UP017"]
+"tests/test_pipeline.py" = ["S101", "UP017"]
+"tests/test_publications.py" = ["S101", "UP017"]
+"tests/test_quantitative_alerts.py" = ["S101", "UP017"]
+"tests/test_ranked_recommendations.py" = ["S101"]
+"tests/test_recent_monitoring.py" = ["S101", "UP017"]
+"tests/test_recommendations.py" = ["S101", "UP017"]
+"tests/test_repository_checks.py" = ["S101", "S105"]
+"tests/test_retrieval_terms.py" = ["S101"]
+"tests/test_review.py" = ["S101"]
+"tests/test_role_worktrees.py" = ["B023", "S101", "S603", "S607", "SIM201"]
+"tests/test_role_worktrees_accept.py" = ["S101", "S103", "S603", "UP031"]
+"tests/test_role_worktrees_entry.py" = ["S101"]
+"tests/test_role_worktrees_evidence.py" = ["S101", "UP031"]
+"tests/test_role_worktrees_round1.py" = ["B023", "S101", "S106", "S603", "S607"]
+"tests/test_role_worktrees_round2.py" = ["S101"]
+"tests/test_role_worktrees_round3.py" = ["S101", "SIM114"]
+"tests/test_role_worktrees_round4.py" = ["S101"]
+"tests/test_runtime_acceptance.py" = ["S101", "UP017"]
+"tests/test_runtime_cli.py" = ["S101", "S603"]
+"tests/test_runtime_config.py" = ["S101"]
+"tests/test_runtime_docs.py" = ["S101", "S603"]
+"tests/test_runtime_health.py" = ["S101", "S608", "SIM300"]
+"tests/test_runtime_maintenance.py" = ["S101"]
+"tests/test_runtime_monitoring.py" = ["S101"]
+"tests/test_runtime_process.py" = ["S101", "S603", "UP017"]
+"tests/test_runtime_runnable.py" = ["S101", "S608", "SIM300"]
+"tests/test_runtime_tick.py" = ["B007", "S101"]
+"tests/test_s07_r1_fixes.py" = ["S101", "UP017"]
+"tests/test_s07_r2_fixes.py" = ["S101"]
+"tests/test_s07_r3_fixes.py" = ["S101"]
+"tests/test_s19_live_semantic.py" = ["B905", "S101", "S105"]
+"tests/test_s19_live_volume.py" = ["B905", "S101", "S105"]
+"tests/test_s19_live_windows.py" = ["B905", "S101", "S105", "S608"]
+"tests/test_s19_r1_fixes.py" = ["S101"]
+"tests/test_s19_r1_proofs.py" = ["S101"]
+"tests/test_s19_r2_fixes.py" = ["S101", "S608"]
+"tests/test_s19_regression_docs.py" = ["S101"]
+"tests/test_schedule_allowance.py" = ["S101"]
+"tests/test_schedules.py" = ["S101"]
+"tests/test_semantic_alerts.py" = ["B905", "S101", "UP017"]
+"tests/test_shortlist_curation.py" = ["S101", "UP017"]
+"tests/test_supplementation.py" = ["S101"]
+"tests/test_task_concurrency.py" = ["B905", "S101", "S603"]
+"tests/test_task_lineage.py" = ["S101", "S105"]
+"tests/test_tasks.py" = ["B023", "S101", "SIM117"]
+"tests/test_tiktok_oembed.py" = ["S101", "S608", "UP017"]
+"tests/test_tiktok_web.py" = ["S101", "UP017"]
+"tests/test_verification_clock.py" = ["S101", "UP017"]
+"tools/benchmark_retrieval.py" = ["S101", "S607", "S608", "UP017"]
+"tools/check.py" = ["S603"]
+"tools/check_docs.py" = ["PERF401", "SIM105"]
+"tools/docs_freshness.py" = ["S603", "S607", "SIM102", "SIM105"]
+"tools/generate_client_registry.py" = ["S102"]
+"tools/h1/events.py" = ["S603", "SIM115"]
+"tools/h1/git_inputs.py" = ["S603", "S607"]
+"tools/h1/python_names.py" = ["B007"]
+"tools/h1/recording.py" = ["SIM105"]
+"tools/h1/syntax.py" = ["S603", "S607", "SIM102"]
+"tools/pilot_evaluation.py" = ["S314"]
+"tools/role_worktrees/acceptance.py" = ["S603", "S607", "SIM105"]
+"tools/role_worktrees/database.py" = ["S603", "SIM105"]
+"tools/role_worktrees/execution.py" = ["S607"]
+"tools/role_worktrees/layout.py" = ["B904", "S603", "S607"]
+"tools/role_worktrees/model.py" = ["S603", "S607", "SIM118", "UP022"]
+"tools/role_worktrees/permissions.py" = ["B007", "S324", "S603", "S607"]
+"tools/role_worktrees/runtime.py" = ["S603", "S607", "UP022"]
+
+[tool.mypy]
+# The types stage of tools/check.py runs mypy on the changed Python files under src/ and tools/ only.
+follow_imports = "silent"
+ignore_missing_imports = true
+# Module names come from these roots: src/ for the product packages, the repository root for tools/.
+mypy_path = ["src", "."]
+explicit_package_bases = true
+
+[tool.coverage.run]
+# The full check measures coverage across xdist workers and in subprocess children.
+source = ["src", "tools"]
+patch = ["subprocess"]
+relative_files = true
+
+[tool.importlinter]
+# Forbidden-import contracts taken from the AGENTS.md and docs dependency rules (H5 contract AC7).
+root_packages = ["smi_assistant", "smi_campaigns", "smi_costs", "smi_ingestion", "smi_knowledge", "smi_monitoring",
+                 "smi_review", "smi_runtime", "smi_tasks"]
+exclude_type_checking_imports = true
+
+[[tool.importlinter.contracts]]
+name = "I1 accounting imports no task code"
+type = "forbidden"
+source_modules = ["smi_costs"]
+forbidden_modules = ["smi_tasks"]
+
+[[tool.importlinter.contracts]]
+name = "I2 campaign core imports no tasks"
+type = "forbidden"
+source_modules = ["smi_campaigns"]
+forbidden_modules = ["smi_tasks"]
+
+[[tool.importlinter.contracts]]
+name = "I3 the answer owner imports no tasks"
+type = "forbidden"
+source_modules = ["smi_assistant"]
+forbidden_modules = ["smi_tasks"]
+
+[[tool.importlinter.contracts]]
+name = "I4 knowledge imports no tasks"
+type = "forbidden"
+source_modules = ["smi_knowledge"]
+forbidden_modules = ["smi_tasks"]
+
+[[tool.importlinter.contracts]]
+name = "I5 monitoring has no campaign dependency except the shared Responses transport"
+type = "forbidden"
+source_modules = ["smi_monitoring"]
+forbidden_modules = ["smi_campaigns"]
+ignore_imports = ["smi_monitoring.** -> smi_campaigns.responses", "smi_monitoring.** -> smi_campaigns.responses.**"]
+unmatched_ignore_imports_alerting = "none"
+
+[[tool.importlinter.contracts]]
+name = "I6 the runtime imports no review code except its CLI entry point's configuration"
+type = "forbidden"
+source_modules = ["smi_runtime"]
+forbidden_modules = ["smi_review"]
+ignore_imports = ["smi_runtime.cli -> smi_review.configuration", "smi_runtime.cli -> smi_review.configuration.**"]
+unmatched_ignore_imports_alerting = "none"
+
+[[tool.importlinter.contracts]]
+name = "I7 domain owners import no review code except the entry points' configuration"
+type = "forbidden"
+source_modules = ["smi_ingestion", "smi_knowledge", "smi_campaigns", "smi_tasks", "smi_monitoring", "smi_costs",
+                  "smi_assistant", "smi_runtime"]
+forbidden_modules = ["smi_review"]
+ignore_imports = ["smi_ingestion.cli -> smi_review.configuration", "smi_ingestion.cli -> smi_review.configuration.**",
+                  "smi_runtime.cli -> smi_review.configuration", "smi_runtime.cli -> smi_review.configuration.**"]
+unmatched_ignore_imports_alerting = "none"
+
+[[tool.importlinter.contracts]]
+name = "I8 configuration imports no entry point"
+type = "forbidden"
+source_modules = ["smi_review.configuration"]
+forbidden_modules = ["smi_ingestion.cli", "smi_ingestion.__main__", "smi_review.server", "smi_review.__main__",
+                     "smi_runtime.cli", "smi_runtime.__main__"]
+
+[[tool.importlinter.contracts]]
+name = "I9 lower-level ingestion imports no monitoring (direct imports)"
+type = "forbidden"
+source_modules = ["smi_ingestion"]
+forbidden_modules = ["smi_monitoring"]
+allow_indirect_imports = true
+
+[[tool.importlinter.contracts]]
+name = "I10 ReviewApp imports no configuration parser or CLI adapters"
+type = "forbidden"
+source_modules = ["smi_review.app"]
+forbidden_modules = ["smi_review.configuration.settings", "smi_review.configuration.entrypoints"]
+
+[[tool.importlinter.contracts]]
+name = "I11 schedules import no other task module at run time"
+type = "forbidden"
+source_modules = ["smi_tasks.schedules", "smi_tasks.schedules.**"]
+forbidden_modules = ["smi_tasks", "smi_tasks.contracts", "smi_tasks.execution", "smi_tasks.runnable", "smi_tasks.store",
+                     "smi_tasks.worker", "smi_tasks.assistant", "smi_tasks.assistant.**", "smi_tasks.campaigns",
+                     "smi_tasks.campaigns.**", "smi_tasks.discovery", "smi_tasks.discovery.**", "smi_tasks.lineage",
+                     "smi_tasks.lineage.**", "smi_tasks.notifications", "smi_tasks.notifications.**",
+                     "smi_tasks.supplementation", "smi_tasks.supplementation.**"]
+as_packages = false

@@ -1,0 +1,152 @@
+# H5 round 1 implementation report
+
+Status: **implementation committed; speed tests, recorder and full run pending CREATEDB.**
+
+## Context
+
+- Ticket: `H5-implement`, harness lane (lenses L1 and L3, no holdout, at most 2 rounds).
+- Ticket base: `4a8935e760c37ac2005bd8591c96e0d0d074f918`. Branch `integration/pilot-roadmap`, not pushed.
+- Inputs:
+  - the spec `harness/tickets/H5-check-speed-static-tools.md`;
+  - the contract `contracts/H5-contract.md` (13 ACs, 49 rows, I1–I11);
+  - `reviews/H5-constraints.md` (now 22 lines, with H5-B4, H5-B6 and H5-C5 added).
+- Decisions applied in this ticket: H5-B4, H5-B6 and H5-C5 (answers H5-r2 and H5-r3), and the Q-D answer (R48 uses `simulation`).
+- **Prerequisite:** `pg_roles` for the implementor binding still shows `rolcreatedb False`. The latest check is run `implementor-20261125121531-34984`, booleans only. No privilege was granted or changed.
+- Lessons applied:
+  - IMPLEM-003: new stages run through `tools/check.py`, and the managed wrapper runs all tests.
+  - IMPLEM-007: real tool runs, a real pip-audit and a real refusal.
+  - IMPLEM-009: child pytest runs get a cleaned environment and their own coverage file.
+  - IMPLEM-010: the guard refusal creates no run directory (R27).
+  - IMPLEM-012: per-database lock observations (R44), and a finite deadline for every child.
+  - IMPLEM-013: direct base comparisons.
+  - IMPLEM-014: docs and AGENTS.md change in the same commit set.
+  - IMPLEM-017: each row maps to a test.
+  - IMPLEM-018: no reader of another language was built; the tools parse.
+
+## Commits
+
+| Commit | Content |
+|---|---|
+| `1c1953f` build(H5) | The dev group pins and `uv.lock`. |
+| `ab7322d` test(H5): failing regression | `tests/test_h5_check_speed.py`, `tests/test_h5_static_tools.py`, and the approved base-test lines. |
+| `16048be` feat(H5) | `tools/check.py`, `tools/h1/evidence.py`, `tests/worker_databases.py`, the pyproject tool configuration and CI. |
+| `926ab86` docs(H5) | `docs/development.md`, `tools/AGENTS.md`, `tools/h1/AGENTS.md`, `src/smi_runtime/AGENTS.md`. |
+| `bc86978` chore(scratch) | Contract R48 and AC5 (H5-C5); constraints H5-B4, H5-B6 and H5-C5. |
+| `d881b59` fix(H5) | The plugin is loaded explicitly only when the checked tree has `tests/worker_databases.py` (base test R44_R57). The docs step stays item 3 (base test r56). |
+| `d3d860b` fix(H5) | The refusal prints its message one time (`pytest.UsageError`). |
+| `9703c64` fix(H5) | The CREATEDB check moves to `pytest_sessionstart(tryfirst)`. At `pytest_configure` xdist has not yet registered `dsession`. |
+| (this commit) chore(scratch) | This report, the neutral summary and the evidence. |
+
+Code head: `9703c64`.
+
+### Failing, then passing
+
+- **Before:** at `ab7322d`, with the implementation files reverted to the base, the run gave 51 failed, 165 passed and 1 collection error (`H5-r1-evidence/before.log`).
+  - The failures are the new rows, the edited base expectations, and the `test_h1_record` tests. Those fail because `h1_support` now emits ten stages and the base `STAGES` has seven.
+  - The collection error is `tests/test_h5_check_speed.py`, because `worker_databases` is missing.
+  - The two converted AC3 tests already passed before the fix, because they change only the measurement method.
+- **After:** at `9703c64` the run gave **1584 passed, 0 failed** (`H5-r1-evidence/after-no-new-database.log`). It covered:
+  - `tests/test_h5_static_tools.py` (44 tests);
+  - the rows of `tests/test_h5_check_speed.py` that create no database (R1, AC2 derivation, R14 ×2, R25/R28, R35);
+  - all of `tests/test_h1_integration.py`, `test_h3_docs_freshness.py`, `test_h3_registries.py`, `test_h1_round6.py`, `test_h1_record.py`, `test_h1_corrections.py` and `test_h1_round2/3/4.py`.
+- The 1 warning is pytest's `Unknown config option: cache_dir`, caused by `-p no:cacheprovider` in that command.
+
+## Files
+
+- **Product:** none under `src/` except `src/smi_runtime/AGENTS.md` (the H5-Q10 sentence).
+- **Check and record:** `tools/check.py`, `tools/h1/evidence.py`.
+- **Configuration:**
+  - `pyproject.toml`: the dev group, `[tool.pytest.ini_options]`, `[tool.ruff.lint]` with its per-file-ignores, `[tool.mypy]`, `[tool.coverage.run]` and `[tool.importlinter]`;
+  - `uv.lock`;
+  - `.github/workflows/checks.yml`.
+- **Test plugin (new):** `tests/worker_databases.py`.
+- **New tests:** `tests/test_h5_check_speed.py`, `tests/test_h5_static_tools.py`.
+- **Docs:** `docs/development.md`, `tools/AGENTS.md`, `tools/h1/AGENTS.md`, `src/smi_runtime/AGENTS.md`. The CLAUDE.md symlinks are unchanged.
+
+## Edits to existing tests, helpers and protected files (for owner sign-off)
+
+| File | Lines at the code head | Edit | Reason and decision |
+|---|---|---|---|
+| `tests/test_h1_integration.py` | 19 | The static stage list gains `types` and `imports`. | AC11; H5-Q7 |
+| `tests/test_h1_integration.py` | 22 | The full stage list gains `types`, `imports` and `coverage`. | AC11; H5-Q7 |
+| `tests/test_h1_integration.py` | 23 | `command=dict(v for v in calls if not isinstance(v,str))['python']` replaces `calls[-1][1]`. | `coverage` now follows `python`; H5-G-Q1 |
+| `tests/test_h3_docs_freshness.py` | 1164 | `STAGES` becomes the 10-stage tuple. | H5-G-Q1 |
+| `tests/test_h3_docs_freshness.py` | 1174 | `seen` gains `('types', 'b')` and `('imports', checks.imports_command()[-1])`. | H5-G-Q1 |
+| `tests/test_h3_docs_freshness.py` | 1468–1478 | C5 counts `_base_infos` calls (`abs(count(4000) − 2·count(2000)) ≤ 2`) instead of CPU time. | AC3; H5-Q8 |
+| `tests/test_h3_registries.py` | 1036–1048 (was 1036–1046) | The template test counts the reader's worker-thread Array `pop` steps through a `node --import` data-URL spy, minus a depth-0 read. It replaces wall time. | AC3; H5-Q8. Interpretation accepted. |
+| `tests/h1_support.py` | 94 | `child_script` emits the 10-stage tuple. | H5-B6 |
+| `tests/test_h1_round6.py` | 247 | The fake check loop emits the 10-stage tuple. | H5-B6 |
+| `pyproject.toml` | the tool.pytest and tool.ruff subtrees | `pythonpath`/`addopts` (H5-B4); `select`, the 166 base entries and the `tests/**/*.py` entry (H5-Q3, H5-C5) | listed for sign-off |
+| `tools/check.py`, `tools/h1/evidence.py`, `.github/workflows/checks.yml`, `tools/AGENTS.md`, `tools/h1/AGENTS.md`, `src/smi_runtime/AGENTS.md` | whole file | as in the contract | protected |
+
+### Guard at the code head against the base
+
+`check_test_integrity.py --base 4a8935e… --head 9703c64` (`H5-r1-evidence/guard.log`): exit 1.
+- **PROTECTED_CHANGE (7):**
+  - `.github/workflows/checks.yml`
+  - `pyproject.toml`
+  - `src/smi_runtime/AGENTS.md`
+  - `tools/AGENTS.md`
+  - `tools/check.py`
+  - `tools/h1/AGENTS.md`
+  - `tools/h1/evidence.py`
+- **TEST_CHANGE and ASSERTION_CHANGE:** only at the approved lines above:
+  - `tests/h1_support.py:87`
+  - `tests/test_h1_integration.py:9, 19, 22`
+  - `tests/test_h1_round6.py:237`
+  - `tests/test_h3_docs_freshness.py:1160, 1164, 1174, 1468, 1478`
+  - `tests/test_h3_registries.py:1036, 1046`
+- There are no other rules. I approved nothing.
+
+## Per-AC evidence
+
+| AC | Tests (tests/…) | Real-run evidence |
+|---|---|---|
+| AC1 | `test_h5_check_speed.py::test_r1_…`, `test_r2_…`, `test_r43_…`, `test_r16_…`, `test_r30_…`, `test_r32_…`; `test_h1_integration.py::test_R38_R39_…` | record pending |
+| AC2 | `test_ac2_the_worker_database_derives…`, `test_r14_…` (×2), `test_r25_r28_…`, `test_r25_with_xdist…`, `test_r7_…`, `test_r15_…`, `test_r44_…` | `real-createdb-refusal.log` (below) |
+| AC3 | the converted `test_c5_doubling…` (R36) and `test_h3r3_c4_doubling…` (R41); `test_r35_the_converted_counts_are_deterministic` | the 20-of-20 under-load runs are pending, with the record |
+| AC4 | — | pending: the before value is the S09 record `27686fd`, `duration_s` 3630.0 |
+| AC5 | `test_h5_static_tools.py::test_ac5_…`, `test_r3_…`, `test_r4_…`, `test_r11_…` | `ruff.log`: All checks passed |
+| AC6 | `test_r45_…`, `test_r46_…`, `test_r6_…`, `test_r8_…`, `test_r13_…`, `test_r10_an_unknown_mypy_option…`, `test_ac6_…` | `types-imports.log`: 2 changed files, no issues |
+| AC7 | `test_ac7_…`, `test_r37_…`, `test_r38_…`, `test_r47_…`, `test_r48_…` (simulation, settings, entrypoints), `test_r49_…`, `test_r10_an_unknown_module…` | `types-imports.log`: 11 kept, 0 broken |
+| AC8 | `test_r5_…` (899 → exit 1, 900 → exit 0), `test_ac8_…`, `test_r12_…`, `test_r26_…` | record pending |
+| AC9, AC10 | `test_r39_…`, `test_r40_…`, `test_r33_r34_…`, `test_r31_…` | `pip-audit-lock.log`: no known vulnerabilities, exit 0; `pip-audit-vulnerable.log`: `requests==2.19.1`, exit 1 |
+| AC11 | `test_r24_…`, `test_r20_…` (×2), `test_r1_r21_…`, `test_r10_a_failing_stage…`, `test_r22_…`, `test_r23_…`, `test_r27_…`, `test_r9_…`, `test_r29_…` | `holdout-copy-static-stages.log` |
+| AC12 | `test_r17_…`, `test_r18_…`, `test_r19_…`; base `test_r56_…` | `check_docs.log`: passed |
+| AC13 | all of the above | full run pending |
+
+### Other evidence
+
+- **Real refusal on this binding (R14):**
+  - The run was `uv run --locked pytest -q -n 2 <node>` through the wrapper (`real-createdb-refusal.log`, run `implementor-20261125120912-6274`).
+  - It printed `ERROR: Test PostgreSQL cannot create worker databases; grant CREATEDB or run without xdist.` exactly once. No worker started, wrapper exit 4, and no connection detail was printed.
+- **Holdout copy (R34):**
+  - A fresh `git clone` at `9703c64`, then `uv sync --locked` and `npm ci --prefix tools --ignore-scripts`.
+  - lint, types, imports, docs, client_catalog and node each exited 0.
+  - `git status` was clean afterwards (`holdout-copy-static-stages.log`).
+
+## Speed numbers
+
+- **Before:** S09 final record `27686fd`, serial, `duration_s` 3630.0 (about 60.5 min). Earlier serial managed run: 2600 s (43:20).
+- **After:**
+  - The parallel record (H5-r1) is **pending CREATEDB**.
+  - The serial full managed `pytest` run (one per ticket) is pending as well. Without `-n` the plugin changes nothing, but the instruction is to run it after the grant.
+
+## Record
+
+Not run, because CREATEDB is missing. With the protected changes still unapproved, the H5-r1 record will also stop at the guard with exit 1, `CHECK_FAILED`, after the 8 PROTECTED_CHANGE lines and the test lines above.
+
+## Known limits
+
+- **Ruff baseline:** file-and-code granularity (H5-Q3). The `tests/**/*.py` entry allows S101 and S603 in every test file (H5-C5).
+- **gitleaks:** not added (H5-Q6). **pip-audit:** CI only.
+- **mypy:** unknown configuration keys only warn. The types stage turns `Unrecognized option` into exit 2 (R10; accepted interpretation).
+- **The `resolve_cost_attribution` seam statement:** not enforced by the import check (H5-A7-Q4).
+- **Parallel runs need CREATEDB** on the test role.
+
+## Interpretations (accepted or to be reviewed)
+
+1. **R10, mypy:** accepted.
+2. **R41:** the depth-0 read is subtracted; accepted.
+3. **Explicit plugin flag (new in this round, for review):** `tools/check.py` passes `-p worker_databases` only when the checked tree has `tests/worker_databases.py`. In the real repository it always does. The pyproject `addopts` loads it in any case.
+4. **CREATEDB check (new in this round, for review):** it runs at session start, not at configuration. It prints once, through `pytest.UsageError` (exit 4).

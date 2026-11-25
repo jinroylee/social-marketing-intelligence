@@ -1,0 +1,22 @@
+managed run: role=implementor run_id=implementor-20261125120721-4545 (outputs/<role>/<generation>/runs/implementor-20261125120721-4545/stdout.log)
+{"child_id": 4642, "code": 1, "database_label": "implementor", "ended_at": 1795576059.7194612, "generation": "1a05a042635841a6b68b635b5f453d4c", "lock_probe": {"acquisitions": {"implementor": true, "review": true, "validator": true}, "attempt": "implementor-20261125120721-4545", "bindings": [{"credential_env": "H2_IMPLEMENTOR_DB", "label": "implementor", "role": "implementor"}, {"credential_env": "H2_REVIEW_DB", "label": "review", "role": "review"}, {"credential_env": "H2_VALIDATOR_DB", "label": "validator", "role": "validator"}], "cleanup": {"control_connection_closed": true, "probe_locks_released": true}, "fourth_review": false, "observation_id": "e400ed29632b43848e6c4afe980d7e1c", "observed_at": 1795576042.063692, "request_role": "implementor", "schema_version": 1}, "origin": "child", "output": "/Users/makinarocks/smi-h2/outputs/implementor/1a05a042635841a6b68b635b5f453d4c/runs/implementor-20261125120721-4545", "profile": "2e2345176af383e6e71706740bbbbe28809ba86a99789b5981be71637597ef14", "role": "implementor", "run_id": "implementor-20261125120721-4545", "schema_version": 1, "signal": null, "source_sha": "d881b59ff43a9c7299be900a3c8e8d4bae37e3ba", "started_at": 1795576042.1179001, "status": "child"}
+--- /Users/makinarocks/smi-h2/outputs/implementor/1a05a042635841a6b68b635b5f453d4c/runs/implementor-20261125120721-4545/stdout.log (tail)
+..............................................F........                  [100%]
+=================================== FAILURES ===================================
+_____ test_r14_without_createdb_the_run_stops_once_with_the_fixed_message ______
+tests/test_h5_check_speed.py:195: in test_r14_without_createdb_the_run_stops_once_with_the_fixed_message
+    assert output.count(W.MESSAGE) == 1
+E   AssertionError: assert 2 == 1
+E    +  where 2 = <built-in method count of str object at 0x10cf64a30>('Test PostgreSQL cannot create worker databases; grant CREATEDB or run without xdist.')
+E    +    where <built-in method count of str object at 0x10cf64a30> = '! _pytest.outcomes.Exit: Test PostgreSQL cannot create worker databases; grant CREATEDB or run without xdist. !\nExit: Test PostgreSQL cannot create worker databases; grant CREATEDB or run without xdist.\n'.count
+E    +    and   'Test PostgreSQL cannot create worker databases; grant CREATEDB or run without xdist.' = W.MESSAGE
+=============================== warnings summary ===============================
+../../../../environments/implementor/1a05a042635841a6b68b635b5f453d4c/lib/python3.12/site-packages/_pytest/config/__init__.py:1464
+  /Users/makinarocks/smi-h2/environments/implementor/1a05a042635841a6b68b635b5f453d4c/lib/python3.12/site-packages/_pytest/config/__init__.py:1464: PytestConfigWarning: Unknown config option: cache_dir
+  
+    self._warn_or_fail_if_strict(f"Unknown config option: {key}\n")
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+=========================== short test summary info ============================
+FAILED tests/test_h5_check_speed.py::test_r14_without_createdb_the_run_stops_once_with_the_fixed_message
+1 failed, 54 passed, 1 warning in 16.58s
