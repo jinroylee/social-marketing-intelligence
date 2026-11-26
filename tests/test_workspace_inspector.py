@@ -1130,3 +1130,17 @@ def test_excerpt_walk_returns_at_doubled_depth_in_bounded_time():
         timings.append(time.perf_counter() - started)
         assert result['truncated_fields'] == ['deep']
     assert timings[1] < 2.0 and timings[1] < 6 * timings[0] + 0.5
+
+
+@pytest.mark.parametrize('damage', ["jsonb_set(document,'{criteria}','\"x\"')", "jsonb_set(document,'{criteria,0,required}','\"yes\"')"],
+                         ids=['criteria-string', 'required-string'])
+def test_index_marks_brief_with_damaged_criteria_unreadable(workspace, damage):
+    app, store, created, _ = workspace
+    other = start_campaign(store, 'Readable')
+    before = get(app, '/campaigns')[1]['data']['campaigns']
+    sql(store.db, f'UPDATE campaign_briefs SET document={damage} WHERE campaign_id=%s', (created['campaign_id'],))
+    status, body = get(app, '/campaigns')
+    assert status == 200
+    items = body['data']['campaigns']
+    assert items[1] == {'campaign_id': created['campaign_id'], 'unreadable': 'campaign_brief_unreadable'}
+    assert items[0] == before[0] and items[0]['campaign_id'] == other['campaign_id']
