@@ -919,3 +919,47 @@ def test_docs_state_the_s10_routes_limits_and_rewrite_the_s04_absence_sentences(
                        ('src/smi_ingestion/evidence_sets/AGENTS.md', 'EvidenceSetReader.validity'),
                        ('src/smi_knowledge/AGENTS.md', 'KnowledgeQueries.validity')):
         assert name in (root / path).read_text(), path
+
+
+# --- S10 round 1 corrections ---------------------------------------------------------------------------------------
+
+def stored_published_at(db, observation_id):
+    rows = sql(db, "SELECT f.value FROM field_assertions f JOIN derivations d ON d.id=f.derivation_id "
+                   "WHERE d.observation_id=%s AND f.field='published_at' AND f.state='observed' ORDER BY f.id", (observation_id,))
+    return rows[0]['value'] if rows else None
+
+
+def _frozen_published_case(stack, request):
+    app, store, created, view = request.getfixturevalue('workspace')
+    candidate_id, observations = candidate_with_support(store, view)
+    assert stored_published_at(store.db, observations[0]) == '2025-09-12T04:07:52+00:00'
+    return app, store, candidate_id, observations[0], '2025-09-12T04:07:52+00:00'
+
+
+def _current_published_case(stack, request):
+    from test_workspace_current import current
+
+    app, store, _, _, candidate_id, observation_id = current(stack)
+    sql(store.db, "INSERT INTO field_assertions(id,derivation_id,entity_id,field,state,value,source_locator) "
+                  "SELECT %s,f.derivation_id,f.entity_id,'published_at','observed',to_jsonb('2025-01-02T03:04:05+00:00'::text),'$.published_at' "
+                  "FROM field_assertions f JOIN derivations d ON d.id=f.derivation_id WHERE d.observation_id=%s LIMIT 1",
+        (str(uuid.uuid4()), observation_id))
+    return app, store, candidate_id, observation_id, '2025-01-02T03:04:05+00:00'
+
+
+@pytest.mark.parametrize('case', [_frozen_published_case, _current_published_case], ids=['frozen', 'current'])
+def test_real_candidate_observed_items_carry_stored_published_at(stack, request, case):
+    app, store, candidate_id, observation_id, expected = case(stack, request)
+    data = inspect(app, candidate_id)[1]['data']
+    first = [i for i in data['observed'] if i['observation_id'] == observation_id]
+    assert first and all(i['published_at'] == expected for i in first)
+    for item in data['observed']:
+        assert item['published_at'] == stored_published_at(store.db, item['observation_id'])
+    if case is _frozen_published_case:
+        created = request.getfixturevalue('workspace')[2]
+        no_date, no_date_observations = big_candidate(stack, store, created, 1)
+        assert stored_published_at(store.db, no_date_observations[0]) is None
+        assert [i['published_at'] for i in inspect(app, no_date)[1]['data']['observed']] == [None]
+    set_policy(store.db, observation_id, "jsonb_set(policy,'{can_display}','false')")
+    blocked = inspect(app, candidate_id)[1]['data']
+    assert all(i['observation_id'] != observation_id for i in blocked.get('observed', []))
