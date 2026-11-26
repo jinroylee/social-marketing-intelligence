@@ -203,7 +203,8 @@ class ReviewWorkspace:
             payload = document.get('payload')
             head = document.get('expected_head', 0)
             if (set(document) != {'request_id', 'expected_head', 'payload'} or not isinstance(payload, dict) or set(payload) != {'locale'}
-                    or payload['locale'] not in {'en', 'ko'} or not (head is None or type(head) is int and head >= 1)):
+                    or not isinstance(payload['locale'], str) or payload['locale'] not in {'en', 'ko'}
+                    or not (head is None or type(head) is int and head >= 1)):
                 raise ApiFault()
             return {'request_id': document['request_id'], 'expected_head': head, 'locale': payload['locale']}
 
