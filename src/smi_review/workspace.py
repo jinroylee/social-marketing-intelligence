@@ -26,35 +26,71 @@ INDEX_EXCERPT = 500
 DETAIL_EXCERPT = 2_000
 _LIMIT = re.compile(r'[1-9][0-9]{0,2}')
 # Keys whose string values are identities, codes, enum values or dates, never cut by the excerpt bound.
-_EXEMPT = frozenset({'id', 'kind', 'state', 'status', 'origin', 'availability', 'reason', 'operator', 'unknown_handling',
+_EXEMPT = frozenset({'id', 'kind', 'state', 'status', 'origin', 'availability', 'operator', 'unknown_handling',
                      'review_status', 'field', 'method', 'provider', 'unreadable', 'body_state', 'exclusion', 'source_mode',
                      'actor_kind', 'method_version', 'platform', 'namespace', 'predicate', 'importance', 'basis',
-                     'recorded_by', 'prepared_by', 'next_cursor'})
+                     'recorded_by', 'prepared_by', 'next_cursor', 'truncated_fields'})
+# Lists whose string entries are identities or codes (``*_ids`` lists too).
+_CODE_LISTS = frozenset({'unknowns', 'truncated_fields', 'product_ids', 'known_accounts'})
+# Lists of judgments, whose ``reason`` is human text; every other ``reason`` is a member or envelope code.
+_JUDGMENT_LISTS = frozenset({'judgments', 'conflicts'})
+
+
+def _text_key(key: str, context: str | None) -> bool:
+    if key == 'reason':
+        return context in _JUDGMENT_LISTS
+    return key not in _EXEMPT and not key.endswith(('_id', '_at'))
 
 
 def excerpt(value: Any, limit: int) -> Any:
     """Cut every source/human text value of an object to ``limit`` code points.
 
-    Each object that holds a cut value gets ``truncated_fields``: its cut keys in
-    key order. Identity, code, enum and date keys (``*_id``, ``*_at`` and the
-    ``_EXEMPT`` names) and strings directly inside lists are never cut.
+    A string is cut by its path: under a key, unless the key is an identity, code,
+    enum or date key (``*_id``, ``*_at`` and the ``_EXEMPT`` names); as an entry
+    of a list under a key, unless the list holds identities or codes (``*_ids``
+    and the ``_CODE_LISTS`` names). ``reason`` is human text only inside a
+    ``judgments`` or ``conflicts`` list. Each object whose own value or list
+    entry was cut gets ``truncated_fields``: the cut keys, sorted. The walk is
+    iterative, so any nesting depth returns without raising.
     """
-    if isinstance(value, list):
-        return [excerpt(item, limit) for item in value]
-    if not isinstance(value, dict):
-        return value
-    result: dict[str, Any] = {}
-    cut: list[str] = []
-    for key, item in value.items():
-        if (isinstance(item, str) and len(item) > limit and key not in _EXEMPT
-                and not key.endswith(('_id', '_at')) and key != 'truncated_fields'):
-            result[key] = item[:limit]
-            cut.append(key)
-        else:
-            result[key] = excerpt(item, limit)
-    if cut:
-        result['truncated_fields'] = sorted(cut)
-    return result
+    root: dict[str, Any] = {'value': value}
+    cuts: list[tuple[dict, set[str]]] = []
+    # (input item, output container, slot, key of the nearest enclosing object entry, output object holding that entry)
+    pending: list[tuple[Any, Any, Any, str | None, dict | None]] = [(value, root, 'value', None, None)]
+    marks: dict[int, set[str]] = {}
+
+    def mark(holder: dict, key: str) -> None:
+        if id(holder) not in marks:
+            marks[id(holder)] = set()
+            cuts.append((holder, marks[id(holder)]))
+        marks[id(holder)].add(key)
+
+    while pending:
+        item, container, slot, context, holder = pending.pop()
+        if isinstance(item, dict):
+            result: dict[str, Any] = {}
+            container[slot] = result
+            for key, child in item.items():
+                if isinstance(child, str) and len(child) > limit and _text_key(key, context):
+                    result[key] = child[:limit]
+                    mark(result, key)
+                else:
+                    result[key] = child
+                    if isinstance(child, (dict, list)):
+                        pending.append((child, result, key, key, result))
+        elif isinstance(item, list):
+            entries = list(item)
+            container[slot] = entries
+            text = holder is not None and context is not None and context not in _CODE_LISTS and not context.endswith('_ids')
+            for index, child in enumerate(item):
+                if isinstance(child, str) and len(child) > limit and text:
+                    entries[index] = child[:limit]
+                    mark(holder, context)  # type: ignore[arg-type]
+                elif isinstance(child, (dict, list)):
+                    pending.append((child, entries, index, context, holder))
+    for holder, keys in cuts:
+        holder['truncated_fields'] = sorted(keys)
+    return root['value']
 
 
 def source_link(reference: Any) -> str | None:
