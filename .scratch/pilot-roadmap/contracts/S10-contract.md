@@ -155,13 +155,13 @@ A marketer opens all saved campaigns and inspects exact permitted evidence throu
       It changes only catalog-marked text and `document.documentElement.lang`. When the current URL has `locale`, the switch replaces its value with the chosen locale without a new history entry.
     - **Save.** Each switch sends one `POST /api/v1/preferences/locale` (AC11). When the command does not return a receipt (CSRF refused, database unavailable, conflict, transport failure), the page keeps the chosen language and shows `locale.unsaved`; drafts and IDs are kept.
     - **Precedence on page load** (bootstrap): a valid `?locale=` (`en` or `ko`) applies to that page only and leaves the stored row unchanged; an invalid `?locale=` gives 400 `invalid_request` as before S10; with no `?locale=`, the stored locale of the request actor applies; a stored value other than `en`/`ko`, no row, or a preference read that fails gives `en`.
-    - **Bootstrap data** adds `locale_preference: {locale: "en" | "ko" | null, version: int | null}` for the request actor (null values when no valid row).
+    - **Bootstrap data** adds `locale_preference: {locale: "en" | "ko" | null, version: int | null}` for the request actor. A stored row with a damaged locale (not `en` or `ko`) gives `locale: null` with that row's `version`; both values are null only when no row exists. When the preference read fails, `locale_preference` is null. [S10-GATE-C2]
     - **Actor scope.** The preference row belongs to `(workspace_id, actor_id)`; a server started with another actor reads its own row or the default, and leaves the other row unchanged.
     - **No renewal.** A locale change renews no lease and starts no governed read; the preference command is the only request it sends.
     - **Source text.** Source values keep their original language. [S10-A02; LR D1.]
 11. **AC11 — Locale command and boundary protection.**
     - **Command.** `POST /api/v1/preferences/locale` with the JSON body `{"request_id": <uuid>, "expected_head": <int | null>, "payload": {"locale": "en" | "ko"}}` and no other key (a `target` key gives 400).
-      - `expected_head` is the current preference version of the request actor (null when no row).
+      - `expected_head` is the current preference version of the request actor (null when no row). An integer below 1, including 0, gives 400 `invalid_request`. [S10-GATE-C3]
       - Success appends version `expected_head + 1` (or 1) and returns a command envelope with `content_state: "source_free"`, `request_id` and `receipt: {"status": "saved", "locale", "version"}`.
       - The same `request_id` with the same locale returns `receipt: {"status": "duplicate", "locale", "version"}` with the original version, also after newer saves and a restart.
       - The same `request_id` with a different locale gives 409 `conflict`; a stale `expected_head` with a new `request_id` gives 409 `conflict`; both leave the rows unchanged.
@@ -281,7 +281,7 @@ A marketer opens all saved campaigns and inspects exact permitted evidence throu
 | R77 | — | Inspector with caption value `<img src=x onerror=alert(1)>` and locator `" autofocus onfocus="x` | text appears literally; no `img` element; no `autofocus` or `onfocus` attribute | AC8, AC11 |
 | R78 | C5.2 | Command locale `fr`, `KO`, `ko-KR`, `""`, `1` [S10-G20] | each 400 `invalid_request`; preference rows unchanged | AC10, AC11 |
 | R79 | C5.2 | Stored `ko`; open `/?locale=en`, then `/`; then open `/?locale=fr` | EN page, row unchanged; next page KO; `?locale=fr` bootstrap 400 `invalid_request` | AC10 |
-| R80 | C3.7 | SQL sets the stored locale to `fr`; then to NULL | bootstrap `locale` `en`, `locale_preference.locale` null; no exception | AC10 |
+| R80 | C3.7 | SQL sets the stored locale to `fr`; then to NULL | bootstrap `locale` `en`, `locale_preference` `{locale: null, version: 1}`; no exception | AC10 |
 | R81 | C6.3 | Page open across a server restart (new CSRF token), marketer clicks 한국어; second case database stopped [S10-G21] | page switches to KO at once; `locale.unsaved` shown; drafts, IDs and request IDs kept; stored row unchanged | AC10 |
 | R82 | C6.3 | Same `request_id` sent twice with `ko`; then the same `request_id` with `en` | second response `receipt.status` `duplicate` with the first version; third gives 409 `conflict`; one row added in total | AC11 |
 | R83 | C6.3 | Two commands with new `request_id` values and the same `expected_head` | first `saved`; second 409 `conflict`; rows unchanged by the second | AC11 |
@@ -311,6 +311,7 @@ A marketer opens all saved campaigns and inspects exact permitted evidence throu
 | R107 | — | Patched owner port (campaigns, ingestion current-KB, ingestion frozen-dataset, knowledge) returns `checked_at` missing, naive or a string; `frontier` empty or missing; `expiries` missing, or with an expiry before or at `checked_at`, naive or a string [S10-GATE-P1] | each: `withheld`, `data` = `{selection: {kind, candidate_id}, reason: "unavailable"}` | AC5 |
 | R108 | — | Knowledge owner returns `checked_at` 10 s earlier than the other owners; campaigns owner returns an expiry 12 s ahead while a member expires in 20 s [S10-GATE-P1b] | envelope `checked_at` = the earlier time, `display_valid_until` = it + 30 s; second case `display_valid_until` = the 12 s expiry | AC5 |
 | R109 | — | Stored field assertion with `state` `not_returned` (second cases `unavailable`, `removed`) and a null value, on a returned available member [S10-GATE-C1] | the observed item has exactly that `state` and `value` null | AC4 |
+| R110 | C3.7 | Stored locale `fr`, `''`, `EN`, `ko-KR` or NULL on version 1; then a save with `expected_head` 1; then a save with `expected_head` 0; no row at all; the preference read fails [S10-GATE-C2, S10-GATE-C3] | `{locale: null, version: 1}`; receipt `saved` version 2 and `{locale: "ko", version: 2}`; 400 `invalid_request`; `{locale: null, version: null}`; `locale_preference` null | AC10, AC11 |
 
 C1 not applicable: S10 matches, splits and normalizes no human text. (Text preservation is row R43.)
 C7 not applicable: S10 starts no external program, and no wrapper starts it.

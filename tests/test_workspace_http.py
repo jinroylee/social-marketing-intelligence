@@ -148,7 +148,7 @@ def test_bootstrap_falls_back_to_english_without_the_table(campaigns):
     app = ReviewApp(campaigns[0].db)
     assert sql(campaigns[0].db, "SELECT to_regclass('review_locale_preferences') AS t")[0]['t'] is None
     body = json.loads(app.api.handle('GET', '/api/v1/bootstrap').body)
-    assert body['data']['locale'] == 'en' and body['data']['locale_preference'] == {'locale': None, 'version': None}
+    assert body['data']['locale'] == 'en' and body['data']['locale_preference'] is None
     assert app.api.handle('GET', '/api/v1/bootstrap?locale=ko').status == 200
     assert sql(campaigns[0].db, "SELECT to_regclass('review_locale_preferences') AS t")[0]['t'] is None
 

@@ -64,14 +64,18 @@ class ApiRouter:
         return locale
 
     def _bootstrap(self, context, locale):
-        """A valid URL locale applies to this page only; otherwise the saved actor locale, else English."""
-        preference = {'locale': None, 'version': None}
+        """A valid URL locale applies to this page only; otherwise the saved actor locale, else English.
+
+        ``locale_preference`` is the stored head (a damaged locale is null with its
+        version; both values null without a row), or null when the read fails.
+        """
+        preference = None
         if self.preferences is not None:
             try:
                 preference = self.preferences.read(context.actor)
             except (psycopg.Error, EvidenceError):
-                preference = {'locale': None, 'version': None}
-        locale = locale or preference['locale'] or 'en'
+                preference = None
+        locale = locale or (preference or {}).get('locale') or 'en'
         return ApiRead({'locale': locale, 'locale_preference': preference, 'locales': ['en', 'ko'], 'csrf_token': self.csrf,
             'workspace_id': context.actor.workspace_id, 'actor_id': context.actor.actor_id,
             'capabilities': sorted(context.capabilities), 'navigation': navigation()['destinations'],
