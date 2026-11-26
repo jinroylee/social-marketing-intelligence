@@ -1045,3 +1045,28 @@ def test_zero_member_candidate_of_synthetic_or_incomplete_dataset_is_withheld(wo
         return
     assert body['content_state'] == 'withheld'
     assert body['data'] == {'selection': {'kind': 'comparison_candidate', 'candidate_id': candidate_id}, **expected}
+
+
+@pytest.mark.parametrize('entry', ['가😀' * 1500, 'p' * 1_100_000], ids=['cjk-emoji-3000', 'one-point-one-mb'])
+def test_detail_cuts_human_text_in_lists_and_judgment_reason(workspace, entry):
+    app, store, created, view = workspace
+    campaign_id = created['campaign_id']
+    sql(store.db, "UPDATE campaign_briefs SET document=jsonb_set(document,'{platforms}',%s) WHERE campaign_id=%s",
+        (Jsonb([entry]), campaign_id))
+    status, body = get(app, f'/campaigns/{campaign_id}')
+    assert status == 200
+    document = body['data']['briefs'][-1]['document']
+    assert document['platforms'] == [entry[:2000]] and len(document['platforms'][0]) == 2000
+    assert 'platforms' in document['truncated_fields']
+    candidate_id, _ = candidate_with_support(store, view)
+    sql(store.db, "UPDATE comparison_candidates SET body=jsonb_set(jsonb_set(body,'{judgments,0,reason}',to_jsonb(%s::text)),"
+                  "'{judgments,0,state}','\"not_satisfied_on_evidence\"') WHERE id=%s", ('r' * 3000, candidate_id))
+    before = sql(store.db, 'SELECT source_assertion_id FROM comparison_support WHERE candidate_id=%s ORDER BY id', (candidate_id,))
+    status, body = inspect(app, candidate_id)
+    data = body['data']
+    assert status == 200 and data['body_state'] == 'shown'
+    for judgment in (data['derived']['judgments'][0], data['conflicts'][0]):
+        assert judgment['reason'] == 'r' * 2000 and judgment['truncated_fields'] == ['reason']
+    assert all(m['reason'] is None and 'truncated_fields' not in m for m in data['members'])
+    assert [a for m in data['members'] for a in m['assertion_ids']] == list(dict.fromkeys(
+        str(r['source_assertion_id']) for r in before if r['source_assertion_id']))
