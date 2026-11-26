@@ -754,3 +754,60 @@ def test_validity_ports_reject_bad_selections(workspace):
         store.read_candidate_evidence('x', HUMAN)
     with pytest.raises(EvidenceError):
         reads.campaign_page(store, HUMAN, after=('x', 'y'), limit=1)
+
+
+def test_expiry_passing_during_the_request_is_denied_or_bounds_the_deadline(stack, workspace):
+    app, store, created, _ = workspace
+    candidate_id, observations = big_candidate(stack, store, created, 2)
+    expiry = db_now(store.db) + timedelta(milliseconds=20)
+    set_policy(store.db, observations[0], "jsonb_set(policy,'{expires_at}',to_jsonb(%s::text))", (expiry.isoformat(),))
+    body = inspect(app, candidate_id)[1]
+    checked, member = datetime.fromisoformat(body['checked_at']), body['data']['members'][0]
+    if expiry <= checked:
+        assert member['reason'] == 'source_policy_denied'
+        assert datetime.fromisoformat(body['display_valid_until']) == checked + timedelta(seconds=30)
+    else:
+        assert member['availability'] == 'available' and datetime.fromisoformat(body['display_valid_until']) == expiry
+
+
+def test_frontier_changes_for_every_listed_member_event(stack, workspace):
+    from smi_knowledge import KnowledgeQueries
+    app, store, created, view = workspace
+    candidate_id, observations = big_candidate(stack, store, created, 3)
+    member = observations[0]
+    events = [
+        ("jsonb_set(policy,'{can_process}','false')", None), ("jsonb_set(policy,'{can_display}','false')", None),
+        ("jsonb_set(policy,'{revoked}','true')", None), ("jsonb_set(policy,'{expires_at}','\"2999-01-01T00:00:00+00:00\"')", None),
+        (None, 'UPDATE source_observations SET retrieval_purged=TRUE WHERE id=%s'),
+        (None, 'UPDATE derivations SET active=FALSE WHERE observation_id=%s')]
+    current = inspect(app, candidate_id)[1]['frontier']
+    for policy, statement in events:
+        if policy:
+            set_policy(store.db, member, policy)
+        else:
+            sql(store.db, statement, (member,))
+        changed = inspect(app, candidate_id)[1]['frontier']
+        assert changed['ingestion'] != current['ingestion'], policy or statement
+        current = changed
+    set_policy(store.db, observations[1], "jsonb_set(policy,'{can_retain}','false')")
+    changed = inspect(app, candidate_id)[1]['frontier']
+    assert changed['ingestion'] != current['ingestion'] and changed['campaigns'] != current['campaigns']
+    supported, _ = candidate_with_support(store, view)
+    interpretation = str(sql(store.db, 'SELECT interpretation_id FROM comparison_support WHERE candidate_id=%s AND interpretation_id IS NOT NULL '
+                                       'LIMIT 1', (supported,))[0]['interpretation_id'])
+    before = KnowledgeQueries(store.db).validity([interpretation], HUMAN)['frontier']
+    sql(store.db, "UPDATE knowledge_assertions SET support_state='withdrawn' WHERE id=%s", (interpretation,))
+    assert KnowledgeQueries(store.db).validity([interpretation], HUMAN)['frontier'] != before
+
+
+def test_frontier_stays_for_every_listed_unrelated_event(stack, workspace):
+    import time
+    from dataclasses import replace
+    app, store, created, _ = workspace
+    candidate_id, _ = big_candidate(stack, store, created, 2)
+    first = inspect(app, candidate_id)[1]['frontier']
+    store.revise_brief(created['campaign_id'], replace(BRIEF, objective='Revised objective'), HUMAN, expected_version=1,
+                       request_id='revision-' + uuid.uuid4().hex)
+    big_candidate(stack, store, created, 1)
+    time.sleep(5)
+    assert inspect(app, candidate_id)[1]['frontier'] == first

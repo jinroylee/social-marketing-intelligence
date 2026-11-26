@@ -294,3 +294,20 @@ test('shell saves the locale with the head, one save in flight, and shows unsave
   assert.equal(sent.at(-1), '/bootstrap?locale=en');
   withUrl.close();
 });
+
+test('an expiry 20 ms after the checked time clears at that instant; a database failure shows unsaved', async () => {
+  const s = setup({search: `?candidate=${C1}`, responses: {[`/evidence/candidates/${C1}`]: governed(BASE, BASE + 20, evidence())}});
+  await flush();
+  assert.ok(s.inspector().textContent.includes('M1 caption'));
+  await s.time.tick(20);
+  assert.equal(s.inspector().getAttribute('data-view-state'), 'stale');
+  assert.ok(!s.inspector().textContent.includes('M1 caption'));
+  const root = shellRoot();
+  const api = {read: async () => bootstrap(), command: (path, values) => ({path, values}), request: async () => error('unavailable', 'unknown-external-response')};
+  const shell = await startShell(root, {api, events: new EventTarget()});
+  root.querySelectorAll('[data-locale]')[1].dispatchEvent(new Event('click'));
+  assert.equal(root.documentElement.lang, 'ko');
+  await flush();
+  assert.equal(root.querySelector('[data-locale-status]').textContent, catalogs.ko['locale.unsaved']);
+  shell.close();
+});
