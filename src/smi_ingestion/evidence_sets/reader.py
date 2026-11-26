@@ -61,22 +61,17 @@ class EvidenceSetReader:
             raise EvidenceError('evidence_set_member_not_found')
         return tuple(SupportReference(str(r['observation_id']), str(r['derivation_id']), tuple(str(i) for i in r['assertion_ids']), tuple(str(i) for i in r['metric_ids'])) for r in rows)
 
-    def validity(self, dataset_id: str, observation_ids, actor: ActorContext, *, include_synthetic: bool = False,
-                 connection=None, display_ids=None) -> dict[str, Any]:
-        """Content-free current state of exact frozen members, equal to ``IngestedEvidence.validity``.
+    def check_dataset(self, dataset_id: str, actor: ActorContext, *, include_synthetic: bool = False, connection=None) -> None:
+        """Check the dataset-level conditions of a frozen read without reading any member or value.
 
-        The dataset must exist, be visible (synthetic needs explicit visibility)
-        and hold exactly its manifest member count (``evidence_set_incomplete``
-        otherwise). Each nominated observation must be a dataset member. The
-        result, locks and lifecycle effects are those of the support owner's
-        validity read for the members' pinned derivations.
+        Raises ``evidence_set_not_found`` for an unknown dataset,
+        ``synthetic_evidence_excluded`` for a synthetic dataset without explicit
+        visibility and ``evidence_set_incomplete`` when the member count differs
+        from the manifest. Joins the caller transaction when ``connection`` is given.
         """
-        from ..support import IngestedEvidence
-
         actor.require_workspace(self.workspace_id)
         if type(include_synthetic) is not bool:
             raise EvidenceError('invalid_synthetic_visibility')
-        identities = list(dict.fromkeys(observation_ids))
         with nullcontext(connection) if connection is not None else self.db.connect() as connection:
             dataset = connection.execute('SELECT synthetic,manifest FROM evidence_sets WHERE workspace_id=%s AND dataset_id=%s',
                                          (self.workspace_id, dataset_id)).fetchone()
@@ -88,6 +83,20 @@ class EvidenceSetReader:
                                        (self.workspace_id, dataset_id)).fetchone()['n']
             if count != dataset['manifest']['expected_posts']:
                 raise EvidenceError('evidence_set_incomplete')
+
+    def validity(self, dataset_id: str, observation_ids, actor: ActorContext, *, include_synthetic: bool = False,
+                 connection=None, display_ids=None) -> dict[str, Any]:
+        """Content-free current state of exact frozen members, equal to ``IngestedEvidence.validity``.
+
+        The dataset must pass ``check_dataset``. Each nominated observation must be a dataset member. The
+        result, locks and lifecycle effects are those of the support owner's
+        validity read for the members' pinned derivations.
+        """
+        from ..support import IngestedEvidence
+
+        identities = list(dict.fromkeys(observation_ids))
+        with nullcontext(connection) if connection is not None else self.db.connect() as connection:
+            self.check_dataset(dataset_id, actor, include_synthetic=include_synthetic, connection=connection)
             rows = connection.execute('SELECT observation_id,derivation_id FROM evidence_set_members '
                                       'WHERE workspace_id=%s AND dataset_id=%s AND observation_id=ANY(%s::uuid[])',
                                       (self.workspace_id, dataset_id, identities)).fetchall()

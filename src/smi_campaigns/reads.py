@@ -269,23 +269,26 @@ def read_candidate_evidence(store: CampaignStore, candidate_id: str, actor: Acto
                      if s['interpretation_id'] is not None and states.get(str(s['interpretation_id'])) != 'supported'}
         display_ids = [o for o in returned if o not in withdrawn]
         validity = None
-        if order:
-            try:
-                if frozen:
-                    validity = EvidenceSetReader(store.db, store.workspace_id).validity(
-                        row['dataset_id'], order, actor, include_synthetic=include_synthetic, connection=connection,
-                        display_ids=display_ids)
-                else:
-                    pairs = KnowledgeQueries(store.db, store.workspace_id).support_references(
-                        str(row['knowledge_query_result_id']), order, actor, include_synthetic=include_synthetic, connection=connection)
-                    validity = IngestedEvidence(store.db, store.workspace_id).validity(
-                        pairs, actor, include_synthetic=include_synthetic, connection=connection, display_ids=display_ids)
-            except EvidenceError as error:
-                if error.code == SYNTHETIC_EVIDENCE_EXCLUDED:
-                    return _withheld(candidate_id, checked_at, 'restricted', exclusion=SYNTHETIC_EVIDENCE_EXCLUDED)
-                if error.code == 'evidence_set_incomplete':
-                    return _withheld(candidate_id, checked_at, 'unavailable')
-                raise
+        try:
+            if frozen and not order:
+                # The dataset checks precede the member checks, also for a candidate without support (S10-R1-C4).
+                EvidenceSetReader(store.db, store.workspace_id).check_dataset(
+                    row['dataset_id'], actor, include_synthetic=include_synthetic, connection=connection)
+            elif frozen:
+                validity = EvidenceSetReader(store.db, store.workspace_id).validity(
+                    row['dataset_id'], order, actor, include_synthetic=include_synthetic, connection=connection,
+                    display_ids=display_ids)
+            elif order:
+                pairs = KnowledgeQueries(store.db, store.workspace_id).support_references(
+                    str(row['knowledge_query_result_id']), order, actor, include_synthetic=include_synthetic, connection=connection)
+                validity = IngestedEvidence(store.db, store.workspace_id).validity(
+                    pairs, actor, include_synthetic=include_synthetic, connection=connection, display_ids=display_ids)
+        except EvidenceError as error:
+            if error.code == SYNTHETIC_EVIDENCE_EXCLUDED:
+                return _withheld(candidate_id, checked_at, 'restricted', exclusion=SYNTHETIC_EVIDENCE_EXCLUDED)
+            if error.code == 'evidence_set_incomplete':
+                return _withheld(candidate_id, checked_at, 'unavailable')
+            raise
         if validity is not None:
             # A readable policy without retention purges the copied body; an unreadable one purges nothing.
             store._purge(connection, supports, {o: {'can_retain': not s['readable'] or s['can_retain']}

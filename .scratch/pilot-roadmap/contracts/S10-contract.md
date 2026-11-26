@@ -2,7 +2,7 @@
 
 Lane: full — public /api/v1 routes and command, locale table, protected AGENTS.md files.
 
-Status: plan gate and round-0 decisions merged (S10-L, S10-Q1 to S10-Q8b, S10-G1 to S10-G27; G19 from the spec). The binding rules are in `.scratch/pilot-roadmap/reviews/S10-constraints.md`. The round-0 follow-up answers S10-M1 to S10-M3 are merged. Source spec: `implementation-roadmap/specs/10-workspace-and-evidence.md`, cited below as "S10 §<section>". Shared contract: `implementation-roadmap/architecture-target.md#shared-contract` ("AT §Shared contract"). Client foundation rules: `docs/local-review.md` D1–D4 ("LR D<n>").
+Status: plan gate and round-0 decisions merged (S10-L, S10-Q1 to S10-Q8b, S10-G1 to S10-G27; G19 from the spec). The binding rules are in `.scratch/pilot-roadmap/reviews/S10-constraints.md`. The round-0 follow-up answers S10-M1 to S10-M3 are merged. The round-1 decisions S10-R1-C2 and S10-R1-C4 are merged (AC7, AC4). Source spec: `implementation-roadmap/specs/10-workspace-and-evidence.md`, cited below as "S10 §<section>". Shared contract: `implementation-roadmap/architecture-target.md#shared-contract` ("AT §Shared contract"). Client foundation rules: `docs/local-review.md` D1–D4 ("LR D<n>").
 
 ## Objective
 
@@ -62,7 +62,8 @@ A marketer opens all saved campaigns and inspects exact permitted evidence throu
 4. **AC4 — Inspector read.** `GET /api/v1/evidence/candidates/{candidate_id}` accepts only the query key `synthetic` (`true` or `false`, default `false`). The display purpose is fixed by the route.
    - **Envelope kinds.**
      - At least one member, and at least one returned member not blocked: `content_state: "governed"`, a non-empty `frontier` object keyed by owner (`campaigns`, `ingestion`, and `knowledge` when a returned member has an interpretation) and `display_valid_until` (AC5).
-     - Zero members: `content_state: "source_free"`, view state `empty`, with the stored judgments (each `state: "unknown"`). [S10-G1]
+     - Order: for a frozen-dataset candidate the dataset checks (synthetic dataset without `synthetic=true`; member count different from the manifest) run first, also with zero members, and give the withheld envelope of AC7. [S10-R1-C4]
+     - Zero members, dataset checks passed: `content_state: "source_free"`, view state `empty`, with the stored judgments (each `state: "unknown"`). [S10-G1]
      - Every returned member blocked, a synthetic member without `synthetic=true`, invalid owner metadata, or a frozen dataset whose member count differs from its manifest: `content_state: "withheld"` (AC7).
    - **`data` fields (governed and source-free):**
      - `selection`: `{kind: "comparison_candidate", candidate_id, comparison_id, campaign_id, account_key, origin}`. A candidate whose stored `account_key` cannot be read gives `selection: {kind, candidate_id, comparison_id, campaign_id, unreadable: "candidate_identity_unreadable"}`. [S10-G15]
@@ -252,7 +253,7 @@ A marketer opens all saved campaigns and inspects exact permitted evidence throu
 | R48 | — | Retention loss of M2 (`can_retain=false`), then policy restored to retain | first read: M2 `unavailable` `source_policy_denied`, `body_state` `purged`, stored body null; after the restore `body_state` stays `purged` | AC7 |
 | R49 | — | Real loopback server, campaigns A and B, server process restarted on the same database | index, both details, the C1 inspector data and the saved locale are identical before and after restart | AC1, AC3, AC10 |
 | R50 | C3.9 | Stored reference `javascript:alert(1)` | `source_reference` null; no link rendered | AC4, AC11 |
-| R51 | C2.5 | Frozen-dataset comparison; brief `known_accounts` entry with no post in the dataset; inspector read of that candidate [S10-G1] | 200 `source_free`; `members` []; `total_members` 0; `availability` null; `judgments` as stored, each `state: "unknown"`; view `empty` | AC4, AC9 |
+| R51 | C2.5 | Frozen-dataset comparison; brief `known_accounts` entry with no post in the dataset; inspector read of that candidate; the dataset passes the synthetic and manifest checks [S10-G1, S10-R1-C4] | 200 `source_free`; `members` []; `total_members` 0; `availability` null; `judgments` as stored, each `state: "unknown"`; view `empty` | AC4, AC9 |
 | R52 | C2.2 | Current-KB candidate, 60 observations, each with an author row and an interpretation row (120 support rows) [S10-G3] | `total_members` 60, `returned_members` 60, `truncated` false, `body_state` `shown`; each member has one `assertion_ids` entry and one `interpretation_ids` entry | AC4, AC6 |
 | R53 | C2.4 | G2 with G3: 101 observations × 2 support rows (202 rows) | `total_members` 101, `returned_members` 100, `truncated` true, `body_state` `withheld_truncated`; no member is split across the cut | AC6 |
 | R54 | C3.5 | Metrics-only member: support row with `source_assertion_id` NULL and `interpretation_id` NULL [S10-G4] | member listed with `assertion_ids: []`, `interpretation_ids: []`, `availability: "available"`; no `observed` item for it | AC4 |
@@ -315,6 +316,7 @@ A marketer opens all saved campaigns and inspects exact permitted evidence throu
 | R111 | — | Fixture frozen candidate whose first member has a stored observed `published_at` assertion `2025-09-12T04:07:52+00:00`; current-knowledge candidate whose observation gains an observed `published_at` assertion; control: a member without such an assertion; control: the member at `can_display=false` [S10-R1-C1] | each `observed` item of that member has `published_at` equal to the stored value; control: null; control: no item of that member | AC4, AC7 |
 | R112 | C6.2 | Candidate with 2 observations; observation 1 `revoked=true` (second case `expires_at` = now − 1 s); read, restore the policy, read again [S10-R1-C2] | first read: governed, `availability: "partial"`, member 1 `source_policy_denied`, `body_state: "purged"`, stored body null; after the restore `body_state` stays `purged` and the stored body stays null | AC7 |
 | R113 | C2.1 | Candidate with 2 members; member 1 `can_retain=false` with `expires_at` = now + 10 s; second case: a fixture candidate with 2 members whose member 1 interpretation is `support_state='withdrawn'` and whose observation expires at now + 10 s; control R8 [S10-R1-C3] | each: member 1 `unavailable` (`source_policy_denied`; `superseded_review_required`), `display_valid_until` = `checked_at + 30 s`; control: an available member expiring in 10 s gives `checked_at + 10 s` | AC5 |
+| R114 | C6.1 | Zero-member frozen candidate; then `evidence_sets.synthetic=TRUE`; second case manifest `expected_posts` 1000; control: no dataset defect [S10-R1-C4] | synthetic: withheld `{selection: {kind, candidate_id}, reason: "restricted", exclusion: "synthetic_evidence_excluded"}`; mismatch: withheld `{selection: {kind, candidate_id}, reason: "unavailable"}`; no `account_key` or `origin`; control: `source_free`, `empty` | AC4, AC7 |
 
 C1 not applicable: S10 matches, splits and normalizes no human text. (Text preservation is row R43.)
 C7 not applicable: S10 starts no external program, and no wrapper starts it.
