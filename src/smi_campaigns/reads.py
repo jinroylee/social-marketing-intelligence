@@ -62,7 +62,7 @@ def _readable_brief(document: Any) -> bool:
 def _readable_body(body: Any) -> bool:
     return (isinstance(body, dict) and isinstance(body.get('judgments'), list) and isinstance(body.get('unknowns'), list)
             and all(isinstance(u, str) for u in body['unknowns'])
-            and all(_strings(j, 'criterion_id', 'label', 'unknown_handling', 'review_status') and j.get('state') in JUDGMENT_STATES
+            and all(_strings(j, 'criterion_id', 'label', 'unknown_handling', 'review_status', 'state') and j['state'] in JUDGMENT_STATES
                     and type(j.get('required')) is bool and isinstance(j.get('support_ids'), list)
                     and all(isinstance(s, str) for s in j['support_ids']) for j in body['judgments']))
 
