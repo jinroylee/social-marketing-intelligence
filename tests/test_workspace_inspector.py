@@ -1139,7 +1139,7 @@ def test_index_marks_brief_with_damaged_criteria_unreadable(workspace, damage):
     app, store, created, _ = workspace
     other = start_campaign(store, 'Readable')
     before = get(app, '/campaigns')[1]['data']['campaigns']
-    sql(store.db, f'UPDATE campaign_briefs SET document={damage} WHERE campaign_id=%s', (created['campaign_id'],))
+    sql(store.db, psql.SQL('UPDATE campaign_briefs SET document={} WHERE campaign_id=%s').format(psql.SQL(damage)), (created['campaign_id'],))
     status, body = get(app, '/campaigns')
     assert status == 200
     items = body['data']['campaigns']

@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import json
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta, timezone
 
 import pytest
 
@@ -146,7 +146,7 @@ def test_ingestion_owner_returns_only_nominated_display_expiries(stack, workspac
 UNCONVERTIBLE = {
     'checked_max_minus_five': lambda r: {**r, 'checked_at': datetime(9999, 12, 31, 23, 59, 59, tzinfo=timezone(-timedelta(hours=5)))},
     'expiry_min_plus_five': lambda r: {**r, 'expiries': [*r['expiries'], datetime(1, 1, 1, tzinfo=timezone(timedelta(hours=5)))]},
-    'checked_plus_max_age_overflows': lambda r: {**r, 'checked_at': datetime(9999, 12, 31, 23, 58, tzinfo=timezone.utc)},
+    'checked_plus_max_age_overflows': lambda r: {**r, 'checked_at': datetime(9999, 12, 31, 23, 58, tzinfo=UTC)},
 }
 
 
