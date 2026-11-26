@@ -1,4 +1,11 @@
-NEXT (2026-11-26 14:26; written for a fresh session, v2.1 section 7)
+NEXT (2026-11-26 14:58; written for a fresh session, v2.1 section 7)
+- REVIEW ROUND 1 DONE: 13 candidates (reviews/S10-r1/: candidates, hunts, claude-votes, validator-vote, tally via tools/tally.py). 11 REAL x3 (C1 MAJOR; C3, C5-C13 MINOR; C6-C9 synthetic; C13 new instance of a pre-existing rule); C2 and C4 PRODUCT DECISION -> Answerer (answers/S10-r1-ans-decisions.md): C2 (a) revoked/expired = retention loss, purge stays (contract/docs change only); C4 (a) dataset checks before member checks. 2 lines appended to reviews/S10-constraints.md. Accepted list reviews/S10-r1/accepted.md (13 findings).
+- CORRECTION ROUND 1 DISPATCHED 14:57 as S10-r1-fix (Implementor t3x; result ~/smi-h2/outputs/implementor/1a05a042635841a6b68b635b5f453d4c/dispatches/S10-r1-fix/result.md; label S10-r1-fix; one full serial run).
+- NEXT after the result: verify, merge into coord, refresh review + validator readers (update ~/smilaunch/rf rr rv; respawn t3z fallback by hand and validator via agents.py ensure --force --role validator), review round 2 (v2.1: round 2+ checks the corrections and reports only MAJOR/BLOCKER; MINOR -> known issues), stage inputs incl. accepted.md and S10-r1-fix-summary.md. Also re-run the holdout tests on the new head (/private/tmp/claude-501/s10-holdout-wt; checkout --detach integration/pilot-roadmap, copy tests, dbtest_lock.sh).
+- Owner to be told: stale lease recovery #3 used (class permission).
+- A fresh session can resume from here.
+
+PREVIOUS NEXT (2026-11-26 14:26)
 - REBOOT ~14:00: Docker/Postgres restarted (docker compose up -d --wait postgres); agents respawned: answerer t3w, implementor t3x (agents.py ensure), validator t3y (generation 1e274b7cd8584b8cb14273443280b3f1 = coord 27e777f), review fallback t3z (generation 5a70a63bba814086b21a1546aeecdede = coord 27e777f; launchers rf/rr/rv updated). Holdout worktree /private/tmp/claude-501/s10-holdout-wt recreated.
 - GATEFIX1 DONE (code head a44155c19661, merged into coord 2487048): GF1-GF5 fixed; full serial 4749 passed; record S10-gf1 valid, only the expected 9 diagnostics; contract now R1-R110.
 - HOLDOUT GATE PASSED (round 2): 800/800 Python (last full run 799/1, the one holdout defect fixed and its file rerun), Node 30/30. ~/smi-h2-holdout-reserved/S10/GATE-ROUND1.md has round 1 and round 2. Holdout coverage gap noted: R110 stored '' / EN / ko-KR and save on head 1 after damage not covered.
