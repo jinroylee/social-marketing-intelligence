@@ -26,6 +26,8 @@ if TYPE_CHECKING:
 PAGE_LIMIT = 100
 MEMBER_LIMIT = 100
 JUDGMENT_STATES = frozenset({'satisfied', 'not_satisfied_on_evidence', 'unknown'})
+# Stored campaign documents, profiles, bodies and account keys nest a few levels; deeper values are unreadable.
+STORED_DEPTH = 32
 _UNREADABLE: Any = object()
 
 # Member reasons, the selection exclusion code and unreadable codes of the inspector read.
@@ -38,14 +40,26 @@ CANDIDATE_BODY_UNREADABLE = 'candidate_body_unreadable'
 CANDIDATE_IDENTITY_UNREADABLE = 'candidate_identity_unreadable'
 
 
+def _too_deep(value: Any) -> bool:
+    pending = [(value, 1)]
+    while pending:
+        item, depth = pending.pop()
+        if isinstance(item, (dict, list)):
+            if depth > STORED_DEPTH:
+                return True
+            pending.extend((child, depth + 1) for child in (item.values() if isinstance(item, dict) else item))
+    return False
+
+
 def _decode(raw: Any) -> Any:
-    """Decode stored JSON text; any value the loader cannot represent is unreadable."""
+    """Decode stored JSON text; a value the loader cannot represent or nested deeper than ``STORED_DEPTH`` is unreadable."""
     if raw is None:
         return None
     try:
-        return json.loads(raw)
+        value = json.loads(raw)
     except (ValueError, RecursionError, TypeError):
         return _UNREADABLE
+    return _UNREADABLE if _too_deep(value) else value
 
 
 def _strings(value: Any, *keys: str) -> bool:
@@ -64,6 +78,7 @@ def _readable_body(body: Any) -> bool:
             and all(isinstance(u, str) for u in body['unknowns'])
             and all(_strings(j, 'criterion_id', 'label', 'unknown_handling', 'review_status', 'state') and j['state'] in JUDGMENT_STATES
                     and type(j.get('required')) is bool and isinstance(j.get('support_ids'), list)
+                    and ('reason' not in j or isinstance(j['reason'], str))
                     and all(isinstance(s, str) for s in j['support_ids']) for j in body['judgments']))
 
 
