@@ -242,8 +242,16 @@ class IngestedEvidence:
     def read(
         self, references: tuple[SupportReference, ...], actor: ActorContext, *,
         purpose: Literal['display', 'process'] = 'display', include_synthetic: bool = False, connection=None,
+        published_at: bool = False,
     ) -> list[dict[str, Any]]:
-        """Read only exact selected IDs; caller-owned transactions lock policy and derivations."""
+        """Read only exact selected IDs; caller-owned transactions lock policy and derivations.
+
+        With ``published_at=True`` each permitted member also carries ``published_at``:
+        the stored value of the nominated derivation's ``published_at`` field assertion
+        whose state is ``observed`` (the first by assertion ID), or ``None``. The date is
+        read under the same purpose check as the other values and never comes from
+        another date. Without it the result is unchanged.
+        """
         actor.require_workspace(self.workspace_id)
         if purpose not in {'display', 'process'}:
             raise EvidenceError('invalid_evidence_purpose')
@@ -319,5 +327,9 @@ class IngestedEvidence:
                                   policy=permissions,
                                   method={'mapper_key': row['mapper_key'], 'policy_version': row['policy_version'], 'derived_at': row['derived_at']},
                                   assertions=fields, metrics=metrics)
+                    if published_at:
+                        date = connection.execute("SELECT value FROM field_assertions WHERE derivation_id=%s AND field='published_at' "
+                                                  "AND state='observed' ORDER BY id LIMIT 1", (reference.derivation_id,)).fetchone()
+                        member['published_at'] = date['value'] if date else None
                 members.append(member)
         return _json_value(members)

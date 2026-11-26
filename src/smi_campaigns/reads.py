@@ -349,7 +349,8 @@ def _values(store: CampaignStore, members: list[dict], validity: dict | None, ac
     references = tuple(SupportReference(m['observation_id'], validity['members'][m['observation_id']]['derivation_id'],
                                         tuple(m['assertion_ids'])) for m in available if m['assertion_ids']) if validity else ()
     values = {v['observation_id']: v for v in IngestedEvidence(store.db, store.workspace_id).read(
-        references, actor, purpose='display', include_synthetic=include_synthetic, connection=connection)} if references else {}
+        references, actor, purpose='display', include_synthetic=include_synthetic, connection=connection,
+        published_at=True)} if references else {}
     for member in available:
         value = values.get(member['observation_id'])
         if value is not None and value['availability'] != 'available':
@@ -366,13 +367,12 @@ def _values(store: CampaignStore, members: list[dict], validity: dict | None, ac
         if member['availability'] != 'available' or value is None:
             continue
         assertions = {a['assertion_id']: a for a in value['assertions']}
-        published = next((a['value'] for a in value['assertions'] if a['field'] == 'published_at' and a['state'] == 'observed'), None)
         for assertion_id in member['assertion_ids']:
             item = assertions[assertion_id]
             observed.append({'observation_id': member['observation_id'], 'assertion_id': assertion_id, 'field': item['field'],
                              'state': item['state'], 'value': item['value'], 'locator': item['locator'],
                              'source_reference': value['source_reference'], 'provider': value['provider'],
-                             'published_at': published, 'captured_at': value['captured_at'], 'source_as_of': value['source_as_of'],
+                             'published_at': value['published_at'], 'captured_at': value['captured_at'], 'source_as_of': value['source_as_of'],
                              'ingested_at': value['ingested_at'], 'derived_at': value['method']['derived_at']})
     items = [{'interpretation_id': c['id'], 'method': c['method_version'], 'state': c['state'], 'predicate': c['predicate'],
               'value': c['value'], 'supporting_assertion_ids': [c['source_assertion_id']], 'derived_at': c['recorded_at']}
