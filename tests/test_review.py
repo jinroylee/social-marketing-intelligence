@@ -391,7 +391,7 @@ def test_missing_setup_is_sanitized_and_empty_workspace_guides_loading(stack):
         KnowledgeStore(db).migrate()
         CampaignStore(db).migrate()
         status, _, html = request(url)
-        assert status == 200 and "Load your evidence first" in html and "No campaigns yet" in html
+        assert status == 200 and "data-workspace-index" in html and "Create a brief" in html
         status, _, html = request(url, path="/campaigns/new")
         assert status == 200 and "Offline sample setup" in html
 
