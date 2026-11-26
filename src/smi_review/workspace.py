@@ -94,12 +94,15 @@ def excerpt(value: Any, limit: int) -> Any:
 
 
 def source_link(reference: Any) -> str | None:
-    """Return an HTTP(S) link with a host and no user information, else ``None``; never fetched."""
+    """Return an HTTP(S) link with a non-empty host name and no user information, else ``None``; never fetched.
+
+    A port without a host (``http://:80/p``) and an empty user name (``http://@host``) are refused.
+    """
     if not isinstance(reference, str):
         return None
     try:
         parsed = urlsplit(reference)
-        valid = parsed.scheme in {'http', 'https'} and bool(parsed.netloc) and parsed.username is None and parsed.password is None
+        valid = parsed.scheme in {'http', 'https'} and bool(parsed.hostname) and parsed.username is None and parsed.password is None
     except ValueError:
         return None
     return reference if valid else None
