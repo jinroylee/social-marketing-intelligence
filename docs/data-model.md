@@ -23,7 +23,7 @@ These modules own the physical schemas:
 
 A campaign is a marketing effort in which a brand asks creators to promote a product. In this system, a campaign is an internal planning record that a marketer (the end user) creates. A creator is a person, group or organization that publishes content on social platforms. Monitoring (market monitoring) is the continuous observation of public social media evidence about a market. Monitoring is independent of campaigns. The [glossary](../GLOSSARY.md) gives the full definitions of these terms.
 
-The diagrams cover all 85 installed tables. They show primary keys, important foreign keys and ownership fields. The SQL is the authority for complete columns and constraints. The [reading guide](#reading-the-records) follows a real sample, and the [dictionary](#table-dictionary) explains every table. The linked schemas below also own graph manifests, periodic polling and operational review.
+The diagrams cover all 86 installed tables. They show primary keys, important foreign keys and ownership fields. The SQL is the authority for complete columns and constraints. The [reading guide](#reading-the-records) follows a real sample, and the [dictionary](#table-dictionary) explains every table. The linked schemas below also own graph manifests, periodic polling and operational review.
 
 ```mermaid
 erDiagram
@@ -1633,6 +1633,24 @@ A workspace admits at most 5,000 packets, but exact retries stay recoverable at 
 
 Annotation bodies contain translations, labels, ambiguity, material errors and corrections, and optional human measurements of usefulness and tasks. Reconciliation under the current policy hides bodies if any input is lost. If retention is lost, it permanently sets every retained packet annotation to null and leaves `purged` tombstones. These system times of export and record do not replace the actual times of human review and tasks. See [the review contract](evaluation.md#operational-result-review-packets).
 
+## Locale preference
+
+The [preference schema](../src/smi_review/preferences/schema.sql) adds one append-only table that review owns. It holds presentation state only, never evidence or authority.
+
+```mermaid
+erDiagram
+    review_locale_preferences {
+        text workspace_id PK
+        text actor_id PK
+        integer version PK
+        text locale
+        uuid request_id UK
+        timestamptz recorded_at
+    }
+```
+
+Each save appends the next version for one `(workspace_id, actor_id)`. `request_id` is unique for that actor, so an exact retry finds its original version. `locale` has no check constraint: a reader treats a value other than `en` or `ko` as unreadable and uses English.
+
 ## Reading the records
 
 | Kind | Example | What it means |
@@ -1916,6 +1934,14 @@ Owner: [`smi_review.quality`](../src/smi_review/quality/schema.sql).
 | --- | --- | --- |
 | `operational_review_packets` | One exact selection of a saved result, bound to a workspace and request. It has a source-free manifest of membership, full input and method, the synthetic context, and the exporter and time. | A recommendation, answer or semantic-alert packet reopens the original governed text. The export supplies no review judgment. |
 | `operational_review_records` | An attributable serial annotation revision, with the retry identity and digest, the governed body and a permanent purge marker. | Up to 50 actual human submissions keep the full denominator, the translator and method, the labels, the corrections and the optional measured usefulness. Unavailable support cannot count as supported. |
+
+### Locale preference — 1 table
+
+Owner: [`smi_review.preferences`](../src/smi_review/preferences/schema.sql).
+
+| Table | What one row stores | Example |
+| --- | --- | --- |
+| `review_locale_preferences` | One append-only locale revision of one local actor, with its request ID and time. | The marketer switches to 한국어; the next page opens in Korean. |
 
 ### Literal retrieval storage
 
