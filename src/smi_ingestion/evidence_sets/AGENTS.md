@@ -12,3 +12,5 @@ Changes to membership, lineage, transaction boundaries or policy behavior requir
 
 
 `support_references(dataset_id, observation_ids, actor, connection=...)` exposes only nominated frozen observation/derivation/assertion/metric membership. It allows exact interpretation materialization without reading unrelated siblings or using a second value connection. Preserve frozen identities and current policy through the ordinary source support reader.
+
+`EvidenceSetReader.validity` gives the same result as `IngestedEvidence.validity` for frozen datasets; a member count that differs from the manifest is an unavailable result (`evidence_set_incomplete`), and a synthetic dataset requires explicit visibility.
