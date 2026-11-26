@@ -39,3 +39,9 @@
 - S10-G25: A well-formed cursor past the end returns an empty list with a null next cursor, and the client shows "no more", not the empty-campaign text.
 - S10-G26: The router takes its "now" from the same database transaction as the owner read.
 - S10-G27: A frozen dataset whose count differs from its manifest gives a withheld envelope with the unavailable reason.
+
+# Round 0 follow-up (Implementor merge questions)
+
+- S10-M1: Cut every source and human text value at 500 characters in the index and at 2,000 characters in the detail and inspector reads, give each object with a cut value a truncated-fields list of the cut keys, keep the existing too-large error for a response that is still over the bound, and document that case as a known limit.
+- S10-M2: The index returns no campaign total, and the docs state this next to the dropped dataset panel.
+- S10-M3: The body purge and the synthetic check use every support row of the candidate with no value read, so a retention loss or a synthetic member past the first 100 has the same effect as one inside the first 100.
