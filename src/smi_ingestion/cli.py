@@ -6,6 +6,7 @@ import argparse
 import json
 import os
 from pathlib import Path
+from typing import Any, Literal
 
 import psycopg
 
@@ -213,15 +214,16 @@ def main(argv: list[str] | None = None) -> int:
             app.tasks.migrate()
             app.costs.migrate()
             app.enrichment.migrate()
+            app.preferences.migrate()
             from smi_runtime import migrate as migrate_runtime
             migrate_runtime(db)
-            result = {"status": "migrated"}
+            result: Any = {"status": "migrated"}
         elif args.command in {"save-proposal", "inspect-proposal", "approve-proposal", "submit-approved-task"}:
             route = config.offline_route if args.command == "save-proposal" else None
             tasks = app.tasks
             if args.command == "save-proposal" and route is None:
                 raise ConfigurationError("manifest_required", "offline")
-            kind = "automation" if args.command in {"save-proposal", "submit-approved-task"} else "human"
+            kind: Literal["human", "automation"] = "automation" if args.command in {"save-proposal", "submit-approved-task"} else "human"
             actor = ActorContext(config.workspace_id, args.actor, kind)
             if args.command == "save-proposal":
                 proposal = EnrichmentProposal.from_document(json.loads(args.proposal.read_text()))
@@ -315,19 +317,19 @@ def main(argv: list[str] | None = None) -> int:
             else:
                 result = campaigns.read_shortlist(args.shortlist_id, actor, include_synthetic=args.include_synthetic)
         elif args.command in {"register-catalog", "prepare-knowledge", "inspect-knowledge", "review-packet", "reconcile-knowledge"}:
-            knowledge = app.knowledge
+            knowledge_store = app.knowledge
             actor = ActorContext(config.workspace_id, args.actor, "human")
             if args.command == "register-catalog":
-                result = knowledge.register_catalog(Catalog.load(args.path), actor)
+                result = knowledge_store.register_catalog(Catalog.load(args.path), actor)
             elif args.command == "prepare-knowledge":
-                result = knowledge.prepare(args.dataset_id, args.catalog_id, actor,
+                result = knowledge_store.prepare(args.dataset_id, args.catalog_id, actor,
                                            include_synthetic=args.include_synthetic, request_id=args.request_id)
             elif args.command == "inspect-knowledge":
-                result = knowledge.read(args.run_id, actor, include_synthetic=args.include_synthetic)
+                result = knowledge_store.read(args.run_id, actor, include_synthetic=args.include_synthetic)
             elif args.command == "review-packet":
-                result = knowledge.review_packet(args.run_id, actor, include_synthetic=args.include_synthetic)
+                result = knowledge_store.review_packet(args.run_id, actor, include_synthetic=args.include_synthetic)
             else:
-                result = {"status": "reconciled", "purged_interpretations": knowledge.reconcile(
+                result = {"status": "reconciled", "purged_interpretations": knowledge_store.reconcile(
                     args.dataset_id, actor, include_synthetic=args.include_synthetic)}
         else:
             if args.command == "import-snapshot":

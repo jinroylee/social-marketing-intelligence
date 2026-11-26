@@ -19,3 +19,5 @@ Before source support reads, validate the complete nominated observation/derivat
 
 
 `retrieval.LiteralCandidates.inspect` is the bounded batch feature port for exact caller-nominated published restrictions. It locks/reconciles nominated sources, requires process/retain/output purpose before reading matching values, verifies selected field boundaries and returns source-free hits/account keys/ranking metadata. Knowledge supplies eligibility and reads no ingestion SQL. Keep candidate inspections separate from metadata/materialization work; account keys are stable native identities, never Creator inference.
+
+`IngestedEvidence.validity` returns checked time, a content-free frontier, expiries and per-member states for exact references; an unreadable policy is a member state, denies display and purges nothing. It accepts up to 10,000 `(observation_id, derivation_id)` pairs, reads no source value, reconciles only readable nominated observations and purges retention losses as `read` does. `readable_policy` and `policy_permits` in `evidence.py` decode stored policy text strictly and evaluate it at a supplied instant.

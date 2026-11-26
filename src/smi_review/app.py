@@ -38,6 +38,8 @@ from . import lineage_views, context_views, semantic_views, alert_views, recent_
 from .forms import identifier, one
 from .http import Response, BUNDLED_ASSETS, asset_response
 from .api import ApiRouter, PresentationSettings, is_api_target
+from .preferences import LocalePreferences
+from .workspace import ReviewWorkspace
 
 
 def brief_from_form(form: dict[str, list[str]]) -> Brief:
@@ -135,7 +137,9 @@ class ReviewApp:
         self.lineage = TaskLineage(db, workspace_id)
         self.costs = UsageAccounting(db, workspace_id, task_attribution=self.tasks.resolve_cost_attribution)
         self.csrf = secrets.token_urlsafe(32)
-        self.api = ApiRouter(actor=self.actor, csrf=self.csrf,
+        self.preferences = LocalePreferences(db, workspace_id)
+        self.workspace = ReviewWorkspace(self.campaigns, self.evidence, self.knowledge, self.preferences)
+        self.api = ApiRouter(actor=self.actor, csrf=self.csrf, routes=self.workspace.routes(), preferences=self.preferences,
             capabilities=frozenset(name for name, enabled in (
                 ('schedule_operator', schedule_operator), ('monitoring_operator', monitoring_operator)) if enabled),
             presentation=PresentationSettings(display_max_age_seconds, revalidation_interval_seconds))
@@ -469,8 +473,9 @@ class ReviewApp:
         if path in BUNDLED_ASSETS:
             return asset_response(path)
         if path == "/":
-            return self.page("Campaign workspace", views.home(self.campaigns.list_campaigns(self.actor),
-                                                              self.evidence.list_sets(self.actor), self.knowledge.list_catalogs(self.actor)))
+            # The client index reads /api/v1/campaigns; this probe keeps an unavailable store a 503 page.
+            self.campaigns.campaign_page(self.actor, limit=1)
+            return self.page("Campaign workspace", views.workspace_index())
         if path == "/campaigns/new":
             return self._brief_page(None, query)
         match = re.fullmatch(r"/campaigns/([^/]+)(/edit)?", path)

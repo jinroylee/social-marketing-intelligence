@@ -1,0 +1,361 @@
+"""Source-free campaign index/overview reads and the governed evidence of one comparison candidate.
+
+These functions implement the public ``CampaignStore`` ports ``campaign_page``,
+``read_campaign_overview`` and ``read_candidate_evidence``. Stored JSON is decoded
+from its text form so that tampered documents (huge integers, deep nesting) become
+documented ``unreadable`` items instead of driver or loader exceptions.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import uuid
+from contextlib import nullcontext
+from datetime import datetime
+from typing import TYPE_CHECKING, Any
+
+from smi_ingestion.evidence import EvidenceError
+from smi_ingestion.evidence_sets import ActorContext, EvidenceSetReader
+from smi_ingestion.support import IngestedEvidence, SupportReference
+from smi_knowledge import KnowledgeQueries, KnowledgeStore
+
+if TYPE_CHECKING:
+    from .store import CampaignStore
+
+PAGE_LIMIT = 100
+MEMBER_LIMIT = 100
+JUDGMENT_STATES = frozenset({'satisfied', 'not_satisfied_on_evidence', 'unknown'})
+_UNREADABLE: Any = object()
+
+# Member reasons, the selection exclusion code and unreadable codes of the inspector read.
+SOURCE_POLICY_DENIED = 'source_policy_denied'
+SUPERSEDED_REVIEW_REQUIRED = 'superseded_review_required'
+SOURCE_POLICY_UNREADABLE = 'source_policy_unreadable'
+SYNTHETIC_EVIDENCE_EXCLUDED = 'synthetic_evidence_excluded'
+CAMPAIGN_BRIEF_UNREADABLE = 'campaign_brief_unreadable'
+CANDIDATE_BODY_UNREADABLE = 'candidate_body_unreadable'
+CANDIDATE_IDENTITY_UNREADABLE = 'candidate_identity_unreadable'
+
+
+def _decode(raw: Any) -> Any:
+    """Decode stored JSON text; any value the loader cannot represent is unreadable."""
+    if raw is None:
+        return None
+    try:
+        return json.loads(raw)
+    except (ValueError, RecursionError, TypeError):
+        return _UNREADABLE
+
+
+def _strings(value: Any, *keys: str) -> bool:
+    return isinstance(value, dict) and all(isinstance(value.get(key), str) for key in keys)
+
+
+def _readable_brief(document: Any) -> bool:
+    return (_strings(document, 'objective', 'brand_id', 'target_market', 'catalog_id')
+            and isinstance(document.get('criteria'), list)
+            and all(_strings(c, 'id', 'label', 'kind', 'operator', 'unknown_handling') and type(c.get('required')) is bool
+                    and (c.get('value') is None or isinstance(c.get('value'), str)) for c in document['criteria']))
+
+
+def _readable_body(body: Any) -> bool:
+    return (isinstance(body, dict) and isinstance(body.get('judgments'), list) and isinstance(body.get('unknowns'), list)
+            and all(isinstance(u, str) for u in body['unknowns'])
+            and all(_strings(j, 'criterion_id', 'label', 'unknown_handling', 'review_status') and j.get('state') in JUDGMENT_STATES
+                    and type(j.get('required')) is bool and isinstance(j.get('support_ids'), list)
+                    and all(isinstance(s, str) for s in j['support_ids']) for j in body['judgments']))
+
+
+def _readable_account(key: Any) -> bool:
+    return _strings(key, 'platform', 'namespace', 'kind', 'native_id') and len(key) == 4
+
+
+def _uuid(value: Any) -> bool:
+    try:
+        return isinstance(value, str) and str(uuid.UUID(value)) == value
+    except ValueError:
+        return False
+
+
+def campaign_page(store: CampaignStore, actor: ActorContext, *, after=None, limit: int = 25) -> dict[str, Any]:
+    """Return one keyset page of campaign heads in ``created_at`` descending, ``id`` ascending order.
+
+    ``after`` is ``None`` or ``(created_at, campaign_id)`` of the last item already
+    returned; ``limit`` is 1-100. Bad bounds raise ``invalid_campaign_page`` before
+    any database access. A campaign whose current brief document cannot be read is
+    ``{campaign_id, unreadable: 'campaign_brief_unreadable'}``. The result also
+    carries the transaction database time and the keyset of the last item.
+    """
+    actor.require_workspace(store.workspace_id)
+    if type(limit) is not int or not 1 <= limit <= PAGE_LIMIT:
+        raise EvidenceError('invalid_campaign_page')
+    if after is not None and (not isinstance(after, tuple) or len(after) != 2 or not isinstance(after[0], datetime)
+                              or after[0].utcoffset() is None or not _uuid(after[1])):
+        raise EvidenceError('invalid_campaign_page')
+    query = ('SELECT c.id,c.created_at,c.owner_id,c.brief_version,c.shortlist_version,b.document::text AS document '
+             'FROM campaigns c JOIN campaign_briefs b ON b.campaign_id=c.id AND b.version=c.brief_version WHERE c.workspace_id=%s ')
+    parameters: list[Any] = [store.workspace_id]
+    if after is not None:
+        query += 'AND (c.created_at<%s OR (c.created_at=%s AND c.id>%s)) '
+        parameters += [after[0], after[0], after[1]]
+    with store.db.connect() as connection:
+        checked_at = connection.execute('SELECT now() AS now').fetchone()['now']
+        rows = connection.execute(query + 'ORDER BY c.created_at DESC,c.id LIMIT %s', (*parameters, limit + 1)).fetchall()
+    items = []
+    for row in rows[:limit]:
+        document = _decode(row['document'])
+        if not _strings(document, 'objective', 'brand_id', 'target_market'):
+            items.append({'campaign_id': str(row['id']), 'unreadable': CAMPAIGN_BRIEF_UNREADABLE})
+            continue
+        items.append({'campaign_id': str(row['id']), 'created_at': row['created_at'].isoformat(), 'owner_id': row['owner_id'],
+                      'brief_version': row['brief_version'], 'shortlist_version': row['shortlist_version'],
+                      'objective': document['objective'], 'brand_id': document['brand_id'], 'target_market': document['target_market']})
+    last = rows[limit - 1] if len(rows) > limit else None
+    return {'campaigns': items, 'checked_at': checked_at,
+            'next_after': (last['created_at'], str(last['id'])) if last is not None else None}
+
+
+def read_campaign_overview(store: CampaignStore, campaign_id: str, actor: ActorContext) -> dict[str, Any]:
+    """Reopen campaign heads, brief history, comparison candidates and shortlist metadata.
+
+    Source-free: no governed owner read, no purge and no write. Candidate lists hold
+    only ``candidate_id`` and ``position``. A brief whose document or profile cannot
+    be read is ``{id, version, unreadable}``. ``checked_at`` is the transaction time.
+    """
+    actor.require_workspace(store.workspace_id)
+    if not _uuid(campaign_id):
+        raise EvidenceError('campaign_not_found')
+    with store.db.connect() as connection:
+        checked_at = connection.execute('SELECT now() AS now').fetchone()['now']
+        campaign = connection.execute('SELECT * FROM campaigns WHERE id=%s AND workspace_id=%s',
+                                      (campaign_id, store.workspace_id)).fetchone()
+        if campaign is None:
+            raise EvidenceError('campaign_not_found')
+        briefs = connection.execute('SELECT id,version,document::text AS document,executable_profile::text AS profile,recorded_by,recorded_at '
+                                    'FROM campaign_briefs WHERE campaign_id=%s ORDER BY version', (campaign_id,)).fetchall()
+        comparisons = connection.execute('SELECT id,brief_id,prepared_at,prepared_by,knowledge_query_result_id FROM comparison_drafts '
+                                         'WHERE campaign_id=%s ORDER BY prepared_at,id', (campaign_id,)).fetchall()
+        candidates = connection.execute('SELECT c.id,c.comparison_id,c.position FROM comparison_candidates c JOIN comparison_drafts d '
+                                        'ON d.id=c.comparison_id WHERE d.campaign_id=%s ORDER BY c.position,c.id', (campaign_id,)).fetchall()
+        shortlists = connection.execute('SELECT id,comparison_id,brief_id,version,status,recorded_by,actor_kind,method_version,'
+                                        'source_shortlist_id,recorded_at FROM shortlist_revisions WHERE campaign_id=%s ORDER BY version',
+                                        (campaign_id,)).fetchall()
+    brief_items = []
+    for brief in briefs:
+        document, profile = _decode(brief['document']), _decode(brief['profile'])
+        if not _readable_brief(document) or profile is _UNREADABLE or not (profile is None or isinstance(profile, dict)):
+            brief_items.append({'id': str(brief['id']), 'version': brief['version'], 'unreadable': CAMPAIGN_BRIEF_UNREADABLE})
+            continue
+        brief_items.append({'id': str(brief['id']), 'version': brief['version'], 'document': document, 'executable_profile': profile,
+                            'recorded_by': brief['recorded_by'], 'recorded_at': brief['recorded_at'].isoformat()})
+    return {'campaign_id': campaign_id, 'owner_id': campaign['owner_id'], 'created_at': campaign['created_at'].isoformat(),
+            'brief_version': campaign['brief_version'], 'shortlist_version': campaign['shortlist_version'], 'briefs': brief_items,
+            'comparisons': [{'id': str(c['id']), 'brief_id': str(c['brief_id']), 'prepared_at': c['prepared_at'].isoformat(),
+                             'prepared_by': c['prepared_by'],
+                             'source_mode': 'frozen_dataset' if c['knowledge_query_result_id'] is None else 'current_knowledge',
+                             'candidates': [{'candidate_id': str(k['id']), 'position': k['position']} for k in candidates
+                                            if k['comparison_id'] == c['id']]} for c in comparisons],
+            'shortlists': [{'id': str(s['id']), 'comparison_id': str(s['comparison_id']), 'brief_id': str(s['brief_id']),
+                            'version': s['version'], 'status': s['status'], 'recorded_by': s['recorded_by'], 'actor_kind': s['actor_kind'],
+                            'method_version': s['method_version'],
+                            'source_shortlist_id': str(s['source_shortlist_id']) if s['source_shortlist_id'] else None,
+                            'recorded_at': s['recorded_at'].isoformat()} for s in shortlists],
+            'checked_at': checked_at}
+
+
+def _withheld(candidate_id: str, checked_at: datetime, reason: str, **fields: Any) -> dict[str, Any]:
+    return {'outcome': 'withheld', 'checked_at': checked_at,
+            'data': {'selection': {'kind': 'comparison_candidate', 'candidate_id': candidate_id}, 'reason': reason, **fields}}
+
+
+def _human(brief: dict | None, brief_id: str) -> dict[str, Any]:
+    document = _decode(brief['document']) if brief else _UNREADABLE
+    if brief is None or not _readable_brief(document):
+        return {'brief_id': brief_id, 'unreadable': CAMPAIGN_BRIEF_UNREADABLE}
+    return {'brief_id': brief_id, 'version': brief['version'], 'recorded_by': brief['recorded_by'],
+            'recorded_at': brief['recorded_at'].isoformat(),
+            'criteria': [{'criterion_id': c['id'], 'label': c['label'], 'kind': c['kind'], 'value': c.get('value'),
+                          'operator': c['operator'], 'required': c['required'], 'unknown_handling': c['unknown_handling']}
+                         for c in document['criteria']]}
+
+
+def _member_state(state: dict, knowledge: dict[str, str], interpretations: list[str]) -> tuple[str, str | None]:
+    if not state['readable']:
+        return 'unavailable', SOURCE_POLICY_UNREADABLE
+    if not (state['can_display'] and state['can_retain']):
+        return 'unavailable', SOURCE_POLICY_DENIED
+    if any(knowledge.get(i) != 'supported' for i in interpretations):
+        return 'unavailable', SUPERSEDED_REVIEW_REQUIRED
+    if not state['current']:
+        return 'review_required', SUPERSEDED_REVIEW_REQUIRED
+    return 'available', None
+
+
+def _availability(members: list[dict]) -> str | None:
+    if not members:
+        return None
+    states = [m['availability'] for m in members]
+    if all(s == 'unavailable' for s in states):
+        return 'unavailable'
+    if 'unavailable' in states:
+        return 'partial'
+    return 'review_required' if 'review_required' in states else 'available'
+
+
+def read_candidate_evidence(store: CampaignStore, candidate_id: str, actor: ActorContext, *, include_synthetic: bool = False,
+                            connection=None) -> dict[str, Any]:
+    """Compose the governed evidence of one comparison candidate for display.
+
+    Members are the distinct observations of the candidate's support rows in
+    first-row order; at most 100 are returned, read and listed. Content-free
+    owner validity covers every support row: a synthetic member withholds the
+    selection and a retention loss purges the copied body through the existing
+    campaign purge, also beyond the first 100. The result ``outcome`` is
+    ``governed`` (with ``frontier`` by owner and ``expiries``), ``empty`` (no
+    support, source-free) or ``withheld`` (only source-free metadata). All owner
+    reads join one transaction; ``checked_at`` is its database time.
+    """
+    actor.require_workspace(store.workspace_id)
+    if type(include_synthetic) is not bool:
+        raise EvidenceError('invalid_synthetic_visibility')
+    if not _uuid(candidate_id):
+        raise EvidenceError('comparison_candidate_not_found')
+    with nullcontext(connection) if connection is not None else store.db.connect() as connection:
+        checked_at = connection.execute('SELECT now() AS now').fetchone()['now']
+        row = connection.execute(
+            'SELECT c.id,c.comparison_id,c.origin,c.account_key::text AS account_key,d.campaign_id,d.brief_id,d.dataset_id,'
+            'd.knowledge_query_result_id,d.criteria_interpretation_id FROM comparison_candidates c '
+            'JOIN comparison_drafts d ON d.id=c.comparison_id JOIN campaigns k ON k.id=d.campaign_id '
+            'WHERE c.id=%s AND k.workspace_id=%s', (candidate_id, store.workspace_id)).fetchone()
+        if row is None:
+            raise EvidenceError('comparison_candidate_not_found')
+        supports = connection.execute('SELECT id,candidate_id,observation_id,source_assertion_id,interpretation_id FROM comparison_support '
+                                      'WHERE candidate_id=%s ORDER BY id', (candidate_id,)).fetchall()
+        brief = connection.execute('SELECT id,version,document::text AS document,recorded_by,recorded_at FROM campaign_briefs WHERE id=%s',
+                                   (row['brief_id'],)).fetchone()
+        order = list(dict.fromkeys(str(s['observation_id']) for s in supports))
+        frozen = row['knowledge_query_result_id'] is None
+        validity = None
+        if order:
+            try:
+                if frozen:
+                    validity = EvidenceSetReader(store.db, store.workspace_id).validity(
+                        row['dataset_id'], order, actor, include_synthetic=include_synthetic, connection=connection)
+                else:
+                    pairs = KnowledgeQueries(store.db, store.workspace_id).support_references(
+                        str(row['knowledge_query_result_id']), order, actor, include_synthetic=include_synthetic, connection=connection)
+                    validity = IngestedEvidence(store.db, store.workspace_id).validity(
+                        pairs, actor, include_synthetic=include_synthetic, connection=connection)
+            except EvidenceError as error:
+                if error.code == SYNTHETIC_EVIDENCE_EXCLUDED:
+                    return _withheld(candidate_id, checked_at, 'restricted', exclusion=SYNTHETIC_EVIDENCE_EXCLUDED)
+                if error.code == 'evidence_set_incomplete':
+                    return _withheld(candidate_id, checked_at, 'unavailable')
+                raise
+        interpretation_ids = list(dict.fromkeys(str(s['interpretation_id']) for s in supports if s['interpretation_id'] is not None))
+        knowledge = KnowledgeQueries(store.db, store.workspace_id).validity(
+            interpretation_ids, actor, include_synthetic=include_synthetic, connection=connection) if interpretation_ids else None
+        if validity is not None:
+            # A readable policy without retention purges the copied body; an unreadable one purges nothing.
+            store._purge(connection, supports, {o: {'can_retain': not s['readable'] or s['can_retain']}
+                                                for o, s in validity['members'].items()})
+        body_text = connection.execute('SELECT body::text AS body FROM comparison_candidates WHERE id=%s', (candidate_id,)).fetchone()['body']
+        states = knowledge['states'] if knowledge else {}
+        returned = order[:MEMBER_LIMIT]
+        members = []
+        for observation_id in returned:
+            rows = [s for s in supports if str(s['observation_id']) == observation_id]
+            assertions = list(dict.fromkeys(str(s['source_assertion_id']) for s in rows if s['source_assertion_id'] is not None))
+            interpretations = list(dict.fromkeys(str(s['interpretation_id']) for s in rows if s['interpretation_id'] is not None))
+            availability, reason = _member_state(validity['members'][observation_id], states, interpretations) if validity else ('available', None)
+            members.append({'observation_id': observation_id, 'assertion_ids': assertions, 'interpretation_ids': interpretations,
+                            'availability': availability, 'reason': reason})
+        observed, interpretation_items = _values(store, members, validity, actor, include_synthetic, connection)
+        if members and all(m['availability'] == 'unavailable' for m in members):
+            return _withheld(candidate_id, checked_at, 'restricted', availability='unavailable', members=members)
+        frontier = {'campaigns': hashlib.sha256(json.dumps([candidate_id, body_text is None]).encode()).hexdigest()}
+        if validity is not None:
+            frontier['ingestion'] = validity['frontier']
+        if knowledge is not None and any(m['interpretation_ids'] for m in members):
+            frontier['knowledge'] = knowledge['frontier']
+    account = _decode(row['account_key'])
+    selection: dict[str, Any] = {'kind': 'comparison_candidate', 'candidate_id': candidate_id, 'comparison_id': str(row['comparison_id']),
+                                 'campaign_id': str(row['campaign_id'])}
+    if _readable_account(account):
+        selection.update(account_key=account, origin=row['origin'])
+    else:
+        selection['unreadable'] = CANDIDATE_IDENTITY_UNREADABLE
+    body = _decode(body_text)
+    truncated = len(order) > MEMBER_LIMIT
+    if body_text is None:
+        body_state = 'purged'
+    elif not _readable_body(body):
+        body_state = 'unreadable'
+    elif truncated:
+        body_state = 'withheld_truncated'
+    elif any(m['availability'] == 'unavailable' for m in members):
+        body_state = 'withheld_member_unavailable'
+    elif any(m['availability'] == 'review_required' for m in members):
+        body_state = 'withheld_review_required'
+    else:
+        body_state = 'shown'
+    judgments = [{key: j[key] for key in ('criterion_id', 'label', 'state', 'required', 'unknown_handling', 'support_ids',
+                                          'review_status', 'reason') if key in j} for j in body['judgments']] if body_state == 'shown' else None
+    profile = None
+    if row['criteria_interpretation_id'] is not None:
+        generated = store.read_interpretation(str(row['criteria_interpretation_id']), actor)
+        profile = {'interpretation_id': str(row['criteria_interpretation_id']),
+                   'criteria': (generated.get('executable_profile') or {}).get('criteria')}
+    data = {'selection': selection, 'availability': _availability(members), 'members': members, 'observed': observed,
+            'derived': {'interpretations': interpretation_items, 'judgments': judgments,
+                        'unknowns': list(body['unknowns']) if body_state == 'shown' else None, 'criteria_profile': profile},
+            'body_state': body_state, 'human': _human(brief, str(row['brief_id'])),
+            'conflicts': [item for item in observed if item['state'] == 'conflict']
+            + [j for j in judgments or () if j['state'] == 'not_satisfied_on_evidence'],
+            'total_members': len(order), 'returned_members': len(returned), 'truncated': truncated}
+    if not order:
+        return {'outcome': 'empty', 'checked_at': checked_at, 'data': data}
+    expiries = [s['expires_at'] for o, s in validity['members'].items()
+                if o in returned and s['readable'] and s['can_display'] and s['can_retain'] and s['expires_at'] is not None
+                and next(m for m in members if m['observation_id'] == o)['availability'] != 'unavailable'] if validity else []
+    return {'outcome': 'governed', 'checked_at': checked_at, 'frontier': frontier, 'expiries': expiries, 'data': data}
+
+
+def _values(store: CampaignStore, members: list[dict], validity: dict | None, actor: ActorContext, include_synthetic: bool,
+            connection) -> tuple[list[dict], list[dict]]:
+    """Read display values of available members; a member denied at read time becomes unavailable."""
+    available = [m for m in members if m['availability'] == 'available']
+    observed: list[dict] = []
+    references = tuple(SupportReference(m['observation_id'], validity['members'][m['observation_id']]['derivation_id'],
+                                        tuple(m['assertion_ids'])) for m in available if m['assertion_ids']) if validity else ()
+    values = {v['observation_id']: v for v in IngestedEvidence(store.db, store.workspace_id).read(
+        references, actor, purpose='display', include_synthetic=include_synthetic, connection=connection)} if references else {}
+    for member in available:
+        value = values.get(member['observation_id'])
+        if value is not None and value['availability'] != 'available':
+            member['availability'], member['reason'] = 'unavailable', SOURCE_POLICY_DENIED
+    claims = [i for m in members if m['availability'] == 'available' for i in m['interpretation_ids']]
+    interpretations = KnowledgeStore(store.db, store.workspace_id).read_interpretations(
+        tuple(claims), actor, purpose='display', include_synthetic=include_synthetic, connection=connection) if claims else []
+    by_id = {c['id']: c for c in interpretations}
+    for member in members:
+        if member['availability'] == 'available' and any(by_id[i]['state'] != 'supported' for i in member['interpretation_ids']):
+            member['availability'], member['reason'] = 'unavailable', SUPERSEDED_REVIEW_REQUIRED
+    for member in members:
+        value = values.get(member['observation_id'])
+        if member['availability'] != 'available' or value is None:
+            continue
+        assertions = {a['assertion_id']: a for a in value['assertions']}
+        published = next((a['value'] for a in value['assertions'] if a['field'] == 'published_at' and a['state'] == 'observed'), None)
+        for assertion_id in member['assertion_ids']:
+            item = assertions[assertion_id]
+            observed.append({'observation_id': member['observation_id'], 'assertion_id': assertion_id, 'field': item['field'],
+                             'state': item['state'], 'value': item['value'], 'locator': item['locator'],
+                             'source_reference': value['source_reference'], 'provider': value['provider'],
+                             'published_at': published, 'captured_at': value['captured_at'], 'source_as_of': value['source_as_of'],
+                             'ingested_at': value['ingested_at'], 'derived_at': value['method']['derived_at']})
+    items = [{'interpretation_id': c['id'], 'method': c['method_version'], 'state': c['state'], 'predicate': c['predicate'],
+              'value': c['value'], 'supporting_assertion_ids': [c['source_assertion_id']], 'derived_at': c['recorded_at']}
+             for m in members if m['availability'] == 'available' for c in (by_id[i] for i in m['interpretation_ids'])]
+    return observed, items

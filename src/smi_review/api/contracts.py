@@ -55,7 +55,7 @@ class ApiRead:
 
     Governed adapters supply all actual-input dependencies and opaque owner frontier.
     Invalid metadata withholds data, retaining only explicitly permitted metadata.
-    No S04 production route supplies governed source values.
+    The S10 inspector route is the first production route that supplies governed source values.
     """
 
     data: dict
@@ -67,6 +67,8 @@ class ApiRead:
     dependency_expiries: tuple[datetime, ...] = ()
     metadata: dict = field(default_factory=dict)
     receipt: dict | None = None
+    # Owner transaction time; when set, the router checks freshness against it instead of the process clock.
+    request_time: datetime | None = None
 
 
 def utc(value):

@@ -161,7 +161,11 @@ An HTTP boundary error tells the user that the server did not save the request. 
 | `GET /tasks`, `GET /tasks/{id}`, `GET /campaigns/{id}/tasks/new`, `POST /campaigns/{id}/tasks` | Durable task status, exact scope, approval and attribution, and configured campaign submission |
 | `GET /knowledge/search`, `POST /knowledge/search`, `GET /knowledge/results/{id}` | Bounded knowledge query and exact saved support under the current display policy |
 | `GET /knowledge/publications`, `GET /knowledge/publications/{id}` | Committed publication metadata and exact permitted support |
-| `GET /` | Campaign heads in the workspace and metadata of the loaded inputs |
+| `GET /` | Shell with the client campaign index, campaign detail and evidence inspector; the `campaign` and `candidate` query keys select the open screens |
+| `GET /api/v1/campaigns` | Source-free keyset page of campaign heads and input counts |
+| `GET /api/v1/campaigns/{campaign_id}` | Source-free campaign detail with the candidates of each comparison |
+| `GET /api/v1/evidence/candidates/{candidate_id}` | Governed inspector read of one comparison candidate |
+| `POST /api/v1/preferences/locale` | Save the locale preference of the local actor |
 | `GET /campaigns/new`, `POST /campaigns` | Human brief form and campaign start |
 | `GET /campaigns/{id}`, `GET /campaigns/{id}/edit`, `POST /campaigns/{id}/briefs` | Current brief, history and successor brief |
 | `POST /campaigns/{id}/interpretations` | Save one bounded natural-language interpretation of the exact brief and show its outcome and profile |
@@ -177,7 +181,7 @@ An HTTP boundary error tells the user that the server did not save the request. 
 | `POST /investigations/{id}/insights`, `GET /insights/{id}` | Rule-based snapshot preparation and permitted finding panels |
 | `GET /campaigns/{id}/planning`, `POST /campaigns/{id}/plans`, `POST /campaigns/{id}/notes` | Revisions of proposed measurement and of human feedback |
 
-`CampaignStore.list_campaigns` and the comparison and shortlist metadata in `read_campaign` give navigation without copied reasons. `KnowledgeStore.list_catalogs` lists human configuration. `EvidenceSetReader.list_sets` lists dataset metadata, and by default it excludes synthetic data. Each interface checks the configured workspace. The application does not query or write the tables of another module.
+`CampaignStore.campaign_page`, `read_campaign_overview` and the comparison and shortlist metadata in `read_campaign` give navigation without copied reasons. `KnowledgeStore.list_catalogs` lists human configuration. `EvidenceSetReader.list_sets` lists dataset metadata, and by default it excludes synthetic data. Each interface checks the configured workspace. The application does not query or write the tables of another module.
 
 The HTTP boundary returns these responses:
 
@@ -503,6 +507,48 @@ Attributable cost panels use the existing exact operation detail of the task and
 
 Reads are independent committed owner frontiers. Source history, recovery arrays and cost-operation limits and truncation are explicit. See [the public contract](tasks.md#read-only-task-pipeline-lineage).
 
+## Campaign workspace and evidence inspector
+
+`GET /` shows the client campaign index, the campaign detail and the shared evidence inspector of S10. `smi_review.workspace.ReviewWorkspace` composes the public owner reads. It holds no SQL and infers no lease. The URL query holds the selection: `/?campaign=ID` opens a campaign, and `/?campaign=ID&candidate=ID` also opens the inspector for that comparison candidate. A `candidate` without `campaign` opens the index and the inspector. Back and Forward follow the query. A reload, a new tab and a reload after a server restart reopen the same screens. A value that is not a canonical UUID, or a `404`, shows the not-found text. `GET /` returns `503` with `database_unavailable` when the campaign store cannot be read.
+
+The new campaign index replaces the old home page. It does not show the "Loaded evidence" dataset panel or a total campaign count; both were removed on purpose. For each campaign it shows the objective, brand, target market, brief and shortlist versions, owner, creation time and a link to the detail. It also shows the empty text, the create-brief link and the "Load your evidence first" guidance when the dataset count or the catalog count is zero. The old campaign, comparison and shortlist pages and all form POSTs stay unchanged.
+
+### Index and detail reads
+
+- `GET /api/v1/campaigns` accepts only `cursor` and `limit`, each at most once. `limit` is plain decimal digits with a value from 1 to 100; the default is 25. A sign, a leading zero, an underscore, a space or an empty value gives `400` `invalid_request` before any owner read. The order is `created_at` descending, then `id`. `next_cursor` is an opaque keyset. Each campaign is returned once over all pages, and a campaign saved between two page requests is on no later page. A well-formed cursor after the end gives an empty list and a null `next_cursor`; the screen then shows the "no more campaigns" text, not the empty-campaign text. `data.inputs` holds `dataset_count` and `catalog_count`. A campaign whose current brief cannot be read is `{campaign_id, unreadable: "campaign_brief_unreadable"}`, and the other items stay.
+- `GET /api/v1/campaigns/{campaign_id}` returns `CampaignStore.read_campaign_overview`: the heads, the brief history, each comparison with its `source_mode` and its `candidates` (only `candidate_id` and `position`), and the shortlist metadata. It does no governed read, no purge and no write. `allowed_actions` holds `revise_brief` for a human actor, `open_planning`, and `inspect_comparison` when a comparison has a candidate.
+
+Both reads are source-free. Each source or human text value is cut at 500 characters in the index and at 2,000 characters in the detail and the inspector, counted in Unicode code points. Each object with a cut value has `truncated_fields`, the list of its cut keys. Identities, codes, enum values and dates are never cut. A response that is still over 1 MiB after the cut fails with `response_too_large`. This is a known limit.
+
+### Inspector read
+
+`GET /api/v1/evidence/candidates/{candidate_id}` accepts only `synthetic` (`true` or `false`). The selection is one comparison candidate. This rule applies to both comparison modes, frozen-dataset and current-knowledge. A member is one observation of the candidate's support rows. One read returns at most 100 members, with the exact `total_members`, `returned_members` and `truncated`. Members after the first 100 are counted, and they are never read or listed. Their content-free retention and synthetic states still feed the body purge and the synthetic check. When `truncated` is true, the candidate body is withheld (`body_state` `withheld_truncated`). Thus a candidate with more than 100 observations shows no body. This is a known cost.
+
+The read shows separate bases: `observed` (permitted source values, each date in its own key), `derived` (supported interpretations, the stored judgments and unknowns when `body_state` is `shown`, and a generated criteria profile), `human` (the exact human brief criteria, also when the comparison ran on generated criteria), `members` and `conflicts`.
+
+- Member rule, in this order: a stored policy that cannot be read gives `unavailable` and `source_policy_unreadable`. A policy that does not permit display and retention, is revoked, or expires at or before the checked time gives `unavailable` and `source_policy_denied`. An interpretation that is no longer supported gives `unavailable` and `superseded_review_required`. A superseded derivation gives `review_required` and `superseded_review_required`.
+- `availability` is `unavailable` when every returned member is blocked, `partial` when some are, `review_required` when only superseded members are present, and `available` otherwise.
+- `body_state` is one of `purged`, `unreadable` (`candidate_body_unreadable`), `withheld_truncated`, `withheld_member_unavailable`, `withheld_review_required` and `shown`, in this precedence. A withdrawn member withholds the whole body; the other members keep their observed values and interpretations.
+- A stored account key that cannot be read gives `selection.unreadable` `candidate_identity_unreadable`; a brief that cannot be read gives `human.unreadable` `campaign_brief_unreadable`.
+
+The envelope is governed, with a frontier keyed by `campaigns`, `ingestion`, and `knowledge` when a returned member has an interpretation. A candidate with no support members gives a source-free response with the stored judgments (the `empty` view). The envelope is withheld when every returned member is blocked (`reason` `restricted`, with member IDs and reasons), when a member is synthetic and `synthetic` is not `true` (`reason` `restricted`, `exclusion` `synthetic_evidence_excluded`), and for invalid owner metadata or a frozen dataset whose member count differs from its manifest (`reason` `unavailable`). A withheld `selection` has only `kind` and `candidate_id`. Source links are HTTP(S) with a host and no user information, in any letter case of the scheme; they are never fetched or embedded.
+
+The owner validity ports read no source value:
+
+- `IngestedEvidence.validity` (current-knowledge pairs come from `KnowledgeQueries.support_references`) and `EvidenceSetReader.validity` (frozen datasets) give the same result for equal member states: `checked_at` (the owner transaction time), an opaque `frontier`, `expiries` and the member states. A stored policy that cannot be read denies display and purges nothing.
+- `KnowledgeQueries.validity` gives the support state of exact interpretation IDs.
+- `CampaignStore.read_candidate_evidence` composes them in one transaction and applies the existing campaign purge.
+
+The deadline is the earliest of `checked_at` plus `display_max_age_seconds` and the expiry of each returned member whose policy permits display. A capture date of any age adds no expiry. The router takes its request time from the owner transaction, so a database clock ahead of the application host does not withhold the read. The frontier changes when, for a member, a process, display or retention flag, the revocation, the expiry, the retention purge, the derivation state or the interpretation state changes, and when the body is purged. It does not change for other events, for a restart or for time alone.
+
+The inspector uses the shared freshness controller with one view per `candidate:ID` key. It shows one view state at a time: `loading`, `stale`, `unavailable`, `restricted`, `empty`, `partial`, `review_required` or `available`. The freshness reasons `invalidated`, `navigation` and `closed` show the unavailable text. An error while the lease is valid keeps the values; an error after the lease expired keeps `stale`. Every view state, body state, member reason and code has one entry in the finite maps of `src/smi_review/static/client/workspace.mjs`, and an unknown code shows the unavailable text. Screens create text nodes only, so stored text never becomes markup.
+
+### Locale preference
+
+`POST /api/v1/preferences/locale` takes `{request_id, expected_head, payload: {locale}}` and no other key. `smi_review.preferences.LocalePreferences` saves the locale (`en` or `ko`) of the local actor as an append-only revision in `review_locale_preferences`; `smi-ingest migrate` creates the table. `expected_head` is the current version, or null when there is no row. The receipt is `{status, locale, version}` with the status `saved` or `duplicate`. The same request ID with the same locale returns the original version, also after newer saves and a restart. The same request ID with another locale, or a stale head, gives `409` `conflict`. Another locale value gives `400` `invalid_request`. The command needs the CSRF header and the same Origin, like every API command.
+
+The bootstrap returns `locale_preference`. A valid `?locale=` applies to that page only and leaves the saved row unchanged. Without it, the saved locale of the actor applies. A stored value other than `en` or `ko`, no row, or a failed read gives English. The language switch changes the page at once and sends the command; when the save fails, the page shows the unsaved notice and keeps drafts and IDs. A locale change renews no lease and starts no governed read.
+
 ## Shared pilot configuration and readiness
 
 `smi-review --config PATH` and `smi-ingest --config PATH` use the same validated composition. See the [TOML schema and exact secret references](development.md#validated-pilot-configuration). `GET /readiness` returns only the configuration digest and, for each route, the source-free mode, installed state, missing local prerequisites and unverified live acceptance. The normal loopback Host, no-store and content protections apply. The route does no provider I/O, migration, catalog or cost setup, task admission or recorded activation. If missing referenced secrets prevent the server start, the read-only CLI also gives pre-start diagnostics.
@@ -513,7 +559,7 @@ Existing constructor injection stays supported.
 
 ## Shared client foundation
 
-The installed shell follows the approved layout A. It has destinations on the left, the existing workflows in the center and an evidence region on the right. The inspector currently shows a truthful empty context, and S10 supplies governed inspection. `src/smi_review/static/client/*.mjs` are bundled ES modules with no build, CDN, downloaded fonts or browser storage. The single `navigation.json` registry defines destinations, groups, keys and English fallback labels. The existing server URLs and form enhancements stay active.
+The installed shell follows the approved layout A. It has destinations on the left, the existing workflows in the center and an evidence region on the right. The evidence region holds the shared governed inspector of S10 ([campaign workspace](#campaign-workspace-and-evidence-inspector)); without a selection it shows its empty text. `src/smi_review/static/client/*.mjs` are bundled ES modules with no build, CDN, downloaded fonts or browser storage. The single `navigation.json` registry defines destinations, groups, keys and English fallback labels. The existing server URLs and form enhancements stay active.
 
 The shell uses Signal `#E6002A`, Petal `#F4ABAF`, Graphite `#3E3A39` and White `#FFFFFF`, system CJK fonts, text states, visible focus and reduced-motion rules. Technical checks do not establish the rendered quality.
 
@@ -521,13 +567,13 @@ The shell uses Signal `#E6002A`, Petal `#F4ABAF`, Graphite `#3E3A39` and White `
 
 `entry.mjs` starts `shell.mjs`. `startShell(document, options)` consumes the actual bootstrap and marks the active destinations. The EN/KO buttons update the text, the safe attributes and the document language through `i18n.mjs`. They keep the control nodes, the criterion, record and request IDs, the semantic select values and the original human drafts. Legacy bodies stay explicitly `lang="en"`. The original source language does not change.
 
-`?locale=en` or `?locale=ko` supplies the initial locale. Without it, the locale is English. S04 adds no preference storage and no continuity across navigation. The notice states that existing feature bodies stay in English. This is a bilingual shell. It is not a claim that every legacy workflow is localized.
+`?locale=en` or `?locale=ko` supplies the locale of that page only. Without it, the saved [locale preference](#locale-preference) of the actor applies, and English applies when there is no valid saved value. S10 adds this storage and the continuity across navigation. The notice states that existing feature bodies stay in English. This is a bilingual shell. It is not a claim that every legacy workflow is localized.
 
 Client state holds only source-free identities, generations, presentation choices and original human input. Labels, tooltips, results and explanations that depend on source data are governed rendered copies. They do not belong in retained draft or position state, or in an offline snapshot cache. The server owns full page navigation. Future consumer modules own their reducers.
 
 ### D2. Versioned adapters and transport
 
-`GET /api/v1/bootstrap` is the only production versioned route. It returns source-free navigation, the initial locale choices, configured capability hints, display settings, the trusted workspace and reviewer context, and the process CSRF token. Capability hints give no authority and no claim of live readiness. The existing `/readiness` stays available independently, and the shell does not call a new readiness route. S04 installs no production API command, business receipt or table.
+`GET /api/v1/bootstrap` returns source-free navigation, the effective locale, the saved `locale_preference`, the locale choices, configured capability hints, display settings, the trusted workspace and reviewer context, and the process CSRF token. Capability hints give no authority and no claim of live readiness. The existing `/readiness` stays available independently, and the shell does not call a new readiness route. S04 installed no production API command, business receipt or table. S10 adds the campaign workspace reads, the inspector read and the locale preference command with its table ([campaign workspace](#campaign-workspace-and-evidence-inspector)).
 
 `ApiRouter` accepts finite trusted `Route(method, pattern, parse, execute)` entries. Patterns full-match the version-relative path. Each parser validates its DTO and path captures. Handlers receive an immutable `RequestContext` with the configured actor, workspace and capabilities and a new server correlation UUID. Route registration and context do not come from HTTP. Public owners keep all decisions, SQL, concurrency and retry semantics.
 
@@ -595,7 +641,7 @@ A server deadline is not later than the checked time plus the maximum age. It is
 
 Locale changes and failed reads never renew the allowance. Selected IDs and original human drafts stay. Use the shared translated unavailable and recovery labels. A status that is genuinely source-free is independent. This is bounded display staleness, not zero-lag withdrawal across disconnected browsers.
 
-Existing public owner reads do not yet expose every required expiry and frontier. Thus, S04 ships source-free endpoints and a tested governed controller, not invented leases for legacy HTML. Before its first inspector response that contains source data, S10 must add or mirror the required public owner ports for read, expiry and frontier. When both sides exist, S10 must also add unconditional integration tests. No foreign-owner SQL, capture-age proxy, fabricated policy revision or inferred lease is acceptable.
+S04 shipped source-free endpoints and a tested governed controller, not invented leases for legacy HTML. S10 adds the public owner validity ports for checked time, expiry and frontier (`IngestedEvidence.validity`, `EvidenceSetReader.validity`, `KnowledgeQueries.validity` and `CampaignStore.read_candidate_evidence`) and unconditional integration tests. Later governed consumers use or extend these ports. No foreign-owner SQL, capture-age proxy, fabricated policy revision or inferred lease is acceptable.
 
 | Later consumer | Inherited integration obligation |
 | --- | --- |

@@ -1,5 +1,8 @@
 import {instant} from './api.mjs';
 
+/** The withhold reason (and inspector view state) when no governed value may be shown; the one client spelling outside registry.mjs. */
+export const UNAVAILABLE = 'unavailable';
+
 const systemClock = {wall: () => Date.now(), mono: () => performance.now()};
 const systemTimers = {set: (callback, ms) => setTimeout(callback, ms), clear: id => clearTimeout(id)};
 
@@ -25,13 +28,14 @@ export function createFreshness({clock = systemClock, timers = systemTimers,
     const pending = new Set();
     const clearDeadline = () => { if (deadlineTimer !== null) timers.clear(deadlineTimer); deadlineTimer = null; };
     const validClock = () => Number.isFinite(clock.wall()) && Number.isFinite(clock.mono());
-    function clear(reason) {
+    // `extra` carries only source-free outcome metadata: the error code or the withheld envelope data.
+    function clear(reason, extra = {}) {
       generation++;
       lease = null;
       sourceFree = false;
       clearDeadline();
       for (const entry of pending) entry.controller.abort();
-      withhold({key, reason});
+      withhold({key, reason, ...extra});
     }
     function remaining() {
       if (!lease || !validClock()) return 0;
@@ -70,7 +74,7 @@ export function createFreshness({clock = systemClock, timers = systemTimers,
         if (closed || token !== generation || requestKey !== key) return;
         const now = clock.wall(), monoNow = clock.mono(), elapsed = monoNow - monoStart;
         if (response?.kind === 'error') {
-          if (!sourceFree && (!lease || remaining() <= 0)) clear('unavailable');
+          if (!sourceFree && (!lease || remaining() <= 0)) clear(UNAVAILABLE, {error: response.error?.code ?? null});
           return;
         }
         if (response?.content_state === 'source_free') {
@@ -80,7 +84,7 @@ export function createFreshness({clock = systemClock, timers = systemTimers,
           show(response.data);
           return;
         }
-        if (response?.content_state === 'withheld') { clear('withheld'); return; }
+        if (response?.content_state === 'withheld') { clear('withheld', {metadata: response.data}); return; }
         if (!validClock() || now < wallStart || elapsed < 0) { clear('invalid_metadata'); return; }
         const checked = instant(response?.checked_at) ? Date.parse(response.checked_at) : NaN;
         const until = instant(response?.display_valid_until) ? Date.parse(response.display_valid_until) : NaN;
@@ -98,7 +102,7 @@ export function createFreshness({clock = systemClock, timers = systemTimers,
         show(response.data);
         deadlineTimer = timers.set(expire, budget);
       }).catch(() => {
-        if (!closed && token === generation && !sourceFree && (!lease || remaining() <= 0)) clear('unavailable');
+        if (!closed && token === generation && !sourceFree && (!lease || remaining() <= 0)) clear(UNAVAILABLE, {error: null});
       }).finally(() => {
         pending.delete(job);
         if (queued && !closed && !suspended && pending.size < 2) { queued = false; refresh('explicit'); }
@@ -133,7 +137,7 @@ export function createFreshness({clock = systemClock, timers = systemTimers,
     });
     views.set(key, view);
     pollTimer = timers.set(poll, intervalMs);
-    withhold({key, reason: 'unavailable'});
+    withhold({key, reason: UNAVAILABLE});
     return view;
   }
   return Object.freeze({open, suspend() {

@@ -15,4 +15,14 @@ For each case, record the revision, browser, viewport, locale, reviewer and obse
 7. Examine the network and security behavior of the browser on loopback. Confirm that the page uses only local modules and the local API. Confirm that no source URL fetch, redirect, CDN download or font download occurs. Verify the enforcement of no-store and of the restrictive CSP, the failure of foreign-origin writes and the CSRF recovery without raw server or provider text.
 8. For each completed screen, review the EN/KO wording and the CJK layout with the intended user. The application does not translate original evidence automatically. Record quality limits separately from software test results.
 
+## S10 campaign workspace and inspector
+
+These cases belong to S25/S35. They are not a build gate.
+
+1. Open `/` with two saved campaigns. Confirm each campaign head, the create-brief link and, with no dataset or no catalog, the "Load your evidence first" guidance. Confirm that no dataset panel or total campaign count appears. Restart the server and reload. Confirm the same campaigns and order.
+2. Open a campaign and a candidate from its comparison list. Confirm that the URL holds `campaign` and `candidate`, that Back closes the inspector and that a reload reopens it. Open a URL with a bad ID and confirm the not-found text.
+3. In the inspector, confirm the separate observed, derived and human sections, the separate dates, the member list with its reasons and the truncated and body notices. Long captions show a shortened marker. Markup-bearing text appears literally.
+4. Keep the inspector open, withdraw the display policy of one member in the database, and wait for the next revalidation. Confirm that the values of that member and the candidate judgments disappear and that the partial text appears. Withdraw every member and confirm the restricted text with member IDs only. Stop the server and wait for the deadline; confirm the stale text and cleared values.
+5. Switch EN and KO on the index, detail, inspector and brief form. Confirm that values, IDs and drafts stay and that no evidence read starts. Open another page and confirm the saved language. Stop the database and switch; confirm the unsaved notice.
+
 Each S10/S12/S15/S18/S20/S21/S26/S29 consumer adds its own cases for interaction and governed copies. A missing owner port for expiry or frontier is a blocker for that response with source data. It is not permission to invent a lease. [Shared contract](local-review.md#shared-client-foundation).

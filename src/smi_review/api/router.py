@@ -7,6 +7,10 @@ import re
 from typing import Callable, Any
 from urllib.parse import parse_qs, urlsplit
 
+import psycopg
+
+from smi_ingestion.evidence import EvidenceError
+
 from ..navigation import navigation
 from .contracts import (ApiFault, ApiRead, PresentationSettings, RequestContext,
     envelope, error_envelope, json_response, parse_json, request_identity)
@@ -24,7 +28,7 @@ class Route:
     """An explicitly trusted full-match route, typed parser and public-owner handler.
 
     Parsers validate all payload and path fields. Handlers receive server context;
-    registration cannot be supplied by HTTP. S04 installs no command route.
+    registration cannot be supplied by HTTP. The locale preference is the only production command route.
     """
 
     method: str
@@ -42,8 +46,9 @@ class ApiRouter:
     """Bounded JSON/context/error boundary with optional trusted finite test/feature routes."""
 
     def __init__(self, *, actor, csrf: str, capabilities=frozenset(), presentation=None,
-                 routes=(), clock=lambda: datetime.now(timezone.utc)):
+                 routes=(), clock=lambda: datetime.now(timezone.utc), preferences=None):
         self.actor, self.csrf, self.capabilities = actor, csrf, frozenset(capabilities)
+        self.preferences = preferences
         self.presentation, self.clock = presentation or PresentationSettings(), clock
         self.routes = (Route('GET', '/bootstrap', self._parse_bootstrap, self._bootstrap), *routes)
         identities = [(r.method, r.pattern) for r in self.routes]
@@ -51,15 +56,23 @@ class ApiRouter:
             raise ValueError('duplicate API registration')
 
     def _parse_bootstrap(self, document, captures):
-        if set(document) - {'locale'} or len(document.get('locale', ['en'])) != 1:
+        if set(document) - {'locale'} or 'locale' in document and len(document['locale']) != 1:
             raise ApiFault()
-        locale = document.get('locale', ['en'])[0]
-        if locale not in {'en', 'ko'}:
+        locale = document['locale'][0] if 'locale' in document else None
+        if locale is not None and locale not in {'en', 'ko'}:
             raise ApiFault()
         return locale
 
     def _bootstrap(self, context, locale):
-        return ApiRead({'locale': locale, 'locales': ['en', 'ko'], 'csrf_token': self.csrf,
+        """A valid URL locale applies to this page only; otherwise the saved actor locale, else English."""
+        preference = {'locale': None, 'version': None}
+        if self.preferences is not None:
+            try:
+                preference = self.preferences.read(context.actor)
+            except (psycopg.Error, EvidenceError):
+                preference = {'locale': None, 'version': None}
+        locale = locale or preference['locale'] or 'en'
+        return ApiRead({'locale': locale, 'locale_preference': preference, 'locales': ['en', 'ko'], 'csrf_token': self.csrf,
             'workspace_id': context.actor.workspace_id, 'actor_id': context.actor.actor_id,
             'capabilities': sorted(context.capabilities), 'navigation': navigation()['destinations'],
             'presentation': {'display_max_age_seconds': self.presentation.display_max_age_seconds,
@@ -99,7 +112,8 @@ class ApiRouter:
                     dispatched = True
                     result = route.execute(context, command)
                     projecting = True
-                    return json_response(envelope(result, context, now=self.clock(), settings=self.presentation, request_id=identity))
+                    now = result.request_time or self.clock()
+                    return json_response(envelope(result, context, now=now, settings=self.presentation, request_id=identity))
             raise ApiFault(api_codes.NOT_FOUND, 404)
         except ApiFault as failure:
             projected = ApiFault(api_codes.UNAVAILABLE, 503, api_codes.RETRY_UNKNOWN_EXTERNAL_RESPONSE) if projecting and method == 'POST' else failure

@@ -88,8 +88,8 @@ def page(title, content, actor_id, workspace_id="local") -> str:
 <div class="language-switch" role="group" aria-label="Interface language" data-i18n-label="shell.language"><button type="button" data-locale="en" lang="en">EN</button><button type="button" data-locale="ko" lang="ko">한국어</button></div>
 <a href="/inbox" data-i18n="nav.inbox">Inbox</a></header>
 <div class="app-shell"><aside class="workspace-nav" aria-label="Workspace destinations" data-i18n-label="shell.navigation">{"".join(groups)}</aside>
-<main id="main"><p class="legacy-notice" data-i18n="shell.legacyNote">This workflow is currently in English. Your original inputs and source text stay unchanged.</p><p data-client-status role="status" data-i18n="shell.loading">Loading interface</p><div class="legacy-content" lang="en">{content}</div></main>
-<aside class="evidence-inspector" aria-label="Evidence" data-i18n-label="shell.inspector"><h2 data-i18n="shell.inspector">Evidence</h2><p data-i18n="shell.emptyInspector">Select a result to inspect its evidence when the workspace supports it.</p></aside></div>
+<main id="main"><p class="legacy-notice" data-i18n="shell.legacyNote">This workflow is currently in English. Your original inputs and source text stay unchanged.</p><p data-client-status role="status" data-i18n="shell.loading">Loading interface</p><p data-locale-status role="status"></p><div class="legacy-content" lang="en">{content}</div></main>
+<aside class="evidence-inspector" aria-label="Evidence" data-i18n-label="shell.inspector"><h2 data-i18n="shell.inspector">Evidence</h2><div data-evidence-inspector aria-live="polite"></div><p data-i18n="shell.emptyInspector" data-inspector-empty>Select a result to inspect its evidence when the workspace supports it.</p></aside></div>
 <footer data-i18n="shell.footer">Evidence supports internal planning. Source language and interpretations remain provisional.</footer></body></html>'''
 
 
@@ -120,20 +120,12 @@ uv run smi-ingest import-snapshot examples/curated/jp-kbeauty-tiktok-2026-10-05/
 uv run smi-ingest register-catalog examples/catalogs/beauty-v1.json</pre><p>Reload this workspace after setup. Preparation uses the loaded captions without source or model calls.</p></section>'''
 
 
-def home(campaigns, datasets, catalogs) -> str:
-    content = '<div class="heading"><div><p class="eyebrow">Campaign decisions</p><h1>Evidence into a considered shortlist.</h1><p class="lede">Set the question, inspect the source support, and save your decision with its unknowns.</p></div><a class="button" href="/campaigns/new">Create a brief</a></div>'
-    if not catalogs or not datasets:
-        content += empty_inputs()
-    cards = ""
-    for campaign in campaigns:
-        cards += f'''<a class="campaign-card" href="/campaigns/{e(campaign['campaign_id'])}"><span class="badge">{e(campaign['target_market'])}</span>
-<h3>{e(campaign['objective'])}</h3><p>{e(campaign['brand_id'])} · Brief {campaign['brief_version']} · {campaign['shortlist_version']} saved shortlist revisions</p>
-<small>Created by {e(campaign['owner_id'])} · {e(campaign['created_at'])}</small></a>'''
-    content += f'<section><h2>Your campaigns <span class="count">{len(campaigns)}</span></h2><div class="campaign-grid">{cards or "<p>No campaigns yet. Start with a brief.</p>"}</div></section>'
-    content += '<section class="panel"><h2>Loaded evidence</h2><p>Fixed selected observations; this coverage does not establish complete account histories or market representativeness.</p>'
-    for dataset in datasets:
-        content += f'<p><strong>{e(dataset["dataset_id"])}</strong><br>{dataset["posts"]} posts · {dataset["accounts"]} accounts · policy rechecked when used</p>'
-    return content + '</section>'
+def workspace_index() -> str:
+    """Static mount points of the client campaign index and detail; data comes from /api/v1 reads."""
+    return ('<div class="heading"><div><p class="eyebrow" data-i18n="campaigns.eyebrow">Campaign decisions</p>'
+            '<h1 data-i18n="campaigns.title">Evidence into a considered shortlist.</h1></div>'
+            '<a class="button" href="/campaigns/new" data-i18n="campaigns.create">Create a brief</a></div>'
+            '<section data-workspace-index aria-live="polite"></section><section data-workspace-detail aria-live="polite"></section>')
 
 
 def criterion_row(index, criterion=None, submitted=None) -> str:
