@@ -90,7 +90,7 @@ const GOVERNED_STATES = new Set(['available', 'partial', 'review_required']);
 
 export function governedState(data) {
   if (data.total_members === 0) return 'empty';
-  return GOVERNED_STATES.has(data.availability) ? data.availability : 'unavailable';
+  return GOVERNED_STATES.has(data.availability) ? data.availability : UNAVAILABLE;
 }
 
 const show = value => value === null || value === undefined ? '' : typeof value === 'string' ? value : JSON.stringify(value);
@@ -281,7 +281,7 @@ export function mountWorkspace({document, api, translator, freshness, location =
     if (data.truncated) inspector.add(inspector.text('p', LABEL.truncated, {'data-truncated': ''}));
     inspector.add(memberList(data.members));
     // An availability the client does not know fails closed: member IDs stay, governed values are not rendered.
-    if (name === 'unavailable') return;
+    if (name === UNAVAILABLE) return;
     const observed = inspector.make('section', {'data-observed': ''});
     observed.append(inspector.text('h3', LABEL.observed));
     for (const item of data.observed ?? []) {
