@@ -218,3 +218,14 @@ Inputs: the gap table `reviews/S10-contract-gaps.md` (G1–G27), the DECISION/RU
 ### Lessons applied
 
 IMPLEM-015 (one row per untrusted boundary: query, path, cursor, stored policy, body, brief document, account key, stored locale, command body — R13–R21, R69–R72, R78–R80); IMPLEM-020 and C2.8 (100-observation cap with the wanted member behind it, R6, R7, R53, R58); IMPLEM-016 and C4.3 (two comparison modes, R28, R93–R95); IMPLEM-017 (each count/state per call kind has a row: R51–R66, R97–R100); IMPLEM-014 (AC14 statements per file); IMPLEM-010 (validation before any owner read, R2, R38); IMPLEM-002 (link check keeps the installed accepted/rejected sets, R50, R73, R74).
+
+## Round-0 follow-up (S10-M1 to S10-M3 answered, 2026-11-26)
+
+Inputs: DECISION/RULE lines of `answers/S10-r0d-ans-decisions.md`; `reviews/S10-constraints.md` copied again (3 more lines). Result: 14 ACs, 106 rows (R101–R106 new; R7, R26, R67 revised). No open point remains.
+
+- **S10-M1** (decision: (a) for detail and inspector, the 500-character cut of (b) for the index) → Definitions "Excerpt bound": 500 code points in the index, 2,000 in the detail and inspector, a `truncated_fields` list of cut keys on each object with a cut value, IDs/codes/enums/dates never cut, the over-1-MiB case keeps `response_too_large` and is documented as a known limit. AC1 item keys allow `truncated_fields`; AC14 local-review statement adds the bounds and the known limit; R26, R67 revised; R101 (boundary 499/500/501 and 1,999/2,000/2,001, CJK and emoji, no split code point), R102 (nested brief objects), R103 (known limit).
+  - Choice for review: the length counts Unicode code points (the unit Python `str` slicing uses).
+- **S10-M2** (a) → AC1 "`data` has no campaign total"; AC13 parity list no longer has the count and "Dropped on purpose" names both the dataset panel and the count; AC14 statement; R104.
+- **S10-M3** (a) → AC6 bullet: the body purge and the synthetic check use every support row, with no value read; AC7 synthetic and retention bullets say "also after the first 100"; R7 second case now `purged`; R105 (synthetic member 101), R106 (retention loss of member 101, then restore).
+
+Lessons applied: IMPLEM-020/C2.8 (the wanted member behind the 100 cap, R105, R106); C2.7 (bound below, at and above, R101); IMPLEM-015 (one row per boundary: index, detail, inspector).
