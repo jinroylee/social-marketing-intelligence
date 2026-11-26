@@ -641,11 +641,10 @@ A server deadline is not later than the checked time plus the maximum age. It is
 
 Locale changes and failed reads never renew the allowance. Selected IDs and original human drafts stay. Use the shared translated unavailable and recovery labels. A status that is genuinely source-free is independent. This is bounded display staleness, not zero-lag withdrawal across disconnected browsers.
 
-S04 shipped source-free endpoints and a tested governed controller, not invented leases for legacy HTML. S10 adds the public owner validity ports for checked time, expiry and frontier (`IngestedEvidence.validity`, `EvidenceSetReader.validity`, `KnowledgeQueries.validity` and `CampaignStore.read_candidate_evidence`) and unconditional integration tests. Later governed consumers use or extend these ports. No foreign-owner SQL, capture-age proxy, fabricated policy revision or inferred lease is acceptable.
+S04 shipped source-free endpoints and a tested governed controller, not invented leases for legacy HTML. S10 adds the public owner validity ports for checked time, expiry and frontier (`IngestedEvidence.validity`, `EvidenceSetReader.validity`, `KnowledgeQueries.validity` and `CampaignStore.read_candidate_evidence`) and unconditional integration tests. The S10 evidence inspector (`GET /api/v1/evidence/candidates/{candidate_id}`) is the installed governed consumer of these ports. S10 also installed the locale preference with locale and selection continuity across navigation, and retired the legacy home page of `GET /`. Later governed consumers use or extend these ports. No foreign-owner SQL, capture-age proxy, fabricated policy revision or inferred lease is acceptable.
 
 | Later consumer | Inherited integration obligation |
 | --- | --- |
-| S10 workspace/inspector | Use D1–D4. Add public metadata ports before governed responses. Keep the locale across navigation, and keep the draft and selection continuity. Retire replaced legacy routes after parity |
 | S12 campaign decisions | Keep the original draft, record and request identity, the exact dependencies on all inputs and the owner heads. Add a catalog namespace and governed read tests |
 | S15 conversations | Own the composer and thread reducer and the durable draft contracts. Reuse transport, i18n and freshness, and do not keep source snapshots |
 | S18 graph | Own the library, camera and branch reducer. Keep the source-free selection and positions, and clear every governed label, tooltip and edge copy |
