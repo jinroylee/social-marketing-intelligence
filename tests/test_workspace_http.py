@@ -206,3 +206,42 @@ def test_real_modules_show_and_then_remove_revoked_support(stack, served):
             process.wait(timeout=5)
     assert process.returncode == 0, stdout + stderr
     assert stdout.strip() == 'Workspace modules, real reads and revocation on revalidation passed.' and stderr == ''
+
+
+def _english_ancestors(html, marker):
+    """Return the lang="en" ancestors (below <html>, whose lang the shell sets to the active locale) of the first element with ``marker``."""
+    from html.parser import HTMLParser
+
+    void = {'meta', 'link', 'br', 'img', 'input', 'hr'}
+
+    class Finder(HTMLParser):
+        def __init__(self):
+            super().__init__()
+            self.stack, self.found = [], None
+
+        def handle_starttag(self, tag, attrs):
+            attributes = dict(attrs)
+            if self.found is None and (marker in attributes or marker in attributes.values()):
+                self.found = [a for t, a in self.stack[1:] if a.get('lang') == 'en']
+            if tag not in void:
+                self.stack.append((tag, attributes))
+
+        def handle_endtag(self, tag):
+            while self.stack and self.stack.pop()[0] != tag:
+                pass
+
+    finder = Finder()
+    finder.feed(html)
+    assert finder.found is not None, marker
+    return finder.found
+
+
+def test_root_index_is_not_marked_english(served):
+    _, url, _, _, _ = served
+    status, _, html = request(url, path='/')
+    assert status == 200
+    for marker in ('campaigns.eyebrow', 'campaigns.title', 'campaigns.create', 'data-workspace-index', 'data-workspace-detail'):
+        assert _english_ancestors(html, marker) == [], marker
+    assert 'shell.legacyNote' not in html
+    status, _, legacy = request(url, path='/campaigns/new')
+    assert status == 200 and 'class="legacy-content" lang="en"' in legacy and 'data-i18n="shell.legacyNote"' in legacy
