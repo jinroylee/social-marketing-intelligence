@@ -235,7 +235,8 @@ def read_candidate_evidence(store: CampaignStore, candidate_id: str, actor: Acto
     exactly as each owner returned them, for ``campaigns``, ``ingestion`` and,
     when a returned member has an interpretation, ``knowledge``), ``empty`` (no
     support, source-free) or ``withheld`` (only source-free metadata). Only the
-    returned members' deadlines are nominated to the ingestion owner. All owner
+    returned members whose interpretations the knowledge owner still supports
+    are nominated (``display_ids``) for the ingestion expiry list. All owner
     reads join one transaction; ``checked_at`` is its database time.
     """
     actor.require_workspace(store.workspace_id)
@@ -258,34 +259,38 @@ def read_candidate_evidence(store: CampaignStore, candidate_id: str, actor: Acto
                                    (row['brief_id'],)).fetchone()
         order = list(dict.fromkeys(str(s['observation_id']) for s in supports))
         frozen = row['knowledge_query_result_id'] is None
+        interpretation_ids = list(dict.fromkeys(str(s['interpretation_id']) for s in supports if s['interpretation_id'] is not None))
+        knowledge = KnowledgeQueries(store.db, store.workspace_id).validity(
+            interpretation_ids, actor, include_synthetic=include_synthetic, connection=connection) if interpretation_ids else None
+        states = knowledge['states'] if knowledge else {}
+        returned = order[:MEMBER_LIMIT]
+        # Only members the knowledge owner still supports may bound the deadline (AC5 Expiries).
+        withdrawn = {str(s['observation_id']) for s in supports
+                     if s['interpretation_id'] is not None and states.get(str(s['interpretation_id'])) != 'supported'}
+        display_ids = [o for o in returned if o not in withdrawn]
         validity = None
         if order:
             try:
                 if frozen:
                     validity = EvidenceSetReader(store.db, store.workspace_id).validity(
                         row['dataset_id'], order, actor, include_synthetic=include_synthetic, connection=connection,
-                        display_ids=order[:MEMBER_LIMIT])
+                        display_ids=display_ids)
                 else:
                     pairs = KnowledgeQueries(store.db, store.workspace_id).support_references(
                         str(row['knowledge_query_result_id']), order, actor, include_synthetic=include_synthetic, connection=connection)
                     validity = IngestedEvidence(store.db, store.workspace_id).validity(
-                        pairs, actor, include_synthetic=include_synthetic, connection=connection, display_ids=order[:MEMBER_LIMIT])
+                        pairs, actor, include_synthetic=include_synthetic, connection=connection, display_ids=display_ids)
             except EvidenceError as error:
                 if error.code == SYNTHETIC_EVIDENCE_EXCLUDED:
                     return _withheld(candidate_id, checked_at, 'restricted', exclusion=SYNTHETIC_EVIDENCE_EXCLUDED)
                 if error.code == 'evidence_set_incomplete':
                     return _withheld(candidate_id, checked_at, 'unavailable')
                 raise
-        interpretation_ids = list(dict.fromkeys(str(s['interpretation_id']) for s in supports if s['interpretation_id'] is not None))
-        knowledge = KnowledgeQueries(store.db, store.workspace_id).validity(
-            interpretation_ids, actor, include_synthetic=include_synthetic, connection=connection) if interpretation_ids else None
         if validity is not None:
             # A readable policy without retention purges the copied body; an unreadable one purges nothing.
             store._purge(connection, supports, {o: {'can_retain': not s['readable'] or s['can_retain']}
                                                 for o, s in validity['members'].items()})
         body_text = connection.execute('SELECT body::text AS body FROM comparison_candidates WHERE id=%s', (candidate_id,)).fetchone()['body']
-        states = knowledge['states'] if knowledge else {}
-        returned = order[:MEMBER_LIMIT]
         members = []
         for observation_id in returned:
             rows = [s for s in supports if str(s['observation_id']) == observation_id]

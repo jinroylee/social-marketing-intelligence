@@ -188,7 +188,7 @@ class IngestedEvidence:
         of the (caller-owned) transaction; ``frontier`` is an opaque digest of the
         stored policy, retention purge, synthetic and derivation state of every
         pair; ``expiries`` holds the policy deadlines of the members whose policy
-        permits display at ``checked_at``, limited to ``display_ids`` (the
+        permits display and retention at ``checked_at``, limited to ``display_ids`` (the
         observation IDs the caller will display) when it is given; the frontier
         and member states always cover every pair. A stored policy that cannot be read
         gives ``readable: false``: it permits no purpose and is never reconciled
@@ -232,7 +232,7 @@ class IngestedEvidence:
             flags = {f'can_{p}': policy is not None and policy_permits(policy, p, checked_at) for p in ('process', 'display', 'retain')}
             members[str(row['id'])] = {'readable': policy is not None, **flags, 'current': row['active'], 'synthetic': row['synthetic'],
                                        'derivation_id': str(row['derivation_id']), 'expires_at': policy.expires_at if policy else None}
-            if (policy is not None and flags['can_display'] and policy.expires_at is not None
+            if (policy is not None and flags['can_display'] and flags['can_retain'] and policy.expires_at is not None
                     and (display_ids is None or str(row['id']) in shown)):
                 expiries.append(policy.expires_at)
             state.append([str(row['id']), row['policy'], row['retrieval_purged'], row['synthetic'], str(row['derivation_id']), row['active']])
