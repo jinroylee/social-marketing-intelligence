@@ -218,8 +218,10 @@ class KnowledgeQueries:
 
         ``checked_at`` is the transaction database time, ``frontier`` an opaque
         digest of every ID's support state and ``states`` maps each ID to
-        ``supported`` or ``withdrawn``. No interpretation value is read and no
-        copy is locked; source policy stays with the support owner's validity read.
+        ``supported`` or ``withdrawn``. ``expiries`` is empty: interpretation
+        support has no display deadline of its own. No interpretation value is
+        read and no copy is locked; source policy stays with the support owner's
+        validity read.
         """
         actor.require_workspace(self.workspace_id)
         if type(include_synthetic) is not bool:
@@ -236,7 +238,7 @@ class KnowledgeQueries:
             raise EvidenceError('knowledge_interpretation_not_found')
         states = {str(r['id']): 'supported' if r['support_state'] == 'active' else 'withdrawn' for r in rows}
         frontier = hashlib.sha256(json.dumps(sorted(states.items())).encode()).hexdigest()
-        return {'checked_at': checked_at, 'frontier': frontier, 'states': states}
+        return {'checked_at': checked_at, 'frontier': frontier, 'expiries': [], 'states': states}
 
     def account_support(self, result: dict[str, Any], actor: ActorContext) -> dict[str, Any]:
         """Expose stable account keys from permitted exact support, including incomplete profiles.

@@ -71,6 +71,36 @@ class ApiRead:
     request_time: datetime | None = None
 
 
+def owner_metadata_valid(owner) -> bool:
+    """Check one owner result: aware ``checked_at``, non-empty string ``frontier``, a list of aware expiries after it."""
+    if not isinstance(owner, dict):
+        return False
+    checked, frontier, expiries = owner.get('checked_at'), owner.get('frontier'), owner.get('expiries')
+    if not isinstance(checked, datetime) or checked.utcoffset() is None:
+        return False
+    if not isinstance(frontier, str) or not frontier or not isinstance(expiries, (list, tuple)):
+        return False
+    return all(isinstance(expiry, datetime) and expiry.utcoffset() is not None and expiry > checked for expiry in expiries)
+
+
+def compose_governed(data: dict, owners: dict, *, metadata: dict, request_time=None) -> ApiRead:
+    """Compose one governed read from the metadata each owner returned, checking every owner first.
+
+    Any broken owner value (missing, naive or not a time, an empty frontier, or an
+    expiry at or before that owner's checked time) gives a withheld read that holds
+    only ``metadata``. Otherwise the checked time is the earliest owner checked time,
+    the frontier is keyed by owner and the expiries are all owners' expiries together;
+    ``envelope`` then bounds the deadline by the maximum display age.
+    """
+    if not owners or not all(owner_metadata_valid(owner) for owner in owners.values()):
+        return ApiRead({}, content_state='withheld', metadata=metadata, request_time=request_time)
+    checked = min(utc(owner['checked_at']) for owner in owners.values())
+    expiries = tuple(utc(expiry) for owner in owners.values() for expiry in owner['expiries'])
+    return ApiRead(data, content_state='governed', checked_at=checked, frontier={name: owner['frontier'] for name, owner in owners.items()},
+                   display_valid_until=min(expiries, default=checked + timedelta(seconds=300)), dependency_expiries=expiries,
+                   metadata=metadata, request_time=request_time)
+
+
 def utc(value):
     """Accept aware datetime metadata and normalize to UTC."""
     if not isinstance(value, datetime) or value.utcoffset() is None:

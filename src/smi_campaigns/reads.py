@@ -164,6 +164,25 @@ def read_campaign_overview(store: CampaignStore, campaign_id: str, actor: ActorC
             'checked_at': checked_at}
 
 
+def campaign_validity(connection, candidate_id: str) -> dict[str, Any]:
+    """Return the campaigns owner metadata of one candidate in the caller transaction.
+
+    ``checked_at`` is the transaction database time; ``frontier`` is an opaque
+    digest of the candidate's purge state (its stored body present or purged);
+    ``expiries`` is empty because campaign records have no display deadline.
+    """
+    checked_at = connection.execute('SELECT now() AS now').fetchone()['now']
+    purged = connection.execute('SELECT body IS NULL AS purged FROM comparison_candidates WHERE id=%s', (candidate_id,)).fetchone()['purged']
+    return {'checked_at': checked_at, 'frontier': hashlib.sha256(json.dumps([candidate_id, purged]).encode()).hexdigest(), 'expiries': []}
+
+
+def _owner(result: Any) -> dict[str, Any]:
+    """Project the metadata of one owner result as returned; the composer checks every value."""
+    if not isinstance(result, dict):
+        return {'checked_at': None, 'frontier': None, 'expiries': None}
+    return {'checked_at': result.get('checked_at'), 'frontier': result.get('frontier'), 'expiries': result.get('expiries')}
+
+
 def _withheld(candidate_id: str, checked_at: datetime, reason: str, **fields: Any) -> dict[str, Any]:
     return {'outcome': 'withheld', 'checked_at': checked_at,
             'data': {'selection': {'kind': 'comparison_candidate', 'candidate_id': candidate_id}, 'reason': reason, **fields}}
@@ -212,8 +231,11 @@ def read_candidate_evidence(store: CampaignStore, candidate_id: str, actor: Acto
     owner validity covers every support row: a synthetic member withholds the
     selection and a retention loss purges the copied body through the existing
     campaign purge, also beyond the first 100. The result ``outcome`` is
-    ``governed`` (with ``frontier`` by owner and ``expiries``), ``empty`` (no
-    support, source-free) or ``withheld`` (only source-free metadata). All owner
+    ``governed`` (with ``owners``: the checked time, frontier and expiry list
+    exactly as each owner returned them, for ``campaigns``, ``ingestion`` and,
+    when a returned member has an interpretation, ``knowledge``), ``empty`` (no
+    support, source-free) or ``withheld`` (only source-free metadata). Only the
+    returned members' deadlines are nominated to the ingestion owner. All owner
     reads join one transaction; ``checked_at`` is its database time.
     """
     actor.require_workspace(store.workspace_id)
@@ -241,12 +263,13 @@ def read_candidate_evidence(store: CampaignStore, candidate_id: str, actor: Acto
             try:
                 if frozen:
                     validity = EvidenceSetReader(store.db, store.workspace_id).validity(
-                        row['dataset_id'], order, actor, include_synthetic=include_synthetic, connection=connection)
+                        row['dataset_id'], order, actor, include_synthetic=include_synthetic, connection=connection,
+                        display_ids=order[:MEMBER_LIMIT])
                 else:
                     pairs = KnowledgeQueries(store.db, store.workspace_id).support_references(
                         str(row['knowledge_query_result_id']), order, actor, include_synthetic=include_synthetic, connection=connection)
                     validity = IngestedEvidence(store.db, store.workspace_id).validity(
-                        pairs, actor, include_synthetic=include_synthetic, connection=connection)
+                        pairs, actor, include_synthetic=include_synthetic, connection=connection, display_ids=order[:MEMBER_LIMIT])
             except EvidenceError as error:
                 if error.code == SYNTHETIC_EVIDENCE_EXCLUDED:
                     return _withheld(candidate_id, checked_at, 'restricted', exclusion=SYNTHETIC_EVIDENCE_EXCLUDED)
@@ -274,11 +297,11 @@ def read_candidate_evidence(store: CampaignStore, candidate_id: str, actor: Acto
         observed, interpretation_items = _values(store, members, validity, actor, include_synthetic, connection)
         if members and all(m['availability'] == 'unavailable' for m in members):
             return _withheld(candidate_id, checked_at, 'restricted', availability='unavailable', members=members)
-        frontier = {'campaigns': hashlib.sha256(json.dumps([candidate_id, body_text is None]).encode()).hexdigest()}
+        owners = {'campaigns': _owner(campaign_validity(connection, candidate_id))}
         if validity is not None:
-            frontier['ingestion'] = validity['frontier']
+            owners['ingestion'] = _owner(validity)
         if knowledge is not None and any(m['interpretation_ids'] for m in members):
-            frontier['knowledge'] = knowledge['frontier']
+            owners['knowledge'] = _owner(knowledge)
     account = _decode(row['account_key'])
     selection: dict[str, Any] = {'kind': 'comparison_candidate', 'candidate_id': candidate_id, 'comparison_id': str(row['comparison_id']),
                                  'campaign_id': str(row['campaign_id'])}
@@ -316,10 +339,7 @@ def read_candidate_evidence(store: CampaignStore, candidate_id: str, actor: Acto
             'total_members': len(order), 'returned_members': len(returned), 'truncated': truncated}
     if not order:
         return {'outcome': 'empty', 'checked_at': checked_at, 'data': data}
-    expiries = [s['expires_at'] for o, s in validity['members'].items()
-                if o in returned and s['readable'] and s['can_display'] and s['can_retain'] and s['expires_at'] is not None
-                and next(m for m in members if m['observation_id'] == o)['availability'] != 'unavailable'] if validity else []
-    return {'outcome': 'governed', 'checked_at': checked_at, 'frontier': frontier, 'expiries': expiries, 'data': data}
+    return {'outcome': 'governed', 'checked_at': checked_at, 'owners': owners, 'data': data}
 
 
 def _values(store: CampaignStore, members: list[dict], validity: dict | None, actor: ActorContext, include_synthetic: bool,

@@ -62,7 +62,7 @@ class EvidenceSetReader:
         return tuple(SupportReference(str(r['observation_id']), str(r['derivation_id']), tuple(str(i) for i in r['assertion_ids']), tuple(str(i) for i in r['metric_ids'])) for r in rows)
 
     def validity(self, dataset_id: str, observation_ids, actor: ActorContext, *, include_synthetic: bool = False,
-                 connection=None) -> dict[str, Any]:
+                 connection=None, display_ids=None) -> dict[str, Any]:
         """Content-free current state of exact frozen members, equal to ``IngestedEvidence.validity``.
 
         The dataset must exist, be visible (synthetic needs explicit visibility)
@@ -96,7 +96,7 @@ class EvidenceSetReader:
             derivations = {str(row['observation_id']): str(row['derivation_id']) for row in rows}
             return IngestedEvidence(self.db, self.workspace_id).validity(
                 tuple((identity, derivations[identity]) for identity in identities), actor,
-                include_synthetic=include_synthetic, connection=connection)
+                include_synthetic=include_synthetic, connection=connection, display_ids=display_ids)
 
     def statuses(
         self, dataset_id: str, actor: ActorContext, *, include_synthetic: bool = False, connection=None,
