@@ -90,7 +90,7 @@ The server binds only to `127.0.0.1`. The named reviewer is trusted local applic
 
 ## Marketer workflow
 
-The steps below describe what the marketer (the end user) does in the browser and what the system does in response. The brief in step 1 uses these marketing terms:
+The steps below describe what the marketer (the end user) does in the browser and what the system does in response. The marketer starts at `/`, selects a campaign in the index and opens its detail. The detail has the link **Open the campaign page (compare current knowledge, recommend and save)** to `/campaigns/{id}`. That campaign page holds the comparison form, **Compare current knowledge** and **Recommend and save automatically**, and the steps below use it. The brief in step 1 uses these marketing terms:
 
 - The objective is the result that the campaign must get, for example more sales.
 - The target market is the geographic market that the campaign addresses.
