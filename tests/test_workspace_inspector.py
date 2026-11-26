@@ -963,3 +963,24 @@ def test_real_candidate_observed_items_carry_stored_published_at(stack, request,
     set_policy(store.db, observation_id, "jsonb_set(policy,'{can_display}','false')")
     blocked = inspect(app, candidate_id)[1]['data']
     assert all(i['observation_id'] != observation_id for i in blocked.get('observed', []))
+
+
+@pytest.mark.parametrize('loss', ['revoked', 'expired'])
+def test_revoked_or_expired_member_purges_body_permanently(stack, workspace, loss):
+    app, store, created, _ = workspace
+    candidate_id, observations = big_candidate(stack, store, created, 2)
+    if loss == 'revoked':
+        set_policy(store.db, observations[0], "jsonb_set(policy,'{revoked}','true')")
+    else:
+        expired = db_now(store.db) - timedelta(seconds=1)
+        set_policy(store.db, observations[0], "jsonb_set(policy,'{expires_at}',to_jsonb(%s::text))", (expired.isoformat(),))
+    for restored in (False, True):
+        if restored:
+            set_policy(store.db, observations[0], "(policy - 'expires_at') || jsonb_build_object('revoked', false)")
+        status, body = inspect(app, candidate_id)
+        data = body['data']
+        assert status == 200 and body['content_state'] == 'governed'
+        if not restored:
+            assert data['availability'] == 'partial' and data['members'][0]['reason'] == 'source_policy_denied'
+        assert data['body_state'] == 'purged' and data['derived']['judgments'] is None
+        assert sql(store.db, 'SELECT body FROM comparison_candidates WHERE id=%s', (candidate_id,))[0]['body'] is None
