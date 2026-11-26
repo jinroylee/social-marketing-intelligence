@@ -45,3 +45,8 @@
 - S10-M1: Cut every source and human text value at 500 characters in the index and at 2,000 characters in the detail and inspector reads, give each object with a cut value a truncated-fields list of the cut keys, keep the existing too-large error for a response that is still over the bound, and document that case as a known limit.
 - S10-M2: The index returns no campaign total, and the docs state this next to the dropped dataset panel.
 - S10-M3: The body purge and the synthetic check use every support row of the candidate with no value read, so a retention loss or a synthetic member past the first 100 has the same effect as one inside the first 100.
+- S10-GATE-P1: The page uses the checked time and the expiry list that each owner returns, checks each owner's values before it composes them, and withholds the page with the unavailable reason when any owner's value is broken (missing, naive or not a time, or an expiry at or before the checked time).
+- S10-GATE-P1b: When a page reads from several owners, its checked time is the earliest of the owners' checked times and its expiry list is all owners' expiries together.
+- S10-GATE-C1: The state of an observed field is shown as the stored value unchanged, and the list of allowed names becomes the four stored names (observed, not_returned, unavailable, removed).
+- S10-GATE-C2: A stored preference row with a damaged locale returns a null locale with the row's version, and both values are null only when no row exists.
+- S10-GATE-C3: An expected head of 0, like any integer below 1, is refused as a bad request.
