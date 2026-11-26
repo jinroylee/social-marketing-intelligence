@@ -7,7 +7,7 @@ import binascii
 import json
 import re
 import uuid
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, datetime
 from typing import Any
 from urllib.parse import urlsplit
 
@@ -18,7 +18,7 @@ from smi_knowledge import KnowledgeStore
 
 from .api import ApiRead, RequestContext
 from .api import codes as api_codes
-from .api.contracts import ApiFault
+from .api.contracts import ApiFault, compose_governed
 from .api.router import Route
 from .preferences import PREFERENCE_CONFLICT, LocalePreferences
 
@@ -164,14 +164,8 @@ class ReviewWorkspace:
         data = excerpt(data, DETAIL_EXCERPT)
         if result['outcome'] == 'empty':
             return ApiRead(data, request_time=checked_at)
-        frontier = result['frontier']
-        if not all(isinstance(value, str) and value for value in frontier.values()):
-            return ApiRead({}, content_state='withheld', metadata={'selection': selection, 'reason': 'unavailable'},
-                           request_time=checked_at)
-        until = min(result['expiries'], default=checked_at + timedelta(seconds=300))
-        return ApiRead(data, content_state='governed', checked_at=checked_at, frontier=frontier, display_valid_until=until,
-                       dependency_expiries=tuple(result['expiries']),
-                       metadata={'selection': selection, 'reason': 'unavailable'}, request_time=checked_at)
+        return compose_governed(data, result['owners'], metadata={'selection': selection, 'reason': 'unavailable'},
+                                request_time=checked_at)
 
     def save_locale(self, context: RequestContext, command: dict) -> ApiRead:
         try:
@@ -209,7 +203,8 @@ class ReviewWorkspace:
             payload = document.get('payload')
             head = document.get('expected_head', 0)
             if (set(document) != {'request_id', 'expected_head', 'payload'} or not isinstance(payload, dict) or set(payload) != {'locale'}
-                    or payload['locale'] not in {'en', 'ko'} or not (head is None or type(head) is int and head >= 1)):
+                    or not isinstance(payload['locale'], str) or payload['locale'] not in {'en', 'ko'}
+                    or not (head is None or type(head) is int and head >= 1)):
                 raise ApiFault()
             return {'request_id': document['request_id'], 'expected_head': head, 'locale': payload['locale']}
 

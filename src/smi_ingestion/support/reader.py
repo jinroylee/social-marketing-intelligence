@@ -180,14 +180,17 @@ class IngestedEvidence:
                 if fields != len(reference.assertion_ids) or metrics != len(reference.metric_ids):
                     raise EvidenceError('invalid_support_reference')
 
-    def validity(self, references, actor: ActorContext, *, include_synthetic: bool = False, connection=None) -> dict[str, Any]:
+    def validity(self, references, actor: ActorContext, *, include_synthetic: bool = False, connection=None,
+                 display_ids=None) -> dict[str, Any]:
         """Return content-free current state of exact ``(observation_id, derivation_id)`` pairs.
 
         No source value, link or date is read. ``checked_at`` is the database time
         of the (caller-owned) transaction; ``frontier`` is an opaque digest of the
         stored policy, retention purge, synthetic and derivation state of every
         pair; ``expiries`` holds the policy deadlines of the members whose policy
-        permits display at ``checked_at``. A stored policy that cannot be read
+        permits display at ``checked_at``, limited to ``display_ids`` (the
+        observation IDs the caller will display) when it is given; the frontier
+        and member states always cover every pair. A stored policy that cannot be read
         gives ``readable: false``: it permits no purpose and is never reconciled
         or purged. Readable policies are reconciled through the lifecycle port,
         and a retention loss purges the observation as ``read`` does. Accepts at
@@ -223,12 +226,14 @@ class IngestedEvidence:
                     purge(connection, row['id'])
             rows = connection.execute(query + ' FOR SHARE OF o,d', (selected, self.workspace_id)).fetchall()
         members, expiries, state = {}, [], []
+        shown = frozenset(str(identity) for identity in display_ids) if display_ids is not None else frozenset()
         for row in rows:
             policy = readable_policy(row['policy'])
             flags = {f'can_{p}': policy is not None and policy_permits(policy, p, checked_at) for p in ('process', 'display', 'retain')}
             members[str(row['id'])] = {'readable': policy is not None, **flags, 'current': row['active'], 'synthetic': row['synthetic'],
                                        'derivation_id': str(row['derivation_id']), 'expires_at': policy.expires_at if policy else None}
-            if policy is not None and flags['can_display'] and policy.expires_at is not None:
+            if (policy is not None and flags['can_display'] and policy.expires_at is not None
+                    and (display_ids is None or str(row['id']) in shown)):
                 expiries.append(policy.expires_at)
             state.append([str(row['id']), row['policy'], row['retrieval_purged'], row['synthetic'], str(row['derivation_id']), row['active']])
         frontier = hashlib.sha256(json.dumps(state, sort_keys=True).encode()).hexdigest()
