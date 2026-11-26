@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createFreshness} from '../../src/smi_review/static/client/freshness.mjs';
-import {createI18n} from '../../src/smi_review/static/client/i18n.mjs';
+import {createI18n, validateCatalogs} from '../../src/smi_review/static/client/i18n.mjs';
 import {catalogs} from '../../src/smi_review/static/client/catalogs.mjs';
 import {startShell} from '../../src/smi_review/static/client/shell.mjs';
 import {AVAILABILITY_TEXT, BODY_TEXT, CODE_TEXT, REASON_TEXT, VIEW_STATE_TEXT, codeText, mountWorkspace, readSelection,
@@ -310,4 +310,31 @@ test('an expiry 20 ms after the checked time clears at that instant; a database 
   await flush();
   assert.equal(root.querySelector('[data-locale-status]').textContent, catalogs.ko['locale.unsaved']);
   shell.close();
+});
+
+test('a KO key removed from the new namespaces fails catalog validation', () => {
+  for (const key of ['inspector.state.loading', 'campaigns.noMore', 'locale.unsaved', 'inspector.reason.source_policy_unreadable']) {
+    const ko = {...catalogs.ko}; delete ko[key];
+    assert.throws(() => validateCatalogs({en: catalogs.en, ko}), /incomplete_catalog/);
+  }
+});
+
+test('an older revalidation that completes after a newer partial response restores nothing', async () => {
+  let releaseOld;
+  const partial = evidence({availability: 'partial', members: [member(M1, 'unavailable', 'source_policy_denied'), member(M2)],
+    observed: [item(M2, 'M2 caption')], body_state: 'withheld_member_unavailable'});
+  const reads = [governed(BASE, BASE + 30_000, evidence()), () => new Promise(resolve => { releaseOld = resolve; }),
+    governed(BASE, BASE + 30_000, partial)];
+  const s = setup({search: `?candidate=${C1}`, responses: {[`/evidence/candidates/${C1}`]: reads}});
+  await flush();
+  const view = s.workspace.view;
+  view.refresh('explicit');
+  await flush();
+  view.invalidate();
+  await view.refresh('explicit');
+  await flush();
+  assert.ok(!s.inspector().textContent.includes('M1 caption'));
+  releaseOld(governed(BASE, BASE + 30_000, evidence()));
+  await flush();
+  assert.ok(!s.inspector().textContent.includes('M1 caption') && s.inspector().textContent.includes('M2 caption'));
 });

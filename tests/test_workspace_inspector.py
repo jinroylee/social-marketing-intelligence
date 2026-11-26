@@ -775,11 +775,13 @@ def test_frontier_changes_for_every_listed_member_event(stack, workspace):
     app, store, created, view = workspace
     candidate_id, observations = big_candidate(stack, store, created, 3)
     member = observations[0]
+    # Each event changes stored state; a revocation purges retrieval terms, so it comes last.
     events = [
         ("jsonb_set(policy,'{can_process}','false')", None), ("jsonb_set(policy,'{can_display}','false')", None),
-        ("jsonb_set(policy,'{revoked}','true')", None), ("jsonb_set(policy,'{expires_at}','\"2999-01-01T00:00:00+00:00\"')", None),
+        ("jsonb_set(policy,'{expires_at}','\"2999-01-01T00:00:00+00:00\"')", None),
         (None, 'UPDATE source_observations SET retrieval_purged=TRUE WHERE id=%s'),
-        (None, 'UPDATE derivations SET active=FALSE WHERE observation_id=%s')]
+        (None, 'UPDATE derivations SET active=FALSE WHERE observation_id=%s'),
+        ("jsonb_set(policy,'{revoked}','true')", None)]
     current = inspect(app, candidate_id)[1]['frontier']
     for policy, statement in events:
         if policy:
@@ -789,8 +791,10 @@ def test_frontier_changes_for_every_listed_member_event(stack, workspace):
         changed = inspect(app, candidate_id)[1]['frontier']
         assert changed['ingestion'] != current['ingestion'], policy or statement
         current = changed
-    set_policy(store.db, observations[1], "jsonb_set(policy,'{can_retain}','false')")
-    changed = inspect(app, candidate_id)[1]['frontier']
+    fresh, members = big_candidate(stack, store, created, 2)
+    current = inspect(app, fresh)[1]['frontier']
+    set_policy(store.db, members[1], "jsonb_set(policy,'{can_retain}','false')")
+    changed = inspect(app, fresh)[1]['frontier']
     assert changed['ingestion'] != current['ingestion'] and changed['campaigns'] != current['campaigns']
     supported, _ = candidate_with_support(store, view)
     interpretation = str(sql(store.db, 'SELECT interpretation_id FROM comparison_support WHERE candidate_id=%s AND interpretation_id IS NOT NULL '
@@ -811,3 +815,107 @@ def test_frontier_stays_for_every_listed_unrelated_event(stack, workspace):
     big_candidate(stack, store, created, 1)
     time.sleep(5)
     assert inspect(app, candidate_id)[1]['frontier'] == first
+
+
+def test_expiries_beyond_max_age_keep_the_max_age_deadline(stack, workspace):
+    app, store, created, _ = workspace
+    candidate_id, observations = big_candidate(stack, store, created, 2)
+    now = db_now(store.db)
+    for observation_id, seconds in zip(observations, (40, 50), strict=True):
+        set_policy(store.db, observation_id, "jsonb_set(policy,'{expires_at}',to_jsonb(%s::text))", ((now + timedelta(seconds=seconds)).isoformat(),))
+    body = inspect(app, candidate_id)[1]
+    assert datetime.fromisoformat(body['display_valid_until']) == datetime.fromisoformat(body['checked_at']) + timedelta(seconds=30)
+
+
+def test_shortlist_and_brief_ids_are_not_selections_and_shortlist_save_keeps_frontier(workspace):
+    from test_campaigns import save
+    app, store, created, view = workspace
+    candidate_id, _ = candidate_with_support(store, view)
+    first = inspect(app, candidate_id)[1]['frontier']
+    shortlist = save(store, view, confirmed=False)
+    assert inspect(app, shortlist['shortlist_id'])[0] == 404 and inspect(app, created['brief_id'])[0] == 404
+    assert inspect(app, candidate_id)[1]['frontier'] == first
+
+
+def test_metrics_only_member_has_no_assertion_and_no_observed_item(stack, workspace):
+    app, store, created, _ = workspace
+    candidate_id, observations = big_candidate(stack, store, created, 2)
+    sql(store.db, 'UPDATE comparison_support SET source_assertion_id=NULL WHERE candidate_id=%s AND observation_id=%s', (candidate_id, observations[0]))
+    data = inspect(app, candidate_id)[1]['data']
+    assert data['members'][0] == {'observation_id': observations[0], 'assertion_ids': [], 'interpretation_ids': [],
+                                  'availability': 'available', 'reason': None}
+    assert all(item['observation_id'] != observations[0] for item in data['observed'])
+    assert any(item['observation_id'] == observations[1] for item in data['observed'])
+
+
+def test_expired_and_superseded_members_together(stack, workspace):
+    app, store, created, _ = workspace
+    candidate_id, observations = big_candidate(stack, store, created, 2)
+    now = db_now(store.db)
+    set_policy(store.db, observations[0], "jsonb_set(policy,'{expires_at}',to_jsonb(%s::text))", ((now - timedelta(seconds=1)).isoformat(),))
+    later = now + timedelta(seconds=12)
+    set_policy(store.db, observations[1], "jsonb_set(policy,'{expires_at}',to_jsonb(%s::text))", (later.isoformat(),))
+    sql(store.db, 'UPDATE derivations SET active=FALSE WHERE observation_id=%s', (observations[1],))
+    body = inspect(app, candidate_id)[1]
+    data = body['data']
+    assert body['content_state'] == 'governed' and data['availability'] == 'partial'
+    assert data['members'][0]['reason'] == 'source_policy_denied'
+    assert data['members'][1]['availability'] == 'review_required'
+    assert datetime.fromisoformat(body['display_valid_until']) == later
+
+
+def test_generated_criteria_profile_is_derived_and_human_basis_stays_the_brief(workspace):
+    app, store, created, view = workspace
+    candidate_id, _ = candidate_with_support(store, view)
+    interpretation = str(uuid.uuid4())
+    profile = {'criteria': [{'id': 'generated-1', 'label': 'Generated label', 'kind': 'product_mention', 'value': 'x'}]}
+    sql(store.db, "INSERT INTO campaign_criteria_interpretations(id,campaign_id,brief_id,request_id,request_digest,requested_by,status,executable_profile) "
+                  "VALUES (%s,%s,%s,'r','d','test','succeeded',%s)", (interpretation, created['campaign_id'], created['brief_id'], Jsonb(profile)))
+    sql(store.db, 'UPDATE comparison_drafts SET criteria_interpretation_id=%s WHERE id=%s', (interpretation, view['comparison_id']))
+    data = inspect(app, candidate_id)[1]['data']
+    assert data['derived']['criteria_profile'] == {'interpretation_id': interpretation, 'criteria': profile['criteria']}
+    assert [c['criterion_id'] for c in data['human']['criteria']] == [c.id for c in BRIEF.criteria]
+    assert 'generated-1' not in json.dumps(data['human'])
+
+
+def test_frozen_partial_frontier_owners(stack, workspace):
+    app, store, created, _ = workspace
+    candidate_id, observations = big_candidate(stack, store, created, 2)
+    set_policy(store.db, observations[0], "jsonb_set(policy,'{can_display}','false')")
+    body = inspect(app, candidate_id)[1]
+    assert body['data']['availability'] == 'partial' and set(body['frontier']) == {'campaigns', 'ingestion'}
+
+
+def test_excerpt_bound_at_2000_code_points():
+    for length, cut in ((1999, False), (2000, False), (2001, True)):
+        value = excerpt({'value': '新' * (length - 1) + '😀', 'locator': 'l'}, 2000)
+        assert ('truncated_fields' in value) is cut
+        assert len(value['value']) == min(length, 2000)
+        if cut:
+            assert value['truncated_fields'] == ['value'] and value['value'] == '新' * 2000
+
+
+def test_docs_state_the_s10_routes_limits_and_rewrite_the_s04_absence_sentences():
+    root = Path(__file__).parents[1]
+    review = (root / 'docs/local-review.md').read_text()
+    for text in ('`GET /api/v1/campaigns`', '`GET /api/v1/campaigns/{campaign_id}`', '`GET /api/v1/evidence/candidates/{candidate_id}`',
+                 '`POST /api/v1/preferences/locale`', 'from 1 to 100; the default is 25', 'at most 100 members',
+                 'at 500 characters in the index and at 2,000 characters', 'This is a known limit.', 'This is a known cost.',
+                 '"Loaded evidence" dataset panel or a total campaign count; both were removed on purpose',
+                 '`source_policy_denied`', '`superseded_review_required`', '`source_policy_unreadable`', '`synthetic_evidence_excluded`',
+                 '`campaign_brief_unreadable`', '`candidate_body_unreadable`', '`candidate_identity_unreadable`',
+                 'both comparison modes, frozen-dataset and current-knowledge'):
+        assert text in review, text
+    for state in ('loading', 'stale', 'unavailable', 'restricted', 'empty', 'partial', 'review_required', 'available'):
+        assert f'`{state}`' in review
+    assert 'smi_review.ReviewWorkspace' in (root / 'docs/architecture.md').read_text()
+    for phrase in ('S10 supplies governed inspection', 'truthful empty context', 'only production versioned route',
+                   'do not yet expose every required expiry', 'S04 adds no preference storage', 'No S04 production route supplies governed'):
+        for path in [*(root / 'docs').rglob('*.md'), *(root / 'src').rglob('*.py'), *(root / 'src').rglob('AGENTS.md')]:
+            assert phrase not in path.read_text(), (phrase, path)
+    for path, name in (('src/smi_review/AGENTS.md', 'ReviewWorkspace'), ('src/smi_review/api/AGENTS.md', 'request_time'),
+                       ('src/smi_review/static/client/AGENTS.md', 'workspace.mjs'), ('src/smi_campaigns/AGENTS.md', 'read_candidate_evidence'),
+                       ('src/smi_ingestion/support/AGENTS.md', 'IngestedEvidence.validity'),
+                       ('src/smi_ingestion/evidence_sets/AGENTS.md', 'EvidenceSetReader.validity'),
+                       ('src/smi_knowledge/AGENTS.md', 'KnowledgeQueries.validity')):
+        assert name in (root / path).read_text(), path
