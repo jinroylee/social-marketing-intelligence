@@ -14,6 +14,7 @@ from smi_review.api.codes import ERROR_CODES, NEXT_ACTION, RETRY_KINDS
 
 MAX_BYTES = 1_048_576
 MAX_DEPTH = 32
+MAX_DISPLAY_AGE_SECONDS = 300
 
 
 
@@ -36,7 +37,7 @@ class PresentationSettings:
 
     def __post_init__(self):
         if (type(self.display_max_age_seconds) is not int or type(self.revalidation_interval_seconds) is not int
-                or not 1 <= self.revalidation_interval_seconds <= self.display_max_age_seconds <= 300):
+                or not 1 <= self.revalidation_interval_seconds <= self.display_max_age_seconds <= MAX_DISPLAY_AGE_SECONDS):
             raise ValueError('invalid presentation bounds')
 
 
@@ -72,7 +73,12 @@ class ApiRead:
 
 
 def owner_metadata_valid(owner) -> bool:
-    """Check one owner result: aware ``checked_at``, non-empty string ``frontier``, a list of aware expiries after it."""
+    """Check one owner result: aware ``checked_at``, non-empty string ``frontier``, a list of aware expiries after it.
+
+    Every time must also convert to UTC, and ``checked_at`` plus the largest
+    display age (300 seconds) must stay representable; otherwise the owner value
+    is broken and the read is withheld.
+    """
     if not isinstance(owner, dict):
         return False
     checked, frontier, expiries = owner.get('checked_at'), owner.get('frontier'), owner.get('expiries')
@@ -80,7 +86,14 @@ def owner_metadata_valid(owner) -> bool:
         return False
     if not isinstance(frontier, str) or not frontier or not isinstance(expiries, (list, tuple)):
         return False
-    return all(isinstance(expiry, datetime) and expiry.utcoffset() is not None and expiry > checked for expiry in expiries)
+    if not all(isinstance(expiry, datetime) and expiry.utcoffset() is not None for expiry in expiries):
+        return False
+    try:
+        checked = utc(checked)
+        utc(checked + timedelta(seconds=MAX_DISPLAY_AGE_SECONDS))
+        return all(utc(expiry) > checked for expiry in expiries)
+    except OverflowError:
+        return False
 
 
 def compose_governed(data: dict, owners: dict, *, metadata: dict, request_time=None) -> ApiRead:
@@ -97,7 +110,7 @@ def compose_governed(data: dict, owners: dict, *, metadata: dict, request_time=N
     checked = min(utc(owner['checked_at']) for owner in owners.values())
     expiries = tuple(utc(expiry) for owner in owners.values() for expiry in owner['expiries'])
     return ApiRead(data, content_state='governed', checked_at=checked, frontier={name: owner['frontier'] for name, owner in owners.items()},
-                   display_valid_until=min(expiries, default=checked + timedelta(seconds=300)), dependency_expiries=expiries,
+                   display_valid_until=min(expiries, default=checked + timedelta(seconds=MAX_DISPLAY_AGE_SECONDS)), dependency_expiries=expiries,
                    metadata=metadata, request_time=request_time)
 
 

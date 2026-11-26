@@ -48,7 +48,7 @@ const LABEL = Object.freeze({
   heading: tr => tr.t('campaigns.heading'), empty: tr => tr.t('campaigns.empty'), noMore: tr => tr.t('campaigns.noMore'),
   next: tr => tr.t('campaigns.next'), inputsRequired: tr => tr.t('campaigns.inputsRequired'),
   inputsHelp: tr => tr.t('campaigns.inputsHelp'), unreadable: tr => tr.t('campaigns.unreadable'),
-  campaignNotFound: tr => tr.t('campaigns.notFound'), revise: tr => tr.t('campaigns.revise'), planning: tr => tr.t('campaigns.planning'),
+  campaignNotFound: tr => tr.t('campaigns.notFound'), revise: tr => tr.t('campaigns.revise'), planning: tr => tr.t('campaigns.planning'), openPage: tr => tr.t('campaigns.openPage'),
   briefs: tr => tr.t('campaigns.briefs'), comparisons: tr => tr.t('campaigns.comparisons'), modeFrozen: tr => tr.t('campaigns.modeFrozen'),
   modeCurrent: tr => tr.t('campaigns.modeCurrent'), noCandidates: tr => tr.t('campaigns.noCandidates'),
   shortened: tr => tr.t('campaigns.shortened'), evidenceNotFound: tr => tr.t('inspector.notFound'),
@@ -86,9 +86,11 @@ export function withheldState(outcome) {
   return UNAVAILABLE;
 }
 
+const GOVERNED_STATES = new Set(['available', 'partial', 'review_required']);
+
 export function governedState(data) {
   if (data.total_members === 0) return 'empty';
-  return ['partial', 'review_required'].includes(data.availability) ? data.availability : 'available';
+  return GOVERNED_STATES.has(data.availability) ? data.availability : UNAVAILABLE;
 }
 
 const show = value => value === null || value === undefined ? '' : typeof value === 'string' ? value : JSON.stringify(value);
@@ -197,6 +199,7 @@ export function mountWorkspace({document, api, translator, freshness, location =
     if (current) detail.add(shortened(detail, current.document, detail.value('h2', current.document.objective, {'data-field': 'objective'})));
     detail.add(detail.text('p', tr => tr.t('campaigns.created', {owner: data.owner_id, created: data.created_at})),
       detail.text('p', tr => tr.t('campaigns.versions', {brief: data.brief_version, shortlist: data.shortlist_version})));
+    detail.add(detail.text('a', LABEL.openPage, {href: `/campaigns/${id}`}));
     if (actions.includes('revise_brief')) detail.add(detail.text('a', LABEL.revise, {href: `/campaigns/${id}/edit`}));
     if (actions.includes('open_planning')) detail.add(detail.text('a', LABEL.planning, {href: `/campaigns/${id}/planning`}));
     const briefs = detail.make('ul', {'data-briefs': ''});
@@ -277,6 +280,8 @@ export function mountWorkspace({document, api, translator, freshness, location =
     inspector.add(inspector.text('p', tr => tr.t('inspector.counts', {returned: data.returned_members, total: data.total_members})));
     if (data.truncated) inspector.add(inspector.text('p', LABEL.truncated, {'data-truncated': ''}));
     inspector.add(memberList(data.members));
+    // An availability the client does not know fails closed: member IDs stay, governed values are not rendered.
+    if (name === UNAVAILABLE) return;
     const observed = inspector.make('section', {'data-observed': ''});
     observed.append(inspector.text('h3', LABEL.observed));
     for (const item of data.observed ?? []) {

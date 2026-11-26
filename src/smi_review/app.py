@@ -144,8 +144,8 @@ class ReviewApp:
                 ('schedule_operator', schedule_operator), ('monitoring_operator', monitoring_operator)) if enabled),
             presentation=PresentationSettings(display_max_age_seconds, revalidation_interval_seconds))
 
-    def page(self, title: str, content: str, status: int = 200) -> Response:
-        return Response(status, views.page(title, content, self.actor.actor_id, self.actor.workspace_id).encode())
+    def page(self, title: str, content: str, status: int = 200, *, translated: bool = False) -> Response:
+        return Response(status, views.page(title, content, self.actor.actor_id, self.actor.workspace_id, translated=translated).encode())
 
     def _campaign(self, campaign_id: str):
         campaign = self.campaigns.read_campaign(campaign_id, self.actor)
@@ -475,7 +475,7 @@ class ReviewApp:
         if path == "/":
             # The client index reads /api/v1/campaigns; this probe keeps an unavailable store a 503 page.
             self.campaigns.campaign_page(self.actor, limit=1)
-            return self.page("Campaign workspace", views.workspace_index())
+            return self.page("Campaign workspace", views.workspace_index(), translated=True)
         if path == "/campaigns/new":
             return self._brief_page(None, query)
         match = re.fullmatch(r"/campaigns/([^/]+)(/edit)?", path)

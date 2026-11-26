@@ -715,7 +715,8 @@ def test_inspector_excerpt_and_source_links(stack, workspace):
 @pytest.mark.parametrize('reference,expected', [
     ('https://user:pw@example.com/p', None), ('//evil.test/p', None), ('https:evil', None), (12, None), ('javascript:alert(1)', None),
     ('HTTPS://EXAMPLE.COM/p', 'HTTPS://EXAMPLE.COM/p'), ('http://127.0.0.1:8765/campaigns/new', 'http://127.0.0.1:8765/campaigns/new'),
-    ('https://example.com/a b"onclick=', 'https://example.com/a b"onclick='), ('http://[::1', None)])
+    ('https://example.com/a b"onclick=', 'https://example.com/a b"onclick='), ('http://[::1', None),
+    ('http://:80/p', None), ('https://:443', None), ('http://user@:80/p', None), ('http://@example.com/p', None)])
 def test_source_link_validation(reference, expected):
     assert source_link(reference) == expected
 
@@ -919,3 +920,228 @@ def test_docs_state_the_s10_routes_limits_and_rewrite_the_s04_absence_sentences(
                        ('src/smi_ingestion/evidence_sets/AGENTS.md', 'EvidenceSetReader.validity'),
                        ('src/smi_knowledge/AGENTS.md', 'KnowledgeQueries.validity')):
         assert name in (root / path).read_text(), path
+
+
+# --- S10 round 1 corrections ---------------------------------------------------------------------------------------
+
+def stored_published_at(db, observation_id):
+    rows = sql(db, "SELECT f.value FROM field_assertions f JOIN derivations d ON d.id=f.derivation_id "
+                   "WHERE d.observation_id=%s AND f.field='published_at' AND f.state='observed' ORDER BY f.id", (observation_id,))
+    return rows[0]['value'] if rows else None
+
+
+def _frozen_published_case(stack, request):
+    app, store, created, view = request.getfixturevalue('workspace')
+    candidate_id, observations = candidate_with_support(store, view)
+    assert stored_published_at(store.db, observations[0]) == '2025-09-12T04:07:52+00:00'
+    return app, store, candidate_id, observations[0], '2025-09-12T04:07:52+00:00'
+
+
+def _current_published_case(stack, request):
+    from test_workspace_current import current
+
+    app, store, _, _, candidate_id, observation_id = current(stack)
+    sql(store.db, "INSERT INTO field_assertions(id,derivation_id,entity_id,field,state,value,source_locator) "
+                  "SELECT %s,f.derivation_id,f.entity_id,'published_at','observed',to_jsonb('2025-01-02T03:04:05+00:00'::text),'$.published_at' "
+                  "FROM field_assertions f JOIN derivations d ON d.id=f.derivation_id WHERE d.observation_id=%s LIMIT 1",
+        (str(uuid.uuid4()), observation_id))
+    return app, store, candidate_id, observation_id, '2025-01-02T03:04:05+00:00'
+
+
+@pytest.mark.parametrize('case', [_frozen_published_case, _current_published_case], ids=['frozen', 'current'])
+def test_real_candidate_observed_items_carry_stored_published_at(stack, request, case):
+    app, store, candidate_id, observation_id, expected = case(stack, request)
+    data = inspect(app, candidate_id)[1]['data']
+    first = [i for i in data['observed'] if i['observation_id'] == observation_id]
+    assert first and all(i['published_at'] == expected for i in first)
+    for item in data['observed']:
+        assert item['published_at'] == stored_published_at(store.db, item['observation_id'])
+    if case is _frozen_published_case:
+        created = request.getfixturevalue('workspace')[2]
+        no_date, no_date_observations = big_candidate(stack, store, created, 1)
+        assert stored_published_at(store.db, no_date_observations[0]) is None
+        assert [i['published_at'] for i in inspect(app, no_date)[1]['data']['observed']] == [None]
+    set_policy(store.db, observation_id, "jsonb_set(policy,'{can_display}','false')")
+    blocked = inspect(app, candidate_id)[1]['data']
+    assert all(i['observation_id'] != observation_id for i in blocked.get('observed', []))
+
+
+@pytest.mark.parametrize('loss', ['revoked', 'expired'])
+def test_revoked_or_expired_member_purges_body_permanently(stack, workspace, loss):
+    app, store, created, _ = workspace
+    candidate_id, observations = big_candidate(stack, store, created, 2)
+    if loss == 'revoked':
+        set_policy(store.db, observations[0], "jsonb_set(policy,'{revoked}','true')")
+    else:
+        expired = db_now(store.db) - timedelta(seconds=1)
+        set_policy(store.db, observations[0], "jsonb_set(policy,'{expires_at}',to_jsonb(%s::text))", (expired.isoformat(),))
+    for restored in (False, True):
+        if restored:
+            set_policy(store.db, observations[0], "(policy - 'expires_at') || jsonb_build_object('revoked', false)")
+        status, body = inspect(app, candidate_id)
+        data = body['data']
+        assert status == 200 and body['content_state'] == 'governed'
+        if not restored:
+            assert data['availability'] == 'partial' and data['members'][0]['reason'] == 'source_policy_denied'
+        assert data['body_state'] == 'purged' and data['derived']['judgments'] is None
+        assert sql(store.db, 'SELECT body FROM comparison_candidates WHERE id=%s', (candidate_id,))[0]['body'] is None
+
+
+def _retention_denied_member(stack, workspace):
+    app, store, created, _ = workspace
+    candidate_id, observations = big_candidate(stack, store, created, 2)
+    expiry = db_now(store.db) + timedelta(seconds=10)
+    set_policy(store.db, observations[0], "jsonb_set(jsonb_set(policy,'{can_retain}','false'),'{expires_at}',to_jsonb(%s::text))",
+               (expiry.isoformat(),))
+    return candidate_id, observations[0], 'source_policy_denied'
+
+
+def _withdrawn_interpretation_member(stack, workspace):
+    app, store, _, view = workspace
+    supports = {c['candidate_id']: sql(store.db, 'SELECT observation_id,interpretation_id FROM comparison_support WHERE candidate_id=%s ORDER BY id',
+                                       (c['candidate_id'],)) for c in view['candidates']}
+    candidate_id, rows = next((c, rows) for c, rows in supports.items() if len({r['observation_id'] for r in rows}) > 1)
+    interpretation, owner = next((r['interpretation_id'], str(r['observation_id'])) for r in rows if r['interpretation_id'])
+    sql(store.db, "UPDATE knowledge_assertions SET support_state='withdrawn' WHERE id=%s", (interpretation,))
+    expiry = db_now(store.db) + timedelta(seconds=10)
+    set_policy(store.db, owner, "jsonb_set(policy,'{expires_at}',to_jsonb(%s::text))", (expiry.isoformat(),))
+    return candidate_id, owner, 'superseded_review_required'
+
+
+@pytest.mark.parametrize('blocked', [_retention_denied_member, _withdrawn_interpretation_member], ids=['retention-denied', 'interpretation-withdrawn'])
+def test_blocked_member_expiry_does_not_bound_deadline(stack, workspace, blocked):
+    app = workspace[0]
+    candidate_id, observation_id, reason = blocked(stack, workspace)
+    status, body = inspect(app, candidate_id)
+    assert status == 200 and body['content_state'] == 'governed'
+    member = next(m for m in body['data']['members'] if m['observation_id'] == observation_id)
+    assert member['availability'] == 'unavailable' and member['reason'] == reason
+    assert datetime.fromisoformat(body['display_valid_until']) == datetime.fromisoformat(body['checked_at']) + timedelta(seconds=30)
+
+
+def zero_member_candidate(store, view):
+    candidate_id = str(uuid.uuid4())
+    body = {'judgments': [{'criterion_id': 'product-fit', 'label': 'Product', 'state': 'unknown', 'required': True, 'unknown_handling': 'acknowledge',
+                           'reason': 'none', 'support_ids': [], 'review_status': 'not_assessable'}], 'unknowns': ['criterion:product-fit']}
+    sql(store.db, "INSERT INTO comparison_candidates(id,comparison_id,position,account_key,origin,body) VALUES (%s,%s,99,%s,'marketer_known',%s)",
+        (candidate_id, view['comparison_id'], Jsonb({'platform': 'tiktok', 'namespace': 'web:public', 'kind': 'account', 'native_id': 'absent'}),
+         Jsonb(body)))
+    return candidate_id
+
+
+@pytest.mark.parametrize('defect,expected', [
+    ('UPDATE evidence_sets SET synthetic=TRUE WHERE dataset_id=%s', {'reason': 'restricted', 'exclusion': 'synthetic_evidence_excluded'}),
+    ("UPDATE evidence_sets SET manifest=jsonb_set(manifest,'{expected_posts}','1000') WHERE dataset_id=%s", {'reason': 'unavailable'}),
+    (None, None)], ids=['synthetic', 'manifest-mismatch', 'no-defect'])
+def test_zero_member_candidate_of_synthetic_or_incomplete_dataset_is_withheld(workspace, defect, expected):
+    app, store, _, view = workspace
+    candidate_id = zero_member_candidate(store, view)
+    dataset = sql(store.db, 'SELECT dataset_id FROM comparison_drafts WHERE id=%s', (view['comparison_id'],))[0]['dataset_id']
+    if defect:
+        sql(store.db, defect, (dataset,))
+    status, body = inspect(app, candidate_id)
+    assert status == 200
+    if expected is None:
+        assert body['content_state'] == 'source_free' and body['data']['members'] == [] and body['data']['availability'] is None
+        return
+    assert body['content_state'] == 'withheld'
+    assert body['data'] == {'selection': {'kind': 'comparison_candidate', 'candidate_id': candidate_id}, **expected}
+
+
+@pytest.mark.parametrize('entry', ['가😀' * 1500, 'p' * 1_100_000], ids=['cjk-emoji-3000', 'one-point-one-mb'])
+def test_detail_cuts_human_text_in_lists_and_judgment_reason(workspace, entry):
+    app, store, created, view = workspace
+    campaign_id = created['campaign_id']
+    sql(store.db, "UPDATE campaign_briefs SET document=jsonb_set(document,'{platforms}',%s) WHERE campaign_id=%s",
+        (Jsonb([entry]), campaign_id))
+    status, body = get(app, f'/campaigns/{campaign_id}')
+    assert status == 200
+    document = body['data']['briefs'][-1]['document']
+    assert document['platforms'] == [entry[:2000]] and len(document['platforms'][0]) == 2000
+    assert 'platforms' in document['truncated_fields']
+    candidate_id, _ = candidate_with_support(store, view)
+    sql(store.db, "UPDATE comparison_candidates SET body=jsonb_set(jsonb_set(body,'{judgments,0,reason}',to_jsonb(%s::text)),"
+                  "'{judgments,0,state}','\"not_satisfied_on_evidence\"') WHERE id=%s", ('r' * 3000, candidate_id))
+    before = sql(store.db, 'SELECT source_assertion_id FROM comparison_support WHERE candidate_id=%s ORDER BY id', (candidate_id,))
+    status, body = inspect(app, candidate_id)
+    data = body['data']
+    assert status == 200 and data['body_state'] == 'shown'
+    for judgment in (data['derived']['judgments'][0], data['conflicts'][0]):
+        assert judgment['reason'] == 'r' * 2000 and judgment['truncated_fields'] == ['reason']
+    assert all(m['reason'] is None and 'truncated_fields' not in m for m in data['members'])
+    assert [a for m in data['members'] for a in m['assertion_ids']] == list(dict.fromkeys(
+        str(r['source_assertion_id']) for r in before if r['source_assertion_id']))
+
+
+def _deep(depth):
+    return '[' * depth + ']' * depth
+
+
+DEEP_TAMPERS = {
+    'document': "UPDATE campaign_briefs SET document=jsonb_set(document,'{extra}',%s::jsonb) WHERE id=%s",
+    'executable_profile': 'UPDATE campaign_briefs SET executable_profile=%s::jsonb WHERE id=%s',
+    'body_reason': "UPDATE comparison_candidates SET body=jsonb_set(body,'{judgments,0,reason}',%s::jsonb) WHERE id=%s",
+}
+
+
+@pytest.mark.parametrize('depth', [1200, 3000, 10000])
+@pytest.mark.parametrize('tamper', list(DEEP_TAMPERS))
+def test_deeply_nested_stored_document_is_unreadable_not_503(workspace, tamper, depth):
+    app, store, created, view = workspace
+    campaign_id = created['campaign_id']
+    candidate_id, _ = candidate_with_support(store, view)
+    brief_id = sql(store.db, 'SELECT d.brief_id FROM comparison_drafts d JOIN comparison_candidates c ON c.comparison_id=d.id WHERE c.id=%s',
+                   (candidate_id,))[0]['brief_id']
+    other = start_campaign(store, 'Other campaign')
+    index_before = get(app, '/campaigns')[1]['data']['campaigns']
+    sql(store.db, DEEP_TAMPERS[tamper], (_deep(depth), candidate_id if tamper == 'body_reason' else brief_id))
+    detail_status, detail = get(app, f'/campaigns/{campaign_id}')
+    inspect_status, inspected = inspect(app, candidate_id)
+    index_status, index = get(app, '/campaigns')
+    assert (detail_status, inspect_status, index_status) == (200, 200, 200)
+    brief = next(b for b in detail['data']['briefs'] if b['id'] == str(brief_id))
+    data = inspected['data']
+    if tamper == 'body_reason':
+        assert data['body_state'] == 'unreadable' and 'unreadable' not in brief
+        assert data['human']['criteria']
+        assert index['data']['campaigns'] == index_before
+    else:
+        assert brief == {'id': str(brief_id), 'version': brief['version'], 'unreadable': 'campaign_brief_unreadable'}
+        if tamper == 'document':
+            assert data['human'] == {'brief_id': str(brief_id), 'unreadable': 'campaign_brief_unreadable'}
+        else:
+            assert data['human']['criteria']
+    others = [i for i in index['data']['campaigns'] if i['campaign_id'] != campaign_id]
+    assert others == [i for i in index_before if i['campaign_id'] != campaign_id] and other['campaign_id'] in [i['campaign_id'] for i in others]
+
+
+def test_excerpt_walk_returns_at_doubled_depth_in_bounded_time():
+    import time
+
+    timings = []
+    for depth in (50_000, 100_000):
+        nested = leaf = []
+        for _ in range(depth):
+            child: list = []
+            leaf.append(child)
+            leaf = child
+        leaf.append('x' * 3000)
+        started = time.perf_counter()
+        result = excerpt({'deep': nested}, 2000)
+        timings.append(time.perf_counter() - started)
+        assert result['truncated_fields'] == ['deep']
+    assert timings[1] < 2.0 and timings[1] < 6 * timings[0] + 0.5
+
+
+@pytest.mark.parametrize('damage', ["jsonb_set(document,'{criteria}','\"x\"')", "jsonb_set(document,'{criteria,0,required}','\"yes\"')"],
+                         ids=['criteria-string', 'required-string'])
+def test_index_marks_brief_with_damaged_criteria_unreadable(workspace, damage):
+    app, store, created, _ = workspace
+    other = start_campaign(store, 'Readable')
+    before = get(app, '/campaigns')[1]['data']['campaigns']
+    sql(store.db, psql.SQL('UPDATE campaign_briefs SET document={} WHERE campaign_id=%s').format(psql.SQL(damage)), (created['campaign_id'],))
+    status, body = get(app, '/campaigns')
+    assert status == 200
+    items = body['data']['campaigns']
+    assert items[1] == {'campaign_id': created['campaign_id'], 'unreadable': 'campaign_brief_unreadable'}
+    assert items[0] == before[0] and items[0]['campaign_id'] == other['campaign_id']

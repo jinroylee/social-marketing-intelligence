@@ -26,6 +26,8 @@ if TYPE_CHECKING:
 PAGE_LIMIT = 100
 MEMBER_LIMIT = 100
 JUDGMENT_STATES = frozenset({'satisfied', 'not_satisfied_on_evidence', 'unknown'})
+# Stored campaign documents, profiles, bodies and account keys nest a few levels; deeper values are unreadable.
+STORED_DEPTH = 32
 _UNREADABLE: Any = object()
 
 # Member reasons, the selection exclusion code and unreadable codes of the inspector read.
@@ -38,14 +40,26 @@ CANDIDATE_BODY_UNREADABLE = 'candidate_body_unreadable'
 CANDIDATE_IDENTITY_UNREADABLE = 'candidate_identity_unreadable'
 
 
+def _too_deep(value: Any) -> bool:
+    pending = [(value, 1)]
+    while pending:
+        item, depth = pending.pop()
+        if isinstance(item, (dict, list)):
+            if depth > STORED_DEPTH:
+                return True
+            pending.extend((child, depth + 1) for child in (item.values() if isinstance(item, dict) else item))
+    return False
+
+
 def _decode(raw: Any) -> Any:
-    """Decode stored JSON text; any value the loader cannot represent is unreadable."""
+    """Decode stored JSON text; a value the loader cannot represent or nested deeper than ``STORED_DEPTH`` is unreadable."""
     if raw is None:
         return None
     try:
-        return json.loads(raw)
+        value = json.loads(raw)
     except (ValueError, RecursionError, TypeError):
         return _UNREADABLE
+    return _UNREADABLE if _too_deep(value) else value
 
 
 def _strings(value: Any, *keys: str) -> bool:
@@ -64,6 +78,7 @@ def _readable_body(body: Any) -> bool:
             and all(isinstance(u, str) for u in body['unknowns'])
             and all(_strings(j, 'criterion_id', 'label', 'unknown_handling', 'review_status', 'state') and j['state'] in JUDGMENT_STATES
                     and type(j.get('required')) is bool and isinstance(j.get('support_ids'), list)
+                    and ('reason' not in j or isinstance(j['reason'], str))
                     and all(isinstance(s, str) for s in j['support_ids']) for j in body['judgments']))
 
 
@@ -83,8 +98,8 @@ def campaign_page(store: CampaignStore, actor: ActorContext, *, after=None, limi
 
     ``after`` is ``None`` or ``(created_at, campaign_id)`` of the last item already
     returned; ``limit`` is 1-100. Bad bounds raise ``invalid_campaign_page`` before
-    any database access. A campaign whose current brief document cannot be read is
-    ``{campaign_id, unreadable: 'campaign_brief_unreadable'}``. The result also
+    any database access. A campaign whose current brief document fails the detail's
+    document rule (``_readable_brief``) is ``{campaign_id, unreadable: 'campaign_brief_unreadable'}``. The result also
     carries the transaction database time and the keyset of the last item.
     """
     actor.require_workspace(store.workspace_id)
@@ -105,7 +120,7 @@ def campaign_page(store: CampaignStore, actor: ActorContext, *, after=None, limi
     items = []
     for row in rows[:limit]:
         document = _decode(row['document'])
-        if not _strings(document, 'objective', 'brand_id', 'target_market'):
+        if not _readable_brief(document):
             items.append({'campaign_id': str(row['id']), 'unreadable': CAMPAIGN_BRIEF_UNREADABLE})
             continue
         items.append({'campaign_id': str(row['id']), 'created_at': row['created_at'].isoformat(), 'owner_id': row['owner_id'],
@@ -235,7 +250,8 @@ def read_candidate_evidence(store: CampaignStore, candidate_id: str, actor: Acto
     exactly as each owner returned them, for ``campaigns``, ``ingestion`` and,
     when a returned member has an interpretation, ``knowledge``), ``empty`` (no
     support, source-free) or ``withheld`` (only source-free metadata). Only the
-    returned members' deadlines are nominated to the ingestion owner. All owner
+    returned members whose interpretations the knowledge owner still supports
+    are nominated (``display_ids``) for the ingestion expiry list. All owner
     reads join one transaction; ``checked_at`` is its database time.
     """
     actor.require_workspace(store.workspace_id)
@@ -258,34 +274,41 @@ def read_candidate_evidence(store: CampaignStore, candidate_id: str, actor: Acto
                                    (row['brief_id'],)).fetchone()
         order = list(dict.fromkeys(str(s['observation_id']) for s in supports))
         frozen = row['knowledge_query_result_id'] is None
-        validity = None
-        if order:
-            try:
-                if frozen:
-                    validity = EvidenceSetReader(store.db, store.workspace_id).validity(
-                        row['dataset_id'], order, actor, include_synthetic=include_synthetic, connection=connection,
-                        display_ids=order[:MEMBER_LIMIT])
-                else:
-                    pairs = KnowledgeQueries(store.db, store.workspace_id).support_references(
-                        str(row['knowledge_query_result_id']), order, actor, include_synthetic=include_synthetic, connection=connection)
-                    validity = IngestedEvidence(store.db, store.workspace_id).validity(
-                        pairs, actor, include_synthetic=include_synthetic, connection=connection, display_ids=order[:MEMBER_LIMIT])
-            except EvidenceError as error:
-                if error.code == SYNTHETIC_EVIDENCE_EXCLUDED:
-                    return _withheld(candidate_id, checked_at, 'restricted', exclusion=SYNTHETIC_EVIDENCE_EXCLUDED)
-                if error.code == 'evidence_set_incomplete':
-                    return _withheld(candidate_id, checked_at, 'unavailable')
-                raise
         interpretation_ids = list(dict.fromkeys(str(s['interpretation_id']) for s in supports if s['interpretation_id'] is not None))
         knowledge = KnowledgeQueries(store.db, store.workspace_id).validity(
             interpretation_ids, actor, include_synthetic=include_synthetic, connection=connection) if interpretation_ids else None
+        states = knowledge['states'] if knowledge else {}
+        returned = order[:MEMBER_LIMIT]
+        # Only members the knowledge owner still supports may bound the deadline (AC5 Expiries).
+        withdrawn = {str(s['observation_id']) for s in supports
+                     if s['interpretation_id'] is not None and states.get(str(s['interpretation_id'])) != 'supported'}
+        display_ids = [o for o in returned if o not in withdrawn]
+        validity = None
+        try:
+            if frozen and not order:
+                # The dataset checks precede the member checks, also for a candidate without support (S10-R1-C4).
+                EvidenceSetReader(store.db, store.workspace_id).check_dataset(
+                    row['dataset_id'], actor, include_synthetic=include_synthetic, connection=connection)
+            elif frozen:
+                validity = EvidenceSetReader(store.db, store.workspace_id).validity(
+                    row['dataset_id'], order, actor, include_synthetic=include_synthetic, connection=connection,
+                    display_ids=display_ids)
+            elif order:
+                pairs = KnowledgeQueries(store.db, store.workspace_id).support_references(
+                    str(row['knowledge_query_result_id']), order, actor, include_synthetic=include_synthetic, connection=connection)
+                validity = IngestedEvidence(store.db, store.workspace_id).validity(
+                    pairs, actor, include_synthetic=include_synthetic, connection=connection, display_ids=display_ids)
+        except EvidenceError as error:
+            if error.code == SYNTHETIC_EVIDENCE_EXCLUDED:
+                return _withheld(candidate_id, checked_at, 'restricted', exclusion=SYNTHETIC_EVIDENCE_EXCLUDED)
+            if error.code == 'evidence_set_incomplete':
+                return _withheld(candidate_id, checked_at, 'unavailable')
+            raise
         if validity is not None:
             # A readable policy without retention purges the copied body; an unreadable one purges nothing.
             store._purge(connection, supports, {o: {'can_retain': not s['readable'] or s['can_retain']}
                                                 for o, s in validity['members'].items()})
         body_text = connection.execute('SELECT body::text AS body FROM comparison_candidates WHERE id=%s', (candidate_id,)).fetchone()['body']
-        states = knowledge['states'] if knowledge else {}
-        returned = order[:MEMBER_LIMIT]
         members = []
         for observation_id in returned:
             rows = [s for s in supports if str(s['observation_id']) == observation_id]
@@ -349,7 +372,8 @@ def _values(store: CampaignStore, members: list[dict], validity: dict | None, ac
     references = tuple(SupportReference(m['observation_id'], validity['members'][m['observation_id']]['derivation_id'],
                                         tuple(m['assertion_ids'])) for m in available if m['assertion_ids']) if validity else ()
     values = {v['observation_id']: v for v in IngestedEvidence(store.db, store.workspace_id).read(
-        references, actor, purpose='display', include_synthetic=include_synthetic, connection=connection)} if references else {}
+        references, actor, purpose='display', include_synthetic=include_synthetic, connection=connection,
+        published_at=True)} if references else {}
     for member in available:
         value = values.get(member['observation_id'])
         if value is not None and value['availability'] != 'available':
@@ -366,13 +390,12 @@ def _values(store: CampaignStore, members: list[dict], validity: dict | None, ac
         if member['availability'] != 'available' or value is None:
             continue
         assertions = {a['assertion_id']: a for a in value['assertions']}
-        published = next((a['value'] for a in value['assertions'] if a['field'] == 'published_at' and a['state'] == 'observed'), None)
         for assertion_id in member['assertion_ids']:
             item = assertions[assertion_id]
             observed.append({'observation_id': member['observation_id'], 'assertion_id': assertion_id, 'field': item['field'],
                              'state': item['state'], 'value': item['value'], 'locator': item['locator'],
                              'source_reference': value['source_reference'], 'provider': value['provider'],
-                             'published_at': published, 'captured_at': value['captured_at'], 'source_as_of': value['source_as_of'],
+                             'published_at': value['published_at'], 'captured_at': value['captured_at'], 'source_as_of': value['source_as_of'],
                              'ingested_at': value['ingested_at'], 'derived_at': value['method']['derived_at']})
     items = [{'interpretation_id': c['id'], 'method': c['method_version'], 'state': c['state'], 'predicate': c['predicate'],
               'value': c['value'], 'supporting_assertion_ids': [c['source_assertion_id']], 'derived_at': c['recorded_at']}

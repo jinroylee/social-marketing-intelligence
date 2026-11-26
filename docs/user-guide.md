@@ -292,7 +292,7 @@ uv run --locked smi-ingest inspect-comparison COMPARISON_ID --actor local-market
 uv run --locked smi-review --actor local-marketer --offline-manifest examples/synthetic/keyword-discovery-manifest.json --offline-route-version offline-keyword-v1
 ```
 
-Record `campaign_id`, `brief_id` and `brief_version` from the start output. Record `comparison_id` from the comparison output. Open the campaign from `/` and inspect the frozen comparison. Then try **Compare current knowledge** and **Recommend and save automatically**. The second action saves a generated shortlist immediately.
+Record `campaign_id`, `brief_id` and `brief_version` from the start output. Record `comparison_id` from the comparison output. Open the campaign from `/`: select it in the index, and inspect the frozen comparison from its detail. Then select **Open the campaign page (compare current knowledge, recommend and save)** in the detail. It opens `/campaigns/CAMPAIGN_ID`. On that page, try **Compare current knowledge** and **Recommend and save automatically**. The second action saves a generated shortlist immediately.
 
 The freshness of its source captures stays explicit. Any refusal or task for coverage-triggered discovery also stays explicit. The synthetic discovery corpus does not guarantee a match for the sample product. Default model actions show unavailable configuration. Do not interpret that as a failure of a live or model smoke test.
 

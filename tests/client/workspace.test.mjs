@@ -4,7 +4,7 @@ import {createFreshness} from '../../src/smi_review/static/client/freshness.mjs'
 import {createI18n, validateCatalogs} from '../../src/smi_review/static/client/i18n.mjs';
 import {catalogs} from '../../src/smi_review/static/client/catalogs.mjs';
 import {startShell} from '../../src/smi_review/static/client/shell.mjs';
-import {AVAILABILITY_TEXT, BODY_TEXT, CODE_TEXT, REASON_TEXT, VIEW_STATE_TEXT, codeText, mountWorkspace, readSelection,
+import {AVAILABILITY_TEXT, BODY_TEXT, CODE_TEXT, REASON_TEXT, VIEW_STATE_TEXT, codeText, governedState, mountWorkspace, readSelection,
   withheldState} from '../../src/smi_review/static/client/workspace.mjs';
 import {BASE, clock, envelope, flush, governed} from './fixtures.mjs';
 import {createDocument, inventory, location} from './dom.mjs';
@@ -337,4 +337,29 @@ test('an older revalidation that completes after a newer partial response restor
   releaseOld(governed(BASE, BASE + 30_000, evidence()));
   await flush();
   assert.ok(!s.inspector().textContent.includes('M1 caption') && s.inspector().textContent.includes('M2 caption'));
+});
+
+test('unknown availability shows the unavailable state', async () => {
+  for (const availability of ['future_code', 'unavailable', null, undefined]) {
+    const data = {total_members: 2};
+    if (availability !== undefined) data.availability = availability;
+    assert.equal(governedState(data), 'unavailable', String(availability));
+  }
+  for (const availability of ['available', 'partial', 'review_required']) assert.equal(governedState({total_members: 2, availability}), availability);
+  assert.equal(governedState({total_members: 0, availability: 'future_code'}), 'empty');
+  const s = setup({search: `?candidate=${C1}`, responses: {[`/evidence/candidates/${C1}`]: governed(BASE, BASE + 30_000, evidence({availability: 'future_code'}))}});
+  await flush();
+  const panel = s.inspector();
+  assert.equal(panel.getAttribute('data-view-state'), 'unavailable');
+  assert.equal(s.text('[data-state-text]'), catalogs.en['inspector.state.unavailable']);
+  assert.ok(panel.querySelector(`[data-observation-id="${M1}"]`) && panel.querySelector(`[data-observation-id="${M2}"]`));
+  assert.ok(!panel.textContent.includes('M1 caption') && !panel.textContent.includes('Product label'));
+});
+
+test('detail links to the campaign page that holds the comparison and recommendation actions', async () => {
+  const s = setup({search: `?campaign=${A}`, responses: {'/campaigns': index([campaign(A)]), [`/campaigns/${A}`]: detail()}});
+  await flush();
+  const link = s.document.querySelector('[data-workspace-detail]').querySelectorAll('a').find(a => a.getAttribute('href') === `/campaigns/${A}`);
+  assert.ok(link, 'detail has a link to /campaigns/<id>');
+  assert.equal(link.textContent, catalogs.en['campaigns.openPage']);
 });
