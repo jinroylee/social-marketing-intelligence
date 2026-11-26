@@ -2,7 +2,8 @@
 
 from __future__ import annotations
 
-from datetime import datetime, timedelta
+import json
+from datetime import datetime, timedelta, timezone
 
 import pytest
 
@@ -140,3 +141,21 @@ def test_ingestion_owner_returns_only_nominated_display_expiries(stack, workspac
     nominated = reader.validity(dataset, observations, app.actor, display_ids=[observations[0]])
     assert len(everything['expiries']) == 2 and nominated['expiries'] == [now + timedelta(seconds=20)]
     assert nominated['frontier'] == everything['frontier']
+
+
+UNCONVERTIBLE = {
+    'checked_max_minus_five': lambda r: {**r, 'checked_at': datetime(9999, 12, 31, 23, 59, 59, tzinfo=timezone(-timedelta(hours=5)))},
+    'expiry_min_plus_five': lambda r: {**r, 'expiries': [*r['expiries'], datetime(1, 1, 1, tzinfo=timezone(timedelta(hours=5)))]},
+    'checked_plus_max_age_overflows': lambda r: {**r, 'checked_at': datetime(9999, 12, 31, 23, 58, tzinfo=timezone.utc)},
+}
+
+
+@pytest.mark.parametrize('kind', list(UNCONVERTIBLE))
+@pytest.mark.parametrize('owner', ['campaigns', 'knowledge'])
+def test_unconvertible_owner_time_is_withheld(workspace, monkeypatch, owner, kind):
+    app, store, _, view = workspace
+    candidate_id, _ = candidate_with_support(store, view)
+    patch(monkeypatch, owner, UNCONVERTIBLE[kind])
+    response = app.api.handle('GET', f'/api/v1/evidence/candidates/{candidate_id}')
+    assert response.status == 200
+    assert_withheld_unavailable(json.loads(response.body), candidate_id)
