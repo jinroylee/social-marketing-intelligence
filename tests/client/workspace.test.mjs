@@ -355,3 +355,11 @@ test('unknown availability shows the unavailable state', async () => {
   assert.ok(panel.querySelector(`[data-observation-id="${M1}"]`) && panel.querySelector(`[data-observation-id="${M2}"]`));
   assert.ok(!panel.textContent.includes('M1 caption') && !panel.textContent.includes('Product label'));
 });
+
+test('detail links to the campaign page that holds the comparison and recommendation actions', async () => {
+  const s = setup({search: `?campaign=${A}`, responses: {'/campaigns': index([campaign(A)]), [`/campaigns/${A}`]: detail()}});
+  await flush();
+  const link = s.document.querySelector('[data-workspace-detail]').querySelectorAll('a').find(a => a.getAttribute('href') === `/campaigns/${A}`);
+  assert.ok(link, 'detail has a link to /campaigns/<id>');
+  assert.equal(link.textContent, catalogs.en['campaigns.openPage']);
+});
