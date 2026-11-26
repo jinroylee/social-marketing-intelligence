@@ -138,3 +138,83 @@ Recommendation (a): it keeps parity for the legacy-retirement test.
 
 - Lane: full. It needs a public `/api/v1` change, protected AGENTS.md files and conditional DDL.
 - Size: the spec says M. I estimate the diff at 1,500–2,200 lines including tests.
+
+## Round-0 merge (dispatch S10-r0-merge, 2026-11-26)
+
+Inputs: the gap table `reviews/S10-contract-gaps.md` (G1–G27), the DECISION/RULE lines of the gate answers (S10-L, S10-Q1–Q8, S10-Q8b) and of r0a/r0b/r0c (G1–G27 except G19), and `reviews/S10-constraints.md` (copied unchanged into the tree). Result: 14 ACs (numbering kept), 100 rows (R1–R50 revised, R51–R100 new). Q9 (protected and test-edit approval) became the two lists in the Risk-flags section.
+
+### How each decision was applied
+
+- **S10-L** → header "Lane: full"; risk flags now state DDL "Yes".
+- **S10-Q1** → Definitions "Selection" (both modes, opaque ID); R93–R95 cover the frozen mode.
+- **S10-Q2** → AC13 "Removed/Unchanged"; Out of scope.
+- **S10-Q3** → AC10/AC11 locale command, table in Interfaces; R78–R84.
+- **S10-Q4** → AC3 "no candidate body, account key, origin …".
+- **S10-Q5** → Definitions "Owner metadata" (digest, database time, no frontier table).
+- **S10-Q6** → AC1 limit/cursor.
+- **S10-Q7** → AC6, counting observations (G3).
+- **S10-Q8/Q8b** → AC1 `inputs`; AC9 `campaigns.inputsRequired` on dataset OR catalog zero; R86.
+- **G1** → AC4 "Zero members" source-free + view `empty`; `availability` null so the G6 order is not applied vacuously; R51.
+- **G2** → AC4 `body_state: withheld_truncated`, AC6 known cost, `inspector.body.truncated`; R6, R7, R53 (with G3), R57.
+- **G3** → Definitions "Member"; member entries carry `assertion_ids`/`interpretation_ids` lists, because one observation can have several support rows; R52, R53.
+- **G4** → `assertion_ids: []`, no observed item; R54.
+- **G5** → member rule (expiry ≤ `checked_at` → `source_policy_denied`); expiries only from policy-permitted members (`available` or `review_required`; "permitted" read as "policy permits display"); R55, R56, R59 (with G6).
+- **G6** → AC4 "Availability order"; "blocked" = member `availability: unavailable`; with truncation the order uses returned members only, because members after 100 are never read (AC6); R57, R58.
+- **G7** → member rule third step; R60.
+- **G8** → whole selection withheld; the per-member synthetic reason is removed (member reasons are now 3), the code moves to `exclusion`; R61, R94.
+- **G9** → withheld `data.reason` ∈ {`restricted`, `unavailable`}. G8 asks for the synthetic code as "the reason"; to keep G9's field closed, the synthetic code is the separate `exclusion` key and the view reason is `restricted` (my plan-gate AC9 already mapped synthetic exclusion to `restricted`). R62, R64 (with G10).
+- **G10** → AC9 view state 1 `loading`; `invalidated`/`navigation`/`closed` use the unavailable text; error with valid lease keeps values; R63, R64.
+- **G11** → withheld `selection` = `{kind, candidate_id}` in every withheld case; R65.
+- **G12** → `human.criteria` = human brief criteria; `derived.criteria_profile`; R66.
+- **G13** → Definitions "Excerpt bound"; R67. The excerpt length, the flag shape and the value set are open (S10-M1 below).
+- **G14** → AC2 `read_campaign_overview`; AC3 uses it; R68.
+- **G15** → `unreadable` items with codes `campaign_brief_unreadable`, `candidate_body_unreadable`, `candidate_identity_unreadable`; R21 rewritten (was `review_required`, flagged by the gap table AC9 note), R69, R70, R96. The unpaged `list_campaigns(actor)` keeps its installed behaviour (C6.1, R33).
+- **G16** → AC5 port contents and AC7 retention; R71; R18 adds "not purged".
+- **G17** → AC1 limit grammar `[1-9][0-9]{0,2}`; R72.
+- **G18** → AC4 "Source links"; R73, R74 (R50 kept).
+- **G19** (spec, no decision) → R75–R77: index, detail, inspector; text literal, no element or attribute.
+- **G20** → AC10 precedence, R78–R80. A preference read failure is treated like an unreadable stored value (English), so bootstrap does not fail on it.
+- **G21** → AC10 save/unsaved, AC11 receipt/duplicate/conflict; append-only table with a unique request ID per actor so a replay after newer saves is still a duplicate; R81–R84.
+- **G22** → AC13 "Dropped on purpose", AC14 local-review statement; R85.
+- **G23** → AC3 `comparisons[].candidates` as `{candidate_id, position}` only (account key and origin are source labels per G11); R87.
+- **G24** → AC8 URL scheme; R88, R89.
+- **G25** → AC1 past-end cursor, AC9 `campaigns.noMore`; R90, R91.
+- **G26** → Definitions "Request time", AC5; R92.
+- **G27** → AC7 withheld `unavailable`; R93–R95.
+
+### The 12 ACs the gap table found not testable
+
+- AC3: one rule per action (`revise_brief` ⇔ human actor, from `CampaignStore._human`; `open_planning` always, as the legacy page links it unconditionally; `inspect_comparison` ⇔ a comparison with a candidate); R100.
+- AC4: availability order (G6); member = observation (G3); "No authority" now observable (`allowed_actions: []`, no `receipt`).
+- AC5: finite must-change and must-not-change lists (R97, R98); "no inferred lease" replaced by the input/output pair R99.
+- AC7: partial with the exact present/absent list; the body is withheld whole (installed `read_comparison` rule), so R39 now says all C1 judgments are lost, not only the one that cites M1.
+- AC8: URL scheme (G24) and candidate entry point (G23).
+- AC9: one view state at a time with precedence by latest outcome; `loading` added; truncation is a body notice, not a view state; R21 no longer uses `review_required`.
+- AC10/AC11: command path, payload, values, precedence, receipt, duplicate/conflict.
+- AC13: observable parity list; "after the parity test passes" removed.
+- AC14: one statement per file.
+
+### Contract choices made while merging (for review)
+
+- Every S10 route (not only governed reads) takes request time from the owner transaction.
+- `candidate` without `campaign` in the URL opens the index and the inspector.
+- The locale switch replaces an existing `?locale=` value with `replaceState`.
+- Body-state precedence `purged` > `unreadable` > `withheld_truncated` > `withheld_member_unavailable` > `withheld_review_required` > `shown`.
+- Member precedence: unreadable policy > denied policy > unsupported interpretation > superseded derivation.
+
+### Open points returned as QUESTION
+
+- **S10-M1 (G13)**: the excerpt length E, the shape of the per-value truncated flag, and the values it applies to. Options:
+  - (a) E = 2,000 characters; it applies to every source and human text value; each object with a cut value gets `truncated_fields: [<key>, …]`; a response still over 1 MiB keeps the installed 500 `response_too_large`. **Recommended.**
+  - (b) the same with E = 500 characters, which also keeps the worst case of `limit=100` index pages under 1 MiB.
+  - (c) only source values (`observed[].value`, `locator`) are cut; human brief text stays exact (G12 "exact brief criteria").
+- **S10-M2 (G22/AC13)**: the legacy home shows the total campaign count ("Your campaigns N"); with paging, the index has no total. Options:
+  - (a) drop it and state it in docs beside the dataset panel. **Recommended.**
+  - (b) add a source-free `campaign_count` to the index `data`.
+- **S10-M3 (G2/G8)**: for a truncated candidate, do the content-free retention and synthetic states of members after 100 feed the existing purge and the synthetic exclusion? Options:
+  - (a) yes: the existing purge and synthetic check use every support row (no value read). **Recommended.** A retention loss on member 101 then purges the body, and a synthetic member 101 withholds the selection.
+  - (b) no: only the 100 returned members; the purge for member 101 happens only through other reads.
+
+### Lessons applied
+
+IMPLEM-015 (one row per untrusted boundary: query, path, cursor, stored policy, body, brief document, account key, stored locale, command body — R13–R21, R69–R72, R78–R80); IMPLEM-020 and C2.8 (100-observation cap with the wanted member behind it, R6, R7, R53, R58); IMPLEM-016 and C4.3 (two comparison modes, R28, R93–R95); IMPLEM-017 (each count/state per call kind has a row: R51–R66, R97–R100); IMPLEM-014 (AC14 statements per file); IMPLEM-010 (validation before any owner read, R2, R38); IMPLEM-002 (link check keeps the installed accepted/rejected sets, R50, R73, R74).
