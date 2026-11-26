@@ -984,3 +984,35 @@ def test_revoked_or_expired_member_purges_body_permanently(stack, workspace, los
             assert data['availability'] == 'partial' and data['members'][0]['reason'] == 'source_policy_denied'
         assert data['body_state'] == 'purged' and data['derived']['judgments'] is None
         assert sql(store.db, 'SELECT body FROM comparison_candidates WHERE id=%s', (candidate_id,))[0]['body'] is None
+
+
+def _retention_denied_member(stack, workspace):
+    app, store, created, _ = workspace
+    candidate_id, observations = big_candidate(stack, store, created, 2)
+    expiry = db_now(store.db) + timedelta(seconds=10)
+    set_policy(store.db, observations[0], "jsonb_set(jsonb_set(policy,'{can_retain}','false'),'{expires_at}',to_jsonb(%s::text))",
+               (expiry.isoformat(),))
+    return candidate_id, observations[0], 'source_policy_denied'
+
+
+def _withdrawn_interpretation_member(stack, workspace):
+    app, store, _, view = workspace
+    supports = {c['candidate_id']: sql(store.db, 'SELECT observation_id,interpretation_id FROM comparison_support WHERE candidate_id=%s ORDER BY id',
+                                       (c['candidate_id'],)) for c in view['candidates']}
+    candidate_id, rows = next((c, rows) for c, rows in supports.items() if len({r['observation_id'] for r in rows}) > 1)
+    interpretation, owner = next((r['interpretation_id'], str(r['observation_id'])) for r in rows if r['interpretation_id'])
+    sql(store.db, "UPDATE knowledge_assertions SET support_state='withdrawn' WHERE id=%s", (interpretation,))
+    expiry = db_now(store.db) + timedelta(seconds=10)
+    set_policy(store.db, owner, "jsonb_set(policy,'{expires_at}',to_jsonb(%s::text))", (expiry.isoformat(),))
+    return candidate_id, owner, 'superseded_review_required'
+
+
+@pytest.mark.parametrize('blocked', [_retention_denied_member, _withdrawn_interpretation_member], ids=['retention-denied', 'interpretation-withdrawn'])
+def test_blocked_member_expiry_does_not_bound_deadline(stack, workspace, blocked):
+    app = workspace[0]
+    candidate_id, observation_id, reason = blocked(stack, workspace)
+    status, body = inspect(app, candidate_id)
+    assert status == 200 and body['content_state'] == 'governed'
+    member = next(m for m in body['data']['members'] if m['observation_id'] == observation_id)
+    assert member['availability'] == 'unavailable' and member['reason'] == reason
+    assert datetime.fromisoformat(body['display_valid_until']) == datetime.fromisoformat(body['checked_at']) + timedelta(seconds=30)
