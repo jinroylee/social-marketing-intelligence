@@ -1,29 +1,29 @@
 {
- "_note": "Transport: herdr (since 2026-11-17; was Orca). handle = herdr terminal address, where = its herdr 'where' label. Remap after any herdr restart by 'where'. Preflight checks these. Until 2026-11-22 (owner decision 2026-11-18) every role runs Claude Code: Astra->fable, GPT-6.1-Sol->opus, Terra->haiku. Implementor/validator/review_lead terminals run in their H2 managed source trees (layout /Users/makinarocks/smi-h2). INTERIM 2026-11-25: review_lead points at the Claude Fable 5.2 medium fallback tab t3p because the Codex weekly quota is 2%; the Codex Reviewer tab is t3m (restore {handle t3m, where 'smi / Reviewer', agent codex} when the quota returns; H7 builds the automatic choice).",
- "transport": "herdr",
- "orchestrator": {
-  "handle": "t1c",
-  "where": "smi / Orchestrator",
-  "agent": "claude"
- },
- "implementor": {
-  "handle": "t2v",
-  "where": "smi / Implementor",
-  "agent": "claude"
- },
- "answerer": {
-  "handle": "t36",
-  "where": "smi / Answerer",
-  "agent": "claude"
- },
- "validator": {
-  "handle": "t3t",
-  "where": "smi / Validator",
-  "agent": "claude"
- },
- "review_lead": {
-  "handle": "t3v",
-  "where": "smi / Reviewer fallback",
-  "agent": "claude"
- }
+  "_note": "Transport: herdr (since 2026-11-17; was Orca). handle = herdr terminal address, where = its herdr 'where' label. Remap after any herdr restart by 'where'. Preflight checks these. Until 2026-11-22 (owner decision 2026-11-18) every role runs Claude Code: Astra->fable, GPT-6.1-Sol->opus, Terra->haiku. Implementor/validator/review_lead terminals run in their H2 managed source trees (layout /Users/makinarocks/smi-h2). INTERIM 2026-11-25: review_lead points at the Claude Fable 5.2 medium fallback tab t3p because the Codex weekly quota is 2%; the Codex Reviewer tab is t3m (restore {handle t3m, where 'smi / Reviewer', agent codex} when the quota returns; H7 builds the automatic choice).",
+  "transport": "herdr",
+  "orchestrator": {
+    "handle": "t1c",
+    "where": "smi / Orchestrator",
+    "agent": "claude"
+  },
+  "implementor": {
+    "handle": "t3x",
+    "where": "smi / Implementor",
+    "agent": "claude"
+  },
+  "answerer": {
+    "handle": "t3w",
+    "where": "smi / Answerer",
+    "agent": "claude"
+  },
+  "validator": {
+    "handle": "t3t",
+    "where": "smi / Validator",
+    "agent": "claude"
+  },
+  "review_lead": {
+    "handle": "t3v",
+    "where": "smi / Reviewer fallback",
+    "agent": "claude"
+  }
 }
