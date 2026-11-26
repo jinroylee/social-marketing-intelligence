@@ -8,7 +8,7 @@ import uuid
 from contextlib import nullcontext
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any, TYPE_CHECKING
+from typing import Any, Literal, TYPE_CHECKING, cast
 from smi_costs import codes as cost_codes
 
 if TYPE_CHECKING:
@@ -24,6 +24,7 @@ from smi_knowledge import KnowledgeQueries, KnowledgeStore, QueryScope
 from .comparison import CURRENT_METHOD_VERSION, METHOD_VERSION, build_comparison, structured_profile
 from .contracts import Brief, Selection, require, text
 from .coverage import assess
+from . import reads
 
 
 def _digest(document: Any) -> str:
@@ -147,12 +148,12 @@ class CampaignStore:
         try:
             require(self.model_route is not None and self.model_transport is not None, 'model_route_unavailable')
             require(text(self.model_credential), 'model_credential_unavailable')
-            self.model_route.document()
-            require(getattr(self.model_transport, 'execution_mode', 'simulated') == self.model_route.execution_mode,
+            cast('ResponsesRoute', self.model_route).document()
+            require(getattr(self.model_transport, 'execution_mode', 'simulated') == cast('ResponsesRoute', self.model_route).execution_mode,
                     'model_transport_classification_mismatch')
-            if self.model_route.execution_mode == 'provider':
+            if cast('ResponsesRoute', self.model_route).execution_mode == 'provider':
                 require(getattr(self.model_transport, 'enabled', False) is True, 'model_live_disabled')
-            return {'status': 'configured', 'execution_mode': self.model_route.execution_mode, 'reason': None}
+            return {'status': 'configured', 'execution_mode': cast('ResponsesRoute', self.model_route).execution_mode, 'reason': None}
         except EvidenceError as error:
             return {'status': 'unavailable', 'execution_mode': None, 'reason': str(error)}
 
@@ -203,10 +204,10 @@ class CampaignStore:
         try:
             require(self.model_route is not None and self.model_transport is not None, 'model_route_unavailable')
             require(text(self.model_credential), 'model_credential_unavailable')
-            configuration = {**self.model_route.document(), 'method_version': METHOD_VERSION, 'schema_version': SCHEMA_VERSION}
-            require(getattr(self.model_transport, 'execution_mode', 'simulated') == self.model_route.execution_mode,
+            configuration = {**cast('ResponsesRoute', self.model_route).document(), 'method_version': METHOD_VERSION, 'schema_version': SCHEMA_VERSION}
+            require(getattr(self.model_transport, 'execution_mode', 'simulated') == cast('ResponsesRoute', self.model_route).execution_mode,
                     'model_transport_classification_mismatch')
-            if self.model_route.execution_mode == 'provider':
+            if cast('ResponsesRoute', self.model_route).execution_mode == 'provider':
                 require(getattr(self.model_transport, 'enabled', False) is True, 'model_live_disabled')
             require(text(brief.get('original_input')), 'model_original_input_missing')
             with self.db.connect() as connection:
@@ -217,7 +218,7 @@ class CampaignStore:
                     connection.execute('UPDATE campaign_criteria_interpretations SET operation_id=%s WHERE id=%s',
                                        (operation_id, identity['interpretation_id']))
             worker = ActorContext(self.workspace_id, 'campaign-criteria-model', 'automation')
-            outcome = execute(self.model_route, self.model_transport, self.model_credential,
+            outcome = execute(cast('ResponsesRoute', self.model_route), cast('ResponsesTransport', self.model_transport), cast(str, self.model_credential),
                               UsageAccounting(self.db, self.workspace_id), worker, identity, brief, attach_operation)
         except EvidenceError as error:
             reason = str(error)
@@ -232,7 +233,7 @@ class CampaignStore:
             connection.execute('UPDATE campaign_criteria_interpretations SET status=%s,reason=%s,configuration=%s,usage=%s,executable_profile=%s,finished_at=now() WHERE id=%s',
                                (outcome['status'], outcome.get('reason'), Jsonb(configuration), Jsonb(outcome.get('usage')),
                                 Jsonb(outcome.get('executable_profile')), identity['interpretation_id']))
-        return self.read_interpretation(identity['interpretation_id'], actor)
+        return self.read_interpretation(str(identity['interpretation_id']), actor)
 
     def require_current_brief(self, campaign_id: str, brief_id: str, actor: ActorContext, *, expected_version: int, connection) -> dict:
         """Return the exact human brief, locking its campaign until the caller commits.
@@ -251,8 +252,15 @@ class CampaignStore:
         require(row is not None and row['brief_version'] == row['version'] == expected_version, 'brief_version_conflict')
         return {'brief_id': brief_id, 'version': row['version'], 'document': row['document']}
 
-    def list_campaigns(self, actor: ActorContext) -> list[dict[str, Any]]:
-        """List campaign heads and human brief context, without source-derived explanations."""
+    def list_campaigns(self, actor: ActorContext, *, after=None, limit: int | None = None) -> list[dict[str, Any]]:
+        """List campaign heads and human brief context, without source-derived explanations.
+
+        Without ``after``/``limit`` the full list keeps its installed behaviour. With
+        ``limit`` (1-100) it returns one keyset page strictly after ``after`` =
+        ``(created_at, campaign_id)``; see ``campaign_page``.
+        """
+        if limit is not None or after is not None:
+            return self.campaign_page(actor, after=after, limit=25 if limit is None else limit)['campaigns']
         actor.require_workspace(self.workspace_id)
         with self.db.connect() as connection:
             rows = connection.execute("SELECT c.id,c.created_at,c.owner_id,c.brief_version,c.shortlist_version,b.document "
@@ -262,6 +270,19 @@ class CampaignStore:
                  "brief_version": row["brief_version"], "shortlist_version": row["shortlist_version"],
                  "objective": row["document"]["objective"], "brand_id": row["document"]["brand_id"],
                  "target_market": row["document"]["target_market"]} for row in rows]
+
+    def campaign_page(self, actor: ActorContext, *, after=None, limit: int = 25) -> dict[str, Any]:
+        """Return one source-free keyset page with its transaction time and next keyset (``reads.campaign_page``)."""
+        return reads.campaign_page(self, actor, after=after, limit=limit)
+
+    def read_campaign_overview(self, campaign_id: str, actor: ActorContext) -> dict[str, Any]:
+        """Reopen source-free heads, briefs, comparison candidates and shortlists; no governed read or write."""
+        return reads.read_campaign_overview(self, campaign_id, actor)
+
+    def read_candidate_evidence(self, candidate_id: str, actor: ActorContext, *, include_synthetic: bool = False,
+                                connection=None) -> dict[str, Any]:
+        """Compose one candidate's governed display evidence from owner validity and value reads (``reads``)."""
+        return reads.read_candidate_evidence(self, candidate_id, actor, include_synthetic=include_synthetic, connection=connection)
 
     def prepare_comparison(
         self, campaign_id: str, brief_id: str, knowledge_run_id: str, actor: ActorContext, *, request_id: str,
@@ -537,7 +558,7 @@ class CampaignStore:
             return self.read_ranking_assessment(assessment_id, actor, include_synthetic=include_synthetic)
         config = {'method_version': METHOD_VERSION, 'schema_version': SCHEMA_VERSION, 'ranking_profile': PROFILE,
                   'model_status': 'not_requested' if candidates else 'not_called_empty_batch'}
-        outcome = {'status': 'succeeded', 'reason': None, 'candidates': []}
+        outcome: dict[str, Any] = {'status': 'succeeded', 'reason': None, 'candidates': []}
         if candidates:
             try:
                 capability = self.interpretation_capability(actor)
@@ -554,7 +575,7 @@ class CampaignStore:
                                       comparison_id, inputs, actor, include_synthetic, connection)
                                   else 'ranking_support_changed_before_dispatch')
             except EvidenceError as error:
-                reason = str(error)
+                reason: str | None = str(error)
                 outcome = {'status': 'meter_failure' if reason in cost_codes.METER_FAILURE_REASONS else 'blocked', 'reason': reason}
             except Exception:
                 outcome = {'status': 'transport_uncertain', 'reason': 'model_transport_outcome_unknown'}
@@ -651,10 +672,10 @@ class CampaignStore:
             query = None
             if draft['knowledge_query_result_id'] is not None:
                 query = KnowledgeQueries(self.db, self.workspace_id).read(str(draft['knowledge_query_result_id']), actor,
-                                                                          purpose=purpose, include_synthetic=include_synthetic, connection=connection)
+                                                                          purpose=cast(Literal['display', 'process'], purpose), include_synthetic=include_synthetic, connection=connection)
                 knowledge = query
             else:
-                knowledge = self.knowledge.read(str(draft["knowledge_run_id"]), actor, purpose=purpose, include_synthetic=include_synthetic)
+                knowledge = self.knowledge.read(str(draft["knowledge_run_id"]), actor, purpose=cast(Literal['display', 'process'], purpose), include_synthetic=include_synthetic)
             claims = {c["id"]: c for c in knowledge["interpretations"] if c["state"] == "supported"}
             statuses = self._statuses(draft, actor, include_synthetic=include_synthetic, connection=connection)
             supports = self._support(connection, comparison_id)
