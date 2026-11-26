@@ -1016,3 +1016,32 @@ def test_blocked_member_expiry_does_not_bound_deadline(stack, workspace, blocked
     member = next(m for m in body['data']['members'] if m['observation_id'] == observation_id)
     assert member['availability'] == 'unavailable' and member['reason'] == reason
     assert datetime.fromisoformat(body['display_valid_until']) == datetime.fromisoformat(body['checked_at']) + timedelta(seconds=30)
+
+
+def zero_member_candidate(store, view):
+    candidate_id = str(uuid.uuid4())
+    body = {'judgments': [{'criterion_id': 'product-fit', 'label': 'Product', 'state': 'unknown', 'required': True, 'unknown_handling': 'acknowledge',
+                           'reason': 'none', 'support_ids': [], 'review_status': 'not_assessable'}], 'unknowns': ['criterion:product-fit']}
+    sql(store.db, "INSERT INTO comparison_candidates(id,comparison_id,position,account_key,origin,body) VALUES (%s,%s,99,%s,'marketer_known',%s)",
+        (candidate_id, view['comparison_id'], Jsonb({'platform': 'tiktok', 'namespace': 'web:public', 'kind': 'account', 'native_id': 'absent'}),
+         Jsonb(body)))
+    return candidate_id
+
+
+@pytest.mark.parametrize('defect,expected', [
+    ('UPDATE evidence_sets SET synthetic=TRUE WHERE dataset_id=%s', {'reason': 'restricted', 'exclusion': 'synthetic_evidence_excluded'}),
+    ("UPDATE evidence_sets SET manifest=jsonb_set(manifest,'{expected_posts}','1000') WHERE dataset_id=%s", {'reason': 'unavailable'}),
+    (None, None)], ids=['synthetic', 'manifest-mismatch', 'no-defect'])
+def test_zero_member_candidate_of_synthetic_or_incomplete_dataset_is_withheld(workspace, defect, expected):
+    app, store, _, view = workspace
+    candidate_id = zero_member_candidate(store, view)
+    dataset = sql(store.db, 'SELECT dataset_id FROM comparison_drafts WHERE id=%s', (view['comparison_id'],))[0]['dataset_id']
+    if defect:
+        sql(store.db, defect, (dataset,))
+    status, body = inspect(app, candidate_id)
+    assert status == 200
+    if expected is None:
+        assert body['content_state'] == 'source_free' and body['data']['members'] == [] and body['data']['availability'] is None
+        return
+    assert body['content_state'] == 'withheld'
+    assert body['data'] == {'selection': {'kind': 'comparison_candidate', 'candidate_id': candidate_id}, **expected}
