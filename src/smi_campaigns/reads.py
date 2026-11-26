@@ -98,8 +98,8 @@ def campaign_page(store: CampaignStore, actor: ActorContext, *, after=None, limi
 
     ``after`` is ``None`` or ``(created_at, campaign_id)`` of the last item already
     returned; ``limit`` is 1-100. Bad bounds raise ``invalid_campaign_page`` before
-    any database access. A campaign whose current brief document cannot be read is
-    ``{campaign_id, unreadable: 'campaign_brief_unreadable'}``. The result also
+    any database access. A campaign whose current brief document fails the detail's
+    document rule (``_readable_brief``) is ``{campaign_id, unreadable: 'campaign_brief_unreadable'}``. The result also
     carries the transaction database time and the keyset of the last item.
     """
     actor.require_workspace(store.workspace_id)
@@ -120,7 +120,7 @@ def campaign_page(store: CampaignStore, actor: ActorContext, *, after=None, limi
     items = []
     for row in rows[:limit]:
         document = _decode(row['document'])
-        if not _strings(document, 'objective', 'brand_id', 'target_market'):
+        if not _readable_brief(document):
             items.append({'campaign_id': str(row['id']), 'unreadable': CAMPAIGN_BRIEF_UNREADABLE})
             continue
         items.append({'campaign_id': str(row['id']), 'created_at': row['created_at'].isoformat(), 'owner_id': row['owner_id'],
