@@ -334,8 +334,7 @@ def read_candidate_evidence(store: CampaignStore, candidate_id: str, actor: Acto
             'derived': {'interpretations': interpretation_items, 'judgments': judgments,
                         'unknowns': list(body['unknowns']) if body_state == 'shown' else None, 'criteria_profile': profile},
             'body_state': body_state, 'human': _human(brief, str(row['brief_id'])),
-            'conflicts': [item for item in observed if item['state'] == 'conflict']
-            + [j for j in judgments or () if j['state'] == 'not_satisfied_on_evidence'],
+            'conflicts': [j for j in judgments or () if j['state'] == 'not_satisfied_on_evidence'],
             'total_members': len(order), 'returned_members': len(returned), 'truncated': truncated}
     if not order:
         return {'outcome': 'empty', 'checked_at': checked_at, 'data': data}
