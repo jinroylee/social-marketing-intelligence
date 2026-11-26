@@ -1070,3 +1070,63 @@ def test_detail_cuts_human_text_in_lists_and_judgment_reason(workspace, entry):
     assert all(m['reason'] is None and 'truncated_fields' not in m for m in data['members'])
     assert [a for m in data['members'] for a in m['assertion_ids']] == list(dict.fromkeys(
         str(r['source_assertion_id']) for r in before if r['source_assertion_id']))
+
+
+def _deep(depth):
+    return '[' * depth + ']' * depth
+
+
+DEEP_TAMPERS = {
+    'document': "UPDATE campaign_briefs SET document=jsonb_set(document,'{extra}',%s::jsonb) WHERE id=%s",
+    'executable_profile': 'UPDATE campaign_briefs SET executable_profile=%s::jsonb WHERE id=%s',
+    'body_reason': "UPDATE comparison_candidates SET body=jsonb_set(body,'{judgments,0,reason}',%s::jsonb) WHERE id=%s",
+}
+
+
+@pytest.mark.parametrize('depth', [1200, 3000, 10000])
+@pytest.mark.parametrize('tamper', list(DEEP_TAMPERS))
+def test_deeply_nested_stored_document_is_unreadable_not_503(workspace, tamper, depth):
+    app, store, created, view = workspace
+    campaign_id = created['campaign_id']
+    candidate_id, _ = candidate_with_support(store, view)
+    brief_id = sql(store.db, 'SELECT d.brief_id FROM comparison_drafts d JOIN comparison_candidates c ON c.comparison_id=d.id WHERE c.id=%s',
+                   (candidate_id,))[0]['brief_id']
+    other = start_campaign(store, 'Other campaign')
+    index_before = get(app, '/campaigns')[1]['data']['campaigns']
+    sql(store.db, DEEP_TAMPERS[tamper], (_deep(depth), candidate_id if tamper == 'body_reason' else brief_id))
+    detail_status, detail = get(app, f'/campaigns/{campaign_id}')
+    inspect_status, inspected = inspect(app, candidate_id)
+    index_status, index = get(app, '/campaigns')
+    assert (detail_status, inspect_status, index_status) == (200, 200, 200)
+    brief = next(b for b in detail['data']['briefs'] if b['id'] == str(brief_id))
+    data = inspected['data']
+    if tamper == 'body_reason':
+        assert data['body_state'] == 'unreadable' and 'unreadable' not in brief
+        assert data['human']['criteria']
+        assert index['data']['campaigns'] == index_before
+    else:
+        assert brief == {'id': str(brief_id), 'version': brief['version'], 'unreadable': 'campaign_brief_unreadable'}
+        if tamper == 'document':
+            assert data['human'] == {'brief_id': str(brief_id), 'unreadable': 'campaign_brief_unreadable'}
+        else:
+            assert data['human']['criteria']
+    others = [i for i in index['data']['campaigns'] if i['campaign_id'] != campaign_id]
+    assert others == [i for i in index_before if i['campaign_id'] != campaign_id] and other['campaign_id'] in [i['campaign_id'] for i in others]
+
+
+def test_excerpt_walk_returns_at_doubled_depth_in_bounded_time():
+    import time
+
+    timings = []
+    for depth in (50_000, 100_000):
+        nested = leaf = []
+        for _ in range(depth):
+            child: list = []
+            leaf.append(child)
+            leaf = child
+        leaf.append('x' * 3000)
+        started = time.perf_counter()
+        result = excerpt({'deep': nested}, 2000)
+        timings.append(time.perf_counter() - started)
+        assert result['truncated_fields'] == ['deep']
+    assert timings[1] < 2.0 and timings[1] < 6 * timings[0] + 0.5
