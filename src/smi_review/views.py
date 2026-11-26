@@ -67,8 +67,13 @@ def options(items, current) -> str:
     return "".join(f'<option value="{e(key)}"{selected(key, current)}>{e(label)}</option>' for key, label in items)
 
 
-def page(title, content, actor_id, workspace_id="local") -> str:
-    """Render the common shell without inline executable code or external resources."""
+def page(title, content, actor_id, workspace_id="local", *, translated=False) -> str:
+    """Render the common shell without inline executable code or external resources.
+
+    A legacy body is marked English (``legacy-content lang="en"``) under the English
+    workflow notice. A ``translated`` body (the catalog-marked workspace of ``GET /``)
+    has neither mark, so it follows the shell's active locale.
+    """
     from .navigation import navigation
     groups = []
     registry = navigation()
@@ -80,6 +85,12 @@ def page(title, content, actor_id, workspace_id="local") -> str:
             help_mark = f' data-i18n-title="{e(item["help_key"])}" title="Open a campaign to review measurement and learning."' if item.get('help_key') else ''
             links.append(f'<a href="{e(item["href"])}" data-destination="{e(item["id"])}" data-i18n="{e(item["label_key"])}"{help_mark}>{e(item["fallback"])}</a>')
         groups.append(f'<section><h2 data-i18n="{e(group["label_key"])}">{e(group["fallback"])}</h2><nav>{"".join(links)}</nav></section>')
+    status = '<p data-client-status role="status" data-i18n="shell.loading">Loading interface</p><p data-locale-status role="status"></p>'
+    if translated:
+        body = f'{status}<div class="workspace-content">{content}</div>'
+    else:
+        body = ('<p class="legacy-notice" data-i18n="shell.legacyNote">This workflow is currently in English. Your original inputs and source text stay unchanged.</p>'
+                f'{status}<div class="legacy-content" lang="en">{content}</div>')
     return f'''<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{e(title)} · Social Marketing Intelligence</title><link rel="stylesheet" href="/static/review.css"><script defer src="/static/review.js"></script><script type="module" src="/static/client/entry.mjs"></script></head>
 <body><a class="skip" href="#main" data-i18n="shell.skip">Skip to content</a>
@@ -88,7 +99,7 @@ def page(title, content, actor_id, workspace_id="local") -> str:
 <div class="language-switch" role="group" aria-label="Interface language" data-i18n-label="shell.language"><button type="button" data-locale="en" lang="en">EN</button><button type="button" data-locale="ko" lang="ko">한국어</button></div>
 <a href="/inbox" data-i18n="nav.inbox">Inbox</a></header>
 <div class="app-shell"><aside class="workspace-nav" aria-label="Workspace destinations" data-i18n-label="shell.navigation">{"".join(groups)}</aside>
-<main id="main"><p class="legacy-notice" data-i18n="shell.legacyNote">This workflow is currently in English. Your original inputs and source text stay unchanged.</p><p data-client-status role="status" data-i18n="shell.loading">Loading interface</p><p data-locale-status role="status"></p><div class="legacy-content" lang="en">{content}</div></main>
+<main id="main">{body}</main>
 <aside class="evidence-inspector" aria-label="Evidence" data-i18n-label="shell.inspector"><h2 data-i18n="shell.inspector">Evidence</h2><div data-evidence-inspector aria-live="polite"></div><p data-i18n="shell.emptyInspector" data-inspector-empty>Select a result to inspect its evidence when the workspace supports it.</p></aside></div>
 <footer data-i18n="shell.footer">Evidence supports internal planning. Source language and interpretations remain provisional.</footer></body></html>'''
 
