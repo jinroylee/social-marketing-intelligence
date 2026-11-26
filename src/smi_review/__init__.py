@@ -2,5 +2,6 @@
 
 from .app import ReviewApp
 from .server import make_server
+from .workspace import ReviewWorkspace
 
-__all__ = ["ReviewApp", "make_server"]
+__all__ = ["ReviewApp", "ReviewWorkspace", "make_server"]
