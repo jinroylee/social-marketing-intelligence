@@ -715,7 +715,8 @@ def test_inspector_excerpt_and_source_links(stack, workspace):
 @pytest.mark.parametrize('reference,expected', [
     ('https://user:pw@example.com/p', None), ('//evil.test/p', None), ('https:evil', None), (12, None), ('javascript:alert(1)', None),
     ('HTTPS://EXAMPLE.COM/p', 'HTTPS://EXAMPLE.COM/p'), ('http://127.0.0.1:8765/campaigns/new', 'http://127.0.0.1:8765/campaigns/new'),
-    ('https://example.com/a b"onclick=', 'https://example.com/a b"onclick='), ('http://[::1', None)])
+    ('https://example.com/a b"onclick=', 'https://example.com/a b"onclick='), ('http://[::1', None),
+    ('http://:80/p', None), ('https://:443', None), ('http://user@:80/p', None), ('http://@example.com/p', None)])
 def test_source_link_validation(reference, expected):
     assert source_link(reference) == expected
 
