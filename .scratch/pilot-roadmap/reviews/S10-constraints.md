@@ -50,3 +50,5 @@
 - S10-GATE-C1: The state of an observed field is shown as the stored value unchanged, and the list of allowed names becomes the four stored names (observed, not_returned, unavailable, removed).
 - S10-GATE-C2: A stored preference row with a damaged locale returns a null locale with the row's version, and both values are null only when no row exists.
 - S10-GATE-C3: An expected head of 0, like any integer below 1, is refused as a bad request.
+- S10-R1-C2: A revoked or expired member is retention loss: the candidate's saved summary is purged and a later restored policy does not bring it back; a member with only display denied hides the summary, which returns after the restore; in both cases the member counts as withdrawn and availability is partial.
+- S10-R1-C4: The dataset checks run for every candidate before the member checks: a zero-post candidate of a synthetic dataset or of a dataset whose count differs from its manifest is withheld with the same outcome as a candidate with posts; the source-free response applies only when the dataset passes both checks.
