@@ -92,7 +92,7 @@ class KnowledgeQueries:
                 queried_at = datetime.now(timezone.utc)
                 candidates, coverage = select_page(self, scope, actor, purpose=purpose, include_synthetic=include_synthetic, reference_time=queried_at, connection=connection)
                 selected = []
-                groups = {}
+                groups: dict[Any, list] = {}
                 for candidate, feature in candidates:
                     groups.setdefault(candidate['publication_id'], []).append((candidate, feature))
                 materialized = {}
@@ -187,6 +187,56 @@ class KnowledgeQueries:
                 member = IngestedEvidence(self.db, self.workspace_id).read((reference,), actor, include_synthetic=include_synthetic, connection=connection)[0]
                 statuses[member['observation_id']] = {**member['policy'], 'current': member['support_status'] == 'current'}
         return statuses
+
+    def support_references(self, result_id: str, observation_ids, actor: ActorContext, *, include_synthetic: bool = False,
+                           connection=None) -> tuple[tuple[str, str], ...]:
+        """Resolve the pinned derivation of exact result observations without reading values.
+
+        Returns ``(observation_id, derivation_id)`` pairs in the nominated order
+        for the support owner's validity read. A synthetic result requires
+        explicit visibility; an observation outside the result is not found.
+        """
+        actor.require_workspace(self.workspace_id)
+        identities = list(dict.fromkeys(observation_ids))
+        with nullcontext(connection) if connection is not None else self.db.connect() as connection:
+            row = connection.execute('SELECT synthetic FROM knowledge_query_results WHERE id=%s AND workspace_id=%s',
+                                     (result_id, self.workspace_id)).fetchone()
+            if row is None:
+                raise EvidenceError('knowledge_query_result_not_found')
+            if row['synthetic'] and not include_synthetic:
+                raise EvidenceError('synthetic_evidence_excluded')
+            rows = connection.execute('SELECT DISTINCT ON (observation_id) observation_id,derivation_id FROM knowledge_query_members '
+                                      'WHERE result_id=%s AND observation_id=ANY(%s::uuid[]) ORDER BY observation_id,position',
+                                      (result_id, identities)).fetchall()
+        derivations = {str(r['observation_id']): str(r['derivation_id']) for r in rows}
+        if len(derivations) != len(identities):
+            raise EvidenceError('knowledge_query_member_not_found')
+        return tuple((identity, derivations[identity]) for identity in identities)
+
+    def validity(self, interpretation_ids, actor: ActorContext, *, include_synthetic: bool = False, connection=None) -> dict[str, Any]:
+        """Return content-free support state of exact interpretation IDs.
+
+        ``checked_at`` is the transaction database time, ``frontier`` an opaque
+        digest of every ID's support state and ``states`` maps each ID to
+        ``supported`` or ``withdrawn``. No interpretation value is read and no
+        copy is locked; source policy stays with the support owner's validity read.
+        """
+        actor.require_workspace(self.workspace_id)
+        if type(include_synthetic) is not bool:
+            raise EvidenceError('invalid_synthetic_visibility')
+        identities = list(dict.fromkeys(interpretation_ids))
+        if not 1 <= len(identities) <= 10_000:
+            raise EvidenceError('invalid_interpretation_selection')
+        with nullcontext(connection) if connection is not None else self.db.connect() as connection:
+            checked_at = connection.execute('SELECT now() AS now').fetchone()['now']
+            rows = connection.execute('SELECT a.id,a.support_state FROM knowledge_assertions a JOIN knowledge_runs r ON r.id=a.run_id '
+                                      'WHERE r.workspace_id=%s AND a.id=ANY(%s::uuid[]) ORDER BY a.id',
+                                      (self.workspace_id, identities)).fetchall()
+        if len(rows) != len(identities):
+            raise EvidenceError('knowledge_interpretation_not_found')
+        states = {str(r['id']): 'supported' if r['support_state'] == 'active' else 'withdrawn' for r in rows}
+        frontier = hashlib.sha256(json.dumps(sorted(states.items())).encode()).hexdigest()
+        return {'checked_at': checked_at, 'frontier': frontier, 'states': states}
 
     def account_support(self, result: dict[str, Any], actor: ActorContext) -> dict[str, Any]:
         """Expose stable account keys from permitted exact support, including incomplete profiles.

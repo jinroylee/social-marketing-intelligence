@@ -61,6 +61,43 @@ class EvidenceSetReader:
             raise EvidenceError('evidence_set_member_not_found')
         return tuple(SupportReference(str(r['observation_id']), str(r['derivation_id']), tuple(str(i) for i in r['assertion_ids']), tuple(str(i) for i in r['metric_ids'])) for r in rows)
 
+    def validity(self, dataset_id: str, observation_ids, actor: ActorContext, *, include_synthetic: bool = False,
+                 connection=None) -> dict[str, Any]:
+        """Content-free current state of exact frozen members, equal to ``IngestedEvidence.validity``.
+
+        The dataset must exist, be visible (synthetic needs explicit visibility)
+        and hold exactly its manifest member count (``evidence_set_incomplete``
+        otherwise). Each nominated observation must be a dataset member. The
+        result, locks and lifecycle effects are those of the support owner's
+        validity read for the members' pinned derivations.
+        """
+        from ..support import IngestedEvidence
+
+        actor.require_workspace(self.workspace_id)
+        if type(include_synthetic) is not bool:
+            raise EvidenceError('invalid_synthetic_visibility')
+        identities = list(dict.fromkeys(observation_ids))
+        with nullcontext(connection) if connection is not None else self.db.connect() as connection:
+            dataset = connection.execute('SELECT synthetic,manifest FROM evidence_sets WHERE workspace_id=%s AND dataset_id=%s',
+                                         (self.workspace_id, dataset_id)).fetchone()
+            if dataset is None:
+                raise EvidenceError('evidence_set_not_found')
+            if dataset['synthetic'] and not include_synthetic:
+                raise EvidenceError('synthetic_evidence_excluded')
+            count = connection.execute('SELECT count(*) AS n FROM evidence_set_members WHERE workspace_id=%s AND dataset_id=%s',
+                                       (self.workspace_id, dataset_id)).fetchone()['n']
+            if count != dataset['manifest']['expected_posts']:
+                raise EvidenceError('evidence_set_incomplete')
+            rows = connection.execute('SELECT observation_id,derivation_id FROM evidence_set_members '
+                                      'WHERE workspace_id=%s AND dataset_id=%s AND observation_id=ANY(%s::uuid[])',
+                                      (self.workspace_id, dataset_id, identities)).fetchall()
+            if len(rows) != len(identities):
+                raise EvidenceError('evidence_set_member_not_found')
+            derivations = {str(row['observation_id']): str(row['derivation_id']) for row in rows}
+            return IngestedEvidence(self.db, self.workspace_id).validity(
+                tuple((identity, derivations[identity]) for identity in identities), actor,
+                include_synthetic=include_synthetic, connection=connection)
+
     def statuses(
         self, dataset_id: str, actor: ActorContext, *, include_synthetic: bool = False, connection=None,
     ) -> dict[str, dict[str, bool]]:

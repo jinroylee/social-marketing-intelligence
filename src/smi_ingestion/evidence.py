@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import hashlib
+import json
 import os
 import time
 import uuid
@@ -50,6 +51,50 @@ def policy_from_json(data: dict[str, Any]) -> SourcePolicy:
         expires_at=_instant(data.get("expires_at")),
         revoked=data.get("revoked", False),
     )
+
+
+def readable_policy(raw: Any) -> SourcePolicy | None:
+    """Decode stored policy JSON text strictly; ``None`` means it cannot be read.
+
+    Every key that ``policy_from_json`` reads must have its exact type: a string
+    context, boolean flags, an optional boolean ``revoked`` and an optional
+    ISO instant with an offset that converts to UTC. Oversized integers, deep
+    nesting, non-finite numbers and out-of-range instants are unreadable, never
+    exceptions. An unreadable policy denies every purpose.
+    """
+    if not isinstance(raw, str):
+        return None
+    try:
+        data = json.loads(raw)
+    except (ValueError, RecursionError):
+        return None
+    if not isinstance(data, dict) or not isinstance(data.get('context_id'), str):
+        return None
+    can_process, can_retain, can_display, revoked = (data.get('can_process'), data.get('can_retain'), data.get('can_display'),
+                                                     data.get('revoked', False))
+    if not (type(can_process) is type(can_retain) is type(can_display) is type(revoked) is bool):
+        return None
+    expires = data.get('expires_at')
+    deadline = None
+    if expires is not None:
+        if not isinstance(expires, str):
+            return None
+        try:
+            parsed = datetime.fromisoformat(expires.replace('Z', '+00:00'))
+            if parsed.utcoffset() is None:
+                return None
+            deadline = parsed.astimezone(timezone.utc)
+        except (ValueError, OverflowError):
+            return None
+    return SourcePolicy(context_id=data['context_id'], can_process=bool(can_process), can_retain=bool(can_retain),
+                        can_display=bool(can_display), expires_at=deadline, revoked=bool(revoked))
+
+
+def policy_permits(policy: SourcePolicy, action: str, at: datetime) -> bool:
+    """Check one purpose against a supplied instant, such as an owner transaction time."""
+    if action not in {"process", "display", "retain"}:
+        raise ValueError("invalid_policy_action")
+    return not policy.revoked and (policy.expires_at is None or policy.expires_at > at) and bool(getattr(policy, f"can_{action}"))
 
 
 def policy_allows(policy: SourcePolicy, action: str) -> bool:
@@ -296,7 +341,7 @@ class EvidenceStore:
         query = ("SELECT o.id FROM source_observations o WHERE (NOT o.retrieval_purged OR o.payload_path IS NOT NULL) "
                  "AND (o.policy->>'expires_at') IS NOT NULL "
                  "AND (o.policy->>'expires_at')::timestamptz <= now()")
-        parameters = []
+        parameters: list[Any] = []
         if workspace_id is not None:
             query += " AND o.run_id IN (SELECT id FROM ingestion_runs WHERE workspace_id=%s)"
             parameters.append(workspace_id)

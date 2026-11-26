@@ -15,7 +15,7 @@ from psycopg.types.json import Jsonb
 
 from ..db import Database
 from ..dependencies import SourceDependencies
-from ..evidence import EvidenceError, policy_allows, policy_from_json
+from ..evidence import EvidenceError, policy_allows, policy_from_json, policy_permits, readable_policy
 from ..evidence_sets import ActorContext
 from smi_ingestion import codes as wait_codes
 
@@ -54,6 +54,24 @@ class SupportReference:
                 raise ValueError
         except (ValueError, TypeError, AttributeError) as error:
             raise EvidenceError('invalid_support_reference') from error
+
+
+VALIDITY_LIMIT = 10_000
+
+
+def _pairs(references) -> tuple[tuple[str, str], ...]:
+    """Validate canonical, unique ``(observation_id, derivation_id)`` pairs within the validity bound."""
+    pairs = []
+    try:
+        for observation_id, derivation_id in references:
+            if str(uuid.UUID(observation_id)) != observation_id or str(uuid.UUID(derivation_id)) != derivation_id:
+                raise ValueError('non-canonical id')
+            pairs.append((observation_id, derivation_id))
+    except (ValueError, TypeError, AttributeError):
+        raise EvidenceError('invalid_support_selection') from None
+    if not 1 <= len(pairs) <= VALIDITY_LIMIT or len({pair[0] for pair in pairs}) != len(pairs):
+        raise EvidenceError('invalid_support_selection')
+    return tuple(pairs)
 
 
 class IngestedEvidence:
@@ -161,6 +179,60 @@ class IngestedEvidence:
                                              (reference.derivation_id, list(reference.metric_ids))).fetchone()['n']
                 if fields != len(reference.assertion_ids) or metrics != len(reference.metric_ids):
                     raise EvidenceError('invalid_support_reference')
+
+    def validity(self, references, actor: ActorContext, *, include_synthetic: bool = False, connection=None) -> dict[str, Any]:
+        """Return content-free current state of exact ``(observation_id, derivation_id)`` pairs.
+
+        No source value, link or date is read. ``checked_at`` is the database time
+        of the (caller-owned) transaction; ``frontier`` is an opaque digest of the
+        stored policy, retention purge, synthetic and derivation state of every
+        pair; ``expiries`` holds the policy deadlines of the members whose policy
+        permits display at ``checked_at``. A stored policy that cannot be read
+        gives ``readable: false``: it permits no purpose and is never reconciled
+        or purged. Readable policies are reconciled through the lifecycle port,
+        and a retention loss purges the observation as ``read`` does. Accepts at
+        most 10,000 pairs; synthetic support requires explicit visibility.
+        """
+        actor.require_workspace(self.workspace_id)
+        if type(include_synthetic) is not bool:
+            raise EvidenceError('invalid_synthetic_visibility')
+        pairs = _pairs(references)
+        selected = Jsonb([{'observation_id': o, 'derivation_id': d} for o, d in pairs])
+        query = ('SELECT o.id,o.synthetic,o.policy::text AS policy,o.retrieval_purged,d.id AS derivation_id,d.active '
+                 'FROM jsonb_to_recordset(%s) AS x(observation_id uuid,derivation_id uuid) '
+                 'JOIN source_observations o ON o.id=x.observation_id JOIN derivations d ON d.id=x.derivation_id AND d.observation_id=o.id '
+                 'JOIN ingestion_runs r ON r.id=o.run_id WHERE r.workspace_id=%s ORDER BY o.id')
+        with nullcontext(connection) if connection is not None else self.db.connect() as connection:
+            checked_at = connection.execute('SELECT now() AS now').fetchone()['now']
+            owned = connection.execute(query, (selected, self.workspace_id)).fetchall()
+            if len(owned) != len(pairs):
+                raise EvidenceError('ingested_support_not_found')
+            if any(row['synthetic'] for row in owned) and not include_synthetic:
+                raise EvidenceError('synthetic_evidence_excluded')
+            policies = {row['id']: readable_policy(row['policy']) for row in owned}
+            readable = [identity for identity, policy in policies.items() if policy is not None]
+            if readable:
+                SourceDependencies().reconcile(connection, observation_ids=readable)
+            from ..retrieval.lifecycle import purge
+
+            lost = [row['id'] for row in owned if not row['retrieval_purged'] and (policy := policies[row['id']]) is not None
+                    and not policy_permits(policy, 'retain', checked_at)]
+            if lost:
+                for row in connection.execute('SELECT id FROM source_observations WHERE id=ANY(%s::uuid[]) ORDER BY id FOR UPDATE',
+                                              (lost,)).fetchall():
+                    purge(connection, row['id'])
+            rows = connection.execute(query + ' FOR SHARE OF o,d', (selected, self.workspace_id)).fetchall()
+        members, expiries, state = {}, [], []
+        for row in rows:
+            policy = readable_policy(row['policy'])
+            flags = {f'can_{p}': policy is not None and policy_permits(policy, p, checked_at) for p in ('process', 'display', 'retain')}
+            members[str(row['id'])] = {'readable': policy is not None, **flags, 'current': row['active'], 'synthetic': row['synthetic'],
+                                       'derivation_id': str(row['derivation_id']), 'expires_at': policy.expires_at if policy else None}
+            if policy is not None and flags['can_display'] and policy.expires_at is not None:
+                expiries.append(policy.expires_at)
+            state.append([str(row['id']), row['policy'], row['retrieval_purged'], row['synthetic'], str(row['derivation_id']), row['active']])
+        frontier = hashlib.sha256(json.dumps(state, sort_keys=True).encode()).hexdigest()
+        return {'checked_at': checked_at, 'frontier': frontier, 'expiries': expiries, 'members': members}
 
     def read(
         self, references: tuple[SupportReference, ...], actor: ActorContext, *,
