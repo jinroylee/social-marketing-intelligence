@@ -8,7 +8,7 @@
  "result": "/Users/makinarocks/smi-h2/outputs/review/d8668db4c85e4098bb1352e32545121c/dispatches/S10-r3-review/result.md",
  "terminal": {
   "agent": "claude",
-  "handle": "t42",
+  "handle": "t45",
   "where": "smi / Reviewer fallback"
  },
  "database_label": "review",
