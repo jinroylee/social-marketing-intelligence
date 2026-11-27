@@ -52,3 +52,4 @@
 - S10-GATE-C3: An expected head of 0, like any integer below 1, is refused as a bad request.
 - S10-R1-C2: A revoked or expired member is retention loss: the candidate's saved summary is purged and a later restored policy does not bring it back; a member with only display denied hides the summary, which returns after the restore; in both cases the member counts as withdrawn and availability is partial.
 - S10-R1-C4: The dataset checks run for every candidate before the member checks: a zero-post candidate of a synthetic dataset or of a dataset whose count differs from its manifest is withheld with the same outcome as a candidate with posts; the source-free response applies only when the dataset passes both checks.
+- S10-R2-Q1: A shown post's date is its stored value only when that value is text; any other stored value (number, list, object or missing) is shown as null.
