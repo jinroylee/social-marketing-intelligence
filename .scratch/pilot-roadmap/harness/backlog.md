@@ -70,3 +70,15 @@ only the lines whose class occurred in 2 or more spec tickets. A preflight item 
 - S10 retro, incident once: render the route after the roles.json respawn update, or let dispatch.sh re-render when the terminal differs. (S10 ROUTE FILE NAMED THE OLD TERMINAL)
 - S10 retro, incident once: decided-list lint: every line cites an Answerer or constraint ID, never an implementor/ file. (S10 DECIDED LIST CARRIED IMPLEMENTOR-ONLY CLAIMS)
 - 2026-11-27 H4-gate: zero-cost phase review used for the Claude fallback review lead (t45).
+- H4 plan (2026-11-27), known limits found by the plan gate (product defects, not fixed in H4 per H4-Q4; one line each):
+  - H4-KL1: `derive_scope` makes question negation (`not Aster`, `-Aster`, `without Aster`, `exclude Aster`) a positive target. Only brief exclusions are resolved (catalog C1.8).
+  - H4-KL10: with `offline.manifest`, absent offline limits get two defaults: `PilotConfig.limits.max_records` 100 against `offline_route.limits.max_records` 10 (catalog C2.5).
+  - H4-KL11: `tools/h1/git_inputs._path` accepts case, Unicode-form and backslash aliases (`A/B`, NFD `é/x`, `..\\a`), which can alias or traverse on case-insensitive or Windows volumes (catalog C3.4).
+  - H4-KL2: `tools/h1/common.strict_json` counts the minus sign in its 4,300-character integer bound, so a negative 4,300-digit integer is refused (catalog C3.3).
+  - H4-KL3: `edge_cases.CATALOG_ROWS` lists catalog row IDs as literals. A new catalog row is not detected automatically.
+  - H4-KL4: H4 shows offline operation with `uv run --locked --offline` only. There is no socket-level network block in tests.
+  - H4-KL5: `derive_scope` lets a CJK compatibility character with a Latin NFKC form (`㎓`, `㉐`) join an attached Latin alias, so `Aster㎓` gives no target (catalog C1.1).
+  - H4-KL6: emoji with a compatibility decomposition (`🈁`, `™`, `ℹ️`, `Ⓜ️`, `1️⃣`, `🈚`, `🉐`) give logical terms or `insufficient`, not `browse` (catalog C1.7).
+  - H4-KL7: `derive_scope` drops explicit control text that consists only of Python-whitespace control characters (`\x1c`–`\x1f`, `\x85`, U+2028) and derives the question instead (catalog C2.1).
+  - H4-KL8: `terms.contains` normalizes the whole literal, so a combining-mark or conjoining-jamo suffix can widen the match. A longer literal matches more values (catalog C2.3).
+  - H4-KL9: a brief exclusion that masks one word of a multi-word alias hides the alias, and the other word becomes a new logical term (catalog C2.3).
