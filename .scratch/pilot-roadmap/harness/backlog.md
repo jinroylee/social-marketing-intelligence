@@ -69,3 +69,4 @@ only the lines whose class occurred in 2 or more spec tickets. A preflight item 
 - S10 retro: stale-lease detector: S10 recovery #3 is a further citation for the existing stale-lease line (not a new proposal).
 - S10 retro, incident once: render the route after the roles.json respawn update, or let dispatch.sh re-render when the terminal differs. (S10 ROUTE FILE NAMED THE OLD TERMINAL)
 - S10 retro, incident once: decided-list lint: every line cites an Answerer or constraint ID, never an implementor/ file. (S10 DECIDED LIST CARRIED IMPLEMENTOR-ONLY CLAIMS)
+- 2026-11-27 H4-gate: zero-cost phase review used for the Claude fallback review lead (t45).
