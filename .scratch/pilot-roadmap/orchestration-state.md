@@ -1,4 +1,11 @@
-NEXT (2026-11-27 15:47; written for a fresh session, v2.1 section 7)
+NEXT (2026-11-27 16:35; written for a fresh session, v2.1 section 7)
+- S10 CLOSE PREPARED, WAITING FOR THE OWNER: result CLOSED WITH KNOWN ISSUES (3 rounds; round 3: R2-C1 FIXED; C1-C3 MINOR known issues; C4 decided not a defect by S10-R3-Q1; C5 rejected). Sign-off pack reviews/S10-signoff-pack.md (18 lines). Approval branch approval/S10-signoff-2026-11-27, commit bc6c267, manifest sha256 3e06a854...6f11 (coordinator-verified). Close artifacts done: ledger rows + incidents, metrics rows, S10-deltas merged (playbook_merge), catalog C3.7/C5.5/C8, backlog, protected-change request (S10 section).
+- WAITING: the owner installs the approval JSON in .git/h1-trust/context.json (only the owner writes it). THEN: Implementor ticket S10-final: run `uv run --locked python tools/check_record.py --base 8761748e049098b66ea1279e871ea9cefd6d027e --label S10-final` from the clean writer checkout (one full serial run, about 62 min); verify the record is green (exit 0, valid, no diagnostics), commit it, then the owner's "approved" closes S10.
+- LINEUP: review lead fallback Opus 5.5 high t45 (generation d8668db4); Validator t46 (92aea6f2); Answerer Opus 5.5 xhigh t44; Implementor t3x (integration 829634d). Codex Sol high returns when its quota allows.
+- AFTER S10: H4 (v2.1 3.2, harness lane L1+L3, max 2 rounds, no holdout). Its plan phase may start while S10 waits for sign-off (v2.1 section 6). Then spec tickets only. Do NOT start H6. Ask the owner when to schedule H7.
+- A fresh session can resume from here.
+
+PREVIOUS NEXT (2026-11-27 15:47; written for a fresh session, v2.1 section 7)
 - LINEUP NOW: review lead = fallback Opus 5.5 high t45 (~/smilaunch/rf, review generation d8668db4c85e4098bb1352e32545121c at coord 10fd76a); Validator t46 (generation 92aea6f2640e4a90a89180c4a616f0c0 at 10fd76a; ~/smilaunch/rv); Answerer Opus 5.5 xhigh t44 (permanent default); Implementor t3x. Codex Sol high returns as review lead when its quota allows (~/smilaunch/rr already points at d8668db4).
 - CORRECTION ROUND 2 DONE: S10-r2-fix (test 5237ded, fix a7c72cd, scratch 734054b; merged into coord 10fd76a). Record a7c72cdafca2-...json label S10-r2-fix valid, only the 9 expected diagnostics; full serial 4791 passed; only new tests added. Holdout re-run on 734054b: Python 800/800, Node 30/30 (/private/tmp/claude-501/s10-holdout-run5.log).
 - INCIDENT: review reader drift (.git/worktrees/tree3 vanished); owner chose restore-then-refresh; done; logged in backlog.
