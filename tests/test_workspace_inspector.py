@@ -1228,3 +1228,17 @@ def test_subject_published_at_binds_the_date_to_one_subject_and_text_only():
     for value in (12345, [POST_A_DATE], {'at': POST_A_DATE}, None, True):
         assert subject_published_at([date('s', value)], 's') is None, value
     assert subject_published_at([date('s', POST_A_DATE), date('s', 12345)], 's') is None
+
+
+def test_read_without_published_at_keyword_adds_no_date_key(stack):
+    from smi_ingestion.support import IngestedEvidence, SupportReference
+    from test_publications import HUMAN
+
+    _, store, _, observation_id = multi_post_observation(stack, 'observed')
+    rows = sql(store.db, 'SELECT f.id::text AS id,f.derivation_id::text AS derivation_id FROM field_assertions f JOIN derivations d '
+                         'ON d.id=f.derivation_id WHERE d.observation_id=%s ORDER BY f.id', (observation_id,))
+    reference = SupportReference(observation_id, rows[0]['derivation_id'], tuple(r['id'] for r in rows))
+    plain, dated = (IngestedEvidence(store.db).read((reference,), HUMAN, **options)[0] for options in ({}, {'published_at': True}))
+    assert 'published_at' not in plain and all('published_at' not in a for a in plain['assertions'])
+    assert 'published_at' not in dated and all('published_at' in a for a in dated['assertions'])
+    assert [{k: v for k, v in a.items() if k != 'published_at'} for a in dated['assertions']] == plain['assertions']

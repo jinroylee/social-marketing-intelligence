@@ -17,6 +17,7 @@ from ..db import Database
 from ..dependencies import SourceDependencies
 from ..evidence import EvidenceError, policy_allows, policy_from_json, policy_permits, readable_policy
 from ..evidence_sets import ActorContext
+from .dates import subject_published_at
 from smi_ingestion import codes as wait_codes
 
 
@@ -246,11 +247,12 @@ class IngestedEvidence:
     ) -> list[dict[str, Any]]:
         """Read only exact selected IDs; caller-owned transactions lock policy and derivations.
 
-        With ``published_at=True`` each permitted member also carries ``published_at``:
-        the stored value of the nominated derivation's ``published_at`` field assertion
-        whose state is ``observed`` (the first by assertion ID), or ``None``. The date is
-        read under the same purpose check as the other values and never comes from
-        another date. Without it the result is unchanged.
+        With ``published_at=True`` each returned assertion entry of a permitted member
+        also carries ``published_at``: the date of that entry's own subject in the
+        nominated derivation, by ``subject_published_at`` (the observed text value, or
+        ``None``; a date of a sibling subject is never used). The date is read under
+        the same purpose check as the other values; a stored value that is not text
+        is not decoded and gives ``None``. Without the keyword the result is unchanged.
         """
         actor.require_workspace(self.workspace_id)
         if purpose not in {'display', 'process'}:
@@ -328,8 +330,12 @@ class IngestedEvidence:
                                   method={'mapper_key': row['mapper_key'], 'policy_version': row['policy_version'], 'derived_at': row['derived_at']},
                                   assertions=fields, metrics=metrics)
                     if published_at:
-                        date = connection.execute("SELECT value FROM field_assertions WHERE derivation_id=%s AND field='published_at' "
-                                                  "AND state='observed' ORDER BY id LIMIT 1", (reference.derivation_id,)).fetchone()
-                        member['published_at'] = date['value'] if date else None
+                        # Only a JSON string is decoded, so a tampered value cannot fail the driver decode.
+                        dates = connection.execute(
+                            "SELECT entity_id::text AS subject_id,field,state,"
+                            "CASE WHEN jsonb_typeof(value)='string' THEN value #>> '{}' END AS value FROM field_assertions "
+                            "WHERE derivation_id=%s AND field='published_at' AND entity_id=ANY(%s::uuid[])",
+                            (reference.derivation_id, sorted({f['subject_id'] for f in fields}))).fetchall()
+                        member['assertions'] = [{**f, 'published_at': subject_published_at(dates, f['subject_id'])} for f in fields]
                 members.append(member)
         return _json_value(members)
