@@ -48,3 +48,6 @@ Overlap note: H2 request 6 and S19 request 3 both change the Validator template;
 3. `tally.py` and `REVIEW.md`: for ANSWERER (PRODUCT DECISION) outcomes the tally severity prints '-'; print the Validator's severity so the ledger needs no soft judgement. (H5-R1-C7, H5-R2-C4)
 4. H5's own protected files, follow-up ticket with owner sign-off: `tools/check.py:44` (the types stage should fail on a nonzero mypy exit, not only on a text pattern; H5-R2-C1, H5-R1-C4) and `pyproject.toml:230` (coverage source should include new unimported directories; H5-R2-C3).
 5. `tools/check_record.py` and `tools/h1/recording.py`: a record is always serial; add a `--parallel` pass-through only after the test PostgreSQL runs natively (H5-R2-C4, product decision).
+
+## S10 (1 request, Retrospector 2026-11-27)
+1. `REVIEW.md` verify step: FIXED for a value derived per item needs one probe on the real producer's multi-entity shape (for example several posts in one observation), not only a one-entity fixture. (S10-R2-C1; verify-r1.md marked S10-R1-C1 FIXED after a one-post probe)

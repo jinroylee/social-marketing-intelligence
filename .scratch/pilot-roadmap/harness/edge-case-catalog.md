@@ -44,7 +44,7 @@ Required rows:
 4. Very long paths; path traversal (`..`); symlinks if paths are resolved. Also case and Unicode-form aliases on case-insensitive volumes, and `..` after a symlinked component. (H2-R1-C14, H2-R3-C1, H2-R4-C4)
 5. Empty file, missing key, wrong type, duplicate key.
 6. Very large input size (rows, bytes) against the documented limit.
-7. For each read that decodes stored JSON, tamper every field the same loader reads, with SQL on real PostgreSQL. Values: integers of 5000 digits, both signs (control: exactly 4300 digits, both signs); `10**400` and `-10**400`; `1e400`; nesting depth 10,000 (control: depth 5,000; PostgreSQL rejects about 19,000 and deeper); out-of-range UTC conversions `9999-12-31T23:59:59-05:00` and `0001-01-01T00:00:00+05:00`; a boolean or a string in place of a number. Expected: the public read returns, the projection is null (unrecorded), the documented class applies, and nothing raises at the driver decode, the loader or the projection. (S02-R1-F1, S02-R2-F1, H1-R1-C12, S19-R1-C1, S19-R2-C1, S19-R3-C1)
+7. For each read that decodes stored JSON, tamper every field the same loader reads, with SQL on real PostgreSQL. Values: integers of 5000 digits, both signs (control: exactly 4300 digits, both signs); `10**400` and `-10**400`; `1e400`; nesting depth 10,000 (control: depth 5,000; PostgreSQL rejects about 19,000 and deeper); out-of-range UTC conversions `9999-12-31T23:59:59-05:00` and `0001-01-01T00:00:00+05:00`; a boolean or a string in place of a number. Expected: the public read returns, the projection is null (unrecorded), the documented class applies, and nothing raises at the driver decode, the loader or the projection. (S02-R1-F1, S02-R2-F1, H1-R1-C12, S19-R1-C1, S19-R2-C1, S19-R3-C1) Cover every loader on the read path, including existing owner loaders that decode in the database driver, and make the server's readable bound equal the client's bound. (S10-R1-C6, S10-R1-C7, S10-R2-C3, S10-R2-C4, S10-R2-C5, S10-R3-C3)
 8. When the tool reads another language (JavaScript, SQL, TOML, shell), decide in the contract how it is read: a real locked parser, or a closed grammar with a parser as oracle. One row per lexical form (comments, regex, templates, escapes, numeric forms, keywords as member names). A hand-written scanner that needs a second sibling correction is replaced, not patched. (H3-R3-C1, H3-R4-C2, H3-R5-C1, H3-R6-C1)
 9. Each recognition predicate (is this a function, a schema file, a leaf) has a near-miss control row: the constant, the import, the other file name, the grouped spelling. (H3-R1-C3, H3-R1-C4)
 
@@ -55,16 +55,17 @@ Required rows:
 1. Each changed public behaviour → the doc/ADR/AGENTS.md that states it, and the new text.
 2. Each version label, code list or limit that docs repeat → the value docs must show.
 3. When a second version or mode is added, each sentence in a touched section that states an old-version rule names its version or carries the exception. (S19-R1-C2, S19-R2-C2)
-4. When a ticket installs a feature that active docs call absent or future, run `git grep` for the absence phrases and add one row per hit with the new text or the reason to keep it. (S09-R1-C5, S03-R2-F1)
+4. When a ticket installs a feature that active docs call absent or future, run `git grep` for the absence phrases and add one row per hit with the new text or the reason to keep it. (S09-R1-C5, S03-R2-F1, S10-R1-C11)
 
 ## C5 registry-drift — code lists that must agree across modules
 Origin: S03-R1-V1, S06-R1-F2, H3-R1-C11, H3-R6-C2.
 Applies when: the ticket adds or changes reason codes, failure codes, status values, kinds or allowlists.
 Required rows:
-1. Each new or changed code → every emitter and every consumer, and the consumer's behaviour for it.
-2. An unknown code at the consumer → the documented fallback (not a masked or dropped reason).
+1. Each new or changed code → every emitter and every consumer, and the consumer's behaviour for it. (S10-R1-C9, S10-R2-C6)
+2. An unknown code at the consumer → the documented fallback (not a masked or dropped reason). (S10-R1-C9, S10-R2-C6)
 3. When a test helper and the checked tool read one grammar, or two checks share flags, use one shared reader, or add rows on which the two readers must differ (slot-only exclusions must not leak into a literal check). (H3-R1-C11, H3-R2-C1, H3-R6-C2)
 4. A code that one module stores from another module's output round-trips the owner's complete code set through the stored-reason registry and the reader unchanged; a code outside the set is stored as a registered code. (S09-R1-C6, S06-R1-F2)
+5. When the repository already has a rule for a fact (a date, a status, a bound), call it or move it to its owner. A second copy needs rows on which the copies must agree. (S10-R2-C1, S10-R3-C1, H3-R1-C11, H3-R2-C1)
 
 ## C6 behaviour-change — existing paths and consumers
 Origin: S02-R2-F4, S06-R1-F1.
@@ -85,3 +86,12 @@ Required rows:
 5. One non-stub launch of each external program, without databases when possible.
 6. A holdout or review copy of the tree receives the untracked tool dependencies that the tool needs (locked node_modules), and a smoke call proves the tool runs in the copy; a fail-closed read error must not hide mutation results; and copied files are owner-writable when the source tree is read-only (0444 readers). (H3 holdout, 2026-11-24; H5-R1-C2)
 
+
+
+## C8 fixture realism and test oracles — fixtures, derived fields, expected values
+Origin: S10-R1-C1, S10-R2-C1, S10-R3-C2, H5-R1-C3.
+Applies when: the contract installs fixtures by hand, or derives a field from stored rows.
+Required rows:
+1. Each hand-installed fixture names the real producer that writes such rows. Each derived field has a row with rows that the producer writes, including its multi-entity shapes (several posts in one observation).
+2. Expected values are literals or come from an independent rule, never from the implementation's own query.
+3. An assertion over every item also asserts that the set of items is not empty.
