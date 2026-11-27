@@ -12,7 +12,7 @@
     "agent": "claude"
   },
   "answerer": {
-    "handle": "t43",
+    "handle": "t44",
     "where": "smi / Answerer",
     "agent": "claude"
   },
