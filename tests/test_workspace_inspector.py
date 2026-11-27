@@ -1145,3 +1145,100 @@ def test_index_marks_brief_with_damaged_criteria_unreadable(workspace, damage):
     items = body['data']['campaigns']
     assert items[1] == {'campaign_id': created['campaign_id'], 'unreadable': 'campaign_brief_unreadable'}
     assert items[0] == before[0] and items[0]['campaign_id'] == other['campaign_id']
+
+
+# --- S10 round 2 correction ---------------------------------------------------------------------------------------
+
+POST_A_DATE, POST_B_DATE = '2025-01-01T00:00:00+00:00', '2026-06-06T00:00:00+00:00'
+NON_TEXT_DATES = {'number': '12345', 'list': '["2026-06-06T00:00:00+00:00"]', 'object': '{"at": "2026-06-06T00:00:00+00:00"}',
+                  'integer-5000-digits': '1' * 5000}
+
+
+def multi_post_observation(stack, post_b_date_state):
+    """One published current-knowledge observation of an account and two posts (post-a, post-b) and the inspected candidate."""
+    from dataclasses import asdict
+
+    from smi_ingestion.support import IngestedEvidence
+    from smi_knowledge import KnowledgePublications
+    from test_current_comparisons import current_campaign, prepare
+    from test_publications import HUMAN, WORKER
+
+    db, evidence, _, _ = stack
+    store, campaign = current_campaign(stack)
+    LocalePreferences(store.db).migrate()
+    run_id = evidence.start_run(Path('multi-post.json'), 'multi-post-digest', 'offline-test', RunLimits())
+    observation = evidence.save(run_id, 0, ObservationDraft(
+        'multi-account', 'offline-test', 'simulated-source', 'v1', SourceReference('https://example.test/account/multi-account'),
+        b'{}', 'application/json', datetime(2026, 10, 1, tzinfo=UTC), None, SourcePolicy('local-test', True, True, True), False,
+        {'scope': 'one_account'}), {'index': 1}, complete=True)
+    account = ExternalKey('test', 'public', 'account', 'multi-account')
+    post_a, post_b = (ExternalKey('test', 'public', 'content', name) for name in ('post-a', 'post-b'))
+    post_b_date = FieldCandidate(post_b, 'published_at', 'observed', POST_B_DATE, '$.posts[1].date') if post_b_date_state == 'observed' else \
+        FieldCandidate(post_b, 'published_at', 'not_returned', None, '$.posts[1].date')
+    CanonicalWriter(db).apply(observation.id, NormalizedBatch((account, post_a, post_b), (
+        FieldCandidate(account, 'handle', 'observed', 'multi', '$.handle'),
+        FieldCandidate(post_a, 'author_account', 'observed', asdict(account), '$.posts[0].author'),
+        FieldCandidate(post_a, 'caption', 'observed', 'post a caption', '$.posts[0].caption'),
+        FieldCandidate(post_a, 'published_at', 'observed', POST_A_DATE, '$.posts[0].date'),
+        FieldCandidate(post_b, 'author_account', 'observed', asdict(account), '$.posts[1].author'),
+        FieldCandidate(post_b, 'caption', 'observed', 'post b caption', '$.posts[1].caption'),
+        post_b_date), ()), 'multi-post:v1')
+    evidence.finish(run_id, 'completed')
+    KnowledgePublications(db).migrate()
+    KnowledgePublications(db).publish(IngestedEvidence(db).select_run(run_id, HUMAN), WORKER, request_id='multi-post')
+    view = prepare(store, campaign)
+    candidate_id = next(c['candidate_id'] for c in view['candidates']
+                        if sql(db, 'SELECT 1 FROM comparison_support WHERE candidate_id=%s AND observation_id=%s', (c['candidate_id'], observation.id)))
+    return ReviewApp(store.db), store, candidate_id, observation.id
+
+
+def entity_of(db, assertion_id):
+    return sql(db, 'SELECT e.native_id FROM field_assertions f JOIN external_identities e ON e.entity_id=f.entity_id WHERE f.id=%s',
+               (assertion_id,))[0]['native_id']
+
+
+@pytest.mark.parametrize('case', ['both_dated', 'second_not_returned', *(f'second_{name}' for name in NON_TEXT_DATES)])
+def test_multi_post_observation_items_carry_their_own_post_published_at(stack, case):
+    app, store, candidate_id, observation_id = multi_post_observation(stack, 'not_returned' if case == 'second_not_returned' else 'observed')
+    if case.removeprefix('second_') in NON_TEXT_DATES:
+        sql(store.db, "UPDATE field_assertions SET value=%s::jsonb WHERE field='published_at' AND entity_id="
+                      "(SELECT entity_id FROM external_identities WHERE native_id='post-b')", (NON_TEXT_DATES[case.removeprefix('second_')],))
+    status, body = inspect(app, candidate_id)
+    assert status == 200 and body['content_state'] == 'governed'
+    items = [i for i in body['data']['observed'] if i['observation_id'] == observation_id]
+    by_entity = {}
+    for item in items:
+        by_entity.setdefault(entity_of(store.db, item['assertion_id']), set()).add(json.dumps(item['published_at']))
+    assert by_entity.get('post-a') == {json.dumps(POST_A_DATE)}
+    assert by_entity.get('post-b') == {json.dumps(POST_B_DATE if case == 'both_dated' else None)}
+    assert by_entity.get('multi-account', {'null'}) == {'null'}
+
+
+def test_subject_published_at_binds_the_date_to_one_subject_and_text_only():
+    from smi_ingestion.support import subject_published_at
+
+    def date(subject, value, state='observed', field='published_at'):
+        return {'subject_id': subject, 'field': field, 'state': state, 'value': value}
+    assert subject_published_at([], 's') is None
+    assert subject_published_at([date('other', POST_A_DATE), date('s', 'x', field='caption')], 's') is None
+    assert subject_published_at([date('s', POST_A_DATE), date('other', POST_B_DATE)], 's') == POST_A_DATE
+    assert subject_published_at([date('s', POST_A_DATE), date('s', POST_A_DATE)], 's') == POST_A_DATE
+    assert subject_published_at([date('s', POST_A_DATE), date('s', POST_B_DATE)], 's') is None
+    assert subject_published_at([date('s', None, state='not_returned'), date('s', None, state='unavailable')], 's') is None
+    for value in (12345, [POST_A_DATE], {'at': POST_A_DATE}, None, True):
+        assert subject_published_at([date('s', value)], 's') is None, value
+    assert subject_published_at([date('s', POST_A_DATE), date('s', 12345)], 's') is None
+
+
+def test_read_without_published_at_keyword_adds_no_date_key(stack):
+    from smi_ingestion.support import IngestedEvidence, SupportReference
+    from test_publications import HUMAN
+
+    _, store, _, observation_id = multi_post_observation(stack, 'observed')
+    rows = sql(store.db, 'SELECT f.id::text AS id,f.derivation_id::text AS derivation_id FROM field_assertions f JOIN derivations d '
+                         'ON d.id=f.derivation_id WHERE d.observation_id=%s ORDER BY f.id', (observation_id,))
+    reference = SupportReference(observation_id, rows[0]['derivation_id'], tuple(r['id'] for r in rows))
+    plain, dated = (IngestedEvidence(store.db).read((reference,), HUMAN, **options)[0] for options in ({}, {'published_at': True}))
+    assert 'published_at' not in plain and all('published_at' not in a for a in plain['assertions'])
+    assert 'published_at' not in dated and all('published_at' in a for a in dated['assertions'])
+    assert [{k: v for k, v in a.items() if k != 'published_at'} for a in dated['assertions']] == plain['assertions']

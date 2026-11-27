@@ -395,7 +395,7 @@ def _values(store: CampaignStore, members: list[dict], validity: dict | None, ac
             observed.append({'observation_id': member['observation_id'], 'assertion_id': assertion_id, 'field': item['field'],
                              'state': item['state'], 'value': item['value'], 'locator': item['locator'],
                              'source_reference': value['source_reference'], 'provider': value['provider'],
-                             'published_at': value['published_at'], 'captured_at': value['captured_at'], 'source_as_of': value['source_as_of'],
+                             'published_at': item['published_at'], 'captured_at': value['captured_at'], 'source_as_of': value['source_as_of'],
                              'ingested_at': value['ingested_at'], 'derived_at': value['method']['derived_at']})
     items = [{'interpretation_id': c['id'], 'method': c['method_version'], 'state': c['state'], 'predicate': c['predicate'],
               'value': c['value'], 'supporting_assertion_ids': [c['source_assertion_id']], 'derived_at': c['recorded_at']}
