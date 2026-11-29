@@ -14,5 +14,5 @@
 13. {"approval_commit": "e073fc2eb012b54f7cadabf9a4d740f5d09b44d2", "manifest_sha256": "2a96a33fe4e739c10b3c440647e022a0159d5310887d2c663137e0ef3e2729ec", "decision_id": "H4-signoff-2026-11-29"}
 14. On your approval the coordinator installs it (backup first, your standing instruction of 2026-11-27), then the Implementor runs the green record (--label H4-final). Your "approved" after that closes H4.
 15. Incidents: the coordinator's implement ticket expected the recorder to run the full suite (it stops at the guard), so one extra full-run dispatch was needed; no quota stalls.
-16. Close artifacts: ledger rows, metrics rows, H4 deltas, backlog lines (KL1-KL12, known issues).
+16. Close artifacts: ledger (11 findings, 3 incidents), metrics rows, H4 deltas merged (5 updated, 4 new lessons), catalog C4.5 and C8.4, backlog lines incl. 1 preflight proposal for your checkpoint; no protected-change request.
 17. Next: the next spec ticket (counter 9 -> 10 = your checkpoint). H6 is not started; H7 waits for your schedule.
