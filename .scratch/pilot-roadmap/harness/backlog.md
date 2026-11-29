@@ -72,6 +72,7 @@ only the lines whose class occurred in 2 or more spec tickets. A preflight item 
 - 2026-11-27 H4-gate: zero-cost phase review used for the Claude fallback review lead (t45).
 - 2026-11-29 H4-r1-review: zero-cost phase review used for the Claude fallback review lead (t47, Opus 5.5 high, generation fd53de8e).
 - 2026-11-29 H4-r1-validate: zero-cost phase review used for the Claude Validator (t48).
+- 2026-11-29 H4-r2-review: zero-cost phase review used for the Claude fallback review lead (t49, Opus 5.5 high, generation 3f76ce3b).
 - H4 plan (2026-11-27), known limits found by the plan gate (product defects, not fixed in H4 per H4-Q4; one line each):
   - H4-KL1: `derive_scope` makes question negation (`not Aster`, `-Aster`, `without Aster`, `exclude Aster`) a positive target. Only brief exclusions are resolved (catalog C1.8).
   - H4-KL10: with `offline.manifest`, absent offline limits get two defaults: `PilotConfig.limits.max_records` 100 against `offline_route.limits.max_records` 10 (catalog C2.5).

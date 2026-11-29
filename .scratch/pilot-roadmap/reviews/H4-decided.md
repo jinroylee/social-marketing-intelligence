@@ -18,3 +18,7 @@ Binding decisions: see H4-constraints.md (H4-L, H4-Q1..Q6, H4-R0-1..R0-4).
 
 ## Expected guard result
 - The H4-r1 record stops at the guard stage with exactly two PROTECTED_CHANGE diagnostics: tests/edge_cases/AGENTS.md and tests/edge_cases/CLAUDE.md. These need the owner's sign-off at close; they are not findings.
+
+## Round 1 (reviews/H4-r1/tally.txt)
+- Rejected by vote (2 of 3 NOT REAL): H4-R1-C3 (PostgreSQL tamper test `::text` read has no exact value), H4-R1-C4 (E16 near-miss does not control the E16 claim), H4-R1-C5 (E10 cannot detect a cap before the overlong-run and single-CJK filters). Do not re-report without new evidence.
+- Decided by the Answerer: H4-R1-C7 (no new strategies; rows E6/E9 state generated part vs fixed examples) and H4-R1-C8 (E29 checks only lasting facts; the H4-range absence check is one-time). See H4-constraints.md.
