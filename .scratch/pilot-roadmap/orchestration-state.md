@@ -1,4 +1,9 @@
-NEXT (2026-11-27 17:05; written for a fresh session, v2.1 section 7)
+NEXT (2026-11-29; written for a fresh session, v2.1 section 7)
+- S10 CLOSED 2026-11-29 by the owner's "approved" (CLOSED WITH KNOWN ISSUES; reviews/S10-known-issues.md). Approval S10-signoff-2026-11-27 installed by the coordinator on the owner's instruction (backup .git/h1-trust/context.json.bak-20261127182505). Green record S10-final on cfebee1: valid, exit 0, 4791 py + 68 node (implementor/S10-final-record-report.md; coord 9e4533b, record commit 837f81a). COUNTER 9; owner checkpoint at 10 (after the next spec ticket).
+- NOW: H4 implementation (harness lane L1+L3, max 2 rounds, no holdout). Step 1: the Implementor re-checks contracts/H4-contract.md against S10's final code (cfebee1) and starts the implement ticket in the same dispatch (stop with QUESTION if the contract must change). Protected: tests/edge_cases/AGENTS.md + CLAUDE.md -> owner sign-off at close. New locked dev dependency hypothesis. QUESTION if .hypothesis/ appears. Recorder + one full serial run at the end.
+- THEN: review rounds (refresh readers first), close, then the next spec ticket (counter 10 = owner checkpoint). Do NOT start H6. Ask the owner when to schedule H7.
+
+PREVIOUS NEXT (2026-11-27 17:05; written for a fresh session, v2.1 section 7)
 - S10: still WAITING for the owner to install the approval JSON (decision S10-signoff-2026-11-27; see the block below and reviews/S10-signoff-pack.md). The owner said "I approve. Go ahead" at about 16:25 but the trust store has no S10 entry yet; only the owner writes .git/h1-trust/context.json. When it is present: dispatch S10-record (body in the scratchpad: S10-record.body; base 8761748, label S10-final, one full serial run about 62 min), verify the green record, commit, merge, and ask the owner for the final "approved".
 - H4 PLAN PHASE DONE (overlap, v2.1 section 6): spec harness/tickets/H4-hypothesis-strategies.md; contract contracts/H4-contract.md final (cfebee1: 9 ACs, 40 rows, 11 known limits KL1-KL11, harness lane); constraints reviews/H4-constraints.md (11: H4-L, Q1-Q6, R0-1..R0-4); gaps reviews/H4-contract-gaps.md; KL backlog lines added. No holdout (harness lane). NEXT for H4 after S10 closes: the Implementor re-checks the contract against S10's final code (no interface change expected), then the implement ticket (template like H5 implement; harness lane; protected: tests/edge_cases/AGENTS.md + CLAUDE.md -> sign-off at close; new locked dev dependency hypothesis).
 - A fresh session can resume from here.
@@ -257,7 +262,7 @@ Source of truth for multi-agent execution of `implementation-roadmap/specs/`. Or
 - Initial baseline: `main` @ `f73d93f` (clean working tree)
 - Integration branch: `integration/pilot-roadmap` (created from `f73d93f` by the Implementor; local only, no pushes)
 - Orca run: `run_72c6e4008d8f` (coordinator `term_93bd34c1-c2ee-4a55-bc16-afe488054b04`)
-- Completed-ticket counter: **8** (next human checkpoint at 10; S09 closed 2026-11-25; harness tickets H1-H5 do not count)
+- Completed-ticket counter: **9** (next human checkpoint at 10; S10 closed 2026-11-29; harness tickets H1-H5 do not count)
 
 ## Harness v2 (in force from 2026-11-16)
 - Authority: `harness/harness-v2.md` (product owner, 2026-11-16) overrides the original role prompt where they differ. Overview and role tasks: `harness/README.md`.
@@ -270,7 +275,7 @@ Source of truth for multi-agent execution of `implementation-roadmap/specs/`. Or
 | H1 test-integrity guard + check record | `harness/tickets/H1-test-integrity-guard.md` | **closed 2026-11-17** with sign-off `H1-signoff-2026-11-17`; 6 rounds (5 + 1 extra granted by the user); 4 known issues; green record `a61008a` | 6 | | see `harness/metrics.md` |
 | H2 per-role worktrees + test databases | `harness/tickets/H2-role-worktrees.md` | **closed 2026-11-20** with sign-off (product owner approval after the 20-line pack); 5 review rounds, provisioned acceptance (attempt 6 complete at `503f88b`), 2 focused review rounds; green record `b6f8137` (3129 py + 49 node); known issues H2-R5-C1..C4, H2-AR2-C2; documented limits H2-AR2-C1/C3; R142 docs sentences pending | 5 + 2 | `b662c7a..503f88b` | see `harness/metrics.md` |
 | H3 docs-freshness + code registries | `harness/tickets/H3-docs-freshness-registries.md` | **closed 2026-11-24** with sign-off `H3-signoff-2026-11-24` (owner approved; 19 protected paths); 6 review rounds, 28 accepted findings; closed with known issues H3-R6-C1, H3-R6-C2; green record `50cab75` (4098 py + 53 node, label H3-final) | 6 | `fb3552c..2a87ad2` (code), `50cab75` (record head) | see `harness/metrics.md` |
-| H4 Hypothesis strategy library + metamorphic helpers | harness-v2 section 5 | queued (Phase 3) | | | |
+| H4 Hypothesis strategy library + metamorphic helpers | `harness/tickets/H4-hypothesis-strategies.md`, `contracts/H4-contract.md` | **in progress** (plan done 2026-11-27: 9 ACs, 40 rows, KL1-KL11; harness lane) | | | |
 | H5 wider ruff, type checker, import-linter, changed-line coverage, secret/security scans | harness-v2 section 5, `contracts/H5-contract.md` | **closed 2026-11-26** with sign-off `H5-signoff-2026-11-25` (owner approved; 7 protected paths, 5 test edits); 2 review rounds (lane L1+L3), closed with known issues H5-R2-C1..C4; AC1/AC4 (15 min) not met: serial run 44 min until PostgreSQL runs natively; green record `85e99e3` (4496 py + 53 node, label H5-final) | 2 | `4a8935e..a22ed9e` (code), `85e99e3` (record head) | see `harness/metrics.md` |
 | H6 mutation testing on changed modules | harness-v2 section 5 | queued (Phase 3) | | | |
 
@@ -339,7 +344,7 @@ Sequential (one Implementor). Pilot build specs first in dependency order; live/
 | 6 | S07 pilot-scale-retrieval | pilot-build | L wayfinder | S01 | **COMPLETED** | done | 4 | 9677c42 → 074b901 | PASS r4 (1 extra round user-authorized) |
 | 7 | S19 monitoring-depth-and-timing | pilot-build | M single-pass | S01 | **closed 2026-11-20** with the owner's sign-off (three protected AGENTS.md approved): 3 review rounds, closed with known issues S19-R3-C1 and S19-KI-DECODE; green record `ce91372` (3337 py + 49 node); W02 stays open, no product enablement | 3 | `b1f744d..ce91372` | see `harness/metrics.md` |
 | 8 | S09 local-runtime | pilot-build | L wayfinder | S02 | **closed 2026-11-25** with the owner's 'approved': 3 review rounds, closed with known issues (reviews/S09-known-issues.md); green record S09-final (4406 py + 53 node) | done | 3 | | |
-| 9 | S10 workspace-and-evidence | pilot-build | M single-pass | S04 | queued | | | | |
+| 9 | S10 workspace-and-evidence | pilot-build | M single-pass | S04 | **closed 2026-11-29** with the owner's 'approved': lane full, holdout gate passed (800/800 py, 30/30 node), 3 review rounds, closed with known issues (reviews/S10-known-issues.md); sign-off S10-signoff-2026-11-27 (7 AGENTS.md + tests/test_review.py:384/:394); green record S10-final on cfebee1 (4791 py + 68 node) | done | 3 | `8761748..a7c72cd` (code), `cfebee1` (record head) | see `harness/metrics.md` |
 | 10 | S11 source-capabilities | pilot-build | M wayfinder | S02 | queued | | | | |
 | 11 | S17 graph-reads | pilot-build | M wayfinder | S07 | queued | | | | |
 | 12 | S24 semantic-shift | pilot-build | L wayfinder | S19 | queued | | | | |
