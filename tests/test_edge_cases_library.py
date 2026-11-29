@@ -129,6 +129,13 @@ def test_e26_reproduction_step_names_run_property():
     assert 'run_property' in text
     assert 'as a decorator on the test function' not in text
 
+
+def test_e26_reproduction_names_collection_limit():
+    section = section_text()
+    assert 'each run generates the same examples' not in section
+    assert 'runs the same examples again and gets the same failure' not in section
+    assert 'same collected test files' in section
+
 # E29 (C4.4)
 
 def test_e29_absence_phrases_only_in_new_section_and_library_instructions():
