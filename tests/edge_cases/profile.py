@@ -7,12 +7,13 @@ new temporary directory outside the repository, so that no ``.hypothesis/`` dire
 import atexit
 import shutil
 import tempfile
+from typing import Any
 
 from hypothesis import settings
 from hypothesis.configuration import set_hypothesis_home_dir
 
 PROFILE = 'smi-check'
-VALUES = {'max_examples': 100, 'deadline': None, 'derandomize': True, 'database': None, 'print_blob': True,
+VALUES: dict[str, Any] = {'max_examples': 100, 'deadline': None, 'derandomize': True, 'database': None, 'print_blob': True,
           'report_multiple_bugs': False}
 
 STORAGE = tempfile.mkdtemp(prefix='smi-hypothesis-')
