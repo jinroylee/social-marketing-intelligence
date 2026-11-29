@@ -11,3 +11,5 @@
 - H4-R0-2: Record items 1, 2, 3 and 5 as known limits with backlog lines, and exclude those inputs from the generated tests with the reason stated; for item 4, the test checks only that an empty path is refused, not the exact return value.
 - H4-R0-3: Add a C2 row 6 strategy for the seed input that switches between literal and derived meaning, add prefix cases for every declared long flag of the guard command, and check the filter-then-cap rule in both orders with both the word filter and the date-window selection.
 - H4-R0-4: Only the deeply nested tamper value may either fail or return, and the test records which one happened; every other tamper value keeps one exact expected result; the dependency audit runs once when the version is chosen, not in the recorded check.
+- H4-R1-C7: Keep the C2.1 and C1.6 strategies as they are, and make contract rows E9 and E6 state which part of the catalog row is generated and which part is fixed examples; add no new strategies.
+- H4-R1-C8: Limit the E29 check to the H4 change itself, so that a later ticket that mentions the library in any AGENTS.md or docs page does not fail the shared check.
