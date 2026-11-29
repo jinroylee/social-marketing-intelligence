@@ -41,7 +41,7 @@ Give every later ticket a shared library of Hypothesis strategies for the input 
     - the library location `tests/edge_cases/`;
     - how a contract row names a strategy: `edge_cases.<module>.<name>` in the Input column, beside the catalog row ID;
     - the six profile values of AC2 and the storage rule;
-    - how to reproduce a failing example: `uv run --locked python -m pytest <node id>` runs the same examples again, and a failure prints a `@reproduce_failure` blob.
+    - how to reproduce a failing example: the same command with the same collected test files repeats its examples. A node-ID run (`uv run --locked pytest <node id>`) can generate different examples from the full check. A failure prints a `@reproduce_failure` blob. For a test that uses `edge_cases.run_property`, the blob goes for a short time on the inner `@given` function `property_test`, not on the pytest test function.
   - `uv run --locked python tools/check_docs.py` passes.
   - The review checks the ASD-STE100 wording and the reproduction text. No test runs a failing node.
 - **AC8** (out of scope; H4-L).

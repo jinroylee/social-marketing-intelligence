@@ -207,7 +207,7 @@ Importing `edge_cases` registers and loads the Hypothesis profile `smi-check`. T
 - `print_blob=True`
 - `report_multiple_bugs=False`
 
-With `derandomize=True`, each run generates the same examples, so the recorded run is repeatable. There is no time limit for one example. With `report_multiple_bugs=False`, a failing property raises one `AssertionError`. The library sets the Hypothesis storage directory to a new temporary directory outside the repository. Thus a run writes no Hypothesis directory in the repository. Do not change `.gitignore` for Hypothesis. The tests need no network access. Use `uv run --locked --offline` to run them without network access.
+With `derandomize=True`, the same command with the same collected test files generates the same examples, so the recorded run is repeatable. Hypothesis also draws values from constants of the loaded modules. Thus a run that collects different test files, for example a run of one node ID, can generate different examples from the full check. There is no time limit for one example. With `report_multiple_bugs=False`, a failing property raises one `AssertionError`. The library sets the Hypothesis storage directory to a new temporary directory outside the repository. Thus a run writes no Hypothesis directory in the repository. Do not change `.gitignore` for Hypothesis. The tests need no network access. Use `uv run --locked --offline` to run them without network access.
 
 ### Reproduce a failing example
 
@@ -217,7 +217,7 @@ Run the failing test again with its pytest node ID. The node ID is the test file
 uv run --locked pytest <node_id>
 ```
 
-The profile is derandomized, so the command runs the same examples again and gets the same failure. The failure output shows the falsifying example. It also shows a `@reproduce_failure` blob. For a test that uses `edge_cases.run_property`, the `@given` function is the inner function `property_test` in `tests/edge_cases/__init__.py`. To run only the failing example, put the blob as a decorator on `property_test` for a short time, and run only the failing node ID. Do not put the blob on the pytest test function, because Hypothesis refuses a blob on a function without `@given`. Do not commit the decorator.
+This command repeats the examples of an earlier run of the same command. It can generate different examples from the full check, because it collects fewer test files. To get one failing example of the full check again, use the blob that the failure prints. The failure output shows the falsifying example. It also shows a `@reproduce_failure` blob. For a test that uses `edge_cases.run_property`, the `@given` function is the inner function `property_test` in `tests/edge_cases/__init__.py`. To run only the failing example, put the blob as a decorator on `property_test` for a short time, and run only the failing node ID. Do not put the blob on the pytest test function, because Hypothesis refuses a blob on a function without `@given`. Do not commit the decorator.
 
 ## Validated pilot configuration
 
