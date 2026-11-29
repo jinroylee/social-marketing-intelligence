@@ -2,7 +2,7 @@
 
 Lane: full — public /api/v1 read, protected AGENTS.md files, task scope pinning.
 
-Status: the plan gate and round-0 decisions are merged (S11-L, S11-Q1 to S11-Q9, S11-G1, G6, G9, G10, G13 to G18, G21, G23/G24, G25, G26, G27). Gaps G2–G5, G7, G8, G11, G12, G19, G20, G22 and G28 are settled by the spec or a constraint. The binding rules are in `.scratch/pilot-roadmap/reviews/S11-constraints.md`. A tag such as [S11-Q2] or [S11-G1] cites the merged decision with that ID. Source spec: `implementation-roadmap/specs/11-source-capabilities.md`, cited below as "S11 §<section>". Shared contract: `implementation-roadmap/architecture-target.md#shared-contract` ("AT §Shared contract"). S02 readiness: `src/smi_review/configuration/readiness.py` (`readiness(config)`).
+Status: the plan gate and round-0 decisions are merged (S11-L, S11-Q1 to S11-Q9, S11-Q5b, S11-G1, G6, G9, G10, G13 to G18, G21, G23/G24, G25, G26, G27). Gaps G2–G5, G7, G8, G11, G12, G19, G20, G22 and G28 are settled by the spec or a constraint. The binding rules are in `.scratch/pilot-roadmap/reviews/S11-constraints.md`. A tag such as [S11-Q2] or [S11-G1] cites the merged decision with that ID. Source spec: `implementation-roadmap/specs/11-source-capabilities.md`, cited below as "S11 §<section>". Shared contract: `implementation-roadmap/architecture-target.md#shared-contract` ("AT §Shared contract"). S02 readiness: `src/smi_review/configuration/readiness.py` (`readiness(config)`).
 
 ## Objective
 
@@ -17,7 +17,7 @@ Operators and planners can distinguish a route's installed capability, actual ac
 - **Material change**: a change of the entry digest or of the registry version. A change of `label` only is not material. [S11-Q3]
 - **Capability pin**: the scope key `capability` = `{"registry_version": "source-capabilities-v1", "route": <route_id>, "entry_digest": <entry digest>}`.
 - **Baseline digest**: the entry digest of each route at `source-capabilities-v1`, written as a literal constant in the registry module. A task, schedule authority or discovery-history entry without a capability pin is compared with it. [S11-Q3]
-- **Expected registry key**: the required pilot TOML key `[sources].capability_registry`. [S11-Q5]
+- **Expected registry key**: the optional pilot TOML key `[sources].capability_registry`. [S11-Q5, S11-Q5b]
 - **Selection policy**: the new frozen `SelectionPolicy` in `smi_tasks.discovery` with exactly the keys `version` (operator label, 1–100 characters), `method` (`bounded-recency-engagement-v1`), `recency_rule` (`published_at_desc`), `recency_bucket_days` (integer 1–366), `engagement_rule` (`route_primary_metric_desc`), `trend_baseline` (`none`) and `unknown_disposition` (`after_known`). Every key is required and has no default. [S11-Q2, S11-G27]
 - **Policy digest**: the lowercase hex SHA-256 of the canonical JSON of the seven-key policy object.
 - **Primary engagement metric**: `metrics[0]` of the route entry: `synthetic.views.v1` for `offline-keyword-json` and `brightdata.tiktok.play_count.v1` for `brightdata-tiktok-keyword`.
@@ -122,10 +122,11 @@ Operators and planners can distinguish a route's installed capability, actual ac
    - The response contains none of these: a credential value, an environment variable name, a provider dataset ID, a snapshot ID, an endpoint path, a manifest path, a cost scope ID, a keyword count or a day allowance value. (S11 §UI reads; §Owners; AT §Shared contract.)
 6. **AC6 — Operator configuration.**
    - **Registry key.**
-     - `[sources].capability_registry` is required.
-     - When every other part of the document is valid, a document without the key gives `ConfigurationError('capability_registry_required', 'sources.capability_registry')`. A value other than `source-capabilities-v1` gives `ConfigurationError('capability_registry_mismatch', 'sources.capability_registry')`. Both happen at `PilotConfig.load` and `PilotConfig.from_document`, before any owner is constructed.
+     - `[sources].capability_registry` is optional.
+     - A document without `[sources]` (or with `[sources]` and no `capability_registry`) loads as before S11, with no version check.
+     - A value other than `source-capabilities-v1` (including a non-string value) gives `ConfigurationError('capability_registry_mismatch', 'sources.capability_registry')` at `PilotConfig.load` and `PilotConfig.from_document`, before any owner is constructed.
      - A document with another configuration error keeps that installed error.
-     - `[sources]` accepts no other key (`unknown_key`). [S11-Q5]
+     - `[sources]` accepts no other key (`unknown_key`). [S11-Q5, S11-Q5b]
    - **Selection table.**
      - `[offline.selection]` holds the seven selection policy keys, all required.
      - These give `ConfigurationError('invalid_selection_policy', 'offline.selection')` before any owner is constructed: a missing key, an unknown key, a wrong type (boolean, float, string for an integer), a value outside its closed set, or `recency_bucket_days` outside 1–366.
@@ -200,7 +201,7 @@ Operators and planners can distinguish a route's installed capability, actual ac
 12. **AC12 — Existing consumers through the registry.**
     - `OfflineRoute.capability()` returns the same four keys and the same values for each manifest adapter as before S11, and its `method` value is read from the registry entry.
     - `src/smi_review/proposal_views.py`, `src/smi_review/task_views.py` and `src/smi_tasks/assistant/__init__.py` import no module under `smi_ingestion.adapters`. A test checks this with the module AST.
-    - **Readiness output.** Take a configuration document D that loads before S11, and D′ = D plus `[sources] capability_registry = "source-capabilities-v1"`. Then the S02 `readiness(D′)`, `GET /readiness` and `smi-ingest readiness` outputs equal the literal pre-S11 outputs for D in every key except `configuration_digest`. The `configuration_digest` of D′ differs from the pre-S11 digest of D. `readiness()` adds no key and no route row. (S11 §UI reads: "The agent planner consumes this contract, never adapter internals"; S11-Q5, S11-Q7.)
+    - **Readiness output.** Take a configuration document D that loads before S11, and D′ = D plus `[sources] capability_registry = "source-capabilities-v1"`. The S02 `readiness(D)`, `GET /readiness` and `smi-ingest readiness` outputs for D equal the literal pre-S11 outputs for D, including `configuration_digest`. The outputs for D′ equal them in every key except `configuration_digest`, and the `configuration_digest` of D′ differs from that of D. `readiness()` adds no key and no route row. (S11 §UI reads: "The agent planner consumes this contract, never adapter internals"; S11-Q5b, S11-Q7.)
 13. **AC13 — Documentation.** These documents state the installed behaviour of AC1–AC12 in the same change:
     - `docs/source-integrations.md`: the route table with operations, namespaces, time semantics, task integration and `acquires_task_records`. The oEmbed and tiktok-web rows say "existing for supplied references, not task-integrated".
     - `docs/tasks.md`: the selection policy, omissions, the selection statuses, the capability pin, `source_capability_changed` and the legacy schedule rule.
@@ -241,9 +242,9 @@ Operators and planners can distinguish a route's installed capability, actual ac
 | R23 | C3.5 | G3: `GET /api/v1/source-capabilities` and `GET /api/v1/source-capabilities/fixture-json`; `GET /api/v1/sources` | 200 with the AC5 data for the first two; 404 `not_found` for `/api/v1/sources` | AC5 |
 | R24 | C3.3 | `recency_bucket_days` of 4,301 digits; `true`; `1.0`; `-1`; `0`; `"1"` | `invalid_selection_policy` for each | AC6 |
 | R25 | C3.5 | G2: `unknown_disposition = "exclude"`; `"AFTER_KNOWN"`; `method = "bounded-recency-engagement-v2"`; extra key `weight` | `invalid_selection_policy` for each; no owner constructed | AC6 |
-| R26 | C3.5 | G4: valid pilot TOML without `[sources]` | `ConfigurationError('capability_registry_required', 'sources.capability_registry')` at load | AC6 |
-| R27 | C3.5 | G4: `capability_registry = "source-capabilities-v2"`; `= ""`; `= 1`; extra key `[sources].other = "x"` | `capability_registry_mismatch` for the first three; `unknown_key` for the extra key | AC6 |
-| R28 | C3.5 | Document with `[review] port = "x"` and no `[sources]` | `invalid_bound` / `review.port` (installed error kept) | AC6 |
+| R26 | C3.5 | G4: valid pilot TOML without `[sources]`; the same file with `[sources]` and no `capability_registry`; the same file with `capability_registry = "source-capabilities-v1"` | Each loads; no version check; the first two have the same `configuration_digest` as before S11 | AC6 |
+| R27 | C3.5 | G4: `capability_registry = "source-capabilities-v2"`; `= ""`; `= 1`; `= true`; extra key `[sources].other = "x"` | `capability_registry_mismatch` for the first four; `unknown_key` for the extra key | AC6 |
+| R28 | C3.5 | Document with `[review] port = "x"` and `capability_registry = "source-capabilities-v2"` | `invalid_bound` / `review.port` (installed error kept) | AC6 |
 | R29 | C3.5 | Fixture record with `metrics.views` = `true`, `-5`, `"900"` and `1e3` | That candidate is unknown-input with `unknowns = ["engagement"]`; no collector exception; mapper result unchanged | AC7, AC8 |
 | R30 | C3.5 | G20: matched record with `video.metrics` = `[900]`, `"900"` and `900` | Engagement null, `unknowns = ["engagement"]`, ordered among unknown-input candidates; no collector exception; mapper raises the installed `invalid_metrics_object` | AC7, AC8 |
 | R31 | C3.3 | Fixture record with `views` of 5,000 digits | `invalid_discovery_response` (unchanged JSON decode limit) | AC7 |
@@ -260,7 +261,7 @@ Operators and planners can distinguish a route's installed capability, actual ac
 | R42 | C4.3 | `docs/tasks.md:193` `priority='source_response_order'` | The sentence says that this is the order without a selection policy, and names `priority='selection_policy'` | AC13 |
 | R43 | C4.4 | `git grep` of `source order`, `stay explicit target policy`, `not task-integrated` and `Future beyond installed fixture/source-order selection` under `docs/` and `src/**/AGENTS.md` | One update per hit (`docs/implementation-spec.md:42` names the installed bounded selection and the unknown trend baseline), or a stated reason to keep it | AC13 |
 | R44 | C4.5 | Each documented command (the `curl` of both routes against a local server; the `[sources]` example in `docs/development.md` loaded by `smi-ingest --config <file> readiness`) | Run once as written; the documented output keys hold; `git status` clean | AC13 |
-| R45 | C5.1 | New codes `unknown_source_route`, `invalid_selection_policy`, `capability_registry_required`, `capability_registry_mismatch`, `source_capability_changed`, `keyword_discovery_unavailable_supplied_reference_route` (as a refusal) and the three omission reasons | Each has its emitter and its consumer; `source_capability_changed` is in `lineage.TASK_FAILURE_CODES` and not in `RETRYABLE_WAIT_CODES` | AC3, AC6, AC10, AC11 |
+| R45 | C5.1 | New codes `unknown_source_route`, `invalid_selection_policy`, `capability_registry_mismatch`, `source_capability_changed`, `keyword_discovery_unavailable_supplied_reference_route` (as a refusal) and the three omission reasons | Each has its emitter and its consumer; `source_capability_changed` is in `lineage.TASK_FAILURE_CODES` and not in `RETRYABLE_WAIT_CODES` | AC3, AC6, AC10, AC11 |
 | R46 | C5.2 | Checkpoint `omitted` entry with reason `future_reason` | Task read shows that entry with reason `unrecognized`; other entries unchanged | AC8 |
 | R47 | C5.3 | `OfflineRoute.capability()` method value and registry entry | One source: the method value is read from the registry entry; a test compares all three manifest adapters | AC12 |
 | R48 | C5.5 | `readiness.SOURCE_CONTRACTS` adapters; `smi_monitoring.polling.route.ROUTE`, `MAX_RECORDS`, `MAX_BYTES` and `BOUNDS`; `tiktok_keyword.ROUTE`; `keyword_fixture.ROUTE`; `SupplementationPolicy.route`, `field` and `version`; `bright_data._MAX_*` | Each equals the registry entry value; a test fails when a copy changes | AC1 |
@@ -271,7 +272,7 @@ Operators and planners can distinguish a route's installed capability, actual ac
 | R53 | C6.1 | G7: task admitted at the base commit (no pin, no policy) with run checkpoint `{"position": 2}`; `[offline.selection]` then configured; worker resumes | Continues in source order from selection position 3; no duplicate or skipped record; `selection.status = "legacy_unrecorded"` | AC9 |
 | R54 | C6.1 | G5: `IngestedEvidence.rank_inputs` for an observation saved before S11 and one from a no-policy task | `"legacy_unrecorded"` for both | AC8 |
 | R55 | C6.1 | G12: `submit_campaign_discovery` task and offline `submit_scheduled` task admitted after S11 with a policy | Each scope has `capability` and `selection_policy`; `execution_digest` covers them | AC9 |
-| R56 | C6.1 | AC12 readiness output: the standard pilot document D with and without `[sources]` | `readiness(D′)` equals the literal pre-S11 projection of D except `configuration_digest`; the digest differs | AC12 |
+| R56 | C6.1 | AC12 readiness output: the standard pilot document D, and D′ with `[sources] capability_registry = "source-capabilities-v1"` | `readiness(D)` equals the literal pre-S11 projection of D, digest included; `readiness(D′)` equals it except `configuration_digest`, which differs | AC12 |
 | R57 | C6.2 | G23/G24: `GET /api/v1/source-capabilities` with `[offline].manifest` naming a missing file and no credentials | 200; offline routes show `configuration: configured`, `manifest_check: at_task_admission`; no manifest file opened, no network call, no database write; database statements equal those of one `GET /readiness` | AC3, AC4, AC5 |
 | R58 | C6.2 | G24: provider-mode `brightdata_keyword` satisfied; then the cost allowance is exhausted; `GET /readiness` and the source read | Both show `blocked` with `cost_allowance_exhausted` on the next read; no stale value | AC4 |
 | R59 | C6.3 | `source_capability_changed` refusal | Task row status, coverage and attempt history change only by the failure fields; no row in `ingestion_runs`, `cost_operations` or `source_observations` | AC10 |
@@ -343,8 +344,8 @@ Operators and planners can distinguish a route's installed capability, actual ac
 - **Migration/DDL:** none. JSON keys only, and legacy rows read as `legacy_unrecorded`.
 - **Auth/secrets/credentials/live-provider:** the readiness read projects authorization flags. No credential or enablement change.
 - **Public /api/v1 change:** yes, two new GET routes.
-- **Operator configuration:** the new required key `[sources].capability_registry` makes every existing pilot TOML fail at load until the key is added.
-- **tools/check.py/CI/agent config/protected file:** protected instruction files and existing-test edits, listed below. The owner approves them at sign-off. [S11-Q9]
+- **Operator configuration:** the optional key `[sources].capability_registry` changes nothing for an existing pilot TOML; a file that sets it to another version fails at load.
+- **tools/check.py/CI/agent config/protected file:** protected instruction files, listed below; no existing-test edit. The owner approves them at sign-off. [S11-Q9]
 - **Expected product diff size:** about 1,200–1,800 changed lines.
 
 ### Protected-change list (exact paths)
@@ -360,18 +361,6 @@ Operators and planners can distinguish a route's installed capability, actual ac
 
 The sibling `CLAUDE.md` symlinks are not changed.
 
-### Existing-test edit list (known so far)
+### Existing-test edit list
 
-Each listed line builds a pilot configuration document that is expected to load. It gains `[sources] capability_registry = "source-capabilities-v1"` (TEST_CHANGE):
-
-- `tests/test_pilot_configuration.py`: the `config_document` helper (lines 41–48) and the inline documents at lines 116, 211, 239, 276, 289, 297, 352, 380, 428, 432, 442, 444, 457, 484, 518, 557, 587, 606, 617, 754, 761, 775, 784 and 837. Lines 93–101, 534 and 656 build error rows and are not changed (R28).
-- `tests/test_runtime_config.py`: the `STANDARD` document (line 10) and the inline documents at lines 51, 57, 153, 168, 177 and 205.
-- `tests/test_runtime_cli.py`: the `write_config` helper (line 28). Line 82 is an error row and is not changed.
-- `tests/test_runtime_docs.py`: line 58.
-- `tests/test_runtime_process.py`: line 23.
-- `tests/test_operator_commands.py`: lines 56 and 94.
-- `tests/test_client_foundation.py`: line 211.
-- `tests/test_edge_cases_composition.py`: lines 232 and 263.
-- `tests/test_edge_cases_hostile.py`: lines 217–218 and 237 are error rows and are not changed. Any row there that expects a successful load gains the key.
-
-ASSERTION_CHANGE is expected nowhere. The final list, with exact line numbers at the implementation head, is presented at sign-off.
+Empty. No existing test, helper or fixture is changed.
