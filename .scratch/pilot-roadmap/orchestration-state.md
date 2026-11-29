@@ -1,4 +1,9 @@
-NEXT (2026-11-30 01:10; written for a fresh session, v2.1 section 7)
+NEXT (2026-11-30 08:55; written for a fresh session, v2.1 section 7)
+- S11 PLAN PHASE DONE: contract contracts/S11-contract.md (integration 8ca1200: 13 ACs, 89 rows, lane FULL); constraints reviews/S11-constraints.md 27 lines (Q1-Q9, Q5b, G1/G6/G9/G10/G13-G18/G21/G23-24/G25/G26/G27); gaps reviews/S11-contract-gaps.md; answers/S11-ans-gate-{a,b,q5b}, S11-r0{a,b,c}-ans. S11-Q5b (registry key OPTIONAL) came after the merge: the implement ticket's step 0 amends the contract (AC6, R26, R45, risk flag, existing-test list).
+- RUNNING: (1) holdout author (background Claude subagent, ~/smi-h2-holdout-reserved/S11/, hash base 8ca1200; told about Q5b by message); (2) S11-implement (t3x, dispatched 08:53; base 8ca1200, label S11-r1; recorder + one full serial run + node). Protected at sign-off: 8 AGENTS.md (contract list).
+- NEXT: verify implement result, merge, holdout gate (copy tests to a detached worktree /private/tmp/claude-501/s11-holdout-wt of the integration head, run via dbtest_lock.sh; holdout vs product defect triage like S10), refresh readers (rf/rr/rv), review round 1 (lenses L1-L4, fallback Opus t49, validator t4b), up to 3 rounds; close -> COUNTER 10 = OWNER CHECKPOINT.
+
+PREVIOUS NEXT (2026-11-30 01:10)
 - H4 CLOSED 2026-11-30 by the owner's "approved" (CLOSED WITH KNOWN ISSUES; reviews/H4-known-issues.md; green record H4-final on 969efea). Harness ticket: COUNTER STAYS 9.
 - NOW: S11 source-capabilities (roadmap row 10, M wayfinder, blocker S02 done). Plan ticket S11-plan dispatched to the Implementor (template = S10-plan: contract contracts/S11-contract.md with lane header + implementor/S11-plan-notes.md). NEXT: Answerer gate cards from the plan questions, fresh gap examiner (review lead, phase gate), round-0 cards, Implementor merge, holdout if lane full, implementation, review rounds (refresh readers first), close. S11 close makes COUNTER 10 = OWNER CHECKPOINT (present the backlog proposals incl. the H4 preflight proposal, protected-change requests, H6 decision). Do NOT start H6. H7 not scheduled: asked the owner 2026-11-30, no answer yet.
 
