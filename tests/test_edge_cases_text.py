@@ -265,6 +265,13 @@ def test_e7_fixed_single_cjk_emoji_kl6(question):
     assert SINGLE_CJK in scope.diagnostics
 
 
+@pytest.mark.parametrize('question', ['🌸', '❤️', '🇰🇷', '👍🏽', '👨‍👩‍👧'])
+def test_e7_fixed_emoji_outside_generated_block(question):
+    scope = derive_scope(question=question)
+    assert scope.selection_mode == 'browse'
+    assert scope.logical_terms == ()
+
+
 @pytest.mark.parametrize('character', ['​', '᠎', '⁠', '﻿'])
 def test_e7_fixed_format_characters(character):
     assert QueryScope(text=character).selection_mode == 'literal'

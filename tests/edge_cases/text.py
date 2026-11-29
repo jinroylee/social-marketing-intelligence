@@ -15,7 +15,9 @@ DECOMPOSABLE_LETTERS = tuple(c for c in LATIN_LETTERS if unicodedata.normalize('
 FULL_WIDTH_OFFSET = 0xFEE0
 # C1.5: case foldings that differ from lower-casing, with the Unicode CaseFolding.txt full folding.
 CASEFOLD_SPECIALS = (('ß', 'ss'), ('ẞ', 'ss'), ('ς', 'σ'), ('ﬁ', 'fi'), ('İ', 'i̇'))
-# C1.7: whitespace characters, punctuation and emoji without a compatibility decomposition.
+# C1.7: whitespace characters, punctuation and emoji without a compatibility decomposition. The generated emoji
+# are single code points of the Emoticons block U+1F600-U+1F64F only. Other emoji, variation sequences, flags,
+# skin-tone modifiers and ZWJ sequences are not generated; fixed examples in row E7 cover them.
 WHITESPACE = tuple(chr(c) for c in range(0x110000) if chr(c).isspace())
 EMOJI = tuple(chr(c) for c in range(0x1F600, 0x1F650) if unicodedata.decomposition(chr(c)) == '')
 # C1.8: the exclusion value forms of row E8.
@@ -64,7 +66,10 @@ def single_cjk_and_particle():
 
 
 def empty_like_text():
-    """C1.7: empty text, whitespace only, punctuation only or emoji only (no compatibility decomposition)."""
+    """C1.7: empty text, whitespace only, punctuation only, or 1-4 emoji of U+1F600-U+1F64F only.
+
+    Emoji outside that block, and emoji sequences, are not generated (fixed examples in row E7).
+    """
     return st.one_of(st.text(st.sampled_from(WHITESPACE), max_size=6), st.text(st.sampled_from(string.punctuation), min_size=1, max_size=6),
                      st.text(st.sampled_from(EMOJI), min_size=1, max_size=4))
 

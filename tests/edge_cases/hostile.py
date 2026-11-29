@@ -27,8 +27,9 @@ TAMPER_VALUES = {
     'instant_late': '"9999-12-31T23:59:59-05:00"', 'instant_early': '"0001-01-01T00:00:00+05:00"',
     'boolean': 'true', 'string': '"x"',
 }
-# C3.4: lexical path parts. Valid names use lowercase ASCII, digits, '-' and '_' only, so case, Unicode-form
-# and backslash aliases are excluded (known limit KL11).
+# C3.4: lexical path parts. Generated valid names use lowercase ASCII, digits, '-' and '_' only. Case, Unicode-form
+# and backslash aliases are excluded (known limit KL11). Other valid names (non-ASCII letters, '.', a space, '~',
+# '+', '@') are not generated, so that `valid` stays a simple rule; fixed examples in row E21 cover them.
 NAME_ALPHABET = string.ascii_lowercase + string.digits + '-_'
 HOSTILE_PARTS = ('..', '.', '', 'a*', 'a?', '[a]', 'a\x00')
 HOSTILE_PREFIXES = ('/', 'C:')
@@ -74,7 +75,11 @@ def huge_integers():
 
 
 def hostile_paths():
-    """C3.4: ``(path, valid)``. ``valid`` is False when a hostile part or prefix is in the path."""
+    """C3.4: ``(path, valid)``. ``valid`` is False when a hostile part or prefix is in the path.
+
+    Valid names have only the characters of ``NAME_ALPHABET``. Other valid names are not generated (fixed
+    examples in row E21).
+    """
     name = st.text(NAME_ALPHABET, min_size=1, max_size=8)
     part = st.one_of(name.map(lambda value: (value, True)), st.sampled_from(HOSTILE_PARTS).map(lambda value: (value, False)))
     prefix = st.one_of(st.just(('', True)), st.sampled_from(HOSTILE_PREFIXES).map(lambda value: (value, False)))
