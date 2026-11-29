@@ -119,6 +119,16 @@ def test_e27_docs_profile_values_equal_the_profile():
         assert getattr(settings.get_profile('smi-check'), name) == value, name
 
 
+def reproduction_text():
+    section = section_text()
+    return section[section.index('### Reproduce a failing example'):]
+
+
+def test_e26_reproduction_step_names_run_property():
+    text = reproduction_text()
+    assert 'run_property' in text
+    assert 'as a decorator on the test function' not in text
+
 # E29 (C4.4)
 
 def test_e29_absence_phrases_only_in_new_section_and_library_instructions():
