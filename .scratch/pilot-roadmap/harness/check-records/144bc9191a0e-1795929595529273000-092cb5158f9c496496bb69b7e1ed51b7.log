@@ -1,0 +1,3 @@
+comparison base=829634ddf9f133b77cea809ab2fc6b8ea54e8172 head=working-tree-and-index
+"tests/edge_cases/AGENTS.md":1: PROTECTED_CHANGE: Restore the change or request exact product-owner approval; agents cannot grant it.
+"tests/edge_cases/CLAUDE.md":1: PROTECTED_CHANGE: Restore the change or request exact product-owner approval; agents cannot grant it.
