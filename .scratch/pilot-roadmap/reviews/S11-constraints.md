@@ -10,3 +10,18 @@
 - S11-Q7: The two reads are served at /api/v1/source-capabilities and /api/v1/source-capabilities/{route_id}; /readiness stays unchanged.
 - S11-Q8: The selection policy applies to live keyword results too: their rank inputs are recorded, the request size is never raised, and the docs state that the live order ranks one record.
 - S11-Q9: The capability pin is inside a new discovery task's scope; the exact test and instruction-file changes are presented for owner approval at sign-off.
+- S11-G1: Candidates with unknown inputs are ordered among themselves by source order.
+- S11-G6: A task that has a selection policy but no recorded selection yet shows "not started" (zero ranked, no omissions); "legacy unrecorded" is only for tasks admitted before S11.
+- S11-G21: For a candidate that cannot be assessed, the rank inputs that are present (such as publication time and recency bucket) are recorded, only the missing ones are listed as unknown, and the candidate stays after all known candidates.
+- S11-G27: The operator sets the recency bucket width as a whole number of days from 1 to 366.
+- S11-G17: When a run stops with a failure, each remaining candidate gets the omission reason "not collected (run failed)".
+- S11-G9: An offline schedule tick takes the current offline configuration and each task pins the policy and capability it got; only live schedules record and compare them for activation.
+- S11-G10: A live schedule activated before S11 keeps running in source order with no policy until the operator activates it again, and that new activation pins the current policy.
+- S11-G13: Discovery history compares the selection policy and capability pin as well; a difference gives a new retrieval; a history entry recorded before S11 counts as no policy and registry version 1.
+- S11-G14: The capability is checked only before a task's first dispatch; a task with a dispatched request or a started run finishes under its pinned capability.
+- S11-G15: When the capability has changed and the live switch is off at the same time, the task fails as a capability change (terminal), not as a wait.
+- S11-G16: A hand-edited stored scope fails as "task configuration changed" at the digest check; "source capability changed" applies only when the installed registry differs from an intact pin.
+- S11-G18: A live record outside the approved time window keeps its request and cost history, gets no rank and no rank inputs, and appears in the omission list as "outside query scope".
+- S11-G23/G24: Each source read uses the same readiness reader as /readiness, with no manifest reads; for fixture routes "configured" means a manifest path is set, and the read states that the file is checked when a task is admitted.
+- S11-G25: A request with an empty route ID gets the router's existing 404 not_found.
+- S11-G26: The existing "unsupported task route" refusal stays for profile, oEmbed and web manifests; the new "keyword discovery unavailable (supplied-reference route)" refusal applies only to fixture-json proposals with a publication window.
