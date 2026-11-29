@@ -182,6 +182,11 @@ def test_e21_fixed_accepted(path):
     assert _path(path) is True
 
 
+@pytest.mark.parametrize('path', ['café/x', '한국/x', 'a.b/x', '.git/x', 'a b/x', '~/x'])
+def test_e21_fixed_names_outside_generated_alphabet(path):
+    assert _path(path) is True
+
+
 @pytest.mark.parametrize('path', ['A/B', 'é/x', '..\\a'])
 def test_e21_fixed_aliases_kl11(path):
     assert _path(path) is True

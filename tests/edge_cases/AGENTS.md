@@ -7,7 +7,7 @@ Interface: `CATALOG_ROWS` and `NotApplicable` in `__init__.py`, `run_property`, 
 Rules:
 
 - A strategy returns plain values or `(input, expected)` tuples. Calculate `expected` with an independent rule that the strategy states, never with the product function under test.
-- Keep each strategy in the character or value class that its catalog row names. Do not generate an input that a known limit excludes. Name the excluded input and its known limit in the docstring.
+- Keep each strategy in the character or value class that its catalog row names. State the exact generated class in the docstring, also when it is narrower than the catalog class. Do not generate an input that a known limit excludes. Name each input that is not generated, with its known limit or reason, and cover rare inputs with fixed examples in the contract row.
 - Add a strategy for a catalog row to `CATALOG_ROWS` with the literal row ID. A catalog row is not detected automatically.
 - Each strategy and helper has a test against a product function and a near-miss control on a named wrong implementation in the test file.
 - Keep the six profile values. Do not add a Hypothesis setting in `conftest.py` or `pyproject.toml`.
