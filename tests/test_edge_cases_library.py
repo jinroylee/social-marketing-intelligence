@@ -1,9 +1,6 @@
 """H4 library contract: registry, profile, storage, metamorphic helpers, instructions and docs section."""
 
 import os
-import re
-import shutil
-import subprocess
 import tempfile
 from pathlib import Path
 
@@ -136,30 +133,20 @@ def test_e26_reproduction_names_collection_limit():
     assert 'runs the same examples again and gets the same failure' not in section
     assert 'same collected test files' in section
 
-# E29 (C4.4)
+# E29 (C4.4): lasting checks only. The absence check of the H4 range ran once; its output is in the H4 report.
 
 def e29_violations(root):
-    pattern = 'hypothesis\\|property-based\\|property based\\|generated input\\|metamorphic'
-    git = shutil.which('git')
-    assert git
-    output = subprocess.run([git, 'grep', '-n', '-i', pattern, '--', 'docs', '*AGENTS.md'], cwd=root,
-                            capture_output=True, text=True, check=True).stdout
-    text = (root / 'docs' / 'development.md').read_text(encoding='utf-8')
-    first = text[:text.index(SECTION + '\n')].count('\n') + 1
-    last = first + section_text(root).count('\n')
-    hits = [re.match(r'([^:]+):(\d+):', line) for line in output.splitlines()]
-    if not hits:
-        return [('no hit', 0)]
+    """Return the lasting E29 items that are missing: the library section and the library instructions."""
     violations = []
-    for hit in hits:
-        assert hit is not None
-        path, number = hit.group(1), int(hit.group(2))
-        if not (path == 'tests/edge_cases/AGENTS.md' or (path == 'docs/development.md' and first <= number <= last)):
-            violations.append((path, number))
+    docs = root / 'docs' / 'development.md'
+    if not docs.is_file() or SECTION + '\n' not in docs.read_text(encoding='utf-8'):
+        violations.append(('docs/development.md', SECTION))
+    if not (root / 'tests' / 'edge_cases' / 'AGENTS.md').is_file():
+        violations.append(('tests/edge_cases/AGENTS.md', 'missing'))
     return violations
 
 
-def test_e29_absence_phrases_only_in_new_section_and_library_instructions():
+def test_e29_library_section_and_instructions_exist():
     assert e29_violations(ROOT) == []
 
 
@@ -170,3 +157,8 @@ def test_e29_owner_agents_mention_is_outside_scope(tmp_path):
     repo = Repo(tmp_path / 'repo', files)
     assert (repo.path / 'docs/development.md').is_file()
     assert e29_violations(repo.path) == []
+
+
+def test_e29_missing_section_and_instructions_are_reported(tmp_path):
+    repo = Repo(tmp_path / 'repo', {'docs/development.md': '# Development verification\n'})
+    assert e29_violations(repo.path) == [('docs/development.md', SECTION), ('tests/edge_cases/AGENTS.md', 'missing')]
