@@ -1,0 +1,17 @@
+synthetic git-common-dir: <scratchpad>/h4sign/synth/.git
+== case 1: synthetic context absent (no H4 approval)
+ls: <scratchpad>/h4sign/synth/.git/h1-trust: No such file or directory
+comparison base=829634ddf9f133b77cea809ab2fc6b8ea54e8172 head=6605892f4a5dafd0ebd057025a272e8bc85bccbc
+"tests/edge_cases/AGENTS.md":1: PROTECTED_CHANGE: Restore the change or request exact product-owner approval; agents cannot grant it.
+"tests/edge_cases/CLAUDE.md":1: PROTECTED_CHANGE: Restore the change or request exact product-owner approval; agents cannot grant it.
+exit=1
+== case 2: synthetic context with the H4 approval
+{"schema_version": 1, "approvals": [{"approval_commit": "e073fc2eb012b54f7cadabf9a4d740f5d09b44d2", "manifest_sha256": "2a96a33fe4e739c10b3c440647e022a0159d5310887d2c663137e0ef3e2729ec", "decision_id": "H4-signoff-2026-11-29"}], "revoked": []}
+comparison base=829634ddf9f133b77cea809ab2fc6b8ea54e8172 head=6605892f4a5dafd0ebd057025a272e8bc85bccbc
+exit=0
+== case 3: synthetic context with the H4 decision_id revoked
+{"schema_version": 1, "approvals": [{"approval_commit": "e073fc2eb012b54f7cadabf9a4d740f5d09b44d2", "manifest_sha256": "2a96a33fe4e739c10b3c440647e022a0159d5310887d2c663137e0ef3e2729ec", "decision_id": "H4-signoff-2026-11-29"}], "revoked": ["H4-signoff-2026-11-29"]}
+comparison base=829634ddf9f133b77cea809ab2fc6b8ea54e8172 head=6605892f4a5dafd0ebd057025a272e8bc85bccbc
+"tests/edge_cases/AGENTS.md":1: PROTECTED_CHANGE: Restore the change or request exact product-owner approval; agents cannot grant it.
+"tests/edge_cases/CLAUDE.md":1: PROTECTED_CHANGE: Restore the change or request exact product-owner approval; agents cannot grant it.
+exit=1
