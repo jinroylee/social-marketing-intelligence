@@ -150,3 +150,90 @@ I found no SPEC CONFLICT. The spec, the contract and testability can all hold. T
 - IMPLEM-020: the capped-read list above, and rows R11 and R12.
 - IMPLEM-010: argument and config validation comes before any owner construction (AC6, R6, R7).
 - IMPLEM-008: the C4.4 grep row R34 runs on the real tree.
+
+## Round 0 merge (S11-r0-merge)
+
+Inputs (control checkout, read-only):
+- `reviews/S11-contract-gaps.md`: gaps G1–G28, 16 questions of intent and 8 untestable ACs.
+- The DECISION/RULE lines of `answers/S11-ans-gate-a-decisions.md`, `S11-ans-gate-b-decisions.md`, `S11-r0a-ans-decisions.md`, `S11-r0b-ans-decisions.md` and `S11-r0c-ans-decisions.md`.
+- `reviews/S11-constraints.md`, copied into the tree.
+
+The result is 13 ACs (numbering kept) and 89 rows.
+
+### Plan-gate decisions
+
+- S11-Q1 (a): five facets, and activation is the trusted server switch (AC4).
+- S11-Q2 (d): no `exclude`. Unknown-input candidates come after all known candidates (AC6, AC7, R25). R2 and R62 now give `[2, 1, 8, 3, 4, 7]`.
+- S11-Q3 (a): the material-change definition, with the baseline digest for legacy rows (Definitions, AC10, R50).
+- S11-Q4 (a): checkpoint, coverage and read projection with no DDL (AC8). The read reports rows without the keys as `legacy_unrecorded`, and G6 refines this.
+- S11-Q5 (b): required `[sources].capability_registry` with two new configuration codes (AC6, R26–R28).
+  - The check runs only when the rest of the document is valid. Existing error rows therefore keep their codes, and only documents that are expected to load need the key. This is the existing-test edit list.
+- S11-Q6 (a): 11 routes and the new key `acquires_task_records` (AC1).
+  - The decision states the fact as a binary: acquires records for tasks, or only writes source observations.
+  - `x-recent-search` writes monitoring captures, not source observations. I state it as `acquires_task_records: false` with `task_integration: monitoring`. I did not add a third value. The boolean says only whether the route acquires task records, which is the fact the decision asks for.
+- S11-Q7 (b): paths `/api/v1/source-capabilities[/{route_id}]` (AC5, R23).
+- S11-Q8 (a): live policy and live doc sentence (AC7, AC13).
+- S11-Q9 (a): the pin in scope, plus the protected-change and existing-test lists in the risk flags.
+
+### Round-0 decisions
+
+- G1: unknown inputs in source order (AC7, R15).
+- G6: `not_started` (AC8, R72, combination R73).
+- G9: an offline tick takes the current configuration (AC9, R77).
+- G10: a legacy live schedule stays in source order until re-activated, and is compared without the pin keys plus the baseline digest (AC9, R78, R80).
+- G13: history includes the policy and pin, with the legacy default (AC9, R73–R75).
+- G14: the check runs before the first dispatch only. "First dispatch" means the attempt has an ingestion run (Definitions, AC10, R81, R83).
+- G15: the capability check comes before the live gates (AC10, R82; combination with G14 in R81).
+- G16: the digest check comes first (AC10, R35, combination R84). The old R27 expectation is gone.
+- G17: `not_collected_run_failed` (AC7, R85, R86).
+- G18: a live out-of-scope record gets no rank and an omission (AC7, R87).
+- G21: present inputs are recorded (AC8, R89).
+- G23/G24: the read uses the same reader as `/readiness` on each call, with no manifest read (AC3, AC4, R57, R58).
+  - AC3 now takes a callable and allows exactly the database access of that reader.
+  - Fixture routes show `configured` plus `manifest_check: at_task_admission`.
+- G25: router 404 (AC5, R22).
+- G26: `unsupported_task_route` is kept, and the new refusal applies only to windowed fixture-json proposals (AC11, R36, R37).
+- G27: `recency_bucket_days` 1–366 (Definitions, AC6, AC7, R5, R14, R24).
+
+### Gaps settled by the spec or a constraint
+
+- G2 → R25.
+- G3 → R23.
+- G4 → R26, R27.
+- G5 → `IngestedEvidence.rank_inputs` reports `legacy_unrecorded` (AC8, R54). The governed read is named so that the gap's "observation read" has a testable target.
+- G7 → R53.
+- G8 → R76.
+- G11 → AC9 rebuild rule, R78, R79 (combination with G10 in R78).
+- G12 → AC9 three admission paths, R55.
+- G19 → R88.
+- G20 → R30.
+- G22 → AC2 `captured_at` rule, R61.
+- G28 → R50.
+
+### The 8 untestable ACs
+
+- AC1: a full table of exact values for all 11 routes. I took the values from the adapter code at HEAD:
+  - field names from the `FieldCandidate` calls, excluding the `metric:` markers;
+  - metric keys from the `MetricCandidate` calls;
+  - namespaces from the `ExternalKey` calls;
+  - `captured_at` and `measured_at` from the draft constructors;
+  - limits from the module constants (for example, `bright_data._MAX_PAID_REQUESTS = 2 * 3` and `_MAX_HTTP_REQUESTS = 4 * 6`);
+  - policies from the fixed `SourcePolicy` values.
+- AC2: a table of the limit keys compared per route, and the three-case `captured_at` rule (G22).
+- AC4 with AC3/R44: per G23/G24. The old R44 prohibition is narrowed to R57: no manifest, no network, no write, and the same database statements as one `/readiness`.
+- AC8: the policy digest uses the same canonical JSON as the entry digest, with the separators written out. R63 has a literal value.
+- AC11 bullet 1: per G26.
+- AC11 bullet 4: the three named reads (`external_identities`, `KnowledgeQueries.account_support`, `KnowledgeGraph.read`).
+- AC12 bullet 2: a mechanical AST check that three named modules import no `smi_ingestion.adapters` module. The check passes at HEAD.
+- AC12 bullet 3: D against D′. Only `configuration_digest` changes, and `readiness()` adds no key or row.
+
+### Facts checked for this merge
+
+- Every `AGENTS.md`/`CLAUDE.md` path is protected (`tools/h1/git_inputs.py:146`), so the protected list has 8 paths.
+- `[sources]` is a new required key, so every test document that is expected to load needs it. The edit list is in the contract risk flags.
+- No existing test asserts a literal discovery scope dict. The scope equality asserts compare two reads of one task, so they are unaffected.
+- I recomputed the bucket literals for R14 and R89 with an independent script.
+
+### Unsettled gaps
+
+None. Every gap has a decided or spec-settled output and at least one row.
