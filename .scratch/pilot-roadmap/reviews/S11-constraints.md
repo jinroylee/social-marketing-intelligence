@@ -25,3 +25,4 @@
 - S11-G23/G24: Each source read uses the same readiness reader as /readiness, with no manifest reads; for fixture routes "configured" means a manifest path is set, and the read states that the file is checked when a task is admitted.
 - S11-G25: A request with an empty route ID gets the router's existing 404 not_found.
 - S11-G26: The existing "unsupported task route" refusal stays for profile, oEmbed and web manifests; the new "keyword discovery unavailable (supplied-reference route)" refusal applies only to fixture-json proposals with a publication window.
+- S11-Q5b: The expected-registry-version key is optional: a configuration file without it starts as today with no version check, and a file with it fails at startup when the installed registry version differs (this replaces "required" in S11-Q5).
