@@ -87,3 +87,4 @@ only the lines whose class occurred in 2 or more spec tickets. A preflight item 
   - H4-KL7: `derive_scope` drops explicit control text that consists only of Python-whitespace control characters (`\x1c`–`\x1f`, `\x85`, U+2028) and derives the question instead (catalog C2.1).
   - H4-KL8: `terms.contains` normalizes the whole literal, so a combining-mark or conjoining-jamo suffix can widen the match. A longer literal matches more values (catalog C2.3).
   - H4-KL9: a brief exclusion that masks one word of a multi-word alias hides the alias, and the other word becomes a new logical term (catalog C2.3).
+- H4 known issues (2026-11-29, reviews/H4-known-issues.md): H4-R2-C1 (E21 `+`/`@` fixed examples missing), H4-R2-C2 (E6 property does not assert the diagnostic), H4-R2-C3 (C1.6 docstring class; kana fixed examples). Tests and comments only; a later ticket that touches tests/edge_cases/ can fix them.
