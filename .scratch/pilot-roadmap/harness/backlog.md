@@ -74,6 +74,7 @@ only the lines whose class occurred in 2 or more spec tickets. A preflight item 
   - H4-KL1: `derive_scope` makes question negation (`not Aster`, `-Aster`, `without Aster`, `exclude Aster`) a positive target. Only brief exclusions are resolved (catalog C1.8).
   - H4-KL10: with `offline.manifest`, absent offline limits get two defaults: `PilotConfig.limits.max_records` 100 against `offline_route.limits.max_records` 10 (catalog C2.5).
   - H4-KL11: `tools/h1/git_inputs._path` accepts case, Unicode-form and backslash aliases (`A/B`, NFD `é/x`, `..\\a`), which can alias or traverse on case-insensitive or Windows volumes (catalog C3.4).
+  - H4-KL12: `uv sync --locked --offline` needs a cached wheel of each locked package for the selected interpreter. Hypothesis 6.170.15 has per-version wheels, so a fresh environment on another Python minor version needs one online sync. The repository has no `.python-version` that pins the interpreter (H4 requirement 1, AC1). Found by the H4 implement run 2026-11-29.
   - H4-KL2: `tools/h1/common.strict_json` counts the minus sign in its 4,300-character integer bound, so a negative 4,300-digit integer is refused (catalog C3.3).
   - H4-KL3: `edge_cases.CATALOG_ROWS` lists catalog row IDs as literals. A new catalog row is not detected automatically.
   - H4-KL4: H4 shows offline operation with `uv run --locked --offline` only. There is no socket-level network block in tests.
