@@ -176,6 +176,49 @@ A reported vulnerability fails the step and the CI job. pip-audit gets its advis
 
 Known limit: gitleaks is not part of the checks. It does not install from `uv.lock`.
 
+## Hypothesis strategy library
+
+The shared Hypothesis strategy library is in `tests/edge_cases/`. It gives generated input for the classes C1 (text-unicode), C2 (composition-order) and C3 (hostile-input) of the edge-case catalog. It also gives metamorphic helpers. Hypothesis is a locked development dependency in `uv.lock`. The library is for tests only. Production modules must not import it.
+
+The library has these modules:
+
+- `edge_cases.text`: the C1 strategies.
+- `edge_cases.composition`: the C2 strategies.
+- `edge_cases.hostile`: the C3 strategies.
+- `edge_cases.metamorphic`: `assert_never_adds` (C2 row 3) and `assert_cap_after_filter` (C2 row 2). `assert_cap_after_filter` also returns the cap-then-filter result, so a test can state the two orders.
+- `edge_cases.profile`: the test profile.
+
+`edge_cases.CATALOG_ROWS` maps each catalog row ID of C1, C2 and C3 to one strategy or helper. A row that no strategy can express maps to `NotApplicable` with a short reason. The row IDs are literals. When a catalog row is added, add its ID to `CATALOG_ROWS` manually.
+
+### Name a strategy in a contract row
+
+In the Input column of a contract row, write the catalog row ID and the strategy name as `edge_cases.<module>.<name>`, for example `C1.4` and `edge_cases.text.width_forms`. In the row, state the character class or value class of the generated input. Also state each excluded input and its known limit. Give each rare input that you know a fixed example with its exact value. The expected value is a literal or an independent rule that the strategy states, for example "full-width = ASCII + 0xFEE0". Do not use the query or helper of the implementation to calculate the expected value for the same input.
+
+Each test that uses a strategy has a near-miss control. The control applies the same property to a named wrong implementation and expects `AssertionError`. `edge_cases.run_property(strategy, check, implementation)` runs one property under the profile.
+
+### Test profile
+
+Importing `edge_cases` registers and loads the Hypothesis profile `smi-check`. The profile has these values:
+
+- `max_examples=100`
+- `deadline=None`
+- `derandomize=True`
+- `database=None`
+- `print_blob=True`
+- `report_multiple_bugs=False`
+
+With `derandomize=True`, each run generates the same examples, so the recorded run is repeatable. There is no time limit for one example. With `report_multiple_bugs=False`, a failing property raises one `AssertionError`. The library sets the Hypothesis storage directory to a new temporary directory outside the repository. Thus a run writes no Hypothesis directory in the repository. Do not change `.gitignore` for Hypothesis. The tests need no network access. Use `uv run --locked --offline` to run them without network access.
+
+### Reproduce a failing example
+
+Run the failing test again with its pytest node ID. The node ID is the test file path, for example `tests/test_edge_cases_text.py`, then `::` and the name of the test function:
+
+```bash
+uv run --locked pytest <node_id>
+```
+
+The profile is derandomized, so the command runs the same examples again and gets the same failure. The failure output shows the falsifying example. It also shows a `@reproduce_failure` blob. To run only that example, add the blob as a decorator on the test function for a short time. Do not commit the decorator.
+
 ## Validated pilot configuration
 
 The two installed entry points accept `--config PATH`. The shared [configuration owner](../src/smi_review/configuration/AGENTS.md) supplies `PilotConfig.load(path)`, `compose(config)` and `readiness(config)`. TOML version 1 has a limit of 64 KiB. These items fail with a fixed reason and field name: unknown keys, duplicate TOML keys, wrong types, unsupported versions and limits that the owner does not accept. If deeply nested input causes parser recursion, the loader sanitizes it as `configuration_unreadable` in the same 64 KiB boundary. The load operation reads no environment, database or provider.
