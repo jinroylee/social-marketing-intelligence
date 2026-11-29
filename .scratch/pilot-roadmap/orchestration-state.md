@@ -1,4 +1,8 @@
-NEXT (2026-11-29 17:40; written for a fresh session, v2.1 section 7)
+NEXT (2026-11-30 01:00; written for a fresh session, v2.1 section 7)
+- H4 GREEN RECORD DONE, WAITING FOR THE OWNER'S FINAL "approved": the owner approved the pack 2026-11-30; the coordinator installed the H4 entry (context.json now 10 approvals; backup context.json.bak-20261130000839). H4-record (run implementor-20261130000928-72765): record harness/check-records/969efea2ac8e-1795964971447903000-ccbc8b815ccc4e8e8ee90fad74d8e5fc.json valid, exit 0, no guard diagnostic, 4991 py + 68 node, 2985 s (commit 08774d4; report merged 007f1d5).
+- ON "approved": mark H4 closed in the table (harness ticket: counter stays 9), write the NEXT block, then the next spec ticket (roadmap row 10; counter 10 = owner checkpoint). Do NOT start H6. Ask the owner when to schedule H7.
+
+PREVIOUS NEXT (2026-11-29 17:40)
 - H4 CLOSE PREPARED, WAITING FOR THE OWNER: CLOSED WITH KNOWN ISSUES (2 rounds; round 2 only MINOR: reviews/H4-known-issues.md R2-C1..C3). Sign-off pack reviews/H4-signoff-pack.md (17 lines). Approval branch approval/H4-signoff-2026-11-29, commit e073fc2, manifest sha256 2a96a33f...29ec (coordinator-verified). Close artifacts done (ledger, deltas merged, metrics, catalog C4.5/C8.4, backlog).
 - ON THE OWNER'S APPROVAL OF THE PACK: the coordinator installs the JSON in .git/h1-trust/context.json itself (backup first; owner instruction 2026-11-27, memory owner-installs-trust-entries-via-me), then Implementor ticket H4-record: recorder --base 829634ddf9f133b77cea809ab2fc6b8ea54e8172 --label H4-final (one full serial run, about 50 min; like S10-record.body); verify green, commit record, merge, ask for the final "approved"; then mark H4 closed (harness ticket: counter stays 9).
 - THEN: the next spec ticket (roadmap row 10; counter 10 = owner checkpoint). Do NOT start H6. Ask the owner when to schedule H7.
