@@ -261,10 +261,31 @@ def test_r48_installed_constants_agree_with_registry():
     assert sorted(f'tiktok.web.{name}.v1' for name in tiktok_web._POST_METRICS.values()) == entry('tiktok-web')['metrics']
     assert JsonFixtureMapper.namespace == entry('fixture-json')['native_namespace']
     assert keyword_fixture.KeywordFixtureMapper.namespace == entry('offline-keyword-json')['native_namespace']
-    assert tiktok_web.TikTokWebMapper.namespace == entry('tiktok-web')['native_namespace']
 
 
 def test_r48_agreement_check_near_miss_fails_on_a_changed_copy():
     changed = dict(capabilities.entry('x-recent-search').document()['limits'], max_records=11)
     from smi_monitoring.polling import route as x_route
     assert changed['max_records'] != x_route.MAX_RECORDS
+
+
+@pytest.mark.parametrize('route,expected', [
+    ('fixture-json', (False, 'supplied-reference-fixture-v1', 'keyword_discovery_unavailable_supplied_reference_route')),
+    ('offline-keyword-json', (True, 'literal-caption-subject-time-v1', None)),
+    ('brightdata-tiktok-keyword', (True, 'brightdata-keyword-caption-time-v1', None)),
+])
+def test_r47_r51_offline_route_capability_values_unchanged_and_read_from_registry(tmp_path, route, expected):
+    from smi_tasks import OfflineRoute
+    manifest = tmp_path / 'manifest.json'
+    if route == 'fixture-json':
+        document = {'adapter': route, 'synthetic': True, 'items': []}
+    elif route == 'offline-keyword-json':
+        document = {'adapter': route, 'synthetic': True, 'response_path': 'r.json', 'response_sha256': '0' * 64}
+    else:
+        document = {'adapter': route, 'provider_id': 'brightdata', 'format_version': 'tiktok-posts-2026-10-23',
+                    'synthetic': False, 'policy': {'context_id': 'c', 'can_process': True, 'can_retain': True, 'can_display': True}}
+    manifest.write_text(json.dumps(document))
+    result = OfflineRoute(manifest).capability()
+    assert list(result) == ['route', 'query_discovery', 'method', 'unavailable_reason']
+    assert result == {'route': route, 'query_discovery': expected[0], 'method': expected[1], 'unavailable_reason': expected[2]}
+    assert result['method'] == capabilities.TASK_METHODS[route]

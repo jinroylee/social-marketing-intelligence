@@ -7,6 +7,7 @@ from pathlib import Path
 from typing import Any
 
 from smi_ingestion.contracts import RunLimits
+from smi_ingestion.adapters import capabilities
 from smi_ingestion.adapters.keyword_fixture import ROUTE, validate_keyword_scope
 from smi_ingestion.adapters.tiktok_keyword import ROUTE as LIVE_ROUTE, FORMAT
 from smi_ingestion.evidence import EvidenceError
@@ -14,6 +15,8 @@ from smi_ingestion.evidence_sets import ActorContext
 
 from .discovery import DiscoveryPolicy
 from .supplementation.policy import ProfileSupplement, SupplementationPolicy
+
+KEYWORD_DISCOVERY_UNAVAILABLE = 'keyword_discovery_unavailable_supplied_reference_route'
 
 
 @dataclass(frozen=True)
@@ -65,10 +68,10 @@ class OfflineRoute:
     def capability(self) -> dict[str, Any]:
         """Report configured query capability without pretending supplied references are a search."""
         _, _, manifest = self.snapshot()
-        discovery = manifest['adapter'] in {ROUTE, LIVE_ROUTE}
-        return {'route': manifest['adapter'], 'query_discovery': discovery,
-                'method': 'brightdata-keyword-caption-time-v1' if manifest['adapter'] == LIVE_ROUTE else 'literal-caption-subject-time-v1' if discovery else 'supplied-reference-fixture-v1',
-                'unavailable_reason': None if discovery else 'keyword_discovery_unavailable_supplied_reference_route'}
+        route = manifest['adapter']
+        discovery = capabilities.KEYWORD_DISCOVERY in capabilities.entry(route).operations
+        return {'route': route, 'query_discovery': discovery, 'method': capabilities.TASK_METHODS[route],
+                'unavailable_reason': None if discovery else KEYWORD_DISCOVERY_UNAVAILABLE}
 
     def snapshot(self) -> tuple[Path, str, dict[str, Any]]:
         """Validate configuration without reading payloads or performing collection."""
