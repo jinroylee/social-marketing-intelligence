@@ -203,3 +203,41 @@ The generated tests found no new product defect.
 - **IMPLEM-015.** Each C3 boundary has its own row and test: JSON bytes, TOML file, stored policy text, argv, paths and PostgreSQL jsonb.
 - **IMPLEM-017.** The per-row table above names the test that proves each count, state or error.
 - **IMPLEM-020.** E11 has 3 matches for a cap of 2. E17 has the target behind the 1,024-value cap.
+
+## Full serial suite
+
+Dispatch H4-fullrun, run on 2026-11-29 at head 42e7d3d. The code is the same as at the code head 144bc91. Each stage ran once through `dbtest_lock.sh --managed implementor`, one command at a time. The recorder was not run, and nothing in code, tests, docs or tools changed.
+
+| Stage | Run id | Command | Result | Duration |
+| --- | --- | --- | --- | --- |
+| python | implementor-20261129142349-92311 | `uv run --locked python <scratch>/h4_python_stage.py 829634ddf9f133b77cea809ab2fc6b8ea54e8172` | 4976 passed, 0 failed, 0 errors, 0 skipped, 0 xfailed, 0 xpassed, 0 deselected; exit 0 | pytest 3076.57 s (0:51:16); wrapper wall time 3079 s |
+| node | implementor-20261129151537-5801 | `node --test <the 5 sorted tests/client/*.test.mjs files>`; Node v25.2.1 | 68 tests, 68 pass, 0 fail, 0 cancelled, 0 skipped, 0 todo; exit 0 | 112 ms; wrapper wall time 1 s |
+
+**Python stage command.** The scratch script runs the python stage of `tools/check.py` exactly:
+
+- the command from `tools.check.pytest_command(root, <temporary>/coverage.xml)`:
+
+  ```
+  <project python> -m pytest -p xdist -p pytest_cov -p worker_databases -q --tb=short --maxfail=0 --continue-on-collection-errors --cov --cov-report=xml:<temporary>/coverage.xml
+  ```
+
+- the working directory is the worktree root;
+- the stage environment that `tools/check.py` sets: `SMI_CHECK_BASE` = the base, plus `MYPY_CACHE_DIR` and `COVERAGE_FILE` in a new `smi-check-` temporary directory.
+
+**Node stage command.** It is the node stage of `tools/check.py`: `node --test` with the sorted absolute paths of `tests/client/*.test.mjs`.
+
+**Count.** 4976 = 4,791 (the S10-final record at cfebee1) + 185 (H4). So E30 holds: every existing test still passes, and the collected count is the base count plus the new H4 tests.
+
+**Plugin.** A separate collection with `-p xdist -p pytest_cov --trace-config` shows `PLUGIN registered: <module '_hypothesis_pytestplugin' …>`. That run used no database and the worktree `.venv`.
+
+**`.hypothesis` check.** After the python run, after the node run and after the plugin check:
+
+- `find . -name .hypothesis -not -path './.venv/*'` printed nothing;
+- `git status --porcelain` was empty.
+
+No timing test failed, so no rerun was needed.
+
+Lessons applied:
+
+- **IMPLEM-003:** the suite ran through the python-stage command and the variables of the shared check, not through direct pytest.
+- **IMPLEM-007:** the documented stage commands ran for real on the ticket's own head.
