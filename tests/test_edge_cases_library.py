@@ -14,7 +14,7 @@ from hypothesis.configuration import storage_directory
 import edge_cases
 from edge_cases import CATALOG_ROWS, NotApplicable, profile
 from edge_cases.metamorphic import assert_cap_after_filter, assert_never_adds
-from h1_support import ROOT
+from h1_support import ROOT, Repo
 
 PROFILE_VALUES = {'max_examples': 100, 'deadline': None, 'derandomize': True, 'database': None, 'print_blob': True,
                   'report_multiple_bugs': False}
@@ -98,8 +98,8 @@ def test_ac9_instructions_symlink():
 
 # E26, E27 (C4.1, C4.2)
 
-def section_text():
-    text = (ROOT / 'docs' / 'development.md').read_text(encoding='utf-8')
+def section_text(root=ROOT):
+    text = (root / 'docs' / 'development.md').read_text(encoding='utf-8')
     start = text.index(SECTION + '\n')
     end = text.find('\n## ', start + len(SECTION))
     return text[start:end]
@@ -138,18 +138,35 @@ def test_e26_reproduction_names_collection_limit():
 
 # E29 (C4.4)
 
-def test_e29_absence_phrases_only_in_new_section_and_library_instructions():
+def e29_violations(root):
     pattern = 'hypothesis\\|property-based\\|property based\\|generated input\\|metamorphic'
     git = shutil.which('git')
     assert git
-    output = subprocess.run([git, 'grep', '-n', '-i', pattern, '--', 'docs', '*AGENTS.md'], cwd=ROOT,
+    output = subprocess.run([git, 'grep', '-n', '-i', pattern, '--', 'docs', '*AGENTS.md'], cwd=root,
                             capture_output=True, text=True, check=True).stdout
-    text = (ROOT / 'docs' / 'development.md').read_text(encoding='utf-8')
+    text = (root / 'docs' / 'development.md').read_text(encoding='utf-8')
     first = text[:text.index(SECTION + '\n')].count('\n') + 1
-    last = first + section_text().count('\n')
+    last = first + section_text(root).count('\n')
     hits = [re.match(r'([^:]+):(\d+):', line) for line in output.splitlines()]
-    assert hits
+    if not hits:
+        return [('no hit', 0)]
+    violations = []
     for hit in hits:
         assert hit is not None
         path, number = hit.group(1), int(hit.group(2))
-        assert path == 'tests/edge_cases/AGENTS.md' or (path == 'docs/development.md' and first <= number <= last), (path, number)
+        if not (path == 'tests/edge_cases/AGENTS.md' or (path == 'docs/development.md' and first <= number <= last)):
+            violations.append((path, number))
+    return violations
+
+
+def test_e29_absence_phrases_only_in_new_section_and_library_instructions():
+    assert e29_violations(ROOT) == []
+
+
+def test_e29_owner_agents_mention_is_outside_scope(tmp_path):
+    files = {name: (ROOT / name).read_text(encoding='utf-8') for name in ('docs/development.md', 'tests/edge_cases/AGENTS.md')}
+    files['src/owner/AGENTS.md'] = 'Owner rules.\nUse the Hypothesis strategies of tests/edge_cases for generated input.\n'
+    files['docs/owner.md'] = 'A later ticket adds metamorphic tests for this owner.\n'
+    repo = Repo(tmp_path / 'repo', files)
+    assert (repo.path / 'docs/development.md').is_file()
+    assert e29_violations(repo.path) == []
