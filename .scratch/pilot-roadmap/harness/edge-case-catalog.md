@@ -56,6 +56,7 @@ Required rows:
 2. Each version label, code list or limit that docs repeat → the value docs must show.
 3. When a second version or mode is added, each sentence in a touched section that states an old-version rule names its version or carries the exception. (S19-R1-C2, S19-R2-C2)
 4. When a ticket installs a feature that active docs call absent or future, run `git grep` for the absence phrases and add one row per hit with the new text or the reason to keep it. (S09-R1-C5, S03-R2-F1, S10-R1-C11)
+5. Each command or step the docs tell a developer to run, including a failure-reproduction step, is run once as written (with a forced failure for a reproduction step); the stated outcome holds and git status stays clean. (H4-R1-C1, H4-R1-C2, H5-R1-C8, H5-R2-C2)
 
 ## C5 registry-drift — code lists that must agree across modules
 Origin: S03-R1-V1, S06-R1-F2, H3-R1-C11, H3-R6-C2.
@@ -95,3 +96,4 @@ Required rows:
 1. Each hand-installed fixture names the real producer that writes such rows. Each derived field has a row with rows that the producer writes, including its multi-entity shapes (several posts in one observation).
 2. Expected values are literals or come from an independent rule, never from the implementation's own query.
 3. An assertion over every item also asserts that the set of items is not empty.
+4. Each expected value a contract row states, including one that a correction's contract edit adds or widens, has a test assertion, and a near-miss control that drops the value fails. (S19-R1-C4, H4-R2-C2)

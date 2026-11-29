@@ -88,3 +88,11 @@ only the lines whose class occurred in 2 or more spec tickets. A preflight item 
   - H4-KL8: `terms.contains` normalizes the whole literal, so a combining-mark or conjoining-jamo suffix can widen the match. A longer literal matches more values (catalog C2.3).
   - H4-KL9: a brief exclusion that masks one word of a multi-word alias hides the alias, and the other word becomes a new logical term (catalog C2.3).
 - H4 known issues (2026-11-29, reviews/H4-known-issues.md): H4-R2-C1 (E21 `+`/`@` fixed examples missing), H4-R2-C2 (E6 property does not assert the diagnostic), H4-R2-C3 (C1.6 docstring class; kana fixed examples). Tests and comments only; a later ticket that touches tests/edge_cases/ can fix them.
+- H4 retro (2026-11-29), tool candidates:
+  - Contract row-edit follow check: in a correction range, flag each contract row whose expected cell changed while its test_e<N>_* test did not (H4-R2-C2, H4-R1-C7).
+  - Strategy coverage-claim check: compare each tests/edge_cases comment or docstring that says fixed examples cover a group, and each row's class/fixed list, with the real ranges and parametrize lists (H4-R1-C6, H4-R2-C1, H4-R2-C3).
+  - H6 input (do not start H6): near-miss mutants per row claim for the E10 filter order, the E16 explicit limit and the E24 ::text read (H4-R1-C3, H4-R1-C4, H4-R1-C5).
+  - Ticket render: when the contract expects PROTECTED_CHANGE diagnostics, the implement and correction templates require one full serial python-stage run beside the recorder (H4 incident; earlier unlogged instances in H2 r1-r4 fix results).
+  - dispatch.sh: resolve tools/tickets/<ID>.txt from a bare ID, or print the expected path when it refuses (H4 incident).
+  - PREFLIGHT PROPOSAL (2 instances: H2-A8, H4-R1-C8 binding line): refuse a correction dispatch unless accepted.md quotes the Answerer RULE verbatim for each decided finding and marks each Validator instruction line for it "superseded" or "consistent". For the owner's 10-ticket checkpoint.
+  - Hunter playbooks reuse lesson IDs HUNTER-001.. across the four lens files; IDs collide across lenses (rename at the checkpoint).
