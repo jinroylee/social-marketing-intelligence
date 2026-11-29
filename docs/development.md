@@ -217,7 +217,7 @@ Run the failing test again with its pytest node ID. The node ID is the test file
 uv run --locked pytest <node_id>
 ```
 
-The profile is derandomized, so the command runs the same examples again and gets the same failure. The failure output shows the falsifying example. It also shows a `@reproduce_failure` blob. To run only that example, add the blob as a decorator on the test function for a short time. Do not commit the decorator.
+The profile is derandomized, so the command runs the same examples again and gets the same failure. The failure output shows the falsifying example. It also shows a `@reproduce_failure` blob. For a test that uses `edge_cases.run_property`, the `@given` function is the inner function `property_test` in `tests/edge_cases/__init__.py`. To run only the failing example, put the blob as a decorator on `property_test` for a short time, and run only the failing node ID. Do not put the blob on the pytest test function, because Hypothesis refuses a blob on a function without `@given`. Do not commit the decorator.
 
 ## Validated pilot configuration
 
