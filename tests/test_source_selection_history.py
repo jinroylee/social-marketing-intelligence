@@ -115,7 +115,7 @@ def test_r75_near_miss_a_legacy_entry_does_not_match_a_policy_task(stack, tmp_pa
     assert second['discovery_history']['reason'] == 'retrieval_or_processing_context_changed'
 
 
-def test_r52_legacy_schema_task_keeps_its_digest_dispatches_and_reads_legacy_unrecorded(stack, tmp_path):
+def test_r52_legacy_schema_task_keeps_its_digest_dispatches_and_reads_not_applicable(stack, tmp_path):
     from test_tasks import setup_task, submit
 
     tasks, campaign, evidence, _ = setup_task(stack, tmp_path, legacy_schema=True)
@@ -126,10 +126,10 @@ def test_r52_legacy_schema_task_keeps_its_digest_dispatches_and_reads_legacy_unr
     with tasks.db.connect() as connection:
         after = connection.execute('SELECT request_digest,scope FROM acquisition_tasks WHERE id=%s', (existing['task_id'],)).fetchone()
     assert after == before
-    assert tasks.read(existing['task_id'], HUMAN)['selection'] == {'status': 'legacy_unrecorded'}
+    assert tasks.read(existing['task_id'], HUMAN)['selection'] == {'status': 'not_applicable'}
     done = OfflineTaskWorker(tasks.db, evidence.root).run_one(existing['task_id'], WORKER)
     assert done['outcome'] == 'usable_update'
-    assert done['selection'] == {'status': 'legacy_unrecorded'}
+    assert done['selection'] == {'status': 'not_applicable'}
 
 
 @pytest.mark.parametrize('scope_version', ['legacy proposal'])

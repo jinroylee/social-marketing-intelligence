@@ -9,7 +9,7 @@ the run checkpoint keeps only source positions and omission codes.
 
 from __future__ import annotations
 
-from datetime import datetime, UTC
+from datetime import datetime, timedelta, UTC
 from typing import Any, NamedTuple
 from collections.abc import Iterable
 
@@ -57,14 +57,30 @@ class Candidate(NamedTuple):
     engagement: int | None
 
 
+MAX_RANK_VALUE = 10 ** 18
+
+
 def count(value: Any) -> int | None:
-    """Return a non-negative integer metric value, or None for anything else (including booleans)."""
-    return value if type(value) is int and value >= 0 else None
+    """Return an integer metric value from 0 through ``MAX_RANK_VALUE``, or None (an unknown input) for anything else."""
+    return value if type(value) is int and 0 <= value <= MAX_RANK_VALUE else None
+
+
+_EPOCH = datetime(1970, 1, 1, tzinfo=UTC)
+
+
+def utc(published_at: datetime | None) -> datetime | None:
+    """Return the time in UTC, or None when it has no UTC value inside the datetime range (an unknown input)."""
+    if published_at is None:
+        return None
+    try:
+        return published_at.astimezone(UTC)
+    except (OverflowError, ValueError):
+        return None
 
 
 def bucket(published_at: datetime, days: int) -> int:
-    """Return floor(epoch seconds / bucket width) for a timezone-aware time."""
-    return int(published_at.timestamp()) // (days * 86400)
+    """Return the exact floor(epoch seconds / bucket width) for a timezone-aware time, in integer arithmetic."""
+    return (published_at - _EPOCH) // timedelta(days=days)
 
 
 def rank(candidates: Iterable[Candidate], policy: dict[str, Any]) -> list[Candidate]:
@@ -73,7 +89,7 @@ def rank(candidates: Iterable[Candidate], policy: dict[str, Any]) -> list[Candid
     known: list[Candidate] = []
     unknown: list[Candidate] = []
     for item in candidates:
-        (known if item.matched and item.published_at is not None and item.engagement is not None else unknown).append(item)
+        (known if item.matched and utc(item.published_at) is not None and count(item.engagement) is not None else unknown).append(item)
     known.sort(key=lambda item: _known_key(item, days))
     unknown.sort(key=lambda item: item.source_position)
     return known + unknown
@@ -87,13 +103,13 @@ def _known_key(item: Candidate, days: int) -> tuple[int, int, int]:
 
 
 def rank_inputs(item: Candidate, policy: dict[str, Any], metric: str) -> dict[str, Any]:
-    """Return the recorded rank inputs: present inputs are kept, missing ones are listed as unknown."""
+    """Return the recorded rank inputs: present inputs are kept; missing or out-of-range ones are listed as unknown."""
     days = validate_policy(policy)['recency_bucket_days']
-    published = item.published_at.astimezone(UTC) if item.published_at is not None else None
-    unknowns = [name for name, value in (('engagement', item.engagement), ('published_at', published)) if value is None]
+    published, engagement = utc(item.published_at), count(item.engagement)
+    unknowns = [name for name, value in (('engagement', engagement), ('published_at', published)) if value is None]
     return {'published_at': published.isoformat() if published else None,
             'recency_bucket': bucket(published, days) if published else None,
-            'engagement': {'metric': metric, 'value': item.engagement} if item.engagement is not None else None,
+            'engagement': {'metric': metric, 'value': engagement} if engagement is not None else None,
             'trend': TREND_UNKNOWN, 'unknowns': unknowns}
 
 

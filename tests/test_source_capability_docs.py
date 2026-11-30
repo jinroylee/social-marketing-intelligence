@@ -61,7 +61,7 @@ def test_r41_version_labels_and_code_lists_appear_in_docs():
     assert capabilities.REGISTRY_VERSION in sources and selection.METHOD in tasks
     for reason in selection.OMISSION_REASONS:
         assert f'`{reason}`' in tasks
-    for status in ('recorded', 'not_started', 'source_response_order', 'legacy_unrecorded', 'unreadable'):
+    for status in ('recorded', 'not_started', 'source_response_order', 'not_applicable', 'legacy_unrecorded', 'unreadable'):
         assert f'`{status}`' in tasks
     for facet in ('installed', 'configuration', 'permission', 'access', 'activation'):
         assert f'| `{facet}` |' in sources
@@ -116,7 +116,7 @@ def test_gate_p2_source_integrations_lists_the_omission_reasons_and_selection_st
     section = read('docs/source-integrations.md').split('## Source capability registry', 1)[1].split('### Readiness facets', 1)[0]
     for reason in selection.OMISSION_REASONS:
         assert f'`{reason}`' in section
-    for status in ('recorded', 'not_started', 'source_response_order', 'legacy_unrecorded', 'unreadable'):
+    for status in ('recorded', 'not_started', 'source_response_order', 'not_applicable', 'legacy_unrecorded', 'unreadable'):
         assert f'`{status}`' in section
 
 
@@ -154,3 +154,60 @@ def test_gate_p3_documented_curls_run_against_a_local_server(stack, tmp_path, mo
     assert {'kind', 'content_state', 'allowed_actions', 'data'} <= set(bodies[0])
     assert set(bodies[0]['data']) == {'registry_version', 'configuration_digest', 'routes'}
     assert bodies[1]['data']['route_id'] == 'tiktok-oembed' and 'readiness' in bodies[1]['data']
+
+
+def test_no_read_time_omission_derivation_text():
+    git = shutil.which('git')
+    assert git
+    for phrase in ('derives limit or failure omissions', 'derived from its ending'):
+        found = subprocess.run([git, 'grep', '-n', '-F', phrase, '--', 'src/'], cwd=ROOT, capture_output=True, text=True)
+        assert found.stdout == '', found.stdout
+    assert 'takes every omission reason from the run checkpoint' in read('src/smi_tasks/AGENTS.md')
+
+
+SOURCE_ORDER = re.compile(r'source response order|response order of the source|order of the source response', re.IGNORECASE)
+
+
+def sentences(text):
+    return [s for s in re.split(r'(?<=[.!?])\s+', re.sub(r'<[^>]+>', ' ', text)) if SOURCE_ORDER.search(s)]
+
+
+def test_source_order_sentences_name_the_selection_policy_condition():
+    from smi_review import proposal_views
+    views = read('src/smi_review/proposal_views.py')
+    form = views.split('Bounded offline keyword discovery: one literal', 1)[1].split("</p>'", 1)[0]
+    tasks = read('docs/tasks.md').split('Results follow the response order of the source', 1)[1].split('\n', 1)[0]
+    guide = read('docs/user-guide.md').split('The results follow the order of the source response', 1)[1].split('\n', 1)[0]
+    for text in (form, tasks, guide):
+        assert 'selection policy' in text and 'without' in text.lower(), text
+    proposal = {'proposal_id': 'p', 'workspace_id': 'local', 'proposer': {}, 'created_at': 't', 'limits': {}, 'scope_version': 'v',
+                'scope_digest': 'd', 'approval': None, 'task': None,
+                'scope': {'purpose': 'p', 'intent': 'expansion', 'route': 'offline-keyword-json', 'discovery': {'query': 'q'}}}
+    unranked = proposal_views.detail(proposal, 'c')
+    ranked = proposal_views.detail({**proposal, 'scope': {**proposal['scope'], 'selection_policy': {'version': 'v'}}}, 'c')
+    assert any('source response order' in s for s in sentences(unranked))
+    assert sentences(ranked) == [] and 'pinned selection policy' in ranked
+
+
+def test_live_schedule_authority_list_names_the_pin_and_the_policy():
+    section = read('docs/tasks.md').split('The authority contains these items:', 1)[1].split('The configuration digest also covers', 1)[0]
+    assert 'capability' in section and 'selection policy' in section
+    roadmap = [line for line in read('docs/roadmap.md').splitlines() if line.startswith('| Acquisition |')][0]
+    assert 'installed' in roadmap and 'one bounded sample' in roadmap
+
+
+def test_development_reference_table_lists_sources_and_offline_selection():
+    rows = {line.split('|')[1].strip().strip('`'): line for line in read('docs/development.md').splitlines()
+            if line.startswith('| `')}
+    assert '`capability_registry`' in rows['sources'] and '`capability_registry_mismatch`' in rows['sources']
+    assert '`unknown_key`' in rows['sources']
+    assert '`selection`' in rows['offline']
+    for key in selection.POLICY_KEYS:
+        assert f'`{key}`' in rows['offline.selection']
+    assert '`invalid_selection_policy`' in rows['offline.selection'] and '1–366' in rows['offline.selection']
+
+
+def test_data_model_names_the_hg3_limit_for_discovery_history():
+    section = read('docs/data-model.md').split('### Source capability and selection persistence', 1)[1].split('\n### ', 1)[0]
+    assert 'S11-HG3' in section and 'discovery_history.retrieval_context' in section.split('tolerantly', 1)[1]
+    assert '4,300 digits' in section

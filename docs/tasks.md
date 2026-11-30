@@ -177,7 +177,7 @@ The manifest pins `response_path` and its exact lowercase SHA-256 `response_sha2
 - Any requested subject must match exactly.
 - `video.published_at` must be inside the window.
 
-Results follow the response order of the source, with one selected record for each simulated page and request. An empty valid response uses one simulated request. The independent corpus cap bounds the fixture lookup. The bounds of the task for requests, pages, records and returned bytes limit the resulting pages. No real provider or network is used.
+Results follow the response order of the source without a selection policy. With a pinned selection policy, they follow the bounded recency and engagement order (`priority='selection_policy'`) of [the bounded selection policy](#bounded-selection-policy). There is one selected record for each simulated page and request. An empty valid response uses one simulated request. The independent corpus cap bounds the fixture lookup. The bounds of the task for requests, pages, records and returned bytes limit the resulting pages. No real provider or network is used.
 
 The saved proposal digest binds the scope, the configuration and the hard limits. A discovery execution digest also pins the exact executable task configuration. Before a new dispatch, the submission and the worker validate the configured capability and limits and the immutable digests again. Replaced response bytes fail with `discovery_response_changed`.
 
@@ -235,8 +235,9 @@ The omission reasons are `outside_query_scope` (a record that the scope match re
 
 - `recorded`: the policy, the capability pin, `ranked_count` and `omissions` from the run checkpoint;
 - `not_started`: a pinned policy with no recorded selection yet (queued, waiting before the first collect, or skipped by discovery history);
-- `source_response_order`: a task admitted with no policy;
-- `legacy_unrecorded`: a task admitted before the capability pin existed;
+- `source_response_order`: a discovery task admitted with no policy;
+- `not_applicable`: a supplied-reference (`fixture-json`) task, at all times and whenever it was admitted, because no selection applies to supplied references;
+- `legacy_unrecorded`: a discovery task admitted before the capability pin existed;
 - `unreadable`: a stored pin, policy or checkpoint selection that cannot be read.
 
 `IngestedEvidence.rank_inputs(observation_ids, actor, include_synthetic=False)` returns the rank inputs of observations under the current display policy, `legacy_unrecorded` for an observation without a readable rank-inputs object and `unavailable` when display is not permitted. A member that cannot be read is null, and the other members stay. Synthetic observations need the explicit opt-in `include_synthetic=True`; without it the read raises `synthetic_evidence_excluded`. Offline keyword results are synthetic, so a read of their rank inputs needs the opt-in.
@@ -560,10 +561,11 @@ Unknown capture times and metric measurement times never become current through 
 - the hard limits for requests, pages, records and bytes
 - the provider and schema
 - the optional freshness and processing policy
+- the capability pin and, when configured, the selection policy (activations after S11)
 
 The configuration digest also covers this authority. The default `live=False` records offline authority, also when the process manifest describes a live route. A change of a manifest or of an enablement switch cannot activate an offline schedule. A later save with `live=False` changes future occurrences. Tasks that are already acknowledged keep their original exact authority and can finish or recover.
 
-A live tick pins that binding into the occurrence context and `scope.schedule`, with `schedule-live-v1`. Admission compares it to the same manifest snapshot that the task uses. It denies a changed route version, hash, path, limits or policy and a missing trusted mutation enablement as visible durable refusals.
+A live tick pins that binding into the occurrence context and `scope.schedule`, with `schedule-live-v1`. Admission compares it to the same manifest snapshot that the task uses. It denies a changed route version, hash, path, limits or policy, a changed capability pin, an added, removed or changed selection policy (activations after S11) and a missing trusted mutation enablement as visible durable refusals. A recorded authority that is not a JSON object is also refused.
 
 Each task still uses the fixed accounting day and the atomic allowance across every keyword and configuration. The worker validates the binding and the execution digest. An origin label or a configuration edit does not give broader authority. This schedule authority replaces on-demand proposal approval only for genuine occurrences that the schedule owns.
 

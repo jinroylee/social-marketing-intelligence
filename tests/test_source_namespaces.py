@@ -3,12 +3,14 @@
 from datetime import datetime, UTC
 import json
 
+from smi_ingestion.adapters.bright_data import BrightDataTikTokMapper
 from smi_ingestion.adapters.keyword_fixture import KeywordFixtureMapper
 from smi_ingestion.adapters.tiktok_keyword import FORMAT, TikTokKeywordMapper
 from smi_ingestion.adapters.tiktok_oembed import TikTokOEmbedMapper
 from smi_ingestion.adapters.tiktok_web import TikTokWebMapper
 from smi_ingestion.canonical import CanonicalWriter
 from smi_ingestion.contracts import RawObservation, SourcePolicy
+from smi_ingestion.references import parse_reference
 from smi_ingestion.support import IngestedEvidence
 from smi_knowledge import KnowledgePublications, KnowledgeQueries, QueryScope
 from test_publications import HUMAN, WORKER, ingest_account
@@ -39,9 +41,14 @@ def batches():
     oembed = observation('tiktok-oembed', 'oembed-json-v1', {'outcome': 'resolved'}, False, retain=False)
     oembed_payload = json.dumps({'type': 'video', 'provider_name': 'TikTok', 'author_name': 'brand', 'author_url': 'https://www.tiktok.com/@brand',
                                  'title': 't', 'html': '<blockquote data-video-id="123">x</blockquote>'}).encode()
+    profile = RawObservation('obs', 'run', 'key', 'brightdata-tiktok', 'brightdata', 'brightdata-tiktok-v1',
+                             parse_reference('https://www.tiktok.com/@brand'), 'application/json', None, None, CLOCK,
+                             SourcePolicy('c', True, True, True), False, 'hash', None, {'outcome': 'resolved', 'dataset_kind': 'profile'})
+    profile_payload = json.dumps([{'account_id': '456', 'url': 'https://www.tiktok.com/@brand', 'nickname': 'Brand'}]).encode()
     return {'offline-keyword:public': (KeywordFixtureMapper().normalize(keyword, json.dumps(fixture).encode()), 'offline-keyword-json:v1', True),
             'brightdata:tiktok-posts': (TikTokKeywordMapper().normalize(live, live_payload), 'brightdata-tiktok-keyword:v1', False),
             'web:public': (TikTokWebMapper().normalize(web, page.encode()), 'tiktok-web:v2', False),
+            'tiktok:public': (BrightDataTikTokMapper().normalize(profile, profile_payload), 'brightdata-tiktok:v2', False),
             'oembed': (TikTokOEmbedMapper().normalize(oembed, oembed_payload), 'tiktok-oembed:v1', False)}
 
 
@@ -66,7 +73,7 @@ def test_r66_external_identities_keep_one_row_per_namespace(stack):
     content = sorted(row['namespace'] for row in rows if row['kind'] == 'content')
     assert content == ['brightdata:tiktok-posts', 'offline-keyword:public', 'web:public']
     accounts = sorted(row['namespace'] for row in rows if row['kind'] == 'account')
-    assert accounts == ['brightdata:tiktok-posts', 'offline-keyword:public', 'web:public']
+    assert accounts == ['brightdata:tiktok-posts', 'offline-keyword:public', 'tiktok:public', 'web:public']
 
 
 def test_r66_account_support_keeps_one_subject_per_namespace(stack):
@@ -76,8 +83,8 @@ def test_r66_account_support_keeps_one_subject_per_namespace(stack):
     keys = [key for member in queries.account_support(result, HUMAN)['members'] for key in member['account_keys']
             if key['native_id'] == '456']
     assert keys
-    assert sorted({key['namespace'] for key in keys}) == ['brightdata:tiktok-posts', 'offline-keyword:public', 'web:public']
-    assert len({(key['namespace'], key['native_id']) for key in keys}) == 3
+    assert sorted({key['namespace'] for key in keys}) == ['brightdata:tiktok-posts', 'offline-keyword:public', 'tiktok:public', 'web:public']
+    assert len({(key['namespace'], key['native_id']) for key in keys}) == 4
 
 
 def test_r66_graph_keeps_separate_entities_with_no_edge_between_namespaces(stack):

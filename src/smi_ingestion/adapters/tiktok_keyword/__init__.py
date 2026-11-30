@@ -173,7 +173,7 @@ class TikTokKeywordCollector:
             draft = self._draft(raw, manifest, {'outcome': 'snapshot_' + terminal, 'terminal_failure': terminal,
                 'http_status': 200, 'http_attempts': 1, 'row_count': 0, 'returned_records': 0,
                 'eligible_records': 0, 'failed_records': 0})
-            return CollectedBatch((draft,), self._completed([], []), True)
+            return self._finished(draft, following, [], [])
         if not isinstance(records, list) or len(records) > 1:
             return wait(consumed=len(raw))
         if not records:
@@ -203,8 +203,14 @@ class TikTokKeywordCollector:
                            'method': 'brightdata-keyword-caption-time-v1', 'subject_basis': 'approved_context_only',
                            **self._ranked_coverage(record, selection)}})
         if selection == 'outside_scope':
-            return CollectedBatch((draft,), self._completed([], [(1, OUTSIDE_QUERY_SCOPE)]), True)
-        return CollectedBatch((draft,), self._completed([self._candidate(record, selection)], []), True)
+            return self._finished(draft, following, [], [(1, OUTSIDE_QUERY_SCOPE)])
+        return self._finished(draft, following, [self._candidate(record, selection)], [])
+
+    def _finished(self, draft, following: dict[str, Any], ranked: list[Candidate], omitted: list[tuple[int, str]]) -> CollectedBatch:
+        """The one terminal record; a pinned policy keeps its selection in the run even when the record does not commit."""
+        completed = self._completed(ranked, omitted)
+        frontier = {**following, 'selection': completed['selection']} if 'selection' in completed else None
+        return CollectedBatch((draft,), completed, True, frontier=frontier)
 
     @staticmethod
     def _candidate(record: Any, selection: str) -> Candidate:

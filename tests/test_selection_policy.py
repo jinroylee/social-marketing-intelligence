@@ -243,3 +243,35 @@ def test_selection_coverage_and_checkpoint_hold_no_source_text():
     assert cover['selection_policy'] == {'version': 'pilot-selection-1', 'method': 'bounded-recency-engagement-v1', 'policy_digest': POLICY_DIGEST}
     assert cover['selection_rank'] == 1
 
+
+
+@pytest.mark.parametrize('text', ['0001-01-01T00:00:00+14:00', '9999-12-31T23:59:59-14:00'])
+def test_r29_publication_time_outside_the_utc_range_is_an_unknown_input(text):
+    item = Candidate(9, False, datetime.fromisoformat(text), 7)
+    inputs = selection.rank_inputs(item, POLICY, 'synthetic.views.v1')
+    assert inputs['published_at'] is None
+    assert inputs['recency_bucket'] is None
+    assert inputs['unknowns'] == ['published_at']
+    assert inputs['engagement'] == {'metric': 'synthetic.views.v1', 'value': 7}
+    known = Candidate(9, True, datetime.fromisoformat(text), 7)
+    assert [i.source_position for i in selection.rank([known, candidate(1, '2026-10-30T10:00:00Z', 1)], POLICY)] == [1, 9]
+
+
+@pytest.mark.parametrize('text, expected', [('1969-12-31T23:59:59.500000+00:00', -1), ('1969-12-31T00:00:00+00:00', -1),
+                                            ('9999-12-31T23:59:59.999999+00:00', 2932896),
+                                            ('2026-10-30T23:59:59.999999+00:00', 20756)])
+def test_r14_bucket_is_the_exact_floor_at_the_edges(text, expected):
+    assert selection.bucket(datetime.fromisoformat(text), 1) == expected
+    assert selection.rank_inputs(Candidate(1, True, datetime.fromisoformat(text), 1), POLICY, 'synthetic.views.v1')['recency_bucket'] == expected
+
+
+def test_r14_exact_floor_orders_two_candidates_across_the_epoch():
+    items = [Candidate(1, True, datetime.fromisoformat('1969-12-31T23:59:59.500000+00:00'), 5),
+             Candidate(2, True, datetime.fromisoformat('1970-01-01T00:00:00+00:00'), 1)]
+    assert [item.source_position for item in selection.rank(items, POLICY)] == [2, 1]
+
+
+def test_r30_engagement_above_the_recorded_range_is_an_unknown_input():
+    inputs = selection.rank_inputs(Candidate(1, True, at('2026-10-30T10:00:00Z'), 10 ** 19), POLICY, 'synthetic.views.v1')
+    assert inputs['engagement'] is None and inputs['unknowns'] == ['engagement']
+    assert selection.count(10 ** 18) == 10 ** 18

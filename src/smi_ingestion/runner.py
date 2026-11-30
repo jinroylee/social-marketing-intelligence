@@ -12,7 +12,7 @@ from typing import Any
 from .adapters.registry import AdapterRegistry
 from .canonical import CanonicalWriter
 from .contracts import CanonicalAdmission, RawObservation, RunLimits
-from .evidence import EvidenceError, EvidenceStore
+from .evidence import CollectionFailure, EvidenceError, EvidenceStore
 
 
 TransactionScope = Callable[[str], AbstractContextManager]
@@ -191,9 +191,9 @@ class IngestionRunner:
         collector, _ = self.registry.resolve(run["adapter_id"])
         with _transaction(transaction, 'reconcile') as connection:
             self.writer.reconcile_applied(run_id, connection=connection)
-        for observation in self.evidence.pending(run_id):
-            if self._process(observation, transaction=transaction, admission=admission, policy_version=policy_version) and on_commit:
-                on_commit("canonical_committed", observation.id)
+        for pending in self.evidence.pending(run_id):
+            if self._process(pending, transaction=transaction, admission=admission, policy_version=policy_version) and on_commit:
+                on_commit("canonical_committed", pending.id)
         if run["status"] == "completed" or run["input_complete"]:
             return self._report(run_id, True, transaction=transaction)
         completed_input = False
@@ -226,6 +226,8 @@ class IngestionRunner:
             except (EvidenceError, OSError, ValueError, KeyError, TypeError) as error:
                 code = error.code if isinstance(error, EvidenceError) else "source_unavailable"
                 with _transaction(transaction, 'collection_failed') as connection:
+                    if isinstance(error, CollectionFailure):
+                        self.evidence.advance(run_id, error.frontier, complete=False, connection=connection)
                     self.evidence.issue(run_id, None, code, code, connection=connection)
                 break
             if batch.waiting and batch.items:
@@ -241,7 +243,7 @@ class IngestionRunner:
                     self.evidence.issue(run_id, None, "unsupported_batch_size", "unsupported_batch_size", connection=connection)
                 break
             for draft in batch.items:
-                observation = None
+                observation: RawObservation | None = None
                 try:
                     try:
                         with _transaction(transaction, 'evidence') as connection:
@@ -254,6 +256,8 @@ class IngestionRunner:
                         raise
                 except EvidenceError as error:
                     with _transaction(transaction, 'collection_failed') as connection:
+                        if batch.frontier is not None:
+                            self.evidence.advance(run_id, batch.frontier, complete=False, connection=connection)
                         self.evidence.issue(run_id, None, error.code, error.code, connection=connection)
                     return self._report(run_id, False, transaction=transaction)
                 if on_commit:

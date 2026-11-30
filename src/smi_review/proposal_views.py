@@ -27,7 +27,7 @@ def supplied_form(csrf, route, submitted=None, error=None, *, live_enabled=False
     if capability['route'] == 'brightdata-tiktok-keyword':
         content += '<p>Bright Data TikTok keyword discovery: one keyword input, at most one returned post, and local all-term caption/time eligibility. Subject IDs identify the approved investigation context. Source use, execution authorization, credentials and cost admission remain required; configuration is not live readiness. Capture times may be unknown; market coverage remains unknown.</p>'
     elif capability['query_discovery']:
-        content += '<p>Bounded offline keyword discovery: one literal all-term caption query, exact subjects and a half-open publication-time window (at most 366 days). Synthetic source response order; market coverage remains unknown.</p>'
+        content += '<p>Bounded offline keyword discovery: one literal all-term caption query, exact subjects and a half-open publication-time window (at most 366 days). Without a selection policy, results follow the synthetic source response order; with a pinned selection policy (priority selection_policy), they follow the bounded recency and engagement order. Market coverage remains unknown.</p>'
     else:
         content += f'<p>Supplied-reference collection only. Query discovery unavailable: {e(capability["unavailable_reason"])}</p>'
     content += '<form action="/proposals" method="post">' + hidden('csrf', csrf) + hidden('request_id', value(submitted, 'request_id', str(uuid.uuid4())))
@@ -62,7 +62,9 @@ def detail(proposal, csrf, submitted=None, error=None, *, approval_action=None, 
     if proposal['scope']['route'] == 'brightdata-tiktok-keyword':
         content += '<p>Bright Data TikTok keyword discovery · brightdata-keyword-caption-time-v1. At most one returned post; local all-term caption and half-open publication-time eligibility. Subjects remain approved investigation context. Capture/measurement times and final charges may remain unknown. Human proposal approval does not supply server enablement, source-use permission, execution authorization or cost configuration.</p>'
     elif proposal['scope'].get('discovery'):
-        content += '<p>Bounded offline keyword discovery · literal-caption-subject-time-v1. All query terms, any exact subject and the half-open publication-time window select the pinned synthetic response in source response order. Capture times remain original; market coverage is unknown. Approval does not grant live access or expand limits.</p>'
+        order = ('in the bounded recency and engagement order of the pinned selection policy' if 'selection_policy' in proposal['scope']
+                 else 'in source response order (no selection policy)')
+        content += f'<p>Bounded offline keyword discovery · literal-caption-subject-time-v1. All query terms, any exact subject and the half-open publication-time window select the pinned synthetic response {order}. Capture times remain original; market coverage is unknown. Approval does not grant live access or expand limits.</p>'
     else:
         content += '<p>The synthetic fixture route reads only the listed supplied references. Search queries describe approved intent; this route does not perform query discovery. Approval does not grant live access or expand task limits.</p>'
     approval = proposal['approval']

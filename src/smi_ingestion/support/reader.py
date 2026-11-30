@@ -13,6 +13,7 @@ from typing import Any, Literal
 
 from psycopg.types.json import Jsonb
 
+from ..adapters import selection as ranking
 from ..db import Database
 from ..dependencies import SourceDependencies
 from ..evidence import EvidenceError, policy_allows, policy_from_json, policy_permits, readable_policy
@@ -441,7 +442,7 @@ def _position(value: Any) -> bool:
 
 
 def _rank_projection(stored: dict[str, Any]) -> dict[str, Any]:
-    """Project recorded rank inputs, keeping each member only when it has the recorded type and range."""
+    """Project recorded rank inputs, keeping each member only when it has the type and range the collector writes."""
     published = stored.get('published_at')
     if isinstance(published, str) and len(published) <= 40:
         try:
@@ -452,10 +453,10 @@ def _rank_projection(stored: dict[str, Any]) -> dict[str, Any]:
     else:
         published = None
     bucket = stored.get('recency_bucket')
-    bucket = bucket if type(bucket) is int and 0 <= bucket <= 10 ** 9 else None
+    bucket = bucket if type(bucket) is int and abs(bucket) <= ranking.MAX_RANK_VALUE else None
     engagement = stored.get('engagement')
     if not (isinstance(engagement, dict) and set(engagement) == {'metric', 'value'} and isinstance(engagement['metric'], str)
-            and len(engagement['metric']) <= 100 and type(engagement['value']) is int and 0 <= engagement['value'] <= 10 ** 18):
+            and len(engagement['metric']) <= 100 and ranking.count(engagement['value']) is not None):
         engagement = None
     unknowns = stored.get('unknowns')
     unknowns = sorted(set(unknowns)) if isinstance(unknowns, list) and all(isinstance(u, str) and u in _RANK_UNKNOWNS for u in unknowns) else None

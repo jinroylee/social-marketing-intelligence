@@ -1504,13 +1504,13 @@ The existing `bytes_used` now includes the bytes of HTTP responses with no obser
 
 The physical ERD above does not change: S11 adds no new table or column. It adds JSON keys only:
 
-- `acquisition_tasks.scope.capability` holds `registry_version`, `route` and `entry_digest` for each new discovery task. `acquisition_tasks.scope.selection_policy` holds the seven policy keys when the operator configured a policy. The execution digest covers both keys. A row without `capability` is read as `legacy_unrecorded`.
+- `acquisition_tasks.scope.capability` holds `registry_version`, `route` and `entry_digest` for each new discovery task. `acquisition_tasks.scope.selection_policy` holds the seven policy keys when the operator configured a policy. The execution digest covers both keys. A supplied-reference (`fixture-json`) row is read as `not_applicable`. A discovery row without `capability` is read as `legacy_unrecorded`.
 - `keyword_schedule_configurations.route_authority` holds the same two keys for a live schedule activated after this change.
 - `discovery_history.retrieval_context` holds `selection_policy` and `capability`. A row without them counts as no policy and the version-1 baseline pin.
 - `ingestion_runs.checkpoint.selection` holds `policy_digest`, `ranked` (source positions) and `omitted` (pairs of source position and omission reason). It holds no source text or metric value.
 - `source_observations.coverage.discovery` of a ranked observation holds `priority`, `selection_policy`, `selection_rank` and `rank_inputs`.
 
-Reads decode these stored values tolerantly: an oversized number or a too-deep value gives `unreadable` or a null member, not an exception.
+The `acquisition_tasks.scope`, `ingestion_runs.checkpoint` and rank-inputs reads decode these stored values tolerantly: an oversized number or a too-deep value gives `unreadable` or a null member, not an exception. The discovery history read (`DiscoveryHistory.read`) of `discovery_history.retrieval_context` and the older evidence read still use the default decoder. A stored number of more than 4,300 digits there makes `AcquisitionTasks.read` raise. This is the known issue S11-HG3, for a later ticket.
 
 ### Missing-field decision persistence
 

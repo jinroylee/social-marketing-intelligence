@@ -248,3 +248,83 @@ def test_r79_a_removed_policy_after_activation_is_a_changed_route_configuration(
     owner.configure(config(), HUMAN, expected_version=0, live=True)
     tasks.route = replace(tasks.route, selection=None)
     assert owner.tick(WORKER)['created_occurrences'][0]['reason'] == 'live_schedule_route_configuration_changed'
+
+
+def test_r79_a_policy_added_after_post_s11_activation_is_a_changed_route_configuration(stack, tmp_path, monkeypatch):
+    owner, tasks, evidence = live_owner(stack, tmp_path, None)
+    live_costs(tasks)
+    requests = http_boundary(monkeypatch, [])
+    owner.configure(config(), HUMAN, expected_version=0, live=True)
+    tasks.route = replace(tasks.route, selection=SelectionPolicy(**POLICY))
+    assert owner.tick(WORKER)['created_occurrences'][0]['reason'] == 'live_schedule_route_configuration_changed'
+    assert tasks.list(HUMAN) == []
+    assert requests == []
+
+
+@pytest.mark.parametrize('value', ['5', 'true', '1.5', '"text"', '[1]'])
+def test_scalar_recorded_route_authority_is_a_refused_occurrence(stack, tmp_path, monkeypatch, value):
+    owner, tasks, evidence = live_owner(stack, tmp_path, POLICY)
+    live_costs(tasks)
+    http_boundary(monkeypatch, [])
+    owner.configure(config(), HUMAN, expected_version=0, live=True)
+    with tasks.db.connect() as connection:
+        connection.execute('UPDATE keyword_schedule_configurations SET route_authority=%s::jsonb', (value,))
+    created = owner.tick(WORKER)['created_occurrences']
+    assert [(o['status'], o['reason']) for o in created] == [('refused', 'live_schedule_route_configuration_changed')]
+    assert tasks.list(HUMAN) == []
+
+
+def test_r29_extreme_offset_live_publication_time_ends_terminally(stack, tmp_path, monkeypatch):
+    tasks, evidence = live(stack, tmp_path)
+    live_costs(tasks)
+    requests = http_boundary(monkeypatch, [(200, [post(description=None, create_time='0001-01-01T00:00:00+14:00')])])
+    task_id = approved_task(tasks)
+    done = OfflineTaskWorker(tasks.db, evidence.root, live_discovery=enabled()).run_one(task_id, WORKER)
+    # The same terminal outcome as the route without a policy: the one record is unassessable.
+    assert (done['status'], done['failure']) == ('failed', {'phase': 'ingestion', 'code': 'discovery_selection_unassessable'})
+    assert len(requests) == 1
+
+
+def supplemented(stack, tmp_path):
+    from test_supplementation import configured
+    tasks, evidence, _ = configured(stack, tmp_path)
+    route = replace(tasks.route, selection=SelectionPolicy(**POLICY))
+    return AcquisitionTasks(tasks.db, route=route, authority=tasks.authority, live_discovery_enabled=True), evidence
+
+
+def test_ac8_supplemented_live_task_keeps_its_checkpoint_selection(stack, tmp_path, monkeypatch):
+    from smi_ingestion.support import IngestedEvidence
+    from test_keyword_discovery import proposal
+    from test_supplementation import boundary, profile, target
+
+    tasks, evidence = supplemented(stack, tmp_path)
+    boundary(monkeypatch, [(200, [post()]), (200, [profile()])])
+    task_id = approved_task(tasks, proposal(profile_supplement=target()))
+    done = OfflineTaskWorker(tasks.db, evidence.root, live_discovery=replace(enabled(), profile_supplementation_authorized=True)).run_one(task_id, WORKER)
+    assert done['supplementation']['reason'] == 'field_observed'
+    assert (done['selection']['status'], done['selection']['ranked_count'], done['selection']['omissions']) == ('recorded', 1, [])
+    assert IngestedEvidence(tasks.db).run_selection(done['attempts'][0]['run_id'], HUMAN)['ranked'] == [1]
+
+
+def test_ac8_supplemented_out_of_window_live_task_keeps_its_omission(stack, tmp_path, monkeypatch):
+    from test_keyword_discovery import proposal
+    from test_supplementation import boundary, target
+
+    tasks, evidence = supplemented(stack, tmp_path)
+    boundary(monkeypatch, [(200, [post(create_time='2026-11-20T00:00:00Z')])])
+    task_id = approved_task(tasks, proposal(profile_supplement=target()))
+    done = OfflineTaskWorker(tasks.db, evidence.root, live_discovery=replace(enabled(), profile_supplementation_authorized=True)).run_one(task_id, WORKER)
+    assert done['supplementation']['decision'] == 'stop'
+    assert (done['selection']['status'], done['selection']['ranked_count'], done['selection']['omissions']) == (
+        'recorded', 0, [{'source_position': 1, 'reason': 'outside_query_scope'}])
+
+
+def test_first_live_evidence_save_failure_keeps_the_ranked_selection(stack, tmp_path, monkeypatch):
+    tasks, evidence = live(stack, tmp_path)
+    live_costs(tasks)
+    http_boundary(monkeypatch, [(200, [post()])])
+    task_id = approved_task(tasks)
+    done = OfflineTaskWorker(tasks.db, None, live_discovery=enabled()).run_one(task_id, WORKER)
+    assert done['failure']['code'] == 'payload_storage_unconfigured'
+    assert (done['selection']['status'], done['selection']['ranked_count'], done['selection']['omissions']) == (
+        'recorded', 1, [{'source_position': 1, 'reason': 'not_collected_run_failed'}])

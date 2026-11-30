@@ -597,3 +597,30 @@ def test_r62_near_miss_a_lexicographic_recency_order_would_differ():
     published = {1: '2026-10-30T10:00:00', 2: '2026-10-30T09:00:00', 3: '2026-10-10T00:00:00', 8: '2026-10-29T00:00:00'}
     lexicographic = sorted(published, key=lambda p: datetime.fromisoformat(published[p]).replace(tzinfo=UTC), reverse=True)
     assert lexicographic + [4, 7] != [2, 1, 8, 3, 4, 7]
+
+
+def test_r29_extreme_offset_publication_time_ends_terminally(stack, tmp_path):
+    tasks, evidence, _ = setup(stack, tmp_path, [*standard(), record('r9', '0001-01-01T00:00:00+14:00', 7, caption=None)],
+                               max_records=100)
+    task_id = admit(tasks)
+    for _ in range(2):
+        done = work(tasks, evidence, task_id)
+        assert done['status'] == 'completed'
+        assert done['failure']['code'] == 'discovery_selection_unassessable'
+
+
+@pytest.mark.parametrize('legacy_schema', [False, True])
+def test_c6_every_supplied_reference_task_reads_not_applicable(stack, tmp_path, legacy_schema):
+    from test_tasks import setup_task, submit
+
+    tasks, campaign, evidence, _ = setup_task(stack, tmp_path, legacy_schema=legacy_schema)
+    task_id = submit(tasks, campaign)['task_id']
+    if legacy_schema:
+        tasks.migrate()
+    with tasks.db.connect() as connection:
+        scope = connection.execute('SELECT scope FROM acquisition_tasks WHERE id=%s', (task_id,)).fetchone()['scope']
+    assert scope['route'] == 'fixture-json' and 'capability' not in scope and 'selection_policy' not in scope
+    assert tasks.read(task_id, HUMAN)['selection'] == {'status': 'not_applicable'}
+    done = OfflineTaskWorker(tasks.db, evidence.root).run_one(task_id, WORKER)
+    assert done['outcome'] == 'usable_update'
+    assert done['selection'] == {'status': 'not_applicable'}
