@@ -235,8 +235,9 @@ The omission reasons are `outside_query_scope` (a record that the scope match re
 
 - `recorded`: the policy, the capability pin, `ranked_count` and `omissions` from the run checkpoint;
 - `not_started`: a pinned policy with no recorded selection yet (queued, waiting before the first collect, or skipped by discovery history);
-- `source_response_order`: a task admitted with no policy;
-- `legacy_unrecorded`: a task admitted before the capability pin existed;
+- `source_response_order`: a discovery task admitted with no policy;
+- `not_applicable`: a supplied-reference (`fixture-json`) task, at all times and whenever it was admitted, because no selection applies to supplied references;
+- `legacy_unrecorded`: a discovery task admitted before the capability pin existed;
 - `unreadable`: a stored pin, policy or checkpoint selection that cannot be read.
 
 `IngestedEvidence.rank_inputs(observation_ids, actor, include_synthetic=False)` returns the rank inputs of observations under the current display policy, `legacy_unrecorded` for an observation without a readable rank-inputs object and `unavailable` when display is not permitted. A member that cannot be read is null, and the other members stay. Synthetic observations need the explicit opt-in `include_synthetic=True`; without it the read raises `synthetic_evidence_excluded`. Offline keyword results are synthetic, so a read of their rank inputs needs the opt-in.

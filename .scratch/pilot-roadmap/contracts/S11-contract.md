@@ -25,7 +25,7 @@ Operators and planners can distinguish a route's installed capability, actual ac
 - **Candidate**: a sample record with the installed selection status `matched` or `unassessable`.
 - **Known candidate**: a `matched` candidate whose publication time parses and whose primary engagement metric is a non-negative integer that is not a boolean. Every other candidate is an **unknown-input candidate**.
 - **Omission reason** (closed set): `outside_query_scope`, `not_collected_run_limit`, `not_collected_run_failed`. [S11-G17]
-- **Selection status** (closed set): `recorded`, `not_started`, `source_response_order`, `legacy_unrecorded`, `unreadable`. [S11-G6]
+- **Selection status** (closed set): `recorded`, `not_started`, `source_response_order`, `not_applicable`, `legacy_unrecorded`, `unreadable`. [S11-G6, S11-R1-C6]
 - **First dispatch**: the first collector call of a task. A task has had its first dispatch when its attempt has an ingestion run. [S11-G14]
 - **Readiness facets**: the keys `installed`, `configuration`, `permission`, `access` and `activation` of one route's readiness object (AC4). [S11-Q1]
 - **Standard fixture**: a synthetic `offline-keyword-json` corpus of 8 records, written in the shape that the installed `KeywordFixtureCollector` reads, with query `serum`, subject `brand-a` and window `2026-10-01T00:00:00Z` to `2026-11-01T00:00:00Z`:
@@ -161,7 +161,8 @@ Operators and planners can distinguish a route's installed capability, actual ac
      - `{"status": "recorded", "policy": <policy>, "capability": <pin>, "ranked_count": int, "omissions": [{"source_position": int, "reason": <code>}, ...]}`, where `ranked_count` is the number of ranked candidates (the length of `ranked`), not the number admitted [S11-HG7];
      - `{"status": "not_started", "policy": <policy>, "capability": <pin>, "ranked_count": 0, "omissions": []}`, for a task with a pinned policy and no checkpoint `selection` (queued, waiting before its first collect, or skipped by discovery history) [S11-G6];
      - `{"status": "source_response_order", "capability": <pin>}`, for a task admitted after S11 without a policy;
-     - `{"status": "legacy_unrecorded"}`, for a task without a capability pin (admitted before S11);
+     - `{"status": "not_applicable"}`, for every supplied-reference (`fixture-json`) task: queued, running and finished, admitted before or after S11. Its scope bytes do not change (AC9). [S11-R1-C6]
+     - `{"status": "legacy_unrecorded"}`, for a discovery task without a capability pin (admitted before S11);
      - `{"status": "unreadable"}`, when a stored pin, policy or checkpoint selection value cannot be read. A stored pin is also unreadable when its `registry_version` is not a known registry version, its `route` differs from `scope.route`, or its `entry_digest` is not 64 lowercase hexadecimal digits. Dispatch of such a task still ends with `task_configuration_changed`. [S11-HG2]
    - **Rank inputs read.** The new governed read `IngestedEvidence.rank_inputs(observation_ids, actor, *, include_synthetic=False)` returns, for each requested observation ID, its `rank_inputs`, or `"legacy_unrecorded"` when the stored coverage has no `rank_inputs` object [S11-G5], or `"unavailable"` when the current source policy does not permit display.
      - Synthetic observations need the explicit opt-in `include_synthetic=True`; without it the read raises `synthetic_evidence_excluded`. Offline keyword results are synthetic, so their reads need the opt-in. [S11-HG8]
@@ -274,7 +275,7 @@ Operators and planners can distinguish a route's installed capability, actual ac
 | R49 | C5.4 | All task failure and waiting codes the S11 paths emit | Round-trip through the task read unchanged | AC10 |
 | R50 | C5.5 | G28: trusted test composition changes only the `label` of `offline-keyword-json`; pinned task | Entry digest unchanged; task dispatches normally; no `source_capability_changed` | AC10 |
 | R51 | C6.1 | Existing callers of `OfflineRoute.capability()` | Rendered and returned values unchanged for `fixture-json`, `offline-keyword-json` and `brightdata-tiktok-keyword` | AC12 |
-| R52 | C6.1 | Rows from `tests/fixtures/acquisition-v1.sql`, and a task, proposal and schedule saved by the base commit | Stored digests unchanged; approval and dispatch succeed; `selection.status = "legacy_unrecorded"` | AC9 |
+| R52 | C6.1 | Rows from `tests/fixtures/acquisition-v1.sql`, and a task, proposal and schedule saved by the base commit | Stored digests unchanged; approval and dispatch succeed; `selection.status = "not_applicable"` for the supplied-reference task [S11-R1-C6] | AC9 |
 | R53 | C6.1 | G7: task admitted at the base commit (no pin, no policy) with run checkpoint `{"position": 2}`; `[offline.selection]` then configured; worker resumes | Continues in source order from selection position 3; no duplicate or skipped record; `selection.status = "legacy_unrecorded"` | AC9 |
 | R54 | C6.1 | G5: `IngestedEvidence.rank_inputs` for an observation saved before S11 and one from a no-policy task | `"legacy_unrecorded"` for both | AC8 |
 | R55 | C6.1 | G12: `submit_campaign_discovery` task and offline `submit_scheduled` task admitted after S11 with a policy | Each scope has `capability` and `selection_policy`; `execution_digest` covers them | AC9 |
@@ -316,6 +317,7 @@ Operators and planners can distinguish a route's installed capability, actual ac
 | R90 | AC8 | HG1: one standard fixture, `max_records = 3`, run to its record limit; the same fixture with a run that fails after its second record | The limit run's checkpoint omits the not-collected ranks with `not_collected_run_limit`; the failed run's checkpoint omits them with `not_collected_run_failed`; the two reasons differ | AC8 |
 | R91 | AC8 | HG2: stored pin with `registry_version` `"2026-10-01T00:00:00Z"`, `""` or `"source-capabilities-v2"`; `route` `"brightdata-tiktok-keyword"` on an offline task; `entry_digest` in uppercase hex, with 63 and with 65 hex digits, `""` and a date string | Task read `selection = {"status": "unreadable"}` for each; dispatch ends with `task_configuration_changed` | AC8, AC10 |
 | R92 | AC8 | HG8: `IngestedEvidence.rank_inputs` for an offline keyword observation without and with `include_synthetic=True` | Without: `synthetic_evidence_excluded`; with: the recorded rank inputs | AC8 |
+| R93 | AC8 | S11-R1-C6: a `fixture-json` task admitted now; a `fixture-json` task saved by the base commit (legacy schema), then migrated; a discovery task admitted before S11 | The two supplied-reference tasks read `selection = {"status": "not_applicable"}` while queued and after the run, and their scopes have no `capability` and no `selection_policy`; the discovery task reads `legacy_unrecorded` (R53) | AC8, AC9 |
 - C1 not applicable: S11 adds no human-text matching; route IDs are ASCII codes.
 - C3.1, C3.2 and C3.8: the `[sources]` and `[offline.selection]` tables are read by the installed `tomllib` configuration loader; depth, abbreviation and language reading stay with that loader and its tests.
 - C7 not applicable: S11 launches no external program and adds no tool entry.

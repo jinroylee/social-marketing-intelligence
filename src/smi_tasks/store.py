@@ -449,8 +449,14 @@ class AcquisitionTasks:
         return result
 
     def _selection(self, row, attempts, actor: ActorContext) -> dict[str, Any]:
-        """Project the pinned selection basis; omissions behind a finished run are derived from its ending."""
+        """Project the pinned selection basis; every omission reason comes from the run checkpoint.
+
+        The worker closes that checkpoint with ``not_collected_run_limit`` or ``not_collected_run_failed``.
+        A supplied-reference (``fixture-json``) task has no selection: ``not_applicable``.
+        """
         scope = row['scope']
+        if scope.get('route') == 'fixture-json':
+            return {'status': 'not_applicable'}
         if 'capability' not in scope:
             return {'status': 'legacy_unrecorded'}
         pin = scope['capability']

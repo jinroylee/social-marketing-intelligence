@@ -1504,7 +1504,7 @@ The existing `bytes_used` now includes the bytes of HTTP responses with no obser
 
 The physical ERD above does not change: S11 adds no new table or column. It adds JSON keys only:
 
-- `acquisition_tasks.scope.capability` holds `registry_version`, `route` and `entry_digest` for each new discovery task. `acquisition_tasks.scope.selection_policy` holds the seven policy keys when the operator configured a policy. The execution digest covers both keys. A row without `capability` is read as `legacy_unrecorded`.
+- `acquisition_tasks.scope.capability` holds `registry_version`, `route` and `entry_digest` for each new discovery task. `acquisition_tasks.scope.selection_policy` holds the seven policy keys when the operator configured a policy. The execution digest covers both keys. A supplied-reference (`fixture-json`) row is read as `not_applicable`. A discovery row without `capability` is read as `legacy_unrecorded`.
 - `keyword_schedule_configurations.route_authority` holds the same two keys for a live schedule activated after this change.
 - `discovery_history.retrieval_context` holds `selection_policy` and `capability`. A row without them counts as no policy and the version-1 baseline pin.
 - `ingestion_runs.checkpoint.selection` holds `policy_digest`, `ranked` (source positions) and `omitted` (pairs of source position and omission reason). It holds no source text or metric value.
