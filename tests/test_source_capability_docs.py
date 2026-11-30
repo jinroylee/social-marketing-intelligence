@@ -187,3 +187,10 @@ def test_source_order_sentences_name_the_selection_policy_condition():
     ranked = proposal_views.detail({**proposal, 'scope': {**proposal['scope'], 'selection_policy': {'version': 'v'}}}, 'c')
     assert any('source response order' in s for s in sentences(unranked))
     assert sentences(ranked) == [] and 'pinned selection policy' in ranked
+
+
+def test_live_schedule_authority_list_names_the_pin_and_the_policy():
+    section = read('docs/tasks.md').split('The authority contains these items:', 1)[1].split('The configuration digest also covers', 1)[0]
+    assert 'capability' in section and 'selection policy' in section
+    roadmap = [line for line in read('docs/roadmap.md').splitlines() if line.startswith('| Acquisition |')][0]
+    assert 'installed' in roadmap and 'one bounded sample' in roadmap
