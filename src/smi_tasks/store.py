@@ -89,7 +89,7 @@ class AcquisitionTasks:
                                (task_id, self.workspace_id, request_id, request_digest, 'campaign', campaign_id, brief_id, actor.actor_id, actor.kind, self.scope_version, Jsonb(scope), Jsonb(limits), str(path), digest))
         return {'status': 'accepted', 'task_id': task_id}
 
-    def submit_campaign_discovery(self, shortlist_id: str, actor: ActorContext, *, include_synthetic: bool = False) -> dict[str, Any]:
+    def submit_campaign_discovery(self, shortlist_id: str, actor: ActorContext, *, include_synthetic: bool = False) -> dict[str, Any] | None:
         """Admit one exact saved coverage need under operator-owned campaign authority.
 
         The recommendation already committed. Persist refusals without changing it;

@@ -1,6 +1,6 @@
 """S11-A01: each registry entry agrees with the receipt of its real collector and mapper on simulated I/O (AC2)."""
 
-from datetime import datetime, timezone
+from datetime import datetime, UTC
 import json
 
 import pytest
@@ -19,7 +19,7 @@ from smi_ingestion.evidence import EvidenceError
 from smi_ingestion.evidence_sets.snapshot import normalize_record
 
 
-CLOCK = datetime(2026, 10, 31, 12, tzinfo=timezone.utc)
+CLOCK = datetime(2026, 10, 31, 12, tzinfo=UTC)
 LIMITS = RunLimits(max_requests=100, max_pages=100, max_records=100)
 
 
@@ -86,7 +86,7 @@ def test_fixture_json_receipt(tmp_path):
     batches = [JsonFixtureMapper().normalize(observed(d), d.payload) for d in drafts]
     captures = {d.source_item_key: d.captured_at for d in drafts}
     entry = compare('fixture-json', drafts, batches, source_capture=lambda d: captures[d.source_item_key])
-    assert [d.captured_at for d in drafts] == [datetime(2026, 10, 31, tzinfo=timezone.utc), None]
+    assert [d.captured_at for d in drafts] == [datetime(2026, 10, 31, tzinfo=UTC), None]
     assert len(manifest['items']) <= entry['limits']['max_manifest_items']
 
 
@@ -123,7 +123,7 @@ def test_offline_keyword_receipt_and_per_call_bound(tmp_path):
     assert len(first.items) <= entry['limits']['records_per_request']
     drafts, _ = drain(collector, manifest)
     batches = [KeywordFixtureMapper().normalize(observed(d), d.payload) for d in drafts]
-    compare('offline-keyword-json', drafts, batches, source_capture=lambda d: datetime(2026, 10, 31, tzinfo=timezone.utc))
+    compare('offline-keyword-json', drafts, batches, source_capture=lambda d: datetime(2026, 10, 31, tzinfo=UTC))
 
 
 def test_r61_offline_keyword_record_without_capture_is_valid_under_source_record(tmp_path):

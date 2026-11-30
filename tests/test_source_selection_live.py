@@ -1,7 +1,7 @@
 """S11 on the live keyword route: one ranked record, omissions, gates and recorded schedule authority (AC7-AC10)."""
 
 from dataclasses import replace
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timedelta, UTC
 import json
 
 import pytest
@@ -82,7 +82,7 @@ def test_r87_out_of_window_live_record_keeps_history_but_gets_no_rank(stack, tmp
 def test_r88_terminal_snapshot_has_no_rank_and_no_omission(stack, tmp_path, monkeypatch, terminal):
     tasks, evidence = live(stack, tmp_path)
     live_costs(tasks)
-    at = [datetime(2026, 10, 23, 4, 0, tzinfo=timezone.utc)]
+    at = [datetime(2026, 10, 23, 4, 0, tzinfo=UTC)]
     http_boundary(monkeypatch, [(202, {'snapshot_id': 'sd_delayed'}, {'Retry-After': '30'}),
                                 (200, {'snapshot_id': 'sd_delayed', 'dataset_id': 'gd_lu702nij2f790tmv9h', 'status': terminal})])
     task_id = approved_task(tasks)

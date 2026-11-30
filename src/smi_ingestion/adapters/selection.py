@@ -9,8 +9,9 @@ the run checkpoint keeps only source positions and omission codes.
 
 from __future__ import annotations
 
-from datetime import datetime, timezone
-from typing import Any, Iterable, NamedTuple
+from datetime import datetime, UTC
+from typing import Any, NamedTuple
+from collections.abc import Iterable
 
 from ..evidence import EvidenceError
 from .capabilities import canonical_digest
@@ -69,18 +70,26 @@ def bucket(published_at: datetime, days: int) -> int:
 def rank(candidates: Iterable[Candidate], policy: dict[str, Any]) -> list[Candidate]:
     """Known candidates by recency bucket, engagement and source position; then unknown ones in source order."""
     days = validate_policy(policy)['recency_bucket_days']
-    known, unknown = [], []
+    known: list[Candidate] = []
+    unknown: list[Candidate] = []
     for item in candidates:
         (known if item.matched and item.published_at is not None and item.engagement is not None else unknown).append(item)
-    known.sort(key=lambda item: (-bucket(item.published_at, days), -item.engagement, item.source_position))
+    known.sort(key=lambda item: _known_key(item, days))
     unknown.sort(key=lambda item: item.source_position)
     return known + unknown
+
+
+def _known_key(item: Candidate, days: int) -> tuple[int, int, int]:
+    """Sort key of a known candidate: newest bucket, highest engagement, then source position."""
+    if item.published_at is None or item.engagement is None:
+        raise EvidenceError(INVALID_SELECTION_POLICY)
+    return (-bucket(item.published_at, days), -item.engagement, item.source_position)
 
 
 def rank_inputs(item: Candidate, policy: dict[str, Any], metric: str) -> dict[str, Any]:
     """Return the recorded rank inputs: present inputs are kept, missing ones are listed as unknown."""
     days = validate_policy(policy)['recency_bucket_days']
-    published = item.published_at.astimezone(timezone.utc) if item.published_at is not None else None
+    published = item.published_at.astimezone(UTC) if item.published_at is not None else None
     unknowns = [name for name, value in (('engagement', item.engagement), ('published_at', published)) if value is None]
     return {'published_at': published.isoformat() if published else None,
             'recency_bucket': bucket(published, days) if published else None,

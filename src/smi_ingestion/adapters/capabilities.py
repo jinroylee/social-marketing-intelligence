@@ -13,7 +13,8 @@ from __future__ import annotations
 from dataclasses import dataclass, replace
 import hashlib
 import json
-from typing import Any, Callable, Mapping
+from typing import Any
+from collections.abc import Callable, Mapping
 
 from ..evidence import EvidenceError
 from ..evidence_sets import ActorContext

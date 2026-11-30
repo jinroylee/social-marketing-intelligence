@@ -1,10 +1,11 @@
 """S11 selection, scope pins and dispatch rechecks through public tasks on real PostgreSQL (AC7-AC11)."""
 
 from dataclasses import replace
-from datetime import datetime, timezone
+from datetime import datetime, UTC
 import hashlib
 import json
 
+from psycopg import sql
 from psycopg.types.json import Jsonb
 import pytest
 
@@ -12,7 +13,7 @@ from smi_ingestion.adapters import capabilities
 from smi_ingestion.adapters.keyword_fixture import KeywordFixtureCollector
 from smi_ingestion.contracts import RunLimits
 from smi_ingestion.support import IngestedEvidence
-from smi_tasks import AcquisitionTasks, OfflineRoute, OfflineTaskWorker
+from smi_tasks import AcquisitionTasks, OfflineTaskWorker
 from smi_tasks.discovery import SelectionPolicy
 from test_keyword_discovery import approved_task, discovery_setup, proposal
 from test_tasks import HUMAN, WORKER
@@ -280,7 +281,7 @@ def installed_entry(monkeypatch):
 
 def counts(tasks):
     with tasks.db.connect() as connection:
-        return tuple(connection.execute(f'SELECT count(*) AS n FROM {table}').fetchone()['n']
+        return tuple(connection.execute(sql.SQL('SELECT count(*) AS n FROM {}').format(sql.Identifier(table))).fetchone()['n']
                      for table in ('ingestion_runs', 'source_observations', 'cost_operations', 'acquisition_attempts'))
 
 
@@ -337,7 +338,7 @@ def test_r83_capability_change_after_first_dispatch_finishes_under_the_pin(stack
 def tamper(tasks, task_id, path, value):
     """Fault setup only: write one stored JSON value with SQL, as a damaged row would hold it."""
     with tasks.db.connect() as connection:
-        connection.execute(f"UPDATE acquisition_tasks SET scope=jsonb_set(scope, %s, %s::jsonb) WHERE id=%s",
+        connection.execute("UPDATE acquisition_tasks SET scope=jsonb_set(scope, %s, %s::jsonb) WHERE id=%s",
                            (path, value, task_id))
 
 
@@ -595,5 +596,5 @@ def test_r2_order_restart_and_resume_are_deterministic(stack, tmp_path):
 def test_r62_near_miss_a_lexicographic_recency_order_would_differ():
     # Control: pure recency-then-engagement (no buckets) gives another order, so R2's literal tests the bucket rule.
     published = {1: '2026-10-30T10:00:00', 2: '2026-10-30T09:00:00', 3: '2026-10-10T00:00:00', 8: '2026-10-29T00:00:00'}
-    lexicographic = sorted(published, key=lambda p: datetime.fromisoformat(published[p]).replace(tzinfo=timezone.utc), reverse=True)
+    lexicographic = sorted(published, key=lambda p: datetime.fromisoformat(published[p]).replace(tzinfo=UTC), reverse=True)
     assert lexicographic + [4, 7] != [2, 1, 8, 3, 4, 7]

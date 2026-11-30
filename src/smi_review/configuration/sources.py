@@ -1,6 +1,7 @@
 """Readiness facets of the installed source routes, built from the same reader as ``/readiness``."""
 
-from typing import Any, Callable
+from typing import Any
+from collections.abc import Callable
 
 from smi_ingestion.adapters import capabilities
 from smi_ingestion.adapters.capabilities import SourceCapabilities

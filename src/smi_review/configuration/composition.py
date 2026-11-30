@@ -3,6 +3,7 @@
 from dataclasses import dataclass, field
 from functools import cached_property
 import os
+from typing import Any
 
 import psycopg
 from psycopg.conninfo import conninfo_to_dict
@@ -109,7 +110,8 @@ def compose(config: PilotConfig, *, environ=None, dsn=None, legacy_profile_crede
     db = Database(url, config.database_schema)
     model = config.route('model')
     route = config.model_route if model.enabled else None
-    transport, credential = None, None
+    transport: Any = None
+    credential = None
     if route:
         if model.mode == 'simulated':
             transport = FixtureResponsesTransport(route, config.simulation_criteria)
@@ -130,7 +132,7 @@ def compose(config: PilotConfig, *, environ=None, dsn=None, legacy_profile_crede
             raise ConfigurationError('incompatible_route_mode', 'routes.brightdata_keyword')
     app = ReviewApp(db, config.actor_id, config.workspace_id, offline_route=config.offline_route,
         live_discovery_enabled=keyword.enabled and keyword.mode == 'provider', schedule_operator=config.schedule_operator,
-        recent_x_route=OfflineXRoute(x.fixture) if x.enabled and x.mode == 'simulated' else None,
+        recent_x_route=OfflineXRoute(x.fixture) if x.enabled and x.mode == 'simulated' and x.fixture is not None else None,
         monitoring_operator=config.monitoring_operator, monitoring_threshold=config.volume_threshold,
         monitoring_controversy_threshold=config.controversy_threshold,
         model_route=route, model_transport=transport, model_credential=credential,

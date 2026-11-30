@@ -108,7 +108,7 @@ def _capability_refusal(row) -> str | None:
     except EvidenceError:
         return SOURCE_CAPABILITY_CHANGED
     if pinned is None:
-        expected = capabilities.BASELINE_DIGESTS.get(route)
+        expected = capabilities.BASELINE_DIGESTS.get(str(route))
     elif (not isinstance(pinned, dict) or pinned.get('registry_version') != capabilities.REGISTRY_VERSION
           or pinned.get('route') != route):
         return SOURCE_CAPABILITY_CHANGED

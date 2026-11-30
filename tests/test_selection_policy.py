@@ -1,6 +1,6 @@
 """S11 selection policy: operator configuration (AC6), ordering rule (AC7) and policy digest (AC8)."""
 
-from datetime import datetime, timezone
+from datetime import datetime, UTC
 import json
 
 from hypothesis import strategies as st
@@ -212,7 +212,7 @@ CANDIDATES = st.lists(st.tuples(st.booleans(), st.one_of(st.none(), st.integers(
 
 
 def property_rank(rank, example):
-    items = [Candidate(index + 1, matched, datetime.fromtimestamp(ts, timezone.utc) if ts is not None else None, views)
+    items = [Candidate(index + 1, matched, datetime.fromtimestamp(ts, UTC) if ts is not None else None, views)
              for index, (matched, ts, views) in enumerate(example)]
     ranked = rank(items, POLICY)
     assert_never_adds(items, ranked)

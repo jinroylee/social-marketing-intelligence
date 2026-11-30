@@ -121,7 +121,7 @@ def test_entry_digest_is_canonical_json_of_material_keys(route_id):
 
 def test_baseline_digests_equal_the_installed_version_one_entries():
     assert capabilities.REGISTRY_VERSION == 'source-capabilities-v1'
-    assert capabilities.BASELINE_DIGESTS == {entry['route_id']: entry['entry_digest'] for entry in capabilities.entries()}
+    assert {entry['route_id']: entry['entry_digest'] for entry in capabilities.entries()} == capabilities.BASELINE_DIGESTS
 
 
 def test_r50_label_change_is_not_material_and_field_change_is():
@@ -248,15 +248,15 @@ def test_r48_installed_constants_agree_with_registry():
     supplement = entry('brightdata-tiktok-profile')['supplement']
     assert (policy.route, policy.field, policy.version) == ('brightdata-tiktok-profile', supplement['field'], supplement['policy_version'])
     profile = entry('brightdata-tiktok')['limits']
-    assert (bright_data._MAX_PROFILES, bright_data._MAX_POSTS, bright_data._MAX_PAID_REQUESTS, bright_data._MAX_HTTP_REQUESTS,
-            bright_data._MAX_RESPONSE_BYTES) == (profile['max_profiles'], profile['max_posts'], profile['max_paid_requests'],
-                                                 profile['max_http_requests'], profile['max_response_bytes'])
+    assert (profile['max_profiles'], profile['max_posts'], profile['max_paid_requests'],
+                                                 profile['max_http_requests'], profile['max_response_bytes']) == (bright_data._MAX_PROFILES, bright_data._MAX_POSTS, bright_data._MAX_PAID_REQUESTS, bright_data._MAX_HTTP_REQUESTS,
+            bright_data._MAX_RESPONSE_BYTES)
     assert entry('brightdata-tiktok-profile')['limits']['max_response_bytes'] == bright_data._MAX_RESPONSE_BYTES
     web = entry('tiktok-web')['limits']
-    assert (tiktok_web._MAX_REFERENCES, tiktok_web._MAX_ATTEMPTS, tiktok_web._MAX_RESPONSE_BYTES) == (
-        web['max_references'], web['max_http_attempts'], web['max_response_bytes'])
+    assert (
+        web['max_references'], web['max_http_attempts'], web['max_response_bytes']) == (tiktok_web._MAX_REFERENCES, tiktok_web._MAX_ATTEMPTS, tiktok_web._MAX_RESPONSE_BYTES)
     assert sorted(tiktok_oembed._UNAVAILABLE_FIELDS) == entry('tiktok-oembed')['unavailable_fields']
-    assert snapshot.MAX_SNAPSHOT_BYTES == entry('snapshot-json')['limits']['max_snapshot_bytes']
+    assert entry('snapshot-json')['limits']['max_snapshot_bytes'] == snapshot.MAX_SNAPSHOT_BYTES
     assert sorted(f'tiktok.web.{name}.v1' for name in snapshot.METRICS) == entry('snapshot-json')['metrics']
     assert sorted(f'tiktok.web.{name}.v1' for name in tiktok_web._POST_METRICS.values()) == entry('tiktok-web')['metrics']
     assert JsonFixtureMapper.namespace == entry('fixture-json')['native_namespace']

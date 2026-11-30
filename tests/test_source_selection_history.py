@@ -1,7 +1,7 @@
 """S11 discovery history compares the selection policy and capability pin (S11-G13) and legacy rows (AC9)."""
 
 from dataclasses import replace
-from datetime import datetime, timezone
+from datetime import datetime, UTC
 
 import pytest
 
@@ -42,7 +42,7 @@ def history(stack, tmp_path, policy):
 def run(tasks, evidence, task_id):
     source = Source(tasks.read(task_id, HUMAN))
     result = OfflineTaskWorker(tasks.db, evidence.root, collector=source,
-                               clock=lambda: datetime.fromisoformat(NOW).astimezone(timezone.utc)).run_one(task_id, WORKER)
+                               clock=lambda: datetime.fromisoformat(NOW).astimezone(UTC)).run_one(task_id, WORKER)
     return result, source.requests
 
 

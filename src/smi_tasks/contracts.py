@@ -4,7 +4,7 @@ from dataclasses import dataclass, asdict
 import hashlib
 import json
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 from smi_ingestion.contracts import RunLimits
 from smi_ingestion.adapters import capabilities
@@ -32,7 +32,7 @@ class OfflineRoute:
 
     def discovery_configuration(self, manifest: dict[str, Any]) -> dict[str, Any]:
         """Pin input identity and explicit policy on newly admitted discovery only."""
-        result = {'discovery_context': {'response_sha256': manifest.get('response_sha256'),
+        result: dict[str, Any] = {'discovery_context': {'response_sha256': manifest.get('response_sha256'),
                   'provider_id': manifest.get('provider_id'), 'format_version': manifest.get('format_version')}}
         if self.discovery_policy is not None:
             result['discovery_policy'] = asdict(self.discovery_policy)
@@ -220,7 +220,7 @@ class EnrichmentProposal:
 
     def document(self) -> dict[str, Any]:
         """Keep legacy supplied-reference scope serialization and digests stable."""
-        result = {'purpose': self.purpose, 'intent': self.intent,
+        result: dict[str, Any] = {'purpose': self.purpose, 'intent': self.intent,
                   'subject_ids': self.subject_ids, 'search_queries': self.search_queries}
         if self.published_from is not None or self.published_before is not None:
             result.update(published_from=self.published_from, published_before=self.published_before)
@@ -237,7 +237,7 @@ class EnrichmentProposal:
         target = document.get('profile_supplement')
         if target is not None and (not isinstance(target, dict) or set(target) != {'profile_url', 'native_id'}):
             raise EvidenceError('invalid_profile_supplement_scope')
-        proposal = cls(document.get('purpose'), document.get('intent'),
+        proposal = cls(cast(str, document.get('purpose')), cast(str, document.get('intent')),
                        tuple(document.get('subject_ids', [])), tuple(document.get('search_queries', [])),
                        document.get('published_from'), document.get('published_before'),
                        ProfileSupplement(**target) if target is not None else None)

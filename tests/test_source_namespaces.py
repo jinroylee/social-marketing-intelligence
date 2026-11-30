@@ -1,6 +1,6 @@
 """S11-A04: equal handles and native numbers in different route namespaces stay separate in three reads (AC11, R66)."""
 
-from datetime import datetime, timezone
+from datetime import datetime, UTC
 import json
 
 from smi_ingestion.adapters.keyword_fixture import KeywordFixtureMapper
@@ -8,13 +8,13 @@ from smi_ingestion.adapters.tiktok_keyword import FORMAT, TikTokKeywordMapper
 from smi_ingestion.adapters.tiktok_oembed import TikTokOEmbedMapper
 from smi_ingestion.adapters.tiktok_web import TikTokWebMapper
 from smi_ingestion.canonical import CanonicalWriter
-from smi_ingestion.contracts import RawObservation, SourcePolicy, SourceReference
+from smi_ingestion.contracts import RawObservation, SourcePolicy
 from smi_ingestion.support import IngestedEvidence
 from smi_knowledge import KnowledgePublications, KnowledgeQueries, QueryScope
 from test_publications import HUMAN, WORKER, ingest_account
 
 
-CLOCK = datetime(2026, 10, 31, tzinfo=timezone.utc)
+CLOCK = datetime(2026, 10, 31, tzinfo=UTC)
 VIDEO = 'https://www.tiktok.com/@brand/video/123'
 
 

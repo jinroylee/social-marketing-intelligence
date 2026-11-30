@@ -44,7 +44,7 @@ class DiscoveryHistory:
             connection.execute(Path(__file__).with_name('schema.sql').read_text())
 
     def decide(self, task_id: str, scope: dict[str, Any], limits: dict[str, int], mapper_key: str,
-               actor: ActorContext, *, now: datetime, connection: Connection) -> str:
+               actor: ActorContext, *, now: datetime, connection: Connection[Any]) -> str:
         """Record one stable decision for this admitted task before retrieval.
 
         Exact query/subjects/window, input configuration, hard bounds and mapper/
@@ -116,14 +116,14 @@ class DiscoveryHistory:
              prior['task_id'] if prior else None, (prior['usable_publication_ids'][0] if prior['usable_publication_ids'] else prior['publication_id']) if prior else None, now))
         return decision
 
-    def record_support(self, task_id: str, support: tuple[SupportReference, ...], actor: ActorContext, *, connection: Connection) -> None:
+    def record_support(self, task_id: str, support: tuple[SupportReference, ...], actor: ActorContext, *, connection: Connection[Any]) -> None:
         """Retain exact source references before unchanged-publication filtering."""
         actor.require_workspace(self.workspace_id)
         connection.execute('UPDATE discovery_history SET support=%s WHERE task_id=%s AND workspace_id=%s',
                            (Jsonb([asdict(s) for s in support]), task_id, self.workspace_id))
 
     def complete(self, task_id: str, actor: ActorContext, *, outcome: str, failure: dict[str, str] | None,
-                 publication_id: str | None, coverage: dict[str, Any], connection: Connection) -> None:
+                 publication_id: str | None, coverage: dict[str, Any], connection: Connection[Any]) -> None:
         """Join the actual terminal task transaction without inventing a receipt."""
         actor.require_workspace(self.workspace_id)
         row = connection.execute('SELECT support FROM discovery_history WHERE task_id=%s AND workspace_id=%s', (task_id, self.workspace_id)).fetchone()
@@ -137,7 +137,7 @@ class DiscoveryHistory:
         connection.execute('UPDATE discovery_history SET processing_complete=%s,usable_publication_ids=%s,outcome=%s,failure=%s,publication_id=%s,completed_at=now() WHERE task_id=%s AND workspace_id=%s',
                            (processing_complete, Jsonb(list(usable)), outcome, Jsonb(failure) if failure else None, publication_id, task_id, self.workspace_id))
 
-    def read(self, task_id: str, actor: ActorContext, *, connection: Connection | None = None) -> dict[str, Any] | None:
+    def read(self, task_id: str, actor: ActorContext, *, connection: Connection[Any] | None = None) -> dict[str, Any] | None:
         """Read history and governed capture/identity/method context after restart."""
         actor.require_workspace(self.workspace_id)
         with nullcontext(connection) if connection is not None else self.db.connect() as connection:

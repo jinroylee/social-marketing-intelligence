@@ -104,7 +104,7 @@ class TikTokKeywordCollector:
         step = checkpoint.get('step', 0)
         if type(step) is not int or not 0 <= step < 100:
             raise EvidenceError('invalid_discovery_checkpoint')
-        headers = {'Authorization': 'Bearer ' + self.config.api_key, 'Content-Type': 'application/json'}
+        headers = {'Authorization': f'Bearer {self.config.api_key}', 'Content-Type': 'application/json'}
         if phase == 'start':
             body = json.dumps({'input': [{'search_keyword': self.scope['query'], 'num_of_posts': 1}], 'limit_per_input': 1}).encode()
             if len(body) > 8192:
@@ -185,7 +185,8 @@ class TikTokKeywordCollector:
                 and isinstance(record.get('create_time'), str)):
             try:
                 published = parse_time(record.get('create_time'))
-                eligible = (published is not None and parse_time(self.scope['published_from']) <= published < parse_time(self.scope['published_before'])
+                start, end = parse_time(self.scope['published_from']), parse_time(self.scope['published_before'])
+                eligible = (published is not None and start is not None and end is not None and start <= published < end
                             and all(term in record['description'].casefold() for term in self.scope['query'].casefold().split()))
                 if published is not None:
                     selection = 'matched' if eligible else 'outside_scope'

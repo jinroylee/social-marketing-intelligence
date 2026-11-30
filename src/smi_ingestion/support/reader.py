@@ -7,7 +7,7 @@ import json
 import uuid
 from contextlib import nullcontext
 from dataclasses import asdict, dataclass
-from datetime import datetime, timezone
+from datetime import datetime, UTC
 from decimal import Decimal
 from typing import Any, Literal
 
@@ -438,7 +438,7 @@ def _rank_projection(stored: dict[str, Any]) -> dict[str, Any]:
     if isinstance(published, str) and len(published) <= 40:
         try:
             parsed = datetime.fromisoformat(published)
-            published = published if parsed.utcoffset() is not None and parsed.astimezone(timezone.utc) else None
+            published = published if parsed.utcoffset() is not None and parsed.astimezone(UTC) else None
         except (ValueError, OverflowError):
             published = None
     else:

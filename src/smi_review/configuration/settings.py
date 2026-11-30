@@ -8,6 +8,7 @@ import json
 from pathlib import Path
 import re
 import tomllib
+from typing import Any
 
 from smi_costs import CostScope
 from smi_campaigns import Criterion
@@ -255,7 +256,8 @@ class PilotConfig:
         monitoring = boolean(review.get('monitoring_operator', False), 'review.monitoring_operator')
         routes = table(doc.get('routes', {}), ('model', 'x_recent', 'brightdata_keyword', 'brightdata_profile', 'email'), 'routes')
         parsed = []
-        model_route, criteria = None, ()
+        model_route: Any = None
+        criteria: tuple[str, ...] = ()
         for name in ('model', 'x_recent', 'brightdata_keyword', 'brightdata_profile', 'email'):
             route_doc = dict(table(routes.get(name, {}), (*RouteSettings.__dataclass_fields__, 'contract', 'criteria') if name == 'model' else RouteSettings.__dataclass_fields__, 'routes.' + name))
             contract = route_doc.pop('contract', None) if name == 'model' else None

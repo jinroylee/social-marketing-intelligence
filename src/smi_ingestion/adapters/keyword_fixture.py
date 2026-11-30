@@ -91,6 +91,8 @@ class KeywordFixtureCollector:
         if not isinstance(data, dict) or not isinstance(data.get('records'), list) or len(data['records']) > 100:
             raise EvidenceError('invalid_discovery_response')
         start, end = parse_time(self.scope['published_from']), parse_time(self.scope['published_before'])
+        if start is None or end is None:
+            raise EvidenceError('invalid_keyword_discovery_scope')
         selected = []
         outside: list[int] = []
         unassessable = 0
