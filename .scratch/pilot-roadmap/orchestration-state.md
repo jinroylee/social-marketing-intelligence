@@ -1,4 +1,9 @@
-NEXT (2026-11-30 12:22; written for a fresh session, v2.1 section 7)
+NEXT (2026-11-30 13:35; written for a fresh session, v2.1 section 7)
+- S11-gatefix2 DONE: code head 5781c1e (integration dc146f9), merged coord 9b3c56a; record S11-gf2 valid exit 1 (8 PROTECTED_CHANGE + TEST_CHANGE test_runtime_health.py:250 only); full serial 5458 passed 0 failed; node 68.
+- HOLDOUT GATE CLOSED at 5781c1e: run 4 848/849; only failure = HG3 known issue (task read raises on 5000-digit rank_inputs; pre-S11 evidence read path). Known issues for close: HG3.
+- NEXT: refresh readers to coord head (rf/rr/rv), review round 1 (template scratchpad S10-r1-review/validate bodies; scope git diff 8ca1200..5781c1e; inputs: spec, contract (92 rows), constraints (41 lines), summaries S11-r1/gf1/gf2, records, full-suite log; decided list incl. HG3), up to 3 rounds; close -> COUNTER 10 = OWNER CHECKPOINT.
+
+PREVIOUS NEXT (2026-11-30 12:22)
 - S11-gatefix1 DONE: code head 5af9aef (integration 6853126), merged coord a964f9b; contract 92 rows (R90-R92); record S11-gf1 valid exit 1 (8 PROTECTED_CHANGE + TEST_CHANGE test_runtime_health.py:250); full serial 5343 passed + 1 one-off failure (test_ranked_recommendations positive_fit[True] transport_uncertain; rerun 43/43; note for retro); node 68.
 - HOLDOUT RUN 3 at 5af9aef: 3 failed / 846 passed. P5/HG3 known issue (expected). Two REGRESSIONS from gatefix1: R35 depth_5000 registry_version -> TypeError unhashable at store.py:456; R33 depth_5000 omitted -> offline_input_unavailable instead of invalid_discovery_checkpoint.
 - RUNNING: S11-gatefix2 (t3x, dispatched 12:21; GF6 unhashable class, GF7 checkpoint member class; recorder S11-gf2; one full serial run). NEXT: verify, merge, holdout run 4 (worktree checkout --detach <new code head>; expect only the HG3 test failing), refresh readers, review round 1.
