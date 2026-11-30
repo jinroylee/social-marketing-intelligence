@@ -112,7 +112,8 @@ def test_ac8_ranked_observation_coverage_and_checkpoint_hold_exact_keys(stack, t
     with tasks.db.connect() as connection:
         checkpoint = connection.execute('SELECT checkpoint FROM ingestion_runs WHERE id=%s', (done['attempts'][0]['run_id'],)).fetchone()['checkpoint']
     text = json.dumps(checkpoint['selection'])
-    assert checkpoint['selection']['omitted'] == [[5, 'outside_query_scope'], [6, 'outside_query_scope']]
+    assert checkpoint['selection']['omitted'] == [[5, 'outside_query_scope'], [6, 'outside_query_scope'], [3, 'not_collected_run_limit'],
+                                                  [4, 'not_collected_run_limit'], [7, 'not_collected_run_limit']]
     for source_value in ('serum', 'creator-', 'synthetic://', '900', 'r2'):
         assert source_value not in text
 
@@ -424,11 +425,9 @@ def test_r34_tampered_rank_inputs_read_returns(stack, tmp_path, name):
             connection.execute("UPDATE source_observations SET coverage=jsonb_set(coverage, %s, %s::jsonb) WHERE id=%s",
                                ('{discovery,rank_inputs,' + member + '}', TAMPERS[name], observation_id))
         projected = IngestedEvidence(tasks.db).rank_inputs([observation_id], HUMAN, include_synthetic=True)[observation_id]
-        if name == 'depth10000':
-            assert projected == 'legacy_unrecorded'
-        else:
-            assert projected[member] is None
-            assert projected['trend'] == 'unknown_no_supported_baseline'
+        # S11-GATE-P4: one unreadable member is null and the object stays readable.
+        assert projected[member] is None
+        assert projected['trend'] == 'unknown_no_supported_baseline'
 
 
 def test_r46_unknown_stored_omission_reason_is_shown_unrecognized(stack, tmp_path):
