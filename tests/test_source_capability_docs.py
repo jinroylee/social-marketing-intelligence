@@ -61,7 +61,7 @@ def test_r41_version_labels_and_code_lists_appear_in_docs():
     assert capabilities.REGISTRY_VERSION in sources and selection.METHOD in tasks
     for reason in selection.OMISSION_REASONS:
         assert f'`{reason}`' in tasks
-    for status in ('recorded', 'not_started', 'source_response_order', 'legacy_unrecorded', 'unreadable'):
+    for status in ('recorded', 'not_started', 'source_response_order', 'not_applicable', 'legacy_unrecorded', 'unreadable'):
         assert f'`{status}`' in tasks
     for facet in ('installed', 'configuration', 'permission', 'access', 'activation'):
         assert f'| `{facet}` |' in sources
@@ -116,7 +116,7 @@ def test_gate_p2_source_integrations_lists_the_omission_reasons_and_selection_st
     section = read('docs/source-integrations.md').split('## Source capability registry', 1)[1].split('### Readiness facets', 1)[0]
     for reason in selection.OMISSION_REASONS:
         assert f'`{reason}`' in section
-    for status in ('recorded', 'not_started', 'source_response_order', 'legacy_unrecorded', 'unreadable'):
+    for status in ('recorded', 'not_started', 'source_response_order', 'not_applicable', 'legacy_unrecorded', 'unreadable'):
         assert f'`{status}`' in section
 
 
