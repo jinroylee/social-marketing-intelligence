@@ -1,4 +1,8 @@
-NEXT (2026-11-30 13:35; written for a fresh session, v2.1 section 7)
+NEXT (2026-11-30 13:36; written for a fresh session, v2.1 section 7)
+- S11 HOLDOUT GATE CLOSED (848/849 at 5781c1e; HG3 known issue). Readers refreshed to coord f8bd834: review gen 267be874 (Reviewer fallback t4c, Opus 5.5 high), validator gen 5e2f3cce (t4d). Launchers rf/rr/rv updated; roles.json committed.
+- REVIEW ROUND 1 DISPATCHED 13:35 (ticket S11-r1-review; scope 8ca1200..5781c1e; inputs staged in ~/smi-h2/outputs/review/267be874218d4f12bc0a195f51eee251/dispatches/S11-r1-review/inputs; decided list reviews/S11-decided.md). NEXT: stage candidates + same inputs into the validator OUT (ticket S11-r1-validate, body scratchpad S11-r1-validate.body to rewrite from S10 template: scope 8ca1200..5781c1e, 9 expected diagnostics), blind vote, tally into reviews/S11-r1/, accepted.md, corrections; up to 3 rounds; close -> COUNTER 10 = OWNER CHECKPOINT.
+
+PREVIOUS NEXT (2026-11-30 13:35)
 - S11-gatefix2 DONE: code head 5781c1e (integration dc146f9), merged coord 9b3c56a; record S11-gf2 valid exit 1 (8 PROTECTED_CHANGE + TEST_CHANGE test_runtime_health.py:250 only); full serial 5458 passed 0 failed; node 68.
 - HOLDOUT GATE CLOSED at 5781c1e: run 4 848/849; only failure = HG3 known issue (task read raises on 5000-digit rank_inputs; pre-S11 evidence read path). Known issues for close: HG3.
 - NEXT: refresh readers to coord head (rf/rr/rv), review round 1 (template scratchpad S10-r1-review/validate bodies; scope git diff 8ca1200..5781c1e; inputs: spec, contract (92 rows), constraints (41 lines), summaries S11-r1/gf1/gf2, records, full-suite log; decided list incl. HG3), up to 3 rounds; close -> COUNTER 10 = OWNER CHECKPOINT.
