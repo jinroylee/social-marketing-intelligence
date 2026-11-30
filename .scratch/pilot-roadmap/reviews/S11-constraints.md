@@ -26,3 +26,16 @@
 - S11-G25: A request with an empty route ID gets the router's existing 404 not_found.
 - S11-G26: The existing "unsupported task route" refusal stays for profile, oEmbed and web manifests; the new "keyword discovery unavailable (supplied-reference route)" refusal applies only to fixture-json proposals with a publication window.
 - S11-Q5b: The expected-registry-version key is optional: a configuration file without it starts as today with no version check, and a file with it fails at startup when the installed registry version differs (this replaces "required" in S11-Q5).
+- S11-GATE-P1: In docs/source-integrations.md the oEmbed and tiktok-web route-table rows themselves say "existing for supplied references, not task-integrated" (AC13, R39).
+- S11-GATE-P2: docs/source-integrations.md lists the three omission reasons and the five selection statuses (R41), like docs/tasks.md.
+- S11-GATE-P3: docs/local-review.md documents a runnable `curl` of both source-capabilities routes against a local server (AC13, R44).
+- S11-GATE-P4: In the rank-inputs read, a stored rank-inputs object with one member that cannot be decoded (for example nested too deep) keeps the other members and shows that member as null (R34).
+- S11-HG1: The run checkpoint stores every omission with its reason, including run limit and run failed, and a failing run writes its checkpoint at the end.
+- S11-HG2: The task read reports a stored capability pin as unreadable when its version is not a known registry version, its route differs from the task's route, or its digest is not 64 lowercase hex digits.
+- S11-HG3: The older evidence read is unchanged in S11; a huge number in stored coverage that makes the task read raise is a known issue for a later ticket.
+- S11-HG4: R70 calls the facet function directly with live discovery off and expects configuration local_prerequisites_satisfied with activation not_activated.
+- S11-HG5: R47: the method comes from one map in the registry module; AC1's entry key set is unchanged.
+- S11-HG6: AC2 adds the rule "captured_at: it equals the record's captured_at, or null when absent".
+- S11-HG7: ranked_count is the number of ranked candidates, not the number admitted.
+- S11-HG8: The rank-inputs read keeps the include_synthetic=True opt-in; AC8 and the docs state it, including that offline keyword results need it.
+- S11-HG9: R66's graph check covers only the routes whose policy retains data; S11 does not change web retention.
