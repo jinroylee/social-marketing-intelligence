@@ -14,7 +14,7 @@ from typing import Any
 from psycopg.types.json import Jsonb, set_json_loads
 
 from smi_costs import UsageAccounting, SyntheticOperationAdapter, SyntheticResult, DeferredProviderOperationAdapter, DeferredProviderResult
-from smi_ingestion.adapters import capabilities
+from smi_ingestion.adapters import capabilities, selection
 from smi_ingestion.adapters.json_fixture import JsonFixtureMapper
 from smi_ingestion.adapters.keyword_fixture import ROUTE, KeywordFixtureCollector, KeywordFixtureMapper, validate_keyword_scope
 from smi_ingestion.adapters.local import LocalFileCollector
@@ -381,6 +381,12 @@ class OfflineTaskWorker:
                     if report['waiting']:
                         self._checkpoint(execution, attempt_id, 'waiting', coverage, waiting=report['waiting'])
                         return self.tasks.read(task_id, actor)
+                    if discovery and row['scope'].get('selection_policy') is not None and (report['issues'] or report['status'] != 'completed'):
+                        # A run that stopped at a limit or failed records its not-collected candidates (S11-HG1).
+                        limited = any(issue['code'] in {'record_limit_reached', 'request_limit_reached'} for issue in report['issues'])
+                        with execution.transaction('selection_omissions') as connection:
+                            self.evidence.close_selection(run_id, selection.NOT_COLLECTED_RUN_LIMIT if limited
+                                                          else selection.NOT_COLLECTED_RUN_FAILED, connection=connection)
                     if supplement:
                         supplement.complete(report)
                     failed_phase = code = None

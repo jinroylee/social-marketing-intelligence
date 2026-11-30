@@ -299,6 +299,27 @@ class EvidenceStore:
                 (run_id, observation_id, code, message)
             )
 
+    def close_selection(self, run_id: str, reason: str, *, connection=None) -> None:
+        """Record each ranked candidate that a finished run did not collect, with ``reason``, in its checkpoint.
+
+        Only a run whose checkpoint holds a readable selection changes. A candidate that
+        already has an omission keeps it, so recovery never duplicates an entry.
+        """
+        with nullcontext(connection) if connection is not None else self.db.connect() as connection:
+            row = connection.execute("SELECT (checkpoint->'selection')::text AS selection,(checkpoint->'position')::text AS position,"
+                                     "checkpoint->>'phase' AS phase FROM ingestion_runs WHERE id=%s FOR UPDATE", (run_id,)).fetchone()
+            saved = tolerant_loads(row['selection']) if row and row['selection'] is not None else None
+            if (not isinstance(saved, dict) or not isinstance(saved.get('ranked'), list)
+                    or not isinstance(saved.get('omitted'), list)):
+                return
+            position = tolerant_loads(row['position']) if row['position'] is not None else None
+            collected = position if type(position) is int else len(saved['ranked']) if row['phase'] == 'completed' else 0
+            present = {entry[0] for entry in saved['omitted'] if isinstance(entry, list) and entry}
+            added = [[item, reason] for item in saved['ranked'][collected:] if item not in present]
+            if added:
+                connection.execute("UPDATE ingestion_runs SET checkpoint=jsonb_set(checkpoint, '{selection,omitted}', %s) WHERE id=%s",
+                                   (Jsonb(saved['omitted'] + added), run_id))
+
     def finish(self, run_id: str, status: str, *, connection=None) -> None:
         """Persist run status using the supplied owner transaction when present."""
         with nullcontext(connection) if connection is not None else self.db.connect() as connection:

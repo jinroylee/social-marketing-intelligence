@@ -87,8 +87,11 @@ def test_r66_graph_keeps_separate_entities_with_no_edge_between_namespaces(stack
     graph = KnowledgeGraph(stack[0])
     graph.migrate()
     result = graph.search(GraphScope(kinds=('account',)), HUMAN, request_id='graph-namespaces', include_synthetic=True)
-    brand = [entity for entity in result['entities'] if entity['identity']['native_id'] == '456']
-    assert sorted(entity['identity']['namespace'] for entity in brand) == ['brightdata:tiktok-posts', 'offline-keyword:public', 'web:public']
+    # S11-HG9: the graph check covers the routes whose policy retains data (the two keyword routes).
+    retained = {'brightdata:tiktok-posts', 'offline-keyword:public'}
+    brand = [entity for entity in result['entities'] if entity['identity']['native_id'] == '456'
+             and entity['identity']['namespace'] in retained]
+    assert sorted(entity['identity']['namespace'] for entity in brand) == sorted(retained)
     for entity in brand:
         detail = graph.read(result['search_id'], HUMAN, entity_id=entity['entity_id'], include_synthetic=True)
         assert detail['neighbors'], 'the account has its post as a neighbor'

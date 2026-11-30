@@ -2,6 +2,7 @@
 
 import hashlib
 import json
+import re
 from dataclasses import asdict
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -29,6 +30,8 @@ from .execution import execution_is_running
 from .discovery import DiscoveryHistory
 from smi_costs import codes as cost_codes
 
+
+_HEX64 = re.compile('[0-9a-f]{64}')
 
 class AcquisitionTasks:
     """Submit and inspect bounded offline tasks in one trusted workspace."""
@@ -450,7 +453,8 @@ class AcquisitionTasks:
             return {'status': 'legacy_unrecorded'}
         pin = scope['capability']
         if not (isinstance(pin, dict) and set(pin) == {'registry_version', 'route', 'entry_digest'}
-                and all(isinstance(value, str) and len(value) <= 100 for value in pin.values())):
+                and pin['registry_version'] in capabilities.REGISTRY_VERSIONS and pin['route'] == scope.get('route')
+                and isinstance(pin['entry_digest'], str) and _HEX64.fullmatch(pin['entry_digest'])):
             return {'status': 'unreadable'}
         if 'selection_policy' not in scope:
             return {'status': 'source_response_order', 'capability': pin}
@@ -466,11 +470,6 @@ class AcquisitionTasks:
             return {'status': 'unreadable'}
         omissions = [{'source_position': position, 'reason': reason if reason in selection.OMISSION_REASONS else 'unrecognized'}
                      for position, reason in saved['omitted']]
-        remaining = saved['ranked'][saved['collected']:]
-        if row['outcome'] is not None and remaining:
-            limited = any(code in {'record_limit_reached', 'request_limit_reached'} for code in saved['issues'])
-            reason = selection.NOT_COLLECTED_RUN_LIMIT if limited else selection.NOT_COLLECTED_RUN_FAILED
-            omissions += [{'source_position': position, 'reason': reason} for position in remaining]
         return {'status': 'recorded', 'policy': policy, 'capability': pin, 'ranked_count': len(saved['ranked']),
                 'omissions': omissions}
 

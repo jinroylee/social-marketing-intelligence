@@ -20,6 +20,8 @@ from ..evidence import EvidenceError
 from ..evidence_sets import ActorContext
 
 REGISTRY_VERSION = 'source-capabilities-v1'
+# Every registry version this software knows; a stored pin naming another version is unreadable.
+REGISTRY_VERSIONS = frozenset({REGISTRY_VERSION})
 UNKNOWN_SOURCE_ROUTE = 'unknown_source_route'
 KEYWORD_DISCOVERY = 'keyword_discovery'
 

@@ -138,18 +138,20 @@ class IngestedEvidence:
         """
         actor.require_workspace(self.workspace_id)
         with nullcontext(connection) if connection is not None else self.db.connect() as connection:
-            run = connection.execute('SELECT checkpoint::text AS checkpoint,status FROM ingestion_runs WHERE id=%s AND workspace_id=%s',
+            # Each checkpoint key decodes on its own, so an unreadable unrelated key cannot hide the selection.
+            run = connection.execute("SELECT jsonb_typeof(checkpoint) AS kind,checkpoint ? 'selection' AS has_selection,"
+                                     "(checkpoint->'selection')::text AS selection,(checkpoint->'position')::text AS position,"
+                                     "checkpoint->>'phase' AS phase,status FROM ingestion_runs WHERE id=%s AND workspace_id=%s",
                                      (run_id, self.workspace_id)).fetchone()
             if run is None:
                 raise EvidenceError('ingestion_run_not_found')
             issues = [row['code'] for row in connection.execute(
                 'SELECT code FROM ingestion_issues WHERE run_id=%s ORDER BY id LIMIT 100', (run_id,)).fetchall()]
-        checkpoint = _decoded(run['checkpoint'])
-        if not isinstance(checkpoint, dict):
+        if run['kind'] != 'object':
             return 'unreadable'
-        if 'selection' not in checkpoint:
+        if not run['has_selection']:
             return None
-        saved = checkpoint['selection']
+        saved = _decoded(run['selection'])
         if not isinstance(saved, dict) or set(saved) != {'policy_digest', 'ranked', 'omitted'}:
             return 'unreadable'
         ranked, omitted = saved['ranked'], saved['omitted']
@@ -159,9 +161,9 @@ class IngestedEvidence:
                 or not all(isinstance(o, list) and len(o) == 2 and _position(o[0]) and isinstance(o[1], str) and len(o[1]) <= 64
                            for o in omitted)):
             return 'unreadable'
-        position = checkpoint.get('position')
+        position = _decoded(run['position'])
         if position is None:
-            collected = len(ranked) if checkpoint.get('phase') == 'completed' else 0
+            collected = len(ranked) if run['phase'] == 'completed' else 0
         elif type(position) is int and 0 <= position <= len(ranked):
             collected = position
         else:
@@ -188,7 +190,11 @@ class IngestedEvidence:
         with self.db.connect() as connection:
             checked_at = connection.execute('SELECT now() AS now').fetchone()['now']
             rows = connection.execute(
-                "SELECT o.id,o.synthetic,o.policy::text AS policy,(o.coverage->'discovery'->'rank_inputs')::text AS inputs "
+                "SELECT o.id,o.synthetic,o.policy::text AS policy,jsonb_typeof(o.coverage->'discovery'->'rank_inputs') AS kind,"
+                "(o.coverage->'discovery'->'rank_inputs'->'published_at')::text AS published_at,"
+                "(o.coverage->'discovery'->'rank_inputs'->'recency_bucket')::text AS recency_bucket,"
+                "(o.coverage->'discovery'->'rank_inputs'->'engagement')::text AS engagement,"
+                "(o.coverage->'discovery'->'rank_inputs'->'unknowns')::text AS unknowns "
                 'FROM source_observations o JOIN ingestion_runs r ON r.id=o.run_id WHERE o.id=ANY(%s::uuid[]) AND r.workspace_id=%s',
                 (identities, self.workspace_id)).fetchall()
         found = {str(row['id']): row for row in rows}
@@ -203,8 +209,9 @@ class IngestedEvidence:
             if policy is None or not policy_permits(policy, 'display', checked_at):
                 result[identity] = 'unavailable'
                 continue
-            stored = _decoded(row['inputs']) if row['inputs'] is not None else None
-            result[identity] = _rank_projection(stored) if isinstance(stored, dict) else 'legacy_unrecorded'
+            # Each member decodes on its own: one unreadable member is null, the others are kept.
+            result[identity] = (_rank_projection({name: _decoded(row[name]) for name in _RANK_MEMBERS})
+                                if row['kind'] == 'object' else 'legacy_unrecorded')
         return result
 
     def select_run(self, run_id: str, actor: ActorContext, *, include_synthetic: bool = False, connection=None) -> tuple[SupportReference, ...]:
@@ -421,6 +428,7 @@ class IngestedEvidence:
 
 
 _RANK_UNKNOWNS = frozenset({'engagement', 'published_at'})
+_RANK_MEMBERS = ('published_at', 'recency_bucket', 'engagement', 'unknowns')
 
 
 def _decoded(text: str | None) -> Any:

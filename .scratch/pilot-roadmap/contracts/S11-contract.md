@@ -2,7 +2,7 @@
 
 Lane: full — public /api/v1 read, protected AGENTS.md files, task scope pinning.
 
-Status: the plan gate and round-0 decisions are merged (S11-L, S11-Q1 to S11-Q9, S11-Q5b, S11-G1, G6, G9, G10, G13 to G18, G21, G23/G24, G25, G26, G27). Gaps G2–G5, G7, G8, G11, G12, G19, G20, G22 and G28 are settled by the spec or a constraint. The binding rules are in `.scratch/pilot-roadmap/reviews/S11-constraints.md`. A tag such as [S11-Q2] or [S11-G1] cites the merged decision with that ID. Source spec: `implementation-roadmap/specs/11-source-capabilities.md`, cited below as "S11 §<section>". Shared contract: `implementation-roadmap/architecture-target.md#shared-contract` ("AT §Shared contract"). S02 readiness: `src/smi_review/configuration/readiness.py` (`readiness(config)`).
+Status: the plan gate and round-0 decisions are merged (S11-L, S11-Q1 to S11-Q9, S11-Q5b, S11-GATE-P1 to P4, S11-HG1 to S11-HG9, S11-G1, G6, G9, G10, G13 to G18, G21, G23/G24, G25, G26, G27). Gaps G2–G5, G7, G8, G11, G12, G19, G20, G22 and G28 are settled by the spec or a constraint. The binding rules are in `.scratch/pilot-roadmap/reviews/S11-constraints.md`. A tag such as [S11-Q2] or [S11-G1] cites the merged decision with that ID. Source spec: `implementation-roadmap/specs/11-source-capabilities.md`, cited below as "S11 §<section>". Shared contract: `implementation-roadmap/architecture-target.md#shared-contract` ("AT §Shared contract"). S02 readiness: `src/smi_review/configuration/readiness.py` (`readiness(config)`).
 
 ## Objective
 
@@ -86,6 +86,7 @@ Operators and planners can distinguish a route's installed capability, actual ac
      - `unknown`: the receipt's `captured_at` is null;
      - `retrieval_clock`: it equals the simulated clock;
      - `source_record`: it equals the source record's capture time, or is null when the record has none.
+     - `snapshot-json`: the import observation's `captured_at` equals the export record's `captured_at`, or is null when the record has none. [S11-HG6]
    - Each compared count is at most its limit value, and an input with one item more than the limit gives the installed refusal or truncation of that route. (S11-A01.)
 3. **AC3 — `SourceCapabilities`.** The new `smi_ingestion.adapters.capabilities.SourceCapabilities(workspace_id, readiness)` takes a callable `readiness()` that returns a mapping from route ID to readiness facets. Trusted composition supplies it.
    - `read(route, actor)` first applies `actor.require_workspace(workspace_id)` (`workspace_access_denied`). It then calls `readiness()` once and returns the AC1 entry plus `readiness` (AC4).
@@ -152,14 +153,19 @@ Operators and planners can distinguish a route's installed capability, actual ac
      - `rank_inputs: {"published_at": <ISO UTC> | null, "recency_bucket": int | null, "engagement": {"metric": <key>, "value": int} | null, "trend": "unknown_no_supported_baseline", "unknowns": [<sorted names of the unknown inputs among published_at, engagement>]}`.
 
      An unassessable candidate records the inputs that are present and lists only the missing ones in `unknowns`. [S11-G21]
-   - **Run checkpoint.** It holds `selection: {"policy_digest": <policy digest>, "ranked": [<source positions in rank order>], "omitted": [[<source position>, <omission reason>], ...]}`. It holds no caption, handle, URL or metric value.
+   - **Run checkpoint.** It holds `selection: {"policy_digest": <policy digest>, "ranked": [<source positions in rank order>], "omitted": [[<source position>, <omission reason>], ...]}`. It holds no caption, handle, URL or metric value. [S11-HG1]
+     - `omitted` holds every omission with its reason: `outside_query_scope` from the first collect; `not_collected_run_limit` for each ranked candidate not collected when the run stops at its record or request limit; `not_collected_run_failed` for each ranked candidate not collected when the run fails.
+     - A run that stops at a limit or fails writes its checkpoint with these omissions at the end of the run.
+     - The task read takes every omission reason from the checkpoint.
    - **Task read.** `AcquisitionTasks.read(task_id, actor)` returns `selection`, one of:
-     - `{"status": "recorded", "policy": <policy>, "capability": <pin>, "ranked_count": int, "omissions": [{"source_position": int, "reason": <code>}, ...]}`;
+     - `{"status": "recorded", "policy": <policy>, "capability": <pin>, "ranked_count": int, "omissions": [{"source_position": int, "reason": <code>}, ...]}`, where `ranked_count` is the number of ranked candidates (the length of `ranked`), not the number admitted [S11-HG7];
      - `{"status": "not_started", "policy": <policy>, "capability": <pin>, "ranked_count": 0, "omissions": []}`, for a task with a pinned policy and no checkpoint `selection` (queued, waiting before its first collect, or skipped by discovery history) [S11-G6];
      - `{"status": "source_response_order", "capability": <pin>}`, for a task admitted after S11 without a policy;
      - `{"status": "legacy_unrecorded"}`, for a task without a capability pin (admitted before S11);
-     - `{"status": "unreadable"}`, when a stored pin, policy or checkpoint selection value cannot be read.
-   - **Rank inputs read.** The new governed read `IngestedEvidence.rank_inputs(observation_ids, actor)` returns, for each requested observation ID, its `rank_inputs`, or `"legacy_unrecorded"` when the stored coverage has no `rank_inputs` key [S11-G5], or `"unavailable"` when the current source policy does not permit display.
+     - `{"status": "unreadable"}`, when a stored pin, policy or checkpoint selection value cannot be read. A stored pin is also unreadable when its `registry_version` is not a known registry version, its `route` differs from `scope.route`, or its `entry_digest` is not 64 lowercase hexadecimal digits. Dispatch of such a task still ends with `task_configuration_changed`. [S11-HG2]
+   - **Rank inputs read.** The new governed read `IngestedEvidence.rank_inputs(observation_ids, actor, *, include_synthetic=False)` returns, for each requested observation ID, its `rank_inputs`, or `"legacy_unrecorded"` when the stored coverage has no `rank_inputs` object [S11-G5], or `"unavailable"` when the current source policy does not permit display.
+     - Synthetic observations need the explicit opt-in `include_synthetic=True`; without it the read raises `synthetic_evidence_excluded`. Offline keyword results are synthetic, so their reads need the opt-in. [S11-HG8]
+     - A stored `rank_inputs` object with one member that cannot be decoded or read keeps the other members and shows that member as null. [S11-GATE-P4]
    - Omitted records expose only their source position and reason.
    - An omission reason outside the closed set is shown as `unrecognized`. (S11 §Owners; S11-A02.)
 9. **AC9 — Scope pinning and legacy digests.**
@@ -218,7 +224,7 @@ Operators and planners can distinguish a route's installed capability, actual ac
 | Row | Catalog class | Input (concrete) | Expected output (exact value, error code or "unchanged") | AC |
 | --- | --- | --- | --- | --- |
 | R1 | C2.1 | Standard fixture with policy; query `serum`, subject `brand-a` | Admitted records ⊆ {R1, R2, R3, R4, R7, R8}; R5 and R6 are omitted `outside_query_scope` | AC7 |
-| R2 | C2.2 | Standard fixture, policy, `max_records = 3` [G1] | Order R2, R1, R8, R3, R4, R7 is computed first, then the cap applies. 3 admitted (R2, R1, R8). R3, R4 and R7 are omitted `not_collected_run_limit` | AC7, AC8 |
+| R2 | C2.2 | Standard fixture, policy, `max_records = 3` [G1] | Order R2, R1, R8, R3, R4, R7 is computed first, then the cap applies. 3 admitted (R2, R1, R8). R3, R4 and R7 are omitted `not_collected_run_limit`, in the run checkpoint itself and in the task read | AC7, AC8 |
 | R3 | C2.3 | Standard fixture without policy and with policy, `max_records = 100` | Admitted set with policy ⊆ admitted set without policy; both have 6 records (5 matched + R7 quarantined) | AC7 |
 | R4 | C2.4 | Corpus with 101 records | `invalid_discovery_response` (unchanged) | AC7 |
 | R5 | C2.4 | `recency_bucket_days = 367` | `ConfigurationError('invalid_selection_policy', 'offline.selection')` | AC6 |
@@ -250,7 +256,7 @@ Operators and planners can distinguish a route's installed capability, actual ac
 | R31 | C3.3 | Fixture record with `views` of 5,000 digits | `invalid_discovery_response` (unchanged JSON decode limit) | AC7 |
 | R32 | C3.7 | SQL tamper of `acquisition_tasks.scope->'selection_policy'` on PostgreSQL with each catalog value (5000-digit integers of both signs; 4300-digit control; `10**400`; `-10**400`; `1e400`; depth 10,000; depth-5,000 control; both out-of-range UTC strings; boolean; string) | `AcquisitionTasks.read` returns `selection.status = "unreadable"`; dispatch ends with `task_configuration_changed`; nothing raises | AC8, AC10 |
 | R33 | C3.7 | The same tamper values in `ingestion_runs.checkpoint->'selection'` | Task read returns `selection.status = "unreadable"`; resume ends with `invalid_discovery_checkpoint`; nothing raises | AC8 |
-| R34 | C3.7 | The same tamper values in `source_observations.coverage->'discovery'->'rank_inputs'` | `IngestedEvidence.rank_inputs` returns for each ID, with `"legacy_unrecorded"` for a non-object value and the stored object projected with unreadable members as null; nothing raises | AC8 |
+| R34 | C3.7 | The same tamper values in `source_observations.coverage->'discovery'->'rank_inputs'` | `IngestedEvidence.rank_inputs` returns for each ID, with `"legacy_unrecorded"` for a non-object value; for each tamper value placed in one member (`published_at`, `recency_bucket`, `engagement`, `unknowns`), the object is returned with that member null and the other members kept [S11-GATE-P4]; nothing raises | AC8 |
 | R35 | C3.7 | G16: the same tamper values in `scope->'capability'` | Task read returns `selection.status = "unreadable"`; dispatch ends with `task_configuration_changed`; no request | AC8, AC10 |
 | R36 | C3.9 | G26 (b): operator manifest with adapter `brightdata-tiktok`, `tiktok-oembed` and `tiktok-web`; `save_proposal` | `unsupported_task_route` (unchanged) | AC11 |
 | R37 | C3.9 | G26 (a): `fixture-json` proposal with `published_from`/`published_before`; the same proposal without them | `keyword_discovery_unavailable_supplied_reference_route` with nothing saved; the windowless proposal is saved with the installed serialization | AC11 |
@@ -263,7 +269,7 @@ Operators and planners can distinguish a route's installed capability, actual ac
 | R44 | C4.5 | Each documented command (the `curl` of both routes against a local server; the `[sources]` example in `docs/development.md` loaded by `smi-ingest --config <file> readiness`) | Run once as written; the documented output keys hold; `git status` clean | AC13 |
 | R45 | C5.1 | New codes `unknown_source_route`, `invalid_selection_policy`, `capability_registry_mismatch`, `source_capability_changed`, `keyword_discovery_unavailable_supplied_reference_route` (as a refusal) and the three omission reasons | Each has its emitter and its consumer; `source_capability_changed` is in `lineage.TASK_FAILURE_CODES` and not in `RETRYABLE_WAIT_CODES` | AC3, AC6, AC10, AC11 |
 | R46 | C5.2 | Checkpoint `omitted` entry with reason `future_reason` | Task read shows that entry with reason `unrecognized`; other entries unchanged | AC8 |
-| R47 | C5.3 | `OfflineRoute.capability()` method value and registry entry | One source: the method value is read from the registry entry; a test compares all three manifest adapters | AC12 |
+| R47 | C5.3 | `OfflineRoute.capability()` method value and registry entry | One source: the method value comes from one map in the registry module (`capabilities.TASK_METHODS`); the AC1 entry key set is unchanged; a test compares all three manifest adapters [S11-HG5] | AC12 |
 | R48 | C5.5 | `readiness.SOURCE_CONTRACTS` adapters; `smi_monitoring.polling.route.ROUTE`, `MAX_RECORDS`, `MAX_BYTES` and `BOUNDS`; `tiktok_keyword.ROUTE`; `keyword_fixture.ROUTE`; `SupplementationPolicy.route`, `field` and `version`; `bright_data._MAX_*` | Each equals the registry entry value; a test fails when a copy changes | AC1 |
 | R49 | C5.4 | All task failure and waiting codes the S11 paths emit | Round-trip through the task read unchanged | AC10 |
 | R50 | C5.5 | G28: trusted test composition changes only the `label` of `offline-keyword-json`; pinned task | Entry digest unchanged; task dispatches normally; no `source_capability_changed` | AC10 |
@@ -282,11 +288,11 @@ Operators and planners can distinguish a route's installed capability, actual ac
 | R63 | C8.2 | Policy digest of `{"version": "pilot-selection-1", "method": "bounded-recency-engagement-v1", "recency_rule": "published_at_desc", "recency_bucket_days": 1, "engagement_rule": "route_primary_metric_desc", "trend_baseline": "none", "unknown_disposition": "after_known"}` | Literal hex digest in the test, computed once by `hashlib` over the canonical JSON written out | AC8 |
 | R64 | C8.3 | AC2 per-route assertions | Each asserts that the mapper returned at least one field or entity, except `tiktok-oembed` (zero entities, `native_namespace: null`) | AC2 |
 | R65 | C8.4 | Each literal expected value of R1–R64 | A near-miss control that changes the value fails the test | all |
-| R66 | AC11 | oEmbed result for `https://www.tiktok.com/@brand/video/123`; web result with handle `brand` and video `123`; Bright Data keyword result with author `brand` and post `123`; offline-keyword result with the same IDs | Separate in the three AC11 reads: 3 `external_identities` content rows (oEmbed adds none), separate account subjects, separate graph entities with no edge between them | AC11 |
+| R66 | AC11 | oEmbed result for `https://www.tiktok.com/@brand/video/123`; web result with handle `brand` and video `123`; Bright Data keyword result with author `brand` and post `123`; offline-keyword result with the same IDs | Separate in the three AC11 reads: 3 `external_identities` content rows (oEmbed adds none), separate account subjects, and separate graph entities with no edge between them. The graph check covers only the routes whose policy retains data (the two keyword routes); S11 does not change web retention [S11-HG9] | AC11 |
 | R67 | AC11 | Bright Data keyword result with `captured_at` null, a prior publication of the same post and a `DiscoveryPolicy` | Discovery history reason `capture_time_unknown`; task runs; rank input `published_at` known | AC11 |
 | R68 | AC10 | Pinned task, not dispatched; trusted test composition changes the `fields` of `offline-keyword-json` | `source_capability_changed`; 0 collector calls; no fallback to `fixture-json` | AC10 |
 | R69 | AC10 | Live task; `source_use_authorized` set to false after approval | `waiting`, reason `live_source_use_authorization_required`; 0 HTTP requests | AC10 |
-| R70 | AC4 | Provider-mode `brightdata_keyword` with all prerequisites, `live_discovery_enabled` false | `configuration: local_prerequisites_satisfied`, `permission: recorded`, `access: unknown`, `activation: not_activated` | AC4 |
+| R70 | AC4 | A direct call of the facet function `source_facets` with provider-mode `brightdata_keyword`, a projection with all prerequisites and live discovery off (switch `false`) [S11-HG4] | `configuration: local_prerequisites_satisfied`, `permission: recorded`, `access: unknown`, `activation: not_activated` | AC4 |
 | R71 | AC4 | Provider-mode `brightdata_keyword` with `source_use_authorized` false | `permission: denied`; `configuration: blocked` with `source_use_authorization_required` | AC4 |
 | R72 | AC8 | G6: pinned-policy task read while `queued`, and while `waiting` on `provider_pending` before its first collect | `selection = {"status": "not_started", ..., "ranked_count": 0, "omissions": []}` | AC8 |
 | R73 | AC8, AC9 | G6 with G13: prior task with policy P1 and fresh published captures; new task with the same P1, pin, query, manifest and limits | History `skip`; `retrieval_skipped: true`; `selection.status = "not_started"` | AC8, AC9 |
@@ -301,12 +307,15 @@ Operators and planners can distinguish a route's installed capability, actual ac
 | R82 | AC10 | G15: live task not dispatched; entry digest changed and `live_discovery_enabled` false | Terminal `source_capability_changed`; not `waiting` | AC10 |
 | R83 | AC10 | G14: offline task interrupted at checkpoint position 2; registry entry changed; resume | Run finishes under its pinned capability; no `source_capability_changed` | AC10 |
 | R84 | AC10 | G16 with G14: dispatched task whose `scope.capability` is tampered with | `task_configuration_changed` at the digest check | AC10 |
-| R85 | AC7 | G17: standard fixture, policy, `max_records = 100`; corpus file replaced after the second collect (`discovery_response_changed`) | Task fails `discovery_response_changed`; the 4 ranked candidates not collected are omitted `not_collected_run_failed` | AC7, AC8 |
-| R86 | AC7 | G17: record at rank 2 larger than the remaining `max_bytes` (`byte_limit_reached`) | The candidates of ranks 2–6 are omitted `not_collected_run_failed` | AC7, AC8 |
+| R85 | AC7 | G17: standard fixture, policy, `max_records = 100`; corpus file replaced after the second collect (`discovery_response_changed`) | Task fails `discovery_response_changed`; the 4 ranked candidates not collected are omitted `not_collected_run_failed`, in the run checkpoint itself and in the task read | AC7, AC8 |
+| R86 | AC7 | G17: record at rank 2 larger than the remaining `max_bytes` (`byte_limit_reached`) | The candidates of ranks 2–6 are omitted `not_collected_run_failed`, in the run checkpoint itself and in the task read | AC7, AC8 |
 | R87 | AC7 | G18: live task with policy; one record with `create_time` outside the window | Observation and request/cost history kept; no `selection_rank`, no `rank_inputs`; omission `[1, "outside_query_scope"]`; `ranked_count = 0` | AC7, AC8 |
 | R88 | AC7 | G19: live task with policy; progress returns `status: "failed"` and `"canceled"` | Task fails `provider_snapshot_failed` / `provider_snapshot_canceled`; no rank on the observation; `ranked_count = 0`, `omissions = []` | AC7, AC8 |
 | R89 | AC7 | G21: record in subject scope with `video.published_at = "2026-10-30T12:00:00Z"` and no `caption` (unassessable), views 7 | `rank_inputs.published_at = "2026-10-30T12:00:00+00:00"`, `recency_bucket` 20756, `engagement` recorded, `unknowns = []`; status unassessable; ordered after all known candidates | AC7, AC8 |
 
+| R90 | AC8 | HG1: one standard fixture, `max_records = 3`, run to its record limit; the same fixture with a run that fails after its second record | The limit run's checkpoint omits the not-collected ranks with `not_collected_run_limit`; the failed run's checkpoint omits them with `not_collected_run_failed`; the two reasons differ | AC8 |
+| R91 | AC8 | HG2: stored pin with `registry_version` `"2026-10-01T00:00:00Z"`, `""` or `"source-capabilities-v2"`; `route` `"brightdata-tiktok-keyword"` on an offline task; `entry_digest` in uppercase hex, with 63 and with 65 hex digits, `""` and a date string | Task read `selection = {"status": "unreadable"}` for each; dispatch ends with `task_configuration_changed` | AC8, AC10 |
+| R92 | AC8 | HG8: `IngestedEvidence.rank_inputs` for an offline keyword observation without and with `include_synthetic=True` | Without: `synthetic_evidence_excluded`; with: the recorded rank inputs | AC8 |
 - C1 not applicable: S11 adds no human-text matching; route IDs are ASCII codes.
 - C3.1, C3.2 and C3.8: the `[sources]` and `[offline.selection]` tables are read by the installed `tomllib` configuration loader; depth, abbreviation and language reading stay with that loader and its tests.
 - C7 not applicable: S11 launches no external program and adds no tool entry.
@@ -342,6 +351,7 @@ Operators and planners can distinguish a route's installed capability, actual ac
 ## Risk flags
 
 - **Migration/DDL:** none. JSON keys only, and legacy rows read as `legacy_unrecorded`.
+- **Known issue (S11-HG3):** the older evidence read is unchanged in S11. A huge number in stored coverage that makes the task read raise is left for a later ticket.
 - **Auth/secrets/credentials/live-provider:** the readiness read projects authorization flags. No credential or enablement change.
 - **Public /api/v1 change:** yes, two new GET routes.
 - **Operator configuration:** the optional key `[sources].capability_registry` changes nothing for an existing pilot TOML; a file that sets it to another version fails at load.
