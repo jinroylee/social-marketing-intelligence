@@ -261,3 +261,26 @@ def test_first_evidence_save_failure_keeps_the_ranked_selection(stack, tmp_path)
     assert checkpoint_selection(tasks, task_id)['omitted'] == OUTSIDE + [[p, 'not_collected_run_failed'] for p in RANKED]
     assert done['selection']['status'] == 'recorded'
 
+
+def test_worker_raised_input_changed_after_a_partial_run_omits_the_remaining_ranks(stack, tmp_path):
+    tasks, evidence, _ = setup(stack, tmp_path, standard(), max_records=100)
+    task_id = admit(tasks)
+    calls = []
+
+    def interrupt(phase):
+        calls.append(phase)
+        if calls.count('evidence') == 2:
+            raise RuntimeError('interrupt at the second evidence commit')
+    with pytest.raises(RuntimeError):
+        work(tasks, evidence, task_id, before_commit=interrupt)
+    manifest = tasks.route.manifest_path
+    manifest.write_text(manifest.read_text() + ' ')
+    done = work(tasks, evidence, task_id)
+    assert done['failure']['code'] == 'input_changed'
+    with tasks.db.connect() as connection:
+        position = connection.execute("SELECT checkpoint->'position' AS p FROM ingestion_runs WHERE id=%s",
+                                      (done['attempts'][0]['run_id'],)).fetchone()['p']
+    assert position == 1
+    added = [[p, 'not_collected_run_failed'] for p in RANKED[position:]]
+    assert checkpoint_selection(tasks, task_id)['omitted'] == OUTSIDE + added
+    assert [[o['source_position'], o['reason']] for o in done['selection']['omissions']] == OUTSIDE + added
