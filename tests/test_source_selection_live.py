@@ -103,7 +103,7 @@ def test_r72_waiting_live_task_before_its_first_collect_is_not_started(stack, tm
     http_boundary(monkeypatch, [(202, {'snapshot_id': 'sd_wait'}, {'Retry-After': '30'})])
     task_id = approved_task(tasks)
     waiting = OfflineTaskWorker(tasks.db, evidence.root, live_discovery=enabled()).run_one(task_id, WORKER)
-    assert waiting['progress']['reason'] == 'provider_pending'
+    assert waiting['progress']['code'] == 'provider_pending'
     assert waiting['selection'] == {'status': 'not_started', 'policy': POLICY, 'capability': capabilities.pin('brightdata-tiktok-keyword'),
                                     'ranked_count': 0, 'omissions': []}
 
@@ -147,7 +147,7 @@ def test_r81_dispatched_live_task_is_not_rechecked_and_waits_on_the_switch(stack
     requests = http_boundary(monkeypatch, [(202, {'snapshot_id': 'sd_wait'}, {'Retry-After': '30'})])
     task_id = approved_task(tasks)
     first = OfflineTaskWorker(tasks.db, evidence.root, live_discovery=enabled()).run_one(task_id, WORKER)
-    assert first['progress']['reason'] == 'provider_pending'
+    assert first['progress']['code'] == 'provider_pending'
     installed_entry('brightdata-tiktok-keyword', metrics=('brightdata.tiktok.play_count.v1',))
     waiting = OfflineTaskWorker(tasks.db, evidence.root).run_one(task_id, WORKER)
     assert waiting['outcome'] is None
