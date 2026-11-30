@@ -272,3 +272,14 @@ def test_scalar_recorded_route_authority_is_a_refused_occurrence(stack, tmp_path
     created = owner.tick(WORKER)['created_occurrences']
     assert [(o['status'], o['reason']) for o in created] == [('refused', 'live_schedule_route_configuration_changed')]
     assert tasks.list(HUMAN) == []
+
+
+def test_r29_extreme_offset_live_publication_time_ends_terminally(stack, tmp_path, monkeypatch):
+    tasks, evidence = live(stack, tmp_path)
+    live_costs(tasks)
+    requests = http_boundary(monkeypatch, [(200, [post(description=None, create_time='0001-01-01T00:00:00+14:00')])])
+    task_id = approved_task(tasks)
+    done = OfflineTaskWorker(tasks.db, evidence.root, live_discovery=enabled()).run_one(task_id, WORKER)
+    assert done['status'] == 'completed'
+    assert done['failure']['code'] == 'discovery_selection_unassessable'
+    assert len(requests) == 1

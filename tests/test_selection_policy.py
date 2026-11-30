@@ -243,3 +243,15 @@ def test_selection_coverage_and_checkpoint_hold_no_source_text():
     assert cover['selection_policy'] == {'version': 'pilot-selection-1', 'method': 'bounded-recency-engagement-v1', 'policy_digest': POLICY_DIGEST}
     assert cover['selection_rank'] == 1
 
+
+
+@pytest.mark.parametrize('text', ['0001-01-01T00:00:00+14:00', '9999-12-31T23:59:59-14:00'])
+def test_r29_publication_time_outside_the_utc_range_is_an_unknown_input(text):
+    item = Candidate(9, False, datetime.fromisoformat(text), 7)
+    inputs = selection.rank_inputs(item, POLICY, 'synthetic.views.v1')
+    assert inputs['published_at'] is None
+    assert inputs['recency_bucket'] is None
+    assert inputs['unknowns'] == ['published_at']
+    assert inputs['engagement'] == {'metric': 'synthetic.views.v1', 'value': 7}
+    known = Candidate(9, True, datetime.fromisoformat(text), 7)
+    assert [i.source_position for i in selection.rank([known, candidate(1, '2026-10-30T10:00:00Z', 1)], POLICY)] == [1, 9]
