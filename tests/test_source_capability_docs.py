@@ -154,3 +154,10 @@ def test_gate_p3_documented_curls_run_against_a_local_server(stack, tmp_path, mo
     assert {'kind', 'content_state', 'allowed_actions', 'data'} <= set(bodies[0])
     assert set(bodies[0]['data']) == {'registry_version', 'configuration_digest', 'routes'}
     assert bodies[1]['data']['route_id'] == 'tiktok-oembed' and 'readiness' in bodies[1]['data']
+
+
+def test_no_read_time_omission_derivation_text():
+    for phrase in ('derives limit or failure omissions', 'derived from its ending'):
+        found = subprocess.run(['git', 'grep', '-n', '-F', phrase, '--', 'src/'], cwd=ROOT, capture_output=True, text=True)
+        assert found.stdout == '', found.stdout
+    assert 'takes every omission reason from the run checkpoint' in read('src/smi_tasks/AGENTS.md')
