@@ -220,17 +220,19 @@ class AcquisitionTasks:
                 if self.live_discovery_enabled is not True:
                     raise EvidenceError('live_discovery_disabled')
                 recorded = context['route_authority']
-                if isinstance(recorded, dict) and 'capability' not in recorded:
+                if not isinstance(recorded, dict):
+                    raise EvidenceError('live_schedule_route_configuration_changed')
+                compared = configuration
+                if 'capability' not in recorded:
                     # Activated before S11: no policy until a new activation, and the installed
                     # capability must still equal its version-1 baseline (S11-G10).
                     configuration.pop('selection_policy', None)
                     if configuration.get('capability', {}).get('entry_digest') != capabilities.BASELINE_DIGESTS.get(manifest['adapter']):
                         raise EvidenceError('live_schedule_route_configuration_changed')
+                    compared = {key: value for key, value in configuration.items() if key != 'capability'}
                 authority = {'route': manifest['adapter'], 'route_version': self.route.version,
                              'manifest_hash': manifest_hash, 'manifest_path': str(path),
-                             'limits': asdict(self.route.limits),
-                             **{key: value for key, value in configuration.items()
-                                if key in recorded or key not in ('capability', 'selection_policy')}}
+                             'limits': asdict(self.route.limits), **compared}
                 if manifest['adapter'] != LIVE_ROUTE or authority != recorded:
                     raise EvidenceError('live_schedule_route_configuration_changed')
             elif manifest['adapter'] != ROUTE:
