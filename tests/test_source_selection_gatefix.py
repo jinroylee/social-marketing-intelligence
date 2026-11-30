@@ -213,3 +213,21 @@ def test_hg6_snapshot_record_without_capture_time_has_no_receipt(stack, tmp_path
         SnapshotImporter(stack[1]).import_snapshot(path, HUMAN, POLICY)
     assert error.value.code == 'invalid_snapshot_timestamp'
     assert table_count(stack[0], 'source_observations') == before
+
+
+@pytest.mark.parametrize('published, views', [('1969-06-01T00:00:00+00:00', 10 ** 19), ('0001-01-01T00:00:00+00:00', 0),
+                                              ('9999-12-31T23:59:59.999999+00:00', 10 ** 18 + 1)])
+def test_rank_inputs_read_round_trips_every_written_value(stack, tmp_path, published, views):
+    from datetime import datetime
+    from smi_ingestion.adapters import selection
+    from test_selection_policy import POLICY
+
+    written = selection.rank_inputs(selection.Candidate(1, True, datetime.fromisoformat(published), views), POLICY, 'synthetic.views.v1')
+    tasks, evidence, _ = setup(stack, tmp_path, standard())
+    task_id = admit(tasks)
+    work(tasks, evidence, task_id)
+    observation_id = emitted(tasks, task_id)[0][0]
+    with tasks.db.connect() as connection:
+        connection.execute("UPDATE source_observations SET coverage=jsonb_set(coverage, '{discovery,rank_inputs}', %s) WHERE id=%s",
+                           (Jsonb(written), observation_id))
+    assert IngestedEvidence(tasks.db).rank_inputs([observation_id], HUMAN, include_synthetic=True)[observation_id] == written
