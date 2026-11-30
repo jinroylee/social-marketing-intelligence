@@ -13,9 +13,12 @@ from ..evidence import EvidenceError
 from ..references import parse_reference
 from .json_fixture import JsonFixtureMapper
 from .local import parse_time
+from .selection import (OUTSIDE_QUERY_SCOPE, Candidate, count, rank, rank_inputs, validate_policy,
+                        checkpoint as selection_checkpoint, coverage as selection_coverage)
 
 ROUTE = 'offline-keyword-json'
 METHOD = 'literal-caption-subject-time-v1'
+PRIMARY_METRIC = 'synthetic.views.v1'
 
 
 def validate_keyword_scope(scope: dict[str, Any]) -> None:
@@ -59,13 +62,16 @@ class KeywordFixtureCollector:
     selection fields produce quarantined evidence rather than inferred relevance or time.
     """
 
-    def __init__(self, scope: dict[str, Any], route_version: str):
+    def __init__(self, scope: dict[str, Any], route_version: str, selection: dict[str, Any] | None = None):
         validate_keyword_scope(scope)
         self.scope, self.route_version = scope, route_version
+        self.selection = validate_policy(selection) if selection is not None else None
 
     def collect(self, manifest: dict[str, Any], checkpoint: dict[str, Any], limits: RunLimits) -> CollectedBatch:
         if manifest.get('adapter') != ROUTE or manifest.get('synthetic') is not True:
             raise EvidenceError('unsupported_task_route')
+        if not isinstance(checkpoint, dict):
+            raise EvidenceError('invalid_discovery_checkpoint')
         base = Path(manifest['_base']).resolve()
         path = (base / manifest['response_path']).resolve()
         if not path.is_relative_to(base):
@@ -85,7 +91,10 @@ class KeywordFixtureCollector:
         if not isinstance(data, dict) or not isinstance(data.get('records'), list) or len(data['records']) > 100:
             raise EvidenceError('invalid_discovery_response')
         start, end = parse_time(self.scope['published_from']), parse_time(self.scope['published_before'])
+        if start is None or end is None:
+            raise EvidenceError('invalid_keyword_discovery_scope')
         selected = []
+        outside: list[int] = []
         unassessable = 0
         for index, record in enumerate(data['records']):
             video = record.get('video') if isinstance(record, dict) else None
@@ -109,11 +118,20 @@ class KeywordFixtureCollector:
                     and all(term in caption.casefold() for term in self.scope['query'].casefold().split())
                     and published is not None and start <= published < end):
                 selected.append((index, record, 'matched'))
+            else:
+                outside.append(index + 1)
+        saved = None
+        if self.selection is not None:
+            selected, saved = self._rank(self.selection, selected, outside)
+            if ('selection' in checkpoint or checkpoint.get('position', 0) != 0) and checkpoint.get('selection') != saved:
+                raise EvidenceError('invalid_discovery_checkpoint')
         position = checkpoint.get('position', 0)
         if type(position) is not int or not 0 <= position <= len(selected):
             raise EvidenceError('invalid_discovery_checkpoint')
+        following = {'position': position + 1, **({'selection': saved} if saved is not None else {})}
         if position == len(selected):
-            return CollectedBatch((), {'position': position}, True, request_attempts=1)
+            return CollectedBatch((), {'position': position, **({'selection': saved} if saved is not None else {})}, True,
+                                  request_attempts=1)
         source_index, record, selection_status = selected[position]
         source_record = record if isinstance(record, dict) else {}
         payload = json.dumps(record, sort_keys=True).encode()
@@ -133,5 +151,32 @@ class KeywordFixtureCollector:
                                     'response_sha256': manifest['response_sha256'], 'source_position': source_index + 1,
                                     'selection_position': position + 1, 'selection_status': selection_status,
                                     'matching_records': len(selected) - unassessable, 'unassessable_records': unassessable,
-                                    'corpus_records': len(data['records']), 'priority': 'source_response_order', 'method': METHOD}})
-        return CollectedBatch((draft,), {'position': position + 1}, position + 1 == len(selected))
+                                    'corpus_records': len(data['records']), 'priority': 'source_response_order', 'method': METHOD,
+                                    **(self._ranked_coverage(self.selection, record, selection_status, source_index, position) if self.selection else {})}})
+        return CollectedBatch((draft,), following, position + 1 == len(selected))
+
+    @staticmethod
+    def _inputs(record: Any, selection_status: str, source_index: int) -> Candidate:
+        video = record.get('video') if isinstance(record, dict) else None
+        published, views = None, None
+        if isinstance(video, dict):
+            try:
+                published = parse_time(video.get('published_at'))
+            except (EvidenceError, ValueError, TypeError, AttributeError):
+                published = None
+            metrics = video.get('metrics')
+            views = count(metrics.get('views')) if isinstance(metrics, dict) else None
+        return Candidate(source_index + 1, selection_status == 'matched', published, views)
+
+    def _rank(self, policy: dict[str, Any], selected: list[tuple[int, Any, str]],
+              outside: list[int]) -> tuple[list[tuple[int, Any, str]], dict[str, Any]]:
+        """Order the candidates of this sample under the pinned policy; record positions and omissions only."""
+        by_position = {index + 1: (index, record, status) for index, record, status in selected}
+        ranked = rank([self._inputs(record, status, index) for index, record, status in selected], policy)
+        return ([by_position[item.source_position] for item in ranked],
+                selection_checkpoint(policy, ranked, [(position, OUTSIDE_QUERY_SCOPE) for position in outside]))
+
+    def _ranked_coverage(self, policy: dict[str, Any], record: Any, selection_status: str, source_index: int,
+                         position: int) -> dict[str, Any]:
+        inputs = rank_inputs(self._inputs(record, selection_status, source_index), policy, PRIMARY_METRIC)
+        return selection_coverage(policy, position + 1, inputs)

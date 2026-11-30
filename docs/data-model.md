@@ -1500,6 +1500,18 @@ The existing `bytes_used` now includes the bytes of HTTP responses with no obser
 
 `source_observations.coverage` can contain a terminal failed or canceled provider-status observation with zero returned records. It cannot create canonical facts or a knowledge publication. Exact references to support, receipts and history that the task owns keep their physical relationships. See [the live task interface](tasks.md#gated-live-on-demand-keyword-tasks).
 
+### Source capability and selection persistence
+
+The physical ERD above does not change: S11 adds no new table or column. It adds JSON keys only:
+
+- `acquisition_tasks.scope.capability` holds `registry_version`, `route` and `entry_digest` for each new discovery task. `acquisition_tasks.scope.selection_policy` holds the seven policy keys when the operator configured a policy. The execution digest covers both keys. A row without `capability` is read as `legacy_unrecorded`.
+- `keyword_schedule_configurations.route_authority` holds the same two keys for a live schedule activated after this change.
+- `discovery_history.retrieval_context` holds `selection_policy` and `capability`. A row without them counts as no policy and the version-1 baseline pin.
+- `ingestion_runs.checkpoint.selection` holds `policy_digest`, `ranked` (source positions) and `omitted` (pairs of source position and omission reason). It holds no source text or metric value.
+- `source_observations.coverage.discovery` of a ranked observation holds `priority`, `selection_policy`, `selection_rank` and `rank_inputs`.
+
+Reads decode these stored values tolerantly: an oversized number or a too-deep value gives `unreadable` or a null member, not an exception.
+
 ### Missing-field decision persistence
 
 `acquisition_tasks.supplementation` is a nullable JSON decision and result that the task owns. An idempotent change adds it to databases that already exist. It keeps these items:

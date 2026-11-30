@@ -11,9 +11,10 @@ from pathlib import Path
 import uuid
 from typing import Any
 
-from psycopg.types.json import Jsonb
+from psycopg.types.json import Jsonb, set_json_loads
 
 from smi_costs import UsageAccounting, SyntheticOperationAdapter, SyntheticResult, DeferredProviderOperationAdapter, DeferredProviderResult
+from smi_ingestion.adapters import capabilities
 from smi_ingestion.adapters.json_fixture import JsonFixtureMapper
 from smi_ingestion.adapters.keyword_fixture import ROUTE, KeywordFixtureCollector, KeywordFixtureMapper, validate_keyword_scope
 from smi_ingestion.adapters.local import LocalFileCollector
@@ -34,6 +35,8 @@ from .supplementation import ProfileSupplementation
 from smi_ingestion.adapters.bright_data import BrightDataNicknameMapper
 from .discovery import DiscoveryHistory
 from .contracts import OfflineRoute, execution_configuration_digest
+from .lineage import SOURCE_CAPABILITY_CHANGED
+from smi_ingestion.stored_json import tolerant_loads
 from .execution import TaskExecution
 from .schedules.allowance import ScheduledPostAllowance
 
@@ -85,6 +88,35 @@ class _ControlledCollector:
         if result['status'] != 'executed':
             raise _CostDispatchBlocked(result)
         return result['value']
+
+
+def _capability_refusal(row) -> str | None:
+    """Compare an intact capability pin (or the version-1 baseline) with the installed entry.
+
+    A scope that fails its execution digest is left to the installed digest check, so a
+    hand-edited scope keeps ``task_configuration_changed`` (S11-G16).
+    """
+    scope = dict(row['scope'])
+    route = scope.get('route')
+    if route in {ROUTE, LIVE_ROUTE}:
+        digest = scope.pop('execution_digest', None)
+        if digest != execution_configuration_digest(scope, row['limits'], row['manifest_path']):
+            return None
+    pinned = scope.get('capability')
+    try:
+        current = capabilities.entry(route)
+    except EvidenceError:
+        return SOURCE_CAPABILITY_CHANGED
+    if pinned is None:
+        expected = capabilities.BASELINE_DIGESTS.get(str(route))
+    elif (not isinstance(pinned, dict) or pinned.get('registry_version') != capabilities.REGISTRY_VERSION
+          or pinned.get('route') != route):
+        return SOURCE_CAPABILITY_CHANGED
+    else:
+        expected = pinned.get('entry_digest')
+    if current.digest() != expected or (route in {ROUTE, LIVE_ROUTE} and capabilities.KEYWORD_DISCOVERY not in current.operations):
+        return SOURCE_CAPABILITY_CHANGED
+    return None
 
 
 class OfflineTaskWorker:
@@ -149,6 +181,20 @@ class OfflineTaskWorker:
                 connection.execute('UPDATE acquisition_attempts SET publication_support=%s WHERE id=%s', (Jsonb([asdict(s) for s in support]), attempt_id))
         if caller_connection is None:
             self._notify(execution)
+
+    def _refuse_before_dispatch(self, connection, row, code):
+        """End a task before its next dispatch: no new attempt, run, request, cost operation or observation."""
+        scope = row['scope'] if isinstance(row['scope'], dict) else {}
+        discovery = scope.get('route') in {ROUTE, LIVE_ROUTE} or 'discovery' in scope or not isinstance(row['scope'], dict)
+        requested = 1 if discovery else len(scope.get('references', []))
+        coverage = row['coverage'] or {'collected_observations': 0, 'ingested_observations': 0, 'published_members': 0,
+                    'requested_inputs': requested, 'remaining_inputs': requested,
+                    'scope': 'bounded_query_discovery' if discovery else 'bounded_requested_input', 'market_coverage': 'unknown'}
+        connection.execute("UPDATE acquisition_tasks SET status='failed',outcome='failure',progress=%s,coverage=%s,failure_phase='collection',failure_code=%s,finished_at=now() WHERE id=%s",
+                           (Jsonb({'phase': 'completed'}), Jsonb(coverage), code, row['id']))
+        connection.execute('INSERT INTO task_completion_events(task_id,created_at) SELECT id,finished_at FROM acquisition_tasks WHERE id=%s ON CONFLICT (task_id) DO NOTHING', (row['id'],))
+        # run_one reopens the committed terminal row after the ownership session is released.
+        return {'outcome': None}
 
     def _finish(self, execution, attempt_id, coverage, *, outcome, failure_phase=None, failure_code=None, publication_id=None):
         with execution.transaction('completion') as connection:
@@ -220,12 +266,21 @@ class OfflineTaskWorker:
     def _run_one(self, execution):
         task_id, actor = execution.task_id, execution.actor
         with execution.transaction('attempt') as connection:
-            row = connection.execute('SELECT * FROM acquisition_tasks WHERE id=%s AND workspace_id=%s FOR UPDATE', (task_id, self.workspace_id)).fetchone()
+            # Only this cursor decodes tolerantly; an unreadable stored scope ends the task, not the worker.
+            cursor = connection.cursor()
+            set_json_loads(tolerant_loads, cursor)
+            row = cursor.execute('SELECT * FROM acquisition_tasks WHERE id=%s AND workspace_id=%s FOR UPDATE', (task_id, self.workspace_id)).fetchone()
+            cursor.close()
             if row['outcome'] is not None:
                 return self.tasks.read(task_id, actor)
+            if not isinstance(row['scope'], dict):
+                return self._refuse_before_dispatch(connection, row, 'task_configuration_changed')
             if row['origin'] not in {'campaign', 'assistant', 'schedule'} or row['scope']['route'] not in {'fixture-json', ROUTE, LIVE_ROUTE}:
                 raise EvidenceError('unsupported_task_origin_or_route')
             if row['status'] == 'queued':
+                refusal = _capability_refusal(row)
+                if refusal:
+                    return self._refuse_before_dispatch(connection, row, refusal)
                 run_id = self.evidence.start_run(Path(row['manifest_path']), row['manifest_hash'], row['scope']['route'], RunLimits(**row['limits']), connection=connection, workspace_id=self.workspace_id)
                 attempt_id = str(uuid.uuid4())
                 attempt = connection.execute('INSERT INTO acquisition_attempts(id,task_id,number,run_id,producer_id,producer_kind) VALUES (%s,%s,1,%s,%s,%s) RETURNING *',
@@ -260,11 +315,18 @@ class OfflineTaskWorker:
                     for key in ('discovery_policy', 'supplementation_policy'):
                         if key in scope:
                             authority[key] = scope[key]
+                    recorded = scope['schedule'].get('route_authority') or {}
+                    # Authority activated before S11 records no pin or policy (legacy rule, S11-G10/G11).
+                    for key in ('capability', 'selection_policy'):
+                        if key in scope and key in recorded:
+                            authority[key] = scope[key]
                     authority.update(limits=row['limits'], manifest_path=row['manifest_path'])
                     if row['scope_version'] != 'schedule-live-v1' or scope['schedule'].get('route_authority') != authority:
                         raise EvidenceError('live_schedule_authority_required')
                 validate_keyword_scope(scope['discovery'])
-                base_collector = TikTokKeywordCollector(scope['discovery'], self.live_discovery, cost_configured=control is not None, clock=self.clock) if live else self.collector or KeywordFixtureCollector(scope['discovery'], scope['route_version'])
+                base_collector = TikTokKeywordCollector(scope['discovery'], self.live_discovery, cost_configured=control is not None, clock=self.clock,
+                    selection=scope.get('selection_policy')) if live else self.collector or KeywordFixtureCollector(scope['discovery'], scope['route_version'],
+                    scope.get('selection_policy'))
                 mapper = TikTokKeywordMapper() if live else KeywordFixtureMapper()
                 with execution.transaction('discovery_decision') as connection:
                     decision = self.history.decide(task_id, row['scope'], row['limits'], f'{scope['route']}:{mapper.version}',

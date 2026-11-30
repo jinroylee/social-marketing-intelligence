@@ -9,7 +9,7 @@ import uuid
 from contextlib import nullcontext
 from typing import Any
 
-from psycopg.types.json import Jsonb
+from psycopg.types.json import Jsonb, set_json_loads
 
 from smi_campaigns import CampaignStore
 from smi_costs import UsageAccounting
@@ -17,11 +17,13 @@ from smi_ingestion.contracts import RunLimits
 from smi_ingestion.adapters.keyword_fixture import ROUTE
 from smi_ingestion.adapters.tiktok_keyword import ROUTE as LIVE_ROUTE
 from smi_ingestion.db import Database
+from smi_ingestion.adapters import capabilities, selection
 from smi_ingestion.evidence import EvidenceError
 from smi_ingestion.evidence_sets import ActorContext
 from smi_ingestion.support import IngestedEvidence, SupportReference
 from smi_knowledge import KnowledgePublications, KnowledgeStore
 
+from smi_ingestion.stored_json import tolerant_loads
 from .contracts import EnrichmentProposal, OfflineRoute, TaskAuthority, execution_configuration_digest
 from .execution import execution_is_running
 from .discovery import DiscoveryHistory
@@ -87,7 +89,7 @@ class AcquisitionTasks:
                                (task_id, self.workspace_id, request_id, request_digest, 'campaign', campaign_id, brief_id, actor.actor_id, actor.kind, self.scope_version, Jsonb(scope), Jsonb(limits), str(path), digest))
         return {'status': 'accepted', 'task_id': task_id}
 
-    def submit_campaign_discovery(self, shortlist_id: str, actor: ActorContext, *, include_synthetic: bool = False) -> dict[str, Any]:
+    def submit_campaign_discovery(self, shortlist_id: str, actor: ActorContext, *, include_synthetic: bool = False) -> dict[str, Any] | None:
         """Admit one exact saved coverage need under operator-owned campaign authority.
 
         The recommendation already committed. Persist refusals without changing it;
@@ -210,13 +212,23 @@ class AcquisitionTasks:
                 raise EvidenceError('offline_task_route_unconfigured')
             path, manifest_hash, manifest = self.route.snapshot()
             live = context.get('route_authority') is not None
+            configuration = self.route.discovery_configuration(manifest)
             if live:
                 if self.live_discovery_enabled is not True:
                     raise EvidenceError('live_discovery_disabled')
+                recorded = context['route_authority']
+                if isinstance(recorded, dict) and 'capability' not in recorded:
+                    # Activated before S11: no policy until a new activation, and the installed
+                    # capability must still equal its version-1 baseline (S11-G10).
+                    configuration.pop('selection_policy', None)
+                    if configuration.get('capability', {}).get('entry_digest') != capabilities.BASELINE_DIGESTS.get(manifest['adapter']):
+                        raise EvidenceError('live_schedule_route_configuration_changed')
                 authority = {'route': manifest['adapter'], 'route_version': self.route.version,
                              'manifest_hash': manifest_hash, 'manifest_path': str(path),
-                             'limits': asdict(self.route.limits), **self.route.discovery_configuration(manifest)}
-                if manifest['adapter'] != LIVE_ROUTE or authority != context['route_authority']:
+                             'limits': asdict(self.route.limits),
+                             **{key: value for key, value in configuration.items()
+                                if key in recorded or key not in ('capability', 'selection_policy')}}
+                if manifest['adapter'] != LIVE_ROUTE or authority != recorded:
                     raise EvidenceError('live_schedule_route_configuration_changed')
             elif manifest['adapter'] != ROUTE:
                 raise EvidenceError('keyword_discovery_unavailable_supplied_reference_route')
@@ -229,7 +241,7 @@ class AcquisitionTasks:
             proposal.validate()
             scope = {**proposal.document(), 'discovery': proposal.keyword_scope(), 'schedule': context,
                      'route': manifest['adapter'], 'route_version': self.route.version, 'manifest_hash': manifest_hash, 'references': []}
-            scope.update(self.route.discovery_configuration(manifest))
+            scope.update(configuration)
             scope = json.loads(json.dumps(scope))
             limits = asdict(self.route.limits)
             scope['execution_digest'] = execution_configuration_digest(scope, limits, str(path))
@@ -431,13 +443,52 @@ class AcquisitionTasks:
             result['excluded'] = dict(sorted(excluded.items()))
         return result
 
+    def _selection(self, row, attempts, actor: ActorContext) -> dict[str, Any]:
+        """Project the pinned selection basis; omissions behind a finished run are derived from its ending."""
+        scope = row['scope']
+        if 'capability' not in scope:
+            return {'status': 'legacy_unrecorded'}
+        pin = scope['capability']
+        if not (isinstance(pin, dict) and set(pin) == {'registry_version', 'route', 'entry_digest'}
+                and all(isinstance(value, str) and len(value) <= 100 for value in pin.values())):
+            return {'status': 'unreadable'}
+        if 'selection_policy' not in scope:
+            return {'status': 'source_response_order', 'capability': pin}
+        try:
+            policy = selection.validate_policy(scope['selection_policy'])
+        except EvidenceError:
+            return {'status': 'unreadable'}
+        run_id = attempts[-1]['run_id'] if attempts else None
+        saved = IngestedEvidence(self.db, self.workspace_id).run_selection(str(run_id), actor) if run_id else None
+        if saved is None:
+            return {'status': 'not_started', 'policy': policy, 'capability': pin, 'ranked_count': 0, 'omissions': []}
+        if saved == 'unreadable' or not isinstance(saved, dict) or saved['policy_digest'] != selection.policy_digest(policy):
+            return {'status': 'unreadable'}
+        omissions = [{'source_position': position, 'reason': reason if reason in selection.OMISSION_REASONS else 'unrecognized'}
+                     for position, reason in saved['omitted']]
+        remaining = saved['ranked'][saved['collected']:]
+        if row['outcome'] is not None and remaining:
+            limited = any(code in {'record_limit_reached', 'request_limit_reached'} for code in saved['issues'])
+            reason = selection.NOT_COLLECTED_RUN_LIMIT if limited else selection.NOT_COLLECTED_RUN_FAILED
+            omissions += [{'source_position': position, 'reason': reason} for position in remaining]
+        return {'status': 'recorded', 'policy': policy, 'capability': pin, 'ranked_count': len(saved['ranked']),
+                'omissions': omissions}
+
     def read(self, task_id: str, actor: ActorContext) -> dict[str, Any]:
         """Reopen exact task metadata and sanitized run/publication lineage after restart."""
         actor.require_workspace(self.workspace_id)
         with self.db.connect() as connection:
-            row = connection.execute('SELECT * FROM acquisition_tasks WHERE id=%s AND workspace_id=%s', (task_id, self.workspace_id)).fetchone()
+            # Only this cursor decodes tolerantly; a tampered scope cannot fail the read at the driver.
+            cursor = connection.cursor()
+            set_json_loads(tolerant_loads, cursor)
+            row = cursor.execute('SELECT * FROM acquisition_tasks WHERE id=%s AND workspace_id=%s', (task_id, self.workspace_id)).fetchone()
             if row is None:
                 raise EvidenceError('acquisition_task_not_found')
+            scope_readable = isinstance(row['scope'], dict)
+            if not scope_readable:
+                row = {**row, 'scope': cursor.execute("SELECT scope - 'selection_policy' - 'capability' AS scope FROM acquisition_tasks WHERE id=%s",
+                                                      (row['id'],)).fetchone()['scope']}
+            cursor.close()
             task_id = str(row['id'])
             approval = connection.execute('SELECT proposal_id FROM enrichment_approvals WHERE id=%s', (row['approval_id'],)).fetchone() if row['approval_id'] else None
             attempts = connection.execute('SELECT * FROM acquisition_attempts WHERE task_id=%s ORDER BY number', (task_id,)).fetchall()
@@ -467,6 +518,7 @@ class AcquisitionTasks:
             supplementation['current_support'] = [{key: m[key] for key in ('observation_id', 'availability', 'support_status')} for m in current]
         return {'task_id': task_id, 'workspace_id': self.workspace_id, 'request_id': row['request_id'],
                 'discovery_history': DiscoveryHistory(self.db, self.workspace_id).read(task_id, actor),
+                'selection': self._selection(row, attempts, actor) if scope_readable else {'status': 'unreadable'},
                 'supplementation': supplementation,
                 'daily_allowance': allowance, 'origin': row['origin'], 'initiator': {'actor_id': row['initiator_id'], 'kind': row['initiator_kind']},
                 'scope_version': row['scope_version'], 'scope': row['scope'], 'limits': row['limits'], 'attempt_limit': row['attempt_limit'],

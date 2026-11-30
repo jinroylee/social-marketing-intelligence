@@ -12,6 +12,8 @@ from typing import Any
 from urllib.parse import urlsplit
 
 from smi_campaigns import CampaignStore
+from smi_ingestion.adapters import capabilities
+from smi_ingestion.adapters.capabilities import SourceCapabilities
 from smi_ingestion.evidence import EvidenceError
 from smi_ingestion.evidence_sets import EvidenceSetReader
 from smi_knowledge import KnowledgeStore
@@ -25,6 +27,7 @@ from .preferences import PREFERENCE_CONFLICT, LocalePreferences
 INDEX_EXCERPT = 500
 DETAIL_EXCERPT = 2_000
 _LIMIT = re.compile(r'[1-9][0-9]{0,2}')
+_ROUTE_ID = re.compile(r'[a-z0-9-]{1,64}')
 # Keys whose string values are identities, codes, enum values or dates, never cut by the excerpt bound.
 _EXEMPT = frozenset({'id', 'kind', 'state', 'status', 'origin', 'availability', 'operator', 'unknown_handling',
                      'review_status', 'field', 'method', 'provider', 'unreadable', 'body_state', 'exclusion', 'source_mode',
@@ -166,6 +169,32 @@ class ReviewWorkspace:
     def __init__(self, campaigns: CampaignStore, evidence: EvidenceSetReader, knowledge: KnowledgeStore,
                  preferences: LocalePreferences):
         self.campaign_store, self.evidence_sets, self.knowledge, self.preferences = campaigns, evidence, knowledge, preferences
+        # Trusted composition sets these; without them the capability reads report configuration_required.
+        self.source_capabilities: SourceCapabilities | None = None
+        self.configuration_digest: str | None = None
+
+    def _capabilities(self) -> SourceCapabilities:
+        if self.source_capabilities is None:
+            raise ApiFault(api_codes.CONFIGURATION_REQUIRED, 503, api_codes.RETRY_CONFIGURATION_REQUIRED)
+        return self.source_capabilities
+
+    def source_routes(self, context: RequestContext, _query=None) -> ApiRead:
+        """Every installed route with its readiness facets; source-free, with no allowed action."""
+        try:
+            routes = self._capabilities().read_all(context.actor)
+        except EvidenceError as error:
+            raise _owner_fault(error) from None
+        return ApiRead({'registry_version': capabilities.REGISTRY_VERSION, 'configuration_digest': self.configuration_digest,
+                        'routes': routes})
+
+    def source_route(self, context: RequestContext, route_id: str) -> ApiRead:
+        """One installed route; a well-formed unknown ID is not found."""
+        try:
+            return ApiRead(self._capabilities().read(route_id, context.actor))
+        except EvidenceError as error:
+            if error.code == capabilities.UNKNOWN_SOURCE_ROUTE:
+                raise ApiFault(api_codes.NOT_FOUND, 404, api_codes.RETRY_SAME_READ) from None
+            raise _owner_fault(error) from None
 
     def campaigns(self, context: RequestContext, cursor: str | None, limit: int) -> ApiRead:
         after = decode_cursor(cursor) if cursor is not None else None
@@ -247,7 +276,19 @@ class ReviewWorkspace:
                 raise ApiFault()
             return {'request_id': document['request_id'], 'expected_head': head, 'locale': payload['locale']}
 
+        def sources(document, captures):
+            if document:
+                raise ApiFault()
+            return None
+
+        def source(document, captures):
+            if document or not _ROUTE_ID.fullmatch(captures['route_id']):
+                raise ApiFault()
+            return captures['route_id']
+
         return (Route('GET', '/campaigns', index, lambda context, query: self.campaigns(context, *query)),
+                Route('GET', '/source-capabilities', sources, self.source_routes, no_query=True),
+                Route('GET', '/source-capabilities/(?P<route_id>.+)', source, self.source_route, no_query=True),
                 Route('GET', '/campaigns/(?P<campaign_id>[^/]+)', detail, self.campaign),
                 Route('GET', '/evidence/candidates/(?P<candidate_id>[^/]+)', inspector,
                       lambda context, query: self.evidence(context, *query)),

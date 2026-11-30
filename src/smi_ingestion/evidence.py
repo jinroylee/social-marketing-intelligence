@@ -13,10 +13,11 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
-from psycopg.types.json import Jsonb
+from psycopg.types.json import Jsonb, set_json_loads
 
 from .contracts import ObservationDraft, RawObservation, RunLimits, SourcePolicy, SourceReference
 from .db import Database
+from .stored_json import tolerant_loads
 from smi_ingestion import codes as wait_codes
 
 
@@ -150,7 +151,10 @@ class EvidenceStore:
 
     def run(self, run_id: str) -> dict[str, Any]:
         with self.db.connect() as connection:
-            row = connection.execute("SELECT * FROM ingestion_runs WHERE id=%s", (run_id,)).fetchone()
+            # A tampered checkpoint decodes to text or a marker; collectors refuse it as a checkpoint.
+            cursor = connection.cursor()
+            set_json_loads(tolerant_loads, cursor)
+            row = cursor.execute("SELECT * FROM ingestion_runs WHERE id=%s", (run_id,)).fetchone()
         if row is None:
             raise EvidenceError("run_not_found")
         return row

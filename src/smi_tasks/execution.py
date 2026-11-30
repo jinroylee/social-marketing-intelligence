@@ -2,6 +2,7 @@
 
 from collections.abc import Callable
 from contextlib import AbstractContextManager, contextmanager
+from typing import Any
 import uuid
 
 from psycopg import InterfaceError, OperationalError
@@ -40,7 +41,7 @@ class TaskExecution(AbstractContextManager):
     def __init__(self, db: Database, workspace_id: str, task_id: str, actor: ActorContext, *,
                  before_commit: Callable[[str], None] | None = None):
         self.db, self.workspace_id, self.task_id, self.actor = db, workspace_id, str(uuid.UUID(task_id)), actor
-        self._connection = None
+        self._connection: Any = None
         self.before_commit = before_commit
         self.acquired = self.terminal = False
         self.execution_id = str(uuid.uuid4())
@@ -57,7 +58,7 @@ class TaskExecution(AbstractContextManager):
                                                     (execution_lock_name(self.workspace_id, self.task_id),)).fetchone()['acquired']
             if self.acquired:
                 with self._connection.transaction():
-                    row = self._connection.execute('SELECT * FROM acquisition_tasks WHERE id=%s AND workspace_id=%s FOR UPDATE',
+                    row = self._connection.execute('SELECT outcome FROM acquisition_tasks WHERE id=%s AND workspace_id=%s FOR UPDATE',
                                                   (self.task_id, self.workspace_id)).fetchone()
                     if row is None:
                         raise EvidenceError('acquisition_task_not_found')

@@ -14,6 +14,7 @@ from ..store import AcquisitionTasks
 
 # Collectors may supply arbitrary exception codes. Only installed operational
 # reasons belong in this source-free view; exception text is never evidence.
+SOURCE_CAPABILITY_CHANGED = 'source_capability_changed'
 # Every installed task failure code; the projection maps any other stored code to `unclassified_failure`.
 TASK_FAILURE_CODES = frozenset({'normalization_failed', 'source_unavailable', 'input_changed', 'offline_input_unavailable',
     'processing_not_permitted', 'record_limit_reached', 'request_limit_reached', 'byte_limit_reached',
@@ -23,7 +24,7 @@ TASK_FAILURE_CODES = frozenset({'normalization_failed', 'source_unavailable', 'i
     'provider_snapshot_canceled', 'provider_snapshot_pending_limit',
     'invalid_interpretation_support', 'invalid_interpretation_value', 'invalid_interpretation_caption',
     'interpretation_selection_limit', 'knowledge_support_changed', 'knowledge_preparation_method_changed',
-    'knowledge_preparation_request_conflict'})
+    'knowledge_preparation_request_conflict', SOURCE_CAPABILITY_CHANGED})
 _FAILURE_CODES = TASK_FAILURE_CODES
 _COVERAGE_KEYS = ('collected_observations', 'ingested_observations', 'published_members', 'quarantined_observations',
     'requested_inputs', 'remaining_inputs', 'requests_used', 'bytes_used', 'eligible_members', 'unchanged_members',

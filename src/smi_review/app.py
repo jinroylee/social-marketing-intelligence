@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import re
 from collections.abc import Callable
+from typing import Any
 from datetime import datetime
 import secrets
 from urllib.parse import parse_qs, urlsplit
@@ -106,7 +107,7 @@ class ReviewApp:
                  display_max_age_seconds: int = 30, revalidation_interval_seconds: int = 15):
         self.default_catalog_id = default_catalog_id
         self.topic_defaults = topic_defaults
-        self.readiness_reader = None
+        self.readiness_reader: Callable[[], Any] | None = None
         self.actor = ActorContext(workspace_id, actor_id, "human")
         self.actor.require_workspace(workspace_id)
         self.worker = ActorContext(workspace_id, "local-rule-preparation", "automation")

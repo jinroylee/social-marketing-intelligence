@@ -13,6 +13,7 @@ from psycopg import Connection
 from psycopg.types.json import Jsonb
 
 from smi_ingestion.db import Database
+from smi_ingestion.adapters import capabilities
 from smi_ingestion.evidence import EvidenceError
 from smi_ingestion.evidence_sets import ActorContext
 from smi_ingestion.support import IngestedEvidence, SupportReference
@@ -43,7 +44,7 @@ class DiscoveryHistory:
             connection.execute(Path(__file__).with_name('schema.sql').read_text())
 
     def decide(self, task_id: str, scope: dict[str, Any], limits: dict[str, int], mapper_key: str,
-               actor: ActorContext, *, now: datetime, connection: Connection) -> str:
+               actor: ActorContext, *, now: datetime, connection: Connection[Any]) -> str:
         """Record one stable decision for this admitted task before retrieval.
 
         Exact query/subjects/window, input configuration, hard bounds and mapper/
@@ -63,7 +64,9 @@ class DiscoveryHistory:
         key = hashlib.sha256(json.dumps({'route': scope['route'], 'query': query}, sort_keys=True).encode()).hexdigest()
         context = {'manifest_hash': scope['manifest_hash'], 'route_version': scope['route_version'],
                    'mapper_key': mapper_key, 'processing_revision': policy['processing_revision'] if policy else 'canonical-v1',
-                   'limits': limits, 'input': scope.get('discovery_context')}
+                   'limits': limits, 'input': scope.get('discovery_context'),
+                   'selection_policy': scope.get('selection_policy'),
+                   'capability': scope.get('capability') or _baseline_pin(scope['route'])}
         prior = connection.execute("SELECT * FROM discovery_history WHERE workspace_id=%s AND query_key=%s AND decision='retrieve' ORDER BY sequence DESC LIMIT 1", (self.workspace_id, key)).fetchone()
         decision, reason, freshness = 'retrieve', 'no_prior_retrieval', 'unknown'
         # A newer permitted capture cannot erase a withdrawal of an older
@@ -87,7 +90,7 @@ class DiscoveryHistory:
             reason = 'prior_incomplete_or_failed'
             references = _references(prior['support'])
             members = self.evidence.read(references, actor, purpose='process', include_synthetic=True, connection=connection) if references else []
-            if context != prior['retrieval_context']:
+            if context != _with_selection_defaults(prior['retrieval_context'], scope['route']):
                 reason = 'retrieval_or_processing_context_changed'
             elif policy is None:
                 reason = 'freshness_policy_unconfigured'
@@ -113,14 +116,14 @@ class DiscoveryHistory:
              prior['task_id'] if prior else None, (prior['usable_publication_ids'][0] if prior['usable_publication_ids'] else prior['publication_id']) if prior else None, now))
         return decision
 
-    def record_support(self, task_id: str, support: tuple[SupportReference, ...], actor: ActorContext, *, connection: Connection) -> None:
+    def record_support(self, task_id: str, support: tuple[SupportReference, ...], actor: ActorContext, *, connection: Connection[Any]) -> None:
         """Retain exact source references before unchanged-publication filtering."""
         actor.require_workspace(self.workspace_id)
         connection.execute('UPDATE discovery_history SET support=%s WHERE task_id=%s AND workspace_id=%s',
                            (Jsonb([asdict(s) for s in support]), task_id, self.workspace_id))
 
     def complete(self, task_id: str, actor: ActorContext, *, outcome: str, failure: dict[str, str] | None,
-                 publication_id: str | None, coverage: dict[str, Any], connection: Connection) -> None:
+                 publication_id: str | None, coverage: dict[str, Any], connection: Connection[Any]) -> None:
         """Join the actual terminal task transaction without inventing a receipt."""
         actor.require_workspace(self.workspace_id)
         row = connection.execute('SELECT support FROM discovery_history WHERE task_id=%s AND workspace_id=%s', (task_id, self.workspace_id)).fetchone()
@@ -134,7 +137,7 @@ class DiscoveryHistory:
         connection.execute('UPDATE discovery_history SET processing_complete=%s,usable_publication_ids=%s,outcome=%s,failure=%s,publication_id=%s,completed_at=now() WHERE task_id=%s AND workspace_id=%s',
                            (processing_complete, Jsonb(list(usable)), outcome, Jsonb(failure) if failure else None, publication_id, task_id, self.workspace_id))
 
-    def read(self, task_id: str, actor: ActorContext, *, connection: Connection | None = None) -> dict[str, Any] | None:
+    def read(self, task_id: str, actor: ActorContext, *, connection: Connection[Any] | None = None) -> dict[str, Any] | None:
         """Read history and governed capture/identity/method context after restart."""
         actor.require_workspace(self.workspace_id)
         with nullcontext(connection) if connection is not None else self.db.connect() as connection:
@@ -165,3 +168,16 @@ class DiscoveryHistory:
                 'recorded_usable_publication_ids': row['usable_publication_ids'],
                 'capture_basis_task_id': str(basis_task_id),
                 'outcome': row['outcome'], 'failure': row['failure'], 'captures': captures}
+
+
+def _baseline_pin(route: str) -> dict[str, Any] | None:
+    """The version-1 capability pin that a scope without a pin is compared as."""
+    digest = capabilities.BASELINE_DIGESTS.get(route)
+    return {'registry_version': capabilities.REGISTRY_VERSION, 'route': route, 'entry_digest': digest} if digest else None
+
+
+def _with_selection_defaults(context: Any, route: str) -> Any:
+    """Read a history context recorded before S11 as no selection policy and the version-1 pin (S11-G13)."""
+    if not isinstance(context, dict):
+        return context
+    return {'selection_policy': None, 'capability': _baseline_pin(route), **context}

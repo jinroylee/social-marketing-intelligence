@@ -7,7 +7,7 @@ import json
 import uuid
 from contextlib import nullcontext
 from dataclasses import asdict, dataclass
-from datetime import datetime
+from datetime import datetime, UTC
 from decimal import Decimal
 from typing import Any, Literal
 
@@ -17,6 +17,7 @@ from ..db import Database
 from ..dependencies import SourceDependencies
 from ..evidence import EvidenceError, policy_allows, policy_from_json, policy_permits, readable_policy
 from ..evidence_sets import ActorContext
+from ..stored_json import tolerant_loads
 from .dates import subject_published_at
 from smi_ingestion import codes as wait_codes
 
@@ -127,6 +128,84 @@ class IngestedEvidence:
                             'resumable': run['waiting'].get('code') == wait_codes.PROVIDER_PENDING and run['waiting'].get('resumable') is True} if run['waiting'] else None,
                 'observations': observations, 'observations_truncated': len(rows) > 100,
                 'limits': {'observations': 100, 'derivations_per_observation': 20}})
+
+    def run_selection(self, run_id: str, actor: ActorContext, *, connection=None) -> dict[str, Any] | str | None:
+        """Return the source-free selection basis of a discovery run, or None when it recorded none.
+
+        The result holds only source positions, omission codes, the collected count, the
+        run status and its issue codes. A stored value that cannot be read gives
+        ``'unreadable'``; nothing raises at decoding.
+        """
+        actor.require_workspace(self.workspace_id)
+        with nullcontext(connection) if connection is not None else self.db.connect() as connection:
+            run = connection.execute('SELECT checkpoint::text AS checkpoint,status FROM ingestion_runs WHERE id=%s AND workspace_id=%s',
+                                     (run_id, self.workspace_id)).fetchone()
+            if run is None:
+                raise EvidenceError('ingestion_run_not_found')
+            issues = [row['code'] for row in connection.execute(
+                'SELECT code FROM ingestion_issues WHERE run_id=%s ORDER BY id LIMIT 100', (run_id,)).fetchall()]
+        checkpoint = _decoded(run['checkpoint'])
+        if not isinstance(checkpoint, dict):
+            return 'unreadable'
+        if 'selection' not in checkpoint:
+            return None
+        saved = checkpoint['selection']
+        if not isinstance(saved, dict) or set(saved) != {'policy_digest', 'ranked', 'omitted'}:
+            return 'unreadable'
+        ranked, omitted = saved['ranked'], saved['omitted']
+        if (not isinstance(saved['policy_digest'], str) or len(saved['policy_digest']) != 64
+                or not isinstance(ranked, list) or len(ranked) > 100 or not all(_position(p) for p in ranked)
+                or len(set(ranked)) != len(ranked) or not isinstance(omitted, list) or len(omitted) > 100
+                or not all(isinstance(o, list) and len(o) == 2 and _position(o[0]) and isinstance(o[1], str) and len(o[1]) <= 64
+                           for o in omitted)):
+            return 'unreadable'
+        position = checkpoint.get('position')
+        if position is None:
+            collected = len(ranked) if checkpoint.get('phase') == 'completed' else 0
+        elif type(position) is int and 0 <= position <= len(ranked):
+            collected = position
+        else:
+            return 'unreadable'
+        return {'policy_digest': saved['policy_digest'], 'ranked': list(ranked), 'omitted': [list(o) for o in omitted],
+                'collected': collected, 'run_status': run['status'], 'issues': issues}
+
+    def rank_inputs(self, observation_ids, actor: ActorContext, *, include_synthetic: bool = False) -> dict[str, Any]:
+        """Return each observation's recorded rank inputs under current display policy.
+
+        Values are ``'legacy_unrecorded'`` when the stored coverage has no readable rank
+        inputs, and ``'unavailable'`` when current policy does not permit display. Members
+        of a stored object that cannot be read are projected as null.
+        """
+        actor.require_workspace(self.workspace_id)
+        if type(include_synthetic) is not bool:
+            raise EvidenceError('invalid_synthetic_visibility')
+        try:
+            identities = [str(uuid.UUID(str(value))) for value in observation_ids]
+        except (TypeError, ValueError, AttributeError) as error:
+            raise EvidenceError('ingested_support_not_found') from error
+        if len(identities) > 100:
+            raise EvidenceError('invalid_rank_input_request')
+        with self.db.connect() as connection:
+            checked_at = connection.execute('SELECT now() AS now').fetchone()['now']
+            rows = connection.execute(
+                "SELECT o.id,o.synthetic,o.policy::text AS policy,(o.coverage->'discovery'->'rank_inputs')::text AS inputs "
+                'FROM source_observations o JOIN ingestion_runs r ON r.id=o.run_id WHERE o.id=ANY(%s::uuid[]) AND r.workspace_id=%s',
+                (identities, self.workspace_id)).fetchall()
+        found = {str(row['id']): row for row in rows}
+        if set(found) != set(identities):
+            raise EvidenceError('ingested_support_not_found')
+        if any(row['synthetic'] for row in rows) and not include_synthetic:
+            raise EvidenceError('synthetic_evidence_excluded')
+        result: dict[str, Any] = {}
+        for identity in identities:
+            row = found[identity]
+            policy = readable_policy(row['policy'])
+            if policy is None or not policy_permits(policy, 'display', checked_at):
+                result[identity] = 'unavailable'
+                continue
+            stored = _decoded(row['inputs']) if row['inputs'] is not None else None
+            result[identity] = _rank_projection(stored) if isinstance(stored, dict) else 'legacy_unrecorded'
+        return result
 
     def select_run(self, run_id: str, actor: ActorContext, *, include_synthetic: bool = False, connection=None) -> tuple[SupportReference, ...]:
         """Select up to 100 applied observations and their current exact assertions."""
@@ -339,3 +418,38 @@ class IngestedEvidence:
                         member['assertions'] = [{**f, 'published_at': subject_published_at(dates, f['subject_id'])} for f in fields]
                 members.append(member)
         return _json_value(members)
+
+
+_RANK_UNKNOWNS = frozenset({'engagement', 'published_at'})
+
+
+def _decoded(text: str | None) -> Any:
+    """Decode stored JSON text tolerantly: oversized numbers stay text and too-deep values become a marker string."""
+    return tolerant_loads(text) if text is not None else None
+
+
+def _position(value: Any) -> bool:
+    return type(value) is int and 1 <= value <= 100
+
+
+def _rank_projection(stored: dict[str, Any]) -> dict[str, Any]:
+    """Project recorded rank inputs, keeping each member only when it has the recorded type and range."""
+    published = stored.get('published_at')
+    if isinstance(published, str) and len(published) <= 40:
+        try:
+            parsed = datetime.fromisoformat(published)
+            published = published if parsed.utcoffset() is not None and parsed.astimezone(UTC) else None
+        except (ValueError, OverflowError):
+            published = None
+    else:
+        published = None
+    bucket = stored.get('recency_bucket')
+    bucket = bucket if type(bucket) is int and 0 <= bucket <= 10 ** 9 else None
+    engagement = stored.get('engagement')
+    if not (isinstance(engagement, dict) and set(engagement) == {'metric', 'value'} and isinstance(engagement['metric'], str)
+            and len(engagement['metric']) <= 100 and type(engagement['value']) is int and 0 <= engagement['value'] <= 10 ** 18):
+        engagement = None
+    unknowns = stored.get('unknowns')
+    unknowns = sorted(set(unknowns)) if isinstance(unknowns, list) and all(isinstance(u, str) and u in _RANK_UNKNOWNS for u in unknowns) else None
+    return {'published_at': published, 'recency_bucket': bucket, 'engagement': engagement,
+            'trend': 'unknown_no_supported_baseline', 'unknowns': unknowns}

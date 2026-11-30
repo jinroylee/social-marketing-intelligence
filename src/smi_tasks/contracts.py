@@ -4,16 +4,19 @@ from dataclasses import dataclass, asdict
 import hashlib
 import json
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 from smi_ingestion.contracts import RunLimits
+from smi_ingestion.adapters import capabilities
 from smi_ingestion.adapters.keyword_fixture import ROUTE, validate_keyword_scope
 from smi_ingestion.adapters.tiktok_keyword import ROUTE as LIVE_ROUTE, FORMAT
 from smi_ingestion.evidence import EvidenceError
 from smi_ingestion.evidence_sets import ActorContext
 
-from .discovery import DiscoveryPolicy
+from .discovery import DiscoveryPolicy, SelectionPolicy
 from .supplementation.policy import ProfileSupplement, SupplementationPolicy
+
+KEYWORD_DISCOVERY_UNAVAILABLE = 'keyword_discovery_unavailable_supplied_reference_route'
 
 
 @dataclass(frozen=True)
@@ -25,15 +28,21 @@ class OfflineRoute:
     limits: RunLimits = RunLimits(max_requests=10, max_pages=10, max_records=10)
     discovery_policy: DiscoveryPolicy | None = None
     supplementation: SupplementationPolicy | None = None
+    selection: SelectionPolicy | None = None
 
     def discovery_configuration(self, manifest: dict[str, Any]) -> dict[str, Any]:
         """Pin input identity and explicit policy on newly admitted discovery only."""
-        result = {'discovery_context': {'response_sha256': manifest.get('response_sha256'),
+        result: dict[str, Any] = {'discovery_context': {'response_sha256': manifest.get('response_sha256'),
                   'provider_id': manifest.get('provider_id'), 'format_version': manifest.get('format_version')}}
         if self.discovery_policy is not None:
             result['discovery_policy'] = asdict(self.discovery_policy)
         if self.supplementation is not None:
             result['supplementation_policy'] = asdict(self.supplementation)
+        adapter = manifest.get('adapter')
+        if adapter in {ROUTE, LIVE_ROUTE}:
+            result['capability'] = capabilities.pin(adapter)
+            if self.selection is not None:
+                result['selection_policy'] = self.selection.document()
         return result
 
     def discovery_authority(self) -> dict[str, Any]:
@@ -45,6 +54,10 @@ class OfflineRoute:
 
     def validate(self) -> None:
         """Validate immutable operator version and hard limits without touching input files."""
+        if self.selection is not None:
+            if not isinstance(self.selection, SelectionPolicy):
+                raise EvidenceError('invalid_selection_policy')
+            self.selection.validate()
         if self.supplementation is not None:
             if not isinstance(self.supplementation, SupplementationPolicy):
                 raise EvidenceError('invalid_supplementation_policy')
@@ -65,10 +78,10 @@ class OfflineRoute:
     def capability(self) -> dict[str, Any]:
         """Report configured query capability without pretending supplied references are a search."""
         _, _, manifest = self.snapshot()
-        discovery = manifest['adapter'] in {ROUTE, LIVE_ROUTE}
-        return {'route': manifest['adapter'], 'query_discovery': discovery,
-                'method': 'brightdata-keyword-caption-time-v1' if manifest['adapter'] == LIVE_ROUTE else 'literal-caption-subject-time-v1' if discovery else 'supplied-reference-fixture-v1',
-                'unavailable_reason': None if discovery else 'keyword_discovery_unavailable_supplied_reference_route'}
+        route = manifest['adapter']
+        discovery = capabilities.KEYWORD_DISCOVERY in capabilities.entry(route).operations
+        return {'route': route, 'query_discovery': discovery, 'method': capabilities.TASK_METHODS[route],
+                'unavailable_reason': None if discovery else KEYWORD_DISCOVERY_UNAVAILABLE}
 
     def snapshot(self) -> tuple[Path, str, dict[str, Any]]:
         """Validate configuration without reading payloads or performing collection."""
@@ -207,7 +220,7 @@ class EnrichmentProposal:
 
     def document(self) -> dict[str, Any]:
         """Keep legacy supplied-reference scope serialization and digests stable."""
-        result = {'purpose': self.purpose, 'intent': self.intent,
+        result: dict[str, Any] = {'purpose': self.purpose, 'intent': self.intent,
                   'subject_ids': self.subject_ids, 'search_queries': self.search_queries}
         if self.published_from is not None or self.published_before is not None:
             result.update(published_from=self.published_from, published_before=self.published_before)
@@ -224,7 +237,7 @@ class EnrichmentProposal:
         target = document.get('profile_supplement')
         if target is not None and (not isinstance(target, dict) or set(target) != {'profile_url', 'native_id'}):
             raise EvidenceError('invalid_profile_supplement_scope')
-        proposal = cls(document.get('purpose'), document.get('intent'),
+        proposal = cls(cast(str, document.get('purpose')), cast(str, document.get('intent')),
                        tuple(document.get('subject_ids', [])), tuple(document.get('search_queries', [])),
                        document.get('published_from'), document.get('published_before'),
                        ProfileSupplement(**target) if target is not None else None)

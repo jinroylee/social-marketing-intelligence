@@ -11,6 +11,8 @@ from urllib.request import Request
 
 from ..http import open_no_redirect
 from ..local import parse_time
+from ..selection import (OUTSIDE_QUERY_SCOPE, Candidate, count, rank_inputs, validate_policy,
+                         checkpoint as selection_checkpoint, coverage as selection_coverage)
 from ...contracts import RawObservation, RunLimits, ExternalKey, FieldCandidate, MetricCandidate, NormalizedBatch, ObservationDraft, SourcePolicy, SourceReference
 
 from ...contracts import CollectedBatch
@@ -18,6 +20,7 @@ from ...evidence import EvidenceError
 from smi_ingestion import codes as wait_codes
 
 ROUTE = 'brightdata-tiktok-keyword'
+PRIMARY_METRIC = 'brightdata.tiktok.play_count.v1'
 FORMAT = 'tiktok-posts-2026-10-23'
 DATASET = 'gd_lu702nij2f790tmv9h'
 
@@ -62,8 +65,10 @@ class TikTokKeywordCollector:
     """Collect only through the explicitly configured route and gates."""
 
     def __init__(self, scope: dict[str, Any], config: LiveDiscoveryConfig, *,
-                 cost_configured: bool = False, clock: Callable[[], datetime] | None = None):
+                 cost_configured: bool = False, clock: Callable[[], datetime] | None = None,
+                 selection: dict[str, Any] | None = None):
         self.scope, self.config = scope, config
+        self.selection = validate_policy(selection) if selection is not None else None
         self.cost_configured = cost_configured
         self.clock = clock or (lambda: datetime.now(timezone.utc))
 
@@ -90,6 +95,8 @@ class TikTokKeywordCollector:
 
     def collect(self, manifest: dict[str, Any], checkpoint: dict[str, Any], limits: RunLimits) -> CollectedBatch:
         """Perform one bounded HTTPS attempt or reopen the saved snapshot phase."""
+        if not isinstance(checkpoint, dict):
+            raise EvidenceError('invalid_discovery_checkpoint')
         self.require_available(manifest, checkpoint)
         phase = checkpoint.get('phase', 'start')
         if phase not in {'start', 'progress', 'download'}:
@@ -97,7 +104,7 @@ class TikTokKeywordCollector:
         step = checkpoint.get('step', 0)
         if type(step) is not int or not 0 <= step < 100:
             raise EvidenceError('invalid_discovery_checkpoint')
-        headers = {'Authorization': 'Bearer ' + self.config.api_key, 'Content-Type': 'application/json'}
+        headers = {'Authorization': f'Bearer {self.config.api_key}', 'Content-Type': 'application/json'}
         if phase == 'start':
             body = json.dumps({'input': [{'search_keyword': self.scope['query'], 'num_of_posts': 1}], 'limit_per_input': 1}).encode()
             if len(body) > 8192:
@@ -166,11 +173,11 @@ class TikTokKeywordCollector:
             draft = self._draft(raw, manifest, {'outcome': 'snapshot_' + terminal, 'terminal_failure': terminal,
                 'http_status': 200, 'http_attempts': 1, 'row_count': 0, 'returned_records': 0,
                 'eligible_records': 0, 'failed_records': 0})
-            return CollectedBatch((draft,), {'phase': 'completed'}, True)
+            return CollectedBatch((draft,), self._completed([], []), True)
         if not isinstance(records, list) or len(records) > 1:
             return wait(consumed=len(raw))
         if not records:
-            return CollectedBatch((), {'phase': 'completed'}, True, request_attempts=1, response_bytes=len(raw))
+            return CollectedBatch((), self._completed([], []), True, request_attempts=1, response_bytes=len(raw))
         record = records[0]
         eligible = False
         selection = 'unassessable'
@@ -178,7 +185,8 @@ class TikTokKeywordCollector:
                 and isinstance(record.get('create_time'), str)):
             try:
                 published = parse_time(record.get('create_time'))
-                eligible = (published is not None and parse_time(self.scope['published_from']) <= published < parse_time(self.scope['published_before'])
+                start, end = parse_time(self.scope['published_from']), parse_time(self.scope['published_before'])
+                eligible = (published is not None and start is not None and end is not None and start <= published < end
                             and all(term in record['description'].casefold() for term in self.scope['query'].casefold().split()))
                 if published is not None:
                     selection = 'matched' if eligible else 'outside_scope'
@@ -192,8 +200,34 @@ class TikTokKeywordCollector:
                   'profile_username', 'play_count', 'digg_count', 'comment_count', 'collect_count')
                   if not isinstance(record, dict) or record.get(name) is None], 'market_coverage': 'unknown',
              'discovery': {**self.scope, 'selection_status': selection,
-                           'method': 'brightdata-keyword-caption-time-v1', 'subject_basis': 'approved_context_only'}})
-        return CollectedBatch((draft,), {'phase': 'completed'}, True)
+                           'method': 'brightdata-keyword-caption-time-v1', 'subject_basis': 'approved_context_only',
+                           **self._ranked_coverage(record, selection)}})
+        if selection == 'outside_scope':
+            return CollectedBatch((draft,), self._completed([], [(1, OUTSIDE_QUERY_SCOPE)]), True)
+        return CollectedBatch((draft,), self._completed([self._candidate(record, selection)], []), True)
+
+    @staticmethod
+    def _candidate(record: Any, selection: str) -> Candidate:
+        """Rank inputs of the one returned record: creation time and play count, when valid."""
+        if not isinstance(record, dict):
+            return Candidate(1, False, None, None)
+        try:
+            published = parse_time(record['create_time']) if isinstance(record.get('create_time'), str) else None
+        except (ValueError, TypeError, EvidenceError):
+            published = None
+        return Candidate(1, selection == 'matched', published, count(record.get('play_count')))
+
+    def _ranked_coverage(self, record: Any, selection: str) -> dict[str, Any]:
+        """A ranked live record gets rank 1; an out-of-scope record gets no rank and no rank inputs."""
+        if self.selection is None or selection == 'outside_scope':
+            return {}
+        return selection_coverage(self.selection, 1, rank_inputs(self._candidate(record, selection), self.selection, PRIMARY_METRIC))
+
+    def _completed(self, ranked: list[Candidate], omitted: list[tuple[int, str]]) -> dict[str, Any]:
+        """The terminal checkpoint; a pinned policy adds source positions and omission codes only."""
+        if self.selection is None:
+            return {'phase': 'completed'}
+        return {'phase': 'completed', 'selection': selection_checkpoint(self.selection, ranked, omitted)}
 
     def _draft(self, raw, manifest, coverage):
         policy = manifest['policy']
