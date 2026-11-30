@@ -231,3 +231,33 @@ def test_rank_inputs_read_round_trips_every_written_value(stack, tmp_path, publi
         connection.execute("UPDATE source_observations SET coverage=jsonb_set(coverage, '{discovery,rank_inputs}', %s) WHERE id=%s",
                            (Jsonb(written), observation_id))
     assert IngestedEvidence(tasks.db).rank_inputs([observation_id], HUMAN, include_synthetic=True)[observation_id] == written
+
+
+RANKED = [2, 1, 8, 3, 4, 7]
+OUTSIDE = [[5, 'outside_query_scope'], [6, 'outside_query_scope']]
+
+
+def test_r86_oversized_rank_one_record_omits_every_ranked_candidate_not_collected_run_failed(stack, tmp_path):
+    records = standard()
+    records[1]['video']['caption'] = 'Night serum routine ' + 'x' * 2000
+    tasks, evidence, _ = setup(stack, tmp_path, records, max_records=100, max_bytes=1500)
+    task_id = admit(tasks)
+    done = work(tasks, evidence, task_id)
+    assert done['failure']['code'] == 'byte_limit_reached'
+    saved = checkpoint_selection(tasks, task_id)
+    assert saved['ranked'] == RANKED
+    assert saved['omitted'] == OUTSIDE + [[p, 'not_collected_run_failed'] for p in RANKED]
+    assert done['selection']['status'] == 'recorded' and done['selection']['ranked_count'] == 6
+
+
+def test_first_evidence_save_failure_keeps_the_ranked_selection(stack, tmp_path):
+    from smi_tasks import OfflineTaskWorker
+    from test_tasks import WORKER
+
+    tasks, evidence, _ = setup(stack, tmp_path, standard(), max_records=100)
+    task_id = admit(tasks)
+    done = OfflineTaskWorker(tasks.db, None).run_one(task_id, WORKER)
+    assert done['failure']['code'] == 'payload_storage_unconfigured'
+    assert checkpoint_selection(tasks, task_id)['omitted'] == OUTSIDE + [[p, 'not_collected_run_failed'] for p in RANKED]
+    assert done['selection']['status'] == 'recorded'
+
