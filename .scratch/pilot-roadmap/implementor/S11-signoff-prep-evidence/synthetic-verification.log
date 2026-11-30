@@ -1,0 +1,31 @@
+synthetic git-common-dir: <scratchpad>/s11/synth/.git
+== case 1: synthetic context absent (no S11 approval)
+ls: <scratchpad>/s11/synth/.git/h1-trust: No such file or directory
+comparison base=8ca1200f9ac2098316669ce05de2df552e58cfb8 head=3516875ed6b2e5ff025749e0fa9f4f0cf8f0a112
+"src/smi_ingestion/AGENTS.md":1: PROTECTED_CHANGE: Restore the change or request exact product-owner approval; agents cannot grant it.
+"src/smi_ingestion/adapters/AGENTS.md":1: PROTECTED_CHANGE: Restore the change or request exact product-owner approval; agents cannot grant it.
+"src/smi_ingestion/adapters/tiktok_keyword/AGENTS.md":1: PROTECTED_CHANGE: Restore the change or request exact product-owner approval; agents cannot grant it.
+"src/smi_review/api/AGENTS.md":1: PROTECTED_CHANGE: Restore the change or request exact product-owner approval; agents cannot grant it.
+"src/smi_review/configuration/AGENTS.md":1: PROTECTED_CHANGE: Restore the change or request exact product-owner approval; agents cannot grant it.
+"src/smi_tasks/AGENTS.md":1: PROTECTED_CHANGE: Restore the change or request exact product-owner approval; agents cannot grant it.
+"src/smi_tasks/discovery/AGENTS.md":1: PROTECTED_CHANGE: Restore the change or request exact product-owner approval; agents cannot grant it.
+"src/smi_tasks/schedules/AGENTS.md":1: PROTECTED_CHANGE: Restore the change or request exact product-owner approval; agents cannot grant it.
+"tests/test_runtime_health.py":250: TEST_CHANGE: Restore the change or request exact product-owner approval; agents cannot grant it.
+exit=1
+== case 2: synthetic context with the S11 approval
+{"schema_version": 1, "approvals": [{"approval_commit": "e2879af291b5bbe71180049a2623a219e88ddc13", "manifest_sha256": "fd945d8b96fb3830202d4476fb823e80c2e232f9d419b7efe77bc327f60557cd", "decision_id": "S11-signoff-2026-11-30"}], "revoked": []}
+comparison base=8ca1200f9ac2098316669ce05de2df552e58cfb8 head=3516875ed6b2e5ff025749e0fa9f4f0cf8f0a112
+exit=0
+== case 3: synthetic context with the S11 decision_id revoked
+{"schema_version": 1, "approvals": [{"approval_commit": "e2879af291b5bbe71180049a2623a219e88ddc13", "manifest_sha256": "fd945d8b96fb3830202d4476fb823e80c2e232f9d419b7efe77bc327f60557cd", "decision_id": "S11-signoff-2026-11-30"}], "revoked": ["S11-signoff-2026-11-30"]}
+comparison base=8ca1200f9ac2098316669ce05de2df552e58cfb8 head=3516875ed6b2e5ff025749e0fa9f4f0cf8f0a112
+"src/smi_ingestion/AGENTS.md":1: PROTECTED_CHANGE: Restore the change or request exact product-owner approval; agents cannot grant it.
+"src/smi_ingestion/adapters/AGENTS.md":1: PROTECTED_CHANGE: Restore the change or request exact product-owner approval; agents cannot grant it.
+"src/smi_ingestion/adapters/tiktok_keyword/AGENTS.md":1: PROTECTED_CHANGE: Restore the change or request exact product-owner approval; agents cannot grant it.
+"src/smi_review/api/AGENTS.md":1: PROTECTED_CHANGE: Restore the change or request exact product-owner approval; agents cannot grant it.
+"src/smi_review/configuration/AGENTS.md":1: PROTECTED_CHANGE: Restore the change or request exact product-owner approval; agents cannot grant it.
+"src/smi_tasks/AGENTS.md":1: PROTECTED_CHANGE: Restore the change or request exact product-owner approval; agents cannot grant it.
+"src/smi_tasks/discovery/AGENTS.md":1: PROTECTED_CHANGE: Restore the change or request exact product-owner approval; agents cannot grant it.
+"src/smi_tasks/schedules/AGENTS.md":1: PROTECTED_CHANGE: Restore the change or request exact product-owner approval; agents cannot grant it.
+"tests/test_runtime_health.py":250: TEST_CHANGE: Restore the change or request exact product-owner approval; agents cannot grant it.
+exit=1
