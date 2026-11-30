@@ -269,3 +269,9 @@ def test_r14_exact_floor_orders_two_candidates_across_the_epoch():
     items = [Candidate(1, True, datetime.fromisoformat('1969-12-31T23:59:59.500000+00:00'), 5),
              Candidate(2, True, datetime.fromisoformat('1970-01-01T00:00:00+00:00'), 1)]
     assert [item.source_position for item in selection.rank(items, POLICY)] == [2, 1]
+
+
+def test_r30_engagement_above_the_recorded_range_is_an_unknown_input():
+    inputs = selection.rank_inputs(Candidate(1, True, at('2026-10-30T10:00:00Z'), 10 ** 19), POLICY, 'synthetic.views.v1')
+    assert inputs['engagement'] is None and inputs['unknowns'] == ['engagement']
+    assert selection.count(10 ** 18) == 10 ** 18

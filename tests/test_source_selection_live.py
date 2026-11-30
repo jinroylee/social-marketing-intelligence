@@ -280,6 +280,6 @@ def test_r29_extreme_offset_live_publication_time_ends_terminally(stack, tmp_pat
     requests = http_boundary(monkeypatch, [(200, [post(description=None, create_time='0001-01-01T00:00:00+14:00')])])
     task_id = approved_task(tasks)
     done = OfflineTaskWorker(tasks.db, evidence.root, live_discovery=enabled()).run_one(task_id, WORKER)
-    assert done['status'] == 'completed'
-    assert done['failure']['code'] == 'discovery_selection_unassessable'
+    # The same terminal outcome as the route without a policy: the one record is unassessable.
+    assert (done['status'], done['failure']) == ('failed', {'phase': 'ingestion', 'code': 'discovery_selection_unassessable'})
     assert len(requests) == 1
