@@ -20,6 +20,17 @@ from .policy import ProfileSupplement, SupplementationPolicy
 __all__ = ['ProfileSupplement', 'SupplementationPolicy']
 
 
+def _selection_keys(checkpoint: dict) -> dict:
+    """The primary selection and its collection frontier, kept at the top of each later run checkpoint.
+
+    The run checkpoint readers find the selection there (S11 AC8). A checkpoint without a
+    selection carries nothing, so an unpinned run keeps its checkpoint serialization.
+    """
+    if 'selection' not in checkpoint:
+        return {}
+    return {key: checkpoint[key] for key in ('selection', 'phase', 'position') if key in checkpoint}
+
+
 class ProfileSupplementation:
     """Join the original run, fenced task session and shared provider allowance.
 
@@ -143,7 +154,7 @@ class ProfileSupplementation:
             batch = self.primary.collect(manifest, checkpoint, limits)
             if batch.complete:
                 return replace(batch, complete=False, next_checkpoint={
-                    'primary': batch.next_checkpoint, 'supplementation_phase': 'select'})
+                    'primary': batch.next_checkpoint, 'supplementation_phase': 'select', **_selection_keys(batch.next_checkpoint)})
             return batch
         decision = self._select(manifest, limits)
         if decision['state'] == 'stopped':
@@ -188,7 +199,7 @@ class ProfileSupplementation:
         if result['status'] != 'executed':
             self._stop(result['reason'], operation_id=result['operation_id'], allowance=result['allowance'])
             return CollectedBatch((), checkpoint, True)
-        batch = result['value']
+        batch = replace(result['value'], next_checkpoint={**result['value'].next_checkpoint, **_selection_keys(checkpoint)})
         if not batch.items:
             self._stop('source_failure', operation_id=result['operation_id'],
                        source_outcome=batch.next_checkpoint['profile_result'], resumable=False)
