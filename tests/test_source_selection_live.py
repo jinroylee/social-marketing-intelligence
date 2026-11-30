@@ -260,3 +260,15 @@ def test_r79_a_policy_added_after_post_s11_activation_is_a_changed_route_configu
     assert tasks.list(HUMAN) == []
     assert requests == []
 
+
+@pytest.mark.parametrize('value', ['5', 'true', '1.5', '"text"', '[1]'])
+def test_scalar_recorded_route_authority_is_a_refused_occurrence(stack, tmp_path, monkeypatch, value):
+    owner, tasks, evidence = live_owner(stack, tmp_path, POLICY)
+    live_costs(tasks)
+    http_boundary(monkeypatch, [])
+    owner.configure(config(), HUMAN, expected_version=0, live=True)
+    with tasks.db.connect() as connection:
+        connection.execute('UPDATE keyword_schedule_configurations SET route_authority=%s::jsonb', (value,))
+    created = owner.tick(WORKER)['created_occurrences']
+    assert [(o['status'], o['reason']) for o in created] == [('refused', 'live_schedule_route_configuration_changed')]
+    assert tasks.list(HUMAN) == []
