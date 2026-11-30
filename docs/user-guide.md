@@ -596,7 +596,7 @@ In the browser, the sequence is **Proposals**, then the supplied scope, then the
 
 The example query is `sunscreen review`, with the subject `product:sunscreen` and the publication interval `[2026-10-01, 2026-10-10)` UTC. Those subject strings are exact discovery labels in the local corpus. They are not knowledge canonical-subject UUIDs, and they do not make a free-form research agent.
 
-Keyword discovery needs exactly one query, 1–30 subjects and timezone-aware bounds (inclusive from, exclusive before) of up to 366 days. Every query term must literally occur in the caption. Any subject must match, and the publication time must fit. The results follow the order of the source response, with one simulated record for each page and request. Invalid selection fields cause quarantine. Valid subsets can publish partially.
+Keyword discovery needs exactly one query, 1–30 subjects and timezone-aware bounds (inclusive from, exclusive before) of up to 366 days. Every query term must literally occur in the caption. Any subject must match, and the publication time must fit. The results follow the order of the source response without a selection policy. With a pinned selection policy, they follow the bounded recency and engagement order. There is one simulated record for each page and request. Invalid selection fields cause quarantine. Valid subsets can publish partially.
 
 The fixture corpus bounds are 1 MiB and 100 records. A `fixture-json` route only reads supplied references. Purpose or search metadata does not change it into keyword discovery.
 

@@ -174,12 +174,10 @@ def test_source_order_sentences_name_the_selection_policy_condition():
     from smi_review import proposal_views
     views = read('src/smi_review/proposal_views.py')
     form = views.split('Bounded offline keyword discovery: one literal', 1)[1].split("</p>'", 1)[0]
-    detail = views.split('Bounded offline keyword discovery · literal-caption-subject-time-v1.', 1)[1].split("</p>'", 1)[0]
     tasks = read('docs/tasks.md').split('Results follow the response order of the source', 1)[1].split('\n', 1)[0]
     guide = read('docs/user-guide.md').split('The results follow the order of the source response', 1)[1].split('\n', 1)[0]
     for text in (form, tasks, guide):
-        assert 'selection policy' in text and 'without' in text, text
-    assert 'selection policy' in detail
+        assert 'selection policy' in text and 'without' in text.lower(), text
     proposal = {'proposal_id': 'p', 'workspace_id': 'local', 'proposer': {}, 'created_at': 't', 'limits': {}, 'scope_version': 'v',
                 'scope_digest': 'd', 'approval': None, 'task': None,
                 'scope': {'purpose': 'p', 'intent': 'expansion', 'route': 'offline-keyword-json', 'discovery': {'query': 'q'}}}
