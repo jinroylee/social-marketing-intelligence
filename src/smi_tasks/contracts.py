@@ -13,7 +13,7 @@ from smi_ingestion.adapters.tiktok_keyword import ROUTE as LIVE_ROUTE, FORMAT
 from smi_ingestion.evidence import EvidenceError
 from smi_ingestion.evidence_sets import ActorContext
 
-from .discovery import DiscoveryPolicy
+from .discovery import DiscoveryPolicy, SelectionPolicy
 from .supplementation.policy import ProfileSupplement, SupplementationPolicy
 
 KEYWORD_DISCOVERY_UNAVAILABLE = 'keyword_discovery_unavailable_supplied_reference_route'
@@ -28,6 +28,7 @@ class OfflineRoute:
     limits: RunLimits = RunLimits(max_requests=10, max_pages=10, max_records=10)
     discovery_policy: DiscoveryPolicy | None = None
     supplementation: SupplementationPolicy | None = None
+    selection: SelectionPolicy | None = None
 
     def discovery_configuration(self, manifest: dict[str, Any]) -> dict[str, Any]:
         """Pin input identity and explicit policy on newly admitted discovery only."""
@@ -37,6 +38,11 @@ class OfflineRoute:
             result['discovery_policy'] = asdict(self.discovery_policy)
         if self.supplementation is not None:
             result['supplementation_policy'] = asdict(self.supplementation)
+        adapter = manifest.get('adapter')
+        if adapter in {ROUTE, LIVE_ROUTE}:
+            result['capability'] = capabilities.pin(adapter)
+            if self.selection is not None:
+                result['selection_policy'] = self.selection.document()
         return result
 
     def discovery_authority(self) -> dict[str, Any]:
@@ -48,6 +54,10 @@ class OfflineRoute:
 
     def validate(self) -> None:
         """Validate immutable operator version and hard limits without touching input files."""
+        if self.selection is not None:
+            if not isinstance(self.selection, SelectionPolicy):
+                raise EvidenceError('invalid_selection_policy')
+            self.selection.validate()
         if self.supplementation is not None:
             if not isinstance(self.supplementation, SupplementationPolicy):
                 raise EvidenceError('invalid_supplementation_policy')

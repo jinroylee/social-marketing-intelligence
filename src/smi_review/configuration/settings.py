@@ -16,7 +16,9 @@ from smi_ingestion.contracts import RunLimits
 from smi_ingestion.evidence import EvidenceError
 from smi_monitoring.alerts import VolumeThreshold
 from smi_monitoring.semantic import ControversyThreshold
+from smi_ingestion.adapters import capabilities
 from smi_tasks import OfflineRoute
+from smi_tasks.discovery import SelectionPolicy
 from smi_tasks.supplementation import SupplementationPolicy
 from smi_runtime import codes as runtime_codes
 from smi_runtime.settings import BACKOFF_LIMITS, MAINTENANCE_LIMITS, TICK_LIMITS, MaintenanceBounds, RuntimeSettings, TickBounds
@@ -73,6 +75,37 @@ def reference(value, name):
     if not isinstance(value, str) or re.fullmatch(r'[A-Za-z_][A-Za-z0-9_]{0,127}', value) is None:
         raise ConfigurationError('invalid_secret_reference', name)
     return value
+
+
+def _selection(value):
+    """Parse ``[offline.selection]``: all seven keys, closed values, no defaults."""
+    try:
+        if not isinstance(value, dict) or set(value) != set(SelectionPolicy.__dataclass_fields__):
+            raise EvidenceError('invalid_selection_policy')
+        policy = SelectionPolicy(**value)
+        policy.validate()
+    except (EvidenceError, TypeError, ValueError):
+        raise ConfigurationError('invalid_selection_policy', 'offline.selection') from None
+    return policy
+
+
+def _registry(value):
+    """Check the optional expected capability registry version; absent means no check."""
+    sources = table(value, ('capability_registry',), 'sources')
+    if 'capability_registry' not in sources:
+        return None
+    if sources['capability_registry'] != capabilities.REGISTRY_VERSION or type(sources['capability_registry']) is not str:
+        raise ConfigurationError('capability_registry_mismatch', 'sources.capability_registry')
+    return sources['capability_registry']
+
+
+def _offline_document(route):
+    """Digest input of the offline route; an unset selection keeps the pre-S11 document."""
+    if route is None:
+        return None
+    document = asdict(route)
+    document.pop('selection')
+    return document
 
 
 def owner_validation(call, name):
@@ -200,7 +233,7 @@ class PilotConfig:
     @classmethod
     def from_document(cls, document: dict, *, base: Path | None = None) -> PilotConfig:
         """Validate the same effective contract for files and legacy CLI adapters."""
-        doc = table(document, ('version', 'local', 'database', 'review', 'routes', 'offline', 'monitoring', 'defaults', 'cost_scopes', 'runtime'), 'configuration')
+        doc = table(document, ('version', 'local', 'database', 'review', 'routes', 'offline', 'monitoring', 'defaults', 'cost_scopes', 'runtime', 'sources'), 'configuration')
         if type(doc.get('version')) is not int or doc['version'] != 1:
             raise ConfigurationError('unsupported_version')
         base = (base or Path.cwd()).resolve()
@@ -275,7 +308,7 @@ class PilotConfig:
             scope = owner_validation(lambda: CostScope(**definition), 'cost_scopes')
             canonical_scope = owner_validation(scope.document, 'cost_scopes')
             scopes.append((name, CostScope(**{k: v for k, v in canonical_scope.items() if k != 'synthetic'})))
-        offline = table(doc.get('offline', {}), ('manifest', 'version', 'limits', 'supplementation'), 'offline')
+        offline = table(doc.get('offline', {}), ('manifest', 'version', 'limits', 'supplementation', 'selection'), 'offline')
         bounds = table(offline.get('limits', {}), RunLimits.__dataclass_fields__, 'offline.limits')
         supplied_limits = {k: integer(v, 'offline.limits.' + k, 1, 2**63 - 1) for k, v in bounds.items()}
         limits = RunLimits(**supplied_limits)
@@ -287,7 +320,8 @@ class PilotConfig:
             owner_validation(policy.validate, 'offline.supplementation')
         manifest = path_text(offline.get('manifest'), 'offline.manifest', optional=True)
         route_version = text(offline.get('version', 'offline-fixture-v1'), 'offline.version')
-        offline_route = OfflineRoute((base / manifest).resolve(), route_version, supplementation=policy) if manifest else None
+        selection = _selection(offline['selection']) if 'selection' in offline else None
+        offline_route = OfflineRoute((base / manifest).resolve(), route_version, supplementation=policy, selection=selection) if manifest else None
         if offline_route:
             offline_route = replace(offline_route, limits=replace(offline_route.limits, **supplied_limits))
             owner_validation(offline_route.validate, 'offline')
@@ -310,10 +344,15 @@ class PilotConfig:
             'routes': {name: asdict(setting) for name, setting in parsed},
             'cost_scopes': {name: scope.document() for name, scope in scopes},
             'model': asdict(model_route) if model_route else None, 'criteria': criteria,
-            'offline': asdict(offline_route) if offline_route else None, 'limits': asdict(limits),
+            'offline': _offline_document(offline_route), 'limits': asdict(limits),
             'volume': asdict(volume) if volume else None, 'controversy': asdict(controversy) if controversy else None,
             'topic_defaults': topic, 'runtime_interval_seconds': interval, 'version': 1,
             'runtime': runtime.document() if runtime else None}
+        if selection is not None:
+            effective['selection'] = selection.document()
+        registry = _registry(doc['sources']) if 'sources' in doc else None
+        if registry is not None:
+            effective['sources'] = {'capability_registry': registry}
         digest = hashlib.sha256(json.dumps(effective, sort_keys=True, default=str, separators=(',', ':')).encode()).hexdigest()
         return cls(digest, actor, workspace, env, schema, (base / evidence).resolve(), port, display_age, revalidation, schedule, monitoring, catalog,
                    tuple(parsed), tuple(scopes), model_route, criteria, offline_route, limits, volume, controversy, topic, interval, canonical, base,
