@@ -39,3 +39,6 @@
 - S11-HG7: ranked_count is the number of ranked candidates, not the number admitted.
 - S11-HG8: The rank-inputs read keeps the include_synthetic=True opt-in; AC8 and the docs state it, including that offline keyword results need it.
 - S11-HG9: R66's graph check covers only the routes whose policy retains data; S11 does not change web retention.
+- S11-R1-C6: The task read gives every supplied-reference (fixture-json) task the selection status not_applicable, whenever it was admitted; legacy_unrecorded stays only for tasks admitted before S11; the contract, API docs and tests name the new value.
+- S11-R1-C14: R24 applies to the validator path only; a TOML file that the TOML reader cannot read keeps the installed configuration_unreadable, and the contract wording says so.
+- S11-R1-C12: The failure-code registry is unchanged in S11; task_configuration_changed showing as unclassified_failure in lineage is a pre-existing known issue for a later ticket.

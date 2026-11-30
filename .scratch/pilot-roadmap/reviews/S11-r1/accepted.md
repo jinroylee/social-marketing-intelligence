@@ -323,3 +323,8 @@ Severity: AC10 says a differing authority "is refused with the installed `live_s
 {"candidate":"C17","voter":"validator","vote":"REAL","severity":"MINOR","own_repro":true}
 {"candidate":"C18","voter":"validator","vote":"REAL","severity":"MINOR","own_repro":true}
 ```
+
+## Coordinator section: Answerer decisions (answers/S11-r1-ans-decisions.md; binding)
+- S11-R1-C6 (b, new status): the task read gives every `fixture-json` task `{"status": "not_applicable"}` (queued, running and finished; admitted before or after S11). `legacy_unrecorded` stays only for discovery tasks without a pin (admitted before S11). Amend contract AC8 (the status list) and add a row; update docs/tasks.md, docs/source-integrations.md, docs/data-model.md and any API/client description of the status set. Failing test first: a fixture-json task admitted now and one admitted with a pre-S11 scope both read `not_applicable`; a pre-S11 discovery task still reads `legacy_unrecorded`. The fixture-json scope bytes stay unchanged (AC9).
+- S11-R1-C14 (a): no code change. Amend R24's wording: the 4,301-digit case applies to `PilotConfig.from_document` (the validator path); a TOML file that the reader cannot parse keeps `configuration_unreadable` (AC6 installed error).
+- S11-R1-C12 (b): no change in S11. Known issue (pre-existing): `task_configuration_changed` is not in `lineage.TASK_FAILURE_CODES`; lineage shows `unclassified_failure`. Do NOT edit tests/test_runtime_health.py again.
