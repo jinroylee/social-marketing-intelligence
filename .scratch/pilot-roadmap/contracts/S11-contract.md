@@ -345,7 +345,7 @@ Operators and planners can distinguish a route's installed capability, actual ac
 - **Auth/secrets/credentials/live-provider:** the readiness read projects authorization flags. No credential or enablement change.
 - **Public /api/v1 change:** yes, two new GET routes.
 - **Operator configuration:** the optional key `[sources].capability_registry` changes nothing for an existing pilot TOML; a file that sets it to another version fails at load.
-- **tools/check.py/CI/agent config/protected file:** protected instruction files, listed below; no existing-test edit. The owner approves them at sign-off. [S11-Q9]
+- **tools/check.py/CI/agent config/protected file:** protected instruction files and one existing-test edit, listed below. The owner approves them at sign-off. [S11-Q9]
 - **Expected product diff size:** about 1,200–1,800 changed lines.
 
 ### Protected-change list (exact paths)
@@ -363,4 +363,6 @@ The sibling `CLAUDE.md` symlinks are not changed.
 
 ### Existing-test edit list
 
-Empty. No existing test, helper or fixture is changed.
+- `tests/test_runtime_health.py`, `test_ac15_every_task_failure_code_and_alert_detect_refusal_is_a_stored_reason`: the literal `task_codes` set gains `'source_capability_changed'` (AC10, R45).
+
+No other existing test, helper or fixture is changed.
