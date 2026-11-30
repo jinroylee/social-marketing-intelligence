@@ -283,3 +283,37 @@ def test_r29_extreme_offset_live_publication_time_ends_terminally(stack, tmp_pat
     # The same terminal outcome as the route without a policy: the one record is unassessable.
     assert (done['status'], done['failure']) == ('failed', {'phase': 'ingestion', 'code': 'discovery_selection_unassessable'})
     assert len(requests) == 1
+
+
+def supplemented(stack, tmp_path):
+    from test_supplementation import configured
+    tasks, evidence, _ = configured(stack, tmp_path)
+    route = replace(tasks.route, selection=SelectionPolicy(**POLICY))
+    return AcquisitionTasks(tasks.db, route=route, authority=tasks.authority, live_discovery_enabled=True), evidence
+
+
+def test_ac8_supplemented_live_task_keeps_its_checkpoint_selection(stack, tmp_path, monkeypatch):
+    from smi_ingestion.support import IngestedEvidence
+    from test_keyword_discovery import proposal
+    from test_supplementation import boundary, profile, target
+
+    tasks, evidence = supplemented(stack, tmp_path)
+    boundary(monkeypatch, [(200, [post()]), (200, [profile()])])
+    task_id = approved_task(tasks, proposal(profile_supplement=target()))
+    done = OfflineTaskWorker(tasks.db, evidence.root, live_discovery=replace(enabled(), profile_supplementation_authorized=True)).run_one(task_id, WORKER)
+    assert done['supplementation']['reason'] == 'field_observed'
+    assert (done['selection']['status'], done['selection']['ranked_count'], done['selection']['omissions']) == ('recorded', 1, [])
+    assert IngestedEvidence(tasks.db).run_selection(done['attempts'][0]['run_id'], HUMAN)['ranked'] == [1]
+
+
+def test_ac8_supplemented_out_of_window_live_task_keeps_its_omission(stack, tmp_path, monkeypatch):
+    from test_keyword_discovery import proposal
+    from test_supplementation import boundary, target
+
+    tasks, evidence = supplemented(stack, tmp_path)
+    boundary(monkeypatch, [(200, [post(create_time='2026-11-20T00:00:00Z')])])
+    task_id = approved_task(tasks, proposal(profile_supplement=target()))
+    done = OfflineTaskWorker(tasks.db, evidence.root, live_discovery=replace(enabled(), profile_supplementation_authorized=True)).run_one(task_id, WORKER)
+    assert done['supplementation']['decision'] == 'stop'
+    assert (done['selection']['status'], done['selection']['ranked_count'], done['selection']['omissions']) == (
+        'recorded', 0, [{'source_position': 1, 'reason': 'outside_query_scope'}])
