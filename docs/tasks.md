@@ -239,7 +239,7 @@ The omission reasons are `outside_query_scope` (a record that the scope match re
 - `legacy_unrecorded`: a task admitted before the capability pin existed;
 - `unreadable`: a stored pin, policy or checkpoint selection that cannot be read.
 
-`IngestedEvidence.rank_inputs` returns the rank inputs of observations under the current display policy, `legacy_unrecorded` for an observation without them and `unavailable` when display is not permitted.
+`IngestedEvidence.rank_inputs(observation_ids, actor, include_synthetic=False)` returns the rank inputs of observations under the current display policy, `legacy_unrecorded` for an observation without a readable rank-inputs object and `unavailable` when display is not permitted. A member that cannot be read is null, and the other members stay. Synthetic observations need the explicit opt-in `include_synthetic=True`; without it the read raises `synthetic_evidence_excluded`. Offline keyword results are synthetic, so a read of their rank inputs needs the opt-in.
 
 ### Capability pin and dispatch recheck
 

@@ -548,7 +548,17 @@ The inspector uses the shared freshness controller with one view per `candidate:
 
 `GET /api/v1/source-capabilities` and `GET /api/v1/source-capabilities/{route_id}` accept no query key. A query, also an empty `?`, gives 400 `invalid_request` with retry kind `new-human-request`. A `route_id` that does not match `[a-z0-9-]{1,64}` gives 400 `invalid_request`. A well-formed ID that is not installed gives 404 `not_found` with retry kind `same-read`. An empty segment gives the router's 404 `not_found`.
 
-Both reads are source-free, with `frontier: null`, `display_valid_until: null` and no allowed action. The list `data` is `{registry_version, configuration_digest, routes}`, and each route is its registry entry plus `readiness`. The registry entries and the readiness facets are described in [the source capability registry](source-integrations.md#source-capability-registry). `ReviewWorkspace` serves them through `SourceCapabilities` from pilot composition. A review app that has no pilot composition returns 503 `configuration_required`. `GET /readiness` is unchanged.
+Both reads are source-free, with `frontier: null`, `display_valid_until: null` and no allowed action. The list `data` is `{registry_version, configuration_digest, routes}`, and each route is its registry entry plus `readiness`.
+
+Start a local server with a pilot configuration, then read both routes:
+
+```bash
+uv run --locked smi-review --config pilot.toml
+curl -s http://127.0.0.1:8765/api/v1/source-capabilities
+curl -s http://127.0.0.1:8765/api/v1/source-capabilities/tiktok-oembed
+```
+
+The server listens on `[review].port` (default 8765). The first response has `kind`, `content_state`, `allowed_actions` and `data` with `registry_version`, `configuration_digest` and `routes`. The second response has the `tiktok-oembed` entry with its `readiness` object. The registry entries and the readiness facets are described in [the source capability registry](source-integrations.md#source-capability-registry). `ReviewWorkspace` serves them through `SourceCapabilities` from pilot composition. A review app that has no pilot composition returns 503 `configuration_required`. `GET /readiness` is unchanged.
 
 ### Locale preference
 
