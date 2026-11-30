@@ -289,3 +289,136 @@ def test_c8_4_near_miss_a_wrong_namespace_entry_fails_the_comparison(monkeypatch
     monkeypatch.setitem(capabilities._BY_ID, 'tiktok-web', capabilities.replace_entry(entry, native_namespace='tiktok:public'))
     with pytest.raises(AssertionError):
         test_tiktok_web_receipt()
+
+
+# S11-R1-C15: collector receipts, limit + 1 inputs and the AC11 minimal results. Literal values are the AC1 table.
+X_LIMITS = {'max_requests': 1, 'max_records': 10, 'max_request_bytes': 2048, 'max_response_bytes': 65536}
+X_WINDOW = {'settings': {'query': 'cushion'}, 'window_start': '2026-10-28T09:00:00+00:00', 'window_end': '2026-10-28T10:00:00+00:00'}
+
+
+def test_x_recent_search_collector_receipt_and_limits():
+    from live_x_support import CLOCK as X_CLOCK, collect_live, live_reply, posts_in
+    from smi_monitoring.polling import route
+
+    records, receipt = collect_live(X_WINDOW, live_reply(posts_in(X_WINDOW['window_end'], 10)), X_CLOCK)
+    entry = capabilities.entry('x-recent-search').document()
+    assert {key: entry['limits'][key] for key in X_LIMITS} == X_LIMITS
+    assert {key: route.BOUNDS[key] for key in X_LIMITS} == X_LIMITS
+    assert len(records) == 10 and receipt['requests'] == 1
+
+
+def test_x_recent_search_one_more_record_is_refused():
+    from live_x_support import CLOCK as X_CLOCK, collect_live, live_reply, posts_in
+
+    with pytest.raises(EvidenceError, match='live_x_response_record_limit'):
+        collect_live(X_WINDOW, live_reply(posts_in(X_WINDOW['window_end'], 11)), X_CLOCK)
+
+
+def test_x_recent_search_one_more_request_is_not_sent():
+    from live_x_support import CLOCK as X_CLOCK, collect_live, live_reply, posts_in
+
+    # A further page exists; the route sends one request only (collect_live asserts one request).
+    records, receipt = collect_live(X_WINDOW, live_reply(posts_in(X_WINDOW['window_end'], 10), pagination_remaining=True), X_CLOCK)
+    assert len(records) == 10 and receipt['requests'] == 1
+
+
+def test_x_recent_search_response_above_the_byte_limit_is_refused():
+    from live_x_support import CLOCK as X_CLOCK, collect_live
+
+    with pytest.raises(EvidenceError, match='live_x_response_byte_limit'):
+        collect_live(X_WINDOW, (200, b'x' * (X_LIMITS['max_response_bytes'] + 1), {}), X_CLOCK)
+
+
+def test_x_recent_search_request_one_byte_above_the_limit_is_refused():
+    from smi_monitoring.polling.route import XRecentRoute
+    from live_x_support import CLOCK as X_CLOCK, SYNTHETIC_CONFIG
+
+    route = XRecentRoute(SYNTHETIC_CONFIG)
+
+    def url(length):
+        return route.validate({**X_WINDOW, 'settings': {'query': 'a' * length}}, X_CLOCK)
+    length = 1
+    while len(url(length).encode()) < X_LIMITS['max_request_bytes']:
+        length += 1
+    assert len(url(length).encode()) == X_LIMITS['max_request_bytes']
+    with pytest.raises(EvidenceError, match='live_x_request_byte_limit'):
+        url(length + 1)
+
+
+@pytest.mark.clock_sensitive
+def test_monitoring_x_promotion_receipt_keeps_one_record_per_run(stack, tmp_path):
+    from test_monitoring_promotion import OPERATOR, prepared
+
+    recent, promotion, window = prepared(stack, tmp_path)
+    assert len(window['observations']) == 2  # one more than max_records_per_run
+    result = promotion.promote(window['window_id'], tuple(o['observation_id'] for o in window['observations']), OPERATOR,
+                               request_id='receipt')
+    entry = capabilities.entry('monitoring-x').document()
+    assert entry['limits'] == {'max_records_per_run': 1}
+    runs = [stack[2].inspect(item['run_id']) for item in result['items']]
+    assert len({item['run_id'] for item in result['items']}) == 2
+    assert all(run['records_used'] == 1 and run['limits']['max_records'] == 1 for run in runs)
+    # Promotion keeps no payload copy; test_recent_x_promotion_mapper_receipt compares the mapper result.
+    assert {stack[1].get(item['observation_id']).adapter_id for item in result['items']} == {'monitoring-x'}
+
+
+def curated_snapshot(tmp_path):
+    import shutil as files
+    source = __import__('pathlib').Path(__file__).parents[1] / 'examples/curated/jp-kbeauty-tiktok-2026-10-05'
+    target = tmp_path / 'snapshot'
+    files.copytree(source, target)
+    return target / 'snapshot-manifest.json'
+
+
+def test_snapshot_json_import_receipt(tmp_path):
+    from smi_ingestion.evidence_sets import snapshot
+
+    loaded = snapshot.load_snapshot(curated_snapshot(tmp_path))
+    entry = capabilities.entry('snapshot-json').document()
+    assert entry['limits'] == {'max_snapshot_bytes': 16777216} and snapshot.MAX_SNAPSHOT_BYTES == 16777216
+    batches = [normalize_record(record) for record in loaded.records]
+    assert {key.namespace for batch in batches for key in batch.entities} == {entry['native_namespace']}
+    assert {m.definition for batch in batches for m in batch.metrics} <= set(entry['metrics'])
+
+
+@pytest.mark.parametrize('size, code', [(16777216, 'snapshot_digest_mismatch'), (16777217, 'snapshot_too_large')])
+def test_snapshot_json_one_byte_above_the_limit_is_refused(tmp_path, size, code):
+    from smi_ingestion.evidence_sets import snapshot
+
+    manifest = curated_snapshot(tmp_path)
+    document = json.loads(manifest.read_text())
+    (manifest.parent / document['snapshot']).write_bytes(b' ' * size)
+    with pytest.raises(EvidenceError, match=code):
+        snapshot.load_snapshot(manifest)
+
+
+def test_minimal_url_only_oembed_result_creates_no_entity_field_or_account():
+    class Fake:
+        def fetch(self, url, max_bytes):
+            return OEmbedHTTPResponse(200, json.dumps({'type': 'video', 'provider_name': 'TikTok', 'author_url': PROFILE,
+                                                       'html': '<blockquote></blockquote>'}).encode())
+    drafts, _ = drain(TikTokOEmbedCollector(Fake(), lambda: CLOCK), {'adapter': 'tiktok-oembed', 'references': [PROFILE + '/video/1234567890']})
+    batches = [TikTokOEmbedMapper().normalize(observed(d), d.payload) for d in drafts]
+    assert batches and all(not b.entities and not b.fields and not b.metrics for b in batches)
+    assert capabilities.entry('tiktok-oembed').document()['native_namespace'] is None
+
+
+def test_profile_only_brightdata_result_creates_entities_only_in_tiktok_public():
+    from smi_ingestion.adapters.bright_data import BrightDataHTTPResponse
+
+    profile = BrightDataHTTPResponse(200, json.dumps([{'account_id': '123456789', 'url': PROFILE, 'nickname': 'n'}]).encode())
+    transport = BrightDataFake(profile, BrightDataHTTPResponse(200, b'[]'))
+    drafts, _ = drain(BrightDataTikTokCollector(transport, lambda: CLOCK, lambda: 'token'),
+                      {'adapter': 'brightdata-tiktok', 'references': [PROFILE], 'num_of_posts': 10})
+    batches = [BrightDataTikTokMapper().normalize(observed(d), d.payload) for d in drafts]
+    namespaces = {key.namespace for batch in batches for key in batch.entities}
+    assert namespaces == {'tiktok:public'} == {capabilities.entry('brightdata-tiktok').document()['native_namespace']}
+    assert {key.kind for batch in batches for key in batch.entities} == {'account'}
+
+
+def test_c15_near_miss_a_wrong_x_limit_fails_the_receipt(monkeypatch):
+    entry = capabilities.entry('x-recent-search')
+    changed = tuple((key, 2 if key == 'max_requests' else value) for key, value in entry.limits)
+    monkeypatch.setitem(capabilities._BY_ID, 'x-recent-search', capabilities.replace_entry(entry, limits=changed))
+    with pytest.raises(AssertionError):
+        test_x_recent_search_collector_receipt_and_limits()
