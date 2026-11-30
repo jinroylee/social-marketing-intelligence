@@ -8,7 +8,6 @@ import json
 from psycopg.types.json import Jsonb
 import pytest
 
-from edge_cases.hostile import nested
 from smi_ingestion.adapters import capabilities
 from smi_ingestion.adapters.keyword_fixture import KeywordFixtureCollector
 from smi_ingestion.contracts import RunLimits
@@ -343,8 +342,8 @@ def tamper(tasks, task_id, path, value):
 
 
 TAMPERS = {'int5000': '9' * 5000, 'neg5000': '-' + '9' * 5000, 'int4300': '9' * 4300, 'neg4300': '-' + '9' * 4300,
-           'e400': '1' + '0' * 400, 'neg_e400': '-1' + '0' * 400, 'float1e400': '1e400', 'depth10000': json.dumps(nested(10_000)),
-           'depth5000': json.dumps(nested(5000)), 'utc_high': '"9999-12-31T23:59:59-05:00"', 'utc_low': '"0001-01-01T00:00:00+05:00"',
+           'e400': '1' + '0' * 400, 'neg_e400': '-1' + '0' * 400, 'float1e400': '1e400', 'depth10000': '[' * 10_000 + ']' * 10_000,
+           'depth5000': '[' * 5000 + ']' * 5000, 'utc_high': '"9999-12-31T23:59:59-05:00"', 'utc_low': '"0001-01-01T00:00:00+05:00"',
            'boolean': 'true', 'string': '"1"'}
 
 
@@ -467,7 +466,8 @@ def test_ac8_rank_inputs_are_unavailable_when_display_is_withdrawn_and_reject_sy
 
 
 def scheduled_owner(stack, tmp_path, policy):
-    from smi_tasks import ScheduledDiscovery, TaskAuthority
+    from smi_tasks import TaskAuthority
+    from smi_tasks.schedules import ScheduledDiscovery
     from test_schedules import Clock
 
     tasks, evidence, _ = discovery_setup(stack, tmp_path)

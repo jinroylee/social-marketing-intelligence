@@ -13,6 +13,7 @@ from psycopg import Connection
 from psycopg.types.json import Jsonb
 
 from smi_ingestion.db import Database
+from smi_ingestion.adapters import capabilities
 from smi_ingestion.evidence import EvidenceError
 from smi_ingestion.evidence_sets import ActorContext
 from smi_ingestion.support import IngestedEvidence, SupportReference
@@ -63,7 +64,9 @@ class DiscoveryHistory:
         key = hashlib.sha256(json.dumps({'route': scope['route'], 'query': query}, sort_keys=True).encode()).hexdigest()
         context = {'manifest_hash': scope['manifest_hash'], 'route_version': scope['route_version'],
                    'mapper_key': mapper_key, 'processing_revision': policy['processing_revision'] if policy else 'canonical-v1',
-                   'limits': limits, 'input': scope.get('discovery_context')}
+                   'limits': limits, 'input': scope.get('discovery_context'),
+                   'selection_policy': scope.get('selection_policy'),
+                   'capability': scope.get('capability') or _baseline_pin(scope['route'])}
         prior = connection.execute("SELECT * FROM discovery_history WHERE workspace_id=%s AND query_key=%s AND decision='retrieve' ORDER BY sequence DESC LIMIT 1", (self.workspace_id, key)).fetchone()
         decision, reason, freshness = 'retrieve', 'no_prior_retrieval', 'unknown'
         # A newer permitted capture cannot erase a withdrawal of an older
@@ -87,7 +90,7 @@ class DiscoveryHistory:
             reason = 'prior_incomplete_or_failed'
             references = _references(prior['support'])
             members = self.evidence.read(references, actor, purpose='process', include_synthetic=True, connection=connection) if references else []
-            if context != prior['retrieval_context']:
+            if context != _with_selection_defaults(prior['retrieval_context'], scope['route']):
                 reason = 'retrieval_or_processing_context_changed'
             elif policy is None:
                 reason = 'freshness_policy_unconfigured'
@@ -165,3 +168,16 @@ class DiscoveryHistory:
                 'recorded_usable_publication_ids': row['usable_publication_ids'],
                 'capture_basis_task_id': str(basis_task_id),
                 'outcome': row['outcome'], 'failure': row['failure'], 'captures': captures}
+
+
+def _baseline_pin(route: str) -> dict[str, Any] | None:
+    """The version-1 capability pin that a scope without a pin is compared as."""
+    digest = capabilities.BASELINE_DIGESTS.get(route)
+    return {'registry_version': capabilities.REGISTRY_VERSION, 'route': route, 'entry_digest': digest} if digest else None
+
+
+def _with_selection_defaults(context: Any, route: str) -> Any:
+    """Read a history context recorded before S11 as no selection policy and the version-1 pin (S11-G13)."""
+    if not isinstance(context, dict):
+        return context
+    return {'selection_policy': None, 'capability': _baseline_pin(route), **context}
