@@ -453,7 +453,8 @@ class AcquisitionTasks:
             return {'status': 'legacy_unrecorded'}
         pin = scope['capability']
         if not (isinstance(pin, dict) and set(pin) == {'registry_version', 'route', 'entry_digest'}
-                and pin['registry_version'] in capabilities.REGISTRY_VERSIONS and pin['route'] == scope.get('route')
+                and isinstance(pin['registry_version'], str) and pin['registry_version'] in capabilities.REGISTRY_VERSIONS
+                and isinstance(pin['route'], str) and pin['route'] == scope.get('route')
                 and isinstance(pin['entry_digest'], str) and _HEX64.fullmatch(pin['entry_digest'])):
             return {'status': 'unreadable'}
         if 'selection_policy' not in scope:
