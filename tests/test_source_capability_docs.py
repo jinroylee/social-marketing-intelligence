@@ -194,3 +194,14 @@ def test_live_schedule_authority_list_names_the_pin_and_the_policy():
     assert 'capability' in section and 'selection policy' in section
     roadmap = [line for line in read('docs/roadmap.md').splitlines() if line.startswith('| Acquisition |')][0]
     assert 'installed' in roadmap and 'one bounded sample' in roadmap
+
+
+def test_development_reference_table_lists_sources_and_offline_selection():
+    rows = {line.split('|')[1].strip().strip('`'): line for line in read('docs/development.md').splitlines()
+            if line.startswith('| `')}
+    assert '`capability_registry`' in rows['sources'] and '`capability_registry_mismatch`' in rows['sources']
+    assert '`unknown_key`' in rows['sources']
+    assert '`selection`' in rows['offline']
+    for key in selection.POLICY_KEYS:
+        assert f'`{key}`' in rows['offline.selection']
+    assert '`invalid_selection_policy`' in rows['offline.selection'] and '1–366' in rows['offline.selection']
