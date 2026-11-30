@@ -190,7 +190,7 @@ In the coverage that the source owns, each permitted source member carries these
 - the corpus digest
 - the source and selection positions
 - the counts of matching, unassessable and corpus records
-- `priority='source_response_order'` / `method='literal-caption-subject-time-v1'`
+- `priority='source_response_order'` / `method='literal-caption-subject-time-v1'` when the task has no selection policy. A task with a pinned selection policy has `priority='selection_policy'` and the keys of [the bounded selection policy](#bounded-selection-policy)
 
 Native identities stay in the stable `offline-keyword:public` namespace across queries. Capture and source times and missing source fields stay distinct from local ingestion and publication times. Task coverage reports `scope='bounded_query_discovery'`, one requested query, the actual returned observations, requests and bytes, and the missing fields. `remaining_inputs` counts quarantined and pending records. When bounded work stops, it also counts one unresolved selection frontier. It does not estimate the number of market records that are still missing.
 
@@ -203,6 +203,51 @@ The wording or position of a query alone creates no new capture identity and no 
 Run the browser with `smi-review --offline-manifest examples/synthetic/keyword-discovery-manifest.json --offline-route-version offline-keyword-v1`. Save, review and approve the explicit scope. Then execute its task with the existing bounded worker command.
 
 The CLI `save-proposal` accepts the same example proposal and configured manifest. The form and the proposal do not accept route, actor, origin, approval or cost configuration. Provider fallback and supplemental acquisition are outside this capability. Registered offline schedules compose it, as a later section describes.
+
+## Bounded selection policy
+
+The optional pilot table `[offline.selection]` gives the operator's selection policy. `smi_tasks.discovery.SelectionPolicy` holds it. All seven keys are required, and there are no defaults:
+
+| Key | Values |
+| --- | --- |
+| `version` | Operator label, 1 to 100 characters |
+| `method` | `bounded-recency-engagement-v1` |
+| `recency_rule` | `published_at_desc` |
+| `recency_bucket_days` | Whole number of days, 1 to 366 |
+| `engagement_rule` | `route_primary_metric_desc` |
+| `trend_baseline` | `none` |
+| `unknown_disposition` | `after_known` |
+
+Any other value, a missing key or an added key stops startup with `invalid_selection_policy` for `offline.selection`. Without the table, discovery keeps the source response order.
+
+The policy orders the candidates of the one pinned sample before the collector emits the first record. A candidate is a `matched` or `unassessable` record. The order is:
+
+1. Known candidates: a `matched` record with a valid publication time and a non-negative integer value of the route's main engagement metric (`synthetic.views.v1` for `offline-keyword-json`, `brightdata.tiktok.play_count.v1` for `brightdata-tiktok-keyword`). They are sorted by the recency bucket `floor(published_at epoch seconds / (recency_bucket_days × 86400))`, newest first, then by the metric value, highest first, then by source position.
+2. Candidates with unknown inputs, after all known candidates, in source order.
+
+The trend input is always `unknown_no_supported_baseline`. No route has a supported trend baseline, so no read claims a trend. The policy never adds a record that the scope match rejects. It does not change the run limits, the request count or the request size. The live route asks for one record, so the live order ranks one record.
+
+Each emitted ranked observation has `selection_policy` (`version`, `method`, `policy_digest`), `selection_rank` and `rank_inputs` in its discovery coverage. `rank_inputs` holds `published_at`, `recency_bucket`, `engagement` (`metric`, `value`), `trend` and `unknowns`; an input that is present is recorded, also for an unassessable record. The policy digest is the SHA-256 of the canonical JSON of the seven-key policy. The run checkpoint keeps only source positions and omission codes: `ranked` and `omitted`.
+
+The omission reasons are `outside_query_scope` (a record that the scope match rejects, also a live record outside the publication window), `not_collected_run_limit` (a ranked candidate after a run that stopped at its record or request limit) and `not_collected_run_failed` (a ranked candidate after a run that failed). A live record outside the window keeps its observation, request and cost history, but it has no rank and no rank inputs.
+
+`AcquisitionTasks.read` returns `selection` with one of these `status` values:
+
+- `recorded`: the policy, the capability pin, `ranked_count` and `omissions` from the run checkpoint;
+- `not_started`: a pinned policy with no recorded selection yet (queued, waiting before the first collect, or skipped by discovery history);
+- `source_response_order`: a task admitted with no policy;
+- `legacy_unrecorded`: a task admitted before the capability pin existed;
+- `unreadable`: a stored pin, policy or checkpoint selection that cannot be read.
+
+`IngestedEvidence.rank_inputs` returns the rank inputs of observations under the current display policy, `legacy_unrecorded` for an observation without them and `unavailable` when display is not permitted.
+
+### Capability pin and dispatch recheck
+
+Each discovery task that is admitted through a proposal, campaign coverage or a schedule tick has `scope.capability` (`registry_version`, `route`, `entry_digest`) and, when a policy is configured, `scope.selection_policy`. The execution digest covers both keys. A supplied-reference `fixture-json` scope does not change. A task orders by its pinned policy, also when the operator changes the configuration later.
+
+Before the first dispatch of a task (before its ingestion run starts), the worker compares the pin with the installed registry entry. A task without a pin is compared with the version-1 baseline digest. A different digest, a missing route, another registry version or a discovery route without `keyword_discovery` ends the task with `source_capability_changed`: no request, no cost operation, no ingestion run and no observation. This check comes before the live gates. A task that has started its run finishes under its pinned capability. A scope that a person edited fails the execution digest first, with `task_configuration_changed`. Removed access or permission keeps the live waiting reasons, and no refusal starts a task on another route.
+
+An offline schedule tick takes the current configuration. A live schedule activation records the pin and the policy in its route authority. A live schedule activated before the pin existed keeps the source order and no policy until the operator activates it again; its tick compares the authority without the pin and the policy, and requires the installed entry to equal the version-1 baseline.
 
 ## Capture-based discovery avoidance
 
@@ -221,6 +266,7 @@ Newly admitted discovery scopes pin the policy and the context of response, prov
 - the hard limits
 - the actual mapper key
 - the canonical processing revision
+- the pinned selection policy and the capability pin. A history entry recorded before these keys existed counts as no policy and the version-1 baseline pin of its route. A difference gives a new retrieval
 
 Current governed operations for sources and publications verify the prior exact support. A successful `usable_update` **or `no_usable_update`** retrieval can support reuse if two conditions are true. Every retrieved observation must have eligible published support that is currently usable, and there must be no failed or incomplete remainder.
 

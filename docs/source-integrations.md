@@ -16,6 +16,45 @@ This document describes the implemented acquisition capabilities. It also descri
 
 See the [local source commands](user-guide.md#243-direct-live-adapters-and-queued-live-keywordprofile-work), the [adapter code](../src/smi_ingestion/adapters/registry.py) and the [evidence contracts](evidence-sets.md). The examples under `examples/live/` are explicit network operations. The default snapshot workflow is offline. Load credentials from the local configuration. Do not print or commit them. Existing credentials do not authorize more source calls by themselves, and they do not prove source-use clearance (permission under the source terms to use the data).
 
+## Source capability registry
+
+The module `smi_ingestion.adapters.capabilities` has one entry for each installed route. The registry version is `source-capabilities-v1`. An entry states the facts of the installed software only. It does not state access, permission or activation. The entry digest is the SHA-256 of the canonical JSON of the material entry values. A change of the label text is not material. Each other change of an entry value, or of the registry version, is material.
+
+| Route | Operations | Native namespace | `captured_at` | Task integration | `acquires_task_records` |
+| --- | --- | --- | --- | --- | --- |
+| `fixture-json` | `reference_lookup` | `fixture:public` | `source_record` | `task_supplied_reference` | `true` |
+| `fixture-html` | `reference_lookup` | `fixture:public` | `source_record` | `not_task_integrated` | `false` |
+| `snapshot-json` | `snapshot_import` | `web:public` | `source_record` | `not_task_integrated` | `false` |
+| `offline-keyword-json` | `keyword_discovery` | `offline-keyword:public` | `source_record` | `task_discovery` | `true` |
+| `brightdata-tiktok-keyword` | `keyword_discovery` | `brightdata:tiktok-posts` | `unknown` | `task_discovery` | `true` |
+| `brightdata-tiktok` | `profile_lookup` | `tiktok:public` | `retrieval_clock` | `not_task_integrated` | `false` |
+| `brightdata-tiktok-profile` | `profile_field_supplement` | `tiktok:public` | `unknown` | `task_supplementation` | `true` |
+| `tiktok-oembed` | `reference_lookup` | none (no entity) | `retrieval_clock` | `not_task_integrated` | `false` |
+| `tiktok-web` | `reference_lookup` | `web:public` | `retrieval_clock` | `not_task_integrated` | `false` |
+| `x-recent-search` | `recent_search` | `public` (platform `x`) | `unknown` | `monitoring` | `false` |
+| `monitoring-x` | `capture_promotion` | `public` (platform `x`) | `source_record` | `monitoring` | `false` |
+
+- The TikTok oEmbed and TikTok public web adapters are existing for supplied references, not task-integrated. Only `offline-keyword-json` and `brightdata-tiktok-keyword` do keyword discovery. A reference, profile or URL lookup is not keyword discovery.
+- `source_record` means the capture time of the source record. A record without a capture time has a null capture time, and it cannot establish freshness.
+- Equal handles or equal native numbers in two namespaces are not the same identity. The system never infers namespace equality across routes.
+- Each entry also states its fields, unavailable fields, metrics, fixed limits and policy basis. `GET /api/v1/source-capabilities` returns all of them (see [the source capability reads](local-review.md#source-capability-reads)).
+
+### Readiness facets
+
+Each route read has five separate readiness facets. One facet does not change another facet.
+
+| Facet | Values |
+| --- | --- |
+| `installed` | `true` for every registry route |
+| `configuration` | The S02 `state` of `x_recent`, `brightdata_keyword` and `brightdata_profile` (`disabled`, `uninstalled`, `blocked`, `local_prerequisites_satisfied`). `configured` or `not_configured` for `offline-keyword-json` and `fixture-json` (an `[offline].manifest` path is set or not set). `not_configurable` for the other routes |
+| `permission` | `recorded` or `denied` for a provider-mode route (operation and source-use authorization). `not_applicable` for simulated and offline routes. `unrecorded` for routes that have no configuration |
+| `access` | `unknown` for each provider-mode route, `not_applicable` for other routes. No build value is `verified` |
+| `activation` | `activated` or `not_activated` from the trusted runtime switch of a provider-mode route. `not_applicable` for other routes |
+
+The read also returns `missing_prerequisites` and `manifest_check`. For the two manifest routes, `manifest_check` is `at_task_admission`: the read does not open the manifest file, and the task owner checks the file when it admits a task. Every read calls the same readiness reader as `GET /readiness`, so the facets show the current prerequisites. The read contains no credential, environment variable name, provider dataset or snapshot ID, endpoint path, manifest path, cost scope ID, keyword count or day allowance.
+
+The optional pilot key `[sources].capability_registry` names the expected registry version. A configuration without the key starts with no version check. A value other than `source-capabilities-v1` stops startup with `capability_registry_mismatch`.
+
 ## Durable collection progress
 
 `IngestionRunner.resume(run_id, on_commit=...)` gives notifications of evidence commits and canonical commits. `inspect(run_id)` reads counts. It does no I/O and does not advance the state. `CollectedBatch` supports a wait with no observation, with an opaque checkpoint and the actual request attempts. A pending wait promises a safe resume from the checkpoint. An ambiguous operation stays blocked and does not issue the collection again. The saved checkpoint, the reason for the wait and the request usage commit together.

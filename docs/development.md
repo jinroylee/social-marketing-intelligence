@@ -244,6 +244,26 @@ Readiness is available before startup is successful. Migration stays the separat
 
 The `runtime` section of readiness has two shapes. Without a `[runtime]` table it is `{"installed": true, "state": "blocked", "missing_prerequisites": ["runtime"]}`. With the table it is `{"installed": true, "state": "configured", "automation_id": ..., "components": [...], "restart_policy": ...}`. The `configured` state claims no live readiness: each route keeps its own state. Readiness reads no runtime table. Use `smi-runtime health` for the instances, heartbeats and component states.
 
+Two optional tables configure source capabilities and bounded selection:
+
+```toml
+version = 1
+
+[sources]
+capability_registry = "source-capabilities-v1"
+
+[offline.selection]
+version = "pilot-selection-1"
+method = "bounded-recency-engagement-v1"
+recency_rule = "published_at_desc"
+recency_bucket_days = 1
+engagement_rule = "route_primary_metric_desc"
+trend_baseline = "none"
+unknown_disposition = "after_known"
+```
+
+`[sources].capability_registry` names the expected [source capability registry](source-integrations.md#source-capability-registry) version. Without it, the configuration loads with no version check. Another value stops loading with `capability_registry_mismatch`. `[offline.selection]` needs all seven keys; see [the bounded selection policy](tasks.md#bounded-selection-policy). Without either table, readiness output and the configuration digest are the same as before these tables existed. With a table, only `configuration_digest` changes. The readiness command above runs with this file and needs no database while every route is disabled. Readiness facets for each route are in `GET /api/v1/source-capabilities`.
+
 There is no global live-ready flag. These conditions do not cause automatic setup: a missing database or schema, catalog, scope or binding, an incompatible scope basis or rate, an absent ceiling, an inactive cost period and a current accounting blockage. Readiness uses public reads in the workspace scope. It never creates operations, activates topics or schedules, collects evidence or calls a provider.
 
 ### TOML version 1

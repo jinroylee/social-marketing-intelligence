@@ -78,6 +78,8 @@ The governed controller uses local generations, public owner metadata, monotonic
 | `smi_review.configuration` | Bounded versioned settings, explicit overrides, shared composition, selection of the fixture model and readiness without source data | Public owner constructors and readers. No business SQL or activation |
 | `smi_review` / `quality` | Local forms and governed views. Operational review packets and human annotations | Public owners. Each owner keeps its own persistence |
 
+Source route capabilities belong to ingestion. `smi_ingestion.adapters.capabilities` holds the versioned literal entries of the installed routes, also the recent-X route that monitoring owns; tests keep each literal equal to its owner's constants. The readiness facets are configuration facts: pilot composition supplies them to `SourceCapabilities` from the `/readiness` reader, so ingestion imports no review code. Tasks pin the capability and the selection policy in scope and recheck the capability before the first dispatch. The review workspace serves the source-free capability reads.
+
 These owners are boundaries in one application and one database. They are not separate deployments. Each owner writes its own tables. Downstream modules use public readers and transactions that the caller owns. They do not use adapter schemas or SQL across owners. Tasks point toward campaigns and answers. Those owners do not import task authority. Accounting uses an injected task resolver, and it has no dependency on tasks. Monitoring promotion uses a dependency port that ingestion owns, so ingestion never calls back into monitoring.
 
 ## Evidence and knowledge flow
