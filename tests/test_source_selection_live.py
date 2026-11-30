@@ -317,3 +317,14 @@ def test_ac8_supplemented_out_of_window_live_task_keeps_its_omission(stack, tmp_
     assert done['supplementation']['decision'] == 'stop'
     assert (done['selection']['status'], done['selection']['ranked_count'], done['selection']['omissions']) == (
         'recorded', 0, [{'source_position': 1, 'reason': 'outside_query_scope'}])
+
+
+def test_first_live_evidence_save_failure_keeps_the_ranked_selection(stack, tmp_path, monkeypatch):
+    tasks, evidence = live(stack, tmp_path)
+    live_costs(tasks)
+    http_boundary(monkeypatch, [(200, [post()])])
+    task_id = approved_task(tasks)
+    done = OfflineTaskWorker(tasks.db, None, live_discovery=enabled()).run_one(task_id, WORKER)
+    assert done['failure']['code'] == 'payload_storage_unconfigured'
+    assert (done['selection']['status'], done['selection']['ranked_count'], done['selection']['omissions']) == (
+        'recorded', 1, [{'source_position': 1, 'reason': 'not_collected_run_failed'}])

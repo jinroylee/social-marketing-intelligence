@@ -9,7 +9,7 @@ from pathlib import Path
 from typing import Any
 
 from ..contracts import CollectedBatch, ObservationDraft, RunLimits, SourcePolicy, RawObservation, NormalizedBatch
-from ..evidence import EvidenceError
+from ..evidence import CollectionFailure, EvidenceError
 from ..references import parse_reference
 from .json_fixture import JsonFixtureMapper
 from .local import parse_time
@@ -133,27 +133,34 @@ class KeywordFixtureCollector:
             return CollectedBatch((), {'position': position, **({'selection': saved} if saved is not None else {})}, True,
                                   request_attempts=1)
         source_index, record, selection_status = selected[position]
-        source_record = record if isinstance(record, dict) else {}
-        payload = json.dumps(record, sort_keys=True).encode()
-        if len(payload) > limits.max_bytes:
-            raise EvidenceError('byte_limit_reached')
-        policy = manifest['policy']
-        draft = ObservationDraft(
-            source_item_key=f'record:{source_index}', adapter_id=ROUTE,
-            provider_id=manifest['provider_id'], format_version=manifest['format_version'],
-            reference=parse_reference(source_record.get('reference', '') if isinstance(source_record.get('reference', ''), str) else ''), payload=payload, media_type='application/json',
-            captured_at=parse_time(source_record.get('captured_at')), source_as_of=parse_time(source_record.get('source_as_of')),
-            policy=SourcePolicy(policy['context_id'], policy['can_process'], policy['can_retain'], policy['can_display'],
-                                expires_at=parse_time(policy.get('expires_at')), revoked=policy.get('revoked', False)),
-            synthetic=True,
-            coverage={'requested_input': 1, 'truncated': False, 'market_coverage': 'unknown',
-                      'discovery': {**self.scope, 'route': ROUTE, 'route_version': self.route_version,
-                                    'response_sha256': manifest['response_sha256'], 'source_position': source_index + 1,
-                                    'selection_position': position + 1, 'selection_status': selection_status,
-                                    'matching_records': len(selected) - unassessable, 'unassessable_records': unassessable,
-                                    'corpus_records': len(data['records']), 'priority': 'source_response_order', 'method': METHOD,
-                                    **(self._ranked_coverage(self.selection, record, selection_status, source_index, position) if self.selection else {})}})
-        return CollectedBatch((draft,), following, position + 1 == len(selected))
+        frontier = {'position': position, 'selection': saved} if saved is not None else None
+        try:
+            source_record = record if isinstance(record, dict) else {}
+            payload = json.dumps(record, sort_keys=True).encode()
+            if len(payload) > limits.max_bytes:
+                raise EvidenceError('byte_limit_reached')
+            policy = manifest['policy']
+            draft = ObservationDraft(
+                source_item_key=f'record:{source_index}', adapter_id=ROUTE,
+                provider_id=manifest['provider_id'], format_version=manifest['format_version'],
+                reference=parse_reference(source_record.get('reference', '') if isinstance(source_record.get('reference', ''), str) else ''), payload=payload, media_type='application/json',
+                captured_at=parse_time(source_record.get('captured_at')), source_as_of=parse_time(source_record.get('source_as_of')),
+                policy=SourcePolicy(policy['context_id'], policy['can_process'], policy['can_retain'], policy['can_display'],
+                                    expires_at=parse_time(policy.get('expires_at')), revoked=policy.get('revoked', False)),
+                synthetic=True,
+                coverage={'requested_input': 1, 'truncated': False, 'market_coverage': 'unknown',
+                          'discovery': {**self.scope, 'route': ROUTE, 'route_version': self.route_version,
+                                        'response_sha256': manifest['response_sha256'], 'source_position': source_index + 1,
+                                        'selection_position': position + 1, 'selection_status': selection_status,
+                                        'matching_records': len(selected) - unassessable, 'unassessable_records': unassessable,
+                                        'corpus_records': len(data['records']), 'priority': 'source_response_order', 'method': METHOD,
+                                        **(self._ranked_coverage(self.selection, record, selection_status, source_index, position) if self.selection else {})}})
+        except (EvidenceError, OSError, ValueError, KeyError, TypeError) as error:
+            if frontier is None:
+                raise
+            # The ranked selection stays durable when an emission fails before its commit (S11-HG1).
+            raise CollectionFailure(error.code if isinstance(error, EvidenceError) else 'source_unavailable', frontier) from error
+        return CollectedBatch((draft,), following, position + 1 == len(selected), frontier=frontier)
 
     @staticmethod
     def _inputs(record: Any, selection_status: str, source_index: int) -> Candidate:

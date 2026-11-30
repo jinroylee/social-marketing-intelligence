@@ -12,7 +12,7 @@ from typing import Any
 from .adapters.registry import AdapterRegistry
 from .canonical import CanonicalWriter
 from .contracts import CanonicalAdmission, RawObservation, RunLimits
-from .evidence import EvidenceError, EvidenceStore
+from .evidence import CollectionFailure, EvidenceError, EvidenceStore
 
 
 TransactionScope = Callable[[str], AbstractContextManager]
@@ -226,6 +226,8 @@ class IngestionRunner:
             except (EvidenceError, OSError, ValueError, KeyError, TypeError) as error:
                 code = error.code if isinstance(error, EvidenceError) else "source_unavailable"
                 with _transaction(transaction, 'collection_failed') as connection:
+                    if isinstance(error, CollectionFailure):
+                        self.evidence.advance(run_id, error.frontier, complete=False, connection=connection)
                     self.evidence.issue(run_id, None, code, code, connection=connection)
                 break
             if batch.waiting and batch.items:
@@ -254,6 +256,8 @@ class IngestionRunner:
                         raise
                 except EvidenceError as error:
                     with _transaction(transaction, 'collection_failed') as connection:
+                        if batch.frontier is not None:
+                            self.evidence.advance(run_id, batch.frontier, complete=False, connection=connection)
                         self.evidence.issue(run_id, None, error.code, error.code, connection=connection)
                     return self._report(run_id, False, transaction=transaction)
                 if on_commit:

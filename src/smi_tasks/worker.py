@@ -480,5 +480,9 @@ class OfflineTaskWorker:
                                       'resumable': result['status'] == 'refused', 'allowance': result['allowance']})
         except (EvidenceError, OSError, ValueError, KeyError, TypeError) as error:
             code = error.code if isinstance(error, EvidenceError) else 'offline_input_unavailable'
+            if discovery and row['scope'].get('selection_policy') is not None:
+                # A failure the worker raises after the run started also closes the selection (S11-HG1).
+                with execution.transaction('selection_omissions') as connection:
+                    self.evidence.close_selection(run_id, selection.NOT_COLLECTED_RUN_FAILED, connection=connection)
             self._finish(execution, attempt_id, coverage, outcome='failure', failure_phase=phase, failure_code=code)
         return self.tasks.read(task_id, actor)

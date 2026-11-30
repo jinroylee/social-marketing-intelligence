@@ -27,6 +27,14 @@ class EvidenceError(Exception):
         super().__init__(code)
 
 
+class CollectionFailure(EvidenceError):
+    """A collection failure after the collector computed state that the run keeps: ``frontier`` becomes its checkpoint."""
+
+    def __init__(self, code: str, frontier: dict[str, Any]):
+        super().__init__(code)
+        self.frontier = frontier
+
+
 def _instant(value: str | datetime | None) -> datetime | None:
     if value is None:
         return None

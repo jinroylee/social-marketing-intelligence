@@ -68,6 +68,7 @@ class CollectedBatch:
     waiting: wait_codes.WaitCode | None = None
     request_attempts: int = 0
     response_bytes: int = 0  # No-observation HTTP responses still consume the byte budget.
+    frontier: dict[str, Any] | None = None  # The run checkpoint to keep when these items do not commit.
 
 
 @dataclass(frozen=True)
