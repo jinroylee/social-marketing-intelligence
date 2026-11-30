@@ -191,9 +191,9 @@ class IngestionRunner:
         collector, _ = self.registry.resolve(run["adapter_id"])
         with _transaction(transaction, 'reconcile') as connection:
             self.writer.reconcile_applied(run_id, connection=connection)
-        for observation in self.evidence.pending(run_id):
-            if self._process(observation, transaction=transaction, admission=admission, policy_version=policy_version) and on_commit:
-                on_commit("canonical_committed", observation.id)
+        for pending in self.evidence.pending(run_id):
+            if self._process(pending, transaction=transaction, admission=admission, policy_version=policy_version) and on_commit:
+                on_commit("canonical_committed", pending.id)
         if run["status"] == "completed" or run["input_complete"]:
             return self._report(run_id, True, transaction=transaction)
         completed_input = False
@@ -243,7 +243,7 @@ class IngestionRunner:
                     self.evidence.issue(run_id, None, "unsupported_batch_size", "unsupported_batch_size", connection=connection)
                 break
             for draft in batch.items:
-                observation = None
+                observation: RawObservation | None = None
                 try:
                     try:
                         with _transaction(transaction, 'evidence') as connection:
