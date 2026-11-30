@@ -35,7 +35,9 @@ def test_r39_source_integrations_table_equals_the_registry():
         assert operations == ', '.join(f'`{op}`' for op in entry['operations'])
         assert namespace.startswith('none') if entry['native_namespace'] is None else namespace.startswith(f"`{entry['native_namespace']}`")
         assert captured == f"`{entry['time_semantics']['captured_at']}`"
-        assert integration == f"`{entry['task_integration']}`"
+        assert integration.split(':')[0] == f"`{entry['task_integration']}`"
+        if entry['route_id'] in {'tiktok-oembed', 'tiktok-web'}:
+            assert integration.endswith('existing for supplied references, not task-integrated')
         assert acquires == ('`true`' if entry['acquires_task_records'] else '`false`')
     assert 'existing for supplied references, not task-integrated' in section
 
@@ -108,3 +110,47 @@ def test_r44_documented_configuration_loads_and_runs_readiness(tmp_path):
 def test_ac13_instruction_pairs_stay_symlinked(path):
     link = ROOT / path / 'CLAUDE.md'
     assert link.is_symlink() and link.readlink() == Path('AGENTS.md')
+
+
+def test_gate_p2_source_integrations_lists_the_omission_reasons_and_selection_statuses():
+    section = read('docs/source-integrations.md').split('## Source capability registry', 1)[1].split('### Readiness facets', 1)[0]
+    for reason in selection.OMISSION_REASONS:
+        assert f'`{reason}`' in section
+    for status in ('recorded', 'not_started', 'source_response_order', 'legacy_unrecorded', 'unreadable'):
+        assert f'`{status}`' in section
+
+
+def test_hg8_docs_state_the_synthetic_opt_in_of_the_rank_inputs_read():
+    for path in ('docs/tasks.md', 'docs/source-integrations.md'):
+        text = read(path)
+        assert 'include_synthetic=True' in text and 'Offline keyword results are synthetic' in text
+
+
+def documented_curls():
+    block = read('docs/local-review.md').split('### Source capability reads', 1)[1].split('```bash\n', 1)[1].split('```', 1)[0]
+    lines = block.strip().splitlines()
+    assert lines[0] == 'uv run --locked smi-review --config pilot.toml'
+    return [line.split(' ', 2)[2] for line in lines[1:]]
+
+
+def test_gate_p3_documented_curls_run_against_a_local_server(stack, tmp_path, monkeypatch):
+    from urllib.parse import urlsplit
+    from smi_costs import UsageAccounting
+    from smi_review.configuration import PilotConfig, compose
+    from test_review import request, running
+
+    targets = documented_curls()
+    assert [urlsplit(target).path for target in targets] == ['/api/v1/source-capabilities', '/api/v1/source-capabilities/tiktok-oembed']
+    assert {urlsplit(target).netloc for target in targets} == {'127.0.0.1:8765'}
+    db = stack[0]
+    UsageAccounting(db).migrate()
+    monkeypatch.setenv('PILOT_TEST_DATABASE', db.dsn)
+    app = compose(PilotConfig.from_document({'version': 1, 'database': {'url_env': 'PILOT_TEST_DATABASE', 'schema': db.schema}},
+                                            base=tmp_path)).app
+    with running(app) as url:
+        replies = [request(url, path=urlsplit(target).path) for target in targets]
+    assert [status for status, _, _ in replies] == [200, 200]
+    bodies = [json.loads(body) for _, _, body in replies]
+    assert {'kind', 'content_state', 'allowed_actions', 'data'} <= set(bodies[0])
+    assert set(bodies[0]['data']) == {'registry_version', 'configuration_digest', 'routes'}
+    assert bodies[1]['data']['route_id'] == 'tiktok-oembed' and 'readiness' in bodies[1]['data']
