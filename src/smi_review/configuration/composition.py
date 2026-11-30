@@ -29,6 +29,7 @@ from .settings import ConfigurationError, PilotConfig
 from .simulation import FixtureResponsesTransport
 from .credentials import LOCAL_DATABASE_URL, resolve_secrets
 from .readiness import readiness
+from .sources import source_capabilities
 
 
 
@@ -147,4 +148,8 @@ def compose(config: PilotConfig, *, environ=None, dsn=None, legacy_profile_crede
     registry = default_registry() if legacy_profile_credentials else default_registry(profile_token_provider=lambda: profile_token)
     composed = PilotComposition(config, app, db, live, secrets, registry)
     app.readiness_reader = composed.readiness
+    switches = {'x_recent': x.enabled and x.mode == 'provider', 'brightdata_keyword': live.enabled,
+                'brightdata_profile': live.profile_supplementation_authorized}
+    app.workspace.source_capabilities = source_capabilities(config, composed.readiness, switches)
+    app.workspace.configuration_digest = config.digest
     return composed

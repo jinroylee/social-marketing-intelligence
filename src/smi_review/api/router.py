@@ -35,6 +35,7 @@ class Route:
     pattern: str
     parse: Callable[[dict, dict], Any]
     execute: Callable[[RequestContext, Any], ApiRead]
+    no_query: bool = False
 
     def __post_init__(self):
         if self.method not in {'GET', 'POST'} or not self.pattern.startswith('/'):
@@ -112,6 +113,8 @@ class ApiRouter:
             for route in self.routes:
                 matched = re.fullmatch(route.pattern, path)
                 if route.method == method and matched:
+                    if route.no_query and '?' in target:
+                        raise ApiFault()
                     command = route.parse(document, matched.groupdict())
                     dispatched = True
                     result = route.execute(context, command)

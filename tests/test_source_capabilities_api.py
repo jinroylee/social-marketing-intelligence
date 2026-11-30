@@ -36,6 +36,7 @@ def get(app, target):
 
 def bind_costs(db, ceiling='10'):
     costs = UsageAccounting(db)
+    costs.migrate()
     costs.configure_scope(CostScope('live-oct', 'brightdata', 'tiktok-keyword', 'metered', 'USD', START, END,
         unit='declared-record-bound', rate_version='operator-test-only', unit_rate='1',
         measurement_basis='provider_reported'), HUMAN)
@@ -104,8 +105,8 @@ def test_r22_empty_route_segment_gets_the_router_not_found(stack, tmp_path, monk
 
 
 def test_ac5_existing_routes_keep_accepting_an_empty_query_marker(stack, tmp_path, monkeypatch):
-    status, _ = get(composed(stack, tmp_path, monkeypatch).app, '/api/v1/campaigns?')
-    assert status == 200
+    app = composed(stack, tmp_path, monkeypatch).app
+    assert get(app, '/api/v1/bootstrap?')[0] == get(app, '/api/v1/bootstrap')[0] == 200
 
 
 def test_ac5_response_holds_no_secret_handle_path_or_owner_count(stack, tmp_path, monkeypatch):
