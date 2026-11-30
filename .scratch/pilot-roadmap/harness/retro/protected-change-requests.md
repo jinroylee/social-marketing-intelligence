@@ -51,3 +51,9 @@ Overlap note: H2 request 6 and S19 request 3 both change the Validator template;
 
 ## S10 (1 request, Retrospector 2026-11-27)
 1. `REVIEW.md` verify step: FIXED for a value derived per item needs one probe on the real producer's multi-entity shape (for example several posts in one observation), not only a one-entity fixture. (S10-R2-C1; verify-r1.md marked S10-R1-C1 FIXED after a one-post probe)
+
+## S11 (4 requests, Retrospector 2026-12-01)
+1. Lens L2: at each new failure boundary, probe a real filesystem OSError at the first save (payload root replaced by a file) and wrong-type source fields (S11-R1-C2, S11-R2-C1).
+2. Lens L3: for each new stored key that a reader takes from a fixed place, run each installed feature that wraps or rewrites that state together with the new feature (S11-R1-C4, H5-R1-C7).
+3. Validator template: for a failure-path class, the total boundary over every exception kind is binding, not a non-binding mechanism (S11-R1-C2 -> S11-R2-C1, S09-R2-C1).
+4. `REVIEW.md` section 4.3: a verifier PARTIAL of an accepted MAJOR keeps that severity when the remaining instance fails the same binding sentence on real input; being rare does not lower it (S11-R2-C1).

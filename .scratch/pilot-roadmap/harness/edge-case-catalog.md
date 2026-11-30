@@ -33,6 +33,7 @@ Required rows:
 6. Graph or seed inputs that switch between literal and derived semantics.
 7. An explicit per-call bound beside a configured setting is tested below, equal to and above the setting, and every calculation reads the explicit value; a value above the setting gives the named error before any work. (S09-R1-C1, S07-R1-F1)
 8. An owner read with an internal cap, page or prefix (LIMIT, first N) is tested with more items than the cap and the wanted item behind it; the item is reached or counted as waiting, and a deadline at a page boundary still counts the unread candidates. (S09-R1-C3, S09-R2-C3, S07-R1-F2, S07-R1-F5)
+9. Feature pairs: each new configuration table, flag or mode, together with each installed feature that wraps, rewrites or bounds the same state (supplementation, resume, schedules), gets one row that states the result or the named error. (H5-R1-C7, S11-R1-C4)
 
 ## C3 hostile-input — parsers, CLI, config, file paths
 Origin: S02-R1-F1, S02-R1-F2, S02-R2-F1, S02-R2-F2, H3-R1-C3, H3-R3-C1, H3-R5-C1.
@@ -44,7 +45,7 @@ Required rows:
 4. Very long paths; path traversal (`..`); symlinks if paths are resolved. Also case and Unicode-form aliases on case-insensitive volumes, and `..` after a symlinked component. (H2-R1-C14, H2-R3-C1, H2-R4-C4)
 5. Empty file, missing key, wrong type, duplicate key.
 6. Very large input size (rows, bytes) against the documented limit.
-7. For each read that decodes stored JSON, tamper every field the same loader reads, with SQL on real PostgreSQL. Values: integers of 5000 digits, both signs (control: exactly 4300 digits, both signs); `10**400` and `-10**400`; `1e400`; nesting depth 10,000 (control: depth 5,000; PostgreSQL rejects about 19,000 and deeper); out-of-range UTC conversions `9999-12-31T23:59:59-05:00` and `0001-01-01T00:00:00+05:00`; a boolean or a string in place of a number. Expected: the public read returns, the projection is null (unrecorded), the documented class applies, and nothing raises at the driver decode, the loader or the projection. (S02-R1-F1, S02-R2-F1, H1-R1-C12, S19-R1-C1, S19-R2-C1, S19-R3-C1) Cover every loader on the read path, including existing owner loaders that decode in the database driver, and make the server's readable bound equal the client's bound. (S10-R1-C6, S10-R1-C7, S10-R2-C3, S10-R2-C4, S10-R2-C5, S10-R3-C3)
+7. For each read that decodes stored JSON, tamper every field the same loader reads, with SQL on real PostgreSQL. Values: integers of 5000 digits, both signs (control: exactly 4300 digits, both signs); `10**400` and `-10**400`; `1e400`; nesting depth 10,000 (control: depth 5,000; PostgreSQL rejects about 19,000 and deeper); out-of-range UTC conversions `9999-12-31T23:59:59-05:00` and `0001-01-01T00:00:00+05:00`; a boolean or a string in place of a number. Expected: the public read returns, the projection is null (unrecorded), the documented class applies, and nothing raises at the driver decode, the loader or the projection. (S02-R1-F1, S02-R2-F1, H1-R1-C12, S19-R1-C1, S19-R2-C1, S19-R3-C1) Cover every loader on the read path, including existing owner loaders that decode in the database driver, and make the server's readable bound equal the client's bound. (S10-R1-C6, S10-R1-C7, S10-R2-C3, S10-R2-C4, S10-R2-C5, S10-R3-C3) Apply the same values to source-record times and counts that a ranker or bucket rule converts: a time with no UTC value and a count above the stored bound are unknown inputs, never an exception. (S09-R2-C2, S10-R1-C7, S11-R1-C5)
 8. When the tool reads another language (JavaScript, SQL, TOML, shell), decide in the contract how it is read: a real locked parser, or a closed grammar with a parser as oracle. One row per lexical form (comments, regex, templates, escapes, numeric forms, keywords as member names). A hand-written scanner that needs a second sibling correction is replaced, not patched. (H3-R3-C1, H3-R4-C2, H3-R5-C1, H3-R6-C1)
 9. Each recognition predicate (is this a function, a schema file, a leaf) has a near-miss control row: the constant, the import, the other file name, the grouped spelling. (H3-R1-C3, H3-R1-C4)
 
@@ -55,7 +56,7 @@ Required rows:
 1. Each changed public behaviour → the doc/ADR/AGENTS.md that states it, and the new text.
 2. Each version label, code list or limit that docs repeat → the value docs must show.
 3. When a second version or mode is added, each sentence in a touched section that states an old-version rule names its version or carries the exception. (S19-R1-C2, S19-R2-C2)
-4. When a ticket installs a feature that active docs call absent or future, run `git grep` for the absence phrases and add one row per hit with the new text or the reason to keep it. (S09-R1-C5, S03-R2-F1, S10-R1-C11)
+4. When a ticket installs a feature that active docs call absent or future, run `git grep` for the absence phrases and add one row per hit with the new text or the reason to keep it. (S09-R1-C5, S03-R2-F1, S10-R1-C11) Include planning files (implementation-roadmap, traceability) and sentences that still describe only the old behaviour (for example "source order only"); for a rendered file, record whether to regenerate it or to keep it as a planning snapshot. (S11-R1-C8, S11-R1-C9, S11-R2-C5)
 5. Each command or step the docs tell a developer to run, including a failure-reproduction step, is run once as written (with a forced failure for a reproduction step); the stated outcome holds and git status stays clean. (H4-R1-C1, H4-R1-C2, H5-R1-C8, H5-R2-C2)
 
 ## C5 registry-drift — code lists that must agree across modules
@@ -75,6 +76,8 @@ Required rows:
 1. Each existing caller → its result before and after (unchanged, or the intended change).
 2. Side effects on startup or read paths (no eager directory creation, no writes on read).
 3. Each refusal (exit 1 or 2) leaves layout, state, checkout and permissions byte-identical; argument validation comes before the first filesystem access. (H2-R1-C6, H2-R1-C8, H2-R2-C4, H2-R4-C3)
+4. A failure must leave recorded state: rows at the first step, before any checkpoint holds the state, and at a later step, for each exception kind (named code, real OSError such as an unwritable payload root, wrong-type input, other Exception); one total boundary covers all kinds. (S09-R1-C4, S09-R2-C1, S09-R3-C3, S11-R1-C2, S11-R1-C3, S11-R2-C1)
+5. A rule keyed on legacy versus new data gets rows per era (legacy row, new row), per change (key added, removed or changed) and per task kind; a legacy exemption applies only to legacy rows, and a new row never gets a legacy status. (S11-R1-C1, S11-R1-C6; docs twin C4.3: S19-R1-C2, S19-R2-C2)
 
 ## C7 real-entry environment — tools that launch programs or are launched by other tools
 Origin: H1-R1-C2, H1-R1-C4, H2-R1-C4, H2-A1, H2-A2, H2-A3, H2-A6, H2-A8, H3 holdout 2026-11-24, H5-R1-C2.
@@ -85,7 +88,7 @@ Required rows:
 3. Real executable names and versions (python3, python3.X, the installed npm's config rules), not only names the test fixtures use.
 4. Output written before a framed runner starts (warnings from the launcher) against the log-accounting rule.
 5. One non-stub launch of each external program, without databases when possible.
-6. A holdout or review copy of the tree receives the untracked tool dependencies that the tool needs (locked node_modules), and a smoke call proves the tool runs in the copy; a fail-closed read error must not hide mutation results; and copied files are owner-writable when the source tree is read-only (0444 readers). (H3 holdout, 2026-11-24; H5-R1-C2)
+6. A holdout or review copy of the tree receives the untracked tool dependencies that the tool needs (locked node_modules), and a smoke call proves the tool runs in the copy; a fail-closed read error must not hide mutation results; and copied files are owner-writable when the source tree is read-only (0444 readers). (H3 holdout, 2026-11-24; H5-R1-C2; S11-R2-C2)
 
 
 
