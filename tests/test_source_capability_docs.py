@@ -205,3 +205,9 @@ def test_development_reference_table_lists_sources_and_offline_selection():
     for key in selection.POLICY_KEYS:
         assert f'`{key}`' in rows['offline.selection']
     assert '`invalid_selection_policy`' in rows['offline.selection'] and '1–366' in rows['offline.selection']
+
+
+def test_data_model_names_the_hg3_limit_for_discovery_history():
+    section = read('docs/data-model.md').split('### Source capability and selection persistence', 1)[1].split('\n### ', 1)[0]
+    assert 'S11-HG3' in section and 'discovery_history.retrieval_context' in section.split('tolerantly', 1)[1]
+    assert '4,300 digits' in section
