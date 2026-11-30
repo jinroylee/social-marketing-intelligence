@@ -191,3 +191,17 @@ Each behaviour has a failing-test commit followed by its code commit.
 - IMPLEM-020: rows R10/R11 test behind the cap.
 - Catalog C4.5 and C8.4: documented commands run; near-miss controls.
 - The edge-case library: `run_property` and `assert_never_adds` are used for the C2.3 ordering property.
+
+## Answer to the QUESTION (S11-implement-q1, option a)
+
+- **Contract amendment.** The "Existing-test edit list" has one entry: `tests/test_runtime_health.py`, `test_ac15_every_task_failure_code_and_alert_detect_refusal_is_a_stored_reason`. Its literal `task_codes` set gains `'source_capability_changed'` (AC10, R45).
+- **The edit**, in its own test commit (`3c288a3`): at `tests/test_runtime_health.py:259` the last line of the set literal now ends `'knowledge_preparation_request_conflict',`. The new line 260 is `                  'source_capability_changed'}`. No other line or existing test changed.
+- **Focused rerun:** `tests/test_runtime_health.py` through the wrapper (`implementor-20261130104118-87329`), 24 passed. The full suite was not rerun: in run `implementor-20261130094810-81340` this test was the only failure.
+- **Static check.** `uv run --locked python tools/check.py --static` without `SMI_CHECK_BASE` compares with its default base `42c87522b4e1`. It stops at the guard with `"tests/test_runtime_health.py":250: TEST_CHANGE`.
+- **Record.**
+  - Path: `/Users/makinarocks/workspace/personal/social-marketing-intelligence/.scratch/pilot-roadmap/harness/check-records/3c288a38cff5-1796002924365878000-c2f9dd8a744947ab9d37a66a2a0dd794.json`.
+  - Run `implementor-20261130104201-87946`, at code head `3c288a3`. Exit 1, CHECK_FAILED, `valid: true`, `source_unchanged: true`. The python and node stages are `not_run`.
+  - Diagnostics (9):
+    - 8 PROTECTED_CHANGE, one for each of the 8 `AGENTS.md` paths in the protected-change list;
+    - `"tests/test_runtime_health.py":250: TEST_CHANGE`.
+  - There is no ASSERTION_CHANGE.

@@ -58,3 +58,4 @@ Range: `8ca1200f9ac2098316669ce05de2df552e58cfb8..HEAD` on `integration/pilot-ro
 - Node: 68 of 68.
 - Focused managed run: 1,353 passed.
 - Full managed run: 5,292 passed and 1 failed (`tests/test_runtime_health.py::test_ac15_every_task_failure_code_and_alert_detect_refusal_is_a_stored_reason`, a literal `TASK_FAILURE_CODES` set without `source_capability_changed`).
+- Existing-test edit: `tests/test_runtime_health.py` line 260 adds `'source_capability_changed'` to the literal `task_codes` set of `test_ac15_every_task_failure_code_and_alert_detect_refusal_is_a_stored_reason`. Record `3c288a38cff5-1796002924365878000-c2f9dd8a744947ab9d37a66a2a0dd794.json`, exit 1: 8 PROTECTED_CHANGE and 1 TEST_CHANGE. The rerun of that file: 24 passed.
