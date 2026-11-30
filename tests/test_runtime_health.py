@@ -256,7 +256,8 @@ def test_ac15_every_task_failure_code_and_alert_detect_refusal_is_a_stored_reaso
                   'discovery_selection_unassessable', 'supplementary_source_failure', 'provider_snapshot_failed',
                   'provider_snapshot_canceled', 'provider_snapshot_pending_limit', 'invalid_interpretation_support',
                   'invalid_interpretation_value', 'invalid_interpretation_caption', 'interpretation_selection_limit',
-                  'knowledge_support_changed', 'knowledge_preparation_method_changed', 'knowledge_preparation_request_conflict'}
+                  'knowledge_support_changed', 'knowledge_preparation_method_changed', 'knowledge_preparation_request_conflict',
+                  'source_capability_changed'}
     assert lineage.TASK_FAILURE_CODES == task_codes
     alert_codes = {'detection_request_conflict', 'monitoring_assessment_limit', 'monitoring_detection_request_limit',
                    'invalid_detection_request', 'invalid_monitoring_window_id', 'volume_threshold_unconfigured',
