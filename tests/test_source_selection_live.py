@@ -248,3 +248,15 @@ def test_r79_a_removed_policy_after_activation_is_a_changed_route_configuration(
     owner.configure(config(), HUMAN, expected_version=0, live=True)
     tasks.route = replace(tasks.route, selection=None)
     assert owner.tick(WORKER)['created_occurrences'][0]['reason'] == 'live_schedule_route_configuration_changed'
+
+
+def test_r79_a_policy_added_after_post_s11_activation_is_a_changed_route_configuration(stack, tmp_path, monkeypatch):
+    owner, tasks, evidence = live_owner(stack, tmp_path, None)
+    live_costs(tasks)
+    requests = http_boundary(monkeypatch, [])
+    owner.configure(config(), HUMAN, expected_version=0, live=True)
+    tasks.route = replace(tasks.route, selection=SelectionPolicy(**POLICY))
+    assert owner.tick(WORKER)['created_occurrences'][0]['reason'] == 'live_schedule_route_configuration_changed'
+    assert tasks.list(HUMAN) == []
+    assert requests == []
+
