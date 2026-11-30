@@ -185,8 +185,10 @@ class OfflineTaskWorker:
     def _refuse_before_dispatch(self, connection, row, code):
         """End a task before its next dispatch: no new attempt, run, request, cost operation or observation."""
         scope = row['scope'] if isinstance(row['scope'], dict) else {}
-        discovery = scope.get('route') in {ROUTE, LIVE_ROUTE} or 'discovery' in scope or not isinstance(row['scope'], dict)
-        requested = 1 if discovery else len(scope.get('references', []))
+        # A tuple compares by equality, so a stored list or object route cannot raise here.
+        discovery = scope.get('route') in (ROUTE, LIVE_ROUTE) or 'discovery' in scope or not isinstance(row['scope'], dict)
+        references = scope.get('references')
+        requested = 1 if discovery else len(references) if isinstance(references, list) else 0
         coverage = row['coverage'] or {'collected_observations': 0, 'ingested_observations': 0, 'published_members': 0,
                     'requested_inputs': requested, 'remaining_inputs': requested,
                     'scope': 'bounded_query_discovery' if discovery else 'bounded_requested_input', 'market_coverage': 'unknown'}
@@ -273,7 +275,7 @@ class OfflineTaskWorker:
             cursor.close()
             if row['outcome'] is not None:
                 return self.tasks.read(task_id, actor)
-            if not isinstance(row['scope'], dict):
+            if not isinstance(row['scope'], dict) or not isinstance(row['scope'].get('route'), str):
                 return self._refuse_before_dispatch(connection, row, 'task_configuration_changed')
             if row['origin'] not in {'campaign', 'assistant', 'schedule'} or row['scope']['route'] not in {'fixture-json', ROUTE, LIVE_ROUTE}:
                 raise EvidenceError('unsupported_task_origin_or_route')

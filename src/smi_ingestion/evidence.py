@@ -310,7 +310,11 @@ class EvidenceStore:
                                      "checkpoint->>'phase' AS phase FROM ingestion_runs WHERE id=%s FOR UPDATE", (run_id,)).fetchone()
             saved = tolerant_loads(row['selection']) if row and row['selection'] is not None else None
             if (not isinstance(saved, dict) or not isinstance(saved.get('ranked'), list)
-                    or not isinstance(saved.get('omitted'), list)):
+                    or not isinstance(saved.get('omitted'), list)
+                    or not all(type(item) is int for item in saved['ranked'])
+                    or not all(isinstance(entry, list) and len(entry) == 2 and type(entry[0]) is int and isinstance(entry[1], str)
+                               for entry in saved['omitted'])):
+                # An unreadable selection stays as stored; the resume refuses it as a checkpoint.
                 return
             position = tolerant_loads(row['position']) if row['position'] is not None else None
             collected = position if type(position) is int else len(saved['ranked']) if row['phase'] == 'completed' else 0
