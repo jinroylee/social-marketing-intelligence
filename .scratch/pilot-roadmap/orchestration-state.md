@@ -1,4 +1,7 @@
-NEXT (2026-12-01 08:28; written for a fresh session, v2.1 section 7)
+NEXT (2026-12-01 08:35; written for a fresh session, v2.1 section 7)
+- S11 CLOSED 2026-12-01 by the owner's "approved" (CLOSED WITH KNOWN ISSUES; reviews/S11-known-issues.md). COUNTER 10 -> OWNER CHECKPOINT NOW. Do not dispatch the next spec ticket (roadmap row 11, S17 graph-reads) until the owner finishes the checkpoint.
+- CHECKPOINT ITEMS presented to the owner: (1) backlog proposals: H4 preflight proposal, S11 PREFLIGHT-ELIGIBLE lines (waiter content-notice/no-result detection, wait_role idle/error within 10 min, respawn commits roles.json + re-renders routes) and the preflight /status parse line; (2) protected-change requests harness/retro/protected-change-requests.md (S11: L2, L3, Validator template, REVIEW.md 4.3; plus earlier open ones); (3) H6 decision (start or not; not started); (4) implementor playbook at its 20-lesson cap (which lessons to retire); (5) H7 scheduling (asked 2026-11-30, no answer); (6) optional: R2-C1 fix ticket among the known issues.
+- PREVIOUS (superseded):
 - S11-record DONE: record harness/check-records/17a10dfbcfe2-1796077820433611000-db3cf08abb734827ac8b7ef62e1a2f44.json (label S11-final, sha 17a10df, base 8ca1200): valid, exit 0, source_unchanged, no guard diagnostic, python 5502 passed / 0 failed, node 68 pass, 55 min, no rerun. Coordinator-verified; no product diff 9aef968..39f6def. Record committed 0119958, report merged 034dfca.
 - NEXT: WAIT for the owner's final "approved" -> mark S11 CLOSED WITH KNOWN ISSUES, counter 10 -> OWNER CHECKPOINT (present: backlog proposals incl. H4 preflight proposal and S11 PREFLIGHT-ELIGIBLE lines + the preflight status-parse line, 4+ protected-change requests, H6 decision, implementor playbook cap, H7 scheduling question). Do NOT start H6.
 - 2026-12-01 07:28: OWNER "approved" the S11 sign-off pack. Coordinator installed the entry S11-signoff-2026-11-30 in .git/h1-trust/context.json (backup context.json.bak-20261201T072858; 11 approvals, the 10 earlier ones unchanged; commit e2879af and manifest sha256 fd945d8b...57cd re-verified). Ticket S11-record committed (8d88f4c) and dispatched 07:30 to t3x (phase gate, --no-status: preflight could not parse the Codex /status card in the 33-line pane; screen showed Full Access; backlog line added). Waiter bx82aisrp (90 min).
@@ -328,7 +331,7 @@ Source of truth for multi-agent execution of `implementation-roadmap/specs/`. Or
 - Initial baseline: `main` @ `f73d93f` (clean working tree)
 - Integration branch: `integration/pilot-roadmap` (created from `f73d93f` by the Implementor; local only, no pushes)
 - Orca run: `run_72c6e4008d8f` (coordinator `term_93bd34c1-c2ee-4a55-bc16-afe488054b04`)
-- Completed-ticket counter: **9** (next human checkpoint at 10; S10 closed 2026-11-29; harness tickets H1-H5 do not count)
+- Completed-ticket counter: **10** (S11 closed 2026-12-01 -> OWNER CHECKPOINT reached; next checkpoint at 20; harness tickets H1-H5 do not count)
 
 ## Harness v2 (in force from 2026-11-16)
 - Authority: `harness/harness-v2.md` (product owner, 2026-11-16) overrides the original role prompt where they differ. Overview and role tasks: `harness/README.md`.
@@ -411,7 +414,7 @@ Sequential (one Implementor). Pilot build specs first in dependency order; live/
 | 7 | S19 monitoring-depth-and-timing | pilot-build | M single-pass | S01 | **closed 2026-11-20** with the owner's sign-off (three protected AGENTS.md approved): 3 review rounds, closed with known issues S19-R3-C1 and S19-KI-DECODE; green record `ce91372` (3337 py + 49 node); W02 stays open, no product enablement | 3 | `b1f744d..ce91372` | see `harness/metrics.md` |
 | 8 | S09 local-runtime | pilot-build | L wayfinder | S02 | **closed 2026-11-25** with the owner's 'approved': 3 review rounds, closed with known issues (reviews/S09-known-issues.md); green record S09-final (4406 py + 53 node) | done | 3 | | |
 | 9 | S10 workspace-and-evidence | pilot-build | M single-pass | S04 | **closed 2026-11-29** with the owner's 'approved': lane full, holdout gate passed (800/800 py, 30/30 node), 3 review rounds, closed with known issues (reviews/S10-known-issues.md); sign-off S10-signoff-2026-11-27 (7 AGENTS.md + tests/test_review.py:384/:394); green record S10-final on cfebee1 (4791 py + 68 node) | done | 3 | `8761748..a7c72cd` (code), `cfebee1` (record head) | see `harness/metrics.md` |
-| 10 | S11 source-capabilities | pilot-build | M wayfinder | S02 | **in progress** (plan dispatched 2026-11-30) | plan | | | |
+| 10 | S11 source-capabilities | pilot-build | M wayfinder | S02 | **closed 2026-12-01** with the owner's 'approved': lane full, holdout gate 848/849 (HG3 known), 2 review rounds, closed with known issues (reviews/S11-known-issues.md: R2-C1..C5, R1-C12, HG3, HG9, pre-existing parse_time crash); sign-off S11-signoff-2026-11-30 (8 AGENTS.md + tests/test_runtime_health.py:250); green record S11-final on 17a10df (5502 py + 68 node) | done | 2 | `8ca1200..9aef968` (code), `17a10df` (record head) | see `harness/metrics.md` |
 | 11 | S17 graph-reads | pilot-build | M wayfinder | S07 | queued | | | | |
 | 12 | S24 semantic-shift | pilot-build | L wayfinder | S19 | queued | | | | |
 | 13 | S12 campaign-decisions | pilot-build | L wayfinder | S10,S07,S06,S02 | queued | | | | |
