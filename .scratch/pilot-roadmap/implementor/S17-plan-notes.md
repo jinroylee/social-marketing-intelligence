@@ -145,3 +145,38 @@ Statements that stay open to interpretation:
 - S17-Q1 names a policy change. The contract also returns `restart_required` for an expired cursor, as S17 §Failure and recovery requires.
 
 `reviews/S17-constraints.md`: the fast-forward to `coord/pilot-roadmap` (cffc7d4) already put a copy in this tree. It is byte-identical to the control checkout, so the commit has no change for that file.
+
+## Round-0 gaps and decisions applied (S17-r0-merge)
+
+Sources: `reviews/S17-contract-gaps.md`, the DECISION and RULE lines of `answers/S17-r0-ans-decisions.md`, `reviews/S17-constraints.md` and the option texts in `reviews/S17-r0-cards.md`. Lessons applied: IMPLEM-017 (each gap has a row), IMPLEM-020 (validity ports capped at 10,000: G05 batching, seed and branch dependency sets bounded at 100 and 1,000 pairs), IMPLEM-022 (E49, E58 and E59 expect values from direct owner calls or independent `sha256`, never from `page`), IMPLEM-023 (the item cap and byte rule are one rule for Python and HTTP).
+
+### Verification of G03 and G06 against the installed code
+
+- G06: `_projection` (`src/smi_knowledge/graph/store.py:240-245`) makes one `catalog_brand` edge per product claim, ID `sha256([claim_id, "catalog_brand"])`. A read-only in-memory run of the installed `_projection` and `_traverse` on an F1-shaped input (no database; script in the session scratchpad) gave: 7 entities, 9 relationships, 2 `catalog_brand` edges; the three-hop A1 branch has 8 relationships and 5 entities with `hop_limit_reached: true`; the author-only filter gives 2 and 2. This agrees with the gap table.
+- G03: `read` (`store.py:322-324`) projects only `knowledge_graph_searches.query_result_id`, that is seed ordinal 0. A branch that binds two ordinals can reach members that `read` never projects. This agrees with the gap table.
+
+### How each item was applied
+
+| Item | Contract change | Rows |
+|---|---|---|
+| G01 (a) | New definition "saved scan bound". `GraphPageBounds.scan_bound` defaults to `None`; a different value is refused with `invalid_graph_page` at AC1 step 4. `bounds.scan.limit` is the saved value. AC9 states the HTTP result. | New E43; E04 adds `scan_bound=10001`; combination with expiry E44 |
+| G02 (a) | AC2 seed selection: candidates sorted, oversize items out, then `entity_limit` and the byte rule; `seed_truncation` count and flag; cut IDs become issued IDs and no later page returns them; `repeated_entity_ids` lists them. | New E45 (entity cap), E46 (byte cap); combination with G07 E52 |
+| G03 (oracle) | AC3 oracle is now over the literal sets of the branch projection. Equality with `read` holds only when `seed_pages` is 1 and `read` is not truncated. | E11 restricted to `seed_pages` 1; new E58 |
+| G04 (a) | Definitions: empty dependency set gives the fixed frontier `"none"` with no validity read. AC6: empty seed page gives status `empty`; empty branch projection gives `root_unavailable`. | New E47, E48; combination with G05 E50 |
+| G05 (a) | Policy frontier definition: interpretation IDs sorted, batches of 10,000, one call per batch, `f2` = `sha256` of the ordered batch frontiers. | New E49; E50 |
+| G06 (oracle) | F1 lists 9 relationships with P–B(O1) and P–B(O2). F1 publishes explicit interpretation IDs. | E01, E02, E07, E11 changed (E12 refers to E02); new E59 |
+| G07 (a) | Item and item-cap definitions (786,432 bytes). `byte_limit` range is now 4,096–786,432, so the page plus the envelope stays at or below 1,048,576 bytes. Oversize items go to `omitted_oversize` and count as issued IDs; edges can point to them. | New E51; E04 adds `byte_limit=786433`; E52 |
+| G08 (a) | Definition of the stored JSON on the page path (five query and graph fields plus the manifest `state`). AC6: an undecodable value fails the whole page closed with `stored_state_unreadable`, no stored value, no row. | New E53–E57; E16 now expects `stored_state_unreadable`; E17 stays the decodable control (`invalid_graph_cursor`) |
+| AC1 | Structural rules separated from lookup-dependent rules; the eight-step order fixed; the branch-ID check uses the cursor's `seed_pages` or the current pinned count. | E44 tests the order across steps 4 and 8 |
+| AC2 with E32 | New `selection_digest` (ordinal 0 query result, publication frontier, scope digest) stays the same on every page. `support_digest` now covers only the ordinals that a page uses. | E32 changed |
+| AC6 | Dependency set defined for each page kind: seed page = usable members of ordinal n; branch page = branch projection members; with empty and batch cases. | E47–E50 |
+| AC7 | `bounds.members` for a branch: limit = `member_limit` × `seed_pages`, actual = pinned members of the bound ordinals, reached = the last bound ordinal has an S07 continuation. Byte rule with oversize items. | E09 changed; E46, E51, E52 |
+
+My choices in this merge (not set by a decision):
+- The item cap is 786,432 bytes and the `byte_limit` maximum dropped from 1,048,576 to 786,432. This keeps 262,144 bytes for the envelope and ID lists, so G07 holds for every page.
+- A seed cursor compares only the dependency set of the ordinal that issued it. Earlier ordinals are not checked again by a seed cursor; their loss shows on the next page of their own chain position or on a new page. This keeps each seed call at ≤100 pairs.
+- `knowledge_query_results.unknowns` is added to the G08 field list because the same reader decodes it (catalog C3.7: every loader on the path).
+- The manifest `state` uses the G08 status when it cannot be decoded, and `invalid_graph_cursor` when it decodes to the wrong shape.
+- Risk flags are unchanged. Only the diff-size estimate grows.
+
+Open: the surface form of `stored_state_unreadable` (see the S17-r0-merge QUESTION).
