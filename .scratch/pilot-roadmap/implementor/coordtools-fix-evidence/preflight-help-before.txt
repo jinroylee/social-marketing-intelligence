@@ -1,0 +1,32 @@
+usage: preflight.py [-h]
+                    --role {implementor,answerer,validator,review_lead,claude-only}
+                    --phase {answer,correction,gate,holdout,implement,plan,retro,review,stepback,vote}
+                    [--cost5h COST5H] [--costweek COSTWEEK]
+                    [--login-hours LOGIN_HOURS] [--no-status]
+
+Preflight before every dispatch (harness v2, section 9). Any failed check means HOLD: do not dispatch.
+
+Usage: python3 .scratch/pilot-roadmap/tools/preflight.py --role ROLE --phase PHASE [--cost5h N] [--costweek N]
+                                                       [--no-status] [--login-hours H]
+  ROLE  : implementor | answerer | validator | review_lead | claude-only
+  PHASE : plan | answer | implement | correction | stepback | vote | review | gate | holdout | retro
+Checks:
+  1. PostgreSQL container healthy.
+  2. Claude login: logged in and expiry more than --login-hours (default 8) away; no login error on the
+     review-lead screen. Only loggedIn/loginExpiresAt are read; nothing else from auth status is printed.
+  3. Codex 5-hour and weekly quota left >= the estimated phase cost (types /status into an IDLE Codex tab).
+  4. Full Access on every idle Codex tab (a busy tab is reported and must not be the dispatch target).
+  5. Terminal handles in harness/roles.json exist in herdr with the recorded "where" label; the target is idle
+     (herdr status idle, no busy marker, no "open in another app" lock).
+  6. Clean worktree: no tracked changes; no untracked files outside the allowed scratch paths.
+Exit 0 = PASS, 1 = HOLD. Prints one line per check.
+
+options:
+  -h, --help            show this help message and exit
+  --role {implementor,answerer,validator,review_lead,claude-only}
+  --phase {answer,correction,gate,holdout,implement,plan,retro,review,stepback,vote}
+  --cost5h COST5H
+  --costweek COSTWEEK
+  --login-hours LOGIN_HOURS
+  --no-status           skip typing /status (quota/permission unchecked = HOLD
+                        for Codex roles)

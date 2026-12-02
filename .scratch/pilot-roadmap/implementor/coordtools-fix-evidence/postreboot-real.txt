@@ -1,0 +1,13 @@
+PASS  docker                   server 28.5.2
+PASS  postgres                 social-marketing-intelligence-postgres-1 healthy
+FAIL  worktrees                prunable: ['/private/tmp/claude-501/s10-holdout-wt', '/private/tmp/claude-501/s11-holdout-wt'] (run git worktree prune)
+PASS  terminal:orchestrator    t1c smi / Orchestrator
+PASS  terminal:implementor     t3x smi / Implementor
+PASS  terminal:answerer        t44 smi / Answerer
+PASS  terminal:validator       t4g smi / Validator
+PASS  terminal:review_lead     t4h smi / Reviewer
+PASS  managed:implementor      ready gen=1a05a042
+PASS  managed:review_lead      ready gen=c413dd54
+PASS  managed:validator        ready gen=ee67531d
+POSTREBOOT FAIL (1)
+exit=1

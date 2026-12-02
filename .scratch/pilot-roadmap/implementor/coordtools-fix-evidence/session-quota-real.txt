@@ -1,0 +1,1 @@
+session_quota {'5h': 100, 'weekly': 100}

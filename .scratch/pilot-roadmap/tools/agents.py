@@ -6,6 +6,7 @@ Usage (from anywhere):
   python3 .scratch/pilot-roadmap/tools/agents.py tabs [--apply]
   python3 .scratch/pilot-roadmap/tools/agents.py titles
   python3 .scratch/pilot-roadmap/tools/agents.py ensure [--role ROLE ...] [--dry-run] [--no-brief] [--force]
+  python3 .scratch/pilot-roadmap/tools/agents.py postreboot
 
 status  Read-only. One line per role: herdr terminal, what runs in it, banner model, Codex usage limit, Orca tab, roles.json handle.
 tabs    Lists the Orca tabs of this project. With --apply closes every tab that is not the orchestrator or one of the four
@@ -13,7 +14,12 @@ tabs    Lists the Orca tabs of this project. With --apply closes every tab that 
 ensure  For each missing or dead role (or those named by --role): start its launcher in a new herdr terminal, skip Codex's
         update and hooks prompts, check the banner model, type /poteto-mode for the Implementor, send the role brief, replace the Orca
         tab, and write the new handle into harness/roles.json. Healthy roles are left alone. A Codex role at its usage limit is
-        started but gets no brief; the output says when the limit clears.
+        started but gets no brief; the output says when the limit clears. After each respawn it rewrites the terminal of
+        every open route file (tools/tickets/*.route.json with no result file yet) that names the old terminal, and
+        prints the exact git command to commit harness/roles.json and those route files. It never runs git commit.
+postreboot  Read-only. One line per check: Docker, the PostgreSQL container health, prunable git worktrees, each
+        roles.json terminal alive with its label, and the managed generations of implementor, review and validator
+        ready. Exit 1 when a check fails. It starts, stops and respawns nothing.
 Roles: answerer, implementor, review_lead, validator. The orchestrator (this session) is never started or stopped by this tool.
 """
 from __future__ import annotations
@@ -32,6 +38,8 @@ ROLES = {  # order = tab order
     "validator": dict(launcher="rv", title="Validator (opus)", label="smi / Validator", brief="validator", expect=r"Opus 5\.5", kind="claude"),
 }
 ORCH_TITLE = "Implementation orchestrator"
+TICKETS = PILOT / "tools/tickets"
+POSTGRES = "social-marketing-intelligence-postgres-1"
 
 
 def run(*cmd, timeout=60):
@@ -266,8 +274,10 @@ def ensure_role(role, dry, brief, force=False):
     text = wait_banner(addr, cfg["expect"])
     lim = usage_limit(text)
     msg = f"{role}: started at {addr}, {banner(text) or 'no banner yet'}"
-    rj = roles_json(); rj[role]["handle"] = addr
+    rj = roles_json(); old = rj[role].get("handle"); rj[role]["handle"] = addr
     (PILOT / "harness/roles.json").write_text(json.dumps(rj, indent=2) + "\n")
+    for line in respawn_followup(role, old, addr):
+        print(line)
     msg += "; tab " + ("ok" if make_tab(role, addr) else "NOT attached")
     if lim:
         return msg + f"; USAGE LIMIT until {lim}: no brief sent"
@@ -281,6 +291,73 @@ def ensure_role(role, dry, brief, force=False):
     return msg
 
 
+def retarget_routes(old, new, tickets=None):
+    """Point every open route file (no result file yet) that names terminal `old` at `new`. Returns the changed paths.
+    Closed routes keep their old terminal as a record of where the ticket ran."""
+    changed = []
+    for path in sorted(Path(tickets or TICKETS).glob("*.route.json")):
+        try:
+            route = json.loads(path.read_text())
+        except (OSError, ValueError):
+            continue
+        term = route.get("terminal")
+        if not old or not isinstance(term, dict) or term.get("handle") != old or Path(route.get("result", "")).exists():
+            continue
+        term["handle"] = new
+        path.write_text(json.dumps(route, indent=1) + "\n")
+        changed.append(path)
+    return changed
+
+
+def respawn_followup(role, old, new, tickets=None):
+    """Lines to print after a respawn: the rewritten routes and the git command the operator runs."""
+    routes = retarget_routes(old, new, tickets)
+    rel = [str(p.relative_to(REPO)) if p.is_relative_to(REPO) else str(p) for p in routes]
+    files = " ".join(["'.scratch/pilot-roadmap/harness/roles.json'", *(f"'{r}'" for r in rel)])
+    return [f"{role}: {len(routes)} open route file(s) now name {new} instead of {old}" + (": " + ", ".join(rel) if rel else ""),
+            f"{role}: commit now (the preflight holds on an uncommitted roles.json): git -C '{REPO}' add {files} && "
+            f"git -C '{REPO}' commit -m 'chore(scratch): roles.json {role} handle {new} after respawn'"]
+
+
+def postreboot_checks(run=run, terminals=herdr_terminals, roles=roles_json, managed_status=None, repo=REPO):
+    """Read-only health checks after a reboot: [(ok, name, detail)]."""
+    if managed_status is None:
+        sys.path.insert(0, str(Path(__file__).resolve().parent))
+        from route import status as managed_status
+    out = []
+    info = run("docker", "info", "--format", "{{.ServerVersion}}")
+    out.append((info.returncode == 0, "docker", f"server {info.stdout.strip()}" if info.returncode == 0 else "docker daemon not reachable"))
+    health = run("docker", "inspect", "-f", "{{.State.Health.Status}}", POSTGRES).stdout.strip()
+    out.append((health == "healthy", "postgres", f"{POSTGRES} {health or 'missing'}"))
+    wt = run("git", "-C", str(repo), "worktree", "list", "--porcelain")
+    prunable = [b.split("\n", 1)[0].removeprefix("worktree ") for b in wt.stdout.split("\n\n") if "\nprunable" in b]
+    out.append((wt.returncode == 0 and not prunable, "worktrees",
+                "no prunable worktree" if wt.returncode == 0 and not prunable else f"prunable: {prunable[:3]} (run git worktree prune)" if prunable else "git worktree list failed"))
+    live = {t.get("address"): t for t in terminals()}
+    for role, v in roles().items():
+        if isinstance(v, dict) and "handle" in v:
+            t = live.get(v["handle"]) or {}
+            ok = t.get("state") == "live" and t.get("where") == v.get("where")
+            out.append((ok, f"terminal:{role}", f"{v['handle']} {v.get('where')}" + ("" if ok else f" not alive or label differs (state={t.get('state')}, where={t.get('where')})")))
+    for key in ("implementor", "review_lead", "validator"):
+        try:
+            st = managed_status(key)
+        except Exception as exc:  # a failed status read is a failed check, never a crash
+            st = {"error": type(exc).__name__}
+        ok = bool(st.get("ready"))
+        out.append((ok, f"managed:{key}", f"ready gen={str(st.get('generation'))[:8]}" if ok else f"not ready {str(st.get('error') or st.get('reason') or '')[:60]}"))
+    return out
+
+
+def cmd_postreboot(_):
+    results = postreboot_checks()
+    for ok, name, detail in results:
+        print(f"{'PASS' if ok else 'FAIL'}  {name:24} {detail}")
+    bad = sum(not ok for ok, _, _ in results)
+    print(f"POSTREBOOT {'PASS' if not bad else f'FAIL ({bad})'}")
+    return 1 if bad else 0
+
+
 def cmd_ensure(a):
     for role in (a.role or list(ROLES)):
         print(ensure_role(role, a.dry_run, not a.no_brief, a.force))
@@ -292,10 +369,11 @@ def main():
     s.add_parser("status").set_defaults(fn=cmd_status)
     t = s.add_parser("tabs"); t.add_argument("--apply", action="store_true"); t.set_defaults(fn=cmd_tabs)
     s.add_parser("titles").set_defaults(fn=cmd_titles)
+    s.add_parser("postreboot").set_defaults(fn=cmd_postreboot)
     e = s.add_parser("ensure"); e.add_argument("--role", action="append", choices=list(ROLES)); e.add_argument("--dry-run", action="store_true")
     e.add_argument("--no-brief", action="store_true"); e.add_argument("--force", action="store_true", help="respawn even healthy roles"); e.set_defaults(fn=cmd_ensure)
     a = p.parse_args()
-    a.fn(a)
+    return a.fn(a)
 
 
 if __name__ == "__main__":
