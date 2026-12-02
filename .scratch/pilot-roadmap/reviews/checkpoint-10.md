@@ -37,3 +37,14 @@ R: do not schedule H7 now. Schedule it if a manual switch costs more than 1 h in
 
 ## D6. S11 known issue R2-C1 (frontier lost on an OSError at the first save)
 R: no separate ticket now. Add R2-C1 and R2-C3 to the next spec ticket that changes src/smi_ingestion/runner.py, or to a known-issue cleanup ticket after checkpoint 20. Answer "fix R2-C1 now" if you want a correction ticket before S17.
+
+## D7. U1: live authorization and credentials (open since 2026-11-07)
+Decision C4 keeps U1 not granted (parked). S05, S08 and S31 to S34 stay queued. The installed live keyword route returns at most one post for each task (docs/source-integrations.md:100). A corpus of a few hundred posts and N = 50 posts for each day (FR.md:45) are not reachable on it. The specs now state this bound.
+R: keep U1 parked. Answer "grant U1" or "narrow U1" when you want live probes. Until then, no live source or X work can start.
+
+## D8. W02: live X alerts (acceptance of the draft in implementation-roadmap/decisions/002-x-metric-measurement-time.md)
+Decision C3 gives S20 the product change that selects the live-page method versions. The default stays version 1. Until you accept W02, no live X anomaly alert can fire.
+R: accept W02 when S20 is planned, not now. The draft also names the live-page versions that S23 and S24 define.
+
+## D9. Compliance cleanup (done 2026-12-02; information, no decision)
+The work order applied C1 to C14: 13 decisions in the generated plan, C12 in four product docs. Six new acceptance items (S12-A07, S14-A05, S16-A05, S20-A04, S27-A05, S35-A05) and five new direct dependencies. The verifier passes and the check record is valid (exit 0, 5502 Python and 68 Node tests). Open for you: UD-03 (Japanese UI), the S07 100-account limit as coverage (FR.md:13), and the stale text in POPOSAL.md:22 and :172.
