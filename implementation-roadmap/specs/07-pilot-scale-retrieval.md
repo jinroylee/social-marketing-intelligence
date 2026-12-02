@@ -1,10 +1,10 @@
 # S07. Select question-, brief- and graph-scoped governed support at pilot scale
 
-Status: planned, no implementation or validation claimed.
+Status: built. This file is the plan that the build started from. The build does not update it. Where the built behavior is different, these records are correct: [the S07 plan-gate decisions](../../.scratch/pilot-roadmap/answers/S07-plan-gate.md), [the S07 clarification](../../.scratch/pilot-roadmap/answers/S07-r2-clarification.md), [ADR 0024](../../docs/adr/0024-governed-literal-retrieval.md), [docs/knowledge.md](../../docs/knowledge.md).
 Lane: pilot-build
 Size: L (S = up to a few days, M = about one week, L = multi-week)
 Execution mode: wayfinder. L-sized; its index and ranking choices decide chat and campaign usefulness on KR/JP data. Decisions to chart before implementation: index mechanism for Korean/Japanese (term table, pg_trgm or tsvector); normalization and CJK n-gram rules; ranking rule among matches; scan bounds and keyset continuation; purge-with-source index ownership.
-Assignee: unassigned. Claim the local implementation issue before execution.
+Assignee: none. The spec is built.
 Owner: smi_knowledge.queries owns selection; smi_ingestion owns the governed index columns and migration
 Direct spec blockers: [Restore a complete, time-stable verification baseline](01-stable-verification-clock.md) (Changes query bounds exercised across the campaign, assistant and graph suites.)
 Direct decision blockers: None.

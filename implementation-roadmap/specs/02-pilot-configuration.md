@@ -1,10 +1,10 @@
 # S02. Compose the local pilot from one validated configuration
 
-Status: planned, no implementation or validation claimed.
+Status: built. This file is the plan that the build started from. The build does not update it. Where the built behavior is different, these records are correct: [the S02 plan-gate decisions](../../.scratch/pilot-roadmap/answers/S02-plan-gate.md), [docs/development.md](../../docs/development.md).
 Lane: pilot-build
 Size: M (S = up to a few days, M = about one week, L = multi-week)
 Execution mode: single-pass. One composition module with a pinned contract (load, compose, readiness); the file format is a small local choice.
-Assignee: unassigned. Claim the local implementation issue before execution.
+Assignee: none. The spec is built.
 Owner: smi_review composition root plus a small proposed configuration module; route owners keep their own validation
 Direct spec blockers: [Restore a complete, time-stable verification baseline](01-stable-verification-clock.md) (Configuration changes touch every composition root and need a trustworthy full-suite result.)
 Direct decision blockers: None.

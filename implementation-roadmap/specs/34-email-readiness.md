@@ -27,7 +27,7 @@ The readiness row for the S29 transport. Keep the S05 record format, owner and i
 
 ## Owners, interfaces and data shapes
 
-Create a signed-off readiness record per capability/version with operator, workspace, account/permission basis, configuration digest, permitted test scope, actual request/response/evidence IDs, final billing basis and unresolved portions. Link exact owner operations and exclude secrets. Verify supplementary metric capture-age support, broad/detail route field semantics and recurring activation in their real account context.
+Create a signed-off readiness record per capability/version with operator, workspace, account/permission basis, configuration digest, permitted test scope, actual request/response/evidence IDs, final billing basis and unresolved portions. Link exact owner operations and exclude secrets.
 
 Apply [the shared adapter and evidence contract](../architecture-target.md#shared-contract). Proposed names in this spec are implementation contracts for review, not installed APIs or accepted successor ADRs.
 
@@ -37,7 +37,7 @@ No feature migration. Store actual operational records in their owner-approved e
 
 ## UI reads, commands and agent integration
 
-Capability screens report passed/blocked/unknown per route and retain simulated labels elsewhere. Validate email to an explicitly authorized recipient and actual local-link access. Activate a keyword/topic only with exact recorded authority after its prerequisites pass.
+Capability screens report passed/blocked/unknown per route and retain simulated labels elsewhere. Validate email to an explicitly authorized recipient and actual local-link access.
 
 ## Invariants and authorization
 
@@ -45,7 +45,7 @@ A successful HTTP response is not permission, final bill, useful publication, se
 
 ## Failure and recovery
 
-Unknown response or charge records liability and pauses reissue. Provider rejection/schema drift records a blocked capability without inventing replacement data. Reconciliation does not recover response. Failed metric readiness blocks that live method, not the already built code or unrelated capabilities.
+Unknown response or charge records liability and pauses reissue. Provider rejection/schema drift records a blocked capability without inventing replacement data. Reconciliation does not recover response.
 
 ## Acceptance
 

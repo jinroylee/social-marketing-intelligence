@@ -6,7 +6,7 @@ Size: M (S = up to a few days, M = about one week, L = multi-week)
 Execution mode: wayfinder. New quantitative method whose statistical design is open and depends on W02 and probe data. Decisions to chart before implementation: statistic and comparability rule; age tolerance and minimum sample; metric evidence fields through the source owner; young-age labelling under W02.
 Assignee: unassigned. Claim the local implementation issue before execution.
 Owner: smi_monitoring quantitative methods own calculations; ingestion/recent own metric evidence and acquisition capability
-Direct spec blockers: [Make live X windows comparable: saturation, receipt-time bounds and live-page method eligibility](19-monitoring-depth-and-timing.md) (Consumes the metrics_retrieved_at and saturation projections and the live-page eligibility rule.), [Describe usable source routes and bounded selection policy](11-source-capabilities.md) (Metric capability per route comes from the registry.)
+Direct spec blockers: [Make live X windows comparable: saturation, receipt-time bounds and live-page method eligibility](19-monitoring-depth-and-timing.md) (Consumes the metrics_retrieved_at and saturation projections and the live-page eligibility rule.), [Describe usable source routes and bounded selection policy](11-source-capabilities.md) (Metric capability per route comes from the registry.), [Run bounded local work continuously with restart, health and lifecycle maintenance](09-local-runtime.md) (The runtime can run the engagement assessment; this spec extends the closed component list that S09 built.), [Compose the local pilot from one validated configuration](02-pilot-configuration.md) (Metric, age-tolerance and method thresholds extend the monitoring configuration section that S02 built.)
 Direct decision blockers: None.
 Configuration or actual-evidence prerequisites: Require configured metric/capture-age capability and method thresholds. r2's six-hour/36/12 examples are illustrative, not defaults or evidence that a provider supports them.
 
@@ -39,7 +39,7 @@ Add owner-owned metric-assessment and source-free alert references plus metric e
 
 ## UI reads, commands and agent integration
 
-Register idempotent runtime assessment after a complete supported window. M1/history chart consumes native metric value/unit/age/sample, alert details expose original and baseline evidence. Missing capability displays unassessable with a precise readiness reason.
+The runtime can run the idempotent engagement assessment after a complete supported window. This spec owns the extension of the S09 component list and of the S02 monitoring section that it needs. These extensions change protected files, so this spec needs owner sign-off at its close. M1/history chart consumes native metric value/unit/age/sample, alert details expose original and baseline evidence. Missing capability displays unassessable with a precise readiness reason.
 
 ## Invariants and authorization
 

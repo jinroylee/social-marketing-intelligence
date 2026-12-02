@@ -35,7 +35,7 @@ Apply [the shared adapter and evidence contract](../architecture-target.md#share
 
 ## Data migration and documentation
 
-Add identity/membership/role/audit/session tables and explicit migration from local workspace with operator-reviewed ownership mapping. Audit all existing 85 physical tables plus later additions for workspace uniqueness, foreign references and reads. Consider PostgreSQL row security as defense only after ownership contracts are proven. Update architecture, data model, interface, tasks, source integrations and new owner instructions/symlink.
+Add identity/membership/role/audit/session tables and explicit migration from local workspace with operator-reviewed ownership mapping. Audit all 90 physical tables (the count in docs/data-model.md and the schema files on 2026-12-02) plus later additions for workspace uniqueness, foreign references and reads. Consider PostgreSQL row security as defense only after ownership contracts are proven. Update architecture, data model, interface, tasks, source integrations and new owner instructions/symlink.
 
 ## UI reads, commands and agent integration
 

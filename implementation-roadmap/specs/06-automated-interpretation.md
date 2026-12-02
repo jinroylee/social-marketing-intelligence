@@ -1,10 +1,10 @@
 # S06. Publish catalog-scoped caption interpretations from automated tasks
 
-Status: planned, no implementation or validation claimed.
+Status: built. This file is the plan that the build started from. The build does not update it. Where the built behavior is different, these records are correct: [the S06 plan-gate decisions](../../.scratch/pilot-roadmap/answers/S06-plan-gate.md), [the S06 clarification](../../.scratch/pilot-roadmap/answers/S06-r1-clarification.md), [docs/knowledge.md](../../docs/knowledge.md), [docs/tasks.md](../../docs/tasks.md).
 Lane: pilot-build
 Size: M (S = up to a few days, M = about one week, L = multi-week)
 Execution mode: single-pass. Port signature, ordering before publication and failure state are pinned; one worker/knowledge change.
-Assignee: unassigned. Claim the local implementation issue before execution.
+Assignee: none. The spec is built.
 Owner: smi_knowledge owns the support-based interpretation port; the smi_tasks worker composes it before publication
 Direct spec blockers: [Restore a complete, time-stable verification baseline](01-stable-verification-clock.md) (Changes task publication behavior covered by the existing worker suites.)
 Direct decision blockers: None.

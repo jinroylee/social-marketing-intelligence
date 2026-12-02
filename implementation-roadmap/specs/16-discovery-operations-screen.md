@@ -6,7 +6,7 @@ Size: S (S = up to a few days, M = about one week, L = multi-week)
 Execution mode: single-pass. One screen over public reads from the registry, schedules and runtime health.
 Assignee: unassigned. Claim the local implementation issue before execution.
 Owner: smi_review owns the D1 screen; ScheduledDiscovery, SourceCapabilities and LocalRuntime keep their logic behind public ports
-Direct spec blockers: [Open saved campaigns and inspect governed evidence in the shared inspector](10-workspace-and-evidence.md) (D1 renders in the shell with the shared inspector.), [Describe usable source routes and bounded selection policy](11-source-capabilities.md) (Route capability, readiness and selection basis come from the registry.), [Run bounded local work continuously with restart, health and lifecycle maintenance](09-local-runtime.md) (Last tick, per-component health and next due come from the runtime health read.)
+Direct spec blockers: [Open saved campaigns and inspect governed evidence in the shared inspector](10-workspace-and-evidence.md) (D1 renders in the shell with the shared inspector.), [Describe usable source routes and bounded selection policy](11-source-capabilities.md) (Route capability, readiness, the activation facet and selection basis come from the registry read.), [Run bounded local work continuously with restart, health and lifecycle maintenance](09-local-runtime.md) (Last tick, per-component health and next due come from the runtime health read.)
 Direct decision blockers: None.
 Configuration or actual-evidence prerequisites: None beyond the shared test prerequisites.
 
@@ -24,7 +24,7 @@ Read the installed foundations and gap classifications in [the requirement trace
 
 ## Scope and non-goals
 
-The r2 D1 screen (ten-keyword limit, recorded activation, day allowance, route health, selection basis) plus runtime health (last tick, per-component health, next due, actual activation). Retire the legacy /schedules form after parity. Non-goals: new scheduling or selection logic; topic activation (S20); spending forms (S26).
+The r2 D1 screen (ten-keyword limit, recorded activation, day allowance, route health, selection basis) plus runtime health (last tick, per-component health, next due). Actual activation comes from the S11 activation facet and the runtime components[].enabled. The schedule screen shows the default of 50 unique eligible new posts for each day across the scheduled keywords (FR.md:45). Retire the legacy /schedules form after parity. Trend is deferred beyond the pilot. Decision S11-Q2 stands: trend stays unknown. The screen shows trend as unknown and never names trend as a priority input. Non-goals: new scheduling or selection logic; topic activation (S20); spending forms (S26).
 
 ## Owners, interfaces and data shapes
 
@@ -67,6 +67,10 @@ When the runtime stops, health turns stale within the configured bound; after re
 The legacy /schedules routes are removed after their parity tests pass.
 
 ### S16-A05
+
+An unconfigured workspace shows a daily allowance of 50 unique eligible new posts across the scheduled keywords as the initial configurable default, and activation reads match the activation facet and components[].enabled.
+
+### S16-A06
 
 Keep a source-dependent view of this screen open, revoke support and observe removal on the next successful revalidation through the shared freshness utility. The S04 catalog completeness check passes with this screen's EN/KO keys, and legacy form routes this screen replaces are removed after their parity tests pass.
 

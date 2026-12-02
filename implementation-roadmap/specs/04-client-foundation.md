@@ -1,10 +1,10 @@
 # S04. Establish the bilingual client foundation, shell and client verification
 
-Status: planned, no implementation or validation claimed.
+Status: built. This file is the plan that the build started from. The build does not update it. Where the built behavior is different, these records are correct: [the S04 plan-gate decisions](../../.scratch/pilot-roadmap/answers/S04-plan-gate.md), [docs/local-review.md](../../docs/local-review.md), [docs/client-review-checklist.md](../../docs/client-review-checklist.md).
 Lane: pilot-build
 Size: M (S = up to a few days, M = about one week, L = multi-week)
 Execution mode: wayfinder. Every UI spec inherits its conventions; the choices are hard to change later. Decisions to chart before implementation: client module, routing and state conventions; /api/v1 adapter framework and envelope shape; i18n catalog format and completeness check; freshness utility bounds and fail-closed UX.
-Assignee: unassigned. Claim the local implementation issue before execution.
+Assignee: none. The spec is built.
 Owner: smi_review owns the client foundation, shell and versioned adapter framework; domain owners retain decisions
 Direct spec blockers: [Restore a complete, time-stable verification baseline](01-stable-verification-clock.md) (Adds Node checks to the shared check, which must be green first.)
 Direct decision blockers: None.

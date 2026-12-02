@@ -8,7 +8,7 @@ Assignee: unassigned. Claim the local implementation issue before execution.
 Owner: Named local operator plus the model, ingestion, monitoring and notification maintainers
 Direct spec blockers: [Give the operator recorded commands for cost controls and bounded X polling](03-operator-commands.md) (Every live route refuses until a cost scope and route binding exist, and X also needs a recorded activation; these commands are the only shipped path.)
 Direct decision blockers: None.
-Configuration or actual-evidence prerequisites: Blocked until the user grants bounded live authorization, credentials, per-capability call counts, the bounded discovery corpus and one spending ceiling (U1). If not granted, the build continues on fixtures and premise-dependent specs stay provisional.
+Configuration or actual-evidence prerequisites: Blocked until the user grants bounded live authorization, credentials, per-capability call counts, the bounded discovery corpus and one spending ceiling (U1). If not granted, the build continues on fixtures and premise-dependent specs stay provisional. U1 is not granted, so this spec stays queued.
 
 ## User outcome
 
@@ -26,7 +26,7 @@ Read the installed foundations and gap classifications in [the requirement trace
 
 ## Scope and non-goals
 
-One independently completable capability row each: model (schema adherence, latency, cost basis); Bright Data keyword (fields, capture times, cost basis, KR/JP yield, and the bounded discovery corpus for S08: up to 10 keywords and a few hundred posts); X recent (one topic activated through S03 for at most the authorized number of windows, recording the saturation rate as the share of windows with next_token, receipt-minus-publication ages, public_metrics fields and counts-endpoint availability for the account tier, ending with a U3 depth recommendation and W02 evidence); email (the chosen transport, by default SMTP submission through the operator mailbox: acceptance-reply semantics and Message-ID handling, with no product send). Non-goals: production readiness claims; fixture substitution.
+One independently completable capability row each: model (schema adherence, latency, cost basis); Bright Data keyword (fields, capture times, cost basis, KR/JP yield, and the bounded discovery corpus for S08: up to 10 keywords. The installed live keyword route returns at most one post for each task (docs/source-integrations.md). The probe records the count of posts that the verified route returns); X recent (one topic activated through S03 for at most the authorized number of windows, recording the saturation rate as the share of windows with next_token, receipt-minus-publication ages, public_metrics fields and counts-endpoint availability for the account tier, ending with a U3 depth recommendation and W02 evidence); email (the chosen transport, by default SMTP submission through the operator mailbox: acceptance-reply semantics and Message-ID handling, with no product send). Non-goals: production readiness claims; fixture substitution.
 
 ## Owners, interfaces and data shapes
 

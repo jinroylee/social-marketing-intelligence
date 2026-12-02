@@ -21,10 +21,11 @@ Read the installed foundations and gap classifications in [the requirement trace
 - [.scratch/product-design-2026-11/task3/r2/review-guide.md](../../.scratch/product-design-2026-11/task3/r2/review-guide.md)
 - [.scratch/product-design-2026-11/ui-review-status.md](../../.scratch/product-design-2026-11/ui-review-status.md)
 - [docs/evaluation.md](../../docs/evaluation.md)
+- [docs/client-review-checklist.md](../../docs/client-review-checklist.md)
 
 ## Scope and non-goals
 
-A human executes the S18 and S21 checklists: drag/pin, overlapping branches, stale-page discard, keyboard/list equivalence, reduced motion, chart latest/selected/gap behavior and narrow CJK layouts. Also execute the S12 and S15 browser checklists in EN and KO; the marketer is preferred for those two journeys, otherwise a named human reviewer.
+A human executes the S18 and S21 checklists: drag/pin, overlapping branches, stale-page discard, keyboard/list equivalence, reduced motion, chart latest/selected/gap behavior and narrow CJK layouts. Also execute the shared cases and the S10 cases of docs/client-review-checklist.md, and the S12 and S15 browser checklists in EN and KO; the marketer is preferred for those two journeys, otherwise a named human reviewer.
 
 ## Owners, interfaces and data shapes
 

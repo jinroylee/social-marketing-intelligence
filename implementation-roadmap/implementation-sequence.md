@@ -38,8 +38,8 @@ Depth is the longest dependency chain ending at the spec, counting the spec itse
 | S20 | [Operate independent topics, activation and alert history](specs/20-monitoring-workspace.md) | pilot-build | M | single-pass | M3 | 4 | S10, S19 |
 | S21 | [Plot current and selected monitoring windows without fabricated data](specs/21-monitoring-history.md) | pilot-build | M | single-pass | M3 | 5 | S20, S19 |
 | S22 | [Investigate alerts with existing KB context and promote selected evidence](specs/22-alert-investigation-promotion.md) | pilot-build | S | single-pass | M3 | 5 | S20 |
-| S23 | [Detect supported engagement changes with comparable measurement ages](specs/23-engagement-anomalies.md) | pilot-build | M | wayfinder | M3 | 4 | S19, S11 |
-| S24 | [Detect provisional semantic shifts with a comparable baseline](specs/24-semantic-shift.md) | pilot-build | L | wayfinder | M3 | 3 | S19 |
+| S23 | [Detect supported engagement changes with comparable measurement ages](specs/23-engagement-anomalies.md) | pilot-build | M | wayfinder | M3 | 4 | S19, S11, S09, S02 |
+| S24 | [Detect provisional semantic shifts with a comparable baseline](specs/24-semantic-shift.md) | pilot-build | L | wayfinder | M3 | 4 | S19, S09, S02 |
 | S25 | [Check graph, chart, campaign and chat interaction in a real browser](specs/25-interaction-checkpoint.md) | human-validation | S | single-pass | M3 | 6 | S18, S21, S12, S15 |
 | S26 | [Inspect and operate independent spending controls](specs/26-spending-operations.md) | pilot-build | M | single-pass | M4 | 4 | S04, S03 |
 | S27 | [Plan finite field-capability acquisition steps and stop honestly](specs/27-progressive-acquisition.md) | pilot-build | L | wayfinder | M4 | 4 | S11 |
@@ -56,7 +56,7 @@ Depth is the longest dependency chain ending at the spec, counting the spec itse
 | S38 | [Obtain actual adjudication for the richer-agent successor](specs/38-agent-human-evidence.md) | human-validation-later | M | single-pass | Later | 7 | S37 |
 | S39 | [Enable only the accepted grounded research and synthesis contract](specs/39-enable-richer-agent.md) | decision-blocked | L | wayfinder | Later | 8 | S38; decision W01 |
 | S40 | [Move the proven pilot to authenticated workspace tenancy](specs/40-hosted-actors-tenancy.md) | later-proposal | L | wayfinder | Later | 8 | S35 |
-| S41 | [Reconcile retained copies and rebuildable projections with operational recovery](specs/41-projection-governance.md) | later-proposal | L | wayfinder | Later | 9 | S36, S40 |
+| S41 | [Reconcile retained copies and rebuildable projections with operational recovery](specs/41-projection-governance.md) | later-proposal | L | wayfinder | Later | 9 | S36, S40, S27 |
 | S42 | [Add evidenced multimodal and richer ontology concepts](specs/42-multimodal-ontology.md) | later-proposal | L | wayfinder | Later | 10 | S36, S41 |
 | S43 | [Compare objective-specific creator factors and feasible portfolios](specs/43-objective-portfolios.md) | later-proposal | L | wayfinder | Later | 11 | S36, S42 |
 | S44 | [Measure actual outcomes and rule-based attribution](specs/44-outcomes-attribution.md) | later-proposal | L | wayfinder | Later | 10 | S30, S40, S41 |
@@ -100,8 +100,8 @@ Pilot specs grouped by dependency depth; every spec in one group can run in para
 
 - Depth 1: S01
 - Depth 2: S02, S04, S06, S07, S19
-- Depth 3: S03, S09, S10, S11, S17, S24
-- Depth 4: S05, S12, S13, S15, S16, S18, S20, S23, S26, S27, S29
+- Depth 3: S03, S09, S10, S11, S17
+- Depth 4: S05, S12, S13, S15, S16, S18, S20, S23, S24, S26, S27, S29
 - Depth 5: S08, S14, S21, S22, S28, S30, S31, S32, S34
 - Depth 6: S25, S33
 - Depth 7: S35
@@ -114,7 +114,7 @@ None of these blocks the start of the pilot build or any pilot spec; W01 blocks 
 
 | ID | Decision | Default if unanswered | Affects |
 | --- | --- | --- | --- |
-| U1 | Grant bounded live authorization and credentials early: model; Bright Data keyword, including a bounded discovery corpus for the early marketer check (up to 10 keywords, a few hundred posts); X recent for one topic over a bounded number of windows; the email mailbox's semantics. Per-capability call counts and one spending ceiling. | Request at plan start with the smallest useful caps. If not granted, the probes and the early marketer check stay blocked, the build continues on fixtures and premise-dependent specs stay provisional. | S05, S08, S31, S32, S33, S34 |
+| U1 | Grant bounded live authorization and credentials early: model; Bright Data keyword, including a bounded discovery corpus for the early marketer check (up to 10 keywords; the installed live keyword route returns at most one post for each task, so the probe records the count that the verified route returns); X recent for one topic over a bounded number of windows; the email mailbox's semantics. Per-capability call counts and one spending ceiling. | Request at plan start with the smallest useful caps. If not granted, the probes and the early marketer check stay blocked, the build continues on fixtures and premise-dependent specs stay provisional. | S05, S08, S31, S32, S33, S34 |
 | W02 | Ask at plan start. For live X: (a) may the recorded receipt time bound capture and metric measurement time from above; (b) may an unsaturated single page count as a complete sample of the provider's recent-search results for the literal query; (c) may a saturated window support only lower-bound crossing claims? This amends ADR 0019, ADR 0023 and docs/monitoring.md through new method versions. | Accept all three as a narrowly scoped amendment, with market coverage still unknown and installed v1 unchanged. If rejected, live windows stay not assessable, there are no live alerts and no live engagement, and monitoring readiness records blocked_by_decision. Blocks no spec. | S19, S23, S24, S32 |
 | U3 | Pilot X monitoring depth, revisited after the probe's X row: (a) counts endpoint as the volume series; (b) bounded multi-page collection; (c) shorter cadence within configured cost; (d) accept a saturated lower-bound display. (a) and (b) need an ADR 0023 successor and more recurring paid authority. | (c)+(d). The probe's X row records the saturation rate and a recommendation, and the coordinator re-asks. Choosing (a) or (b) adds one M spec before monitoring readiness. | S05, S19, S21, S32 |
 | U4 | Which supplementary detail route, and is tiktok-web source use permitted? | Bright Data profile/post detail fields; tiktok-web stays unavailable. | S28, S33 |

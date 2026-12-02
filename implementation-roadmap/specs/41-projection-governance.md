@@ -6,7 +6,7 @@ Size: L (S = up to a few days, M = about one week, L = multi-week)
 Execution mode: wayfinder. Operational governance for retained copies and projections. Decisions to chart before implementation: outbox/revision model; projection lag and rebuild; managed storage, backup and restore.
 Assignee: unassigned. Claim the local implementation issue before execution.
 Owner: Ingestion/source lifecycle owns dependency truth; projection/storage owners own retained copies and checkpoints; operations owns backup/telemetry
-Direct spec blockers: [Improve multilingual retrieval with pinned, rebuildable support](36-evaluated-retrieval.md) (Governs the retrieval index and projections it introduces.), [Move the proven pilot to authenticated workspace tenancy](40-hosted-actors-tenancy.md) (Managed storage, secrets and restore are hosted concerns.)
+Direct spec blockers: [Improve multilingual retrieval with pinned, rebuildable support](36-evaluated-retrieval.md) (Governs the retrieval index and projections it introduces.), [Move the proven pilot to authenticated workspace tenancy](40-hosted-actors-tenancy.md) (Managed storage, secrets and restore are hosted concerns.), [Plan finite field-capability acquisition steps and stop honestly](27-progressive-acquisition.md) (Builds on the reconciliation of task-built knowledge runs (dataset_id NULL) that this earlier spec owns.)
 Direct decision blockers: None.
 Configuration or actual-evidence prerequisites: Require actual storage/hosting/backup configuration and defined retention/deletion responsibilities before live cutover.
 
@@ -26,7 +26,7 @@ Read the installed foundations and gap classifications in [the requirement trace
 
 ## Scope and non-goals
 
-Add source-owned revision/outbox and idempotent projection consumers only for real asynchronous consumers. Define managed evidence storage/encryption/retention, deletion ownership, backup/restore and source/projection health. Choose CDC/specialized governance tools only for demonstrated need.
+Add source-owned revision/outbox and idempotent projection consumers only for real asynchronous consumers. Define managed evidence storage/encryption/retention, deletion ownership, backup/restore and source/projection health. Choose CDC/specialized governance tools only for demonstrated need. This spec depends on the S27 reconciliation of task-built knowledge runs (dataset_id NULL).
 
 ## Owners, interfaces and data shapes
 

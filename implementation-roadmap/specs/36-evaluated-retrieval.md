@@ -43,7 +43,7 @@ C1/K1/G1 display actual retrieval method and sample limits. New retrieval can in
 
 ## Invariants and authorization
 
-Permission filtering occurs before exposing labels, scores or snippets and again on selected use. Index membership cannot make unpublished support usable. Compare relevance and cost under stated corpus/coverage; no invented speedup or quality percentage.
+Permission filtering occurs before exposing labels, scores or snippets and again on selected use. Index membership cannot make unpublished support usable. Compare relevance and cost under stated corpus/coverage; no invented speedup or quality percentage. Every chargeable call (model, embedding or source) uses the shared monetary admission (FR.md:51, POPOSAL.md:166).
 
 ## Failure and recovery
 
@@ -65,7 +65,7 @@ Withdraw support during retrieval/admission and observe no prohibited result/sco
 
 ### S36-A04
 
-Demonstrate measurable user relevance need before adding a specialized store. A benchmark claim needs its own measurement review.
+Add a specialized Korean/Japanese search, vector or graph store only when a relevance, recall or traversal benchmark fails (POPOSAL.md:179) or a measurable user relevance need is shown. A benchmark claim needs its own measurement review.
 
 ## Completion evidence
 

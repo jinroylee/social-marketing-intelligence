@@ -1,10 +1,10 @@
 # S01. Restore a complete, time-stable verification baseline
 
-Status: planned, no implementation or validation claimed.
+Status: built. This file is the plan that the build started from. The build does not update it. Where the built behavior is different, these records are correct: [the S01 plan-gate decisions](../../.scratch/pilot-roadmap/answers/S01-plan-gate.md), [docs/development.md](../../docs/development.md).
 Lane: pilot-build
 Size: M (S = up to a few days, M = about one week, L = multi-week)
 Execution mode: single-pass. Mechanical, pinned scope: inventory the suite, add one clock helper and convert fixtures; no product decisions.
-Assignee: unassigned. Claim the local implementation issue before execution.
+Assignee: none. The spec is built.
 Owner: Test infrastructure maintainers; owning-module maintainers review fixture conversions in their suites
 Direct spec blockers: None. This is the first executable spec.
 Direct decision blockers: None.

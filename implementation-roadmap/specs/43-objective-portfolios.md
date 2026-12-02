@@ -25,7 +25,7 @@ Read the installed foundations and gap classifications in [the requirement trace
 
 ## Scope and non-goals
 
-Add factor evidence contracts for audience, collaboration, performance, cost, availability and authenticity risk only when data exists. Extend visible ranking profiles and deterministic portfolio feasibility. No inferred fees, availability, sales performance or consent.
+Add factor evidence contracts for brand and product fit, content, audience relevance, collaboration history, performance, cost, availability and authenticity risk (POPOSAL.md:70-79) only when data exists. Brand and product fit and content use the provisional caption criteria of S12 until a factor contract replaces them. Extend visible ranking profiles and deterministic portfolio feasibility. No inferred fees, availability, sales performance or consent.
 
 ## Owners, interfaces and data shapes
 
@@ -39,11 +39,11 @@ Add versioned factor and portfolio tables with exact dependencies and source-fre
 
 ## UI reads, commands and agent integration
 
-C1 compares individual fit separately from portfolio fit and exposes unknown feasibility. UI may save a proposed scenario internally; no creator contact/contract/campaign activation occurs. Agent tools may compare and save under normal internal authority, never invent availability.
+C1 compares individual fit separately from portfolio fit and exposes unknown feasibility. UI may save a proposed scenario internally; no creator contact/contract/campaign activation occurs. Agent tools may compare and save under normal internal authority, never invent availability. Each consequential result of this spec states the ten items of the result rule in [the shared contract](../architecture-target.md#shared-contract) (POPOSAL.md:89-99).
 
 ## Invariants and authorization
 
-Do not pool incompatible audience metrics or double count overlap. A feasible budget scenario is not a guaranteed price or performance claim. Source-dependent copied rationale follows full-input policy.
+Do not pool incompatible audience metrics or double count overlap. A feasible budget scenario is not a guaranteed price or performance claim. Source-dependent copied rationale follows full-input policy. Every chargeable call (model, embedding or source) uses the shared monetary admission (FR.md:51, POPOSAL.md:166).
 
 ## Failure and recovery
 
@@ -71,4 +71,4 @@ Obtain actual objective-specific usefulness review before effectiveness claims o
 
 For build work, retain the implementation commit, public-operation checks with real PostgreSQL and simulated external I/O, actual UI checks where authorized, and the shared check result. Separate live-provider and actual human evidence from code completion. For validation work, retain actual named/operator receipts and unresolved failures, not a fixture-based pass. Publish execution issues under the [local tracker](../../docs/agents/issue-tracker.md); this planning file is not a claimed or resolved implementation ticket.
 
-Requirement references: FR-A02, OFR-A01, PROP-10, PROP-11, PROP-17, PROP-24. Each has its approved UI mapping, evidence, gap and target check in [traceability](../traceability.md).
+Requirement references: FR-A02, OFR-A01, PROP-10, PROP-11, PROP-15, PROP-17, PROP-24. Each has its approved UI mapping, evidence, gap and target check in [traceability](../traceability.md).

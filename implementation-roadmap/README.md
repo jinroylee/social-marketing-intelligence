@@ -12,7 +12,7 @@ Read [the implementation sequence](implementation-sequence.md). It lists all 45 
 | --- | --- |
 | [`implementation-sequence.md`](implementation-sequence.md) | Entry point: the order, blockers, milestones, critical path, parallel waves and user decisions |
 | [`specs/`](specs/01-stable-verification-clock.md) | 45 specs. The header of each spec gives the size, execution mode, owners and direct blockers |
-| [`decisions/`](decisions/000-product-map.md) | The decision map, and the open decisions W01 (richer agent, blocks S39) and W02 (live X windows, blocks no spec) |
+| [`decisions/`](decisions/000-product-map.md) | The decision map, the open decisions W01 (richer agent, blocks S39) and W02 (live X windows, blocks no spec), and the record of the owner compliance decisions of 2026-12-02 (003) |
 | [`gap-analysis.md`](gap-analysis.md) | A comparison of the installed foundations with the approved target |
 | [`architecture-target.md`](architecture-target.md) | The proposed module ownership and shared contracts |
 | [`traceability.md`](traceability.md) | Maps each of the 99 requirement IDs and three r2 UI IDs to its specs and acceptance checks |
@@ -22,7 +22,7 @@ Read [the implementation sequence](implementation-sequence.md). It lists all 45 
 
 ## Implementing a spec
 
-Spec files are plans. They are not tickets. Before you start, publish and claim the work through [the local issue tracker](../docs/agents/issue-tracker.md). A **single-pass** spec is small and pinned enough for one agent to complete. A **wayfinder** spec lists the decisions to chart first. After that, the work is split into slices.
+Spec files are plans. They are not tickets. A built spec keeps its plan text. Its status line says "built" and names the records that give the built truth: the owner contract or the plan-gate decisions, the ADRs and the product docs. Before you start, publish and claim the work through [the local issue tracker](../docs/agents/issue-tracker.md). A **single-pass** spec is small and pinned enough for one agent to complete. A **wayfinder** spec lists the decisions to chart first. After that, the work is split into slices.
 
 ## Changing the roadmap
 

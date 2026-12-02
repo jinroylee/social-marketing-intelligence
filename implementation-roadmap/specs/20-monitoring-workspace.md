@@ -27,7 +27,7 @@ Read the installed foundations and gap classifications in [the requirement trace
 
 ## Scope and non-goals
 
-Deliver topic revision/activation/pause, method/cadence/bounds/retention controls, actual last collection and health, alert history and snapshots. Start with installed volume and provisional controversy; register S23/S24 methods when available. Investigation and promotion are S22.
+Deliver topic revision/activation/pause, method/cadence/bounds/retention controls, actual last collection and health, alert history and snapshots. S10 built the shared inspector for campaign candidates only. This spec adds and owns the monitoring window and alert selection kinds. Start with installed volume and provisional controversy; register S23/S24 methods when available. Investigation and promotion are S22. This spec owns the product change that selects the live-page method versions in the review application and the local runtime when the owner accepts W02. Until then, the default stays version 1.
 
 ## Owners, interfaces and data shapes
 
@@ -66,6 +66,10 @@ Change topic revision and observe old activation blocked until explicit reactiva
 A live-shaped window from the S19 builder shows its saturation and receipt-time limitation and the live-page method outcome in M1.
 
 ### S20-A04
+
+Without a recorded W02 acceptance, every product composition builds method version 1. With a recorded acceptance, the enablement change selects the live-page versions, and existing assessments keep their pinned version.
+
+### S20-A05
 
 Keep a source-dependent view of this screen open, revoke support and observe removal on the next successful revalidation through the shared freshness utility. The S04 catalog completeness check passes with this screen's EN/KO keys, and legacy form routes this screen replaces are removed after their parity tests pass.
 

@@ -6,13 +6,13 @@ Size: M (S = up to a few days, M = about one week, L = multi-week)
 Execution mode: single-pass. Operator forms over installed UsageAccounting operations and the operator command layer.
 Assignee: unassigned. Claim the local implementation issue before execution.
 Owner: smi_costs owns accounting/admission/reconciliation/recovery; smi_review owns operator-only S1 forms
-Direct spec blockers: [Establish the bilingual client foundation, shell and client verification](04-client-foundation.md) (S1 forms render in the shell with governed reads.), [Give the operator recorded commands for cost controls and bounded X polling](03-operator-commands.md) (Forms reuse the operator command layer for scope, route and ceiling instead of a second path.)
+Direct spec blockers: [Establish the bilingual client foundation, shell and client verification](04-client-foundation.md) (S1 forms render in the shell with governed reads.), [Give the operator recorded commands for cost controls and bounded X polling](03-operator-commands.md) (Forms reuse the operator command layer to select a scope that the trusted file defines, instead of a second path.)
 Direct decision blockers: None.
 Configuration or actual-evidence prerequisites: None beyond the shared test prerequisites.
 
 ## User outcome
 
-An authorized operator sees actuals, commitments, forecasts and meter health and can reconcile or recover an exact operation without reissuing acquisition.
+An authorized operator sees actuals, commitments, forecasts and meter health and selects a scope that the trusted file defines. S1 shows the reconciliation and meter recovery that trusted operations record, without reissuing acquisition.
 
 ## Current evidence
 
@@ -25,11 +25,11 @@ Read the installed foundations and gap classifications in [the requirement trace
 
 ## Scope and non-goals
 
-Add protected operator forms for scope/route/ceiling configuration, pause, final reconciliation and meter health recovery. Preserve separately classified measured/synthetic/provider/forecast-only views. No invented provider prices or cross-currency totals.
+Add protected operator forms that only choose among scopes that the trusted configuration file defines. Rates, usage records, final reconciliation and meter recovery stay trusted Python operations (docs/costs.md). No browser form configures a rate, asserts a measurement or grants spending authority. S1 shows reconciliation and recovery state and names the trusted operation. Preserve separately classified measured/synthetic/provider/forecast-only views. No invented provider prices or cross-currency totals.
 
 ## Owners, interfaces and data shapes
 
-Use UsageAccounting.configure_scope/configure_route/configure_ceiling/allowance/list/read/reconcile_usage/recover_meter through an explicit configured human operator context. Commands require immutable scope identity, exact currency/period, expected configuration version where mutable, request ID, targeted portions and attributable evidence. Add public revision guards/receipts where current trusted Python operations lack adapter-safe retry semantics. Render amounts as decimal strings with accounting basis and measured_at. The configure forms call the S03 command layer; reconciliation and meter recovery stay here, with the receipts this spec already owns.
+Reads use UsageAccounting.allowance/list/read. The scope form selects one named definition of the trusted file through an explicit configured human operator context and a request ID. It sends no rate, amount or measurement. UsageAccounting.reconcile_usage and recover_meter stay trusted Python operations; S1 reads their receipts and failure and liability evidence. Render amounts as decimal strings with accounting basis and measured_at. The scope form calls the S03 configure-cost-scope path. Each consequential result of this spec states the ten items of the result rule in [the shared contract](../architecture-target.md#shared-contract) (POPOSAL.md:89-99).
 
 Apply [the shared adapter and evidence contract](../architecture-target.md#shared-contract). Proposed names in this spec are implementation contracts for review, not installed APIs or accepted successor ADRs.
 
@@ -57,15 +57,15 @@ Race two public workers under one scope and observe admitted commitments prevent
 
 ### S26-A02
 
-Fail the expected meter, reconcile exact final portions and observe health still blocked until separate attributable recovery.
+Fail the expected meter, reconcile exact final portions through the trusted operation and observe in S1 that health stays blocked until separate attributable recovery.
 
 ### S26-A03
 
-Repeat/conflict final evidence through HTTP; observe once-only settlement and no task/source reissue.
+Repeat and conflict final evidence through the trusted reconciliation operation; observe once-only settlement in S1 and no task or source reissue. No HTTP route sets a rate, records usage, reconciles or recovers a meter.
 
 ### S26-A04
 
-Show synthetic actual, provider-reported usage, forecast and unknown side by side with exact currency/period and no pooled total. Reject wrong operator, foreign scope and forged measurement provenance.
+Show synthetic actual, provider-reported usage, forecast and unknown side by side with exact currency/period and no pooled total. Reject wrong operator, foreign scope, a scope that the trusted file does not define and forged measurement provenance.
 
 ### S26-A05
 
