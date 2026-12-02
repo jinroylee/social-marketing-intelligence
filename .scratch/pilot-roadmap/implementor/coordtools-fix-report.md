@@ -185,3 +185,66 @@
 - `postreboot` after a real reboot: Docker down, a dead terminal, or a missing layout. The fakes cover these failures; the real run covered the healthy case and one real prunable-worktree failure.
 - The `dispatch.sh` path end to end. It would type into a live terminal. The new `--ticket` hand-off was tested through `preflight.main()` directly.
 - Fix 4: not built (QUESTION).
+
+## coordtools-fix2 (D1 fix 4, option a)
+
+- Start: `git status` was clean. `git merge --ff-only coord/pilot-roadmap` went from `d7a2d8e` to `3e78476`.
+- Tools commit: `d32e027`.
+- Files:
+  - New `.scratch/pilot-roadmap/tools/holdout_check.py` (standard library only).
+  - New `.scratch/pilot-roadmap/tools/tests/test_holdout_check.py`.
+  - The fix 4 heading above stays as a record of the QUESTION; this section replaces its outcome.
+- Usage: `python3 .scratch/pilot-roadmap/tools/holdout_check.py JUNIT_XML [--ticket T]`. The help text names the saved path `~/smi-h2-holdout-reserved/<T>/gate-<round>.xml`.
+- Behaviour:
+  - The tool sums `tests`, `failures`, `errors` and `skipped` over every `testsuite` element. A root `testsuites` element is read through its suites, and a single root `testsuite` is read directly.
+  - It prints one line for the ticket and the file, one line each for the four counts, the verdict, and one line for each error test case: the case name and the first line of its message. The message part has at most 200 characters, and any value of an environment variable is replaced by `<redacted>`.
+  - Exit 0: at least one test and no error. Failures print "failures need a classification" and do not hold.
+  - Exit 1 (HOLD): errors above 0, a missing or empty file, XML that cannot be parsed, or zero tests.
+  - One judgement: an `error` element counts even when the `errors` attribute says 0. So a hand-edited or partial report cannot hide a setup error.
+- Format source: real pytest 8 reports that I made in the scratchpad (one pass, one failure, one fixture setup error, one skip; and one collection error). In a collection error, pytest stops the run and records only that error (`tests="1"`, `classname=""`, `message="collection failure"`). The test fixtures copy that shape.
+- Tests (`tools/tests/test_holdout_check.py`, 13):
+  - `test_all_pass`
+  - `test_failures_only_exit_0_and_need_a_classification`
+  - `test_setup_error_in_a_fixture_holds`
+  - `test_collection_error_holds`
+  - `test_missing_file_holds`
+  - `test_empty_file_holds`
+  - `test_malformed_xml_holds`
+  - `test_zero_tests_holds`
+  - `test_root_testsuites_with_two_suites_only_the_second_has_errors`
+  - `test_single_root_testsuite_is_read`
+  - `test_error_element_counts_even_when_the_attribute_says_zero`
+  - `test_message_is_one_line_at_most_200_characters_and_hides_environment_values`
+  - `test_cli_exit_codes_and_help_names_the_saved_path`
+- Samples (from the real pytest reports, `implementor/coordtools-fix-evidence/holdout-check-samples.txt`):
+  ```
+  holdout check: ticket DEMO, file <scratch>/junit/real-fail.xml
+  tests    3
+  failures 1
+  errors   0
+  skipped  1
+  PASS: no setup, fixture or collection error; 1 failures need a classification.
+  exit=0
+
+  holdout check: ticket DEMO, file <scratch>/junit/real-a.xml
+  tests    4
+  failures 1
+  errors   1
+  skipped  1
+  HOLD: 1 setup, fixture or collection error(s). Fix the holdout tests before the gate.
+    error test_a.test_setup: failed on setup with "RuntimeError: fixture setup broke"
+  exit=1
+
+  holdout check: ticket DEMO, file <scratch>/junit/missing.xml
+  HOLD: <scratch>/junit/missing.xml is missing. Run the holdout with --junitxml=<scratch>/junit/missing.xml.
+  exit=1
+  ```
+  The collection-error sample (exit 1, `error test_b: collection failure`) is in the same evidence file.
+- Verification:
+  - `python3 -m unittest discover -s .scratch/pilot-roadmap/tools/tests`: 54 tests (41 earlier and 13 new), all pass. They also pass with `-W error::ResourceWarning`.
+  - `uv run --locked python tools/check.py --static`: exit 0.
+  - No product recorder run, because no file under `src/`, `tests/` or the root `tools/` changed.
+- Not changed: `ORCHESTRATION.md`. The coordinator adds `--junitxml=<path>` and the check call to step 7.
+- Lessons applied:
+  - IMPLEM-007: the tool ran on real pytest reports.
+  - IMPLEM-022: the fixtures copy the real report shape; the expected values are literals.
