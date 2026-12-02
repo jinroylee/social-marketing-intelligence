@@ -2,7 +2,7 @@
 
 Lane: full — new DDL tables, new public /api/v1 route, protected AGENTS.md.
 
-Status: plan gate. Open owner questions are marked [S17-Qn] (see `.scratch/pilot-roadmap/implementor/S17-plan-notes.md`). Each marked clause holds with the value written here until a decision changes it. Source spec: `implementation-roadmap/specs/17-graph-reads.md`, cited as "S17 §<section>". Shared contract: `implementation-roadmap/architecture-target.md#shared-contract`, cited as "AT §Shared contract". Installed graph contract: `docs/knowledge.md#governed-entity-graph`, cited as "KN §Graph".
+Status: plan-gate decisions merged (S17-L, S17-Q1 to S17-Q7). The binding rules are in `.scratch/pilot-roadmap/reviews/S17-constraints.md`. A marker [S17-Qn] cites the decision that sets the clause. Source spec: `implementation-roadmap/specs/17-graph-reads.md`, cited as "S17 §<section>". Shared contract: `implementation-roadmap/architecture-target.md#shared-contract`, cited as "AT §Shared contract". Installed graph contract: `docs/knowledge.md#governed-entity-graph`, cited as "KN §Graph".
 
 ## Objective
 
@@ -14,14 +14,14 @@ A graph client can expand bounded branches without fetching an unrestricted grap
 - **Seed page**: a page with `root_id=None`. Seed page ordinal 0 is the query result that `search` pinned. Ordinal n+1 is one S07 `KnowledgeQueries.search` call with `QueryScope.continuation` set to the S07 token of ordinal n, pinned immutably.
 - **Branch page**: a page with a `root_id` (64 lowercase hex characters). It continues one breadth-first traversal from the root over the branch projection.
 - **Branch projection**: the existing `_projection` over the currently usable members of the first `seed_pages` pinned seed pages, in seed order (ordinal, then query member order), cut to `projection_member_limit` members. `seed_pages` is the number of pinned seed pages when the first page of the branch runs.
-- **Branch ID**: `sha256` hex of the canonical JSON `{"search_id", "root_id", "traversal_digest", "seed_pages"}`. The server derives it. [S17-Q4]
+- **Branch ID**: `sha256` hex of the canonical JSON `{"search_id", "root_id", "traversal_digest", "seed_pages"}`. The server derives it. The client never chooses it; the server only checks a `branch_id` that the client sends. [S17-Q4]
 - **Traversal digest**: `sha256` hex of the canonical JSON of the complete `GraphTraversal` and `GraphPageBounds` values.
 - **Support digest**: `sha256` hex of the canonical JSON list of `[ordinal, query_result_id]` of the bound seed pages.
 - **Policy frontier**: `sha256` hex of the canonical JSON `{"ingestion": f1, "knowledge": f2}`. `f1` is the `frontier` of `IngestedEvidence.validity` over the `(observation_id, derivation_id)` pairs of every branch-projection member (from `KnowledgeQueries.support_references`). `f2` is the `frontier` of `KnowledgeQueries.validity` over every interpretation ID of those members, or `null` when there is none. Both reads run on the page transaction.
 - **Page manifest**: one row of the new table `knowledge_graph_pages`. Its `id` is a random UUID. That UUID is the cursor. The row binds workspace, search, actor ID, actor kind, synthetic mode, root ID, branch ID, traversal digest, support digest, seed-page count, policy frontier, generation, method version, `expires_at` and a source-free `state`. `state` holds only entity IDs, relationship IDs, hop depths, S07 page tokens and counts. It holds no label, attribute, excerpt, source value, date or score.
 - **Issued IDs**: all entity and relationship IDs that earlier pages of the same branch (or the same seed chain) returned. The manifest `state` carries them.
-- **Cursor lifetime**: `expires_at` = page transaction database time + 900 seconds. [S17-Q2]
-- **Statuses**: `ok`, `empty`, `root_unavailable`, `restart_required`. [S17-Q1]
+- **Cursor lifetime**: 900 seconds. `expires_at` = page transaction database time + 900 seconds. [S17-Q2]
+- **Statuses**: `ok`, `empty`, `root_unavailable`, `restart_required`. A status is a value in a normal page result, not an error. No API error code is added for any status. [S17-Q1]
 - **Fixture F1** (real producers only: `ingest_account`, `CanonicalWriter.apply`, `KnowledgeStore` catalog registration and caption interpretation, `KnowledgePublications.publish`):
   - Accounts A1 = `test/public/account/author-1` (handle `alpha-handle`), A2 = `test/public/account/author-2` (handle `beta-handle`).
   - Contents C1 = `post-1` and C2 = `post-2` by A1, C3 = `post-3` by A2. Each content is a separate observation O1, O2, O3.
@@ -76,7 +76,7 @@ A graph client can expand bounded branches without fetching an unrestricted grap
    - A page with a valid cursor whose issued IDs lost support inside the same frontier never occurs: any loss changes `f1` or `f2`.
 
 7. **AC7 — Per-call bounds reported independently.** (S17-A01; S17 §Owners, interfaces and data shapes; §Scope and non-goals)
-   - `GraphPageBounds(scan_bound=5000, projection_member_limit=500, byte_limit=262144)`. Ranges: `scan_bound` 1–10,000 (passed to S07 for seed ordinals ≥1); `projection_member_limit` 1–1,000 [S17-Q5]; `byte_limit` 4,096–1,048,576. A value out of range or of a wrong type (including `bool`) gives `invalid_graph_page` before any database statement.
+   - `GraphPageBounds(scan_bound=5000, projection_member_limit=500, byte_limit=262144)`. Ranges: `scan_bound` 1–10,000 (passed to S07 for seed ordinals ≥1); `projection_member_limit` 1–1,000, default 500 [S17-Q5]; `byte_limit` 4,096–1,048,576. A value out of range or of a wrong type (including `bool`) gives `invalid_graph_page` before any database statement.
    - Every page returns `bounds` with the keys `scan`, `members`, `projection_members`, `nodes`, `relationships`, `work` and `bytes`. Each holds `limit`, `actual` and `reached`. `members` is the S07 member limit of the seed page (saved `member_limit`). `work` counts edge inspections after the projection build. `bytes` counts the UTF-8 length of the canonical JSON of the page's `nodes` plus `relationships`.
    - A page adds nodes and edges in traversal order until the next item would make `bytes.actual` exceed `byte_limit`. A page always holds at least one item when items remain; if that one item exceeds `byte_limit`, `bytes.actual > bytes.limit` and `bytes.reached` is `true`.
    - `limitations` contains `work_limit_excludes_projection_build` and the four installed limitations.
@@ -85,14 +85,16 @@ A graph client can expand bounded branches without fetching an unrestricted grap
    - Every page returns `result_statement` with the ten keys `decision`, `observed_population`, `market_coverage`, `source_coverage`, `time_window`, `versions`, `evidence`, `uncertainty`, `freshness`, `limits`. `decision` is `"none_exploration_view"`. `market_coverage` is `"not_complete_market_coverage"`. `versions` holds `method_version = "governed-graph-pages-v1"`, `traversal_method_version`, `selection_method_version` and the query method version. `freshness` holds `checked_at`, `policy_frontier` and `cursor_expires_at`.
    - The response also holds `search_id`, `workspace_id`, `status`, `root_id`, `support_digest`, `seed_pages`, `seed_ordinal` (seed pages), `traversal_coverage` and `current_coverage`.
 
-9. **AC9 — Public read route.** (S17-A04; S17 §Owners; `src/smi_review/api/AGENTS.md`) [S17-Q3]
+9. **AC9 — Public read route.** (S17-A04; S17 §Owners; `src/smi_review/api/AGENTS.md`) [S17-Q1, S17-Q3]
+   - S17 adds exactly one `/api/v1` route, the read-only GET route below. Graph search creation stays the installed form POST `/knowledge/graph`. No `/api/v1` graph command route exists.
    - `GET /api/v1/graph/searches/{search_id}/pages` calls `page` with the server actor. Query keys: `root`, `cursor`, `generation`, `synthetic`, `direction`, `max_hops`, `node_limit`, `relationship_limit`, `work_limit`, `scan_bound`, `projection_member_limit`, `byte_limit` (each at most once), and `predicate`, `basis`, `kind`, `platform`, `namespace`, `observation` (each at most 10 times). Any other key, a repeated scalar key, or a value that does not parse gives 400 `invalid_request` before the owner call.
    - Owner codes map: `invalid_graph_page`, `invalid_graph_cursor`, `invalid_graph_branch`, `invalid_graph_entity`, `invalid_graph_selection`, `invalid_graph_traversal` → 400 `invalid_request`, retry kind `new-human-request`; `graph_search_not_found` → 404 `not_found`; other owner codes keep the installed 503 `unavailable`.
+   - Every status, `restart_required` included, is HTTP 200 with the status in `data.status`, `unavailable_ids` in `data` and `data.cursor` `null` for `restart_required`. `src/smi_review/api/codes.py` and `src/smi_review/static/client/registry.mjs` do not change.
    - A page response is an `ApiRead` with `content_state` `governed`, owner metadata `{"knowledge": {"checked_at", "frontier": policy_frontier, "expiries"}}` and request time equal to the page `checked_at`.
    - Through this route the four states are observable: `empty` (root available, no eligible edge), truncated (`traversal_coverage.truncated: true` and a cursor), `root_unavailable` (unknown root ID; `unavailable_ids.entity_ids == [root]`, no nodes), and a denied or superseded derivation (the dependent node and edges absent, their IDs in `unavailable_ids` on a cursor page). Each returned edge carries the installed `basis`, `predicate`, exact `support` (observation, derivation, assertion or interpretation IDs, method, `captured_at`, `source_as_of`, publication date) and producer.
 
 10. **AC10 — Existing behavior unchanged.** (S17 §Scope and non-goals)
-    - `KnowledgeGraph.search` and `KnowledgeGraph.read` return the same results as at the baseline for the same inputs. `read` uses seed ordinal 0 only. [S17-Q6]
+    - `KnowledgeGraph.search` and `KnowledgeGraph.read` return the same results as at the baseline for the same inputs. `read` projects seed ordinal 0 only, also after seed cursors pinned later ordinals. Only `page` uses continued seed pages. [S17-Q6]
     - The HTML routes `/knowledge/graph` and `/knowledge/graph/{id}` render as at the baseline.
     - `migrate` adds `knowledge_graph_pages` and `knowledge_graph_seed_pages` additively. It changes no existing table.
 
@@ -106,7 +108,7 @@ A graph client can expand bounded branches without fetching an unrestricted grap
 | E01 | C2.1 | F1; branch root A1, `observation_ids=(O1,)`, `max_hops=3` | Union of pages: entities {C1, B, P} beside root A1; relationships {A1–C1, C1–B, C1–P, P–B}; no C2, C3, A2 ID on any page | AC3 |
 | E02 | C2.3 | F1; root A1, `max_hops=3`, no filter, then the same with `predicates=("author_account",)` | Unfiltered union: 5 entities {C1, C2, B, P, C3}, 7 relationships (all except A2–C3); filtered union: {C1, C2}, {A1–C1, A1–C2}; filtered sets ⊆ unfiltered sets | AC3 |
 | E03 | C2.2 | F1; seed page with saved `GraphScope(kinds=("content",), captured_from=T(C2), captured_to=T(C3)+1µs, member_limit=1)`; capture order C1 < C2 < C3 | Capture window applies first, then `member_limit`: ordinal 0 has 1 member, ordinal 1 has 1 member, then `cursor: null`; C1 never appears | AC2, AC7 |
-| E04 | C2.4 | `GraphPageBounds(byte_limit=4095)`; `GraphPageBounds(projection_member_limit=1001)`; `GraphPageBounds(scan_bound=0)`; `generation=2147483648` | `invalid_graph_page` each; zero database statements (counting connection wrapper) | AC1, AC7 |
+| E04 | C2.4 | `GraphPageBounds(byte_limit=4095)`; `GraphPageBounds(projection_member_limit=0)`; `GraphPageBounds(projection_member_limit=1001)`; `GraphPageBounds(scan_bound=0)`; `generation=2147483648` | `invalid_graph_page` each; zero database statements (counting connection wrapper) | AC1, AC7 |
 | E05 | C2.5 | `bounds=GraphPageBounds(byte_limit=8192)` with other fields default | `bounds.scan.limit == 5000`, `bounds.projection_members.limit == 500`, `bounds.bytes.limit == 8192` | AC7 |
 | E06 | C2.6 | F1; search A: `GraphScope(text="")`; search B: `GraphScope(text="Aster")` | A: ordinal 0 query scope has no `matching_profile`; B: pinned query pins `matching_profile=observed-human-fields-native-id-v1`; seed ordinal 1 of B reuses B's pinned compiled scope (same `context_digest`) | AC2 |
 | E07 | C2.7 | F1; root A1, `max_hops=3`, `relationship_limit` 1, 50, and 51 | 1: page 1 has 1 relationship, `bounds.relationships = {limit:1, actual:1, reached:true}`, cursor set; 50: one page with 7 relationships, `reached:false`, `cursor:null`; 51: `invalid_graph_traversal` before any statement | AC3, AC7 |
@@ -137,13 +139,18 @@ A graph client can expand bounded branches without fetching an unrestricted grap
 | E32 | — (S17-A02) | F1 search; publish post `post-4` by A1 mentioning B; follow every seed cursor and branch A1 to the end | No ID of `post-4` on any page; `support_digest` unchanged | AC2 |
 | E33 | — (S17-A03) | F1; root A1 page 1 with `relationship_limit=1`; `evidence.revoke(O1)`; page 2 with cursor | `status: restart_required`; `unavailable_ids` contains every issued ID that only O1 supports; then a new page without cursor: no C1 ID, no C1–B, C1–P, A1–C1 relationship, `current_coverage.unavailable_or_superseded_members == 1`, `"alpha-handle"` still present (A1 supported by O2) | AC6 |
 | E34 | — (S17-A03) | F1; root A1 page 1; policy change of O3 only (`can_display=false`) | Page 2: `restart_required` (frontier covers all branch-projection members); `unavailable_ids` lists C3 and A2–C3 only when issued, else empty lists | AC6 |
-| E35 | — (S17 §Failure) | F1; cursor with `expires_at` set to transaction time (database clock), and to transaction time + 1 s | First: `restart_required`; second: `status: ok` | AC6 |
+| E35 | — (S17 §Failure; S17-Q2) | F1; first branch page of root A1; then SQL on the new row: (a) read `expires_at − created_at`; (b) set `expires_at = now() + interval '1 second'` and page with the cursor; (c) set `expires_at = now()` and page with the cursor | (a) exactly `900 seconds`; (b) `status: ok`; (c) `status: restart_required`, `cursor: null` | AC6 |
 | E36 | — (S17-A04) | HTTP: root of an entity with no edges after `predicates=("catalog_brand",)` on root A1; truncated root A1 `relationship_limit=1`; `root=` 64 zeros; superseded derivation of O2 then root C2 | `empty`; `ok` with `truncated:true` and cursor; `root_unavailable` with `unavailable_ids.entity_ids == ["000…0"]`; `root_unavailable` with no C2 label in the body | AC9 |
 | E37 | — (S17-A04) | HTTP root A1, `max_hops=1`, relationship A1–C1 | `basis:"observed"`, `predicate:"author_account"`, `support.observation_id == O1`, `support.captured_at` literal of the fixture, `support.source_as_of: null` | AC9 |
+| E38 | C5.1 (S17-Q1) | F1; HTTP branch page of root A1 with `relationship_limit=1`; `evidence.revoke(O1)`; HTTP page with the returned cursor | HTTP 200; `data.status == "restart_required"`; `data.cursor` is `null`; `data.unavailable_ids.relationship_ids` contains the issued `A1–C1` ID; `codes.py` `ERROR_CODES` and `registry.mjs` byte-identical to baseline | AC6, AC9 |
+| E39 | C6.1 (S17-Q3) | Loopback HTTP with valid Host, Origin and CSRF: `POST /api/v1/graph/searches` and `POST /api/v1/graph/searches/{F1 search_id}/pages`, each with body `{"request_id": "<uuid>", "expected_head": null, "payload": {}}`; then form `POST /knowledge/graph` as at baseline | Both `/api/v1` calls: 404 `not_found`, no row in `knowledge_graph_searches`; form POST: 303 redirect to `/knowledge/graph/{id}` as at baseline | AC9, AC10 |
+| E40 | C2.1 (S17-Q4) | F1; branch page of root A1 with `branch_id=None`; with `branch_id` = expected literal; with `branch_id = "f" * 64` | First and second: `status: ok`, `branch_id` equal to the test's own `sha256` of the canonical JSON `{"search_id", "root_id", "traversal_digest", "seed_pages": 1}`; third: `invalid_graph_branch`, no new row | AC1, AC4 |
+| E41 | C6.1 (S17-Q6) | F2; follow seed cursors to ordinal 2; then installed `read(search_id, actor)` | `read` result equals the result before the seed cursors: `current_coverage.permitted_members == 100`; `target-account` not in `entities`; `query_result_id` equals ordinal 0 | AC10 |
+| E42 | C6.2 (S17-Q7) | F1; SQL sets `expires_at = now() - interval '1 hour'` on 2 page rows; then 3 new `page` calls | The 2 expired rows still exist with unchanged columns; row count = before + 3 new rows | AC5, AC10 |
 
 C1 not applicable: page adds no text matching; seed text compiles once at search.
 C7 not applicable: no external program is launched; no tool is launched by wrapper.
-C8 rows are E01–E37 fixture rules: F1 and F2 use only real producers; expected sets are literals from the F1 table; every all-items assertion also asserts a non-empty set; each stated value has an assertion with a near-miss control.
+C8 rows are E01–E42 fixture rules: F1 and F2 use only real producers; expected sets are literals from the F1 table; every all-items assertion also asserts a non-empty set; each stated value has an assertion with a near-miss control.
 
 ## Interfaces touched
 
@@ -160,7 +167,7 @@ C8 rows are E01–E37 fixture rules: F1 and F2 use only real producers; expected
 - Retiring or changing the legacy HTML graph forms (S18).
 - A POST `/api/v1` graph search command.
 - A monotonic source-policy revision port in ingestion.
-- Pruning of expired page manifests. [S17-Q7]
+- Pruning or deletion of expired page manifests. Expired `knowledge_graph_pages` rows stay. [S17-Q7]
 - Bounding the initial projection build by `work_limit`.
 - Semantic or vector seeds, Creator identity, acquisition, model or provider calls.
 - Traceability regeneration.
@@ -169,6 +176,6 @@ C8 rows are E01–E37 fixture rules: F1 and F2 use only real producers; expected
 
 - Migration/DDL: yes. Two new additive tables in `src/smi_knowledge/graph/schema.sql`.
 - Auth/secrets/credentials/live provider: no. No signing key; cursors are random server-side IDs.
-- Public /api/v1 change: yes. One new GET route. [S17-Q3]
+- Public /api/v1 change: yes. One new read-only GET route, `GET /api/v1/graph/searches/{search_id}/pages`. No new API error code and no command route. [S17-Q1, S17-Q3]
 - tools/check.py / CI / agent config / protected file: yes. Two AGENTS.md files change; no tools/check.py or CI change.
 - Expected product diff size: about 600–900 lines of source and 700–1,000 lines of tests and docs.

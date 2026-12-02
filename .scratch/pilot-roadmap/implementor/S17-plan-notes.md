@@ -124,3 +124,24 @@ Each bound is reported as `{limit, actual, reached}`. The spec says "do not clai
 - `tests/test_graph_pages.py`: F1 and F2 builders that call the real producers (as `tests/test_graph.py` does), public `page` operations, SQL tamper rows on a test schema, and loopback HTTP through `ReviewApp` for AC9.
 - All database commands run through `dbtest_lock.sh --managed implementor`.
 - Existing `tests/test_graph.py` runs unmodified (E26).
+
+## Plan-gate decisions applied (S17-merge)
+
+Source: `reviews/S17-constraints.md` and the DECISION and RULE lines of `answers/S17-ans-gate-decisions.md`. All seven decisions are the recommended options. The lane stays full (S17-L). Lessons applied in this merge: IMPLEM-017 (each decision has a row with an assertion target), IMPLEM-022 (E40 expects a branch ID that the test computes itself, not one from the implementation).
+
+| Decision | Contract change | Row |
+|---|---|---|
+| S17-Q1 a | Statuses definition: a status is a normal result value, no API error code. AC9: every status is HTTP 200; `codes.py` and `registry.mjs` do not change. Risk flags: no new API error code. | New E38 (HTTP restart after withdrawal) |
+| S17-Q2 b | Cursor lifetime definition states 900 seconds as a plain rule. | Changed E35: `expires_at − created_at` is exactly 900 seconds, plus the boundary checks |
+| S17-Q3 a | AC9: exactly one new read-only GET route; search creation stays the form POST `/knowledge/graph`; no `/api/v1` graph command. Risk flags name the route. | New E39 (POST to `/api/v1` graph paths is 404; form POST unchanged) |
+| S17-Q4 a | Branch ID definition: the server derives it; the client never chooses it; the server only checks a sent value. | New E40 (omitted, correct and wrong `branch_id`) |
+| S17-Q5 b | AC7 range states 1–1,000 with default 500. | Changed E04 (adds `projection_member_limit=0`); E05 (default 500) and E09 (limit 150) unchanged |
+| S17-Q6 a | AC10: `read` projects seed ordinal 0 only, also after later ordinals are pinned; only `page` uses continued seeds. | New E41 (F2 `read` after three seed ordinals) |
+| S17-Q7 a | Out of scope: no pruning or deletion; expired rows stay. | New E42 (expired rows survive later page writes) |
+
+Statements that stay open to interpretation:
+- S17-Q3 says "one read-only GET route for branch pages". The contract route also serves seed pages (`root` omitted), because AC2 seed continuation needs a public path and the rule allows one route only. If seed pages must not go through this route, AC9 and E08 change.
+- S17-Q4 says the server derives the branch ID "from the search and the seed". The contract derives it from search ID, root ID, traversal digest and seed-page count. This includes the search and both meanings of "seed" (the root entity and the seed pages).
+- S17-Q1 names a policy change. The contract also returns `restart_required` for an expired cursor, as S17 §Failure and recovery requires.
+
+`reviews/S17-constraints.md`: the fast-forward to `coord/pilot-roadmap` (cffc7d4) already put a copy in this tree. It is byte-identical to the control checkout, so the commit has no change for that file.
