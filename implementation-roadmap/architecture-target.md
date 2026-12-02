@@ -78,6 +78,19 @@ Command idempotency binds workspace, actual actor, method, exact inputs and requ
 
 Read models retain historical membership and expose current availability separately. All actual inputs influence a model result, including unselected findings. Reopen exact support through public source/query readers. Required process/display/retention rights, derivation health, source lifecycle and tenant rights govern every display and use. Labels, chart aggregates, cached claims and browser state are retained copies if they contain source values. Do not persist them outside their dependency contract. Later publications support a new operation and never rewrite an old decision.
 
+Every consequential result states these ten items (POPOSAL.md:89-99). A spec that produces a consequential result cites this rule:
+
+1. its decision
+2. the observed population
+3. the market coverage
+4. the source coverage
+5. the time window
+6. the metric versions and method versions
+7. the evidence
+8. the uncertainty
+9. the freshness
+10. the limits.
+
 Open source-dependent views need an implementable freshness contract. Each response supplies its owner-specific policy frontier, checked time and `display_valid_until`, bounded by configured maximum revalidation age and every known dependency expiry. Clients revalidate on focus, navigation, explicit read and a configured bounded timer while a view is open. A known invalidation or expiry clears dependent values immediately. If the client cannot revalidate by the deadline, it fails closed and shows unavailable content until a successful governed read. A stale response cannot restore a newer tombstone or expired value. This gives bounded display staleness and immediate handling of known loss. It does not promise zero-lag withdrawal across disconnected browsers or replace owner-side checks at every command/dispatch. All substantive server reads still check current policy.
 
 The generic sanitized error shape carries `code`, `record_id`, `phase`, `retry_kind`, `expected/current_head` where safe and `next_action`. Retry kinds distinguish same-read, exact-local-resume, new-human-request, operator-reconciliation, configuration-required and unknown-external-response. Never include provider handles, raw transport errors, payload paths, credentials or unrestricted source text.

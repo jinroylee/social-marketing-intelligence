@@ -1,10 +1,10 @@
 # S10. Open saved campaigns and inspect governed evidence in the shared inspector
 
-Status: planned, no implementation or validation claimed.
+Status: built. This file is the plan that the build started from. The build does not update it. Where the built behavior is different, these records are correct: [the S10 owner contract](../../.scratch/pilot-roadmap/contracts/S10-contract.md) and the ADRs that it cites, [docs/local-review.md](../../docs/local-review.md). S10 built the shared inspector for campaign candidates only (decision S10-Q1).
 Lane: pilot-build
 Size: M (S = up to a few days, M = about one week, L = multi-week)
 Execution mode: single-pass. Two reads and the shared inspector on top of the client foundation; states are fixed by r2.
-Assignee: unassigned. Claim the local implementation issue before execution.
+Assignee: none. The spec is built.
 Owner: smi_review owns the campaign index, detail reads and shared governed inspector; domain owners retain decisions
 Direct spec blockers: [Establish the bilingual client foundation, shell and client verification](04-client-foundation.md) (Needs the shell, API client and envelope, i18n mechanism and freshness utility.)
 Direct decision blockers: None.

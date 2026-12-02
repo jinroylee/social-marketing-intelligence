@@ -1,10 +1,10 @@
 # S19. Make live X windows comparable: saturation, receipt-time bounds and live-page method eligibility
 
-Status: planned, no implementation or validation claimed.
+Status: built. This file is the plan that the build started from. The build does not update it. Where the built behavior is different, these records are correct: [the S19 owner contract](../../.scratch/pilot-roadmap/contracts/S19-contract.md) and the ADRs that it cites, [docs/monitoring.md](../../docs/monitoring.md), [the W02 draft](../decisions/002-x-metric-measurement-time.md). The live-page method versions are not enabled while W02 is open.
 Lane: pilot-build
 Size: M (S = up to a few days, M = about one week, L = multi-week)
 Execution mode: single-pass. Projections of stored receipt fields plus a live-page rule whose semantics and acceptance are fully specified.
-Assignee: unassigned. Claim the local implementation issue before execution.
+Assignee: none. The spec is built.
 Owner: smi_monitoring.recent owns window projections; smi_monitoring.alerts and smi_monitoring.semantic own the new live-page method versions
 Direct spec blockers: [Restore a complete, time-stable verification baseline](01-stable-verification-clock.md) (Changes the recent, alerts and semantic owners whose suites must be green; cadence stays a topic-revision setting, so there is no configuration edge.)
 Direct decision blockers: None.

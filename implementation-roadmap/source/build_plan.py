@@ -46,6 +46,7 @@ UI_CHECK = ("Keep a source-dependent view of this screen open, revoke support an
     "revalidation through the shared freshness utility. The {{client-foundation}} catalog completeness check passes with "
     "this screen's EN/KO keys, and legacy form routes this screen replaces are removed after their parity tests pass.")
 DECISIONS = SOURCE["decisions"]
+BUILT_FOUNDATIONS = SOURCE.get("built_foundations", {})
 
 SPECS = []
 for slug in ORDER:
@@ -96,11 +97,11 @@ def render():
         acceptance = "\n\n".join(f'### {s["id"]}-A{i:02}\n\n{check}' for i, check in enumerate(s["checks"], 1))
         text = f'''# {s["id"]}. {s["title"]}
 
-Status: planned, no implementation or validation claimed.
+Status: {s.get("status", "planned, no implementation or validation claimed.")}
 Lane: {s["lane"]}
 Size: {s["size"]} (S = up to a few days, M = about one week, L = multi-week)
 Execution mode: {s["execution"]["mode"]}. {s["execution"]["reason"]}{(" Decisions to chart before implementation: " + "; ".join(s["execution"]["decisions"]) + ".") if s["execution"]["decisions"] else ""}
-Assignee: unassigned. Claim the local implementation issue before execution.
+Assignee: {"none. The spec is built." if s.get("status") else "unassigned. Claim the local implementation issue before execution."}
 Owner: {s["owners"]}
 Direct spec blockers: {", ".join(deps) or "None. This is the first executable spec."}
 Direct decision blockers: {", ".join(decision_links) or "None."}
@@ -173,6 +174,8 @@ Requirement references: {", ".join(s["requirements"])}. Each has its approved UI
         if key in upstream:
             source = upstream[key]
             target, installed = source[2], source[3]
+            # Rows of built specs carry the built state instead of the Task 1 snapshot.
+            installed = BUILT_FOUNDATIONS.get(key, installed)
             view = ui[key][2]
             needs = ui[key][4]
         else:
@@ -207,7 +210,7 @@ Requirement references: {", ".join(s["requirements"])}. Each has its approved UI
 
 This is a planning reference, not an implementation or readiness score. It covers all 99 stable upstream IDs and three r2 review IDs. Read each assigned spec's full acceptance section, not only its first linked check.
 
-Approved UI authority is [actual r2 approval]({inputs}/ui-review-status.md#actual-r2-approval), which supersedes historical pending language inside the frozen [r2 UI mapping]({inputs}/task3/r2/fr-ui-traceability.md). Accepted target and installed-foundation text come from the [Task 1 recovery matrix]({inputs}/task1-recovery/requirements-matrix.md); code evidence and spec paths are added here. UI-gap text describes production work needed even when the fixture demonstrates it. Capability-gap cells name the concrete missing or adapted outcome, not an assertion that the installed foundation is absent.
+Approved UI authority is [actual r2 approval]({inputs}/ui-review-status.md#actual-r2-approval), which supersedes historical pending language inside the frozen [r2 UI mapping]({inputs}/task3/r2/fr-ui-traceability.md). Accepted target and installed-foundation text come from the [Task 1 recovery matrix]({inputs}/task1-recovery/requirements-matrix.md); code evidence and spec paths are added here. For rows of built specs, `built_foundations` in `source/plan_source.json` replaces the installed-foundation text with the built state. UI-gap text describes production work needed even when the fixture demonstrates it. Capability-gap cells name the concrete missing or adapted outcome, not an assertion that the installed foundation is absent.
 
 For each row, the contract column is the approved UI's owner/read/command need. The linked spec supplies proposed signatures, fields, migrations, authority and every acceptance check. ''' + published("{{live-feasibility-probes}}, {{provider-readiness}}, {{early-marketer-checkpoint}}, {{interaction-checkpoint}}, {{human-pilot-acceptance}} and {{agent-human-evidence}} require actual operator/human evidence.") + ''' Later proposal paths preserve full destination coverage without making every ambition a pilot release gate. UD-09's design gate is already satisfied.
 

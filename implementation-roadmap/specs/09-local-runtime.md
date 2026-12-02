@@ -1,10 +1,10 @@
 # S09. Run bounded local work continuously with restart, health and lifecycle maintenance
 
-Status: planned, no implementation or validation claimed.
+Status: built. This file is the plan that the build started from. The build does not update it. Where the built behavior is different, these records are correct: [the S09 owner contract](../../.scratch/pilot-roadmap/contracts/S09-contract.md) and the ADRs that it cites, [docs/tasks.md](../../docs/tasks.md), [docs/architecture.md](../../docs/architecture.md), [docs/user-guide.md](../../docs/user-guide.md).
 Lane: pilot-build
 Size: L (S = up to a few days, M = about one week, L = multi-week)
 Execution mode: wayfinder. New smi_runtime module; L-sized process and scheduling design. Decisions to chart before implementation: process, supervision and service packaging model; fairness and tick budgets across components; safe-retry classification; multi-runtime safety; maintenance cadence and bounds.
-Assignee: unassigned. Claim the local implementation issue before execution.
+Assignee: none. The spec is built.
 Owner: Proposed smi_runtime composes public task, schedule, monitoring and delivery ports; owners keep locks and SQL
 Direct spec blockers: [Compose the local pilot from one validated configuration](02-pilot-configuration.md) (The runtime reads routes, gates, budgets and cadence from the validated configuration.)
 Direct decision blockers: None.
@@ -40,7 +40,7 @@ New runtime schema stores source-free process heartbeat, configured component id
 
 ## UI reads, commands and agent integration
 
-health() exposes last tick, per-component health, next due and actual activation for S16. A single loop must not let a slow source starve polling or delivery. UI restart does not stop work; pausing a topic or schedule stops future admission only.
+health() exposes last tick, per-component health and next due for S16. A single loop must not let a slow source starve polling or delivery. UI restart does not stop work; pausing a topic or schedule stops future admission only.
 
 ## Invariants and authorization
 

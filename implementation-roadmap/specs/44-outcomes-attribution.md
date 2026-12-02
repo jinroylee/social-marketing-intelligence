@@ -43,7 +43,7 @@ Measurement & learning shows proposed versus observed versus attributed in separ
 
 ## Invariants and authorization
 
-Attribution allocates observed outcomes under a rule and does not establish incremental effect. Audience, engagement and traffic are not inferred sales. No pooled currencies or incomparable windows. Tenant and source rights follow every join/export.
+Attribution allocates observed outcomes under a rule and does not establish incremental effect. Audience, engagement and traffic are not inferred sales. No pooled currencies or incomparable windows. Tenant and source rights follow every join/export. Every chargeable call (model, embedding or source) uses the shared monetary admission (FR.md:51, POPOSAL.md:166).
 
 ## Failure and recovery
 

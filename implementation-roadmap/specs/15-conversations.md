@@ -25,7 +25,7 @@ Read the installed foundations and gap classifications in [the requirement trace
 
 ## Scope and non-goals
 
-Implement R2-CHAT rail, log, composer, per-thread draft and bounded history. Pilot answers remain labelled extractive selections under ADR 0017. Each turn pins the S07 scope derived from its question, and carries bounded prior human questions and answer IDs as context references with explicit context selection/omission. Fluent synthesis and inferred executable scope await later specs.
+Implement R2-CHAT rail, log, composer, per-thread draft and bounded history. Pilot answers remain labelled extractive selections under ADR 0017. Each turn pins the S07 scope derived from its question, and carries bounded prior human questions and answer IDs as context references with explicit context selection/omission. Fluent synthesis and inferred executable scope await later specs. S10 built the shared inspector for campaign candidates only. This spec adds and owns the conversation-turn selection kind.
 
 ## Owners, interfaces and data shapes
 

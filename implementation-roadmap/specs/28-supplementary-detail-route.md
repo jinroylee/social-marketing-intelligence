@@ -24,7 +24,7 @@ Read the installed foundations and gap classifications in [the requirement trace
 
 ## Scope and non-goals
 
-Task-integrate one named route. The default is Bright Data profile/post detail fields (follower count, post metrics, post history window), with exact fields fixed by the Bright Data row of S05. tiktok-web only if the user grants source use (U4); oEmbed is limited to identity and title. Non-goal: a multi-provider route catalog.
+Task-integrate one named route. The default is Bright Data profile/post detail fields (follower count, post metrics, post history window), with exact fields fixed by the Bright Data row of S05. tiktok-web only if the user grants source use (U4); oEmbed stays reference-only: it supplies availability and no retained facts (docs/source-integrations.md). Non-goal: a multi-provider route catalog.
 
 ## Owners, interfaces and data shapes
 
@@ -38,7 +38,7 @@ Add route-specific evidence fields only with explicit legacy-unrecorded migratio
 
 ## UI reads, commands and agent integration
 
-The pipeline renders the detail step, its field support and stop reason. New support follows ingestion/publication before any answer or ranking.
+The pipeline renders the detail step, its field support and stop reason. New support follows ingestion/publication before any answer or ranking. Each consequential result of this spec states the ten items of the result rule in [the shared contract](../architecture-target.md#shared-contract) (POPOSAL.md:89-99).
 
 ## Invariants and authorization
 
@@ -70,4 +70,4 @@ An unsupported field is explicitly unavailable.
 
 For build work, retain the implementation commit, public-operation checks with real PostgreSQL and simulated external I/O, actual UI checks where authorized, and the shared check result. Separate live-provider and actual human evidence from code completion. For validation work, retain actual named/operator receipts and unresolved failures, not a fixture-based pass. Publish execution issues under the [local tracker](../../docs/agents/issue-tracker.md); this planning file is not a claimed or resolved implementation ticket.
 
-Requirement references: FR-P04, FR-P06, PROP-23. Each has its approved UI mapping, evidence, gap and target check in [traceability](../traceability.md).
+Requirement references: FR-P04, FR-P06, PROP-15, PROP-23. Each has its approved UI mapping, evidence, gap and target check in [traceability](../traceability.md).

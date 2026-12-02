@@ -6,7 +6,7 @@ Size: L (S = up to a few days, M = about one week, L = multi-week)
 Execution mode: wayfinder. L-sized LLM method with an independent validator and baseline rules. Decisions to chart before implementation: coding vocabulary, prompt and output schema; independent validator design; baseline comparability (language mix, sample); evaluation case design.
 Assignee: unassigned. Claim the local implementation issue before execution.
 Owner: smi_monitoring semantic methods own coding and baseline comparison; shared responses/cost ports own model I/O
-Direct spec blockers: [Make live X windows comparable: saturation, receipt-time bounds and live-page method eligibility](19-monitoring-depth-and-timing.md) (Baseline-aware comparison reuses the live-page eligibility rule and saturation limitation rather than a second definition.)
+Direct spec blockers: [Make live X windows comparable: saturation, receipt-time bounds and live-page method eligibility](19-monitoring-depth-and-timing.md) (Baseline-aware comparison reuses the live-page eligibility rule and saturation limitation rather than a second definition.), [Run bounded local work continuously with restart, health and lifecycle maintenance](09-local-runtime.md) (This spec owns each change to the closed runtime component list that S09 built; in the pilot the runtime starts no semantic assessment.), [Compose the local pilot from one validated configuration](02-pilot-configuration.md) (Semantic method settings extend the monitoring configuration section that S02 built.)
 Direct decision blockers: None.
 Configuration or actual-evidence prerequisites: None beyond the shared test prerequisites.
 
@@ -38,7 +38,7 @@ Add semantic_shift_assessments, input references and source-free alert identitie
 
 ## UI reads, commands and agent integration
 
-Runtime registers exact-window/method assessment. M1 shows provisional codes, ambiguous/unresolved cases, language mix, both samples and missing baseline. Chart, M1 and inbox integration follow the integration rule.
+Only a human operator starts a semantic (model) assessment in the pilot. The cost actor is that human operator (docs/monitoring.md). The pilot has no recurring automatic model spend. This spec owns the extension of the S09 component list and of the S02 monitoring section that it needs. These extensions change protected files, so this spec needs owner sign-off at its close. M1 shows provisional codes, ambiguous/unresolved cases, language mix, both samples and missing baseline. Chart, M1 and inbox integration follow the integration rule.
 
 ## Invariants and authorization
 

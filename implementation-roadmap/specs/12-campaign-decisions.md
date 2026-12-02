@@ -29,7 +29,7 @@ Implement C1 forms/read models for brief versions, visible additive interpretati
 
 ## Owners, interfaces and data shapes
 
-Compose CampaignStore.start/revise_brief/interpret_criteria/prepare_current_comparison/recommend/recommend_ranked/save_shortlist and CampaignRecommendations.regenerate. Commands carry request_id, exact brief/profile IDs and expected brief/shortlist heads. Return saved shortlist before task-owned discovery disposition, preserving an interrupted admission link.
+Compose CampaignStore.start/revise_brief/interpret_criteria/prepare_current_comparison/recommend/recommend_ranked/save_shortlist and CampaignRecommendations.regenerate. Commands carry request_id, exact brief/profile IDs and expected brief/shortlist heads. Return saved shortlist before task-owned discovery disposition, preserving an interrupted admission link. This spec owns the regeneration offer: the completion event of a coverage discovery task, the offer to the user and the route that regenerates after the user accepts the offer. The offer never changes the saved shortlist (FR.md:14, POPOSAL.md:49).
 
 Apply [the shared adapter and evidence contract](../architecture-target.md#shared-contract). Proposed names in this spec are implementation contracts for review, not installed APIs or accepted successor ADRs.
 
@@ -39,7 +39,7 @@ Reuse campaign schemas and request claims. Add indexes or public paginated histo
 
 ## UI reads, commands and agent integration
 
-C1 shows original human constraints, automated method/order, support and gaps, quantity/relevance/freshness, queued or refused discovery, and explicit successor selection. Tools may request a recommendation under configured automation authority; they cannot confirm human review. UI spec obligations: use the shared S04 freshness utility rather than a screen-specific revalidation scheme; add this screen's EN/KO catalog keys; retire the legacy English-only form routes and views this screen replaces once parity tests pass, migrating their tests; and deliver a short human browser checklist for this screen, executed at S25 or S35, not as a build-completion gate.
+C1 shows original human constraints, automated method/order, support and gaps, quantity/relevance/freshness, queued or refused discovery, and explicit successor selection. Tools may request a recommendation under configured automation authority; they cannot confirm human review. S13 and S29 only show the regeneration offer. Each consequential result of this spec states the ten items of the result rule in [the shared contract](../architecture-target.md#shared-contract) (POPOSAL.md:89-99). UI spec obligations: use the shared S04 freshness utility rather than a screen-specific revalidation scheme; add this screen's EN/KO catalog keys; retire the legacy English-only form routes and views this screen replaces once parity tests pass, migrating their tests; and deliver a short human browser checklist for this screen, executed at S25 or S35, not as a build-completion gate.
 
 ## Invariants and authorization
 
@@ -77,10 +77,14 @@ A comparison over a KB of more than 100 publications reports its scan bounds and
 
 ### S12-A07
 
+Complete a coverage discovery task. Observe one completion event and one regeneration offer, and an unchanged saved shortlist. Accept the offer through its route and observe one successor; a repeated accept reopens the same successor.
+
+### S12-A08
+
 Keep a source-dependent view of this screen open, revoke support and observe removal on the next successful revalidation through the shared freshness utility. The S04 catalog completeness check passes with this screen's EN/KO keys, and legacy form routes this screen replaces are removed after their parity tests pass.
 
 ## Completion evidence
 
 For build work, retain the implementation commit, public-operation checks with real PostgreSQL and simulated external I/O, actual UI checks where authorized, and the shared check result. Separate live-provider and actual human evidence from code completion. For validation work, retain actual named/operator receipts and unresolved failures, not a fixture-based pass. Publish execution issues under the [local tracker](../../docs/agents/issue-tracker.md); this planning file is not a claimed or resolved implementation ticket.
 
-Requirement references: FR-A01, FR-A02, FR-A03, FR-A04, FR-A05, FR-A06, FR-A07, FR-P07, OFR-A01, OFR-A02, PROP-04, PROP-06, PROP-07, PROP-11, PROP-17, PROP-35, UD-01, UD-08. Each has its approved UI mapping, evidence, gap and target check in [traceability](../traceability.md).
+Requirement references: FR-A01, FR-A02, FR-A03, FR-A04, FR-A05, FR-A06, FR-A07, FR-P07, OFR-A01, OFR-A02, PROP-04, PROP-06, PROP-07, PROP-11, PROP-15, PROP-17, PROP-35, UD-01, UD-08. Each has its approved UI mapping, evidence, gap and target check in [traceability](../traceability.md).

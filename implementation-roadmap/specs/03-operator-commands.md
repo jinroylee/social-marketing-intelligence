@@ -1,10 +1,10 @@
 # S03. Give the operator recorded commands for cost controls and bounded X polling
 
-Status: planned, no implementation or validation claimed.
+Status: built. This file is the plan that the build started from. The build does not update it. Where the built behavior is different, these records are correct: [the S03 plan-gate decisions](../../.scratch/pilot-roadmap/answers/S03-plan-gate.md), [docs/user-guide.md](../../docs/user-guide.md), [docs/costs.md](../../docs/costs.md).
 Lane: pilot-build
 Size: S (S = up to a few days, M = about one week, L = multi-week)
 Execution mode: single-pass. Thin CLI adapters over installed UsageAccounting and RecentPolling operations.
-Assignee: unassigned. Claim the local implementation issue before execution.
+Assignee: none. The spec is built.
 Owner: smi_costs and smi_monitoring.polling keep validation and SQL; the pilot composition module owns argument parsing and the trusted operator identity
 Direct spec blockers: [Compose the local pilot from one validated configuration](02-pilot-configuration.md) (Commands act on the owners, routes and trusted operator identity composed from the validated configuration.)
 Direct decision blockers: None.

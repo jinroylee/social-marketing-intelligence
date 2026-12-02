@@ -8,7 +8,7 @@ Assignee: unassigned. Claim the local implementation issue before execution.
 Owner: Actual pilot marketer and a KR/JP reader, supported by the campaign, knowledge and assistant maintainers
 Direct spec blockers: [Probe bounded live model, discovery, X and email-provider feasibility early](05-live-feasibility-probes.md) (Requires passed model and Bright Data keyword rows and the bounded discovery corpus under U1.), [Publish catalog-scoped caption interpretations from automated tasks](06-automated-interpretation.md) (Discovered posts must carry published mention interpretations.), [Select question-, brief- and graph-scoped governed support at pilot scale](07-pilot-scale-retrieval.md) (Shortlists and answers must use pilot-scale, question-scoped retrieval.)
 Direct decision blockers: None.
-Configuration or actual-evidence prerequisites: Requires an actual marketer, a KR/JP reader, the model and Bright Data keyword rows of the live probes passed, and the bounded discovery corpus authorized under U1.
+Configuration or actual-evidence prerequisites: Requires an actual marketer, a KR/JP reader, the model and Bright Data keyword rows of the live probes passed, and the bounded discovery corpus authorized under U1. U1 is not granted, so this spec stays queued.
 
 ## User outcome
 
@@ -24,7 +24,7 @@ Read the installed foundations and gap classifications in [the requirement trace
 
 ## Scope and non-goals
 
-Under U1 caps, the operator runs the bounded live keyword-discovery corpus through the installed live task path with automated interpretation. The reviewers grade about 10 briefs' shortlists and about 10 questions' supporting findings, including EN and KO questions over KR/JP captions, through whatever UI exists at that build (legacy forms and CLI expected; the new campaign and chat screens if they have landed). Record denominators, precision@k for supporting findings (no threshold claimed) and mention-judgment errors. Pre-declared outcomes: retrieval fails -> revise the S07 ranking rule or pull a named subset of S36 forward before S15 lands; mention judgments fail -> revise the S06 catalog rules. Non-goals: UI review (S25, S35); release gating.
+Under U1 caps, the operator runs the bounded live keyword-discovery corpus through the installed live task path with automated interpretation. The installed live keyword route returns at most one post for each task (docs/source-integrations.md). The corpus size is the count that the S05 keyword row records. The reviewers grade about 10 briefs' shortlists and about 10 questions' supporting findings, including EN and KO questions over KR/JP captions, through whatever UI exists at that build (legacy forms and CLI expected; the new campaign and chat screens if they have landed). Record denominators, precision@k for supporting findings (no threshold claimed) and mention-judgment errors. Pre-declared outcomes: retrieval fails -> revise the S07 ranking rule or pull a named subset of S36 forward before S15 lands; mention judgments fail -> revise the S06 catalog rules. Non-goals: UI review (S25, S35); release gating.
 
 ## Owners, interfaces and data shapes
 

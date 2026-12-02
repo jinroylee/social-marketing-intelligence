@@ -24,7 +24,7 @@ Read the installed foundations and gap classifications in [the requirement trace
 
 ## Scope and non-goals
 
-Deliver KB-only investigation and exact promotion review over installed context and promotion owners. Rich contextual prose stays later work.
+Deliver KB-only investigation and exact promotion review over installed context and promotion owners. Rich contextual prose stays later work. This spec uses the S20 monitoring window and alert selection kinds of the shared inspector and owns each change to them that investigation and promotion need.
 
 ## Owners, interfaces and data shapes
 

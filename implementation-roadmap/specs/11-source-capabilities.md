@@ -1,10 +1,10 @@
 # S11. Describe usable source routes and bounded selection policy
 
-Status: planned, no implementation or validation claimed.
+Status: built. This file is the plan that the build started from. The build does not update it. Where the built behavior is different, these records are correct: [the S11 owner contract](../../.scratch/pilot-roadmap/contracts/S11-contract.md) and the ADRs that it cites, [docs/tasks.md](../../docs/tasks.md), [docs/source-integrations.md](../../docs/source-integrations.md).
 Lane: pilot-build
 Size: M (S = up to a few days, M = about one week, L = multi-week)
 Execution mode: wayfinder. Its registry contract is consumed by four specs and its selection policy is product-semantic. Decisions to chart before implementation: capability registry schema and versioning; recency/engagement/trend selection semantics and unknown disposition; which capability changes are material to approved scope.
-Assignee: unassigned. Claim the local implementation issue before execution.
+Assignee: none. The spec is built.
 Owner: smi_ingestion.adapters owns route capabilities/provenance; smi_tasks owns approved route scope; smi_review exposes D1
 Direct spec blockers: [Compose the local pilot from one validated configuration](02-pilot-configuration.md) (The readiness read extends the configuration's source-free readiness.)
 Direct decision blockers: None.

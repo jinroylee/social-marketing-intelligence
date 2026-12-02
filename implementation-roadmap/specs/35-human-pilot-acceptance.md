@@ -21,6 +21,7 @@ Read the installed foundations and gap classifications in [the requirement trace
 - [docs/evaluation.md](../../docs/evaluation.md)
 - [.scratch/product-design-2026-11/task3/r2/review-guide.md](../../.scratch/product-design-2026-11/task3/r2/review-guide.md)
 - [.scratch/product-design-2026-11/ui-review-status.md](../../.scratch/product-design-2026-11/ui-review-status.md)
+- [docs/client-review-checklist.md](../../docs/client-review-checklist.md)
 
 ## Scope and non-goals
 
@@ -52,7 +53,7 @@ Failed or unavailable methods remain blocked with exact failing examples, owner 
 
 ### S35-A01
 
-Record actual browser runs for r2 review scenarios not already passed in S25 at the same build identity, or re-run them if the build changed.
+Record actual browser runs for r2 review scenarios and docs/client-review-checklist.md cases not already passed in S25 at the same build identity, or re-run them if the build changed.
 
 ### S35-A02
 
@@ -65,6 +66,10 @@ Have a real marketer complete brief-to-shortlist, approved research-to-later-que
 ### S35-A04
 
 Separate passed technical checks, accepted UI design, live-provider readiness and actual human acceptance in the release record.
+
+### S35-A05
+
+The marketer review follows docs/evaluation.md (same-corpus two-task procedure): the record holds prior exposure, task order, the manual answer before assistance, task times and inspected-post counts.
 
 ## Completion evidence
 

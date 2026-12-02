@@ -38,7 +38,7 @@ Prefer source-free cursor tokens or small owner-owned page manifests with expiry
 
 ## UI reads, commands and agent integration
 
-G1 supports direction, predicates/bases, kind/platform/namespace, capture range, exact observations, 1–3 hops and finite work. Existing search pins support; new publications require explicit new search. Agent reads use this same bounded contract.
+G1 supports direction, predicates/bases, kind/platform/namespace, capture range, exact observations, 1–3 hops and finite work. Existing search pins support; new publications require explicit new search. Agent reads use this same bounded contract. Each consequential result of this spec states the ten items of the result rule in [the shared contract](../architecture-target.md#shared-contract) (POPOSAL.md:89-99).
 
 ## Invariants and authorization
 
@@ -70,4 +70,4 @@ Exercise empty, truncated, unknown root and denied derivation states via public 
 
 For build work, retain the implementation commit, public-operation checks with real PostgreSQL and simulated external I/O, actual UI checks where authorized, and the shared check result. Separate live-provider and actual human evidence from code completion. For validation work, retain actual named/operator receipts and unresolved failures, not a fixture-based pass. Publish execution issues under the [local tracker](../../docs/agents/issue-tracker.md); this planning file is not a claimed or resolved implementation ticket.
 
-Requirement references: FR-G01, FR-G02, FR-P08, OFR-G01, PROP-18, PROP-20, PROP-26, PROP-27, PROP-32, UD-06, R2-GRAPH. Each has its approved UI mapping, evidence, gap and target check in [traceability](../traceability.md).
+Requirement references: FR-G01, FR-G02, FR-P08, OFR-G01, PROP-15, PROP-18, PROP-20, PROP-26, PROP-27, PROP-32, UD-06, R2-GRAPH. Each has its approved UI mapping, evidence, gap and target check in [traceability](../traceability.md).

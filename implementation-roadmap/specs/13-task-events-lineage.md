@@ -25,7 +25,7 @@ Read the installed foundations and gap classifications in [the requirement trace
 
 ## Scope and non-goals
 
-Add bounded task-list filters and resumable progress reads. Display pipeline stages and independent owner read frontiers. No operational action on GET and no global atomic pipeline claim.
+Add bounded task-list filters and resumable progress reads. Display pipeline stages and independent owner read frontiers. No operational action on GET and no global atomic pipeline claim. S10 built the shared inspector for campaign candidates only. This spec adds and owns the task-lineage selection kind.
 
 ## Owners, interfaces and data shapes
 
@@ -39,7 +39,7 @@ Prefer derivation from existing attempt phases. If a task-owned task_progress_ev
 
 ## UI reads, commands and agent integration
 
-T1 separates accepted, queued, running, retrieved-not-usable, waiting, published, terminal partial/no-update/failure. Cross-links go to governed evidence, cost operations and completion. task.status and task.events tools are read-only. UI spec obligations: use the shared S04 freshness utility rather than a screen-specific revalidation scheme; add this screen's EN/KO catalog keys; retire the legacy English-only form routes and views this screen replaces once parity tests pass, migrating their tests; and deliver a short human browser checklist for this screen, executed at S25 or S35, not as a build-completion gate.
+T1 separates accepted, queued, running, retrieved-not-usable, waiting, published, terminal partial/no-update/failure. Cross-links go to governed evidence, cost operations and completion. T1 only shows the S12 regeneration offer; S12 owns the offer and its route. task.status and task.events tools are read-only. UI spec obligations: use the shared S04 freshness utility rather than a screen-specific revalidation scheme; add this screen's EN/KO catalog keys; retire the legacy English-only form routes and views this screen replaces once parity tests pass, migrating their tests; and deliver a short human browser checklist for this screen, executed at S25 or S35, not as a build-completion gate.
 
 ## Invariants and authorization
 

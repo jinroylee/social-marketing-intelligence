@@ -25,7 +25,7 @@ Read the installed foundations and gap classifications in [the requirement trace
 
 ## Scope and non-goals
 
-Implement inbox composition/read-unread, the single configured recipient and sender, durable email attempts, bounded retries and visible final/uncertain failure. Email is required for the first pilot. Multi-recipient preferences are later (S40). Provider credentials and actual sending are authorized readiness work. The transport is SMTP submission through the configured operator mailbox by default (U7); an HTTP email API is used behind the same delivery-identity model only if that is what the operator has. Every email carries a Message-ID derived from the logical delivery key. An ambiguous accepted response stays uncertain and appears prominently in the channel status with a one-action attributable reissue that uses a new Message-ID linked to the original.
+Implement inbox composition/read-unread, the single configured recipient and sender, durable email attempts, bounded retries and visible final/uncertain failure. Email is required for the first pilot. S10 built the shared inspector for campaign candidates only. This spec adds and owns the task and alert link selection kind. Multi-recipient preferences are later (S40). Provider credentials and actual sending are authorized readiness work. The transport is SMTP submission through the configured operator mailbox by default (U7); an HTTP email API is used behind the same delivery-identity model only if that is what the operator has. Every email carries a Message-ID derived from the logical delivery key. An ambiguous accepted response stays uncertain and appears prominently in the channel status with a one-action attributable reissue that uses a new Message-ID linked to the original.
 
 ## Owners, interfaces and data shapes
 
@@ -39,7 +39,7 @@ Add notification_preferences, notification_attention, notification_events and no
 
 ## UI reads, commands and agent integration
 
-Inbox shows historical outcome, current publication availability, attention and channel status separately. Delivery failure never marks task failed or regenerates work. Email link may require access to the local review machine; no implicit public hosting. Runtime registers finite delivery processing. UI spec obligations: use the shared S04 freshness utility rather than a screen-specific revalidation scheme; add this screen's EN/KO catalog keys; retire the legacy English-only form routes and views this screen replaces once parity tests pass, migrating their tests; and deliver a short human browser checklist for this screen, executed at S25 or S35, not as a build-completion gate.
+Inbox shows historical outcome, current publication availability, attention and channel status separately. The inbox only shows the S12 regeneration offer of a completion; S12 owns the offer and the route that regenerates. Delivery failure never marks task failed or regenerates work. Email link may require access to the local review machine; no implicit public hosting. Runtime registers finite delivery processing. Each consequential result of this spec states the ten items of the result rule in [the shared contract](../architecture-target.md#shared-contract) (POPOSAL.md:89-99). UI spec obligations: use the shared S04 freshness utility rather than a screen-specific revalidation scheme; add this screen's EN/KO catalog keys; retire the legacy English-only form routes and views this screen replaces once parity tests pass, migrating their tests; and deliver a short human browser checklist for this screen, executed at S25 or S35, not as a build-completion gate.
 
 ## Invariants and authorization
 
@@ -83,4 +83,4 @@ Keep a source-dependent view of this screen open, revoke support and observe rem
 
 For build work, retain the implementation commit, public-operation checks with real PostgreSQL and simulated external I/O, actual UI checks where authorized, and the shared check result. Separate live-provider and actual human evidence from code completion. For validation work, retain actual named/operator receipts and unresolved failures, not a fixture-based pass. Publish execution issues under the [local tracker](../../docs/agents/issue-tracker.md); this planning file is not a claimed or resolved implementation ticket.
 
-Requirement references: FR-A07, FR-B09, FR-C05, PROP-27, UD-05. Each has its approved UI mapping, evidence, gap and target check in [traceability](../traceability.md).
+Requirement references: FR-A07, FR-B09, FR-C05, PROP-15, PROP-27, UD-05. Each has its approved UI mapping, evidence, gap and target check in [traceability](../traceability.md).

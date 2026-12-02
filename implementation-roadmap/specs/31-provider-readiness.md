@@ -8,7 +8,7 @@ Assignee: unassigned. Claim the local implementation issue before execution.
 Owner: Named local operator plus source, model, monitoring, costs and notification maintainers
 Direct spec blockers: [Probe bounded live model, discovery, X and email-provider feasibility early](05-live-feasibility-probes.md) (Reuses the probe authorizations and record format.), [Run bounded local work continuously with restart, health and lifecycle maintenance](09-local-runtime.md) (Recurring keyword discovery needs the runtime.), [Inspect and operate independent spending controls](26-spending-operations.md) (Reconciles this capability's actual charges through operator controls.)
 Direct decision blockers: None.
-Configuration or actual-evidence prerequisites: Blocked until actual account permissions, provider/model and recipient/sender configuration, defensible charge bounds or explicit forecast classification, credentials and live-run/send authorization exist. Human/operator completion evidence is mandatory.
+Configuration or actual-evidence prerequisites: Blocked until actual account permissions, provider/model configuration, defensible charge bounds or explicit forecast classification, credentials and live-run/send authorization exist. Human/operator completion evidence is mandatory.
 
 ## User outcome
 
@@ -26,11 +26,11 @@ Read the installed foundations and gap classifications in [the requirement trace
 
 ## Scope and non-goals
 
-The final signed-off readiness row for keyword discovery, the model and recurring keyword work. Keep the S05 record format, owner and invariants, link the matching probe row and state what changed since the probe. Other capabilities have their own rows: S32, S33 and S34. No prices or readiness are inferred from test fixtures.
+The final signed-off readiness row for keyword discovery, the model and recurring keyword work. Keep the S05 record format, owner and invariants, link the matching probe row and state what changed since the probe. Other capabilities have their own rows: S32, S33 and S34. No prices or readiness are inferred from test fixtures. The installed live keyword route returns at most one post for each task (docs/source-integrations.md). The row records the count of posts that the verified route returns.
 
 ## Owners, interfaces and data shapes
 
-Create a signed-off readiness record per capability/version with operator, workspace, account/permission basis, configuration digest, permitted test scope, actual request/response/evidence IDs, final billing basis and unresolved portions. Link exact owner operations and exclude secrets. Verify supplementary metric capture-age support, broad/detail route field semantics and recurring activation in their real account context.
+Create a signed-off readiness record per capability/version with operator, workspace, account/permission basis, configuration digest, permitted test scope, actual request/response/evidence IDs, final billing basis and unresolved portions. Link exact owner operations and exclude secrets. Verify recurring keyword activation in its real account context.
 
 Apply [the shared adapter and evidence contract](../architecture-target.md#shared-contract). Proposed names in this spec are implementation contracts for review, not installed APIs or accepted successor ADRs.
 
@@ -40,7 +40,7 @@ No feature migration. Store actual operational records in their owner-approved e
 
 ## UI reads, commands and agent integration
 
-Capability screens report passed/blocked/unknown per route and retain simulated labels elsewhere. Validate email to an explicitly authorized recipient and actual local-link access. Activate a keyword/topic only with exact recorded authority after its prerequisites pass.
+Capability screens report passed/blocked/unknown per route and retain simulated labels elsewhere. Activate a keyword schedule only with exact recorded authority after its prerequisites pass.
 
 ## Invariants and authorization
 
@@ -48,7 +48,7 @@ A successful HTTP response is not permission, final bill, useful publication, se
 
 ## Failure and recovery
 
-Unknown response or charge records liability and pauses reissue. Provider rejection/schema drift records a blocked capability without inventing replacement data. Reconciliation does not recover response. Failed metric readiness blocks that live method, not the already built code or unrelated capabilities.
+Unknown response or charge records liability and pauses reissue. Provider rejection/schema drift records a blocked capability without inventing replacement data. Reconciliation does not recover response.
 
 ## Acceptance
 

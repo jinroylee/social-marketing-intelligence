@@ -12,7 +12,7 @@ Configuration or actual-evidence prerequisites: None beyond the shared test prer
 
 ## User outcome
 
-A marketer reviews refresh, fill or expansion scope, approves its exact revision and follows one asynchronous task. Agents can inspect and propose through the same contracts.
+A marketer reviews refresh, fill or expansion scope, approves its exact revision and follows one asynchronous task. Agents can inspect through the same contracts. An agent can propose only a scope that the human requester supplies.
 
 ## Current evidence
 
@@ -25,11 +25,11 @@ Read the installed foundations and gap classifications in [the requirement trace
 
 ## Scope and non-goals
 
-Deliver A1 proposal review/revision, separate approve and submit acknowledgments, approved-but-unsubmitted recovery and structured internal tools. Keep human-supplied executable scope under ADR 0018. No general autonomous acquisition agent.
+Deliver A1 proposal review/revision, separate approve and submit acknowledgments, approved-but-unsubmitted recovery and structured internal tools. Keep human-supplied executable scope under ADR 0018. No general autonomous acquisition agent. S10 built the shared inspector for campaign candidates only. This spec adds and owns the scope-review selection kind.
 
 ## Owners, interfaces and data shapes
 
-Tools knowledge.search/read, campaign.recommend, enrichment.propose, proposal.read, task.status/events and graph.read call public owners with server-issued context. enrichment.submit accepts only a saved approved proposal ID/digest; the tool cannot approve. Human-only proposal.approve requires the actual protected UI action and configured approver. Schema rejects actor/origin/role/model/route overrides. Adapter returns a replayable command receipt after each commit. campaign.recommend wraps the installed CampaignStore.recommend/CampaignRecommendations.regenerate operations, so this spec does not wait for the C1 UI.
+Tools knowledge.search/read, campaign.recommend, enrichment.propose, proposal.read, task.status/events and graph.read call public owners with server-issued context. enrichment.propose accepts only a scope that the original human requester supplies (exact query, subjects and publication window, ADR 0018). An agent cannot draft an executable scope. This rule stays until the owner answers W01. enrichment.submit accepts only a saved approved proposal ID/digest; the tool cannot approve. Human-only proposal.approve requires the actual protected UI action and configured approver. Schema rejects actor/origin/role/model/route overrides. Adapter returns a replayable command receipt after each commit. campaign.recommend wraps only the installed CampaignStore.recommend operation, so this spec does not wait for the C1 UI. campaign.recommend does not call CampaignRecommendations.regenerate. Only a human action regenerates a shortlist (FR.md:14).
 
 Apply [the shared adapter and evidence contract](../architecture-target.md#shared-contract). Proposed names in this spec are implementation contracts for review, not installed APIs or accepted successor ADRs.
 
@@ -68,6 +68,10 @@ Send yes and malicious tool/source instructions through a question; observe no a
 Submit outside scheduled keywords, publish partial support and ask a later explicit question; the original answer stays pinned. Model failure alone offers no knowledge-gap proposal.
 
 ### S14-A05
+
+Call each tool directly through the tool adapter (FR.md:49, POPOSAL.md:57): enrichment.submit with an unapproved or changed-digest proposal, a proposal.approve call, enrichment.propose with an agent-drafted scope, a campaign.recommend request to regenerate, and payloads with actor, origin or role fields. The server refuses each one, and no approval, task or successor shortlist is created.
+
+### S14-A06
 
 Keep a source-dependent view of this screen open, revoke support and observe removal on the next successful revalidation through the shared freshness utility. The S04 catalog completeness check passes with this screen's EN/KO keys, and legacy form routes this screen replaces are removed after their parity tests pass.
 

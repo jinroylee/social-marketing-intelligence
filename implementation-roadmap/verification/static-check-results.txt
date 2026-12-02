@@ -1,2 +1,114 @@
+comparison base=17a10dfbcfe2a8bd31a619cf9c2b9ff88bf3e97d head=working-tree-and-index
 All checks passed!
+mypy 2.4.1: 0 changed Python files
+import-linter 2.17
+
+╔══╗─────────▶╔╗ ╔╗      ╔╗◀───┐
+╚╣╠╝◀─────┐  ╔╝╚╗║║────▶╔╝╚╗   │
+ ║║   ╔══╦══╦╩╗╔╝║║  ╔╦═╩╗╔╝╔═╦══╗
+ ║║╔══╣╔╗║╔╗║╔╣║ ║║ ╔╬╣╔╗║║ ║│║╔═╝
+╔╣╠╣║║║╚╝║╚╝║║║╚╗║╚═╝║║║║║╚╗║═╣║
+╚══╩╩╩╣╔═╩══╩╝╚═╝╚═══╩╩╝╚╩═╩╩═╩╝
+  └──▶║║                    ▲ 
+      ╚╝────────────────────┘
+
+
+---------
+Contracts
+---------
+
+Analyzed 166 files, 647 dependencies.
+-------------------------------------
+
+I1 accounting imports no task code KEPT
+I2 campaign core imports no tasks KEPT
+I3 the answer owner imports no tasks KEPT
+I4 knowledge imports no tasks KEPT
+I5 monitoring has no campaign dependency except the shared Responses transport KEPT (2 ignored imports)
+I6 the runtime imports no review code except its CLI entry point's configurationKEPT (1 ignored import)
+I7 domain owners import no review code except the entry points' configuration KEPT (5 ignored imports)
+I8 configuration imports no entry point KEPT
+I9 lower-level ingestion imports no monitoring (direct imports) KEPT
+I10 ReviewApp imports no configuration parser or CLI adapters KEPT
+I11 schedules import no other task module at run time KEPT
+
+Contracts: 11 kept, 0 broken.
 Documentation links, physical ERD coverage and instruction symlinks passed.
+Documentation freshness passed.
+Client catalogs passed: 117 keys in EN/KO; 121 references checked.
+✔ read/governed/withheld envelopes and all retry kinds parse without displaying server text (2.049084ms)
+✔ malformed envelope rejected: {"api_version":2} (0.144458ms)
+✔ malformed envelope rejected: {"kind":"unknown"} (0.057458ms)
+✔ malformed envelope rejected: {"content_state":"source_free","frontier":{"x":1}} (0.055625ms)
+✔ malformed envelope rejected: {"content_state":"governed"} (0.082333ms)
+✔ malformed envelope rejected: {"checked_at":"yesterday"} (0.046542ms)
+✔ malformed envelope rejected: {"correlation_id":"secret-handle"} (0.043667ms)
+✔ malformed envelope rejected: {"data":[]} (0.037417ms)
+✔ malformed envelope rejected: {"message":"server-secret"} (0.052208ms)
+✔ malformed envelope rejected: {"allowed_actions":["secret <script>"]} (0.113709ms)
+✔ malformed envelope rejected: {"request_id":"12345678-1234-1234-1234-123456789abc"} (0.061125ms)
+✔ malformed envelope rejected: {"receipt":{}} (0.044791ms)
+✔ new commands get independent IDs, exact retries retain frozen target/head/payload/ID (19.286375ms)
+✔ pre-dispatch command error can omit an unvalidated request ID (0.252333ms)
+✔ foreign destinations and redirects fail without raw text or an automatic retry (0.588875ms)
+✔ untrusted body becomes a fixed error (0.223167ms)
+✔ untrusted body becomes a fixed error (0.144375ms)
+✔ untrusted body becomes a fixed error (0.136334ms)
+✔ untrusted body becomes a fixed error (0.183958ms)
+✔ bounded response consumption cancels an oversized stream (0.40525ms)
+✔ timeout/lost command never reissues the operation (4.955666ms)
+✔ deadline clears rendered values despite failed revalidation and preserves human context (2.021917ms)
+✔ earlier actual expiry wins over poll interval (0.21325ms)
+✔ healthy slower reads coalesce instead of being aborted by the timer (0.238417ms)
+✔ delayed responses cannot acquire a fresh maximum-age allowance (0.353958ms)
+✔ old checked time cannot grant a lease even with a future deadline (0.595292ms)
+✔ backward wall changes never extend a monotonic deadline (0.255167ms)
+✔ invalid governed metadata withholds: {"frontier":null} (0.121083ms)
+✔ invalid governed metadata withholds: {"frontier":[]} (0.073833ms)
+✔ invalid governed metadata withholds: {"frontier":{}} (0.063667ms)
+✔ invalid governed metadata withholds: {"display_valid_until":null} (0.093916ms)
+✔ invalid governed metadata withholds: {"display_valid_until":"bad"} (0.057959ms)
+✔ invalid governed metadata withholds: {"checked_at":"2026-02-30T00:00:00Z"} (0.051083ms)
+✔ invalid governed metadata withholds: {"checked_at":"2026-11-08T00:00:01.000Z"} (0.039208ms)
+✔ invalid governed metadata withholds: {"content_state":"unknown"} (0.036667ms)
+✔ a newer tombstone defeats an earlier completion, even across pending reads (0.142417ms)
+✔ invalidation clears immediately and older values cannot replace a new successful read (0.100709ms)
+✔ focus, navigation, explicit and timer triggers use the real read port (0.185833ms)
+✔ pending work is finite; key changes and close ignore completions and dispose timers (0.299625ms)
+✔ close before read scheduling dispatches nothing (0.047583ms)
+✔ source-free status remains usable through errors and backward clocks (0.096917ms)
+✔ persisted page suspension clears copies and restoration resumes without disposing controls (0.118667ms)
+✔ locale changes do not renew a display allowance or lose safe selection/drafts (1.26625ms)
+✔ registry module values are frozen and match the consumer maps (1.193708ms)
+✔ each registered error code keeps its translation (R62) (1.415375ms)
+✔ an unknown error code or retry kind shows the error.unavailable text (R63, R142) (0.669958ms)
+✔ each retry kind and next action is accepted; unknown values are rejected (R64, R65, R142) (0.239417ms)
+✔ actual catalogs and all discovered production UI references are complete (18.644708ms)
+✔ missing KO, placeholders, missing-both used keys and empty values fail (0.524958ms)
+✔ placeholder sets permit natural repeated names and interpolation stays plain text (0.156375ms)
+✔ unknown/runtime catalog errors never render keys or raw server values (0.233042ms)
+✔ actual reference discovery accepts whitespace and rejects hidden dynamic calls (0.675042ms)
+✔ unknown keys in spaced attributes and literal marker assignments are discovered (0.309542ms)
+✔ every finite map entry has EN and KO text and unknown codes fall back (2.055625ms)
+✔ selection query: canonical UUIDs, invalid values and absence (0.233542ms)
+✔ index parity: heads, links, guidance, empty, no more, unreadable and literal markup (3.387ms)
+✔ detail: actions, candidates entry point, URL push, Back and not-found states (3.011042ms)
+✔ inspector loading, governed bases, separate dates and literal source text (0.827667ms)
+✔ revocation on the next revalidation removes the member values; old responses restore nothing (0.630167ms)
+✔ withheld, synthetic, invalid metadata, stale, errors with a valid lease and unknown codes (1.498042ms)
+✔ empty, truncated, review-required states and navigation/invalidation text (1.536583ms)
+✔ locale switch relabels screens, keeps values and starts no read (0.643ms)
+✔ shell saves the locale with the head, one save in flight, and shows unsaved on failure (1.178ms)
+✔ an expiry 20 ms after the checked time clears at that instant; a database failure shows unsaved (0.460417ms)
+✔ a KO key removed from the new namespaces fails catalog validation (0.327417ms)
+✔ an older revalidation that completes after a newer partial response restores nothing (0.709458ms)
+✔ unknown availability shows the unavailable state (0.335959ms)
+✔ detail links to the campaign page that holds the comparison and recommendation actions (0.2835ms)
+ℹ tests 68
+ℹ suites 0
+ℹ pass 68
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 78.608917

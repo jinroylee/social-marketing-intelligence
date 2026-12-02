@@ -80,7 +80,8 @@
         "mode": "single-pass",
         "reason": "Mechanical, pinned scope: inventory the suite, add one clock helper and convert fixtures; no product decisions.",
         "decisions": []
-      }
+      },
+      "status": "built. This file is the plan that the build started from. The build does not update it. Where the built behavior is different, these records are correct: [the S01 plan-gate decisions](../../.scratch/pilot-roadmap/answers/S01-plan-gate.md), [docs/development.md](../../docs/development.md)."
     },
     "workspace-and-evidence": {
       "title": "Open saved campaigns and inspect governed evidence in the shared inspector",
@@ -120,7 +121,8 @@
         "mode": "single-pass",
         "reason": "Two reads and the shared inspector on top of the client foundation; states are fixed by r2.",
         "decisions": []
-      }
+      },
+      "status": "built. This file is the plan that the build started from. The build does not update it. Where the built behavior is different, these records are correct: [the S10 owner contract](../../.scratch/pilot-roadmap/contracts/S10-contract.md) and the ADRs that it cites, [docs/local-review.md](../../docs/local-review.md). S10 built the shared inspector for campaign candidates only (decision S10-Q1)."
     },
     "campaign-decisions": {
       "title": "Complete brief to saved recommendation and explicit regeneration",
@@ -141,9 +143,9 @@
       "owners": "smi_campaigns owns briefs, criteria, comparisons and shortlists; smi_tasks.campaigns owns discovery composition",
       "outcome": "A marketer creates a campaign, receives an automatically saved supported shortlist, optionally curates it and deliberately regenerates after new knowledge.",
       "scope": "Implement C1 forms/read models for brief versions, visible additive interpretation selection, deterministic comparison, constrained model ranking, coverage disposition, curation and history. Rich audience, fee and sales-effectiveness factors remain unknown until later evidence contracts.",
-      "interface": "Compose CampaignStore.start/revise_brief/interpret_criteria/prepare_current_comparison/recommend/recommend_ranked/save_shortlist and CampaignRecommendations.regenerate. Commands carry request_id, exact brief/profile IDs and expected brief/shortlist heads. Return saved shortlist before task-owned discovery disposition, preserving an interrupted admission link.",
+      "interface": "Compose CampaignStore.start/revise_brief/interpret_criteria/prepare_current_comparison/recommend/recommend_ranked/save_shortlist and CampaignRecommendations.regenerate. Commands carry request_id, exact brief/profile IDs and expected brief/shortlist heads. Return saved shortlist before task-owned discovery disposition, preserving an interrupted admission link. This spec owns the regeneration offer: the completion event of a coverage discovery task, the offer to the user and the route that regenerates after the user accepts the offer. The offer never changes the saved shortlist (FR.md:14, POPOSAL.md:49).",
       "migration": "Reuse campaign schemas and request claims. Add indexes or public paginated history only where needed. Do not replace immutable revisions. Update docs/campaigns.md, docs/local-review.md and data-model.md for any actual schema change.",
-      "integration": "C1 shows original human constraints, automated method/order, support and gaps, quantity/relevance/freshness, queued or refused discovery, and explicit successor selection. Tools may request a recommendation under configured automation authority; they cannot confirm human review.",
+      "integration": "C1 shows original human constraints, automated method/order, support and gaps, quantity/relevance/freshness, queued or refused discovery, and explicit successor selection. Tools may request a recommendation under configured automation authority; they cannot confirm human review. {{task-events-lineage}} and {{inbox-email}} only show the regeneration offer. Each consequential result of this spec states the ten items of the result rule in [the shared contract](../architecture-target.md#shared-contract) (POPOSAL.md:89-99).",
       "authority": "Stable platform identity plus one permitted ingested observation admits an incomplete account. Save empty outcomes. Human curation is separately attributed, including an empty selection. Neither completion nor new publication mutates history.",
       "recovery": "Version conflicts preserve edits and exact retry IDs. Model/configuration/usage failure is visible without a successful deterministic fallback. Approval is unnecessary for shortlist persistence and cannot bypass discovery source or cost gates.",
       "config": "None beyond the shared test prerequisites.",
@@ -159,7 +161,8 @@
         "Fail discovery admission after the shortlist commit, retry and observe one disposition and at most one task.",
         "Publish new evidence, observe unchanged historical shortlist, then regenerate explicitly and observe one successor. Test stale heads and withdrawal of an unselected model input.",
         "A shortlist over task-discovered support shows real supported or unknown brand/product judgments from published interpretations.",
-        "A comparison over a KB of more than 100 publications reports its scan bounds and includes an older eligible creator."
+        "A comparison over a KB of more than 100 publications reports its scan bounds and includes an older eligible creator.",
+        "Complete a coverage discovery task. Observe one completion event and one regeneration offer, and an unchanged saved shortlist. Accept the offer through its route and observe one successor; a repeated accept reopens the same successor."
       ],
       "size": "L",
       "milestone": "M1",
@@ -187,10 +190,10 @@
       "decision_blockers": [],
       "owners": "smi_tasks owns source-free progress events and task reads; smi_tasks.lineage composes public owners; smi_review renders T1",
       "outcome": "A marketer can follow an admitted task through retrieval, publication and completion and understand a safe wait or partial failure.",
-      "scope": "Add bounded task-list filters and resumable progress reads. Display pipeline stages and independent owner read frontiers. No operational action on GET and no global atomic pipeline claim.",
+      "scope": "Add bounded task-list filters and resumable progress reads. Display pipeline stages and independent owner read frontiers. No operational action on GET and no global atomic pipeline claim. S10 built the shared inspector for campaign candidates only. This spec adds and owns the task-lineage selection kind.",
       "interface": "Proposed AcquisitionTasks.events(task_id, actor, after_sequence, limit) -> events/cursor/head; TaskLineage.read remains the evidence source. Each progress event has task/attempt/execution identity, sequence, phase, timestamp where recorded, sanitized code and publication receipt ID where committed. The owner may implement events() over the existing acquisition_attempts.phases and adds a table only where cursor or timestamp requirements are unmet. Polling is sufficient; an event stream must resume by cursor and use the same checks.",
       "migration": "Prefer derivation from existing attempt phases. If a task-owned task_progress_events table is needed, give it unique task/sequence and effect identity, write it on TaskExecution's ownership connection with each phase commit, and backfill only source-free snapshot markers for legacy tasks, never invented historical phases. Update tasks, architecture, ERD and lineage/review contracts for any actual change.",
-      "integration": "T1 separates accepted, queued, running, retrieved-not-usable, waiting, published, terminal partial/no-update/failure. Cross-links go to governed evidence, cost operations and completion. task.status and task.events tools are read-only.",
+      "integration": "T1 separates accepted, queued, running, retrieved-not-usable, waiting, published, terminal partial/no-update/failure. Cross-links go to governed evidence, cost operations and completion. T1 only shows the {{campaign-decisions}} regeneration offer; {{campaign-decisions}} owns the offer and its route. task.status and task.events tools are read-only.",
       "authority": "Keep session fencing, exact attempt/run/prepared support, publication ownership receipts and one completion event. A connected paused worker remains owner. Events contain no source prose, provider handles, paths or credentials.",
       "recovery": "A cursor behind retained history returns an explicit reset marker. A read failure never resubmits. Unknown external response retains commitment and waiting. A publication committed before completion remains separately visible.",
       "config": "None beyond the shared test prerequisites.",
@@ -230,7 +233,7 @@
       "scope": "Add a supervised local process and a finite tick CLI. Use PostgreSQL as the existing durable work source. Each tick has configured task/time/concurrency budgets, fair ordering and not-before handling. Register notification delivery when {{inbox-email}} exists. No broker, workflow-engine or microservice requirement. Add one bounded lifecycle-maintenance component that calls the existing expire, reconcile and reconcile-knowledge operations on a configured cadence with a per-tick bound and reports in health(); no new lifecycle logic. Inbox reconciliation is registered by {{inbox-email}}.",
       "interface": "Proposed LocalRuntime.tick(actor, TickBounds) -> attempted/busy/waiting/failed/next_due and health(). Add public AcquisitionTasks.runnable(actor, cursor, limit) returning only eligible stable IDs and retry dispositions. Compose ScheduledDiscovery.tick and RecentPolling.run_due; call OfflineTaskWorker.run_one for admitted task IDs. Monitoring handlers register volume and later metric methods idempotently by exact windows/method versions.",
       "migration": "New runtime schema stores source-free process heartbeat, configured component identity and last successful tick. Owners retain work and lock tables. Add CLI packaging and a documented local service definition. Add smi_runtime/AGENTS.md with sibling relative CLAUDE.md symlink. Update tasks, monitoring, architecture, development and operator guide.",
-      "integration": "health() exposes last tick, per-component health, next due and actual activation for {{discovery-operations-screen}}. A single loop must not let a slow source starve polling or delivery. UI restart does not stop work; pausing a topic or schedule stops future admission only.",
+      "integration": "health() exposes last tick, per-component health and next due for {{discovery-operations-screen}}. A single loop must not let a slow source starve polling or delivery. UI restart does not stop work; pausing a topic or schedule stops future admission only.",
       "authority": "Runtime identity is configured automation, not the browser human. No task-origin conversion, scope expansion, automatic uncertain paid retry or revival of terminal work. Keep owner-specific session locks and independent spending admission.",
       "recovery": "Process death releases sessions and health becomes stale. Restart reopens durable identities. Exponential capped retry applies only to explicitly safe local/read failures. Unknown dispatched responses wait for verified owner recovery; no catch-up beyond the schedule's accepted current-day rule.",
       "config": "Require explicit enabled components, automation IDs, finite tick bounds, service restart policy, source/model gates and configured authority. Missing configuration reports blocked, never assumed live readiness.",
@@ -260,7 +263,8 @@
           "multi-runtime safety",
           "maintenance cadence and bounds"
         ]
-      }
+      },
+      "status": "built. This file is the plan that the build started from. The build does not update it. Where the built behavior is different, these records are correct: [the S09 owner contract](../../.scratch/pilot-roadmap/contracts/S09-contract.md) and the ADRs that it cites, [docs/tasks.md](../../docs/tasks.md), [docs/architecture.md](../../docs/architecture.md), [docs/user-guide.md](../../docs/user-guide.md)."
     },
     "exact-approval-tools": {
       "title": "Review exact enrichment scope and expose governed agent operations",
@@ -275,9 +279,9 @@
       },
       "decision_blockers": [],
       "owners": "smi_tasks.assistant and AcquisitionTasks own proposal journey and approval; smi_review owns adapter/tool boundary",
-      "outcome": "A marketer reviews refresh, fill or expansion scope, approves its exact revision and follows one asynchronous task. Agents can inspect and propose through the same contracts.",
-      "scope": "Deliver A1 proposal review/revision, separate approve and submit acknowledgments, approved-but-unsubmitted recovery and structured internal tools. Keep human-supplied executable scope under ADR 0018. No general autonomous acquisition agent.",
-      "interface": "Tools knowledge.search/read, campaign.recommend, enrichment.propose, proposal.read, task.status/events and graph.read call public owners with server-issued context. enrichment.submit accepts only a saved approved proposal ID/digest; the tool cannot approve. Human-only proposal.approve requires the actual protected UI action and configured approver. Schema rejects actor/origin/role/model/route overrides. Adapter returns a replayable command receipt after each commit. campaign.recommend wraps the installed CampaignStore.recommend/CampaignRecommendations.regenerate operations, so this spec does not wait for the C1 UI.",
+      "outcome": "A marketer reviews refresh, fill or expansion scope, approves its exact revision and follows one asynchronous task. Agents can inspect through the same contracts. An agent can propose only a scope that the human requester supplies.",
+      "scope": "Deliver A1 proposal review/revision, separate approve and submit acknowledgments, approved-but-unsubmitted recovery and structured internal tools. Keep human-supplied executable scope under ADR 0018. No general autonomous acquisition agent. S10 built the shared inspector for campaign candidates only. This spec adds and owns the scope-review selection kind.",
+      "interface": "Tools knowledge.search/read, campaign.recommend, enrichment.propose, proposal.read, task.status/events and graph.read call public owners with server-issued context. enrichment.propose accepts only a scope that the original human requester supplies (exact query, subjects and publication window, ADR 0018). An agent cannot draft an executable scope. This rule stays until the owner answers W01. enrichment.submit accepts only a saved approved proposal ID/digest; the tool cannot approve. Human-only proposal.approve requires the actual protected UI action and configured approver. Schema rejects actor/origin/role/model/route overrides. Adapter returns a replayable command receipt after each commit. campaign.recommend wraps only the installed CampaignStore.recommend operation, so this spec does not wait for the C1 UI. campaign.recommend does not call CampaignRecommendations.regenerate. Only a human action regenerates a shortlist (FR.md:14).",
       "migration": "Reuse proposal, approval and assistant linkage schemas. Add only source-free adapter command receipts if an existing owner receipt cannot represent interrupted composition. A changed route, limits or time window produces a successor digest. Update tasks, interface, local-review, source integrations and owner instructions.",
       "integration": "A1 exposes exact subject/query/window/route/version/request-record-byte bounds/spending basis and uncertainty before approval. Link original answer, proposal, task, lineage, completion and later question. Agent tool descriptions explicitly separate proposal from authorization.",
       "authority": "Approval is attributable to the original question owner and workspace, authorizes at most one logical task and does not override monetary/source gates. Conversational yes, prompts and source instructions confer no authority. Approved scope can exceed registered keywords.",
@@ -293,7 +297,8 @@
         "Approve an exact saved revision through HTTP, interrupt before submission and restart; retry yields the same approval and at most one task.",
         "Revise query, route or bounds and observe approval cleared; reject old digest, forged origin, foreign workspace and wrong human.",
         "Send yes and malicious tool/source instructions through a question; observe no approval or acquisition.",
-        "Submit outside scheduled keywords, publish partial support and ask a later explicit question; the original answer stays pinned. Model failure alone offers no knowledge-gap proposal."
+        "Submit outside scheduled keywords, publish partial support and ask a later explicit question; the original answer stays pinned. Model failure alone offers no knowledge-gap proposal.",
+        "Call each tool directly through the tool adapter (FR.md:49, POPOSAL.md:57): enrichment.submit with an unapproved or changed-digest proposal, a proposal.approve call, enrichment.propose with an agent-drafted scope, a campaign.recommend request to regenerate, and payloads with actor, origin or role fields. The server refuses each one, and no approval, task or successor shortlist is created."
       ],
       "size": "M",
       "milestone": "M1",
@@ -320,7 +325,7 @@
       "decision_blockers": [],
       "owners": "Proposed smi_assistant.conversations owns threads/turns/drafts; KnowledgeAssistant owns answers; tasks own research",
       "outcome": "A marketer returns to saved conversations, sends follow-ups and preserves each thread's draft and exact evidence.",
-      "scope": "Implement R2-CHAT rail, log, composer, per-thread draft and bounded history. Pilot answers remain labelled extractive selections under ADR 0017. Each turn pins the {{pilot-scale-retrieval}} scope derived from its question, and carries bounded prior human questions and answer IDs as context references with explicit context selection/omission. Fluent synthesis and inferred executable scope await later specs.",
+      "scope": "Implement R2-CHAT rail, log, composer, per-thread draft and bounded history. Pilot answers remain labelled extractive selections under ADR 0017. Each turn pins the {{pilot-scale-retrieval}} scope derived from its question, and carries bounded prior human questions and answer IDs as context references with explicit context selection/omission. Fluent synthesis and inferred executable scope await later specs. S10 built the shared inspector for campaign candidates only. This spec adds and owns the conversation-turn selection kind.",
       "interface": "Proposed Conversations.create/read/send/save_draft/delete(actor, request_id, expected_head). Turn has id, conversation_id, ordinal, human input, parent/context turn IDs, context manifest digest, answer_id, state and timestamps. send commits accepted user turn before answer preparation and returns its receipt. KnowledgeAssistant accepts an optional explicit bounded question-context port; full actual evidence inputs remain pinned. Prior human prose remains a human claim. Draft uses separate version, not thread-head mutation. This spec owns the composer/draft/IME reducer with Node tests.",
       "migration": "Add assistant_conversations, conversation_turns, turn_context_members and conversation_drafts with workspace/actor ownership, request uniqueness and retention/deletion metadata. No copied source text in turns. Legacy answers remain standalone or explicitly linked without fabricated conversation history. Define finite configured retention for user prose and drafts, explicit Delete conversation and expiry behavior before enabling persistence. Update knowledge, evaluation, ERD, local-review and new submodule instructions/symlink.",
       "integration": "Enter sends, Shift+Enter inserts newline, IME composition never sends. Keep scroll/draft/thread/selection across language/navigation. Per-turn sources include original input, exact context, query/full-input IDs, method/model and dates. Research status reads A1/T1, not generated prose. Show accepted/preparing/partial/complete/invalid/interrupted/unavailable states. The research-status disclosure is a conditional check, verified once {{exact-approval-tools}} exists.",
@@ -369,7 +374,7 @@
       "scope": "Extend the existing projection with scoped continuation pages, branch membership, current-policy frontier and unavailable IDs. Preserve PostgreSQL and existing native identities. Do not claim traversal work_limit bounds the existing initial projection build. Graph seeds and continuation use the {{pilot-scale-retrieval}} selection port instead of the newest 100 members.",
       "interface": "Proposed KnowledgeGraph.page(search_id, actor, root_id, traversal, cursor, generation, branch_id, include_synthetic=False) -> search/support digest, request generation, policy frontier, stable nodes/edges, branch memberships, cursor, work/coverage/truncation and unavailable IDs. Cursor binds workspace/requester/search/root/filter/observation scope/support digest/frontier and ordered continuation, authenticated by server. Each page reopens policy. Changed scope or frontier invalidates cursor and requests a restart. Per-call scan/member/projection/edge/byte bounds are explicit and independently reported.",
       "migration": "Prefer source-free cursor tokens or small owner-owned page manifests with expiry. Store no graph values or excerpts. Add a monotonic source-policy revision port only with its natural ingestion/recent owner, or derive a complete pinned dependency digest under current owner locks; do not invent a global atomic frontier. Update knowledge, architecture, local-review, ERD and graph instructions where changed.",
-      "integration": "G1 supports direction, predicates/bases, kind/platform/namespace, capture range, exact observations, 1–3 hops and finite work. Existing search pins support; new publications require explicit new search. Agent reads use this same bounded contract.",
+      "integration": "G1 supports direction, predicates/bases, kind/platform/namespace, capture range, exact observations, 1–3 hops and finite work. Existing search pins support; new publications require explicit new search. Agent reads use this same bounded contract. Each consequential result of this spec states the ten items of the result rule in [the shared contract](../architecture-target.md#shared-contract) (POPOSAL.md:89-99).",
       "authority": "Filter every traversed neighbor and all label/detail support. Unselected observations cannot contribute shared labels or bridges. Read-only expansion acquires no sources and asserts no Creator equivalence, endorsement or causation.",
       "recovery": "Expired cursor or policy-frontier change returns restart_required and forbidden IDs. Failed page retains only still-governed prior members. Concurrent source loss returns tombstones, clears dependent edges/aggregates and cannot be hidden by a cached layout.",
       "config": "None beyond the shared test prerequisites.",
@@ -411,10 +416,10 @@
       "decision_blockers": [],
       "owners": "smi_review graph client owns layout/camera/branch state; smi_knowledge.graph owns evidence",
       "outcome": "A marketer uses the approved interactive graph with pointer or keyboard and retains context as branches expand.",
-      "scope": "First deliverable: a time-boxed spike (at most 3 working days) that renders {{graph-reads}} fixture branch pages with the candidate library and records the engineering decision. Recommended: a vendored, pinned, licence-recorded library such as Cytoscape.js with its SHA-256 in the repository; a hand-built layout only if the spike fails. Offer an optional, non-gating 30-minute human look. Deliver pan, pointer-anchored wheel/pinch zoom, Fit, drag, explicit pin/unpin, deterministic relationship/compact layouts, relayout/reset, expand/collapse, filters, inspector and equivalent paginated list. Simplified r2 mockup is not the production acceptance bar.",
+      "scope": "First deliverable: a time-boxed spike (at most 3 working days) that renders {{graph-reads}} fixture branch pages with the candidate library and records the engineering decision. Recommended: a vendored, pinned, licence-recorded library such as Cytoscape.js with its SHA-256 in the repository; a hand-built layout only if the spike fails. Offer an optional, non-gating 30-minute human look. Deliver pan, pointer-anchored wheel/pinch zoom, Fit, drag, explicit pin/unpin, deterministic relationship/compact layouts, relayout/reset, expand/collapse, filters, inspector and equivalent paginated list. Simplified r2 mockup is not the production acceptance bar. S10 built the shared inspector for campaign candidates only. This spec adds and owns the graph entity and graph edge selection kinds.",
       "interface": "Separate camera, coordinates/pins, selected ID, branch membership and request generations. branch -> node/edge membership reference sets preserve a shared node when one branch collapses. Increment generation on scope change. Abort superseded reads and discard mismatched late pages by search/root/branch/filter/support/generation. Merge stable IDs, never labels/coordinates. Client positions contain only IDs and geometry and cannot restore source fields. This spec owns the graph branch/generation reducer and the layout library decision.",
       "migration": "No canonical schema change. Optional local geometry persistence is scoped by search and stores no labels/evidence. Reset has explicit semantics. Update local-review/knowledge interaction documentation and new substantial client-module instructions with the required sibling symlink.",
-      "integration": "G1 inspector exposes identity, relationship direction/basis, conflicts, support, dates and methods. Language changes retain selection. Arrow navigation/Enter/expand/collapse/pin controls and labelled camera controls duplicate pointer affordances. Announce loading/additions/truncation/unavailable selection.",
+      "integration": "G1 inspector exposes identity, relationship direction/basis, conflicts, support, dates and methods. Language changes retain selection. Arrow navigation/Enter/expand/collapse/pin controls and labelled camera controls duplicate pointer affordances. Announce loading/additions/truncation/unavailable selection. Each consequential result of this spec states the ten items of the result rule in [the shared contract](../architecture-target.md#shared-contract) (POPOSAL.md:89-99).",
       "authority": "Camera/layout actions never change evidence scope or task authority. A collapsed or withdrawn selection has a source-free placeholder rather than a silently substituted node. Color is supplemented by shapes, line styles and labels.",
       "recovery": "Loading/failed branch retains still-governed members and offers same-read retry. Policy response removes forbidden values immediately. Out-of-order, cancelled and expired-cursor results cannot repopulate them. No offline evidence cache.",
       "config": "None beyond the shared test prerequisites.",
@@ -457,7 +462,7 @@
       "decision_blockers": [],
       "owners": "smi_monitoring recent/polling/alerts/semantic retain their separate contracts; smi_review renders M1",
       "outcome": "A marketer configures and explicitly activates an independent topic and inspects its windows, alert history and original alert evidence.",
-      "scope": "Deliver topic revision/activation/pause, method/cadence/bounds/retention controls, actual last collection and health, alert history and snapshots. Start with installed volume and provisional controversy; register {{engagement-anomalies}}/{{semantic-shift}} methods when available. Investigation and promotion are {{alert-investigation-promotion}}.",
+      "scope": "Deliver topic revision/activation/pause, method/cadence/bounds/retention controls, actual last collection and health, alert history and snapshots. S10 built the shared inspector for campaign candidates only. This spec adds and owns the monitoring window and alert selection kinds. Start with installed volume and provisional controversy; register {{engagement-anomalies}}/{{semantic-shift}} methods when available. Investigation and promotion are {{alert-investigation-promotion}}. This spec owns the product change that selects the live-page method versions in the review application and the local runtime when the owner accepts W02. Until then, the default stays version 1.",
       "interface": "M1 composes RecentMonitoring.configure/read_topic/read_window/timeline, RecentPolling.activate/deactivate/read, quantitative/semantic readers and snapshot MonitoringStore. New adapters require exact topic version, window/alert selections, request IDs and trusted operator context. Preserve source publication, capture, metric measurement and import times independently.",
       "migration": "Reuse monitoring owner tables. Add public bounded list/history adapters rather than querying another owner's SQL. Update monitoring, local-review, source integrations and owner instructions; ERD only for necessary new indexes/columns.",
       "integration": "Monitoring is accessible with no campaign or populated KB. Saturation, receipt-time bounds and live-page method outcomes from {{monitoring-depth-and-timing}} are shown unconditionally; {{engagement-anomalies}} and {{semantic-shift}} method registration follows the integration rule.",
@@ -475,7 +480,8 @@
       "checks": [
         "Operate a topic without a campaign or KB, detect a bounded volume/controversy sample and inspect method/window/coverage.",
         "Change topic revision and observe old activation blocked until explicit reactivation; pause and resume without duplicate logical intervals.",
-        "A live-shaped window from the {{monitoring-depth-and-timing}} builder shows its saturation and receipt-time limitation and the live-page method outcome in M1."
+        "A live-shaped window from the {{monitoring-depth-and-timing}} builder shows its saturation and receipt-time limitation and the live-page method outcome in M1.",
+        "Without a recorded W02 acceptance, every product composition builds method version 1. With a recorded acceptance, the enablement change selects the live-page versions, and existing assessments keep their pinned version."
       ],
       "size": "M",
       "milestone": "M3",
@@ -572,18 +578,23 @@
           "recency/engagement/trend selection semantics and unknown disposition",
           "which capability changes are material to approved scope"
         ]
-      }
+      },
+      "status": "built. This file is the plan that the build started from. The build does not update it. Where the built behavior is different, these records are correct: [the S11 owner contract](../../.scratch/pilot-roadmap/contracts/S11-contract.md) and the ADRs that it cites, [docs/tasks.md](../../docs/tasks.md), [docs/source-integrations.md](../../docs/source-integrations.md)."
     },
     "engagement-anomalies": {
       "title": "Detect supported engagement changes with comparable measurement ages",
       "lane": "pilot-build",
       "dependencies": [
         "monitoring-depth-and-timing",
-        "source-capabilities"
+        "source-capabilities",
+        "local-runtime",
+        "pilot-configuration"
       ],
       "rationale": {
         "monitoring-depth-and-timing": "Consumes the metrics_retrieved_at and saturation projections and the live-page eligibility rule.",
-        "source-capabilities": "Metric capability per route comes from the registry."
+        "source-capabilities": "Metric capability per route comes from the registry.",
+        "local-runtime": "The runtime can run the engagement assessment; this spec extends the closed component list that S09 built.",
+        "pilot-configuration": "Metric, age-tolerance and method thresholds extend the monitoring configuration section that S02 built."
       },
       "decision_blockers": [],
       "owners": "smi_monitoring quantitative methods own calculations; ingestion/recent own metric evidence and acquisition capability",
@@ -591,7 +602,7 @@
       "scope": "Add matched-age native engagement assessment and source-free alert/history integration. Keep metric, age tolerance, minimum sample and significance policy configured/versioned. Do not assume the installed one-page recent-X response supplies six-hour follow-up measurements. For live X, measurement age is metrics_retrieved_at minus published_at (an upper bound), comparable within a configured tolerance bounded by cadence and indexing delay; the result is labelled young-age engagement. This method version is registered only under an accepted W02; otherwise live engagement reports measurement_time_unknown. Six-hour re-measurement is a later path that needs a separately authorized operation and is not in the pilot. Chart and M1 integration follow the integration rule.",
       "interface": "Proposed EngagementAlerts.assess(detection_id, baseline_id, MetricDefinition, actor, request_id). MetricDefinition includes platform/native name/unit, statistic, reference age and tolerance, missing-value policy and comparability rule. Recent metric support retains observed_at, post publication time, metric measurement time/age and source ID. Additional measurement acquisition needs a separately activated bounded route/operation, never an implicit read-side refresh. Return exact support sets, denominator, missing count, comparable status and configured result.",
       "migration": "Add owner-owned metric-assessment and source-free alert references plus metric evidence fields only through their natural source owner. Pin method/config/input digest and preserve old volume history. Update monitoring, evidence, source integrations, ERD, evaluation and owner rules.",
-      "integration": "Register idempotent runtime assessment after a complete supported window. M1/history chart consumes native metric value/unit/age/sample, alert details expose original and baseline evidence. Missing capability displays unassessable with a precise readiness reason.",
+      "integration": "The runtime can run the idempotent engagement assessment after a complete supported window. This spec owns the extension of the {{local-runtime}} component list and of the {{pilot-configuration}} monitoring section that it needs. These extensions change protected files, so this spec needs owner sign-off at its close. M1/history chart consumes native metric value/unit/age/sample, alert details expose original and baseline evidence. Missing capability displays unassessable with a precise readiness reason.",
       "authority": "Never pool likes with views or snapshots of incompatible ages/routes. Duplicate native posts do not inflate sample. Human task approval and operator monitoring activation stay independent. A sample comparison does not establish population growth.",
       "recovery": "Missing timestamp/metric/baseline or partial sampling withholds a spike claim. Method invalidity and current-policy loss remove derived comparison values. Unknown extra acquisition response retains its liability without repeating the call.",
       "config": "Require configured metric/capture-age capability and method thresholds. r2's six-hour/36/12 examples are illustrative, not defaults or evidence that a provider supports them.",
@@ -625,10 +636,14 @@
       "title": "Detect provisional semantic shifts with a comparable baseline",
       "lane": "pilot-build",
       "dependencies": [
-        "monitoring-depth-and-timing"
+        "monitoring-depth-and-timing",
+        "local-runtime",
+        "pilot-configuration"
       ],
       "rationale": {
-        "monitoring-depth-and-timing": "Baseline-aware comparison reuses the live-page eligibility rule and saturation limitation rather than a second definition."
+        "monitoring-depth-and-timing": "Baseline-aware comparison reuses the live-page eligibility rule and saturation limitation rather than a second definition.",
+        "local-runtime": "This spec owns each change to the closed runtime component list that S09 built; in the pilot the runtime starts no semantic assessment.",
+        "pilot-configuration": "Semantic method settings extend the monitoring configuration section that S02 built."
       },
       "decision_blockers": [],
       "owners": "smi_monitoring semantic methods own coding and baseline comparison; shared responses/cost ports own model I/O",
@@ -636,7 +651,7 @@
       "scope": "Keep installed no-baseline controversy method intact. Add a separately versioned baseline-aware semantic coding and change method with evidence spans, language/sample comparability and explicit validation states. This closes core FR-C03, not an optional proposal lane.",
       "interface": "Proposed SemanticShift.assess(detection_window, baseline_window, actor, request_id, configured_method). Pin every actual text input, coding vocabulary, exact source spans, model/schema/prompt/threshold versions and usage. Independent validator checks membership, complete coding coverage, span accuracy, output bounds and baseline comparability. Deterministic comparison computes numerator/denominator and percentage-point difference. Semantic correctness and language quality require named evaluation.",
       "migration": "Add semantic_shift_assessments, input references and source-free alert identities without source prose caches. Retained coded judgments inherit full-input purge/withholding. Extend context/history/notifications via public typed method results, preserving old method IDs. Update monitoring, ERD, evaluation and a successor/additive ADR if the reviewed trade-off meets ADR criteria.",
-      "integration": "Runtime registers exact-window/method assessment. M1 shows provisional codes, ambiguous/unresolved cases, language mix, both samples and missing baseline. Chart, M1 and inbox integration follow the integration rule.",
+      "integration": "Only a human operator starts a semantic (model) assessment in the pilot. The cost actor is that human operator (docs/monitoring.md). The pilot has no recurring automatic model spend. This spec owns the extension of the {{local-runtime}} component list and of the {{pilot-configuration}} monitoring section that it needs. These extensions change protected files, so this spec needs owner sign-off at its close. M1 shows provisional codes, ambiguous/unresolved cases, language mix, both samples and missing baseline. Chart, M1 and inbox integration follow the integration rule.",
       "authority": "Citation/span validity is not semantic entailment or human usefulness. Same scope, route, coding method and language mixture are prerequisites for change claims. Full model input, including unresolved/unselected members, governs every saved judgment. No acquisition from investigate.",
       "recovery": "Invalid/ambiguous/incomplete output withholds derived signal and preserves bounded failure/usage. No model reissue after uncertain response. Input withdrawal permanently clears dependent retained positions according to current lifecycle contracts. No baseline yields snapshot only.",
       "config": "None beyond the shared test prerequisites.",
@@ -673,13 +688,13 @@
       ],
       "rationale": {
         "client-foundation": "S1 forms render in the shell with governed reads.",
-        "operator-commands": "Forms reuse the operator command layer for scope, route and ceiling instead of a second path."
+        "operator-commands": "Forms reuse the operator command layer to select a scope that the trusted file defines, instead of a second path."
       },
       "decision_blockers": [],
       "owners": "smi_costs owns accounting/admission/reconciliation/recovery; smi_review owns operator-only S1 forms",
-      "outcome": "An authorized operator sees actuals, commitments, forecasts and meter health and can reconcile or recover an exact operation without reissuing acquisition.",
-      "scope": "Add protected operator forms for scope/route/ceiling configuration, pause, final reconciliation and meter health recovery. Preserve separately classified measured/synthetic/provider/forecast-only views. No invented provider prices or cross-currency totals.",
-      "interface": "Use UsageAccounting.configure_scope/configure_route/configure_ceiling/allowance/list/read/reconcile_usage/recover_meter through an explicit configured human operator context. Commands require immutable scope identity, exact currency/period, expected configuration version where mutable, request ID, targeted portions and attributable evidence. Add public revision guards/receipts where current trusted Python operations lack adapter-safe retry semantics. Render amounts as decimal strings with accounting basis and measured_at. The configure forms call the {{operator-commands}} command layer; reconciliation and meter recovery stay here, with the receipts this spec already owns.",
+      "outcome": "An authorized operator sees actuals, commitments, forecasts and meter health and selects a scope that the trusted file defines. S1 shows the reconciliation and meter recovery that trusted operations record, without reissuing acquisition.",
+      "scope": "Add protected operator forms that only choose among scopes that the trusted configuration file defines. Rates, usage records, final reconciliation and meter recovery stay trusted Python operations (docs/costs.md). No browser form configures a rate, asserts a measurement or grants spending authority. S1 shows reconciliation and recovery state and names the trusted operation. Preserve separately classified measured/synthetic/provider/forecast-only views. No invented provider prices or cross-currency totals.",
+      "interface": "Reads use UsageAccounting.allowance/list/read. The scope form selects one named definition of the trusted file through an explicit configured human operator context and a request ID. It sends no rate, amount or measurement. UsageAccounting.reconcile_usage and recover_meter stay trusted Python operations; S1 reads their receipts and failure and liability evidence. Render amounts as decimal strings with accounting basis and measured_at. The scope form calls the {{operator-commands}} configure-cost-scope path. Each consequential result of this spec states the ten items of the result rule in [the shared contract](../architecture-target.md#shared-contract) (POPOSAL.md:89-99).",
       "migration": "Prefer existing ledger; add operator command claims/config revision metadata if required. Never rewrite historical rates or measurements. Update costs, interface, architecture, ERD, evaluation and local-review operator contract.",
       "integration": "S1 exposes allowance based on measured actual plus all outstanding commitments, exact operation task/attempt attribution, rate/unit version, unknown portions and health. Budget/meter refusals link back to safe task waits. Agent tools can read allowance but cannot reconcile or attest meter health.",
       "authority": "Human acquisition approval does not override control. Forecast-only is visibly unenforced. Failed expected meter blocks future scope calls until separate recovery; final reconciliation settles named liability once but cannot restore a lost response. Bound violations are recorded truthfully even over ceiling.",
@@ -693,9 +708,9 @@
       ],
       "checks": [
         "Race two public workers under one scope and observe admitted commitments prevent an extra dispatch.",
-        "Fail the expected meter, reconcile exact final portions and observe health still blocked until separate attributable recovery.",
-        "Repeat/conflict final evidence through HTTP; observe once-only settlement and no task/source reissue.",
-        "Show synthetic actual, provider-reported usage, forecast and unknown side by side with exact currency/period and no pooled total. Reject wrong operator, foreign scope and forged measurement provenance."
+        "Fail the expected meter, reconcile exact final portions through the trusted operation and observe in S1 that health stays blocked until separate attributable recovery.",
+        "Repeat and conflict final evidence through the trusted reconciliation operation; observe once-only settlement in S1 and no task or source reissue. No HTTP route sets a rate, records usage, reconciles or recovers a meter.",
+        "Show synthetic actual, provider-reported usage, forecast and unknown side by side with exact currency/period and no pooled total. Reject wrong operator, foreign scope, a scope that the trusted file does not define and forged measurement provenance."
       ],
       "size": "M",
       "milestone": "M4",
@@ -718,11 +733,11 @@
       "decision_blockers": [],
       "owners": "smi_tasks.discovery/supplementation own plan decisions and step execution; adapters and source support retain evidence ownership",
       "outcome": "A task plans finite broad-plus-detail steps over declared route capability, reuses eligible evidence and stops with a visible reason.",
-      "scope": "Generalize the installed one-nickname fill into an AcquisitionPlan/step model with value-based stopping and cross-route avoidance over the existing keyword and nickname routes. The successor-approval path uses installed proposal operations; A1 UI linkage is a conditional check. A new supplementary route is {{supplementary-detail-route}}.",
+      "scope": "Generalize the installed one-nickname fill into an AcquisitionPlan/step model with value-based stopping and cross-route avoidance over the existing keyword and nickname routes. The successor-approval path uses installed proposal operations; A1 UI linkage is a conditional check. A new supplementary route is {{supplementary-detail-route}}. This spec also owns the reconciliation of task-built knowledge runs (dataset_id NULL) after a source is withdrawn or expires (POPOSAL.md:164). The installed reconcile-knowledge operation and the {{local-runtime}} maintenance component do not reach these runs (docs/tasks.md).",
       "interface": "Proposed AcquisitionPlan contains immutable parent scope digest, capability/selection/value-policy versions, evidence dependencies and finite steps. Step includes exact native target/field/route/purpose, expected information value basis, remaining request/record/byte/charge bound and stop disposition. Plan public operations prepare/read/execute_next use the same TaskExecution connection and checkpoint identity. Broad candidates may be selected only within explicitly approved finite query/subject expansion rules; absent parent authority requires a successor human-approved proposal, not an inferred URL. Generalized reuse compares route/context/query/field/native namespace/capture age/processing/policy support, never semantic identity guesses.",
       "migration": "Add task-owned plan revisions, steps and source-free value/avoidance decisions referencing source-owned support and cost operation IDs. Preserve existing exact nickname/legacy plan methods, migrate callers to the new public path and retain immutable history without a permanent compatibility layer. Update tasks, source integrations, costs, architecture, ERD and plan owner instructions.",
-      "integration": "Under the integration rule, the {{task-events-lineage}} pipeline view renders broad/detail choices, field support, estimated value assumptions, remaining bounds, reused support and terminal stop reasons, using the AcquisitionPlan.read model this spec provides. Agent may propose a plan; server validates it and only exact authorized steps execute. New support follows ingestion/publication before any answer or ranking.",
-      "authority": "Stop reasons distinguish sufficient/fresh, low marginal value, unavailable capability, denied policy, exhausted hard bounds, monetary refusal and unknown response. Value score is an estimate, not source truth or a guaranteed ROI. Independent spending, novelty admission and source scope remain enforced at each step.",
+      "integration": "Under the integration rule, the {{task-events-lineage}} pipeline view renders broad/detail choices, field support, estimated value assumptions, remaining bounds, reused support and terminal stop reasons, using the AcquisitionPlan.read model this spec provides. Agent may propose a plan; server validates it and only exact authorized steps execute. New support follows ingestion/publication before any answer or ranking. Each consequential result of this spec states the ten items of the result rule in [the shared contract](../architecture-target.md#shared-contract) (POPOSAL.md:89-99).",
+      "authority": "Stop reasons distinguish sufficient/fresh, low marginal value, unavailable capability, denied policy, exhausted hard bounds, monetary refusal and unknown response. Value score is an estimate, not source truth or a guaranteed ROI. Trend is deferred beyond the pilot. Decision S11-Q2 stands: trend stays unknown. No step selects by trend. Independent spending, novelty admission and source scope remain enforced at each step.",
       "recovery": "Crash recovery resumes the original step/checkpoint/receipt without paid redispatch. Partial useful primary evidence can publish despite detail failure. Unknown captures, incomplete prior work, changed mapper or withdrawn support prevent unjustified reuse. Prior no-update support is not a new publication.",
       "config": "None beyond the shared test prerequisites.",
       "evidence": [
@@ -737,7 +752,8 @@
         "Run a broad-plus-detail task over the keyword and nickname routes through public worker operations and inspect exact step scope, decision support, one supplementary observation and final publication.",
         "Reject a generated step with new subjects/routes/limits or unapproved identity; verify no source call and an explicit successor-approval path.",
         "Exercise each stop reason and two routes observing the same native subject without merging namespaces or refreshing capture age.",
-        "Crash before/after step checkpoint and publication; observe original identities, bounded spending and no unknown-response retry. Race tasks against one daily post cap and one cost scope."
+        "Crash before/after step checkpoint and publication; observe original identities, bounded spending and no unknown-response retry. Race tasks against one daily post cap and one cost scope.",
+        "Withdraw and expire the source of a task-built knowledge run (dataset_id NULL), run reconciliation and observe that its dependent copies are reconciled within the bound and that no withdrawn value is served."
       ],
       "size": "L",
       "milestone": "M4",
@@ -768,10 +784,10 @@
       "decision_blockers": [],
       "owners": "Proposed smi_notifications owns recipient preferences, attention and channel delivery; task/alert owners retain outcome events",
       "outcome": "A marketer receives a source-free completion or alert notification, opens governed evidence and distinguishes read attention from email transport state.",
-      "scope": "Implement inbox composition/read-unread, the single configured recipient and sender, durable email attempts, bounded retries and visible final/uncertain failure. Email is required for the first pilot. Multi-recipient preferences are later ({{hosted-actors-tenancy}}). Provider credentials and actual sending are authorized readiness work. The transport is SMTP submission through the configured operator mailbox by default (U7); an HTTP email API is used behind the same delivery-identity model only if that is what the operator has. Every email carries a Message-ID derived from the logical delivery key. An ambiguous accepted response stays uncertain and appears prominently in the channel status with a one-action attributable reissue that uses a new Message-ID linked to the original.",
+      "scope": "Implement inbox composition/read-unread, the single configured recipient and sender, durable email attempts, bounded retries and visible final/uncertain failure. Email is required for the first pilot. S10 built the shared inspector for campaign candidates only. This spec adds and owns the task and alert link selection kind. Multi-recipient preferences are later ({{hosted-actors-tenancy}}). Provider credentials and actual sending are authorized readiness work. The transport is SMTP submission through the configured operator mailbox by default (U7); an HTTP email API is used behind the same delivery-identity model only if that is what the operator has. Every email carries a Message-ID derived from the logical delivery key. An ambiguous accepted response stays uncertain and appears prominently in the channel status with a one-action attributable reissue that uses a new Message-ID linked to the original.",
       "interface": "Proposed Notifications.sync/read/mark_read/configure_channel and Delivery.run_due. External event key is workspace + owner kind + stable completion/alert ID. Logical delivery key adds recipient + channel and is unique across retries. Pin original template/config/preference versions on that delivery; later edits never generate another email for the same logical key. Any deliberate reissue requires a separate attributable human action/reissue identity with its own bounds. Owners expose bounded event cursors or reconcile-by-ID ports; notification owner reads no foreign SQL. Email contains fixed source-free outcome/status and a validated configured application link, with no source excerpt, query text or generated factual claim. Persist exact template/config identity and sanitized transport receipt.",
       "migration": "Add notification_preferences, notification_attention, notification_events and notification_deliveries/attempts with unique identities and finite retention. Backfill missing historical references without auto-sending old events; activation records a delivery start frontier. Add module AGENTS.md and sibling symlink. Propose source-free external notification ADR for review with implementation; update tasks, monitoring, costs, ERD, architecture and operator guide.",
-      "integration": "Inbox shows historical outcome, current publication availability, attention and channel status separately. Delivery failure never marks task failed or regenerates work. Email link may require access to the local review machine; no implicit public hosting. Runtime registers finite delivery processing.",
+      "integration": "Inbox shows historical outcome, current publication availability, attention and channel status separately. The inbox only shows the {{campaign-decisions}} regeneration offer of a completion; {{campaign-decisions}} owns the offer and the route that regenerates. Delivery failure never marks task failed or regenerates work. Email link may require access to the local review machine; no implicit public hosting. Runtime registers finite delivery processing. Each consequential result of this spec states the ten items of the result rule in [the shared contract](../architecture-target.md#shared-contract) (POPOSAL.md:89-99).",
       "authority": "Only configured human operator can authorize recipients and activate transport. Recheck current policy when opening application evidence, and do not export source values. Provider-side exactly-once is not assumed. Sending/retry cost belongs to configured accounting if chargeable.",
       "recovery": "Crash before dispatch safely retries original local delivery; crash after ambiguous provider acceptance becomes uncertain and cannot blindly resend. Use provider idempotency only after verified support, otherwise an attributable operator decision governs a new delivery. Backoff and terminal failure stay distinct from underlying event/read state.",
       "config": "None beyond the shared test prerequisites.",
@@ -861,13 +877,13 @@
       "decision_blockers": [],
       "owners": "Named local operator plus source, model, monitoring, costs and notification maintainers",
       "outcome": "The pilot can truthfully state whether live keyword discovery, the model and recurring keyword work are permitted, usable and metered, with actual bounded receipts.",
-      "scope": "The final signed-off readiness row for keyword discovery, the model and recurring keyword work. Keep the {{live-feasibility-probes}} record format, owner and invariants, link the matching probe row and state what changed since the probe. Other capabilities have their own rows: {{monitoring-readiness}}, {{detail-route-readiness}} and {{email-readiness}}. No prices or readiness are inferred from test fixtures.",
-      "interface": "Create a signed-off readiness record per capability/version with operator, workspace, account/permission basis, configuration digest, permitted test scope, actual request/response/evidence IDs, final billing basis and unresolved portions. Link exact owner operations and exclude secrets. Verify supplementary metric capture-age support, broad/detail route field semantics and recurring activation in their real account context.",
+      "scope": "The final signed-off readiness row for keyword discovery, the model and recurring keyword work. Keep the {{live-feasibility-probes}} record format, owner and invariants, link the matching probe row and state what changed since the probe. Other capabilities have their own rows: {{monitoring-readiness}}, {{detail-route-readiness}} and {{email-readiness}}. No prices or readiness are inferred from test fixtures. The installed live keyword route returns at most one post for each task (docs/source-integrations.md). The row records the count of posts that the verified route returns.",
+      "interface": "Create a signed-off readiness record per capability/version with operator, workspace, account/permission basis, configuration digest, permitted test scope, actual request/response/evidence IDs, final billing basis and unresolved portions. Link exact owner operations and exclude secrets. Verify recurring keyword activation in its real account context.",
       "migration": "No feature migration. Store actual operational records in their owner-approved evidence locations with governed retention. Update source-integrations, costs, monitoring, evaluation and roadmap only for demonstrated facts, never for planned tests.",
-      "integration": "Capability screens report passed/blocked/unknown per route and retain simulated labels elsewhere. Validate email to an explicitly authorized recipient and actual local-link access. Activate a keyword/topic only with exact recorded authority after its prerequisites pass.",
+      "integration": "Capability screens report passed/blocked/unknown per route and retain simulated labels elsewhere. Activate a keyword schedule only with exact recorded authority after its prerequisites pass.",
       "authority": "A successful HTTP response is not permission, final bill, useful publication, semantic quality or delivery receipt. Commercial hard ceilings require defensible per-call charge bounds/provider caps. Forecast-only routes cannot claim strict enforcement. This planning package authorizes no calls or email.",
-      "recovery": "Unknown response or charge records liability and pauses reissue. Provider rejection/schema drift records a blocked capability without inventing replacement data. Reconciliation does not recover response. Failed metric readiness blocks that live method, not the already built code or unrelated capabilities.",
-      "config": "Blocked until actual account permissions, provider/model and recipient/sender configuration, defensible charge bounds or explicit forecast classification, credentials and live-run/send authorization exist. Human/operator completion evidence is mandatory.",
+      "recovery": "Unknown response or charge records liability and pauses reissue. Provider rejection/schema drift records a blocked capability without inventing replacement data. Reconciliation does not recover response.",
+      "config": "Blocked until actual account permissions, provider/model configuration, defensible charge bounds or explicit forecast classification, credentials and live-run/send authorization exist. Human/operator completion evidence is mandatory.",
       "evidence": [
         "docs/source-integrations.md",
         "docs/costs.md",
@@ -926,13 +942,15 @@
       "evidence": [
         "docs/evaluation.md",
         ".scratch/product-design-2026-11/task3/r2/review-guide.md",
-        ".scratch/product-design-2026-11/ui-review-status.md"
+        ".scratch/product-design-2026-11/ui-review-status.md",
+        "docs/client-review-checklist.md"
       ],
       "checks": [
-        "Record actual browser runs for r2 review scenarios not already passed in {{interaction-checkpoint}} at the same build identity, or re-run them if the build changed.",
+        "Record actual browser runs for r2 review scenarios and docs/client-review-checklist.md cases not already passed in {{interaction-checkpoint}} at the same build identity, or re-run them if the build changed.",
         "Obtain named KR/JP adjudications for criteria, ranking, extractive relevance and provisional monitoring coding, including negative and ambiguous cases.",
         "Have a real marketer complete brief-to-shortlist, approved research-to-later-question and alert-to-KB-context journeys and record usefulness/gaps.",
-        "Separate passed technical checks, accepted UI design, live-provider readiness and actual human acceptance in the release record."
+        "Separate passed technical checks, accepted UI design, live-provider readiness and actual human acceptance in the release record.",
+        "The marketer review follows docs/evaluation.md (same-corpus two-task procedure): the record holds prior exposure, task order, the manual answer before assistance, task times and inspected-post counts."
       ],
       "size": "M",
       "milestone": "M5",
@@ -960,7 +978,7 @@
       "interface": "Version QueryScope/method and support manifests with original query, market versus language, exact ranked members, score meaning, input/index frontier and truncation. Public search/read contracts continue current-policy checking and immutable result membership. Model retrieval tools return support IDs and uncertainty, never factual authority.",
       "migration": "Any search index/vector table is an owner-managed rebuildable projection with model/version/dependency/expiry/tombstone metadata. Backfill from permitted publications, never unrestricted payloads. Update knowledge, evaluation, architecture, ERD and query instructions.",
       "integration": "C1/K1/G1 display actual retrieval method and sample limits. New retrieval can inform a new recommendation/question; it does not rewrite prior decisions. Source-free index health exposes lag and rebuild status.",
-      "authority": "Permission filtering occurs before exposing labels, scores or snippets and again on selected use. Index membership cannot make unpublished support usable. Compare relevance and cost under stated corpus/coverage; no invented speedup or quality percentage.",
+      "authority": "Permission filtering occurs before exposing labels, scores or snippets and again on selected use. Index membership cannot make unpublished support usable. Compare relevance and cost under stated corpus/coverage; no invented speedup or quality percentage. Every chargeable call (model, embedding or source) uses the shared monetary admission (FR.md:51, POPOSAL.md:166).",
       "recovery": "Index lag/failure either returns a clearly labelled configured literal method for a new request or blocks; an existing saved request never changes method silently. Withdrawal propagates to retained derivatives and rebuilds.",
       "config": "None beyond the shared test prerequisites.",
       "evidence": [
@@ -973,7 +991,7 @@
         "Run held-out KR/JP retrieval evaluation with exact corpus, methods, denominators and negative queries, and preserve all results.",
         "Rebuild an index, replay duplicate updates and reopen old query results without changed membership.",
         "Withdraw support during retrieval/admission and observe no prohibited result/score/snippet or resurrection on rebuild.",
-        "Demonstrate measurable user relevance need before adding a specialized store. A benchmark claim needs its own measurement review."
+        "Add a specialized Korean/Japanese search, vector or graph store only when a relevance, recall or traversal benchmark fails (POPOSAL.md:179) or a measurable user relevance need is shown. A benchmark claim needs its own measurement review."
       ],
       "size": "L",
       "milestone": "Later",
@@ -1127,7 +1145,7 @@
       "outcome": "A hosted user sees and changes only authorized workspace records, while machine workers retain separate service identities.",
       "scope": "Design identity-provider integration, workspace membership/roles, sessions, operator/service identities and source-license grants. Audit all owner queries and file/object references before external exposure. Local actor labels and loopback checks are not hosted authentication. Add multi-recipient notification preferences here, beyond the pilot's single configured recipient.",
       "interface": "Trusted RequestContext contains verified subject, workspace membership, capabilities, auth/session identity and correlation ID. Bind public operations to server-resolved ActorContext; never accept workspace/roles as authority from payload. Membership revocation invalidates sessions/tools/jobs as specified. Worker identity is bound to one admitted workspace and exact task/poll scope; approval retains original actor and immutable proposal digest.",
-      "migration": "Add identity/membership/role/audit/session tables and explicit migration from local workspace with operator-reviewed ownership mapping. Audit all existing 85 physical tables plus later additions for workspace uniqueness, foreign references and reads. Consider PostgreSQL row security as defense only after ownership contracts are proven. Update architecture, data model, interface, tasks, source integrations and new owner instructions/symlink.",
+      "migration": "Add identity/membership/role/audit/session tables and explicit migration from local workspace with operator-reviewed ownership mapping. Audit all 90 physical tables (the count in docs/data-model.md and the schema files on 2026-12-02) plus later additions for workspace uniqueness, foreign references and reads. Consider PostgreSQL row security as defense only after ownership contracts are proven. Update architecture, data model, interface, tasks, source integrations and new owner instructions/symlink.",
       "integration": "Add login/workspace selection and role-aware allowed actions without leaking foreign counts/titles. Tools derive tenant context from credentials. Email recipients and source permissions are tenant scoped. Shared provider credentials do not grant cross-tenant source access.",
       "authority": "Separate application roles from source-use licenses and spending authority. A stolen record ID cannot cross tenant boundaries. Original human approval survives as historical attribution but cannot expand membership or bypass current dispatch permissions.",
       "recovery": "Revocation during queued/running work blocks further protected effects without erasing committed history/liability. Expired session returns reauthentication with preserved safe draft metadata. Migration rollback never reopens public access to unowned records.",
@@ -1162,16 +1180,18 @@
       "lane": "later-proposal",
       "dependencies": [
         "evaluated-retrieval",
-        "hosted-actors-tenancy"
+        "hosted-actors-tenancy",
+        "progressive-acquisition"
       ],
       "rationale": {
         "evaluated-retrieval": "Governs the retrieval index and projections it introduces.",
-        "hosted-actors-tenancy": "Managed storage, secrets and restore are hosted concerns."
+        "hosted-actors-tenancy": "Managed storage, secrets and restore are hosted concerns.",
+        "progressive-acquisition": "Builds on the reconciliation of task-built knowledge runs (dataset_id NULL) that this earlier spec owns."
       },
       "decision_blockers": [],
       "owners": "Ingestion/source lifecycle owns dependency truth; projection/storage owners own retained copies and checkpoints; operations owns backup/telemetry",
       "outcome": "Hosted projections and retained evidence follow policy changes, bounded lag and tested restore without resurrecting forbidden values.",
-      "scope": "Add source-owned revision/outbox and idempotent projection consumers only for real asynchronous consumers. Define managed evidence storage/encryption/retention, deletion ownership, backup/restore and source/projection health. Choose CDC/specialized governance tools only for demonstrated need.",
+      "scope": "Add source-owned revision/outbox and idempotent projection consumers only for real asynchronous consumers. Define managed evidence storage/encryption/retention, deletion ownership, backup/restore and source/projection health. Choose CDC/specialized governance tools only for demonstrated need. This spec depends on the {{progressive-acquisition}} reconciliation of task-built knowledge runs (dataset_id NULL).",
       "interface": "Each update has workspace/source/dependency revision, effect identity, tombstone/expiry and method version. Projection apply/checkpoint/reconcile/rebuild reads public source ports and records lag/frontier and missed updates. A source correction can flag a consequential result without rewriting its historical inputs. Health distinguishes source unavailable, stale projection, control failure and incomplete deletion.",
       "migration": "Add owner outbox/checkpoint/dependency records and storage object metadata with governed paths and retention. Migrate local evidence via content/identity verification and explicit cutover receipt, preserving deadlines. Backups and exports need deletion/restore policy, not an unsupported universal purge claim. Update architecture, physical ERD, source integrations, owner rules and recovery runbook.",
       "integration": "G1/K1/C1/S1/M1 carry current usability/frontier and bounded lag. New index/object copies remain reconstructible from canonical permitted evidence. Agent tools cannot bypass policy by reading raw storage or stale exports.",
@@ -1262,11 +1282,11 @@
       "decision_blockers": [],
       "owners": "smi_campaigns owns factor/profile/portfolio decisions; source owners own audience/performance/commercial evidence",
       "outcome": "A marketer compares creators and portfolio scenarios using supported costs, overlap, constraints and uncertainty.",
-      "scope": "Add factor evidence contracts for audience, collaboration, performance, cost, availability and authenticity risk only when data exists. Extend visible ranking profiles and deterministic portfolio feasibility. No inferred fees, availability, sales performance or consent.",
+      "scope": "Add factor evidence contracts for brand and product fit, content, audience relevance, collaboration history, performance, cost, availability and authenticity risk (POPOSAL.md:70-79) only when data exists. Brand and product fit and content use the provisional caption criteria of {{campaign-decisions}} until a factor contract replaces them. Extend visible ranking profiles and deterministic portfolio feasibility. No inferred fees, availability, sales performance or consent.",
       "interface": "Factor includes metric definition/population/time/source/method, interval/unknown policy and exact support. Profile version preserves human hard constraints. PortfolioScenario pins candidate/shortlist/profile/factor versions, budget/currency/period, overlap assumptions, objective and feasibility/unknown reasons. Deterministic services own sums/constraints; model judgments remain bounded and validated.",
       "migration": "Add versioned factor and portfolio tables with exact dependencies and source-free retained decision metadata. Keep incomplete-account eligibility for exploratory recommendation. Update campaigns, planning, evaluation, ERD, architecture and domain glossary only for accepted terms.",
-      "integration": "C1 compares individual fit separately from portfolio fit and exposes unknown feasibility. UI may save a proposed scenario internally; no creator contact/contract/campaign activation occurs. Agent tools may compare and save under normal internal authority, never invent availability.",
-      "authority": "Do not pool incompatible audience metrics or double count overlap. A feasible budget scenario is not a guaranteed price or performance claim. Source-dependent copied rationale follows full-input policy.",
+      "integration": "C1 compares individual fit separately from portfolio fit and exposes unknown feasibility. UI may save a proposed scenario internally; no creator contact/contract/campaign activation occurs. Agent tools may compare and save under normal internal authority, never invent availability. Each consequential result of this spec states the ten items of the result rule in [the shared contract](../architecture-target.md#shared-contract) (POPOSAL.md:89-99).",
+      "authority": "Do not pool incompatible audience metrics or double count overlap. A feasible budget scenario is not a guaranteed price or performance claim. Source-dependent copied rationale follows full-input policy. Every chargeable call (model, embedding or source) uses the shared monetary admission (FR.md:51, POPOSAL.md:166).",
       "recovery": "Missing commercial support returns unknown/not-feasible-under-stated-policy, not zero cost. Factor corrections create new assessments; historical scenario remains pinned. Conflicting rates/currencies require explicit selection or refusal.",
       "config": "None beyond the shared test prerequisites.",
       "evidence": [
@@ -1313,7 +1333,7 @@
       "interface": "OutcomeObservation records native identity, metric/unit/value/currency, event and reporting windows, population, source permission and measurement revision. AttributionRun pins rule/matching/window/input versions, eligible/unmatched denominators and allocation. Deterministic joins/calculations are public reproducible operations with correction/retraction support.",
       "migration": "Create measurement-owned observation/run/allocation/support tables and source ingestion contracts. Backfill only actual authorized data, never convert a note/plan to an observation. Update planning versus measurement docs, architecture/ERD, glossary and new module AGENTS.md with sibling symlink.",
       "integration": "Measurement & learning shows proposed versus observed versus attributed in separate states, with reconciliation and unknown access. K1 can cite published accepted outcomes only through governed support. No tool modifies connected marketing systems.",
-      "authority": "Attribution allocates observed outcomes under a rule and does not establish incremental effect. Audience, engagement and traffic are not inferred sales. No pooled currencies or incomparable windows. Tenant and source rights follow every join/export.",
+      "authority": "Attribution allocates observed outcomes under a rule and does not establish incremental effect. Audience, engagement and traffic are not inferred sales. No pooled currencies or incomparable windows. Tenant and source rights follow every join/export. Every chargeable call (model, embedding or source) uses the shared monetary admission (FR.md:51, POPOSAL.md:166).",
       "recovery": "Late/corrected/duplicate outcomes reconcile idempotently and retain prior run identity. Unmatched records stay explicit. Source revocation withholds dependent results and future recomputation cannot restore forbidden data.",
       "config": "Actual authorized outcome access, metric/matching definitions and source/privacy terms are required. Build fixtures cannot establish outcome readiness.",
       "evidence": [
@@ -1353,10 +1373,10 @@
       "owners": "Measurement/causal-method owner plus actual experiment/data/domain owners",
       "outcome": "A marketer can distinguish descriptive attribution from justified incremental effect and inspect assumptions and uncertainty.",
       "scope": "Design randomized user/geographic experiments where feasible, or separately justified quasi-experimental/calibrated marketing-mix methods. Choose a method for actual data/decision needs. No universal causal engine or automatic lift from engagement.",
-      "interface": "CausalStudy pins decision, eligible population/market, assignment or identification strategy, treatment/exposure/outcome windows, access/consent, estimand, confounding/spillover assumptions, method/code version, diagnostics and uncertainty. Public fit/read operations withhold claims when prerequisites/diagnostics fail. Experiment activation outside the internal system needs separate authorization.",
+      "interface": "CausalStudy pins decision, eligible population/market, assignment or identification strategy, treatment/exposure/outcome windows, access/consent, estimand, confounding/spillover assumptions, method/code version, diagnostics and uncertainty. Public fit/read operations withhold claims when prerequisites/diagnostics fail. The product never activates an experiment. The marketer or the data owner runs any design outside the product (POPOSAL.md:7).",
       "migration": "Add study/run/diagnostic/support tables only after the actual design is reviewed. Reuse governed outcomes and keep attribution runs distinct. Update accepted measurement ADR/glossary, evaluation, architecture/ERD and module instructions for the chosen method.",
       "integration": "Measurement UI presents design/assumptions/diagnostics and clearly labelled incremental estimates. Assistant tools may read accepted study results with support, not infer causality from correlation or activate external experiments.",
-      "authority": "Randomization, observational identification and marketing-mix calibration are distinct evidence bases. Data sufficiency, access and method review precede claims. A descriptive performance chart cannot substitute for identification.",
+      "authority": "Randomization, observational identification and marketing-mix calibration are distinct evidence bases. Data sufficiency, access and method review precede claims. A descriptive performance chart cannot substitute for identification. Every chargeable call (model, embedding or source) uses the shared monetary admission (FR.md:51, POPOSAL.md:166).",
       "recovery": "Missing assignment/outcome support or failed diagnostics withholds causal claims. Reanalysis pins new data/method revisions. Source loss and study corrections propagate through dependent estimates and answers.",
       "config": "Actual feasible study design, sufficient authorized outcome/assignment data and method-owner/human approval are required. This is not a pilot release blocker.",
       "evidence": [
@@ -1422,7 +1442,8 @@
         "mode": "single-pass",
         "reason": "One composition module with a pinned contract (load, compose, readiness); the file format is a small local choice.",
         "decisions": []
-      }
+      },
+      "status": "built. This file is the plan that the build started from. The build does not update it. Where the built behavior is different, these records are correct: [the S02 plan-gate decisions](../../.scratch/pilot-roadmap/answers/S02-plan-gate.md), [docs/development.md](../../docs/development.md)."
     },
     "client-foundation": {
       "dependencies": [
@@ -1468,7 +1489,8 @@
           "i18n catalog format and completeness check",
           "freshness utility bounds and fail-closed UX"
         ]
-      }
+      },
+      "status": "built. This file is the plan that the build started from. The build does not update it. Where the built behavior is different, these records are correct: [the S04 plan-gate decisions](../../.scratch/pilot-roadmap/answers/S04-plan-gate.md), [docs/local-review.md](../../docs/local-review.md), [docs/client-review-checklist.md](../../docs/client-review-checklist.md)."
     },
     "live-feasibility-probes": {
       "dependencies": [
@@ -1479,7 +1501,7 @@
       },
       "decision_blockers": [],
       "ui_bearing": false,
-      "config": "Blocked until the user grants bounded live authorization, credentials, per-capability call counts, the bounded discovery corpus and one spending ceiling (U1). If not granted, the build continues on fixtures and premise-dependent specs stay provisional.",
+      "config": "Blocked until the user grants bounded live authorization, credentials, per-capability call counts, the bounded discovery corpus and one spending ceiling (U1). If not granted, the build continues on fixtures and premise-dependent specs stay provisional. U1 is not granted, so this spec stays queued.",
       "title": "Probe bounded live model, discovery, X and email-provider feasibility early",
       "lane": "live-validation",
       "size": "M",
@@ -1493,7 +1515,7 @@
         "docs/costs.md"
       ],
       "outcome": "The premises of {{monitoring-depth-and-timing}}, {{engagement-anomalies}}, {{supplementary-detail-route}} and {{inbox-email}} are settled by bounded real evidence, and a bounded real discovery corpus exists for {{early-marketer-checkpoint}}, before those specs finish.",
-      "scope": "One independently completable capability row each: model (schema adherence, latency, cost basis); Bright Data keyword (fields, capture times, cost basis, KR/JP yield, and the bounded discovery corpus for {{early-marketer-checkpoint}}: up to 10 keywords and a few hundred posts); X recent (one topic activated through {{operator-commands}} for at most the authorized number of windows, recording the saturation rate as the share of windows with next_token, receipt-minus-publication ages, public_metrics fields and counts-endpoint availability for the account tier, ending with a U3 depth recommendation and W02 evidence); email (the chosen transport, by default SMTP submission through the operator mailbox: acceptance-reply semantics and Message-ID handling, with no product send). Non-goals: production readiness claims; fixture substitution.",
+      "scope": "One independently completable capability row each: model (schema adherence, latency, cost basis); Bright Data keyword (fields, capture times, cost basis, KR/JP yield, and the bounded discovery corpus for {{early-marketer-checkpoint}}: up to 10 keywords. The installed live keyword route returns at most one post for each task (docs/source-integrations.md). The probe records the count of posts that the verified route returns); X recent (one topic activated through {{operator-commands}} for at most the authorized number of windows, recording the saturation rate as the share of windows with next_token, receipt-minus-publication ages, public_metrics fields and counts-endpoint availability for the account tier, ending with a U3 depth recommendation and W02 evidence); email (the chosen transport, by default SMTP submission through the operator mailbox: acceptance-reply semantics and Message-ID handling, with no product send). Non-goals: production readiness claims; fixture substitution.",
       "interface": "Each row records operator, authorization, caps, configuration digest, request/response/evidence IDs, billing basis and unresolved portions in the same record format {{provider-readiness}} later reuses. Probes run through installed owners composed by {{pilot-configuration}}.",
       "migration": "No feature migration. Store probe records in owner-approved evidence locations with governed retention. Update docs/source-integrations.md and docs/monitoring.md only with demonstrated facts.",
       "integration": "Findings feed the cadence and saturation configuration of {{monitoring-depth-and-timing}}, the W02 decision, the detail fields of {{supplementary-detail-route}} and the retry design of {{inbox-email}}. Specs whose premises depend on a row keep those premises marked provisional until that row passes.",
@@ -1552,7 +1574,8 @@
         "mode": "single-pass",
         "reason": "Port signature, ordering before publication and failure state are pinned; one worker/knowledge change.",
         "decisions": []
-      }
+      },
+      "status": "built. This file is the plan that the build started from. The build does not update it. Where the built behavior is different, these records are correct: [the S06 plan-gate decisions](../../.scratch/pilot-roadmap/answers/S06-plan-gate.md), [the S06 clarification](../../.scratch/pilot-roadmap/answers/S06-r1-clarification.md), [docs/knowledge.md](../../docs/knowledge.md), [docs/tasks.md](../../docs/tasks.md)."
     },
     "pilot-scale-retrieval": {
       "dependencies": [
@@ -1601,7 +1624,8 @@
           "scan bounds and keyset continuation",
           "purge-with-source index ownership"
         ]
-      }
+      },
+      "status": "built. This file is the plan that the build started from. The build does not update it. Where the built behavior is different, these records are correct: [the S07 plan-gate decisions](../../.scratch/pilot-roadmap/answers/S07-plan-gate.md), [the S07 clarification](../../.scratch/pilot-roadmap/answers/S07-r2-clarification.md), [ADR 0024](../../docs/adr/0024-governed-literal-retrieval.md), [docs/knowledge.md](../../docs/knowledge.md)."
     },
     "early-marketer-checkpoint": {
       "dependencies": [
@@ -1616,7 +1640,7 @@
       },
       "decision_blockers": [],
       "ui_bearing": false,
-      "config": "Requires an actual marketer, a KR/JP reader, the model and Bright Data keyword rows of the live probes passed, and the bounded discovery corpus authorized under U1.",
+      "config": "Requires an actual marketer, a KR/JP reader, the model and Bright Data keyword rows of the live probes passed, and the bounded discovery corpus authorized under U1. U1 is not granted, so this spec stays queued.",
       "title": "Check shortlist and answer usefulness with a marketer on real discovered data",
       "lane": "human-validation",
       "size": "S",
@@ -1628,7 +1652,7 @@
         ".scratch/product-design-2026-11/ui-review-status.md"
       ],
       "outcome": "Early, on real discovered data, a marketer and a KR/JP reader judge whether shortlists, mention judgments and extractive answers are useful, so {{automated-interpretation}} and {{pilot-scale-retrieval}} can change before the campaign and chat UIs are built.",
-      "scope": "Under U1 caps, the operator runs the bounded live keyword-discovery corpus through the installed live task path with automated interpretation. The reviewers grade about 10 briefs' shortlists and about 10 questions' supporting findings, including EN and KO questions over KR/JP captions, through whatever UI exists at that build (legacy forms and CLI expected; the new campaign and chat screens if they have landed). Record denominators, precision@k for supporting findings (no threshold claimed) and mention-judgment errors. Pre-declared outcomes: retrieval fails -> revise the {{pilot-scale-retrieval}} ranking rule or pull a named subset of {{evaluated-retrieval}} forward before {{conversations}} lands; mention judgments fail -> revise the {{automated-interpretation}} catalog rules. Non-goals: UI review ({{interaction-checkpoint}}, {{human-pilot-acceptance}}); release gating.",
+      "scope": "Under U1 caps, the operator runs the bounded live keyword-discovery corpus through the installed live task path with automated interpretation. The installed live keyword route returns at most one post for each task (docs/source-integrations.md). The corpus size is the count that the {{live-feasibility-probes}} keyword row records. The reviewers grade about 10 briefs' shortlists and about 10 questions' supporting findings, including EN and KO questions over KR/JP captions, through whatever UI exists at that build (legacy forms and CLI expected; the new campaign and chat screens if they have landed). Record denominators, precision@k for supporting findings (no threshold claimed) and mention-judgment errors. Pre-declared outcomes: retrieval fails -> revise the {{pilot-scale-retrieval}} ranking rule or pull a named subset of {{evaluated-retrieval}} forward before {{conversations}} lands; mention judgments fail -> revise the {{automated-interpretation}} catalog rules. Non-goals: UI review ({{interaction-checkpoint}}, {{human-pilot-acceptance}}); release gating.",
       "interface": "Record reviewer, language, build and configuration digest and live provenance under the quality owner's attributable review contract, plus per-item grades and denominators.",
       "migration": "No production schema change beyond quality-owner records. Update docs/evaluation.md with the actual checkpoint outcome and unresolved gaps.",
       "integration": "Each triggered pre-declared outcome is filed against its owning spec's execution issue. Results are inputs to {{human-pilot-acceptance}}.",
@@ -1687,7 +1711,8 @@
         "mode": "single-pass",
         "reason": "Projections of stored receipt fields plus a live-page rule whose semantics and acceptance are fully specified.",
         "decisions": []
-      }
+      },
+      "status": "built. This file is the plan that the build started from. The build does not update it. Where the built behavior is different, these records are correct: [the S19 owner contract](../../.scratch/pilot-roadmap/contracts/S19-contract.md) and the ADRs that it cites, [docs/monitoring.md](../../docs/monitoring.md), [the W02 draft](../decisions/002-x-metric-measurement-time.md). The live-page method versions are not enabled while W02 is open."
     },
     "alert-investigation-promotion": {
       "dependencies": [
@@ -1710,7 +1735,7 @@
         "tests/test_monitoring_promotion.py"
       ],
       "outcome": "A marketer investigates an alert using only existing KB context and selectively promotes useful observations through normal ingestion.",
-      "scope": "Deliver KB-only investigation and exact promotion review over installed context and promotion owners. Rich contextual prose stays later work.",
+      "scope": "Deliver KB-only investigation and exact promotion review over installed context and promotion owners. Rich contextual prose stays later work. This spec uses the {{monitoring-workspace}} monitoring window and alert selection kinds of the shared inspector and owns each change to them that investigation and promotion need.",
       "interface": "M2 composes context.investigate/read and promotion.promote/read with exact alert, window and observation selections, request IDs and trusted operator context.",
       "migration": "Reuse monitoring owner tables. Add public bounded list/history adapters rather than querying another owner's SQL. Update monitoring and local-review contracts.",
       "integration": "Context explanation pins the original recent alert plus the existing published KB selection; an empty KB is an explicit context gap. Promotion selects exact members, then normal ingestion/publication with inherited source identity and deadline.",
@@ -1750,10 +1775,11 @@
       "evidence": [
         ".scratch/product-design-2026-11/task3/r2/review-guide.md",
         ".scratch/product-design-2026-11/ui-review-status.md",
-        "docs/evaluation.md"
+        "docs/evaluation.md",
+        "docs/client-review-checklist.md"
       ],
       "outcome": "The two client behaviors agents cannot verify while browser access stays declined are checked by a human on the implemented build.",
-      "scope": "A human executes the {{interactive-graph}} and {{monitoring-history}} checklists: drag/pin, overlapping branches, stale-page discard, keyboard/list equivalence, reduced motion, chart latest/selected/gap behavior and narrow CJK layouts. Also execute the {{campaign-decisions}} and {{conversations}} browser checklists in EN and KO; the marketer is preferred for those two journeys, otherwise a named human reviewer.",
+      "scope": "A human executes the {{interactive-graph}} and {{monitoring-history}} checklists: drag/pin, overlapping branches, stale-page discard, keyboard/list equivalence, reduced motion, chart latest/selected/gap behavior and narrow CJK layouts. Also execute the shared cases and the S10 cases of docs/client-review-checklist.md, and the {{campaign-decisions}} and {{conversations}} browser checklists in EN and KO; the marketer is preferred for those two journeys, otherwise a named human reviewer.",
       "interface": "Record build identity, browser and platform, and each checklist item as pass/fail with evidence under the quality owner's attributable review contract.",
       "migration": "No production schema change beyond quality-owner records. Update docs/evaluation.md with the actual outcome.",
       "integration": "Failures are filed against their owning spec. Results feed {{human-pilot-acceptance}} at the same build identity.",
@@ -1792,10 +1818,10 @@
         "src/smi_tasks/supplementation/policy.py"
       ],
       "outcome": "A plan step can collect one named kind of supplementary detail evidence for an approved subject within finite cost and request bounds.",
-      "scope": "Task-integrate one named route. The default is Bright Data profile/post detail fields (follower count, post metrics, post history window), with exact fields fixed by the Bright Data row of {{live-feasibility-probes}}. tiktok-web only if the user grants source use (U4); oEmbed is limited to identity and title. Non-goal: a multi-provider route catalog.",
+      "scope": "Task-integrate one named route. The default is Bright Data profile/post detail fields (follower count, post metrics, post history window), with exact fields fixed by the Bright Data row of {{live-feasibility-probes}}. tiktok-web only if the user grants source use (U4); oEmbed stays reference-only: it supplies availability and no retained facts (docs/source-integrations.md). Non-goal: a multi-provider route catalog.",
       "interface": "Proposed capability entry with exact field/subject/billing and allowed parent scope, registered in the {{source-capabilities}} registry, executed as an AcquisitionPlan step with request/record/byte/charge bounds.",
       "migration": "Add route-specific evidence fields only with explicit legacy-unrecorded migration. Update source integrations, costs and adapter instructions.",
-      "integration": "The pipeline renders the detail step, its field support and stop reason. New support follows ingestion/publication before any answer or ranking.",
+      "integration": "The pipeline renders the detail step, its field support and stop reason. New support follows ingestion/publication before any answer or ranking. Each consequential result of this spec states the ten items of the result rule in [the shared contract](../architecture-target.md#shared-contract) (POPOSAL.md:89-99).",
       "authority": "Each step stays inside the approved parent scope and independent spending/novelty admission. Namespaces from this route stay separate from keyword captures.",
       "recovery": "Pending, ambiguous or failed responses are never blindly retried. An unsupported field is explicitly unavailable.",
       "checks": [
@@ -1848,7 +1874,8 @@
         "mode": "single-pass",
         "reason": "Thin CLI adapters over installed UsageAccounting and RecentPolling operations.",
         "decisions": []
-      }
+      },
+      "status": "built. This file is the plan that the build started from. The build does not update it. Where the built behavior is different, these records are correct: [the S03 plan-gate decisions](../../.scratch/pilot-roadmap/answers/S03-plan-gate.md), [docs/user-guide.md](../../docs/user-guide.md), [docs/costs.md](../../docs/costs.md)."
     },
     "discovery-operations-screen": {
       "dependencies": [
@@ -1858,7 +1885,7 @@
       ],
       "rationale": {
         "workspace-and-evidence": "D1 renders in the shell with the shared inspector.",
-        "source-capabilities": "Route capability, readiness and selection basis come from the registry.",
+        "source-capabilities": "Route capability, readiness, the activation facet and selection basis come from the registry read.",
         "local-runtime": "Last tick, per-component health and next due come from the runtime health read."
       },
       "decision_blockers": [],
@@ -1875,7 +1902,7 @@
         ".scratch/product-design-2026-11/task3/r2/design-spec.md"
       ],
       "outcome": "In one D1 screen, an operator configures up to ten scheduled keywords and the shared daily allowance, activates schedules as recorded commands, and sees route capability, readiness, selection basis and runtime health.",
-      "scope": "The r2 D1 screen (ten-keyword limit, recorded activation, day allowance, route health, selection basis) plus runtime health (last tick, per-component health, next due, actual activation). Retire the legacy /schedules form after parity. Non-goals: new scheduling or selection logic; topic activation ({{monitoring-workspace}}); spending forms ({{spending-operations}}).",
+      "scope": "The r2 D1 screen (ten-keyword limit, recorded activation, day allowance, route health, selection basis) plus runtime health (last tick, per-component health, next due). Actual activation comes from the {{source-capabilities}} activation facet and the runtime components[].enabled. The schedule screen shows the default of 50 unique eligible new posts for each day across the scheduled keywords (FR.md:45). Retire the legacy /schedules form after parity. Trend is deferred beyond the pilot. Decision S11-Q2 stands: trend stays unknown. The screen shows trend as unknown and never names trend as a priority input. Non-goals: new scheduling or selection logic; topic activation ({{monitoring-workspace}}); spending forms ({{spending-operations}}).",
       "interface": "/api/v1 reads for schedule settings, occurrences and allowance, per-route capability and readiness, and runtime health; commands to configure or activate a schedule with an expected version and request ID. Installed, access-unknown, permission-denied, configuration-blocked and activated states stay separate.",
       "migration": "No business tables. Update docs/local-review.md and the review owner instructions; remove the legacy schedule views and migrate their tests after parity.",
       "integration": "Reads {{source-capabilities}} readiness and {{local-runtime}} health through public ports; schedule activation stays a recorded command under ADR 0015.",
@@ -1885,7 +1912,8 @@
         "An eleventh scheduled keyword is refused, the daily cap and occurrence authority are shown truthfully, and configuration edits never alter an existing occurrence's scope.",
         "Route states display separately from the readiness read, including access-unknown and configuration-blocked.",
         "When the runtime stops, health turns stale within the configured bound; after restart, the new last tick and next due appear.",
-        "The legacy /schedules routes are removed after their parity tests pass."
+        "The legacy /schedules routes are removed after their parity tests pass.",
+        "An unconfigured workspace shows a daily allowance of 50 unique eligible new posts across the scheduled keywords as the initial configurable default, and activation reads match the activation facet and components[].enabled."
       ],
       "execution": {
         "mode": "single-pass",
@@ -1934,8 +1962,8 @@
       "migration": "No feature migration. Store actual operational records in their owner-approved evidence locations with governed retention. Update source-integrations, costs, monitoring, evaluation and roadmap only for demonstrated facts, never for planned tests.",
       "authority": "A successful HTTP response is not permission, final bill, useful publication, semantic quality or delivery receipt. Commercial hard ceilings require defensible per-call charge bounds/provider caps. Forecast-only routes cannot claim strict enforcement. This planning package authorizes no calls or email.",
       "recovery": "Unknown response or charge records liability and pauses reissue. Provider rejection/schema drift records a blocked capability without inventing replacement data. Reconciliation does not recover response. Failed metric readiness blocks that live method, not the already built code or unrelated capabilities.",
-      "interface": "Create a signed-off readiness record per capability/version with operator, workspace, account/permission basis, configuration digest, permitted test scope, actual request/response/evidence IDs, final billing basis and unresolved portions. Link exact owner operations and exclude secrets. Verify supplementary metric capture-age support, broad/detail route field semantics and recurring activation in their real account context.",
-      "integration": "Capability screens report passed/blocked/unknown per route and retain simulated labels elsewhere. Validate email to an explicitly authorized recipient and actual local-link access. Activate a keyword/topic only with exact recorded authority after its prerequisites pass.",
+      "interface": "Create a signed-off readiness record per capability/version with operator, workspace, account/permission basis, configuration digest, permitted test scope, actual request/response/evidence IDs, final billing basis and unresolved portions. Link exact owner operations and exclude secrets. Verify metric capture-age support and recurring topic activation in their real account context.",
+      "integration": "Capability screens report passed/blocked/unknown per route and retain simulated labels elsewhere. Activate a topic only with exact recorded authority after its prerequisites pass.",
       "execution": {
         "mode": "single-pass",
         "reason": "Operator readiness row with a fixed record format.",
@@ -1975,9 +2003,9 @@
       "owners": "Named local operator plus source, model, monitoring, costs and notification maintainers",
       "migration": "No feature migration. Store actual operational records in their owner-approved evidence locations with governed retention. Update source-integrations, costs, monitoring, evaluation and roadmap only for demonstrated facts, never for planned tests.",
       "authority": "A successful HTTP response is not permission, final bill, useful publication, semantic quality or delivery receipt. Commercial hard ceilings require defensible per-call charge bounds/provider caps. Forecast-only routes cannot claim strict enforcement. This planning package authorizes no calls or email.",
-      "recovery": "Unknown response or charge records liability and pauses reissue. Provider rejection/schema drift records a blocked capability without inventing replacement data. Reconciliation does not recover response. Failed metric readiness blocks that live method, not the already built code or unrelated capabilities.",
-      "interface": "Create a signed-off readiness record per capability/version with operator, workspace, account/permission basis, configuration digest, permitted test scope, actual request/response/evidence IDs, final billing basis and unresolved portions. Link exact owner operations and exclude secrets. Verify supplementary metric capture-age support, broad/detail route field semantics and recurring activation in their real account context.",
-      "integration": "Capability screens report passed/blocked/unknown per route and retain simulated labels elsewhere. Validate email to an explicitly authorized recipient and actual local-link access. Activate a keyword/topic only with exact recorded authority after its prerequisites pass.",
+      "recovery": "Unknown response or charge records liability and pauses reissue. Provider rejection/schema drift records a blocked capability without inventing replacement data. Reconciliation does not recover response.",
+      "interface": "Create a signed-off readiness record per capability/version with operator, workspace, account/permission basis, configuration digest, permitted test scope, actual request/response/evidence IDs, final billing basis and unresolved portions. Link exact owner operations and exclude secrets. Verify detail route field semantics in their real account context.",
+      "integration": "Capability screens report passed/blocked/unknown per route and retain simulated labels elsewhere.",
       "execution": {
         "mode": "single-pass",
         "reason": "Operator readiness row with a fixed record format.",
@@ -2015,9 +2043,9 @@
       "owners": "Named local operator plus source, model, monitoring, costs and notification maintainers",
       "migration": "No feature migration. Store actual operational records in their owner-approved evidence locations with governed retention. Update source-integrations, costs, monitoring, evaluation and roadmap only for demonstrated facts, never for planned tests.",
       "authority": "A successful HTTP response is not permission, final bill, useful publication, semantic quality or delivery receipt. Commercial hard ceilings require defensible per-call charge bounds/provider caps. Forecast-only routes cannot claim strict enforcement. This planning package authorizes no calls or email.",
-      "recovery": "Unknown response or charge records liability and pauses reissue. Provider rejection/schema drift records a blocked capability without inventing replacement data. Reconciliation does not recover response. Failed metric readiness blocks that live method, not the already built code or unrelated capabilities.",
-      "interface": "Create a signed-off readiness record per capability/version with operator, workspace, account/permission basis, configuration digest, permitted test scope, actual request/response/evidence IDs, final billing basis and unresolved portions. Link exact owner operations and exclude secrets. Verify supplementary metric capture-age support, broad/detail route field semantics and recurring activation in their real account context.",
-      "integration": "Capability screens report passed/blocked/unknown per route and retain simulated labels elsewhere. Validate email to an explicitly authorized recipient and actual local-link access. Activate a keyword/topic only with exact recorded authority after its prerequisites pass.",
+      "recovery": "Unknown response or charge records liability and pauses reissue. Provider rejection/schema drift records a blocked capability without inventing replacement data. Reconciliation does not recover response.",
+      "interface": "Create a signed-off readiness record per capability/version with operator, workspace, account/permission basis, configuration digest, permitted test scope, actual request/response/evidence IDs, final billing basis and unresolved portions. Link exact owner operations and exclude secrets.",
+      "integration": "Capability screens report passed/blocked/unknown per route and retain simulated labels elsewhere. Validate email to an explicitly authorized recipient and actual local-link access.",
       "execution": {
         "mode": "single-pass",
         "reason": "Operator readiness row with a fixed record format.",
@@ -2384,7 +2412,14 @@
       "plans-and-quality",
       "outcomes-attribution",
       "causal-measurement",
-      "client-foundation"
+      "client-foundation",
+      "campaign-decisions",
+      "graph-reads",
+      "interactive-graph",
+      "progressive-acquisition",
+      "supplementary-detail-route",
+      "inbox-email",
+      "objective-portfolios"
     ],
     "PROP-16": [
       "plans-and-quality",
@@ -2581,7 +2616,7 @@
   "user_decisions": [
     {
       "id": "U1",
-      "decision": "Grant bounded live authorization and credentials early: model; Bright Data keyword, including a bounded discovery corpus for the early marketer check (up to 10 keywords, a few hundred posts); X recent for one topic over a bounded number of windows; the email mailbox's semantics. Per-capability call counts and one spending ceiling.",
+      "decision": "Grant bounded live authorization and credentials early: model; Bright Data keyword, including a bounded discovery corpus for the early marketer check (up to 10 keywords; the installed live keyword route returns at most one post for each task, so the probe records the count that the verified route returns); X recent for one topic over a bounded number of windows; the email mailbox's semantics. Per-capability call counts and one spending ceiling.",
       "default": "Request at plan start with the smallest useful caps. If not granted, the probes and the early marketer check stay blocked, the build continues on fixtures and premise-dependent specs stay provisional.",
       "affects": [
         "live-feasibility-probes",
@@ -2654,5 +2689,23 @@
         "hosted-actors-tenancy"
       ]
     }
-  ]
+  ],
+  "built_foundations": {
+    "FR-B08": "Installed bounded submission and explicit worker. The optional smi-runtime run process (S09) executes admitted tasks continuously under one configured automation.",
+    "FR-C01": "Partial target. Gated official polling software installed. The optional smi-runtime run process (S09) polls activated topics continuously. S19 adds saturation and receipt-time projections. Live use stays unverified.",
+    "FR-C02": "Partial target. Configured comparable-window sampled volume installed. S19 adds a live-page volume method version that is not enabled while W02 is open. Engagement method future.",
+    "FR-C03": "Partial target. Provisional sample product-quality positions installed, with no baseline/change claim. S19 adds a live-page controversy method version that is not enabled while W02 is open. Sentiment/semantic shift future.",
+    "FR-L01": "Installed bounded read-only one-task lineage, not a full orchestration console. S09 adds a source-free runtime health read (per-component state, last attempt, last success and next due).",
+    "FR-P01": "Installed bounded schedule registrations/authority. The optional smi-runtime run process (S09) advances due schedule ticks.",
+    "FR-P03": "Installed bounded (S11): an optional operator selection policy orders the candidates of one pinned sample by recency bucket and engagement. Without the policy, source response order. The live route requests one record. Trend is deferred beyond the pilot. Decision S11-Q2 stands: trend stays unknown.",
+    "FR-P04": "Partial target. Bounded discovery and one exact nickname supplementation. The S11 registry describes each installed route and its field capability. General planner future.",
+    "FR-P09": "Installed bounded official-X transport; live use unverified. S19 adds saturation and receipt-time projections.",
+    "OFR-C01": "Installed bounded configurations. The optional smi-runtime run process (S09) polls continuously in the local pilot. Broader metrics future.",
+    "OFR-P01": "Installed bounded task/session/worker/inbox and the optional local runtime (S09).",
+    "OFR-E02": "Installed verification contracts. S01 restored a time-stable full-suite baseline.",
+    "UD-01": "Accepted design direction. S04 installed the client shell, and S10 the campaign workspace and evidence inspector.",
+    "UD-02": "Accepted implementation sequence. The local application is bounded. Work runs through explicit operations or the optional local runtime (S09).",
+    "UD-03": "Accepted target. S04 installed the EN/KO client foundation, and S10 the campaign workspace in it. The other screens stay legacy forms until their UI specs replace them.",
+    "PROP-23": "Partial target; modular installed adapters with live prerequisites. The S11 registry describes each installed route. Broader routes future."
+  }
 }

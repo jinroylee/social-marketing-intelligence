@@ -27,7 +27,7 @@ Read the installed foundations and gap classifications in [the requirement trace
 
 ## Scope and non-goals
 
-Generalize the installed one-nickname fill into an AcquisitionPlan/step model with value-based stopping and cross-route avoidance over the existing keyword and nickname routes. The successor-approval path uses installed proposal operations; A1 UI linkage is a conditional check. A new supplementary route is S28.
+Generalize the installed one-nickname fill into an AcquisitionPlan/step model with value-based stopping and cross-route avoidance over the existing keyword and nickname routes. The successor-approval path uses installed proposal operations; A1 UI linkage is a conditional check. A new supplementary route is S28. This spec also owns the reconciliation of task-built knowledge runs (dataset_id NULL) after a source is withdrawn or expires (POPOSAL.md:164). The installed reconcile-knowledge operation and the S09 maintenance component do not reach these runs (docs/tasks.md).
 
 ## Owners, interfaces and data shapes
 
@@ -41,11 +41,11 @@ Add task-owned plan revisions, steps and source-free value/avoidance decisions r
 
 ## UI reads, commands and agent integration
 
-Under the integration rule, the S13 pipeline view renders broad/detail choices, field support, estimated value assumptions, remaining bounds, reused support and terminal stop reasons, using the AcquisitionPlan.read model this spec provides. Agent may propose a plan; server validates it and only exact authorized steps execute. New support follows ingestion/publication before any answer or ranking.
+Under the integration rule, the S13 pipeline view renders broad/detail choices, field support, estimated value assumptions, remaining bounds, reused support and terminal stop reasons, using the AcquisitionPlan.read model this spec provides. Agent may propose a plan; server validates it and only exact authorized steps execute. New support follows ingestion/publication before any answer or ranking. Each consequential result of this spec states the ten items of the result rule in [the shared contract](../architecture-target.md#shared-contract) (POPOSAL.md:89-99).
 
 ## Invariants and authorization
 
-Stop reasons distinguish sufficient/fresh, low marginal value, unavailable capability, denied policy, exhausted hard bounds, monetary refusal and unknown response. Value score is an estimate, not source truth or a guaranteed ROI. Independent spending, novelty admission and source scope remain enforced at each step.
+Stop reasons distinguish sufficient/fresh, low marginal value, unavailable capability, denied policy, exhausted hard bounds, monetary refusal and unknown response. Value score is an estimate, not source truth or a guaranteed ROI. Trend is deferred beyond the pilot. Decision S11-Q2 stands: trend stays unknown. No step selects by trend. Independent spending, novelty admission and source scope remain enforced at each step.
 
 ## Failure and recovery
 
@@ -69,8 +69,12 @@ Exercise each stop reason and two routes observing the same native subject witho
 
 Crash before/after step checkpoint and publication; observe original identities, bounded spending and no unknown-response retry. Race tasks against one daily post cap and one cost scope.
 
+### S27-A05
+
+Withdraw and expire the source of a task-built knowledge run (dataset_id NULL), run reconciliation and observe that its dependent copies are reconciled within the bound and that no withdrawn value is served.
+
 ## Completion evidence
 
 For build work, retain the implementation commit, public-operation checks with real PostgreSQL and simulated external I/O, actual UI checks where authorized, and the shared check result. Separate live-provider and actual human evidence from code completion. For validation work, retain actual named/operator receipts and unresolved failures, not a fixture-based pass. Publish execution issues under the [local tracker](../../docs/agents/issue-tracker.md); this planning file is not a claimed or resolved implementation ticket.
 
-Requirement references: FR-A03, FR-B03, FR-B04, FR-B05, FR-P02, FR-P03, FR-P05, FR-P06, FR-P07, FR-S03, PROP-07. Each has its approved UI mapping, evidence, gap and target check in [traceability](../traceability.md).
+Requirement references: FR-A03, FR-B03, FR-B04, FR-B05, FR-P02, FR-P03, FR-P05, FR-P06, FR-P07, FR-S03, PROP-07, PROP-15. Each has its approved UI mapping, evidence, gap and target check in [traceability](../traceability.md).

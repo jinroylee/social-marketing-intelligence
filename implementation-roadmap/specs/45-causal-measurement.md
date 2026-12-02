@@ -28,7 +28,7 @@ Design randomized user/geographic experiments where feasible, or separately just
 
 ## Owners, interfaces and data shapes
 
-CausalStudy pins decision, eligible population/market, assignment or identification strategy, treatment/exposure/outcome windows, access/consent, estimand, confounding/spillover assumptions, method/code version, diagnostics and uncertainty. Public fit/read operations withhold claims when prerequisites/diagnostics fail. Experiment activation outside the internal system needs separate authorization.
+CausalStudy pins decision, eligible population/market, assignment or identification strategy, treatment/exposure/outcome windows, access/consent, estimand, confounding/spillover assumptions, method/code version, diagnostics and uncertainty. Public fit/read operations withhold claims when prerequisites/diagnostics fail. The product never activates an experiment. The marketer or the data owner runs any design outside the product (POPOSAL.md:7).
 
 Apply [the shared adapter and evidence contract](../architecture-target.md#shared-contract). Proposed names in this spec are implementation contracts for review, not installed APIs or accepted successor ADRs.
 
@@ -42,7 +42,7 @@ Measurement UI presents design/assumptions/diagnostics and clearly labelled incr
 
 ## Invariants and authorization
 
-Randomization, observational identification and marketing-mix calibration are distinct evidence bases. Data sufficiency, access and method review precede claims. A descriptive performance chart cannot substitute for identification.
+Randomization, observational identification and marketing-mix calibration are distinct evidence bases. Data sufficiency, access and method review precede claims. A descriptive performance chart cannot substitute for identification. Every chargeable call (model, embedding or source) uses the shared monetary admission (FR.md:51, POPOSAL.md:166).
 
 ## Failure and recovery
 
