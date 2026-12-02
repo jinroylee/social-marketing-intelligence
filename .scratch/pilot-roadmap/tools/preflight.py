@@ -2,7 +2,7 @@
 """Preflight before every dispatch (harness v2, section 9). Any failed check means HOLD: do not dispatch.
 
 Usage: python3 .scratch/pilot-roadmap/tools/preflight.py --role ROLE --phase PHASE [--cost5h N] [--costweek N]
-                                                       [--no-status] [--login-hours H]
+                                                       [--no-status] [--login-hours H] [--ticket FILE]
   ROLE  : implementor | answerer | validator | review_lead | claude-only
   PHASE : plan | answer | implement | correction | stepback | vote | review | gate | holdout | retro
 Checks:
@@ -14,6 +14,11 @@ Checks:
   5. Terminal handles in harness/roles.json exist in herdr with the recorded "where" label; the target is idle
      (herdr status idle, no busy marker, no "open in another app" lock).
   6. Clean worktree: no tracked changes; no untracked files outside the allowed scratch paths.
+  7. Phase correction only: the ticket (--ticket; dispatch.sh passes it) names reviews/<round>/accepted.md. That file
+     quotes the RULE line of each Answerer decision of the round word for word, and each line of a Validator
+     correction instruction for a decided finding contains "superseded" or "consistent". There is no bypass.
+The quota check reads the limit lines of the newest /status output also when the "OpenAI Codex" header scrolled off.
+When the screen shows no limit lines, it reads the quota from the newest ~/.codex/sessions file (numbers only).
 Exit 0 = PASS, 1 = HOLD. Prints one line per check.
 """
 
@@ -67,19 +72,113 @@ def idle(role: str, lines: list[str]) -> bool:
     return bool(re.search(r"^❯([ \xa0].*)?$", text, re.M))
 
 
+def parse_status(text: str) -> dict:
+    """Permissions and quota from the newest /status card on a screen. The last match of each line wins, so a
+    short pane that scrolled the "OpenAI Codex" header off still gives the values of the newest card."""
+    def last(pattern: str) -> re.Match | None:
+        found = list(re.finditer(pattern, text))
+        return found[-1] if found else None
+    def pct(label: str) -> int | None:
+        m = last(label + r":.*?(\d+)% left")
+        return int(m.group(1)) if m else None
+    perm = last(r"Permissions:\s+(.+)")
+    return {"5h": pct("5h limit"), "weekly": pct("Weekly limit"), "permissions": perm.group(1).strip() if perm else None}
+
+
+def session_quota(root: Path = Path.home() / ".codex" / "sessions") -> dict:
+    """Fallback quota (percent left) from the last rate_limits record of the newest Codex session file. Reads only
+    the numeric used_percent and window_minutes fields; prints nothing."""
+    files = sorted(root.rglob("*.jsonl"), key=lambda f: f.stat().st_mtime) if root.is_dir() else []
+    quota: dict = {"5h": None, "weekly": None}
+    for line in files[-1].read_text(errors="replace").splitlines() if files else ():
+        if '"rate_limits"' not in line:
+            continue
+        try:
+            limits = json.loads(line).get("payload", {}).get("rate_limits") or {}
+        except (ValueError, AttributeError):
+            continue
+        for window in (limits.get("primary"), limits.get("secondary")):
+            if isinstance(window, dict) and isinstance(window.get("used_percent"), (int, float)):
+                key = {300: "5h", 10080: "weekly"}.get(window.get("window_minutes"))
+                if key:
+                    quota[key] = int(100 - window["used_percent"])
+    return quota
+
+
 def codex_status(handle: str) -> dict:
     # herdr `send` wraps text in <hc> tags (it would reach Codex as a chat turn); type the slash command as keys.
     run(HC, "keys", handle, *"/status")
     time.sleep(1)
     run(HC, "keys", handle, "enter")
     time.sleep(4)
-    text = "\n".join(screen(handle))
-    block = text[text.rfind("OpenAI Codex"):]
-    def pct(label: str) -> int | None:
-        m = re.search(label + r":.*?(\d+)% left", block)
-        return int(m.group(1)) if m else None
-    perm = re.search(r"Permissions:\s+(.+)", block)
-    return {"5h": pct("5h limit"), "weekly": pct("Weekly limit"), "permissions": perm.group(1).strip() if perm else None}
+    st = parse_status("\n".join(screen(handle)))
+    st["quota_source"] = "screen"
+    if st["5h"] is None or st["weekly"] is None:
+        fallback = session_quota()
+        if fallback["5h"] is not None and fallback["weekly"] is not None:
+            st.update(fallback, quota_source="newest ~/.codex/sessions file")
+    return st
+
+
+RULE_ID = re.compile(r"^## (\S+)\s*$", re.M)
+
+
+def _norm(text: str) -> str:
+    return " ".join(re.sub(r"^\s*>\s?", "", text, flags=re.M).split())
+
+
+def accepted_rules_problems(ticket_text: str, pilot: Path) -> list[str]:
+    """Reasons to refuse a correction dispatch (empty = pass). For each reviews/<round>/accepted.md that the ticket
+    names: every Answerer decision of that round (a `## <ROUND>-<ID>` block with a RULE line, in a cited or same-round
+    answers file) has its RULE line quoted word for word, and each line of a Validator CORRECTION INSTRUCTION block for C<n>
+    contains "superseded" or "consistent"."""
+    rounds = sorted(set(re.findall(r"reviews/([\w.-]+)/accepted\.md", ticket_text)))
+    if not rounds:
+        return ["the correction ticket names no reviews/<round>/accepted.md"]
+    problems = []
+    for rnd in rounds:
+        acc_path = pilot / "reviews" / rnd / "accepted.md"
+        if not acc_path.is_file():
+            problems.append(f"{rnd}: accepted.md missing")
+            continue
+        acc = acc_path.read_text()
+        names = set(re.findall(r"answers/([\w.-]+decisions\.md)", acc))
+        names |= {f.name for f in (pilot / "answers").glob(f"{rnd}*-ans-decisions.md")
+                  if re.fullmatch(re.escape(rnd) + r"[a-z]?-ans-decisions\.md", f.name)}
+        decided: dict[str, str] = {}
+        for name in sorted(names):
+            path = pilot / "answers" / name
+            if not path.is_file():
+                problems.append(f"{rnd}: cited decisions file answers/{name} missing")
+                continue
+            blocks = RULE_ID.split(path.read_text())
+            for fid, body in zip(blocks[1::2], blocks[2::2]):
+                m = re.fullmatch(re.escape(rnd) + r"-(\w+)", fid, re.I)
+                rule = re.search(r"^RULE:\s*(.+)$", body, re.M)
+                if m and rule:
+                    if re.fullmatch(r"C\d+", m.group(1), re.I):
+                        decided[m.group(1).upper()] = rule.group(1).strip()
+                    if _norm(rule.group(1)) not in _norm(acc):
+                        problems.append(f"{fid}: the RULE line of answers/{name} is not quoted word for word")
+        section, block = None, None
+        for line in acc.splitlines():
+            head = re.match(r"^#{2,3} (?:\S*-)?(C\d+)\b", line)
+            if line.startswith("#"):
+                section, block = (head.group(1).upper() if head else None), None
+                continue
+            ins = re.match(r"^\*\*CORRECTION INSTRUCTION\b(.*)\*\*\s*$", line)
+            if ins:
+                named = [c.upper() for c in re.findall(r"\bC\d+\b", ins.group(1))]
+                block = [c for c in (named or [section]) if c in decided]
+                continue
+            if block is None:
+                continue
+            if not line.strip() or line.startswith(("**", "```")):
+                block = None
+                continue
+            if block and not re.search(r"\b(superseded|consistent)\b", line, re.I):
+                problems.append(f"{rnd}-{'/'.join(block)}: Validator instruction line not marked superseded or consistent: {line.strip()[:70]}")
+    return problems
 
 
 def main() -> int:
@@ -90,6 +189,7 @@ def main() -> int:
     p.add_argument("--costweek", type=int)
     p.add_argument("--login-hours", type=float, default=8)
     p.add_argument("--no-status", action="store_true", help="skip typing /status (quota/permission unchecked = HOLD for Codex roles)")
+    p.add_argument("--ticket", help="ticket file (repository-relative or absolute); dispatch.sh passes it; required for --phase correction")
     a = p.parse_args()
     cost5h, costweek = COST[a.phase]
     cost5h = a.cost5h if a.cost5h is not None else cost5h
@@ -152,11 +252,12 @@ def main() -> int:
             continue
         st = codex_status(ROLES[role]["handle"])
         check(st["permissions"] == "Full Access", f"full-access:{role}", str(st["permissions"]))
-        if st["5h"] is not None:
+        if st["5h"] is not None and st["weekly"] is not None:
             quota_seen = st
     if quota_seen:
         check(quota_seen["5h"] >= cost5h and quota_seen["weekly"] >= costweek, "codex-quota",
-              f"5h {quota_seen['5h']}% (need {cost5h}), weekly {quota_seen['weekly']}% (need {costweek})")
+              f"5h {quota_seen['5h']}% (need {cost5h}), weekly {quota_seen['weekly']}% (need {costweek})"
+              + ("" if quota_seen.get("quota_source", "screen") == "screen" else f" from the {quota_seen['quota_source']}"))
     elif ROLES.get(a.role, {}).get("agent") != "codex":
         check(True, "codex-quota", "n/a (target runs Claude Code)")
     else:
@@ -170,6 +271,14 @@ def main() -> int:
         want = str(REPO / "src") + "/"
         check(probe.returncode == 0 and probe.stdout.strip().startswith(want), "control-venv",
               "imports from the control src" if probe.returncode == 0 and probe.stdout.strip().startswith(want) else "control .venv does not import smi_ingestion from the control src (re-sync with `env -u VIRTUAL_ENV uv sync --locked --inexact`)")
+    if a.phase == "correction":
+        ticket = Path(a.ticket) if a.ticket and Path(a.ticket).is_absolute() else REPO / (a.ticket or "")
+        if not a.ticket or not ticket.is_file():
+            check(False, "accepted-rules", f"phase correction needs --ticket with an existing file (got {a.ticket})")
+        else:
+            problems = accepted_rules_problems(ticket.read_text(), HERE.parent)
+            check(not problems, "accepted-rules", "each Answerer RULE quoted; decided Validator lines marked" if not problems
+                  else f"{len(problems)} problem(s): " + "; ".join(problems[:3]))
     tracked = run("git", "status", "--porcelain", "--untracked-files=no").stdout.strip()
     untracked = [l[3:] for l in run("git", "status", "--porcelain").stdout.splitlines() if l.startswith("?? ")]
     stray = [u for u in untracked if not u.startswith(ALLOWED_UNTRACKED)]
