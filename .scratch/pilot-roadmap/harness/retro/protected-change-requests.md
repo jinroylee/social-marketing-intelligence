@@ -1,4 +1,8 @@
-# Pending PROTECTED CHANGE REQUESTS (not applied; the product owner decides at a checkpoint)
+# Protected change requests (APPLIED 2026-12-02 at checkpoint 10: themes A, B, C; the rest stay pending for checkpoint 20)
+
+Owner decision D2 (answers/OWNER-2026-12-02-checkpoint-10.md): approved A (REVIEW.md severity of a partial correction), B (Validator template: one-boundary method for failure-path and sibling classes) and C (Lens L2: stored-value tamper and first-save failure; replay check in harness/replay-runs/RESULT-2026-12-02-L2.md: PASS). Theme D (section 4.4 step-back note) and all single-ticket requests below are still pending for checkpoint 20.
+
+# Pending PROTECTED CHANGE REQUESTS (the product owner decides at a checkpoint)
 
 Protected: the lenses, `REVIEW.md`, section 4 of `harness-v2.md`, the Validator template (`templates/validator-vote.md`), the holdout tests, `tools/check.py`.
 Before the owner approves a change to a lens or REVIEW.md, the hunters run on `harness/replay/` three times; a changed lens must not find fewer replay defects.
