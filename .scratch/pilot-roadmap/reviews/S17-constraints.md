@@ -7,4 +7,10 @@
 - S17-Q5: A branch page projects 1 to 1,000 members, with a default of 500.
 - S17-Q6: Keep the installed whole-graph read on the first seed page only; only the new page read uses continued seed pages.
 - S17-Q7: Keep expired page records, with no pruning in S17.
+- S17-G01: A page request always uses the scan limit of the saved search, and a request that sets a different scan limit is refused.
+- S17-G02: When caps cut matching entities from a seed page, the page reports the omission with a count and a "truncated" flag; later pages do not return those entities.
+- S17-G04: An empty search, or one where all members are withdrawn, returns a normal answer with an empty-state status and a fixed policy marker for "nothing", not an error.
+- S17-G05: The page checks interpretation claims in batches of at most 10,000 IDs and combines the results into one deterministic policy marker.
+- S17-G07: The page leaves out an item that cannot fit the API response cap, lists its ID in "omitted_oversize", and returns the other items.
+- S17-G08: When stored search data cannot be read, the whole page request fails closed with the fixed sanitized status "stored_state_unreadable" and shows no stored value.
 - S17-L: Run S17 in the full lane.
