@@ -180,3 +180,4 @@ My choices in this merge (not set by a decision):
 - Risk flags are unchanged. Only the diff-size estimate grows.
 
 Open: the surface form of `stored_state_unreadable` (see the S17-r0-merge QUESTION).
+- S17-G08b (S17-r0-merge answer): AC6 and AC9 now state the rule: `stored_state_unreadable` is a normal result with exactly `search_id`, `workspace_id`, `status` and `checked_at`, HTTP 200 with `content_state` `source_free`, and no API code change; E16, E53 to E57, E20 and E23 follow it, and the other choices of this section stay.
