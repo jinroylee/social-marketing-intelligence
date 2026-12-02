@@ -2,7 +2,7 @@
 
 Protected file (harness v2, section 7). Change only with the product owner's approval at a checkpoint,
 after a replay run (3 runs; the changed text must not find fewer replay defects).
-Last change: harness v2.1 section 4.3 (owner approval 2026-11-24): severity on synthetic input, tie rule, Validator severity.
+Last change: checkpoint 10 (owner approval 2026-12-02, theme A): severity of a partial correction. Before that: harness v2.1 section 4.3 (owner approval 2026-11-24): severity on synthetic input, tie rule, Validator severity.
 These changes alter severity only, not what a finding is, so no replay run was needed.
 
 ## A finding is
@@ -33,6 +33,10 @@ constraints explicitly allow.
      the tree and no documented caller or user path can produce. Say in the finding whether the input is real or synthetic.
    - When the REAL votes do not agree on severity, the tally uses the lower one. `accepted.md` shows the Validator's
      severity next to the tally severity.
+   - Severity of a partial correction (owner approval 2026-12-02, checkpoint 10, theme A): when an accepted MAJOR is
+     only PARTLY corrected, and the rest of the class still fails the same binding sentence on real input, the finding
+     keeps MAJOR. A partial correction does not lower the severity. `accepted.md` shows the Validator severity
+     beside the tally severity, and marks a finding as "PARTIAL of an accepted MAJOR" when this rule applies.
 2. `file:line` at the review head.
 3. Expected behaviour (cite the spec section, contract row or doc) and actual behaviour.
 4. A reproduction: a probe command with its literal output, or a failing test (path and output).
