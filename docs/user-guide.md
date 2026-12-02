@@ -1487,7 +1487,7 @@ For example, `uv run --locked pytest -q tests/test_assistant_enrichment.py tests
 | Synthetic values missing | Enable synthetic visibility at creation and at reopen. Metadata can stay visible without values |
 | Caption/profile/audience result unknown | Inspect the exact source and method gaps. Literals, kana and PR markers do not prove language, geography, contracts, sales or complete history |
 | Generated shortlist exists but discovery refused/queued | This is the expected save-first behavior. Read the disposition. For new work, configure the capability and authority. Alternatively, explicitly execute the task that the system already returned |
-| Task stays queued | No consumer runs automatically. Invoke the one-shot worker with that **existing** task ID |
+| Task stays queued | Without `smi-runtime run`, no consumer runs automatically. Invoke the one-shot worker with that **existing** task ID, or start the [continuous local runtime](#24-continuous-local-runtime) |
 | Task running/recoverable after interruption | Inspect the ownership and the committed phase. A connected owner still holds the lock. After a disconnect, resume the same task. This keeps the original attempt, run and receipt |
 | Task waits on money/policy/runtime | Inspect the current reason of the control or gate. Correct that prerequisite. Resume only the same task, and only if it can resume. Do not broaden the saved scope or reissue uncertain paid work |
 | Publication committed but completion pending | Recovery of the same worker and task validates the atomic receipt. Then it finishes the later completion event without a new collection |

@@ -323,7 +323,7 @@ The action redirects to `/knowledge/answers/ANSWER_ID`. If the user selected syn
 - The exact source values, citations and dates.
 - The explicit limits: missing, stale, ambiguous and unsupported.
 
-The default scope examines at most 100 recent publications and 20 members. It sends at most 100 exact facts and assesses capture age against 30 days. It does not supply semantic search or fluent uncited synthesis. A valid selection is not an independent verification or a complete answer.
+The default scope uses a budget of 5,000 inspections and selects at most 20 members. It sends at most 100 exact facts and assesses capture age against 30 days. It does not supply semantic search or fluent uncited synthesis. A valid selection is not an independent verification or a complete answer.
 
 These states stay visible: empty support, absent model or configuration, cost refusal, invalid or incomplete output, interrupted calls and unknown usage. An exact retry reopens the answer without another model call. In-progress and interrupted pages make that uncertainty explicit. A reopen after a restart needs no transport. The current permission and health of every input, also of unselected inputs, govern the derived selection. A withdrawal withholds the selection but keeps the historical IDs, model, method and accounting.
 
