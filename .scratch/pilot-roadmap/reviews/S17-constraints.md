@@ -13,4 +13,5 @@
 - S17-G05: The page checks interpretation claims in batches of at most 10,000 IDs and combines the results into one deterministic policy marker.
 - S17-G07: The page leaves out an item that cannot fit the API response cap, lists its ID in "omitted_oversize", and returns the other items.
 - S17-G08: When stored search data cannot be read, the whole page request fails closed with the fixed sanitized status "stored_state_unreadable" and shows no stored value.
+- S17-G08b: When stored search data cannot be read, the page answers HTTP 200 with only {search_id, workspace_id, status: "stored_state_unreadable", checked_at}, and the API error codes do not change.
 - S17-L: Run S17 in the full lane.
