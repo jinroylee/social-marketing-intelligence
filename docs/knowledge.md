@@ -361,7 +361,7 @@ Selected recent X captures can go into this ordinary path for publication and qu
 
 `KnowledgeGraph`, `GraphScope` and `GraphTraversal` from `smi_knowledge.graph` provide bounded `search(scope, actor, request_id=..., include_synthetic=False)` and `read(search_id, actor, entity_id=None, include_synthetic=False, traversal=None)`. Search atomically pins one public `KnowledgeQueries` support result and a source-free manifest. The manifest contains the exact human filter input, the query identity, the selection method and the actual requester.
 
-The graph stores no labels, source values, excerpts, copied catalog names or edges. A retry with an identical workspace, request, producer, filter and synthetic mode reopens the same selection. A changed request conflicts. Standard `smi-ingest migrate` installs the graph manifest additively.
+The graph stores no labels, source values, excerpts, copied catalog names or edges. A retry with an identical workspace, request, producer, filter and synthetic mode reopens the same selection. A changed request conflicts. Standard `smi-ingest migrate` installs the graph manifest and the page tables `knowledge_graph_pages` and `knowledge_graph_seed_pages` additively.
 
 A scope selects source platforms and timezone-aware capture dates (inclusive start and exclusive end). It has 1–100 source members from the bounded query window of the committed frontier. Literal entity text, native namespaces and the kinds account, content, brand and product filter the projected matches. A platform filter also admits business references that have support from that platform. Native namespace filters select native nodes. Search returns 1–100 matches (default 50).
 
@@ -410,12 +410,44 @@ Exact observation filters instead narrow the full transient projection. The labe
 
 The work budget counts inspections of traversal edges **after** the existing finite projection of saved support and the construction of adjacency. It is not a guarantee for the total work of the database or the projection. The projection still has the existing bounds of 100 members, 1,000 fields for each member and publication interpretation. Output bounds for nodes and relationships also apply. Filtered nodes and denied nodes do not add labels, relationship details or counts.
 
-The checks of source and interpretation permission, retention, withdrawal and current derivation run again on every filtered read, navigation and reopen. The current traversal controls are in request URLs and responses. They add no graph persistence. Their opaque selections and filters describe the current exploration. They do not describe an immutable historical graph membership or a campaign decision.
+The checks of source and interpretation permission, retention, withdrawal and current derivation run again on every filtered read, navigation and reopen. The current traversal controls are in request URLs and responses. `read` writes no row. Only `page` writes source-free page manifests (see [Branch and seed pages](#branch-and-seed-pages)). Their opaque selections and filters describe the current exploration. They do not describe an immutable historical graph membership or a campaign decision.
 
 Handles that match and visual adjacency never infer a Creator across platforms. Literal mentions do not establish use, endorsement or efficacy. There is no graph database and no provider, model or acquisition I/O. See [the local graph surface](local-review.md#knowledge-graph) and the existing ADRs about ownership and the current policy. Technical checks do not establish language accuracy or marketer usefulness.
 
 A separate review journey can select a saved answer for an [operational quality packet](evaluation.md#operational-result-review-packets). `KnowledgeAssistant.read(..., connection=None)` accepts an optional local transaction that the caller owns. It keeps all policy locks on the original input through the dependent review writes. No transport, new query or acquisition runs on a reopen. For the packet, the read independently projects the original publication dates for each subject and the exact supporting publication bundles.
 
+
+### Branch and seed pages
+
+`KnowledgeGraph.page(search_id, actor, *, root_id=None, traversal=None, cursor=None, generation=0, branch_id=None, bounds=None, include_synthetic=False)` returns one bounded page of a saved search. `read` and `search` do not change. `read` uses seed ordinal 0 only, also after a page pinned more seed ordinals.
+
+- A **seed page** (`root_id=None`) lists the matching entities of one seed ordinal, sorted by entity ID. Seed ordinal 0 is the query result that `search` pinned. When the query result of ordinal n has an S07 continuation token, the page returns a `cursor`. The page with that cursor pins ordinal n + 1 one time in `knowledge_graph_seed_pages`, through `KnowledgeQueries.search` with the saved compiled scope and the token. A repeated cursor uses the same pinned ordinal. Every ordinal keeps the publication frontier of ordinal 0, and every page of a search returns the same `selection_digest`.
+- A **branch page** (a `root_id` of 64 lowercase hex characters) continues one `bounded-breadth-first-v1` traversal from the root. The branch projection is the usable members of the first `seed_pages` pinned ordinals, in seed order, cut to `projection_member_limit`. Exact `observation_ids` narrow it. The root is not an item. Over all pages of a branch, each entity ID and each relationship ID appears at most one time. Each page returns `branch_id` (the `sha256` of `{search_id, root_id, traversal_digest, seed_pages}`) and `memberships`. The server derives the branch ID; it only checks a `branch_id` that the client sends. The page echoes `generation`.
+
+`GraphPageBounds(scan_bound=None, projection_member_limit=500, byte_limit=262144)`:
+
+- `scan_bound`: `None` or 1–10,000, and equal to the saved scan bound of the search (installed value 5,000). Another value gives `invalid_graph_page`.
+- `projection_member_limit`: 1–1,000 (default 500).
+- `byte_limit`: 4,096–786,432 (default 262,144).
+
+A range or type error (`bool` included) gives `invalid_graph_page` before any database statement. `GraphTraversal` limits apply to each branch page: a page stops before the item that does not fit, and the cursor continues from that item. `bounds` reports `scan`, `members`, `projection_members`, `nodes`, `relationships`, `work` and `bytes`, each with `limit`, `actual` and `reached`.
+
+Byte rule. The item size is the UTF-8 length of the canonical JSON of one `nodes` or `relationships` item. Items are taken in page order (sorted entities for a seed page; traversal order for a branch page, where a new endpoint node comes before its relationship). An item larger than the item cap of 786,432 bytes is not returned: its ID goes to `omitted_oversize`. When the first item of a page is larger than `byte_limit`, the page holds that item alone. On a seed page, `entity_limit` and the byte rule cut the remaining candidates: `seed_truncation` counts them, and no later page of the chain returns them (`repeated_entity_ids` lists them).
+
+Statuses are normal result values, not errors: `ok`, `empty`, `root_unavailable`, `restart_required` and `stored_state_unreadable`.
+
+- `empty`: a seed page with no usable member, or a first branch page with no eligible edge.
+- `root_unavailable`: the root is not in the current branch projection. `unavailable_ids.entity_ids` is `[root_id]`.
+- `restart_required`: the cursor expired, or the current policy frontier differs from the stored one. The page returns no item and no cursor. `unavailable_ids` lists the issued IDs that the current projection does not contain. No row is written.
+- `stored_state_unreadable`: stored JSON on the page path cannot be decoded (`knowledge_graph_searches.scope`; `query_scope`, `coverage` and `unknowns` of a used query result; `versions` of a used member; the cursor `state`). The page returns only `search_id`, `workspace_id`, `status` and `checked_at`, and writes no row.
+
+Policy frontier. Each page reads the frontier of its dependency set on its transaction. For a seed page, the set is the `(observation_id, derivation_id)` pairs of the usable members of the ordinal and the interpretation IDs that its projection uses; for a branch page, the pairs and interpretation IDs of the branch projection. An empty set gives `"none"` and no validity read. Else the frontier is the `sha256` of the canonical JSON object with the keys `ingestion` and `knowledge`. The ingestion value is the frontier of one `IngestedEvidence.validity` call over all pairs. The knowledge value is `null` when there is no interpretation ID; else it is the `sha256` of the list of the frontiers of the `KnowledgeQueries.validity` calls over the sorted interpretation IDs, in batches of 10,000. `expiries` holds the ingestion deadlines of the observations that the page displays.
+
+Cursors. A cursor is the random UUID of one row of `knowledge_graph_pages`. The row binds the workspace, search, actor ID and kind, synthetic mode, root, traversal digest, generation, method version, the policy frontier and `expires_at` (transaction time plus 900 seconds). Its `state` holds only entity IDs, relationship IDs, hop depths and counts. Expired rows stay. A cursor with another binding, an unknown cursor, or a `state` with the wrong shape gives `invalid_graph_cursor`. A `branch_id` that is not the derived ID gives `invalid_graph_branch`. A seed continuation runs with the requesting actor and synthetic mode; S07 binds its token to the actor and mode of the search, so another actor or mode gets `invalid_graph_cursor` when the page must pin a new ordinal.
+
+Validation order: workspace, the structural rules (no database statement), search lookup (`graph_search_not_found`), the scan-bound rule, the cursor, the branch ID, the stored query JSON, then expiry and frontier. A refusal writes no row.
+
+Each page returns `result_statement` (`decision` `none_exploration_view`, `market_coverage` `not_complete_market_coverage`, `versions.method_version` `governed-graph-pages-v1`, and `freshness` with `checked_at`, `policy_frontier` and `cursor_expires_at`) and `limitations`, which adds `work_limit_excludes_projection_build` to the four installed limitations. The local route is `GET /api/v1/graph/searches/{search_id}/pages` (see [the local graph surface](local-review.md#knowledge-graph)).
 
 ### Deterministic scope compiler and installed commands
 

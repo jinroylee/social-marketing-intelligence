@@ -167,6 +167,7 @@ An HTTP boundary error tells the user that the server did not save the request. 
 | `GET /api/v1/evidence/candidates/{candidate_id}` | Governed inspector read of one comparison candidate |
 | `POST /api/v1/preferences/locale` | Save the locale preference of the local actor |
 | `GET /api/v1/source-capabilities`, `GET /api/v1/source-capabilities/{route_id}` | Source-free capability entries and readiness facets of the installed source routes |
+| `GET /api/v1/graph/searches/{search_id}/pages` | Governed seed or branch page of a saved graph search |
 | `GET /campaigns/new`, `POST /campaigns` | Human brief form and campaign start |
 | `GET /campaigns/{id}`, `GET /campaigns/{id}/edit`, `POST /campaigns/{id}/briefs` | Current brief, history and successor brief |
 | `POST /campaigns/{id}/interpretations` | Save one bounded natural-language interpretation of the exact brief and show its outcome and profile |
@@ -485,6 +486,15 @@ Every entity link carries the current traversal controls and the explicit synthe
 Invalid source IDs fail closed on the error page. The server rejects forged authority fields. The page labels navigation as current exploration, not as an immutable campaign decision. A change to graph filters never writes campaign membership. The work limit bounds the edge inspections after the existing finite support projection. It does not bound all database and projection work.
 
 Every graph render uses the current checks of the owning graph reader for process, display, retention and current derivation. Denied or superseded support cannot leave cached labels or incident relationships. An unavailable selected token shows only an unavailable state. The exact original query link stays a separate, policy-aware view of historical evidence, and new publications need a new search. No graph route collects evidence, calls a model, submits a task or creates a campaign. [The graph contract](knowledge.md#governed-entity-graph) defines bounds and lifecycle semantics.
+
+`GET /api/v1/graph/searches/{search_id}/pages` is the only `/api/v1` graph route. It calls `KnowledgeGraph.page` with the server actor (see [Branch and seed pages](knowledge.md#branch-and-seed-pages)). Graph searches are still created only by the form `POST /knowledge/graph`; no `/api/v1` graph command route exists. Query keys:
+
+- at most one time each: `root`, `cursor`, `generation`, `synthetic` (`true` or `false`), `direction`, `max_hops`, `node_limit`, `relationship_limit`, `work_limit`, `scan_bound`, `projection_member_limit`, `byte_limit`;
+- at most ten times each: `predicate`, `basis`, `kind`, `platform`, `namespace`, `observation`.
+
+Numbers are plain decimal digits without a sign or a leading zero. Any other key, a repeated single key, more than ten list values or a value that does not parse gives 400 `invalid_request` before the owner call. The owner codes `invalid_graph_page`, `invalid_graph_cursor`, `invalid_graph_branch`, `invalid_graph_entity`, `invalid_graph_selection` and `invalid_graph_traversal` give 400 `invalid_request` with retry kind `new-human-request`; `graph_search_not_found` gives 404 `not_found`; other owner codes give 503 `unavailable`.
+
+Every page status, `restart_required` included, is HTTP 200 with the status in `data.status`. A page is a governed read: the `knowledge` owner supplies `checked_at`, the policy frontier and the display expiries. When stored search data cannot be read, `data` is only `{search_id, workspace_id, status: "stored_state_unreadable", checked_at}` with `content_state` `source_free`. With `byte_limit` at most 786,432, a response stays below the 1,048,576-byte limit; an oversize item appears only as its ID in `data.omitted_oversize`. The API error codes and the client registry do not change.
 
 ## Task pipeline lineage
 
