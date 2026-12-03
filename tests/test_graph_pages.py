@@ -1507,3 +1507,20 @@ def test_c2_restart_pages_report_their_limits(stack, case):
     assert restart['status'] == 'restart_required' and restart['cursor'] is None and restart['nodes'] == []
     assert restart['bounds'] == zero_counts(limits)
     assert page_rows(f1.db) == before
+
+
+# S17-R1-C3: projection_members.actual counts the members after the exact observation filter ---------------------------
+
+
+def test_c3_exact_observation_filter_counts_only_projected_members(stack):
+    f1 = F1(stack)
+    narrowed = f1.page(root_id=f1.ids['A1'], traversal=GraphTraversal(max_hops=3, observation_ids=(f1.o1,)))
+    assert narrowed['bounds']['projection_members'] == {'limit': 500, 'actual': 1, 'reached': False}
+    assert narrowed['current_coverage']['permitted_members'] == 1
+    full = f1.page(root_id=f1.ids['A1'], traversal=GraphTraversal(max_hops=3))
+    assert full['bounds']['projection_members'] == {'limit': 500, 'actual': 3, 'reached': False}
+    assert full['current_coverage']['permitted_members'] == 3
+    # A filter that removes every member: the root is not in the projection.
+    none = f1.page(root_id=f1.ids['A1'], traversal=GraphTraversal(max_hops=3, observation_ids=(str(uuid.uuid4()),)))
+    assert none['status'] == 'root_unavailable'
+    assert none['bounds']['projection_members'] == {'limit': 500, 'actual': 0, 'reached': False}
