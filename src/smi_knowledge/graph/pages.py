@@ -8,7 +8,8 @@ in ``knowledge_graph_pages``; it binds the request and the policy frontier of th
 
 Each page reopens current process/display/retention and derivation health through the public owners. A
 changed frontier or an expired cursor gives ``restart_required``. Stored JSON on the page path that cannot be
-decoded gives only ``{search_id, workspace_id, status: "stored_state_unreadable", checked_at}``.
+decoded, or that decodes with the wrong shape, gives only ``{search_id, workspace_id, status: "stored_state_unreadable",
+checked_at}``.
 """
 
 from __future__ import annotations
@@ -44,6 +45,8 @@ LIMITATIONS = ('work_limit_excludes_projection_build', 'bounded_published_suppor
 _ENTITY = re.compile('[a-f0-9]{64}')
 # Relationship IDs are assertion or interpretation UUIDs, or the 64-hex catalog association digest.
 _RELATIONSHIP = re.compile('[a-f0-9]{64}|[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}')
+# A stored query JSON value that decodes but has the wrong shape makes the owner read raise one of these.
+_WRONG_SHAPE = (TypeError, KeyError, AttributeError)
 # S07 continuation codes that make a stored seed cursor unusable for this actor or synthetic mode.
 _CONTINUATION_REFUSALS = frozenset({'invalid_knowledge_continuation', 'knowledge_query_request_conflict'})
 
@@ -225,16 +228,28 @@ class _Page:
         except (ValueError, RecursionError):
             raise _Unreadable(self.now) from None
 
+    def _stored(self, call, *args, **kwargs):
+        """Run one owner read of stored query JSON; a value that does not decode or has the wrong shape fails the page closed."""
+        try:
+            return self._owner(call, *args, **kwargs)
+        except _WRONG_SHAPE:
+            raise _Unreadable(self.now) from None
+
     def _display(self, result_id):
+        """The display read of one query result; ``coverage`` must be an object and ``unknowns`` a list of strings."""
         if result_id not in self.displays:
-            self.displays[result_id] = self._owner(self.graph.queries.read, result_id, self.actor,
-                                                   include_synthetic=self.synthetic, connection=self.connection)
+            display = self._stored(self.graph.queries.read, result_id, self.actor, include_synthetic=self.synthetic,
+                                   connection=self.connection)
+            if not (isinstance(display['coverage'], dict) and isinstance(display['unknowns'], list)
+                    and all(isinstance(reason, str) for reason in display['unknowns'])):
+                raise _Unreadable(self.now)
+            self.displays[result_id] = display
         return self.displays[result_id]
 
     def _ordinal(self, ordinal, result_id):
         """Usable members, claims and coverage of one pinned seed ordinal."""
-        display, members, claims = self._owner(self.graph._usable_support, result_id, self.actor, include_synthetic=self.synthetic,
-                                               connection=self.connection, display=self._display(result_id))
+        display, members, claims = self._stored(self.graph._usable_support, result_id, self.actor, include_synthetic=self.synthetic,
+                                                connection=self.connection, display=self._display(result_id))
         return {'ordinal': ordinal, 'result_id': result_id, 'display': display, 'members': members, 'claims': claims}
 
     def _project(self, parts, members):
@@ -341,6 +356,13 @@ class _Page:
         nodes, edges = self._project([part], members)
         return part, members, nodes, edges
 
+    def _continuation(self, token):
+        """The saved ordinal-0 ``QueryScope`` with an S07 token; a saved key or value of the wrong type fails the page closed."""
+        try:
+            return _continuation_scope(self.origin['scope'], token)
+        except _WRONG_SHAPE:
+            raise _Unreadable(self.now) from None
+
     def _pin(self, ordinal, part, cursor):
         """Return the query result of seed ordinal ``ordinal``; pin it once through one S07 continuation."""
         connection = self.connection
@@ -354,7 +376,7 @@ class _Page:
         if not token:
             raise EvidenceError('invalid_graph_cursor')
         try:
-            scope = _continuation_scope(self.origin['scope'], token)
+            scope = self._continuation(token)
             result = self._owner(self.graph.queries.search, scope, self.actor, request_id=f'graph:{search_id}:seed:{ordinal}',
                                  include_synthetic=self.synthetic, connection=connection)
         except EvidenceError as error:
@@ -540,7 +562,7 @@ class _Page:
                          'selection_method_version': self.search['method_version'], 'query_method_version': self.origin['method_version']},
             'evidence': {'nodes': len(nodes), 'relationships': len(relationships), 'omitted_oversize': len(omitted),
                          'support_digest': self.support_digest},
-            'uncertainty': sorted({u for d in displays for u in d['unknowns'] if isinstance(u, str)}),
+            'uncertainty': sorted({u for d in displays for u in d['unknowns']}),
             'freshness': {'checked_at': checked_at, 'policy_frontier': frontier, 'cursor_expires_at': cursor_expires_at},
             'limits': list(LIMITATIONS)}
         return {
