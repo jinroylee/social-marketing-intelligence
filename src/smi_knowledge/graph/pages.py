@@ -438,7 +438,7 @@ class _Page:
         limits = self._limits(seed_pages)
         bounds = {'scan': _bound(limits['scan'], 0, False),
                   'members': _bound(limits['members'], sum(len(p['display']['members']) for p in parts), bool(last.get('continuation'))),
-                  'projection_members': _bound(limits['projection_members'], len(kept), len(usable) > len(kept))}
+                  'projection_members': _bound(limits['projection_members'], len(members), len(usable) > len(kept))}
         if manifest:
             state = manifest['state']
             if self._restart(manifest, manifest['expired'], frontier):
