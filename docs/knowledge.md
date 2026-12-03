@@ -445,6 +445,24 @@ Policy frontier. Each page reads the frontier of its dependency set on its trans
 
 Cursors. A cursor is the random UUID of one row of `knowledge_graph_pages`. The row binds the workspace, search, actor ID and kind, synthetic mode, root, traversal digest, generation, method version, the policy frontier and `expires_at` (transaction time plus 900 seconds). Its `state` holds only entity IDs, relationship IDs, hop depths and counts. Expired rows stay. A cursor with another binding, an unknown cursor, or a `state` with the wrong shape gives `invalid_graph_cursor`. A `branch_id` that is not the derived ID gives `invalid_graph_branch`. A seed continuation runs with the requesting actor and synthetic mode; S07 binds its token to the actor and mode of the search, so another actor or mode gets `invalid_graph_cursor` when the page must pin a new ordinal.
 
+State bounds. Each count, depth, position and list of a stored `state` has an upper bound. A value above its bound gives `invalid_graph_cursor`, with no row written and no stored value shown. The page checks these bounds before expiry and frontier:
+
+- seed `ordinal`: from 0 to the number of pinned seed ordinals minus 1, and equal to the row;
+- branch `seed_pages`: from 1 to the number of pinned seed ordinals, and equal to the row;
+- each queue depth: from 0 to `max_hops`, in breadth-first order (the depths do not go down, and the first and last differ by at most 1);
+- the queue entities: unique and in `seen`; the root is in `seen`;
+- `page_issued`: in `issued`;
+- every list: strictly ascending (sorted, with no repeated ID).
+
+When the page continues (no restart), the projection is the projection that issued the state, and the page also checks these bounds:
+
+- branch `position`: less than the number of traversal relationships of the queue head;
+- branch `seen`: in the projection entities, so the queue and `seen` are not longer than the projection;
+- branch `seen_edges`: in the traversal relationships of the projection;
+- seed `page_issued`: in the matching entities of the issuing ordinal.
+
+Two lists have only the static bounds. A `restart_required` answer can come after a policy change, so the current projection does not bound the branch `seen` and `seen_edges` that it compares. The seed `issued` list also holds IDs of earlier ordinals, which have no restart check. An ID of `issued` that is not a current match never shows in a result.
+
 Validation order: workspace, the structural rules (no database statement), search lookup (`graph_search_not_found`), the scan-bound rule, the cursor, the branch ID, the stored query JSON, then expiry and frontier. A refusal writes no row.
 
 Each page returns `result_statement` (`decision` `none_exploration_view`, `market_coverage` `not_complete_market_coverage`, `versions.method_version` `governed-graph-pages-v1`, and `freshness` with `checked_at`, `policy_frontier` and `cursor_expires_at`) and `limitations`, which adds `work_limit_excludes_projection_build` to the four installed limitations. The local route is `GET /api/v1/graph/searches/{search_id}/pages` (see [the local graph surface](local-review.md#knowledge-graph)).
