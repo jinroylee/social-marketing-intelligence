@@ -1261,3 +1261,129 @@ def test_e21_absence_phrases_are_replaced():
     assert 'all 86 installed tables' not in model and 'all 88 installed tables' in model
     assert 'knowledge_graph_pages' in model and 'knowledge_graph_seed_pages' in model
     assert 'knowledge_graph_pages' in (ROOT / 'docs/architecture.md').read_text()
+
+
+# GF1: every count, depth, position and list of a stored manifest state has an upper bound ---------------------------
+
+DIGITS = '__DIGITS__'
+FAKE_ENTITIES = sorted(hashlib.sha256(f'fake-entity-{n}'.encode()).hexdigest() for n in range(10_000))
+FAKE_EDGES = sorted(hashlib.sha256(f'fake-edge-{n}'.encode()).hexdigest() for n in range(10_000))
+GF1_TRAVERSAL = GraphTraversal(max_hops=2, relationship_limit=1)
+
+
+def stored_state(db, cursor):
+    return json.loads(rows(db, 'SELECT state::text AS state FROM knowledge_graph_pages WHERE id=%s', (cursor,))[0]['state'])
+
+
+def store_state(db, cursor, state):
+    text = json.dumps(state).replace(json.dumps(DIGITS), TAMPER_VALUES['digits_4300'])
+    tamper(db, 'knowledge_graph_pages', 'state', cursor, text)
+    stored = rows(db, 'SELECT state::text AS s FROM knowledge_graph_pages WHERE id=%s', (cursor,))[0]['s']
+    assert (TAMPER_VALUES['digits_4300'] in stored) == (json.dumps(DIGITS) in json.dumps(state))
+
+
+def assert_refused(db, call):
+    before = page_rows(db)
+    with pytest.raises(EvidenceError) as error:
+        call()
+    assert error.value.code == 'invalid_graph_cursor' and page_rows(db) == before
+
+
+def _queue_long_fake(s):
+    return {**s, 'queue': s['queue'] + [[f, 1] for f in FAKE_ENTITIES], 'seen': sorted(set(s['seen']) | set(FAKE_ENTITIES))}
+
+
+BRANCH_MUTATIONS = {
+    'position_4300_digits': lambda s: {**s, 'position': DIGITS},
+    'position_at_head_degree': lambda s: {**s, 'position': 2},
+    'position_negative': lambda s: {**s, 'position': -1},
+    'depth_above_max_hops': lambda s: {**s, 'queue': [[s['queue'][1][0], 3]]},
+    'depth_4300_digits': lambda s: {**s, 'queue': [s['queue'][0], [s['queue'][1][0], DIGITS]]},
+    'depth_order_reversed': lambda s: {**s, 'queue': list(reversed(s['queue']))},
+    'queue_long_fake': _queue_long_fake,
+    'queue_long_duplicate': lambda s: {**s, 'queue': s['queue'] + [s['queue'][1]] * 10_000},
+    'queue_outside_seen': lambda s: {**s, 'queue': s['queue'] + [[FAKE_ENTITIES[0], 1]]},
+    'seen_long_fake': lambda s: {**s, 'seen': sorted(set(s['seen']) | set(FAKE_ENTITIES))},
+    'seen_long_duplicate': lambda s: {**s, 'seen': sorted(s['seen'] * 10_000)},
+    'seen_unsorted': lambda s: {**s, 'seen': sorted(s['seen'], reverse=True)},
+    'seen_without_root': lambda s: {**s, 'seen': [e for e in s['seen'] if e != s['queue'][0][0]]},
+    'seen_edges_long_fake': lambda s: {**s, 'seen_edges': sorted(set(s['seen_edges']) | set(FAKE_EDGES))},
+    'seen_edges_long_duplicate': lambda s: {**s, 'seen_edges': s['seen_edges'] * 10_000},
+    'seed_pages_4300_digits': lambda s: {**s, 'seed_pages': DIGITS},
+}
+
+
+def test_gf1_issued_branch_state_has_the_expected_shape(stack):
+    f1 = F1(stack)
+    first = f1.page(root_id=f1.ids['A1'], traversal=GF1_TRAVERSAL)
+    state = stored_state(f1.db, first['cursor'])
+    # The root A1 has two relationships (A1-C1, A1-C2); relationship_limit=1 stops before the second one.
+    assert state['queue'][0] == [f1.ids['A1'], 0] and len(state['queue']) == 2 and state['queue'][1][1] == 1
+    assert state['position'] == 1 and len(state['seen_edges']) == 1 and f1.ids['A1'] in state['seen']
+    store_state(f1.db, first['cursor'], state)
+    assert f1.page(root_id=f1.ids['A1'], traversal=GF1_TRAVERSAL, cursor=first['cursor'])['status'] == 'ok'
+
+
+@pytest.mark.parametrize('name', sorted(BRANCH_MUTATIONS))
+def test_gf1_branch_state_above_its_bound_is_an_invalid_cursor(stack, name):
+    f1 = F1(stack)
+    first = f1.page(root_id=f1.ids['A1'], traversal=GF1_TRAVERSAL)
+    store_state(f1.db, first['cursor'], BRANCH_MUTATIONS[name](stored_state(f1.db, first['cursor'])))
+    assert_refused(f1.db, lambda: f1.page(root_id=f1.ids['A1'], traversal=GF1_TRAVERSAL, cursor=first['cursor']))
+
+
+def test_gf1_branch_seed_pages_above_the_pinned_ordinals_is_an_invalid_cursor(stack):
+    f1 = F1(stack)
+    first = f1.page(root_id=f1.ids['A1'], traversal=GF1_TRAVERSAL)
+    state = stored_state(f1.db, first['cursor'])
+    for seed_pages in (2, 2_147_483_647):
+        execute(f1.db, 'UPDATE knowledge_graph_pages SET seed_pages=%s WHERE id=%s', (seed_pages, first['cursor']))
+        store_state(f1.db, first['cursor'], {**state, 'seed_pages': seed_pages})
+        assert_refused(f1.db, lambda: f1.page(root_id=f1.ids['A1'], traversal=GF1_TRAVERSAL, cursor=first['cursor']))
+
+
+SEED_MUTATIONS = {
+    'ordinal_4300_digits': lambda s: {**s, 'ordinal': DIGITS},
+    'ordinal_negative': lambda s: {**s, 'ordinal': -1},
+    'page_issued_outside_issued': lambda s: {**s, 'page_issued': sorted(s['page_issued'] + [FAKE_ENTITIES[0]])},
+    'page_issued_outside_the_ordinal': lambda s: {**s, 'page_issued': sorted(s['page_issued'] + [FAKE_ENTITIES[0]]),
+                                                 'issued': sorted(s['issued'] + [FAKE_ENTITIES[0]])},
+    'page_issued_long_fake': lambda s: {**s, 'page_issued': sorted(set(s['page_issued']) | set(FAKE_ENTITIES)),
+                                        'issued': sorted(set(s['issued']) | set(FAKE_ENTITIES))},
+    'issued_long_duplicate': lambda s: {**s, 'issued': sorted(s['issued'] * 10_000)},
+    'issued_unsorted': lambda s: {**s, 'issued': sorted(s['issued'], reverse=True)},
+}
+
+
+def _seed_cursor(stack):
+    f1 = F1(stack)
+    lite = F2Lite(f1)
+    first = f1.graph.page(lite.search_id, HUMAN)
+    assert first['cursor'] and len(first['nodes']) >= 2
+    return f1, lite, first
+
+
+@pytest.mark.parametrize('name', sorted(SEED_MUTATIONS))
+def test_gf1_seed_state_above_its_bound_is_an_invalid_cursor(stack, name):
+    f1, lite, first = _seed_cursor(stack)
+    store_state(f1.db, first['cursor'], SEED_MUTATIONS[name](stored_state(f1.db, first['cursor'])))
+    assert_refused(f1.db, lambda: f1.graph.page(lite.search_id, HUMAN, cursor=first['cursor']))
+
+
+def test_gf1_seed_ordinal_past_the_pinned_ordinals_is_an_invalid_cursor(stack):
+    f1, lite, first = _seed_cursor(stack)
+    state = stored_state(f1.db, first['cursor'])
+    for ordinal in (1, 2_147_483_647):
+        execute(f1.db, 'UPDATE knowledge_graph_pages SET seed_ordinal=%s WHERE id=%s', (ordinal, first['cursor']))
+        store_state(f1.db, first['cursor'], {**state, 'ordinal': ordinal})
+        assert_refused(f1.db, lambda: f1.graph.page(lite.search_id, HUMAN, cursor=first['cursor']))
+
+
+def test_gf1_seed_issued_ids_of_earlier_ordinals_never_reach_the_result(stack):
+    # Known limit: `issued` also holds IDs of earlier ordinals, which have no restart check, so the page
+    # cannot bound it by a projection. Unknown IDs in it never reach the result.
+    f1, lite, first = _seed_cursor(stack)
+    state = stored_state(f1.db, first['cursor'])
+    store_state(f1.db, first['cursor'], {**state, 'issued': sorted(set(state['issued']) | set(FAKE_ENTITIES[:100]))})
+    second = f1.graph.page(lite.search_id, HUMAN, cursor=first['cursor'])
+    assert second['status'] == 'ok' and not set(FAKE_ENTITIES[:100]) & set(canonical(second).split('"'))
