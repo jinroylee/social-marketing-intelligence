@@ -17,6 +17,7 @@ from collections import deque
 from dataclasses import asdict, dataclass, replace
 from datetime import timedelta
 import hashlib
+from itertools import pairwise
 import json
 import re
 from typing import Any
@@ -137,24 +138,53 @@ def _continuation_scope(document, token):
 
 
 def _ids(values, pattern):
-    return isinstance(values, list) and all(isinstance(v, str) and pattern.fullmatch(v) for v in values)
+    """True for a strictly ascending list of IDs (sorted, no repeats), the only form that ``_issue`` stores."""
+    return (isinstance(values, list) and all(isinstance(v, str) and pattern.fullmatch(v) for v in values)
+            and all(a < b for a, b in pairwise(values)))
 
 
-def _valid_state(state, row) -> bool:
-    """Check the documented manifest state shape against its row; a wrong shape gives ``invalid_graph_cursor``."""
+def _depth(value, max_hops):
+    return type(value) is int and 0 <= value <= max_hops
+
+
+def _valid_state(state, row, *, pinned, root_id, max_hops) -> bool:
+    """Check the manifest state shape and its static bounds; a failure gives ``invalid_graph_cursor``.
+
+    ``pinned`` is the number of pinned seed ordinals. Static bounds: ``0 <= ordinal < pinned``,
+    ``1 <= seed_pages <= pinned``, each queue depth from 0 to ``max_hops`` in breadth-first order (the depths do not
+    go down and differ by at most 1), the queue entities are unique and in ``seen``, the root is in ``seen``,
+    ``page_issued`` is in ``issued`` and every list is strictly ascending. The bounds that need the projection
+    (``position`` and the list contents) are in ``_fits_projection`` and ``_seed``.
+    """
     if not isinstance(state, dict):
         return False
     if row['kind'] == 'seed':
         return (set(state) == {'kind', 'ordinal', 'issued', 'page_issued'} and state['kind'] == 'seed'
-                and type(state['ordinal']) is int and state['ordinal'] == row['seed_ordinal']
-                and _ids(state['issued'], _ENTITY) and _ids(state['page_issued'], _ENTITY))
-    return (set(state) == {'kind', 'seed_pages', 'queue', 'position', 'seen', 'seen_edges'} and state['kind'] == 'branch'
-            and type(state['seed_pages']) is int and state['seed_pages'] == row['seed_pages']
-            and isinstance(state['queue'], list) and bool(state['queue'])
-            and all(isinstance(e, list) and len(e) == 2 and isinstance(e[0], str) and _ENTITY.fullmatch(e[0])
-                    and type(e[1]) is int and 0 <= e[1] <= 3 for e in state['queue'])
+                and type(state['ordinal']) is int and state['ordinal'] == row['seed_ordinal'] and 0 <= state['ordinal'] < pinned
+                and _ids(state['issued'], _ENTITY) and _ids(state['page_issued'], _ENTITY)
+                and set(state['page_issued']) <= set(state['issued']))
+    if not (set(state) == {'kind', 'seed_pages', 'queue', 'position', 'seen', 'seen_edges'} and state['kind'] == 'branch'
+            and type(state['seed_pages']) is int and state['seed_pages'] == row['seed_pages'] and 1 <= state['seed_pages'] <= pinned
             and type(state['position']) is int and state['position'] >= 0
-            and _ids(state['seen'], _ENTITY) and _ids(state['seen_edges'], _RELATIONSHIP))
+            and _ids(state['seen'], _ENTITY) and _ids(state['seen_edges'], _RELATIONSHIP) and root_id in state['seen']
+            and isinstance(state['queue'], list) and bool(state['queue'])
+            and all(isinstance(e, list) and len(e) == 2 and isinstance(e[0], str) and _depth(e[1], max_hops) for e in state['queue'])):
+        return False
+    entities, depths = [e[0] for e in state['queue']], [e[1] for e in state['queue']]
+    return (len(set(entities)) == len(entities) and set(entities) <= set(state['seen'])
+            and all(a <= b for a, b in pairwise(depths)) and depths[-1] - depths[0] <= 1)
+
+
+def _fits_projection(state, nodes, adjacency) -> bool:
+    """Check a stored branch state against the projection that issued it (the same projection when no restart).
+
+    Bounds: ``seen`` is in the projection nodes, ``seen_edges`` is in the traversal relationships and
+    ``position`` is less than the number of relationships of the queue head. So no list is longer than the
+    projection, and the queue is not longer than ``seen``.
+    """
+    head = adjacency.get(state['queue'][0][0], [])
+    edges = {edge['relationship_id'] for neighbors in adjacency.values() for edge, _ in neighbors}
+    return set(state['seen']) <= set(nodes) and set(state['seen_edges']) <= edges and state['position'] < len(head)
 
 
 def _bound(limit, actual, reached):
@@ -265,17 +295,15 @@ class _Page:
         self.bounds = replace(bounds, scan_bound=saved_scan)
         self.traversal = request['traversal'] or (GraphTraversal() if request['root_id'] else None)
         self.traversal_digest = digest({'traversal': asdict(self.traversal) if self.traversal else None, 'bounds': asdict(self.bounds)})
-        manifest = self._manifest() if request['cursor'] else None
         rows = connection.execute('SELECT ordinal,query_result_id FROM knowledge_graph_seed_pages WHERE search_id=%s ORDER BY ordinal',
                                   (request['search_id'],)).fetchall()
         self.ordinals = [str(search['query_result_id'])] + [str(r['query_result_id']) for r in rows]
+        manifest = self._manifest() if request['cursor'] else None
         self.selection_digest = digest({'query_result_id': self.ordinals[0], 'publication_frontier': origin['coverage'].get('publication_frontier'),
                                         'scope_digest': origin['coverage'].get('scope_digest')})
         if request['root_id'] is None:
             return self._seed(manifest)
         seed_pages = manifest['state']['seed_pages'] if manifest else len(self.ordinals)
-        if seed_pages > len(self.ordinals):
-            raise EvidenceError('invalid_graph_cursor')
         derived = digest({'search_id': request['search_id'], 'root_id': request['root_id'],
                           'traversal_digest': self.traversal_digest, 'seed_pages': seed_pages})
         if request['branch_id'] is not None and request['branch_id'] != derived:
@@ -297,7 +325,8 @@ class _Page:
                            row['method_version']) != expected:
             raise EvidenceError('invalid_graph_cursor')
         state = _decode(row['state'], self.now)
-        if not _valid_state(state, row):
+        if not _valid_state(state, row, pinned=len(self.ordinals), root_id=request['root_id'],
+                            max_hops=self.traversal.max_hops if self.traversal else 0):
             raise EvidenceError('invalid_graph_cursor')
         return {**row, 'state': state}
 
@@ -341,14 +370,15 @@ class _Page:
         if manifest:
             state = manifest['state']
             issuing = state['ordinal']
-            if issuing >= len(self.ordinals):
-                raise EvidenceError('invalid_graph_cursor')
             part, members, nodes, edges = self._seed_projection(issuing)
             frontier, _ = self._frontier(members, edges)
             if self._restart(manifest, manifest['expired'], frontier):
                 self._used = [issuing]
                 gone = sorted(set(state['page_issued']) - set(nodes))
                 return self._restarted(None, frontier, issuing, {'entity_ids': gone, 'relationship_ids': []})
+            # Same frontier, so the same projection that issued ``page_issued``: it must be in its matches.
+            if not set(state['page_issued']) <= {n['entity_id'] for n in _matches(nodes, self.scope)}:
+                raise EvidenceError('invalid_graph_cursor')
             target = issuing + 1
             if target == len(self.ordinals):
                 self.ordinals.append(self._pin(target, part, self.request['cursor']))
@@ -425,7 +455,10 @@ class _Page:
                 bounds=bounds, parts=parts, members=members, seed_pages=seed_pages,
                 extra={**common, 'memberships': {}, 'traversal_coverage': None,
                        'unavailable_ids': {'entity_ids': [root], 'relationship_ids': []}})
-        walk = _walk(nodes, edges, traversal, state, self.bounds.byte_limit)
+        adjacency = _adjacency(edges, traversal)
+        if manifest and not _fits_projection(state, nodes, adjacency):
+            raise EvidenceError('invalid_graph_cursor')
+        walk = _walk(nodes, adjacency, traversal, state, self.bounds.byte_limit)
         returned_nodes, returned_edges, omitted = walk['nodes'], walk['edges'], walk['omitted']
         coverage = walk['coverage']
         bounds.update(nodes=_bound(traversal.node_limit, len(returned_nodes), coverage['node_limit_reached']),
@@ -511,14 +544,8 @@ class _Page:
             'cursor': cursor, 'generation': self.request['generation'], 'bounds': bounds, 'limitations': list(LIMITATIONS)}
 
 
-def _walk(nodes, edges, traversal, state, byte_limit):
-    """Continue one breadth-first traversal from ``state`` for one page.
-
-    The adjacency order, filters and hop rule are those of the installed traversal. Page limits stop the page
-    before the item that does not fit; that item is the first item of the next page. Items are taken in traversal
-    order, a new endpoint node before its edge; an oversize item goes to ``omitted`` and the page goes on.
-    Returns the page items, coverage, byte count and the next state (``None`` when the traversal ends).
-    """
+def _adjacency(edges, traversal):
+    """The traversal adjacency of the installed traversal: filtered edges by endpoint, in relationship ID order."""
     adjacency = {}
     for edge in edges:
         if ((traversal.predicates and edge['predicate'] not in traversal.predicates)
@@ -531,6 +558,17 @@ def _walk(nodes, edges, traversal, state, byte_limit):
             adjacency.setdefault(edge['target'], []).append((edge, edge['source']))
     for neighbors in adjacency.values():
         neighbors.sort(key=lambda pair: pair[0]['relationship_id'])
+    return adjacency
+
+
+def _walk(nodes, adjacency, traversal, state, byte_limit):
+    """Continue one breadth-first traversal from ``state`` for one page.
+
+    The adjacency order, filters and hop rule are those of the installed traversal. Page limits stop the page
+    before the item that does not fit; that item is the first item of the next page. Items are taken in traversal
+    order, a new endpoint node before its edge; an oversize item goes to ``omitted`` and the page goes on.
+    Returns the page items, coverage, byte count and the next state (``None`` when the traversal ends).
+    """
     queue = deque((entity, depth) for entity, depth in state['queue'])
     position, seen, seen_edges = state['position'], set(state['seen']), set(state['seen_edges'])
     page_nodes, page_edges, omitted = [], [], []
