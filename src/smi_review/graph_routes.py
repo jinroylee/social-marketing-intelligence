@@ -8,6 +8,7 @@ from __future__ import annotations
 
 from datetime import datetime
 import re
+from typing import Any
 import uuid
 
 from smi_ingestion.evidence import EvidenceError
@@ -60,7 +61,7 @@ def parse_page_query(document: dict, captures: dict) -> dict:
         raise ApiFault()
     if value.get('synthetic') not in {None, 'true', 'false'}:
         raise ApiFault()
-    traversal_fields = {field: numbers.get(key, value.get(key)) for key, field in TRAVERSAL_KEYS.items() if key in value}
+    traversal_fields: dict[str, Any] = {field: numbers.get(key, value.get(key)) for key, field in TRAVERSAL_KEYS.items() if key in value}
     traversal_fields.update({field: tuple(document[key]) for key, field in LIST_KEYS.items() if key in document})
     try:
         traversal = GraphTraversal(**traversal_fields) if traversal_fields else None
