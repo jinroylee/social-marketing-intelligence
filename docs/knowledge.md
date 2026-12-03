@@ -434,6 +434,8 @@ A range or type error (`bool` included) gives `invalid_graph_page` before any da
 
 Byte rule. The item size is the UTF-8 length of the canonical JSON of one `nodes` or `relationships` item. Items are taken in page order (sorted entities for a seed page; traversal order for a branch page, where a new endpoint node comes before its relationship). An item larger than the item cap of 786,432 bytes is not returned: its ID goes to `omitted_oversize`. When the first item of a page is larger than `byte_limit`, the page holds that item alone. On a seed page, `entity_limit` and the byte rule cut the remaining candidates: `seed_truncation` counts them, and no later page of the chain returns them (`repeated_entity_ids` lists them).
 
+ID-list cap. `repeated_entity_ids`, `unavailable_ids.entity_ids` and `unavailable_ids.relationship_ids` hold at most the first 2,000 IDs of the sorted list. `list_truncation` gives `count` (the full number) and `truncated` (`count` is more than 2,000) for each list: `repeated_entity_ids`, `unavailable_entity_ids` and `unavailable_relationship_ids`. One ID takes at most 67 bytes of JSON, so a capped list takes at most 134,000 bytes. A seed page has items of at most 786,432 bytes and one capped list; a `restart_required` page has no item. So every page response, with its envelope, stays below the API response limit of 1,048,576 bytes.
+
 Statuses are normal result values, not errors: `ok`, `empty`, `root_unavailable`, `restart_required` and `stored_state_unreadable`.
 
 - `empty`: a seed page with no usable member, or a first branch page with no eligible edge.

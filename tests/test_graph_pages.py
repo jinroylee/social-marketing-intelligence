@@ -1639,7 +1639,7 @@ def test_c5_seed_repeated_ids_fit_the_api_response_cap(stack):
         assert data['repeated_entity_ids'] == capped(every)
         assert data['list_truncation']['repeated_entity_ids'] == {'count': 16_000, 'truncated': True}
         # Worst case: items near the 786,432-byte limit and a capped list on one page.
-        worst_first = graph.page(worst, SERVER)
+        worst_first = graph.page(worst, SERVER, bounds=GraphPageBounds(byte_limit=786_432))
         status, body, raw = get(url, f'/api/v1/graph/searches/{worst}/pages?cursor={worst_first["cursor"]}&byte_limit=786432')
         assert status == 200 and len(raw) <= RESPONSE_LIMIT
         data = body['data']

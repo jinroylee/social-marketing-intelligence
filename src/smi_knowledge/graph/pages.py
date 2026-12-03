@@ -40,6 +40,8 @@ ITEM_CAP = 786_432
 FRONTIER_BATCH = 10_000
 MAX_GENERATION = 2_147_483_647
 NO_DEPENDENCIES = 'none'
+# At most 2,000 IDs (67 bytes each in JSON) per capped list: with items up to 786,432 bytes, a page stays below 1,048,576.
+ID_LIST_CAP = 2_000
 LIMITATIONS = ('work_limit_excludes_projection_build', 'bounded_published_support', 'not_complete_market_coverage',
                'adjacency_does_not_establish_identity_equivalence', 'mentions_do_not_establish_use_or_endorsement')
 _ENTITY = re.compile('[a-f0-9]{64}')
@@ -188,6 +190,11 @@ def _fits_projection(state, nodes, adjacency) -> bool:
     head = adjacency.get(state['queue'][0][0], [])
     edges = {edge['relationship_id'] for neighbors in adjacency.values() for edge, _ in neighbors}
     return set(state['seen']) <= set(nodes) and set(state['seen_edges']) <= edges and state['position'] < len(head)
+
+
+def _capped(ids):
+    """The first ``ID_LIST_CAP`` IDs of a sorted list, and its ``list_truncation`` entry (full count, truncated flag)."""
+    return ids[:ID_LIST_CAP], {'count': len(ids), 'truncated': len(ids) > ID_LIST_CAP}
 
 
 def _bound(limit, actual, reached):
@@ -545,6 +552,12 @@ class _Page:
         expiries = sorted({state['expires_at'] for observation, state in states.items() if observation in displayed
                            and state['can_display'] and state['can_retain'] and state['expires_at'] is not None})
         displays = [p['display'] for p in parts]
+        repeated, repeated_count = _capped(extra['repeated_entity_ids'])
+        entity_ids, entity_count = _capped(extra['unavailable_ids']['entity_ids'])
+        relationship_ids, relationship_count = _capped(extra['unavailable_ids']['relationship_ids'])
+        extra = {**extra, 'repeated_entity_ids': repeated, 'unavailable_ids': {'entity_ids': entity_ids, 'relationship_ids': relationship_ids},
+                 'list_truncation': {'repeated_entity_ids': repeated_count, 'unavailable_entity_ids': entity_count,
+                                     'unavailable_relationship_ids': relationship_count}}
         checked_at = self.now.isoformat()
         cursor_expires_at = (self.now + timedelta(seconds=CURSOR_SECONDS)).isoformat() if cursor else None
         current = {'permitted_members': len(members) if status != 'restart_required' else 0,
