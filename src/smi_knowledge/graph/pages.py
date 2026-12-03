@@ -375,7 +375,7 @@ class _Page:
             if self._restart(manifest, manifest['expired'], frontier):
                 self._used = [issuing]
                 gone = sorted(set(state['page_issued']) - set(nodes))
-                return self._restarted(None, frontier, issuing, {'entity_ids': gone, 'relationship_ids': []})
+                return self._restarted(None, frontier, issuing, {'entity_ids': gone, 'relationship_ids': []}, self._limits())
             # Same frontier, so the same projection that issued ``page_issued``: it must be in its matches.
             if not set(state['page_issued']) <= {n['entity_id'] for n in _matches(nodes, self.scope)}:
                 raise EvidenceError('invalid_graph_cursor')
@@ -407,13 +407,14 @@ class _Page:
         coverage = part['display']['coverage']
         page_issued = sorted({n['entity_id'] for n in returned} | set(omitted) | set(cut))
         state = {'kind': 'seed', 'ordinal': target, 'issued': sorted(issued | set(page_issued)), 'page_issued': page_issued}
-        bounds = {'scan': _bound(self.saved_scan, coverage.get('metadata_inspections', 0) + coverage.get('candidate_inspections', 0),
-                                 coverage.get('metadata_inspections', 0) + coverage.get('candidate_inspections', 0) == self.saved_scan),
-                  'members': _bound(self.scope.member_limit, len(part['display']['members']), coverage.get('result_limit_reached')),
-                  'projection_members': _bound(self.scope.member_limit, len(members), False),
-                  'nodes': _bound(self.scope.entity_limit, len(returned), nodes_reached),
-                  'relationships': _bound(0, 0, False), 'work': _bound(0, 0, False),
-                  'bytes': _bound(self.bounds.byte_limit, actual, bytes_reached or actual > self.bounds.byte_limit)}
+        limits = self._limits()
+        inspections = coverage.get('metadata_inspections', 0) + coverage.get('candidate_inspections', 0)
+        bounds = {'scan': _bound(limits['scan'], inspections, inspections == limits['scan']),
+                  'members': _bound(limits['members'], len(part['display']['members']), coverage.get('result_limit_reached')),
+                  'projection_members': _bound(limits['projection_members'], len(members), False),
+                  'nodes': _bound(limits['nodes'], len(returned), nodes_reached),
+                  'relationships': _bound(limits['relationships'], 0, False), 'work': _bound(limits['work'], 0, False),
+                  'bytes': _bound(limits['bytes'], actual, bytes_reached or actual > limits['bytes'])}
         cursor = self._issue('seed', state, frontier, ordinal=target) if coverage.get('continuation') else None
         return self._result(
             status='ok' if members else 'empty', frontier=frontier, states=states, items=(returned, []), omitted=sorted(omitted),
@@ -434,22 +435,21 @@ class _Page:
         nodes, edges = self._project(parts, members)
         frontier, states = self._frontier(members, edges)
         last = parts[-1]['display']['coverage']
-        bounds = {'scan': _bound(self.saved_scan, 0, False),
-                  'members': _bound(self.scope.member_limit * seed_pages, sum(len(p['display']['members']) for p in parts),
-                                    bool(last.get('continuation'))),
-                  'projection_members': _bound(self.bounds.projection_member_limit, len(kept), len(usable) > len(kept))}
+        limits = self._limits(seed_pages)
+        bounds = {'scan': _bound(limits['scan'], 0, False),
+                  'members': _bound(limits['members'], sum(len(p['display']['members']) for p in parts), bool(last.get('continuation'))),
+                  'projection_members': _bound(limits['projection_members'], len(kept), len(usable) > len(kept))}
         if manifest:
             state = manifest['state']
             if self._restart(manifest, manifest['expired'], frontier):
                 gone = {'entity_ids': sorted(set(state['seen']) - {root} - set(nodes)),
                         'relationship_ids': sorted(set(state['seen_edges']) - {e['relationship_id'] for e in edges})}
-                return self._restarted(branch_id, frontier, None, gone, seed_pages=seed_pages)
+                return self._restarted(branch_id, frontier, None, gone, limits, seed_pages=seed_pages)
         else:
             state = {'kind': 'branch', 'seed_pages': seed_pages, 'queue': [[root, 0]], 'position': 0, 'seen': [root], 'seen_edges': []}
         common = {'branch_id': branch_id, 'seed_ordinal': None, 'seed_truncation': None, 'repeated_entity_ids': []}
         if root not in nodes:
-            bounds.update(nodes=_bound(traversal.node_limit, 0, False), relationships=_bound(traversal.relationship_limit, 0, False),
-                          work=_bound(traversal.work_limit, 0, False), bytes=_bound(self.bounds.byte_limit, 0, False))
+            bounds.update({key: _bound(limits[key], 0, False) for key in ('nodes', 'relationships', 'work', 'bytes')})
             return self._result(
                 status='root_unavailable', frontier=frontier, states=states, items=([], []), omitted=[], cursor=None,
                 bounds=bounds, parts=parts, members=members, seed_pages=seed_pages,
@@ -461,10 +461,10 @@ class _Page:
         walk = _walk(nodes, adjacency, traversal, state, self.bounds.byte_limit)
         returned_nodes, returned_edges, omitted = walk['nodes'], walk['edges'], walk['omitted']
         coverage = walk['coverage']
-        bounds.update(nodes=_bound(traversal.node_limit, len(returned_nodes), coverage['node_limit_reached']),
-                      relationships=_bound(traversal.relationship_limit, len(returned_edges), coverage['relationship_limit_reached']),
-                      work=_bound(traversal.work_limit, coverage['inspected_relationships'], coverage['work_limit_reached']),
-                      bytes=_bound(self.bounds.byte_limit, walk['bytes'], walk['bytes_reached'] or walk['bytes'] > self.bounds.byte_limit))
+        bounds.update(nodes=_bound(limits['nodes'], len(returned_nodes), coverage['node_limit_reached']),
+                      relationships=_bound(limits['relationships'], len(returned_edges), coverage['relationship_limit_reached']),
+                      work=_bound(limits['work'], coverage['inspected_relationships'], coverage['work_limit_reached']),
+                      bytes=_bound(limits['bytes'], walk['bytes'], walk['bytes_reached'] or walk['bytes'] > limits['bytes']))
         cursor = self._issue('branch', walk['state'], frontier, seed_pages=seed_pages, branch_id=branch_id) if walk['state'] else None
         empty = not manifest and not returned_nodes and not returned_edges and not omitted
         page_ids = sorted({n['entity_id'] for n in returned_nodes} | {i for i in omitted if i in nodes})
@@ -491,12 +491,24 @@ class _Page:
              frontier, request['generation'], METHOD_VERSION, Jsonb(state)))
         return cursor
 
-    def _restarted(self, branch_id, frontier, ordinal, unavailable, *, seed_pages=None):
-        """A cursor whose frontier changed or that expired: no items, no cursor, no new row."""
-        empty = {key: _bound(0, 0, False) for key in ('scan', 'members', 'projection_members', 'nodes', 'relationships', 'work')}
+    def _limits(self, seed_pages=None):
+        """The ``bounds`` limits of a seed page (``seed_pages=None``) or of a branch page over ``seed_pages`` ordinals.
+
+        A normal page and a ``restart_required`` page of the same kind report these same limits.
+        """
+        if seed_pages is None:
+            return {'scan': self.saved_scan, 'members': self.scope.member_limit, 'projection_members': self.scope.member_limit,
+                    'nodes': self.scope.entity_limit, 'relationships': 0, 'work': 0, 'bytes': self.bounds.byte_limit}
+        traversal = self.traversal
+        return {'scan': self.saved_scan, 'members': self.scope.member_limit * seed_pages,
+                'projection_members': self.bounds.projection_member_limit, 'nodes': traversal.node_limit,
+                'relationships': traversal.relationship_limit, 'work': traversal.work_limit, 'bytes': self.bounds.byte_limit}
+
+    def _restarted(self, branch_id, frontier, ordinal, unavailable, limits, *, seed_pages=None):
+        """A cursor whose frontier changed or that expired: no items, no cursor, no new row; the limits of the kind, counts 0."""
         return self._result(
             status='restart_required', frontier=frontier, states={}, items=([], []), omitted=[], cursor=None,
-            bounds={**empty, 'bytes': _bound(self.bounds.byte_limit, 0, False)}, parts=[], members=[], seed_pages=seed_pages,
+            bounds={key: _bound(limit, 0, False) for key, limit in limits.items()}, parts=[], members=[], seed_pages=seed_pages,
             extra={'branch_id': branch_id, 'seed_ordinal': ordinal, 'seed_truncation': None, 'repeated_entity_ids': [],
                    'memberships': {}, 'traversal_coverage': None, 'unavailable_ids': unavailable})
 
