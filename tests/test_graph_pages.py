@@ -1404,3 +1404,14 @@ def test_gf2_api_agents_names_each_graph_page_code():
 @pytest.mark.parametrize('path', AC11_DOCS)
 def test_gf2_no_ac11_doc_names_graph_codes_by_a_wildcard(path):
     assert 'invalid_graph_*' not in (ROOT / path).read_text()
+
+
+# GF3: the local-review graph section names the page tables and the cursor life ------------------------------------
+
+
+def test_gf3_local_review_graph_section_names_the_page_tables_and_cursor_life():
+    review = (ROOT / 'docs/local-review.md').read_text()
+    start = review.index('**Graph** opens `GET /knowledge/graph`')
+    section = review[start:review.index('`GET /api/v1/graph/searches/{search_id}/pages` is the only', start)]
+    for text in ('`knowledge_graph_pages`', '`knowledge_graph_seed_pages`', '900 seconds', '(knowledge.md#branch-and-seed-pages)'):
+        assert text in section, text

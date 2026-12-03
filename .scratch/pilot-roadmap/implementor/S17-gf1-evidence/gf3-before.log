@@ -1,0 +1,4 @@
+E   AssertionError: `knowledge_graph_pages`
+/Users/makinarocks/smi-h2/sources/implementor/1a05a042635841a6b68b635b5f453d4c/tree/tests/test_graph_pages.py:1417: AssertionError: `knowledge_graph_pages`
+FAILED tests/test_graph_pages.py::test_gf3_local_review_graph_section_names_the_page_tables_and_cursor_life
+1 failed, 152 deselected in 0.75s
