@@ -65,13 +65,14 @@ A graph client can expand bounded branches without fetching an unrestricted grap
    - Order. The page applies the checks in this order and stops at the first failure:
      1. `actor.require_workspace` (`workspace_access_denied`).
      2. The structural rules, in the parameter order above.
-     3. Search lookup (`graph_search_not_found`) and decode of `knowledge_graph_searches.scope`.
+     3. Search lookup (`graph_search_not_found`), decode of `knowledge_graph_searches.scope`, then the read of seed ordinal 0 (`KnowledgeQueries.read`: its synthetic check and the decode of its query-result and member JSON). [S17-R1-C1]
      4. The scan-bound rule.
      5. Cursor lookup, decode of `knowledge_graph_pages.state` and the AC5 binding.
      6. The branch-ID rule.
-     7. Decode of the query-result and member JSON of the used seed ordinals.
+     7. Decode of the query-result and member JSON of the other used seed ordinals.
      8. Expiry and policy-frontier comparison (`restart_required`, AC6).
    - Steps 1 and 2 run before the first database statement. A refusal at any step writes no row.
+   - A refusal of the ordinal-0 read in step 3 (`synthetic_evidence_excluded`, or `stored_state_unreadable` for its JSON) comes before the scan-bound, cursor and branch-ID checks of steps 4 to 6. [S17-R1-C1]
 
 2. **AC2 — Seed pages through the S07 port.** (S17 §Scope and non-goals; §UI reads; spec blocker S07)
    - `page(search_id, actor)` with no cursor returns seed ordinal 0.
