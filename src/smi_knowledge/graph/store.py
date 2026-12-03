@@ -141,6 +141,11 @@ def _traverse(nodes, edges, entity_id, traversal):
     return visible, seen - {entity_id}, coverage
 
 
+def saved_scope(document):
+    """Rebuild the saved ``GraphScope`` from its stored JSON document (lists become tuples)."""
+    return GraphScope(**{**document, **{k: tuple(document[k]) for k in ('platforms', 'namespaces', 'kinds')}})
+
+
 def _identity(key):
     return hashlib.sha256(json.dumps(key, sort_keys=True).encode()).hexdigest()
 
@@ -249,6 +254,16 @@ def _projection(result, catalogs):
     return nodes, list(unique_edges.values())
 
 
+def _matches(nodes, scope):
+    """Return the projected entities that the saved entity filters select, sorted by entity ID."""
+    found = [node for node in nodes.values() if
+        (not scope.kinds or node['identity']['kind'] in scope.kinds)
+        and (not scope.namespaces or node['identity'].get('namespace') in scope.namespaces)
+        and (not scope.platforms or 'platform' not in node['identity'] or node['identity']['platform'] in scope.platforms)
+        and (not scope.text or _contains([node['identity'], node['label'], node['attributes'], node.get('aliases', [])], scope.text.casefold()))]
+    found.sort(key=lambda n: n['entity_id'])
+    return found
+
 
 class KnowledgeGraph:
     """Pin bounded support once; recompute currently permitted graph navigation on read."""
@@ -297,6 +312,45 @@ class KnowledgeGraph:
                     (search_id, self.workspace_id, request_id, digest, result['result_id'], Jsonb(asdict(scope)), actor.actor_id, actor.kind, self.method_version))
         return self.read(search_id, actor, include_synthetic=include_synthetic)
 
+    def _usable_support(self, result_id, actor, *, include_synthetic, connection, display=None):
+        """Reopen one pinned query result under current process AND display rights.
+
+        Returns ``(display, members, claims)``: the display read (``display`` when the caller already has it),
+        the usable members (available for both purposes, current derivation, retention permitted) with their
+        publication context, and the supported claims of those members that both purposes return.
+        """
+        process = self.queries.read(result_id, actor, purpose='process', include_synthetic=include_synthetic, connection=connection)
+        if display is None:
+            display = self.queries.read(result_id, actor, include_synthetic=include_synthetic, connection=connection)
+        usable = {m['observation_id'] for m in process['members'] if m['availability'] == 'available' and m['support_status'] == 'current' and m['policy']['can_retain']}
+        versions = {(m['publication_id'], m['observation_id']): m for m in display['manifest']}
+        members = [m for m in display['members'] if m['observation_id'] in usable and m['availability'] == 'available' and m['support_status'] == 'current']
+        members = [{**m, 'publication_context': {k: versions[(m['publication_id'], m['observation_id'])][k] for k in ('publication_method', 'publication_time', 'publication_producer')}} for m in members]
+        process_claims = {c['id'] for c in process['interpretations'] if c['state'] == 'supported'}
+        claims = [c for c in display['interpretations'] if c['state'] == 'supported'
+                  and c['id'] in process_claims and any(m['observation_id'] == c['observation_id'] for m in members)]
+        return display, members, claims
+
+    def _catalogs(self, claims, actor, *, connection):
+        """Read the catalog context of each Brand/Product claim's catalog on the caller transaction."""
+        return {catalog_id: KnowledgeStore(self.db, self.workspace_id).catalog_context(catalog_id, actor, connection=connection)
+                for catalog_id in {c['catalog_id'] for c in claims if c['predicate'] in {'brand_mention', 'product_mention'}}}
+
+    def page(self, search_id: str, actor: ActorContext, *, root_id: str | None = None, traversal: GraphTraversal | None = None,
+             cursor: str | None = None, generation: int = 0, branch_id: str | None = None, bounds=None,
+             include_synthetic: bool = False) -> dict[str, Any]:
+        """Return one governed seed page (``root_id=None``) or branch page of a saved search.
+
+        See ``pages.py`` and the "Branch and seed pages" section of ``docs/knowledge.md`` for the
+        validation order, statuses, bounds, cursor binding and policy frontier. Refusals raise
+        ``EvidenceError`` and write no row; ``restart_required``, ``empty``, ``root_unavailable`` and
+        ``stored_state_unreadable`` are normal result values.
+        """
+        from .pages import run_page
+
+        return run_page(self, search_id, actor, root_id=root_id, traversal=traversal, cursor=cursor, generation=generation,
+                        branch_id=branch_id, bounds=bounds, include_synthetic=include_synthetic)
+
     def read(self, search_id: str, actor: ActorContext, *, entity_id: str | None = None,
              include_synthetic: bool = False, traversal: GraphTraversal | None = None) -> dict[str, Any]:
         """Reopen exact bounded support with current process AND display rights.
@@ -322,27 +376,14 @@ class KnowledgeGraph:
                                      (search_id, self.workspace_id)).fetchone()
             if row is None:
                 raise EvidenceError('graph_search_not_found')
-            scope = GraphScope(**{**row['scope'], **{k: tuple(row['scope'][k]) for k in ('platforms', 'namespaces', 'kinds')}})
-            process = self.queries.read(str(row['query_result_id']), actor, purpose='process', include_synthetic=include_synthetic, connection=connection)
-            display = self.queries.read(str(row['query_result_id']), actor, include_synthetic=include_synthetic, connection=connection)
-            usable = {m['observation_id'] for m in process['members'] if m['availability'] == 'available' and m['support_status'] == 'current' and m['policy']['can_retain']}
-            versions = {(m['publication_id'], m['observation_id']): m for m in display['manifest']}
-            members = [m for m in display['members'] if m['observation_id'] in usable and m['availability'] == 'available' and m['support_status'] == 'current']
-            members = [{**m, 'publication_context': {k: versions[(m['publication_id'], m['observation_id'])][k] for k in ('publication_method', 'publication_time', 'publication_producer')}} for m in members]
-            process_claims = {c['id'] for c in process['interpretations'] if c['state'] == 'supported'}
-            claims = [c for c in display['interpretations'] if c['state'] == 'supported'
-                      and c['id'] in process_claims and any(m['observation_id'] == c['observation_id'] for m in members)]
-            catalogs = {catalog_id: KnowledgeStore(self.db, self.workspace_id).catalog_context(catalog_id, actor, connection=connection)
-                        for catalog_id in {c['catalog_id'] for c in claims if c['predicate'] in {'brand_mention', 'product_mention'}}}
+            scope = saved_scope(row['scope'])
+            display, members, claims = self._usable_support(str(row['query_result_id']), actor, include_synthetic=include_synthetic,
+                                                            connection=connection)
+            catalogs = self._catalogs(claims, actor, connection=connection)
             projection_members = [m for m in members if not traversal or not traversal.observation_ids
                                   or m['observation_id'] in traversal.observation_ids]
             nodes, edges = _projection({**display, 'members': projection_members, 'interpretations': claims}, catalogs)
-            matches = [node for node in nodes.values() if
-                (not scope.kinds or node['identity']['kind'] in scope.kinds)
-                and (not scope.namespaces or node['identity'].get('namespace') in scope.namespaces)
-                and (not scope.platforms or 'platform' not in node['identity'] or node['identity']['platform'] in scope.platforms)
-                and (not scope.text or _contains([node['identity'], node['label'], node['attributes'], node.get('aliases', [])], scope.text.casefold()))]
-            matches.sort(key=lambda n: n['entity_id'])
+            matches = _matches(nodes, scope)
             selected = nodes.get(entity_id) if entity_id else None
             incident = [edge for edge in edges if entity_id in (edge['source'], edge['target'])] if selected else []
             incident.sort(key=lambda edge: edge['relationship_id'])
