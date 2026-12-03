@@ -463,7 +463,7 @@ When the page continues (no restart), the projection is the projection that issu
 
 Two lists have only the static bounds. A `restart_required` answer can come after a policy change, so the current projection does not bound the branch `seen` and `seen_edges` that it compares. The seed `issued` list also holds IDs of earlier ordinals, which have no restart check. An ID of `issued` that is not a current match never shows in a result.
 
-Validation order: workspace, the structural rules (no database statement), search lookup (`graph_search_not_found`), the scan-bound rule, the cursor, the branch ID, the stored query JSON, then expiry and frontier. A refusal writes no row.
+Validation order: workspace, the structural rules (no database statement), search lookup (`graph_search_not_found`), the read of seed ordinal 0 (its synthetic check and the decode of its query-result and member JSON), the scan-bound rule, the cursor, the branch ID, the stored query JSON of the other used ordinals, then expiry and frontier. So a refusal of the ordinal-0 read (`synthetic_evidence_excluded` or `stored_state_unreadable`) comes before the scan-bound, cursor and branch-ID checks. A refusal writes no row.
 
 Each page returns `result_statement` (`decision` `none_exploration_view`, `market_coverage` `not_complete_market_coverage`, `versions.method_version` `governed-graph-pages-v1`, and `freshness` with `checked_at`, `policy_frontier` and `cursor_expires_at`) and `limitations`, which adds `work_limit_excludes_projection_build` to the four installed limitations. The local route is `GET /api/v1/graph/searches/{search_id}/pages` (see [the local graph surface](local-review.md#knowledge-graph)).
 
