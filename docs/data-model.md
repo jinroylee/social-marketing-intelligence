@@ -23,7 +23,7 @@ These modules own the physical schemas:
 
 A campaign is a marketing effort in which a brand asks creators to promote a product. In this system, a campaign is an internal planning record that a marketer (the end user) creates. A creator is a person, group or organization that publishes content on social platforms. Monitoring (market monitoring) is the continuous observation of public social media evidence about a market. Monitoring is independent of campaigns. The [glossary](../GLOSSARY.md) gives the full definitions of these terms.
 
-The diagrams cover all 86 installed tables. They show primary keys, important foreign keys and ownership fields. The SQL is the authority for complete columns and constraints. The [reading guide](#reading-the-records) follows a real sample, and the [dictionary](#table-dictionary) explains every table. The linked schemas below also own graph manifests, periodic polling and operational review.
+The diagrams cover all 88 installed tables. They show primary keys, important foreign keys and ownership fields. The SQL is the authority for complete columns and constraints. The [reading guide](#reading-the-records) follows a real sample, and the [dictionary](#table-dictionary) explains every table. The linked schemas below also own graph manifests, periodic polling and operational review.
 
 ```mermaid
 erDiagram
@@ -180,6 +180,10 @@ erDiagram
     knowledge_runs ||--o{ knowledge_assertions : produces
     knowledge_query_results ||--o{ knowledge_query_members : preserves
     knowledge_query_results ||--o{ knowledge_graph_searches : projects
+    knowledge_graph_searches ||--o{ knowledge_graph_pages : issues
+    knowledge_graph_searches ||--o{ knowledge_graph_seed_pages : continues
+    knowledge_query_results ||--o| knowledge_graph_seed_pages : pins
+    knowledge_graph_pages ||--o| knowledge_graph_seed_pages : sources
     knowledge_publications ||--o{ knowledge_query_members : supplies
     source_observations ||--o{ knowledge_query_members : governs
     derivations ||--o{ knowledge_query_members : freezes
@@ -228,6 +232,34 @@ erDiagram
         jsonb scope
         text producer_id
         text producer_kind
+        timestamptz created_at
+    }
+    knowledge_graph_pages {
+        uuid id PK
+        text workspace_id
+        uuid search_id FK
+        text kind
+        text actor_id
+        text actor_kind
+        boolean include_synthetic
+        text root_id
+        text branch_id
+        text traversal_digest
+        text support_digest
+        int seed_pages
+        int seed_ordinal
+        text policy_frontier
+        bigint generation
+        text method_version
+        jsonb state
+        timestamptz created_at
+        timestamptz expires_at
+    }
+    knowledge_graph_seed_pages {
+        uuid search_id PK, FK
+        int ordinal PK
+        uuid query_result_id FK
+        uuid source_cursor_id FK
         timestamptz created_at
     }
     knowledge_query_members {
@@ -1599,7 +1631,7 @@ The body contains a source-free template purpose, not copied evidence or the pro
 
 Approval and submission keep their original request identities and task bounds. The schema adds no copy of completions and no cache of source values or permissions. The application composes exact task and event reads with answer and publication support under the current policy. See [the public contract](tasks.md#assistant-knowledge-gap-enrichment).
 
-The implemented `knowledge_graph_searches` table stores only human filter input, the requester and an exact query-result ID. Node labels, relationship values and evidence are transient public-reader projections under the current policy. Multi-hop selection and filter controls stay in navigation URLs and add no persistence. The schema adds no second store for raw facts or edges. See [the graph contract](knowledge.md#governed-entity-graph).
+The implemented `knowledge_graph_searches` table stores only human filter input, the requester and an exact query-result ID. Node labels, relationship values and evidence are transient public-reader projections under the current policy. Multi-hop selection and filter controls of `read` stay in navigation URLs. `KnowledgeGraph.page` adds two tables. `knowledge_graph_pages` holds one source-free page manifest for each issued cursor: its bindings, policy frontier, 900-second expiry and a `state` with only entity IDs, relationship IDs, hop depths and counts. Expired rows stay. `knowledge_graph_seed_pages` pins seed ordinal n + 1 of a search one time, to one S07 continuation query result. The schema adds no second store for raw facts or edges. See [the graph contract](knowledge.md#governed-entity-graph) and [Branch and seed pages](knowledge.md#branch-and-seed-pages).
 
 ## Task pipeline projection
 
@@ -1834,6 +1866,8 @@ Owner: [`smi_knowledge`](../src/smi_knowledge/schema.sql) and its [graph manifes
 | `knowledge_publication_support` | One ordered exact observation and derivation, with its selected assertion and metric IDs. | Publication member 0 pins O1/D1 and does not extend its frozen dataset. |
 | `knowledge_publication_interpretations` | One selected interpretation ID that already exists, in publication order. | A provisional caption mention is usable with its exact original source dependency. |
 | `knowledge_graph_searches` | One source-free manifest of an entity search: the exact query result, the human filters, the requester, and the selection method and time. | A saved graph search with a transient bounded traversal reopens exact support under the current process, display and retention policy. It does not cache labels or edges. |
+| `knowledge_graph_pages` | One source-free page manifest; its ID is the cursor. It binds the search, actor, synthetic mode, root, traversal digest, generation, method version, policy frontier and expiry, and holds a `state` of IDs, hop depths and counts. | A branch page of root A1 with `relationship_limit=1` issues a cursor that continues the traversal; after a withdrawal the cursor gives `restart_required`. |
+| `knowledge_graph_seed_pages` | One pinned seed ordinal n + 1 of a search: the S07 continuation query result and the cursor that pinned it. | The cursor of seed ordinal 0 pins ordinal 1; a repeated cursor reuses it. |
 | `knowledge_query_results` | One bounded current query, with the workspace and request identity, purpose, filters, producer, original coverage and time. | Q1 searches recent committed publications and keeps an explicit incomplete-market limit. |
 | `knowledge_query_members` | One ordered actual selection of source and interpretation, with the versions of method, publication and freshness. It has no copy of source values. | Q1 member 0 pins O1/D1 and specific published assertion and interpretation IDs. A later withdrawal redacts its values. |
 
