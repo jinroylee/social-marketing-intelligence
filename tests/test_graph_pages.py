@@ -1524,3 +1524,64 @@ def test_c3_exact_observation_filter_counts_only_projected_members(stack):
     none = f1.page(root_id=f1.ids['A1'], traversal=GraphTraversal(max_hops=3, observation_ids=(str(uuid.uuid4()),)))
     assert none['status'] == 'root_unavailable'
     assert none['bounds']['projection_members'] == {'limit': 500, 'actual': 0, 'reached': False}
+
+
+# S17-R1-C4: stored query JSON that decodes but has the wrong shape fails the page closed ------------------------------
+
+C4_SHAPES = [('knowledge_query_results', 'coverage', 'null'), ('knowledge_query_results', 'coverage', '[]'),
+             ('knowledge_query_results', 'unknowns', 'null'), ('knowledge_query_results', 'unknowns', 'true'),
+             ('knowledge_query_results', 'unknowns', '"TAMPER-SENTINEL"'), ('knowledge_query_results', 'unknowns', '[1, "TAMPER-SENTINEL"]'),
+             ('knowledge_query_results', 'query_scope', 'null'), ('knowledge_query_results', 'query_scope', '[]'),
+             ('knowledge_query_results', 'query_scope', '{}'),
+             ('knowledge_query_members', 'versions', 'null'), ('knowledge_query_members', 'versions', '[]'),
+             ('knowledge_query_members', 'versions', '{}')]
+
+
+def replace_field(db, search_id, table, column, text, observation_id=None):
+    """Replace one stored JSON value of seed ordinal 0 with ``text``; the value decodes, only its shape is wrong."""
+    result_id = rows(db, 'SELECT query_result_id FROM knowledge_graph_searches WHERE id=%s', (search_id,))[0]['query_result_id']
+    if table == 'knowledge_query_members':
+        execute(db, 'UPDATE knowledge_query_members SET versions=%s::jsonb WHERE result_id=%s AND observation_id=%s',
+                (text, result_id, observation_id))
+    else:
+        execute(db, psql.SQL('UPDATE knowledge_query_results SET {}=%s::jsonb WHERE id=%s').format(psql.Identifier(column)), (text, result_id))
+    return result_id
+
+
+def assert_unreadable(result, search_id):
+    assert set(result) == UNREADABLE_KEYS and result['status'] == 'stored_state_unreadable' and result['search_id'] == search_id
+    assert 'TAMPER-SENTINEL' not in canonical(result) and 'alpha-handle' not in canonical(result)
+    datetime.fromisoformat(result['checked_at'])
+
+
+@pytest.mark.parametrize('table, column, text', C4_SHAPES)
+def test_c4_wrong_shaped_stored_query_json_fails_closed(stack, table, column, text):
+    f1 = F1(stack)
+    replace_field(f1.db, f1.search_id, table, column, text, f1.o1)
+    before = page_rows(f1.db)
+    for kwargs in ({}, {'root_id': f1.ids['A1']}):
+        assert_unreadable(f1.page(**kwargs), f1.search_id)
+    assert page_rows(f1.db) == before
+
+
+def test_c4_wrong_shaped_stored_query_json_fails_closed_through_the_route(served):
+    app, url, f1 = served
+    replace_field(f1.db, f1.search_id, 'knowledge_query_results', 'coverage', 'null')
+    for query in ('', f'root={f1.ids["A1"]}'):
+        status, body, raw = get(url, pages_path(f1, query))
+        assert status == 200 and body['content_state'] == 'source_free' and body['frontier'] is None
+        assert set(body['data']) == UNREADABLE_KEYS and body['data']['status'] == 'stored_state_unreadable'
+
+
+def test_c4_unknown_saved_scope_key_fails_the_seed_continuation_closed(stack):
+    """Class instance: the saved ordinal-0 scope rebuilds the S07 scope of the next ordinal; an unknown key is a wrong shape."""
+    f1 = F1(stack)
+    search = F2Lite(f1).search_id
+    first = f1.graph.page(search, HUMAN)
+    assert first['cursor']
+    result_id = rows(f1.db, 'SELECT query_result_id FROM knowledge_graph_searches WHERE id=%s', (search,))[0]['query_result_id']
+    execute(f1.db, 'UPDATE knowledge_query_results SET query_scope=query_scope || %s::jsonb WHERE id=%s',
+            ('{"sentinel": "TAMPER-SENTINEL"}', result_id))
+    before = page_rows(f1.db)
+    assert_unreadable(f1.graph.page(search, HUMAN, cursor=first['cursor']), search)
+    assert page_rows(f1.db) == before
