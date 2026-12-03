@@ -1684,3 +1684,34 @@ def test_c5_branch_restart_caps_both_unavailable_lists(served):
     assert counts['unavailable_entity_ids'] == {'count': 10_001, 'truncated': True}
     assert counts['unavailable_relationship_ids'] == {'count': 10_001, 'truncated': True}
     assert counts['repeated_entity_ids'] == {'count': 0, 'truncated': False}
+
+
+# S17-R1-C6: the data model states the real number of installed tables and has one dictionary row for each ------------
+
+
+def test_c6_data_model_count_and_dictionary_match_installed_tables():
+    import re
+    import shutil
+    import subprocess
+
+    git = shutil.which('git')
+    assert git
+    paths = subprocess.run([git, 'ls-files', 'src/*.sql', 'src/**/*.sql'], cwd=ROOT, capture_output=True, text=True, check=True).stdout.split()
+    assert paths
+    installed = {name.lower() for path in paths
+                 for name in re.findall(r'CREATE TABLE(?: IF NOT EXISTS)?\s+([A-Za-z_][A-Za-z0-9_]*)', (ROOT / path).read_text(), re.I)}
+    assert len(installed) == 92 and {'knowledge_query_pages', 'runtime_instances', 'runtime_component_states',
+                                     'runtime_maintenance_runs', 'knowledge_graph_pages', 'knowledge_graph_seed_pages'} <= installed
+    model = (ROOT / 'docs/data-model.md').read_text()
+    assert f'all {len(installed)} installed tables' in model
+    dictionary = model[model.index('## Table dictionary'):]
+    rows_by_section = {}
+    for section in re.split(r'^### ', dictionary, flags=re.M)[1:]:
+        heading = section.splitlines()[0]
+        names = re.findall(r'^\| `([a-z0-9_]+)` \|', section, re.M)
+        count = re.search(r' — (\d+) tables?$', heading)
+        if count:
+            assert int(count[1]) == len(names), heading
+        rows_by_section[heading] = names
+    listed = [name for names in rows_by_section.values() for name in names]
+    assert sorted(listed) == sorted(installed) and len(listed) == len(set(listed))
