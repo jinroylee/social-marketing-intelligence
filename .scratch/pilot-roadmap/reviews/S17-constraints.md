@@ -14,4 +14,6 @@
 - S17-G07: The page leaves out an item that cannot fit the API response cap, lists its ID in "omitted_oversize", and returns the other items.
 - S17-G08: When stored search data cannot be read, the whole page request fails closed with the fixed sanitized status "stored_state_unreadable" and shows no stored value.
 - S17-G08b: When stored search data cannot be read, the page answers HTTP 200 with only {search_id, workspace_id, status: "stored_state_unreadable", checked_at}, and the API error codes do not change.
+- S17-E12: Keep the rule that the root is not an item, and change the test row so that the 5,000-character caption belongs to a node returned at hop 1, whose page is larger than the limit and shows "bytes reached".
+- S17-E16: Move the 401-digit stored number from row E16 to row E17, with the result "invalid_graph_cursor", no error and no row shown.
 - S17-L: Run S17 in the full lane.
