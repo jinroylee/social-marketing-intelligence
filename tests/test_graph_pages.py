@@ -1387,3 +1387,20 @@ def test_gf1_seed_issued_ids_of_earlier_ordinals_never_reach_the_result(stack):
     store_state(f1.db, first['cursor'], {**state, 'issued': sorted(set(state['issued']) | set(FAKE_ENTITIES[:100]))})
     second = f1.graph.page(lite.search_id, HUMAN, cursor=first['cursor'])
     assert second['status'] == 'ok' and not set(FAKE_ENTITIES[:100]) & set(canonical(second).split('"'))
+
+
+# GF2: the docs name each owner code, not a wildcard ----------------------------------------------------------------
+
+AC11_DOCS = ('docs/knowledge.md', 'docs/data-model.md', 'docs/architecture.md', 'docs/local-review.md',
+             'src/smi_knowledge/graph/AGENTS.md', 'src/smi_review/api/AGENTS.md')
+
+
+def test_gf2_api_agents_names_each_graph_page_code():
+    agents = (ROOT / 'src/smi_review/api/AGENTS.md').read_text()
+    for code in ('invalid_graph_page', 'invalid_graph_cursor', 'invalid_graph_branch', 'stored_state_unreadable', 'graph_search_not_found'):
+        assert f'`{code}`' in agents, code
+
+
+@pytest.mark.parametrize('path', AC11_DOCS)
+def test_gf2_no_ac11_doc_names_graph_codes_by_a_wildcard(path):
+    assert 'invalid_graph_*' not in (ROOT / path).read_text()
