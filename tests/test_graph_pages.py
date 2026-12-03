@@ -1415,3 +1415,25 @@ def test_gf3_local_review_graph_section_names_the_page_tables_and_cursor_life():
     section = review[start:review.index('`GET /api/v1/graph/searches/{search_id}/pages` is the only', start)]
     for text in ('`knowledge_graph_pages`', '`knowledge_graph_seed_pages`', '900 seconds', '(knowledge.md#branch-and-seed-pages)'):
         assert text in section, text
+
+
+# GF4: the amended oracle of row E33 (the root is not an item) ------------------------------------------------------
+
+
+def test_gf4_e33_new_branch_after_withdrawal_keeps_the_root_usable(stack):
+    f1 = F1(stack)
+    traversal = GraphTraversal(max_hops=3, relationship_limit=1)
+    first = f1.page(root_id=f1.ids['A1'], traversal=traversal)
+    observation, relationship, content = issued_observation(f1, first)
+    other = f1.ids['C2'] if content == f1.ids['C1'] else f1.ids['C1']
+    f1.evidence.revoke(observation)
+    assert f1.page(root_id=f1.ids['A1'], traversal=traversal, cursor=first['cursor'])['status'] == 'restart_required'
+    pages = walk(f1.graph, f1.search_id, root_id=f1.ids['A1'], traversal=traversal)
+    assert pages[0]['status'] == 'ok' and pages[0]['unavailable_ids'] == {'entity_ids': [], 'relationship_ids': []}
+    entities, relationships = union(pages)
+    assert content not in entities and relationship not in relationships and other in entities
+    authors = [r for p in pages for r in p['relationships'] if r['predicate'] == 'author_account']
+    assert [(r['source'], r['target']) for r in authors] == [(other, f1.ids['A1'])]
+    assert authors[0]['support']['observation_id'] != observation
+    assert all(p['current_coverage']['unavailable_or_superseded_members'] == 1 for p in pages)
+    assert f1.ids['A1'] not in entities and 'alpha-handle' not in canonical(pages)
