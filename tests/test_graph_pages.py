@@ -1258,7 +1258,7 @@ def test_e21_absence_phrases_are_replaced():
     knowledge = (ROOT / 'docs/knowledge.md').read_text()
     model = (ROOT / 'docs/data-model.md').read_text()
     assert 'They add no graph persistence' not in knowledge
-    assert 'all 86 installed tables' not in model and 'all 88 installed tables' in model
+    assert 'all 86 installed tables' not in model and 'all 92 installed tables' in model
     assert 'knowledge_graph_pages' in model and 'knowledge_graph_seed_pages' in model
     assert 'knowledge_graph_pages' in (ROOT / 'docs/architecture.md').read_text()
 

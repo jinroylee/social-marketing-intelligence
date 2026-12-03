@@ -23,7 +23,7 @@ These modules own the physical schemas:
 
 A campaign is a marketing effort in which a brand asks creators to promote a product. In this system, a campaign is an internal planning record that a marketer (the end user) creates. A creator is a person, group or organization that publishes content on social platforms. Monitoring (market monitoring) is the continuous observation of public social media evidence about a market. Monitoring is independent of campaigns. The [glossary](../GLOSSARY.md) gives the full definitions of these terms.
 
-The diagrams cover all 88 installed tables. They show primary keys, important foreign keys and ownership fields. The SQL is the authority for complete columns and constraints. The [reading guide](#reading-the-records) follows a real sample, and the [dictionary](#table-dictionary) explains every table. The linked schemas below also own graph manifests, periodic polling and operational review.
+The diagrams cover all 92 installed tables. They show primary keys, important foreign keys and ownership fields. The SQL is the authority for complete columns and constraints. The [reading guide](#reading-the-records) follows a real sample, and the [dictionary](#table-dictionary) explains every table. The linked schemas below also own graph manifests, periodic polling and operational review.
 
 ```mermaid
 erDiagram
@@ -1851,7 +1851,7 @@ Owner: [`smi_costs`](../src/smi_costs/schema.sql). See the [public accounting co
 | `cost_reconciliations` | An immutable workspace and event identity, the exact operation and final measurement, and the named liability targets. It also has the final outcome, the operator, the report evidence and provenance, and the time. | A final report of 0.125 replaces a named reservation of 0.25. Its bill cannot release another portion. |
 | `cost_meter_recoveries` | An immutable workspace and health-check identity, the exact operation and the IDs of failures that are already reconciled. It also has the operator, the health evidence and provenance, and the time. | Late usage settles the accounting, but the scope stays blocked until an explicit recovery of meter health. |
 
-### Shared business vocabulary, interpretations, publication, queries and graph — 11 tables
+### Shared business vocabulary, interpretations, publication, queries and graph — 14 tables
 
 Owner: [`smi_knowledge`](../src/smi_knowledge/schema.sql) and its [graph manifest](../src/smi_knowledge/graph/schema.sql).
 
@@ -1869,6 +1869,7 @@ Owner: [`smi_knowledge`](../src/smi_knowledge/schema.sql) and its [graph manifes
 | `knowledge_graph_pages` | One source-free page manifest; its ID is the cursor. It binds the search, actor, synthetic mode, root, traversal digest, generation, method version, policy frontier and expiry, and holds a `state` of IDs, hop depths and counts. | A branch page of root A1 with `relationship_limit=1` issues a cursor that continues the traversal; after a withdrawal the cursor gives `restart_required`. |
 | `knowledge_graph_seed_pages` | One pinned seed ordinal n + 1 of a search: the S07 continuation query result and the cursor that pinned it. | The cursor of seed ordinal 0 pins ordinal 1; a repeated cursor reuses it. |
 | `knowledge_query_results` | One bounded current query, with the workspace and request identity, purpose, filters, producer, original coverage and time. | Q1 searches recent committed publications and keeps an explicit incomplete-market limit. |
+| `knowledge_query_pages` | One immutable, source-free continuation state of a query (references and keysets), bound to the workspace, context digest, actor, purpose, synthetic mode and method version. Its UUID is the public cursor. | Page 1 of Q1 issues a cursor; the next search with that cursor continues after the last member of page 1. |
 | `knowledge_query_members` | One ordered actual selection of source and interpretation, with the versions of method, publication and freshness. It has no copy of source values. | Q1 member 0 pins O1/D1 and specific published assertion and interpretation IDs. A later withdrawal redacts its values. |
 
 These tables are shared vocabulary and supported interpretations. They are not a vector database, the memory of an LLM or the internal reasoning log of an agent.
@@ -1988,6 +1989,16 @@ Owner: [`smi_review.preferences`](../src/smi_review/preferences/schema.sql).
 | Table | What one row stores | Example |
 | --- | --- | --- |
 | `review_locale_preferences` | One append-only locale revision of one local actor, with its request ID and time. | The marketer switches to 한국어; the next page opens in Korean. |
+
+### Continuous runtime — 3 tables
+
+Owner: [`smi_runtime`](../src/smi_runtime/schema.sql).
+
+| Table | What one row stores | Example |
+| --- | --- | --- |
+| `runtime_instances` | One started runtime process: the automation, the configuration digest, the enabled components, the interval, the PostgreSQL backend that holds the session lock, the heartbeat, the tick times and the stop time. | A process that starts with a 60-second interval writes one row; a clean stop sets `stopped_at`. |
+| `runtime_component_states` | The state of one component (`schedule`, `tasks`, `polling`, `volume` or `maintenance`) of one instance, with the reason and the attempt, success and due times. | A disabled `polling` component has the state `disabled`. |
+| `runtime_maintenance_runs` | One maintenance run of one instance, with its counts of changed items, `remaining` and the dataset cursor of the knowledge stage. | A run that purges two interpretations records `purged_interpretations = 2`. |
 
 ### Literal retrieval storage
 
