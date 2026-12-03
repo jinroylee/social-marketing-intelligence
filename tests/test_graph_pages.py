@@ -1471,3 +1471,39 @@ def test_c1_ordinal_zero_read_precedes_the_scan_bound_rule(stack):
     assert (order.index('the read of seed ordinal 0') < order.index('the scan-bound rule') < order.index('the cursor')
             < order.index('the branch ID') < order.index('expiry and frontier'))
     assert '`synthetic_evidence_excluded`' in order and '`stored_state_unreadable`' in order
+
+
+# S17-R1-C2: a restart page reports the limits of a normal page of its kind, with counts 0 ------------------------------
+
+BRANCH_LIMITS = {'scan': 5000, 'members': 100, 'projection_members': 321, 'nodes': 51, 'relationships': 1, 'work': 5000, 'bytes': 8192}
+SEED_LIMITS = {'scan': 5000, 'members': 1, 'projection_members': 1, 'nodes': 50, 'relationships': 0, 'work': 0, 'bytes': 262144}
+
+
+def zero_counts(limits):
+    return {key: {'limit': limit, 'actual': 0, 'reached': False} for key, limit in limits.items()}
+
+
+@pytest.mark.parametrize('case', ['branch_withdrawal', 'branch_expired', 'seed_withdrawal', 'seed_expired'])
+def test_c2_restart_pages_report_their_limits(stack, case):
+    f1 = F1(stack)
+    if case.startswith('branch'):
+        kwargs = {'root_id': f1.ids['A1'], 'traversal': GraphTraversal(max_hops=3, relationship_limit=1),
+                  'bounds': GraphPageBounds(projection_member_limit=321, byte_limit=8192)}
+        search, limits = f1.search_id, BRANCH_LIMITS
+        first = f1.page(**kwargs)
+        withdrawn = first['relationships'][0]['support']['observation_id']
+    else:
+        kwargs, limits = {}, SEED_LIMITS
+        search = F2Lite(f1).search_id
+        first = f1.graph.page(search, HUMAN)
+        withdrawn = KnowledgeQueries(f1.db).read(first['seed_query_results'][0][1], HUMAN)['members'][0]['observation_id']
+    assert first['cursor'] and {key: bound['limit'] for key, bound in first['bounds'].items()} == limits
+    if case.endswith('withdrawal'):
+        f1.evidence.revoke(withdrawn)
+    else:
+        execute(f1.db, 'UPDATE knowledge_graph_pages SET expires_at=now() WHERE id=%s', (first['cursor'],))
+    before = page_rows(f1.db)
+    restart = f1.graph.page(search, HUMAN, cursor=first['cursor'], **kwargs)
+    assert restart['status'] == 'restart_required' and restart['cursor'] is None and restart['nodes'] == []
+    assert restart['bounds'] == zero_counts(limits)
+    assert page_rows(f1.db) == before
