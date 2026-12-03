@@ -16,4 +16,8 @@
 - S17-G08b: When stored search data cannot be read, the page answers HTTP 200 with only {search_id, workspace_id, status: "stored_state_unreadable", checked_at}, and the API error codes do not change.
 - S17-E12: Keep the rule that the root is not an item, and change the test row so that the 5,000-character caption belongs to a node returned at hop 1, whose page is larger than the limit and shows "bytes reached".
 - S17-E16: Move the 401-digit stored number from row E16 to row E17, with the result "invalid_graph_cursor", no error and no row shown.
+- S17-R1-C1: Keep the code; the contract order text and the docs state that the read of the first seed page comes first and its refusals can come before the scan-bound, cursor and branch-ID checks, and a test fixes this order.
+- S17-R1-C2: A restart page reports the same limits as a normal page of the same kind, with all counts 0 and all "reached" flags false.
+- S17-R1-C5: Cap the repeated-entity-ID list and the unavailable-entity-ID list at a fixed, documented number so that every page response stays at most 1,048,576 bytes, and give each capped list a count field and a "truncated" flag.
+- S17-R1-C6: Change the count in docs/data-model.md to the real number of installed tables (92), add the four missing dictionary rows, and amend the contract row and the test to match.
 - S17-L: Run S17 in the full lane.
