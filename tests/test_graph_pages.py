@@ -1437,3 +1437,37 @@ def test_gf4_e33_new_branch_after_withdrawal_keeps_the_root_usable(stack):
     assert authors[0]['support']['observation_id'] != observation
     assert all(p['current_coverage']['unavailable_or_superseded_members'] == 1 for p in pages)
     assert f1.ids['A1'] not in entities and 'alpha-handle' not in canonical(pages)
+
+
+# S17-R1-C1: the read of seed ordinal 0 comes before the scan-bound, cursor and branch-ID checks ------------------------
+
+UNREADABLE_KEYS = {'search_id', 'workspace_id', 'status', 'checked_at'}
+
+
+def _c1_requests(root):
+    """The three lookup-dependent refusals that come after the read of seed ordinal 0."""
+    return ({'bounds': GraphPageBounds(scan_bound=1)}, {'cursor': str(uuid.uuid4())}, {'root_id': root, 'branch_id': 'f' * 64})
+
+
+def test_c1_ordinal_zero_read_precedes_the_scan_bound_rule(stack):
+    f1 = F1(stack)
+    f1.builder.post([('synthetic-post', 'synthetic-author', 'synthetic')], minutes=30, synthetic=True)
+    synthetic = f1.graph.search(GraphScope(), HUMAN, request_id='c1-synthetic', include_synthetic=True)['search_id']
+    before = page_rows(f1.db)
+    for kwargs in _c1_requests(f1.ids['A1']):
+        with pytest.raises(EvidenceError) as error:
+            f1.graph.page(synthetic, HUMAN, **kwargs)
+        assert error.value.code == 'synthetic_evidence_excluded', kwargs
+    assert page_rows(f1.db) == before
+    tamper_field(f1, 'knowledge_query_results', 'coverage', '9' * 5000)
+    for kwargs in _c1_requests(f1.ids['A1']):
+        result = f1.page(**kwargs)
+        assert set(result) == UNREADABLE_KEYS and result['status'] == 'stored_state_unreadable', kwargs
+        assert result['search_id'] == f1.search_id and 'TAMPER-SENTINEL' not in canonical(result)
+    assert page_rows(f1.db) == before
+    knowledge = (ROOT / 'docs/knowledge.md').read_text()
+    order = knowledge[knowledge.index('Validation order:'):]
+    order = order[:order.index('\n')]
+    assert (order.index('the read of seed ordinal 0') < order.index('the scan-bound rule') < order.index('the cursor')
+            < order.index('the branch ID') < order.index('expiry and frontier'))
+    assert '`synthetic_evidence_excluded`' in order and '`stored_state_unreadable`' in order
