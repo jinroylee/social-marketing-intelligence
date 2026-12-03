@@ -1585,3 +1585,102 @@ def test_c4_unknown_saved_scope_key_fails_the_seed_continuation_closed(stack):
     before = page_rows(f1.db)
     assert_unreadable(f1.graph.page(search, HUMAN, cursor=first['cursor']), search)
     assert page_rows(f1.db) == before
+
+
+# S17-R1-C5: the repeated and unavailable ID lists have a fixed cap, so every page response fits ----------------------
+
+ID_LIST_CAP = 2000
+RESPONSE_LIMIT = 1_048_576
+
+
+def subject_ids(group):
+    return {source('content', f'content-{group}-{n}') for n in range(500)} | {source('account', f'author-{group}-{n}') for n in range(500)}
+
+
+def build_repeated(stack):
+    """32 observations of 500 content and author subjects each (1,000 fields); observations 16-31 repeat 0-15.
+
+    One more, older observation holds one new content item with a 780,000-character caption. It returns the
+    observation ID of each group of the newer half.
+    """
+    builder = Builder(stack, catalog=None)
+    builder.post([('big-content', 'big-author', 'x' * 780_000)], minutes=-1)
+    newer = {}
+    for repeat in range(2):
+        for group in range(16):
+            observation, _ = builder.post([(f'content-{group}-{n}', f'author-{group}-{n}', 'caption') for n in range(500)],
+                                          minutes=repeat * 16 + group)
+            if repeat:
+                newer[observation] = group
+    return builder, newer
+
+
+def capped(ids):
+    return sorted(ids)[:ID_LIST_CAP]
+
+
+def test_c5_seed_repeated_ids_fit_the_api_response_cap(stack):
+    from smi_review import ReviewApp
+    from test_review import running
+
+    builder, newer = build_repeated(stack)
+    graph = builder.graph
+    search = graph.search(GraphScope(member_limit=16), SERVER, request_id='c5-repeated')['search_id']
+    worst = graph.search(GraphScope(member_limit=17), SERVER, request_id='c5-worst')['search_id']
+    first = graph.page(search, SERVER)
+    assert first['seed_truncation']['truncated'] and first['cursor']
+    every = set().union(*(subject_ids(group) for group in range(16)))
+    with running(ReviewApp(builder.db)) as url:
+        # The newer half is ordinal 0 and the older half ordinal 1: every entity of ordinal 1 is repeated.
+        status, body, raw = get(url, f'/api/v1/graph/searches/{search}/pages?cursor={first["cursor"]}')
+        assert status == 200 and len(raw) <= RESPONSE_LIMIT
+        data = body['data']
+        assert data['status'] == 'ok' and data['nodes'] == [] and data['seed_ordinal'] == 1
+        assert data['repeated_entity_ids'] == capped(every)
+        assert data['list_truncation']['repeated_entity_ids'] == {'count': 16_000, 'truncated': True}
+        # Worst case: items near the 786,432-byte limit and a capped list on one page.
+        worst_first = graph.page(worst, SERVER)
+        status, body, raw = get(url, f'/api/v1/graph/searches/{worst}/pages?cursor={worst_first["cursor"]}&byte_limit=786432')
+        assert status == 200 and len(raw) <= RESPONSE_LIMIT
+        data = body['data']
+        assert {n['entity_id'] for n in data['nodes']} == {source('content', 'big-content'), source('account', 'big-author')}
+        assert data['bounds']['bytes']['actual'] > 780_000
+        assert len(data['repeated_entity_ids']) == ID_LIST_CAP and data['list_truncation']['repeated_entity_ids']['truncated']
+        # Seed restart: withdraw three observations of ordinal 0; 3,000 issued IDs become unavailable.
+        withdrawn = sorted(newer)[:3]
+        for observation in withdrawn:
+            builder.evidence.revoke(observation)
+        status, body, raw = get(url, f'/api/v1/graph/searches/{search}/pages?cursor={first["cursor"]}')
+        assert status == 200 and len(raw) <= RESPONSE_LIMIT
+        data = body['data']
+        assert data['status'] == 'restart_required' and data['cursor'] is None
+        gone = set().union(*(subject_ids(newer[observation]) for observation in withdrawn))
+        assert data['unavailable_ids'] == {'entity_ids': capped(gone), 'relationship_ids': []}
+        assert data['list_truncation']['unavailable_entity_ids'] == {'count': 3000, 'truncated': True}
+        assert data['list_truncation']['unavailable_relationship_ids'] == {'count': 0, 'truncated': False}
+
+
+def test_c5_branch_restart_caps_both_unavailable_lists(served):
+    """Class instance: a branch restart compares the stored `seen` and `seen_edges`, which have only the static bounds.
+
+    10,000 extra IDs in each list pass the static bounds; the restart lists them as unavailable, capped.
+    """
+    app, url, f1 = served
+    query = f'root={f1.ids["A1"]}&relationship_limit=1&max_hops=3'
+    status, body, _ = get(url, pages_path(f1, query))
+    first = body['data']
+    state = stored_state(f1.db, first['cursor'])
+    store_state(f1.db, first['cursor'], {**state, 'seen': sorted(set(state['seen']) | set(FAKE_ENTITIES)),
+                                         'seen_edges': sorted(set(state['seen_edges']) | set(FAKE_EDGES))})
+    observation, relationship, content = issued_observation(f1, first)
+    f1.evidence.revoke(observation)
+    status, body, raw = get(url, pages_path(f1, f'{query}&cursor={first["cursor"]}'))
+    assert status == 200 and len(raw) <= RESPONSE_LIMIT
+    data = body['data']
+    assert data['status'] == 'restart_required'
+    assert data['unavailable_ids']['entity_ids'] == capped(set(FAKE_ENTITIES) | {content})
+    assert data['unavailable_ids']['relationship_ids'] == capped(set(FAKE_EDGES) | {relationship})
+    counts = data['list_truncation']
+    assert counts['unavailable_entity_ids'] == {'count': 10_001, 'truncated': True}
+    assert counts['unavailable_relationship_ids'] == {'count': 10_001, 'truncated': True}
+    assert counts['repeated_entity_ids'] == {'count': 0, 'truncated': False}
