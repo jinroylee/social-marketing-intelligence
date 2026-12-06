@@ -11,4 +11,8 @@
 - S12-Q9: Cut text to 500 code points in governed reads and to 2,000 code points in source-free reads, and mark each cut value as truncated.
 - S12-Q10: The save command stores a recommendation only when a human actor sends it with `payload.confirmed` true; without that flag nothing is saved, and an agent or automation caller can never set it.
 - S12-X1: The exact brief read (`GET /api/v1/briefs/{id}`) returns `original_input` in full (up to 20,000 code points) with no cut and no truncated mark, and the S12-Q9 cut rule applies to all other text.
+- S12-G1: Refuse a criterion `id` longer than 100 code points at the write with a validation error, and never cut it.
+- S12-G2: The comparison read sends the criteria one time at the top, each candidate refers to a criterion by its ID, and the candidates come in pages (1 to 50, default 20) in rank order; with the largest valid input, each page must stay at or below 1 MiB, so lower the maximum page size if 50 does not fit.
+- S12-G3: The exact brief read lists at most the newest 20 interpretation outcomes, newest first, with the count of all outcomes and a flag when it lists fewer, and a paged read (1 to 50, default 20, newest first) returns the full history.
+- S12-G5: A save request without `payload.confirmed` true returns HTTP 400 with the error code `invalid_request` and the `reason` key `human_review_acknowledgement_required`, and saves nothing.
 - S12-L: Run S12 in the full lane.
