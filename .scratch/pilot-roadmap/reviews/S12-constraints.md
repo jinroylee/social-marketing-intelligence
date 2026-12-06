@@ -1,0 +1,13 @@
+# S12 constraints (neutral; binding decisions of the plan gate)
+
+- S12-Q1: Retire the current-knowledge-base journey routes and forms, keep only the frozen-dataset comparison form on a small old page, and open its result in the new comparison screen.
+- S12-Q2: A refused campaign command returns an existing generic error code plus a `reason` key from a closed, documented list of campaign codes, and the shared code registry does not change.
+- S12-Q3: Enforce the bounds of (a) on each brief write at the API, refuse a longer value or a longer list with a validation error (never cut the input), and bound any other brief list so that an exact brief read always stays at or below 1 MiB.
+- S12-Q4: Add paged reads for brief history and shortlist history with a page size of 1 to 50 (default 20), and do not change the S10 overview.
+- S12-Q5: Add a route on the shortlist ID that records the missing admission only when its state is `not_recorded`, returns the current state with no change in all other states, and never makes a second admission.
+- S12-Q6: An unselected model input is a comparison candidate that is an actual input of the result (coverage or ranking) but is not in the selection; its withdrawal makes coverage and the ranking assessment unavailable or `review_required`, and the selected items do not change.
+- S12-Q7: S12 adds no agent tool, only a human can confirm a recommendation, and S14 and S15 own the tools.
+- S12-Q8: Each request must name the method (`deterministic` or `ranked`) that the person chose, and the server has no default method.
+- S12-Q9: Cut text to 500 code points in governed reads and to 2,000 code points in source-free reads, and mark each cut value as truncated.
+- S12-Q10: The save command stores a recommendation only when a human actor sends it with `payload.confirmed` true; without that flag nothing is saved, and an agent or automation caller can never set it.
+- S12-L: Run S12 in the full lane.
