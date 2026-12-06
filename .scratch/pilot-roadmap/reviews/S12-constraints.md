@@ -15,4 +15,5 @@
 - S12-G2: The comparison read sends the criteria one time at the top, each candidate refers to a criterion by its ID, and the candidates come in pages (1 to 50, default 20) in rank order; with the largest valid input, each page must stay at or below 1 MiB, so lower the maximum page size if 50 does not fit.
 - S12-G3: The exact brief read lists at most the newest 20 interpretation outcomes, newest first, with the count of all outcomes and a flag when it lists fewer, and a paged read (1 to 50, default 20, newest first) returns the full history.
 - S12-G5: A save request without `payload.confirmed` true returns HTTP 400 with the error code `invalid_request` and the `reason` key `human_review_acknowledgement_required`, and saves nothing.
+- S12-E57: Synthetic support never counts in a successor; when the only support for a criterion is synthetic, the successor lists the criterion as `unknown` and the read states that synthetic support was excluded, and row E57 is tested with non-synthetic published interpretations made by the normal ingestion and publication owners.
 - S12-L: Run S12 in the full lane.
