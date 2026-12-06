@@ -10,4 +10,5 @@
 - S12-Q8: Each request must name the method (`deterministic` or `ranked`) that the person chose, and the server has no default method.
 - S12-Q9: Cut text to 500 code points in governed reads and to 2,000 code points in source-free reads, and mark each cut value as truncated.
 - S12-Q10: The save command stores a recommendation only when a human actor sends it with `payload.confirmed` true; without that flag nothing is saved, and an agent or automation caller can never set it.
+- S12-X1: The exact brief read (`GET /api/v1/briefs/{id}`) returns `original_input` in full (up to 20,000 code points) with no cut and no truncated mark, and the S12-Q9 cut rule applies to all other text.
 - S12-L: Run S12 in the full lane.
