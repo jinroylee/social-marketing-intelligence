@@ -20,4 +20,5 @@
 - S17-R1-C2: A restart page reports the same limits as a normal page of the same kind, with all counts 0 and all "reached" flags false.
 - S17-R1-C5: Cap the repeated-entity-ID list and the unavailable-entity-ID list at a fixed, documented number so that every page response stays at most 1,048,576 bytes, and give each capped list a count field and a "truncated" flag.
 - S17-R1-C6: Change the count in docs/data-model.md to the real number of installed tables (92), add the four missing dictionary rows, and amend the contract row and the test to match.
+- S17-R2-C1: On a seed page, cap `omitted_oversize` like `repeated_entity_ids` and `unavailable_ids`, with a count field and a "truncated" flag. Also give the three lists one shared ID budget for each page, so that the page response is always at most 1,048,576 bytes and the route answers HTTP 200. Fill the budget in a fixed, documented order, and document the cap and the flag.
 - S17-L: Run S17 in the full lane.
