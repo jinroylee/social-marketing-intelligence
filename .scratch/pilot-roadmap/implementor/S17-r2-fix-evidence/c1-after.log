@@ -1,0 +1,10 @@
+# managed run implementor-20261206232914-7330 at a3f8623: tests/test_graph_pages.py tests/test_graph.py tests/test_h3_docs_freshness.py (wrapper exit 0)
+................................................................................................................................................................................r2-c1 reproduction byte_limit=4096 status=200 bytes=923236
+r2-c1 reproduction byte_limit=None status=200 bytes=923238
+r2-c1 reproduction byte_limit=786432 status=200 bytes=923239
+.r2-c1 worst seed page byte_limit=4096 status=200 bytes=956670
+r2-c1 worst seed page byte_limit=None status=200 bytes=956672
+r2-c1 worst seed page byte_limit=786432 status=200 bytes=956673
+..................................................................................................................................................................................................................................................................................comparison base=b head=h
+........................................................................................
+539 passed in 577.87s (0:09:37)

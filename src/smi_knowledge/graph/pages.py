@@ -40,8 +40,13 @@ ITEM_CAP = 786_432
 FRONTIER_BATCH = 10_000
 MAX_GENERATION = 2_147_483_647
 NO_DEPENDENCIES = 'none'
-# At most 2,000 IDs (67 bytes each in JSON) per capped list: with items up to 786,432 bytes, a page stays below 1,048,576.
 ID_LIST_CAP = 2_000
+# One page lists at most 2,500 IDs (67 bytes each in JSON at most): 167,500 bytes. With items of at most 786,432 bytes,
+# 94,644 bytes stay for the other fields and the API envelope below the 1,048,576-byte response limit.
+ID_BUDGET = 2_500
+# The order in which the capped lists take the page ID budget, after the memberships of a branch page.
+BUDGET_ORDER = ('seed_query_results', 'omitted_oversize', 'repeated_entity_ids', 'unavailable_entity_ids',
+                'unavailable_relationship_ids')
 LIMITATIONS = ('work_limit_excludes_projection_build', 'bounded_published_support', 'not_complete_market_coverage',
                'adjacency_does_not_establish_identity_equivalence', 'mentions_do_not_establish_use_or_endorsement')
 _ENTITY = re.compile('[a-f0-9]{64}')
@@ -192,9 +197,20 @@ def _fits_projection(state, nodes, adjacency) -> bool:
     return set(state['seen']) <= set(nodes) and set(state['seen_edges']) <= edges and state['position'] < len(head)
 
 
-def _capped(ids):
-    """The first ``ID_LIST_CAP`` IDs of a sorted list, and its ``list_truncation`` entry (full count, truncated flag)."""
-    return ids[:ID_LIST_CAP], {'count': len(ids), 'truncated': len(ids) > ID_LIST_CAP}
+def budgeted(lists, used):
+    """Cut each list of ``lists`` (a ``BUDGET_ORDER`` key to a sorted list) to its share of the page ID budget.
+
+    ``used`` IDs (the memberships of a branch page, at most 149) take the budget first. Then each list, in
+    ``BUDGET_ORDER``, keeps its first IDs: at most ``ID_LIST_CAP`` and at most what the budget has left. Returns the
+    cut lists and the ``list_truncation`` entries: the full ``count``, and ``truncated`` when an ID is not listed.
+    """
+    left, kept, truncation = ID_BUDGET - used, {}, {}
+    for key in BUDGET_ORDER:
+        ids = lists[key]
+        kept[key] = ids[:max(0, min(ID_LIST_CAP, left))]
+        left -= len(kept[key])
+        truncation[key] = {'count': len(ids), 'truncated': len(ids) > len(kept[key])}
+    return kept, truncation
 
 
 def _bound(limit, actual, reached):
@@ -552,12 +568,14 @@ class _Page:
         expiries = sorted({state['expires_at'] for observation, state in states.items() if observation in displayed
                            and state['can_display'] and state['can_retain'] and state['expires_at'] is not None})
         displays = [p['display'] for p in parts]
-        repeated, repeated_count = _capped(extra['repeated_entity_ids'])
-        entity_ids, entity_count = _capped(extra['unavailable_ids']['entity_ids'])
-        relationship_ids, relationship_count = _capped(extra['unavailable_ids']['relationship_ids'])
-        extra = {**extra, 'repeated_entity_ids': repeated, 'unavailable_ids': {'entity_ids': entity_ids, 'relationship_ids': relationship_ids},
-                 'list_truncation': {'repeated_entity_ids': repeated_count, 'unavailable_entity_ids': entity_count,
-                                     'unavailable_relationship_ids': relationship_count}}
+        lists, truncation = budgeted(
+            {'seed_query_results': [[n, self.ordinals[n]] for n in self._used], 'omitted_oversize': omitted,
+             'repeated_entity_ids': extra['repeated_entity_ids'], 'unavailable_entity_ids': extra['unavailable_ids']['entity_ids'],
+             'unavailable_relationship_ids': extra['unavailable_ids']['relationship_ids']},
+            sum(len(ids) for membership in extra['memberships'].values() for ids in membership.values()))
+        extra = {**extra, 'repeated_entity_ids': lists['repeated_entity_ids'],
+                 'unavailable_ids': {'entity_ids': lists['unavailable_entity_ids'], 'relationship_ids': lists['unavailable_relationship_ids']},
+                 'list_truncation': truncation}
         checked_at = self.now.isoformat()
         cursor_expires_at = (self.now + timedelta(seconds=CURSOR_SECONDS)).isoformat() if cursor else None
         current = {'permitted_members': len(members) if status != 'restart_required' else 0,
@@ -583,8 +601,8 @@ class _Page:
             'root_id': self.request['root_id'], 'method_version': METHOD_VERSION,
             'selection_digest': self.selection_digest, 'support_digest': self.support_digest,
             'seed_pages': seed_pages or len(self.ordinals),
-            'seed_query_results': [[n, self.ordinals[n]] for n in self._used],
-            **extra, 'omitted_oversize': omitted, 'nodes': nodes, 'relationships': relationships,
+            'seed_query_results': lists['seed_query_results'],
+            **extra, 'omitted_oversize': lists['omitted_oversize'], 'nodes': nodes, 'relationships': relationships,
             'traversal': asdict(self.traversal) if self.traversal else None, 'traversal_digest': self.traversal_digest,
             'current_coverage': current, 'result_statement': statement, 'policy_frontier': frontier, 'checked_at': checked_at,
             'expiries': [e.isoformat() for e in expiries] if frontier != NO_DEPENDENCIES else [],
