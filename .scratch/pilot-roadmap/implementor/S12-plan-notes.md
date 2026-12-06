@@ -113,3 +113,23 @@ A marketer creates a campaign, gets an automatically saved supported shortlist, 
     - (a) Approve the migration of these files, with only the route calls changing and the owner assertions kept.
     - (b) Keep the legacy routes, and S12 does not retire them. This contradicts S12-A08.
     - Recommendation: (a).
+
+## Plan-gate decisions applied (S12-merge)
+
+Source: `reviews/S12-constraints.md` (copied into this tree) and the DECISION and RULE lines of `answers/S12-ans-gate-decisions.md`. The `[S12-Qn]` markers for Q1–Q10 are removed. `[S12-Q11]` stays open. Rows went from 60 to 66.
+
+- S12-L: the lane line and the risk flags state the full lane.
+- S12-Q1 (a): AC15 is unchanged in scope. Row E61 adds the frozen-dataset page `GET /campaigns/{id}/dataset-comparison`, the redirect to the new comparison screen and 404 for the removed campaign page. The risk flags name the added legacy page.
+- S12-Q2 (a): AC3 and the interfaces state the `reason` key with the closed list. Rows E34 and E35 already cover it.
+- S12-Q3 (a, stricter): AC8 states that the API refuses a value or list above its bound and never cuts brief input. I added bounds for the other brief lists and strings, so that the exact brief read stays at or below 1 MiB: criterion `id` ≤ 100; `catalog_id`, `brand_id`, each product ID and each known-account field ≤ 100; each platform ≤ 50; `context` keys only the four installed keys. Worst-case estimate with 4-byte characters: about 540 KB of document plus about 230 KB of executable profile, about 800 KB in total. R9 lists the 20 newest interpretations plus `interpretation_count`, so that list is bounded too. Row E62 is new. E15 shows the worst brief.
+- S12-Q4 (a): AC8 states paged R10/R11 (1–50, default 20) and that the S10 overview does not change. Rows E04, E07 and E09 already cover it.
+- S12-Q5 (a, stricter): AC9 states that R7 records only in `not_recorded`, returns the current disposition unchanged in every other state, and never admits twice. A human revision now gives 200 `not_applicable` instead of the earlier 400. Row E63 is new.
+- S12-Q6 (a): AC11 is unchanged. Row E56 already covers it.
+- S12-Q7 (a): AC1 states that S12 adds no agent tool. Row E64 checks the route list and the refusal for a non-human reviewer actor.
+- S12-Q8 (a, stricter): AC1 states that `method` is required, with no server default, and the refusal reason `invalid_recommendation_method`. Row E21 adds `method: null`. R8 (regeneration) has no method field. It keeps the saved method of the original, as `docs/campaigns.md` already states. I read the decision as applying to the R5 recommend request that the question named.
+- S12-Q9 (a): the text-cut definition marks each cut value with `truncated_fields`. Row E66 adds a source-free cut case, and E13 is the governed case.
+- S12-Q10 (a, stricter): AC1, AC4, AC12, AC13 and AC15 state that R6 saves only with `confirmed: true` from a human reviewer. A missing, false or non-boolean flag gives 400 `human_review_acknowledgement_required` with no row. The legacy draft save is dropped on purpose (AC15). The owner allows a confirmed save with an empty selection, because the confirmation checks run per selection (`store.py:768-779`), so S12-A02 still holds. Row E65 is new. E53 now sends `confirmed: true`.
+
+### Open item S12-X1
+
+Q3 allows `original_input` up to 20,000 code points and requires an exact brief read at or below 1 MiB. Q9 cuts source-free reads at 2,000 code points. R9 is a source-free read. So an `original_input` between 2,001 and 20,000 code points comes back cut, and S12-A01 ("reopen the exact saved inputs") cannot hold for that field. The contract applies Q9 literally and marks the clause `[S12-X1]` (AC8, AC16, E15). The options are in the result file.
