@@ -1,0 +1,115 @@
+# S12 plan notes (Implementor)
+
+Ticket: S12, plan gate. Contract: `.scratch/pilot-roadmap/contracts/S12-contract.md` (17 ACs, 60 rows). Baseline: `4585742`. Spec: `implementation-roadmap/specs/12-campaign-decisions.md` (identical to the control checkout copy).
+
+## Goal
+
+A marketer creates a campaign, gets an automatically saved supported shortlist, optionally curates it and deliberately regenerates after new knowledge, all through the C1 client and public `/api/v1`. The smallest change that meets it: most owner operations already exist. S12 is mainly a public HTTP command surface, governed read models, a client screen set and the retirement of the legacy English-only forms. Owner semantics change in two places only: the save-first admission result, and paged history reads.
+
+## Lessons applied
+
+- IMPLEM-010: every S12 command validates the whole body (envelope, heads, payload bounds) before the first owner call (AC1, AC8 bounds, E16–E28). E41 checks that each refusal leaves the tables byte-identical.
+- IMPLEM-011: the admission failure after the shortlist commit is one total boundary over every exception kind (`EvidenceError`, database error, `OSError`, other `Exception`): E42.
+- IMPLEM-014: AC17 lists each doc and AGENTS.md sentence; E31–E33 grep for absence phrases and numbers.
+- IMPLEM-015: each untrusted boundary has literal rows. JSON body (E16, E18, E21, E22), path and query (E04, E28), stored JSONB (E23, E24).
+- IMPLEM-017: at the handoff, each AC clause and row maps to an assertion. The test plan below lists the planned file for each.
+- IMPLEM-019: the A04 withdrawal clause has a selected sibling and an unselected sibling (AC11). The A03 failure clause has each exception kind (E42).
+- IMPLEM-020: the capped owner reads are listed below. E08 and E09 put more items than the cap in front of the wanted item.
+- IMPLEM-021: the support-state rule stays in `read_comparison`. R13, R14 and the S10 inspector reuse it (E38). S12 adds no second copy.
+- IMPLEM-022: expected IDs are fixture literals (E47). Every-item assertions also assert a non-empty set (E48).
+- IMPLEM-023: R13, R14 and the S10 inspector report one support state for one candidate (E38).
+- Catalog classes: C2 (E01–E15), C3 (E16–E28), C4 (E29–E33), C5 (E34–E38), C6 (E39–E44, E50), C8 (E46–E49). C1 and C7 are not applicable. C1 does not apply because S12 adds no text matching: S07 and S06 own matching, and S12 does not change it.
+
+## Facts from the code
+
+- Owner operations exist and are tested. They are `start`, `revise_brief`, `interpret_criteria`, `prepare_current_comparison`, `recommend`, `recommend_ranked`, `save_shortlist`, `read_*`, `CampaignRecommendations.recommend`, `regeneration_offer`, `regenerate` and `read_regeneration`. The codes are `EvidenceError` strings. The heads are integer versions (`store.py:76-880`, `smi_tasks/campaigns/__init__.py:18-126`).
+- `prepare_current_comparison` already selects through the S07 port. It uses `derive_scope` with the human brief, then `queries.search` (`store.py:385-393`), and pins the S07 coverage in `coverage['retrieval']` (`store.py:401`). The S07 defaults are `scan_bound` 5,000, at most 100 accounts and 3 members per account. `build_comparison` caps candidates at 100 (`comparison.py:62-64, 129`). So S12-A06 needs only the public read and a test with more than 100 publications (E08). It needs no new selection code.
+- Brand and product judgments already come from supported, published interpretations: the `comparison.py:81-95` `VALUE_FIELDS` match. So S12-A05 needs the S06 task-published interpretations in the fixture (E57). It needs no new judgment code.
+- `CampaignRecommendations.recommend` saves first and then calls `submit_campaign_discovery`. An admission exception propagates to the caller, and the shortlist stays committed. A retry re-admits, with one disposition per shortlist (`tasks/schema.sql:120-130`). No state records an "interrupted admission". The absence of a disposition row on a generated shortlist is that state (`not_recorded` in the contract).
+- No paged brief or shortlist history read exists. `read_campaign` and `read_campaign_overview` return all versions with no limit (`store.py:126-131`, `reads.py:150-156`). `UNIQUE (campaign_id, version)` exists on both tables, so keyset paging by version needs no DDL.
+- Fee and audience are listed unknowns. `BASE_UNKNOWNS` (`comparison.py:13`) is in every candidate's `unknowns`. The `fee` and `audience_geography` criteria always give `unknown`/`not_assessable`.
+- `save_shortlist` accepts an empty `selections` tuple, so an empty human revision is already possible.
+- A ranked attempt that is not configured records status `blocked` with the capability reason (`store.py:565-580`), and it has no fallback. A command that gets this outcome returns 200 with that status, not an error.
+- The API error registry is closed and protected (`codes.py`, `generate_client_registry.py`). `_owner_fault` maps everything except `*not_found` and one conflict to 503 (`workspace.py:153-158`). The campaign commands need a 400/409 mapping (AC3).
+- The only production POST route is the locale command. `parse_json` gives 413 above 1 MiB and refuses depth above 32 and forged identity keys (`api/contracts.py:133-158`).
+- The legacy routes, their tests and their link sources are mapped in the contract (AC15) and below.
+- Brief text has no length bound in `Brief.validate`. An API body is at most 1 MiB, so a saved brief can be almost 1 MiB, and an exact read of it would then exceed the response cap. Hence the API bounds in AC8 [Q3].
+
+## Capped owner reads (IMPLEM-020)
+
+| Read | Cap | Row |
+|---|---|---|
+| S07 `select_page` (account mode) | 100 accounts, 3 members/account, `scan_bound` 5,000 | E08 |
+| `build_comparison` | 100 candidates | E14 |
+| `read_candidate_evidence` (S10) | 100 members | unchanged, E38 |
+| `CompletionInbox.list` | newest 100 events | not used by S12 routes; R15 reads one event by ID |
+| New R10/R11 | 1–50 per page | E04, E07, E09 |
+
+## Design choices (reasoning, not contract text)
+
+- **Commands on owner IDs.** Each command path names the owner record that the shared contract calls "exact target". `target` carries the brief ID where the owner call needs the brief, and `expected_head` carries the heads the owner fences on. I chose this so that the server can reject a stale head with the current head in the error, as the shared contract asks.
+- **Method in the payload (R5).** The legacy UI has two buttons (deterministic and ranked). The shared contract forbids payload control of model identity, provider or cost, but not of the method. I kept the method as a human choice for each request [Q8].
+- **R7 admission retry route.** The `createApi` handle keeps a request only in memory. After a restart, the browser cannot resend the R5 command. The disposition is one per shortlist and idempotent, so a route keyed on the shortlist ID is safe to repeat [Q5].
+- **Text cut of 500 code points in governed reads.** 100 candidates, each with a reason and 3 evidence entries, at 2,000 code points × 4 bytes per value, can exceed 1 MiB. At 500, the estimate is about 100 × (2 KB reason + 6 KB evidence + about 1 KB IDs) ≈ 900 KB. E13 measures it through the route. If the measure fails, the fallback is to list the evidence entries with a count and a truncated flag (catalog C2.10) [Q9].
+- **`reason` in the error envelope.** It lets the UI explain "unknowns not acknowledged", and the closed registry stays unchanged. It is a new envelope key. The S04 D2 text allows "safe record and head metadata", and an owner code is safe [Q2].
+- **Unreadable stored JSON (E23, E24).** S10 decoded stored JSON as text for its reads (`reads.py`). The S12 reads decode more columns. They get the same treatment, with named codes, so that tampered rows give 200 with a code and never 500.
+- **Facade.** S12 extends `ReviewWorkspace`, or adds a sibling `DecisionWorkspace` if `workspace.py` gets too long. It holds no SQL in either case.
+
+## Test plan (IMPLEM-017 map, planned files)
+
+- `tests/test_decisions_http.py` (new): AC1–AC12 and AC16, rows E01–E28 and E34–E58 through public loopback HTTP with real PostgreSQL and simulated provider I/O.
+- `tests/client/decisions.test.mjs` (new): AC13 and AC14, rows E36, E59 and E60. Freshness uses the S04 controller with fake clocks.
+- `tests/test_decisions_parity.py` (new): AC15 and E50, one parity test for each removed route. Removal happens in a later commit.
+- Docs rows E29–E33: `tests/test_decisions_docs.py` (new). The greps and commands are recorded in the report.
+- Migrated existing tests [Q11]: `tests/test_review.py`, `test_recommendations.py`, `test_ranked_recommendations.py`, `test_campaign_coverage.py`, `test_criteria_interpretation.py`, `test_current_comparisons.py`, `test_shortlist_curation.py`, `test_campaign_regeneration.py`, `test_operator_commands.py`, `test_pilot_configuration.py`, `test_monitoring_planning.py`, `test_workspace_http.py`, `tests/client/workspace.test.mjs`, `tests/client/http-integration.mjs` and `test_completion_inbox.py`. Only the route calls change. The owner assertions stay.
+
+## Questions for the product owner
+
+1. **Q1 — Legacy retirement scope and the frozen-dataset path.** The legacy `GET /campaigns/{id}` page also hosts the frozen-dataset comparison form (`POST /campaigns/{id}/comparisons`, which also runs `knowledge.prepare`). The spec composes only `prepare_current_comparison`.
+   - (a) Retire the current-KB journey routes and keep the frozen-dataset form on a small legacy page (`GET /campaigns/{id}/dataset-comparison`). Its result opens the new comparison screen. This is the contract default.
+   - (b) Add the frozen-dataset comparison to R4 (`payload.source: "dataset"`, `dataset_id`) and retire every listed route, including the frozen form. This needs more scope and tests.
+   - (c) Retire nothing until a later ticket.
+   - Recommendation: (a). The spec does not name the frozen path, and (a) removes every English-only form that the C1 journey replaces.
+2. **Q2 — Error detail for refused commands.**
+   - (a) Add a `reason` key (closed campaign code list) to the error envelope, with the registry unchanged. This is the default.
+   - (b) Add new API error codes to `codes.py` (a protected file, needs approval).
+   - (c) Generic codes only, and the UI cannot say why a curation failed.
+   - Recommendation: (a).
+3. **Q3 — Brief text bounds at the API.** The default values are: `objective`, `target_market` and each `context` value at most 2,000 code points; `original_input` at most 20,000; a criterion label or value at most 500; at most 50 criteria, 50 products, 10 platforms and 100 known accounts. Today there is no bound.
+   - (a) These values. This is the default.
+   - (b) Other values.
+   - (c) No bound, and an exact brief read can then exceed 1 MiB (`response_too_large`).
+   - Recommendation: (a). Legacy forms are not changed by this (they are removed).
+4. **Q4 — History reads.**
+   - (a) New paged reads R10 and R11 (1–50, default 20), with the S10 overview unchanged. This is the default.
+   - (b) Also cap the S10 overview lists.
+   - (c) No paged reads; the screen uses the S10 overview.
+   - Recommendation: (a). The spec says "public paginated history only where needed", and long campaigns make the unbounded overview the size risk. (b) changes an S10 route.
+5. **Q5 — Interrupted admission link.**
+   - (a) A dedicated R7 route on the shortlist ID. This is the default.
+   - (b) Resend the same R5 command only, which is not possible after a restart.
+   - Recommendation: (a).
+6. **Q6 — Meaning of "withdrawal of an unselected model input" (S12-A04).** The contract reads it as a comparison candidate that is an actual input of the result (coverage or ranking) but is not in the selection. Its withdrawal makes the coverage and the ranking assessment unavailable, or `review_required`, and leaves the selected items unchanged (AC11).
+   - (a) This reading.
+   - (b) Another meaning (please state it).
+   - Recommendation: (a). It follows AT §Shared contract: "All actual inputs influence a model result, including unselected findings."
+7. **Q7 — Agent tools.** The spec says that tools may request a recommendation under configured automation authority but cannot confirm human review.
+   - (a) S12 adds no tool. The owner rule (confirmation is human only) is asserted, and the tool surface stays with S14 and S15. This is the default.
+   - (b) S12 adds a recommend tool to the existing tool registry.
+   - Recommendation: (a).
+8. **Q8 — Method choice.**
+   - (a) The human chooses `deterministic` or `ranked` per R5 request, as the two legacy buttons do. This is the default.
+   - (b) A server configuration selects the method.
+   - Recommendation: (a).
+9. **Q9 — Text cut in governed reads.**
+   - (a) 500 code points, with 2,000 in source-free reads. This is the default.
+   - (b) The S10 values (2,000 in detail reads) with evidence-list truncation.
+   - Recommendation: (a). E13 tests the worst case either way.
+10. **Q10 — Confirmation.**
+    - (a) `payload.confirmed` on R6, as the legacy draft and confirm actions do. This is the default.
+    - (b) A separate confirm route.
+    - Recommendation: (a). The owner already treats confirmation as a separate save.
+11. **Q11 — Edits of existing tests.** AC15 removes legacy routes that 15 existing test files call (listed in the test plan). The guard rule needs the product owner's exact approval to edit tests that exist at the ticket base.
+    - (a) Approve the migration of these files, with only the route calls changing and the owner assertions kept.
+    - (b) Keep the legacy routes, and S12 does not retire them. This contradicts S12-A08.
+    - Recommendation: (a).
