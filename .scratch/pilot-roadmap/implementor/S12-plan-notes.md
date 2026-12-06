@@ -133,3 +133,5 @@ Source: `reviews/S12-constraints.md` (copied into this tree) and the DECISION an
 ### Open item S12-X1
 
 Q3 allows `original_input` up to 20,000 code points and requires an exact brief read at or below 1 MiB. Q9 cuts source-free reads at 2,000 code points. R9 is a source-free read. So an `original_input` between 2,001 and 20,000 code points comes back cut, and S12-A01 ("reopen the exact saved inputs") cannot hold for that field. The contract applies Q9 literally and marks the clause `[S12-X1]` (AC8, AC16, E15). The options are in the result file.
+
+- S12-X1 (Answerer decision, constraint line S12-X1): AC8, AC16 and E15 now state that R9 returns `original_input` in full (up to 20,000 code points), with no cut and no mark. The Q9 cut applies to all other text. The `[S12-X1]` marker is removed. The new row E67 checks a 2,001-code-point `original_input` across a restart. The contract has 67 rows.

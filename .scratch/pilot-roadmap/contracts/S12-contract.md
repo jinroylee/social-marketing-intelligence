@@ -2,7 +2,7 @@
 
 Lane: full — L size, public /api/v1 commands, protected AGENTS.md edits.
 
-Status: the plan-gate decisions S12-L and S12-Q1 to S12-Q10 are merged. The binding rules are in `.scratch/pilot-roadmap/reviews/S12-constraints.md`. Two items are open: [S12-Q11] (the product owner decides it) and [S12-X1] (AC8). Source spec: `implementation-roadmap/specs/12-campaign-decisions.md`, cited as "S12 §<section>". Shared contract: `implementation-roadmap/architecture-target.md#shared-contract` ("AT §Shared contract"). Client foundation rules: `docs/local-review.md` D1–D4 ("LR D<n>"). S10 contract: `.scratch/pilot-roadmap/contracts/S10-contract.md`.
+Status: the plan-gate decisions S12-L and S12-Q1 to S12-Q10 are merged. The binding rules are in `.scratch/pilot-roadmap/reviews/S12-constraints.md`. The decision S12-X1 is merged (AC8). One item is open: [S12-Q11] (the product owner decides it). Source spec: `implementation-roadmap/specs/12-campaign-decisions.md`, cited as "S12 §<section>". Shared contract: `implementation-roadmap/architecture-target.md#shared-contract` ("AT §Shared contract"). Client foundation rules: `docs/local-review.md` D1–D4 ("LR D<n>"). S10 contract: `.scratch/pilot-roadmap/contracts/S10-contract.md`.
 
 ## Objective
 
@@ -106,7 +106,7 @@ A marketer creates a campaign, receives an automatically saved supported shortli
 
 8. **AC8 — History and exact reads (R9–R12, R15, R16).** Source-free.
    - R10 and R11 page by version, newest first. `limit` is 1–50, default 20. `cursor` is the decimal version of the last item of the previous page (an integer from 1 to 2,147,483,647). `next_cursor` is null on the last page. An item holds IDs, version, author (`recorded_by`, `actor_kind`), `recorded_at` and status; R10 items add `objective` and `target_market` (text cut); R11 items add `method_label`, `selection_summary` and `source_shortlist_id`. The S10 overview does not change.
-   - R9 returns the exact brief version: original human `document`, `executable_profile` (or null for a legacy brief), `version`, `recorded_by`, `recorded_at`, `current_brief_version`, the 20 newest interpretations of this brief (ID, status, reason) and `interpretation_count`. R9 applies the source-free text cut: an `original_input` above 2,000 code points comes back as its first 2,000 code points with `truncated_fields: ["original_input"]`. [S12-X1]
+   - R9 returns the exact brief version: original human `document`, `executable_profile` (or null for a legacy brief), `version`, `recorded_by`, `recorded_at`, `current_brief_version`, the 20 newest interpretations of this brief (ID, status, reason) and `interpretation_count`. R9 returns `document.original_input` in full (up to 20,000 code points), with no cut and no `truncated_fields` entry for it. The text cut applies to every other text value of R9 and of all other S12 reads.
    - R12 returns the interpretation: status, reason, `brief_id`, the generated criteria additions beside the unchanged human criteria, producer `{actor_id, kind: "automation"}`, and `selectable` (true only for `succeeded` on the current brief).
    - R15 returns the offer: event ID, task ID, completion kind, `source_shortlist_id`, current brief and heads, succeeded interpretations of the current brief, saved method (`deterministic` or `ranked`), the action history, and `allowed_actions` with `accept_regeneration` only while the offer is current.
    - R16 returns `read_regeneration`.
@@ -155,7 +155,7 @@ A marketer creates a campaign, receives an automatically saved supported shortli
     - **Dropped on purpose**: the draft save action of the legacy curation form. R6 saves only confirmed human revisions. `docs/local-review.md` states this.
     - Existing tests that use a removed route are migrated to the S12 routes in the same commit set, with the same assertions on the owner results. [S12-Q11]
 
-16. **AC16 — Restart and exact reopening.** (S12-A01.) Through public HTTP only: R1, R2, R3, explicit interpretation selection and R5 run; after a server restart R9, R10, R11, R13 and R14 return the same brief documents (with the AC8 cut of `original_input` [S12-X1]), profile, interpretation ID, comparison candidates and order, and shortlist positions.
+16. **AC16 — Restart and exact reopening.** (S12-A01.) Through public HTTP only: R1, R2, R3, explicit interpretation selection and R5 run; after a server restart R9, R10, R11, R13 and R14 return the same brief documents (`original_input` in full, AC8), profile, interpretation ID, comparison candidates and order, and shortlist positions.
 
 17. **AC17 — Docs and checklist.** Each file states the given behaviour (ASD-STE100):
     - `docs/campaigns.md`: the S12 routes and owner calls, the save-first disposition with `not_recorded` and R7, the regeneration offer route, the explicit interpretation selection.
@@ -184,7 +184,7 @@ A marketer creates a campaign, receives an automatically saved supported shortli
 | E12 | C2.9 | R13/R14 with `synthetic=true` on a non-synthetic campaign; any command body with `include_synthetic` key in payload | Read: same result as `false`; command: 400 `invalid_request` | AC1 |
 | E13 | C2.10 | Worst shortlist: 100 selected items, each human `reason` of 600 code points of `가`, 3 evidence items per candidate | R14 200; each `reason` 500 code points with `truncated_fields: ["reason"]`; body ≤ 1,048,576 bytes; same at `synthetic=false` and `true` | AC5 |
 | E14 | C2.10 | Worst comparison: 100 candidates, every judgment and unknown list full, 3 members each | R13 200, body ≤ 1,048,576 bytes | AC6 |
-| E15 | C2.10 | Worst brief: every AC8 bound at its maximum with 4-byte characters (`😀`) | R1 200; R9 200, body ≤ 1,048,576 bytes; every value other than `original_input` is unchanged; `original_input` is its first 2,000 code points with `truncated_fields: ["original_input"]` [S12-X1] | AC8 |
+| E15 | C2.10 | Worst brief: every AC8 bound at its maximum with 4-byte characters (`😀`) | R1 200; R9 200, body ≤ 1,048,576 bytes; every value is unchanged, `original_input` included (20,000 code points); no `truncated_fields` in `document` | AC8 |
 | E16 | C3.1 | R1 body with nesting depth 33 | 400 `invalid_request`; no campaign row | AC1 |
 | E17 | C3.2 | C3.2 not applicable: S12 adds no CLI | — | — |
 | E18 | C3.3 | R2 `expected_head` = an integer of 4,301 digits; `-1`; `0`; `true`; `1.0` | 400 `invalid_request` for each; rows unchanged | AC2 |
@@ -218,7 +218,7 @@ A marketer creates a campaign, receives an automatically saved supported shortli
 | E46 | C8.1 | F12 built only by the real producers named in the definition; task discovery uses the worker with simulated provider I/O | No hand-inserted campaign, publication or interpretation row in any S12 test | all |
 | E47 | C8.2 | Expected IDs in E08, E12, AC12 | Literals from the fixture table (A1–A4, I1, P1, B1) or the identity rule; no expected value from an S12 read | all |
 | E48 | C8.3 | Every assertion over all `selected[]`, candidates or rows | Also asserts the set is non-empty | all |
-| E49 | C8.4 | Each expected value of E01–E66 | One assertion; a near-miss control that drops or changes the value fails | all |
+| E49 | C8.4 | Each expected value of E01–E67 | One assertion; a near-miss control that drops or changes the value fails | all |
 | E50 | C6.1 | Parity list for each removed route (AC15): brief form fields and criteria editor; campaign page brief history, interpretations, actions, shortlist list; comparison page candidates, judgments, curation form; shortlist page items, producer, method, coverage, disposition; regenerate page offer and form | Each field and action is present on the new screen through public HTTP and the client module before the route is removed | AC15 |
 | E51 | S12-A01 | R1 → R2 → R3 → select I1 → R5 deterministic → restart → R9, R10, R11, R13, R14 | Same documents, I1, candidate IDs and order, positions | AC16 |
 | E52 | S12-A02 | F12 R5 deterministic | A2 eligible and selected; every selected item `gaps` ⊇ {`fees`, `audience_geography`} | AC5, AC12 |
@@ -236,6 +236,7 @@ A marketer creates a campaign, receives an automatically saved supported shortli
 | E64 | S12-Q7 | Server built with a reviewer actor of kind `automation`; R6 with `confirmed: true`; the route list of the router at the S12 head | 503 `configuration_required`, reason `human_action_required`, no row; the route list equals the S10 routes plus R1–R16 and contains no tool route | AC1 |
 | E65 | S12-Q10 | R6 with `confirmed: false`; with no `confirmed` key; with `confirmed: "true"` | 400 `invalid_request`, reason `human_review_acknowledgement_required`, no shortlist row, `shortlist_version` unchanged | AC1, AC4 |
 | E66 | S12-Q9 | Interpretation whose generated criterion `label` has 2,001 code points (simulated Responses output through `interpret_criteria`); R12 | R12 `label` is its first 2,000 code points; that criterion object has `truncated_fields: ["label"]` | AC8 |
+| E67 | S12-X1 | R1 with `original_input` of 2,001 code points `가` and a criterion `label` of 500 code points; restart; R9; R10 | R9 `original_input` is all 2,001 code points, no `truncated_fields` for it; R10 item `objective` and R9 `label` unchanged (within their bounds); the same values after the restart | AC8, AC16 |
 
 ## Interfaces touched
 
@@ -262,6 +263,5 @@ A marketer creates a campaign, receives an automatically saved supported shortli
 - Public /api/v1 change: yes — 8 commands and 8 reads; the error envelope key `reason` with a closed list; the error code registry unchanged. One legacy HTML page is added: `GET /campaigns/{id}/dataset-comparison`.
 - tools/check.py, CI, agent config, protected files: yes — five AGENTS.md files (AC17); `codes.py`, `generate_client_registry.py` and `check_client.mjs` unchanged.
 - Existing tests: migration of tests that use removed legacy routes (AC15) edits tests that exist at the ticket base; this needs the product owner's approval. [S12-Q11]
-- Open contract item: [S12-X1] (AC8, the R9 cut of `original_input`).
 - Lane: full (S12-L).
 - Expected product diff: L — about 2,500–4,000 lines of product code, client and tests.
