@@ -1,0 +1,17 @@
+synthetic git-common-dir: <scratchpad>/s17/synth/.git
+== case 1: synthetic context absent (no S17 approval)
+ls: <scratchpad>/s17/synth/.git/h1-trust: No such file or directory
+comparison base=d952b3da4ddb3351559a86db174db381552596ea head=56f53324a16cd49d822db1c93574d172f7e9e188
+"src/smi_knowledge/graph/AGENTS.md":1: PROTECTED_CHANGE: Restore the change or request exact product-owner approval; agents cannot grant it.
+"src/smi_review/api/AGENTS.md":1: PROTECTED_CHANGE: Restore the change or request exact product-owner approval; agents cannot grant it.
+exit=1
+== case 2: synthetic context with the S17 approval
+{"schema_version": 1, "approvals": [{"approval_commit": "e08b8403109ae8e8e484e3ad0692429f90fb1329", "manifest_sha256": "6d63443dfe1a7c49e1598d2b7e97bf9edf0710e40c873da1fab28d648b6b652e", "decision_id": "S17-signoff-2026-12-07"}], "revoked": []}
+comparison base=d952b3da4ddb3351559a86db174db381552596ea head=56f53324a16cd49d822db1c93574d172f7e9e188
+exit=0
+== case 3: synthetic context with the S17 decision_id revoked
+{"schema_version": 1, "approvals": [{"approval_commit": "e08b8403109ae8e8e484e3ad0692429f90fb1329", "manifest_sha256": "6d63443dfe1a7c49e1598d2b7e97bf9edf0710e40c873da1fab28d648b6b652e", "decision_id": "S17-signoff-2026-12-07"}], "revoked": ["S17-signoff-2026-12-07"]}
+comparison base=d952b3da4ddb3351559a86db174db381552596ea head=56f53324a16cd49d822db1c93574d172f7e9e188
+"src/smi_knowledge/graph/AGENTS.md":1: PROTECTED_CHANGE: Restore the change or request exact product-owner approval; agents cannot grant it.
+"src/smi_review/api/AGENTS.md":1: PROTECTED_CHANGE: Restore the change or request exact product-owner approval; agents cannot grant it.
+exit=1
