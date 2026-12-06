@@ -2,7 +2,7 @@
 
 Lane: full — L size, public /api/v1 commands, protected AGENTS.md edits.
 
-Status: plan gate. Clauses marked [S12-Qn] take the default that the plan notes recommend and change if the product owner decides otherwise. Source spec: `implementation-roadmap/specs/12-campaign-decisions.md`, cited as "S12 §<section>". Shared contract: `implementation-roadmap/architecture-target.md#shared-contract` ("AT §Shared contract"). Client foundation rules: `docs/local-review.md` D1–D4 ("LR D<n>"). S10 contract: `.scratch/pilot-roadmap/contracts/S10-contract.md`.
+Status: the plan-gate decisions S12-L and S12-Q1 to S12-Q10 are merged. The binding rules are in `.scratch/pilot-roadmap/reviews/S12-constraints.md`. Two items are open: [S12-Q11] (the product owner decides it) and [S12-X1] (AC8). Source spec: `implementation-roadmap/specs/12-campaign-decisions.md`, cited as "S12 §<section>". Shared contract: `implementation-roadmap/architecture-target.md#shared-contract` ("AT §Shared contract"). Client foundation rules: `docs/local-review.md` D1–D4 ("LR D<n>"). S10 contract: `.scratch/pilot-roadmap/contracts/S10-contract.md`.
 
 ## Objective
 
@@ -14,10 +14,10 @@ A marketer creates a campaign, receives an automatically saved supported shortli
 - **Command body**: the JSON object `{"request_id": <canonical UUID>, "target": <value or null>, "expected_head": <value or null>, "payload": <object>}`. AC1 gives the `target`, `expected_head` and `payload` shape of each command. Any other top-level key, or a missing key, gives 400 `invalid_request`.
 - **Heads**: `brief_version` (integer ≥ 1) and `shortlist_version` (integer ≥ 0) of the campaign row. A two-head `expected_head` is the object `{"brief_version": int, "shortlist_version": int}` with exactly these keys.
 - **Server automation**: the configured local automation actor (`ReviewApp.worker`). Every comparison, recommendation and regeneration runs as server automation. The configured human reviewer (`ReviewApp.actor`) initiates commands, saves curation and confirms. No body field selects an actor, producer, model, provider, cost control or acquisition authority. [AT §Shared contract]
-- **Campaign reason**: the owner `EvidenceError` code of a refused campaign or task command. The closed reason list is in AC3. [S12-Q2]
+- **Campaign reason**: the owner `EvidenceError` code of a refused campaign or task command. The closed reason list is in AC3.
 - **Governed S12 read**: the shortlist read and the comparison read (AC5, AC6). Each envelope has `content_state: "governed"` with owner metadata (`checked_at`, `frontier` keyed by owner, `display_valid_until`) from the owner validity ports that S10 installed (`IngestedEvidence.validity`, `KnowledgeQueries.validity`), over every support row of every candidate of the comparison, selected or not.
 - **Source-free S12 read**: the brief, history, interpretation, disposition and offer reads. Envelope `content_state: "source_free"`, `frontier` and `display_valid_until` null.
-- **Text cut**: every human or source text value (a JSON string that is not an ID, code, enum value or date) in a governed S12 read is cut to its first 500 Unicode code points, and in a source-free S12 read to its first 2,000. The object that holds a cut value has `truncated_fields` as in the S10 excerpt rule. [S12-Q9]
+- **Text cut**: every human or source text value (a JSON string that is not an ID, code, enum value or date) in a governed S12 read is cut to its first 500 Unicode code points, and in a source-free S12 read to its first 2,000. Each cut value is marked: the object that holds it has `truncated_fields` as in the S10 excerpt rule. Brief input is never cut on write (AC8).
 - **Result statement**: the object `data.result_statement` with exactly the ten keys `decision`, `population`, `market_coverage`, `source_coverage`, `time_window`, `method_versions`, `evidence`, `uncertainty`, `freshness`, `limits` (AT §Shared contract, POPOSAL.md:89-99). AC7 gives each value.
 - **Disposition**: the discovery outcome of one shortlist from `AcquisitionTasks.read_campaign_discovery`: `not_needed`, `refused` (with its stored reason), `submitted` (with `task_id`), or `not_recorded` when no disposition row exists for a generated shortlist. Human revisions have disposition `not_applicable`.
 - **Fixture F12** (real producers only: `ingest_account` and `CanonicalWriter.apply`, `KnowledgeStore` catalog registration, `KnowledgePublications.publish` with explicit `interpretation_ids`, the S06 automated caption interpretation task, `CampaignStore` and `CampaignRecommendations` through the S12 routes, the task worker with simulated provider I/O):
@@ -37,13 +37,13 @@ A marketer creates a campaign, receives an automatically saved supported shortli
    | R2 | `POST /campaigns/{campaign_id}/briefs` | `revise_brief` (human) | null | `brief_version` int | `{"brief": <brief document>}` |
    | R3 | `POST /campaigns/{campaign_id}/interpretations` | `interpret_criteria` (human) | brief ID | `brief_version` int | `{}` |
    | R4 | `POST /campaigns/{campaign_id}/comparisons` | `prepare_current_comparison` (server automation) | brief ID | `brief_version` int | `{"interpretation_id": <uuid or null>}` |
-   | R5 | `POST /campaigns/{campaign_id}/recommendations` | `CampaignRecommendations.recommend` (server automation) | brief ID | two heads | `{"method": "deterministic" or "ranked", "interpretation_id": <uuid or null>}` [S12-Q8] |
-   | R6 | `POST /shortlists/{shortlist_id}/curations` | `save_shortlist(..., source_shortlist_id=shortlist_id)` (human) | null | `shortlist_version` int | `{"selections": [{"candidate_id", "reason", "support_ids", "acknowledged_unknowns"}], "confirmed": bool}` [S12-Q10] |
-   | R7 | `POST /shortlists/{shortlist_id}/discovery-admission` | `AcquisitionTasks.submit_campaign_discovery` (server automation) | null | null | `{}` [S12-Q5] |
+   | R5 | `POST /campaigns/{campaign_id}/recommendations` | `CampaignRecommendations.recommend` (server automation) | brief ID | two heads | `{"method": "deterministic" or "ranked", "interpretation_id": <uuid or null>}` |
+   | R6 | `POST /shortlists/{shortlist_id}/curations` | `save_shortlist(..., source_shortlist_id=shortlist_id)` (human) | null | `shortlist_version` int | `{"selections": [{"candidate_id", "reason", "support_ids", "acknowledged_unknowns"}], "confirmed": true}` |
+   | R7 | `POST /shortlists/{shortlist_id}/discovery-admission` | `AcquisitionTasks.submit_campaign_discovery` (server automation) | null | null | `{}` |
    | R8 | `POST /regeneration-offers/{event_id}/accept` | `CampaignRecommendations.regenerate` (human initiator, server automation producer) | brief ID | two heads | `{"interpretation_id": <uuid or null>}` |
    | R9 | `GET /briefs/{brief_id}` | exact brief version | | | |
    | R10 | `GET /campaigns/{campaign_id}/briefs?cursor=&limit=` | brief history page | | | |
-   | R11 | `GET /campaigns/{campaign_id}/shortlists?cursor=&limit=` | shortlist history page [S12-Q4] | | | |
+   | R11 | `GET /campaigns/{campaign_id}/shortlists?cursor=&limit=` | shortlist history page | | | |
    | R12 | `GET /interpretations/{interpretation_id}` | `read_interpretation` | | | |
    | R13 | `GET /comparisons/{comparison_id}?synthetic=` | `read_comparison` (governed) | | | |
    | R14 | `GET /shortlists/{shortlist_id}?synthetic=` | `read_shortlist` + disposition + ranking assessment (governed) | | | |
@@ -53,6 +53,8 @@ A marketer creates a campaign, receives an automatically saved supported shortli
    - Path IDs are canonical UUIDs; any other value gives 400 `invalid_request` before an owner call.
    - `synthetic` is `true` or `false` (default `false`), at most once. Commands never set `include_synthetic`; it is `false` for every S12 command.
    - The interpretation selection is explicit: R4, R5 and R8 use the human profile when `interpretation_id` is null and the named succeeded interpretation of the same current brief otherwise. Nothing selects an interpretation by default.
+   - R5 `payload.method` is required and is `deterministic` or `ranked`, as the person chose. A missing key, `null` or any other value gives 400 `invalid_request`, reason `invalid_recommendation_method`, before an owner call. The server has no default method. R8 has no method field and uses the saved method of the original (AC10).
+   - R6 saves only when `payload.confirmed` is `true`. A missing key, `false` or a value that is not a boolean gives 400 `invalid_request`, reason `human_review_acknowledgement_required`, and no row. R6 runs only for the configured human reviewer; when that actor's kind is not `human`, R6 gives 503 `configuration_required`, reason `human_action_required`, and no row. No S12 route lets an agent or automation caller set `confirmed`. S12 adds no agent tool; S14 and S15 own the tools.
 
 2. **AC2 — Command semantics.** (AT §Shared contract; S12 §Failure and recovery.)
    - A command with a new `request_id` saves one record and returns 200 with `kind: "command"`, `content_state: "source_free"`, the `request_id` and `receipt` (AC4).
@@ -61,7 +63,7 @@ A marketer creates a campaign, receives an automatically saved supported shortli
    - A stale `expected_head` with a new `request_id` gives 409 `conflict`, reason `brief_version_conflict` or `shortlist_version_conflict`, `expected_head` (as sent) and `current_head` (the campaign heads), with the rows unchanged.
    - A failed command leaves the client's draft fields, request ID and heads on the screen (AC13).
 
-3. **AC3 — Error mapping.** [S12-Q2] Each refused S12 command or read gives the existing error envelope (LR D2) plus the key `reason` (a campaign reason or null). The error code set and `registry.mjs` do not change.
+3. **AC3 — Error mapping.** Each refused S12 command or read gives the existing error envelope (LR D2) plus the key `reason` (a campaign reason or null). The error code set and `registry.mjs` do not change.
    - 404 `not_found`, `same-read`: every reason that ends in `_not_found` (`campaign_not_found`, `campaign_brief_not_found`, `criteria_interpretation_not_found`, `comparison_not_found`, `shortlist_not_found`, `ranking_assessment_not_found`, `campaign_discovery_completion_not_found`, `campaign_regeneration_not_found`, `completion_event_not_found`).
    - 409 `conflict`, `new-human-request`: `brief_version_conflict`, `shortlist_version_conflict`, `campaign_request_conflict`, `criteria_interpretation_request_conflict`, `comparison_request_conflict`, `shortlist_request_conflict`, `ranking_request_conflict`, `campaign_regeneration_request_conflict`, `campaign_regeneration_unavailable`, `comparison_support_changed`.
    - 409 `conflict`, `exact-local-resume`: `ranking_in_progress_or_uncertain`.
@@ -75,7 +77,7 @@ A marketer creates a campaign, receives an automatically saved supported shortli
    - R3 `{status, interpretation_id, reason}` with the interpretation status (`succeeded`, `blocked`, `invalid`, `refused`, `incomplete`, `meter_failure`, `transport_uncertain`, `stale`, `in_progress`).
    - R4 `{status: "prepared"|"duplicate", comparison_id}`.
    - R5 deterministic: `{status: "generated"|"duplicate", shortlist_id, version, disposition}`. R5 ranked: `{status, assessment_id, shortlist_id (null unless succeeded), version (null unless succeeded), reason, disposition (null unless succeeded)}`. A ranked status other than `succeeded` saves no shortlist and runs no deterministic recommendation. [S12 §Failure and recovery]
-   - R6 `{status: "draft"|"confirmed"|"duplicate", shortlist_id, version}`.
+   - R6 `{status: "confirmed"|"duplicate", shortlist_id, version}`.
    - R7 `{disposition}`.
    - R8 `{status, regeneration_request_id, successor_shortlist_id (or null), reason}` from `read_regeneration`.
 
@@ -103,18 +105,22 @@ A marketer creates a campaign, receives an automatically saved supported shortli
    - A withdrawn input sets the affected values to null; the keys stay.
 
 8. **AC8 — History and exact reads (R9–R12, R15, R16).** Source-free.
-   - R10 and R11 page by version, newest first. `limit` is 1–50, default 20. `cursor` is the decimal version of the last item of the previous page (an integer from 1 to 2,147,483,647). `next_cursor` is null on the last page. An item holds IDs, version, author (`recorded_by`, `actor_kind`), `recorded_at` and status; R10 items add `objective` and `target_market` (text cut); R11 items add `method_label`, `selection_summary` and `source_shortlist_id`. [S12-Q4]
-   - R9 returns the exact brief version: original human `document`, `executable_profile` (or null for a legacy brief), `version`, `recorded_by`, `recorded_at`, `current_brief_version`, and the succeeded and failed interpretations of this brief (ID, status, reason).
+   - R10 and R11 page by version, newest first. `limit` is 1–50, default 20. `cursor` is the decimal version of the last item of the previous page (an integer from 1 to 2,147,483,647). `next_cursor` is null on the last page. An item holds IDs, version, author (`recorded_by`, `actor_kind`), `recorded_at` and status; R10 items add `objective` and `target_market` (text cut); R11 items add `method_label`, `selection_summary` and `source_shortlist_id`. The S10 overview does not change.
+   - R9 returns the exact brief version: original human `document`, `executable_profile` (or null for a legacy brief), `version`, `recorded_by`, `recorded_at`, `current_brief_version`, the 20 newest interpretations of this brief (ID, status, reason) and `interpretation_count`. R9 applies the source-free text cut: an `original_input` above 2,000 code points comes back as its first 2,000 code points with `truncated_fields: ["original_input"]`. [S12-X1]
    - R12 returns the interpretation: status, reason, `brief_id`, the generated criteria additions beside the unchanged human criteria, producer `{actor_id, kind: "automation"}`, and `selectable` (true only for `succeeded` on the current brief).
    - R15 returns the offer: event ID, task ID, completion kind, `source_shortlist_id`, current brief and heads, succeeded interpretations of the current brief, saved method (`deterministic` or `ranked`), the action history, and `allowed_actions` with `accept_regeneration` only while the offer is current.
    - R16 returns `read_regeneration`.
-   - Brief text bounds at the API (R1, R2): `objective`, `target_market` and each `context` value at most 2,000 code points; `original_input` at most 20,000; a criterion `label` or `value` at most 500; at most 50 criteria, 50 product IDs, 10 platforms and 100 known accounts. A value above a bound gives 400 `invalid_request`, reason `invalid_brief.<field>`, before an owner call. [S12-Q3]
+   - Brief bounds at the API (R1, R2). The API checks the whole brief document before an owner call. A value or a list above its bound gives 400 `invalid_request`, reason `invalid_brief.<field>`, and no row. The API never cuts brief input.
+     - `objective`, `target_market` and each `context` value: at most 2,000 code points. `original_input`: at most 20,000.
+     - Criterion `label` and `value`: at most 500. Criterion `id`: at most 100.
+     - `catalog_id`, `brand_id`, each product ID and each known-account field (`platform`, `namespace`, `kind`, `native_id`): at most 100. Each platform: at most 50.
+     - At most 50 criteria, 50 product IDs, 10 platforms and 100 known accounts. `context` has only the keys `campaign_dates`, `budget`, `currency` and `audience_detail`.
+     - With every bound at its maximum, the R9 response is at most 1,048,576 bytes.
 
 9. **AC9 — Save first, then disposition.** (S12 §Owners; S12-A03.)
    - R5 saves the shortlist and commits it before discovery admission.
    - When admission raises any exception (owner code, database error, `OSError`, other `Exception`) after the shortlist commit, R5 returns 200 with the saved shortlist receipt and `disposition: {status: "not_recorded"}`, and `allowed_actions` includes `retry_discovery_admission` with the R7 path. The shortlist row stays.
-   - R7 admits the shortlist's coverage need once. A repeated R7, a repeated R5 with the same body, or both, leave exactly one disposition row and at most one task. An R7 on a shortlist that already has a disposition returns that disposition unchanged.
-   - R7 on a human revision gives 400 `invalid_request`, reason `campaign_discovery_not_applicable`.
+   - R7 admits the shortlist's coverage need once. A repeated R7, a repeated R5 with the same body, or both, leave exactly one disposition row and at most one task. R7 records an admission only when the disposition is `not_recorded`. In every other state (`not_needed`, `refused`, `submitted`, `not_applicable` for a human revision) R7 returns 200 with the current disposition and changes nothing. R7 never makes a second admission.
    - Approval is not needed to save a shortlist. A disposition `refused` keeps the stored source or cost reason. No S12 route bypasses a source or cost gate.
 
 10. **AC10 — Regeneration.** (S12-A04, S12-A07; S12 §Owners.)
@@ -125,16 +131,16 @@ A marketer creates a campaign, receives an automatically saved supported shortli
 
 11. **AC11 — Withdrawal and governed state.** (S12-A04, S12-A08; S12 §Invariants.)
     - Withdrawal of a selected input: that item keeps its `candidate_id`, `account_key` and position; `reason`, `rationale`, `gaps`, `evidence` are null; `reason_state` is `unavailable`; `review_required` is true.
-    - Withdrawal of an unselected input (a comparison candidate that is not in the selection, or a ranked input that a curation removed): the selected items stay unchanged; `coverage_assessment.support_state` is `unavailable` with `inputs` and `result` null; for a ranked original, the ranking assessment has `review_required: true`. [S12-Q6]
+    - Withdrawal of an unselected input (a comparison candidate that is not in the selection, or a ranked input that a curation removed): the selected items stay unchanged; `coverage_assessment.support_state` is `unavailable` with `inputs` and `result` null; for a ranked original, the ranking assessment has `review_required: true`. 
     - A governed S12 read whose comparison support is all withdrawn returns 200 `content_state: "governed"` with the IDs, versions and positions kept.
 
 12. **AC12 — Eligibility and judgments.** (S12-A02, S12-A05; S12 §Invariants.)
     - A2 (stable identity, no profile fields, one permitted observation) is an eligible candidate.
     - A shortlist over task-discovered support has, for each selected item, the `c-brand` judgment `satisfied` with `support_ids` equal to the published interpretation IDs, and `c-product` `unknown` with `review_status` `provisional` when no supported `product_mention`=P1 claim exists. `c-fee` is `unknown`, `not_assessable`.
-    - An empty eligible set saves an automated revision with `selected: []`, `selection_summary.selected_count` 0 and an `empty_reason`. R6 with `selections: []` saves a human revision with `selected: []`, `actor_kind: "human"` and `method_label: "human_curated"`.
+    - An empty eligible set saves an automated revision with `selected: []`, `selection_summary.selected_count` 0 and an `empty_reason`. R6 with `selections: []` and `confirmed: true` saves a confirmed human revision with `selected: []`, `actor_kind: "human"` and `method_label: "human_curated"`.
 
 13. **AC13 — Client screens.** (S12 §UI reads, commands and agent integration; LR D2–D4.)
-    - New bundled modules render in the shell region of `GET /`: the brief form (create and revise), the campaign detail with brief and shortlist history, the interpretation view with an explicit "use this interpretation" selection, the recommend action (deterministic or ranked), the comparison view, the shortlist view, the curation dialog (select, order, reasons, empty selection, separate confirm) and the regeneration offer view.
+    - New bundled modules render in the shell region of `GET /`: the brief form (create and revise), the campaign detail with brief and shortlist history, the interpretation view with an explicit "use this interpretation" selection, the recommend action (the person chooses deterministic or ranked; no method is preselected), the comparison view, the shortlist view, the curation dialog (select, order, reasons, empty selection, explicit confirmation; no draft save) and the regeneration offer view.
     - URL query keys beside `locale`, `campaign` and `candidate`: `view` (`new-brief`, `edit-brief`, `interpretation`, `comparison`, `shortlist`, `offer`), `brief`, `interpretation`, `comparison`, `shortlist`, `offer`. Each selection adds one history entry; reload and restart reopen the same screen. A value that is not a canonical UUID shows the not-found text without an API request.
     - Each command uses `createApi.command` with one handle per deliberate submit. A 409 shows the current heads and keeps every draft field, request ID and selection; a reload button reads the current state. A response failure after a possible effect keeps the handle and shows `decisions.uncertain`.
     - The shortlist and comparison views each open one `createFreshness` view (`shortlist:<uuid>`, `comparison:<uuid>`) and render governed values only in its `show` callback. After a support revocation, the first successful revalidation removes the dependent values from the DOM. At `display_valid_until` with no successful revalidation all governed values clear. An older response restores nothing. No source value goes to `localStorage`, `sessionStorage` or IndexedDB.
@@ -142,13 +148,14 @@ A marketer creates a campaign, receives an automatically saved supported shortli
 
 14. **AC14 — Locale and catalog.** `catalogs.mjs` adds the `decisions.*` namespace with identical EN/KO keys and placeholders, including one key for each AC3 reason, each unreadable code of E24, each `method_label`, each disposition status, each interpretation and ranking status and each view state. `node tools/check_client.mjs` passes, and removing one KO key of `decisions.*` makes it fail. The EN/KO switch keeps all draft values (CJK and emoji text included) and selected IDs. [LR D3; S12-A08]
 
-15. **AC15 — Legacy retirement after parity.** [S12-Q1] (S12 §UI reads; S12-A08.)
+15. **AC15 — Legacy retirement after parity.** (S12 §UI reads; S12-A08.)
     - **Parity first.** Before removal, one test for each retired route asserts that the new screen shows the same fields and actions through public HTTP and the client module (list in row E50).
     - **Removed** after parity: `GET /campaigns/new`, `POST /campaigns`, `GET /campaigns/{id}`, `GET /campaigns/{id}/edit`, `POST /campaigns/{id}/briefs`, `POST /campaigns/{id}/interpretations`, `POST /campaigns/{id}/current-comparisons`, `POST /campaigns/{id}/recommendations`, `POST /campaigns/{id}/ranked-recommendations`, `GET /comparisons/{id}`, `POST /comparisons/{id}/shortlists`, `GET /shortlists/{id}`, `GET /inbox/{id}/regenerate`, `POST /inbox/{id}/regenerate`. Each returns 404 at the S12 head.
     - **Kept**: `POST /campaigns/{id}/comparisons` (frozen dataset) with an unchanged body and status; its form moves to the legacy page `GET /campaigns/{id}/dataset-comparison`, and its success redirect goes to `/?campaign=<id>&view=comparison&comparison=<comparison_id>`. The planning routes, `GET /inbox`, `GET /inbox/{id}` and the task routes are unchanged except that their links to removed routes point to the new screen URLs (AC13).
-    - Existing tests that use a removed route are migrated to the S12 routes in the same commit set, with the same assertions on the owner results.
+    - **Dropped on purpose**: the draft save action of the legacy curation form. R6 saves only confirmed human revisions. `docs/local-review.md` states this.
+    - Existing tests that use a removed route are migrated to the S12 routes in the same commit set, with the same assertions on the owner results. [S12-Q11]
 
-16. **AC16 — Restart and exact reopening.** (S12-A01.) Through public HTTP only: R1, R2, R3, explicit interpretation selection and R5 run; after a server restart R9, R10, R11, R13 and R14 return the same brief documents, profile, interpretation ID, comparison candidates and order, and shortlist positions.
+16. **AC16 — Restart and exact reopening.** (S12-A01.) Through public HTTP only: R1, R2, R3, explicit interpretation selection and R5 run; after a server restart R9, R10, R11, R13 and R14 return the same brief documents (with the AC8 cut of `original_input` [S12-X1]), profile, interpretation ID, comparison candidates and order, and shortlist positions.
 
 17. **AC17 — Docs and checklist.** Each file states the given behaviour (ASD-STE100):
     - `docs/campaigns.md`: the S12 routes and owner calls, the save-first disposition with `not_recorded` and R7, the regeneration offer route, the explicit interpretation selection.
@@ -177,13 +184,13 @@ A marketer creates a campaign, receives an automatically saved supported shortli
 | E12 | C2.9 | R13/R14 with `synthetic=true` on a non-synthetic campaign; any command body with `include_synthetic` key in payload | Read: same result as `false`; command: 400 `invalid_request` | AC1 |
 | E13 | C2.10 | Worst shortlist: 100 selected items, each human `reason` of 600 code points of `가`, 3 evidence items per candidate | R14 200; each `reason` 500 code points with `truncated_fields: ["reason"]`; body ≤ 1,048,576 bytes; same at `synthetic=false` and `true` | AC5 |
 | E14 | C2.10 | Worst comparison: 100 candidates, every judgment and unknown list full, 3 members each | R13 200, body ≤ 1,048,576 bytes | AC6 |
-| E15 | C2.10 | Worst brief: every AC8 bound at its maximum with 4-byte characters (`😀`) | R2 200; R9 200 with every value unchanged and no `truncated_fields`; body ≤ 1,048,576 bytes | AC8 |
+| E15 | C2.10 | Worst brief: every AC8 bound at its maximum with 4-byte characters (`😀`) | R1 200; R9 200, body ≤ 1,048,576 bytes; every value other than `original_input` is unchanged; `original_input` is its first 2,000 code points with `truncated_fields: ["original_input"]` [S12-X1] | AC8 |
 | E16 | C3.1 | R1 body with nesting depth 33 | 400 `invalid_request`; no campaign row | AC1 |
 | E17 | C3.2 | C3.2 not applicable: S12 adds no CLI | — | — |
 | E18 | C3.3 | R2 `expected_head` = an integer of 4,301 digits; `-1`; `0`; `true`; `1.0` | 400 `invalid_request` for each; rows unchanged | AC2 |
 | E19 | C3.6 | R6 with 101 distinct canonical UUIDs that are not candidates of the source comparison | 400 `invalid_request`, reason `selection_not_in_comparison`; rows unchanged | AC3 |
 | E20 | C3.4 | C3.4 not applicable: S12 reads no file path | — | — |
-| E21 | C3.5 | R5 payload missing `method`; `method: "Ranked"`; duplicate key `method`; extra key `producer` | 400 `invalid_request` each; no shortlist | AC1 |
+| E21 | C3.5 | R5 payload missing `method`; `method: null`; `method: "Ranked"`; duplicate key `method`; extra key `producer` | 400 `invalid_request` each (reason `invalid_recommendation_method` for the first three); no shortlist; no comparison | AC1 |
 | E22 | C3.6 | R1 body of 1,048,577 bytes | 413 `invalid_request`; no row | AC1 |
 | E23 | C3.7 | Tamper `shortlist_revisions.coverage_assessment` with: 5000-digit int (both signs); 4300-digit int control; `1e400`; depth 10,000 (control 5,000); boolean in place of a count | R14 200 with `coverage_assessment: {"state": "unreadable", "code": "shortlist_unreadable"}` for the bad values; the control values read normally; no 500 | AC5 |
 | E24 | C3.7 | Same tamper set on `shortlist_revisions.selection_summary`, `comparison_drafts.coverage`, `comparison_candidates.body`, `campaign_briefs.document`, `campaign_briefs.executable_profile`, `campaign_ranking_assessments.configuration`, `campaign_regeneration_requests.outcome` | Each affected read returns 200 with the named code (`shortlist_unreadable`, `comparison_unreadable`, `candidate_body_unreadable`, `campaign_brief_unreadable`, `ranking_assessment_unreadable`, `campaign_regeneration_unreadable`) in place of that value; no 500 | AC5, AC6, AC8 |
@@ -211,11 +218,11 @@ A marketer creates a campaign, receives an automatically saved supported shortli
 | E46 | C8.1 | F12 built only by the real producers named in the definition; task discovery uses the worker with simulated provider I/O | No hand-inserted campaign, publication or interpretation row in any S12 test | all |
 | E47 | C8.2 | Expected IDs in E08, E12, AC12 | Literals from the fixture table (A1–A4, I1, P1, B1) or the identity rule; no expected value from an S12 read | all |
 | E48 | C8.3 | Every assertion over all `selected[]`, candidates or rows | Also asserts the set is non-empty | all |
-| E49 | C8.4 | Each expected value of E01–E60 | One assertion; a near-miss control that drops or changes the value fails | all |
+| E49 | C8.4 | Each expected value of E01–E66 | One assertion; a near-miss control that drops or changes the value fails | all |
 | E50 | C6.1 | Parity list for each removed route (AC15): brief form fields and criteria editor; campaign page brief history, interpretations, actions, shortlist list; comparison page candidates, judgments, curation form; shortlist page items, producer, method, coverage, disposition; regenerate page offer and form | Each field and action is present on the new screen through public HTTP and the client module before the route is removed | AC15 |
 | E51 | S12-A01 | R1 → R2 → R3 → select I1 → R5 deterministic → restart → R9, R10, R11, R13, R14 | Same documents, I1, candidate IDs and order, positions | AC16 |
 | E52 | S12-A02 | F12 R5 deterministic | A2 eligible and selected; every selected item `gaps` ⊇ {`fees`, `audience_geography`} | AC5, AC12 |
-| E53 | S12-A02 | Brief whose required criterion no candidate meets; R5; then R6 with `selections: []` | Automated revision: `selected: []`, `producer.kind` automation, `empty_reason` `required_criteria_not_met`; human revision: `selected: []`, `actor_kind` human | AC12 |
+| E53 | S12-A02 | Brief whose required criterion no candidate meets; R5; then R6 with `selections: []` and `confirmed: true` | Automated revision: `selected: []`, `producer.kind` automation, `empty_reason` `required_criteria_not_met`; human revision: `selected: []`, `status` `confirmed`, `actor_kind` human | AC12 |
 | E54 | S12-A04 | R5; publish a new B1 publication for A4; R14 of the original | Same IDs, positions, version, method; then R8 gives one successor that includes the new support | AC10 |
 | E55 | S12-A04 | Stale heads: R8 with `expected_head.brief_version` one below current; R6 with old `shortlist_version` | 409 `conflict`, reason `brief_version_conflict` / `shortlist_version_conflict`, `expected_head` and `current_head` set; rows unchanged | AC2 |
 | E56 | S12-A04 | Withdraw support of a deferred (unselected) candidate of a generated shortlist | Selected items unchanged; `coverage_assessment.support_state` `unavailable`, `inputs`/`result` null; `result_statement.freshness` counts null | AC11 |
@@ -223,11 +230,17 @@ A marketer creates a campaign, receives an automatically saved supported shortli
 | E58 | S12-A07 | Coverage task completes with a usable update; R15; R8; R8 again with the same body | One event; R15 `allowed_actions` has `accept_regeneration`; original unchanged; one successor; the repeat returns the same `successor_shortlist_id` with `status: "duplicate"` | AC10 |
 | E59 | S12-A08 | Shortlist view open in the client; withdraw A1's support on the server; trigger focus revalidation | A1's reason, rationale, gaps and evidence nodes are absent from the DOM; IDs and position stay | AC13 |
 | E60 | S12-A08 | KO locale; brief draft with `ブランド名 😀 가나다`; switch to EN; submit with a stale head | Draft text, request ID and selection unchanged after the switch and after the 409 | AC13, AC14 |
+| E61 | S12-Q1 | `GET /campaigns/{id}/dataset-comparison`; its form posts `POST /campaigns/{id}/comparisons` with dataset `jp-kbeauty`; then `GET /campaigns/{id}` | 200 with the dataset form; 303 with `Location: /?campaign=<id>&view=comparison&comparison=<comparison_id>`; 404 | AC15 |
+| E62 | S12-Q3 | R1 with, one at a time: 51 criteria; 11 platforms; a criterion `label` of 501 code points; a known-account `native_id` of 101 code points; a `context` key `fee_notes` | 400 `invalid_request`, reason `invalid_brief.<field>` for each; no campaign row; no value cut | AC8 |
+| E63 | S12-Q5 | R7 on a shortlist in each state: `submitted`, `refused`, `not_needed`, a human revision, and `not_recorded` sent twice | `submitted`, `refused`, `not_needed`: 200 with the same disposition, task count unchanged; human revision: 200 `not_applicable`; `not_recorded`: the first R7 records one disposition, the second returns it; at most one task in total | AC9 |
+| E64 | S12-Q7 | Server built with a reviewer actor of kind `automation`; R6 with `confirmed: true`; the route list of the router at the S12 head | 503 `configuration_required`, reason `human_action_required`, no row; the route list equals the S10 routes plus R1–R16 and contains no tool route | AC1 |
+| E65 | S12-Q10 | R6 with `confirmed: false`; with no `confirmed` key; with `confirmed: "true"` | 400 `invalid_request`, reason `human_review_acknowledgement_required`, no shortlist row, `shortlist_version` unchanged | AC1, AC4 |
+| E66 | S12-Q9 | Interpretation whose generated criterion `label` has 2,001 code points (simulated Responses output through `interpret_criteria`); R12 | R12 `label` is its first 2,000 code points; that criterion object has `truncated_fields: ["label"]` | AC8 |
 
 ## Interfaces touched
 
 - `smi_review`: `ReviewWorkspace` (or a sibling facade) gains the S12 reads and commands; `app.py` loses the retired legacy branches; `views.py`, `inbox_views.py` lose the retired pages; links in `planning_views.py`, `task_views.py`, `inbox_views.py` change.
-- `smi_review.api`: new routes and parsers; the error envelope gains `reason` [S12-Q2]. `codes.py` and `registry.mjs` unchanged.
+- `smi_review.api`: new routes and parsers; the error envelope gains `reason` (closed list, AC3). `codes.py` and `registry.mjs` unchanged.
 - `smi_review/static/client`: new decision modules; `catalogs.mjs` `decisions.*`; `navigation.json` prefixes unchanged.
 - `smi_campaigns`: paged history reads (`brief_page`, `shortlist_page`) in `reads.py`; text-safe decoding of the JSON columns that the S12 reads decode (E23, E24). No change to recommendation, ranking or curation semantics.
 - `smi_tasks.campaigns`: `CampaignRecommendations.recommend` returns the saved shortlist with `not_recorded` when admission raises; a public admission retry for R7.
@@ -238,15 +251,17 @@ A marketer creates a campaign, receives an automatically saved supported shortli
 
 - C2 known issues of other tickets; S10 overview list sizes (unchanged).
 - New audience, fee, availability or sales evidence; portfolio scenarios.
-- The frozen-dataset comparison route and its retirement [S12-Q1]; planning (S30); the inbox list and detail pages (S29); task progress screens (S13).
-- An agent tool surface for recommendations [S12-Q7]; hosted identity.
+- Retirement of the frozen-dataset comparison route (it moves to `GET /campaigns/{id}/dataset-comparison`, AC15); planning (S30); the inbox list and detail pages (S29); task progress screens (S13).
+- Any agent tool (S14 and S15 own tools); hosted identity.
 - Live provider calls and the human browser checklist execution (S25/S35).
 
 ## Risk flags
 
 - Migration/DDL: none expected.
 - Auth/secrets/credentials/live provider: no; model calls use the existing simulated Responses path; actors stay trusted local construction.
-- Public /api/v1 change: yes — 8 commands and 8 reads, error envelope key `reason`.
+- Public /api/v1 change: yes — 8 commands and 8 reads; the error envelope key `reason` with a closed list; the error code registry unchanged. One legacy HTML page is added: `GET /campaigns/{id}/dataset-comparison`.
 - tools/check.py, CI, agent config, protected files: yes — five AGENTS.md files (AC17); `codes.py`, `generate_client_registry.py` and `check_client.mjs` unchanged.
-- Existing tests: migration of tests that use removed legacy routes (AC15) edits tests that exist at the ticket base; this needs the product owner's approval.
+- Existing tests: migration of tests that use removed legacy routes (AC15) edits tests that exist at the ticket base; this needs the product owner's approval. [S12-Q11]
+- Open contract item: [S12-X1] (AC8, the R9 cut of `original_input`).
+- Lane: full (S12-L).
 - Expected product diff: L — about 2,500–4,000 lines of product code, client and tests.
