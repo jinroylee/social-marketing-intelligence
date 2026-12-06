@@ -89,15 +89,19 @@ class Builder:
             self.store.register_catalog(Catalog.from_document(catalog), HUMAN)
             self.catalog_id = catalog['catalog_id']
 
-    def post(self, subjects, *, minutes=0, mentions=(), handles=None, synthetic=False, catalog_id=None):
-        """One observation with ``subjects`` = (content, author, caption) rows; publish one claim per mentioned predicate."""
+    def post(self, subjects, *, minutes=0, mentions=(), handles=None, synthetic=False, catalog_id=None, coverage=None):
+        """One observation with ``subjects`` = (content, author, caption) rows; publish one claim per mentioned predicate.
+
+        ``coverage`` is the observation coverage that the producer admits; every subject of the observation carries it.
+        """
         self.count += 1
         number = self.count
         run = self.evidence.start_run(Path('graph-pages.json'), 'graph-pages-v1', 'graph-pages', RunLimits(max_records=10, max_requests=10))
         with self.db.connect() as connection:
             observation = self.evidence.save(run, 0, ObservationDraft(
                 f'graph-obs-{number}', 'graph-pages', 'simulated', 'v1', SourceReference(f'https://example.test/graph/{number}'),
-                b'{}', 'application/json', BASE + timedelta(minutes=minutes), None, SourcePolicy('graph-pages', True, True, True), synthetic),
+                b'{}', 'application/json', BASE + timedelta(minutes=minutes), None, SourcePolicy('graph-pages', True, True, True), synthetic,
+                coverage or {}),
                 {'index': 1}, complete=True, retain_payload=False, connection=connection)
             keys, fields = [], []
             for content, author, caption in subjects:
@@ -1679,11 +1683,137 @@ def test_c5_branch_restart_caps_both_unavailable_lists(served):
     data = body['data']
     assert data['status'] == 'restart_required'
     assert data['unavailable_ids']['entity_ids'] == capped(set(FAKE_ENTITIES) | {content})
-    assert data['unavailable_ids']['relationship_ids'] == capped(set(FAKE_EDGES) | {relationship})
+    # S17-R2-C1: one seed ordinal and 2,000 entity IDs use the budget first, so 499 relationship IDs remain.
+    assert data['seed_query_results'] == [[0, first['seed_query_results'][0][1]]]
+    assert data['unavailable_ids']['relationship_ids'] == sorted(set(FAKE_EDGES) | {relationship})[:499]
     counts = data['list_truncation']
     assert counts['unavailable_entity_ids'] == {'count': 10_001, 'truncated': True}
     assert counts['unavailable_relationship_ids'] == {'count': 10_001, 'truncated': True}
     assert counts['repeated_entity_ids'] == {'count': 0, 'truncated': False}
+
+
+
+# S17-R2-C1: omitted_oversize is capped, and all ID lists of a page share one ID budget ------------------------------
+
+ID_BUDGET = 2500
+WIDE_COVERAGE = {'note': 'c' * 800_000}
+NEAR_CAPTION = 'n' * 784_000
+
+
+def build_oversize(builder, groups, *, start):
+    """``groups`` observations of 500 content and author subjects each, at minutes ``start``, ``start + 1``, ...
+
+    Each observation has an 800,000-character coverage that the producer admits. Every subject carries it, so each
+    subject item is larger than the 786,432-byte item cap. It returns the content entity IDs.
+    """
+    for group in range(groups):
+        builder.post([(f'wide-{group}-{n}', f'wide-author-{group}-{n}', 'caption') for n in range(500)],
+                     minutes=start + group, coverage=WIDE_COVERAGE)
+    return {source('content', f'wide-{group}-{n}') for group in range(groups) for n in range(500)}
+
+
+def listed_ids(data):
+    unavailable = data['unavailable_ids']
+    memberships = sum(len(ids) for membership in data['memberships'].values() for ids in membership.values())
+    return (len(data['seed_query_results']) + len(data['omitted_oversize']) + len(data['repeated_entity_ids'])
+            + len(unavailable['entity_ids']) + len(unavailable['relationship_ids']) + memberships)
+
+
+BYTE_LIMITS = (4096, None, 786_432)
+
+
+def limit_query(byte_limit, prefix='?'):
+    return '' if byte_limit is None else f'{prefix}byte_limit={byte_limit}'
+
+
+def test_r2_c1_seed_omitted_oversize_ids_fit_the_api_response_cap(stack):
+    """The R2-C1 reproduction: 4,000 oversize content subjects and one near-cap content item on seed ordinal 0."""
+    from smi_review import ReviewApp
+    from test_review import running
+
+    builder = Builder(stack, catalog=None)
+    builder.post([('near', 'near-author', NEAR_CAPTION)], minutes=-1)
+    wide = build_oversize(builder, 8, start=0)
+    assert len(wide) == 4000
+    with running(ReviewApp(builder.db)) as url:
+        for byte_limit in BYTE_LIMITS:
+            search = builder.graph.search(GraphScope(member_limit=9, entity_limit=1, kinds=('content',)), SERVER,
+                                          request_id=f'r2-c1-{byte_limit}')['search_id']
+            status, body, raw = get(url, f'/api/v1/graph/searches/{search}/pages{limit_query(byte_limit)}')
+            print(f'r2-c1 reproduction byte_limit={byte_limit} status={status} bytes={len(raw)}')
+            assert status == 200 and len(raw) <= RESPONSE_LIMIT
+            data = body['data']
+            assert data['status'] == 'ok' and data['seed_ordinal'] == 0
+            assert [n['entity_id'] for n in data['nodes']] == [source('content', 'near')]
+            assert data['bounds']['bytes']['actual'] > 784_000
+            assert data['omitted_oversize'] == sorted(wide)[:2000]
+            assert data['list_truncation']['omitted_oversize'] == {'count': 4000, 'truncated': True}
+            assert data['result_statement']['evidence']['omitted_oversize'] == 4000
+            assert data['list_truncation']['seed_query_results'] == {'count': 1, 'truncated': False}
+
+
+def test_r2_c1_worst_seed_page_fits_at_every_byte_limit(stack):
+    """Worst seed page: the ID budget is full (2,000 omitted and 499 repeated IDs) beside one near-cap item.
+
+    Ordinal 0 (newest 7 observations) issues the 500 R subjects and 6 fillers. Ordinal 1 holds the near-cap item,
+    2,500 oversize subjects and the 500 R subjects again.
+    """
+    from smi_review import ReviewApp
+    from test_review import running
+
+    builder = Builder(stack, catalog=None)
+    builder.post([('near', 'near-author', NEAR_CAPTION)], minutes=0)
+    wide = build_oversize(builder, 5, start=1)
+    r_subjects = [(f'r-{n}', f'r-author-{n}', 'caption') for n in range(500)]
+    builder.post(r_subjects, minutes=6)
+    builder.post(r_subjects, minutes=7)
+    for n in range(6):
+        builder.post([(f'filler-{n}', f'filler-author-{n}', 'caption')], minutes=8 + n)
+    repeated = {source('content', f'r-{n}') for n in range(500)}
+    with running(ReviewApp(builder.db)) as url:
+        for byte_limit in BYTE_LIMITS:
+            search = builder.graph.search(GraphScope(member_limit=7, kinds=('content',)), SERVER,
+                                          request_id=f'r2-c1-worst-{byte_limit}')['search_id']
+            bounds = GraphPageBounds() if byte_limit is None else GraphPageBounds(byte_limit=byte_limit)
+            first = builder.graph.page(search, SERVER, bounds=bounds)
+            assert first['seed_ordinal'] == 0 and first['cursor'] and first['seed_truncation']['truncated']
+            status, body, raw = get(url, f'/api/v1/graph/searches/{search}/pages?cursor={first["cursor"]}{limit_query(byte_limit, "&")}')
+            print(f'r2-c1 worst seed page byte_limit={byte_limit} status={status} bytes={len(raw)}')
+            assert status == 200 and len(raw) <= RESPONSE_LIMIT
+            data = body['data']
+            assert data['status'] == 'ok' and data['seed_ordinal'] == 1
+            assert [n['entity_id'] for n in data['nodes']] == [source('content', 'near')]
+            assert data['bounds']['bytes']['actual'] > 784_000
+            assert data['omitted_oversize'] == sorted(wide)[:2000]
+            assert data['repeated_entity_ids'] == sorted(repeated)[:499]
+            counts = data['list_truncation']
+            assert counts['omitted_oversize'] == {'count': 2500, 'truncated': True}
+            assert counts['repeated_entity_ids'] == {'count': 500, 'truncated': True}
+            assert counts['seed_query_results'] == {'count': 1, 'truncated': False}
+            assert data['result_statement']['evidence']['omitted_oversize'] == 2500
+            assert listed_ids(data) == ID_BUDGET
+
+
+def test_r2_c1_id_budget_fills_in_the_documented_order():
+    """Memberships first, then seed_query_results, omitted_oversize, repeated, unavailable entity and relationship IDs.
+
+    The lists are literals; a branch page with more than 2,000 seed ordinals is too slow to build here.
+    """
+    from smi_knowledge.graph.pages import budgeted
+
+    lists = {'seed_query_results': [[n, f'result-{n}'] for n in range(2100)], 'omitted_oversize': ['o1', 'o2'],
+             'repeated_entity_ids': ['r1'], 'unavailable_entity_ids': [f'e{n}' for n in range(600)],
+             'unavailable_relationship_ids': ['x1']}
+    kept, truncation = budgeted(lists, used=100)
+    assert kept['seed_query_results'] == [[n, f'result-{n}'] for n in range(2000)]
+    assert kept['omitted_oversize'] == ['o1', 'o2'] and kept['repeated_entity_ids'] == ['r1']
+    assert kept['unavailable_entity_ids'] == [f'e{n}' for n in range(397)]
+    assert kept['unavailable_relationship_ids'] == []
+    assert truncation == {'seed_query_results': {'count': 2100, 'truncated': True}, 'omitted_oversize': {'count': 2, 'truncated': False},
+                          'repeated_entity_ids': {'count': 1, 'truncated': False},
+                          'unavailable_entity_ids': {'count': 600, 'truncated': True},
+                          'unavailable_relationship_ids': {'count': 1, 'truncated': True}}
+    assert 100 + sum(len(ids) for ids in kept.values()) == ID_BUDGET
 
 
 # S17-R1-C6: the data model states the real number of installed tables and has one dictionary row for each ------------
