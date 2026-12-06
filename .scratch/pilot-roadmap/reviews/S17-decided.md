@@ -21,4 +21,13 @@ Binding decisions: see S17-constraints.md (S17-L, Q1-Q7, G01, G02, G04, G05, G07
 - The check records stop at the guard stage with exactly 2 diagnostics: PROTECTED_CHANGE for `src/smi_knowledge/graph/AGENTS.md` and `src/smi_review/api/AGENTS.md`. They need the owner's sign-off at close. They are not findings. There is no TEST_CHANGE (no existing test changed). Any other guard diagnostic is a finding.
 
 ## Run notes
-- Full serial run at the code head 50e5062: 5656 passed, 0 failed. Before gate fix 1, at 85b7c23: 5620 passed, 0 failed.
+- Full serial run at the code head 29c0fa3 (after correction round 1): 5679 passed, 0 failed. At 50e5062 (before round 1): 5656 passed.
+
+## Round 1 outcomes (corrected in round 1; verify them, do not re-report a finding that is FIXED)
+- R1-C1: the contract order text and `docs/knowledge.md` state that the read of seed ordinal 0 comes before the scan-bound, cursor and branch-ID checks. The code did not change (Answerer decision S17-R1-C1).
+- R1-C2: a `restart_required` page reports the same `bounds` limits as a normal page of its kind, with all counts 0 and all `reached` flags false (Answerer decision S17-R1-C2).
+- R1-C3: a branch page reports `projection_members.actual` after the exact observation filter.
+- R1-C4: a wrong-shaped stored query value (coverage, unknowns, query scope, member versions) gives `stored_state_unreadable`.
+- R1-C5: `repeated_entity_ids` and the two `unavailable_ids` lists hold at most 2,000 IDs with a `list_truncation` count (Answerer decision S17-R1-C5).
+- R1-C6: the data model states 92 installed tables with one dictionary row each; contract row E21 and its test say 92 (Answerer decision S17-R1-C6).
+- The full text of each finding and its binding instruction is in S17-r1-accepted.md.
