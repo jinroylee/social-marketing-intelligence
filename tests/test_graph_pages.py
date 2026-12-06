@@ -1258,7 +1258,7 @@ def test_e21_absence_phrases_are_replaced():
     knowledge = (ROOT / 'docs/knowledge.md').read_text()
     model = (ROOT / 'docs/data-model.md').read_text()
     assert 'They add no graph persistence' not in knowledge
-    assert 'all 86 installed tables' not in model and 'all 88 installed tables' in model
+    assert 'all 86 installed tables' not in model and 'all 92 installed tables' in model
     assert 'knowledge_graph_pages' in model and 'knowledge_graph_seed_pages' in model
     assert 'knowledge_graph_pages' in (ROOT / 'docs/architecture.md').read_text()
 
@@ -1437,3 +1437,281 @@ def test_gf4_e33_new_branch_after_withdrawal_keeps_the_root_usable(stack):
     assert authors[0]['support']['observation_id'] != observation
     assert all(p['current_coverage']['unavailable_or_superseded_members'] == 1 for p in pages)
     assert f1.ids['A1'] not in entities and 'alpha-handle' not in canonical(pages)
+
+
+# S17-R1-C1: the read of seed ordinal 0 comes before the scan-bound, cursor and branch-ID checks ------------------------
+
+UNREADABLE_KEYS = {'search_id', 'workspace_id', 'status', 'checked_at'}
+
+
+def _c1_requests(root):
+    """The three lookup-dependent refusals that come after the read of seed ordinal 0."""
+    return ({'bounds': GraphPageBounds(scan_bound=1)}, {'cursor': str(uuid.uuid4())}, {'root_id': root, 'branch_id': 'f' * 64})
+
+
+def test_c1_ordinal_zero_read_precedes_the_scan_bound_rule(stack):
+    f1 = F1(stack)
+    f1.builder.post([('synthetic-post', 'synthetic-author', 'synthetic')], minutes=30, synthetic=True)
+    synthetic = f1.graph.search(GraphScope(), HUMAN, request_id='c1-synthetic', include_synthetic=True)['search_id']
+    before = page_rows(f1.db)
+    for kwargs in _c1_requests(f1.ids['A1']):
+        with pytest.raises(EvidenceError) as error:
+            f1.graph.page(synthetic, HUMAN, **kwargs)
+        assert error.value.code == 'synthetic_evidence_excluded', kwargs
+    assert page_rows(f1.db) == before
+    tamper_field(f1, 'knowledge_query_results', 'coverage', '9' * 5000)
+    for kwargs in _c1_requests(f1.ids['A1']):
+        result = f1.page(**kwargs)
+        assert set(result) == UNREADABLE_KEYS and result['status'] == 'stored_state_unreadable', kwargs
+        assert result['search_id'] == f1.search_id and 'TAMPER-SENTINEL' not in canonical(result)
+    assert page_rows(f1.db) == before
+    knowledge = (ROOT / 'docs/knowledge.md').read_text()
+    order = knowledge[knowledge.index('Validation order:'):]
+    order = order[:order.index('\n')]
+    assert (order.index('the read of seed ordinal 0') < order.index('the scan-bound rule') < order.index('the cursor')
+            < order.index('the branch ID') < order.index('expiry and frontier'))
+    assert '`synthetic_evidence_excluded`' in order and '`stored_state_unreadable`' in order
+
+
+# S17-R1-C2: a restart page reports the limits of a normal page of its kind, with counts 0 ------------------------------
+
+BRANCH_LIMITS = {'scan': 5000, 'members': 100, 'projection_members': 321, 'nodes': 51, 'relationships': 1, 'work': 5000, 'bytes': 8192}
+SEED_LIMITS = {'scan': 5000, 'members': 1, 'projection_members': 1, 'nodes': 50, 'relationships': 0, 'work': 0, 'bytes': 262144}
+
+
+def zero_counts(limits):
+    return {key: {'limit': limit, 'actual': 0, 'reached': False} for key, limit in limits.items()}
+
+
+@pytest.mark.parametrize('case', ['branch_withdrawal', 'branch_expired', 'seed_withdrawal', 'seed_expired'])
+def test_c2_restart_pages_report_their_limits(stack, case):
+    f1 = F1(stack)
+    if case.startswith('branch'):
+        kwargs = {'root_id': f1.ids['A1'], 'traversal': GraphTraversal(max_hops=3, relationship_limit=1),
+                  'bounds': GraphPageBounds(projection_member_limit=321, byte_limit=8192)}
+        search, limits = f1.search_id, BRANCH_LIMITS
+        first = f1.page(**kwargs)
+        withdrawn = first['relationships'][0]['support']['observation_id']
+    else:
+        kwargs, limits = {}, SEED_LIMITS
+        search = F2Lite(f1).search_id
+        first = f1.graph.page(search, HUMAN)
+        withdrawn = KnowledgeQueries(f1.db).read(first['seed_query_results'][0][1], HUMAN)['members'][0]['observation_id']
+    assert first['cursor'] and {key: bound['limit'] for key, bound in first['bounds'].items()} == limits
+    if case.endswith('withdrawal'):
+        f1.evidence.revoke(withdrawn)
+    else:
+        execute(f1.db, 'UPDATE knowledge_graph_pages SET expires_at=now() WHERE id=%s', (first['cursor'],))
+    before = page_rows(f1.db)
+    restart = f1.graph.page(search, HUMAN, cursor=first['cursor'], **kwargs)
+    assert restart['status'] == 'restart_required' and restart['cursor'] is None and restart['nodes'] == []
+    assert restart['bounds'] == zero_counts(limits)
+    assert page_rows(f1.db) == before
+
+
+# S17-R1-C3: projection_members.actual counts the members after the exact observation filter ---------------------------
+
+
+def test_c3_exact_observation_filter_counts_only_projected_members(stack):
+    f1 = F1(stack)
+    narrowed = f1.page(root_id=f1.ids['A1'], traversal=GraphTraversal(max_hops=3, observation_ids=(f1.o1,)))
+    assert narrowed['bounds']['projection_members'] == {'limit': 500, 'actual': 1, 'reached': False}
+    assert narrowed['current_coverage']['permitted_members'] == 1
+    full = f1.page(root_id=f1.ids['A1'], traversal=GraphTraversal(max_hops=3))
+    assert full['bounds']['projection_members'] == {'limit': 500, 'actual': 3, 'reached': False}
+    assert full['current_coverage']['permitted_members'] == 3
+    # A filter that removes every member: the root is not in the projection.
+    none = f1.page(root_id=f1.ids['A1'], traversal=GraphTraversal(max_hops=3, observation_ids=(str(uuid.uuid4()),)))
+    assert none['status'] == 'root_unavailable'
+    assert none['bounds']['projection_members'] == {'limit': 500, 'actual': 0, 'reached': False}
+
+
+# S17-R1-C4: stored query JSON that decodes but has the wrong shape fails the page closed ------------------------------
+
+C4_SHAPES = [('knowledge_query_results', 'coverage', 'null'), ('knowledge_query_results', 'coverage', '[]'),
+             ('knowledge_query_results', 'unknowns', 'null'), ('knowledge_query_results', 'unknowns', 'true'),
+             ('knowledge_query_results', 'unknowns', '"TAMPER-SENTINEL"'), ('knowledge_query_results', 'unknowns', '[1, "TAMPER-SENTINEL"]'),
+             ('knowledge_query_results', 'query_scope', 'null'), ('knowledge_query_results', 'query_scope', '[]'),
+             ('knowledge_query_results', 'query_scope', '{}'),
+             ('knowledge_query_members', 'versions', 'null'), ('knowledge_query_members', 'versions', '[]'),
+             ('knowledge_query_members', 'versions', '{}')]
+
+
+def replace_field(db, search_id, table, column, text, observation_id=None):
+    """Replace one stored JSON value of seed ordinal 0 with ``text``; the value decodes, only its shape is wrong."""
+    result_id = rows(db, 'SELECT query_result_id FROM knowledge_graph_searches WHERE id=%s', (search_id,))[0]['query_result_id']
+    if table == 'knowledge_query_members':
+        execute(db, 'UPDATE knowledge_query_members SET versions=%s::jsonb WHERE result_id=%s AND observation_id=%s',
+                (text, result_id, observation_id))
+    else:
+        execute(db, psql.SQL('UPDATE knowledge_query_results SET {}=%s::jsonb WHERE id=%s').format(psql.Identifier(column)), (text, result_id))
+    return result_id
+
+
+def assert_unreadable(result, search_id):
+    assert set(result) == UNREADABLE_KEYS and result['status'] == 'stored_state_unreadable' and result['search_id'] == search_id
+    assert 'TAMPER-SENTINEL' not in canonical(result) and 'alpha-handle' not in canonical(result)
+    datetime.fromisoformat(result['checked_at'])
+
+
+@pytest.mark.parametrize('table, column, text', C4_SHAPES)
+def test_c4_wrong_shaped_stored_query_json_fails_closed(stack, table, column, text):
+    f1 = F1(stack)
+    replace_field(f1.db, f1.search_id, table, column, text, f1.o1)
+    before = page_rows(f1.db)
+    for kwargs in ({}, {'root_id': f1.ids['A1']}):
+        assert_unreadable(f1.page(**kwargs), f1.search_id)
+    assert page_rows(f1.db) == before
+
+
+def test_c4_wrong_shaped_stored_query_json_fails_closed_through_the_route(served):
+    app, url, f1 = served
+    replace_field(f1.db, f1.search_id, 'knowledge_query_results', 'coverage', 'null')
+    for query in ('', f'root={f1.ids["A1"]}'):
+        status, body, raw = get(url, pages_path(f1, query))
+        assert status == 200 and body['content_state'] == 'source_free' and body['frontier'] is None
+        assert set(body['data']) == UNREADABLE_KEYS and body['data']['status'] == 'stored_state_unreadable'
+
+
+def test_c4_unknown_saved_scope_key_fails_the_seed_continuation_closed(stack):
+    """Class instance: the saved ordinal-0 scope rebuilds the S07 scope of the next ordinal; an unknown key is a wrong shape."""
+    f1 = F1(stack)
+    search = F2Lite(f1).search_id
+    first = f1.graph.page(search, HUMAN)
+    assert first['cursor']
+    result_id = rows(f1.db, 'SELECT query_result_id FROM knowledge_graph_searches WHERE id=%s', (search,))[0]['query_result_id']
+    execute(f1.db, 'UPDATE knowledge_query_results SET query_scope=query_scope || %s::jsonb WHERE id=%s',
+            ('{"sentinel": "TAMPER-SENTINEL"}', result_id))
+    before = page_rows(f1.db)
+    assert_unreadable(f1.graph.page(search, HUMAN, cursor=first['cursor']), search)
+    assert page_rows(f1.db) == before
+
+
+# S17-R1-C5: the repeated and unavailable ID lists have a fixed cap, so every page response fits ----------------------
+
+ID_LIST_CAP = 2000
+RESPONSE_LIMIT = 1_048_576
+
+
+def subject_ids(group):
+    return {source('content', f'content-{group}-{n}') for n in range(500)} | {source('account', f'author-{group}-{n}') for n in range(500)}
+
+
+def build_repeated(stack):
+    """32 observations of 500 content and author subjects each (1,000 fields); observations 16-31 repeat 0-15.
+
+    One more, older observation holds one new content item with a 780,000-character caption. It returns the
+    observation ID of each group of the newer half.
+    """
+    builder = Builder(stack, catalog=None)
+    builder.post([('big-content', 'big-author', 'x' * 780_000)], minutes=-1)
+    newer = {}
+    for repeat in range(2):
+        for group in range(16):
+            observation, _ = builder.post([(f'content-{group}-{n}', f'author-{group}-{n}', 'caption') for n in range(500)],
+                                          minutes=repeat * 16 + group)
+            if repeat:
+                newer[observation] = group
+    return builder, newer
+
+
+def capped(ids):
+    return sorted(ids)[:ID_LIST_CAP]
+
+
+def test_c5_seed_repeated_ids_fit_the_api_response_cap(stack):
+    from smi_review import ReviewApp
+    from test_review import running
+
+    builder, newer = build_repeated(stack)
+    graph = builder.graph
+    search = graph.search(GraphScope(member_limit=16), SERVER, request_id='c5-repeated')['search_id']
+    worst = graph.search(GraphScope(member_limit=17), SERVER, request_id='c5-worst')['search_id']
+    first = graph.page(search, SERVER)
+    assert first['seed_truncation']['truncated'] and first['cursor']
+    every = set().union(*(subject_ids(group) for group in range(16)))
+    with running(ReviewApp(builder.db)) as url:
+        # The newer half is ordinal 0 and the older half ordinal 1: every entity of ordinal 1 is repeated.
+        status, body, raw = get(url, f'/api/v1/graph/searches/{search}/pages?cursor={first["cursor"]}')
+        assert status == 200 and len(raw) <= RESPONSE_LIMIT
+        data = body['data']
+        assert data['status'] == 'ok' and data['nodes'] == [] and data['seed_ordinal'] == 1
+        assert data['repeated_entity_ids'] == capped(every)
+        assert data['list_truncation']['repeated_entity_ids'] == {'count': 16_000, 'truncated': True}
+        # Worst case: items near the 786,432-byte limit and a capped list on one page.
+        worst_first = graph.page(worst, SERVER, bounds=GraphPageBounds(byte_limit=786_432))
+        status, body, raw = get(url, f'/api/v1/graph/searches/{worst}/pages?cursor={worst_first["cursor"]}&byte_limit=786432')
+        assert status == 200 and len(raw) <= RESPONSE_LIMIT
+        data = body['data']
+        assert {n['entity_id'] for n in data['nodes']} == {source('content', 'big-content'), source('account', 'big-author')}
+        assert data['bounds']['bytes']['actual'] > 780_000
+        assert len(data['repeated_entity_ids']) == ID_LIST_CAP and data['list_truncation']['repeated_entity_ids']['truncated']
+        # Seed restart: withdraw three observations of ordinal 0; 3,000 issued IDs become unavailable.
+        withdrawn = sorted(newer)[:3]
+        for observation in withdrawn:
+            builder.evidence.revoke(observation)
+        status, body, raw = get(url, f'/api/v1/graph/searches/{search}/pages?cursor={first["cursor"]}')
+        assert status == 200 and len(raw) <= RESPONSE_LIMIT
+        data = body['data']
+        assert data['status'] == 'restart_required' and data['cursor'] is None
+        gone = set().union(*(subject_ids(newer[observation]) for observation in withdrawn))
+        assert data['unavailable_ids'] == {'entity_ids': capped(gone), 'relationship_ids': []}
+        assert data['list_truncation']['unavailable_entity_ids'] == {'count': 3000, 'truncated': True}
+        assert data['list_truncation']['unavailable_relationship_ids'] == {'count': 0, 'truncated': False}
+
+
+def test_c5_branch_restart_caps_both_unavailable_lists(served):
+    """Class instance: a branch restart compares the stored `seen` and `seen_edges`, which have only the static bounds.
+
+    10,000 extra IDs in each list pass the static bounds; the restart lists them as unavailable, capped.
+    """
+    app, url, f1 = served
+    query = f'root={f1.ids["A1"]}&relationship_limit=1&max_hops=3'
+    status, body, _ = get(url, pages_path(f1, query))
+    first = body['data']
+    state = stored_state(f1.db, first['cursor'])
+    store_state(f1.db, first['cursor'], {**state, 'seen': sorted(set(state['seen']) | set(FAKE_ENTITIES)),
+                                         'seen_edges': sorted(set(state['seen_edges']) | set(FAKE_EDGES))})
+    observation, relationship, content = issued_observation(f1, first)
+    f1.evidence.revoke(observation)
+    status, body, raw = get(url, pages_path(f1, f'{query}&cursor={first["cursor"]}'))
+    assert status == 200 and len(raw) <= RESPONSE_LIMIT
+    data = body['data']
+    assert data['status'] == 'restart_required'
+    assert data['unavailable_ids']['entity_ids'] == capped(set(FAKE_ENTITIES) | {content})
+    assert data['unavailable_ids']['relationship_ids'] == capped(set(FAKE_EDGES) | {relationship})
+    counts = data['list_truncation']
+    assert counts['unavailable_entity_ids'] == {'count': 10_001, 'truncated': True}
+    assert counts['unavailable_relationship_ids'] == {'count': 10_001, 'truncated': True}
+    assert counts['repeated_entity_ids'] == {'count': 0, 'truncated': False}
+
+
+# S17-R1-C6: the data model states the real number of installed tables and has one dictionary row for each ------------
+
+
+def test_c6_data_model_count_and_dictionary_match_installed_tables():
+    import re
+    import shutil
+    import subprocess
+
+    git = shutil.which('git')
+    assert git
+    paths = subprocess.run([git, 'ls-files', 'src/*.sql', 'src/**/*.sql'], cwd=ROOT, capture_output=True, text=True, check=True).stdout.split()
+    assert paths
+    installed = {name.lower() for path in paths
+                 for name in re.findall(r'CREATE TABLE(?: IF NOT EXISTS)?\s+([A-Za-z_][A-Za-z0-9_]*)', (ROOT / path).read_text(), re.I)}
+    assert len(installed) == 92 and {'knowledge_query_pages', 'runtime_instances', 'runtime_component_states',
+                                     'runtime_maintenance_runs', 'knowledge_graph_pages', 'knowledge_graph_seed_pages'} <= installed
+    model = (ROOT / 'docs/data-model.md').read_text()
+    assert f'all {len(installed)} installed tables' in model
+    dictionary = model[model.index('## Table dictionary'):]
+    rows_by_section = {}
+    for section in re.split(r'^### ', dictionary, flags=re.M)[1:]:
+        heading = section.splitlines()[0]
+        names = re.findall(r'^\| `([a-z0-9_]+)` \|', section, re.M)
+        count = re.search(r' — (\d+) tables?$', heading)
+        if count:
+            assert int(count[1]) == len(names), heading
+        rows_by_section[heading] = names
+    listed = [name for names in rows_by_section.values() for name in names]
+    assert sorted(listed) == sorted(installed) and len(listed) == len(set(listed))

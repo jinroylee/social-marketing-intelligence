@@ -8,7 +8,8 @@ in ``knowledge_graph_pages``; it binds the request and the policy frontier of th
 
 Each page reopens current process/display/retention and derivation health through the public owners. A
 changed frontier or an expired cursor gives ``restart_required``. Stored JSON on the page path that cannot be
-decoded gives only ``{search_id, workspace_id, status: "stored_state_unreadable", checked_at}``.
+decoded, or that decodes with the wrong shape, gives only ``{search_id, workspace_id, status: "stored_state_unreadable",
+checked_at}``.
 """
 
 from __future__ import annotations
@@ -39,11 +40,15 @@ ITEM_CAP = 786_432
 FRONTIER_BATCH = 10_000
 MAX_GENERATION = 2_147_483_647
 NO_DEPENDENCIES = 'none'
+# At most 2,000 IDs (67 bytes each in JSON) per capped list: with items up to 786,432 bytes, a page stays below 1,048,576.
+ID_LIST_CAP = 2_000
 LIMITATIONS = ('work_limit_excludes_projection_build', 'bounded_published_support', 'not_complete_market_coverage',
                'adjacency_does_not_establish_identity_equivalence', 'mentions_do_not_establish_use_or_endorsement')
 _ENTITY = re.compile('[a-f0-9]{64}')
 # Relationship IDs are assertion or interpretation UUIDs, or the 64-hex catalog association digest.
 _RELATIONSHIP = re.compile('[a-f0-9]{64}|[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}')
+# A stored query JSON value that decodes but has the wrong shape makes the owner read raise one of these.
+_WRONG_SHAPE = (TypeError, KeyError, AttributeError)
 # S07 continuation codes that make a stored seed cursor unusable for this actor or synthetic mode.
 _CONTINUATION_REFUSALS = frozenset({'invalid_knowledge_continuation', 'knowledge_query_request_conflict'})
 
@@ -187,6 +192,11 @@ def _fits_projection(state, nodes, adjacency) -> bool:
     return set(state['seen']) <= set(nodes) and set(state['seen_edges']) <= edges and state['position'] < len(head)
 
 
+def _capped(ids):
+    """The first ``ID_LIST_CAP`` IDs of a sorted list, and its ``list_truncation`` entry (full count, truncated flag)."""
+    return ids[:ID_LIST_CAP], {'count': len(ids), 'truncated': len(ids) > ID_LIST_CAP}
+
+
 def _bound(limit, actual, reached):
     return {'limit': limit, 'actual': actual, 'reached': bool(reached)}
 
@@ -225,16 +235,28 @@ class _Page:
         except (ValueError, RecursionError):
             raise _Unreadable(self.now) from None
 
+    def _stored(self, call, *args, **kwargs):
+        """Run one owner read of stored query JSON; a value that does not decode or has the wrong shape fails the page closed."""
+        try:
+            return self._owner(call, *args, **kwargs)
+        except _WRONG_SHAPE:
+            raise _Unreadable(self.now) from None
+
     def _display(self, result_id):
+        """The display read of one query result; ``coverage`` must be an object and ``unknowns`` a list of strings."""
         if result_id not in self.displays:
-            self.displays[result_id] = self._owner(self.graph.queries.read, result_id, self.actor,
-                                                   include_synthetic=self.synthetic, connection=self.connection)
+            display = self._stored(self.graph.queries.read, result_id, self.actor, include_synthetic=self.synthetic,
+                                   connection=self.connection)
+            if not (isinstance(display['coverage'], dict) and isinstance(display['unknowns'], list)
+                    and all(isinstance(reason, str) for reason in display['unknowns'])):
+                raise _Unreadable(self.now)
+            self.displays[result_id] = display
         return self.displays[result_id]
 
     def _ordinal(self, ordinal, result_id):
         """Usable members, claims and coverage of one pinned seed ordinal."""
-        display, members, claims = self._owner(self.graph._usable_support, result_id, self.actor, include_synthetic=self.synthetic,
-                                               connection=self.connection, display=self._display(result_id))
+        display, members, claims = self._stored(self.graph._usable_support, result_id, self.actor, include_synthetic=self.synthetic,
+                                                connection=self.connection, display=self._display(result_id))
         return {'ordinal': ordinal, 'result_id': result_id, 'display': display, 'members': members, 'claims': claims}
 
     def _project(self, parts, members):
@@ -341,6 +363,13 @@ class _Page:
         nodes, edges = self._project([part], members)
         return part, members, nodes, edges
 
+    def _continuation(self, token):
+        """The saved ordinal-0 ``QueryScope`` with an S07 token; a saved key or value of the wrong type fails the page closed."""
+        try:
+            return _continuation_scope(self.origin['scope'], token)
+        except _WRONG_SHAPE:
+            raise _Unreadable(self.now) from None
+
     def _pin(self, ordinal, part, cursor):
         """Return the query result of seed ordinal ``ordinal``; pin it once through one S07 continuation."""
         connection = self.connection
@@ -354,7 +383,7 @@ class _Page:
         if not token:
             raise EvidenceError('invalid_graph_cursor')
         try:
-            scope = _continuation_scope(self.origin['scope'], token)
+            scope = self._continuation(token)
             result = self._owner(self.graph.queries.search, scope, self.actor, request_id=f'graph:{search_id}:seed:{ordinal}',
                                  include_synthetic=self.synthetic, connection=connection)
         except EvidenceError as error:
@@ -375,7 +404,7 @@ class _Page:
             if self._restart(manifest, manifest['expired'], frontier):
                 self._used = [issuing]
                 gone = sorted(set(state['page_issued']) - set(nodes))
-                return self._restarted(None, frontier, issuing, {'entity_ids': gone, 'relationship_ids': []})
+                return self._restarted(None, frontier, issuing, {'entity_ids': gone, 'relationship_ids': []}, self._limits())
             # Same frontier, so the same projection that issued ``page_issued``: it must be in its matches.
             if not set(state['page_issued']) <= {n['entity_id'] for n in _matches(nodes, self.scope)}:
                 raise EvidenceError('invalid_graph_cursor')
@@ -407,13 +436,14 @@ class _Page:
         coverage = part['display']['coverage']
         page_issued = sorted({n['entity_id'] for n in returned} | set(omitted) | set(cut))
         state = {'kind': 'seed', 'ordinal': target, 'issued': sorted(issued | set(page_issued)), 'page_issued': page_issued}
-        bounds = {'scan': _bound(self.saved_scan, coverage.get('metadata_inspections', 0) + coverage.get('candidate_inspections', 0),
-                                 coverage.get('metadata_inspections', 0) + coverage.get('candidate_inspections', 0) == self.saved_scan),
-                  'members': _bound(self.scope.member_limit, len(part['display']['members']), coverage.get('result_limit_reached')),
-                  'projection_members': _bound(self.scope.member_limit, len(members), False),
-                  'nodes': _bound(self.scope.entity_limit, len(returned), nodes_reached),
-                  'relationships': _bound(0, 0, False), 'work': _bound(0, 0, False),
-                  'bytes': _bound(self.bounds.byte_limit, actual, bytes_reached or actual > self.bounds.byte_limit)}
+        limits = self._limits()
+        inspections = coverage.get('metadata_inspections', 0) + coverage.get('candidate_inspections', 0)
+        bounds = {'scan': _bound(limits['scan'], inspections, inspections == limits['scan']),
+                  'members': _bound(limits['members'], len(part['display']['members']), coverage.get('result_limit_reached')),
+                  'projection_members': _bound(limits['projection_members'], len(members), False),
+                  'nodes': _bound(limits['nodes'], len(returned), nodes_reached),
+                  'relationships': _bound(limits['relationships'], 0, False), 'work': _bound(limits['work'], 0, False),
+                  'bytes': _bound(limits['bytes'], actual, bytes_reached or actual > limits['bytes'])}
         cursor = self._issue('seed', state, frontier, ordinal=target) if coverage.get('continuation') else None
         return self._result(
             status='ok' if members else 'empty', frontier=frontier, states=states, items=(returned, []), omitted=sorted(omitted),
@@ -434,22 +464,21 @@ class _Page:
         nodes, edges = self._project(parts, members)
         frontier, states = self._frontier(members, edges)
         last = parts[-1]['display']['coverage']
-        bounds = {'scan': _bound(self.saved_scan, 0, False),
-                  'members': _bound(self.scope.member_limit * seed_pages, sum(len(p['display']['members']) for p in parts),
-                                    bool(last.get('continuation'))),
-                  'projection_members': _bound(self.bounds.projection_member_limit, len(kept), len(usable) > len(kept))}
+        limits = self._limits(seed_pages)
+        bounds = {'scan': _bound(limits['scan'], 0, False),
+                  'members': _bound(limits['members'], sum(len(p['display']['members']) for p in parts), bool(last.get('continuation'))),
+                  'projection_members': _bound(limits['projection_members'], len(members), len(usable) > len(kept))}
         if manifest:
             state = manifest['state']
             if self._restart(manifest, manifest['expired'], frontier):
                 gone = {'entity_ids': sorted(set(state['seen']) - {root} - set(nodes)),
                         'relationship_ids': sorted(set(state['seen_edges']) - {e['relationship_id'] for e in edges})}
-                return self._restarted(branch_id, frontier, None, gone, seed_pages=seed_pages)
+                return self._restarted(branch_id, frontier, None, gone, limits, seed_pages=seed_pages)
         else:
             state = {'kind': 'branch', 'seed_pages': seed_pages, 'queue': [[root, 0]], 'position': 0, 'seen': [root], 'seen_edges': []}
         common = {'branch_id': branch_id, 'seed_ordinal': None, 'seed_truncation': None, 'repeated_entity_ids': []}
         if root not in nodes:
-            bounds.update(nodes=_bound(traversal.node_limit, 0, False), relationships=_bound(traversal.relationship_limit, 0, False),
-                          work=_bound(traversal.work_limit, 0, False), bytes=_bound(self.bounds.byte_limit, 0, False))
+            bounds.update({key: _bound(limits[key], 0, False) for key in ('nodes', 'relationships', 'work', 'bytes')})
             return self._result(
                 status='root_unavailable', frontier=frontier, states=states, items=([], []), omitted=[], cursor=None,
                 bounds=bounds, parts=parts, members=members, seed_pages=seed_pages,
@@ -461,10 +490,10 @@ class _Page:
         walk = _walk(nodes, adjacency, traversal, state, self.bounds.byte_limit)
         returned_nodes, returned_edges, omitted = walk['nodes'], walk['edges'], walk['omitted']
         coverage = walk['coverage']
-        bounds.update(nodes=_bound(traversal.node_limit, len(returned_nodes), coverage['node_limit_reached']),
-                      relationships=_bound(traversal.relationship_limit, len(returned_edges), coverage['relationship_limit_reached']),
-                      work=_bound(traversal.work_limit, coverage['inspected_relationships'], coverage['work_limit_reached']),
-                      bytes=_bound(self.bounds.byte_limit, walk['bytes'], walk['bytes_reached'] or walk['bytes'] > self.bounds.byte_limit))
+        bounds.update(nodes=_bound(limits['nodes'], len(returned_nodes), coverage['node_limit_reached']),
+                      relationships=_bound(limits['relationships'], len(returned_edges), coverage['relationship_limit_reached']),
+                      work=_bound(limits['work'], coverage['inspected_relationships'], coverage['work_limit_reached']),
+                      bytes=_bound(limits['bytes'], walk['bytes'], walk['bytes_reached'] or walk['bytes'] > limits['bytes']))
         cursor = self._issue('branch', walk['state'], frontier, seed_pages=seed_pages, branch_id=branch_id) if walk['state'] else None
         empty = not manifest and not returned_nodes and not returned_edges and not omitted
         page_ids = sorted({n['entity_id'] for n in returned_nodes} | {i for i in omitted if i in nodes})
@@ -491,12 +520,24 @@ class _Page:
              frontier, request['generation'], METHOD_VERSION, Jsonb(state)))
         return cursor
 
-    def _restarted(self, branch_id, frontier, ordinal, unavailable, *, seed_pages=None):
-        """A cursor whose frontier changed or that expired: no items, no cursor, no new row."""
-        empty = {key: _bound(0, 0, False) for key in ('scan', 'members', 'projection_members', 'nodes', 'relationships', 'work')}
+    def _limits(self, seed_pages=None):
+        """The ``bounds`` limits of a seed page (``seed_pages=None``) or of a branch page over ``seed_pages`` ordinals.
+
+        A normal page and a ``restart_required`` page of the same kind report these same limits.
+        """
+        if seed_pages is None:
+            return {'scan': self.saved_scan, 'members': self.scope.member_limit, 'projection_members': self.scope.member_limit,
+                    'nodes': self.scope.entity_limit, 'relationships': 0, 'work': 0, 'bytes': self.bounds.byte_limit}
+        traversal = self.traversal
+        return {'scan': self.saved_scan, 'members': self.scope.member_limit * seed_pages,
+                'projection_members': self.bounds.projection_member_limit, 'nodes': traversal.node_limit,
+                'relationships': traversal.relationship_limit, 'work': traversal.work_limit, 'bytes': self.bounds.byte_limit}
+
+    def _restarted(self, branch_id, frontier, ordinal, unavailable, limits, *, seed_pages=None):
+        """A cursor whose frontier changed or that expired: no items, no cursor, no new row; the limits of the kind, counts 0."""
         return self._result(
             status='restart_required', frontier=frontier, states={}, items=([], []), omitted=[], cursor=None,
-            bounds={**empty, 'bytes': _bound(self.bounds.byte_limit, 0, False)}, parts=[], members=[], seed_pages=seed_pages,
+            bounds={key: _bound(limit, 0, False) for key, limit in limits.items()}, parts=[], members=[], seed_pages=seed_pages,
             extra={'branch_id': branch_id, 'seed_ordinal': ordinal, 'seed_truncation': None, 'repeated_entity_ids': [],
                    'memberships': {}, 'traversal_coverage': None, 'unavailable_ids': unavailable})
 
@@ -511,6 +552,12 @@ class _Page:
         expiries = sorted({state['expires_at'] for observation, state in states.items() if observation in displayed
                            and state['can_display'] and state['can_retain'] and state['expires_at'] is not None})
         displays = [p['display'] for p in parts]
+        repeated, repeated_count = _capped(extra['repeated_entity_ids'])
+        entity_ids, entity_count = _capped(extra['unavailable_ids']['entity_ids'])
+        relationship_ids, relationship_count = _capped(extra['unavailable_ids']['relationship_ids'])
+        extra = {**extra, 'repeated_entity_ids': repeated, 'unavailable_ids': {'entity_ids': entity_ids, 'relationship_ids': relationship_ids},
+                 'list_truncation': {'repeated_entity_ids': repeated_count, 'unavailable_entity_ids': entity_count,
+                                     'unavailable_relationship_ids': relationship_count}}
         checked_at = self.now.isoformat()
         cursor_expires_at = (self.now + timedelta(seconds=CURSOR_SECONDS)).isoformat() if cursor else None
         current = {'permitted_members': len(members) if status != 'restart_required' else 0,
@@ -528,7 +575,7 @@ class _Page:
                          'selection_method_version': self.search['method_version'], 'query_method_version': self.origin['method_version']},
             'evidence': {'nodes': len(nodes), 'relationships': len(relationships), 'omitted_oversize': len(omitted),
                          'support_digest': self.support_digest},
-            'uncertainty': sorted({u for d in displays for u in d['unknowns'] if isinstance(u, str)}),
+            'uncertainty': sorted({u for d in displays for u in d['unknowns']}),
             'freshness': {'checked_at': checked_at, 'policy_frontier': frontier, 'cursor_expires_at': cursor_expires_at},
             'limits': list(LIMITATIONS)}
         return {

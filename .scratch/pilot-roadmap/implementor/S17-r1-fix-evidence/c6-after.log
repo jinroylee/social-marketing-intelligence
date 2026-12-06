@@ -1,0 +1,11 @@
+# head ca7d420
+# pytest tests/test_graph_pages.py tests/test_h3_docs_freshness.py -k test_c6_ or test_e21 or test_gf2 or test_gf3 or test_e19 or docs
+managed run: role=implementor run_id=implementor-20261203140207-22865 (outputs/<role>/<generation>/runs/implementor-20261203140207-22865/stdout.log)
+{"child_id": 22929, "code": 0, "database_label": "implementor", "ended_at": 1796274165.3907661, "generation": "1a05a042635841a6b68b635b5f453d4c", "lock_probe": {"acquisitions": {"implementor": true, "review": true, "validator": true}, "attempt": "implementor-20261203140207-22865", "bindings": [{"credential_env": "H2_IMPLEMENTOR_DB", "label": "implementor", "role": "implementor"}, {"credential_env": "H2_REVIEW_DB", "label": "review", "role": "review"}, {"credential_env": "H2_VALIDATOR_DB", "label": "validator", "role": "validator"}], "cleanup": {"control_connection_closed": true, "probe_locks_released": true}, "fourth_review": false, "observation_id": "ec502f70b7154e4b9848ffd874906d0f", "observed_at": 1796274128.204629, "request_role": "implementor", "schema_version": 1}, "origin": "child", "output": "/Users/makinarocks/smi-h2/outputs/implementor/1a05a042635841a6b68b635b5f453d4c/runs/implementor-20261203140207-22865", "profile": "2e2345176af383e6e71706740bbbbe28809ba86a99789b5981be71637597ef14", "role": "implementor", "run_id": "implementor-20261203140207-22865", "schema_version": 1, "signal": null, "source_sha": "ca7d4202a2700bcc5320ebb66c42e8c5e7ebd173", "started_at": 1796274128.263247, "status": "child"}
+--- /Users/makinarocks/smi-h2/outputs/implementor/1a05a042635841a6b68b635b5f453d4c/runs/implementor-20261203140207-22865/stdout.log (tail)
+........................................................................ [ 20%]
+........................................................................ [ 40%]
+........................................................................ [ 61%]
+........................................................................ [ 81%]
+.................................................................        [100%]
+353 passed, 166 deselected in 36.08s
