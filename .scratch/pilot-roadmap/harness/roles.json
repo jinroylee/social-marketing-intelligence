@@ -7,23 +7,23 @@
     "agent": "claude"
   },
   "implementor": {
-    "handle": "t3x",
+    "handle": "t4q",
     "where": "smi / Implementor",
     "agent": "claude"
   },
   "answerer": {
-    "handle": "t44",
+    "handle": "t4p",
     "where": "smi / Answerer",
     "agent": "claude"
   },
   "validator": {
-    "handle": "t4m",
+    "handle": "t4s",
     "where": "smi / Validator",
     "agent": "claude"
   },
   "review_lead": {
-    "handle": "t4n",
+    "handle": "t4r",
     "where": "smi / Reviewer",
-    "agent": "claude"
+    "agent": "codex"
   }
 }
