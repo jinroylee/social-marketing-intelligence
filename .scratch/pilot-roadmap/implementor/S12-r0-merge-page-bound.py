@@ -29,7 +29,7 @@ def page(n):
             "coverage": {"retrieval": retrieval, "candidate_count": 100, "candidate_limit": 100, "candidate_limit_reached": True,
                          "discovery_seed_count": 100, "ordering": "pinned_query_account_support_order", "ranking": "unranked"},
             "candidates": [cand(p) for p in range(n)],
-            "page": {"limit": n, "cursor": "99", "next_cursor": "99", "candidate_count": 100},
+            "next_cursor": "99",
             "result_statement": {"decision": {"comparison_id": U(), "method_version": "current-kb-caption-comparison-v1", "ranking": "unranked"},
                 "population": {"candidate_count": 100, "selected_count": None, "excluded_count": 100, "deferred_count": 0, "empty_reason": None},
                 "market_coverage": {"target_market": E*2000, "platforms": [E*50]*10},
@@ -39,7 +39,7 @@ def page(n):
                 "evidence": {"observation_count": 300, "assertion_count": 300, "interpretation_count": 15000},
                 "uncertainty": ["unknown_code_of_thirty_chars_xx"]*40,
                 "freshness": {"fresh_candidates": 100, "stale_candidates": 0, "unknown_capture_candidates": 0, "checked_at": T},
-                "limits": ["bounded_current_knowledge","no_audience_fee_or_sales_evidence","no_creator_availability","no_campaign_effectiveness","unranked_order"]},
+                "limits": ["bounded_current_knowledge","no_audience_fee_or_sales_evidence","no_creator_availability","no_campaign_effectiveness","synthetic_support_excluded","unranked_order"]},
             "truncated_fields": ["market_coverage"]}
     env = {"api_version": "v1", "kind": "read", "correlation_id": U(), "data": data,
            "allowed_actions": ["inspect_candidate","recommend","open_brief","open_comparison_page"], "checked_at": T,
