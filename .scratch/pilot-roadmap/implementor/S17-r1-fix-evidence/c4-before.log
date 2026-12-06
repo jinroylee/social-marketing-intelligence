@@ -1,0 +1,45 @@
+# head b47773b
+# pytest tests/test_graph_pages.py -k test_c4_
+managed run: role=implementor run_id=implementor-20261203135607-15006 (outputs/<role>/<generation>/runs/implementor-20261203135607-15006/stdout.log)
+{"child_id": 15070, "code": 1, "database_label": "implementor", "ended_at": 1796273779.042154, "generation": "1a05a042635841a6b68b635b5f453d4c", "lock_probe": {"acquisitions": {"implementor": true, "review": true, "validator": true}, "attempt": "implementor-20261203135607-15006", "bindings": [{"credential_env": "H2_IMPLEMENTOR_DB", "label": "implementor", "role": "implementor"}, {"credential_env": "H2_REVIEW_DB", "label": "review", "role": "review"}, {"credential_env": "H2_VALIDATOR_DB", "label": "validator", "role": "validator"}], "cleanup": {"control_connection_closed": true, "probe_locks_released": true}, "fourth_review": false, "observation_id": "08750a8749364c2a8e772b17bc2fb746", "observed_at": 1796273768.903062, "request_role": "implementor", "schema_version": 1}, "origin": "child", "output": "/Users/makinarocks/smi-h2/outputs/implementor/1a05a042635841a6b68b635b5f453d4c/runs/implementor-20261203135607-15006", "profile": "2e2345176af383e6e71706740bbbbe28809ba86a99789b5981be71637597ef14", "role": "implementor", "run_id": "implementor-20261203135607-15006", "schema_version": 1, "signal": null, "source_sha": "b47773b875d91747aba28c26c6718d58e431c267", "started_at": 1796273768.945871, "status": "child"}
+--- /Users/makinarocks/smi-h2/outputs/implementor/1a05a042635841a6b68b635b5f453d4c/runs/implementor-20261203135607-15006/stdout.log (tail)
+    assert status == 200 and body['content_state'] == 'source_free' and body['frontier'] is None
+E   assert (503 == 200)
+______ test_c4_unknown_saved_scope_key_fails_the_seed_continuation_closed ______
+tests/test_graph_pages.py:1586: in test_c4_unknown_saved_scope_key_fails_the_seed_continuation_closed
+    assert_unreadable(f1.graph.page(search, HUMAN, cursor=first['cursor']), search)
+                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+src/smi_knowledge/graph/store.py:351: in page
+    return run_page(self, search_id, actor, root_id=root_id, traversal=traversal, cursor=cursor, generation=generation,
+src/smi_knowledge/graph/pages.py:203: in run_page
+    return _Page(graph, connection, actor, request).run()
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+src/smi_knowledge/graph/pages.py:305: in run
+    return self._seed(manifest)
+           ^^^^^^^^^^^^^^^^^^^^
+src/smi_knowledge/graph/pages.py:384: in _seed
+    self.ordinals.append(self._pin(target, part, self.request['cursor']))
+                         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+src/smi_knowledge/graph/pages.py:357: in _pin
+    scope = _continuation_scope(self.origin['scope'], token)
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+src/smi_knowledge/graph/pages.py:137: in _continuation_scope
+    return QueryScope(**{**{key: _tuples(value) for key, value in document.items()}, 'continuation': token})
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   TypeError: QueryScope.__init__() got an unexpected keyword argument 'sentinel'
+=========================== short test summary info ============================
+FAILED tests/test_graph_pages.py::test_c4_wrong_shaped_stored_query_json_fails_closed[knowledge_query_results-coverage-null]
+FAILED tests/test_graph_pages.py::test_c4_wrong_shaped_stored_query_json_fails_closed[knowledge_query_results-coverage-[]]
+FAILED tests/test_graph_pages.py::test_c4_wrong_shaped_stored_query_json_fails_closed[knowledge_query_results-unknowns-null]
+FAILED tests/test_graph_pages.py::test_c4_wrong_shaped_stored_query_json_fails_closed[knowledge_query_results-unknowns-true]
+FAILED tests/test_graph_pages.py::test_c4_wrong_shaped_stored_query_json_fails_closed[knowledge_query_results-unknowns-"TAMPER-SENTINEL"]
+FAILED tests/test_graph_pages.py::test_c4_wrong_shaped_stored_query_json_fails_closed[knowledge_query_results-unknowns-[1, "TAMPER-SENTINEL"]]
+FAILED tests/test_graph_pages.py::test_c4_wrong_shaped_stored_query_json_fails_closed[knowledge_query_results-query_scope-null]
+FAILED tests/test_graph_pages.py::test_c4_wrong_shaped_stored_query_json_fails_closed[knowledge_query_results-query_scope-[]]
+FAILED tests/test_graph_pages.py::test_c4_wrong_shaped_stored_query_json_fails_closed[knowledge_query_results-query_scope-{}]
+FAILED tests/test_graph_pages.py::test_c4_wrong_shaped_stored_query_json_fails_closed[knowledge_query_members-versions-null]
+FAILED tests/test_graph_pages.py::test_c4_wrong_shaped_stored_query_json_fails_closed[knowledge_query_members-versions-[]]
+FAILED tests/test_graph_pages.py::test_c4_wrong_shaped_stored_query_json_fails_closed[knowledge_query_members-versions-{}]
+FAILED tests/test_graph_pages.py::test_c4_wrong_shaped_stored_query_json_fails_closed_through_the_route
+FAILED tests/test_graph_pages.py::test_c4_unknown_saved_scope_key_fails_the_seed_continuation_closed
+14 failed, 160 deselected in 9.05s

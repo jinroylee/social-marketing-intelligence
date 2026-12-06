@@ -1,0 +1,15 @@
+# head 162e799
+# pytest tests/test_graph_pages.py -k test_c1_
+managed run: role=implementor run_id=implementor-20261203134208-97985 (outputs/<role>/<generation>/runs/implementor-20261203134208-97985/stdout.log)
+{"child_id": 98053, "code": 1, "database_label": "implementor", "ended_at": 1796272932.4932191, "generation": "1a05a042635841a6b68b635b5f453d4c", "lock_probe": {"acquisitions": {"implementor": true, "review": true, "validator": true}, "attempt": "implementor-20261203134208-97985", "bindings": [{"credential_env": "H2_IMPLEMENTOR_DB", "label": "implementor", "role": "implementor"}, {"credential_env": "H2_REVIEW_DB", "label": "review", "role": "review"}, {"credential_env": "H2_VALIDATOR_DB", "label": "validator", "role": "validator"}], "cleanup": {"control_connection_closed": true, "probe_locks_released": true}, "fourth_review": false, "observation_id": "8a2af2fdc84b4f2d89903b7060657871", "observed_at": 1796272929.5238242, "request_role": "implementor", "schema_version": 1}, "origin": "child", "output": "/Users/makinarocks/smi-h2/outputs/implementor/1a05a042635841a6b68b635b5f453d4c/runs/implementor-20261203134208-97985", "profile": "2e2345176af383e6e71706740bbbbe28809ba86a99789b5981be71637597ef14", "role": "implementor", "run_id": "implementor-20261203134208-97985", "schema_version": 1, "signal": null, "source_sha": "162e799ec113301c2932e69e2933fb7873fa3677", "started_at": 1796272929.573094, "status": "child"}
+--- /Users/makinarocks/smi-h2/outputs/implementor/1a05a042635841a6b68b635b5f453d4c/runs/implementor-20261203134208-97985/stdout.log (tail)
+F                                                                        [100%]
+=================================== FAILURES ===================================
+____________ test_c1_ordinal_zero_read_precedes_the_scan_bound_rule ____________
+tests/test_graph_pages.py:1471: in test_c1_ordinal_zero_read_precedes_the_scan_bound_rule
+    assert (order.index('the read of seed ordinal 0') < order.index('the scan-bound rule') < order.index('the cursor')
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   ValueError: substring not found
+=========================== short test summary info ============================
+FAILED tests/test_graph_pages.py::test_c1_ordinal_zero_read_precedes_the_scan_bound_rule
+1 failed, 154 deselected in 1.76s

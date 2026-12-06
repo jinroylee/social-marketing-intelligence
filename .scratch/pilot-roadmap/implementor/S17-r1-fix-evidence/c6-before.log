@@ -1,0 +1,14 @@
+# head fd8b2c4
+# pytest tests/test_graph_pages.py -k test_c6_ or test_e21
+managed run: role=implementor run_id=implementor-20261203140147-22106 (outputs/<role>/<generation>/runs/implementor-20261203140147-22106/stdout.log)
+{"child_id": 22172, "code": 1, "database_label": "implementor", "ended_at": 1796274110.111489, "generation": "1a05a042635841a6b68b635b5f453d4c", "lock_probe": {"acquisitions": {"implementor": true, "review": true, "validator": true}, "attempt": "implementor-20261203140147-22106", "bindings": [{"credential_env": "H2_IMPLEMENTOR_DB", "label": "implementor", "role": "implementor"}, {"credential_env": "H2_REVIEW_DB", "label": "review", "role": "review"}, {"credential_env": "H2_VALIDATOR_DB", "label": "validator", "role": "validator"}], "cleanup": {"control_connection_closed": true, "probe_locks_released": true}, "fourth_review": false, "observation_id": "252acd737ca344dfacf1a443e440c3f5", "observed_at": 1796274108.2182322, "request_role": "implementor", "schema_version": 1}, "origin": "child", "output": "/Users/makinarocks/smi-h2/outputs/implementor/1a05a042635841a6b68b635b5f453d4c/runs/implementor-20261203140147-22106", "profile": "2e2345176af383e6e71706740bbbbe28809ba86a99789b5981be71637597ef14", "role": "implementor", "run_id": "implementor-20261203140147-22106", "schema_version": 1, "signal": null, "source_sha": "fd8b2c46bb039f54216293f102f9a6bf6973aa5c", "started_at": 1796274108.275983, "status": "child"}
+--- /Users/makinarocks/smi-h2/outputs/implementor/1a05a042635841a6b68b635b5f453d4c/runs/implementor-20261203140147-22106/stdout.log (tail)
+.F                                                                       [100%]
+=================================== FAILURES ===================================
+________ test_c6_data_model_count_and_dictionary_match_installed_tables ________
+tests/test_graph_pages.py:1706: in test_c6_data_model_count_and_dictionary_match_installed_tables
+    assert f'all {len(installed)} installed tables' in model
+E   AssertionError: assert 'all 92 installed tables' in '# Data model and ERD\n\n## Implemented relational model\n\nThese modules own the physical schemas:\n\n- [ingestion](....ues. Cursor context digests include a recorded profile. This adds no table, column, term-index version or migration.\n'
+=========================== short test summary info ============================
+FAILED tests/test_graph_pages.py::test_c6_data_model_count_and_dictionary_match_installed_tables
+1 failed, 1 passed, 175 deselected in 0.81s

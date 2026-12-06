@@ -1,0 +1,19 @@
+# head cdce15a
+# pytest tests/test_graph_pages.py -k test_c5_
+managed run: role=implementor run_id=implementor-20261203135733-16857 (outputs/<role>/<generation>/runs/implementor-20261203135733-16857/stdout.log)
+{"child_id": 16976, "code": 1, "database_label": "implementor", "ended_at": 1796273897.997532, "generation": "1a05a042635841a6b68b635b5f453d4c", "lock_probe": {"acquisitions": {"implementor": true, "review": true, "validator": true}, "attempt": "implementor-20261203135733-16857", "bindings": [{"credential_env": "H2_IMPLEMENTOR_DB", "label": "implementor", "role": "implementor"}, {"credential_env": "H2_REVIEW_DB", "label": "review", "role": "review"}, {"credential_env": "H2_VALIDATOR_DB", "label": "validator", "role": "validator"}], "cleanup": {"control_connection_closed": true, "probe_locks_released": true}, "fourth_review": false, "observation_id": "eb209a56ac9b44989c623f69c559bb86", "observed_at": 1796273854.126304, "request_role": "implementor", "schema_version": 1}, "origin": "child", "output": "/Users/makinarocks/smi-h2/outputs/implementor/1a05a042635841a6b68b635b5f453d4c/runs/implementor-20261203135733-16857", "profile": "2e2345176af383e6e71706740bbbbe28809ba86a99789b5981be71637597ef14", "role": "implementor", "run_id": "implementor-20261203135733-16857", "schema_version": 1, "signal": null, "source_sha": "cdce15a0bc941cf42a76e6852bdcf53974e5949b", "started_at": 1796273854.187915, "status": "child"}
+--- /Users/makinarocks/smi-h2/outputs/implementor/1a05a042635841a6b68b635b5f453d4c/runs/implementor-20261203135733-16857/stdout.log (tail)
+FF                                                                       [100%]
+=================================== FAILURES ===================================
+______________ test_c5_seed_repeated_ids_fit_the_api_response_cap ______________
+tests/test_graph_pages.py:1636: in test_c5_seed_repeated_ids_fit_the_api_response_cap
+    assert status == 200 and len(raw) <= RESPONSE_LIMIT
+E   assert (500 == 200)
+______________ test_c5_branch_restart_caps_both_unavailable_lists ______________
+tests/test_graph_pages.py:1678: in test_c5_branch_restart_caps_both_unavailable_lists
+    assert status == 200 and len(raw) <= RESPONSE_LIMIT
+E   assert (500 == 200)
+=========================== short test summary info ============================
+FAILED tests/test_graph_pages.py::test_c5_seed_repeated_ids_fit_the_api_response_cap
+FAILED tests/test_graph_pages.py::test_c5_branch_restart_caps_both_unavailable_lists
+2 failed, 174 deselected in 42.74s
