@@ -16,4 +16,5 @@
 - S12-G3: The exact brief read lists at most the newest 20 interpretation outcomes, newest first, with the count of all outcomes and a flag when it lists fewer, and a paged read (1 to 50, default 20, newest first) returns the full history.
 - S12-G5: A save request without `payload.confirmed` true returns HTTP 400 with the error code `invalid_request` and the `reason` key `human_review_acknowledgement_required`, and saves nothing.
 - S12-E57: Synthetic support never counts in a successor; when the only support for a criterion is synthetic, the successor lists the criterion as `unknown` and the read states that synthetic support was excluded, and row E57 is tested with non-synthetic published interpretations made by the normal ingestion and publication owners.
+- S12-E39: The test seam that fails an admission counts calls over the whole server life (1-based). Row E39 server 1 fails the first and the second admission call (`fail_calls` {1, 2}), so that R5 and the second brief both end `not_recorded`.
 - S12-L: Run S12 in the full lane.
