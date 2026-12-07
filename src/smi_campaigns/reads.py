@@ -630,3 +630,455 @@ def read_brief(store: CampaignStore, brief_id: str, actor: ActorContext) -> dict
             'recorded_by': row['recorded_by'], 'recorded_at': row['recorded_at'].isoformat(), 'current_brief_version': row['brief_version'],
             'interpretations': [{key: item[key] for key in ('interpretation_id', 'status', 'reason')} for item in _interpretation_items(newest)],
             'interpretation_count': count, 'interpretations_truncated': count > BRIEF_INTERPRETATION_LIMIT, 'checked_at': checked_at}
+
+
+# --- S12 governed decision reads (comparison page and shortlist view) ---------------------------------------------------
+
+COMPARISON_PAGE_LIMIT = 23
+MAX_POSITION = 99
+COMPARISON_UNREADABLE = 'comparison_unreadable'
+RANKING_ASSESSMENT_UNREADABLE = 'ranking_assessment_unreadable'
+RETRIEVAL_FIELDS = ('scope_digest', 'scan_bound', 'metadata_inspections', 'candidate_inspections', 'publications_scanned',
+                    'publication_limit', 'publication_limit_reached', 'result_limit_reached', 'member_limit', 'account_limit',
+                    'account_limit_reached')
+_RETRIEVAL_FLAGS = frozenset({'publication_limit_reached', 'result_limit_reached', 'account_limit_reached'})
+CRITERION_KEYS = ('label', 'kind', 'value', 'required', 'operator', 'unknown_handling', 'importance')
+JUDGMENT_KEYS = ('criterion_id', 'state', 'review_status', 'support_ids')
+EXCLUDED, DEFERRED = 'excluded_on_required_evidence', 'deferred_unknown_requirements'
+FRESHNESS_KEYS = ('fresh_candidates', 'stale_candidates', 'unknown_capture_candidates')
+
+
+def support_state(body_present: bool, dependencies, statuses: dict, claims, purpose: str = 'display') -> str:
+    """Return the one support state of a comparison candidate: ``available``, ``review_required`` or ``unavailable``.
+
+    ``dependencies`` are the candidate's ``comparison_support`` rows, ``statuses`` the
+    current source health per observation (``can_<purpose>``, ``current``) and
+    ``claims`` the IDs of the interpretations the knowledge owner still supports. A
+    purged body, a denied purpose or a withdrawn interpretation is unavailable; a
+    superseded derivation needs review. ``CampaignStore.read_comparison``, the S12
+    comparison page and the S12 shortlist view all use this rule.
+    """
+    states = [statuses[str(s['observation_id'])] for s in dependencies]
+    if not body_present or any(not s[f'can_{purpose}'] for s in states):
+        return 'unavailable'
+    if any(not s['current'] for s in states):
+        return 'review_required'
+    if any(s['interpretation_id'] is not None and str(s['interpretation_id']) not in claims for s in dependencies):
+        return 'unavailable'
+    return 'available'
+
+
+def gated_coverage(coverage: Any, states) -> Any:
+    """Gate a saved coverage assessment by current support: ``inputs`` and ``result`` only while every candidate is available."""
+    if coverage is None:
+        return None
+    available = all(state == 'available' for state in states)
+    return {**coverage, 'support_state': 'available' if available else 'unavailable',
+            'inputs': coverage['inputs'] if available else None, 'result': coverage['result'] if available else None}
+
+
+def shortlist_execution_profile(base: Any, *, ranking: dict | None, method_version: Any, ordering: Any,
+                                source_shortlist_id: Any) -> Any:
+    """Compose the execution profile of one revision from its comparison profile.
+
+    ``ranking`` is ``None`` or ``{'configuration': dict, 'assessed': bool}`` of the revision's
+    ranking assessment. A curation (``source_shortlist_id``) records the human order.
+    """
+    profile = base
+    if ranking is not None:
+        configuration = ranking['configuration']
+        profile = {**(profile or {}), 'method_version': configuration.get('method_version'),
+                   'ranking': 'validated_llm_assessment' if ranking['assessed'] else 'not_assessed_empty_batch',
+                   'ranking_profile': configuration.get('ranking_profile'), 'ordering': ordering}
+    if source_shortlist_id is not None:
+        profile = {**(profile or {}), 'method_version': method_version, 'ranking': 'human_selection', 'ordering': ordering,
+                   'source_shortlist_id': str(source_shortlist_id)}
+    return profile
+
+
+def _optional(value: Any, check) -> bool:
+    return value is None or check(value)
+
+
+def _readable_coverage(coverage: Any) -> bool:
+    if not isinstance(coverage, dict) or not readable_count(coverage.get('candidate_count')):
+        return False
+    retrieval = coverage.get('retrieval')
+    return (_optional(coverage.get('candidate_limit'), readable_count)
+            and _optional(coverage.get('candidate_limit_reached'), lambda v: type(v) is bool)
+            and _optional(coverage.get('discovery_seeds'), lambda v: isinstance(v, list))
+            and all(_optional(coverage.get(key), lambda v: isinstance(v, str))
+                    for key in ('ordering', 'ranking', 'requested_publication_from', 'requested_publication_to'))
+            and _optional(coverage.get('execution_profile'), lambda v: isinstance(v, dict))
+            and _optional(retrieval, lambda r: isinstance(r, dict) and all(
+                _optional(r.get(key), (lambda v: type(v) is bool) if key in _RETRIEVAL_FLAGS
+                          else (lambda v: isinstance(v, str)) if key == 'scope_digest' else readable_count)
+                for key in RETRIEVAL_FIELDS)
+                and _optional(r.get('diagnostics'), lambda v: isinstance(v, list) and all(isinstance(d, str) for d in v))))
+
+
+def _readable_candidate_body(body: Any) -> bool:
+    return (_readable_body(body) and _optional(body.get('assessment'), lambda v: isinstance(v, str))
+            and _optional(body.get('observations'), lambda v: isinstance(v, list) and all(isinstance(o, str) for o in v))
+            and _optional(body.get('source_dates'), lambda v: isinstance(v, list) and all(isinstance(d, dict) for d in v)))
+
+
+def _readable_coverage_assessment(value: Any) -> bool:
+    if value is None:
+        return True
+    if not isinstance(value, dict) or not isinstance(value.get('result'), dict) or not isinstance(value.get('inputs'), dict):
+        return False
+    result = value['result']
+    return (type(result.get('sufficient')) is bool and isinstance(result.get('reasons'), list)
+            and all(isinstance(r, str) for r in result['reasons'])
+            and all(readable_count(v) for k, v in result.items() if k.endswith('_candidates'))
+            and isinstance(value['inputs'].get('candidate_ids'), list) and isinstance(value.get('profile'), dict))
+
+
+def _readable_ranking(configuration: Any) -> bool:
+    return (isinstance(configuration, dict) and isinstance(configuration.get('method_version'), str)
+            and isinstance(configuration.get('ranking_profile'), dict)
+            and all(_optional(configuration.get(key), lambda v: isinstance(v, str))
+                    for key in ('schema_version', 'model', 'model_version', 'execution_mode')))
+
+
+def _readable_codes(value: Any) -> bool:
+    return isinstance(value, list) and all(isinstance(v, str) for v in value)
+
+
+def _comparison_validity(connection, comparison_id: str) -> dict[str, Any]:
+    """The campaigns owner metadata of a whole comparison: the purge state of every candidate (``campaign_validity`` per comparison)."""
+    checked_at = connection.execute('SELECT now() AS now').fetchone()['now']
+    rows = connection.execute('SELECT id,body IS NULL AS purged FROM comparison_candidates WHERE comparison_id=%s ORDER BY id',
+                              (comparison_id,)).fetchall()
+    state = [[str(row['id']), row['purged']] for row in rows]
+    return {'checked_at': checked_at, 'frontier': hashlib.sha256(json.dumps([comparison_id, state]).encode()).hexdigest(), 'expiries': []}
+
+
+class _Withheld(Exception):
+    def __init__(self, reason: str, **fields: Any):
+        super().__init__(reason)
+        self.reason, self.fields = reason, fields
+
+
+def _open_comparison(store: CampaignStore, connection, comparison_id: str, actor: ActorContext, include_synthetic: bool) -> dict[str, Any]:
+    """Reopen one pinned comparison with current support health on the caller transaction.
+
+    Stored JSON is decoded from text. Each candidate gets the shared ``support_state``;
+    its body is kept only while available. The retention purge of ``read_comparison``
+    applies. Returns the draft row, decoded values, candidates, support rows, supported
+    claims, the knowledge query scope and the owner validity metadata over every
+    support row of every candidate. A synthetic result without visibility, or an
+    incomplete frozen dataset, raises ``_Withheld``.
+    """
+    draft = connection.execute(
+        'SELECT d.id,d.campaign_id,d.brief_id,d.knowledge_run_id,d.knowledge_query_result_id,d.dataset_id,d.method_version,'
+        'd.coverage::text AS coverage,d.prepared_by,d.actor_kind,d.prepared_at,d.criteria_interpretation_id,'
+        'COALESCE(i.executable_profile,b.executable_profile)::text AS profile,b.version AS brief_version,b.document::text AS document '
+        'FROM comparison_drafts d JOIN campaigns c ON c.id=d.campaign_id JOIN campaign_briefs b ON b.id=d.brief_id '
+        'LEFT JOIN campaign_criteria_interpretations i ON i.id=d.criteria_interpretation_id WHERE d.id=%s AND c.workspace_id=%s',
+        (comparison_id, store.workspace_id)).fetchone() if _uuid(comparison_id) else None
+    if draft is None:
+        raise EvidenceError('comparison_not_found')
+    current = draft['knowledge_query_result_id'] is not None
+    try:
+        if current:
+            knowledge = KnowledgeQueries(store.db, store.workspace_id).read(
+                str(draft['knowledge_query_result_id']), actor, purpose='display', include_synthetic=include_synthetic, connection=connection)
+        else:
+            knowledge = store.knowledge.read(str(draft['knowledge_run_id']), actor, purpose='display', include_synthetic=include_synthetic)
+        claims = {c['id']: c for c in knowledge['interpretations'] if c['state'] == 'supported'}
+        statuses = store._statuses(draft, actor, include_synthetic=include_synthetic, connection=connection)
+    except EvidenceError as error:
+        if error.code == SYNTHETIC_EVIDENCE_EXCLUDED:
+            raise _Withheld('restricted', exclusion=SYNTHETIC_EVIDENCE_EXCLUDED) from None
+        raise
+    supports = store._support(connection, comparison_id)
+    store._purge(connection, supports, statuses)
+    rows = connection.execute('SELECT id,position,account_key::text AS account_key,account_id,origin,body::text AS body '
+                              'FROM comparison_candidates WHERE comparison_id=%s ORDER BY position', (comparison_id,)).fetchall()
+    candidates = []
+    for row in rows:
+        cid = str(row['id'])
+        dependencies = [s for s in supports if str(s['candidate_id']) == cid]
+        state = support_state(row['body'] is not None, dependencies, statuses, claims)
+        body, readable = (decode_stored(row['body'], _readable_candidate_body, CANDIDATE_BODY_UNREADABLE) if state == 'available'
+                          else (None, True))
+        account, _ = decode_stored(row['account_key'], _readable_account, CANDIDATE_IDENTITY_UNREADABLE)
+        candidates.append({'candidate_id': cid, 'position': row['position'], 'origin': row['origin'], 'support_state': state,
+                           'account_key': account, 'account_id': str(row['account_id']) if row['account_id'] else None,
+                           'body': body, 'body_readable': readable, 'dependencies': dependencies})
+    coverage, _ = decode_stored(draft['coverage'], _readable_coverage, COMPARISON_UNREADABLE)
+    profile, _ = decode_stored(draft['profile'], _readable_profile, CAMPAIGN_BRIEF_UNREADABLE)
+    document, _ = decode_stored(draft['document'], _readable_brief, CAMPAIGN_BRIEF_UNREADABLE)
+    return {'draft': draft, 'current': current, 'coverage': coverage, 'profile': profile, 'document': document,
+            'scope': knowledge.get('scope') if current else None, 'claims': claims, 'supports': supports, 'candidates': candidates,
+            'owners': _support_owners(store, connection, draft, supports, actor, include_synthetic)}
+
+
+def _support_owners(store: CampaignStore, connection, draft, supports, actor: ActorContext, include_synthetic: bool) -> dict[str, Any]:
+    """Owner validity over every support row of the comparison, with the ports of ``read_candidate_evidence``."""
+    order = list(dict.fromkeys(str(s['observation_id']) for s in supports))
+    interpretation_ids = list(dict.fromkeys(str(s['interpretation_id']) for s in supports if s['interpretation_id'] is not None))
+    queries = KnowledgeQueries(store.db, store.workspace_id)
+    knowledge = queries.validity(interpretation_ids, actor, include_synthetic=include_synthetic,
+                                 connection=connection) if interpretation_ids else None
+    states = knowledge['states'] if knowledge else {}
+    withdrawn = {str(s['observation_id']) for s in supports
+                 if s['interpretation_id'] is not None and states.get(str(s['interpretation_id'])) != 'supported'}
+    display_ids = [o for o in order if o not in withdrawn]
+    validity = None
+    try:
+        if draft['knowledge_query_result_id'] is None and not order:
+            EvidenceSetReader(store.db, store.workspace_id).check_dataset(draft['dataset_id'], actor, include_synthetic=include_synthetic,
+                                                                          connection=connection)
+        elif draft['knowledge_query_result_id'] is None:
+            validity = EvidenceSetReader(store.db, store.workspace_id).validity(
+                draft['dataset_id'], order, actor, include_synthetic=include_synthetic, connection=connection, display_ids=display_ids)
+        elif order:
+            pairs = queries.support_references(str(draft['knowledge_query_result_id']), order, actor, include_synthetic=include_synthetic,
+                                               connection=connection)
+            validity = IngestedEvidence(store.db, store.workspace_id).validity(
+                pairs, actor, include_synthetic=include_synthetic, connection=connection, display_ids=display_ids)
+    except EvidenceError as error:
+        if error.code == SYNTHETIC_EVIDENCE_EXCLUDED:
+            raise _Withheld('restricted', exclusion=SYNTHETIC_EVIDENCE_EXCLUDED) from None
+        if error.code == 'evidence_set_incomplete':
+            raise _Withheld('unavailable') from None
+        raise
+    owners = {'campaigns': _owner(_comparison_validity(connection, str(draft['id'])))}
+    if validity is not None:
+        owners['ingestion'] = _owner(validity)
+    if knowledge is not None:
+        owners['knowledge'] = _owner(knowledge)
+    return owners
+
+
+def _criteria(profile: Any) -> Any:
+    if not isinstance(profile, dict) or 'criteria' not in profile:
+        return profile
+    return [{'criterion_id': c['id'], **{key: c.get(key) for key in CRITERION_KEYS}} for c in profile['criteria']]
+
+
+def _projected_coverage(coverage: Any) -> Any:
+    """The AC6 coverage fields; the discovery seeds are counted, never copied."""
+    if not isinstance(coverage, dict) or 'candidate_count' not in coverage:
+        return coverage
+    retrieval = coverage.get('retrieval')
+    return {'retrieval': {key: retrieval.get(key) for key in RETRIEVAL_FIELDS} if isinstance(retrieval, dict) else None,
+            'candidate_count': coverage['candidate_count'], 'candidate_limit': coverage.get('candidate_limit'),
+            'candidate_limit_reached': coverage.get('candidate_limit_reached'),
+            'discovery_seed_count': len(coverage.get('discovery_seeds') or ()), 'ordering': coverage.get('ordering'),
+            'ranking': coverage.get('ranking')}
+
+
+def _criterion_ids(view: dict) -> list[str] | None:
+    criteria = _criteria(view['profile'])
+    return [c['criterion_id'] for c in criteria] if isinstance(criteria, list) else None
+
+
+def _candidate_item(candidate: dict, order: list[str] | None) -> dict[str, Any]:
+    """One comparison page item; a candidate that is not available has no governed values."""
+    item = {key: candidate[key] for key in ('candidate_id', 'position', 'origin', 'support_state', 'account_id', 'account_key')}
+    governed = ('assessment', 'judgments', 'unknowns', 'observation_ids', 'source_dates')
+    body = candidate['body']
+    if body is None:
+        return {**item, **dict.fromkeys(governed)}
+    if not candidate['body_readable']:
+        return {**item, **dict.fromkeys(governed, body)}
+    judgments = {j['criterion_id']: {key: j[key] for key in JUDGMENT_KEYS} for j in body['judgments']}
+    ordered = [judgments[c] for c in order if c in judgments] if order is not None else list(judgments.values())
+    return {**item, 'assessment': body.get('assessment'), 'judgments': ordered,
+            'unknowns': [u for u in body['unknowns'] if not u.startswith('criterion:')],
+            'observation_ids': body.get('observations'), 'source_dates': body.get('source_dates')}
+
+
+def _freshness(view: dict, assessed_at: datetime) -> dict[str, Any] | None:
+    """Capture freshness of the comparison by the installed coverage rule, at the decision time; ``None`` unless every candidate is available."""
+    from .coverage import assess
+
+    candidates = view['candidates']
+    if not view['current'] or not all(c['support_state'] == 'available' and c['body_readable'] for c in candidates):
+        return None
+    result = assess([{'id': c['candidate_id'], 'body': c['body']} for c in candidates], str(view['draft']['id']), assessed_at)['result']
+    return {key: result[key] for key in FRESHNESS_KEYS}
+
+
+def _statement_inputs(view: dict, decided_at: datetime) -> dict[str, Any]:
+    """Source facts of the result statement that do not depend on the shortlist revision."""
+    from .coverage import PROFILE
+
+    draft, coverage, document, candidates = view['draft'], view['coverage'], view['document'], view['candidates']
+    readable_coverage = isinstance(coverage, dict) and 'candidate_count' in coverage
+    execution = coverage.get('execution_profile') or {} if readable_coverage else {}
+    retrieval = coverage.get('retrieval') if readable_coverage else None
+    complete = all(c['support_state'] == 'available' and c['body_readable'] for c in candidates)
+    assessments = [c['body'].get('assessment') for c in candidates] if complete else None
+    available = [c for c in candidates if c['support_state'] == 'available']
+    rows = [s for c in available for s in c['dependencies']]
+    profile = view['profile'] if isinstance(view['profile'], dict) and 'criteria' in view['profile'] else {}
+    return {'candidate_count': len(candidates),
+            'excluded_count': assessments.count(EXCLUDED) if assessments is not None else None,
+            'deferred_count': assessments.count(DEFERRED) if assessments is not None else None,
+            'market': ({'target_market': document['target_market'], 'platforms': document.get('platforms')}
+                       if 'objective' in document else {'target_market': None, 'platforms': None}),
+            'source_coverage': _projected_coverage(coverage) if readable_coverage else None,
+            'time_window': {'publication_from': coverage.get('requested_publication_from') if readable_coverage else None,
+                            'publication_to': coverage.get('requested_publication_to') if readable_coverage else None,
+                            'max_age_seconds': (view['scope'] or {}).get('max_age_seconds')},
+            'criteria_profile_version': profile.get('criteria_profile_version'),
+            'criteria_interpretation_id': str(draft['criteria_interpretation_id']) if draft['criteria_interpretation_id'] else None,
+            'scope_compiler': execution.get('scope_compiler'),
+            'coverage_profile': PROFILE['version'] if view['current'] else None,
+            'evidence_counts': {'observation_count': len({str(s['observation_id']) for s in rows}),
+                                'assertion_count': len({str(s['source_assertion_id']) for s in rows if s['source_assertion_id']}),
+                                'interpretation_count': len({str(s['interpretation_id']) for s in rows if s['interpretation_id']})},
+            'diagnostics': sorted(set(retrieval.get('diagnostics') or ())) if isinstance(retrieval, dict) else [],
+            'freshness': _freshness(view, decided_at)}
+
+
+def _unknown_codes(candidates) -> list[str]:
+    return sorted({u for c in candidates if c['support_state'] == 'available' and c['body_readable'] and c['body'] is not None
+                   for u in c['body']['unknowns'] if not u.startswith('criterion:')})
+
+
+def _withheld_view(checked_at: datetime, selection: dict, withheld: _Withheld) -> dict[str, Any]:
+    return {'outcome': 'withheld', 'checked_at': checked_at, 'metadata': {'selection': selection, 'reason': withheld.reason, **withheld.fields}}
+
+
+def read_comparison_page(store: CampaignStore, comparison_id: str, actor: ActorContext, *, include_synthetic: bool = False,
+                         after: int | None = None, limit: int = 20) -> dict[str, Any]:
+    """Return one governed candidate page of one comparison, in ``position`` order after ``after``.
+
+    ``limit`` is 1-23; ``after`` is ``None`` or the position (0-99) of the last candidate
+    of the previous page. Bad bounds raise ``invalid_comparison_page``. The result is
+    ``{outcome: 'governed', checked_at, owners, comparison, candidates, next_after,
+    statement}`` or ``{outcome: 'withheld', checked_at, metadata}``. ``owners`` covers
+    every support row of every candidate; ``statement`` holds the source facts of the
+    whole comparison. Stored JSON that the loader rule cannot read is
+    ``{state: 'unreadable', code}`` in place of the stored value. The support state is
+    the one ``support_state`` rule; the read writes only the retention purge.
+    """
+    actor.require_workspace(store.workspace_id)
+    if (type(include_synthetic) is not bool or type(limit) is not int or not 1 <= limit <= COMPARISON_PAGE_LIMIT
+            or after is not None and (type(after) is not int or not 0 <= after <= MAX_POSITION)):
+        raise EvidenceError('invalid_comparison_page')
+    with store.db.connect() as connection:
+        checked_at = connection.execute('SELECT now() AS now').fetchone()['now']
+        try:
+            view = _open_comparison(store, connection, comparison_id, actor, include_synthetic)
+        except _Withheld as withheld:
+            return _withheld_view(checked_at, {'kind': 'comparison', 'comparison_id': comparison_id}, withheld)
+    draft, order = view['draft'], _criterion_ids(view)
+    following = [c for c in view['candidates'] if after is None or c['position'] > after]
+    page = following[:limit]
+    profile = view['profile']
+    comparison = {'comparison_id': comparison_id, 'campaign_id': str(draft['campaign_id']), 'brief_id': str(draft['brief_id']),
+                  'brief_version': draft['brief_version'],
+                  'source_mode': 'current_knowledge' if view['current'] else 'frozen_dataset', 'method_version': draft['method_version'],
+                  'prepared_by': draft['prepared_by'], 'actor_kind': draft['actor_kind'], 'prepared_at': draft['prepared_at'].isoformat(),
+                  'criteria_interpretation_id': str(draft['criteria_interpretation_id']) if draft['criteria_interpretation_id'] else None,
+                  'criteria_profile_version': profile.get('criteria_profile_version') if isinstance(profile, dict) and 'criteria' in profile else None,
+                  'criteria': _criteria(profile), 'coverage': _projected_coverage(view['coverage'])}
+    statement = {**_statement_inputs(view, draft['prepared_at']), 'unknowns': _unknown_codes(view['candidates'])}
+    return {'outcome': 'governed', 'checked_at': checked_at, 'owners': view['owners'], 'comparison': comparison,
+            'candidates': [_candidate_item(c, order) for c in page],
+            'next_after': page[-1]['position'] if len(following) > limit else None, 'statement': statement}
+
+
+def read_shortlist_view(store: CampaignStore, shortlist_id: str, actor: ActorContext, *, include_synthetic: bool = False) -> dict[str, Any]:
+    """Reopen one shortlist revision as a governed view; the ``read_shortlist`` rules over text-decoded stored JSON.
+
+    The result is ``{outcome: 'governed', checked_at, owners, shortlist, statement}`` or
+    ``{outcome: 'withheld', checked_at, metadata}``. ``shortlist`` has the
+    ``read_shortlist`` keys (``ranking_assessment`` as source-free metadata with its
+    ``review_required``), plus ``curation_successors`` (``[version, shortlist_id]`` of each
+    revision that names this one as its source). Selected items keep IDs, account key and
+    position; their reason, rationale, gaps, support manifest and evidence are null unless
+    the candidate is available. A stored value that the loader rule cannot read is
+    ``{state: 'unreadable', code}``. No write except the retention purge.
+    """
+    actor.require_workspace(store.workspace_id)
+    if type(include_synthetic) is not bool:
+        raise EvidenceError('invalid_synthetic_visibility')
+    with store.db.connect() as connection:
+        checked_at = connection.execute('SELECT now() AS now').fetchone()['now']
+        revision = connection.execute(
+            'SELECT r.id,r.campaign_id,r.brief_id,r.comparison_id,r.version,r.status,r.source_shortlist_id,r.recorded_by,r.actor_kind,'
+            'r.recorded_at,r.method_version,r.ordering,r.selection_summary::text AS summary,r.coverage_assessment::text AS coverage,'
+            'c.shortlist_version FROM shortlist_revisions r JOIN campaigns c ON c.id=r.campaign_id WHERE r.id=%s AND c.workspace_id=%s',
+            (shortlist_id, store.workspace_id)).fetchone() if _uuid(shortlist_id) else None
+        if revision is None:
+            raise EvidenceError('shortlist_not_found')
+        try:
+            view = _open_comparison(store, connection, str(revision['comparison_id']), actor, include_synthetic)
+        except _Withheld as withheld:
+            return _withheld_view(checked_at, {'kind': 'shortlist', 'shortlist_id': shortlist_id}, withheld)
+        rows = connection.execute('SELECT candidate_id,reason,reason_basis,reason_withdrawn,position,support_ids,'
+                                  'acknowledged_unknowns::text AS acknowledged FROM shortlist_selections WHERE revision_id=%s '
+                                  'ORDER BY position NULLS LAST,id', (shortlist_id,)).fetchall()
+        ranking = connection.execute('SELECT id,status,reason,configuration::text AS configuration,candidate_ids,recorded_at,finished_at,'
+                                     "configuration->>'method_version' AS ranking_method,(configuration->'ranking_profile')::text AS ranking_profile "
+                                     'FROM campaign_ranking_assessments WHERE shortlist_id=%s', (shortlist_id,)).fetchone()
+        successors = connection.execute('SELECT id,version FROM shortlist_revisions WHERE source_shortlist_id=%s ORDER BY version',
+                                        (shortlist_id,)).fetchall()
+    candidates = {c['candidate_id']: c for c in view['candidates']}
+    claims = view['claims']
+    selected = []
+    for row in rows:
+        candidate = candidates[str(row['candidate_id'])]
+        state = 'unavailable' if row['reason_withdrawn'] else candidate['support_state']
+        body = candidate['body'] if state == 'available' else None
+        unreadable_body = body is not None and not candidate['body_readable']
+        support_ids = [str(s) for s in row['support_ids']]
+        cited = {str(s['interpretation_id']) for s in candidate['dependencies'] if s['interpretation_id'] is not None}
+        selected.append({'candidate_id': candidate['candidate_id'], 'account_key': candidate['account_key'],
+                         'account_id': candidate['account_id'], 'reason': row['reason'] if state == 'available' else None,
+                         'reason_basis': row['reason_basis'], 'reason_state': state, 'position': row['position'],
+                         'gaps': (body if unreadable_body else body['unknowns']) if body is not None else None,
+                         'support_manifest': (body if unreadable_body else body.get('support_manifest')) if body is not None else None,
+                         'rationale': (body if unreadable_body else body['judgments']) if body is not None else None,
+                         'support_ids': support_ids,
+                         'acknowledged_unknowns': decode_stored(row['acknowledged'], _readable_codes, SHORTLIST_UNREADABLE)[0],
+                         'evidence': [claims[i] for i in support_ids if i in cited and i in claims] if state == 'available' else None,
+                         'review_required': state != 'available'})
+    states = [c['support_state'] for c in view['candidates']]
+    assessment, configuration = None, None
+    if ranking is not None:
+        configuration, readable = decode_stored(ranking['configuration'], _readable_ranking, RANKING_ASSESSMENT_UNREADABLE)
+        ids = {str(i) for i in ranking['candidate_ids']}
+        assessment = configuration if not readable else {
+            'assessment_id': str(ranking['id']), 'status': ranking['status'], 'reason': ranking['reason'],
+            **{key: configuration.get(key) for key in ('method_version', 'schema_version', 'ranking_profile', 'model', 'model_version',
+                                                       'execution_mode')},
+            'review_required': any(c['support_state'] != 'available' for c in view['candidates'] if c['candidate_id'] in ids),
+            'recorded_at': ranking['recorded_at'].isoformat(), 'finished_at': ranking['finished_at'].isoformat() if ranking['finished_at'] else None}
+        # The execution profile needs only the method and the ranking profile; PostgreSQL extracts them, so a tamper of another key keeps them.
+        profile = _decode(ranking['ranking_profile'])
+        configuration = {'configuration': {'method_version': ranking['ranking_method'],
+                                           'ranking_profile': profile if isinstance(profile, dict) else None}, 'assessed': bool(ids)}
+    coverage_assessment, readable = decode_stored(revision['coverage'], _readable_coverage_assessment, SHORTLIST_UNREADABLE)
+    coverage = view['coverage']
+    base = coverage.get('execution_profile') if isinstance(coverage, dict) and 'candidate_count' in coverage else None
+    shortlist = {'shortlist_id': shortlist_id, 'campaign_id': str(revision['campaign_id']), 'brief_id': str(revision['brief_id']),
+                 'comparison_id': str(revision['comparison_id']), 'version': revision['version'], 'status': revision['status'],
+                 'source_shortlist_id': str(revision['source_shortlist_id']) if revision['source_shortlist_id'] else None,
+                 'recorded_by': revision['recorded_by'], 'actor_kind': revision['actor_kind'], 'recorded_at': revision['recorded_at'].isoformat(),
+                 'method_version': revision['method_version'], 'ordering': revision['ordering'],
+                 'selection_summary': decode_stored(revision['summary'], _readable_summary, SHORTLIST_UNREADABLE)[0],
+                 'executable_profile': view['profile'],
+                 'execution_profile': shortlist_execution_profile(base, ranking=configuration, method_version=revision['method_version'],
+                                                                  ordering=revision['ordering'],
+                                                                  source_shortlist_id=revision['source_shortlist_id']),
+                 'ranking_assessment': assessment, 'coverage': _projected_coverage(coverage),
+                 'coverage_assessment': gated_coverage(coverage_assessment, states) if readable else coverage_assessment,
+                 'current_shortlist_version': revision['shortlist_version'], 'selected': selected, 'exploratory': True,
+                 'review_required': any(s['review_required'] for s in selected),
+                 'curation_successors': [[row['version'], str(row['id'])] for row in successors]}
+    cited_rows = [s for item in selected if item['reason_state'] == 'available'
+                  for s in candidates[item['candidate_id']]['dependencies']]
+    available_selected = [candidates[item['candidate_id']] for item in selected if item['reason_state'] == 'available']
+    statement = {**_statement_inputs(view, revision['recorded_at']), 'unknowns': _unknown_codes(available_selected),
+                 'evidence_ids': sorted({str(value) for s in cited_rows
+                                         for value in (s['observation_id'], s['source_assertion_id'], s['interpretation_id']) if value})}
+    return {'outcome': 'governed', 'checked_at': checked_at, 'owners': view['owners'], 'shortlist': shortlist, 'statement': statement}
