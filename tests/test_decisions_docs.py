@@ -300,3 +300,12 @@ def test_offer_screen_doc_states_installed_content():
         assert phrase in text, phrase
     guide = ' '.join(read('docs/user-guide.md').split())
     assert 'Inspect the current human brief and profile.' not in guide
+
+
+@pytest.mark.parametrize('document', ['docs/tasks.md', 'docs/user-guide.md'])
+def test_regeneration_href_is_documented_as_an_open_offer_flag(document):
+    """S12-R3-C10: the owner value ``regeneration_href`` stays; it marks an open offer and is not a link to open."""
+    text = ' '.join(read(document).split())
+    for sentence in ('The completion value `regeneration_href` is non-null while an offer is open.', 'It is not a link to open.',
+                     'The offer screen is `/?view=offer&offer=EVENT_ID`.'):
+        assert sentence in text, (document, sentence)

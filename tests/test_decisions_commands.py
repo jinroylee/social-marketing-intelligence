@@ -724,3 +724,117 @@ def test_c9_class_check_every_owner_code_maps_to_a_listed_reason_or_null():
     assert len(codes) > 150 and {'knowledge_catalog_not_found', 'campaign_not_found', 'invalid_brief'} <= codes
     escaped = sorted(code for code in codes if campaign_fault(EvidenceError(code)).detail.get('reason') not in (*REASONS, None))
     assert escaped == []
+
+
+# --- S12-R3: the writer rule of the reply budget (C1, C2, C6) ------------------------------------------------------------------
+
+def _available_item(client, campaign: dict) -> tuple[str, dict]:
+    from decisions_support import all_selected
+    status, result = recommend(client, campaign)
+    assert status == 200 and result['receipt']['status'] == 'generated', result
+    shortlist_id = result['receipt']['shortlist_id']
+    item = next(item for item in all_selected(client, shortlist_id) if item['reason_state'] == 'available' and item['support_ids'])
+    return shortlist_id, item
+
+
+def test_r6_refuses_repeated_support_ids_and_unknowns(stack, tmp_path):
+    from decisions_support import MIB, confirmable, full_gaps
+    fixture = build_f12(stack, tmp_path)
+    client = api(make_app(fixture))
+    shortlist_id, item = _available_item(client, start(client, fixture.brief()))
+    path = f'/shortlists/{shortlist_id}/curations'
+    repeated = [{**confirmable(item), 'support_ids': item['support_ids'] * 2},
+                {**confirmable(item), 'acknowledged_unknowns': full_gaps(item) + full_gaps(item)[:1]}]
+    for selection in repeated:
+        before = snapshot(fixture.db)
+        status, refused = client.command(path, expected_head=1, payload={'selections': [selection], 'confirmed': True})
+        assert (status, refused['error']['code'], refused['error']['reason']) == (400, 'invalid_request', 'invalid_selection'), selection
+        assert snapshot(fixture.db) == before
+    status, saved = client.command(path, expected_head=1, payload={'selections': [confirmable(item)], 'confirmed': True})
+    assert status == 200 and saved['receipt']['status'] == 'confirmed', saved
+    response = client.app.api.handle('GET', f"/api/v1/shortlists/{saved['receipt']['shortlist_id']}?limit=1")
+    assert response.status == 200 and len(response.body) <= MIB
+
+
+def test_r1_and_r2_keep_every_admitted_brief_readable_in_r9(stack, tmp_path):
+    from decisions_support import MIB
+    control = '\x01'
+    fixture = build_f12(stack, tmp_path)
+    register_catalog(fixture.db, k15_catalog())
+    client = api(make_app(fixture))
+    worst = worst_brief()
+
+    def six_byte(value):
+        if isinstance(value, str):
+            return control * len(value)
+        if isinstance(value, list):
+            return [six_byte(item) for item in value]
+        if isinstance(value, dict):
+            return {key: value[key] if key in {'catalog_id', 'brand_id', 'kind', 'operator', 'unknown_handling', 'required'}
+                    else six_byte(value[key]) for key in value}
+        return value
+    brief = {**six_byte(worst), 'product_ids': worst['product_ids'], 'catalog_id': worst['catalog_id'], 'brand_id': worst['brand_id']}
+    brief['criteria'] = [{**c, 'id': control * 98 + f'{index:02d}'} for index, c in enumerate(brief['criteria'])]
+    brief['known_accounts'] = [{**a, 'native_id': control * 97 + f'{index:03d}'} for index, a in enumerate(brief['known_accounts'])]
+    brief['platforms'] = [control * 49 + str(index) for index in range(10)]
+    campaign = start(client, fixture.brief())
+    for path, head in (('/campaigns', None), (f"/campaigns/{campaign['campaign_id']}/briefs", 1)):
+        before = snapshot(fixture.db)
+        status, result = client.command(path, expected_head=head, payload={'brief': brief})
+        if status == 200:
+            response = client.app.api.handle('GET', f"/api/v1/briefs/{result['receipt']['brief_id']}")
+            assert response.status == 200 and len(response.body) <= MIB, (path, response.status, len(response.body))
+        else:
+            assert (status, result['error']['code'], result['error']['reason']) == (400, 'invalid_request', 'invalid_brief'), (path, result)
+            assert snapshot(fixture.db) == before
+    # The R1 of this input is refused: its exact read would be about 1,058,596 bytes of data (review round 3, C2).
+    assert client.command('/campaigns', payload={'brief': brief})[0] == 400
+    # Control: the E15 brief in 4-byte characters stays admitted, and R9 returns it unchanged.
+    saved = start(client, worst)
+    response = client.app.api.handle('GET', f"/api/v1/briefs/{saved['brief_id']}")
+    assert response.status == 200 and len(response.body) <= MIB
+    assert json.loads(response.body)['data']['document']['original_input'] == worst['original_input']
+
+
+@pytest.mark.parametrize('text', ['Glow \x00 routine', 'Glow \ud83d routine', 'Glow \udc00 routine'])
+def test_commands_refuse_nul_and_lone_surrogates(stack, tmp_path, text):
+    fixture = build_f12(stack, tmp_path)
+    client = api(make_app(fixture))
+    campaign = start(client, fixture.brief())
+    shortlist_id, item = _available_item(client, campaign)
+    from decisions_support import confirmable
+    raw = lambda document: json.dumps(document, ensure_ascii=True).encode()
+    sends = [('/campaigns', body(payload={'brief': fixture.brief(objective=text)}), 'invalid_brief'),
+             (f"/campaigns/{campaign['campaign_id']}/briefs", body(expected_head=1, payload={'brief': fixture.brief(target_market=text)}),
+              'invalid_brief'),
+             ('/campaigns', body(payload={'brief': fixture.brief(criteria=[criterion('c-brand', text, 'brand_mention', 'b1-orbelle')])}),
+              'invalid_brief'),
+             (f'/shortlists/{shortlist_id}/curations', body(expected_head=1, payload={'selections': [confirmable(item, text)], 'confirmed': True}),
+              'invalid_selection')]
+    for path, document, reason in sends:
+        before = snapshot(fixture.db)
+        status, refused = client.post(path, raw=raw(document))
+        assert (status, refused['error']['code'], refused['error']['reason']) == (400, 'invalid_request', reason), (path, refused)
+        assert snapshot(fixture.db) == before
+    # Control: U+0001 is storable text.
+    assert client.command('/campaigns', payload={'brief': fixture.brief(objective='Glow \x01 routine')})[0] == 200
+
+
+# --- S12-R3 C4: the client heads come from R10 and R11, which stay readable for the worst brief ----------------------------
+
+def test_r10_and_r11_give_the_heads_after_r1_and_r2_of_the_worst_brief(stack, tmp_path):
+    from decisions_support import MIB
+    fixture = build_f12(stack, tmp_path)
+    register_catalog(fixture.db, k15_catalog())
+    client = api(make_app(fixture))
+    worst = worst_brief()
+    campaign = start(client, worst)
+    status, revised = client.command(f"/campaigns/{campaign['campaign_id']}/briefs", expected_head=1, payload={'brief': worst})
+    assert status == 200, revised
+    heads = {}
+    for kind in ('briefs', 'shortlists'):
+        response = client.app.api.handle('GET', f"/api/v1/campaigns/{campaign['campaign_id']}/{kind}?limit=1")
+        assert response.status == 200 and len(response.body) <= MIB, (kind, response.status, len(response.body))
+        heads[kind] = json.loads(response.body)['data'][kind]
+    assert [(item['brief_id'], item['version']) for item in heads['briefs']] == [(revised['receipt']['brief_id'], 2)]
+    assert heads['shortlists'] == []

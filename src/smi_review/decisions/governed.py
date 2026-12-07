@@ -7,23 +7,23 @@ withholds the data. Text is cut at 500 code points and account-key fields at 100
 each cut marked in ``truncated_fields``. ``data.result_statement`` has the ten AC7 keys
 in every state; a value that depends on a withdrawn or unreadable input is null.
 
-A page holds at most ``limit`` items and stops before the next item would make the
-response larger than 1,048,576 bytes; it holds at least one item, and ``next_cursor``
-then names its last item, so the next page starts at the first item that it did not
-hold (S12-R2-C2).
+Both reads register through ``reply.read``: a page holds at most ``limit`` items and
+stops before the next item would make the response larger than 1,048,576 bytes; it
+holds at least one item, and ``next_cursor`` then names its last item (S12-R2-C2). The
+cursor is a decimal from 0 to 2,147,483,647 (S12-R3-B2).
 """
 
 from __future__ import annotations
 
 import dataclasses
 import re
-from collections.abc import Callable
 from typing import TYPE_CHECKING, Any
 
 from smi_campaigns import reads as campaign_reads
 
-from ..api.contracts import ApiRead, compose_governed, encoded, read_data_budget
+from ..api.contracts import ApiRead, compose_governed
 from ..api.router import Route
+from . import reply
 from .commands import canonical_uuid, owner_call
 from .faults import invalid
 from .text import GOVERNED_CUT, cut
@@ -37,7 +37,6 @@ LIMITS = ('bounded_current_knowledge', 'no_audience_fee_or_sales_evidence', 'no_
           'synthetic_support_excluded')
 UNRANKED_ORDER = 'unranked_order'
 _LIMIT = re.compile(r'[1-9][0-9]?')
-_POSITION = re.compile(r'0|[1-9][0-9]?')
 _BOOLEAN = {'true': True, 'false': False}
 
 
@@ -58,15 +57,14 @@ def _synthetic(document: dict) -> bool:
 
 
 def comparison_query(document: dict, bound: int = campaign_reads.COMPARISON_PAGE_LIMIT) -> tuple[bool, int | None, int]:
-    """Parse ``synthetic`` (``true``/``false``), ``cursor`` (a position or rank index 0-99) and ``limit`` (1 to ``bound``, default 20), each at most once."""
+    """Parse ``synthetic`` (``true``/``false``), ``cursor`` (a position or rank index 0 to 2,147,483,647) and ``limit`` (1 to ``bound``, default 20), each at most once."""
     if set(document) - {'synthetic', 'cursor', 'limit'}:
         raise invalid()
     limit, cursor = _one(document, 'limit'), _one(document, 'cursor')
     if limit is not None and (not _LIMIT.fullmatch(limit) or int(limit) > bound):
         raise invalid()
-    if cursor is not None and not _POSITION.fullmatch(cursor):
-        raise invalid()
-    return _synthetic(document), int(cursor) if cursor is not None else None, int(limit) if limit is not None else DEFAULT_LIMIT
+    position = reply.decimal_cursor(cursor, 0) if cursor is not None else None
+    return _synthetic(document), position, int(limit) if limit is not None else DEFAULT_LIMIT
 
 
 def _mark(holder: dict, *fields: str) -> None:
@@ -114,28 +112,6 @@ def _governed(view: dict, data: dict, metadata: dict, actions: tuple[str, ...]) 
     return dataclasses.replace(result, allowed_actions=actions) if result.content_state == 'governed' else result
 
 
-def _fitted(result: ApiRead, key: str, cursor: Callable[[list, int], str]) -> ApiRead:
-    """Keep the longest prefix of ``data[key]`` that fits the response bound, at least one item (S12-R2-C2).
-
-    ``cursor(items, held)`` gives the ``next_cursor`` after the first ``held`` items. A
-    withheld read and a page that fits stay unchanged.
-    """
-    if result.content_state != 'governed':
-        return result
-    data, items = result.data, result.data[key]
-    budget = read_data_budget(result.frontier or {}, result.allowed_actions)
-    # A cursor is 0 to 99: the JSON '"99"' has the 4 bytes of 'null', so this header size is the largest for every cursor.
-    used, held = len(encoded({**data, key: [], 'next_cursor': '99'})), 0
-    for item in items:
-        size = len(encoded(item)) + (1 if held else 0)
-        if held and used + size > budget:
-            break
-        used, held = used + size, held + 1
-    if held == len(items):
-        return result
-    return dataclasses.replace(result, data={**data, key: items[:held], 'next_cursor': cursor(items, held)})
-
-
 class Governed:
     """The R13 and R14 executors over one ``DecisionWorkspace``."""
 
@@ -161,8 +137,7 @@ class Governed:
         for item in data['candidates']:
             _cut_account(item)
         metadata = {'selection': {'kind': 'comparison', 'comparison_id': comparison_id}, 'reason': 'unavailable'}
-        return _fitted(_governed(view, data, metadata, ('recommend', 'inspect_candidate')), 'candidates',
-                       lambda items, held: str(items[held - 1]['position']))
+        return _governed(view, data, metadata, ('recommend', 'inspect_candidate'))
 
     def _successors(self, shortlist: dict, reviewer) -> list[str]:
         """Curations that name this revision as source and the regeneration successors of its discovery completion."""
@@ -213,9 +188,7 @@ class Governed:
         actions = (*(('curate',) if shortlist['version'] == shortlist['current_shortlist_version'] else ()),
                    *(('retry_discovery_admission',) if disposition['status'] == 'not_recorded' else ()), 'open_comparison')
         metadata = {'selection': {'kind': 'shortlist', 'shortlist_id': shortlist_id}, 'reason': 'unavailable'}
-        # The R14 cursor is the rank index; a legacy human revision has no position.
-        start = 0 if cursor is None else cursor + 1
-        return _fitted(_governed(view, data, metadata, actions), 'selected', lambda items, held: str(start + held - 1))
+        return _governed(view, data, metadata, actions)
 
     def routes(self) -> tuple[Route, ...]:
         """R13 and R14; parsers validate the path ID and every query key before an owner call."""
@@ -224,8 +197,20 @@ class Governed:
 
         def parse_shortlist(document, captures):
             return canonical_uuid(captures['shortlist_id']), comparison_query(document, campaign_reads.SHORTLIST_PAGE_LIMIT)
-        return (Route('GET', '/comparisons/(?P<comparison_id>[^/]+)', parse_comparison, self.comparison, reasons=True),
-                Route('GET', '/shortlists/(?P<shortlist_id>[^/]+)', parse_shortlist, self.shortlist, reasons=True))
+        return (reply.read('/comparisons/(?P<comparison_id>[^/]+)', parse_comparison, self.comparison, COMPARISON_SHAPE),
+                reply.read('/shortlists/(?P<shortlist_id>[^/]+)', parse_shortlist, self.shortlist, SHORTLIST_SHAPE))
+
+
+def _rank_cursor(query: tuple, items: list, held: int) -> str:
+    # The R14 cursor is the rank index; a legacy human revision has no position.
+    cursor = query[1][1]
+    return str((0 if cursor is None else cursor + 1) + held - 1)
+
+
+COMPARISON_SHAPE = reply.ReplyShape(campaign_reads.COMPARISON_UNREADABLE, 'candidates', campaign_reads.CANDIDATE_BODY_UNREADABLE,
+                                    lambda query, items, held: str(items[held - 1]['position']), str(reply.MAX_CURSOR))
+SHORTLIST_SHAPE = reply.ReplyShape(campaign_reads.SHORTLIST_UNREADABLE, 'selected', campaign_reads.SHORTLIST_UNREADABLE, _rank_cursor,
+                                   str(reply.MAX_CURSOR))
 
 
 def routes(workspace: DecisionWorkspace) -> tuple[Route, ...]:

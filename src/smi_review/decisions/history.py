@@ -2,18 +2,23 @@
 
 Each read composes public owner reads, writes nothing, cuts text at 2,000 code
 points (``text.cut``) and keeps ``document.original_input`` of R9 uncut. History pages
-take a decimal version cursor (R10, R11) or the last interpretation ID (R17).
+take a decimal version cursor (R10, R11) or the last interpretation ID (R17). Each read
+registers through ``reply.read``, so its reply fits 1 MiB (S12-R3-B1). R15 lists the 20
+newest succeeded interpretations and the 20 newest actions with their counts (S12-R3-B3).
 """
 
 from __future__ import annotations
 
 import re
+import uuid
 from typing import TYPE_CHECKING
 
 from smi_campaigns import reads as campaign_reads
+from smi_tasks.campaigns import REGENERATION_UNREADABLE
 
 from ..api.contracts import ApiRead
 from ..api.router import Route
+from . import reply
 from .commands import canonical_uuid, owner_call
 from .faults import invalid
 from .text import cut
@@ -22,9 +27,8 @@ if TYPE_CHECKING:
     from . import DecisionWorkspace
 
 DEFAULT_LIMIT = 20
-MAX_VERSION = 2_147_483_647
+OFFER_LIST_LIMIT = 20
 _LIMIT = re.compile(r'[1-9][0-9]?')
-_VERSION = re.compile(r'[1-9][0-9]{0,9}')
 
 
 def _one(document: dict, key: str) -> str | None:
@@ -45,9 +49,7 @@ def page_query(document: dict, *, version_cursor: bool) -> tuple[str | int | Non
         raise invalid()
     cursor: str | int | None = None
     if raw is not None and version_cursor:
-        if not _VERSION.fullmatch(raw) or int(raw) > MAX_VERSION:
-            raise invalid()
-        cursor = int(raw)
+        cursor = reply.decimal_cursor(raw, 1)
     elif raw is not None:
         cursor = canonical_uuid(raw)
     return cursor, int(limit) if limit is not None else DEFAULT_LIMIT
@@ -66,16 +68,11 @@ class History:
 
     # R9
     def brief(self, context, brief_id: str) -> ApiRead:
-        data = owner_call(campaign_reads.read_brief, self.w.campaigns, brief_id, self.w.reviewer())
-        checked_at = data.pop('checked_at')
-        document = data['document']
-        original = document.pop('original_input', None) if 'objective' in document else None
-        data = cut(data)
-        if original is not None:
-            data['document']['original_input'] = original
+        found = owner_call(campaign_reads.read_brief, self.w.campaigns, brief_id, self.w.reviewer())
+        checked_at = found.pop('checked_at')
+        data = reply.brief_data(found)
         current = data['version'] == data['current_brief_version']
-        actions = ('revise_brief', 'interpret_criteria', 'prepare_comparison', 'recommend') if current else ()
-        return ApiRead(data, actions, request_time=checked_at)
+        return ApiRead(data, reply.R9_ACTIONS if current else (), request_time=checked_at)
 
     # R10
     def briefs(self, context, query: tuple) -> ApiRead:
@@ -114,11 +111,17 @@ class History:
         event, campaign = offer['event'], offer['campaign']
         successor = next((a['outcome']['shortlist_id'] for a in offer['actions']
                           if isinstance(a['outcome'], dict) and a['outcome'].get('shortlist_id')), None)
+        # The owner lists both oldest first; R15 shows the 20 newest of each, newest first.
+        interpretations, actions = campaign['interpretations'], offer['actions']
         data = {'event_id': event['event_id'], 'task_id': event['task_id'], 'outcome': event['outcome'],
                 'source_shortlist_id': offer['source_shortlist_id'], 'method': 'ranked' if offer['ranked'] else 'deterministic',
-                'campaign': {key: campaign[key] for key in ('campaign_id', 'brief_version', 'shortlist_version', 'brief_id', 'interpretations')},
+                'campaign': {**{key: campaign[key] for key in ('campaign_id', 'brief_version', 'shortlist_version', 'brief_id')},
+                             'interpretations': interpretations[::-1][:OFFER_LIST_LIMIT], 'interpretation_count': len(interpretations),
+                             'interpretations_truncated': len(interpretations) > OFFER_LIST_LIMIT},
                 'successor_shortlist_id': successor,
-                'actions': [{key: a[key] for key in ('request_id', 'initiator', 'producer', 'recorded_at', 'outcome')} for a in offer['actions']]}
+                'actions': [{key: a[key] for key in ('request_id', 'initiator', 'producer', 'recorded_at', 'outcome')}
+                            for a in actions[::-1][:OFFER_LIST_LIMIT]],
+                'action_count': len(actions), 'actions_truncated': len(actions) > OFFER_LIST_LIMIT}
         offered = event['campaign_discovery']['regeneration_href'] is not None and successor is None
         return ApiRead(cut(data), ('accept_regeneration',) if offered else ())
 
@@ -145,12 +148,21 @@ class History:
                 return canonical_uuid(captures[capture]), page_query(document, version_cursor=version_cursor)
             return parse
 
-        def get(pattern, parse, execute):
-            return Route('GET', pattern, parse, execute, reasons=True)
-        return (get('/briefs/(?P<brief_id>[^/]+)', exact('brief_id'), self.brief),
-                get('/campaigns/(?P<campaign_id>[^/]+)/briefs', paged('campaign_id', True), self.briefs),
-                get('/campaigns/(?P<campaign_id>[^/]+)/shortlists', paged('campaign_id', True), self.shortlists),
-                get('/interpretations/(?P<interpretation_id>[^/]+)', exact('interpretation_id'), self.interpretation),
-                get('/regeneration-offers/(?P<event_id>[^/]+)', exact('event_id'), self.offer),
-                get('/regenerations/(?P<request_id>[^/]+)', exact('request_id'), self.regeneration),
-                get('/briefs/(?P<brief_id>[^/]+)/interpretations', paged('brief_id', False), self.interpretations))
+        brief, shortlist = campaign_reads.CAMPAIGN_BRIEF_UNREADABLE, campaign_reads.SHORTLIST_UNREADABLE
+        longest_version, longest_id = str(reply.MAX_CURSOR), str(uuid.UUID(int=0))
+
+        def version(query, items, held):
+            return str(items[held - 1]['version'])
+        return (reply.read('/briefs/(?P<brief_id>[^/]+)', exact('brief_id'), self.brief, reply.ReplyShape(brief)),
+                reply.read('/campaigns/(?P<campaign_id>[^/]+)/briefs', paged('campaign_id', True), self.briefs,
+                           reply.ReplyShape(brief, 'briefs', brief, version, longest_version)),
+                reply.read('/campaigns/(?P<campaign_id>[^/]+)/shortlists', paged('campaign_id', True), self.shortlists,
+                           reply.ReplyShape(shortlist, 'shortlists', shortlist, version, longest_version)),
+                reply.read('/interpretations/(?P<interpretation_id>[^/]+)', exact('interpretation_id'), self.interpretation,
+                           reply.ReplyShape(brief)),
+                reply.read('/regeneration-offers/(?P<event_id>[^/]+)', exact('event_id'), self.offer, reply.ReplyShape(REGENERATION_UNREADABLE)),
+                reply.read('/regenerations/(?P<request_id>[^/]+)', exact('request_id'), self.regeneration,
+                           reply.ReplyShape(REGENERATION_UNREADABLE)),
+                reply.read('/briefs/(?P<brief_id>[^/]+)/interpretations', paged('brief_id', False), self.interpretations,
+                           reply.ReplyShape(brief, 'interpretations', brief, lambda query, items, held: items[held - 1]['interpretation_id'],
+                                            longest_id)))

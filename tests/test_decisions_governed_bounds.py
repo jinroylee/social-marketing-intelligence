@@ -7,6 +7,8 @@ import json
 import uuid
 from datetime import timedelta
 
+from psycopg import sql as psql
+
 from decisions_support import (BRAND_B1, C_TOPIC, EMOJI, MIB, PRODUCT_P1, all_candidates, all_selected, api, build_f12, compare, confirmable,
                                criterion, curate, interpretation_options, make_app, publish_post, recommend, snapshot, sql,
                                start)
@@ -295,7 +297,7 @@ def test_e13_r14_page_bounds_are_400_and_write_nothing(stack, tmp_path):
     status, result = recommend(client, start(client, fixture.brief()))
     shortlist_id = result['receipt']['shortlist_id']
     before = snapshot(fixture.db)
-    for query in ('limit=0', 'limit=24', 'limit=01', 'limit=x', 'cursor=100', 'cursor=-1', 'cursor=01', 'limit=1&limit=1', 'page=1'):
+    for query in ('limit=0', 'limit=24', 'limit=01', 'limit=x', 'cursor=2147483648', 'cursor=-1', 'cursor=01', 'limit=1&limit=1', 'page=1'):
         status, page = client.get(f'/shortlists/{shortlist_id}?{query}')
         assert (status, page['error']['code']) == (400, 'invalid_request'), query
     assert snapshot(fixture.db) == before
@@ -439,3 +441,117 @@ def test_r13_r14_worst_admitted_profile_fits_one_item_and_the_header(stack, tmp_
         # The real envelope around ``data`` is never larger than the frame that the budget counts.
         frame = len(raw) - len(encoded(document['data']))
         assert frame <= MIB - read_data_budget(document['frontier'], tuple(document['allowed_actions'])), frame
+
+
+# --- S12-R3: the reply budget (C1, C5, B1, B2) ------------------------------------------------------------------------------
+
+MAX_CURSOR = 2_147_483_647
+
+
+def test_r14_fits_after_the_largest_accepted_r6(stack, tmp_path):
+    from decisions_support import full_gaps
+    fixture = build_f12(stack, tmp_path)
+    client = api(make_app(fixture))
+    status, result = recommend(client, start(client, fixture.brief(criteria=_control_criteria())))
+    shortlist_id = result['receipt']['shortlist_id']
+    # Every F12 item that cites support: each has 50 judgments of 6-byte criterion IDs.
+    available = [item for item in all_selected(client, shortlist_id) if item['reason_state'] == 'available' and item['support_ids']]
+    assert len(available) >= 3
+    path = f'/shortlists/{shortlist_id}/curations'
+    # The C1 input of review round 3 (about 720 KB of repeated support IDs) is now refused before any owner call.
+    repeated = {'candidate_id': available[0]['candidate_id'], 'reason': 'Fits the brief', 'support_ids': available[0]['support_ids'] * 18_000,
+                'acknowledged_unknowns': full_gaps(available[0])}
+    before = snapshot(fixture.db)
+    status, refused = client.command(path, expected_head=1, payload={'selections': [repeated], 'confirmed': True})
+    assert (status, refused['error']['reason']) == (400, 'invalid_selection') and snapshot(fixture.db) == before
+    largest = [confirmable(item, CONTROL * 2_000) for item in available]
+    receipt = curate(client, shortlist_id, largest, shortlist_version=1)
+    for limit in (1, None, 23):
+        sizes, items, _ = _walk(client, f"/shortlists/{receipt['shortlist_id']}", 'selected', limit)
+        assert [item['position'] for item in items] == list(range(len(available))), limit
+
+
+def _frozen_comparison(stack, tmp_path, known: int) -> tuple:
+    from smi_ingestion.evidence_sets import SnapshotImporter
+    from smi_knowledge import Catalog
+    from test_campaigns import BRIEF_PATH, CATALOG_PATH
+    from test_evidence_sets import DATASET, HUMAN as IMPORTER, MANIFEST, POLICY
+    fixture = build_f12(stack, tmp_path)
+    app = make_app(fixture)
+    client = api(app)
+    SnapshotImporter(fixture.evidence).import_snapshot(MANIFEST, IMPORTER, POLICY)
+    app.knowledge.register_catalog(Catalog.load(CATALOG_PATH), IMPORTER)
+    brief = json.loads(BRIEF_PATH.read_text())
+    brief['known_accounts'] = [{'platform': 'tiktok', 'namespace': 'web:public', 'kind': 'account', 'native_id': f'{900_000 + index}'}
+                               for index in range(known)]
+    campaign = start(client, brief)
+    run = app.knowledge.prepare(DATASET, brief['catalog_id'], app.worker, request_id='review:frozen')
+    prepared = app.campaigns.prepare_comparison(campaign['campaign_id'], campaign['brief_id'], run['run_id'], app.worker,
+                                                request_id='frozen-comparison')
+    return client, prepared['comparison_id']
+
+
+def test_r13_frozen_comparison_over_100_candidates_walks_completely(stack, tmp_path):
+    client, comparison_id = _frozen_comparison(stack, tmp_path, 100)
+    total = client.get(f'/comparisons/{comparison_id}?limit=1')[1]['data']['coverage']['candidate_count']
+    # 100 known accounts and the authors of the curated dataset (116 at this commit).
+    assert total > 100, total
+    for limit in (1, 10, 20, 23):
+        sizes, items, _ = _walk(client, f'/comparisons/{comparison_id}', 'candidates', limit)
+        assert [item['position'] for item in items] == list(range(total)), limit
+
+
+def test_r13_r14_cursor_domain_is_0_to_2147483647(stack, tmp_path):
+    fixture = build_f12(stack, tmp_path)
+    client = api(make_app(fixture))
+    campaign = start(client, fixture.brief())
+    comparison_id = compare(client, campaign)
+    status, result = recommend(client, campaign)
+    shortlist_id = result['receipt']['shortlist_id']
+    for path, key in ((f'/comparisons/{comparison_id}', 'candidates'), (f'/shortlists/{shortlist_id}', 'selected')):
+        for cursor in ('100', '99999', str(MAX_CURSOR)):
+            status, page = client.get(f'{path}?cursor={cursor}')
+            assert status == 200 and (page['data'][key], page['data']['next_cursor']) == ([], None), (path, cursor, page)
+        for cursor in (str(MAX_CURSOR + 1), '9' * 4_300, '-1', '01', '+1'):
+            status, page = client.get(f'{path}?cursor={cursor}')
+            assert (status, page['error']['code'], page['error']['reason']) == (400, 'invalid_request', None), (path, cursor)
+
+
+BIG_LIST = psql.SQL("(SELECT jsonb_agg(repeat('x', 35) || g) FROM generate_series(1, 40000) g)")
+
+
+def test_b1_oversized_stored_values_read_as_unreadable_within_one_mebibyte(stack, tmp_path):
+    """Review round 3 C7: a well-formed stored list of about 1.6 MB; the reads answer 200 and show the value as unreadable (S12-R3-B1)."""
+    fixture = build_f12(stack, tmp_path)
+    client = api(make_app(fixture))
+    campaign = start(client, fixture.brief())
+    comparison_id = compare(client, campaign)
+    status, result = recommend(client, campaign)
+    shortlist_id = result['receipt']['shortlist_id']
+    first = client.get(f'/comparisons/{comparison_id}?limit=1')[1]['data']['candidates'][0]['candidate_id']
+    item = all_selected(client, shortlist_id)[0]
+    sql(fixture.db, psql.SQL("UPDATE comparison_candidates SET body=jsonb_set(body,'{{observations}}',{}) WHERE id=%s").format(BIG_LIST),
+        (first,))
+    sql(fixture.db, psql.SQL("UPDATE shortlist_revisions SET coverage_assessment=jsonb_set(coverage_assessment,'{{inputs,candidate_ids}}',{}) "
+                             'WHERE id=%s').format(BIG_LIST), (shortlist_id,))
+    sql(fixture.db, psql.SQL('UPDATE shortlist_selections SET acknowledged_unknowns={} WHERE revision_id=%s AND candidate_id=%s').format(BIG_LIST),
+        (shortlist_id, item['candidate_id']))
+    candidate_marker = {'state': 'unreadable', 'code': 'candidate_body_unreadable'}
+    shortlist_marker = {'state': 'unreadable', 'code': 'shortlist_unreadable'}
+    for query in ('', '?limit=1', '?limit=23', '?cursor=0'):
+        status, raw = raw_get(client, f'/comparisons/{comparison_id}{query}')
+        assert status == 200 and len(raw) <= MIB, (query, status, len(raw))
+        candidates = json.loads(raw)['data']['candidates']
+        tampered = [c for c in candidates if c.get('candidate_id') == first]
+        if query != '?cursor=0':
+            assert len(tampered) == 1 and candidate_marker in tampered[0].values(), query
+        status, raw = raw_get(client, f'/shortlists/{shortlist_id}{query}')
+        assert status == 200 and len(raw) <= MIB, (query, status, len(raw))
+        data = json.loads(raw)['data']
+        assert data['coverage_assessment'] == shortlist_marker, query
+        held = [s for s in data['selected'] if s['candidate_id'] == item['candidate_id']]
+        if query != '?cursor=0':
+            assert len(held) == 1 and held[0]['acknowledged_unknowns'] == shortlist_marker, query
+    # The walk still holds each item one time, in order.
+    assert [c['position'] for c in all_candidates(client, comparison_id, limit=1)] == list(
+        range(client.get(f'/comparisons/{comparison_id}?limit=1')[1]['data']['coverage']['candidate_count']))

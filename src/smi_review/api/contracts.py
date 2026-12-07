@@ -237,17 +237,18 @@ def encoded(value) -> bytes:
 
 
 # The longest ``isoformat`` of a UTC time that ``envelope`` writes.
-_LONGEST_INSTANT = '0000-00-00T00:00:00.000000+00:00'
+LONGEST_INSTANT = '0000-00-00T00:00:00.000000+00:00'
 
 
-def read_data_budget(frontier: dict, actions: tuple[str, ...]) -> int:
+def read_data_budget(frontier: dict | None, actions: tuple[str, ...]) -> int:
     """The bytes that the ``data`` of one read envelope can use so that the response stays at or below ``MAX_BYTES``.
 
     The other envelope keys are given their longest values (a UUID correlation ID,
-    the longest times and state names), so the real envelope is never larger.
+    the longest times and state names), so the real envelope is never larger. A
+    source-free read has the frontier ``None``.
     """
     frame = {'api_version': 1, 'kind': 'command', 'correlation_id': str(uuid.UUID(int=0)), 'data': None, 'allowed_actions': list(actions),
-             'checked_at': _LONGEST_INSTANT, 'frontier': frontier, 'display_valid_until': _LONGEST_INSTANT, 'content_state': 'source_free'}
+             'checked_at': LONGEST_INSTANT, 'frontier': frontier, 'display_valid_until': LONGEST_INSTANT, 'content_state': 'source_free'}
     return MAX_BYTES - (len(encoded(frame)) - len(b'null'))
 
 
