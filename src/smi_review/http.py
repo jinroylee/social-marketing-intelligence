@@ -18,7 +18,8 @@ BUNDLED_ASSETS = {'/static/review.css': ('review.css', 'text/css'),
                   '/static/review.js': ('review.js', 'text/javascript'),
                   **{'/static/client/' + name: ('client/' + name, 'text/javascript')
                      for name in ('api.mjs', 'catalogs.mjs', 'i18n.mjs', 'freshness.mjs', 'shell.mjs', 'entry.mjs', 'registry.mjs',
-                                   'workspace.mjs')}}
+                                   'workspace.mjs', 'decisions.mjs', 'decision-ui.mjs', 'decision-text.mjs', 'decision-briefs.mjs',
+                                   'decision-results.mjs')}}
 
 
 def asset_response(path: str) -> Response:

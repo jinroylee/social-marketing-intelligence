@@ -38,11 +38,13 @@ export function parseEnvelope(value, {requestId = null} = {}) {
   } else fail();
   if (value.kind === 'error') {
     const error = value.error;
-    if (!plain(error) || Object.keys(error).some(key => !['code', 'record_id', 'phase', 'retry_kind', 'expected_head', 'current_head', 'next_action'].includes(key))
+    if (!plain(error) || Object.keys(error).some(key => !['code', 'record_id', 'phase', 'retry_kind', 'expected_head', 'current_head', 'next_action', 'reason'].includes(key))
         || typeof error.code !== 'string' || !/^[a-z][a-z0-9_]{0,99}$/.test(error.code)
         || !RETRY_KINDS.includes(error.retry_kind) || !['request', 'read', 'command', 'configuration'].includes(error.phase)
         || !NEXT_ACTIONS.includes(error.next_action)) fail();
     if ('record_id' in error && !uuid(error.record_id)) fail();
+    // A campaign reason is a code (S12 AC3), or null when the fault has none.
+    if ('reason' in error && error.reason !== null && (typeof error.reason !== 'string' || !/^[a-z][a-z0-9_.]{0,99}$/.test(error.reason))) fail();
     for (const key of ['expected_head', 'current_head']) if (key in error && !Number.isSafeInteger(error[key])) fail();
   } else if ('error' in value) fail();
   return value;
