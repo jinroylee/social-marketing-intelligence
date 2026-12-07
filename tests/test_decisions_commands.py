@@ -794,3 +794,27 @@ def test_r1_and_r2_keep_every_admitted_brief_readable_in_r9(stack, tmp_path):
     response = client.app.api.handle('GET', f"/api/v1/briefs/{saved['brief_id']}")
     assert response.status == 200 and len(response.body) <= MIB
     assert json.loads(response.body)['data']['document']['original_input'] == worst['original_input']
+
+
+@pytest.mark.parametrize('text', ['Glow \x00 routine', 'Glow \ud83d routine', 'Glow \udc00 routine'])
+def test_commands_refuse_nul_and_lone_surrogates(stack, tmp_path, text):
+    fixture = build_f12(stack, tmp_path)
+    client = api(make_app(fixture))
+    campaign = start(client, fixture.brief())
+    shortlist_id, item = _available_item(client, campaign)
+    from decisions_support import confirmable
+    raw = lambda document: json.dumps(document, ensure_ascii=True).encode()
+    sends = [('/campaigns', body(payload={'brief': fixture.brief(objective=text)}), 'invalid_brief'),
+             (f"/campaigns/{campaign['campaign_id']}/briefs", body(expected_head=1, payload={'brief': fixture.brief(target_market=text)}),
+              'invalid_brief'),
+             ('/campaigns', body(payload={'brief': fixture.brief(criteria=[criterion('c-brand', text, 'brand_mention', 'b1-orbelle')])}),
+              'invalid_brief'),
+             (f'/shortlists/{shortlist_id}/curations', body(expected_head=1, payload={'selections': [confirmable(item, text)], 'confirmed': True}),
+              'invalid_selection')]
+    for path, document, reason in sends:
+        before = snapshot(fixture.db)
+        status, refused = client.post(path, raw=raw(document))
+        assert (status, refused['error']['code'], refused['error']['reason']) == (400, 'invalid_request', reason), (path, refused)
+        assert snapshot(fixture.db) == before
+    # Control: U+0001 is storable text.
+    assert client.command('/campaigns', payload={'brief': fixture.brief(objective='Glow \x01 routine')})[0] == 200
