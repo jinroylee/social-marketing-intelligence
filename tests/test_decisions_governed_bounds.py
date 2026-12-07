@@ -467,3 +467,49 @@ def test_r14_fits_after_the_largest_accepted_r6(stack, tmp_path):
     for limit in (1, None, 23):
         sizes, items, _ = _walk(client, f"/shortlists/{receipt['shortlist_id']}", 'selected', limit)
         assert [item['position'] for item in items] == list(range(len(available))), limit
+
+
+def _frozen_comparison(stack, tmp_path, known: int) -> tuple:
+    from smi_ingestion.evidence_sets import SnapshotImporter
+    from smi_knowledge import Catalog
+    from test_campaigns import BRIEF_PATH, CATALOG_PATH
+    from test_evidence_sets import DATASET, HUMAN as IMPORTER, MANIFEST, POLICY
+    fixture = build_f12(stack, tmp_path)
+    app = make_app(fixture)
+    client = api(app)
+    SnapshotImporter(fixture.evidence).import_snapshot(MANIFEST, IMPORTER, POLICY)
+    app.knowledge.register_catalog(Catalog.load(CATALOG_PATH), IMPORTER)
+    brief = json.loads(BRIEF_PATH.read_text())
+    brief['known_accounts'] = [{'platform': 'tiktok', 'namespace': 'web:public', 'kind': 'account', 'native_id': f'{900_000 + index}'}
+                               for index in range(known)]
+    campaign = start(client, brief)
+    run = app.knowledge.prepare(DATASET, brief['catalog_id'], app.worker, request_id='review:frozen')
+    prepared = app.campaigns.prepare_comparison(campaign['campaign_id'], campaign['brief_id'], run['run_id'], app.worker,
+                                                request_id='frozen-comparison')
+    return client, prepared['comparison_id']
+
+
+def test_r13_frozen_comparison_over_100_candidates_walks_completely(stack, tmp_path):
+    client, comparison_id = _frozen_comparison(stack, tmp_path, 100)
+    total = client.get(f'/comparisons/{comparison_id}?limit=1')[1]['data']['coverage']['candidate_count']
+    # 100 known accounts and the authors of the curated dataset (116 at this commit).
+    assert total > 100, total
+    for limit in (1, 10, 20, 23):
+        sizes, items, _ = _walk(client, f'/comparisons/{comparison_id}', 'candidates', limit)
+        assert [item['position'] for item in items] == list(range(total)), limit
+
+
+def test_r13_r14_cursor_domain_is_0_to_2147483647(stack, tmp_path):
+    fixture = build_f12(stack, tmp_path)
+    client = api(make_app(fixture))
+    campaign = start(client, fixture.brief())
+    comparison_id = compare(client, campaign)
+    status, result = recommend(client, campaign)
+    shortlist_id = result['receipt']['shortlist_id']
+    for path, key in ((f'/comparisons/{comparison_id}', 'candidates'), (f'/shortlists/{shortlist_id}', 'selected')):
+        for cursor in ('100', '99999', str(MAX_CURSOR)):
+            status, page = client.get(f'{path}?cursor={cursor}')
+            assert status == 200 and (page['data'][key], page['data']['next_cursor']) == ([], None), (path, cursor, page)
+        for cursor in (str(MAX_CURSOR + 1), '9' * 4_300, '-1', '01', '+1'):
+            status, page = client.get(f'{path}?cursor={cursor}')
+            assert (status, page['error']['code'], page['error']['reason']) == (400, 'invalid_request', None), (path, cursor)
