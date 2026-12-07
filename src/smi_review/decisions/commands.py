@@ -173,6 +173,16 @@ class Commands:
         except (psycopg.Error, OSError):
             raise unavailable() from None
 
+    def _own_request(self, request_id: str, reason: str, kinds: frozenset[str], campaign_id: str | None) -> None:
+        """Refuse a request ID that another command, R5 method or campaign holds: 409 with ``reason`` (AC2).
+
+        A record of one of ``kinds`` in ``campaign_id`` (any campaign when it is None) is this
+        command's own; the owner operation then decides a replay or a changed body.
+        """
+        records = owner_call(self.w.recommendations.request_records, request_id)
+        if any(kind not in kinds or campaign_id is not None and held != campaign_id for kind, held in records):
+            raise campaign_fault(EvidenceError(reason))
+
     def _replay(self, campaign_id: str, request_id: str, kinds: set[str]) -> bool:
         return bool(owner_call(campaign_reads.recorded_requests, self.w.campaigns, campaign_id, request_id) & kinds)
 
@@ -184,6 +194,11 @@ class Commands:
         return {**command, 'brief': check_brief(command['payload']['brief'])}
 
     def start(self, context, command: dict) -> ApiRead:
+        # An R1 replay holds one campaign record and the first brief of that same campaign.
+        held = {campaign for kind, campaign in owner_call(self.w.recommendations.request_records, command['request_id'])
+                if kind == 'campaign'}
+        self._own_request(command['request_id'], 'campaign_request_conflict', frozenset({'campaign', 'brief'}),
+                          held.pop() if len(held) == 1 else '')
         result = owner_call(self.w.campaigns.start, command['brief'], self.w.reviewer(), request_id=command['request_id'])
         receipt = {key: result[key] for key in ('status', 'campaign_id', 'brief_id', 'brief_version')}
         return ApiRead(dict(receipt), receipt=receipt)
@@ -196,6 +211,7 @@ class Commands:
         return {**command, 'campaign_id': canonical_uuid(captures['campaign_id']), 'brief': check_brief(command['payload']['brief'])}
 
     def revise(self, context, command: dict) -> ApiRead:
+        self._own_request(command['request_id'], 'campaign_request_conflict', frozenset({'brief'}), command['campaign_id'])
         result = self._fenced(command['campaign_id'], command['expected'], self.w.campaigns.revise_brief, command['campaign_id'],
                               command['brief'], self.w.reviewer(), expected_version=command['expected'], request_id=command['request_id'])
         receipt = {key: result[key] for key in ('status', 'brief_id', 'brief_version')}
@@ -209,6 +225,8 @@ class Commands:
         return {**command, 'campaign_id': canonical_uuid(captures['campaign_id'])}
 
     def interpret(self, context, command: dict) -> ApiRead:
+        self._own_request(command['request_id'], 'criteria_interpretation_request_conflict', frozenset({'interpretation'}),
+                          command['campaign_id'])
         replay = self._replay(command['campaign_id'], command['request_id'], {'interpretation'})
         result = self._fenced(command['campaign_id'], command['expected'], self.w.campaigns.interpret_criteria, command['campaign_id'],
                               command['brief_id'], self.w.reviewer(), expected_version=command['expected'], request_id=command['request_id'])
@@ -224,6 +242,7 @@ class Commands:
 
     def compare(self, context, command: dict) -> ApiRead:
         campaign_id = command['campaign_id']
+        self._own_request(command['request_id'], 'comparison_request_conflict', frozenset({'comparison'}), campaign_id)
         # The owner fences the target brief only; a new request also fences the sent head.
         if not self._replay(campaign_id, command['request_id'], {'comparison'}):
             current = self._heads(campaign_id)['brief_version']
@@ -250,8 +269,11 @@ class Commands:
 
     def recommend(self, context, command: dict) -> ApiRead:
         expected = command['expected']
+        ranked = command['method'] == 'ranked'
+        self._own_request(command['request_id'], 'ranking_request_conflict' if ranked else 'shortlist_request_conflict',
+                          frozenset({'ranking' if ranked else 'shortlist'}), command['campaign_id'])
         result = self._fenced(command['campaign_id'], expected, self.w.recommendations.recommend_with_disposition, command['campaign_id'],
-                              command['brief_id'], self.w.automation, ranked=command['method'] == 'ranked',
+                              command['brief_id'], self.w.automation, ranked=ranked,
                               expected_brief_version=expected['brief_version'], expected_shortlist_version=expected['shortlist_version'],
                               request_id=command['request_id'], interpretation_id=command['interpretation_id'], include_synthetic=False)
         saved, disposition = result['saved'], result['disposition']
@@ -279,6 +301,7 @@ class Commands:
     def curate(self, context, command: dict) -> ApiRead:
         reviewer = self.w.reviewer()
         source = owner_call(campaign_reads.shortlist_identity, self.w.campaigns, command['shortlist_id'], reviewer)
+        self._own_request(command['request_id'], 'shortlist_request_conflict', frozenset({'shortlist'}), source['campaign_id'])
         try:
             result = self.w.campaigns.save_shortlist(source['comparison_id'], command['selections'], reviewer, confirmed=True,
                 expected_version=command['expected'], request_id=command['request_id'], include_synthetic=False,
@@ -304,6 +327,8 @@ class Commands:
         return {**command, 'shortlist_id': canonical_uuid(captures['shortlist_id'])}
 
     def admit(self, context, command: dict) -> ApiRead:
+        # R7 records no request; any record of its request ID belongs to another command.
+        self._own_request(command['request_id'], 'shortlist_request_conflict', frozenset(), None)
         disposition = owner_call(self.w.recommendations.admit, command['shortlist_id'], self.w.automation)
         return disposition_read({'disposition': disposition}, disposition, command['shortlist_id'])
 
@@ -315,6 +340,7 @@ class Commands:
 
     def accept(self, context, command: dict) -> ApiRead:
         reviewer, expected, request_id = self.w.reviewer(), command['expected'], command['request_id']
+        self._own_request(request_id, 'campaign_regeneration_request_conflict', frozenset({'regeneration'}), None)
         try:
             self.w.recommendations.read_regeneration(request_id, reviewer)
             replay = True

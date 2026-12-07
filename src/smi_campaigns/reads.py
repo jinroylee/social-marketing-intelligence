@@ -505,6 +505,26 @@ def recorded_requests(store: CampaignStore, campaign_id: str, request_id: str) -
     return frozenset(row['kind'] for row in rows)
 
 
+def request_records(store: CampaignStore, request_id: str) -> frozenset[tuple[str, str]]:
+    """Return each campaign record of this workspace that holds ``request_id`` as ``(kind, campaign_id)``.
+
+    ``kind`` is ``campaign``, ``brief``, ``interpretation``, ``comparison``, ``shortlist`` or
+    ``ranking``. The S12 commands use it to refuse a request ID that another command, another
+    R5 method or another campaign holds; the owner operations still decide a replay of their own.
+    Server-made nested IDs (``recommendation:``, ``ranking:``, ``regeneration:``) never equal a UUID.
+    """
+    with store.db.connect() as connection:
+        rows = connection.execute(
+            "SELECT 'campaign' AS kind, c.id::text AS campaign_id FROM campaigns c WHERE c.workspace_id=%(w)s AND c.request_id=%(r)s "
+            + ''.join(f"UNION ALL SELECT '{kind}', t.campaign_id::text FROM {table} t JOIN campaigns c ON c.id=t.campaign_id "
+                      "WHERE c.workspace_id=%(w)s AND t.request_id=%(r)s "
+                      for kind, table in (('brief', 'campaign_briefs'), ('interpretation', 'campaign_criteria_interpretations'),
+                                          ('comparison', 'comparison_drafts'), ('shortlist', 'shortlist_revisions'),
+                                          ('ranking', 'campaign_ranking_assessments'))),
+            {'w': store.workspace_id, 'r': request_id}).fetchall()
+    return frozenset((row['kind'], row['campaign_id']) for row in rows)
+
+
 def _history_bounds(before: Any, limit: Any) -> None:
     if type(limit) is not int or not 1 <= limit <= HISTORY_LIMIT or before is not None and (type(before) is not int or before < 1):
         raise EvidenceError('invalid_history_page')
