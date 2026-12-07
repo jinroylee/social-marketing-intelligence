@@ -191,3 +191,12 @@ Source: ticket S12-r0c-merge items 1–6, the installed S10/S17 code and `review
 - E13, E69: the S07 query has `member_limit` 100 in total, so 100 real candidates have 1 member each. The 3-member case uses 33 accounts. The E69 worst case keeps its SQL tamper for 3 members on 100 candidates (byte bound only).
 - New rows E75 (R5 changed method, both orders, stale and current heads) and E76 (one request ID across commands and campaigns). E49 covers E01–E76. 76 rows in total.
 - Lessons applied: IMPLEM-011 (one total boundary: `_own_request` in every executor over one workspace read), IMPLEM-019 (sibling commands R1–R8 and the second campaign), IMPLEM-014 (docs and AGENTS.md sentences in the same change), IMPLEM-021 (the head bound reuses `MAX_READABLE_COUNT`).
+
+## Review fix 1 (S12-r1fix) contract changes
+
+- Route table: R12 owner is `smi_campaigns.reads.read_interpretation_view`; R14 takes `cursor` and `limit`; R15 owner is `CampaignRecommendations.offer_view` over `smi_campaigns.reads.offer_context` (S12-R1-C6, S12-R1-C8).
+- AC2: two new bullets. (1) S12-R1-C2: R7 records no request ID, so a reused request ID is refused only against the commands that save a request record (R1–R6, R8). (2) S12-R1-C1: an R4 replay with another `expected_head` is a changed body (409 `comparison_request_conflict`).
+- AC5: (1) S12-R1-C8: selected-item pages of 1–23 (default 20) in rank order, `cursor` = rank index 0–99, `next_cursor`, `selected_count`, `criteria` once at the top, rationale references `{criterion_id, state, review_status, acknowledged}`, no `criterion:<id>` in `gaps` or `acknowledged_unknowns`; a bad bound is 400 with reason null before an owner call (as R13). (2) S12-R1-C5: the `source_dates` shape rule of a current-knowledge candidate body. (3) S12-R1-C3: "writes nothing" means no new row and no assessment; the installed retention removal during a read stays.
+- New rows E77 (C1, C9), E78 (C8), E79 (C5, C6), E80 (C7, C4). E49 covers E01–E80. 80 rows in total.
+- Measured: with criterion references and `support_ids` in each R14 judgment, the worst page of 23 was above 1 MiB; without `support_ids` (R13 keeps them) and without `criterion:` codes, the worst page is 1,000,469 bytes.
+- Lessons applied: IMPLEM-011 (one owner read per S12 path, text-decoded), IMPLEM-019 (class checks: R2–R8 replay heads; all 373 owner codes for C9; R9, R10, R13, R14 dates; all eight client searches), IMPLEM-014 (docs and AGENTS.md in the same fix commit).
