@@ -17,4 +17,8 @@
 - S12-G5: A save request without `payload.confirmed` true returns HTTP 400 with the error code `invalid_request` and the `reason` key `human_review_acknowledgement_required`, and saves nothing.
 - S12-E57: Synthetic support never counts in a successor; when the only support for a criterion is synthetic, the successor lists the criterion as `unknown` and the read states that synthetic support was excluded, and row E57 is tested with non-synthetic published interpretations made by the normal ingestion and publication owners.
 - S12-E39: The test seam that fails an admission counts calls over the whole server life (1-based). Row E39 server 1 fails the first and the second admission call (`fail_calls` {1, 2}), so that R5 and the second brief both end `not_recorded`.
+- S12-GC1: Refuse an `expected_head` above 9,007,199,254,740,991 with HTTP 400 `invalid_request`, and save nothing.
+- S12-GC2: The contract states that `result_statement.source_coverage` equals `data.coverage`, with the retrieval bound fields under `retrieval`.
+- S12-GC3: The contract states five keys for the R8 receipt: `status`, `regeneration_request_id`, `successor_shortlist_id`, `reason` and `disposition`, with `disposition` in the same shape as in R5 and R7.
+- S12-GC4: The contract states that the shortlist read puts the action name `retry_discovery_admission` in `allowed_actions` and the R7 path in `data.links.retry_discovery_admission`.
 - S12-L: Run S12 in the full lane.
