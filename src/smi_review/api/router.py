@@ -28,7 +28,10 @@ class Route:
     """An explicitly trusted full-match route, typed parser and public-owner handler.
 
     Parsers validate all payload and path fields. Handlers receive server context;
-    registration cannot be supplied by HTTP. The locale preference is the only production command route.
+    registration cannot be supplied by HTTP. The production command routes are the
+    locale preference and the S12 campaign decision commands. With ``reasons``, every
+    error envelope of a request to this method and pattern has ``error.reason``, also
+    for a refusal before the route parser runs (CSRF, body size, depth).
     """
 
     method: str
@@ -36,6 +39,7 @@ class Route:
     parse: Callable[[dict, dict], Any]
     execute: Callable[[RequestContext, Any], ApiRead]
     no_query: bool = False
+    reasons: bool = False
 
     def __post_init__(self):
         if self.method not in {'GET', 'POST'} or not self.pattern.startswith('/'):
@@ -91,7 +95,7 @@ class ApiRouter:
     def handle(self, method: str, target: str, *, body=b'', csrf_tokens=()):
         """Parse and dispatch one operation; failures never invoke HTML recovery or retry."""
         context, identity = RequestContext(self.actor, self.capabilities), None
-        dispatched, projecting = False, False
+        dispatched, projecting, reasons = False, False, False
         try:
             parsed = urlsplit(target)
             if parsed.scheme or parsed.netloc or parsed.fragment or len(target.encode()) > 8192:
@@ -99,6 +103,7 @@ class ApiRouter:
             if not is_api_target(target):
                 raise ApiFault(api_codes.NOT_FOUND, 404)
             path = parsed.path.removeprefix('/api/v1')
+            reasons = any(r.reasons and r.method == method and re.fullmatch(r.pattern, path) for r in self.routes)
             if method == 'POST':
                 if len(csrf_tokens) != 1 or not csrf_tokens[0].isascii() or not hmac.compare_digest(csrf_tokens[0], self.csrf):
                     raise ApiFault(api_codes.CSRF_REQUIRED, 403)
@@ -124,11 +129,11 @@ class ApiRouter:
             raise ApiFault(api_codes.NOT_FOUND, 404)
         except ApiFault as failure:
             projected = ApiFault(api_codes.UNAVAILABLE, 503, api_codes.RETRY_UNKNOWN_EXTERNAL_RESPONSE) if projecting and method == 'POST' else failure
-            return json_response(error_envelope(projected, context, self.clock(), request_id=identity), projected.status)
+            return json_response(error_envelope(projected, context, self.clock(), request_id=identity, reasons=reasons), projected.status)
         except (ValueError, UnicodeError):
             fault = (ApiFault(api_codes.UNAVAILABLE, 503, api_codes.RETRY_UNKNOWN_EXTERNAL_RESPONSE if method == 'POST' else api_codes.RETRY_SAME_READ)
                      if dispatched else ApiFault())
-            return json_response(error_envelope(fault, context, self.clock(), request_id=identity), fault.status)
+            return json_response(error_envelope(fault, context, self.clock(), request_id=identity, reasons=reasons), fault.status)
         except Exception:
             fault = ApiFault(api_codes.UNAVAILABLE, 503, api_codes.RETRY_SAME_READ if method == 'GET' else api_codes.RETRY_UNKNOWN_EXTERNAL_RESPONSE)
-            return json_response(error_envelope(fault, context, self.clock(), request_id=identity), fault.status)
+            return json_response(error_envelope(fault, context, self.clock(), request_id=identity, reasons=reasons), fault.status)
