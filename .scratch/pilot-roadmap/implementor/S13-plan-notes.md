@@ -100,3 +100,51 @@ The spec says size S. The contract needs a table with a backfill, writes on four
 ## Spec check
 
 I found no conflict. The spec allows a table "only where cursor or timestamp requirements are unmet", and the findings above show that they are unmet. S13-Q1 asks the owner to confirm this.
+
+## S13-Q3: existing tests that the retirement would change
+
+Source: `git grep` at `afca6a6` for the retired views `GET /tasks`, `GET /tasks/{id}` (legacy HTML body) and `GET /tasks/{id}/lineage`. Under S13-Q4, `GET /tasks` and `GET /tasks/{id}` stay and serve the client shell (200). A test changes only when it reads the legacy HTML body or the lineage page. Each line says what changes.
+
+Files that change (12, plus 1 that changes only if `task_views.py` is deleted):
+
+1. `tests/test_tasks.py`
+   - `test_local_form_establishes_authority_and_reopens_task_publication_after_restart`: it reads the `/tasks/{id}` HTML (`queued`, initiator, origin, the escaped purpose, run ID, publication ID and link). These assertions move to TR2 and the T1 render; the 303 `Location` and the `/tasks` 200 stay.
+   - `test_pending_collection_resumes_saved_operation_and_ambiguous_operation_never_reissues`: it reads `provider_pending` and `resumable` from the HTML. This moves to TR2 `waiting`.
+2. `tests/test_task_lineage.py`. Each lineage-page read moves to TR4:
+   - `test_http_lineage_reopens_real_cost_attribution_and_governed_support_without_files`: the lineage link in the task page, then the lineage page.
+   - `test_partial_ingestion_and_publication_failure_have_distinct_historical_paths`: the lineage page.
+   - `test_restart_preserves_committed_publication_original_attempt_and_recovery_actor`: the lineage page.
+   - `test_fake_source_error_and_pending_handle_never_escape_into_lineage`: the lineage page.
+   - `test_source_provenance_distinguishes_partial_collection_from_ingestion`: the lineage page.
+   - `test_workspace_and_explicit_visibility_are_checked_at_public_lineage_ports`: the lineage page 404 becomes TR4 404 `not_found`.
+   - `test_process_display_and_retention_jointly_govern_current_lineage_support`: the lineage page.
+3. `tests/test_task_concurrency.py` — `test_local_task_detail_displays_recoverable_execution_state`: it reads `Execution`, `recoverable` and `offline-task-worker` from the HTML. This moves to TR2 `execution`.
+4. `tests/test_automated_interpretation.py` — `test_task_http_coverage_contains_labels_and_counts_without_recovery_ids`: it reads the `task.interpretation.*` marks from the HTML and runs `tests/client/task-coverage.mjs`. This moves to TR2 coverage and the T1 render.
+5. `tests/client/task-coverage.mjs` (the helper of item 4): it fetches the `/tasks/{id}` HTML and checks 8 `task.interpretation.*` labels in EN and KO. This changes to the T1 screen over TR2.
+6. `tests/test_campaign_coverage.py`
+   - `test_http_returns_saved_empty_result_with_automatic_task_and_reopens_after_restart`: it reads `queued` and `Hero Cushion` from the HTML. This moves to TR2.
+   - `test_worker_cost_refusal_remains_waiting_beside_the_original_shortlist`: it reads `cost_allowance_exhausted` from the HTML. This moves to TR2 `waiting.code`.
+7. `tests/test_cost_admission.py` — `test_campaign_and_approved_assistant_workers_share_guard_and_http_reason`: it reads `cost_allowance_exhausted` from the HTML. This moves to TR2 `waiting.code`; the `/costs/{id}` read stays.
+8. `tests/test_cost_reconciliation.py` — `test_confirmed_uncharged_failure_releases_exact_bound_but_cannot_restart_same_task_call`: it reads the cost text from `/tasks/{id}`. `/tasks/{id}` leaves the loop; `/costs/{id}` stays.
+9. `tests/test_discovery_history.py` — `test_http_shows_zero_request_avoidance_and_separate_prior_publication_after_restart`: it reads the discovery-history section, the prior task link and the prior publication link from the HTML. This moves to TR2 and the T1 render.
+10. `tests/test_live_discovery.py`
+    - `test_http_reviews_live_contract_without_synthetic_or_readiness_claims_and_protects_server_config`: it reads the live route label from the HTML. This moves to TR2 and the T1 render.
+    - `test_review_restart_reopens_existing_offline_receipt_after_manifest_disappears`: it reads the publication ID from the HTML. This moves to TR2 `publication_ids`.
+11. `tests/test_schedule_allowance.py` — `test_http_schedule_and_task_expose_current_allowance_and_legitimate_fewer_records`: `/tasks/{id}` leaves the loop and its allowance facts move to TR2; `/schedules` stays.
+12. `tests/test_schedules.py` — `test_http_operator_configures_offline_schedule_then_acknowledges_tasks_without_origin_fields`: it reads `schedule-offline-v1` from the task HTML. This moves to TR2. The task link on the schedules page stays.
+13. `tests/test_source_capabilities.py` — `test_ac12_capability_consumers_import_no_adapter_module`: its parameter names `src/smi_review/task_views.py`. It changes only if the retirement deletes that file.
+
+No change (link or status only): `tests/test_costs.py` (link on the costs page; `/tasks/{id}` status 200), `tests/test_tasks.py::test_campaign_task_errors_preserve_edits_and_identity_with_server_owned_basis` (status 200 at `Location`), `tests/test_completion_inbox.py` (`task_href`), `tests/test_decisions_parity.py` and `tests/client/decisions.test.mjs` (`/tasks/{id}` links).
+
+**Finding for the parity tests.** The legacy detail page shows facts that TR2 in this contract does not hold:
+
+- the scope and its text (`Hero Cushion`, the escaped purpose);
+- `scope_version` (`schedule-offline-v1`);
+- the initiator;
+- the live route label;
+- the discovery-history decision and its links;
+- the daily allowance;
+- the interpretation coverage labels;
+- the cost summary.
+
+If S13-Q3 is approved, AC12 parity ("each fact of the old page in TR1, TR2 or TR4") needs TR2 or TR4 to add these facts. The other option is for the contract to name the facts that leave with the old page. This is not merged, because S13-Q3 is open.
