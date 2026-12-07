@@ -322,3 +322,58 @@ def test_e66_tampered_generated_label_of_2001_is_cut_to_2000_and_a_legal_500_lab
     generated = client.get(f'/interpretations/{interpretation_id}')[1]['data']['generated_criteria']
     assert len(generated) == 1
     assert generated[0]['label'] == '가' * 2_000 and generated[0]['truncated_fields'] == ['label']
+
+
+# --- S12-R1-C6: R12, R15 and the R14 successor lookup read campaign JSON as text ------------------------------------------------
+
+BIG = '9' * 5_000
+
+
+def _set(db, table: str, column: str, value: str, row_id: str) -> str:
+    """Store ``value`` in one JSON column; return the original stored text."""
+    original = sql(db, psql.SQL('SELECT {}::text AS v FROM {} WHERE id=%s').format(psql.Identifier(column), psql.Identifier(table)),
+                   (row_id,))[0]['v']
+    sql(db, psql.SQL('UPDATE {} SET {}=%s::jsonb WHERE id=%s').format(psql.Identifier(table), psql.Identifier(column)), (value, row_id))
+    return original
+
+
+def test_e24_r12_and_r15_read_undecodable_stored_values_as_unreadable(stack, tmp_path):
+    from decisions_support import C_TOPIC, completed_offer, interpretation_options
+    fixture = build_f12(stack, tmp_path, platform='tiktok')
+    app = make_app(fixture, **interpretation_options(fixture.db, [C_TOPIC]))
+    client = api(app)
+    offer = completed_offer(app, fixture, client)
+    client.fixture_brief = fixture.brief()
+    brief_id = revise(client, offer, 1, original_input='Orbelle skincare with a glow routine')['brief_id']
+    status, result = client.command(f"/campaigns/{offer['campaign_id']}/interpretations", target=brief_id, expected_head=2)
+    assert status == 200 and result['receipt']['status'] == 'succeeded', result
+    interpretation_id = result['receipt']['interpretation_id']
+    paths = {'r12': f'/interpretations/{interpretation_id}', 'r15': f"/regeneration-offers/{offer['event_id']}",
+             'r14': f"/shortlists/{offer['shortlist_id']}", 'r9': f"/briefs/{brief_id}"}
+    clean = {name: client.get(path) for name, path in paths.items()}
+    assert all(status == 200 for status, _ in clean.values())
+    assert [i['interpretation_id'] for i in clean['r15'][1]['data']['campaign']['interpretations']] == [interpretation_id]
+    assert clean['r12'][1]['data']['generated_criteria'] and clean['r12'][1]['data']['human_criteria']
+    targets = [('campaign_briefs', 'document', brief_id, BIG), ('campaign_briefs', 'executable_profile', brief_id, BIG),
+               ('campaign_criteria_interpretations', 'configuration', interpretation_id, BIG),
+               ('campaign_criteria_interpretations', 'usage', interpretation_id, BIG),
+               ('campaign_criteria_interpretations', 'executable_profile', interpretation_id, BIG),
+               ('campaign_criteria_interpretations', 'executable_profile', interpretation_id, '{"criteria": null}')]
+    for table, column, row_id, value in targets:
+        original = _set(fixture.db, table, column, value, row_id)
+        read = {name: client.get(path) for name, path in paths.items()}
+        assert all(status == 200 for status, _ in read.values()), (column, {n: s for n, (s, _) in read.items()})
+        assert read['r15'][1]['data'] == clean['r15'][1]['data'], column
+        assert read['r14'][1]['data']['successor_shortlist_ids'] == clean['r14'][1]['data']['successor_shortlist_ids'], column
+        r12, expected = read['r12'][1]['data'], clean['r12'][1]['data']
+        if (table, column) == ('campaign_briefs', 'document'):
+            assert r12['human_criteria'] == UNREADABLE_BRIEF and read['r9'][1]['data']['document'] == UNREADABLE_BRIEF
+            assert {k: v for k, v in r12.items() if k != 'human_criteria'} == {k: v for k, v in expected.items() if k != 'human_criteria'}
+        elif (table, column) == ('campaign_criteria_interpretations', 'executable_profile'):
+            assert r12['generated_criteria'] == UNREADABLE_BRIEF, value[:20]
+            assert {k: v for k, v in r12.items() if k != 'generated_criteria'} == {
+                k: v for k, v in expected.items() if k != 'generated_criteria'}
+        else:
+            assert r12 == expected, column
+        _set(fixture.db, table, column, original, row_id)
+    assert {name: client.get(path) for name, path in paths.items()} == clean
