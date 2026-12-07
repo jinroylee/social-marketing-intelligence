@@ -28,3 +28,9 @@ Check records for code head 0c9c029 (label S12-gf1) and the earlier record 9aaff
 - Fixed: C2 and C3 (S12-R2-C2: a comparison or shortlist page stops before the response passes 1 MiB, holds at least one item, and `next_cursor` continues).
 - Accepted MINOR, now known issues (no fix): R2-C1 long publication dates (about 180,000 fractional digits) can pass the page cap; R2-C4 native JSON owner loaders reached by R13/R14/R15 give 503 on an undecodable stored value; R2-C5 wrong-type criterion leaves stay readable in R9/R13/R14; R2-C6 the client splits product IDs on revise; R2-C7 the AC2 R7 wording.
 - Round 3 head: coord 752cc2a48ac038742c20ec07567acada609622b9 (code head 42079b9). Check record 42079b9 (label S12-r2fix); full serial pytest: 5973 passed, 0 failed; Node 100 passed.
+
+## Round 3 outcomes (do not re-report)
+- Fixed by the correction after the step-back (one reply budget): C1, C2, C4, C5, and by the same rule C3, C6, C7, C9; C10 (docs).
+- Accepted MINOR, now known issues (no fix): R3-C8 model text that cannot be stored leaves an interpretation `in_progress` (pre-existing); R3-C11 the client has no text for `candidate_identity_unreadable`.
+- S12-R2-C1 (very long publication dates) is no longer a 500; the header values show as unreadable. It stays a known issue for display.
+- Round 4 head: coord afca6a6 (code head 47ed054). Check record 47ed054 (label S12-r3fix); full serial pytest: 5989 passed, 0 failed; Node 101 passed.
