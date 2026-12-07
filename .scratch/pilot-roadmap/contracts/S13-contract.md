@@ -2,7 +2,7 @@
 
 Lane: full — new table (DDL), public /api/v1 reads, legacy route retirement.
 
-Status: draft for the plan gate. Open items: [S13-Q1] to [S13-Q8] (the product owner decides them; see `.scratch/pilot-roadmap/implementor/S13-plan-notes.md`). Written against `57bd3a6` while S12 is in review. Before the implementation starts, this contract is checked again against the code at the close of S12. Source spec: `implementation-roadmap/specs/13-task-events-lineage.md`, cited as "S13 §<section>". Shared contract: `implementation-roadmap/architecture-target.md#shared-contract`, cited as "AT §Shared contract".
+Status: the plan-gate decisions S13-L, S13-Q1, S13-Q2 and S13-Q4 to S13-Q8 are merged. The binding rules are in `.scratch/pilot-roadmap/reviews/S13-constraints.md`. One item is open: [S13-Q3] (the product owner decides it). Written against `57bd3a6` while S12 is in review. Before the implementation starts, this contract is checked again against the code at the close of S12. Source spec: `implementation-roadmap/specs/13-task-events-lineage.md`, cited as "S13 §<section>". Shared contract: `implementation-roadmap/architecture-target.md#shared-contract`, cited as "AT §Shared contract".
 
 ## Objective
 
@@ -21,7 +21,8 @@ A marketer can follow an admitted task through retrieval, publication and comple
   - `code`: null, or one value of the **event code list**: `lineage.TASK_FAILURE_CODES`, `runnable.RETRYABLE_WAIT_CODES`, `provider_operation_ambiguous`, `cost_operation_already_executed`, `cost_operation_in_flight_or_uncertain`, `unclassified_failure`, `unclassified_wait`. A stored failure code outside the list reads as `unclassified_failure`. A stored wait code outside the list reads as `unclassified_wait`.
   - `publication_id`: the publication ID on a `publication_committed` event; else null.
   - `recorded_at`: the commit time of the event (UTC, ISO 8601); null for `snapshot`.
-- **Retained events**: the newest 1,000 events of a task (sequence > head − 1,000). [S13-Q2]
+- **Retained events**: the newest 1,000 events of a task (sequence > head − 1,000). The transaction that writes an event removes the older events of that task.
+- **Removed through**: the highest removed `sequence` of a task (oldest retained `sequence` − 1); 0 when no event of the task was removed.
 - **Head**: the highest `sequence` of a task.
 - **T1 state**: one value of the closed **state list**, from the first rule that applies:
   1. stored status `failed`: `failed`;
@@ -40,23 +41,25 @@ A marketer can follow an admitted task through retrieval, publication and comple
   |---|---|
   | TR1 | `tasks` (each `{task_id, origin, campaign_id, state, status, outcome, submitted_at, finished_at}`), `next_cursor` (string or null) |
   | TR2 | `task_id`, `origin`, `campaign_id`, `state`, `status`, `outcome`, `submitted_at`, `finished_at`, `execution` `{state, owner}`, `failure` `{phase, code}` or null, `waiting` `{code, resumable, retry_not_before}` or null, `historical_coverage`, `attempts`, `attempt_count`, `attempts_truncated`, `publication_ids`, `publication_count`, `publications_truncated`, `completion` `{event_id, regeneration_offered}` or null, `head` |
-  | TR3 | `events`, `cursor`, `head`, `reset` (null or `{oldest_sequence}`) |
+  | TR3 | `events`, `cursor`, `head`, `removed_through`, `reset` (null or `{oldest_sequence}`) |
   | TR4 | `task_id`, `stages`, `attempts`, `publications`, `support`, `support_count`, `support_truncated`, `support_restricted`, `costs_href`, `include_synthetic` |
 
 ## Acceptance criteria
 
 1. **AC1 — Progress event store.** (S13 §Owners, §Data migration) `AcquisitionTasks.migrate` installs `task_progress_events` with UNIQUE (task, sequence) and UNIQUE (task, effect identity).
-   - The admission transaction of each origin (campaign, approved assistant proposal, schedule tick, campaign discovery) writes `accepted` (sequence 1) with the task row. [S13-Q7]
-   - The worker writes each other event on the `TaskExecution.transaction` connection, in the transaction that commits the phase: `collecting` (attempt insert), `resumed` (recovery claim), `evidence_committed` and `canonical_committed` (each run commit), `waiting`, `publication_prepared`, `interpretation_prepared` (each checkpoint), `publication_committed` (the publication transaction, with `publication_id`), `completed` (the completion transaction, and the refusal before dispatch). [S13-Q6]
+   - The admission transaction of each origin (campaign, approved assistant proposal, schedule tick, campaign discovery) writes `accepted` (sequence 1) with the task row. Each of these four admission transactions writes it.
+   - The worker writes each other event on the `TaskExecution.transaction` connection, in the transaction that commits the phase: `collecting` (attempt insert), `resumed` (recovery claim), `evidence_committed` and `canonical_committed` (each run commit), `waiting`, `publication_prepared`, `interpretation_prepared` (each checkpoint), `publication_committed` (the publication transaction, with `publication_id`), `completed` (the completion transaction, and the refusal before dispatch).
+   - One event for each committed phase, in the order of the stored `phases` list. `evidence_committed` and `canonical_committed` give one event for each observation, as the stored list does. `accepted`, `resumed` and `publication_committed` are events with no `phases` entry.
    - A rolled-back transaction leaves no event. `accepted`, `completed` and each `publication_committed` occur at most once per task; `collecting` once per attempt.
    - The same transaction deletes the events older than the retained events.
    - The migration writes one `snapshot` event (sequence 1, `recorded_at` null, the stored status and outcome) for each task that has no event. A second migration writes nothing. No other historical phase is backfilled.
    - `acquisition_attempts.phases` stays as installed.
-2. **AC2 — Owner event read.** (S13 §Owners, §Failure and recovery) `AcquisitionTasks.events(task_id, actor, after_sequence=0, limit=50)` returns `{events, cursor, head, reset}`.
+2. **AC2 — Owner event read.** (S13 §Owners, §Failure and recovery) `AcquisitionTasks.events(task_id, actor, after_sequence=0, limit=50)` returns `{events, cursor, head, removed_through, reset}`.
    - It needs the actor workspace. An unknown or malformed task ID raises `acquisition_task_not_found`.
    - `after_sequence` is an integer from 0 to 2,147,483,647; `limit` is an integer from 1 to 100. Another value (a bool, a float, a string, out of range) raises `invalid_task_event_cursor` or `invalid_task_event_limit` before any SQL.
    - `events`: the retained events with `sequence` > `after_sequence`, ascending, at most `limit`.
    - `cursor`: the `sequence` of the last returned event; `after_sequence` when no event is returned.
+   - `removed_through`: as defined above, on each result.
    - `reset`: `{oldest_sequence}` when `after_sequence` < oldest retained − 1 or `after_sequence` > head; then `events` start at the oldest retained event. Else null.
    - The read writes no row.
 3. **AC3 — Task-list filters.** (S13 §Scope) `AcquisitionTasks.list(actor, *, status=None, outcome=None, origin=None, campaign_id=None, cursor=None, limit=100)`.
@@ -82,7 +85,7 @@ A marketer can follow an admitted task through retrieval, publication and comple
 6. **AC6 — Lineage read and inspector selection kind.** (S13 §Scope, §UI reads; S10 decision 003 C5)
    - TR4 composes `TaskLineage.read` and the owner validity ports (`IngestedEvidence.validity`, `KnowledgeQueries.validity`) over every support row of the task's prepared support and publications. `checked_at`, `frontier` keyed by owner and `display_valid_until` follow the S10 rules.
    - `stages`: `{queue, source, ingestion, publication, completion}` with the installed lineage stage values. Each owner value keeps its own frontier; the read claims no atomic pipeline snapshot.
-   - `support`: the first 100 support items in stored order, each `{observation_id, run_id, state}` with `state` `usable`; an item whose current policy denies process, display or retention, or whose support is revoked, is left out and counted in `support_restricted`. `support_count` counts all items. [S13-Q8]
+   - `support`: the first 100 support items in stored order, each `{observation_id, run_id, state}` with `state` `usable`; an item whose current policy denies process, display or retention, or whose support is revoked, is left out and counted in `support_restricted`. `support_count` counts all items. The other keys of TR4 stay in the read; the envelope stays `governed`.
    - `publications`: at most 20, each `{publication_id, available_members, unavailable_members}` (current availability). `attempts`: at most 20, each `{attempt_id, number, run_id, recovery_count, started_at, finished_at}`. No `phases` list.
    - A withheld TR4 envelope carries `selection: {kind: "task_lineage", task_id}`.
    - The shared inspector opens `selection` kind `task_lineage` from T1. It reads TR4 through the S04 freshness utility (`freshness.open`, key `task-lineage:<task_id>`).
@@ -91,13 +94,13 @@ A marketer can follow an admitted task through retrieval, publication and comple
 9. **AC9 — Recovery and reconnect.** (S13-A01, S13-A02) While a worker runs on real PostgreSQL with simulated I/O, TR3 pages from `after=0`, then from each `cursor`, hold each sequence once, in order. A process that is killed before publication acknowledgment, and one killed after the publication commit, is resumed by a successor: the same attempt, run and publication receipt; one `publication_committed` event; a `resumed` event with the successor `execution_id`; sequences continue with no gap and no repeat.
 10. **AC10 — Waiting, partial and no-update.** (S13-A03, S13 §Failure and recovery) Partial processing gives `completed_partial`; no-update gives `completed_no_update`; denied support gives TR4 `support_restricted` > 0 while TR2 `historical_coverage` stays unchanged; meter waiting (`cost_allowance_exhausted`) gives `waiting` with that code and `resumable` true; an unknown external response (`provider_operation_ambiguous`) gives `waiting` with `resumable` false and keeps its cost commitment; a publication committed before completion shows `published` and its `publication_committed` event before `completed`.
 11. **AC11 — T1 screen.** (S13 §UI reads; S13-A05)
-    - The client mounts T1 at `/tasks` (list with the AC3 filters) and `/tasks/{task_id}` (timeline). [S13-Q4]
+    - The client mounts T1 at `/tasks` (list with the AC3 filters) and `/tasks/{task_id}` (timeline). The `pipeline` destination of `navigation.json`, the `CompletionInbox` task link `/tasks/{id}` and the 303 `Location` of `POST /campaigns/{id}/tasks` and `POST /proposals/{id}/approve` do not change.
     - The timeline shows the `accepted` event and the current T1 state separately, and one row per event with its phase, time, code and publication.
     - It reads TR2 and TR3 through the S04 freshness utility. Each revalidation reads TR3 from the last `cursor`. On `reset`, it drops its rows, shows `task.timeline.reset` and rebuilds from the returned events.
     - Links: governed evidence opens the inspector (`task_lineage`); cost operations go to `/tasks/{task_id}/costs`; completion goes to `/inbox/{event_id}`; the regeneration offer goes to `/?view=offer&offer=<event_id>`, only when `regeneration_offered` is true. T1 does not accept or change the offer.
     - Every text uses `task.*` catalog keys with EN and KO values. The `client_catalog` check of `tools/check.py` passes.
 12. **AC12 — Legacy retirement.** (S13 §UI reads; AT §Shared contract) After parity tests pass, `smi_review` removes the legacy English HTML views of `GET /tasks`, `GET /tasks/{id}` and `GET /tasks/{id}/lineage`. `GET /tasks` and `GET /tasks/{id}` serve the client shell. `GET /tasks/{id}/lineage` gives 404 `record_not_found` and writes nothing. `GET /tasks/{id}/costs`, `GET /campaigns/{id}/tasks/new`, `POST /campaigns/{id}/tasks`, the inbox and proposal pages stay. One parity test per retired view shows each fact of the old page in TR1, TR2 or TR4. [S13-Q3]
-13. **AC13 — Existing callers.** `AcquisitionTasks.read`, `TaskLineage.read`, `runnable()`, `CompletionInbox`, the CLI `inspect-task` and the S12 reads that compose task reads give the same result as before S13, except the TR4 composition. Agent tools `task.status` and `task.events` are not added. [S13-Q5]
+13. **AC13 — Existing callers.** `AcquisitionTasks.read`, `TaskLineage.read`, `runnable()`, `CompletionInbox`, the CLI `inspect-task` and the S12 reads that compose task reads give the same result as before S13, except the TR4 composition. Agent tools `task.status` and `task.events` are not added; S14 registers read-only tools over TR2 and TR3.
 14. **AC14 — Docs.** (S13 §Data migration and documentation) `docs/tasks.md`, `docs/data-model.md` (ERD and table dictionary), `docs/local-review.md` (routes, T1, retired routes table), `docs/architecture.md`, and the `AGENTS.md` files of `src/smi_tasks`, `src/smi_tasks/lineage`, `src/smi_review`, `src/smi_review/api` and `src/smi_review/static/client` state AC1–AC12. A browser checklist for T1 is written for S25/S35; it is not a completion gate.
 
 ## Edge-case table
@@ -109,10 +112,10 @@ A marketer can follow an admitted task through retrieval, publication and comple
 | E03 | C2.2 | 30 tasks of one campaign, 5 of them `failed`; TR1 `status=failed&limit=2`, then each `next_cursor` | pages of 2, 2, 1 failed tasks; `next_cursor` null on the last page; the filter applies before the limit | AC3, AC5 |
 | E04 | C2.4, C2.8 | 130 tasks; TR1 with no query, then `next_cursor` until null; owner `list(actor)` with no argument | TR1 pages of 25, union = 130 distinct tasks in order; owner call returns the 100 newest, same keys as installed | AC3, AC13 |
 | E05 | C2.7 | TR1 `limit` 1, 25, 100; `limit` 0, 101 | 1, 25, 100 items; 400 `invalid_request` | AC5 |
-| E06 | C2.8 | One task with 1,250 events (simulated route, `max_records` set so commits exceed 1,000); TR3 `after=0` | `reset` `{oldest_sequence: 251}`, events 251–350 at `limit=100`; then `after=350` gives 351–450, `reset` null | AC1, AC2 |
+| E06 | C2.8 | One task with 1,250 events (simulated route, `max_records` set so commits exceed 1,000); TR3 `after=0` | `reset` `{oldest_sequence: 251}`, `removed_through` 250, events 251–350 at `limit=100`; then `after=350` gives 351–450, `reset` null, `removed_through` 250 | AC1, AC2 |
 | E07 | C2.8 | The E06 task; owner `events(after_sequence=1250)` and `after_sequence=1251` | `events` [], `cursor` 1250, `reset` null; `after_sequence=1251` gives `reset` `{oldest_sequence: 251}` | AC2 |
-| E08 | C2.8 | TR3 `after=250` and `after=249` on the E06 task | `after=250`: events from 251, `reset` null; `after=249`: `reset` `{oldest_sequence: 251}` | AC2 |
-| E09 | C2.9 | Feature pairs, one task each: discovery skip (history hit); refusal before dispatch (`source_capability_changed`); supplementary profile operation; scheduled tick; campaign discovery admission (S12 R5) | events: `accepted`, `completed` (skip and refusal: `code` null and `source_capability_changed`); supplementation adds no phase outside the list; each origin has `accepted` at sequence 1 | AC1 |
+| E08 | C2.8 | TR3 `after=250` and `after=249` on the E06 task | `after=250`: events from 251, `reset` null, `removed_through` 250; `after=249`: `reset` `{oldest_sequence: 251}`, `removed_through` 250 | AC2 |
+| E09 | C2.9 | Feature pairs, one task each: discovery skip (history hit); refusal before dispatch (`source_capability_changed`); supplementary profile operation; admission by campaign (`submit_campaign`), approved assistant proposal (`submit_approved`), schedule tick (`submit_scheduled`) and campaign discovery (S12 R5) | events: `accepted`, `completed` (skip and refusal: `code` null and `source_capability_changed`); supplementation adds no phase outside the list; each of the four origins has `accepted` at sequence 1 with a non-null `recorded_at`; an admission that rolls back leaves no event | AC1 |
 | E10 | C2.10 | Worst TR2: a task with 25 attempts and 25 publication receipts (the worker writes one attempt and one receipt; SQL adds 24 attempt rows, each on a run that `IngestedEvidence.start_run` opened, and 24 receipts that name real publications); TR2 | 200, at most 1,048,576 bytes, 20 attempts and 20 publication IDs, `attempt_count` 25, `publication_count` 25, both truncated true | AC4, AC5 |
 | E11 | C2.10 | Worst TR4: 3,000 prepared support items; `synthetic=true` | 200, at most 1,048,576 bytes, 100 support items, `support_count` 3000, `support_truncated` true | AC6 |
 | E12 | C2.10 | Worst TR3: 100 events, each with a `code` of the longest event code and a `publication_id`; worst TR1 page of 100 tasks | each 200 and at most 1,048,576 bytes | AC5 |
@@ -136,9 +139,9 @@ A marketer can follow an admitted task through retrieval, publication and comple
 | E30 | C6.2 | TR1–TR4 at each T1 state, each with a DB snapshot before and after; counted fake collector | snapshots equal; 0 collector, provider and cost calls | AC8 |
 | E31 | C6.4 | Worker fault at each phase commit: before the attempt insert, after `evidence_committed`, in the publication transaction (`psycopg.OperationalError`, `OSError`, `RuntimeError`) | the failed transaction leaves no event; the committed events stay; the successor continues the sequence | AC1, AC9 |
 | E32 | C6.5 | Legacy era: tasks created before migration (queued, waiting, completed, failed), then migrate twice; resume the waiting legacy task | one `snapshot` event each (sequence 1, `recorded_at` null, status and outcome as stored); the second migration adds none; the resumed task adds `resumed` at sequence 2; a new task gets `accepted`, never `snapshot` | AC1 |
-| E33 | C6.6 | TR3 status paths: no new event (`after=head`); new events; `reset`; a task with only `snapshot` | the same `data` keys on each; `cursor` and `head` integers; `events` [] where none | AC2, AC5 |
+| E33 | C6.6 | TR3 status paths: no new event (`after=head`); new events; `reset`; a task with only `snapshot` | the same `data` keys on each; `cursor`, `head` and `removed_through` integers; `events` [] where none | AC2, AC5 |
 | E34 | C6.6 | TR1 status paths: filters with no match; first page; last page; `cursor` with no later task | the same keys; `tasks` []; `next_cursor` null | AC5 |
-| E35 | C8.1 | A01: worker on real PostgreSQL in a separate process with the simulated route; the test polls TR3 during the run and reconnects with a new client from the saved `cursor` | union of all pages = 1…head once, in order; events in commit order; 1 completion event row | AC9 |
+| E35 | C8.1 | A01: worker on real PostgreSQL in a separate process with the simulated route; the test polls TR3 during the run and reconnects with a new client from the saved `cursor` | union of all pages = 1…head once, in order; events in commit order; each `recorded_at` non-null and not before the `recorded_at` of the event before it; 1 completion event row | AC9 |
 | E36 | C8.1 | A02 (a): kill the worker process after the publication commit and before acknowledgment; successor `run_one` | same attempt, run and `publication_id`; one `publication_committed` event; `resumed` with a new `execution_id`; one completion event | AC9 |
 | E37 | C8.1 | A02 (b): kill before the publication transaction commits | no `publication_committed` event before the kill; the successor publishes once; one receipt | AC9 |
 | E38 | C8.1 | Paused worker: an observer blocks the worker after `evidence_committed` with its session connected; TR2; a second worker `run_one` | TR2 `execution.owner` = the first worker, state `retrieved_not_usable`; the second worker does not claim the task | AC4 |
@@ -162,6 +165,10 @@ A marketer can follow an admitted task through retrieval, publication and comple
 | E56 | C4.4 | Absence phrases: `gap-analysis.md:18`, `traceability.md:36`, `implementation-sequence.md:125`, `docs/tasks.md:729`, `docs/local-review.md:314` | each hit has the new text or a stated reason to keep it | AC14 |
 | E57 | C4.1 | Retired routes | `docs/local-review.md` retired-route table lists `/tasks/{id}/lineage`; no doc links the retired page | AC12, AC14 |
 | E58 | C4.5 | Documented commands for S13 (migration, `inspect-task`) | run once as written; outcome holds; `git status` clean | AC14 |
+| E59 | C8.4 | One F13 task with 3 observations, no recovery; compare TR3 events with the stored `phases` list of its attempt | the events with a phase other than `accepted`, `resumed` and `publication_committed` equal the `phases` entries, one for one and in order (3 `evidence_committed` and 3 `canonical_committed` among them); exactly one `accepted` and one `publication_committed` event are added; a near-miss control that drops one `evidence_committed` event fails | AC1 |
+| E60 | C2.8 | One task with 999, 1,000 and 1,001 events (three tasks) | `removed_through` 0, 0 and 1; the third has 1,000 retained events, oldest `sequence` 2 | AC1, AC2 |
+| E61 | C6.1 | Q4 addresses: `navigation.json` `pipeline` destination; `CompletionInbox.read_task` `task_href`; `POST /campaigns/{id}/tasks` and `POST /proposals/{id}/approve` | unchanged: href `/tasks`, prefixes `["/tasks"]`; `task_href` `/tasks/<id>`; 303 `Location: /tasks/<id>`; the T1 shell answers that location with 200 | AC11 |
+| E62 | C5.1 | `git grep -n "task\.status\|task\.events" -- src` | 0 hits in `src/`; no tool registry module is added | AC13 |
 
 - C1 not applicable: no human-text matching; filters take closed codes and UUIDs.
 - C2.5 not applicable: S13 adds no configuration table.
@@ -180,7 +187,7 @@ A marketer can follow an admitted task through retrieval, publication and comple
 
 ## Out of scope
 
-- Agent tools `task.status` and `task.events` (S14 registers tools over these reads). [S13-Q5]
+- Agent tools `task.status` and `task.events` (S14 registers read-only tools over these reads).
 - An event stream (server push); polling only.
 - Task submission forms, `/tasks/{id}/costs` (S26), the inbox pages (S29), proposals (S14).
 - Changes to the S12 regeneration offer or its routes.
@@ -188,9 +195,10 @@ A marketer can follow an admitted task through retrieval, publication and comple
 
 ## Risk flags
 
-- Migration/DDL: yes — new table `task_progress_events` with a backfill of `snapshot` events. [S13-Q1]
+- Migration/DDL: yes — new table `task_progress_events` (S13-Q1), with a backfill of `snapshot` events and the 1,000-event retention (S13-Q2).
 - Auth/secrets/credentials/live provider: no; actors stay trusted local construction; simulated I/O only.
 - Public /api/v1 change: yes — 4 new GET reads (TR1–TR4); no new error code in `codes.py`.
 - tools/check.py, CI, agent config, protected files: five `AGENTS.md` files (AC14); `tools/check.py` and CI unchanged.
-- Existing tests: retirement (AC12) edits tests that exist at the ticket base (`tests/test_task_lineage.py`, `tests/test_tasks.py`, `tests/client/task-coverage.mjs` and others); this needs the product owner's approval. [S13-Q3]
+- Existing tests: retirement (AC12) edits tests that exist at the ticket base (12 files, and `tests/test_source_capabilities.py` if `task_views.py` is deleted; the list is in `.scratch/pilot-roadmap/implementor/S13-plan-notes.md`); this needs the product owner's approval. [S13-Q3]
+- Lane: full (S13-L).
 - Expected product diff: M — about 1,500–2,500 lines of product code, client and tests.
