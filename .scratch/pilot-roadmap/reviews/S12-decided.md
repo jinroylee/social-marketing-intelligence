@@ -1,5 +1,5 @@
 # S12 decided points, known limits and expected guard result (do not re-report these)
-Ticket base: 5460afeec3b5c26901d48767cdc8d208e706d04f (contract-merge commit; product code equals the closed S17 head a3f8623). Review head: coord 1319fb516133bfeb9d09c196c51f544e5a0722e0 (code head 0c9c029).
+Ticket base: 5460afeec3b5c26901d48767cdc8d208e706d04f (contract-merge commit; product code equals the closed S17 head a3f8623). Round 1 head: coord 1319fb5 (code head 0c9c029). Round 2 head: coord 9ad03c9e63efad5312d2faa0f943820d946a6233 (code head 6cc9225).
 
 ## Decided by the product owner and the Answerer
 All lines of `S12-constraints.md` are binding (S12-Q1..Q10, S12-X1, S12-G1, G2, G3, G5, S12-E57, S12-E39, S12-GC1..GC4, S12-L). Owner approvals 2026-12-07: S12-Q11 (15 existing test files may change; only the calls of retired routes; the owner assertions stay); S17 closed.
@@ -17,3 +17,9 @@ All lines of `S12-constraints.md` are binding (S12-Q1..Q10, S12-X1, S12-G1, G2, 
 
 ## Evidence staged next to this file
 Check records for code head 0c9c029 (label S12-gf1) and the earlier record 9aaff6a (label S12-r1); full serial pytest run at 0c9c029: 5950 passed, 0 failed; Node 95 passed.
+
+## Round 1 outcomes (do not re-report)
+- Fixed: C1 (R4 replay and expected_head), C4, C5, C6, C7, C8 (R14 pages; data.criteria one time, added by gate fix 2), C9, C10.
+- Decided, not defects: C2 (S12-R1-C2: R7 records no request ID), C3 (S12-R1-C3: "writes nothing" means no new row and no assessment; removal of expired content on reads stays).
+- The R7 retry link is in data.links of the R5, R7 and R8 results; R14 has only the action name (AC9).
+- Round 2 evidence: check records for 888ba6e (label S12-r1fix) and 6cc9225 (label S12-gf2); full serial pytest at 6cc9225: 5970 passed, 0 failed; Node 99 passed.
