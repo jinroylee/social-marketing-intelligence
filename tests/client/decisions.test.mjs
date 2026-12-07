@@ -34,8 +34,12 @@ const receipt = value => body => ({...base, kind: 'command', request_id: body.re
 const refusal = (status, error) => body => [status, {...base, kind: 'error', request_id: body.request_id, data: {}, content_state: 'source_free',
   frontier: null, display_valid_until: null, error: {phase: 'command', next_action: 'new-request', retry_kind: 'new-human-request', ...error}}];
 
-const heads = (brief = 1, shortlist = 0, briefId = B) => read({campaign_id: C, owner_id: 'local-marketer', created_at: '2026-11-01T00:00:00+00:00',
-  brief_version: brief, shortlist_version: shortlist, briefs: [{id: briefId, version: brief, document: {}}], comparisons: [], shortlists: []});
+/** The R10 and R11 routes of `limit=1` that `readHeads` reads (S12-R3-C4). */
+const heads = (brief = 1, shortlist = 0, briefId = B) => ({
+  [`GET /campaigns/${C}/briefs?limit=1`]: read({briefs: [{brief_id: briefId, version: brief, status: 'current', objective: 'o', target_market: 'KR',
+    recorded_by: 'local-marketer', actor_kind: 'human', recorded_at: '2026-11-01T00:00:00+00:00'}], next_cursor: brief > 1 ? String(brief) : null}),
+  [`GET /campaigns/${C}/shortlists?limit=1`]: read({shortlists: shortlist ? [{shortlist_id: S, version: shortlist, status: 'generated'}] : [],
+    next_cursor: shortlist > 1 ? String(shortlist) : null})});
 const W1 = Object.freeze({catalog_id: 'beauty-v1', brand_id: 'B1', product_ids: ['P1'], objective: 'Find creators for P1', target_market: 'KR',
   platforms: ['instagram'], criteria: [
     {id: 'c-brand', label: 'Brand mention', kind: 'brand_mention', value: 'B1', required: true, operator: 'include', unknown_handling: 'acknowledge'},
@@ -104,7 +108,7 @@ test('ac13 query keys: canonical UUIDs and known views only; a bad value shows n
 
 test('ac13 new brief: one R1 command with the exact brief document, then the interpretation view in one history entry', async () => {
   const s = setup({search: '?view=new-brief', routes: {'POST /campaigns': receipt({status: 'created', campaign_id: C, brief_id: B, brief_version: 1}),
-    [`GET /briefs/${B}`]: brief(), [`GET /campaigns/${C}`]: heads()}});
+    [`GET /briefs/${B}`]: brief(), ...heads()}});
   const input = name => s.one(`[data-input="${name}"]`);
   s.type(input('catalog_id'), 'beauty-v1');
   s.type(input('brand_id'), 'B1');
@@ -178,7 +182,7 @@ test('ac13 brief bounds (AC8) are hints only: the form shows them and still send
 
 test('e60 KO draft with CJK and emoji survives the EN switch and a stale-head 409 with request ID and selection kept', async () => {
   const search = `?locale=ko&view=edit-brief&campaign=${C}`;
-  const s = setup({search, locale: 'ko', routes: {[`GET /campaigns/${C}`]: heads(2, 0), [`GET /briefs/${B}`]: brief({version: 2, current_brief_version: 2}),
+  const s = setup({search, locale: 'ko', routes: {...heads(2, 0), [`GET /briefs/${B}`]: brief({version: 2, current_brief_version: 2}),
     [`POST /campaigns/${C}/briefs`]: refusal(409, {code: 'conflict', reason: 'brief_version_conflict', expected_head: 2, current_head: 3})}});
   await settle();
   const objective = s.one('[data-input="objective"]');
@@ -217,7 +221,7 @@ test('e60 KO draft with CJK and emoji survives the EN switch and a stale-head 40
 
 test('ac13 a failure after a possible effect keeps the handle; only the person sends it again', async () => {
   const s = setup({search: '?view=new-brief', routes: {'POST /campaigns': ['network', receipt({status: 'created', campaign_id: C, brief_id: B, brief_version: 1})],
-    [`GET /briefs/${B}`]: brief(), [`GET /campaigns/${C}`]: heads()}});
+    [`GET /briefs/${B}`]: brief(), ...heads()}});
   s.type(s.one('[data-input="objective"]'), 'Objective');
   s.click('[data-submit]');
   await settle();
@@ -238,7 +242,7 @@ test('ac13 a failure after a possible effect keeps the handle; only the person s
 });
 
 test('ac13 interpretation view: explicit "use this interpretation", no preselected method, exact R4 and R5 bodies', async () => {
-  const s = setup({search: `?view=interpretation&campaign=${C}&brief=${B}`, routes: {[`GET /briefs/${B}`]: brief(), [`GET /campaigns/${C}`]: heads(1, 0),
+  const s = setup({search: `?view=interpretation&campaign=${C}&brief=${B}`, routes: {[`GET /briefs/${B}`]: brief(), ...heads(1, 0),
     [`GET /interpretations/${I1}`]: read({interpretation_id: I1, brief_id: B, status: 'succeeded', reason: null, selectable: true,
       producer: {actor_id: 'campaign-criteria-model', kind: 'automation'}, executable_profile: {criteria: [...W1.criteria,
         {id: 'c-topic', label: 'Topic T1', kind: 'topic_mention', value: 'T1', required: false}]}}, ['select_interpretation']),
@@ -448,7 +452,7 @@ test('ac13 comparison view: criteria at the top, judgments by criterion ID, pagi
     [`GET /comparisons/${X}`]: governed(comparison([candidate(A1, 0)], '0'), ['recommend', 'inspect_candidate']),
     [`GET /comparisons/${X}?cursor=0`]: governed(comparison([candidate(A2, 1, {support_state: 'unavailable', judgments: null, unknowns: null,
       observation_ids: null, source_dates: null})]), ['recommend', 'inspect_candidate']),
-    [`GET /campaigns/${C}`]: heads(1, 1),
+    ...heads(1, 1),
     [`POST /shortlists/${S}/curations`]: receipt({status: 'confirmed', shortlist_id: S2, version: 2})}});
   await settle();
   assert.deepEqual(s.one('[data-criteria-top]').querySelectorAll('[data-criterion-id]').map(n => n.getAttribute('data-criterion-id')), ['c-brand', 'c-product', 'c-fee']);
@@ -489,7 +493,7 @@ test('ac13 comparison view: criteria at the top, judgments by criterion ID, pagi
 
 test('ac13 curation: a confirmed empty selection is sent; a 409 keeps the selection and shows the heads', async () => {
   const s = setup({search: `?view=comparison&campaign=${C}&comparison=${X}&shortlist=${S}`, routes: {
-    [`GET /comparisons/${X}`]: governed(comparison([candidate(A1, 0)])), [`GET /campaigns/${C}`]: heads(1, 1),
+    [`GET /comparisons/${X}`]: governed(comparison([candidate(A1, 0)])), ...heads(1, 1),
     [`POST /shortlists/${S}/curations`]: [refusal(409, {code: 'conflict', reason: 'shortlist_version_conflict', expected_head: 1, current_head: 2}),
       receipt({status: 'confirmed', shortlist_id: S2, version: 2})]}});
   await settle();

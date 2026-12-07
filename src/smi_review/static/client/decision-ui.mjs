@@ -173,13 +173,17 @@ export function createCommand(part, api, {onDone, onConflict = () => {}}) {
   });
 }
 
-/** Read the campaign heads from the S10 campaign read: `{brief_version, shortlist_version, current_brief_id}` or the error envelope. */
+/**
+ * Read the campaign heads from the newest item of R10 and of R11 (S12-R3-C4): `{brief_version, shortlist_version, current_brief_id}`,
+ * with shortlist version 0 when the campaign has no shortlist, or the first error envelope.
+ */
 export async function readHeads(api, campaignId) {
-  const response = await api.read(`/campaigns/${campaignId}`);
-  if (response.kind !== 'read') return response;
-  const {brief_version: brief, shortlist_version: shortlist, briefs} = response.data;
-  const current = Array.isArray(briefs) ? briefs.find(item => item.version === brief) : null;
-  return {kind: 'heads', brief_version: brief, shortlist_version: shortlist, current_brief_id: current?.id ?? null};
+  const [briefs, shortlists] = await Promise.all([api.read(`/campaigns/${campaignId}/briefs?limit=1`),
+    api.read(`/campaigns/${campaignId}/shortlists?limit=1`)]);
+  if (briefs.kind !== 'read') return briefs;
+  if (shortlists.kind !== 'read') return shortlists;
+  const [brief] = briefs.data.briefs, [shortlist] = shortlists.data.shortlists;
+  return {kind: 'heads', brief_version: brief?.version ?? null, shortlist_version: shortlist?.version ?? 0, current_brief_id: brief?.brief_id ?? null};
 }
 
 /** The current campaign heads as one line. */
