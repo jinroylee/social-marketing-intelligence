@@ -231,9 +231,29 @@ def error_envelope(fault: ApiFault, context: RequestContext, now: datetime, *, r
     return result
 
 
+def encoded(value) -> bytes:
+    """The response serialization: UTF-8 JSON without object repr fallbacks or nonfinite numbers."""
+    return json.dumps(value, ensure_ascii=False, allow_nan=False, separators=(',', ':')).encode()
+
+
+# The longest ``isoformat`` of a UTC time that ``envelope`` writes.
+_LONGEST_INSTANT = '0000-00-00T00:00:00.000000+00:00'
+
+
+def read_data_budget(frontier: dict, actions: tuple[str, ...]) -> int:
+    """The bytes that the ``data`` of one read envelope can use so that the response stays at or below ``MAX_BYTES``.
+
+    The other envelope keys are given their longest values (a UUID correlation ID,
+    the longest times and state names), so the real envelope is never larger.
+    """
+    frame = {'api_version': 1, 'kind': 'command', 'correlation_id': str(uuid.UUID(int=0)), 'data': None, 'allowed_actions': list(actions),
+             'checked_at': _LONGEST_INSTANT, 'frontier': frontier, 'display_valid_until': _LONGEST_INSTANT, 'content_state': 'source_free'}
+    return MAX_BYTES - (len(encoded(frame)) - len(b'null'))
+
+
 def json_response(body: dict, status=200) -> Response:
     """Serialize bounded JSON without object repr fallbacks or nonfinite numbers."""
-    raw = json.dumps(body, ensure_ascii=False, allow_nan=False, separators=(',', ':')).encode()
+    raw = encoded(body)
     if len(raw) > MAX_BYTES:
         raise ApiFault(api_codes.RESPONSE_TOO_LARGE, 500, api_codes.RETRY_CONFIGURATION_REQUIRED)
     return Response(status, raw, 'application/json; charset=utf-8')

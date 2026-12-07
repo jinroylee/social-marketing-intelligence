@@ -10,6 +10,7 @@ from datetime import timedelta
 from decisions_support import (BRAND_B1, C_TOPIC, EMOJI, MIB, PRODUCT_P1, all_candidates, all_selected, api, build_f12, compare, confirmable,
                                criterion, curate, interpretation_options, make_app, publish_post, recommend, snapshot, sql,
                                start)
+from smi_review.api.contracts import encoded, read_data_budget
 from support.clock import BASE
 
 REASON = '가' * 600
@@ -427,3 +428,14 @@ def test_r13_r14_worst_admitted_profile_fits_one_item_and_the_header(stack, tmp_
     for path in (f'/comparisons/{comparison_id}?limit=1', f'/shortlists/{shortlist_id}?limit=1'):
         status, raw = raw_get(client, path)
         assert status == 200 and len(raw) <= 700_000, (path, len(raw))
+    for path, key in ((f'/comparisons/{comparison_id}', 'candidates'), (f'/shortlists/{shortlist_id}', 'selected')):
+        status, raw = raw_get(client, f'{path}?limit=23&cursor=0')
+        document = json.loads(raw)
+        held = len(document['data'][key])
+        assert 1 <= held < 22 and document['data']['next_cursor'] == str(held)
+        # The page is the longest that fits: one more allowed item does not change it.
+        status, wider = raw_get(client, f'{path}?limit={held + 1}&cursor=0')
+        assert status == 200 and json.loads(wider)['data'][key] == document['data'][key]
+        # The real envelope around ``data`` is never larger than the frame that the budget counts.
+        frame = len(raw) - len(encoded(document['data']))
+        assert frame <= MIB - read_data_budget(document['frontier'], tuple(document['allowed_actions'])), frame
