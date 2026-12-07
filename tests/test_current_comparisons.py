@@ -94,42 +94,36 @@ def test_empty_scope_reports_discovery_gaps_and_keeps_campaign_history(stack):
 
 
 def test_http_prepares_current_support_without_a_dataset_and_reopens_after_restart(stack):
-    import re
+    import json
 
+    from decisions_support import body, served
     from smi_review import ReviewApp
-    from test_review import request, running
 
     store, campaign = current_campaign(stack)
     _, observation = publish_account(stack, "http", native_id="<script>account</script>")
     campaign_path = "/campaigns/" + campaign["campaign_id"]
-    with running(ReviewApp(store.db)) as url:
-        status, _, page = request(url, path=campaign_path)
+    with served(ReviewApp(store.db)) as http:
+        fields = body(target=campaign["brief_id"], expected_head=1, payload={"interpretation_id": None})
+        status, rejected = http.post(campaign_path + "/comparisons", {**fields, "request_id": "invalid", "actor": "human"})
+        assert status == 400 and rejected["error"]["code"] == "invalid_request"
+        status, prepared = http.post(campaign_path + "/comparisons", fields)
         assert status == 200
-        assert "Compare current knowledge" in page
-        csrf = re.search(r'name="csrf" value="([^"]+)"', page)[1]
-        status, _, rejected = request(url, "POST", campaign_path + "/current-comparisons", {
-            "csrf": csrf, "request_id": "invalid", "brief_id": campaign["brief_id"], "actor": "human",
-        })
-        assert status == 422 and "invalid_form" in rejected
-        status, headers, _ = request(url, "POST", campaign_path + "/current-comparisons", {
-            "csrf": csrf, "request_id": "http-current", "brief_id": campaign["brief_id"],
-        })
-        assert status == 303
-        path = headers["Location"]
-        status, _, page = request(url, path=path)
+        path = "/comparisons/" + prepared["receipt"]["comparison_id"]
+        status, page = http.get(path)
         assert status == 200
-        assert "&lt;script&gt;account&lt;/script&gt;" in page and "<script>account</script>" not in page
-        assert "current-kb-caption-comparison-v1" in page
-        assert "Actual retrieved support manifest" in page
-        assert observation.id in page
-        assert "not_assessed" in page and "source_as_of_unknown" in page
-        assert "local-rule-preparation" in page
-        assert "seed-only" in page
+        data = page["data"]
+        candidate = next(c for c in data["candidates"] if c["account_key"]["native_id"] == "<script>account</script>")
+        assert data["method_version"] == "current-kb-caption-comparison-v1"
+        assert data["coverage"]["retrieval"]["candidate_inspections"] == 1
+        assert candidate["observation_ids"] == [observation.id]
+        assert data["result_statement"]["time_window"]["max_age_seconds"] is None and "source_as_of_unknown" in candidate["unknowns"]
+        assert data["prepared_by"] == "local-rule-preparation"
+        assert data["coverage"]["discovery_seed_count"] == 1
     stack[1].revoke(observation.id)
-    with running(ReviewApp(store.db)) as url:
-        status, _, page = request(url, path=path)
-        assert status == 200 and "Support unavailable or requires review" in page
-        assert "example.test" not in page
+    with served(ReviewApp(store.db)) as http:
+        status, page = http.get(path)
+        assert status == 200 and page["data"]["candidates"][0]["support_state"] in ("unavailable", "review_required")
+        assert "example.test" not in json.dumps(page)
     assert store.read_campaign(campaign["campaign_id"], HUMAN)["shortlists"] == []
 
 
@@ -168,7 +162,7 @@ def test_published_caption_rules_apply_exclusions_without_promoting_language_or_
     from smi_campaigns import Selection
     from smi_campaigns.planning import CampaignPlanning, DecisionNote
     from smi_review import ReviewApp
-    from test_review import request, running
+    from decisions_support import served
 
     shortlist = store.save_shortlist(view['comparison_id'], (Selection(view['candidates'][0]['candidate_id']),), HUMAN,
                                      confirmed=False, expected_version=0, request_id='caption-draft')
@@ -176,10 +170,11 @@ def test_published_caption_rules_apply_exclusions_without_promoting_language_or_
     planning.add_note(campaign['campaign_id'], shortlist['shortlist_id'], DecisionNote('Review PR context'), HUMAN,
                       expected_version=0, request_id='caption-note')
     assert planning.read(campaign['campaign_id'], HUMAN)['notes'][0]['text'] == 'Review PR context'
-    with running(ReviewApp(store.db)) as url:
-        status, _, page = request(url, path='/comparisons/' + view['comparison_id'])
-        assert status == 200 and 'Original captions and provenance' in page
-        assert pr['source_assertion_id'] in page
+    with served(ReviewApp(store.db)) as http:
+        status, page = http.get('/comparisons/' + view['comparison_id'])
+        assert status == 200 and page['data']['candidates'][0]['observation_ids'] == [pr['observation_id']]
+        status, inspector = http.get('/evidence/candidates/' + page['data']['candidates'][0]['candidate_id'])
+        assert status == 200 and pr['source_assertion_id'] in inspector['data']['members'][0]['assertion_ids']
 
 
 def test_selected_model_profile_is_pinned_and_comparison_never_dispatches_another_model(campaigns):
@@ -341,25 +336,20 @@ def test_current_policy_and_supersession_overlay_history_without_replacing_suppo
 
 
 def test_stale_current_comparison_form_preserves_exact_brief_profile_and_retry_identity(campaigns):
+    from decisions_support import served
     from smi_review import ReviewApp
     from test_criteria_interpretation import configured, interpret
-    from test_review import form, request, running
 
     store, _, _ = configured(campaigns)
     campaign = store.start(replace(BRIEF, original_input="Prefer skincare"), HUMAN, request_id="stale-form")
     interpreted = interpret(store, campaign)
     path = "/campaigns/" + campaign["campaign_id"]
-    action = path + "/current-comparisons"
-    with running(ReviewApp(store.db)) as url:
-        _, _, page = request(url, path=path)
-        fields = form(page, action)
-        fields["interpretation_id"] = [interpreted["interpretation_id"]]
+    action = path + "/comparisons"
+    with served(ReviewApp(store.db)) as http:
         store.revise_brief(campaign["campaign_id"], replace(BRIEF, original_input="Changed needs"), HUMAN,
                            expected_version=1, request_id="revised-form")
-        status, _, page = request(url, "POST", action, fields)
+        status, page = http.command(action, target=campaign["brief_id"], expected_head=1,
+                                    payload={"interpretation_id": interpreted["interpretation_id"]})
         assert status == 409
-        retry = form(page, action)
-        assert retry["request_id"] == fields["request_id"]
-        assert retry["brief_id"] == [campaign["brief_id"]]
-        assert retry["interpretation_id"] == [interpreted["interpretation_id"]]
+        assert (page["error"]["reason"], page["error"]["expected_head"], page["error"]["current_head"]) == ("brief_version_conflict", 1, 2)
     assert store.read_campaign(campaign["campaign_id"], HUMAN)["comparisons"] == []

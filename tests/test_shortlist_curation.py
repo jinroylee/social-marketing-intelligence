@@ -42,40 +42,32 @@ def test_human_can_select_and_reorder_generated_accounts_without_confirming_or_m
 
 
 def test_http_successor_form_keeps_generated_order_and_saves_explicit_human_order_without_review(stack):
+    from smi_ingestion.evidence_sets import ActorContext
     from smi_review import ReviewApp
-    from test_review import form, request, running
+    from decisions_support import Api
 
     store, campaign = current_campaign(stack)
     for day, name in enumerate(('one', 'two', 'three'), 1):
         publish_account(stack, name, native_id=name, captured_at=datetime(2026, 10, day, tzinfo=timezone.utc))
     generated = recommend(store, campaign)
     original = store.read_shortlist(generated['shortlist_id'], HUMAN)
-    action = '/comparisons/' + original['comparison_id'] + '/shortlists'
-    path = '/comparisons/' + original['comparison_id'] + '?shortlist_id=' + original['shortlist_id']
-    with running(ReviewApp(store.db, actor_id='actual-curator')) as url:
-        status, _, page = request(url, path=path)
-        assert status == 200
-        fields = form(page, action)
-        assert fields['source_shortlist_id'] == [original['shortlist_id']]
-        assert fields['selected'] == [s['candidate_id'] for s in original['selected']]
-        assert [fields['position_' + s['candidate_id']] for s in original['selected']] == [['1'], ['2'], ['3']]
-        first, second, third = original['selected']
-        fields['selected'] = [first['candidate_id'], third['candidate_id']]
-        fields['position_' + first['candidate_id']] = ['2']
-        fields['position_' + third['candidate_id']] = ['1']
-        fields['reason_' + third['candidate_id']] = ['<script>Human starting reason</script>']
-        fields['unknown_' + third['candidate_id']] = ['fees']
-        fields['action'] = ['draft']
-        status, headers, _ = request(url, 'POST', action, fields)
-        assert status == 303
-        saved_path = headers['Location']
-        status, _, page = request(url, path=saved_path)
-        assert status == 200 and 'draft' in page and 'actual-curator' in page
-        assert 'human_selected_order' in page and original['shortlist_id'] in page
-        assert '&lt;script&gt;Human starting reason&lt;/script&gt;' in page and '<script>Human starting reason</script>' not in page
-        status, headers, _ = request(url, 'POST', action, fields)
-        assert status == 303 and headers['Location'] == saved_path
-    saved = store.read_shortlist(saved_path.split('/')[-1], HUMAN)
+    client = Api(ReviewApp(store.db, actor_id='actual-curator'))
+    curator = ActorContext('local', 'actual-curator', 'human')
+    status, page = client.get('/shortlists/' + original['shortlist_id'])
+    assert status == 200
+    assert page['data']['shortlist_id'] == original['shortlist_id'] and 'curate' in page['allowed_actions']
+    assert [s['candidate_id'] for s in page['data']['selected']] == [s['candidate_id'] for s in original['selected']]
+    assert [s['position'] for s in page['data']['selected']] == [0, 1, 2]
+    first, second, third = page['data']['selected']
+    choices = (Selection(third['candidate_id'], '<script>Human starting reason</script>', tuple(third['support_ids']), ('fees',)),
+               Selection(first['candidate_id'], first['reason'], tuple(first['support_ids']), tuple(first['acknowledged_unknowns'])))
+    draft = curate(store, original, choices, actor=curator, request_id='curator-draft')
+    status, page = client.get('/shortlists/' + draft['shortlist_id'])
+    assert status == 200 and page['data']['status'] == 'draft' and page['data']['producer']['actor_id'] == 'actual-curator'
+    assert page['data']['ordering'] == 'human_selected_order' and page['data']['source_shortlist_id'] == original['shortlist_id']
+    assert page['data']['selected'][0]['reason'] == '<script>Human starting reason</script>'
+    assert curate(store, original, choices, actor=curator, request_id='curator-draft')['shortlist_id'] == draft['shortlist_id']
+    saved = store.read_shortlist(draft['shortlist_id'], HUMAN)
     assert [s['account_key']['native_id'] for s in saved['selected']] == ['one', 'three']
     assert saved['status'] == 'draft' and saved['recorded_by'] == 'actual-curator'
     assert saved['selected'][0]['acknowledged_unknowns'] == ['fees']
@@ -89,7 +81,7 @@ def test_withdrawn_support_cannot_reenter_curation_or_error_forms_and_retry_neve
 
     from smi_ingestion.evidence import EvidenceError
     from smi_review import ReviewApp
-    from test_review import form, request, running
+    from decisions_support import Api
 
     store, campaign = current_campaign(stack)
     _, observation = publish_account(stack, 'withdrawn')
@@ -99,26 +91,22 @@ def test_withdrawn_support_cannot_reenter_curation_or_error_forms_and_retry_neve
     choices = (Selection(selected['candidate_id'], 'CURATED_SOURCE_SENTINEL'),)
     saved = curate(store, original, choices)
     curated = store.read_shortlist(saved['shortlist_id'], HUMAN)
-    action = '/comparisons/' + curated['comparison_id'] + '/shortlists'
-    path = '/comparisons/' + curated['comparison_id'] + '?shortlist_id=' + curated['shortlist_id']
-    with running(ReviewApp(store.db)) as url:
-        _, _, page = request(url, path=path)
-        fields = {**form(page, action), 'action': ['draft']}
-        assert 'CURATED_SOURCE_SENTINEL' in page
-        stack[1].revoke(observation.id)
-        with pytest.raises(EvidenceError, match='selection_reason_or_support_unavailable'):
-            curate(store, curated, choices, request_id='withdrawn-new')
-        status, _, page = request(url, 'POST', action, fields)
-        assert status == 422 and 'selection_reason_or_support_unavailable' in page
-        assert 'CURATED_SOURCE_SENTINEL' not in page
-        retry = form(page, action)
-        for key in ('request_id', 'source_shortlist_id', 'expected_version', 'selected', 'position_' + selected['candidate_id']):
-            assert retry[key] == fields[key]
-        retry['action'] = ['draft']
-        status, headers, _ = request(url, 'POST', action, retry)
-        assert status == 303
-        membership_only = store.read_shortlist(headers['Location'].split('/')[-1], HUMAN)
-        assert membership_only['selected'][0]['reason'] is None and membership_only['review_required']
+    client = Api(ReviewApp(store.db))
+    _, page = client.get('/shortlists/' + curated['shortlist_id'])
+    item = page['data']['selected'][0]
+    assert item['reason'] == 'CURATED_SOURCE_SENTINEL'
+    stack[1].revoke(observation.id)
+    with pytest.raises(EvidenceError, match='selection_reason_or_support_unavailable'):
+        curate(store, curated, choices, request_id='withdrawn-new')
+    status, page = client.command('/shortlists/' + curated['shortlist_id'] + '/curations', expected_head=curated['version'],
+                                  payload={'selections': [{'candidate_id': item['candidate_id'], 'reason': item['reason'],
+                                                           'support_ids': item['support_ids'], 'acknowledged_unknowns': item['gaps']}],
+                                           'confirmed': True})
+    assert status == 400 and page['error']['reason'] == 'selection_reason_or_support_unavailable'
+    assert 'CURATED_SOURCE_SENTINEL' not in json.dumps(page)
+    retry = curate(store, curated, (Selection(selected['candidate_id'], None),), request_id='membership-only')
+    membership_only = store.read_shortlist(retry['shortlist_id'], HUMAN)
+    assert membership_only['selected'][0]['reason'] is None and membership_only['review_required']
     assert curate(CampaignStore(store.db), original, choices)['status'] == 'duplicate'
     for sid in (original['shortlist_id'], curated['shortlist_id']):
         view = CampaignStore(store.db).read_shortlist(sid, HUMAN)
@@ -200,40 +188,32 @@ def test_model_order_and_assessment_remain_exact_after_offline_human_curation(st
 
 def test_curation_form_rejects_authority_and_invalid_order_and_preserves_stale_edits(stack):
     from smi_review import ReviewApp
-    from test_review import form, request, running
+    from decisions_support import body, confirmable, served
 
     store, campaign = current_campaign(stack)
     publish_account(stack, 'one', native_id='one', captured_at=datetime(2026, 10, 1, tzinfo=timezone.utc))
     publish_account(stack, 'two', native_id='two', captured_at=datetime(2026, 10, 2, tzinfo=timezone.utc))
     original = store.read_shortlist(recommend(store, campaign)['shortlist_id'], HUMAN)
-    action = '/comparisons/' + original['comparison_id'] + '/shortlists'
-    path = '/comparisons/' + original['comparison_id'] + '?shortlist_id=' + original['shortlist_id']
-    with running(ReviewApp(store.db)) as url:
-        _, _, page = request(url, path=path)
-        fields = {**form(page, action), 'action': ['draft']}
+    action = '/shortlists/' + original['shortlist_id'] + '/curations'
+    with served(ReviewApp(store.db)) as client:
+        _, page = client.get('/shortlists/' + original['shortlist_id'])
         cid = original['selected'][0]['candidate_id']
-        fields['reason_' + cid] = ['KEEP_HUMAN_EDIT']
+        selections = [confirmable(item, 'KEEP_HUMAN_EDIT' if item['candidate_id'] == cid else item['reason'])
+                      for item in page['data']['selected']]
+        fields = body(expected_head=original['version'], payload={'selections': selections, 'confirmed': True})
         for key in ('actor', 'actor_kind', 'recorded_by', 'origin', 'confirmed', 'method_version', 'model', 'configuration'):
-            status, _, rejected = request(url, 'POST', action, {**fields, key: ['forged']})
-            assert status == 422 and 'invalid_form' in rejected
-        status, _, _ = request(url, 'POST', action, fields, headers={'Origin': 'https://foreign.test'})
+            status, rejected = client.post(action, {**fields, 'payload': {**fields['payload'], key: 'forged'}})
+            assert status == 400 and rejected['error']['code'] == 'invalid_request'
+        status, _ = client.post(action, fields, headers={'Origin': 'https://foreign.test'})
         assert status == 403
-        status, _, _ = request(url, 'POST', action, {**fields, 'csrf': ['forged']})
-        assert status == 422
-        status, _, rejected = request(url, 'POST', action, {**fields, 'action': ['confirm']})
-        assert status == 422 and 'human_review_acknowledgement_required' in rejected
-        invalid = {**fields, 'position_' + original['selected'][1]['candidate_id']: ['1']}
-        status, _, rejected = request(url, 'POST', action, invalid)
-        assert status == 422 and 'invalid_selection_order' in rejected
-        retry = form(rejected, action)
-        assert retry['reason_' + cid] == ['KEEP_HUMAN_EDIT']
-        assert retry['source_shortlist_id'] == fields['source_shortlist_id']
+        status, _ = client.post(action, fields, csrf=False, headers={'X-CSRF-Token': 'forged'})
+        assert status == 403
+        status, rejected = client.post(action, {**fields, 'payload': {'selections': selections, 'confirmed': False}})
+        assert status == 400 and rejected['error']['reason'] == 'human_review_acknowledgement_required'
         curate(store, original, (), request_id='competing')
-        status, _, rejected = request(url, 'POST', action, fields)
-        assert status == 409 and 'shortlist_version_conflict' in rejected
-        retry = form(rejected, action)
-        for key in ('request_id', 'expected_version', 'source_shortlist_id', 'selected', 'reason_' + cid, 'position_' + cid):
-            assert retry[key] == fields[key]
+        status, rejected = client.post(action, fields)
+        assert status == 409 and rejected['error']['reason'] == 'shortlist_version_conflict'
+        assert rejected['error']['expected_head'] == original['version'] and rejected['error']['current_head'] == 2
     assert len(store.read_campaign(campaign['campaign_id'], HUMAN)['shortlists']) == 2
 
 
@@ -304,12 +284,14 @@ def test_supported_human_reasons_keep_exact_citations_and_confirmation_is_a_sepa
 
 
 def test_display_denial_applies_to_new_copied_human_reasons_and_recoverable_forms(stack):
+    import json
+
     import pytest
 
     from smi_ingestion.contracts import SourcePolicy
     from smi_ingestion.evidence import EvidenceError
     from smi_review import ReviewApp
-    from test_review import form, request, running
+    from decisions_support import Api
 
     store, campaign = current_campaign(stack)
     publish_account(stack, 'private', policy=SourcePolicy('local-test', True, True, False))
@@ -317,12 +299,11 @@ def test_display_denial_applies_to_new_copied_human_reasons_and_recoverable_form
     cid = original['selected'][0]['candidate_id']
     with pytest.raises(EvidenceError, match='selection_reason_or_support_unavailable'):
         curate(store, original, (Selection(cid, 'DENIED_COPY_SENTINEL'),))
-    path = '/comparisons/' + original['comparison_id'] + '?shortlist_id=' + original['shortlist_id']
-    action = '/comparisons/' + original['comparison_id'] + '/shortlists'
-    with running(ReviewApp(store.db)) as url:
-        _, _, page = request(url, path=path)
-        fields = {**form(page, action), 'reason_' + cid: ['DENIED_COPY_SENTINEL'], 'action': ['draft']}
-        status, _, page = request(url, 'POST', action, fields)
-        assert status == 422 and 'DENIED_COPY_SENTINEL' not in page
-        assert form(page, action)['source_shortlist_id'] == [original['shortlist_id']]
+    status, page = Api(ReviewApp(store.db)).command('/shortlists/' + original['shortlist_id'] + '/curations',
+                                                    expected_head=original['version'],
+                                                    payload={'selections': [{'candidate_id': cid, 'reason': 'DENIED_COPY_SENTINEL',
+                                                                             'support_ids': [], 'acknowledged_unknowns': []}],
+                                                             'confirmed': True})
+    assert status == 400 and page['error']['reason'] == 'selection_reason_or_support_unavailable'
+    assert 'DENIED_COPY_SENTINEL' not in json.dumps(page)
     assert store.read_campaign(campaign['campaign_id'], HUMAN)['shortlist_version'] == 1

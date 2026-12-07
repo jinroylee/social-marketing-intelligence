@@ -167,10 +167,11 @@ def test_reads_and_bootstrap_write_nothing(served):
 def test_home_is_the_new_index_and_legacy_routes_stay(served):
     app, url, store, created, view = served
     status, _, html = request(url)
-    assert status == 200 and 'data-workspace-index' in html and 'Create a brief' in html and 'href="/campaigns/new"' in html
+    assert status == 200 and 'data-workspace-index' in html and 'Create a brief' in html and 'href="/?view=new-brief"' in html
     assert 'Loaded evidence' not in html and 'jp-kbeauty' not in html and 'Your campaigns' not in html
     for path in (f"/campaigns/{created['campaign_id']}", f"/comparisons/{view['comparison_id']}", '/campaigns/new'):
-        assert request(url, path=path)[0] == 200
+        assert request(url, path=path)[0] == 404
+    assert request(url, path=f"/campaigns/{created['campaign_id']}/dataset-comparison")[0] == 200
     index = json.loads(exchange(url, path='/api/v1/campaigns')[2])['data']
     assert 'jp-kbeauty' not in json.dumps(index) and set(index) == {'campaigns', 'next_cursor', 'inputs'}
 
@@ -237,11 +238,11 @@ def _english_ancestors(html, marker):
 
 
 def test_root_index_is_not_marked_english(served):
-    _, url, _, _, _ = served
+    _, url, _, created, _ = served
     status, _, html = request(url, path='/')
     assert status == 200
     for marker in ('campaigns.eyebrow', 'campaigns.title', 'campaigns.create', 'data-workspace-index', 'data-workspace-detail'):
         assert _english_ancestors(html, marker) == [], marker
     assert 'shell.legacyNote' not in html
-    status, _, legacy = request(url, path='/campaigns/new')
+    status, _, legacy = request(url, path=f"/campaigns/{created['campaign_id']}/dataset-comparison")
     assert status == 200 and 'class="legacy-content" lang="en"' in legacy and 'data-i18n="shell.legacyNote"' in legacy

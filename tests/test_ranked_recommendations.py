@@ -88,36 +88,37 @@ def test_model_order_is_saved_with_incomplete_supported_profiles_and_exact_input
 
 
 def test_http_ranked_save_protects_authority_and_reopens_escaped_provenance_after_restart(stack):
+    from decisions_support import body, heads, served
     from smi_review import ReviewApp
-    from test_review import running, request, form
     store, campaign, _, transport = configured_current(stack, original_input='Prefer <script>unsafe</script>')
     publish_account(stack, 'minimal')
     app = ReviewApp(store.db, HUMAN.actor_id, model_route=store.model_route,
                     model_transport=transport, model_credential=store.model_credential)
     path = '/campaigns/' + campaign['campaign_id']
-    action = path + '/ranked-recommendations'
-    with running(app) as url:
-        status, _, page = request(url, path=path)
-        assert status == 200
-        fields = form(page, action)
-        assert request(url, 'POST', action, {**fields, 'task_approval': ['yes']})[0] == 422
-        assert request(url, 'POST', action, fields, headers={'Origin': 'http://evil.invalid'})[0] == 403
-        assert request(url, 'POST', action, {**fields, 'csrf': ['bad']})[0] == 422
-        status, headers, page = request(url, 'POST', action, fields)
-        assert status == 303, page
-        saved_path = headers['Location']
-        assert saved_path.startswith('/shortlists/')
-        _, _, page = request(url, path=saved_path)
-        assert 'Validated LLM assessment order' in page and 'Generated relative-fit judgment' in page
-        assert 'Deterministic and unranked' not in page
-        assert '&lt;script&gt;unsafe&lt;/script&gt;' in page and '<script>unsafe' not in page
-        assert request(url, 'POST', action, fields)[1]['Location'] == saved_path
+    action = path + '/recommendations'
+    with served(app) as http:
+        fields = body(target=campaign['brief_id'], expected_head=heads(1, 0), payload={'method': 'ranked', 'interpretation_id': None})
+        assert http.post(action, {**fields, 'payload': {**fields['payload'], 'task_approval': 'yes'}})[0] == 400
+        assert http.post(action, fields, headers={'Origin': 'http://evil.invalid'})[0] == 403
+        assert http.post(action, fields, csrf=False, headers={'X-CSRF-Token': 'bad'})[0] == 403
+        status, page = http.post(action, fields)
+        assert status == 200 and page['receipt']['status'] == 'succeeded', page
+        shortlist_id = page['receipt']['shortlist_id']
+        assert shortlist_id
+        data = http.get('/shortlists/' + shortlist_id)[1]['data']
+        assert data['execution_profile']['ranking'] == 'validated_llm_assessment'
+        assert data['selected'] and all(s['reason_basis'] == 'automated_model_judgment' for s in data['selected'])
+        assert data['method_label'] == 'automated_model_ranked'
+        assert http.get('/briefs/' + data['brief_id'])[1]['data']['document']['original_input'] == 'Prefer <script>unsafe</script>'
+        replay = http.post(action, fields)[1]['receipt']
+        assert (replay['status'], replay['shortlist_id']) == ('duplicate', shortlist_id)
     assert len(transport.calls) == 1
-    with running(ReviewApp(store.db, HUMAN.actor_id)) as url:
-        assert 'Validated LLM assessment order' in request(url, path=saved_path)[2]
-        _, _, page = request(url, path=path)
-        assert 'succeeded' in page and 'synthetic-model-revision-v1' in page
-    saved = store.read_shortlist(saved_path.split('/')[-1], HUMAN)
+    with served(ReviewApp(store.db, HUMAN.actor_id)) as http:
+        data = http.get('/shortlists/' + shortlist_id)[1]['data']
+        assert data['execution_profile']['ranking'] == 'validated_llm_assessment'
+        assessment = data['ranking_assessment']
+        assert assessment['status'] == 'succeeded' and assessment['model_version'] == 'synthetic-model-revision-v1'
+    saved = store.read_shortlist(shortlist_id, HUMAN)
     assert saved['recorded_by'] == 'local-rule-preparation'
 
 
@@ -494,27 +495,27 @@ def test_interrupted_final_save_never_reissues_a_paid_assessment_after_restart(s
 
 
 def test_http_unavailable_outcome_and_stale_form_retain_exact_retry_identity(stack):
+    from decisions_support import body, heads, served
     from smi_review import ReviewApp
-    from test_review import running, request, form
     from test_campaigns import BRIEF
     store, campaign = current_campaign(stack)
     publish_account(stack, 'first')
     path = '/campaigns/' + campaign['campaign_id']
-    action = path + '/ranked-recommendations'
-    with running(ReviewApp(store.db, HUMAN.actor_id)) as url:
-        fields = form(request(url, path=path)[2], action)
-        assert request(url, 'POST', action, fields)[0] == 303
-        page = request(url, path=path)[2]
-        assert 'Model ranking assessment · blocked' in page and 'model_route_unavailable' in page
-        assert request(url, 'POST', action, fields)[0] == 303
+    action = path + '/recommendations'
+    with served(ReviewApp(store.db, HUMAN.actor_id)) as http:
+        fields = body(target=campaign['brief_id'], expected_head=heads(1, 0), payload={'method': 'ranked', 'interpretation_id': None})
+        status, page = http.post(action, fields)
+        assert status == 200
+        receipt = page['receipt']
+        assert (receipt['status'], receipt['reason'], receipt['shortlist_id']) == ('blocked', 'model_route_unavailable', None)
+        status, page = http.post(action, fields)
+        assert status == 200 and page['receipt']['status'] == 'duplicate'
         assert len(store.read_campaign(campaign['campaign_id'], HUMAN)['ranking_assessments']) == 1
-        fields = form(page, action)
+        fields = body(target=campaign['brief_id'], expected_head=heads(1, 0), payload={'method': 'ranked', 'interpretation_id': None})
         store.revise_brief(campaign['campaign_id'], replace(BRIEF, objective='Successor question'), HUMAN, expected_version=1, request_id='revise')
-        status, _, page = request(url, 'POST', action, fields)
+        status, page = http.post(action, fields)
         assert status == 409
-        recovered = form(page, action)
-        for key in ('request_id', 'brief_id', 'expected_brief_version', 'expected_shortlist_version', 'interpretation_id'):
-            assert recovered[key] == fields[key]
+        assert (page['error']['reason'], page['error']['expected_head'], page['error']['current_head']) == ('brief_version_conflict', 1, 2)
 
 
 @pytest.mark.parametrize('cross_candidate', [False, True])

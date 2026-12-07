@@ -46,32 +46,35 @@ def test_empty_supported_shortlist_is_saved_while_one_campaign_discovery_is_queu
 
 
 def test_http_returns_saved_empty_result_with_automatic_task_and_reopens_after_restart(stack, tmp_path):
+    from decisions_support import body, heads, served
     from smi_review import ReviewApp
-    from test_review import form, request, running
+    from test_review import request
     app, campaign, _ = journey(stack, tmp_path)
     path = '/campaigns/' + campaign['campaign_id']
-    with running(ReviewApp(app.tasks.db, HUMAN.actor_id, offline_route=app.tasks.route)) as url:
-        fields = form(request(url, path=path)[2], path + '/recommendations')
+    with served(ReviewApp(app.tasks.db, HUMAN.actor_id, offline_route=app.tasks.route)) as http:
+        fields = body(target=campaign['brief_id'], expected_head=heads(1, 0), payload={'method': 'deterministic', 'interpretation_id': None})
         for forged in ('origin', 'task_authority', 'approval', 'coverage_profile', 'route', 'query'):
-            assert request(url, 'POST', path + '/recommendations', {**fields, forged: ['campaign']})[0] == 422
-        status, headers, _ = request(url, 'POST', path + '/recommendations', fields)
-        assert status == 303
-        saved_path = headers['Location']
-        page = request(url, path=saved_path)[2]
-        assert 'Campaign coverage' in page and 'insufficient_quantity' in page
-        assert 'Supported candidates' in page and '0 / 3 required' in page
-        assert 'Candidates with supported literal relevance' in page
-        assert 'Candidates with recent known captures' in page
-        assert 'Exact coverage profile and input references' in page
-        assert 'supported-campaign-coverage-v1' in page and 'No accounts selected' in page
+            assert http.post(path + '/recommendations', {**fields, 'payload': {**fields['payload'], forged: 'campaign'}})[0] == 400
+        status, saved = http.post(path + '/recommendations', fields)
+        assert status == 200
+        shortlist_id = saved['receipt']['shortlist_id']
+        page = http.get('/shortlists/' + shortlist_id)[1]['data']
+        coverage = page['coverage_assessment']
+        assert 'insufficient_quantity' in coverage['result']['reasons']
+        assert (coverage['result']['eligible_candidates'], coverage['profile']['minimum_candidates']) == (0, 3)
+        assert coverage['result']['relevant_candidates'] == 0
+        assert coverage['result']['fresh_candidates'] == 0
+        assert coverage['inputs']['candidate_ids'] == []
+        assert coverage['profile']['version'] == 'supported-campaign-coverage-v1' and page['selected'] == []
         tasks = app.tasks.list(HUMAN)
         assert len(tasks) == 1
-        assert '/tasks/' + tasks[0]['task_id'] in page
-        task_page = request(url, path='/tasks/' + tasks[0]['task_id'])[2]
+        assert page['disposition']['task_id'] == tasks[0]['task_id']
+        task_page = request(http.url, path='/tasks/' + tasks[0]['task_id'])[2]
         assert 'queued' in task_page and 'Hero Cushion' in task_page
-        assert request(url, 'POST', path + '/recommendations', fields)[1]['Location'] == saved_path
-    with running(ReviewApp(app.tasks.db)) as url:
-        assert '/tasks/' + tasks[0]['task_id'] in request(url, path=saved_path)[2]
+        replay = http.post(path + '/recommendations', fields)[1]['receipt']
+        assert (replay['status'], replay['shortlist_id']) == ('duplicate', shortlist_id)
+    with served(ReviewApp(app.tasks.db)) as http:
+        assert http.get('/shortlists/' + shortlist_id)[1]['data']['disposition']['task_id'] == tasks[0]['task_id']
 
 
 def freeze_clock(monkeypatch, instant='2026-10-21T00:00:00+00:00'):
@@ -254,12 +257,13 @@ def test_worker_cost_refusal_remains_waiting_beside_the_original_shortlist(stack
     assert view['shortlist'] == original['shortlist']
     assert view['enrichment']['task']['progress']['reason'] == 'cost_allowance_exhausted'
     assert costs.allowance('fixture-oct', HUMAN)['actual_amount'] == '0'
+    from decisions_support import served
     from smi_review import ReviewApp
-    from test_review import request, running
-    with running(ReviewApp(app.tasks.db)) as url:
-        page = request(url, path='/shortlists/' + result['shortlist_id'])[2]
-        assert 'No accounts selected' in page and 'cost_allowance_exhausted' in page
-        assert 'cost_allowance_exhausted' in request(url, path='/tasks/' + task_id)[2]
+    from test_review import request
+    with served(ReviewApp(app.tasks.db)) as http:
+        page = http.get('/shortlists/' + result['shortlist_id'])[1]['data']
+        assert page['selected'] == [] and page['disposition']['task_id'] == task_id
+        assert 'cost_allowance_exhausted' in request(http.url, path='/tasks/' + task_id)[2]
 
 
 def test_assistant_cannot_select_campaign_authority_or_skip_exact_human_approval(stack, tmp_path):
@@ -375,17 +379,17 @@ def test_current_shortlist_is_available_while_worker_holds_active_execution(stac
 
 
 def test_http_unconfigured_discovery_shows_refusal_beside_saved_supported_result(stack, tmp_path):
+    from decisions_support import heads, served
     from smi_review import ReviewApp
-    from test_review import form, request, running
     app, campaign, _ = journey(stack, tmp_path)
     path = '/campaigns/' + campaign['campaign_id']
-    with running(ReviewApp(app.tasks.db)) as url:
-        fields = form(request(url, path=path)[2], path + '/recommendations')
-        status, headers, _ = request(url, 'POST', path + '/recommendations', fields)
-        assert status == 303
-        page = request(url, path=headers['Location'])[2]
-        assert 'No accounts selected' in page and 'refused' in page
-        assert 'offline_task_route_unconfigured' in page
+    with served(ReviewApp(app.tasks.db)) as http:
+        status, saved = http.command(path + '/recommendations', target=campaign['brief_id'], expected_head=heads(1, 0),
+                                     payload={'method': 'deterministic', 'interpretation_id': None})
+        assert status == 200
+        page = http.get('/shortlists/' + saved['receipt']['shortlist_id'])[1]['data']
+        assert page['selected'] == [] and page['disposition']['status'] == 'refused'
+        assert page['disposition']['reason'] == 'offline_task_route_unconfigured'
         assert app.tasks.list(HUMAN) == []
 
 

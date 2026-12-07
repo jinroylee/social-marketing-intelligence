@@ -311,73 +311,75 @@ def test_request_and_response_byte_bounds_prevent_unbounded_interpretation(campa
 
 
 def test_browser_inspects_generated_profile_before_explicit_comparison_and_blocks_forged_authority(campaigns):
+    from urllib.parse import parse_qs, urlsplit
     from smi_review import ReviewApp
-    from test_review import running, request, form
+    from decisions_support import Api, body, served
+    from test_review import request, form
     store, _, transport = configured(campaigns)
     created = store.start(replace(BRIEF, original_input='Prefer skincare <script>unsafe</script>'), HUMAN, request_id='start')
     app = ReviewApp(store.db, HUMAN.actor_id, model_route=store.model_route,
                     model_transport=transport, model_credential=store.model_credential)
     path = f"/campaigns/{created['campaign_id']}"
-    with running(app) as url:
-        status, _, html = request(url, path=path)
-        assert status == 200
-        fields = form(html, path + '/interpretations')
-        assert 'Interpret natural-language criteria' in html
-        forged = {**fields, 'task_approval': ['yes']}
-        assert request(url, 'POST', path + '/interpretations', forged)[0] == 422
-        assert request(url, 'POST', path + '/interpretations', fields, headers={'Origin': 'http://evil.invalid'})[0] == 403
-        status, headers, html = request(url, 'POST', path + '/interpretations', fields)
-        assert status == 303, html
-        assert headers['Location'] == path
-        _, _, html = request(url, path=path)
-        assert 'Model-generated interpretation' in html and 'succeeded' in html
-        assert '&lt;script&gt;unsafe&lt;/script&gt;' in html and '<script>unsafe' not in html
+    with served(app) as client:
+        url = client.url
+        fields = body(target=created['brief_id'], expected_head=1)
+        assert 'interpret_criteria' in client.get(f"/briefs/{created['brief_id']}")[1]['allowed_actions']
+        forged = {**fields, 'task_approval': 'yes'}
+        assert client.post(path + '/interpretations', forged)[0] == 400
+        assert client.post(path + '/interpretations', fields, headers={'Origin': 'http://evil.invalid'})[0] == 403
+        status, result = client.post(path + '/interpretations', fields)
+        assert status == 200, result
+        assert result['receipt']['status'] == 'succeeded'
+        _, read = client.get(f"/interpretations/{result['receipt']['interpretation_id']}")
+        assert read['data']['status'] == 'succeeded' and read['data']['producer']['kind'] == 'automation'
+        assert read['data']['generated_criteria'] and all(c['basis'] == 'model_generated' for c in read['data']['generated_criteria'])
+        assert client.get(f"/briefs/{created['brief_id']}")[1]['data']['document']['original_input'] == 'Prefer skincare <script>unsafe</script>'
         interpretation = app.campaigns.read_campaign(created['campaign_id'], HUMAN)['interpretations'][0]
-        assert interpretation['interpretation_id'] in html and 'synthetic-responses-model-v1' in html
+        listed = client.get(f"/briefs/{created['brief_id']}/interpretations")[1]['data']['interpretations']
+        assert interpretation['interpretation_id'] in [i['interpretation_id'] for i in listed]
         assert app.campaigns.read_campaign(created['campaign_id'], HUMAN)['comparisons'] == []
+        _, _, html = request(url, path=path + '/dataset-comparison')
         compare_fields = form(html, path + '/comparisons')
         compare_fields['interpretation_id'] = [interpretation['interpretation_id']]
         status, headers, html = request(url, 'POST', path + '/comparisons', compare_fields)
         assert status == 303, html
-        comparison = app.campaigns.read_comparison(headers['Location'].rsplit('/', 1)[1], HUMAN)
+        comparison_id = parse_qs(urlsplit(headers['Location']).query)['comparison'][0]
+        comparison = app.campaigns.read_comparison(comparison_id, HUMAN)
         assert comparison['criteria_interpretation_id'] == interpretation['interpretation_id']
-        _, _, html = request(url, path=headers['Location'])
-        assert 'model_generated' in html
-        assert request(url, 'POST', path + '/interpretations', fields)[0] == 303
+        _, page = client.get(f'/comparisons/{comparison_id}?synthetic=true')
+        assert any(c['criterion_id'].startswith(f"generated:{interpretation['interpretation_id']}:") for c in page['data']['criteria'])
+        status, result = client.post(path + '/interpretations', fields)
+        assert status == 200 and result['receipt']['status'] == 'duplicate'
         assert len(transport.calls) == 1
-    with running(ReviewApp(store.db, HUMAN.actor_id)) as url:
-        _, _, html = request(url, path=path)
-        assert 'succeeded' in html and 'synthetic-responses-model-v1' in html
-        assert 'Model route unavailable' in html
+    restarted = Api(ReviewApp(store.db, HUMAN.actor_id))
+    _, read = restarted.get(f"/interpretations/{interpretation['interpretation_id']}")
+    assert read['data']['status'] == 'succeeded' and read['data']['generated_criteria']
 
 
 def test_browser_unavailable_route_and_stale_form_keep_exact_retry_context(campaigns, monkeypatch):
     from smi_review import ReviewApp
-    from test_review import running, request, form
+    from decisions_support import Api, body
     # A process secret cannot activate the installed simulated-only capability.
     monkeypatch.setenv('OPENAI_API_KEY', 'synthetic-environment-value-never-read')
     store = campaigns[0]
     created = store.start(replace(BRIEF, original_input='Prefer skincare'), HUMAN, request_id='start')
     path = f"/campaigns/{created['campaign_id']}"
-    with running(ReviewApp(store.db, HUMAN.actor_id)) as url:
-        _, _, html = request(url, path=path)
-        fields = form(html, path + '/interpretations')
-        store.revise_brief(created['campaign_id'], replace(BRIEF, original_input='Successor needs'), HUMAN,
-                           expected_version=1, request_id='revise')
-        status, _, html = request(url, 'POST', path + '/interpretations', fields)
-        assert status == 409
-        preserved = form(html, path + '/interpretations')
-        assert preserved['request_id'] == fields['request_id']
-        assert preserved['brief_id'] == fields['brief_id'] and preserved['expected_version'] == ['1']
-        _, _, html = request(url, path=path)
-        fields = form(html, path + '/interpretations')
-        assert request(url, 'POST', path + '/interpretations', fields)[0] == 303
-        _, _, html = request(url, path=path)
-        assert 'blocked' in html and 'model_route_unavailable' in html
-        result = store.read_campaign(created['campaign_id'], HUMAN)['interpretations'][0]
-        assert result['operation_id'] is None and result['executable_profile'] is None
-        assert request(url, 'POST', path + '/interpretations', fields)[0] == 303
-        assert len(store.read_campaign(created['campaign_id'], HUMAN)['interpretations']) == 1
+    client = Api(ReviewApp(store.db, HUMAN.actor_id))
+    fields = body(target=created['brief_id'], expected_head=1)
+    revised = store.revise_brief(created['campaign_id'], replace(BRIEF, original_input='Successor needs'), HUMAN,
+                                 expected_version=1, request_id='revise')
+    status, result = client.post(path + '/interpretations', fields)
+    assert status == 409
+    assert result['error']['reason'] == 'brief_version_conflict'
+    assert result['error']['expected_head'] == 1 and result['error']['current_head'] == 2
+    fields = body(target=revised['brief_id'], expected_head=revised['brief_version'])
+    status, result = client.post(path + '/interpretations', fields)
+    assert status == 200, result
+    assert result['receipt']['status'] == 'blocked' and result['receipt']['reason'] == 'model_route_unavailable'
+    result = store.read_campaign(created['campaign_id'], HUMAN)['interpretations'][0]
+    assert result['operation_id'] is None and result['executable_profile'] is None
+    assert client.post(path + '/interpretations', fields)[0] == 200
+    assert len(store.read_campaign(created['campaign_id'], HUMAN)['interpretations']) == 1
 
 
 @pytest.mark.parametrize('outcome', ['success', 'missing_usage', 'redirect', 'timeout', 'oversize', 'refusal', 'incomplete', 'admission_refused', 'model_mismatch', 'in_progress', 'queued', 'unknown_status', 'wrong_tier'])

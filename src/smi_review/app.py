@@ -15,10 +15,9 @@ import psycopg
 from smi_assistant import KnowledgeAssistant
 from smi_tasks.assistant import AssistantEnrichment
 from smi_costs import UsageAccounting
-from smi_campaigns import Brief, CampaignStore, Criterion, Selection
+from smi_campaigns import CampaignStore
 from smi_campaigns.interpretation import ResponsesRoute, ResponsesTransport
 from smi_campaigns.planning import CampaignPlanning, DecisionNote, MeasurementPlan
-from smi_ingestion.contracts import ExternalKey
 from smi_ingestion.db import Database
 from smi_ingestion.evidence import EvidenceError, EvidenceStore
 from smi_ingestion.evidence_sets import ActorContext, EvidenceSetReader
@@ -43,60 +42,6 @@ from .decisions import DecisionWorkspace
 from .graph_routes import graph_page_routes
 from .preferences import LocalePreferences
 from .workspace import ReviewWorkspace
-
-
-def brief_from_form(form: dict[str, list[str]]) -> Brief:
-    """Parse explicit human fields; actor and confirmation fields are rejected."""
-    count = int(one(form, "criterion_count"))
-    if not 1 <= count <= 30:
-        raise EvidenceError("invalid_brief.criteria")
-    allowed = {"csrf", "request_id", "expected_version", "criterion_count", "catalog_id", "brand_id", "product_ids",
-               "objective", "target_market", "platforms", "known_accounts", "publication_from", "publication_to",
-               "campaign_dates", "budget", "currency", "audience_detail", "original_input"}
-    columns = {"id", "label", "kind", "value", "required", "operator", "unknown_handling"}
-    allowed.update(f"criterion_{i}_{column}" for i in range(count) for column in columns)
-    if not form.keys() <= allowed:
-        raise EvidenceError("invalid_form")
-    criteria = tuple(Criterion(
-        one(form, f"criterion_{i}_id"), one(form, f"criterion_{i}_label"), one(form, f"criterion_{i}_kind"),
-        one(form, f"criterion_{i}_value").strip() or None, one(form, f"criterion_{i}_required") == "yes",
-        one(form, f"criterion_{i}_operator"), one(form, f"criterion_{i}_unknown_handling"),
-    ) for i in range(count))
-    accounts = []
-    for line in one(form, "known_accounts").splitlines():
-        if not line.strip():
-            continue
-        parts = line.split()
-        if len(parts) != 3:
-            raise EvidenceError("invalid_brief.known_account")
-        accounts.append(ExternalKey(parts[0], parts[1], "account", parts[2]))
-    return Brief(one(form, "catalog_id"), one(form, "brand_id"), tuple(form.get("product_ids", [])),
-                 one(form, "objective"), one(form, "target_market"),
-                 tuple(p.strip() for p in one(form, "platforms").split(",") if p.strip()), criteria, tuple(accounts),
-                 {key: one(form, key).strip() or None for key in ("campaign_dates", "budget", "currency", "audience_detail")},
-                 one(form, "publication_from").strip() or None, one(form, "publication_to").strip() or None,
-                 one(form, "original_input") or None)
-
-
-def selections_from_form(form: dict[str, list[str]]) -> tuple[Selection, ...]:
-    """Parse selected candidates and their individually cited/acknowledged review inputs."""
-    allowed = {"csrf", "request_id", "expected_version", "selected", "action", "reviewed", "source_shortlist_id"}
-    for key in form:
-        if key in allowed:
-            continue
-        prefix, separator, suffix = key.partition("_")
-        if not separator or prefix not in {"reason", "support", "unknown", "position"}:
-            raise EvidenceError("invalid_form")
-        identifier(suffix)
-    selected = form.get('selected', [])
-    if one(form, 'source_shortlist_id'):
-        positions = [int(one(form, 'position_' + cid)) for cid in selected]
-        if any(p < 1 for p in positions) or len(set(positions)) != len(positions):
-            raise EvidenceError('invalid_selection_order')
-        selected = [cid for _, cid in sorted(zip(positions, selected))]
-    return tuple(Selection(identifier(cid), one(form, f"reason_{cid}").strip() or None,
-                           tuple(form.get(f"support_{cid}", [])), tuple(form.get(f"unknown_{cid}", [])))
-                 for cid in selected)
 
 
 class ReviewApp:
@@ -158,41 +103,10 @@ class ReviewApp:
         campaign = self.campaigns.read_campaign(campaign_id, self.actor)
         return campaign, campaign["briefs"][-1]
 
-    def _campaign_page(self, campaign_id, submitted=None, error=None, status=200):
+    def _dataset_page(self, campaign_id, error=None, status=200):
         campaign, current = self._campaign(campaign_id)
-        capability = self.campaigns.interpretation_capability(self.actor)
-        return self.page("Campaign", views.campaign_page(campaign, current, self.evidence.list_sets(self.actor), self.csrf,
-                                                         model_configured=capability['status'] == 'configured', model_mode=capability['execution_mode'], submitted=submitted, error=error), status)
-
-    def _regeneration_page(self, event_id, submitted=None, error=None, status=200):
-        offer = self.recommendations.regeneration_offer(event_id, self.actor)
-        return self.page("Regenerate campaign recommendations", inbox_views.regeneration(offer, self.csrf, submitted, error), status)
-
-    def _brief_page(self, campaign_id: str | None, query, submitted=None, error=None, status=200):
-        campaign, current = self._campaign(campaign_id) if campaign_id else (None, None)
-        catalogs = self.knowledge.list_catalogs(self.actor)
-        catalog_id = one(submitted, "catalog_id") if submitted else one(query, "catalog_id", current["document"]["catalog_id"] if current else self.default_catalog_id or "")
-        if not catalog_id and catalogs:
-            catalog_id = catalogs[0]["catalog_id"]
-        if not catalog_id:
-            return self.page("Create a brief", views.empty_inputs(), status)
-        catalog = self.knowledge.catalog(catalog_id, self.actor).document
-        return self.page("Revise brief" if campaign else "Create a brief",
-                         views.brief_form(catalog, catalogs, self.csrf, campaign, current, submitted, error), status)
-
-    def _comparison_page(self, comparison_id, query, submitted=None, error=None, status=200):
-        comparison = self.campaigns.read_comparison(comparison_id, self.actor)
-        campaign, _ = self._campaign(comparison["campaign_id"])
-        brief = next(b for b in campaign["briefs"] if b["id"] == comparison["brief_id"])
-        source = comparison["knowledge_query"] or self.evidence.read(comparison["dataset_id"], self.actor)
-        previous = None
-        source_shortlist_id = one(submitted, 'source_shortlist_id') if submitted is not None else one(query, 'shortlist_id')
-        if source_shortlist_id:
-            previous = self.campaigns.read_shortlist(identifier(source_shortlist_id), self.actor)
-            if previous["comparison_id"] != comparison_id:
-                raise EvidenceError("selection_not_in_comparison")
-        return self.page("Review comparison", views.comparison_page(comparison, campaign, brief, source, self.csrf,
-                                                                    previous, submitted, error), status)
+        return self.page("Compare a frozen dataset", views.dataset_comparison_page(campaign, current, self.evidence.list_sets(self.actor),
+                                                                                 self.csrf, error), status)
 
     def _scope_page(self, investigation_id, query, submitted=None, error=None, status=200):
         investigation = self.monitoring.read_investigation(investigation_id, self.actor) if investigation_id else None
@@ -247,10 +161,6 @@ class ReviewApp:
             status = 503 if isinstance(error, psycopg.Error) else 404 if code.endswith("not_found") else 409 if "conflict" in code else 422
             if method == "POST" and form is not None and not isinstance(error, psycopg.Error):
                 try:
-                    match = re.fullmatch(r"/inbox/([^/]+)/regenerate", path)
-                    if match:
-                        allowed = {"csrf", "request_id", "brief_id", "interpretation_id", "expected_brief_version", "expected_shortlist_version"}
-                        return self._regeneration_page(identifier(match[1]), {k: v for k, v in form.items() if k in allowed}, code, status)
                     match = re.fullmatch(r'/monitoring/(alerts|semantic-alerts)/([^/]+)/investigations', path)
                     if match:
                         kind = 'quantitative' if match[1] == 'alerts' else 'semantic'
@@ -305,17 +215,9 @@ class ReviewApp:
                         return self.page("Knowledge graph", graph_views.search_form(self.csrf, {k: v for k, v in form.items() if k in graph_views.FIELDS}, code), status)
                     if path == "/knowledge/search":
                         return self.page("Search current knowledge", query_views.search_form(self.csrf, form, code), status)
-                    if path == "/campaigns":
-                        return self._brief_page(None, {}, form, code, status)
-                    match = re.fullmatch(r"/campaigns/([^/]+)/(?:interpretations|current-comparisons|recommendations|ranked-recommendations)", path)
+                    match = re.fullmatch(r"/campaigns/([^/]+)/comparisons", path)
                     if match:
-                        return self._campaign_page(identifier(match[1]), form, code, status)
-                    match = re.fullmatch(r"/campaigns/([^/]+)/briefs", path)
-                    if match:
-                        return self._brief_page(identifier(match[1]), {}, form, code, status)
-                    match = re.fullmatch(r"/comparisons/([^/]+)/shortlists", path)
-                    if match:
-                        return self._comparison_page(identifier(match[1]), {}, form, code, status)
+                        return self._dataset_page(identifier(match[1]), code, status)
                     if path == "/investigations":
                         return self._scope_page(None, {}, form, code, status)
                     match = re.fullmatch(r"/investigations/([^/]+)/scopes", path)
@@ -394,9 +296,6 @@ class ReviewApp:
         if match:
             task = self.tasks.read(identifier(match[1]), self.actor)
             return self.page("Task costs", cost_views.index(self.costs.list(self.actor, task_id=task['task_id'])))
-        match = re.fullmatch(r"/inbox/([^/]+)/regenerate", path)
-        if match:
-            return self._regeneration_page(identifier(match[1]))
         if path == "/inbox":
             return self.page("Completion inbox", inbox_views.index(self.inbox.list(self.actor), self.alerts.notifications(self.actor) + self.semantic_alerts.notifications(self.actor)))
         match = re.fullmatch(r"/inbox/([^/]+)", path)
@@ -483,25 +382,9 @@ class ReviewApp:
             # The client index reads /api/v1/campaigns; this probe keeps an unavailable store a 503 page.
             self.campaigns.campaign_page(self.actor, limit=1)
             return self.page("Campaign workspace", views.workspace_index(), translated=True)
-        if path == "/campaigns/new":
-            return self._brief_page(None, query)
-        match = re.fullmatch(r"/campaigns/([^/]+)(/edit)?", path)
+        match = re.fullmatch(r"/campaigns/([^/]+)/dataset-comparison", path)
         if match:
-            campaign_id = identifier(match[1])
-            if match[2]:
-                return self._brief_page(campaign_id, query)
-            return self._campaign_page(campaign_id)
-        match = re.fullmatch(r"/comparisons/([^/]+)", path)
-        if match:
-            return self._comparison_page(identifier(match[1]), query)
-        match = re.fullmatch(r"/shortlists/([^/]+)", path)
-        if match:
-            shortlist = self.campaigns.read_shortlist(identifier(match[1]), self.actor)
-            campaign, _ = self._campaign(shortlist["campaign_id"])
-            brief = next(b for b in campaign["briefs"] if b["id"] == shortlist["brief_id"])
-            comparison = self.campaigns.read_comparison(shortlist["comparison_id"], self.actor)
-            source = comparison["knowledge_query"] or self.evidence.read(comparison["dataset_id"], self.actor)
-            return self.page("Saved shortlist", views.shortlist_page(shortlist, brief, comparison, source, self.tasks.read_campaign_discovery(shortlist["shortlist_id"], self.actor)))
+            return self._dataset_page(identifier(match[1]))
         raise EvidenceError("record_not_found")
 
     def _post(self, path, form):
@@ -562,17 +445,6 @@ class ReviewApp:
                 raise EvidenceError("invalid_form")
             self.schedules.tick(self.actor)
             return Response(303, location='/schedules')
-        match = re.fullmatch(r"/inbox/([^/]+)/regenerate", path)
-        if match:
-            if not form.keys() <= {"csrf", "request_id", "brief_id", "interpretation_id", "expected_brief_version", "expected_shortlist_version"}:
-                raise EvidenceError("invalid_form")
-            event_id = identifier(match[1])
-            saved = self.recommendations.regenerate(event_id, self.actor, producer=self.worker,
-                brief_id=identifier(one(form, "brief_id")), request_id=request_id,
-                expected_brief_version=int(one(form, "expected_brief_version")),
-                expected_shortlist_version=int(one(form, "expected_shortlist_version")),
-                interpretation_id=identifier(one(form, "interpretation_id")) if one(form, "interpretation_id") else None)
-            return Response(303, location=f"/shortlists/{saved['shortlist_id']}" if saved.get('shortlist_id') else f"/inbox/{event_id}/regenerate")
         if path == "/proposals":
             if not form.keys() <= {"csrf", "request_id", "purpose", "intent", "subject_ids", "search_queries", "published_from", "published_before", "profile_url", "profile_native_id"}:
                 raise EvidenceError("invalid_form")
@@ -680,41 +552,6 @@ class ReviewApp:
                 self.planning.add_note(campaign_id, shortlist_id, DecisionNote(one(form, "text")), self.actor,
                                        expected_version=int(one(form, "expected_version")), request_id=request_id)
             return Response(303, location=f"/campaigns/{campaign_id}/planning")
-        if path == "/campaigns":
-            created = self.campaigns.start(brief_from_form(form), self.actor, request_id=request_id)
-            return Response(303, location=f"/campaigns/{created['campaign_id']}")
-        match = re.fullmatch(r"/campaigns/([^/]+)/briefs", path)
-        if match:
-            campaign_id = identifier(match[1])
-            self.campaigns.revise_brief(campaign_id, brief_from_form(form), self.actor,
-                                        expected_version=int(one(form, "expected_version")), request_id=request_id)
-            return Response(303, location=f"/campaigns/{campaign_id}")
-        match = re.fullmatch(r"/campaigns/([^/]+)/interpretations", path)
-        if match:
-            if not form.keys() <= {"csrf", "request_id", "brief_id", "expected_version"}:
-                raise EvidenceError("invalid_form")
-            campaign_id = identifier(match[1])
-            self.campaigns.interpret_criteria(campaign_id, identifier(one(form, "brief_id")), self.actor,
-                                              expected_version=int(one(form, "expected_version")), request_id=request_id)
-            return Response(303, location=f"/campaigns/{campaign_id}")
-        match = re.fullmatch(r"/campaigns/([^/]+)/(recommendations|ranked-recommendations)", path)
-        if match:
-            if not form.keys() <= {"csrf", "request_id", "brief_id", "interpretation_id", "expected_brief_version", "expected_shortlist_version"}:
-                raise EvidenceError("invalid_form")
-            saved = self.recommendations.recommend(identifier(match[1]), identifier(one(form, "brief_id")), self.worker,
-                ranked=match[2] == "ranked-recommendations",
-                expected_brief_version=int(one(form, "expected_brief_version")),
-                expected_shortlist_version=int(one(form, "expected_shortlist_version")), request_id=request_id,
-                interpretation_id=identifier(one(form, "interpretation_id")) if one(form, "interpretation_id") else None)
-            return Response(303, location=f"/shortlists/{saved['shortlist_id']}" if saved.get("shortlist_id") else f"/campaigns/{match[1]}")
-        match = re.fullmatch(r"/campaigns/([^/]+)/current-comparisons", path)
-        if match:
-            if not form.keys() <= {"csrf", "request_id", "brief_id", "interpretation_id"}:
-                raise EvidenceError("invalid_form")
-            prepared = self.campaigns.prepare_current_comparison(identifier(match[1]), identifier(one(form, "brief_id")),
-                                                                 self.worker, request_id=request_id,
-                                                                 interpretation_id=identifier(one(form, "interpretation_id")) if one(form, "interpretation_id") else None)
-            return Response(303, location=f"/comparisons/{prepared['comparison_id']}")
         match = re.fullmatch(r"/campaigns/([^/]+)/comparisons", path)
         if match:
             if not form.keys() <= {"csrf", "request_id", "brief_id", "dataset_id", "interpretation_id"}:
@@ -729,17 +566,5 @@ class ReviewApp:
                                          request_id=f"review:{request_id}")
             prepared = self.campaigns.prepare_comparison(campaign_id, brief_id, run["run_id"], self.worker, request_id=request_id,
                                                          interpretation_id=identifier(one(form, "interpretation_id")) if one(form, "interpretation_id") else None)
-            return Response(303, location=f"/comparisons/{prepared['comparison_id']}")
-        match = re.fullmatch(r"/comparisons/([^/]+)/shortlists", path)
-        if match:
-            action = one(form, "action")
-            if action not in {"draft", "confirm"}:
-                raise EvidenceError("invalid_form")
-            if action == "confirm" and one(form, "reviewed") != "yes":
-                raise EvidenceError("human_review_acknowledgement_required")
-            result = self.campaigns.save_shortlist(identifier(match[1]), selections_from_form(form), self.actor,
-                                                    confirmed=action == "confirm", expected_version=int(one(form, "expected_version")),
-                                                    request_id=request_id,
-                                                    source_shortlist_id=identifier(one(form, 'source_shortlist_id')) if one(form, 'source_shortlist_id') else None)
-            return Response(303, location=f"/shortlists/{result['shortlist_id']}")
+            return Response(303, location=f"/?campaign={campaign_id}&view=comparison&comparison={prepared['comparison_id']}")
         raise EvidenceError("record_not_found")
