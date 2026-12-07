@@ -207,3 +207,11 @@ Source: ticket S12-r0c-merge items 1–6, the installed S10/S17 code and `review
 - E78: the page check now names `data.criteria` (50 items in the R13 shape) and no `criteria` key in `data.executable_profile` or any other key. Measured worst page of 23 with 50 criteria: 999,329 bytes (pages 999,322, 999,329, 999,329, 999,323 and 514,472).
 - E79 (GF2): rewritten so each tampered column names the read that returns a value from it: brief `document` with R9 `data.document` and R12 `data.human_criteria`; brief `executable_profile` with R9 `data.executable_profile` (R12 returns nothing from it and stays unchanged); interpretation `executable_profile` with R12 `data.generated_criteria`; all with `campaign_brief_unreadable`. Interpretation `configuration` and `usage` have no S12 read that returns a value from them, so the row states that R12 stays equal to the untampered read. R15 and the R14 `successor_shortlist_ids` stay unchanged for every tamper.
 - Row count unchanged: 80 rows.
+
+## Correction round 2 (S12-r2fix) contract changes
+
+- Binding rule S12-R2-C2 (also C3): a comparison or shortlist page holds at most `limit` items and stops before the next item would take the response above 1,048,576 bytes; it holds at least one item, and `next_cursor` names its last held item. `limit` 1–23, the default 20, the cursor domain 0–99 and the response keys stay.
+- AC5 and AC6: the fixed bound "each page is at most 1,048,576 bytes for the largest valid input" is replaced by the page rule. The largest valid input is now the worst admitted profile: 50 human criteria at the AC8 bounds and 20 generated criteria of a selected interpretation at the owner bounds, all in 6-byte JSON characters (`\u0001`). The superseded date bound (round 2 C1) is not part of this change; C1 is a known issue.
+- E69 and E78: the counts (23, 23, 23, 23, 8) stay, because 23 items of that input fit in one page; the rows now say that the page rule gives these counts.
+- E81 (new): the three inputs of C2, C3 and both together through the public routes. Measured at the worst profile, `limit=1`: R13 618,729 bytes (header 521,032, one item 97,152), R14 628,915 bytes (header 526,615, of which the 70 criteria are 518,108; one item 101,762). Margin to 1,048,576: about 420,000 bytes, so one item and the header always fit.
+- E49 covers E01–E81. 81 rows.
