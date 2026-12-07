@@ -46,6 +46,25 @@ export function createCuration() {
       items.push({candidate_id: candidate.candidate_id, reason: '', support_ids: [], choices: supportChoices(candidate),
         acknowledged_unknowns: fullUnknowns(candidate)});
     },
+    /** Start from the saved selections of the source revision, in their saved order, before any later choice.
+     * Only IDs and unknown codes are kept; each reason starts empty, because a person writes it. */
+    seed(saved) {
+      const fresh = saved.filter(item => typeof item?.candidate_id === 'string' && find(item.candidate_id) < 0).map(item => {
+        const supportIds = Array.isArray(item.support_ids) ? [...item.support_ids] : [];
+        return {candidate_id: item.candidate_id, reason: '', support_ids: supportIds, choices: [...supportIds],
+          acknowledged_unknowns: Array.isArray(item.acknowledged_unknowns) ? [...item.acknowledged_unknowns] : []};
+      });
+      items.unshift(...fresh);
+    },
+    /** Take the current support choices and full unknown list of a selected candidate from its comparison item. */
+    attach(candidate) {
+      const item = items[find(candidate.candidate_id)];
+      if (!item) return false;
+      item.choices = supportChoices(candidate);
+      item.acknowledged_unknowns = fullUnknowns(candidate);
+      item.support_ids = item.support_ids.filter(id => item.choices.includes(id));
+      return true;
+    },
     remove(id) { const index = find(id); if (index >= 0) items.splice(index, 1); },
     move(id, delta) {
       const index = find(id), next = index + delta;
@@ -118,7 +137,7 @@ export function openComparison(ctx, query) {
   const governed = ui.part('section', {'data-governed': 'comparison', 'aria-live': 'polite'});
   const dialog = curation ? ui.part('section', {'data-curation': '', role: 'dialog'}) : null;
   ui.add(ui.text('h2', LABEL.comparison), governed.mount, ...(dialog ? [dialog.mount] : []));
-  let renderCuration = () => {};
+  let renderCuration = () => {}, shown = [];
   const boxes = new Map();
 
   function render(data, actions) {
@@ -144,6 +163,8 @@ export function openComparison(ctx, query) {
     const list = governed.make('ol', {'data-candidates': ''});
     boxes.clear();
     const candidates = Array.isArray(data.candidates) ? data.candidates : [];
+    let attached = false;
+    shown = candidates;
     for (const candidate of candidates) {
       const entry = governed.part('li', {'data-candidate-id': candidate.candidate_id ?? '', 'data-position': String(candidate.position ?? '')});
       entry.add(entry.text('strong', tr => tr.t('decisions.position', {position: (candidate.position ?? 0) + 1})), entry.code(candidate.candidate_id));
@@ -174,6 +195,7 @@ export function openComparison(ctx, query) {
         entry.add(ctx.link(entry, LABEL.inspect, {...query, candidate: candidate.candidate_id}, {'data-inspect': candidate.candidate_id}));
       }
       if (curation && candidate.candidate_id) {
+        if (curation.attach(candidate)) attached = true;
         const box = entry.checkbox(curation.has(candidate.candidate_id), on => {
           if (on) curation.select(candidate); else curation.remove(candidate.candidate_id);
           renderCuration();
@@ -184,6 +206,7 @@ export function openComparison(ctx, query) {
       list.append(entry.mount);
     }
     governed.add(list);
+    if (attached) renderCuration();
     const pager = governed.part('nav', {'data-pager': ''});
     if (page > 0) pager.add(pager.button(LABEL.previous, () => { page--; view.refresh('explicit'); }, {'data-previous': ''}));
     if (data.next_cursor) pager.add(pager.button(LABEL.next, () => { cursors[page + 1] = data.next_cursor; page++; view.refresh('explicit'); }, {'data-next': ''}));
@@ -236,6 +259,14 @@ export function openComparison(ctx, query) {
       });
     };
     renderCuration();
+    (async () => {
+      const source = await api.read(`/shortlists/${query.shortlist}`);
+      if (closed || source.kind !== 'read' || !Array.isArray(source.data.selected)) return;
+      curation.seed(source.data.selected);
+      for (const candidate of shown) if (candidate?.candidate_id && !isUnreadable(candidate)) curation.attach(candidate);
+      for (const item of curation.items) { const box = boxes.get(item.candidate_id); if (box) box.checked = true; }
+      renderCuration();
+    })();
     const command = createCommand(actions, api, {onDone: receipt => {
       if (receipt.shortlist_id) ctx.go({view: 'shortlist', campaign: campaignId, shortlist: receipt.shortlist_id});
     }});

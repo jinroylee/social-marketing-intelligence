@@ -232,6 +232,12 @@ export function openCampaign(ctx, query) {
   ui.add(ui.text('h2', LABEL.campaign));
   ui.add(ctx.link(ui, LABEL.editBrief, {view: 'edit-brief', campaign: id}, {'data-edit-brief': ''}),
     ctx.link(ui, LABEL.newBrief, {view: 'new-brief'}, {'data-new-brief': ''}));
+  // Server pages of the campaign that stay outside the decision screens.
+  const pages = ui.part('nav', {'data-campaign-pages': ''});
+  pages.add(pages.text('a', LABEL.taskForm, {href: `/campaigns/${id}/tasks/new`, 'data-page': 'task-form'}),
+    pages.text('a', LABEL.planning, {href: `/campaigns/${id}/planning`, 'data-page': 'planning'}),
+    pages.text('a', LABEL.datasetComparison, {href: `/campaigns/${id}/dataset-comparison`, 'data-page': 'dataset-comparison'}));
+  ui.add(pages.mount);
   const briefs = ui.part('section', {'data-brief-history': ''});
   const shortlists = ui.part('section', {'data-shortlist-history': ''});
   briefs.add(briefs.text('h3', LABEL.briefHistory));

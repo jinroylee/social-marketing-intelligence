@@ -11,7 +11,7 @@ import {reasonText} from './catalogs.mjs';
 import {LABEL} from './decision-text.mjs';
 
 const UUID = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
-const CODE = /^[a-z][a-z0-9_.:-]{0,199}$/;
+const CODE = /^[a-z0-9][a-z0-9_.:-]{0,199}$/;
 export const VIEWS = Object.freeze(['new-brief', 'edit-brief', 'interpretation', 'comparison', 'shortlist', 'offer']);
 /** The query keys that select a decision screen; `locale` and `candidate` belong to the shell and the workspace. */
 export const DECISION_KEYS = Object.freeze(['view', 'campaign', 'brief', 'interpretation', 'comparison', 'shortlist', 'offer']);
