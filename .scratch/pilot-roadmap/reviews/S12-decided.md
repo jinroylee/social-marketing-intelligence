@@ -23,3 +23,8 @@ Check records for code head 0c9c029 (label S12-gf1) and the earlier record 9aaff
 - Decided, not defects: C2 (S12-R1-C2: R7 records no request ID), C3 (S12-R1-C3: "writes nothing" means no new row and no assessment; removal of expired content on reads stays).
 - The R7 retry link is in data.links of the R5, R7 and R8 results; R14 has only the action name (AC9).
 - Round 2 evidence: check records for 888ba6e (label S12-r1fix) and 6cc9225 (label S12-gf2); full serial pytest at 6cc9225: 5970 passed, 0 failed; Node 99 passed.
+
+## Round 2 outcomes (do not re-report)
+- Fixed: C2 and C3 (S12-R2-C2: a comparison or shortlist page stops before the response passes 1 MiB, holds at least one item, and `next_cursor` continues).
+- Accepted MINOR, now known issues (no fix): R2-C1 long publication dates (about 180,000 fractional digits) can pass the page cap; R2-C4 native JSON owner loaders reached by R13/R14/R15 give 503 on an undecodable stored value; R2-C5 wrong-type criterion leaves stay readable in R9/R13/R14; R2-C6 the client splits product IDs on revise; R2-C7 the AC2 R7 wording.
+- Round 3 head: coord 752cc2a48ac038742c20ec07567acada609622b9 (code head 42079b9). Check record 42079b9 (label S12-r2fix); full serial pytest: 5973 passed, 0 failed; Node 100 passed.
