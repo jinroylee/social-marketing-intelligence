@@ -6,7 +6,7 @@ import json
 import uuid
 from datetime import timedelta
 
-from decisions_support import (BRAND_B1, C_TOPIC, EMOJI, MIB, PRODUCT_P1, api, build_f12, compare, confirmable, criterion,
+from decisions_support import (BRAND_B1, C_TOPIC, EMOJI, MIB, PRODUCT_P1, all_candidates, api, build_f12, compare, confirmable, criterion,
                                curate, make_app, publish_post, recommend, sql, start)
 from support.clock import BASE
 
@@ -136,3 +136,60 @@ def test_e69_account_key_fields_above_100_are_cut_and_marked(stack, tmp_path):
         (json.dumps({**key, 'native_id': EMOJI * 100}), first['candidate_id']))
     item = client.get(f'/comparisons/{comparison_id}?limit=1')[1]['data']['candidates'][0]
     assert item['account_key']['native_id'] == EMOJI * 100 and 'truncated_fields' not in item
+
+
+def _three_member_accounts(stack, fixture, client) -> dict:
+    """33 accounts with 3 posts each (99 members, below the S07 member_limit of 100 in total); returns the started campaign."""
+    for index in range(33):
+        for post in range(3):
+            publish_post(stack, f'three-{index}-{post}', f'three-creator-{index:02d}', 'Orbelle Lumen Serum glowroutine', captured_days=1,
+                         published_days=1)
+    brief = fixture.brief(publication_from=(BASE - timedelta(days=2)).isoformat(), criteria=[
+        criterion('c-brand', 'Brand mention', 'brand_mention', BRAND_B1), criterion('c-product', 'Product mention', 'product_mention', PRODUCT_P1),
+        C_TOPIC])
+    return start(client, brief)
+
+
+def test_e13_thirty_three_accounts_with_three_members_each_fit_one_mebibyte(stack, tmp_path):
+    fixture = build_f12(stack, tmp_path)
+    client = api(make_app(fixture))
+    campaign = _three_member_accounts(stack, fixture, client)
+    status, result = recommend(client, campaign)
+    assert status == 200, result
+    shortlist_id = result['receipt']['shortlist_id']
+    comparison = client.get(f'/shortlists/{shortlist_id}')[1]['data']['comparison_id']
+    members = {c['candidate_id']: len(c['observation_ids']) for c in all_candidates(client, comparison)}
+    generated = client.get(f'/shortlists/{shortlist_id}')[1]['data']['selected']
+    assert len(generated) == 33 and all(members[item['candidate_id']] == 3 for item in generated)
+    receipt = curate(client, shortlist_id, [confirmable(item, REASON) for item in generated], shortlist_version=1)
+    status, raw = raw_get(client, f"/shortlists/{receipt['shortlist_id']}")
+    assert status == 200 and len(raw) <= MIB, len(raw)
+    selected = json.loads(raw)['data']['selected']
+    assert len(selected) == 33
+    assert all(item['reason'] == '가' * 500 and item['truncated_fields'] == ['reason'] for item in selected)
+
+
+def test_e69_thirty_three_accounts_with_three_members_page_within_one_mebibyte(stack, tmp_path):
+    fixture = build_f12(stack, tmp_path)
+    client = api(make_app(fixture))
+    comparison_id = compare(client, _three_member_accounts(stack, fixture, client))
+    sizes, cursor = [], None
+    while True:
+        status, raw = raw_get(client, f'/comparisons/{comparison_id}?limit=23' + (f'&cursor={cursor}' if cursor is not None else ''))
+        assert status == 200 and len(raw) <= MIB, len(raw)
+        data = json.loads(raw)['data']
+        assert data['candidates'] and all(len(item['observation_ids']) == 3 for item in data['candidates'])
+        sizes.append(len(data['candidates']))
+        cursor = data['next_cursor']
+        if cursor is None:
+            break
+    assert sizes == [23, 10]
+    assert data['coverage']['retrieval']['member_limit'] == 100
+
+
+def test_e69_one_hundred_real_candidates_have_one_member_each(stack, tmp_path):
+    fixture = build_f12(stack, tmp_path, large=96)
+    client = api(make_app(fixture))
+    candidates = all_candidates(client, compare(client, start(client, fixture.brief())))
+    assert len(candidates) == 100
+    assert all(len(item['observation_ids']) == 1 for item in candidates)

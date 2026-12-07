@@ -25,6 +25,19 @@ def _readable_outcome(outcome) -> bool:
         for key, value in outcome.items() if key != 'status')
 
 
+def campaign_request_records(campaigns: CampaignStore, tasks: AcquisitionTasks, request_id: str) -> frozenset[tuple[str, str | None]]:
+    """Return each S12 record of the workspace that holds ``request_id`` as ``(kind, campaign_id)``; no write.
+
+    The campaign records come from ``smi_campaigns.reads.request_records``. A regeneration
+    request is ``('regeneration', None)``: its request IDs are unique in the workspace.
+    """
+    records: frozenset[tuple[str, str | None]] = campaign_reads.request_records(campaigns, request_id)
+    with tasks.db.connect() as connection:
+        row = connection.execute('SELECT 1 FROM campaign_regeneration_requests WHERE workspace_id=%s AND request_id=%s',
+                                 (tasks.workspace_id, request_id)).fetchone()
+    return records | {('regeneration', None)} if row else records
+
+
 class CampaignRecommendations:
     """Return a durable supported result independently of enrichment admission."""
 
@@ -54,7 +67,8 @@ class CampaignRecommendations:
         ``OSError`` or other) gives ``NOT_RECORDED``; ``admit`` can record it later.
         ``disposition`` is ``None`` when no shortlist was saved.
         """
-        replay = bool(campaign_reads.recorded_requests(self.campaigns, campaign_id, options['request_id']) & {'shortlist', 'ranking'})
+        # A replay is the same request of the same method; another method's record is not a replay of this one.
+        replay = bool(campaign_reads.recorded_requests(self.campaigns, campaign_id, options['request_id']) & {'ranking' if ranked else 'shortlist'})
         operation = self.campaigns.recommend_ranked if ranked else self.campaigns.recommend
         saved = operation(campaign_id, brief_id, actor, **options)
         replay = replay or saved.get('status') == 'duplicate'
