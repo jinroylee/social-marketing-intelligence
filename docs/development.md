@@ -544,7 +544,7 @@ The benchmark records these items separately: first observations, p50, p95, max,
 
 ## H1 test integrity and recorded checks
 
-After `uv sync --locked`, install the locked tools-only parser with `npm ci --prefix tools --ignore-scripts`. Acorn **8.15.0** parses ECMAScript 2022 and does not import the inspected modules. `.mjs` and `.js` use module mode. `.cjs` uses script mode. The Python checks use `ast` and `tokenize`, also for encoding cookies and BOMs. A check does not download a parser.
+After `uv sync --locked`, install the locked tools-only parser with `npm ci --prefix tools --ignore-scripts`. Acorn **8.15.0** parses ECMAScript 2022 and does not import the inspected modules. Files with the suffix .mjs or .js use module mode. Files with the suffix .cjs use script mode. The Python checks use `ast` and `tokenize`, also for encoding cookies and BOMs. A check does not download a parser.
 
 `uv run --locked python tools/check_test_integrity.py --base REV [--head REV]` inspects the selected direct comparison. `uv run --locked python tools/check.py [--base REV] [--static] [--parallel]` first starts the same guard. Use the complete flag names. An explicit `--base` overrides `SMI_CHECK_BASE`. If neither is set, the guard uses `HEAD~1`. Empty, missing or non-commit bases fail closed.
 
