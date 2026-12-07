@@ -387,17 +387,23 @@ S12_ROUTES = {('POST', '/campaigns'), ('POST', '/campaigns/(?P<campaign_id>[^/]+
               ('GET', '/regenerations/(?P<request_id>[^/]+)'), ('GET', '/briefs/(?P<brief_id>[^/]+)/interpretations')}
 # R13 and R14 are the governed reads; ``governed.routes`` adds them.
 GOVERNED_ROUTES = {('GET', '/comparisons/(?P<comparison_id>[^/]+)'), ('GET', '/shortlists/(?P<shortlist_id>[^/]+)')}
+# The routes of the router before S12: the bootstrap, the S10 workspace and locale routes and the S17 graph page.
+S10_ROUTES = {('GET', '/bootstrap'), ('GET', '/campaigns'), ('GET', '/source-capabilities'), ('GET', '/source-capabilities/(?P<route_id>.+)'),
+              ('GET', '/campaigns/(?P<campaign_id>[^/]+)'), ('GET', '/evidence/candidates/(?P<candidate_id>[^/]+)'),
+              ('POST', '/preferences/locale'), ('GET', '/graph/searches/(?P<search_id>[^/]+)/pages')}
 
 
 def test_e64_s12_routes_are_r1_to_r17_and_no_tool_route(stack, tmp_path):
     fixture = build_f12(stack, tmp_path)
     app = make_app(fixture)
     decisions = {(r.method, r.pattern) for r in app.decisions.routes()}
-    assert S12_ROUTES <= decisions <= S12_ROUTES | GOVERNED_ROUTES
+    assert decisions == S12_ROUTES | GOVERNED_ROUTES and len(decisions) == 17
     assert all(r.reasons for r in app.decisions.routes())
-    others = [(r.method, r.pattern) for r in app.api.routes if (r.method, r.pattern) not in decisions]
-    assert others and not any('tool' in pattern for _, pattern in [*others, *decisions])
-    assert len(app.api.routes) == len(others) + len(decisions)
+    routes = [(r.method, r.pattern) for r in app.api.routes]
+    assert len(routes) == len(set(routes)) == len(S10_ROUTES) + 17
+    assert set(routes) == S10_ROUTES | S12_ROUTES | GOVERNED_ROUTES
+    assert not any('tool' in pattern for _, pattern in routes)
+    assert not any(r.reasons for r in app.api.routes if (r.method, r.pattern) in S10_ROUTES)
 
 
 @pytest.mark.parametrize('count', [101])
