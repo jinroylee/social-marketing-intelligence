@@ -1,4 +1,4 @@
-"""The governed S12 reads R13 (one comparison candidate page) and R14 (one shortlist revision) (AC5, AC6, AC7, AC11).
+"""The governed S12 reads R13 (one comparison candidate page) and R14 (one shortlist revision with one page of its selected items) (AC5, AC6, AC7, AC11).
 
 Each read composes the campaign owner's governed view (``smi_campaigns.reads``) with
 the owner validity metadata of every support row of every candidate of the
@@ -51,12 +51,12 @@ def _synthetic(document: dict) -> bool:
     return _BOOLEAN.get(value or 'false', False)
 
 
-def comparison_query(document: dict) -> tuple[bool, int | None, int]:
-    """Parse ``synthetic`` (``true``/``false``), ``cursor`` (a position 0-99) and ``limit`` (1-23, default 20), each at most once."""
+def comparison_query(document: dict, bound: int = campaign_reads.COMPARISON_PAGE_LIMIT) -> tuple[bool, int | None, int]:
+    """Parse ``synthetic`` (``true``/``false``), ``cursor`` (a position or rank index 0-99) and ``limit`` (1 to ``bound``, default 20), each at most once."""
     if set(document) - {'synthetic', 'cursor', 'limit'}:
         raise invalid()
     limit, cursor = _one(document, 'limit'), _one(document, 'cursor')
-    if limit is not None and (not _LIMIT.fullmatch(limit) or int(limit) > campaign_reads.COMPARISON_PAGE_LIMIT):
+    if limit is not None and (not _LIMIT.fullmatch(limit) or int(limit) > bound):
         raise invalid()
     if cursor is not None and not _POSITION.fullmatch(cursor):
         raise invalid()
@@ -151,15 +151,17 @@ class Governed:
 
     # R14
     def shortlist(self, context, query: tuple) -> ApiRead:
-        shortlist_id, synthetic = query
+        shortlist_id, (synthetic, cursor, limit) = query
         reviewer = self.w.reviewer()
-        view = owner_call(campaign_reads.read_shortlist_view, self.w.campaigns, shortlist_id, reviewer, include_synthetic=synthetic)
+        view = owner_call(campaign_reads.read_shortlist_view, self.w.campaigns, shortlist_id, reviewer, include_synthetic=synthetic,
+                          after=cursor, limit=limit)
         if view['outcome'] == 'withheld':
             return ApiRead({}, content_state='withheld', metadata=view['metadata'], request_time=view['checked_at'])
         shortlist, facts = dict(view['shortlist']), view['statement']
         disposition = owner_call(self.w.recommendations.disposition, shortlist_id, reviewer)
         successors = self._successors(shortlist, reviewer)
         del shortlist['curation_successors']
+        next_after = shortlist.pop('next_after')
         label = campaign_reads.method_label(shortlist['method_version'])
         summary = shortlist['selection_summary']
         readable_summary = isinstance(summary, dict) and 'state' not in summary
@@ -169,13 +171,13 @@ class Governed:
             {**facts, 'decided_at': shortlist['recorded_at']},
             decision={'shortlist_id': shortlist_id, 'version': shortlist['version'], 'status': shortlist['status'], 'method_label': label,
                       'producer_kind': shortlist['actor_kind']},
-            selected_count=len(shortlist['selected']), empty_reason=summary.get('empty_reason') if readable_summary else None,
+            selected_count=shortlist['selected_count'], empty_reason=summary.get('empty_reason') if readable_summary else None,
             method_version=shortlist['method_version'],
             ranking_profile=ranking_profile.get('version') if isinstance(ranking_profile, dict) else None,
             evidence=facts['evidence_ids'], unranked=label == 'automated_deterministic_unranked')
         data = cut({**shortlist, 'producer': {'actor_id': shortlist['recorded_by'], 'kind': shortlist['actor_kind']},
                     'method_label': label, 'successor_shortlist_ids': successors, 'disposition': disposition,
-                    'result_statement': statement}, GOVERNED_CUT)
+                    'next_cursor': str(next_after) if next_after is not None else None, 'result_statement': statement}, GOVERNED_CUT)
         for item in data['selected']:
             _cut_account(item)
             _cut_reason(item)
@@ -190,9 +192,7 @@ class Governed:
             return canonical_uuid(captures['comparison_id']), comparison_query(document)
 
         def parse_shortlist(document, captures):
-            if set(document) - {'synthetic'}:
-                raise invalid()
-            return canonical_uuid(captures['shortlist_id']), _synthetic(document)
+            return canonical_uuid(captures['shortlist_id']), comparison_query(document, campaign_reads.SHORTLIST_PAGE_LIMIT)
         return (Route('GET', '/comparisons/(?P<comparison_id>[^/]+)', parse_comparison, self.comparison, reasons=True),
                 Route('GET', '/shortlists/(?P<shortlist_id>[^/]+)', parse_shortlist, self.shortlist, reasons=True))
 

@@ -50,19 +50,21 @@ def test_e13_worst_shortlist_of_100_long_reasons_fits_one_mebibyte(stack, tmp_pa
     campaign = start(client, brief)
     status, result = recommend(client, campaign)
     assert status == 200, result
-    generated = client.get(f"/shortlists/{result['receipt']['shortlist_id']}")[1]['data']['selected']
+    generated = all_selected(client, result['receipt']['shortlist_id'])
     chosen = [item for item in generated if len(item['support_ids']) == 3]
     assert len(chosen) == 100
     receipt = curate(client, result['receipt']['shortlist_id'], [confirmable(item, REASON) for item in chosen], shortlist_version=1)
-    bodies = []
-    for query in ('', '?synthetic=false', '?synthetic=true'):
-        status, raw = raw_get(client, f"/shortlists/{receipt['shortlist_id']}{query}")
-        assert status == 200 and len(raw) <= MIB, len(raw)
-        bodies.append(json.loads(raw)['data'])
-    data = bodies[0]
-    assert bodies[1] == data == bodies[2]
-    assert len(data['selected']) == 100
-    for item in data['selected']:
+    selected = []
+    for cursor in (None, '22', '45', '68', '91'):
+        bodies = []
+        for query in ('', '&synthetic=false', '&synthetic=true'):
+            status, raw = raw_get(client, f"/shortlists/{receipt['shortlist_id']}?limit=23{query}" + (f'&cursor={cursor}' if cursor else ''))
+            assert status == 200 and len(raw) <= MIB, len(raw)
+            bodies.append(json.loads(raw)['data'])
+        assert bodies[1] == bodies[0] == bodies[2]
+        selected += bodies[0]['selected']
+    assert len(selected) == 100 and bodies[0]['next_cursor'] is None
+    for item in selected:
         assert item['reason'] == '가' * 500 and item['truncated_fields'] == ['reason']
         assert len(item['evidence']) == 3 and item['reason_state'] == 'available'
     near = curate(client, receipt['shortlist_id'], [confirmable(chosen[0], '가' * 500)], shortlist_version=2)
@@ -159,12 +161,14 @@ def test_e13_thirty_three_accounts_with_three_members_each_fit_one_mebibyte(stac
     shortlist_id = result['receipt']['shortlist_id']
     comparison = client.get(f'/shortlists/{shortlist_id}')[1]['data']['comparison_id']
     members = {c['candidate_id']: len(c['observation_ids']) for c in all_candidates(client, comparison)}
-    generated = client.get(f'/shortlists/{shortlist_id}')[1]['data']['selected']
+    generated = all_selected(client, shortlist_id)
     assert len(generated) == 33 and all(members[item['candidate_id']] == 3 for item in generated)
     receipt = curate(client, shortlist_id, [confirmable(item, REASON) for item in generated], shortlist_version=1)
-    status, raw = raw_get(client, f"/shortlists/{receipt['shortlist_id']}")
-    assert status == 200 and len(raw) <= MIB, len(raw)
-    selected = json.loads(raw)['data']['selected']
+    selected = []
+    for cursor in (None, '22'):
+        status, raw = raw_get(client, f"/shortlists/{receipt['shortlist_id']}?limit=23" + (f'&cursor={cursor}' if cursor else ''))
+        assert status == 200 and len(raw) <= MIB, len(raw)
+        selected += json.loads(raw)['data']['selected']
     assert len(selected) == 33
     assert all(item['reason'] == '가' * 500 and item['truncated_fields'] == ['reason'] for item in selected)
 
@@ -213,7 +217,7 @@ def test_e13_r14_with_the_largest_valid_brief_stays_within_the_response_bound(st
     assert data['selected'] and data['selected_count'] == len(data['selected']) <= 20 and data['next_cursor'] is None
     for item in data['selected']:
         assert [j['criterion_id'] for j in item['rationale']] == ids
-        assert all(set(j) == {'criterion_id', 'state', 'review_status', 'support_ids', 'acknowledged'} for j in item['rationale'])
+        assert all(set(j) == {'criterion_id', 'state', 'review_status', 'acknowledged'} for j in item['rationale'])
         assert not any(code.startswith('criterion:') for code in item['gaps'])
 
 
@@ -269,7 +273,7 @@ def test_e13_r14_worst_pages_of_23_selected_items_fit_one_mebibyte(stack, tmp_pa
         for item in data['selected']:
             assert item['reason_state'] == 'available' and item['reason'] == EMOJI * 500 and 'reason' in item['truncated_fields']
             assert len(item['rationale']) == 50 and all(j['state'] == 'unknown' and j['acknowledged'] for j in item['rationale'])
-            assert all(len(j['support_ids']) == 3 and 'label' not in j for j in item['rationale'])
+            assert len(item['support_ids']) == 3 and len(item['evidence']) == 3
             assert not any(code.startswith('criterion:') for code in item['gaps'] + item['acknowledged_unknowns'])
             positions.append(item['position'])
         cursor = data['next_cursor']

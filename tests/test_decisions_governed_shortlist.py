@@ -18,7 +18,8 @@ STATEMENT_KEYS = {'decision', 'population', 'market_coverage', 'source_coverage'
 DATA_KEYS = {'shortlist_id', 'campaign_id', 'brief_id', 'comparison_id', 'version', 'status', 'source_shortlist_id', 'recorded_by',
              'actor_kind', 'recorded_at', 'method_version', 'ordering', 'selection_summary', 'executable_profile', 'execution_profile',
              'ranking_assessment', 'coverage', 'coverage_assessment', 'current_shortlist_version', 'selected', 'exploratory',
-             'review_required', 'producer', 'method_label', 'successor_shortlist_ids', 'disposition', 'result_statement'}
+             'review_required', 'producer', 'method_label', 'successor_shortlist_ids', 'disposition', 'result_statement', 'selected_count',
+             'next_cursor'}
 LIMITS = ['bounded_current_knowledge', 'no_audience_fee_or_sales_evidence', 'no_creator_availability', 'no_campaign_effectiveness',
           'synthetic_support_excluded']
 RANKING_KEYS = {'assessment_id', 'status', 'reason', 'method_version', 'schema_version', 'ranking_profile', 'model', 'model_version',
@@ -77,6 +78,7 @@ def test_ac5_deterministic_shortlist_read_has_every_key_and_the_fixture_values(j
                                                      'unknown_capture_candidates', 'sufficient')} == {
         'eligible_candidates': 4, 'fresh_candidates': 2, 'stale_candidates': 1, 'unknown_capture_candidates': 1, 'sufficient': False}
     assert [item['position'] for item in data['selected']] == [0, 1, 2, 3]
+    assert (data['selected_count'], data['next_cursor']) == (4, None)
     assert set(by_native(data['selected'])) == set(NATIVE.values())
     for item in data['selected']:
         assert item['reason_state'] == 'available' and item['review_required'] is False and item['reason']
@@ -378,7 +380,9 @@ def test_e52_a2_is_selected_and_every_gap_list_has_fees_and_audience_geography(j
     for item in selected:
         assert {'fees', 'audience_geography'} <= set(item['gaps'])
     a2 = by_native(selected)[NATIVE['a2']]
-    assert judgment(a2, 'c-brand')['support_ids'] == fixture.posts['a2']['interpretation_ids']
+    assert judgment(a2, 'c-brand') == {'criterion_id': 'c-brand', 'state': 'satisfied', 'review_status': judgment(a2, 'c-brand')['review_status'],
+                                       'acknowledged': False}
+    assert a2['support_ids'] == fixture.posts['a2']['interpretation_ids']
     assert [e['id'] for e in a2['evidence']] == fixture.posts['a2']['interpretation_ids']
 
 
@@ -444,7 +448,7 @@ def test_e57_successor_a4_brand_is_satisfied_by_i5_and_no_synthetic_account_is_a
     assert len(new['interpretation_ids']) == 1
     successor = shortlist(client, successor_id)['data']
     a4 = by_native(successor['selected'])[NATIVE['a4']]
-    assert judgment(a4, 'c-brand')['state'] == 'satisfied' and judgment(a4, 'c-brand')['support_ids'] == new['interpretation_ids']
+    assert judgment(a4, 'c-brand')['state'] == 'satisfied' and a4['support_ids'] == new['interpretation_ids']
     assert judgment(a4, 'c-product')['state'] == 'unknown'
     assert judgment(a4, 'c-fee')['state'] == 'unknown' and judgment(a4, 'c-fee')['review_status'] == 'not_assessable'
     candidates = all_candidates(client, successor['comparison_id'])

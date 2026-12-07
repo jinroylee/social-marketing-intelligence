@@ -310,8 +310,9 @@ def test_e12_synthetic_true_reads_the_same_result_as_false(journey):
     assert client.get(f'/shortlists/{shortlist_id}')[1]['data']['selected']
     status, refused = client.get(f'/shortlists/{shortlist_id}?synthetic=yes')
     assert (status, refused['error']['reason']) == (400, None)
-    status, refused = client.get(f'/shortlists/{shortlist_id}?limit=1')
-    assert status == 400
+    for query in ('limit=24', 'page=1'):
+        status, refused = client.get(f'/shortlists/{shortlist_id}?{query}')
+        assert status == 400, query
 
 
 # --- E24 tampered comparison values (R13 part) -------------------------------------------------------------------------------

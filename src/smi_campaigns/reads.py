@@ -660,6 +660,7 @@ def read_brief(store: CampaignStore, brief_id: str, actor: ActorContext) -> dict
 # --- S12 governed decision reads (comparison page and shortlist view) ---------------------------------------------------
 
 COMPARISON_PAGE_LIMIT = 23
+SHORTLIST_PAGE_LIMIT = 23
 MAX_POSITION = 99
 COMPARISON_UNREADABLE = 'comparison_unreadable'
 RANKING_ASSESSMENT_UNREADABLE = 'ranking_assessment_unreadable'
@@ -669,6 +670,8 @@ RETRIEVAL_FIELDS = ('scope_digest', 'scan_bound', 'metadata_inspections', 'candi
 _RETRIEVAL_FLAGS = frozenset({'publication_limit_reached', 'result_limit_reached', 'account_limit_reached'})
 CRITERION_KEYS = ('label', 'kind', 'value', 'required', 'operator', 'unknown_handling', 'importance')
 JUDGMENT_KEYS = ('criterion_id', 'state', 'review_status', 'support_ids')
+# R14 judgment references carry no support IDs: the selection cites its own, and R13 lists each judgment's (S12-R1-C8 page budget).
+RATIONALE_KEYS = ('criterion_id', 'state', 'review_status')
 EXCLUDED, DEFERRED = 'excluded_on_required_evidence', 'deferred_unknown_requirements'
 FRESHNESS_KEYS = ('fresh_candidates', 'stale_candidates', 'unknown_capture_candidates')
 
@@ -1011,21 +1014,45 @@ def read_comparison_page(store: CampaignStore, comparison_id: str, actor: ActorC
             'next_after': page[-1]['position'] if len(following) > limit else None, 'statement': statement}
 
 
-def read_shortlist_view(store: CampaignStore, shortlist_id: str, actor: ActorContext, *, include_synthetic: bool = False) -> dict[str, Any]:
-    """Reopen one shortlist revision as a governed view; the ``read_shortlist`` rules over text-decoded stored JSON.
+def _criterion_code(code: Any) -> bool:
+    return isinstance(code, str) and code.startswith('criterion:')
+
+
+def _rationale(judgments: list[dict], order: list[str] | None, acknowledged: Any) -> list[dict[str, Any]]:
+    """The judgment references of one selected item in criteria order; ``acknowledged`` is true when the revision acknowledges ``criterion:<id>``."""
+    codes = set(acknowledged) if isinstance(acknowledged, list) else set()
+    refs = {j['criterion_id']: {**{key: j[key] for key in RATIONALE_KEYS}, 'acknowledged': f"criterion:{j['criterion_id']}" in codes}
+            for j in judgments}
+    return [refs[c] for c in order if c in refs] if order is not None else list(refs.values())
+
+
+def read_shortlist_view(store: CampaignStore, shortlist_id: str, actor: ActorContext, *, include_synthetic: bool = False,
+                        after: int | None = None, limit: int = 20) -> dict[str, Any]:
+    """Reopen one shortlist revision as a governed view with one page of its selected items (S12-R1-C8).
 
     The result is ``{outcome: 'governed', checked_at, owners, shortlist, statement}`` or
     ``{outcome: 'withheld', checked_at, metadata}``. ``shortlist`` has the
     ``read_shortlist`` keys (``ranking_assessment`` as source-free metadata with its
     ``review_required``), plus ``curation_successors`` (``[version, shortlist_id]`` of each
-    revision that names this one as its source). Selected items keep IDs, account key and
-    position; their reason, rationale, gaps, support manifest and evidence are null unless
-    the candidate is available. A stored value that the loader rule cannot read is
-    ``{state: 'unreadable', code}``. No write except the retention purge.
+    revision that names this one as its source), ``selected_count`` and ``next_after``.
+    ``selected`` is one page in rank order: ``limit`` is 1-23 and ``after`` is ``None`` or
+    the rank index (0-99) of the last item of the previous page; bad bounds raise
+    ``invalid_shortlist_page``. The criteria come one time, in ``executable_profile``. Each
+    ``rationale`` item is the judgment reference ``{criterion_id, state, review_status,
+    acknowledged}`` in criteria order; ``gaps`` and ``acknowledged_unknowns``
+    hold no ``criterion:<id>`` code, because the judgment with that ID and state
+    ``unknown`` states it. ``review_required``, ``selected_count`` and the statement cover
+    every selected item. Selected items keep IDs, account key and position; their reason,
+    rationale, gaps, support manifest and evidence are null unless the candidate is
+    available. A stored value that the loader rule cannot read is ``{state: 'unreadable',
+    code}``. No write except the retention purge.
     """
     actor.require_workspace(store.workspace_id)
     if type(include_synthetic) is not bool:
         raise EvidenceError('invalid_synthetic_visibility')
+    if (type(limit) is not int or not 1 <= limit <= SHORTLIST_PAGE_LIMIT
+            or after is not None and (type(after) is not int or not 0 <= after <= MAX_POSITION)):
+        raise EvidenceError('invalid_shortlist_page')
     with store.db.connect() as connection:
         checked_at = connection.execute('SELECT now() AS now').fetchone()['now']
         revision = connection.execute(
@@ -1048,7 +1075,7 @@ def read_shortlist_view(store: CampaignStore, shortlist_id: str, actor: ActorCon
         successors = connection.execute('SELECT id,version FROM shortlist_revisions WHERE source_shortlist_id=%s ORDER BY version',
                                         (shortlist_id,)).fetchall()
     candidates = {c['candidate_id']: c for c in view['candidates']}
-    claims = view['claims']
+    claims, order = view['claims'], _criterion_ids(view)
     selected = []
     for row in rows:
         candidate = candidates[str(row['candidate_id'])]
@@ -1057,14 +1084,18 @@ def read_shortlist_view(store: CampaignStore, shortlist_id: str, actor: ActorCon
         unreadable_body = body is not None and not candidate['body_readable']
         support_ids = [str(s) for s in row['support_ids']]
         cited = {str(s['interpretation_id']) for s in candidate['dependencies'] if s['interpretation_id'] is not None}
+        acknowledged = decode_stored(row['acknowledged'], _readable_codes, SHORTLIST_UNREADABLE)[0]
         selected.append({'candidate_id': candidate['candidate_id'], 'account_key': candidate['account_key'],
                          'account_id': candidate['account_id'], 'reason': row['reason'] if state == 'available' else None,
                          'reason_basis': row['reason_basis'], 'reason_state': state, 'position': row['position'],
-                         'gaps': (body if unreadable_body else body['unknowns']) if body is not None else None,
+                         'gaps': (body if unreadable_body else [u for u in body['unknowns'] if not _criterion_code(u)])
+                         if body is not None else None,
                          'support_manifest': (body if unreadable_body else body.get('support_manifest')) if body is not None else None,
-                         'rationale': (body if unreadable_body else body['judgments']) if body is not None else None,
+                         'rationale': (body if unreadable_body else _rationale(body['judgments'], order, acknowledged))
+                         if body is not None else None,
                          'support_ids': support_ids,
-                         'acknowledged_unknowns': decode_stored(row['acknowledged'], _readable_codes, SHORTLIST_UNREADABLE)[0],
+                         'acknowledged_unknowns': [c for c in acknowledged if not _criterion_code(c)] if isinstance(acknowledged, list)
+                         else acknowledged,
                          'evidence': [claims[i] for i in support_ids if i in cited and i in claims] if state == 'available' else None,
                          'review_required': state != 'available'})
     states = [c['support_state'] for c in view['candidates']]
@@ -1097,7 +1128,7 @@ def read_shortlist_view(store: CampaignStore, shortlist_id: str, actor: ActorCon
                                                                   source_shortlist_id=revision['source_shortlist_id']),
                  'ranking_assessment': assessment, 'coverage': _projected_coverage(coverage),
                  'coverage_assessment': gated_coverage(coverage_assessment, states) if readable else coverage_assessment,
-                 'current_shortlist_version': revision['shortlist_version'], 'selected': selected, 'exploratory': True,
+                 'current_shortlist_version': revision['shortlist_version'], 'exploratory': True,
                  'review_required': any(s['review_required'] for s in selected),
                  'curation_successors': [[row['version'], str(row['id'])] for row in successors]}
     cited_rows = [s for item in selected if item['reason_state'] == 'available'
@@ -1106,4 +1137,8 @@ def read_shortlist_view(store: CampaignStore, shortlist_id: str, actor: ActorCon
     statement = {**_statement_inputs(view, revision['recorded_at']), 'unknowns': _unknown_codes(available_selected),
                  'evidence_ids': sorted({str(value) for s in cited_rows
                                          for value in (s['observation_id'], s['source_assertion_id'], s['interpretation_id']) if value})}
+    start = 0 if after is None else after + 1
+    page = selected[start:start + limit]
+    shortlist.update(selected=page, selected_count=len(selected),
+                     next_after=start + limit - 1 if len(selected) > start + limit else None)
     return {'outcome': 'governed', 'checked_at': checked_at, 'owners': view['owners'], 'shortlist': shortlist, 'statement': statement}

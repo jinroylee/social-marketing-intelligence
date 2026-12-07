@@ -28,6 +28,28 @@ export function fullUnknowns(candidate) {
     ...judgments.filter(judgment => judgment.state === 'unknown').map(judgment => `criterion:${judgment.criterion_id}`)];
 }
 
+/** The saved acknowledgements of one R14 selected item: its `acknowledged_unknowns`, then `criterion:<id>` for each
+ * judgment reference with `acknowledged` true, in criteria order (S12-R1-C8: R14 sends each criterion code on its judgment). */
+export function savedAcknowledged(item) {
+  const rationale = Array.isArray(item.rationale) ? item.rationale : [];
+  return [...(Array.isArray(item.acknowledged_unknowns) ? item.acknowledged_unknowns : []),
+    ...rationale.filter(judgment => judgment.acknowledged === true).map(judgment => `criterion:${judgment.criterion_id}`)];
+}
+
+/** Every selected item of one shortlist revision: R14 page by page (at most 23 items for each page) in rank order.
+ * The result is `{kind: 'read', selected}` or the first response that is not a read. */
+export async function readAllSelected(api, shortlistId) {
+  const selected = [];
+  let cursor = null;
+  for (;;) {
+    const response = await api.read(`/shortlists/${shortlistId}?limit=23` + (cursor === null ? '' : `&cursor=${encodeURIComponent(cursor)}`));
+    if (response.kind !== 'read' || !Array.isArray(response.data.selected)) return response;
+    selected.push(...response.data.selected);
+    if (typeof response.data.next_cursor !== 'string') return {kind: 'read', selected};
+    cursor = response.data.next_cursor;
+  }
+}
+
 /** The support IDs that a person can cite for a candidate: each judgment support ID once, in criteria order. */
 export function supportChoices(candidate) {
   const judgments = Array.isArray(candidate.judgments) ? candidate.judgments : [];
@@ -52,7 +74,7 @@ export function createCuration() {
       const fresh = saved.filter(item => typeof item?.candidate_id === 'string' && find(item.candidate_id) < 0).map(item => {
         const supportIds = Array.isArray(item.support_ids) ? [...item.support_ids] : [];
         return {candidate_id: item.candidate_id, reason: '', support_ids: supportIds, choices: [...supportIds],
-          acknowledged_unknowns: Array.isArray(item.acknowledged_unknowns) ? [...item.acknowledged_unknowns] : []};
+          acknowledged_unknowns: savedAcknowledged(item)};
       });
       items.unshift(...fresh);
     },
@@ -260,9 +282,9 @@ export function openComparison(ctx, query) {
     };
     renderCuration();
     (async () => {
-      const source = await api.read(`/shortlists/${query.shortlist}`);
-      if (closed || source.kind !== 'read' || !Array.isArray(source.data.selected)) return;
-      curation.seed(source.data.selected);
+      const source = await readAllSelected(api, query.shortlist);
+      if (closed || source.kind !== 'read') return;
+      curation.seed(source.selected);
       for (const candidate of shown) if (candidate?.candidate_id && !isUnreadable(candidate)) curation.attach(candidate);
       for (const item of curation.items) { const box = boxes.get(item.candidate_id); if (box) box.checked = true; }
       renderCuration();
@@ -283,10 +305,13 @@ export function openComparison(ctx, query) {
   return {curation, close() { closed = true; view.close(); }};
 }
 
-/** The shortlist view (R14) with the disposition, the R7 retry and successor links. */
+/** The shortlist view (R14): one page of selected items with labels from the criteria at the top, the disposition,
+ * the R7 retry and successor links. */
 export function openShortlist(ctx, query) {
   const {ui, api} = ctx;
   if (query.shortlist === null || query.shortlist === 'invalid' || query.campaign === 'invalid') { ui.add(notFound(ui)); return {close() {}}; }
+  let page = 0;
+  const cursors = [null];
   const commands = ui.part('section', {'data-shortlist-commands': ''});
   const governed = ui.part('section', {'data-governed': 'shortlist', 'aria-live': 'polite'});
   ui.add(ui.text('h2', LABEL.shortlist), commands.mount, governed.mount);
@@ -320,6 +345,7 @@ export function openShortlist(ctx, query) {
       if (Number.isSafeInteger(summary.selected_count)) governed.add(governed.text('p', tr => tr.t('decisions.selectedCount', {count: summary.selected_count}), {'data-selected-count': String(summary.selected_count)}));
       if (summary.empty_reason) governed.add(governed.text('p', codeText(EMPTY_REASON_TEXT, summary.empty_reason), {'data-empty-reason': summary.empty_reason}));
     }
+    const labels = new Map(!isUnreadable(profile) && Array.isArray(profile?.criteria) ? profile.criteria.map(item => [item.id, item.label]) : []);
     const list = governed.make('ol', {'data-selected': ''});
     for (const item of Array.isArray(data.selected) ? data.selected : []) {
       const entry = governed.part('li', {'data-selected-id': item.candidate_id ?? '', 'data-position': String(item.position ?? '')});
@@ -333,7 +359,8 @@ export function openShortlist(ctx, query) {
       if (Array.isArray(item.rationale)) {
         const rationale = entry.make('ul', {'data-field': 'rationale'});
         for (const judgment of item.rationale) {
-          rationale.append(entry.value('li', `${judgment.label ?? judgment.criterion_id} · ${judgment.state}`, {'data-judgment': judgment.criterion_id ?? ''}));
+          rationale.append(entry.value('li', `${labels.get(judgment.criterion_id) ?? judgment.criterion_id} · ${judgment.state}`,
+            {'data-judgment': judgment.criterion_id ?? '', 'data-state': judgment.state ?? ''}));
         }
         entry.add(entry.text('small', LABEL.rationale), rationale);
       }
@@ -348,6 +375,10 @@ export function openShortlist(ctx, query) {
       list.append(entry.mount);
     }
     governed.add(list);
+    const pager = governed.part('nav', {'data-pager': ''});
+    if (page > 0) pager.add(pager.button(LABEL.previous, () => { page--; view.refresh('explicit'); }, {'data-previous': ''}));
+    if (data.next_cursor) pager.add(pager.button(LABEL.next, () => { cursors[page + 1] = data.next_cursor; page++; view.refresh('explicit'); }, {'data-next': ''}));
+    governed.add(pager.mount);
     coverageNodes(governed, data.coverage_assessment);
     rankingNodes(governed, data.ranking_assessment);
     const disposition = governed.part('div', {'data-disposition': data.disposition?.status ?? ''});
@@ -377,7 +408,8 @@ export function openShortlist(ctx, query) {
     }
     governed.add(links.mount, ...limitsList(governed, data.result_statement));
   }
-  view = governedView(ctx, governed, {key: `shortlist:${query.shortlist}`, path: () => `/shortlists/${query.shortlist}`, render});
+  view = governedView(ctx, governed, {key: `shortlist:${query.shortlist}`, render,
+    path: () => cursors[page] === null ? `/shortlists/${query.shortlist}` : `/shortlists/${query.shortlist}?cursor=${encodeURIComponent(cursors[page])}`});
   return {close() { view.close(); }};
 }
 
