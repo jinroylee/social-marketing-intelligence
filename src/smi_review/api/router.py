@@ -87,10 +87,20 @@ class ApiRouter:
             'presentation': {'display_max_age_seconds': self.presentation.display_max_age_seconds,
                 'revalidation_interval_seconds': self.presentation.revalidation_interval_seconds}})
 
-    def reject(self, status: int, code=api_codes.INVALID_REQUEST):
-        """Project transport rejection without reflecting headers, bodies or exceptions."""
+    def _reasons(self, method: str, path: str) -> bool:
+        """Whether errors of this method and path carry ``error.reason``: a route with ``reasons`` matches both."""
+        return any(r.reasons and r.method == method and re.fullmatch(r.pattern, path) for r in self.routes)
+
+    def reject(self, status: int, code=api_codes.INVALID_REQUEST, *, method: str | None = None, target: str | None = None):
+        """Project transport rejection without reflecting headers, bodies or exceptions.
+
+        With the request ``method`` and ``target``, a refusal on a path of a ``reasons`` route
+        has ``error.reason`` (null), as the router-level refusals of that path have.
+        """
         context = RequestContext(self.actor, self.capabilities)
-        return json_response(error_envelope(ApiFault(code, status), context, self.clock()), status)
+        reasons = (method is not None and target is not None and is_api_target(target)
+                   and self._reasons(method, urlsplit(target).path.removeprefix('/api/v1')))
+        return json_response(error_envelope(ApiFault(code, status), context, self.clock(), reasons=reasons), status)
 
     def handle(self, method: str, target: str, *, body=b'', csrf_tokens=()):
         """Parse and dispatch one operation; failures never invoke HTML recovery or retry."""
@@ -103,7 +113,7 @@ class ApiRouter:
             if not is_api_target(target):
                 raise ApiFault(api_codes.NOT_FOUND, 404)
             path = parsed.path.removeprefix('/api/v1')
-            reasons = any(r.reasons and r.method == method and re.fullmatch(r.pattern, path) for r in self.routes)
+            reasons = self._reasons(method, path)
             if method == 'POST':
                 if len(csrf_tokens) != 1 or not csrf_tokens[0].isascii() or not hmac.compare_digest(csrf_tokens[0], self.csrf):
                     raise ApiFault(api_codes.CSRF_REQUIRED, 403)

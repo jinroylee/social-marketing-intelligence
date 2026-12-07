@@ -56,7 +56,7 @@ class ReviewHandler(BaseHTTPRequestHandler):
 
     def _reject(self, status: int, message: str):
         if is_api_target(self.path):
-            self._send(self.server.app.api.reject(status))
+            self._send(self.server.app.api.reject(status, method=self.command, target=self.path))
             return
         content = request_error(message, self.server.url)
         self._send(self.server.app.page("Request unavailable", content, status))
