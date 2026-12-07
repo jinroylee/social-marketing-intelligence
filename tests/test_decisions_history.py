@@ -377,3 +377,57 @@ def test_e24_r12_and_r15_read_undecodable_stored_values_as_unreadable(stack, tmp
             assert r12 == expected, column
         _set(fixture.db, table, column, original, row_id)
     assert {name: client.get(path)[1]['data'] for name, path in paths.items()} == {name: read[1]['data'] for name, read in clean.items()}
+
+
+# --- S12-R1-C7: a publication date is never cut ---------------------------------------------------------------------------------
+
+LONG_DATE = '2025-01-01T00:00:00.' + '1' * 3_000 + '+00:00'
+
+
+def _dated(value) -> list:
+    """Every ``publication_from`` and ``publication_to`` value and every ``truncated_fields`` list of one response, at any depth."""
+    found, pending = [], [value]
+    while pending:
+        item = pending.pop()
+        if isinstance(item, dict):
+            found += [(key, item[key]) for key in ('publication_from', 'publication_to', 'truncated_fields') if key in item]
+            pending += item.values()
+        elif isinstance(item, list):
+            pending += item
+    return found
+
+
+def test_r9_never_cuts_a_publication_date(journey):
+    fixture, _, client = journey
+    campaign = start(client, {**client.fixture_brief, 'publication_from': LONG_DATE, 'objective': 'O' * 2_000})
+    document = client.get(f"/briefs/{campaign['brief_id']}")[1]['data']['document']
+    assert document['publication_from'] == LONG_DATE
+    assert 'publication_from' not in document.get('truncated_fields', [])
+    sql(fixture.db, "UPDATE campaign_briefs SET document=jsonb_set(document,'{objective}',to_jsonb(%s::text)) WHERE id=%s",
+        ('O' * 2_001, campaign['brief_id']))
+    document = client.get(f"/briefs/{campaign['brief_id']}")[1]['data']['document']
+    assert document['objective'] == 'O' * 2_000 and document['truncated_fields'] == ['objective']
+    assert document['publication_from'] == LONG_DATE
+
+
+def test_c7_class_check_no_s12_read_cuts_a_publication_date(journey):
+    fixture, _, client = journey
+    campaign = start(client, {**client.fixture_brief, 'publication_from': LONG_DATE, 'publication_to': LONG_DATE.replace('2025', '2027')})
+    shortlist_id = recommend(client, campaign)[1]['receipt']['shortlist_id']
+    comparison_id = client.get(f'/shortlists/{shortlist_id}')[1]['data']['comparison_id']
+    sql(fixture.db, "UPDATE comparison_drafts SET coverage=jsonb_set(jsonb_set(coverage,'{requested_publication_from}',to_jsonb(%s::text)),"
+        "'{requested_publication_to}',to_jsonb(%s::text)) WHERE id=%s", (LONG_DATE, LONG_DATE.replace('2025', '2027'), comparison_id))
+    reads = [f"/briefs/{campaign['brief_id']}", f"/campaigns/{campaign['campaign_id']}/briefs", f'/comparisons/{comparison_id}',
+             f'/shortlists/{shortlist_id}']
+    seen = []
+    for path in reads:
+        status, page = client.get(path)
+        assert status == 200, path
+        found = _dated(page['data'])
+        seen += [key for key, _ in found if key != 'truncated_fields']
+        for key, value in found:
+            if key == 'truncated_fields':
+                assert not {'publication_from', 'publication_to'} & set(value), path
+            elif value is not None:
+                assert value in (LONG_DATE, LONG_DATE.replace('2025', '2027')), (path, key, len(value))
+    assert seen.count('publication_from') >= 3 and seen.count('publication_to') >= 3
