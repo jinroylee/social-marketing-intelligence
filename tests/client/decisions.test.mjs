@@ -7,7 +7,7 @@ import {createI18n} from '../../src/smi_review/static/client/i18n.mjs';
 import {catalogs} from '../../src/smi_review/static/client/catalogs.mjs';
 import {mountDecisions, readDecisionQuery} from '../../src/smi_review/static/client/decisions.mjs';
 import {briefDocument, briefHints, emptyBrief} from '../../src/smi_review/static/client/decision-briefs.mjs';
-import {createCuration, fullUnknowns} from '../../src/smi_review/static/client/decision-results.mjs';
+import {createCuration, fullUnknowns, readAllSelected, savedAcknowledged} from '../../src/smi_review/static/client/decision-results.mjs';
 import {BASE, clock} from './fixtures.mjs';
 import {createDocument, inventory, location} from './dom.mjs';
 
@@ -316,7 +316,7 @@ test('ac13 campaign history: R10 and R11 newest first with cursor paging and lin
 
 const item = (changes = {}) => ({candidate_id: A1, account_key: {platform: 'instagram', namespace: 'public', kind: 'account', native_id: 'acct-a1'},
   account_id: 'acc-1', reason: 'Mentions B1 in captions', reason_basis: 'automated', reason_state: 'available', position: 0,
-  gaps: ['fees', 'audience_geography'], rationale: [{criterion_id: 'c-brand', label: 'Brand mention', state: 'satisfied'}],
+  gaps: ['fees', 'audience_geography'], rationale: [{criterion_id: 'c-brand', state: 'satisfied', review_status: 'provisional', acknowledged: false}],
   support_ids: [O1], acknowledged_unknowns: [], evidence: [{id: O1, span: {text: 'B1 caption text'}}], review_required: false, ...changes});
 const shortlist = (changes = {}) => ({shortlist_id: S, campaign_id: C, brief_id: B, comparison_id: X, version: 1, status: 'generated', source_shortlist_id: null,
   recorded_by: 'local-rule-preparation', actor_kind: 'automation', recorded_at: '2026-11-02T00:00:00+00:00', method_version: 'current-kb-deterministic-shortlist-v1',
@@ -571,4 +571,60 @@ test('ac13 every module that entry.mjs loads is in the served bundled asset list
   }
   assert.ok(seen.size >= 12, [...seen].join());
   for (const name of seen) assert.ok(served.has(name), name);
+});
+
+test('s12-r1-c8 shortlist view: labels come from the criteria at the top; next and previous load the selected pages', async () => {
+  const first = shortlist({selected: [item()], selected_count: 2, next_cursor: '0'});
+  const second = shortlist({selected: [item({candidate_id: A2, position: 1, reason: 'Second reason',
+    rationale: [{criterion_id: 'c-fee', state: 'unknown', review_status: 'provisional', acknowledged: false}]})], selected_count: 2, next_cursor: null});
+  const s = setup({search: `?view=shortlist&campaign=${C}&shortlist=${S}`, routes: {
+    [`GET /shortlists/${S}`]: governed(first, ['open_comparison']), [`GET /shortlists/${S}?cursor=0`]: governed(second, ['open_comparison'])}});
+  await settle();
+  const judgment = s.one(`[data-selected-id="${A1}"] [data-judgment="c-brand"]`);
+  assert.equal(judgment.textContent, 'Brand mention · satisfied');
+  assert.equal(judgment.getAttribute('data-state'), 'satisfied');
+  assert.equal(s.one('[data-previous]'), null);
+  s.click('[data-next]');
+  await settle();
+  assert.equal(s.calls.at(-1).path, `/shortlists/${S}?cursor=0`);
+  assert.equal(s.one(`[data-selected-id="${A1}"]`), null);
+  assert.equal(s.one(`[data-selected-id="${A2}"] [data-judgment="c-fee"]`).textContent, 'Fee · unknown');
+  assert.equal(s.one('[data-next]'), null);
+  s.click('[data-previous]');
+  await settle();
+  assert.equal(s.calls.at(-1).path, `/shortlists/${S}`);
+  assert.ok(s.one(`[data-selected-id="${A1}"]`));
+  s.decisions.close();
+});
+
+test('s12-r1-c8 the saved acknowledgements join the other codes and each acknowledged judgment, in criteria order', () => {
+  assert.deepEqual(savedAcknowledged({acknowledged_unknowns: ['fees'], rationale: [
+    {criterion_id: 'c-brand', state: 'satisfied', acknowledged: false}, {criterion_id: 'c-fee', state: 'unknown', acknowledged: true},
+    {criterion_id: 'c-product', state: 'unknown', acknowledged: true}]}), ['fees', 'criterion:c-fee', 'criterion:c-product']);
+  assert.deepEqual(savedAcknowledged({acknowledged_unknowns: ['fees'], rationale: null}), ['fees']);
+  assert.deepEqual(savedAcknowledged({acknowledged_unknowns: {state: 'unreadable', code: 'shortlist_unreadable'}, rationale: null}), []);
+});
+
+test('s12-r1-c8 readAllSelected reads every page of 23 in rank order and stops on the first failure', async () => {
+  const pages = {[`/shortlists/${S}?limit=23`]: {kind: 'read', data: {selected: [{candidate_id: A1}], next_cursor: '22'}},
+    [`/shortlists/${S}?limit=23&cursor=22`]: {kind: 'read', data: {selected: [{candidate_id: A2}], next_cursor: null}}};
+  const paths = [];
+  const api = {read: async path => { paths.push(path); return pages[path]; }};
+  assert.deepEqual(await readAllSelected(api, S), {kind: 'read', selected: [{candidate_id: A1}, {candidate_id: A2}]});
+  assert.deepEqual(paths, [`/shortlists/${S}?limit=23`, `/shortlists/${S}?limit=23&cursor=22`]);
+  const failure = {kind: 'error', error: {code: 'unavailable'}};
+  pages[`/shortlists/${S}?limit=23&cursor=22`] = failure;
+  assert.equal(await readAllSelected(api, S), failure);
+});
+
+test('s12-r1-c4 every malformed decision ID shows not found without a request, whichever screen the view selects', async () => {
+  for (const search of ['?campaign=oops', '?view=new-brief&campaign=oops', `?campaign=${C}&brief=oops`,
+    `?view=shortlist&campaign=${C}&shortlist=${S}&brief=oops`, `?view=comparison&comparison=${X}&offer=oops`,
+    `?view=offer&offer=${E}&shortlist=oops`, `?view=interpretation&campaign=${C}&brief=${B}&comparison=oops`,
+    `?view=edit-brief&campaign=${C}&offer=oops`]) {
+    const s = setup({search});
+    await settle();
+    assert.equal(s.calls.length, 0, search);
+    assert.equal(s.one('[data-view-state="not-found"]').textContent, catalogs.en['decisions.state.notFound'], search);
+  }
 });

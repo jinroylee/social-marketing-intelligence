@@ -47,10 +47,16 @@ def invalid(reason: str | None = None) -> ApiFault:
 
 
 def campaign_fault(error: EvidenceError) -> ApiFault:
-    """Map one owner code by the AC3 table; a code outside the lists is 503 ``unavailable`` with reason null."""
+    """Map one owner code by the AC3 table; the reason is always a code of ``REASONS`` or null.
+
+    A code that ends in ``not_found`` is 404 ``not_found``, with reason null when it is
+    not in ``NOT_FOUND_REASONS``. Any other code outside the lists is 503 ``unavailable``
+    with reason null.
+    """
     code = error.code
     if code.endswith('not_found'):
-        return ApiFault(api_codes.NOT_FOUND, 404, api_codes.RETRY_SAME_READ, detail={'reason': code})
+        # Every not-found code is 404; only a listed code is the reason (S12-R1-C9).
+        return ApiFault(api_codes.NOT_FOUND, 404, api_codes.RETRY_SAME_READ, detail={'reason': code if code in NOT_FOUND_REASONS else None})
     if code in CONFLICT_REASONS:
         return ApiFault(api_codes.CONFLICT, 409, api_codes.RETRY_NEW_HUMAN_REQUEST, detail={'reason': code})
     if code in RESUME_REASONS:

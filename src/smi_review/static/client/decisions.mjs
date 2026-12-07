@@ -6,11 +6,11 @@
  * inspector) stays mounted beside this region; the `candidate` key stays with it.
  *
  * Each selection adds one history entry. A key that is not a canonical UUID shows the
- * not-found text and sends no request. Screen state (drafts, choices, request IDs) lives
+ * not-found text and sends no request, also when the selected screen does not read that key. Screen state (drafts, choices, request IDs) lives
  * in memory only; nothing goes to localStorage, sessionStorage or IndexedDB.
  */
 import {LABEL, VIEW_STATE_TEXT} from './decision-text.mjs';
-import {readDecisionQuery, region, selectionSearch} from './decision-ui.mjs';
+import {DECISION_KEYS, readDecisionQuery, region, selectionSearch} from './decision-ui.mjs';
 import {openBriefForm, openCampaign, openInterpretation} from './decision-briefs.mjs';
 import {openComparison, openOffer, openShortlist} from './decision-results.mjs';
 
@@ -21,9 +21,10 @@ const SCREENS = Object.freeze({
   comparison: openComparison, shortlist: openShortlist, offer: openOffer,
 });
 
-/** Two queries open the same screen when every key matches; the interpretation view takes a new `interpretation` in place. */
+/** Two queries open the same screen when every key matches; the interpretation view takes a new `interpretation` in place.
+ * A query with a malformed key never updates a screen in place (S12-R1-C4). */
 function sameScreen(a, b) {
-  return a !== null && Object.keys(b).every(name => a[name] === b[name] || name === 'interpretation' && b.view === 'interpretation');
+  return a !== null && !DECISION_KEYS.some(name => b[name] === 'invalid') && Object.keys(b).every(name => a[name] === b[name] || name === 'interpretation' && b.view === 'interpretation');
 }
 
 /** Find or add the decisions mount: `[data-decisions]`, else a new section after the workspace detail. */
@@ -64,13 +65,16 @@ export function mountDecisions({document, api, translator, freshness, location =
   const ctx = Object.freeze({document, api, translator, freshness, ui, go, link});
 
   function open(next) {
-    if (next.view === 'invalid') { ui.add(ui.text('p', VIEW_STATE_TEXT['not-found'], {'data-view-state': 'not-found'})); return null; }
+    // Any malformed key, used by the selected screen or not, shows not found and sends no request (S12-R1-C4).
+    if (DECISION_KEYS.some(name => next[name] === 'invalid')) {
+      ui.add(ui.text('p', VIEW_STATE_TEXT['not-found'], {'data-view-state': 'not-found'}));
+      return null;
+    }
     if (next.view !== null) return SCREENS[next.view](ctx, next);
     if (next.campaign === null) {
       ui.add(link(ui, LABEL.newBrief, {view: 'new-brief'}, {'data-new-brief': ''}));
       return null;
     }
-    if (next.campaign === 'invalid') return null;
     return openCampaign(ctx, next);
   }
   function route() {

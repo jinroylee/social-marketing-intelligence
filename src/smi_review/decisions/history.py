@@ -94,11 +94,12 @@ class History:
     # R12
     def interpretation(self, context, interpretation_id: str) -> ApiRead:
         reviewer = self.w.reviewer()
-        found = owner_call(self.w.campaigns.read_interpretation, interpretation_id, reviewer)
+        found = owner_call(campaign_reads.read_interpretation_view, self.w.campaigns, interpretation_id, reviewer)
         brief = owner_call(campaign_reads.read_brief, self.w.campaigns, found['brief_id'], reviewer)
         profile = found['executable_profile']
-        generated = [c for c in profile.get('criteria', ())
-                     if isinstance(c, dict) and c.get('basis') == 'model_generated'] if isinstance(profile, dict) else []
+        # A readable profile has a criteria list; an unreadable one stays one unreadable value (S12-R1-C6).
+        generated = ([c for c in profile['criteria'] if c.get('basis') == 'model_generated'] if isinstance(profile.get('criteria'), list)
+                     else profile) if isinstance(profile, dict) else []
         human = brief['document'].get('criteria') if 'objective' in brief['document'] else brief['document']
         selectable = found['status'] == 'succeeded' and found['brief_version'] == brief['current_brief_version']
         data = {'interpretation_id': found['interpretation_id'], 'campaign_id': found['campaign_id'], 'brief_id': found['brief_id'],
@@ -109,17 +110,13 @@ class History:
 
     # R15
     def offer(self, context, event_id: str) -> ApiRead:
-        offer = owner_call(self.w.recommendations.regeneration_offer, event_id, self.w.reviewer())
+        offer = owner_call(self.w.recommendations.offer_view, event_id, self.w.reviewer())
         event, campaign = offer['event'], offer['campaign']
         successor = next((a['outcome']['shortlist_id'] for a in offer['actions']
                           if isinstance(a['outcome'], dict) and a['outcome'].get('shortlist_id')), None)
-        brief = campaign['briefs'][0]
         data = {'event_id': event['event_id'], 'task_id': event['task_id'], 'outcome': event['outcome'],
                 'source_shortlist_id': offer['source_shortlist_id'], 'method': 'ranked' if offer['ranked'] else 'deterministic',
-                'campaign': {'campaign_id': campaign['campaign_id'], 'brief_version': brief['version'],
-                             'shortlist_version': campaign['shortlist_version'], 'brief_id': brief['id'],
-                             'interpretations': [{'interpretation_id': i['interpretation_id'], 'recorded_at': i['recorded_at']}
-                                                 for i in campaign['interpretations']]},
+                'campaign': {key: campaign[key] for key in ('campaign_id', 'brief_version', 'shortlist_version', 'brief_id', 'interpretations')},
                 'successor_shortlist_id': successor,
                 'actions': [{key: a[key] for key in ('request_id', 'initiator', 'producer', 'recorded_at', 'outcome')} for a in offer['actions']]}
         offered = event['campaign_discovery']['regeneration_href'] is not None and successor is None

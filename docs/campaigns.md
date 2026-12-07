@@ -343,9 +343,9 @@ S12 serves the campaign decision journey through the routes R1 to R17 of [local 
 | R6 | `POST /api/v1/shortlists/{shortlist_id}/curations` | `save_shortlist` with `source_shortlist_id` and `confirmed=True` (human) |
 | R7 | `POST /api/v1/shortlists/{shortlist_id}/discovery-admission` | `CampaignRecommendations.admit` (server automation) |
 | R8 | `POST /api/v1/regeneration-offers/{event_id}/accept` | `CampaignRecommendations.regenerate` (human initiator, server automation producer) |
-| R9 to R12, R17 | Brief, history and interpretation reads | `read_brief`, `brief_page`, `shortlist_page`, `read_interpretation`, `interpretation_page` of `smi_campaigns.reads` and `CampaignStore` |
+| R9 to R12, R17 | Brief, history and interpretation reads | `read_brief`, `brief_page`, `shortlist_page`, `read_interpretation_view`, `interpretation_page` of `smi_campaigns.reads` |
 | R13, R14 | `GET /api/v1/comparisons/{comparison_id}`, `GET /api/v1/shortlists/{shortlist_id}` | `read_comparison` and `read_shortlist` with the owner validity ports (governed) |
-| R15, R16 | `GET /api/v1/regeneration-offers/{event_id}`, `GET /api/v1/regenerations/{request_id}` | `CampaignRecommendations.regeneration_offer` and `read_regeneration` |
+| R15, R16 | `GET /api/v1/regeneration-offers/{event_id}`, `GET /api/v1/regenerations/{request_id}` | `CampaignRecommendations.offer_view` (over `smi_campaigns.reads.offer_context`) and `read_regeneration` |
 
 **Explicit interpretation selection.** R4, R5 and R8 take `interpretation_id`. Null uses the structured human profile. An ID uses that succeeded interpretation of the same current brief. Nothing selects an interpretation by default. R12 reports `selectable` true only for a succeeded interpretation of the current brief.
 
@@ -355,7 +355,7 @@ S12 serves the campaign decision journey through the routes R1 to R17 of [local 
 
 **Curation.** R6 saves only a confirmed human revision of the named source shortlist. Without `payload.confirmed` true, R6 saves nothing. The legacy browser draft save is retired. The owner operation `save_shortlist` with `confirmed=False` and the `smi-ingest save-shortlist` command still save an unconfirmed draft.
 
-**Regeneration offer.** R15 (`GET /api/v1/regeneration-offers/{event_id}`) reads `regeneration_offer`. It offers `accept_regeneration` only while the completion offers regeneration and no successor exists. R8 (`POST /api/v1/regeneration-offers/{event_id}/accept`) calls `regenerate` with the current heads. An event has at most one successor. When an R8 of an event has saved a successor, a later R8 of the same event with a new request ID and the current heads returns that first outcome as `duplicate` and saves nothing. The offer never changes the saved shortlist.
+**Regeneration offer.** R15 (`GET /api/v1/regeneration-offers/{event_id}`) reads `offer_view`: the `regeneration_offer` items with a source-free campaign context that reads no brief document, profile or interpretation JSON. It offers `accept_regeneration` only while the completion offers regeneration and no successor exists. R8 (`POST /api/v1/regeneration-offers/{event_id}/accept`) calls `regenerate` with the current heads. An event has at most one successor. When an R8 of an event has saved a successor, a later R8 of the same event with a new request ID and the current heads returns that first outcome as `duplicate` and saves nothing. The offer never changes the saved shortlist.
 
 ### Decision route limits
 

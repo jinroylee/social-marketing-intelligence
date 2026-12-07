@@ -287,3 +287,16 @@ def test_e33_each_contract_number_names_its_bound(document):
     assert len(sentences) >= 5
     for sentence in sentences:
         assert any(word in sentence for word in BOUND_WORDS), sentence
+
+
+def test_offer_screen_doc_states_installed_content():
+    """S12-R1-C10: the offer screen section states what the screen shows; the brief and its criteria open on another screen."""
+    text = ' '.join(section(read('docs/local-review.md'), '## Explicit discovery regeneration').split())
+    for claim in ('shows the current human brief and executable criteria', 'Costs link to the existing accounting view'):
+        assert claim not in text, claim
+    for phrase in ('the event and its outcome', 'the task link', 'the source shortlist link', 'the current brief ID and heads',
+                   'a link that opens the brief and its criteria on the interpretation screen',
+                   'the succeeded interpretations of the current brief', 'the saved method', 'the action history'):
+        assert phrase in text, phrase
+    guide = ' '.join(read('docs/user-guide.md').split())
+    assert 'Inspect the current human brief and profile.' not in guide

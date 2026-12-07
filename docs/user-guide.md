@@ -569,7 +569,7 @@ These conditions can cause a refusal:
 
 A mixed-platform scope labels the platforms that the discovery did not search. The offline corpus can return nothing. An import of old captures cannot satisfy freshness.
 
-**Execute and regenerate.** Copy the `task_id` that the disposition returns. If the disposition is `not_recorded`, select **Try the discovery admission again** on the shortlist screen (R7). R7 admits one time only. Then run `run-offline-task TASK_ID` separately. A usable or partial durable completion with current usable publication links offers regeneration. Its link opens the offer screen (`view=offer`, R15). Inspect the current human brief and profile. Explicitly select any successful interpretation of the current brief. Then select **Regenerate and save a successor** (R8).
+**Execute and regenerate.** Copy the `task_id` that the disposition returns. If the disposition is `not_recorded`, select **Try the discovery admission again** on the shortlist screen (R7). R7 admits one time only. Then run `run-offline-task TASK_ID` separately. A usable or partial durable completion with current usable publication links offers regeneration. Its link opens the offer screen (`view=offer`, R15). Follow the brief link to examine the current human brief and its criteria on the interpretation screen. Explicitly select any successful interpretation of the current brief. Then select **Regenerate and save a successor** (R8).
 
 The action saves one successor generated shortlist with the original actual deterministic or ranked method. An event has at most one successor. The successor can stay unchanged or empty. The action never changes the old shortlist. It does not upgrade a deterministic method only because a model is now configured.
 

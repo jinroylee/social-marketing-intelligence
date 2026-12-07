@@ -85,7 +85,7 @@ const comparison = {comparison_id: X, campaign_id: C, brief_id: B, brief_version
 const source = {shortlist_id: S, campaign_id: C, comparison_id: X, version: 1, status: 'generated', reason: null,
   selected: [{candidate_id: A2, position: 0, reason: 'Generated rationale text', support_ids: [I2], acknowledged_unknowns: []},
     {candidate_id: A1, position: 1, reason: 'Second generated rationale', support_ids: [I1], acknowledged_unknowns: []}]};
-const routes = {[`GET /comparisons/${X}`]: governed(comparison, ['recommend', 'inspect_candidate']), [`GET /shortlists/${S}`]: governed(source, ['curate']),
+const routes = {[`GET /comparisons/${X}`]: governed(comparison, ['recommend', 'inspect_candidate']), [`GET /shortlists/${S}?limit=23`]: governed(source, ['curate']),
   [`GET /campaigns/${C}`]: read({campaign_id: C, brief_version: 1, shortlist_version: 1, briefs: [{id: B, version: 1}]}),
   [`POST /shortlists/${S}/curations`]: receipt({status: 'confirmed', shortlist_id: S2, version: 2})};
 
