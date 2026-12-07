@@ -228,3 +228,65 @@ def test_gf1_r5_with_a_request_id_of_a_regeneration_is_a_shortlist_request_confl
     before = snapshot(offered.fixture.db)
     refused(recommend(offered.client, offered.campaign, shortlist_version=2, request_id=request_id), 'shortlist_request_conflict')
     assert snapshot(offered.fixture.db) == before
+
+
+# --- GF2: heads above the client safe-integer bound -------------------------------------------------------------------------
+
+def head_commands(j, shortlist_id: str):
+    """Each command head of R2-R6 as ``(name, send(value), named head)``; ``send`` uses a new request ID."""
+    campaign = j.campaign
+    return [
+        ('r2', lambda value: revise(j, new_id(), head=value), 'brief_version'),
+        ('r3', lambda value: interpret(j, new_id(), head=value), 'brief_version'),
+        ('r4', lambda value: j.client.command(f"/campaigns/{campaign['campaign_id']}/comparisons", target=campaign['brief_id'],
+                                              expected_head=value, payload={'interpretation_id': None}), 'brief_version'),
+        ('r5-brief', lambda value: recommend(j.client, campaign, brief_version=value, shortlist_version=1), 'brief_version'),
+        ('r5-shortlist', lambda value: recommend(j.client, campaign, shortlist_version=value), 'shortlist_version'),
+        ('r6', lambda value: curate(j, new_id(), shortlist_id, head=value), 'shortlist_version'),
+    ]
+
+
+@pytest.mark.parametrize('value', [SAFE + 1, 10 ** 20], ids=['safe-plus-one', 'ten-to-twenty'])
+def test_gf2_each_head_above_the_safe_integer_bound_is_400_and_writes_nothing(journey, value):
+    shortlist_id = generated(journey)['shortlist_id']
+    for name, send, _ in head_commands(journey, shortlist_id):
+        before = snapshot(journey.fixture.db)
+        status, result = send(value)
+        assert (status, result['error']['code']) == (400, 'invalid_request'), name
+        assert snapshot(journey.fixture.db) == before, name
+
+
+def test_gf2_a_head_at_the_safe_integer_bound_is_a_stale_head_with_integer_heads(journey):
+    shortlist_id = generated(journey)['shortlist_id']
+    current = {'brief_version': 1, 'shortlist_version': 1}
+    for name, send, head in head_commands(journey, shortlist_id):
+        before = snapshot(journey.fixture.db)
+        status, result = send(SAFE)
+        assert status == 409, (name, result)
+        error = result['error']
+        assert (error['reason'], error['expected_head'], error['current_head']) == (f'{head}_conflict', SAFE, current[head]), name
+        assert type(error['expected_head']) is int and type(error['current_head']) is int
+        assert snapshot(journey.fixture.db) == before, name
+
+
+@pytest.mark.parametrize(('field', 'reason'), [('brief_version', 'brief_version_conflict'), ('shortlist_version', 'shortlist_version_conflict')])
+def test_gf2_r8_heads_above_the_bound_are_400_and_at_the_bound_are_stale(offered, field, reason):
+    current = {'brief_version': 1, 'shortlist_version': 1}
+    before = snapshot(offered.fixture.db)
+    for value in (SAFE + 1, 10 ** 20):
+        status, result = accept(offered, new_id(), **{**current, field: value})
+        assert (status, result['error']['code']) == (400, 'invalid_request')
+    assert snapshot(offered.fixture.db) == before
+    status, result = accept(offered, new_id(), **{**current, field: SAFE})
+    assert status == 409
+    assert (result['error']['reason'], result['error']['expected_head'], result['error']['current_head']) == (reason, SAFE, 1)
+    assert snapshot(offered.fixture.db) == before
+
+
+def test_gf2_r7_head_must_stay_null(journey):
+    shortlist_id = generated(journey)['shortlist_id']
+    before = snapshot(journey.fixture.db)
+    for value in (SAFE + 1, 1):
+        status, result = journey.client.command(f'/shortlists/{shortlist_id}/discovery-admission', expected_head=value, payload={})
+        assert (status, result['error']['code']) == (400, 'invalid_request')
+    assert snapshot(journey.fixture.db) == before
