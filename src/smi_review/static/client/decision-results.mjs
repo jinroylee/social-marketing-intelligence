@@ -335,7 +335,7 @@ export function openShortlist(ctx, query) {
     if (isUnreadable(profile)) brief.add(brief.text('p', codeText(UNREADABLE_TEXT, profile.code), {'data-unreadable': 'profile'}));
     else if (profile) {
       brief.add(brief.text('span', tr => tr.t('decisions.briefVersion', {version: profile.brief_version ?? '—'}), {'data-brief-version': String(profile.brief_version ?? '')}),
-        criteriaList(brief, profile.criteria, {'data-human-criteria': ''}));
+        criteriaList(brief, Array.isArray(data.criteria) ? data.criteria : [], {'data-human-criteria': ''}));
     } else brief.add(brief.text('p', LABEL.legacyProfile));
     if (data.brief_id && campaign) brief.add(ctx.link(brief, LABEL.openBrief, {view: 'interpretation', campaign, brief: data.brief_id}));
     governed.add(brief.mount);
@@ -345,7 +345,7 @@ export function openShortlist(ctx, query) {
       if (Number.isSafeInteger(summary.selected_count)) governed.add(governed.text('p', tr => tr.t('decisions.selectedCount', {count: summary.selected_count}), {'data-selected-count': String(summary.selected_count)}));
       if (summary.empty_reason) governed.add(governed.text('p', codeText(EMPTY_REASON_TEXT, summary.empty_reason), {'data-empty-reason': summary.empty_reason}));
     }
-    const labels = new Map(!isUnreadable(profile) && Array.isArray(profile?.criteria) ? profile.criteria.map(item => [item.id, item.label]) : []);
+    const labels = new Map(Array.isArray(data.criteria) ? data.criteria.map(item => [item.criterion_id, item.label]) : []);
     const list = governed.make('ol', {'data-selected': ''});
     for (const item of Array.isArray(data.selected) ? data.selected : []) {
       const entry = governed.part('li', {'data-selected-id': item.candidate_id ?? '', 'data-position': String(item.position ?? '')});

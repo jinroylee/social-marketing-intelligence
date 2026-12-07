@@ -952,6 +952,13 @@ def _criteria(profile: Any) -> Any:
     return [{'criterion_id': c['id'], **{key: c.get(key) for key in CRITERION_KEYS}} for c in profile['criteria']]
 
 
+def _profile_without_criteria(profile: Any) -> Any:
+    """The pinned profile without ``criteria``; an unreadable or legacy null profile stays unchanged."""
+    if not isinstance(profile, dict) or 'criteria' not in profile:
+        return profile
+    return {key: value for key, value in profile.items() if key != 'criteria'}
+
+
 def _projected_coverage(coverage: Any) -> Any:
     """The AC6 coverage fields; the discovery seeds are counted, never copied."""
     if not isinstance(coverage, dict) or 'candidate_count' not in coverage:
@@ -1101,7 +1108,9 @@ def read_shortlist_view(store: CampaignStore, shortlist_id: str, actor: ActorCon
     revision that names this one as its source), ``selected_count`` and ``next_after``.
     ``selected`` is one page in rank order: ``limit`` is 1-23 and ``after`` is ``None`` or
     the rank index (0-99) of the last item of the previous page; bad bounds raise
-    ``invalid_shortlist_page``. The criteria come one time, in ``executable_profile``. Each
+    ``invalid_shortlist_page``. ``criteria`` comes one time, in the shape of the R13
+    ``criteria`` (``{criterion_id, label, kind, value, required, operator, unknown_handling,
+    importance}``), and ``executable_profile`` holds the other profile keys only. Each
     ``rationale`` item is the judgment reference ``{criterion_id, state, review_status,
     acknowledged}`` in criteria order; ``gaps`` and ``acknowledged_unknowns``
     hold no ``criterion:<id>`` code, because the judgment with that ID and state
@@ -1186,7 +1195,8 @@ def read_shortlist_view(store: CampaignStore, shortlist_id: str, actor: ActorCon
                  'recorded_by': revision['recorded_by'], 'actor_kind': revision['actor_kind'], 'recorded_at': revision['recorded_at'].isoformat(),
                  'method_version': revision['method_version'], 'ordering': revision['ordering'],
                  'selection_summary': decode_stored(revision['summary'], _readable_summary, SHORTLIST_UNREADABLE)[0],
-                 'executable_profile': view['profile'],
+                 # The criteria come one time, in the R13 item shape; the profile keeps its other keys (S12 GF1).
+                 'criteria': _criteria(view['profile']), 'executable_profile': _profile_without_criteria(view['profile']),
                  'execution_profile': shortlist_execution_profile(base, ranking=configuration, method_version=revision['method_version'],
                                                                   ordering=revision['ordering'],
                                                                   source_shortlist_id=revision['source_shortlist_id']),
