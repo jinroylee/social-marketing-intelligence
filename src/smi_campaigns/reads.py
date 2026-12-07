@@ -401,3 +401,232 @@ def _values(store: CampaignStore, members: list[dict], validity: dict | None, ac
               'value': c['value'], 'supporting_assertion_ids': [c['source_assertion_id']], 'derived_at': c['recorded_at']}
              for m in members if m['availability'] == 'available' for c in (by_id[i] for i in m['interpretation_ids'])]
     return observed, items
+
+
+# --- S12 source-free decision reads ----------------------------------------------------------------------------------
+
+# The client safe-integer bound; a stored count above it, negative or not an integer is unreadable.
+MAX_READABLE_COUNT = 9_007_199_254_740_991
+HISTORY_LIMIT = 50
+BRIEF_INTERPRETATION_LIMIT = 20
+SHORTLIST_UNREADABLE = 'shortlist_unreadable'
+BRIEF_KEYS = ('catalog_id', 'brand_id', 'product_ids', 'objective', 'target_market', 'platforms', 'criteria',
+              'known_accounts', 'context', 'publication_from', 'publication_to', 'original_input')
+# Saved method versions and their display label keys; a null method is a legacy revision.
+METHOD_LABELS = {'current-kb-deterministic-shortlist-v1': 'automated_deterministic_unranked',
+                 'current-kb-supported-ranking-responses-v1': 'automated_model_ranked',
+                 'human-shortlist-curation-v1': 'human_curated'}
+
+
+def readable_count(value: Any) -> bool:
+    """Return whether a stored count is an integer from 0 to the client safe-integer bound (booleans are not counts)."""
+    return type(value) is int and 0 <= value <= MAX_READABLE_COUNT
+
+
+def unreadable(code: str) -> dict[str, str]:
+    """The value that replaces a whole stored JSON value which the S12 reads cannot decode."""
+    return {'state': 'unreadable', 'code': code}
+
+
+def method_label(method_version: Any) -> str:
+    """Map a saved shortlist method version to its label key; ``unrecorded`` for a legacy or unknown method."""
+    return METHOD_LABELS.get(method_version, 'unrecorded') if isinstance(method_version, str) else 'unrecorded'
+
+
+def _readable_profile(profile: Any) -> bool:
+    return profile is None or (isinstance(profile, dict) and isinstance(profile.get('criteria'), list)
+                               and all(_strings(c, 'id', 'label', 'kind') and type(c.get('required')) is bool for c in profile['criteria']))
+
+
+def _readable_summary(summary: Any) -> bool:
+    return summary is None or (isinstance(summary, dict) and all(
+        readable_count(value) if key.endswith('_count') else value is None or isinstance(value, str) for key, value in summary.items()))
+
+
+def decode_stored(raw: Any, readable, code: str) -> tuple[Any, bool]:
+    """Decode one stored value; return ``(value, True)`` or ``(unreadable(code), False)``."""
+    value = _decode(raw)
+    return (value, True) if value is not _UNREADABLE and readable(value) else (unreadable(code), False)
+
+
+def _campaign_row(connection, store: CampaignStore, campaign_id: str):
+    row = connection.execute('SELECT id,brief_version,shortlist_version FROM campaigns WHERE id=%s AND workspace_id=%s',
+                             (campaign_id, store.workspace_id)).fetchone() if _uuid(campaign_id) else None
+    if row is None:
+        raise EvidenceError('campaign_not_found')
+    return row
+
+
+def campaign_heads(store: CampaignStore, campaign_id: str, actor: ActorContext) -> dict[str, Any]:
+    """Return the current ``brief_version`` and ``shortlist_version`` of one campaign; no write."""
+    actor.require_workspace(store.workspace_id)
+    with store.db.connect() as connection:
+        checked_at = connection.execute('SELECT now() AS now').fetchone()['now']
+        row = _campaign_row(connection, store, campaign_id)
+    return {'campaign_id': campaign_id, 'brief_version': row['brief_version'], 'shortlist_version': row['shortlist_version'],
+            'checked_at': checked_at}
+
+
+def shortlist_identity(store: CampaignStore, shortlist_id: str, actor: ActorContext) -> dict[str, Any]:
+    """Return the source-free identity of one shortlist revision and the current campaign heads.
+
+    Keys: ``shortlist_id``, ``campaign_id``, ``comparison_id``, ``brief_id``, ``version``,
+    ``status``, ``actor_kind``, ``method_version``, ``brief_version``, ``shortlist_version``.
+    An unknown or malformed ID raises ``shortlist_not_found``.
+    """
+    actor.require_workspace(store.workspace_id)
+    with store.db.connect() as connection:
+        row = connection.execute(
+            'SELECT r.id,r.campaign_id,r.comparison_id,r.brief_id,r.version,r.status,r.actor_kind,r.method_version,'
+            'c.brief_version,c.shortlist_version FROM shortlist_revisions r JOIN campaigns c ON c.id=r.campaign_id '
+            'WHERE r.id=%s AND c.workspace_id=%s', (shortlist_id, store.workspace_id)).fetchone() if _uuid(shortlist_id) else None
+    if row is None:
+        raise EvidenceError('shortlist_not_found')
+    return {'shortlist_id': shortlist_id, 'campaign_id': str(row['campaign_id']), 'comparison_id': str(row['comparison_id']),
+            'brief_id': str(row['brief_id']), 'version': row['version'], 'status': row['status'], 'actor_kind': row['actor_kind'],
+            'method_version': row['method_version'], 'brief_version': row['brief_version'], 'shortlist_version': row['shortlist_version']}
+
+
+def recorded_requests(store: CampaignStore, campaign_id: str, request_id: str) -> frozenset[str]:
+    """Return which campaign records already hold ``request_id``: ``brief``, ``interpretation``, ``comparison``, ``shortlist``, ``ranking``.
+
+    Commands use it to tell an exact retry from a new request; the owner operations
+    still decide the outcome of both.
+    """
+    with store.db.connect() as connection:
+        _campaign_row(connection, store, campaign_id)
+        rows = connection.execute(
+            "SELECT 'brief' AS kind FROM campaign_briefs WHERE campaign_id=%(c)s AND request_id=%(r)s "
+            "UNION ALL SELECT 'interpretation' FROM campaign_criteria_interpretations WHERE campaign_id=%(c)s AND request_id=%(r)s "
+            "UNION ALL SELECT 'comparison' FROM comparison_drafts WHERE campaign_id=%(c)s AND request_id=%(r)s "
+            "UNION ALL SELECT 'shortlist' FROM shortlist_revisions WHERE campaign_id=%(c)s AND request_id=%(r)s "
+            "UNION ALL SELECT 'ranking' FROM campaign_ranking_assessments WHERE campaign_id=%(c)s AND request_id=%(r)s",
+            {'c': campaign_id, 'r': request_id}).fetchall()
+    return frozenset(row['kind'] for row in rows)
+
+
+def _history_bounds(before: Any, limit: Any) -> None:
+    if type(limit) is not int or not 1 <= limit <= HISTORY_LIMIT or before is not None and (type(before) is not int or before < 1):
+        raise EvidenceError('invalid_history_page')
+
+
+def brief_page(store: CampaignStore, campaign_id: str, actor: ActorContext, *, before: int | None = None,
+               limit: int = 20) -> dict[str, Any]:
+    """Return brief versions below ``before`` (all when ``None``), newest first; ``limit`` is 1-50.
+
+    Each item is ``{brief_id, version, status ('current'|'superseded'), recorded_by,
+    actor_kind, recorded_at, objective, target_market}``; an unreadable document puts the
+    unreadable value in ``objective`` and ``target_market``. ``next_before`` is the version
+    of the last item when an older version exists, else ``None``.
+    """
+    actor.require_workspace(store.workspace_id)
+    _history_bounds(before, limit)
+    with store.db.connect() as connection:
+        checked_at = connection.execute('SELECT now() AS now').fetchone()['now']
+        campaign = _campaign_row(connection, store, campaign_id)
+        rows = connection.execute('SELECT id,version,document::text AS document,recorded_by,recorded_at FROM campaign_briefs '
+                                  'WHERE campaign_id=%s AND (%s::int IS NULL OR version<%s) ORDER BY version DESC LIMIT %s',
+                                  (campaign_id, before, before, limit + 1)).fetchall()
+    items = []
+    for row in rows[:limit]:
+        document, readable = decode_stored(row['document'], _readable_brief, CAMPAIGN_BRIEF_UNREADABLE)
+        items.append({'brief_id': str(row['id']), 'version': row['version'],
+                      'status': 'current' if row['version'] == campaign['brief_version'] else 'superseded',
+                      'recorded_by': row['recorded_by'], 'actor_kind': 'human', 'recorded_at': row['recorded_at'].isoformat(),
+                      'objective': document['objective'] if readable else document,
+                      'target_market': document['target_market'] if readable else document})
+    return {'briefs': items, 'next_before': rows[limit - 1]['version'] if len(rows) > limit else None, 'checked_at': checked_at}
+
+
+def shortlist_page(store: CampaignStore, campaign_id: str, actor: ActorContext, *, before: int | None = None,
+                   limit: int = 20) -> dict[str, Any]:
+    """Return shortlist revisions below ``before``, newest first; ``limit`` is 1-50.
+
+    Each item is ``{shortlist_id, comparison_id, brief_id, version, status, recorded_by,
+    actor_kind, recorded_at, method_label, selection_summary, source_shortlist_id}``;
+    an unreadable summary is ``{state: 'unreadable', code: 'shortlist_unreadable'}``.
+    """
+    actor.require_workspace(store.workspace_id)
+    _history_bounds(before, limit)
+    with store.db.connect() as connection:
+        checked_at = connection.execute('SELECT now() AS now').fetchone()['now']
+        _campaign_row(connection, store, campaign_id)
+        rows = connection.execute('SELECT id,comparison_id,brief_id,version,status,recorded_by,actor_kind,recorded_at,method_version,'
+                                  'selection_summary::text AS summary,source_shortlist_id FROM shortlist_revisions '
+                                  'WHERE campaign_id=%s AND (%s::int IS NULL OR version<%s) ORDER BY version DESC LIMIT %s',
+                                  (campaign_id, before, before, limit + 1)).fetchall()
+    items = [{'shortlist_id': str(row['id']), 'comparison_id': str(row['comparison_id']), 'brief_id': str(row['brief_id']),
+              'version': row['version'], 'status': row['status'], 'recorded_by': row['recorded_by'], 'actor_kind': row['actor_kind'],
+              'recorded_at': row['recorded_at'].isoformat(), 'method_label': method_label(row['method_version']),
+              'selection_summary': decode_stored(row['summary'], _readable_summary, SHORTLIST_UNREADABLE)[0],
+              'source_shortlist_id': str(row['source_shortlist_id']) if row['source_shortlist_id'] else None}
+             for row in rows[:limit]]
+    return {'shortlists': items, 'next_before': rows[limit - 1]['version'] if len(rows) > limit else None, 'checked_at': checked_at}
+
+
+def _brief_row(connection, store: CampaignStore, brief_id: str):
+    row = connection.execute('SELECT b.id,b.campaign_id,b.version,b.document::text AS document,b.executable_profile::text AS profile,'
+                             'b.recorded_by,b.recorded_at,c.brief_version FROM campaign_briefs b JOIN campaigns c ON c.id=b.campaign_id '
+                             'WHERE b.id=%s AND c.workspace_id=%s', (brief_id, store.workspace_id)).fetchone() if _uuid(brief_id) else None
+    if row is None:
+        raise EvidenceError('campaign_brief_not_found')
+    return row
+
+
+def _interpretation_items(rows) -> list[dict[str, Any]]:
+    return [{'interpretation_id': str(row['id']), 'status': row['status'], 'reason': row['reason'],
+             'recorded_at': row['recorded_at'].isoformat(), 'finished_at': row['finished_at'].isoformat() if row['finished_at'] else None}
+            for row in rows]
+
+
+def interpretation_page(store: CampaignStore, brief_id: str, actor: ActorContext, *, after: str | None = None,
+                        limit: int = 20) -> dict[str, Any]:
+    """Return the interpretation outcomes of one brief, newest first by ``(recorded_at, id)``; ``limit`` is 1-50.
+
+    ``after`` is the ID of the last outcome of the previous page; an ID that is not an
+    outcome of this brief raises ``invalid_interpretation_cursor``. Items are
+    ``{interpretation_id, status, reason, recorded_at, finished_at}``.
+    """
+    actor.require_workspace(store.workspace_id)
+    _history_bounds(None, limit)
+    with store.db.connect() as connection:
+        checked_at = connection.execute('SELECT now() AS now').fetchone()['now']
+        _brief_row(connection, store, brief_id)
+        anchor = None
+        if after is not None:
+            anchor = connection.execute('SELECT recorded_at,id FROM campaign_criteria_interpretations WHERE id=%s AND brief_id=%s',
+                                        (after, brief_id)).fetchone() if _uuid(after) else None
+            if anchor is None:
+                raise EvidenceError('invalid_interpretation_cursor')
+        rows = connection.execute('SELECT id,status,reason,recorded_at,finished_at FROM campaign_criteria_interpretations '
+                                  'WHERE brief_id=%s AND (%s::timestamptz IS NULL OR (recorded_at,id)<(%s,%s::uuid)) '
+                                  'ORDER BY recorded_at DESC,id DESC LIMIT %s',
+                                  (brief_id, anchor and anchor['recorded_at'], anchor and anchor['recorded_at'], anchor and anchor['id'],
+                                   limit + 1)).fetchall()
+    items = _interpretation_items(rows[:limit])
+    return {'interpretations': items, 'next_after': items[-1]['interpretation_id'] if len(rows) > limit else None,
+            'checked_at': checked_at}
+
+
+def read_brief(store: CampaignStore, brief_id: str, actor: ActorContext) -> dict[str, Any]:
+    """Reopen one exact brief version with the 20 newest interpretation outcomes and the count of all of them.
+
+    ``document`` holds only the brief document keys (``BRIEF_KEYS``). A document or
+    profile that the loader rule cannot read is ``{state: 'unreadable', code:
+    'campaign_brief_unreadable'}``. No write and no governed read.
+    """
+    actor.require_workspace(store.workspace_id)
+    with store.db.connect() as connection:
+        checked_at = connection.execute('SELECT now() AS now').fetchone()['now']
+        row = _brief_row(connection, store, brief_id)
+        count = connection.execute('SELECT count(*) AS n FROM campaign_criteria_interpretations WHERE brief_id=%s', (brief_id,)).fetchone()['n']
+        newest = connection.execute('SELECT id,status,reason,recorded_at,finished_at FROM campaign_criteria_interpretations WHERE brief_id=%s '
+                                    'ORDER BY recorded_at DESC,id DESC LIMIT %s', (brief_id, BRIEF_INTERPRETATION_LIMIT)).fetchall()
+    document, readable = decode_stored(row['document'], _readable_brief, CAMPAIGN_BRIEF_UNREADABLE)
+    if readable:
+        document = {key: document[key] for key in BRIEF_KEYS if key in document}
+    return {'brief_id': brief_id, 'campaign_id': str(row['campaign_id']), 'version': row['version'], 'document': document,
+            'executable_profile': decode_stored(row['profile'], _readable_profile, CAMPAIGN_BRIEF_UNREADABLE)[0],
+            'recorded_by': row['recorded_by'], 'recorded_at': row['recorded_at'].isoformat(), 'current_brief_version': row['brief_version'],
+            'interpretations': [{key: item[key] for key in ('interpretation_id', 'status', 'reason')} for item in _interpretation_items(newest)],
+            'interpretation_count': count, 'interpretations_truncated': count > BRIEF_INTERPRETATION_LIMIT, 'checked_at': checked_at}
