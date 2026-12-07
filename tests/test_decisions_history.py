@@ -369,6 +369,10 @@ def test_e24_r12_and_r15_read_undecodable_stored_values_as_unreadable(stack, tmp
         if (table, column) == ('campaign_briefs', 'document'):
             assert r12['human_criteria'] == UNREADABLE_BRIEF and read['r9'][1]['data']['document'] == UNREADABLE_BRIEF
             assert {k: v for k, v in r12.items() if k != 'human_criteria'} == {k: v for k, v in expected.items() if k != 'human_criteria'}
+        elif (table, column) == ('campaign_briefs', 'executable_profile'):
+            # E79: R9 returns this column and shows the code; R12 returns nothing from it.
+            assert read['r9'][1]['data']['executable_profile'] == UNREADABLE_BRIEF
+            assert r12 == expected
         elif (table, column) == ('campaign_criteria_interpretations', 'executable_profile'):
             assert r12['generated_criteria'] == UNREADABLE_BRIEF, value[:20]
             assert {k: v for k, v in r12.items() if k != 'generated_criteria'} == {
