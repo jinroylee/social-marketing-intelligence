@@ -18,6 +18,7 @@ import psycopg
 from smi_campaigns import Brief, Selection
 from smi_campaigns import reads as campaign_reads
 from smi_campaigns.contracts import CONTEXT_FIELDS
+from smi_campaigns.reads import MAX_READABLE_COUNT
 from smi_ingestion.evidence import EvidenceError
 
 from ..api.contracts import ApiFault, ApiRead
@@ -100,7 +101,8 @@ def check_brief(document: Any) -> Brief:
 
 
 def _head(value: Any, minimum: int) -> int:
-    if type(value) is not int or value < minimum:
+    # A conflict echoes the sent head, so it must stay a safe integer for the client (S12-GC1).
+    if type(value) is not int or not minimum <= value <= MAX_READABLE_COUNT:
         raise invalid()
     return value
 
