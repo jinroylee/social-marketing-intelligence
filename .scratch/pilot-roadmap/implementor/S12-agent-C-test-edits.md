@@ -1334,3 +1334,25 @@ Base 5460afe; edits are in commit 27b46d7. Generated from `git diff -U0 5460afe 
 
 No edit.
 
+
+## Later edit: commit 4bea4d1 (lead)
+
+The lead restored the owner-value assertions that 27b46d7 dropped (interpretation model and method revision, capability unavailable). They are owner reads now, because no S12 route carries these values. Generated from `git diff -U0 f387ad8 4bea4d1 -- tests/`.
+
+```diff
+--- a/tests/test_campaign_regeneration.py
++++ b/tests/test_campaign_regeneration.py
+@@ -2,0 +3,2 @@
++import json
++
+@@ -423,0 +426,2 @@ def test_offer_shows_current_human_needs_and_generated_profile_provenance_before
++    stored = json.dumps(app.campaigns.read_interpretation(interpretation['interpretation_id'], HUMAN)['configuration'])
++    assert 'synthetic-model-revision-v1' in stored and 'campaign-criteria-responses-v1' in stored
+--- a/tests/test_criteria_interpretation.py
++++ b/tests/test_criteria_interpretation.py
+@@ -339,0 +340 @@ def test_browser_inspects_generated_profile_before_explicit_comparison_and_block
++        assert 'synthetic-responses-model-v1' in json.dumps(interpretation['configuration'])
+@@ -356,0 +358,2 @@ def test_browser_inspects_generated_profile_before_explicit_comparison_and_block
++    assert 'synthetic-responses-model-v1' in json.dumps(store.read_interpretation(interpretation['interpretation_id'], HUMAN)['configuration'])
++    assert restarted.app.campaigns.interpretation_capability(HUMAN)['reason'] == 'model_route_unavailable'
+```
