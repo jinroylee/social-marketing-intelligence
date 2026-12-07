@@ -513,7 +513,24 @@ C_TOPIC = {'id': 'c-topic', 'label': 'Glow routine topic', 'kind': 'topic_mentio
            'operator': 'include', 'unknown_handling': 'acknowledge'}
 
 
+def full_gaps(item: dict) -> list[str]:
+    """The full unknown list of one R14 selected item: its ``gaps``, then ``criterion:<id>`` for each judgment with state ``unknown``."""
+    return [*item['gaps'], *(f"criterion:{j['criterion_id']}" for j in item['rationale'] or () if j['state'] == 'unknown')]
+
+
 def confirmable(item: dict, reason: str = 'Fits the brief') -> dict:
     """An R6 selection of one available R14 selected item that cites its support and acknowledges its gaps."""
     return {'candidate_id': item['candidate_id'], 'reason': reason, 'support_ids': item['support_ids'],
-            'acknowledged_unknowns': item['gaps']}
+            'acknowledged_unknowns': full_gaps(item)}
+
+
+def all_selected(client: Api, shortlist_id: str, *, limit: int = 23) -> list[dict]:
+    """Every R14 selected item of one shortlist revision, page by page."""
+    items, cursor = [], None
+    while True:
+        status, page = client.get(f'/shortlists/{shortlist_id}?limit={limit}' + (f'&cursor={cursor}' if cursor is not None else ''))
+        assert status == 200, page
+        items += page['data']['selected']
+        cursor = page['data']['next_cursor']
+        if cursor is None:
+            return items

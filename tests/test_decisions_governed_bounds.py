@@ -6,8 +6,8 @@ import json
 import uuid
 from datetime import timedelta
 
-from decisions_support import (BRAND_B1, C_TOPIC, EMOJI, MIB, PRODUCT_P1, all_candidates, api, build_f12, compare, confirmable, criterion,
-                               curate, make_app, publish_post, recommend, sql, start)
+from decisions_support import (BRAND_B1, C_TOPIC, EMOJI, MIB, PRODUCT_P1, all_candidates, all_selected, api, build_f12, compare, confirmable,
+                               criterion, curate, make_app, publish_post, recommend, snapshot, sql, start)
 from support.clock import BASE
 
 REASON = '가' * 600
@@ -193,3 +193,106 @@ def test_e69_one_hundred_real_candidates_have_one_member_each(stack, tmp_path):
     candidates = all_candidates(client, compare(client, start(client, fixture.brief())))
     assert len(candidates) == 100
     assert all(len(item['observation_ids']) == 1 for item in candidates)
+
+
+# --- S12-R1-C8: R14 pages its selected items; the criteria come one time ----------------------------------------------------
+
+def test_e13_r14_with_the_largest_valid_brief_stays_within_the_response_bound(stack, tmp_path):
+    fixture = build_f12(stack, tmp_path, large=12)
+    client = api(make_app(fixture))
+    ids = [f'c{index:02d}' for index in range(50)]
+    criteria = [criterion(identifier, EMOJI * 500, 'brand_mention', BRAND_B1 if index == 0 else f'brand-{index:02d}')
+                for index, identifier in enumerate(ids)]
+    status, result = recommend(client, start(client, fixture.brief(criteria=criteria)))
+    assert status == 200 and result['receipt']['status'] == 'generated', result
+    status, raw = raw_get(client, f"/shortlists/{result['receipt']['shortlist_id']}")
+    assert status == 200 and len(raw) <= MIB, len(raw)
+    data = json.loads(raw)['data']
+    assert [c['id'] for c in data['executable_profile']['criteria']] == ids
+    assert all(c['label'] == EMOJI * 500 for c in data['executable_profile']['criteria'])
+    assert data['selected'] and data['selected_count'] == len(data['selected']) <= 20 and data['next_cursor'] is None
+    for item in data['selected']:
+        assert [j['criterion_id'] for j in item['rationale']] == ids
+        assert all(set(j) == {'criterion_id', 'state', 'review_status', 'support_ids', 'acknowledged'} for j in item['rationale'])
+        assert not any(code.startswith('criterion:') for code in item['gaps'])
+
+
+def _worst_shortlist(stack, fixture, client) -> str:
+    """A confirmed revision of 100 selected items at every AC8 bound: 50 criteria of 100-code-point IDs and
+    500-code-point labels and values, 50 unknown judgments with 3 support IDs, every gap acknowledged, long
+    reasons and account keys."""
+    for index in range(100):
+        publish_post(stack, f'worst-{index}', f'worst-creator-{index:03d}', 'Orbelle Lumen Serum glowroutine', captured_days=1,
+                     published_days=1)
+    brief = fixture.brief(publication_from=(BASE - timedelta(days=2)).isoformat(), criteria=[
+        criterion('c-brand', 'Brand mention', 'brand_mention', BRAND_B1, required=True),
+        criterion('c-product', 'Product mention', 'product_mention', PRODUCT_P1), C_TOPIC])
+    campaign = start(client, brief)
+    status, result = recommend(client, campaign)
+    assert status == 200, result
+    chosen = [item for item in all_selected(client, result['receipt']['shortlist_id']) if len(item['support_ids']) == 3]
+    assert len(chosen) == 100
+    receipt = curate(client, result['receipt']['shortlist_id'], [confirmable(item, REASON) for item in chosen], shortlist_version=1)
+    criteria = [{'id': EMOJI * 98 + f'{index:02d}', 'label': EMOJI * 500, 'kind': 'custom', 'value': EMOJI * 500, 'required': False,
+                 'operator': 'include', 'unknown_handling': 'acknowledge', 'importance': 'preference', 'basis': 'human_structured_input'}
+                for index in range(50)]
+    sql(fixture.db, "UPDATE campaign_briefs SET executable_profile=jsonb_set(executable_profile,'{criteria}',%s::jsonb) WHERE id=%s",
+        (json.dumps(criteria), campaign['brief_id']))
+    rows = sql(fixture.db, 'SELECT c.id::text AS id,c.position,c.body::text AS body FROM comparison_candidates c '
+               'JOIN shortlist_revisions r ON r.comparison_id=c.comparison_id WHERE r.id=%s', (receipt['shortlist_id'],))
+    assert len(rows) == 100
+    for row in rows:
+        body = json.loads(row['body'])
+        body['judgments'] = [{'criterion_id': c['id'], 'label': c['label'], 'state': 'unknown', 'required': False,
+                              'unknown_handling': 'acknowledge', 'reason': EMOJI * 500, 'review_status': 'provisional',
+                              'support_ids': [str(uuid.uuid4()) for _ in range(3)]} for c in criteria]
+        body['unknowns'] = [u for u in body['unknowns'] if not u.startswith('criterion:')] + [f"criterion:{c['id']}" for c in criteria]
+        key = {'platform': EMOJI * 100, 'namespace': EMOJI * 100, 'kind': EMOJI * 100, 'native_id': EMOJI * 97 + f"{row['position']:03d}"}
+        sql(fixture.db, 'UPDATE comparison_candidates SET body=%s::jsonb,account_key=%s::jsonb WHERE id=%s',
+            (json.dumps(body), json.dumps(key), row['id']))
+        sql(fixture.db, 'UPDATE shortlist_selections SET acknowledged_unknowns=%s::jsonb,reason=%s WHERE revision_id=%s AND candidate_id=%s',
+            (json.dumps(body['unknowns']), EMOJI * 600, receipt['shortlist_id'], row['id']))
+    return receipt['shortlist_id']
+
+
+def test_e13_r14_worst_pages_of_23_selected_items_fit_one_mebibyte(stack, tmp_path):
+    fixture = build_f12(stack, tmp_path)
+    client = api(make_app(fixture))
+    shortlist_id = _worst_shortlist(stack, fixture, client)
+    sizes, positions, cursor = [], [], None
+    while True:
+        status, raw = raw_get(client, f'/shortlists/{shortlist_id}?limit=23' + (f'&cursor={cursor}' if cursor is not None else ''))
+        assert status == 200 and len(raw) <= MIB, len(raw)
+        data = json.loads(raw)['data']
+        assert len(data['executable_profile']['criteria']) == 50 and data['selected_count'] == 100
+        sizes.append(len(data['selected']))
+        for item in data['selected']:
+            assert item['reason_state'] == 'available' and item['reason'] == EMOJI * 500 and 'reason' in item['truncated_fields']
+            assert len(item['rationale']) == 50 and all(j['state'] == 'unknown' and j['acknowledged'] for j in item['rationale'])
+            assert all(len(j['support_ids']) == 3 and 'label' not in j for j in item['rationale'])
+            assert not any(code.startswith('criterion:') for code in item['gaps'] + item['acknowledged_unknowns'])
+            positions.append(item['position'])
+        cursor = data['next_cursor']
+        if cursor is None:
+            break
+    assert sizes == [23, 23, 23, 23, 8] and positions == list(range(100))
+    status, raw = raw_get(client, f'/shortlists/{shortlist_id}')
+    assert status == 200 and len(raw) <= MIB
+    data = json.loads(raw)['data']
+    assert len(data['selected']) == 20 and data['next_cursor'] == '19'
+
+
+def test_e13_r14_page_bounds_are_400_and_write_nothing(stack, tmp_path):
+    fixture = build_f12(stack, tmp_path)
+    client = api(make_app(fixture))
+    status, result = recommend(client, start(client, fixture.brief()))
+    shortlist_id = result['receipt']['shortlist_id']
+    before = snapshot(fixture.db)
+    for query in ('limit=0', 'limit=24', 'limit=01', 'limit=x', 'cursor=100', 'cursor=-1', 'cursor=01', 'limit=1&limit=1', 'page=1'):
+        status, page = client.get(f'/shortlists/{shortlist_id}?{query}')
+        assert (status, page['error']['code']) == (400, 'invalid_request'), query
+    assert snapshot(fixture.db) == before
+    items = all_selected(client, shortlist_id, limit=1)
+    assert len(items) == client.get(f'/shortlists/{shortlist_id}?limit=23')[1]['data']['selected_count'] >= 2
+    assert [item['position'] for item in items] == sorted(item['position'] for item in items)
+    assert client.get(f'/shortlists/{shortlist_id}?limit=23&cursor=99')[1]['data']['selected'] == []
