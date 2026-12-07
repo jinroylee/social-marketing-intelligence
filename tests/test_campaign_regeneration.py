@@ -1,5 +1,7 @@
 """Explicit campaign regeneration at public owner and protected HTTP seams."""
 
+import json
+
 import pytest
 
 from smi_tasks import CompletionInbox, OfflineTaskWorker
@@ -421,6 +423,8 @@ def test_offer_shows_current_human_needs_and_generated_profile_provenance_before
     assert interpretation['interpretation_id'] in [i['interpretation_id'] for i in offer['interpretations']]
     generated = client.get('/interpretations/' + interpretation['interpretation_id'])[1]['data']['generated_criteria']
     assert {c['label'] for c in generated} == {'Exclude PR', 'Prefer skincare'}
+    stored = json.dumps(app.campaigns.read_interpretation(interpretation['interpretation_id'], HUMAN)['configuration'])
+    assert 'synthetic-model-revision-v1' in stored and 'campaign-criteria-responses-v1' in stored
 
 
 

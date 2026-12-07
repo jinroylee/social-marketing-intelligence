@@ -337,6 +337,7 @@ def test_browser_inspects_generated_profile_before_explicit_comparison_and_block
         interpretation = app.campaigns.read_campaign(created['campaign_id'], HUMAN)['interpretations'][0]
         listed = client.get(f"/briefs/{created['brief_id']}/interpretations")[1]['data']['interpretations']
         assert interpretation['interpretation_id'] in [i['interpretation_id'] for i in listed]
+        assert 'synthetic-responses-model-v1' in json.dumps(interpretation['configuration'])
         assert app.campaigns.read_campaign(created['campaign_id'], HUMAN)['comparisons'] == []
         _, _, html = request(url, path=path + '/dataset-comparison')
         compare_fields = form(html, path + '/comparisons')
@@ -354,6 +355,8 @@ def test_browser_inspects_generated_profile_before_explicit_comparison_and_block
     restarted = Api(ReviewApp(store.db, HUMAN.actor_id))
     _, read = restarted.get(f"/interpretations/{interpretation['interpretation_id']}")
     assert read['data']['status'] == 'succeeded' and read['data']['generated_criteria']
+    assert 'synthetic-responses-model-v1' in json.dumps(store.read_interpretation(interpretation['interpretation_id'], HUMAN)['configuration'])
+    assert restarted.app.campaigns.interpretation_capability(HUMAN)['reason'] == 'model_route_unavailable'
 
 
 def test_browser_unavailable_route_and_stale_form_keep_exact_retry_context(campaigns, monkeypatch):
