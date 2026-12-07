@@ -116,7 +116,7 @@ Each error of a request whose method and path match an S12 route has `error.reas
 - 503 `configuration_required`: `human_action_required`, `automation_action_required` and `campaign_task_authority_required`.
 - 503 `unavailable`, retry `same-read`, reason null: a database error and each other owner code.
 
-The client maps each reason through one finite map (`REASON_TEXT`) with EN and KO text. An unknown reason shows the `unavailable` text. A refusal of the transport layer before the router (Host, Origin, body length, media type) has no `error.reason`.
+The client maps each reason through one finite map (`REASON_TEXT`) with EN and KO text. An unknown reason shows the `unavailable` text. A refusal of the transport layer before the router (Host, Origin, body length, media type, unreadable body) also has `error.reason` (null) when an S12 route has the same method and path. A refusal on another path keeps its exact error object.
 
 ### Campaign reasons
 
@@ -165,7 +165,7 @@ After the parity tests, these legacy routes return 404:
 | `GET /shortlists/{id}` | `/?view=shortlist&shortlist=<id>` and R14 |
 | `GET /inbox/{id}/regenerate`, `POST /inbox/{id}/regenerate` | `/?view=offer&offer=<id>` with R15 and R8 |
 
-The frozen-dataset comparison stays. Its form moves to the legacy page `GET /campaigns/{id}/dataset-comparison`. `POST /campaigns/{id}/comparisons` keeps its body and status, and its success redirect goes to `/?campaign=<id>&view=comparison&comparison=<comparison_id>`. The draft save of the legacy curation form is dropped on purpose. R6 saves only confirmed human revisions. An unconfirmed draft stays available only through the owner operation `save_shortlist` and the `smi-ingest save-shortlist` command. The planning, inbox and task pages keep their routes, and their links go to the new screen URLs.
+The frozen-dataset comparison stays. Its form moves to the legacy page `GET /campaigns/{id}/dataset-comparison`. `POST /campaigns/{id}/comparisons` keeps its body and status, and its success redirect goes to `/?campaign=<id>&view=comparison&comparison=<comparison_id>`. The draft save of the legacy curation form is dropped on purpose. R6 saves only confirmed human revisions. An unconfirmed draft stays available only through the owner operation `save_shortlist` and the `smi-ingest save-shortlist` command. The planning, inbox and task pages keep their routes, and their links go to the new screen URLs. The inbox offer link opens `/?view=offer&offer=<event_id>`. The campaign history screen links to the task form, the planning page and the dataset-comparison page.
 
 ### Developer checks
 
@@ -314,7 +314,7 @@ A pipeline and lineage view connects tasks, attempts, runs, failures, observatio
 
 ## Offline acquisition submission and status
 
-To configure supplied-reference fixture JSON, start with `smi-review --offline-manifest examples/synthetic/json-manifest.json`. For bounded offline keyword discovery, use `examples/synthetic/keyword-discovery-manifest.json`. A campaign links to `/campaigns/CAMPAIGN_ID/tasks/new`. The form shows the exact current brief, the configured references, the digest and the limits. `POST /campaigns/CAMPAIGN_ID/tasks` accepts only the purpose, the request identity and the current brief. The server constructs its named human actor and the campaign origin.
+To configure supplied-reference fixture JSON, start with `smi-review --offline-manifest examples/synthetic/json-manifest.json`. For bounded offline keyword discovery, use `examples/synthetic/keyword-discovery-manifest.json`. The campaign history screen (`/?campaign=CAMPAIGN_ID`) links to `/campaigns/CAMPAIGN_ID/tasks/new`. The form shows the exact current brief, the configured references, the digest and the limits. `POST /campaigns/CAMPAIGN_ID/tasks` accepts only the purpose, the request identity and the current brief. The server constructs its named human actor and the campaign origin.
 
 The server rejects supplied origin, actor, approval or collector fields. The existing Origin, Host and CSRF protection applies. A submission redirects immediately to `/tasks/TASK_ID` and does not fetch anything. After a recoverable validation, request or version error, the form shows the escaped purpose and the original request identity again. A stale form keeps its recognized historical campaign brief and links to the current brief for a new submission. If the brief is not recognized, the server replaces it with the current scope that it reads, and it shows a visible error.
 
@@ -360,9 +360,9 @@ These pages have no browser forms for configuration, measurement or recovery, an
 
 ## Bounded campaign criteria
 
-The interpretation screen shows the generated criteria beside the original human constraints, with the exact brief, model, method and schema, and with cost links. **Use this interpretation** explicitly chooses a succeeded interpretation of the current brief for the next comparison or recommendation. The generation never starts a comparison or an acquisition. The trusted `ReviewApp` composition accepts `ResponsesRoute`, `ResponsesTransport` and a credential. By default, `ResponsesHTTPTransport` is disabled. Only an explicit `enabled=True` provider configuration with verified model bounds can dispatch.
+The interpretation screen shows the generated criteria beside the original human constraints, with the exact brief, the status, the reason and the producer. The interpretation read (R12) does not return the model, method, schema or cost link of an interpretation. **Use this interpretation** explicitly chooses a succeeded interpretation of the current brief for the next comparison or recommendation. The generation never starts a comparison or an acquisition. The trusted `ReviewApp` composition accepts `ResponsesRoute`, `ResponsesTransport` and a credential. By default, `ResponsesHTTPTransport` is disabled. Only an explicit `enabled=True` provider configuration with verified model bounds can dispatch.
 
-No environment credential or browser field enables it. The standard startup shows **Model route unavailable**. All verification uses simulated external connections. The page claims no live receipt, no account readiness and no human quality result.
+No environment credential or browser field enables it. With the standard startup, R3 records a `blocked` interpretation with the reason `model_route_unavailable`. All verification uses simulated external connections. The page claims no live receipt, no account readiness and no human quality result.
 
 R3 keeps the Origin, CSRF and server actor controls, and it accepts only the request, the brief and the brief version. The server rejects authority and configuration fields. A stale request gives 409 and the screen keeps the retry context. Saved outcomes reopen after a restart, and synthetic costs stay different from costs that a provider reports. These states are visible: failure, blocked, refused, incomplete, stale, meter and uncertain. This includes interrupted attempts, and the system does not silently issue them again.
 
