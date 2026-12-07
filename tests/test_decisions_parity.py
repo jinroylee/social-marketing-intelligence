@@ -21,8 +21,9 @@ from decisions_support import (BRAND_B1, C_TOPIC, F12_CATALOG_ID, HUMAN, PRODUCT
                                interpretation_options, make_app, model_options, recommend, served, start)
 
 ROOT = Path(__file__).parents[1]
+# A missing Node fails the test: tests/client/AGENTS.md forbids a skip of a missing prerequisite.
+NODE = shutil.which('node') or 'node'
 SCRIPT = ROOT / 'tests/client/decisions-http.mjs'
-pytestmark = pytest.mark.skipif(shutil.which('node') is None, reason='node is required for the client parity checks')
 
 # Controls of the retired brief form (GET /campaigns/new, GET /campaigns/{id}/edit) and their screen inputs.
 BRIEF_FIELDS = ('catalog_id', 'brand_id', 'product_ids', 'objective', 'target_market', 'platforms', 'campaign_dates', 'budget',
@@ -59,7 +60,7 @@ class Screen:
 
 def screen(url: str, search: str, steps: list | tuple = ()) -> Screen:
     """Run the client modules on ``search`` against the server at ``url`` and return the decisions region."""
-    process = subprocess.run([shutil.which('node'), str(SCRIPT), url, search, json.dumps(list(steps))], capture_output=True,
+    process = subprocess.run([NODE, str(SCRIPT), url, search, json.dumps(list(steps))], capture_output=True,
                              text=True, timeout=120, stdin=subprocess.DEVNULL)
     assert process.returncode == 0, process.stdout + process.stderr
     report = json.loads(process.stdout.strip().splitlines()[-1].removeprefix('REPORT '))

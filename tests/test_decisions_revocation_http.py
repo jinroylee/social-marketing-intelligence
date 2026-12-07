@@ -9,14 +9,13 @@ import shutil
 import subprocess
 from pathlib import Path
 
-import pytest
-
 from decisions_support import build_f12, by_native, deny, make_app, recommend, served, start
 
 ROOT = Path(__file__).parents[1]
+# A missing Node fails the test: tests/client/AGENTS.md forbids a skip of a missing prerequisite.
+NODE = shutil.which('node') or 'node'
 SCRIPT = ROOT / 'tests/client/decisions-http.mjs'
 DEPENDENT = ('reason', 'rationale', 'gaps', 'evidence')
-pytestmark = pytest.mark.skipif(shutil.which('node') is None, reason='node is required for the client revocation check')
 
 
 def item(elements: list[dict], candidate_id: str) -> list[dict]:
@@ -43,7 +42,7 @@ def test_e59_withdrawal_removes_dependent_values_from_r14_and_from_the_client_on
         selected = by_native(before['data']['selected'])
         a1, a2 = selected['a1-creator'], selected['a2-creator']
         assert status == 200 and a1['reason'] and a1['evidence'] and a1['gaps'], a1
-        process = subprocess.Popen([shutil.which('node'), str(SCRIPT), client.url,
+        process = subprocess.Popen([NODE, str(SCRIPT), client.url,
                                     f"?view=shortlist&campaign={campaign['campaign_id']}&shortlist={shortlist_id}",
                                     json.dumps([['snapshot'], ['pause'], ['focus']])],
                                    stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
