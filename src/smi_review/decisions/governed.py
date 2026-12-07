@@ -6,17 +6,23 @@ comparison, selected or not, through ``compose_governed``. Invalid owner metadat
 withholds the data. Text is cut at 500 code points and account-key fields at 100,
 each cut marked in ``truncated_fields``. ``data.result_statement`` has the ten AC7 keys
 in every state; a value that depends on a withdrawn or unreadable input is null.
+
+A page holds at most ``limit`` items and stops before the next item would make the
+response larger than 1,048,576 bytes; it holds at least one item, and ``next_cursor``
+then names its last item, so the next page starts at the first item that it did not
+hold (S12-R2-C2).
 """
 
 from __future__ import annotations
 
 import dataclasses
 import re
+from collections.abc import Callable
 from typing import TYPE_CHECKING, Any
 
 from smi_campaigns import reads as campaign_reads
 
-from ..api.contracts import ApiRead, compose_governed
+from ..api.contracts import ApiRead, compose_governed, encoded, read_data_budget
 from ..api.router import Route
 from .commands import canonical_uuid, owner_call
 from .faults import invalid
@@ -108,6 +114,28 @@ def _governed(view: dict, data: dict, metadata: dict, actions: tuple[str, ...]) 
     return dataclasses.replace(result, allowed_actions=actions) if result.content_state == 'governed' else result
 
 
+def _fitted(result: ApiRead, key: str, cursor: Callable[[list, int], str]) -> ApiRead:
+    """Keep the longest prefix of ``data[key]`` that fits the response bound, at least one item (S12-R2-C2).
+
+    ``cursor(items, held)`` gives the ``next_cursor`` after the first ``held`` items. A
+    withheld read and a page that fits stay unchanged.
+    """
+    if result.content_state != 'governed':
+        return result
+    data, items = result.data, result.data[key]
+    budget = read_data_budget(result.frontier or {}, result.allowed_actions)
+    # A cursor is 0 to 99: the JSON '"99"' has the 4 bytes of 'null', so this header size is the largest for every cursor.
+    used, held = len(encoded({**data, key: [], 'next_cursor': '99'})), 0
+    for item in items:
+        size = len(encoded(item)) + (1 if held else 0)
+        if held and used + size > budget:
+            break
+        used, held = used + size, held + 1
+    if held == len(items):
+        return result
+    return dataclasses.replace(result, data={**data, key: items[:held], 'next_cursor': cursor(items, held)})
+
+
 class Governed:
     """The R13 and R14 executors over one ``DecisionWorkspace``."""
 
@@ -133,7 +161,8 @@ class Governed:
         for item in data['candidates']:
             _cut_account(item)
         metadata = {'selection': {'kind': 'comparison', 'comparison_id': comparison_id}, 'reason': 'unavailable'}
-        return _governed(view, data, metadata, ('recommend', 'inspect_candidate'))
+        return _fitted(_governed(view, data, metadata, ('recommend', 'inspect_candidate')), 'candidates',
+                       lambda items, held: str(items[held - 1]['position']))
 
     def _successors(self, shortlist: dict, reviewer) -> list[str]:
         """Curations that name this revision as source and the regeneration successors of its discovery completion."""
@@ -184,7 +213,9 @@ class Governed:
         actions = (*(('curate',) if shortlist['version'] == shortlist['current_shortlist_version'] else ()),
                    *(('retry_discovery_admission',) if disposition['status'] == 'not_recorded' else ()), 'open_comparison')
         metadata = {'selection': {'kind': 'shortlist', 'shortlist_id': shortlist_id}, 'reason': 'unavailable'}
-        return _governed(view, data, metadata, actions)
+        # The R14 cursor is the rank index; a legacy human revision has no position.
+        start = 0 if cursor is None else cursor + 1
+        return _fitted(_governed(view, data, metadata, actions), 'selected', lambda items, held: str(start + held - 1))
 
     def routes(self) -> tuple[Route, ...]:
         """R13 and R14; parsers validate the path ID and every query key before an owner call."""

@@ -618,6 +618,18 @@ test('s12-r1-c8 readAllSelected reads every page of 23 in rank order and stops o
   assert.equal(await readAllSelected(api, S), failure);
 });
 
+test('s12-r2-c2 readAllSelected follows pages that stop before 1 MiB with fewer than 23 items', async () => {
+  const ids = Array.from({length: 13}, (_, index) => `66666666-6666-4666-8666-6666666667${String(index).padStart(2, '0')}`);
+  const pages = {[`/shortlists/${S}?limit=23`]: {kind: 'read', data: {selected: ids.slice(0, 5).map(id => ({candidate_id: id})), next_cursor: '4'}},
+    [`/shortlists/${S}?limit=23&cursor=4`]: {kind: 'read', data: {selected: ids.slice(5, 10).map(id => ({candidate_id: id})), next_cursor: '9'}},
+    [`/shortlists/${S}?limit=23&cursor=9`]: {kind: 'read', data: {selected: ids.slice(10).map(id => ({candidate_id: id})), next_cursor: null}}};
+  const paths = [];
+  const api = {read: async path => { paths.push(path); return pages[path]; }};
+  const result = await readAllSelected(api, S);
+  assert.deepEqual(result.selected.map(item => item.candidate_id), ids);
+  assert.deepEqual(paths, [`/shortlists/${S}?limit=23`, `/shortlists/${S}?limit=23&cursor=4`, `/shortlists/${S}?limit=23&cursor=9`]);
+});
+
 test('s12-r1-c4 every malformed decision ID shows not found without a request, whichever screen the view selects', async () => {
   for (const search of ['?campaign=oops', '?view=new-brief&campaign=oops', `?campaign=${C}&brief=oops`,
     `?view=shortlist&campaign=${C}&shortlist=${S}&brief=oops`, `?view=comparison&comparison=${X}&offer=oops`,
