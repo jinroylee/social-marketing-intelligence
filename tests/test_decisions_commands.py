@@ -724,3 +724,33 @@ def test_c9_class_check_every_owner_code_maps_to_a_listed_reason_or_null():
     assert len(codes) > 150 and {'knowledge_catalog_not_found', 'campaign_not_found', 'invalid_brief'} <= codes
     escaped = sorted(code for code in codes if campaign_fault(EvidenceError(code)).detail.get('reason') not in (*REASONS, None))
     assert escaped == []
+
+
+# --- S12-R3: the writer rule of the reply budget (C1, C2, C6) ------------------------------------------------------------------
+
+def _available_item(client, campaign: dict) -> tuple[str, dict]:
+    from decisions_support import all_selected
+    status, result = recommend(client, campaign)
+    assert status == 200 and result['receipt']['status'] == 'generated', result
+    shortlist_id = result['receipt']['shortlist_id']
+    item = next(item for item in all_selected(client, shortlist_id) if item['reason_state'] == 'available' and item['support_ids'])
+    return shortlist_id, item
+
+
+def test_r6_refuses_repeated_support_ids_and_unknowns(stack, tmp_path):
+    from decisions_support import MIB, confirmable, full_gaps
+    fixture = build_f12(stack, tmp_path)
+    client = api(make_app(fixture))
+    shortlist_id, item = _available_item(client, start(client, fixture.brief()))
+    path = f'/shortlists/{shortlist_id}/curations'
+    repeated = [{**confirmable(item), 'support_ids': item['support_ids'] * 2},
+                {**confirmable(item), 'acknowledged_unknowns': full_gaps(item) + full_gaps(item)[:1]}]
+    for selection in repeated:
+        before = snapshot(fixture.db)
+        status, refused = client.command(path, expected_head=1, payload={'selections': [selection], 'confirmed': True})
+        assert (status, refused['error']['code'], refused['error']['reason']) == (400, 'invalid_request', 'invalid_selection'), selection
+        assert snapshot(fixture.db) == before
+    status, saved = client.command(path, expected_head=1, payload={'selections': [confirmable(item)], 'confirmed': True})
+    assert status == 200 and saved['receipt']['status'] == 'confirmed', saved
+    response = client.app.api.handle('GET', f"/api/v1/shortlists/{saved['receipt']['shortlist_id']}?limit=1")
+    assert response.status == 200 and len(response.body) <= MIB

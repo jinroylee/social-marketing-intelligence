@@ -439,3 +439,31 @@ def test_r13_r14_worst_admitted_profile_fits_one_item_and_the_header(stack, tmp_
         # The real envelope around ``data`` is never larger than the frame that the budget counts.
         frame = len(raw) - len(encoded(document['data']))
         assert frame <= MIB - read_data_budget(document['frontier'], tuple(document['allowed_actions'])), frame
+
+
+# --- S12-R3: the reply budget (C1, C5, B1, B2) ------------------------------------------------------------------------------
+
+MAX_CURSOR = 2_147_483_647
+
+
+def test_r14_fits_after_the_largest_accepted_r6(stack, tmp_path):
+    from decisions_support import full_gaps
+    fixture = build_f12(stack, tmp_path)
+    client = api(make_app(fixture))
+    status, result = recommend(client, start(client, fixture.brief(criteria=_control_criteria())))
+    shortlist_id = result['receipt']['shortlist_id']
+    # Every F12 item that cites support: each has 50 judgments of 6-byte criterion IDs.
+    available = [item for item in all_selected(client, shortlist_id) if item['reason_state'] == 'available' and item['support_ids']]
+    assert len(available) >= 3
+    path = f'/shortlists/{shortlist_id}/curations'
+    # The C1 input of review round 3 (about 720 KB of repeated support IDs) is now refused before any owner call.
+    repeated = {'candidate_id': available[0]['candidate_id'], 'reason': 'Fits the brief', 'support_ids': available[0]['support_ids'] * 18_000,
+                'acknowledged_unknowns': full_gaps(available[0])}
+    before = snapshot(fixture.db)
+    status, refused = client.command(path, expected_head=1, payload={'selections': [repeated], 'confirmed': True})
+    assert (status, refused['error']['reason']) == (400, 'invalid_selection') and snapshot(fixture.db) == before
+    largest = [confirmable(item, CONTROL * 2_000) for item in available]
+    receipt = curate(client, shortlist_id, largest, shortlist_version=1)
+    for limit in (1, None, 23):
+        sizes, items, _ = _walk(client, f"/shortlists/{receipt['shortlist_id']}", 'selected', limit)
+        assert [item['position'] for item in items] == list(range(len(available))), limit
