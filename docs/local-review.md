@@ -109,7 +109,7 @@ A command with a new `request_id` saves one record and returns 200 with `kind: "
 
 Each error of a request whose method and path match an S12 route has `error.reason`: one code of [the closed list](#campaign-reasons) or null. The error codes and the client registry do not change. The mapping is:
 
-- 404 `not_found`, retry `same-read`: each reason that ends in `not_found`.
+- 404 `not_found`, retry `same-read`: each owner code that ends in `not_found`. The reason is the code when it is in the list, else null (for example `knowledge_catalog_not_found` for an unknown `catalog_id`).
 - 409 `conflict`, retry `new-human-request`: the head conflicts, the `*_request_conflict` reasons, `campaign_regeneration_unavailable` and `comparison_support_changed`.
 - 409 `conflict`, retry `exact-local-resume`: `ranking_in_progress_or_uncertain`.
 - 400 `invalid_request`, retry `new-human-request`: each listed `invalid_*` reason and the listed brief and selection reasons. An owner code that starts with `invalid_` and is not in the list gives the reason null.
