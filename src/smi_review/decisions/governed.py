@@ -141,7 +141,7 @@ class Governed:
         discovery = owner_call(self.w.tasks.read_campaign_discovery, shortlist['shortlist_id'], reviewer)
         event = owner_call(self.w.inbox.read_task, discovery['task_id'], reviewer) if discovery and discovery['task_id'] else None
         if event is not None and event['campaign_discovery'] is not None:
-            offer = owner_call(self.w.recommendations.regeneration_offer, event['event_id'], reviewer)
+            offer = owner_call(self.w.recommendations.offer_view, event['event_id'], reviewer)
             for action in offer['actions']:
                 outcome = action['outcome']
                 successor = outcome.get('shortlist_id') if isinstance(outcome, dict) and 'state' not in outcome else None

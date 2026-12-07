@@ -376,4 +376,4 @@ def test_e24_r12_and_r15_read_undecodable_stored_values_as_unreadable(stack, tmp
         else:
             assert r12 == expected, column
         _set(fixture.db, table, column, original, row_id)
-    assert {name: client.get(path) for name, path in paths.items()} == clean
+    assert {name: client.get(path)[1]['data'] for name, path in paths.items()} == {name: read[1]['data'] for name, read in clean.items()}

@@ -131,6 +131,23 @@ class CampaignRecommendations:
                 'ranked': source['ranked'],
                 'actions': [self.read_regeneration(r['request_id'], actor) for r in requests]}
 
+    def offer_view(self, event_id: str, actor: ActorContext) -> dict:
+        """The source-free offer for the S12 reads: like ``regeneration_offer``, but the campaign is ``campaign_reads.offer_context``.
+
+        It reads no brief document, profile or interpretation JSON, so a tampered stored
+        value there cannot fail the read (S12-R1-C6).
+        """
+        event = CompletionInbox(self.tasks.db, self.tasks.workspace_id).read(event_id, actor)
+        discovery = event['campaign_discovery']
+        if discovery is None:
+            raise EvidenceError('campaign_discovery_completion_not_found')
+        context = campaign_reads.offer_context(self.campaigns, discovery['shortlist_id'], actor)
+        with self.tasks.db.connect() as connection:
+            requests = connection.execute('SELECT request_id FROM campaign_regeneration_requests WHERE event_id=%s AND workspace_id=%s ORDER BY recorded_at,request_id',
+                                          (event_id, self.tasks.workspace_id)).fetchall()
+        return {'event': event, 'campaign': context, 'source_shortlist_id': discovery['shortlist_id'], 'ranked': context['ranked'],
+                'actions': [self.read_regeneration(r['request_id'], actor) for r in requests]}
+
     def read_regeneration(self, request_id: str, actor: ActorContext) -> dict:
         """Reopen human attribution and the exact source-free assessment outcome."""
         actor.require_workspace(self.tasks.workspace_id)

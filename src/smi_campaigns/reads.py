@@ -633,6 +633,56 @@ def interpretation_page(store: CampaignStore, brief_id: str, actor: ActorContext
             'checked_at': checked_at}
 
 
+def read_interpretation_view(store: CampaignStore, interpretation_id: str, actor: ActorContext) -> dict[str, Any]:
+    """Reopen one interpretation outcome for R12 with only the columns it returns, read as text (S12-R1-C6).
+
+    The result has ``interpretation_id``, ``campaign_id``, ``brief_id``, ``brief_version``,
+    ``status``, ``reason``, ``generated_by``, ``executable_profile``, ``recorded_at`` and ``finished_at``. A
+    profile that the loader rule cannot read (``criteria`` not a list included) is
+    ``{state: 'unreadable', code: 'campaign_brief_unreadable'}``. The configuration, usage
+    and brief document are not read. Raises ``criteria_interpretation_not_found``.
+    """
+    actor.require_workspace(store.workspace_id)
+    with store.db.connect() as connection:
+        row = connection.execute(
+            'SELECT i.id,i.campaign_id,i.brief_id,b.version,i.status,i.reason,i.recorded_at,i.finished_at,'
+            'i.executable_profile::text AS profile FROM campaign_criteria_interpretations i JOIN campaigns c ON c.id=i.campaign_id '
+            'JOIN campaign_briefs b ON b.id=i.brief_id WHERE i.id=%s AND c.workspace_id=%s',
+            (interpretation_id, store.workspace_id)).fetchone() if _uuid(interpretation_id) else None
+    if row is None:
+        raise EvidenceError('criteria_interpretation_not_found')
+    return {'interpretation_id': str(row['id']), 'campaign_id': str(row['campaign_id']), 'brief_id': str(row['brief_id']),
+            'brief_version': row['version'], 'status': row['status'], 'reason': row['reason'],
+            'generated_by': {'actor_id': 'campaign-criteria-model', 'kind': 'automation'},
+            'executable_profile': decode_stored(row['profile'], _readable_profile, CAMPAIGN_BRIEF_UNREADABLE)[0],
+            'recorded_at': row['recorded_at'].isoformat(), 'finished_at': row['finished_at'].isoformat() if row['finished_at'] else None}
+
+
+def offer_context(store: CampaignStore, shortlist_id: str, actor: ActorContext) -> dict[str, Any]:
+    """The source-free context of a regeneration offer for one source shortlist; it reads no stored JSON (S12-R1-C6).
+
+    The result is ``{campaign_id, shortlist_version, brief_id, brief_version, ranked,
+    interpretations}``: the current brief and the succeeded interpretations of that brief as
+    ``{interpretation_id, recorded_at}``, oldest first. Raises ``shortlist_not_found``.
+    """
+    actor.require_workspace(store.workspace_id)
+    with store.db.connect() as connection:
+        row = connection.execute(
+            'SELECT r.campaign_id,c.shortlist_version,b.id AS brief_id,b.version AS brief_version,'
+            'EXISTS(SELECT 1 FROM campaign_ranking_assessments a WHERE a.shortlist_id=r.id) AS ranked '
+            'FROM shortlist_revisions r JOIN campaigns c ON c.id=r.campaign_id '
+            'JOIN campaign_briefs b ON b.campaign_id=c.id AND b.version=c.brief_version WHERE r.id=%s AND c.workspace_id=%s',
+            (shortlist_id, store.workspace_id)).fetchone() if _uuid(shortlist_id) else None
+        if row is None:
+            raise EvidenceError('shortlist_not_found')
+        interpretations = connection.execute(
+            "SELECT id,recorded_at FROM campaign_criteria_interpretations WHERE campaign_id=%s AND brief_id=%s AND status='succeeded' "
+            'ORDER BY recorded_at,id', (row['campaign_id'], row['brief_id'])).fetchall()
+    return {'campaign_id': str(row['campaign_id']), 'shortlist_version': row['shortlist_version'], 'brief_id': str(row['brief_id']),
+            'brief_version': row['brief_version'], 'ranked': row['ranked'],
+            'interpretations': [{'interpretation_id': str(i['id']), 'recorded_at': i['recorded_at'].isoformat()} for i in interpretations]}
+
+
 def read_brief(store: CampaignStore, brief_id: str, actor: ActorContext) -> dict[str, Any]:
     """Reopen one exact brief version with the 20 newest interpretation outcomes and the count of all of them.
 
@@ -745,10 +795,24 @@ def _readable_coverage(coverage: Any) -> bool:
                 and _optional(r.get('diagnostics'), lambda v: isinstance(v, list) and all(isinstance(d, str) for d in v))))
 
 
-def _readable_candidate_body(body: Any) -> bool:
+def _aware_time(value: Any) -> bool:
+    try:
+        return isinstance(value, str) and datetime.fromisoformat(value.replace('Z', '+00:00')).tzinfo is not None
+    except ValueError:
+        return False
+
+
+def _source_dates(value: Any) -> bool:
+    """The shape that ``coverage.assess`` reads: a list of objects, each with ``captured_at`` null or an aware ISO time."""
+    return isinstance(value, list) and all(
+        isinstance(d, dict) and 'captured_at' in d and (d['captured_at'] is None or _aware_time(d['captured_at'])) for d in value)
+
+
+def _readable_candidate_body(body: Any, current: bool = False) -> bool:
+    """A body that the governed reads and the freshness rule can read; a current-knowledge body needs its ``source_dates`` (S12-R1-C5)."""
     return (_readable_body(body) and _optional(body.get('assessment'), lambda v: isinstance(v, str))
             and _optional(body.get('observations'), lambda v: isinstance(v, list) and all(isinstance(o, str) for o in v))
-            and _optional(body.get('source_dates'), lambda v: isinstance(v, list) and all(isinstance(d, dict) for d in v)))
+            and (_source_dates(body.get('source_dates')) if current else _optional(body.get('source_dates'), _source_dates)))
 
 
 def _readable_coverage_assessment(value: Any) -> bool:
@@ -830,8 +894,8 @@ def _open_comparison(store: CampaignStore, connection, comparison_id: str, actor
         cid = str(row['id'])
         dependencies = [s for s in supports if str(s['candidate_id']) == cid]
         state = support_state(row['body'] is not None, dependencies, statuses, claims)
-        body, readable = (decode_stored(row['body'], _readable_candidate_body, CANDIDATE_BODY_UNREADABLE) if state == 'available'
-                          else (None, True))
+        body, readable = (decode_stored(row['body'], lambda value: _readable_candidate_body(value, current), CANDIDATE_BODY_UNREADABLE)
+                          if state == 'available' else (None, True))
         account, _ = decode_stored(row['account_key'], _readable_account, CANDIDATE_IDENTITY_UNREADABLE)
         candidates.append({'candidate_id': cid, 'position': row['position'], 'origin': row['origin'], 'support_state': state,
                            'account_key': account, 'account_id': str(row['account_id']) if row['account_id'] else None,
