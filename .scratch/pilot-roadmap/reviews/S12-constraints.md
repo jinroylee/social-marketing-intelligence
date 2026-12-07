@@ -25,4 +25,5 @@
 - S12-R1-C3: AC5 states that "writes nothing" means no new row and no assessment, and the installed removal of expired or withdrawn content on reads stays in the S12 reads.
 - S12-R1-C8: The shortlist read sends the criteria one time at the top, each judgment refers to a criterion by its ID, and the selected items come in pages (1 to 23, default 20, rank order) so that each page stays at or below 1 MiB.
 - S12-R1-C67: Fix both in this ticket: a tampered stored value makes the interpretation read report the value as unreadable (not HTTP 503), and the exact brief read returns a saved publication date unchanged (not cut).
+- S12-R2-C2: A comparison or shortlist page holds at most `limit` items and stops before the next item would take the response above 1 MiB, holds at least one item, and returns `next_cursor` so that the next page continues from the first item it did not hold; with the largest valid input, one item and the page header must always fit within 1 MiB.
 - S12-L: Run S12 in the full lane.
