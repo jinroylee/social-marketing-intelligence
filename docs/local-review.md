@@ -42,7 +42,7 @@ S12 moves the campaign decision journey into the client workspace of `GET /` and
 
 ### Decision screens
 
-The bundled module `decisions.mjs` reads the URL query and opens one screen below the campaign detail. Beside `locale`, `campaign` and `candidate`, the query has these keys: `view`, `brief`, `interpretation`, `comparison`, `shortlist` and `offer`. Each selection adds one history entry. A reload and a server restart open the same screen again. A value that is not a canonical UUID shows the not-found text and sends no API request.
+The bundled module `decisions.mjs` reads the URL query and opens one screen below the campaign detail. Beside `locale`, `campaign` and `candidate`, the query has these keys: `view`, `brief`, `interpretation`, `comparison`, `shortlist` and `offer`. Each selection adds one history entry. A reload and a server restart open the same screen again. An ID key (`campaign`, `brief`, `interpretation`, `comparison`, `shortlist` or `offer`) with a value that is not a canonical UUID shows the not-found text and sends no API request. This applies to each ID key, also when the selected screen does not use that key.
 
 | `view` | Screen | Routes |
 | --- | --- | --- |
