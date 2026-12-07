@@ -39,6 +39,7 @@ from . import lineage_views, context_views, semantic_views, alert_views, recent_
 from .forms import identifier, one
 from .http import Response, BUNDLED_ASSETS, asset_response
 from .api import ApiRouter, PresentationSettings, is_api_target
+from .decisions import DecisionWorkspace
 from .graph_routes import graph_page_routes
 from .preferences import LocalePreferences
 from .workspace import ReviewWorkspace
@@ -141,7 +142,10 @@ class ReviewApp:
         self.csrf = secrets.token_urlsafe(32)
         self.preferences = LocalePreferences(db, workspace_id)
         self.workspace = ReviewWorkspace(self.campaigns, self.evidence, self.knowledge, self.preferences)
-        self.api = ApiRouter(actor=self.actor, csrf=self.csrf, routes=(*self.workspace.routes(), *graph_page_routes(self.graph)),
+        self.decisions = DecisionWorkspace(self.campaigns, self.tasks, self.recommendations, self.inbox, self.knowledge,
+                                           reviewer=lambda: self.actor, automation=self.worker)
+        self.api = ApiRouter(actor=self.actor, csrf=self.csrf,
+            routes=(*self.workspace.routes(), *graph_page_routes(self.graph), *self.decisions.routes()),
             preferences=self.preferences,
             capabilities=frozenset(name for name, enabled in (
                 ('schedule_operator', schedule_operator), ('monitoring_operator', monitoring_operator)) if enabled),
