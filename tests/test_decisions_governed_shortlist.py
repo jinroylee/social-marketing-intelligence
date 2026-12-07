@@ -493,3 +493,27 @@ def test_e74_synthetic_i6_is_not_cited_and_creator_1_keeps_only_p7(stack, tmp_pa
     assert cited and synthetic[0] not in cited and synthetic[0] not in successor['result_statement']['evidence']
     assert 'synthetic_support_excluded' in successor['result_statement']['limits']
     assert PRODUCT_P1 not in str(creator)
+
+
+# --- S12 GF1 (S12-R1-C8, AC5, E78): R14 sends the criteria one time at the top, in the R13 shape ---------------------------------
+
+CRITERION_ITEM_KEYS = {'criterion_id', 'label', 'kind', 'value', 'required', 'operator', 'unknown_handling', 'importance'}
+
+
+def test_gf1_r14_sends_the_criteria_one_time_at_the_top_in_the_r13_shape(journey):
+    fixture, _, client = journey
+    status, result = recommend(client, start(client, fixture.brief()))
+    assert status == 200 and result['receipt']['status'] == 'generated', result
+    data = shortlist(client, result['receipt']['shortlist_id'])['data']
+    comparison = client.get(f"/comparisons/{data['comparison_id']}")[1]['data']
+    assert comparison['criteria'] and all(set(c) == CRITERION_ITEM_KEYS for c in comparison['criteria'])
+    assert 'criteria' in data, sorted(data)
+    assert data['criteria'] == comparison['criteria']
+    assert [c['criterion_id'] for c in data['criteria']] == ['c-brand', 'c-product', 'c-fee']
+    assert isinstance(data['executable_profile'], dict) and 'criteria' not in data['executable_profile']
+    assert data['executable_profile']['brief_version'] == 1
+    order = [c['criterion_id'] for c in data['criteria']]
+    rationales = [item['rationale'] for item in data['selected']]
+    assert rationales and all(rationale for rationale in rationales)
+    for rationale in rationales:
+        assert [ref['criterion_id'] for ref in rationale] == order
