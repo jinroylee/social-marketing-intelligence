@@ -513,3 +513,42 @@ def test_r13_r14_cursor_domain_is_0_to_2147483647(stack, tmp_path):
         for cursor in (str(MAX_CURSOR + 1), '9' * 4_300, '-1', '01', '+1'):
             status, page = client.get(f'{path}?cursor={cursor}')
             assert (status, page['error']['code'], page['error']['reason']) == (400, 'invalid_request', None), (path, cursor)
+
+
+BIG_LIST = "(SELECT jsonb_agg(repeat('x', 35) || g) FROM generate_series(1, 40000) g)"
+
+
+def test_b1_oversized_stored_values_read_as_unreadable_within_one_mebibyte(stack, tmp_path):
+    """Review round 3 C7: a well-formed stored list of about 1.6 MB; the reads answer 200 and show the value as unreadable (S12-R3-B1)."""
+    fixture = build_f12(stack, tmp_path)
+    client = api(make_app(fixture))
+    campaign = start(client, fixture.brief())
+    comparison_id = compare(client, campaign)
+    status, result = recommend(client, campaign)
+    shortlist_id = result['receipt']['shortlist_id']
+    first = client.get(f'/comparisons/{comparison_id}?limit=1')[1]['data']['candidates'][0]['candidate_id']
+    item = all_selected(client, shortlist_id)[0]
+    sql(fixture.db, f"UPDATE comparison_candidates SET body=jsonb_set(body,'{{observations}}',{BIG_LIST}) WHERE id=%s", (first,))
+    sql(fixture.db, f"UPDATE shortlist_revisions SET coverage_assessment=jsonb_set(coverage_assessment,'{{inputs,candidate_ids}}',{BIG_LIST}) "
+                    'WHERE id=%s', (shortlist_id,))
+    sql(fixture.db, f'UPDATE shortlist_selections SET acknowledged_unknowns={BIG_LIST} WHERE revision_id=%s AND candidate_id=%s',
+        (shortlist_id, item['candidate_id']))
+    candidate_marker = {'state': 'unreadable', 'code': 'candidate_body_unreadable'}
+    shortlist_marker = {'state': 'unreadable', 'code': 'shortlist_unreadable'}
+    for query in ('', '?limit=1', '?limit=23', '?cursor=0'):
+        status, raw = raw_get(client, f'/comparisons/{comparison_id}{query}')
+        assert status == 200 and len(raw) <= MIB, (query, status, len(raw))
+        candidates = json.loads(raw)['data']['candidates']
+        tampered = [c for c in candidates if c.get('candidate_id') == first]
+        if query != '?cursor=0':
+            assert len(tampered) == 1 and candidate_marker in tampered[0].values(), query
+        status, raw = raw_get(client, f'/shortlists/{shortlist_id}{query}')
+        assert status == 200 and len(raw) <= MIB, (query, status, len(raw))
+        data = json.loads(raw)['data']
+        assert data['coverage_assessment'] == shortlist_marker, query
+        held = [s for s in data['selected'] if s['candidate_id'] == item['candidate_id']]
+        if query != '?cursor=0':
+            assert len(held) == 1 and held[0]['acknowledged_unknowns'] == shortlist_marker, query
+    # The walk still holds each item one time, in order.
+    assert [c['position'] for c in all_candidates(client, comparison_id, limit=1)] == list(
+        range(client.get(f'/comparisons/{comparison_id}?limit=1')[1]['data']['coverage']['candidate_count']))
