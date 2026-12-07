@@ -240,3 +240,51 @@ def test_accept_refuses_a_malformed_event_id_and_an_unknown_event(offered):
     status, result = accept(client, {**offer, 'event_id': str(uuid.uuid4())})
     assert (status, result['error']['code'], result['error']['reason']) == (404, 'not_found', 'completion_event_not_found')
     assert counts(fixture.db)['campaign_regeneration_requests'] == 0
+
+
+# --- S12-R3-B3: the offer read lists the 20 newest interpretations and actions --------------------------------------------------
+
+def test_b3_r15_lists_the_20_newest_interpretations_and_actions_with_counts(stack, tmp_path):
+    from decisions_support import C_TOPIC, MIB, interpretation_options
+    fixture = build_f12(stack, tmp_path, platform='tiktok')
+    app = make_app(fixture, **interpretation_options(fixture.db, [C_TOPIC]))
+    client = api(app)
+    offer = completed_offer(app, fixture, client)
+    status, revised = client.command(f"/campaigns/{offer['campaign_id']}/briefs", expected_head=1,
+                                     payload={'brief': fixture.brief(original_input='Orbelle skincare with a glow routine')})
+    assert status == 200, revised
+    brief_id = revised['receipt']['brief_id']
+    status, result = client.command(f"/campaigns/{offer['campaign_id']}/interpretations", target=brief_id, expected_head=2)
+    assert status == 200 and result['receipt']['status'] == 'succeeded', result
+    data = client.get(f"/regeneration-offers/{offer['event_id']}")[1]['data']
+    assert (data['campaign']['interpretation_count'], data['campaign']['interpretations_truncated']) == (1, False)
+    assert (data['action_count'], data['actions_truncated']) == (0, False)
+    # Review round 3 C9: 10,000 SQL copies of the succeeded interpretation (newer than the original).
+    sql(fixture.db, "INSERT INTO campaign_criteria_interpretations (id,campaign_id,brief_id,request_id,request_digest,requested_by,status,"
+                    "reason,configuration,operation_id,usage,executable_profile,recorded_at,finished_at) "
+                    "SELECT gen_random_uuid(),campaign_id,brief_id,request_id||'-'||g,request_digest,requested_by,status,reason,configuration,"
+                    "NULL,usage,executable_profile,recorded_at+g*interval '1 second',finished_at FROM campaign_criteria_interpretations, "
+                    'generate_series(1,10000) g WHERE id=%s', (result['receipt']['interpretation_id'],))
+    first = str(uuid.uuid4())
+    status, accepted = accept(client, offer, brief_version=2, brief_id=brief_id, request_id=first)
+    assert status == 200 and accepted['receipt']['status'] == 'generated', accepted
+    # 24 SQL copies of the one action, each newer than the one before it.
+    sql(fixture.db, "INSERT INTO campaign_regeneration_requests (workspace_id,request_id,event_id,source_shortlist_id,request_digest,body,"
+                    "initiator_id,producer_id,ranked,recommendation_request_id,outcome,recorded_at) "
+                    "SELECT workspace_id,request_id||'-'||g,event_id,source_shortlist_id,request_digest,body,initiator_id,producer_id,ranked,"
+                    "recommendation_request_id||'-'||g,outcome,recorded_at+g*interval '1 second' FROM campaign_regeneration_requests, "
+                    'generate_series(1,24) g WHERE request_id=%s', (first,))
+    response = client.app.api.handle('GET', f"/api/v1/regeneration-offers/{offer['event_id']}")
+    assert response.status == 200 and len(response.body) <= MIB
+    import json
+    data = json.loads(response.body)['data']
+    newest = sql(fixture.db, "SELECT id FROM campaign_criteria_interpretations WHERE brief_id=%s AND status='succeeded' "
+                             'ORDER BY recorded_at DESC,id DESC LIMIT 20', (brief_id,))
+    assert [i['interpretation_id'] for i in data['campaign']['interpretations']] == [str(row['id']) for row in newest]
+    assert (data['campaign']['interpretation_count'], data['campaign']['interpretations_truncated']) == (10_001, True)
+    actions = sql(fixture.db, 'SELECT request_id FROM campaign_regeneration_requests WHERE event_id=%s ORDER BY recorded_at DESC,request_id DESC',
+                  (offer['event_id'],))
+    assert len(actions) == 25 and [a['request_id'] for a in data['actions']] == [row['request_id'] for row in actions[:20]]
+    assert (data['action_count'], data['actions_truncated']) == (25, True)
+    # The successor comes from every action, not only the listed 20.
+    assert data['successor_shortlist_id'] is not None
