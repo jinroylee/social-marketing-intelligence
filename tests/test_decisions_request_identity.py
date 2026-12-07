@@ -290,3 +290,66 @@ def test_gf2_r7_head_must_stay_null(journey):
         status, result = journey.client.command(f'/shortlists/{shortlist_id}/discovery-admission', expected_head=value, payload={})
         assert (status, result['error']['code']) == (400, 'invalid_request')
     assert snapshot(journey.fixture.db) == before
+
+
+# --- S12-R1-C1: a replay with a changed head is a request conflict ----------------------------------------------------------
+
+def test_gf1_r4_same_request_with_a_changed_expected_head_is_a_comparison_request_conflict(journey):
+    request_id = new_id()
+    campaign = journey.campaign
+
+    def send(head: int):
+        return journey.client.command(f"/campaigns/{campaign['campaign_id']}/comparisons", target=campaign['brief_id'],
+                                      expected_head=head, payload={'interpretation_id': None}, request_id=request_id)
+
+    status, first = send(1)
+    assert (status, first['receipt']['status']) == (200, 'prepared'), first
+    before = snapshot(journey.fixture.db)
+    status, again = send(1)
+    assert status == 200
+    assert (again['receipt']['status'], again['receipt']['comparison_id']) == ('duplicate', first['receipt']['comparison_id'])
+    refused(send(2), 'comparison_request_conflict')
+    assert snapshot(journey.fixture.db) == before
+
+
+def test_c1_class_check_each_replay_with_a_changed_head_is_a_request_conflict(journey):
+    """R3, R6 and R2 (R2 last: it moves the brief head); R5 and R8 below. The owner digest holds the sent head."""
+    shortlist_id = generated(journey)['shortlist_id']
+    campaign = journey.campaign
+    cases = [
+        ('r3', lambda request_id, head: interpret(journey, request_id, head=head), (1, 2), 'criteria_interpretation_request_conflict'),
+        ('r6', lambda request_id, head: curate(journey, request_id, shortlist_id, head=head), (1, 2), 'shortlist_request_conflict'),
+        ('r2', lambda request_id, head: revise(journey, request_id, head=head), (1, 2), 'campaign_request_conflict'),
+    ]
+    for name, send, (head, changed), reason in cases:
+        request_id = new_id()
+        status, result = send(request_id, head)
+        assert status == 200, (name, result)
+        calls, before = len(journey.transport.calls), snapshot(journey.fixture.db)
+        refused(send(request_id, changed), reason)
+        assert snapshot(journey.fixture.db) == before, name
+        assert len(journey.transport.calls) == calls, name
+
+
+@pytest.mark.parametrize(('method', 'reason'), [('deterministic', 'shortlist_request_conflict'), ('ranked', 'ranking_request_conflict')])
+@pytest.mark.parametrize('changed', [{'brief_version': 2}, {'shortlist_version': 2}], ids=['brief-head', 'shortlist-head'])
+def test_c1_class_check_r5_replay_with_a_changed_head_is_a_request_conflict(journey, method, reason, changed):
+    request_id = new_id()
+    receipt = generated(journey, method, shortlist_version=0, request_id=request_id)
+    assert receipt['version'] == 1
+    calls, before = len(journey.transport.calls), snapshot(journey.fixture.db)
+    heads_sent = {'brief_version': 1, 'shortlist_version': 0, **changed}
+    refused(recommend(journey.client, journey.campaign, method=method, request_id=request_id, **heads_sent), reason)
+    assert snapshot(journey.fixture.db) == before
+    assert len(journey.transport.calls) == calls
+
+
+@pytest.mark.parametrize('changed', [{'brief_version': 2}, {'shortlist_version': 2}], ids=['brief-head', 'shortlist-head'])
+def test_c1_class_check_r8_replay_with_a_changed_head_is_a_regeneration_request_conflict(offered, changed):
+    request_id = new_id()
+    status, result = accept(offered, request_id)
+    assert status == 200 and result['receipt']['successor_shortlist_id'], result
+    before = snapshot(offered.fixture.db)
+    refused(accept(offered, request_id, **{'brief_version': 1, 'shortlist_version': 1, **changed}),
+            'campaign_regeneration_request_conflict')
+    assert snapshot(offered.fixture.db) == before
