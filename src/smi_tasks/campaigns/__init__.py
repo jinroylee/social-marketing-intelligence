@@ -25,6 +25,19 @@ def _readable_outcome(outcome) -> bool:
         for key, value in outcome.items() if key != 'status')
 
 
+def campaign_request_records(campaigns: CampaignStore, tasks: AcquisitionTasks, request_id: str) -> frozenset[tuple[str, str | None]]:
+    """Return each S12 record of the workspace that holds ``request_id`` as ``(kind, campaign_id)``; no write.
+
+    The campaign records come from ``smi_campaigns.reads.request_records``. A regeneration
+    request is ``('regeneration', None)``: its request IDs are unique in the workspace.
+    """
+    records: frozenset[tuple[str, str | None]] = campaign_reads.request_records(campaigns, request_id)
+    with tasks.db.connect() as connection:
+        row = connection.execute('SELECT 1 FROM campaign_regeneration_requests WHERE workspace_id=%s AND request_id=%s',
+                                 (tasks.workspace_id, request_id)).fetchone()
+    return records | {('regeneration', None)} if row else records
+
+
 class CampaignRecommendations:
     """Return a durable supported result independently of enrichment admission."""
 
@@ -70,18 +83,6 @@ class CampaignRecommendations:
             # The shortlist committed first; a failed admission stays visible as not_recorded.
             return {'saved': saved, 'replay': replay, 'disposition': dict(NOT_RECORDED)}
         return {'saved': saved, 'replay': replay, 'disposition': self.disposition(shortlist_id, actor)}
-
-    def request_records(self, request_id: str) -> frozenset[tuple[str, str | None]]:
-        """Return each S12 record of this workspace that holds ``request_id`` as ``(kind, campaign_id)``; no write.
-
-        The campaign records come from ``smi_campaigns.reads.request_records``. A regeneration
-        request is ``('regeneration', None)``: its request IDs are unique in the workspace.
-        """
-        records: frozenset[tuple[str, str | None]] = campaign_reads.request_records(self.campaigns, request_id)
-        with self.tasks.db.connect() as connection:
-            row = connection.execute('SELECT 1 FROM campaign_regeneration_requests WHERE workspace_id=%s AND request_id=%s',
-                                     (self.tasks.workspace_id, request_id)).fetchone()
-        return records | {('regeneration', None)} if row else records
 
     def disposition(self, shortlist_id: str, actor: ActorContext) -> dict:
         """Return ``{status, reason, task_id}`` of one shortlist's discovery admission; no write.

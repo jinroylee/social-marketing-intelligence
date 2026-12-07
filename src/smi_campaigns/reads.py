@@ -516,11 +516,16 @@ def request_records(store: CampaignStore, request_id: str) -> frozenset[tuple[st
     with store.db.connect() as connection:
         rows = connection.execute(
             "SELECT 'campaign' AS kind, c.id::text AS campaign_id FROM campaigns c WHERE c.workspace_id=%(w)s AND c.request_id=%(r)s "
-            + ''.join(f"UNION ALL SELECT '{kind}', t.campaign_id::text FROM {table} t JOIN campaigns c ON c.id=t.campaign_id "
-                      "WHERE c.workspace_id=%(w)s AND t.request_id=%(r)s "
-                      for kind, table in (('brief', 'campaign_briefs'), ('interpretation', 'campaign_criteria_interpretations'),
-                                          ('comparison', 'comparison_drafts'), ('shortlist', 'shortlist_revisions'),
-                                          ('ranking', 'campaign_ranking_assessments'))),
+            "UNION ALL SELECT 'brief', t.campaign_id::text FROM campaign_briefs t JOIN campaigns c ON c.id=t.campaign_id "
+            "WHERE c.workspace_id=%(w)s AND t.request_id=%(r)s "
+            "UNION ALL SELECT 'interpretation', t.campaign_id::text FROM campaign_criteria_interpretations t "
+            "JOIN campaigns c ON c.id=t.campaign_id WHERE c.workspace_id=%(w)s AND t.request_id=%(r)s "
+            "UNION ALL SELECT 'comparison', t.campaign_id::text FROM comparison_drafts t JOIN campaigns c ON c.id=t.campaign_id "
+            "WHERE c.workspace_id=%(w)s AND t.request_id=%(r)s "
+            "UNION ALL SELECT 'shortlist', t.campaign_id::text FROM shortlist_revisions t JOIN campaigns c ON c.id=t.campaign_id "
+            "WHERE c.workspace_id=%(w)s AND t.request_id=%(r)s "
+            "UNION ALL SELECT 'ranking', t.campaign_id::text FROM campaign_ranking_assessments t JOIN campaigns c ON c.id=t.campaign_id "
+            "WHERE c.workspace_id=%(w)s AND t.request_id=%(r)s",
             {'w': store.workspace_id, 'r': request_id}).fetchall()
     return frozenset((row['kind'], row['campaign_id']) for row in rows)
 

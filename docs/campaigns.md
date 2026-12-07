@@ -360,7 +360,7 @@ S12 serves the campaign decision journey through the routes R1 to R17 of [local 
 ### Decision route limits
 
 - Heads: each `expected_head` value is an integer from 1 (brief) or 0 (shortlist) to 9,007,199,254,740,991. A larger value gives 400 `invalid_request` and saves nothing.
-- Request IDs: one request ID names one S12 command in the workspace. The facade reads every record of the ID through `CampaignRecommendations.request_records` before the owner call. A record of another command, the other R5 method or another campaign gives 409 with the request-conflict reason of the command that was sent.
+- Request IDs: one request ID names one S12 command in the workspace. The facade reads every record of the ID through `smi_tasks.campaign_request_records` before the owner call. A record of another command, the other R5 method or another campaign gives 409 with the request-conflict reason of the command that was sent.
 - History pages (R10, R11 and R17): `limit` is from 1 to 50, default 20, newest first. A version cursor is an integer from 1 to 2,147,483,647.
 - Comparison pages (R13): `limit` is from 1 to 23, default 20, in candidate position order. A comparison has at most 100 candidates. Each page is at most 1,048,576 bytes for the largest valid input.
 - Text cut: governed reads cut each text value to 500 code points, and source-free reads cut each text value to 2,000 code points. R9 returns `original_input` uncut (at most 20,000 code points).

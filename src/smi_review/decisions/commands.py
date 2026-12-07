@@ -20,6 +20,7 @@ from smi_campaigns import reads as campaign_reads
 from smi_campaigns.contracts import CONTEXT_FIELDS
 from smi_campaigns.reads import MAX_READABLE_COUNT
 from smi_ingestion.evidence import EvidenceError
+from smi_tasks import campaign_request_records
 
 from ..api.contracts import ApiFault, ApiRead
 from ..api.router import Route
@@ -181,7 +182,7 @@ class Commands:
         A record of one of ``kinds`` in ``campaign_id`` (any campaign when it is None) is this
         command's own; the owner operation then decides a replay or a changed body.
         """
-        records = owner_call(self.w.recommendations.request_records, request_id)
+        records = owner_call(campaign_request_records, self.w.campaigns, self.w.tasks, request_id)
         if any(kind not in kinds or campaign_id is not None and held != campaign_id for kind, held in records):
             raise campaign_fault(EvidenceError(reason))
 
@@ -197,7 +198,7 @@ class Commands:
 
     def start(self, context, command: dict) -> ApiRead:
         # An R1 replay holds one campaign record and the first brief of that same campaign.
-        held = {campaign for kind, campaign in owner_call(self.w.recommendations.request_records, command['request_id'])
+        held = {campaign for kind, campaign in owner_call(campaign_request_records, self.w.campaigns, self.w.tasks, command['request_id'])
                 if kind == 'campaign'}
         self._own_request(command['request_id'], 'campaign_request_conflict', frozenset({'campaign', 'brief'}),
                           held.pop() if len(held) == 1 else '')
