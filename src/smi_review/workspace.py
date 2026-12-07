@@ -32,7 +32,8 @@ _ROUTE_ID = re.compile(r'[a-z0-9-]{1,64}')
 _EXEMPT = frozenset({'id', 'kind', 'state', 'status', 'origin', 'availability', 'operator', 'unknown_handling',
                      'review_status', 'field', 'method', 'provider', 'unreadable', 'body_state', 'exclusion', 'source_mode',
                      'actor_kind', 'method_version', 'platform', 'namespace', 'predicate', 'importance', 'basis',
-                     'recorded_by', 'prepared_by', 'next_cursor', 'truncated_fields'})
+                     'recorded_by', 'prepared_by', 'next_cursor', 'truncated_fields',
+                     'publication_from', 'publication_to', 'requested_publication_from', 'requested_publication_to'})
 # Lists whose string entries are identities or codes (``*_ids`` lists too).
 _CODE_LISTS = frozenset({'unknowns', 'truncated_fields', 'product_ids', 'known_accounts'})
 # Lists of judgments, whose ``reason`` is human text; every other ``reason`` is a member or envelope code.
