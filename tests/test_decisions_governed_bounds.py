@@ -2,12 +2,14 @@
 
 from __future__ import annotations
 
+import dataclasses
 import json
 import uuid
 from datetime import timedelta
 
 from decisions_support import (BRAND_B1, C_TOPIC, EMOJI, MIB, PRODUCT_P1, all_candidates, all_selected, api, build_f12, compare, confirmable,
-                               criterion, curate, make_app, publish_post, recommend, snapshot, sql, start)
+                               criterion, curate, interpretation_options, make_app, publish_post, recommend, snapshot, sql,
+                               start)
 from support.clock import BASE
 
 REASON = '가' * 600
@@ -300,3 +302,128 @@ def test_e13_r14_page_bounds_are_400_and_write_nothing(stack, tmp_path):
     assert len(items) == client.get(f'/shortlists/{shortlist_id}?limit=23')[1]['data']['selected_count'] >= 2
     assert [item['position'] for item in items] == sorted(item['position'] for item in items)
     assert client.get(f'/shortlists/{shortlist_id}?limit=23&cursor=99')[1]['data']['selected'] == []
+
+
+# --- S12-R2-C2 and C3: a page stops before the next item would pass 1 MiB ----------------------------------------------------
+
+CONTROL = '\x01'
+
+
+def _wide_interpretation(db, additions: list[dict]) -> dict:
+    """``ReviewApp`` options for a simulated interpretation of ``additions`` at the route bounds (1,000,000 response bytes, 10,000 output tokens).
+
+    The shared simulated transport accepts only 20,000 response bytes; 20 additions at the owner bounds are larger.
+    """
+    options = interpretation_options(db, additions)
+    simulated = options['model_transport']
+
+    class Wide:
+        def create(self, request, *, credential, timeout_seconds, max_response_bytes):
+            text = json.dumps(simulated.output)
+            return json.dumps({'model': 'synthetic-responses-model-v1', 'status': 'completed',
+                               'output': [{'type': 'message', 'role': 'assistant', 'status': 'completed',
+                                           'content': [{'type': 'output_text', 'text': text}]}],
+                               'usage': simulated.usage}).encode()
+    route = dataclasses.replace(options['model_route'], max_output_tokens=10_000, max_response_bytes=1_000_000)
+    return {**options, 'model_route': route, 'model_transport': Wide()}
+
+
+def _control_criteria() -> list[dict]:
+    """50 criteria at the AC8 bounds in a character that JSON writes as 6 bytes (``\\u0001``)."""
+    return [criterion(CONTROL * 98 + f'{index:02d}', CONTROL * 500, 'brand_mention' if index == 0 else 'custom',
+                      BRAND_B1 if index == 0 else CONTROL * 500) for index in range(50)]
+
+
+def _emoji_criteria() -> list[dict]:
+    """50 criteria at the AC6 worst values (4-byte characters)."""
+    return [criterion(EMOJI * 98 + f'{index:02d}', EMOJI * 500, 'brand_mention' if index == 0 else 'custom',
+                      BRAND_B1 if index == 0 else EMOJI * 500) for index in range(50)]
+
+
+def _interpreted(client, campaign: dict) -> str:
+    status, result = client.command(f"/campaigns/{campaign['campaign_id']}/interpretations", target=campaign['brief_id'],
+                                    expected_head=1, payload={})
+    assert status == 200 and result['receipt']['status'] == 'succeeded', result
+    return result['receipt']['interpretation_id']
+
+
+def _walk(client, path: str, key: str, limit: int | None) -> tuple[list[int], list[dict], list[int]]:
+    """Follow ``next_cursor`` from the first page; return the page sizes in bytes, the items and the item count of each page."""
+    sizes, items, counts, cursor = [], [], [], None
+    while True:
+        query = '&'.join([*((f'limit={limit}',) if limit is not None else ()), *((f'cursor={cursor}',) if cursor is not None else ())])
+        status, raw = raw_get(client, path + (f'?{query}' if query else ''))
+        assert status == 200 and len(raw) <= MIB, (path, limit, cursor, status, len(raw))
+        data = json.loads(raw)['data']
+        assert 1 <= len(data[key]) <= (limit or 20), (limit, len(data[key]))
+        sizes.append(len(raw))
+        counts.append(len(data[key]))
+        items += data[key]
+        cursor = data['next_cursor']
+        if cursor is None:
+            return sizes, items, counts
+        assert cursor == str(data[key][-1]['position']), cursor
+
+
+def _assert_complete_pages(client, comparison_id: str, shortlist_id: str, criteria: int) -> dict:
+    """R13 and R14 at limit 1, the default and 23: every page 200 and at most 1 MiB, each item one time in order."""
+    candidate_count = client.get(f'/comparisons/{comparison_id}?limit=1')[1]['data']['coverage']['candidate_count']
+    first = client.get(f'/shortlists/{shortlist_id}?limit=1')[1]['data']
+    selected_count = first['selected_count']
+    assert candidate_count >= 20 and selected_count >= 20, (candidate_count, selected_count)
+    assert len(first['criteria']) == criteria
+    counts = {}
+    for path, key, total in ((f'/comparisons/{comparison_id}', 'candidates', candidate_count),
+                             (f'/shortlists/{shortlist_id}', 'selected', selected_count)):
+        for limit in (1, None, 23):
+            sizes, items, page_counts = _walk(client, path, key, limit)
+            assert [item['position'] for item in items] == list(range(total)), (path, limit)
+            assert len({item['candidate_id'] for item in items}) == total
+            counts[(key, limit)] = page_counts
+    return counts
+
+
+def test_r13_r14_pages_fit_for_six_byte_criteria(stack, tmp_path):
+    fixture = build_f12(stack, tmp_path, large=19)
+    client = api(make_app(fixture))
+    campaign = start(client, fixture.brief(criteria=_control_criteria()))
+    comparison_id = compare(client, campaign)
+    status, result = recommend(client, campaign)
+    assert status == 200 and result['receipt']['status'] == 'generated', result
+    counts = _assert_complete_pages(client, comparison_id, result['receipt']['shortlist_id'], 50)
+    # The default page of R14 held 20 items of this input above 1 MiB before the S12-R2-C2 rule; now it stops early.
+    assert counts[('selected', None)][0] < 20 and counts[('selected', 23)][0] < 23
+
+
+def test_r13_r14_pages_fit_with_a_maximal_selected_interpretation(stack, tmp_path):
+    fixture = build_f12(stack, tmp_path, large=19)
+    additions = [criterion(f'{index:02d}' + 'z' * 498, 'z' * 500, 'custom', 'z' * 500) for index in range(20)]
+    client = api(make_app(fixture, **_wide_interpretation(fixture.db, additions)))
+    campaign = start(client, fixture.brief(criteria=_emoji_criteria(), original_input='Add twenty optional constraints.'))
+    interpretation_id = _interpreted(client, campaign)
+    comparison_id = compare(client, campaign, interpretation_id=interpretation_id)
+    status, result = recommend(client, campaign, interpretation_id=interpretation_id)
+    assert status == 200 and result['receipt']['status'] == 'generated', result
+    counts = _assert_complete_pages(client, comparison_id, result['receipt']['shortlist_id'], 70)
+    assert counts[('selected', None)][0] < 20 and counts[('candidates', 23)][0] < 23
+
+
+def test_r13_r14_worst_admitted_profile_fits_one_item_and_the_header(stack, tmp_path):
+    """The worst admitted profile: 50 human criteria and 20 generated criteria, all in 6-byte characters at the owner bounds."""
+    fixture = build_f12(stack, tmp_path, large=19)
+    additions = [criterion(f'{index:02d}' + CONTROL * 498, CONTROL * 500, 'custom', CONTROL * 500) for index in range(20)]
+    client = api(make_app(fixture, **_wide_interpretation(fixture.db, additions)))
+    campaign = start(client, fixture.brief(criteria=_control_criteria(), original_input='Add twenty optional constraints.'))
+    interpretation_id = _interpreted(client, campaign)
+    comparison_id = compare(client, campaign, interpretation_id=interpretation_id)
+    status, result = recommend(client, campaign, interpretation_id=interpretation_id)
+    assert status == 200 and result['receipt']['status'] == 'generated', result
+    shortlist_id = result['receipt']['shortlist_id']
+    counts = _assert_complete_pages(client, comparison_id, shortlist_id, 70)
+    assert counts[('selected', 23)][0] < 23 and counts[('candidates', 23)][0] < 23
+    status, raw = raw_get(client, f"/briefs/{campaign['brief_id']}")
+    assert status == 200 and len(raw) <= MIB, (status, len(raw))
+    # Header plus one item: about 629,000 bytes for R14 and 619,000 for R13 at this input (S12-R2-C2 report).
+    for path in (f'/comparisons/{comparison_id}?limit=1', f'/shortlists/{shortlist_id}?limit=1'):
+        status, raw = raw_get(client, path)
+        assert status == 200 and len(raw) <= 700_000, (path, len(raw))
