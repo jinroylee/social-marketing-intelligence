@@ -297,7 +297,7 @@ def test_e13_r14_page_bounds_are_400_and_write_nothing(stack, tmp_path):
     status, result = recommend(client, start(client, fixture.brief()))
     shortlist_id = result['receipt']['shortlist_id']
     before = snapshot(fixture.db)
-    for query in ('limit=0', 'limit=24', 'limit=01', 'limit=x', 'cursor=100', 'cursor=-1', 'cursor=01', 'limit=1&limit=1', 'page=1'):
+    for query in ('limit=0', 'limit=24', 'limit=01', 'limit=x', 'cursor=2147483648', 'cursor=-1', 'cursor=01', 'limit=1&limit=1', 'page=1'):
         status, page = client.get(f'/shortlists/{shortlist_id}?{query}')
         assert (status, page['error']['code']) == (400, 'invalid_request'), query
     assert snapshot(fixture.db) == before

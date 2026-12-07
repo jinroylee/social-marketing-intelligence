@@ -711,7 +711,8 @@ def read_brief(store: CampaignStore, brief_id: str, actor: ActorContext) -> dict
 
 COMPARISON_PAGE_LIMIT = 23
 SHORTLIST_PAGE_LIMIT = 23
-MAX_POSITION = 99
+# The largest position and rank cursor of the S12 page reads, the same domain as the version cursors (S12-R3-B2).
+MAX_POSITION = 2_147_483_647
 COMPARISON_UNREADABLE = 'comparison_unreadable'
 RANKING_ASSESSMENT_UNREADABLE = 'ranking_assessment_unreadable'
 RETRIEVAL_FIELDS = ('scope_digest', 'scan_bound', 'metadata_inspections', 'candidate_inspections', 'publications_scanned',
@@ -1049,7 +1050,7 @@ def read_comparison_page(store: CampaignStore, comparison_id: str, actor: ActorC
                          after: int | None = None, limit: int = 20) -> dict[str, Any]:
     """Return one governed candidate page of one comparison, in ``position`` order after ``after``.
 
-    ``limit`` is 1-23; ``after`` is ``None`` or the position (0-99) of the last candidate
+    ``limit`` is 1-23; ``after`` is ``None`` or the position (0 to 2,147,483,647) of the last candidate
     of the previous page. Bad bounds raise ``invalid_comparison_page``. The result is
     ``{outcome: 'governed', checked_at, owners, comparison, candidates, next_after,
     statement}`` or ``{outcome: 'withheld', checked_at, metadata}``. ``owners`` covers
@@ -1107,7 +1108,7 @@ def read_shortlist_view(store: CampaignStore, shortlist_id: str, actor: ActorCon
     ``review_required``), plus ``curation_successors`` (``[version, shortlist_id]`` of each
     revision that names this one as its source), ``selected_count`` and ``next_after``.
     ``selected`` is one page in rank order: ``limit`` is 1-23 and ``after`` is ``None`` or
-    the rank index (0-99) of the last item of the previous page; bad bounds raise
+    the rank index (0 to 2,147,483,647) of the last item of the previous page; bad bounds raise
     ``invalid_shortlist_page``. ``criteria`` comes one time, in the shape of the R13
     ``criteria`` (``{criterion_id, label, kind, value, required, operator, unknown_handling,
     importance}``), and ``executable_profile`` holds the other profile keys only. Each

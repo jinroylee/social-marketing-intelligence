@@ -43,8 +43,9 @@ def test_e58_offer_then_one_successor_and_the_exact_repeat_is_duplicate(offered)
         offer['event_id'], offer['task_id'], offer['shortlist_id'], 'deterministic')
     assert data['outcome'] in {'usable_update', 'partial_update'}
     assert data['campaign'] == {'campaign_id': offer['campaign_id'], 'brief_version': 1, 'shortlist_version': 1,
-                                'brief_id': offer['brief_id'], 'interpretations': []}
-    assert (data['successor_shortlist_id'], data['actions']) == (None, [])
+                                'brief_id': offer['brief_id'], 'interpretations': [], 'interpretation_count': 0,
+                                'interpretations_truncated': False}
+    assert (data['successor_shortlist_id'], data['actions'], data['action_count'], data['actions_truncated']) == (None, [], 0, False)
     assert len(app.inbox.list(app.actor)) == 1
     request_id = str(uuid.uuid4())
     status, result = accept(client, offer, request_id=request_id)

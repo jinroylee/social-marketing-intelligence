@@ -1,7 +1,9 @@
 """Parsers and executors of the eight S12 command routes R1-R8 (AC1, AC2, AC4, AC8, AC9, AC10).
 
 Each parser checks the whole command body before any owner call: the four envelope
-keys, the target, the expected head and the payload, and for R1/R2 every brief bound.
+keys, the target, the expected head and the payload, and for R1/R2 every brief bound
+and the brief total (S12-R3-C2). Every command registers through ``reply.command``, so
+the whole body is storable text first, and R6 refuses repeated IDs (S12-R3 writer rule).
 Executors call one owner operation, map each owner refusal with ``faults``, and return
 a receipt of IDs, versions, statuses and codes only. Every command passes
 ``include_synthetic=False``; no body field selects an actor, a method default or a task authority.
@@ -24,6 +26,7 @@ from smi_tasks import campaign_request_records
 
 from ..api.contracts import ApiFault, ApiRead
 from ..api.router import Route
+from . import reply
 from .faults import HEAD_CONFLICTS, campaign_fault, head_conflict, invalid, unavailable
 
 if TYPE_CHECKING:
@@ -70,12 +73,13 @@ def _entries(document: dict, key: str) -> list:
     return values if isinstance(values, list) else []
 
 
-def check_brief(document: Any) -> Brief:
-    """Check every AC8 bound of a brief document, then parse it with the campaign owner; never cut input.
+def check_brief(document: Any, recorded_by: str) -> Brief:
+    """Check every AC8 bound of a brief document, parse it with the campaign owner, then check the brief total; never cut input.
 
     A value or list above its bound is 400 with reason ``invalid_brief.<field>``; an
     unknown top-level key is ``invalid_brief``. Types and catalog membership stay
-    with ``Brief.from_document`` and ``CampaignStore``.
+    with ``Brief.from_document`` and ``CampaignStore``. A brief whose exact read (R9)
+    by ``recorded_by`` would pass 1 MiB is 400 ``invalid_brief`` (S12-R3-C2).
     """
     if not isinstance(document, dict) or not document.keys() <= set(campaign_reads.BRIEF_KEYS):
         raise invalid('invalid_brief')
@@ -98,7 +102,10 @@ def check_brief(document: Any) -> Brief:
     context = document.get('context')
     if isinstance(context, dict) and (not context.keys() <= CONTEXT_FIELDS or any(_longer(v, CONTEXT_BOUND) for v in context.values())):
         raise invalid('invalid_brief.context')
-    return owner_call(Brief.from_document, document)
+    brief = owner_call(Brief.from_document, document)
+    if not reply.brief_fits(brief.document(), recorded_by):
+        raise invalid('invalid_brief')
+    return brief
 
 
 def _head(value: Any, minimum: int) -> int:
@@ -194,7 +201,7 @@ class Commands:
         command = envelope(document, target=False, head=None)
         if set(command['payload']) != {'brief'}:
             raise invalid()
-        return {**command, 'brief': check_brief(command['payload']['brief'])}
+        return {**command, 'brief': check_brief(command['payload']['brief'], self.w.reviewer().actor_id)}
 
     def start(self, context, command: dict) -> ApiRead:
         # An R1 replay holds one campaign record and the first brief of that same campaign.
@@ -211,7 +218,8 @@ class Commands:
         command = envelope(document, target=False, head='brief')
         if set(command['payload']) != {'brief'}:
             raise invalid()
-        return {**command, 'campaign_id': canonical_uuid(captures['campaign_id']), 'brief': check_brief(command['payload']['brief'])}
+        return {**command, 'campaign_id': canonical_uuid(captures['campaign_id']),
+                'brief': check_brief(command['payload']['brief'], self.w.reviewer().actor_id)}
 
     def revise(self, context, command: dict) -> ApiRead:
         self._own_request(command['request_id'], 'campaign_request_conflict', frozenset({'brief'}), command['campaign_id'])
@@ -302,6 +310,10 @@ class Commands:
             raise invalid('human_review_acknowledgement_required')
         if set(payload) != {'selections', 'confirmed'} or not isinstance(payload['selections'], list):
             raise invalid()
+        # Without repeats both lists are bounded by the candidate's own evidence IDs and unknown codes (S12-R3-C1).
+        if any(isinstance(item, dict) and (reply.repeats(item.get('support_ids')) or reply.repeats(item.get('acknowledged_unknowns')))
+               for item in payload['selections']):
+            raise invalid('invalid_selection')
         selections = tuple(owner_call(Selection.from_document, item) for item in payload['selections'])
         return {**command, 'shortlist_id': canonical_uuid(captures['shortlist_id']), 'selections': selections}
 
@@ -383,14 +395,13 @@ class Commands:
         return disposition_read(receipt, disposition, successor)
 
     def routes(self) -> tuple[Route, ...]:
-        """R1-R8; each S12 route reports ``error.reason`` on every refusal."""
-        def post(pattern, parse, execute):
-            return Route('POST', pattern, parse, execute, reasons=True)
-        return (post('/campaigns', self.parse_start, self.start),
-                post('/campaigns/(?P<campaign_id>[^/]+)/briefs', self.parse_revise, self.revise),
-                post('/campaigns/(?P<campaign_id>[^/]+)/interpretations', self.parse_interpret, self.interpret),
-                post('/campaigns/(?P<campaign_id>[^/]+)/comparisons', self.parse_compare, self.compare),
-                post('/campaigns/(?P<campaign_id>[^/]+)/recommendations', self.parse_recommend, self.recommend),
-                post('/shortlists/(?P<shortlist_id>[^/]+)/curations', self.parse_curate, self.curate),
-                post('/shortlists/(?P<shortlist_id>[^/]+)/discovery-admission', self.parse_admit, self.admit),
-                post('/regeneration-offers/(?P<event_id>[^/]+)/accept', self.parse_accept, self.accept))
+        """R1-R8; each S12 route reports ``error.reason`` on every refusal, and text that storage cannot keep is refused first."""
+        command = reply.command
+        return (command('/campaigns', self.parse_start, self.start, 'invalid_brief'),
+                command('/campaigns/(?P<campaign_id>[^/]+)/briefs', self.parse_revise, self.revise, 'invalid_brief'),
+                command('/campaigns/(?P<campaign_id>[^/]+)/interpretations', self.parse_interpret, self.interpret),
+                command('/campaigns/(?P<campaign_id>[^/]+)/comparisons', self.parse_compare, self.compare),
+                command('/campaigns/(?P<campaign_id>[^/]+)/recommendations', self.parse_recommend, self.recommend),
+                command('/shortlists/(?P<shortlist_id>[^/]+)/curations', self.parse_curate, self.curate, 'invalid_selection'),
+                command('/shortlists/(?P<shortlist_id>[^/]+)/discovery-admission', self.parse_admit, self.admit),
+                command('/regeneration-offers/(?P<event_id>[^/]+)/accept', self.parse_accept, self.accept))

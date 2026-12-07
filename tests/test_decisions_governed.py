@@ -262,7 +262,7 @@ def test_e14_forty_five_candidates_page_by_position(stack, tmp_path):
 
 @pytest.mark.parametrize(('query', 'status'), [
     ('limit=23', 200), ('limit=1', 200), ('cursor=0', 200), ('cursor=99', 200), ('synthetic=false', 200), ('synthetic=true', 200),
-    ('limit=24', 400), ('limit=0', 400), ('limit=-1', 400), ('limit=01', 400), ('limit=1&limit=2', 400), ('cursor=100', 400),
+    ('limit=24', 400), ('limit=0', 400), ('limit=-1', 400), ('limit=01', 400), ('limit=1&limit=2', 400), ('cursor=2147483648', 400),
     ('cursor=-1', 400), ('cursor=abc', 400), ('cursor=00', 400), ('cursor=' + '9' * 4_300, 400), ('cursor=1&cursor=2', 400),
     ('synthetic=yes', 400), ('synthetic=True', 400), ('synthetic=', 400), ('synthetic=true&synthetic=true', 400), ('offset=1', 400)])
 def test_e14_query_keys_are_checked_before_the_owner_read(journey, query, status):
