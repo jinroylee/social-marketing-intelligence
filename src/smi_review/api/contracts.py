@@ -18,13 +18,24 @@ MAX_DISPLAY_AGE_SECONDS = 300
 
 
 
-class ApiFault(Exception):
-    """A fixed boundary outcome; arbitrary exception text never enters the envelope."""
+# The only extra error keys a fault can carry; a route's own parser or fault map supplies their values.
+DETAIL_KEYS = frozenset({'reason', 'expected_head', 'current_head'})
 
-    def __init__(self, code=api_codes.INVALID_REQUEST, status=400, retry_kind=api_codes.RETRY_NEW_HUMAN_REQUEST):
+
+class ApiFault(Exception):
+    """A fixed boundary outcome; arbitrary exception text never enters the envelope.
+
+    ``detail`` is ``None`` or a dict with keys from ``DETAIL_KEYS`` only: a closed
+    reason code and, for a head conflict, the two integer heads.
+    """
+
+    def __init__(self, code=api_codes.INVALID_REQUEST, status=400, retry_kind=api_codes.RETRY_NEW_HUMAN_REQUEST, detail=None):
         self.code = code if code in ERROR_CODES else api_codes.UNAVAILABLE
         self.status = status
         self.retry_kind = retry_kind if retry_kind in RETRY_KINDS else api_codes.RETRY_UNKNOWN_EXTERNAL_RESPONSE
+        if detail is not None and (not isinstance(detail, dict) or not detail.keys() <= DETAIL_KEYS):
+            raise ValueError('invalid fault detail')
+        self.detail = detail
         super().__init__(self.code)
 
 
@@ -203,12 +214,20 @@ def envelope(result: ApiRead, context: RequestContext, *, now: datetime,
     return body
 
 
-def error_envelope(fault: ApiFault, context: RequestContext, now: datetime, *, request_id=None) -> dict:
-    """Return only fixed error vocabulary; no submitted text or raw owner exception."""
+def error_envelope(fault: ApiFault, context: RequestContext, now: datetime, *, request_id=None, reasons=False) -> dict:
+    """Return only fixed error vocabulary; no submitted text or raw owner exception.
+
+    The fault ``detail`` keys join the ``error`` object. With ``reasons`` the
+    ``error`` object always has ``reason`` (null when the fault has none).
+    """
     result = envelope(ApiRead({}), context, now=now, settings=PresentationSettings(), request_id=request_id)
     result['kind'] = 'error'
     result['error'] = {'code': fault.code, 'phase': 'command' if request_id else 'request',
         'retry_kind': fault.retry_kind, 'next_action': NEXT_ACTION[fault.retry_kind]}
+    if reasons:
+        result['error']['reason'] = None
+    if fault.detail is not None:
+        result['error'].update(fault.detail)
     return result
 
 

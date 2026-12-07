@@ -128,6 +128,8 @@ def test_bounded_malformed_and_missing_secret_startup_are_named_and_redacted(tmp
 @pytest.mark.process_clock
 def test_shipped_file_server_runs_three_simulated_journeys_with_exact_support(stack, tmp_path):
     from test_assistant import publish
+    from decisions_support import body as api_body, heads
+    from test_client_foundation import exchange
     db = stack[0]
     store, campaign = current_campaign(stack, original_input='Prefer skincare creators')
     publication, observation = publish(stack, value='Known skincare creator', captured_at=BASE)
@@ -139,21 +141,20 @@ def test_shipped_file_server_runs_three_simulated_journeys_with_exact_support(st
     doc['local']['catalog_id'] = store.read_campaign(campaign['campaign_id'], HUMAN)['briefs'][0]['document']['catalog_id']
     path = write_config(tmp_path, doc)
     with shipped_server(path, db) as url:
-        base = '/campaigns/' + campaign['campaign_id']
-        status, _, page = request(url, path=base)
-        assert status == 200, page
+        csrf = {'X-CSRF-Token': json.loads(exchange(url)[2])['data']['csrf_token']}
+        base = '/api/v1/campaigns/' + campaign['campaign_id']
         interpretation_action = base + '/interpretations'
-        assert request(url, 'POST', interpretation_action, form(page, interpretation_action))[0] == 303
-        _, _, page = request(url, path=base)
+        status, _, page = exchange(url, 'POST', interpretation_action, api_body(target=campaign['brief_id'], expected_head=1), headers=csrf)
+        assert status == 200, page
         history = store.read_campaign(campaign['campaign_id'], HUMAN)
         interpretation = history['interpretations'][0]
         assert interpretation['status'] == 'succeeded'
-        action = base + '/ranked-recommendations'
-        fields = form(page, action)
-        fields['interpretation_id'] = [interpretation['interpretation_id']]
-        status, headers, page = request(url, 'POST', action, fields)
-        assert status == 303, page
-        saved = store.read_shortlist(headers['Location'].rsplit('/', 1)[1], HUMAN)
+        action = base + '/recommendations'
+        fields = api_body(target=campaign['brief_id'], expected_head=heads(1, 0),
+                          payload={'method': 'ranked', 'interpretation_id': interpretation['interpretation_id']})
+        status, headers, page = exchange(url, 'POST', action, fields, headers=csrf)
+        assert status == 200, page
+        saved = store.read_shortlist(json.loads(page)['receipt']['shortlist_id'], HUMAN)
         assert saved['selected'] and saved['ranking_assessment']['configuration']['execution_mode'] == 'simulated'
         assert saved['ranking_assessment']['configuration']['model'] == 'pilot-fixture-responses-v1'
         assert saved['ranking_assessment']['candidates'][0]['input']['observations'] == [observation.id]
@@ -316,6 +317,7 @@ def test_catalog_default_change_preserves_older_brief_and_new_form_defaults(stac
     from test_campaigns import BRIEF, CATALOG_PATH
     from test_review import running
     from test_assistant import publish
+    from decisions_support import Api
     db = stack[0]
     store, campaign = current_campaign(stack, original_input='Keep original valid catalog')
     knowledge = KnowledgeStore(db)
@@ -331,11 +333,10 @@ def test_catalog_default_change_preserves_older_brief_and_new_form_defaults(stac
     monkeypatch.setenv('PILOT_TEST_DATABASE', db.dsn)
     composed = compose(PilotConfig.load(write_config(tmp_path, doc)))
     with running(composed.app) as url:
-        assert 'new-default-catalog' in request(url, path='/campaigns/new')[2]
+        assert form(request(url, path='/investigations/new')[2], '/investigations/new')['catalog_id'] == ['new-default-catalog']
         base = '/campaigns/' + campaign['campaign_id']
-        _, _, page = request(url, path=base)
         action = base + '/interpretations'
-        assert request(url, 'POST', action, form(page, action))[0] == 303
+        assert Api(composed.app).command(action, target=campaign['brief_id'], expected_head=1)[0] == 200
         assert store.read_campaign(campaign['campaign_id'], HUMAN)['briefs'][0]['document']['catalog_id'] == BRIEF.catalog_id
         _, _, page = request(url, path='/monitoring/topics')
         settings = json.loads(form(page, '/monitoring/topics')['settings'][0])

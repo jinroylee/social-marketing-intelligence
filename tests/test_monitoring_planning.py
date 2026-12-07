@@ -304,9 +304,10 @@ def test_independent_investigation_and_campaign_planning_http_paths(monitoring):
         assert "No comparable baseline" in html and not app.campaigns.list_campaigns(app.actor)
         with running(ReviewApp(app.campaigns.db, "marketer-reviewer")) as restarted:
             assert request(restarted, path=insight_path)[2] == html
-        campaign_path, comparison_path = prepare((app, url))
-        choices, _ = chosen_form((app, url), comparison_path)
-        assert request(url, "POST", comparison_path + "/shortlists", choices)[0] == 303
+        campaign_path, comparison_id = prepare((app, url))
+        _, chosen = chosen_form((app, url), comparison_id)
+        assert app.campaigns.save_shortlist(comparison_id, (chosen,), app.actor, confirmed=True, expected_version=0,
+                                            request_id=str(uuid.uuid4()))["status"] == "confirmed"
         planning_path = campaign_path + "/planning"
         _, _, html = request(url, path=planning_path)
         plan_fields = form(html, campaign_path + "/plans")
@@ -324,9 +325,10 @@ def test_independent_investigation_and_campaign_planning_http_paths(monitoring):
 def test_note_error_page_does_not_echo_withdrawn_source_text(monitoring):
     app = ReviewApp(monitoring[0].db, "marketer-reviewer")
     with running(app) as url:
-        campaign_path, comparison_path = prepare((app, url))
-        choices, _ = chosen_form((app, url), comparison_path)
-        assert request(url, "POST", comparison_path + "/shortlists", choices)[0] == 303
+        campaign_path, comparison_id = prepare((app, url))
+        _, chosen = chosen_form((app, url), comparison_id)
+        assert app.campaigns.save_shortlist(comparison_id, (chosen,), app.actor, confirmed=True, expected_version=0,
+                                            request_id=str(uuid.uuid4()))["status"] == "confirmed"
         planning_path = campaign_path + "/planning"
         _, _, html = request(url, path=planning_path)
         fields = form(html, campaign_path + "/notes")

@@ -17,14 +17,14 @@ try {
   const {createApi} = await import(pathToFileURL(path.join(directory, 'api.mjs')));
   const {startShell} = await import(pathToFileURL(path.join(directory, 'shell.mjs')));
   const {catalogs} = await import(pathToFileURL(path.join(directory, 'catalogs.mjs')));
-  const response = await fetch(`${origin}/campaigns/new`), html = await response.text();
+  const response = await fetch(`${origin}/knowledge/questions`), html = await response.text();
   assert.equal(response.status, 200); assert.match(response.headers.get('content-security-policy'), /connect-src 'self'/);
   assert.ok(html.includes('lang="en"') && html.includes('class="legacy-content" lang="en"'));
   const root = documentFromHtml(html), events = new EventTarget();
   const controls = root.elements.filter(element => element.name);
-  const original = controls.find(element => element.name === 'original_input');
+  const original = controls.find(element => element.name === 'question');
   assert.ok(original); original.value = '새로운 원문 <unchanged> 日本語';
-  const market = controls.find(element => element.name === 'target_market'); assert.ok(market); market.value = 'JP';
+  const market = controls.find(element => element.name === 'text'); assert.ok(market); market.value = 'JP';
   const requestId = controls.find(element => element.name === 'request_id'); assert.ok(requestId);
   const ids = controls.map(element => element.id), values = controls.map(element => element.value);
   let csrf = '';
@@ -34,7 +34,7 @@ try {
   const bootstrap = await api.read('/bootstrap'); assert.equal(bootstrap.kind, 'read'); csrf = bootstrap.data.csrf_token;
   const command = api.command('/test-command', {target: 'client-http-scope', expectedHead: 0, payload: {scope_id: 'client-http-scope'}});
   const commandBefore = command.serialized, requestBefore = requestId.value;
-  const shell = await startShell(root, {api, events, pathname: '/campaigns/new'}); assert.equal(shell.available, true);
+  const shell = await startShell(root, {api, events, pathname: '/knowledge/questions'}); assert.equal(shell.available, true);
   for (const language of ['ko', 'en', 'ko']) {
     root.querySelector(`[data-locale="${language}"]`).dispatchEvent(new Event('click'));
     assert.equal(root.documentElement.lang, language);

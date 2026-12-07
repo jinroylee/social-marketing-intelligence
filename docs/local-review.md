@@ -34,42 +34,150 @@ The main navigation has a link to `/knowledge/publications`. This page lists onl
 
 Publication is an explicit trusted operation. A trusted caller does it through `KnowledgePublications.publish` or through the `smi-ingest publish-knowledge` CLI that the [knowledge contract](knowledge.md#explicit-knowledge-publication) describes. A read of a detail page does not acquire evidence and does not publish anything. The existing form protections and actor boundaries apply without change.
 
-## Bounded model ranking
+## Campaign decisions
 
-**Rank and save automatically** sends a POST to the same-origin, CSRF-protected `/campaigns/CAMPAIGN_ID/ranked-recommendations`. The route accepts only the exact identity of the brief, profile and request, and both expected heads. A campaign brief is the input record that a marketer writes to start campaign planning. The server supplies the automation actor. First, the deterministic eligibility check runs. Then one configured, bounded Responses call orders the eligible supported accounts, with constrained judgments in the scope of each candidate.
+S12 moves the campaign decision journey into the client workspace of `GET /` and onto versioned `/api/v1` routes. A marketer creates a campaign brief, gets a shortlist that the server saves automatically, can curate it, and can regenerate it after new knowledge arrives. A campaign brief is the input record that a marketer writes to start campaign planning. A shortlist is the saved list of candidate creator accounts for a campaign. Curation means that a human selects and orders the accounts of a shortlist. The [glossary](../GLOSSARY.md) defines these terms.
 
-If the results are valid, the server redirects to a saved generated shortlist. This page shows:
+`smi_review.decisions.DecisionWorkspace` composes the public owner calls of `CampaignStore`, `CampaignRecommendations`, `AcquisitionTasks`, `CompletionInbox` and `KnowledgeStore`. It holds no SQL. The legacy campaign form pages are retired; [Retired legacy routes](#retired-legacy-routes) gives the replacements. The [campaign contract](campaigns.md#campaign-decision-routes) gives the owner calls behind each route.
 
-- The actual model, profile, method and schema.
-- The exact assessed inputs.
-- The generated rationale.
-- The unchanged gaps.
+### Decision screens
 
-The page does not claim a human endorsement or acknowledgement. An empty batch saves without a call. Failed, unavailable, stale and uncertain attempts stay visible on the campaign, and no deterministic success fallback occurs. After a restart, an exact retry reopens the original result. An interrupted claim never dispatches again. A stale form keeps the exact retry, profile and head context.
+The bundled module `decisions.mjs` reads the URL query and opens one screen below the campaign detail. Beside `locale`, `campaign` and `candidate`, the query has these keys: `view`, `brief`, `interpretation`, `comparison`, `shortlist` and `offer`. Each selection adds one history entry. A reload and a server restart open the same screen again. A value that is not a canonical UUID shows the not-found text and sends no API request.
 
-The current policy hides or purges governed inputs, judgments and reasons, but the permitted order and provenance stay. See [the ranking contract](campaigns.md#bounded-supported-llm-ranking).
+| `view` | Screen | Routes |
+| --- | --- | --- |
+| no `view`, with `campaign` | Campaign history: brief versions and shortlist revisions, in pages | R10, R11 |
+| `new-brief` | Brief form that starts a campaign | R1 |
+| `edit-brief` | Brief form that revises the current brief | R2 |
+| `interpretation` | Exact brief, interpretation history, **Use this interpretation**, **Compare current knowledge** and **Recommend and save** | R9, R17, R12, R3, R4, R5 |
+| `comparison` | One page of comparison candidates; with `shortlist`, also the curation dialog | R13, R6 |
+| `shortlist` | Saved shortlist with method, producer, support, gaps, coverage, discovery disposition and successor links | R14, R7 |
+| `offer` | Regeneration offer and its action history | R15, R8 |
 
-## Automatic deterministic recommendations
+The person chooses the recommendation method, `deterministic` or `ranked`. The form has no preselected method. The curation dialog selects, orders and gives reasons. It also accepts an empty selection. It saves only after an explicit confirmation. It has no draft save. The comparison and shortlist screens each open one `createFreshness` view (`comparison:<uuid>`, `shortlist:<uuid>`). They show governed values only in its `show` callback. A command keeps every draft field, request ID and selection after a 409. A failure after a possible effect keeps the command handle and shows `decisions.uncertain`. The catalog has the `decisions.*` namespace in EN and KO.
 
-A campaign page has the action **Recommend and save automatically**. The same-origin, CSRF-protected `POST /campaigns/CAMPAIGN_ID/recommendations` accepts only these inputs:
+### Decision routes
 
-- The request and brief identity.
-- An explicitly selected saved criteria interpretation.
-- The expected brief and shortlist heads.
+All routes are under `/api/v1` and use the S04 and S10 transport rules ([D2](#d2-versioned-adapters-and-transport)). Path IDs are canonical UUIDs. Another value gives 400 `invalid_request` before an owner call. A route accepts no query key except the keys in this table. `synthetic` is `true` or `false`, at most one time, and the default is `false`.
 
-The server calls `CampaignStore.recommend` with its actual `local-rule-preparation` automation actor. This action immediately redirects to the saved `generated` shortlist. There is no checkbox for review, approval or confirmation. Forms cannot claim human authorship, confirmation, origin or method.
+| Row | Route | Purpose |
+| --- | --- | --- |
+| R1 | `POST /api/v1/campaigns` | Start a campaign with a brief (human) |
+| R2 | `POST /api/v1/campaigns/{campaign_id}/briefs` | Revise the brief (human) |
+| R3 | `POST /api/v1/campaigns/{campaign_id}/interpretations` | Interpret the natural-language criteria of the exact brief (human) |
+| R4 | `POST /api/v1/campaigns/{campaign_id}/comparisons` | Prepare a current-knowledge comparison (server automation) |
+| R5 | `POST /api/v1/campaigns/{campaign_id}/recommendations` | Recommend and save a shortlist, then record the discovery disposition (server automation) |
+| R6 | `POST /api/v1/shortlists/{shortlist_id}/curations` | Save a confirmed human curation of this shortlist (human) |
+| R7 | `POST /api/v1/shortlists/{shortlist_id}/discovery-admission` | Record a missing discovery admission one time (server automation) |
+| R8 | `POST /api/v1/regeneration-offers/{event_id}/accept` | Accept a regeneration offer and save one successor (human initiator, server automation producer) |
+| R9 | `GET /api/v1/briefs/{brief_id}` | Exact brief version, source-free |
+| R10 | `GET /api/v1/campaigns/{campaign_id}/briefs` | Brief history page, `cursor` and `limit`, source-free |
+| R11 | `GET /api/v1/campaigns/{campaign_id}/shortlists` | Shortlist history page, `cursor` and `limit`, source-free |
+| R12 | `GET /api/v1/interpretations/{interpretation_id}` | One interpretation and its `selectable` flag, source-free |
+| R13 | `GET /api/v1/comparisons/{comparison_id}` | One candidate page of a comparison, `synthetic`, `cursor` and `limit`, governed |
+| R14 | `GET /api/v1/shortlists/{shortlist_id}` | Saved shortlist, disposition and ranking assessment, `synthetic`, governed |
+| R15 | `GET /api/v1/regeneration-offers/{event_id}` | Regeneration offer, source-free |
+| R16 | `GET /api/v1/regenerations/{request_id}` | Outcome of one regeneration request, source-free |
+| R17 | `GET /api/v1/briefs/{brief_id}/interpretations` | Interpretation history page of one brief, `cursor` and `limit`, source-free |
 
-The saved page shows the deterministic, unranked comparison order, the actual producer and method, the exact brief and profile, the rationale, the explicit gaps, the pinned support, and the counts and reasons for empty results. Required exclusions and deferred unknown requirements stay unselected. The recommendation can select an incomplete profile that has only source support. The page never shows generated gaps as human acknowledgements. An identical retry reopens the original result, also after a restart and after newer knowledge arrives. A changed payload or a stale new request causes a conflict.
+A read returns `content_state: "source_free"`, with a null `frontier` and `display_valid_until`, or, for R13 and R14, `content_state: "governed"`, with the owner metadata of every support row of every candidate. A read writes no row and makes no assessment. A stored JSON value that the loader cannot decode, that nests deeper than 32 or that has a key of the wrong type becomes `{"state": "unreadable", "code": <code>}`, and the other keys stay. A stored count is readable only as an integer from 0 to 9,007,199,254,740,991.
 
-A recoverable error keeps the exact request, brief, profile and both expected heads. The current policy withholds or purges explanations that depend on source data. It keeps the permitted order, membership and producer.
+R9 returns the exact brief `document`, the `executable_profile` (null for a legacy brief), the version, the author and `current_brief_version`. It lists the newest 20 interpretation outcomes, newest first, with `interpretation_count` and `interpretations_truncated`. R9 returns `original_input` in full. R14 returns the saved selection in position order, the producer, the `method_label` (`automated_deterministic_unranked`, `automated_model_ranked`, `human_curated` or `unrecorded`), `selection_summary`, `coverage_assessment`, the ranking assessment, `source_shortlist_id`, `successor_shortlist_ids`, `current_shortlist_version` and `disposition`. Each selected item has `gaps`, and `gaps` always holds `fees` and `audience_geography` while the item is available. R13 sends the criteria one time at the top of the page. Each candidate item refers to a criterion by its ID and has one judgment for each criterion: `satisfied`, `not_satisfied_on_evidence` or `unknown`.
 
-## Current-KB campaign comparisons
+R13 and R14 also return `result_statement`, with the ten keys `decision`, `population`, `market_coverage`, `source_coverage`, `time_window`, `method_versions`, `evidence`, `uncertainty`, `freshness` and `limits`. `limits` always holds `bounded_current_knowledge`, `no_audience_fee_or_sales_evidence`, `no_creator_availability`, `no_campaign_effectiveness` and `synthetic_support_excluded`, and `unranked_order` for the deterministic method. A withdrawn input sets the values that depend on it to null, and the keys stay. Synthetic support never counts in a comparison or a successor that an S12 command makes.
 
-A campaign page has the action **Compare current knowledge**. This action is independent of imported datasets. The same-origin, CSRF-protected `POST /campaigns/CAMPAIGN_ID/current-comparisons` accepts only the request and brief identity and an optional, explicitly selected saved criteria interpretation. Server actors prepare the comparison through `CampaignStore.prepare_current_comparison`. Forms cannot choose actors, methods, source or model routes, or task authority. A recoverable error keeps the request, the exact brief and the profile selection.
+### Commands, receipts and errors
 
-`GET /comparisons/COMPARISON_ID` reopens the pinned comparison and its view under the current display policy. The page shows the actual retrieval manifests, the source dates and freshness, the unknowns, the discovery gaps, the assessments of required exclusions and deferrals, the empty outcomes and the unranked deterministic method. Support from a source alone shows its provenance, also without a caption. Historical membership, order and explanations stay fixed after later publications. Denied or superseded support withholds the explanation text that depends on it. The preparation does not save a shortlist and does not call a source or a model.
+A command body has exactly the four keys `request_id`, `target`, `expected_head` and `payload`. Another key or a missing key gives 400 `invalid_request`. A two-head `expected_head` is `{"brief_version": int, "shortlist_version": int}`. No body field selects an actor, a producer, a model, a provider, a cost control or an acquisition authority. A payload with `include_synthetic` gives 400 `invalid_request`; every S12 command uses `include_synthetic=False`.
 
-The existing frozen comparison forms and the explicit human draft and confirmation stay available.
+- R4, R5 and R8 select the interpretation explicitly: `interpretation_id` null uses the human profile, and an ID uses that succeeded interpretation of the same current brief. Nothing selects an interpretation by default.
+- R5 `payload.method` is required and is `deterministic` or `ranked`. Another value, `null` or no key gives 400 with the reason `invalid_recommendation_method`. The server has no default method. R8 uses the saved method of the original shortlist.
+- R6 saves only when `payload.confirmed` is `true`. Without it, R6 gives 400 with the reason `human_review_acknowledgement_required` and saves nothing. When the configured reviewer is not a human actor, R6 gives 503 `configuration_required` with the reason `human_action_required`. No S12 route lets an agent or an automation caller set `confirmed`. S12 adds no agent tool.
+
+A command with a new `request_id` saves one record and returns 200 with `kind: "command"` and a `receipt`. A receipt holds only IDs, versions, statuses and codes. The same `request_id` with the same body returns the original receipt with `receipt.status: "duplicate"`, also after a restart. It makes no new assessment, model call or task admission. The same `request_id` with a changed body gives 409 `conflict` with a `*_request_conflict` reason. A stale `expected_head` gives 409 `conflict` with the reason `brief_version_conflict` or `shortlist_version_conflict`, and the integers `error.expected_head` (the sent value) and `error.current_head` (the current value). A refused command changes no row.
+
+| Row | Receipt |
+| --- | --- |
+| R1 | `status` (`created` or `duplicate`), `campaign_id`, `brief_id`, `brief_version` |
+| R2 | `status` (`revised` or `duplicate`), `brief_id`, `brief_version` |
+| R3 | `status` (the interpretation status), `interpretation_id`, `reason` |
+| R4 | `status` (`prepared` or `duplicate`), `comparison_id` |
+| R5 | Deterministic: `status` (`generated` or `duplicate`), `shortlist_id`, `version`, `disposition`. Ranked: `status`, `assessment_id`, `shortlist_id`, `version`, `reason`, `disposition`; a ranked status other than `succeeded` saves no shortlist |
+| R6 | `status` (`confirmed` or `duplicate`), `shortlist_id`, `version` |
+| R7 | `disposition` |
+| R8 | `status`, `regeneration_request_id`, `successor_shortlist_id`, `reason`, `disposition` |
+
+Each error of a request whose method and path match an S12 route has `error.reason`: one code of [the closed list](#campaign-reasons) or null. The error codes and the client registry do not change. The mapping is:
+
+- 404 `not_found`, retry `same-read`: each reason that ends in `not_found`.
+- 409 `conflict`, retry `new-human-request`: the head conflicts, the `*_request_conflict` reasons, `campaign_regeneration_unavailable` and `comparison_support_changed`.
+- 409 `conflict`, retry `exact-local-resume`: `ranking_in_progress_or_uncertain`.
+- 400 `invalid_request`, retry `new-human-request`: each listed `invalid_*` reason and the listed brief and selection reasons. An owner code that starts with `invalid_` and is not in the list gives the reason null.
+- 503 `configuration_required`: `human_action_required`, `automation_action_required` and `campaign_task_authority_required`.
+- 503 `unavailable`, retry `same-read`, reason null: a database error and each other owner code.
+
+The client maps each reason through one finite map (`REASON_TEXT`) with EN and KO text. An unknown reason shows the `unavailable` text. A refusal of the transport layer before the router (Host, Origin, body length, media type, unreadable body) also has `error.reason` (null) when an S12 route has the same method and path. A refusal on another path keeps its exact error object.
+
+### Campaign reasons
+
+The closed reason list is `smi_review.decisions.faults.REASONS`:
+
+- Not found: `brief_brand_not_found`, `campaign_not_found`, `campaign_brief_not_found`, `criteria_interpretation_not_found`, `comparison_not_found`, `shortlist_not_found`, `ranking_assessment_not_found`, `campaign_discovery_completion_not_found`, `campaign_regeneration_not_found`, `completion_event_not_found`.
+- Conflict: `brief_version_conflict`, `shortlist_version_conflict`, `campaign_request_conflict`, `criteria_interpretation_request_conflict`, `comparison_request_conflict`, `shortlist_request_conflict`, `ranking_request_conflict`, `campaign_regeneration_request_conflict`, `campaign_regeneration_unavailable`, `comparison_support_changed`, `ranking_in_progress_or_uncertain`.
+- Brief bounds and brief validation: `invalid_brief`, `invalid_brief.catalog_id`, `invalid_brief.brand_id`, `invalid_brief.objective`, `invalid_brief.target_market`, `invalid_brief.product_ids`, `invalid_brief.platforms`, `invalid_brief.criteria`, `invalid_brief.criterion`, `invalid_brief.criterion_id`, `invalid_brief.criterion_label`, `invalid_brief.criterion_kind`, `invalid_brief.criterion_value`, `invalid_brief.criterion_policy`, `invalid_brief.known_accounts`, `invalid_brief.known_account`, `invalid_brief.known_account_platform`, `invalid_brief.known_account_namespace`, `invalid_brief.known_account_kind`, `invalid_brief.known_account_native_id`, `invalid_brief.context`, `invalid_brief.original_input`, `invalid_brief.window_order`, `invalid_brief_window`, `brief_window_requires_timezone`, `brief_product_scope_invalid`, `duplicate_brief_criterion`, `duplicate_known_account`.
+- Other request validation: `invalid_campaign_request_id`, `invalid_expected_brief_version`, `invalid_shortlist_version`, `invalid_selection`, `invalid_selection_support`, `invalid_selection_unknowns`, `invalid_selection_order`, `invalid_recommendation_method`, `invalid_regeneration_request_id`, `invalid_interpretation_cursor`, `duplicate_selected_account`, `selection_not_in_comparison`, `selection_reason_or_support_unavailable`, `selection_requires_relevance_support`, `selection_unknowns_not_acknowledged`, `selection_requirement_not_met`, `selection_support_not_permitted`, `criteria_interpretation_not_executable`, `human_review_acknowledgement_required`.
+- Configuration: `human_action_required`, `automation_action_required`, `campaign_task_authority_required`.
+
+### Decision limits
+
+- History pages (R10, R11 and R17): `limit` is from 1 to 50, default 20, newest first. The R10 and R11 `cursor` is the decimal version of the last item, an integer from 1 to 2,147,483,647. The R17 `cursor` is the ID of the last interpretation of the same brief.
+- Comparison pages (R13): `limit` is from 1 to 23, default 20. The `cursor` is the decimal candidate position of the last item, from 0 to 99. A comparison has at most 100 candidates. Each page is at most 1,048,576 bytes for the largest valid input.
+- Text cut: governed reads cut each human or source text value to 500 code points. Source-free reads cut to 2,000 code points. The object that holds a cut value lists its key in `truncated_fields`. R9 never cuts `original_input` (at most 20,000 code points). In R13, each `account_key` field value is cut to 100 code points.
+- Brief bounds (R1 and R2): `objective`, `target_market` and each `context` value have at most 2,000 code points. `original_input` has at most 20,000 code points. A criterion `label` and `value` have at most 500 code points, and a criterion `id` has at most 100 code points. `catalog_id`, `brand_id`, each product ID and each known-account field have at most 100 code points, and each platform has at most 50 code points. A brief has at most 50 criteria, 50 product IDs, 10 platforms and 100 known accounts. `context` has only the keys `campaign_dates`, `budget`, `currency` and `audience_detail`. A longer value or list gives 400 with the reason `invalid_brief.<field>`. The API never cuts brief input. With every bound at its maximum, the R9 response is at most 1,048,576 bytes.
+- Current-knowledge comparisons (R4) keep the scan bound of 5,000 combined metadata or candidate inspections and the limit of 100 support members or accounts.
+
+### Save first, then discovery disposition
+
+R5 saves the shortlist and commits it before the discovery admission. When the admission then fails for any reason, R5 still returns 200 with the saved shortlist and `disposition: {status: "not_recorded"}`. `allowed_actions` then holds `retry_discovery_admission`, and `data.links` holds the R7 path. The disposition statuses are `not_needed`, `refused` (with the stored reason), `submitted` (with `task_id`), `not_recorded` and `not_applicable` (a human revision).
+
+R7 records an admission only when the disposition is `not_recorded`. In every other state it returns 200 with the current disposition and changes nothing. R7 never makes a second admission. A repeated R5, a repeated R7 or both leave one disposition row and at most one task. When the campaign authority of the automation is missing, R7 gives 503 `configuration_required` with the reason `campaign_task_authority_required` and records no disposition.
+
+### Regeneration offer
+
+A coverage discovery task that ends with a usable or partial update gives one completion event. R15 shows the offer: the event and task IDs, the completion kind, `source_shortlist_id`, the current brief and heads, the succeeded interpretations of the current brief, the saved method and the action history. `allowed_actions` holds `accept_regeneration` only while the offer is current and no successor exists. The offer never changes the saved shortlist.
+
+R8 with the current heads saves one successor `generated` shortlist with the saved method of the original. An event has at most one successor. A later R8 of the same event with a new `request_id` and the current heads returns `receipt.status: "duplicate"` with the first `regeneration_request_id` and the same `successor_shortlist_id`. An R8 with old heads gives 409 `shortlist_version_conflict`. A ranked original with no model configuration gives the outcome `blocked`, no successor and no deterministic fallback. The inbox links to the offer screen (`view=offer`).
+
+### Retired legacy routes
+
+After the parity tests, these legacy routes return 404:
+
+| Retired route | Replacement |
+| --- | --- |
+| `GET /campaigns/new`, `POST /campaigns` | `/?view=new-brief` and R1 |
+| `GET /campaigns/{id}` | `/?campaign=<id>` (campaign history) with R10 and R11 |
+| `GET /campaigns/{id}/edit`, `POST /campaigns/{id}/briefs` | `/?view=edit-brief&campaign=<id>` and R2 |
+| `POST /campaigns/{id}/interpretations` | The interpretation screen and R3 |
+| `POST /campaigns/{id}/current-comparisons` | The interpretation screen and R4 |
+| `POST /campaigns/{id}/recommendations`, `POST /campaigns/{id}/ranked-recommendations` | The interpretation screen and R5 with `method` |
+| `GET /comparisons/{id}` | `/?view=comparison&comparison=<id>` and R13 |
+| `POST /comparisons/{id}/shortlists` | The curation dialog and R6 |
+| `GET /shortlists/{id}` | `/?view=shortlist&shortlist=<id>` and R14 |
+| `GET /inbox/{id}/regenerate`, `POST /inbox/{id}/regenerate` | `/?view=offer&offer=<id>` with R15 and R8 |
+
+The frozen-dataset comparison stays. Its form moves to the legacy page `GET /campaigns/{id}/dataset-comparison`. `POST /campaigns/{id}/comparisons` keeps its body and status, and its success redirect goes to `/?campaign=<id>&view=comparison&comparison=<comparison_id>`. The draft save of the legacy curation form is dropped on purpose. R6 saves only confirmed human revisions. An unconfirmed draft stays available only through the owner operation `save_shortlist` and the `smi-ingest save-shortlist` command. The planning, inbox and task pages keep their routes, and their links go to the new screen URLs. The inbox offer link opens `/?view=offer&offer=<event_id>`. The campaign history screen links to the task form, the planning page and the dataset-comparison page.
+
+### Developer checks
+
+Run these commands from the repository root. The first command runs the shared static checks, which include the docs freshness check. The second command checks the EN and KO catalogs and the reason map. The third command runs the Node tests of the decision screens.
+
+```bash
+uv run --locked python tools/check.py --static
+node tools/check_client.mjs
+node --test tests/client/decisions.test.mjs tests/client/decisions-catalog.test.mjs
+```
+
+The database tests of the S12 routes are in `tests/test_decisions_commands.py`, `tests/test_decisions_history.py` and `tests/test_decisions_regeneration.py`. They need the test PostgreSQL of [development](development.md).
 
 ## Run the application
 
@@ -90,18 +198,19 @@ The server binds only to `127.0.0.1`. The named reviewer is trusted local applic
 
 ## Marketer workflow
 
-The steps below describe what the marketer (the end user) does in the browser and what the system does in response. The marketer starts at `/`, selects a campaign in the index and opens its detail. The detail has the link **Open the campaign page (compare current knowledge, recommend and save)** to `/campaigns/{id}`. That campaign page holds the comparison form, **Compare current knowledge** and **Recommend and save automatically**, and the steps below use it. The brief in step 1 uses these marketing terms:
+The steps below describe what the marketer (the end user) does in the browser and what the system does in response. The marketer starts at `/`, selects a campaign in the index and opens its detail. Below the detail, the [decision screens](#decision-screens) show the campaign history, the brief, the comparison, the shortlist and the regeneration offer. The brief in step 1 uses these marketing terms:
 
 - The objective is the result that the campaign must get, for example more sales.
 - The target market is the geographic market that the campaign addresses.
 - The audience is the people who follow or view a creator.
 - A handle is the account name on a platform. The account owner can change it.
 
-1. **Create a brief.** The marketer chooses a registered catalog, the brand and products, the objective, the target market, the platforms and the visible criteria. A brief for a full brand can have an empty product list. Optional dates, budget, currency and audience detail stay human inputs or unknowns. For known accounts, the marketer must give the exact platform, namespace and native IDs, not mutable handles.
-2. **Prepare a comparison.** The marketer chooses a loaded frozen dataset. The application prepares a new rule-based knowledge run and a comparison that is tied to the exact brief. Request identities make retries safe. The screen shows the method, the dataset and digest, the preparation time and the actual count of observations in scope.
-3. **Inspect account support.** The screen shows the origin of each candidate relative to the campaign: known, retrieved or both. The criterion judgments separate literal support, contradicted exclusions and unknowns. The marketer expands evidence panels to examine the original permitted captions, the highlighted supported spans, the source links, the publication and capture dates, the capture age and the acquisition lineage. The support-reference details show the exact observation and assertion IDs. External sources are links, and the application does not embed or fetch them.
-4. **Save a draft or confirm.** The marketer selects accounts and writes a human reason for each inclusion. The marketer cites relevance interpretations and acknowledges each recorded unknown. An explicit acknowledgement from the reviewer enables confirmation. The store also enforces current support, required criteria and expected versions, and a change to browser controls does not bypass those checks. An empty selection can record a deferral.
-5. **Reopen or revise.** The campaign page lists the comparisons and every saved shortlist revision. A saved page keeps the exact brief, the selected account set, the reviewer, the time and the references. “Create successor revision” loads the permitted saved reasons, citations and acknowledgements into a new review form. After the marketer revises the brief, the marketer must prepare a new comparison before the next shortlist save. Older records stay available in the history.
+1. **Create a brief.** On the brief form (`view=new-brief`), the marketer chooses a registered catalog, the brand and products, the objective, the target market, the platforms and the visible criteria. A brief for a full brand can have an empty product list. Optional dates, budget, currency and audience detail stay human inputs or unknowns. For known accounts, the marketer must give the exact platform, namespace and native IDs, not mutable handles.
+2. **Prepare a comparison.** On the interpretation screen, the marketer can select a succeeded interpretation with **Use this interpretation**, or keep the human criteria. Then **Compare current knowledge** prepares a comparison of the current knowledge for the exact brief. For a loaded frozen dataset, the legacy page `GET /campaigns/{id}/dataset-comparison` prepares a new rule-based knowledge run and a comparison, and then opens the comparison screen. Request identities make retries safe. The screen shows the method, the preparation time and the retrieval bounds.
+3. **Inspect account support.** The screen shows the origin of each candidate relative to the campaign: known, retrieved or both. The criterion judgments separate literal support, contradicted exclusions and unknowns. The marketer opens the evidence inspector with **Inspect the evidence** to examine the original permitted captions, the highlighted supported spans, the source links, the publication and capture dates, the capture age and the acquisition lineage. The support-reference details show the exact observation and assertion IDs. External sources are links, and the application does not embed or fetch them.
+4. **Recommend and save.** The marketer chooses the method, deterministic or ranked, and selects **Recommend and save**. The server saves a generated shortlist at once and then records the discovery disposition. The shortlist screen shows the method, the producer, the support, the gaps and the coverage.
+5. **Curate and confirm (optional).** From a saved shortlist, **Curate this shortlist** opens the curation dialog on the comparison screen. The marketer selects accounts, puts them in order and writes a human reason for each inclusion. The marketer cites relevance support and acknowledges each recorded unknown. The explicit confirmation of the reviewer is necessary for the save. The store also enforces current support, required criteria and expected versions, and a change to browser controls does not bypass those checks. A confirmed empty selection records a deferral.
+6. **Reopen or revise.** The campaign history lists every brief version and every saved shortlist revision. A saved shortlist keeps the exact brief, the selected account set, the producer or reviewer, the time and the references. After the marketer revises the brief, the marketer must prepare a new comparison or recommendation before the next shortlist save. Older records stay available in the history.
 
 Catalog reference values identify the meaning that a criterion requests. A mention of a product family does not show a variant (for example one shade of a cosmetic product). `script_evidence` with `kana` does not show Japanese language or the geography of the audience. Under this method, fees, availability, sales effectiveness (how much a promotion increases sales) and the complete account history stay unknown. The application labels human reason text as human supplied, not as independently verified.
 
@@ -119,25 +228,24 @@ Plans stay proposed and have no outcomes (measured campaign results). Notes inhe
 
 ## Optional shortlist curation
 
-Curation means that a human selects and orders the accounts of a shortlist. On any saved generated or human shortlist, **Create successor revision** reopens its exact comparison and the context of the source shortlist. The generated or model order is the initial display order. Reasons show their original basis. In the form, the marketer does these steps:
+Curation means that a human selects and orders the accounts of a shortlist. On a saved generated or human shortlist, **Curate this shortlist** opens the curation dialog of its comparison (`view=comparison` with `comparison` and `shortlist`). In the dialog, the marketer does these steps:
 
 - Select accounts.
-- Give each selected account a distinct positive position.
-- Edit the human reasons.
+- Put the selected accounts in order.
+- Write the human reasons.
 - Cite permitted relevance support.
 - Acknowledge the declared unknowns.
+- Confirm the review.
 
-**Save draft** creates an attributable, ordered human successor. It does not need a review. **Confirm shortlist** separately needs the review checkbox and the existing checks of support and unknowns. Neither action changes the original recommendation, and neither action calls a model or a source.
-
-The existing `POST /comparisons/COMPARISON_ID/shortlists` carries the source shortlist ID, the retry identity and the expected source head. If a user reopens an older source, the form does not change its target to the current head. An invalid order or a stale save keeps the permitted edits and the original retry and head context. The application withholds unavailable or purged reasons from saved pages and from error forms. Saved curation pages link to their source revision. They show the human order and method, and they show if confirmation actually occurred.
+**Save the confirmed shortlist** sends R6 (`POST /api/v1/shortlists/{shortlist_id}/curations`) with the source shortlist ID in the path, the retry identity and the expected source head. The order of `selections` sets the saved positions. The save creates an attributed human successor with the method label `human_curated`. It does not change the original recommendation, and it calls no model and no source. R6 has no draft save. If a user reopens an older source, the dialog does not change its target to the current head. A stale save gives 409 and keeps the selection, the reasons and the request ID. The application withholds unavailable or purged reasons from saved shortlists and from error states. A saved curation links to its source revision.
 
 Existing human records without a source or an order keep their historical meaning.
 
 ## Save, failure and support behavior
 
-Forms carry a stable request ID and the expected prior version. After a successful action, the server redirects to the saved database record. A retry returns the original revision. A stale or changed request fails visibly. A recoverable error in a brief or a selection keeps the submitted edits and their original expected version, so a conflict cannot silently become an overwrite. Before a successor save, open the campaign history to examine the current head.
+Commands and forms carry a stable request ID and the expected prior version. After a successful command, the screen opens the saved database record. A retry returns the original revision. A stale or changed request fails visibly. A recoverable error in a brief or a selection keeps the submitted edits and their original expected version, so a conflict cannot silently become an overwrite. Before a successor save, open the campaign history to examine the current head.
 
-Pages render through the current display-policy readers. If candidate support is denied or superseded, the page withholds captions, copied explanations and saved reasons. A retention withdrawal purges copies through campaign and knowledge reconciliation. If support is unavailable, an error page also withholds submitted reasons that depend on the source. Selected references, the saved order and producer metadata stay. A recovery of permission does not reconstruct purged explanations.
+Pages and governed reads use the current display-policy readers. If candidate support is denied or superseded, the page withholds captions, copied explanations and saved reasons. A retention withdrawal purges copies through campaign and knowledge reconciliation. If support is unavailable, an error page also withholds submitted reasons that depend on the source. Selected references, the saved order and producer metadata stay. A recovery of permission does not reconstruct purged explanations.
 
 The [campaign contract](campaigns.md) defines the durable invariants for policy and versions.
 
@@ -156,28 +264,20 @@ An HTTP boundary error tells the user that the server did not save the request. 
 | `GET /proposals`, `GET /proposals/new`, `POST /proposals`, `GET /proposals/{id}` | Supply and reopen an immutable scope (purpose, intent, subject, search and configuration) before acquisition |
 | `POST /proposals/{id}/approve` | Explicit approval of the exact scope by a named human, and a task acknowledgment that is safe to retry |
 | `GET /costs`, `GET /costs/{id}`, `GET /tasks/{id}/costs` | Source-free detail of synthetic usage, forecasts, unresolved commitments, final reconciliations and meter recovery |
-| `GET /inbox/{id}/regenerate`, `POST /inbox/{id}/regenerate` | Examine the current campaign needs and the saved method. Then explicitly assess and save a successor, with exact retry and head protection |
-| `GET /inbox`, `GET /inbox/{id}` | Durable completion messages in the workspace scope, actual coverage and publication links under the current policy |
+| `GET /inbox`, `GET /inbox/{id}` | Durable completion messages in the workspace scope, actual coverage and publication links under the current policy. A regeneration offer links to the offer screen |
 | `GET /tasks`, `GET /tasks/{id}`, `GET /campaigns/{id}/tasks/new`, `POST /campaigns/{id}/tasks` | Durable task status, exact scope, approval and attribution, and configured campaign submission |
 | `GET /knowledge/search`, `POST /knowledge/search`, `GET /knowledge/results/{id}` | Bounded knowledge query and exact saved support under the current display policy |
 | `GET /knowledge/publications`, `GET /knowledge/publications/{id}` | Committed publication metadata and exact permitted support |
-| `GET /` | Shell with the client campaign index, campaign detail and evidence inspector; the `campaign` and `candidate` query keys select the open screens |
+| `GET /` | Shell with the client campaign index, campaign detail, evidence inspector and [decision screens](#decision-screens); the `campaign`, `candidate`, `view`, `brief`, `interpretation`, `comparison`, `shortlist` and `offer` query keys select the open screens |
 | `GET /api/v1/campaigns` | Source-free keyset page of campaign heads and input counts |
 | `GET /api/v1/campaigns/{campaign_id}` | Source-free campaign detail with the candidates of each comparison |
 | `GET /api/v1/evidence/candidates/{candidate_id}` | Governed inspector read of one comparison candidate |
 | `POST /api/v1/preferences/locale` | Save the locale preference of the local actor |
 | `GET /api/v1/source-capabilities`, `GET /api/v1/source-capabilities/{route_id}` | Source-free capability entries and readiness facets of the installed source routes |
 | `GET /api/v1/graph/searches/{search_id}/pages` | Governed seed or branch page of a saved graph search |
-| `GET /campaigns/new`, `POST /campaigns` | Human brief form and campaign start |
-| `GET /campaigns/{id}`, `GET /campaigns/{id}/edit`, `POST /campaigns/{id}/briefs` | Current brief, history and successor brief |
-| `POST /campaigns/{id}/interpretations` | Save one bounded natural-language interpretation of the exact brief and show its outcome and profile |
-| `POST /campaigns/{id}/current-comparisons` | Pin a deterministic current-KB comparison that does not depend on dataset imports |
-| `POST /campaigns/{id}/comparisons` | Prepare rule-based knowledge and a comparison, with optional explicit selection of a visible saved interpretation |
-| `GET /comparisons/{id}` | Exact comparison, current evidence and versioned selection form |
-| `POST /comparisons/{id}/shortlists` | Human draft or confirmation, and optional ordered curation of an exact source revision |
-| `POST /campaigns/{id}/ranked-recommendations` | Apply deterministic eligibility, assess one bounded model batch and automatically save a valid order. Failures stay visible |
-| `POST /campaigns/{id}/recommendations` | Compare the current KB and automatically save an attributed, ordered generated shortlist |
-| `GET /shortlists/{id}` | Exact saved revision with current support health |
+| R1 to R8: `POST /api/v1/campaigns`, `POST /api/v1/campaigns/{campaign_id}/briefs`, `POST /api/v1/campaigns/{campaign_id}/interpretations`, `POST /api/v1/campaigns/{campaign_id}/comparisons`, `POST /api/v1/campaigns/{campaign_id}/recommendations`, `POST /api/v1/shortlists/{shortlist_id}/curations`, `POST /api/v1/shortlists/{shortlist_id}/discovery-admission`, `POST /api/v1/regeneration-offers/{event_id}/accept` | S12 campaign decision commands ([decision routes](#decision-routes)) |
+| R9 to R17: `GET /api/v1/briefs/{brief_id}`, `GET /api/v1/campaigns/{campaign_id}/briefs`, `GET /api/v1/campaigns/{campaign_id}/shortlists`, `GET /api/v1/interpretations/{interpretation_id}`, `GET /api/v1/comparisons/{comparison_id}`, `GET /api/v1/shortlists/{shortlist_id}`, `GET /api/v1/regeneration-offers/{event_id}`, `GET /api/v1/regenerations/{request_id}`, `GET /api/v1/briefs/{brief_id}/interpretations` | S12 campaign decision reads |
+| `GET /campaigns/{id}/dataset-comparison`, `POST /campaigns/{id}/comparisons` | Legacy frozen-dataset form: prepare rule-based knowledge and a comparison, with optional explicit selection of a visible saved interpretation. The success redirect opens the comparison screen |
 | `GET /investigations`, `GET /investigations/new`, `POST /investigations` | List of independent investigations, and scope creation by a human |
 | `GET /investigations/{id}`, `GET /investigations/{id}/edit`, `POST /investigations/{id}/scopes` | Scope and answer history, and a revised question |
 | `POST /investigations/{id}/insights`, `GET /insights/{id}` | Rule-based snapshot preparation and permitted finding panels |
@@ -194,15 +294,15 @@ The HTTP boundary returns these responses:
 - `403` for Host or origin failures.
 - `413` or `415` for oversized or unsupported request bodies.
 
-The checks of the domain store stay authoritative after every form submission.
+The checks of the domain store stay authoritative after every command and every form submission.
 
-The forms that create and revise a brief save optional original prose from the marketer together with stable structured criteria. The campaign panel and the historical brief panels reopen the exact saved executable profile, the brief ID and version, the criteria policies, the installed caption method, the unranked order and the descriptive coverage versions. Prose and structured needs stay human input. Without source support, the audience, the commercial terms and the sales stay unknown. A stale revision keeps the submitted prose, the criterion IDs and the retry and version context. A historical brief from before profiles existed reports visibly that no profile was recorded.
+The brief form (R1 and R2) saves optional original prose from the marketer together with stable structured criteria. The interpretation screen (R9) and the brief history (R10) reopen the exact saved executable profile, the brief ID and version, the criteria policies, the installed caption method, the unranked order and the descriptive coverage versions. Prose and structured needs stay human input. Without source support, the audience, the commercial terms and the sales stay unknown. A stale revision gives 409 and the form keeps the submitted prose, the criterion IDs and the retry and version context. A historical brief from before profiles existed reports visibly that no profile was recorded.
 
 See the [campaign profile contract](campaigns.md#implemented-briefs-and-actors).
 
 ## Accepted future application surfaces
 
-Campaign results support bounded, validated LLM ranking together with the deterministic automatic save. They keep the KB support, the rationale, the unknowns and freshness, and the exact attribution. Simulated verification does not establish live receipts or human usefulness. Optional, richer human curation and review is separate. If the coverage is not sufficient, the page shows the status of the discovery that the system queued automatically. On completion, the page offers explicit regeneration, and it does not replace the saved result.
+The [campaign decision screens](#campaign-decisions) are installed. They show the deterministic or bounded model order, the KB support, the rationale, the unknowns and freshness, the exact attribution, the discovery disposition and the explicit regeneration offer. Simulated verification does not establish live receipts or human usefulness. Human review of these screens in a browser stays with S25/S35.
 
 The installed assistant accepts free-form KB questions, as the sections below describe. A saved gap can generate a fixed purpose template for review and approval. The template has an exact keyword, subject and time scope that a human supplies. Supplied proposals keep their separate surface. Approval occurs before task submission, and the server binds the scope of the approval.
 
@@ -214,7 +314,7 @@ A pipeline and lineage view connects tasks, attempts, runs, failures, observatio
 
 ## Offline acquisition submission and status
 
-To configure supplied-reference fixture JSON, start with `smi-review --offline-manifest examples/synthetic/json-manifest.json`. For bounded offline keyword discovery, use `examples/synthetic/keyword-discovery-manifest.json`. A campaign links to `/campaigns/CAMPAIGN_ID/tasks/new`. The form shows the exact current brief, the configured references, the digest and the limits. `POST /campaigns/CAMPAIGN_ID/tasks` accepts only the purpose, the request identity and the current brief. The server constructs its named human actor and the campaign origin.
+To configure supplied-reference fixture JSON, start with `smi-review --offline-manifest examples/synthetic/json-manifest.json`. For bounded offline keyword discovery, use `examples/synthetic/keyword-discovery-manifest.json`. The campaign history screen (`/?campaign=CAMPAIGN_ID`) links to `/campaigns/CAMPAIGN_ID/tasks/new`. The form shows the exact current brief, the configured references, the digest and the limits. `POST /campaigns/CAMPAIGN_ID/tasks` accepts only the purpose, the request identity and the current brief. The server constructs its named human actor and the campaign origin.
 
 The server rejects supplied origin, actor, approval or collector fields. The existing Origin, Host and CSRF protection applies. A submission redirects immediately to `/tasks/TASK_ID` and does not fetch anything. After a recoverable validation, request or version error, the form shows the escaped purpose and the original request identity again. A stale form keeps its recognized historical campaign brief and links to the current brief for a new submission. If the brief is not recognized, the server replaces it with the current scope that it reads, and it shows a visible error.
 
@@ -260,30 +360,30 @@ These pages have no browser forms for configuration, measurement or recovery, an
 
 ## Bounded campaign criteria
 
-The campaign page shows the generated criteria and the original human constraints, with the exact brief, model, method and schema, and with cost links. A separate selector explicitly chooses a succeeded interpretation of the current brief for the comparison. The generation never starts a comparison or an acquisition. The trusted `ReviewApp` composition accepts `ResponsesRoute`, `ResponsesTransport` and a credential. By default, `ResponsesHTTPTransport` is disabled. Only an explicit `enabled=True` provider configuration with verified model bounds can dispatch.
+The interpretation screen shows the generated criteria beside the original human constraints, with the exact brief, the status, the reason and the producer. The interpretation read (R12) does not return the model, method, schema or cost link of an interpretation. **Use this interpretation** explicitly chooses a succeeded interpretation of the current brief for the next comparison or recommendation. The generation never starts a comparison or an acquisition. The trusted `ReviewApp` composition accepts `ResponsesRoute`, `ResponsesTransport` and a credential. By default, `ResponsesHTTPTransport` is disabled. Only an explicit `enabled=True` provider configuration with verified model bounds can dispatch.
 
-No environment credential or browser field enables it. The standard startup shows **Model route unavailable**. All verification uses simulated external connections. The page claims no live receipt, no account readiness and no human quality result.
+No environment credential or browser field enables it. With the standard startup, R3 records a `blocked` interpretation with the reason `model_route_unavailable`. All verification uses simulated external connections. The page claims no live receipt, no account readiness and no human quality result.
 
-Forms keep the Origin, CSRF and server actor controls, and they accept only CSRF, request, brief and version inputs. The server rejects authority and configuration fields. A recoverable error keeps the stale retry context. Saved outcomes reopen after a restart, and synthetic costs stay different from costs that a provider reports. These states are visible: failure, blocked, refused, incomplete, stale, meter and uncertain. This includes interrupted attempts, and the system does not silently issue them again.
+R3 keeps the Origin, CSRF and server actor controls, and it accepts only the request, the brief and the brief version. The server rejects authority and configuration fields. A stale request gives 409 and the screen keeps the retry context. Saved outcomes reopen after a restart, and synthetic costs stay different from costs that a provider reports. These states are visible: failure, blocked, refused, incomplete, stale, meter and uncertain. This includes interrupted attempts, and the system does not silently issue them again.
 
 See [the exact contract](campaigns.md#bounded-natural-language-interpretation).
 
-Both recommendation POSTs now compose automatic coverage discovery that saves first. Coverage shows if the supported candidate set meets the policy of the campaign for quantity, relevance and freshness. Saved shortlist pages show the immutable coverage policy, clock and reasons, and the exact task link and current progress. If the source or the configuration refuses, the pages show the durable refusal. The server gives its preparation automation a distinct configured campaign role. Forms cannot select authority, scope, route, cost controls or coverage thresholds.
+R5 composes automatic coverage discovery that saves first, for the deterministic and the ranked method. Coverage shows if the supported candidate set meets the policy of the campaign for quantity, relevance and freshness. The shortlist screen shows the immutable coverage policy, clock and reasons, the disposition and the exact task link. If the source or the configuration refuses, the screen shows the durable refusal. The server gives its preparation automation a distinct configured campaign role. Commands cannot select authority, scope, route, cost controls or coverage thresholds.
 
-A GET reopens the page and does not submit or evaluate again. Existing supported and empty results stay visible while the work is queued, running or cost-waiting. Task completion never changes the shortlist history. See [automatic coverage](campaigns.md#automatic-coverage-and-discovery).
+A GET reopens the shortlist and does not submit or evaluate again. Existing supported and empty results stay visible while the work is queued, running or cost-waiting. Task completion never changes the shortlist history. See [automatic coverage](campaigns.md#automatic-coverage-and-discovery).
 
 
 ## Explicit discovery regeneration
 
-A usable or partial completion of automatic campaign discovery links to the exact task, the original shortlist and the currently permitted publication. **Offer to regenerate** opens `/inbox/EVENT_ID/regenerate`. This page shows the current human brief and executable criteria, the inspected choices of generated profiles and their provenance, the saved actual method (deterministic or ranked) and the action history. A no-update or failure completion offers no new evidence. Unavailable exact publication support also offers no new evidence. GET requests for the inbox and the offer never assess or replace a shortlist.
+A usable or partial completion of automatic campaign discovery links to the exact task, the original shortlist and the currently permitted publication. Its regeneration link opens the offer screen (`view=offer`), which reads R15 (`GET /api/v1/regeneration-offers/{event_id}`). This screen shows the current human brief and executable criteria, the succeeded interpretations of the current brief, the saved actual method (deterministic or ranked) and the action history. A no-update or failure completion offers no new evidence. Unavailable exact publication support also offers no new evidence. GET requests for the inbox and the offer never assess or replace a shortlist.
 
-**Regenerate and save successor** is one explicit POST with same-origin, CSRF and Host protection. It accepts only the request and current-brief identity, the expected brief and shortlist heads, and an optional, explicitly selected saved interpretation. The server keeps the actual named human and the preparation automation. It derives the method from the original saved recommendation. A successful assessment saves automatically and opens the new revision. Human confirmation stays separate.
+**Regenerate and save a successor** sends R8 (`POST /api/v1/regeneration-offers/{event_id}/accept`) with same-origin, CSRF and Host protection. It accepts only the request and current-brief identity, the expected brief and shortlist heads, and an optional, explicitly selected saved interpretation. The server keeps the actual named human and the preparation automation. It uses the method of the original saved recommendation. A successful assessment saves automatically and links the new revision. Human confirmation stays separate.
 
-If the model is unavailable, fails or is uncertain, the page shows this state and uses no deterministic fallback. Costs link to the existing accounting view.
+If the model is unavailable, fails or is uncertain, the screen shows this state and uses no deterministic fallback. Costs link to the existing accounting view.
 
-An exact duplicate action reopens the same outcome after a restart, also after later changes to the brief or the support. A stale brief or head error keeps its request, heads and profile. **Reload current context for a new request** permits a deliberate recovery. An unfinished browser request has **Reopen exact request**. This action keeps the original body and does not create another assessment. The original and the successor stay available in the campaign history and in the action history of the completion.
+An exact duplicate request returns the same outcome after a restart, also after later changes to the brief or the support. An event has at most one successor, so a new request for an event that has a successor returns that successor as a duplicate. A stale brief or head gives 409 with both heads, and the screen keeps the request and the selection. A reload of the offer gives the current heads for a deliberate new request. When the result of a request is not known, the screen keeps the request ID and offers to send the same request again. R16 (`GET /api/v1/regenerations/{request_id}`) reads the outcome of one request. The original and the successor stay available in the campaign history and in the action history of the completion.
 
-The server checks the publication and support policy again. It copies no source wording into notifications, action records or retry forms. See [the operation contract](campaigns.md#explicit-regeneration-after-discovery).
+The server checks the publication and support policy again. It copies no source wording into notifications, action records or error responses. See [the operation contract](campaigns.md#explicit-regeneration-after-discovery).
 
 
 ## Offline registered keyword schedule
@@ -522,7 +622,7 @@ Reads are independent committed owner frontiers. Source history, recovery arrays
 
 `GET /` shows the client campaign index, the campaign detail and the shared evidence inspector of S10. `smi_review.workspace.ReviewWorkspace` composes the public owner reads. It holds no SQL and infers no lease. The URL query holds the selection: `/?campaign=ID` opens a campaign, and `/?campaign=ID&candidate=ID` also opens the inspector for that comparison candidate. A `candidate` without `campaign` opens the index and the inspector. Back and Forward follow the query. A reload, a new tab and a reload after a server restart reopen the same screens. A value that is not a canonical UUID, or a `404`, shows the not-found text. `GET /` returns `503` with `database_unavailable` when the campaign store cannot be read. The workspace of `GET /` is translated: it is not wrapped in the English legacy mark (`legacy-content lang="en"`), and the page does not show the "This workflow is currently in English" notice. The legacy pages keep that wrapper and notice.
 
-The new campaign index replaces the old home page. It does not show the "Loaded evidence" dataset panel or a total campaign count; both were removed on purpose. For each campaign it shows the objective, brand, target market, brief and shortlist versions, owner, creation time and a link to the detail. It also shows the empty text, the create-brief link and the "Load your evidence first" guidance when the dataset count or the catalog count is zero. The old campaign, comparison and shortlist pages and all form POSTs stay unchanged.
+The new campaign index replaces the old home page. It does not show the "Loaded evidence" dataset panel or a total campaign count; both were removed on purpose. For each campaign it shows the objective, brand, target market, brief and shortlist versions, owner, creation time and a link to the detail. It also shows the empty text, the create-brief link and the "Load your evidence first" guidance when the dataset count or the catalog count is zero. S12 replaces the old campaign, comparison and shortlist pages with the [decision screens](#campaign-decisions) and retires their form routes.
 
 ### Index and detail reads
 
@@ -668,11 +768,11 @@ A server deadline is not later than the checked time plus the maximum age. It is
 
 Locale changes and failed reads never renew the allowance. Selected IDs and original human drafts stay. Use the shared translated unavailable and recovery labels. A status that is genuinely source-free is independent. This is bounded display staleness, not zero-lag withdrawal across disconnected browsers.
 
-S04 shipped source-free endpoints and a tested governed controller, not invented leases for legacy HTML. S10 adds the public owner validity ports for checked time, expiry and frontier (`IngestedEvidence.validity`, `EvidenceSetReader.validity`, `KnowledgeQueries.validity` and `CampaignStore.read_candidate_evidence`) and unconditional integration tests. The S10 evidence inspector (`GET /api/v1/evidence/candidates/{candidate_id}`) is the installed governed consumer of these ports. S10 also installed the locale preference with locale and selection continuity across navigation, and retired the legacy home page of `GET /`. Later governed consumers use or extend these ports. No foreign-owner SQL, capture-age proxy, fabricated policy revision or inferred lease is acceptable.
+S04 shipped source-free endpoints and a tested governed controller, not invented leases for legacy HTML. S10 adds the public owner validity ports for checked time, expiry and frontier (`IngestedEvidence.validity`, `EvidenceSetReader.validity`, `KnowledgeQueries.validity` and `CampaignStore.read_candidate_evidence`) and unconditional integration tests. The S10 evidence inspector (`GET /api/v1/evidence/candidates/{candidate_id}`) is the first installed governed consumer of these ports. S12 adds the comparison read R13 and the shortlist read R14. S10 also installed the locale preference with locale and selection continuity across navigation, and retired the legacy home page of `GET /`. Later governed consumers use or extend these ports. No foreign-owner SQL, capture-age proxy, fabricated policy revision or inferred lease is acceptable.
 
 | Later consumer | Inherited integration obligation |
 | --- | --- |
-| S12 campaign decisions | Keep the original draft, record and request identity, the exact dependencies on all inputs and the owner heads. Add a catalog namespace and governed read tests |
+| S12 campaign decisions | Installed in S12. R13 and R14 are governed reads over the owner validity ports, and the comparison and shortlist screens use `createFreshness`. The screens keep the original draft, record and request identity, the exact dependencies on all inputs and the owner heads. The catalog has the `decisions.*` namespace |
 | S15 conversations | Own the composer and thread reducer and the durable draft contracts. Reuse transport, i18n and freshness, and do not keep source snapshots |
 | S18 graph | Own the library, camera and branch reducer. Keep the source-free selection and positions, and clear every governed label, tooltip and edge copy |
 | S20 monitoring workspace | Use real topic and window authority and complete recent-policy metadata. Do not use capture time as display validity |

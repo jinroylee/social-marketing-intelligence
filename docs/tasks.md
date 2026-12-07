@@ -472,7 +472,7 @@ uv run smi-ingest run-offline-task TASK_ID --worker-id local-offline-task-worker
 
 The submission returns immediately. Run the bounded worker separately. To resume interrupted work, use the same command and task ID again. The worker uses the persisted configuration and needs no route from the caller. A failed task command exits with a nonzero code.
 
-Operators can run `smi-review --offline-manifest examples/synthetic/json-manifest.json`. Campaign pages link to a submission form with same-origin and CSRF protection. `/tasks` lists work, and `/tasks/TASK_ID` reopens outcomes. Inspection needs no route configuration. The server establishes the browser actor, origin and limits. It rejects forged authority fields.
+Operators can run `smi-review --offline-manifest examples/synthetic/json-manifest.json`. The campaign history screen links to a submission form with same-origin and CSRF protection. `/tasks` lists work, and `/tasks/TASK_ID` reopens outcomes. Inspection needs no route configuration. The server establishes the browser actor, origin and limits. It rejects forged authority fields.
 
 Supply and review an assistant proposal locally. Then explicitly approve its exact displayed digest:
 

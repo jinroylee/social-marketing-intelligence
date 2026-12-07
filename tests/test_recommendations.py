@@ -93,36 +93,35 @@ def test_empty_or_deferred_results_save_without_inventing_evidence_or_acknowledg
 
 
 def test_http_recommends_and_saves_with_server_producer_without_review_then_reopens(stack):
+    from decisions_support import body, heads, served
     from smi_review import ReviewApp
-    from test_review import form, request, running
 
     store, campaign = current_campaign(stack)
     publish_account(stack, 'http', native_id='<script>account</script>')
     path = '/campaigns/' + campaign['campaign_id']
     action = path + '/recommendations'
-    with running(ReviewApp(store.db, actor_id='actual-marketer')) as url:
-        status, _, page = request(url, path=path)
-        assert status == 200 and 'Recommend and save automatically' in page
-        fields = form(page, action)
-        for forged in ({'actor': ['human']}, {'recorded_by': ['actual-marketer']}, {'confirmed': ['yes']}, {'origin': ['campaign']}):
-            status, _, rejected = request(url, 'POST', action, {**fields, **forged})
-            assert status == 422 and 'invalid_form' in rejected
-        status, headers, _ = request(url, 'POST', action, fields)
-        assert status == 303
-        shortlist_path = headers['Location']
-        status, _, page = request(url, path=shortlist_path)
-        assert status == 200 and 'generated' in page
-        assert 'local-rule-preparation' in page and 'automation' in page
-        assert 'Human inclusion reason' not in page and 'Acknowledged unknowns' not in page
-        assert 'Deterministic inclusion rationale' in page and 'Explicit gaps' in page
-        assert 'current-kb-deterministic-shortlist-v1' in page and 'unranked' in page
-        assert '&lt;script&gt;account&lt;/script&gt;' in page and '<script>account</script>' not in page
-        status, headers, _ = request(url, 'POST', action, fields)
-        assert status == 303 and headers['Location'] == shortlist_path
-    with running(ReviewApp(store.db)) as url:
-        status, _, page = request(url, path=shortlist_path)
-        assert status == 200 and 'local-rule-preparation' in page
-    view = store.read_shortlist(shortlist_path.split('/')[-1], HUMAN)
+    fields = body(target=campaign['brief_id'], expected_head=heads(1, 0), payload={'method': 'deterministic', 'interpretation_id': None})
+    with served(ReviewApp(store.db, actor_id='actual-marketer')) as http:
+        for forged in ({'actor': 'human'}, {'recorded_by': 'actual-marketer'}, {'confirmed': 'yes'}, {'origin': 'campaign'}):
+            status, rejected = http.post(action, {**fields, 'payload': {**fields['payload'], **forged}})
+            assert status == 400 and rejected['error']['code'] == 'invalid_request'
+        status, saved = http.post(action, fields)
+        assert status == 200 and saved['receipt']['status'] == 'generated'
+        shortlist_id = saved['receipt']['shortlist_id']
+        status, page = http.get('/shortlists/' + shortlist_id)
+        data = page['data']
+        assert status == 200 and data['status'] == 'generated'
+        assert data['producer'] == {'actor_id': 'local-rule-preparation', 'kind': 'automation'}
+        assert all(s['reason_basis'] == 'automated_deterministic' and s['acknowledged_unknowns'] == [] for s in data['selected'])
+        assert all(s['reason'] and s['rationale'] and s['gaps'] for s in data['selected'])
+        assert data['method_version'] == 'current-kb-deterministic-shortlist-v1' and data['execution_profile']['ranking'] == 'unranked'
+        assert '<script>account</script>' in [s['account_key']['native_id'] for s in data['selected']]
+        status, replay = http.post(action, fields)
+        assert status == 200 and (replay['receipt']['status'], replay['receipt']['shortlist_id']) == ('duplicate', shortlist_id)
+    with served(ReviewApp(store.db)) as http:
+        status, page = http.get('/shortlists/' + shortlist_id)
+        assert status == 200 and page['data']['producer']['actor_id'] == 'local-rule-preparation'
+    view = store.read_shortlist(shortlist_id, HUMAN)
     assert view['actor_kind'] == 'automation' and view['recorded_by'] == 'local-rule-preparation'
     assert view['selected'][0]['acknowledged_unknowns'] == []
 
@@ -313,26 +312,22 @@ def test_exact_selected_model_profile_is_saved_without_another_model_dispatch(ca
 def test_stale_http_request_preserves_exact_profile_brief_heads_and_retry_identity(campaigns):
     from dataclasses import replace
 
+    from decisions_support import heads, served
     from smi_review import ReviewApp
     from test_campaigns import BRIEF
     from test_criteria_interpretation import configured, interpret
-    from test_review import form, request, running
 
     store, _, _ = configured(campaigns)
     campaign = store.start(replace(BRIEF, original_input='Prefer skincare'), HUMAN, request_id='stale-http')
     interpreted = interpret(store, campaign)
     action = '/campaigns/' + campaign['campaign_id'] + '/recommendations'
-    with running(ReviewApp(store.db)) as url:
-        _, _, page = request(url, path='/campaigns/' + campaign['campaign_id'])
-        fields = form(page, action)
-        fields['interpretation_id'] = [interpreted['interpretation_id']]
+    with served(ReviewApp(store.db)) as http:
         store.revise_brief(campaign['campaign_id'], replace(BRIEF, original_input='Changed needs'), HUMAN,
                            expected_version=1, request_id='stale-http-successor')
-        status, _, page = request(url, 'POST', action, fields)
-        assert status == 409 and 'brief_version_conflict' in page
-        retry = form(page, action)
-        for key in ('request_id', 'brief_id', 'interpretation_id', 'expected_brief_version', 'expected_shortlist_version'):
-            assert retry[key] == fields[key]
+        status, page = http.command(action, target=campaign['brief_id'], expected_head=heads(1, 0),
+                                    payload={'method': 'deterministic', 'interpretation_id': interpreted['interpretation_id']})
+        assert status == 409 and page['error']['reason'] == 'brief_version_conflict'
+        assert (page['error']['expected_head'], page['error']['current_head']) == (1, 2)
     history = store.read_campaign(campaign['campaign_id'], HUMAN)
     assert history['shortlists'] == [] and history['comparisons'] == []
 

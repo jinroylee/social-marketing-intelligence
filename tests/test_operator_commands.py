@@ -363,6 +363,8 @@ def test_command_created_model_controls_enable_shipped_three_journeys(stack, tmp
     from test_assistant import publish
     from test_current_comparisons import current_campaign
     from test_review import form, request
+    from decisions_support import body as api_body, heads
+    from test_client_foundation import exchange
     from smi_monitoring import MonitoringStore
     from smi_tasks import AcquisitionTasks
     from smi_tasks.assistant import AssistantEnrichment
@@ -388,21 +390,20 @@ def test_command_created_model_controls_enable_shipped_three_journeys(stack, tmp
         assert result.returncode == 0, result.stdout
         assert result.stderr == '' and json.loads(result.stdout)['status'] in {'configured', 'allowance'}
     with shipped_server(path, db) as url:
-        base = '/campaigns/' + campaign['campaign_id']
-        status, _, page = request(url, path=base)
-        assert status == 200, page
+        csrf = {'X-CSRF-Token': json.loads(exchange(url)[2])['data']['csrf_token']}
+        base = '/api/v1/campaigns/' + campaign['campaign_id']
         interpretation_action = base + '/interpretations'
-        assert request(url, 'POST', interpretation_action, form(page, interpretation_action))[0] == 303
-        _, _, page = request(url, path=base)
+        status, _, page = exchange(url, 'POST', interpretation_action, api_body(target=campaign['brief_id'], expected_head=1), headers=csrf)
+        assert status == 200, page
         history = store.read_campaign(campaign['campaign_id'], HUMAN)
         interpretation = history['interpretations'][0]
         assert interpretation['status'] == 'succeeded'
-        action = base + '/ranked-recommendations'
-        fields = form(page, action)
-        fields['interpretation_id'] = [interpretation['interpretation_id']]
-        status, headers, page = request(url, 'POST', action, fields)
-        assert status == 303, page
-        saved = store.read_shortlist(headers['Location'].rsplit('/', 1)[1], HUMAN)
+        action = base + '/recommendations'
+        fields = api_body(target=campaign['brief_id'], expected_head=heads(1, 0),
+                          payload={'method': 'ranked', 'interpretation_id': interpretation['interpretation_id']})
+        status, headers, page = exchange(url, 'POST', action, fields, headers=csrf)
+        assert status == 200, page
+        saved = store.read_shortlist(json.loads(page)['receipt']['shortlist_id'], HUMAN)
         assert saved['selected'] and saved['ranking_assessment']['configuration']['execution_mode'] == 'simulated'
         assert saved['ranking_assessment']['configuration']['model'] == 'pilot-fixture-responses-v1'
         assert saved['ranking_assessment']['candidates'][0]['input']['observations'] == [observation.id]

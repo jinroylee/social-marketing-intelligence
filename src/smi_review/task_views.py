@@ -18,7 +18,7 @@ def index(tasks):
 
 def submit_form(campaign, brief, csrf, route, submitted=None, error=None):
     """Show trusted campaign/configuration scope before acknowledging work."""
-    content = f'<h1>Submit offline acquisition</h1><p>Campaign <a href="/campaigns/{e(campaign["campaign_id"])}">{e(campaign["campaign_id"])}</a> · brief version {e(brief["version"])}</p>'
+    content = f'<h1>Submit offline acquisition</h1><p>Campaign <a href="/?campaign={e(campaign["campaign_id"])}">{e(campaign["campaign_id"])}</a> · brief version {e(brief["version"])}</p>'
     if error:
         content += error_message(error)
     if brief['version'] != campaign['brief_version']:

@@ -15,7 +15,7 @@ def planning_page(campaign, brief, records, csrf, submitted=None, kind=None, err
     campaign_id = campaign["campaign_id"]
     plan_form = submitted if kind == "plan" else None
     note_form = submitted if kind == "note" else None
-    content = f'<p><a href="/campaigns/{e(campaign_id)}">← Campaign and shortlist history</a></p><p class="eyebrow">Measurement and learning</p><h1>Record intent, prerequisites and feedback.</h1><div class="notice"><strong>Proposed measurement only</strong><p>No outcome access is verified. Views and engagement do not produce revenue, conversion or lift.</p></div>'
+    content = f'<p><a href="/?campaign={e(campaign_id)}">← Campaign and shortlist history</a></p><p class="eyebrow">Measurement and learning</p><h1>Record intent, prerequisites and feedback.</h1><div class="notice"><strong>Proposed measurement only</strong><p>No outcome access is verified. Views and engagement do not produce revenue, conversion or lift.</p></div>'
     if error:
         content += error_message(error)
     relevant = [s for s in campaign["shortlists"] if s["brief_id"] == brief["id"]]
@@ -36,8 +36,8 @@ def planning_page(campaign, brief, records, csrf, submitted=None, kind=None, err
         content += f'<article><h3>Plan {plan["version"]} · proposed</h3><small>{e(plan["recorded_by"])} · {e(plan["recorded_at"])}</small><p>Outcome access: not verified · No measured results</p><dl class="facts">'
         for name, label in PLAN_LABELS.items():
             content += f'<div><dt>{label}</dt><dd>{e(plan["document"][name] or "Unknown")}</dd></div>'
-        content += '</dl><h3>Known gaps</h3><ul>' + ''.join('<li>' + e(gap) + '</li>' for gap in plan["document"]["gaps"]) + f'</ul><p><a href="/shortlists/{e(plan["shortlist_id"])}">Pinned shortlist</a> · Brief: {e(plan["brief_id"])}</p></article>'
+        content += '</dl><h3>Known gaps</h3><ul>' + ''.join('<li>' + e(gap) + '</li>' for gap in plan["document"]["gaps"]) + f'</ul><p><a href="/?view=shortlist&amp;campaign={e(campaign_id)}&amp;shortlist={e(plan["shortlist_id"])}">Pinned shortlist</a> · Brief: {e(plan["brief_id"])}</p></article>'
     content += ('<p>No plan recorded yet.</p>' if not records["plans"] else '') + '</section><section class="panel"><h2>Decision note history</h2>'
     for note in reversed(records["notes"]):
-        content += f'<article><h3>Note {note["version"]} · human supplied</h3><small>{e(note["recorded_by"])} · {e(note["recorded_at"])}</small><p>{e(note["text"]) if note["text"] is not None else "Note text unavailable; source support requires review."}</p><a href="/shortlists/{e(note["shortlist_id"])}">Pinned shortlist</a></article>'
+        content += f'<article><h3>Note {note["version"]} · human supplied</h3><small>{e(note["recorded_by"])} · {e(note["recorded_at"])}</small><p>{e(note["text"]) if note["text"] is not None else "Note text unavailable; source support requires review."}</p><a href="/?view=shortlist&amp;campaign={e(campaign_id)}&amp;shortlist={e(note["shortlist_id"])}">Pinned shortlist</a></article>'
     return content + ('<p>No decision notes recorded yet.</p>' if not records["notes"] else '') + '</section>'

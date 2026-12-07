@@ -6,12 +6,13 @@ import os
 import select
 import subprocess
 import sys
+import uuid
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import contextmanager
 from html.parser import HTMLParser
 from http.client import HTTPConnection
 from threading import Thread
-from urllib.parse import urlencode, urlsplit
+from urllib.parse import parse_qs, urlencode, urlsplit
 
 import pytest
 from psycopg.types.json import Jsonb
@@ -127,41 +128,63 @@ def review(campaigns):
         yield app, url
 
 
+def api(url, path, document=None, headers=None):
+    """One ``/api/v1`` exchange over loopback HTTP: a GET, or a JSON command POST when ``document`` is given."""
+    parsed = urlsplit(url)
+    connection = HTTPConnection(parsed.hostname, parsed.port, timeout=15)
+    body = json.dumps(document).encode() if document is not None else None
+    defaults = {"Origin": url, "Content-Type": "application/json"} if document is not None else {}
+    connection.request("GET" if document is None else "POST", "/api/v1" + path, body, {**defaults, **(headers or {})})
+    response = connection.getresponse()
+    result = response.status, dict(response.getheaders()), json.loads(response.read())
+    connection.close()
+    return result
+
+
+def command(review, path, payload, *, target=None, expected_head=None, request_id=None, headers=None):
+    """One S12 command with the four envelope keys and the in-process CSRF token."""
+    app, url = review
+    document = {"request_id": request_id or str(uuid.uuid4()), "target": target, "expected_head": expected_head, "payload": payload}
+    return api(url, path, document, {"X-CSRF-Token": app.csrf, **(headers or {})})
+
+
+def brief(**changes):
+    """The default document of the retired brief form: the catalog's first brand and product, one required relevance criterion."""
+    return {"catalog_id": "beauty-caption-lexicon-v1", "brand_id": "aprilskin", "product_ids": ["aprilskin-hero-cushion"],
+            "objective": "", "target_market": "", "platforms": ["tiktok"],
+            "criteria": [{"id": "relevance", "label": "Relevant product mention", "kind": "product_mention", "value": "aprilskin-hero-cushion",
+                          "required": True, "operator": "include", "unknown_handling": "acknowledge"}],
+            "known_accounts": [], **changes}
+
+
 def start(review, objective="Investigate product content for this campaign"):
-    _, url = review
-    status, _, html = request(url, path="/campaigns/new")
-    assert status == 200
-    fields = form(html, "/campaigns")
-    fields.update(objective=[objective], target_market=["JP"], known_accounts=["tiktok web:public 6819904612390634498"])
-    status, headers, html = request(url, "POST", "/campaigns", fields)
-    assert status == 303, html
-    return headers["Location"]
+    known = {"platform": "tiktok", "namespace": "web:public", "kind": "account", "native_id": "6819904612390634498"}
+    status, _, result = command(review, "/campaigns", {"brief": brief(objective=objective, target_market="JP", known_accounts=[known])})
+    assert status == 200, result
+    return "/campaigns/" + result["receipt"]["campaign_id"]
 
 
 def prepare(review):
     campaign_path = start(review)
     _, url = review
-    _, _, html = request(url, path=campaign_path)
+    _, _, html = request(url, path=campaign_path + "/dataset-comparison")
     action = campaign_path + "/comparisons"
     fields = form(html, action)
     status, headers, html = request(url, "POST", action, fields)
     assert status == 303, html
-    return campaign_path, headers["Location"]
+    return campaign_path, parse_qs(urlsplit(headers["Location"]).query)["comparison"][0]
 
 
-def chosen_form(review, comparison_path):
-    app, url = review
-    _, _, html = request(url, path=comparison_path)
-    fields = form(html, comparison_path + "/shortlists")
-    view = app.campaigns.read_comparison(comparison_path.rsplit("/", 1)[1], app.actor)
+def chosen_form(review, comparison_id):
+    """Return one R6 selection document and its ``Selection`` for a satisfied candidate of the comparison."""
+    app, _ = review
+    view = app.campaigns.read_comparison(comparison_id, app.actor)
     candidate = next(c for c in view["candidates"] if c["body"] and c["body"]["judgments"][0]["state"] == "satisfied")
     chosen = Selection(candidate["candidate_id"], "CITED_HUMAN_REASON",
                        tuple(candidate["body"]["judgments"][0]["support_ids"]), tuple(candidate["body"]["unknowns"]))
-    fields.update(selected=[chosen.candidate_id], action=["confirm"], reviewed=["yes"])
-    fields[f"reason_{chosen.candidate_id}"] = [chosen.reason]
-    fields[f"support_{chosen.candidate_id}"] = list(chosen.support_ids)
-    fields[f"unknown_{chosen.candidate_id}"] = list(chosen.acknowledged_unknowns)
-    return fields, chosen
+    selection = {"candidate_id": chosen.candidate_id, "reason": chosen.reason, "support_ids": list(chosen.support_ids),
+                 "acknowledged_unknowns": list(chosen.acknowledged_unknowns)}
+    return selection, chosen
 
 
 def test_browser_forms_create_prepare_save_confirm_and_reopen_after_process_restart(review):
@@ -169,33 +192,30 @@ def test_browser_forms_create_prepare_save_confirm_and_reopen_after_process_rest
     status, headers, html = request(url)
     assert status == 200 and "Create a brief" in html
     assert headers["Cache-Control"] == "no-store"
-    campaign_path, comparison_path = prepare(review)
-    _, _, html = request(url, path=comparison_path)
-    assert "Rule-based draft" in html and "provisional" in html and "Original captions and provenance" in html
-    assert "Translation pending" in html and "Open original source" in html
-    assert "6819904612390634498" in html and "both" in html
-    fields, chosen = chosen_form(review, comparison_path)
-    fields["action"] = ["draft"]
-    status, headers, html = request(url, "POST", comparison_path + "/shortlists", fields)
-    assert status == 303, html
-    draft_path = headers["Location"]
-    _, _, html = request(url, path=draft_path)
-    assert "CITED_HUMAN_REASON" in html and "named-reviewer" in html
-    draft_id = draft_path.rsplit("/", 1)[1]
-    _, _, html = request(url, path=comparison_path + "?shortlist_id=" + draft_id)
-    confirmed_fields = form(html, comparison_path + "/shortlists")
-    assert confirmed_fields["selected"] == [chosen.candidate_id]
-    assert confirmed_fields[f"reason_{chosen.candidate_id}"] == ["CITED_HUMAN_REASON"]
-    confirmed_fields.update(action=["confirm"], reviewed=["yes"])
-    status, headers, html = request(url, "POST", comparison_path + "/shortlists", confirmed_fields)
-    assert status == 303, html
-    confirmed_path = headers["Location"]
-    confirmed_id = confirmed_path.rsplit("/", 1)[1]
+    campaign_path, comparison_id = prepare(review)
+    status, _, page = api(url, f"/comparisons/{comparison_id}")
+    comparison, candidates = page["data"], page["data"]["candidates"]
+    assert status == 200 and comparison["source_mode"] == "frozen_dataset" and comparison["actor_kind"] == "automation"
+    assert comparison["method_version"] == "campaign-caption-comparison-v1"
+    assert any(j["review_status"] == "provisional" for c in candidates for j in c["judgments"] or ())
+    assert all(c["observation_ids"] for c in candidates if c["support_state"] == "available")
+    assert any(c["account_key"]["native_id"] == "6819904612390634498" for c in candidates)
+    assert any(c["origin"] == "both" for c in candidates)
+    selection, chosen = chosen_form(review, comparison_id)
+    draft_id = app.campaigns.save_shortlist(comparison_id, (chosen,), app.actor, confirmed=False, expected_version=0,
+                                            request_id=str(uuid.uuid4()))["shortlist_id"]
+    _, _, draft = api(url, f"/shortlists/{draft_id}")
+    assert draft["data"]["selected"][0]["reason"] == "CITED_HUMAN_REASON" and draft["data"]["producer"]["actor_id"] == "named-reviewer"
+    assert [item["candidate_id"] for item in draft["data"]["selected"]] == [chosen.candidate_id]
+    status, _, result = command(review, f"/shortlists/{draft_id}/curations", {"selections": [selection], "confirmed": True},
+                                expected_head=1)
+    assert status == 200, result
+    confirmed_id = result["receipt"]["shortlist_id"]
     expected = app.campaigns.read_shortlist(confirmed_id, app.actor)
     assert expected["status"] == "confirmed" and expected["version"] == 2
     campaign = app.campaigns.read_campaign(campaign_path.rsplit("/", 1)[1], app.actor)
     assert len(campaign["comparisons"]) == 1 and len(campaign["shortlists"]) == 2
-    assert app.campaigns.read_comparison(comparison_path.rsplit("/", 1)[1], app.actor)["actor_kind"] == "automation"
+    assert app.campaigns.read_comparison(comparison_id, app.actor)["actor_kind"] == "automation"
 
     env = {**os.environ, "SMI_DATABASE_URL": app.campaigns.db.dsn, "SMI_DATABASE_SCHEMA": app.campaigns.db.schema}
     process = subprocess.Popen([sys.executable, "-m", "smi_review", "--port", "0", "--actor", "named-reviewer"],
@@ -203,10 +223,11 @@ def test_browser_forms_create_prepare_save_confirm_and_reopen_after_process_rest
     try:
         assert select.select([process.stdout], [], [], 15)[0], "review server did not start"
         address = process.stdout.readline().split(" · ", 1)[0].split(": ", 1)[1].strip()
-        status, _, reopened = request(address, path=confirmed_path)
-        assert status == 200 and "CITED_HUMAN_REASON" in reopened and "confirmed" in reopened
-        assert expected["recorded_at"] in reopened and expected["recorded_by"] in reopened
-        assert "Shortlist revision 2" in reopened
+        status, _, reopened = api(address, f"/shortlists/{confirmed_id}")
+        shortlist = reopened["data"]
+        assert status == 200 and shortlist["selected"][0]["reason"] == "CITED_HUMAN_REASON" and shortlist["status"] == "confirmed"
+        assert shortlist["recorded_at"] == expected["recorded_at"] and shortlist["recorded_by"] == expected["recorded_by"]
+        assert shortlist["version"] == 2
         assert app.campaigns.read_shortlist(confirmed_id, app.actor) == expected
     finally:
         process.terminate()
@@ -217,19 +238,18 @@ def test_browser_forms_create_prepare_save_confirm_and_reopen_after_process_rest
 def test_campaign_form_policy_preserves_origin_and_creation(review, hostname):
     app, address = review
     url = address.replace("127.0.0.1", hostname)
-    status, headers, html = request(url, path="/campaigns/new")
+    status, headers, _ = request(url)
     assert status == 200
-    fields = form(html, "/campaigns")
-    fields.update(objective=["Create a campaign from the browser form"], target_market=["JP"])
+    created = brief(objective="Create a campaign from the browser form", target_market="JP")
     # Fetch serializes a non-CORS form POST's Origin as null under no-referrer.
     origin = "null" if headers["Referrer-Policy"] == "no-referrer" else url
-    status, saved_headers, html = request(url, "POST", "/campaigns", fields,
-                                          {"Origin": origin, "Sec-Fetch-Site": "same-origin"})
-    assert status == 303, html
+    status, saved_headers, result = command((app, url), "/campaigns", {"brief": created},
+                                            headers={"Origin": origin, "Sec-Fetch-Site": "same-origin"})
+    assert status == 200, result
     assert headers["Referrer-Policy"] == "same-origin"
     assert saved_headers["Referrer-Policy"] == "same-origin"
-    status, _, html = request(url, path=saved_headers["Location"])
-    assert status == 200 and "Create a campaign from the browser form" in html
+    status, _, saved = api(url, f"/briefs/{result['receipt']['brief_id']}")
+    assert status == 200 and saved["data"]["document"]["objective"] == "Create a campaign from the browser form"
     assert len(app.campaigns.list_campaigns(app.actor)) == 1
 
 
@@ -242,40 +262,39 @@ def test_campaign_form_policy_preserves_origin_and_creation(review, hostname):
 ])
 def test_http_rejections_offer_trusted_recovery_navigation(review, headers, status):
     app, url = review
-    _, _, html = request(url, path="/campaigns/new")
-    fields = form(html, "/campaigns")
-    fields.update(objective=["UNSAVED_REJECTED_INPUT"], target_market=["JP"])
-    actual, _, html = request(url, "POST", "/campaigns", fields, headers)
+    _, _, html = request(url, path="/knowledge/questions")
+    fields = form(html, "/knowledge/questions")
+    fields.update(question=["UNSAVED_REJECTED_INPUT"])
+    actual, _, html = request(url, "POST", "/knowledge/questions", fields, headers)
     assert actual == status
     assert "This request was not saved" in html
     assert f'href="{url}/">Open campaign workspace</a>' in html
-    assert f'href="{url}/campaigns/new">Create a brief</a>' in html
+    assert f'href="{url}/?view=new-brief">Create a brief</a>' in html
     assert "foreign.example" not in html and "UNSAVED_REJECTED_INPUT" not in html
     assert not app.campaigns.list_campaigns(app.actor)
-    assert request(url, path="/campaigns/new")[0] == 200
+    assert request(url, path="/knowledge/questions")[0] == 200
 
 
 @pytest.mark.parametrize("missing", ["objective", "target_market", "platforms", "criterion_0_label"])
 def test_invalid_brief_is_visible_and_preserves_human_inputs(review, missing):
     app, url = review
-    _, _, html = request(url, path="/campaigns/new")
-    fields = form(html, "/campaigns")
-    fields.update(objective=["KEEP_THIS_EDIT"], target_market=["JP"])
-    fields[missing] = [""]
-    status, _, html = request(url, "POST", "/campaigns", fields)
-    assert status == 422 and "Action needs attention" in html
-    if missing != "objective":
-        assert "KEEP_THIS_EDIT" in html
+    document = brief(objective="KEEP_THIS_EDIT", target_market="JP")
+    if missing == "criterion_0_label":
+        document["criteria"][0]["label"] = ""
+    else:
+        document[missing] = [] if missing == "platforms" else ""
+    status, _, result = command(review, "/campaigns", {"brief": document})
+    assert status == 400 and result["error"]["code"] == "invalid_request"
+    assert result["error"]["reason"].startswith("invalid_brief")
     assert not app.campaigns.list_campaigns(app.actor)
 
 
 @pytest.mark.parametrize("attack", ["host", "origin", "null_origin", "cross_site", "csrf", "actor", "json"])
 def test_http_boundary_rejects_foreign_or_forged_decision_writes(review, attack):
     app, url = review
-    _, _, html = request(url, path="/campaigns/new")
-    fields = form(html, "/campaigns")
-    fields.update(objective=["Human question"], target_market=["JP"])
-    headers = {}
+    document = {"request_id": str(uuid.uuid4()), "target": None, "expected_head": None,
+                "payload": {"brief": brief(objective="Human question", target_market="JP")}}
+    headers = {"X-CSRF-Token": app.csrf}
     if attack == "host":
         headers["Host"] = "foreign.example"
     elif attack == "origin":
@@ -285,58 +304,61 @@ def test_http_boundary_rejects_foreign_or_forged_decision_writes(review, attack)
     elif attack == "cross_site":
         headers["Sec-Fetch-Site"] = "cross-site"
     elif attack == "csrf":
-        fields["csrf"] = ["無効なトークン"]
+        headers["X-CSRF-Token"] = "無効なトークン".encode()
     elif attack == "actor":
-        fields["actor"] = ["forged-human"]
+        document["actor"] = "forged-human"
     else:
-        headers["Content-Type"] = "application/json"
-    status, _, _ = request(url, "POST", "/campaigns", fields, headers)
-    assert status in {403, 415, 422}
+        headers["Content-Type"] = "application/x-www-form-urlencoded"
+    status, _, _ = api(url, "/campaigns", document, headers)
+    assert status in {400, 403, 415}
     assert not app.campaigns.list_campaigns(app.actor)
 
 
 def test_http_retry_and_stale_save_preserve_edits_without_overwriting(review):
     app, url = review
-    _, comparison_path = prepare(review)
-    fields, chosen = chosen_form(review, comparison_path)
+    _, comparison_id = prepare(review)
+    selection, chosen = chosen_form(review, comparison_id)
+    request_id = str(uuid.uuid4())
     with ThreadPoolExecutor(max_workers=2) as pool:
-        replies = list(pool.map(lambda _: request(url, "POST", comparison_path + "/shortlists", fields), range(2)))
-    assert all(status == 303 for status, _, _ in replies)
-    assert len({headers["Location"] for _, headers, _ in replies}) == 1
-    stale = copy.deepcopy(fields)
-    stale["request_id"] = ["stale-browser-save"]
-    stale[f"reason_{chosen.candidate_id}"] = ["PRESERVE_CONFLICT_EDIT"]
-    status, _, html = request(url, "POST", comparison_path + "/shortlists", stale)
-    assert status == 409 and "PRESERVE_CONFLICT_EDIT" in html and "shortlist_version_conflict" in html
-    assert form(html, comparison_path + "/shortlists")["expected_version"] == ["0"]
-    unchanged = app.campaigns.read_shortlist(replies[0][1]["Location"].rsplit("/", 1)[1], app.actor)
+        replies = list(pool.map(lambda _: app.campaigns.save_shortlist(comparison_id, (chosen,), app.actor, confirmed=True,
+                                                                       expected_version=0, request_id=request_id), range(2)))
+    assert all(reply["status"] in {"confirmed", "duplicate"} for reply in replies)
+    assert len({reply["shortlist_id"] for reply in replies}) == 1
+    stale = copy.deepcopy(selection)
+    stale["reason"] = "PRESERVE_CONFLICT_EDIT"
+    status, _, result = command(review, f"/shortlists/{replies[0]['shortlist_id']}/curations",
+                                {"selections": [stale], "confirmed": True}, expected_head=0)
+    assert status == 409 and result["error"]["reason"] == "shortlist_version_conflict"
+    assert result["error"]["expected_head"] == 0 and result["error"]["current_head"] == 1
+    unchanged = app.campaigns.read_shortlist(replies[0]["shortlist_id"], app.actor)
     assert unchanged["selected"][0]["reason"] == "CITED_HUMAN_REASON"
 
 
 def test_confirmation_requires_reviewer_acknowledgement_and_current_brief(review):
     app, url = review
-    campaign_path, comparison_path = prepare(review)
-    fields, _ = chosen_form(review, comparison_path)
-    fields.pop("reviewed")
-    status, _, html = request(url, "POST", comparison_path + "/shortlists", fields)
-    assert status == 422 and "human_review_acknowledgement_required" in html
-    _, _, html = request(url, path=campaign_path + "/edit")
-    revision = form(html, campaign_path + "/briefs")
-    revision["objective"] = ["Successor question"]
-    assert request(url, "POST", campaign_path + "/briefs", revision)[0] == 303
-    fields["reviewed"] = ["yes"]
-    status, _, html = request(url, "POST", comparison_path + "/shortlists", fields)
-    assert status == 409 and "brief_version_conflict" in html
+    campaign_path, comparison_id = prepare(review)
+    selection, chosen = chosen_form(review, comparison_id)
+    # R6 is the only confirmation route; it refuses a body without the acknowledgement before it reads any revision.
+    status, _, result = command(review, f"/shortlists/{uuid.uuid4()}/curations", {"selections": [selection]}, expected_head=0)
+    assert status == 400 and result["error"]["reason"] == "human_review_acknowledgement_required"
+    _, _, history = api(url, campaign_path + "/briefs")
+    _, _, current = api(url, f"/briefs/{history['data']['briefs'][0]['brief_id']}")
+    revision = {**current["data"]["document"], "objective": "Successor question"}
+    assert command(review, campaign_path + "/briefs", {"brief": revision}, expected_head=1)[0] == 200
+    with pytest.raises(EvidenceError, match="brief_version_conflict"):
+        app.campaigns.save_shortlist(comparison_id, (chosen,), app.actor, confirmed=True, expected_version=0,
+                                     request_id=str(uuid.uuid4()))
     assert app.campaigns.read_campaign(campaign_path.rsplit("/", 1)[1], app.actor)["shortlist_version"] == 0
 
 
 def test_withdrawal_hides_captions_and_saved_or_submitted_reasons(review):
     app, url = review
-    _, comparison_path = prepare(review)
-    fields, chosen = chosen_form(review, comparison_path)
-    status, headers, _ = request(url, "POST", comparison_path + "/shortlists", fields)
-    assert status == 303
-    view = app.campaigns.read_comparison(comparison_path.rsplit("/", 1)[1], app.actor)
+    _, comparison_id = prepare(review)
+    selection, chosen = chosen_form(review, comparison_id)
+    saved = app.campaigns.save_shortlist(comparison_id, (chosen,), app.actor, confirmed=True, expected_version=0,
+                                         request_id=str(uuid.uuid4()))
+    assert saved["status"] == "confirmed"
+    view = app.campaigns.read_comparison(comparison_id, app.actor)
     candidate = next(c for c in view["candidates"] if c["candidate_id"] == chosen.candidate_id)
     source = app.evidence.read(DATASET, app.actor)
     member = next(m for m in source["members"] if m["observation_id"] == candidate["body"]["observations"][0])
@@ -344,15 +366,16 @@ def test_withdrawal_hides_captions_and_saved_or_submitted_reasons(review):
     with app.campaigns.db.connect() as connection:
         connection.execute("UPDATE source_observations SET policy=%s WHERE id=%s",
                            (Jsonb({**member["policy"], "revoked": True}), member["observation_id"]))
-    _, _, html = request(url, path=headers["Location"])
-    assert "CITED_HUMAN_REASON" not in html and "Review required" in html
-    assert caption not in html
-    assert "named-reviewer" in html and candidate["account_key"]["native_id"] in html
-    fields["request_id"] = ["save-after-withdrawal"]
-    fields["expected_version"] = ["1"]
-    fields[f"reason_{chosen.candidate_id}"] = ["CITED_HUMAN_REASON " + caption]
-    status, _, html = request(url, "POST", comparison_path + "/shortlists", fields)
-    assert status == 422 and "CITED_HUMAN_REASON" not in html and caption not in html
+    _, _, reopened = api(url, f"/shortlists/{saved['shortlist_id']}")
+    item, text = reopened["data"]["selected"][0], json.dumps(reopened, ensure_ascii=False)
+    assert "CITED_HUMAN_REASON" not in text and item["reason"] is None and item["review_required"] is True
+    assert caption not in text
+    assert reopened["data"]["producer"]["actor_id"] == "named-reviewer" and item["account_key"] == candidate["account_key"]
+    selection["reason"] = "CITED_HUMAN_REASON " + caption
+    status, _, result = command(review, f"/shortlists/{saved['shortlist_id']}/curations",
+                                {"selections": [selection], "confirmed": True}, expected_head=1)
+    text = json.dumps(result, ensure_ascii=False)
+    assert status == 400 and "CITED_HUMAN_REASON" not in text and caption not in text
     with app.campaigns.db.connect() as connection:
         row = connection.execute("SELECT reason,reason_withdrawn FROM shortlist_selections").fetchone()
     assert row == {"reason": None, "reason_withdrawn": True}
@@ -361,8 +384,9 @@ def test_withdrawal_hides_captions_and_saved_or_submitted_reasons(review):
 def test_escaped_data_and_fixed_asset_routes(review):
     _, url = review
     campaign_path = start(review, '<img src=x onerror="alert(1)">')
-    _, _, html = request(url, path=campaign_path)
-    assert '<img src=x' not in html and '&lt;img src=x' in html
+    _, headers, history = api(url, campaign_path + "/briefs")
+    assert headers["Content-Type"].startswith("application/json") and headers["X-Content-Type-Options"] == "nosniff"
+    assert history["data"]["briefs"][0]["objective"] == '<img src=x onerror="alert(1)">'
     assert '<script>' not in marked_caption('<script>alert(1)</script>', [])
     assert 'href=' not in source_link('javascript:alert(1)')
     status, headers, _ = request(url, path="/static/review.css")
@@ -392,51 +416,46 @@ def test_missing_setup_is_sanitized_and_empty_workspace_guides_loading(stack):
         CampaignStore(db).migrate()
         status, _, html = request(url)
         assert status == 200 and "data-workspace-index" in html and "Create a brief" in html
-        status, _, html = request(url, path="/campaigns/new")
-        assert status == 200 and "Offline sample setup" in html
+        status, _, index = api(url, "/campaigns")
+        assert status == 200 and index["data"]["inputs"]["catalog_count"] == 0
 
 
 def test_structured_profile_http_create_revise_conflict_and_restart(review):
     app, url = review
-    _, _, html = request(url, path="/campaigns/new")
-    fields = form(html, "/campaigns")
-    assert "original_input" in fields
     original = 'Seek <Japan> partners; audience and fees remain unverified.'
-    fields.update(objective=["Structured campaign"], target_market=["JP"], original_input=[original])
-    status, headers, html = request(url, "POST", "/campaigns", fields)
-    assert status == 303, html
-    path = headers["Location"]
-    _, _, html = request(url, path=path)
-    assert "Seek &lt;Japan&gt; partners" in html
-    assert "structured-caption-criteria-v1" in html
-    assert "unranked-caption-comparison-v1" in html and "descriptive_only" in html
-    assert "relevance" in html and "Original marketer input" in html
+    status, _, result = command(review, "/campaigns",
+                                {"brief": brief(objective="Structured campaign", target_market="JP", original_input=original)})
+    assert status == 200, result
+    path = "/campaigns/" + result["receipt"]["campaign_id"]
+    _, _, read = api(url, f"/briefs/{result['receipt']['brief_id']}")
+    saved, profile = read["data"]["document"], read["data"]["executable_profile"]
+    assert saved["original_input"] == original
+    assert profile["criteria_profile_version"] == "structured-caption-criteria-v1"
+    assert profile["ranking_profile"]["version"] == "unranked-caption-comparison-v1" and profile["coverage_profile"]["status"] == "descriptive_only"
+    assert [c["id"] for c in profile["criteria"]] == ["relevance"]
     first = app.campaigns.read_campaign(path.rsplit("/", 1)[1], app.actor)["briefs"][0]
-    assert first["executable_profile"]["brief_id"] in html
-    _, _, html = request(url, path=path + "/edit")
-    revision = form(html, path + "/briefs")
-    assert revision["original_input"] == [original]
-    revision.update(original_input=["Prioritize product relevance; check audience later."],
-                    criterion_0_label=["Preferred product relevance"])
-    revision.pop("criterion_0_required")
-    status, _, html = request(url, "POST", path + "/briefs", revision)
-    assert status == 303, html
-    stale = copy.deepcopy(revision)
-    stale.update(request_id=["stale-structured-profile"], original_input=["Unsaved <revised> needs"])
-    status, _, html = request(url, "POST", path + "/briefs", stale)
-    assert status == 409 and "brief_version_conflict" in html
-    preserved = form(html, path + "/briefs")
-    assert preserved["request_id"] == ["stale-structured-profile"]
-    assert preserved["expected_version"] == ["1"]
-    assert preserved["original_input"] == ["Unsaved <revised> needs"]
-    assert preserved["criterion_0_id"] == ["relevance"]
+    assert first["executable_profile"]["brief_id"] == profile["brief_id"]
+    revision = copy.deepcopy(saved)
+    assert revision["original_input"] == original
+    revision["original_input"] = "Prioritize product relevance; check audience later."
+    revision["criteria"][0].update(label="Preferred product relevance", required=False)
+    status, _, result = command(review, path + "/briefs", {"brief": revision}, expected_head=1)
+    assert status == 200, result
+    stale = {**copy.deepcopy(revision), "original_input": "Unsaved <revised> needs"}
+    stale_request = str(uuid.uuid4())
+    status, _, result = command(review, path + "/briefs", {"brief": stale}, expected_head=1, request_id=stale_request)
+    assert status == 409 and result["error"]["reason"] == "brief_version_conflict"
+    assert result["request_id"] == stale_request
+    assert result["error"]["expected_head"] == 1 and result["error"]["current_head"] == 2
     restarted = ReviewApp(app.campaigns.db, "named-reviewer")
     with running(restarted) as reopened_url:
-        status, _, html = request(reopened_url, path=path)
+        status, _, history = api(reopened_url, path + "/briefs")
         assert status == 200
-        assert "Prioritize product relevance; check audience later." in html
-        assert "Seek &lt;Japan&gt; partners" in html
-        assert "Preferred product relevance" in html and "preference" in html
+        briefs = {item["version"]: api(reopened_url, f"/briefs/{item['brief_id']}")[2]["data"] for item in history["data"]["briefs"]}
+        assert briefs[2]["document"]["original_input"] == "Prioritize product relevance; check audience later."
+        assert briefs[1]["document"]["original_input"] == original
+        criterion = briefs[2]["executable_profile"]["criteria"][0]
+        assert criterion["label"] == "Preferred product relevance" and criterion["importance"] == "preference"
         history = restarted.campaigns.read_campaign(path.rsplit("/", 1)[1], restarted.actor)["briefs"]
         assert len(history) == 2 and history[0] == first
         assert history[1]["executable_profile"]["brief_version"] == 2

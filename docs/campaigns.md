@@ -329,6 +329,42 @@ The [local browser surface](local-review.md) implements this workflow over the s
 
 [Monitoring](monitoring.md) (the continuous observation of market evidence) operates independently. [Campaign planning](planning.md) adds proposed plans and human notes. It uses public `shortlist_support` for content-free dependencies. No action contacts creators, activates campaigns (starts the real external campaign) or calculates outcomes (measured business results, for example sales).
 
+## Campaign decision routes
+
+S12 serves the campaign decision journey through the routes R1 to R17 of [local review](local-review.md#campaign-decisions). `smi_review.decisions.DecisionWorkspace` maps each route to one public owner call. It holds no SQL, and the owners keep their rules, locks and retry semantics. The configured human reviewer starts commands and saves curation. The server automation actor prepares comparisons, recommends, regenerates and admits discovery. No request field selects an actor, a producer, a model, a provider, a cost control or an acquisition authority. Every S12 command uses `include_synthetic=False`.
+
+| Row | Route | Owner call |
+| --- | --- | --- |
+| R1 | `POST /api/v1/campaigns` | `CampaignStore.start` (human) |
+| R2 | `POST /api/v1/campaigns/{campaign_id}/briefs` | `revise_brief` (human) |
+| R3 | `POST /api/v1/campaigns/{campaign_id}/interpretations` | `interpret_criteria` (human) |
+| R4 | `POST /api/v1/campaigns/{campaign_id}/comparisons` | `prepare_current_comparison` (server automation) |
+| R5 | `POST /api/v1/campaigns/{campaign_id}/recommendations` | `CampaignRecommendations.recommend_with_disposition` (server automation) |
+| R6 | `POST /api/v1/shortlists/{shortlist_id}/curations` | `save_shortlist` with `source_shortlist_id` and `confirmed=True` (human) |
+| R7 | `POST /api/v1/shortlists/{shortlist_id}/discovery-admission` | `CampaignRecommendations.admit` (server automation) |
+| R8 | `POST /api/v1/regeneration-offers/{event_id}/accept` | `CampaignRecommendations.regenerate` (human initiator, server automation producer) |
+| R9 to R12, R17 | Brief, history and interpretation reads | `read_brief`, `brief_page`, `shortlist_page`, `read_interpretation`, `interpretation_page` of `smi_campaigns.reads` and `CampaignStore` |
+| R13, R14 | `GET /api/v1/comparisons/{comparison_id}`, `GET /api/v1/shortlists/{shortlist_id}` | `read_comparison` and `read_shortlist` with the owner validity ports (governed) |
+| R15, R16 | `GET /api/v1/regeneration-offers/{event_id}`, `GET /api/v1/regenerations/{request_id}` | `CampaignRecommendations.regeneration_offer` and `read_regeneration` |
+
+**Explicit interpretation selection.** R4, R5 and R8 take `interpretation_id`. Null uses the structured human profile. An ID uses that succeeded interpretation of the same current brief. Nothing selects an interpretation by default. R12 reports `selectable` true only for a succeeded interpretation of the current brief.
+
+**Method.** R5 needs `payload.method`, `deterministic` or `ranked`, as the person chose. The server has no default method. A ranked status other than `succeeded` saves no shortlist and runs no deterministic recommendation. R8 has no method field and uses the saved method of the original shortlist.
+
+**Save first, then disposition.** R5 commits the shortlist before the discovery admission. `recommend_with_disposition` catches every failure of the admission after that commit: an owner code, a database error, `OSError` or another exception. R5 then returns the saved shortlist with the disposition `not_recorded`, and `allowed_actions` holds `retry_discovery_admission`. `CampaignRecommendations.disposition` returns `not_applicable` for a human revision, `not_recorded` when a generated revision has no disposition row, and else the stored `not_needed`, `refused` (with its reason) or `submitted` (with `task_id`). R7 (`POST /api/v1/shortlists/{shortlist_id}/discovery-admission`) records an admission only when the disposition is `not_recorded`. In every other state it returns the current disposition and writes nothing. R7 never makes a second admission. An exact replay of R5 makes no admission. The installed `CampaignRecommendations.recommend` keeps its behavior: it raises an admission failure for a later retry.
+
+**Curation.** R6 saves only a confirmed human revision of the named source shortlist. Without `payload.confirmed` true, R6 saves nothing. The legacy browser draft save is retired. The owner operation `save_shortlist` with `confirmed=False` and the `smi-ingest save-shortlist` command still save an unconfirmed draft.
+
+**Regeneration offer.** R15 (`GET /api/v1/regeneration-offers/{event_id}`) reads `regeneration_offer`. It offers `accept_regeneration` only while the completion offers regeneration and no successor exists. R8 (`POST /api/v1/regeneration-offers/{event_id}/accept`) calls `regenerate` with the current heads. An event has at most one successor. When an R8 of an event has saved a successor, a later R8 of the same event with a new request ID and the current heads returns that first outcome as `duplicate` and saves nothing. The offer never changes the saved shortlist.
+
+### Decision route limits
+
+- History pages (R10, R11 and R17): `limit` is from 1 to 50, default 20, newest first. A version cursor is an integer from 1 to 2,147,483,647.
+- Comparison pages (R13): `limit` is from 1 to 23, default 20, in candidate position order. A comparison has at most 100 candidates. Each page is at most 1,048,576 bytes for the largest valid input.
+- Text cut: governed reads cut each text value to 500 code points, and source-free reads cut each text value to 2,000 code points. R9 returns `original_input` uncut (at most 20,000 code points).
+- Brief bounds: `objective`, `target_market` and each `context` value have at most 2,000 code points, and `original_input` has at most 20,000 code points. A criterion `label` and `value` have at most 500 code points, and a criterion `id` has at most 100 code points. A brief has at most 50 criteria, 50 product IDs, 10 platforms and 100 known accounts. The API refuses a longer value with the reason `invalid_brief.<field>` and never cuts it.
+- Current-knowledge comparisons keep the scan bound of 5,000 combined metadata or candidate inspections.
+
 ## Accepted future recommendation extensions
 
 These installed items keep the exact producer, support and retry contracts: the deterministic method, the bounded supported-model method, automatic persistence, coverage discovery and explicit regeneration. These items stay separate future verification: live model receipts and account readiness, richer semantic assessment and actual human usefulness. Eligibility needs a stable account identity and at least one permitted ingested supporting observation.
@@ -377,7 +413,7 @@ Generated IDs are in a namespace under the interpretation identity. The profile 
 
 Generated values are campaign needs. They are never source facts, task authority or approval. They cannot replace platforms, market, product scope, candidates or limits on external actions. Unsupported or extra fields, objects that forge authority and malformed criteria are invalid. The existing limitations of the caption method do not change.
 
-`read_interpretation` and the campaign history expose the input, requester, model automation, configuration, outcome, validated profile, usage and cost-operation link. The browser shows the saved interpretation first. Then it offers a separate explicit selection in `prepare_comparison(..., interpretation_id=...)`. The selection needs a success for that exact campaign and brief. Comparison drafts pin the immutable profile.
+`read_interpretation` and the campaign history expose the input, requester, model automation, configuration, outcome, validated profile, usage and cost-operation link. The interpretation screen shows the saved interpretation first. Then it offers a separate explicit selection (R4, R5 and R8 `interpretation_id`, or `prepare_comparison(..., interpretation_id=...)` for a frozen dataset). The selection needs a success for that exact campaign and brief. Comparison drafts pin the immutable profile.
 
 Checks of the current brief protect the commit and the confirmation. If a successor races with the transport, the result becomes `stale` and has no executable profile. Historical comparisons do not change. A comparison that uses this interpretation stays rule-based and unranked. The separate installed `recommend_ranked` operation does the bounded model assessment.
 
@@ -419,7 +455,7 @@ The immutable comparison owns the exact input bodies, criterion states, source d
 
 `read_shortlist(..., purpose='display'|'process')` applies the current support policy as an overlay. If any assessed candidate is unavailable, superseded or purged, the read withholds the aggregate coverage inputs and the result. The source-free policy and clock stay visible. Retention cleanup stays with the candidate bodies. A retry never reconstructs them.
 
-`CampaignRecommendations(campaigns, tasks).recommend(..., ranked=False|True)` is the public application journey for both protected recommendation forms in the browser. It first commits the recommendation through `CampaignStore`. Then it calls `AcquisitionTasks.submit_campaign_discovery(shortlist_id, actor)`. The server configures the campaign role of the exact automation identity in `TaskAuthority`.
+`CampaignRecommendations(campaigns, tasks).recommend(..., ranked=False|True)` is the public application journey for the deterministic and the ranked method. R5 uses `recommend_with_disposition`, which returns the saved result also when the admission fails ([decision routes](#campaign-decision-routes)). It first commits the recommendation through `CampaignStore`. Then it calls `AcquisitionTasks.submit_campaign_discovery(shortlist_id, actor)`. The server configures the campaign role of the exact automation identity in `TaskAuthority`.
 
 Text from sources, forms or models grants no role. `require_current_brief` returns the exact document and version of the human brief. It holds a share lock on the campaign in the task admission transaction. Assistant proposals keep their separate journey for exact human approval. Ordinary campaign tasks with supplied references cannot infer a keyword scope from purpose prose.
 
@@ -439,7 +475,7 @@ The server establishes this campaign need, so the module requests no human assis
 
 `campaign_discovery_requests` owns one immutable disposition for each saved shortlist: `not_needed`, `refused` with a reason, or `submitted` with the related task. The task creation and the disposition commit together. A fresh nested task request that the server creates prevents collisions with client requests. Exact concurrent or restarted retries reopen the disposition before they inspect changed clocks, briefs, sources or configuration.
 
-If an interruption occurs before admission commits, the retry uses the already saved coverage and checks the current human brief again. If the second transaction fails, the saved recommendation stays available, and its missing disposition stays explicit until a retry. Missing authority raises an authorization error and grants no task. Owners in the same workspace and the configured campaign actor are trusted application composition, not user fields.
+If an interruption occurs before admission commits, the retry uses the already saved coverage and checks the current human brief again. If the second transaction fails, the saved recommendation stays available, and its missing disposition stays explicit (`not_recorded`) until a retry or one R7 admission. Missing authority raises an authorization error and grants no task. Owners in the same workspace and the configured campaign actor are trusted application composition, not user fields.
 
 `CampaignRecommendations.read` joins public shortlist and acquisition views. The saved supported shortlist stays available, also when it is empty, while discovery is queued, running, waiting, failed or refused. The existing worker accounting owns monetary admission. An exhausted configured allowance stays a resumable waiting task with its actual reason. This operation invents no budget, price, free classification or duplicate admission layer. A correction of the cost control can resume that same task.
 
@@ -467,7 +503,7 @@ A durable refusal from a source or configuration stays historical. It is never s
 - the actual saved method
 - a fresh identity for the recommendation request, which the server owns
 
-Browser fields cannot choose actors, methods, provider, cost controls or acquisition authority. The default is the current structured human profile. To use a succeeded interpretation, a human must visibly inspect it and explicitly select it for that same current brief.
+Command fields cannot choose actors, methods, provider, cost controls or acquisition authority. The default is the current structured human profile. To use a succeeded interpretation, a human must visibly inspect it and explicitly select it for that same current brief.
 
 The action delegates to the existing deterministic or ranked recommendation operation. The original saved method selects the operation. If an operator configures a model later, this does not silently change a deterministic recommendation. If the ranked configuration is missing, the action never falls back. Both campaign heads and the actual current support keep their existing contracts for fencing, bounded assessment, cost admission and no reissue.
 
@@ -475,7 +511,7 @@ No transaction spans model or source I/O. A valid result automatically saves a n
 
 A retry of a completed action returns the same source-free outcome before it checks changed clocks, briefs, support or model configuration. The recording of a receipt can be interrupted. In that case, the action uses the persisted nested identity again to reopen the exact result or claim of the campaign owner. It cannot dispatch the model again. In-flight, failed, blocked or uncertain ranked outcomes stay truthful and have no successful fallback. Changed bodies, actors or producers conflict.
 
-A new action with a stale brief or head fails visibly. The HTTP error keeps its exact request, profile and heads, and offers a reload for a fresh request. Recorded unfinished browser requests have a form that reopens them exactly after a restart. Saved outcomes link the successor and the cost operation, if they exist. Public synthetic callers keep their explicit visibility context when they retry. Browser forms cannot grant it.
+A new action with a stale brief or head fails visibly. R8 gives 409 with both heads, and the offer screen keeps the request and offers a reload for a fresh request. The same request ID and body reopen an unfinished request exactly after a restart. Saved outcomes link the successor and the cost operation, if they exist. Python callers keep their explicit synthetic visibility context when they retry. S12 commands always use `include_synthetic=False`, and no request field can grant synthetic visibility.
 
 Regeneration can give an unchanged membership or an empty result. A completion establishes a bounded publication outcome. It does not establish an improved ranking, full market coverage, human review, creator availability or campaign effectiveness (how well a campaign achieves its objective). The old membership, order, methods and support stay pinned under the current policy.
 

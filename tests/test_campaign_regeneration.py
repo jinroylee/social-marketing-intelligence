@@ -1,5 +1,7 @@
 """Explicit campaign regeneration at public owner and protected HTTP seams."""
 
+import json
+
 import pytest
 
 from smi_tasks import CompletionInbox, OfflineTaskWorker
@@ -92,46 +94,47 @@ def test_explicit_marketer_action_saves_attributed_current_successor_and_reopens
 
 
 def test_http_restart_journey_requires_action_preserves_history_and_rejects_forged_authority(stack, tmp_path, monkeypatch):
+    import json
     from smi_review import ReviewApp
-    from test_review import form, request, running
+    from decisions_support import body, heads, served
+    from test_review import request
     from test_knowledge_queries import publish_account
     from dataclasses import replace
     from test_campaigns import BRIEF
     app, campaign, original, completed = completed_discovery(stack, tmp_path, monkeypatch)
     event = CompletionInbox(app.tasks.db).list(HUMAN)[0]
-    action = '/inbox/' + event['event_id'] + '/regenerate'
+    offer = '/regeneration-offers/' + event['event_id']
+    action = offer + '/accept'
     publish_account(stack, 'after-discovery', native_id='current-account')
     revised = app.campaigns.revise_brief(campaign['campaign_id'], replace(BRIEF, platforms=('test', 'tiktok')), HUMAN,
                                        expected_version=1, request_id='current-context')
-    with running(ReviewApp(app.tasks.db, HUMAN.actor_id, offline_route=app.tasks.route)) as url:
-        page = request(url, path='/inbox')[2]
-        assert action in page and completed['publication_ids'][0] in page
-        page = request(url, path=action)[2]
-        assert 'Regenerate and save successor' in page and 'Deterministic and unranked' in page
-        fields = form(page, action)
-        assert fields['brief_id'] == [revised['brief_id']]
-        assert fields['expected_brief_version'] == ['2'] and fields['expected_shortlist_version'] == ['1']
+    with served(ReviewApp(app.tasks.db, HUMAN.actor_id, offline_route=app.tasks.route)) as client:
+        page = request(client.url, path='/inbox')[2]
+        assert '/?view=offer&amp;offer=' + event['event_id'] in page and completed['publication_ids'][0] in page
+        _, page = client.get(offer)
+        assert 'accept_regeneration' in page['allowed_actions'] and page['data']['method'] == 'deterministic'
+        assert page['data']['campaign']['brief_id'] == revised['brief_id']
+        assert page['data']['campaign']['brief_version'] == 2 and page['data']['campaign']['shortlist_version'] == 1
+        fields = body(target=revised['brief_id'], expected_head=heads(2, 1), payload={'interpretation_id': None})
         assert app.campaigns.read_campaign(campaign['campaign_id'], HUMAN)['shortlist_version'] == 1
         for forged in ('actor', 'producer', 'method', 'ranked', 'provider', 'cost', 'approval', 'origin'):
-            status, _, error = request(url, 'POST', action, {**fields, forged: ['forged-authority']})
-            assert status == 422 and 'invalid_form' in error and 'forged-authority' not in error
-        assert request(url, 'POST', action, fields, headers={'Origin': 'http://evil.invalid'})[0] == 403
-        assert request(url, 'POST', action, fields, headers={'Host': 'evil.invalid'})[0] == 403
-        assert request(url, 'POST', action, {**fields, 'csrf': ['bad']})[0] == 422
-        status, headers, page = request(url, 'POST', action, fields)
-        assert status == 303, page
-        saved_path = headers['Location']
-        assert saved_path.startswith('/shortlists/')
-        assert request(url, 'POST', action, fields)[1]['Location'] == saved_path
-    with running(ReviewApp(app.tasks.db, HUMAN.actor_id)) as url:
-        assert request(url, path=saved_path)[0] == 200
-        assert request(url, path='/shortlists/' + original['shortlist_id'])[0] == 200
-        history = request(url, path='/campaigns/' + campaign['campaign_id'])[2]
-        assert saved_path in history and '/shortlists/' + original['shortlist_id'] in history
-        page = request(url, path=action)[2]
-        assert HUMAN.actor_id in page and saved_path in page
-        fields['csrf'] = [form(page, action)['csrf'][0]]
-        assert request(url, 'POST', action, fields)[1]['Location'] == saved_path
+            status, error = client.post(action, {**fields, 'payload': {**fields['payload'], forged: 'forged-authority'}})
+            assert status == 400 and error['error']['code'] == 'invalid_request' and 'forged-authority' not in json.dumps(error)
+        assert client.post(action, fields, headers={'Origin': 'http://evil.invalid'})[0] == 403
+        assert client.post(action, fields, headers={'Host': 'evil.invalid'})[0] == 403
+        assert client.post(action, fields, csrf=False, headers={'X-CSRF-Token': 'bad'})[0] == 403
+        status, page = client.post(action, fields)
+        assert status == 200, page
+        saved_path = '/shortlists/' + page['receipt']['successor_shortlist_id']
+        assert client.post(action, fields)[1]['receipt']['successor_shortlist_id'] == saved_path.split('/')[-1]
+    with served(ReviewApp(app.tasks.db, HUMAN.actor_id)) as client:
+        assert client.get(saved_path)[0] == 200
+        assert client.get('/shortlists/' + original['shortlist_id'])[0] == 200
+        history = client.get('/campaigns/' + campaign['campaign_id'] + '/shortlists')[1]['data']['shortlists']
+        assert {saved_path.split('/')[-1], original['shortlist_id']} <= {s['shortlist_id'] for s in history}
+        page = client.get(offer)[1]['data']
+        assert page['actions'][0]['initiator']['actor_id'] == HUMAN.actor_id and page['successor_shortlist_id'] == saved_path.split('/')[-1]
+        assert client.post(action, fields)[1]['receipt']['successor_shortlist_id'] == saved_path.split('/')[-1]
     successor = app.campaigns.read_shortlist(saved_path.split('/')[-1], HUMAN)
     assert successor['brief_id'] == revised['brief_id'] and successor['version'] == 2
     assert successor['selected'][0]['account_key']['native_id'] == 'current-account'
@@ -209,60 +212,66 @@ def test_stale_http_action_preserves_retry_context_and_recovers_with_new_current
     from dataclasses import replace
     from smi_review import ReviewApp
     from test_campaigns import AUTOMATION, BRIEF
-    from test_review import form, request, running
+    from decisions_support import Api, body, heads
     app, campaign, _, _ = completed_discovery(stack, tmp_path, monkeypatch)
     event = CompletionInbox(app.tasks.db).list(HUMAN)[0]
-    action = '/inbox/' + event['event_id'] + '/regenerate'
-    with running(ReviewApp(app.tasks.db, HUMAN.actor_id, offline_route=app.tasks.route)) as url:
-        fields = form(request(url, path=action)[2], action)
-        if changed == 'brief':
-            app.campaigns.revise_brief(campaign['campaign_id'], replace(BRIEF, objective='New campaign context'), HUMAN,
-                                      expected_version=1, request_id='changed')
-        else:
-            app.campaigns.recommend(campaign['campaign_id'], campaign['brief_id'], AUTOMATION,
-                expected_brief_version=1, expected_shortlist_version=1, request_id='another-save')
-        status, _, page = request(url, 'POST', action, fields)
-        assert status == 409 and changed + '_version_conflict' in page
-        preserved = form(page, action)
-        for key in ('request_id', 'brief_id', 'expected_brief_version', 'expected_shortlist_version'):
-            assert preserved[key] == fields[key]
-        assert 'Reload current context for a new request' in page
-        fresh = form(request(url, path=action)[2], action)
-        assert fresh['request_id'] != fields['request_id']
-        status, headers, page = request(url, 'POST', action, fresh)
-        assert status == 303, page
-        saved = app.campaigns.read_shortlist(headers['Location'].split('/')[-1], HUMAN)
-        assert saved['version'] == (2 if changed == 'brief' else 3)
-        assert saved['execution_profile']['brief_version'] == (2 if changed == 'brief' else 1)
+    offer = '/regeneration-offers/' + event['event_id']
+    client = Api(ReviewApp(app.tasks.db, HUMAN.actor_id, offline_route=app.tasks.route))
+
+    def current_body():
+        context = client.get(offer)[1]['data']['campaign']
+        return body(target=context['brief_id'], expected_head=heads(context['brief_version'], context['shortlist_version']),
+                    payload={'interpretation_id': None})
+    fields = current_body()
+    if changed == 'brief':
+        app.campaigns.revise_brief(campaign['campaign_id'], replace(BRIEF, objective='New campaign context'), HUMAN,
+                                  expected_version=1, request_id='changed')
+    else:
+        app.campaigns.recommend(campaign['campaign_id'], campaign['brief_id'], AUTOMATION,
+            expected_brief_version=1, expected_shortlist_version=1, request_id='another-save')
+    status, page = client.post(offer + '/accept', fields)
+    assert status == 409 and page['error']['reason'] == changed + '_version_conflict'
+    assert page['error']['expected_head'] == 1 and page['error']['current_head'] == 2
+    fresh = current_body()
+    assert fresh['request_id'] != fields['request_id']
+    status, page = client.post(offer + '/accept', fresh)
+    assert status == 200, page
+    saved = app.campaigns.read_shortlist(page['receipt']['successor_shortlist_id'], HUMAN)
+    assert saved['version'] == (2 if changed == 'brief' else 3)
+    assert saved['execution_profile']['brief_version'] == (2 if changed == 'brief' else 1)
 
 
 @pytest.mark.parametrize('policy', ['withdrawn', 'display_denied'])
 def test_unavailable_publication_withholds_offer_and_source_wording_on_action_and_errors(stack, tmp_path, monkeypatch, policy):
+    import json
     from smi_knowledge import KnowledgePublications
     from smi_review import ReviewApp
-    from test_review import form, request, running
+    from decisions_support import body, heads, served
+    from test_review import request
     app, campaign, original, completed = completed_discovery(stack, tmp_path, monkeypatch, display_denied=policy == 'display_denied')
     event = CompletionInbox(app.tasks.db).list(HUMAN)[0]
-    action = '/inbox/' + event['event_id'] + '/regenerate'
+    offer = '/regeneration-offers/' + event['event_id']
     publication = KnowledgePublications(app.tasks.db).read(completed['publication_ids'][0], HUMAN, include_synthetic=True)
-    with running(ReviewApp(app.tasks.db, HUMAN.actor_id)) as url:
-        if policy == 'withdrawn':
-            fields = form(request(url, path=action)[2], action)
-        else:
-            fields = form(request(url, path='/campaigns/' + campaign['campaign_id'])[2], '/campaigns/' + campaign['campaign_id'] + '/recommendations')
+    with served(ReviewApp(app.tasks.db, HUMAN.actor_id)) as client:
+        url = client.url
+        fields = body(target=campaign['brief_id'], expected_head=heads(1, 1), payload={'interpretation_id': None})
         observation = publication['members'][0]['observation_id']
         if policy == 'withdrawn':
             stack[1].revoke(observation)
-        for path in ('/inbox', '/inbox/' + event['event_id'], action):
+        for path in ('/inbox', '/inbox/' + event['event_id']):
             status, _, page = request(url, path=path)
             assert status == 200
             assert '/knowledge/publications/' + completed['publication_ids'][0] not in page
             assert 'source-only-regeneration-secret' not in page and 'creator-1' not in page and 'synthetic://' not in page
             assert 'Offer to regenerate' not in page and 'Regenerate and save successor' not in page
-        status, _, page = request(url, 'POST', action, fields)
-        assert status == 422 and 'campaign_regeneration_unavailable' in page
+        status, page = client.get(offer)
+        assert status == 200 and 'accept_regeneration' not in page['allowed_actions']
+        page = json.dumps(page)
         assert 'source-only-regeneration-secret' not in page and 'creator-1' not in page and 'synthetic://' not in page
-        assert form(page, action)['request_id'] == fields['request_id']
+        status, page = client.post(offer + '/accept', fields)
+        assert status == 409 and page['error']['reason'] == 'campaign_regeneration_unavailable'
+        page = json.dumps(page)
+        assert 'source-only-regeneration-secret' not in page and 'creator-1' not in page and 'synthetic://' not in page
     assert app.campaigns.list_campaigns(HUMAN)[0]['shortlist_version'] == 1
     assert CompletionInbox(app.tasks.db).read(event['event_id'], HUMAN)['coverage']['published_members'] == 1
 
@@ -371,29 +380,26 @@ def test_same_ranked_action_can_reopen_in_flight_without_holding_database_locks_
 
 def test_http_recovers_exact_interrupted_action_after_restart_without_appending_another_successor(stack, tmp_path, monkeypatch):
     from smi_review import ReviewApp
-    from test_review import Forms, form, request, running
+    from decisions_support import Api, body, heads
     app, campaign, original, _ = completed_discovery(stack, tmp_path, monkeypatch)
     event = CompletionInbox(app.tasks.db).list(HUMAN)[0]
-    action = '/inbox/' + event['event_id'] + '/regenerate'
+    action = '/regeneration-offers/' + event['event_id'] + '/accept'
     with app.tasks.db.connect() as setup:
         setup.execute("CREATE FUNCTION interrupt_action_receipt() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'interrupted receipt'; END $$")
         setup.execute('CREATE TRIGGER interrupt_action_receipt BEFORE UPDATE ON campaign_regeneration_requests FOR EACH ROW EXECUTE FUNCTION interrupt_action_receipt()')
-    with running(ReviewApp(app.tasks.db, HUMAN.actor_id, offline_route=app.tasks.route)) as url:
-        fields = form(request(url, path=action)[2], action)
-        assert request(url, 'POST', action, fields)[0] == 503
+    fields = body(target=campaign['brief_id'], expected_head=heads(1, 1), payload={'interpretation_id': None})
+    status, page = Api(ReviewApp(app.tasks.db, HUMAN.actor_id, offline_route=app.tasks.route)).post(action, fields)
+    assert status == 503 and page['error']['code'] == 'unavailable'
     assert app.campaigns.list_campaigns(HUMAN)[0]['shortlist_version'] == 2
     with app.tasks.db.connect() as setup:
         setup.execute('DROP TRIGGER interrupt_action_receipt ON campaign_regeneration_requests')
-    with running(ReviewApp(app.tasks.db, HUMAN.actor_id)) as url:
-        page = request(url, path=action)[2]
-        assert 'Reopen exact request' in page
-        recovered = next(fields_for_action for target, fields_for_action in Forms(page).forms
-                         if target == action and fields_for_action['request_id'] == fields['request_id'])
-        assert recovered['request_id'] == fields['request_id']
-        assert recovered['expected_shortlist_version'] == ['1']
-        status, headers, page = request(url, 'POST', action, recovered)
-        assert status == 303, page
-        assert request(url, path=headers['Location'])[0] == 200
+    client = Api(ReviewApp(app.tasks.db, HUMAN.actor_id))
+    status, page = client.get('/regenerations/' + fields['request_id'])
+    assert status == 200 and page['data']['outcome'] is None
+    assert page['data']['request_id'] == fields['request_id']
+    status, page = client.post(action, fields)
+    assert status == 200, page
+    assert client.get('/shortlists/' + page['receipt']['successor_shortlist_id'])[0] == 200
     assert app.campaigns.list_campaigns(HUMAN)[0]['shortlist_version'] == 2
 
 
@@ -402,7 +408,7 @@ def test_offer_shows_current_human_needs_and_generated_profile_provenance_before
     from smi_review import ReviewApp
     from test_campaigns import BRIEF
     from test_criteria_interpretation import configured
-    from test_review import request, running
+    from decisions_support import Api
     app, campaign, _, _ = completed_discovery(stack, tmp_path, monkeypatch)
     current = app.campaigns.revise_brief(campaign['campaign_id'], replace(BRIEF, original_input='Exclude PR <script>needs</script>'), HUMAN,
         expected_version=1, request_id='new-needs')
@@ -410,12 +416,15 @@ def test_offer_shows_current_human_needs_and_generated_profile_provenance_before
     interpretation = model.interpret_criteria(campaign['campaign_id'], current['brief_id'], HUMAN,
         expected_version=2, request_id='visible-profile')
     event = CompletionInbox(app.tasks.db).list(HUMAN)[0]
-    with running(ReviewApp(app.tasks.db, HUMAN.actor_id)) as url:
-        page = request(url, path='/inbox/' + event['event_id'] + '/regenerate')[2]
-        assert 'Original marketer input' in page and 'Saved executable profile' in page
-        assert '&lt;script&gt;needs&lt;/script&gt;' in page and '<script>needs</script>' not in page
-        assert interpretation['interpretation_id'] in page and 'Exclude PR' in page and 'Prefer skincare' in page
-        assert 'synthetic-model-revision-v1' in page and 'campaign-criteria-responses-v1' in page
+    client = Api(ReviewApp(app.tasks.db, HUMAN.actor_id))
+    offer = client.get('/regeneration-offers/' + event['event_id'])[1]['data']['campaign']
+    brief = client.get('/briefs/' + offer['brief_id'])[1]['data']
+    assert brief['document']['original_input'] == 'Exclude PR <script>needs</script>' and brief['executable_profile']['criteria']
+    assert interpretation['interpretation_id'] in [i['interpretation_id'] for i in offer['interpretations']]
+    generated = client.get('/interpretations/' + interpretation['interpretation_id'])[1]['data']['generated_criteria']
+    assert {c['label'] for c in generated} == {'Exclude PR', 'Prefer skincare'}
+    stored = json.dumps(app.campaigns.read_interpretation(interpretation['interpretation_id'], HUMAN)['configuration'])
+    assert 'synthetic-model-revision-v1' in stored and 'campaign-criteria-responses-v1' in stored
 
 
 

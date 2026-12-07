@@ -685,15 +685,8 @@ class CampaignStore:
         for candidate in candidates:
             cid = str(candidate["id"])
             dependencies = [s for s in supports if str(s["candidate_id"]) == cid]
-            states = [statuses[str(s["observation_id"])] for s in dependencies]
-            body = candidate["body"]
-            state = "available"
-            if body is None or any(not s[f"can_{purpose}"] for s in states):
-                state, body = "unavailable", None
-            elif any(not s["current"] for s in states):
-                state, body = "review_required", None
-            elif any(s["interpretation_id"] is not None and str(s["interpretation_id"]) not in claims for s in dependencies):
-                state, body = "unavailable", None
+            state = reads.support_state(candidate["body"] is not None, dependencies, statuses, claims, purpose)
+            body = candidate["body"] if state == "available" else None
             output.append({"candidate_id": cid, "account_key": candidate["account_key"],
                            "account_id": str(candidate["account_id"]) if candidate["account_id"] else None,
                            "origin": candidate["origin"], "support_state": state, "body": body,
@@ -852,22 +845,11 @@ class CampaignStore:
         with nullcontext(connection) if connection is not None else self.db.connect() as connection:
             ranking = connection.execute('SELECT id FROM campaign_ranking_assessments WHERE shortlist_id=%s', (shortlist_id,)).fetchone()
         assessment = self.read_ranking_assessment(str(ranking['id']), actor, include_synthetic=include_synthetic, connection=connection) if ranking else None
-        execution_profile = comparison['execution_profile']
-        if assessment:
-            execution_profile = {**execution_profile, 'method_version': assessment['configuration']['method_version'],
-                                 'ranking': 'validated_llm_assessment' if assessment['candidates'] else 'not_assessed_empty_batch',
-                                 'ranking_profile': assessment['configuration']['ranking_profile'],
-                                 'ordering': revision['ordering']}
-        if revision['source_shortlist_id'] is not None:
-            execution_profile = {**(execution_profile or {}), 'method_version': revision['method_version'],
-                                 'ranking': 'human_selection', 'ordering': revision['ordering'],
-                                 'source_shortlist_id': str(revision['source_shortlist_id'])}
-        coverage = revision['coverage_assessment']
-        if coverage is not None:
-            available = all(c['support_state'] == 'available' for c in candidates.values())
-            coverage = {**coverage, 'support_state': 'available' if available else 'unavailable',
-                        'inputs': coverage['inputs'] if available else None,
-                        'result': coverage['result'] if available else None}
+        execution_profile = reads.shortlist_execution_profile(
+            comparison['execution_profile'],
+            ranking={'configuration': assessment['configuration'], 'assessed': bool(assessment['candidates'])} if assessment else None,
+            method_version=revision['method_version'], ordering=revision['ordering'], source_shortlist_id=revision['source_shortlist_id'])
+        coverage = reads.gated_coverage(revision['coverage_assessment'], [c['support_state'] for c in candidates.values()])
         return {"shortlist_id": shortlist_id, "campaign_id": str(revision["campaign_id"]), "brief_id": str(revision["brief_id"]),
                 "comparison_id": str(revision["comparison_id"]), "version": revision["version"], "status": revision["status"],
                 "source_shortlist_id": str(revision['source_shortlist_id']) if revision['source_shortlist_id'] else None,

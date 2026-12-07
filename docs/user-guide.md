@@ -19,7 +19,7 @@ You choose the request IDs, for example `guide-campaign-1`. Keep them for retrie
 | Current-KB search | [7](#7-search-and-reopen-current-knowledge) | Literal, bounded search of committed publications |
 | Campaign briefs and visible executable criteria | [8](#8-create-and-revise-a-campaign-brief) | Structured needs from a human. Optional additions from a configured model |
 | Frozen and current-KB comparisons | [9](#9-compare-frozen-or-current-knowledge) | Deterministic comparisons without rank, with explicit gaps |
-| Automatically saved recommendations, model order, human curation | [10](#10-save-recommendations-and-optionally-curate-them) | Automatic generated revisions. A human draft and a human confirmation are separate |
+| Automatically saved recommendations, model order, human curation | [10](#10-save-recommendations-and-optionally-curate-them) | Automatic generated revisions. The browser saves only a confirmed human curation |
 | Coverage discovery and explicit regeneration | [11](#11-coverage-triggered-discovery-and-explicit-regeneration) | Saves first, acknowledges a bounded task and never runs it implicitly |
 | Supplied proposals, queued work, worker recovery and inbox | [12](#12-proposals-task-acknowledgment-worker-and-recovery) | Explicit execution of one task. Local durable completion messages |
 | Free-form KB questions and approved gap enrichment | [13](#13-ask-knowledge-and-follow-a-gap-to-a-new-answer) | Extractive model selection. Exact human approval of acquisition |
@@ -292,7 +292,7 @@ uv run --locked smi-ingest inspect-comparison COMPARISON_ID --actor local-market
 uv run --locked smi-review --actor local-marketer --offline-manifest examples/synthetic/keyword-discovery-manifest.json --offline-route-version offline-keyword-v1
 ```
 
-Record `campaign_id`, `brief_id` and `brief_version` from the start output. Record `comparison_id` from the comparison output. Open the campaign from `/`: select it in the index, and inspect the frozen comparison from its detail. Then select **Open the campaign page (compare current knowledge, recommend and save)** in the detail. It opens `/campaigns/CAMPAIGN_ID`. On that page, try **Compare current knowledge** and **Recommend and save automatically**. The second action saves a generated shortlist immediately.
+Record `campaign_id`, `brief_id` and `brief_version` from the start output. Record `comparison_id` from the comparison output. Open the campaign from `/`: select it in the index, and inspect the frozen comparison from its detail. Below the detail, open the current brief from the brief history. On the interpretation screen, try **Compare current knowledge**. Then choose a method and select **Recommend and save**. This action saves a generated shortlist immediately.
 
 The freshness of its source captures stays explicit. Any refusal or task for coverage-triggered discovery also stays explicit. The synthetic discovery corpus does not guarantee a match for the sample product. Default model actions show unavailable configuration. Do not interpret that as a failure of a live or model smoke test.
 
@@ -425,9 +425,9 @@ The current read policy returns unavailable or superseded metadata without sourc
 
 ## 8. Create and revise a campaign brief
 
-**Prerequisites/action.** Register a catalog. Then the marketer opens **Create a brief** at `/campaigns/new`. The marketer chooses the Brand or Product scope, the objective, the intended market, the platforms and at least one visible criterion. (The objective is the business goal of the campaign, for example more sales. The intended market is the target market, that is, the geographic market that the campaign addresses.) A brand-level scope can omit products.
+**Prerequisites/action.** Register a catalog. Then the marketer opens **Create a brief** at `/?view=new-brief`. The marketer chooses the Brand or Product scope, the objective, the intended market, the platforms and at least one visible criterion. (The objective is the business goal of the campaign, for example more sales. The intended market is the target market, that is, the geographic market that the campaign addresses.) A brand-level scope can omit products.
 
-Where applicable, the marketer supplies the exact native identities of known accounts. The original prose, the dates, the budget and currency, and the audience needs are human inputs. (The audience is the group of people that the campaign intends to reach.) Commercial values that are missing stay unknown. The CLI equivalent is:
+**Save the brief** sends `POST /api/v1/campaigns` (R1). To revise, the marketer opens `/?view=edit-brief&campaign=CAMPAIGN_ID`, which sends R2. The API checks the brief bounds before it saves: for example at most 50 criteria and at most 2,000 code points for the objective. It refuses a longer value and never cuts it. Where applicable, the marketer supplies the exact native identities of known accounts. The original prose, the dates, the budget and currency, and the audience needs are human inputs. (The audience is the group of people that the campaign intends to reach.) Commercial values that are missing stay unknown. The CLI equivalent is:
 
 ```bash
 uv run --locked smi-ingest start-campaign examples/campaigns/hero-cushion-brief.json --request-id guide-campaign-2 --actor local-marketer
@@ -437,7 +437,7 @@ uv run --locked smi-ingest revise-brief CAMPAIGN_ID YOUR_SUCCESSOR_BRIEF.json --
 
 `YOUR_SUCCESSOR_BRIEF.json` is a JSON document that the operator supplies. It has the same [Brief fields](../examples/campaigns/hero-cushion-brief.json), edited for the new question. Keep the criterion IDs for needs that do not change. `CampaignStore.start` / `revise_brief` are the public Python equivalents. Record `campaign_id`, `brief_id` and `brief_version`. For new work, use the current values from the campaign history.
 
-**Observable result/path.** `/campaigns/CAMPAIGN_ID` shows the exact original input, the immutable executable profile and the actual author and time. It also shows the brief history and the independent histories of comparisons and shortlists. `CampaignStore` validates the catalog scope. It appends the human brief and profile in one PostgreSQL transaction. Criteria keep the label, the typed value, include or exclude, required or preference, and `unknown_handling`.
+**Observable result/path.** `/?campaign=CAMPAIGN_ID` shows the brief history and the shortlist history in pages. The interpretation screen (`view=interpretation`, R9) shows the exact original input in full, the immutable executable profile and the actual author and time. `CampaignStore` validates the catalog scope. It appends the human brief and profile in one PostgreSQL transaction. Criteria keep the label, the typed value, include or exclude, required or preference, and `unknown_handling`.
 
 `acknowledge` leaves an explicit exploratory gap. `defer` on a required unknown blocks confirmation and automatic eligibility. Model-generated additions need [section 24](#24-configure-model-and-live-source-operations) and an explicit later selection. They never replace human constraints.
 
@@ -449,10 +449,10 @@ Historical records from before profiles honestly show no recorded profile. Witho
 
 | Choice | Action / prerequisite | Captured result and behavior |
 | --- | --- | --- |
-| Frozen snapshot | On the campaign page, choose a dataset and then **Prepare a comparison**. Alternatively, run `prepare-comparison CAMPAIGN_ID BRIEF_ID KNOWLEDGE_RUN_ID --request-id ...` | The exact dataset, digest and knowledge run, and the enumerated observations. Origins are known, retrieved or both |
-| Current KB | On the campaign page, choose **Compare current knowledge** | Independent of frozen datasets. The exact bounded query, stable supported accounts and discovery seeds |
+| Frozen snapshot | Open **Compare a frozen dataset** on the campaign history screen (the legacy page `GET /campaigns/CAMPAIGN_ID/dataset-comparison`), choose a dataset and then **Prepare rule-based comparison**. Alternatively, run `prepare-comparison CAMPAIGN_ID BRIEF_ID KNOWLEDGE_RUN_ID --request-id ...` | The exact dataset, digest and knowledge run, and the enumerated observations. Origins are known, retrieved or both |
+| Current KB | On the interpretation screen, choose **Compare current knowledge** (R4) | Independent of frozen datasets. The exact bounded query, stable supported accounts and discovery seeds |
 
-Both choices open `/comparisons/COMPARISON_ID`. `inspect-comparison` reopens the same ID. An optional successful campaign `interpretation_id` that you select explicitly must belong to that exact brief. The normal CLI frozen comparison has no interpretation flag. For selection, use its browser form or the public API:
+Both choices open the comparison screen `/?campaign=CAMPAIGN_ID&view=comparison&comparison=COMPARISON_ID`. It reads R13 in pages of 20 candidates (at most 23). `inspect-comparison` reopens the same ID. To use a successful interpretation, select **Use this interpretation** on the interpretation screen before the comparison. It must belong to that exact brief. Nothing selects an interpretation by default. The normal CLI frozen comparison has no interpretation flag. For selection, use the browser or the public API:
 
 ```python
 from smi_campaigns import CampaignStore
@@ -480,7 +480,7 @@ A reopen applies the current policy. It hides dependent wording conservatively a
 
 ### 10.1 Automatic generated revisions
 
-On the campaign page, **Recommend and save automatically** saves a generated shortlist in deterministic current-KB order. **Rank and save automatically** uses the separately configured bounded Responses route after deterministic eligibility. Neither automatic action has a checkbox for human review or confirmation. Record these values:
+On the interpretation screen, the marketer chooses the method and selects **Recommend and save** (R5). The form has no preselected method. The deterministic method saves a generated shortlist in deterministic current-KB order. The ranked method uses the separately configured bounded Responses route after deterministic eligibility. Neither method has a checkbox for human review or confirmation. The shortlist screen (`view=shortlist`, R14) shows the result. Record these values:
 
 - `shortlist_id` and the version
 - the exact comparison and profile
@@ -503,11 +503,11 @@ For deterministic work, the campaign owner saves the comparison, support, order 
 
 These model outcomes stay visible with no deterministic fallback to success: failed, blocked, invalid, stale, in-flight or uncertain. Exact retries reopen the same result or claim. They never dispatch a lost response again. The current policy governs **all** actual model inputs and dependent judgments, not only the chosen citations. [Automatic persistence](campaigns.md#automatic-deterministic-shortlist-persistence), [ranking](campaigns.md#bounded-supported-llm-ranking).
 
-### 10.2 Optional human draft, order and confirmation
+### 10.2 Optional human curation and confirmation
 
-The marketer opens `/shortlists/SHORTLIST_ID` and selects **Create successor revision**. The marketer inspects the exact source revision and comparison, and selects accounts. The marketer sets distinct positive positions and writes human reasons. The marketer also cites permitted relevance interpretations and acknowledges recorded unknowns.
+On the shortlist screen, the marketer selects **Curate this shortlist**. The curation dialog opens on the comparison screen with the exact source revision. The marketer selects accounts and puts them in order, writes human reasons, cites permitted relevance support and acknowledges recorded unknowns. Then the marketer confirms the review and selects **Save the confirmed shortlist**.
 
-**Save draft** creates a human successor without review endorsement. **Confirm shortlist** also needs the separate explicit reviewer checkbox. It also needs current checks of support, required criteria and unknowns. Both actions keep the original generated revision and its model or deterministic basis.
+The save sends R6 (`POST /api/v1/shortlists/{shortlist_id}/curations`). It needs `confirmed` true and the current checks of support, required criteria and unknowns. It keeps the original generated revision and its model or deterministic basis. The browser has no draft save. A confirmed empty selection records a deliberate deferral.
 
 The basic frozen-comparison CLI supports a selections file that the user creates:
 
@@ -516,15 +516,15 @@ uv run --locked smi-ingest save-shortlist COMPARISON_ID selections.json --expect
 uv run --locked smi-ingest save-shortlist COMPARISON_ID selections.json --confirm --expected-version NEXT_SHORTLIST_VERSION --request-id guide-human-confirm-1 --actor local-marketer
 ```
 
-`selections.json` is a list of `candidate_id`, human `reason`, `support_ids` and `acknowledged_unknowns` from that comparison. `[]` records a deliberate deferral. For ordered curation from a source revision, use the browser or the public `save_shortlist(..., source_shortlist_id=..., selections=..., ...)`. The order of the submitted `Selection` tuple sets the saved zero-based positions. `Selection` has no position field. The browser sorts its positive position controls before it calls the owner.
+`selections.json` is a list of `candidate_id`, human `reason`, `support_ids` and `acknowledged_unknowns` from that comparison. `[]` records a deliberate deferral. For ordered curation from a source revision, use the browser or the public `save_shortlist(..., source_shortlist_id=..., selections=..., ...)`. The order of the submitted `Selection` tuple sets the saved zero-based positions. `Selection` has no position field. R6 keeps the order of its `selections` list.
 
-The basic CLI has no source-successor flag. Use the returned or current shortlist version, not the brief version. A revised brief needs a new comparison. Stale or changed requests cause a conflict. They do not replace history. If a browser error is recoverable, the browser keeps the permitted edits and the original retry and head context.
+The basic CLI has no source-successor flag. Use the returned or current shortlist version, not the brief version. A revised brief needs a new comparison. Stale or changed requests cause a conflict. They do not replace history. After a 409, the browser keeps the permitted edits, the selection and the original request ID, and shows the current heads.
 
 Unavailable support withholds saved and submitted reasons. A save or a confirmation does no outreach, makes no contract and activates no campaign. (Outreach is contact with a creator to propose a collaboration.) [Curation contract](campaigns.md#human-shortlist-persistence).
 
 ## 11. Coverage-triggered discovery and explicit regeneration
 
-**Prerequisites/action.** Browser recommendations use `CampaignRecommendations`. It combines a `CampaignStore` with configured `AcquisitionTasks` and a specific authorized campaign automation. To configure the same offline journey in the Python session, reuse `campaigns` from section 9:
+**Prerequisites/action.** Browser recommendations (R5) use `CampaignRecommendations.recommend_with_disposition`. It combines a `CampaignStore` with configured `AcquisitionTasks` and a specific authorized campaign automation. To configure the same offline journey in the Python session, reuse `campaigns` from section 9:
 
 ```python
 from smi_tasks import AcquisitionTasks, OfflineRoute, TaskAuthority
@@ -554,7 +554,7 @@ The numeric heads above apply only to a campaign that you just created. For a ca
 - three accounts with a satisfied supported include criterion
 - three accounts whose entire support has known, nonfuture captures within 30 days
 
-These are local operational thresholds. They are not validated marketing targets. Then the task-side composition records exactly one disposition for each shortlist: `not_needed`, `refused` with a reason, or `submitted` with a `task_id`. The saved recommendation stays readable during a refusal, a wait or a failure. Task admission and the disposition commit together, separately from the first save.
+These are local operational thresholds. They are not validated marketing targets. Then the task-side composition records exactly one disposition for each shortlist: `not_needed`, `refused` with a reason, or `submitted` with a `task_id`. The saved recommendation stays readable during a refusal, a wait or a failure. Task admission and the disposition commit together, separately from the first save. If the admission fails after the save, R5 still returns the saved shortlist with the disposition `not_recorded`.
 
 Discovery scope is deliberately narrow. It uses the exact catalog name and `product:ID` of the first human product. If there is no product, it uses the exact brand name and `brand:ID`. The window is the 30 days before the saved assessment instant, intersected with the human publication bounds. It uses the configured TikTok keyword capability. It does not use the objective or model prose, or every alias or platform.
 
@@ -569,9 +569,9 @@ These conditions can cause a refusal:
 
 A mixed-platform scope labels the platforms that the discovery did not search. The offline corpus can return nothing. An import of old captures cannot satisfy freshness.
 
-**Execute and regenerate.** Copy the `task_id` that the disposition returns. Then run `run-offline-task TASK_ID` separately. A usable or partial durable completion with current usable publication links offers **Regenerate** at `/inbox/EVENT_ID/regenerate`. Inspect the current human brief and profile. Explicitly select any successful interpretation of the current brief. Then submit the protected action.
+**Execute and regenerate.** Copy the `task_id` that the disposition returns. If the disposition is `not_recorded`, select **Try the discovery admission again** on the shortlist screen (R7). R7 admits one time only. Then run `run-offline-task TASK_ID` separately. A usable or partial durable completion with current usable publication links offers regeneration. Its link opens the offer screen (`view=offer`, R15). Inspect the current human brief and profile. Explicitly select any successful interpretation of the current brief. Then select **Regenerate and save a successor** (R8).
 
-The action saves a successor generated shortlist with the original actual deterministic or ranked method. The successor can stay unchanged or empty. The action never changes the old shortlist. It does not upgrade a deterministic method only because a model is now configured.
+The action saves one successor generated shortlist with the original actual deterministic or ranked method. An event has at most one successor. The successor can stay unchanged or empty. The action never changes the old shortlist. It does not upgrade a deterministic method only because a model is now configured.
 
 `regeneration_offer(event_id, human)` reads the context. `regenerate(event_id, human, producer=automation, brief_id=..., expected_brief_version=..., expected_shortlist_version=..., request_id=..., interpretation_id=None)` is the public action. Record its request, outcome, successor and cost IDs. If the ranked configuration is missing, there is no fallback. Exact retries recover the nested request and claim identities without a second model request. Stale new heads fail visibly.
 
@@ -1350,7 +1350,7 @@ interpreted = campaigns.interpret_criteria("CAMPAIGN_ID", "BRIEF_ID", human,
 print(interpreted)
 ```
 
-Inspect `interpretation_id`, the exact original input and profile, and the model, method, schema, outcome, usage and operation. The browser action is `POST /campaigns/CAMPAIGN_ID/interpretations`. It shows the successful appended additions before a **separate explicit selection** for comparison or recommendation. It keeps the unchanged human criteria and the market, platform and product scope. It gives no task authority.
+Inspect `interpretation_id`, the exact original input and profile, and the model, method, schema, outcome, usage and operation. The browser action is **Interpret the natural-language criteria** on the interpretation screen. It sends `POST /api/v1/campaigns/{campaign_id}/interpretations` (R3). It shows the successful appended additions before a **separate explicit selection** for comparison or recommendation. It keeps the unchanged human criteria and the market, platform and product scope. It gives no task authority.
 
 A concurrent brief successor can make a result stale. Claims commit before I/O. Retries keep blocked, invalid, uncertain or in-progress outcomes without another dispatch.
 

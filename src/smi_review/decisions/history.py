@@ -1,0 +1,159 @@
+"""The source-free S12 reads R9, R10, R11, R12, R15, R16 and R17 (AC8, AC10, AC16).
+
+Each read composes public owner reads, writes nothing, cuts text at 2,000 code
+points (``text.cut``) and keeps ``document.original_input`` of R9 uncut. History pages
+take a decimal version cursor (R10, R11) or the last interpretation ID (R17).
+"""
+
+from __future__ import annotations
+
+import re
+from typing import TYPE_CHECKING
+
+from smi_campaigns import reads as campaign_reads
+
+from ..api.contracts import ApiRead
+from ..api.router import Route
+from .commands import canonical_uuid, owner_call
+from .faults import invalid
+from .text import cut
+
+if TYPE_CHECKING:
+    from . import DecisionWorkspace
+
+DEFAULT_LIMIT = 20
+MAX_VERSION = 2_147_483_647
+_LIMIT = re.compile(r'[1-9][0-9]?')
+_VERSION = re.compile(r'[1-9][0-9]{0,9}')
+
+
+def _one(document: dict, key: str) -> str | None:
+    values = document.get(key)
+    if values is None:
+        return None
+    if len(values) != 1:
+        raise invalid()
+    return values[0]
+
+
+def page_query(document: dict, *, version_cursor: bool) -> tuple[str | int | None, int]:
+    """Parse ``cursor`` and ``limit`` (1-50, default 20); a version cursor is 1 to 2,147,483,647, else an interpretation UUID."""
+    if set(document) - {'cursor', 'limit'}:
+        raise invalid()
+    limit, raw = _one(document, 'limit'), _one(document, 'cursor')
+    if limit is not None and (not _LIMIT.fullmatch(limit) or int(limit) > campaign_reads.HISTORY_LIMIT):
+        raise invalid()
+    cursor: str | int | None = None
+    if raw is not None and version_cursor:
+        if not _VERSION.fullmatch(raw) or int(raw) > MAX_VERSION:
+            raise invalid()
+        cursor = int(raw)
+    elif raw is not None:
+        cursor = canonical_uuid(raw)
+    return cursor, int(limit) if limit is not None else DEFAULT_LIMIT
+
+
+def _no_query(document: dict) -> None:
+    if document:
+        raise invalid()
+
+
+class History:
+    """The source-free S12 read executors over one ``DecisionWorkspace``."""
+
+    def __init__(self, workspace: DecisionWorkspace):
+        self.w = workspace
+
+    # R9
+    def brief(self, context, brief_id: str) -> ApiRead:
+        data = owner_call(campaign_reads.read_brief, self.w.campaigns, brief_id, self.w.reviewer())
+        checked_at = data.pop('checked_at')
+        document = data['document']
+        original = document.pop('original_input', None) if 'objective' in document else None
+        data = cut(data)
+        if original is not None:
+            data['document']['original_input'] = original
+        current = data['version'] == data['current_brief_version']
+        actions = ('revise_brief', 'interpret_criteria', 'prepare_comparison', 'recommend') if current else ()
+        return ApiRead(data, actions, request_time=checked_at)
+
+    # R10
+    def briefs(self, context, query: tuple) -> ApiRead:
+        campaign_id, (cursor, limit) = query
+        page = owner_call(campaign_reads.brief_page, self.w.campaigns, campaign_id, self.w.reviewer(), before=cursor, limit=limit)
+        data = {'briefs': page['briefs'], 'next_cursor': str(page['next_before']) if page['next_before'] else None}
+        return ApiRead(cut(data), request_time=page['checked_at'])
+
+    # R11
+    def shortlists(self, context, query: tuple) -> ApiRead:
+        campaign_id, (cursor, limit) = query
+        page = owner_call(campaign_reads.shortlist_page, self.w.campaigns, campaign_id, self.w.reviewer(), before=cursor, limit=limit)
+        data = {'shortlists': page['shortlists'], 'next_cursor': str(page['next_before']) if page['next_before'] else None}
+        return ApiRead(cut(data), request_time=page['checked_at'])
+
+    # R12
+    def interpretation(self, context, interpretation_id: str) -> ApiRead:
+        reviewer = self.w.reviewer()
+        found = owner_call(self.w.campaigns.read_interpretation, interpretation_id, reviewer)
+        brief = owner_call(campaign_reads.read_brief, self.w.campaigns, found['brief_id'], reviewer)
+        profile = found['executable_profile']
+        generated = [c for c in profile.get('criteria', ())
+                     if isinstance(c, dict) and c.get('basis') == 'model_generated'] if isinstance(profile, dict) else []
+        human = brief['document'].get('criteria') if 'objective' in brief['document'] else brief['document']
+        selectable = found['status'] == 'succeeded' and found['brief_version'] == brief['current_brief_version']
+        data = {'interpretation_id': found['interpretation_id'], 'campaign_id': found['campaign_id'], 'brief_id': found['brief_id'],
+                'brief_version': found['brief_version'], 'status': found['status'], 'reason': found['reason'],
+                'human_criteria': human, 'generated_criteria': generated, 'producer': found['generated_by'],
+                'recorded_at': found['recorded_at'], 'finished_at': found['finished_at'], 'selectable': selectable}
+        return ApiRead(cut(data), ('select_interpretation',) if selectable else ())
+
+    # R15
+    def offer(self, context, event_id: str) -> ApiRead:
+        offer = owner_call(self.w.recommendations.regeneration_offer, event_id, self.w.reviewer())
+        event, campaign = offer['event'], offer['campaign']
+        successor = next((a['outcome']['shortlist_id'] for a in offer['actions']
+                          if isinstance(a['outcome'], dict) and a['outcome'].get('shortlist_id')), None)
+        brief = campaign['briefs'][0]
+        data = {'event_id': event['event_id'], 'task_id': event['task_id'], 'outcome': event['outcome'],
+                'source_shortlist_id': offer['source_shortlist_id'], 'method': 'ranked' if offer['ranked'] else 'deterministic',
+                'campaign': {'campaign_id': campaign['campaign_id'], 'brief_version': brief['version'],
+                             'shortlist_version': campaign['shortlist_version'], 'brief_id': brief['id'],
+                             'interpretations': [{'interpretation_id': i['interpretation_id'], 'recorded_at': i['recorded_at']}
+                                                 for i in campaign['interpretations']]},
+                'successor_shortlist_id': successor,
+                'actions': [{key: a[key] for key in ('request_id', 'initiator', 'producer', 'recorded_at', 'outcome')} for a in offer['actions']]}
+        offered = event['campaign_discovery']['regeneration_href'] is not None and successor is None
+        return ApiRead(cut(data), ('accept_regeneration',) if offered else ())
+
+    # R16
+    def regeneration(self, context, request_id: str) -> ApiRead:
+        return ApiRead(cut(owner_call(self.w.recommendations.read_regeneration, request_id, self.w.reviewer())))
+
+    # R17
+    def interpretations(self, context, query: tuple) -> ApiRead:
+        brief_id, (cursor, limit) = query
+        page = owner_call(campaign_reads.interpretation_page, self.w.campaigns, brief_id, self.w.reviewer(), after=cursor, limit=limit)
+        return ApiRead(cut({'interpretations': page['interpretations'], 'next_cursor': page['next_after']}), request_time=page['checked_at'])
+
+    def routes(self) -> tuple[Route, ...]:
+        """R9-R12 and R15-R17; parsers validate every path ID and query key before an owner call."""
+        def exact(capture):
+            def parse(document, captures):
+                _no_query(document)
+                return canonical_uuid(captures[capture])
+            return parse
+
+        def paged(capture, version_cursor):
+            def parse(document, captures):
+                return canonical_uuid(captures[capture]), page_query(document, version_cursor=version_cursor)
+            return parse
+
+        def get(pattern, parse, execute):
+            return Route('GET', pattern, parse, execute, reasons=True)
+        return (get('/briefs/(?P<brief_id>[^/]+)', exact('brief_id'), self.brief),
+                get('/campaigns/(?P<campaign_id>[^/]+)/briefs', paged('campaign_id', True), self.briefs),
+                get('/campaigns/(?P<campaign_id>[^/]+)/shortlists', paged('campaign_id', True), self.shortlists),
+                get('/interpretations/(?P<interpretation_id>[^/]+)', exact('interpretation_id'), self.interpretation),
+                get('/regeneration-offers/(?P<event_id>[^/]+)', exact('event_id'), self.offer),
+                get('/regenerations/(?P<request_id>[^/]+)', exact('request_id'), self.regeneration),
+                get('/briefs/(?P<brief_id>[^/]+)/interpretations', paged('brief_id', False), self.interpretations))

@@ -110,7 +110,7 @@ test('detail: actions, candidates entry point, URL push, Back and not-found stat
     [`/evidence/candidates/${C1}`]: governed(BASE, BASE + 30_000, evidence())}});
   await flush();
   const links = s.document.querySelector('[data-workspace-detail]').querySelectorAll('a').map(a => a.getAttribute('href'));
-  assert.ok(links.includes(`/campaigns/${A}/edit`) && links.includes(`/campaigns/${A}/planning`));
+  assert.ok(links.includes(`/?view=edit-brief&campaign=${A}`) && links.includes(`/campaigns/${A}/planning`));
   const candidate = s.document.querySelector(`[data-candidate-id="${C1}"]`);
   assert.equal(candidate.getAttribute('href'), `/?campaign=${A}&candidate=${C1}`);
   candidate.dispatchEvent(new Event('click'));
@@ -356,10 +356,10 @@ test('unknown availability shows the unavailable state', async () => {
   assert.ok(!panel.textContent.includes('M1 caption') && !panel.textContent.includes('Product label'));
 });
 
-test('detail links to the campaign page that holds the comparison and recommendation actions', async () => {
+test('detail links to no retired campaign page', async () => {
   const s = setup({search: `?campaign=${A}`, responses: {'/campaigns': index([campaign(A)]), [`/campaigns/${A}`]: detail()}});
   await flush();
-  const link = s.document.querySelector('[data-workspace-detail]').querySelectorAll('a').find(a => a.getAttribute('href') === `/campaigns/${A}`);
-  assert.ok(link, 'detail has a link to /campaigns/<id>');
-  assert.equal(link.textContent, catalogs.en['campaigns.openPage']);
+  const links = s.document.querySelector('[data-workspace-detail]').querySelectorAll('a').map(a => a.getAttribute('href'));
+  assert.ok(links.length > 0);
+  assert.ok(!links.includes(`/campaigns/${A}`) && !links.includes(`/campaigns/${A}/edit`));
 });
