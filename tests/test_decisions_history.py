@@ -298,3 +298,27 @@ def test_e70_thirty_thousand_interpretations_page_newest_first_without_repeats(j
         if cursor is None:
             break
     assert seen == expected and len(set(seen)) == 30_000
+
+
+def test_e66_tampered_generated_label_of_2001_is_cut_to_2000_and_a_legal_500_label_is_whole(stack, tmp_path):
+    # The interpretation owner refuses a generated value above 500 code points (outcome invalid), so only a tamper stores 2,001.
+    from decisions_support import C_TOPIC, interpretation_options
+    fixture = build_f12(stack, tmp_path)
+    client = api(make_app(fixture, **interpretation_options(fixture.db, [{**C_TOPIC, 'label': 'L' * 500}])))
+    campaign = start(client, fixture.brief(original_input='Orbelle skincare with a glow routine'))
+    status, result = client.command(f"/campaigns/{campaign['campaign_id']}/interpretations", target=campaign['brief_id'], expected_head=1)
+    assert status == 200 and result['receipt']['status'] == 'succeeded', result
+    interpretation_id = result['receipt']['interpretation_id']
+    generated = client.get(f'/interpretations/{interpretation_id}')[1]['data']['generated_criteria']
+    assert [(c['criterion_id'] if 'criterion_id' in c else c['id'], c['label']) for c in generated] == [
+        (f'generated:{interpretation_id}:c-topic', 'L' * 500)]
+    assert 'truncated_fields' not in generated[0]
+    profile = json.loads(sql(fixture.db, 'SELECT executable_profile::text AS p FROM campaign_criteria_interpretations WHERE id=%s',
+                             (interpretation_id,))[0]['p'])
+    changed = [{**c, 'label': '가' * 2_001} if c.get('basis') == 'model_generated' else c for c in profile['criteria']]
+    assert changed != profile['criteria']
+    sql(fixture.db, "UPDATE campaign_criteria_interpretations SET executable_profile=jsonb_set(executable_profile,'{criteria}',%s::jsonb) "
+        'WHERE id=%s', (json.dumps(changed), interpretation_id))
+    generated = client.get(f'/interpretations/{interpretation_id}')[1]['data']['generated_criteria']
+    assert len(generated) == 1
+    assert generated[0]['label'] == '가' * 2_000 and generated[0]['truncated_fields'] == ['label']
