@@ -616,3 +616,15 @@ test('s12-r1-c8 readAllSelected reads every page of 23 in rank order and stops o
   pages[`/shortlists/${S}?limit=23&cursor=22`] = failure;
   assert.equal(await readAllSelected(api, S), failure);
 });
+
+test('s12-r1-c4 every malformed decision ID shows not found without a request, whichever screen the view selects', async () => {
+  for (const search of ['?campaign=oops', '?view=new-brief&campaign=oops', `?campaign=${C}&brief=oops`,
+    `?view=shortlist&campaign=${C}&shortlist=${S}&brief=oops`, `?view=comparison&comparison=${X}&offer=oops`,
+    `?view=offer&offer=${E}&shortlist=oops`, `?view=interpretation&campaign=${C}&brief=${B}&comparison=oops`,
+    `?view=edit-brief&campaign=${C}&offer=oops`]) {
+    const s = setup({search});
+    await settle();
+    assert.equal(s.calls.length, 0, search);
+    assert.equal(s.one('[data-view-state="not-found"]').textContent, catalogs.en['decisions.state.notFound'], search);
+  }
+});
