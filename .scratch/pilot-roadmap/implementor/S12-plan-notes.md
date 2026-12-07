@@ -200,3 +200,10 @@ Source: ticket S12-r0c-merge items 1–6, the installed S10/S17 code and `review
 - New rows E77 (C1, C9), E78 (C8), E79 (C5, C6), E80 (C7, C4). E49 covers E01–E80. 80 rows in total.
 - Measured: with criterion references and `support_ids` in each R14 judgment, the worst page of 23 was above 1 MiB; without `support_ids` (R13 keeps them) and without `criterion:` codes, the worst page is 1,000,469 bytes.
 - Lessons applied: IMPLEM-011 (one owner read per S12 path, text-decoded), IMPLEM-019 (class checks: R2–R8 replay heads; all 373 owner codes for C9; R9, R10, R13, R14 dates; all eight client searches), IMPLEM-014 (docs and AGENTS.md in the same fix commit).
+
+## Gate fix 2 (S12-gatefix2) contract changes
+
+- AC5 (GF1): `data.criteria` comes one time at the top of each R14 page in the R13 item shape `{criterion_id, label, kind, value, required, operator, unknown_handling, importance}`; an unreadable profile gives the unreadable value and a legacy null profile gives null; `data.executable_profile` has no `criteria` key. Both reads use the one `_criteria` projection (IMPLEM-023).
+- E78: the page check now names `data.criteria` (50 items in the R13 shape) and no `criteria` key in `data.executable_profile` or any other key. Measured worst page of 23 with 50 criteria: 999,329 bytes (pages 999,322, 999,329, 999,329, 999,323 and 514,472).
+- E79 (GF2): rewritten so each tampered column names the read that returns a value from it: brief `document` with R9 `data.document` and R12 `data.human_criteria`; brief `executable_profile` with R9 `data.executable_profile` (R12 returns nothing from it and stays unchanged); interpretation `executable_profile` with R12 `data.generated_criteria`; all with `campaign_brief_unreadable`. Interpretation `configuration` and `usage` have no S12 read that returns a value from them, so the row states that R12 stays equal to the untampered read. R15 and the R14 `successor_shortlist_ids` stay unchanged for every tamper.
+- Row count unchanged: 80 rows.

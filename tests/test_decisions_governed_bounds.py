@@ -212,8 +212,8 @@ def test_e13_r14_with_the_largest_valid_brief_stays_within_the_response_bound(st
     status, raw = raw_get(client, f"/shortlists/{result['receipt']['shortlist_id']}")
     assert status == 200 and len(raw) <= MIB, len(raw)
     data = json.loads(raw)['data']
-    assert [c['id'] for c in data['executable_profile']['criteria']] == ids
-    assert all(c['label'] == EMOJI * 500 for c in data['executable_profile']['criteria'])
+    assert [c['criterion_id'] for c in data['criteria']] == ids and 'criteria' not in data['executable_profile']
+    assert all(c['label'] == EMOJI * 500 for c in data['criteria'])
     assert data['selected'] and data['selected_count'] == len(data['selected']) <= 20 and data['next_cursor'] is None
     for item in data['selected']:
         assert [j['criterion_id'] for j in item['rationale']] == ids
@@ -268,7 +268,7 @@ def test_e13_r14_worst_pages_of_23_selected_items_fit_one_mebibyte(stack, tmp_pa
         status, raw = raw_get(client, f'/shortlists/{shortlist_id}?limit=23' + (f'&cursor={cursor}' if cursor is not None else ''))
         assert status == 200 and len(raw) <= MIB, len(raw)
         data = json.loads(raw)['data']
-        assert len(data['executable_profile']['criteria']) == 50 and data['selected_count'] == 100
+        assert len(data['criteria']) == 50 and 'criteria' not in data['executable_profile'] and data['selected_count'] == 100
         sizes.append(len(data['selected']))
         for item in data['selected']:
             assert item['reason_state'] == 'available' and item['reason'] == EMOJI * 500 and 'reason' in item['truncated_fields']

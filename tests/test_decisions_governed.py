@@ -176,14 +176,14 @@ def test_ac1_explicit_selection_is_used_by_r4_and_r5_and_r12_offers_it(interpret
     assert status == 200, result
     shortlist = client.get(f"/shortlists/{result['receipt']['shortlist_id']}")[1]['data']
     assert shortlist['execution_profile']['criteria_interpretation_id'] == interpretation_id
-    assert [c['id'] for c in shortlist['executable_profile']['criteria']] == ['c-brand', 'c-product', 'c-fee', topic]
+    assert [c['criterion_id'] for c in shortlist['criteria']] == ['c-brand', 'c-product', 'c-fee', topic]
     assert shortlist['result_statement']['method_versions']['criteria_interpretation_id'] == interpretation_id
     comparison = client.get(f"/comparisons/{shortlist['comparison_id']}")[1]['data']
     assert comparison['criteria_interpretation_id'] == interpretation_id
     status, human = recommend(client, campaign, shortlist_version=1)
     human_view = client.get(f"/shortlists/{human['receipt']['shortlist_id']}")[1]['data']
     assert human_view['execution_profile']['criteria_interpretation_id'] is None
-    assert [c['id'] for c in human_view['executable_profile']['criteria']] == ['c-brand', 'c-product', 'c-fee']
+    assert [c['criterion_id'] for c in human_view['criteria']] == ['c-brand', 'c-product', 'c-fee']
 
 
 def test_e51_journey_reopens_the_same_values_after_a_restart(interpreted):
