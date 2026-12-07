@@ -3,7 +3,8 @@
  *
  * Arguments: origin, the page search (for example `?view=new-brief`) and a JSON list of steps.
  * A step is `[op, selector, value]`: `input`, `select` and `check` set a control and send its event, `click`
- * sends a click, `focus` sends the window focus event, `pause` prints READY and waits for one stdin line.
+ * sends a click, `focus` sends the window focus event, `snapshot` prints `SNAPSHOT <json>` of the region and
+ * `pause` prints READY and waits for the stdin line GO.
  * A selector is a chain of simple selectors separated by spaces; `@n` at the end picks the n-th match.
  * The script prints `REPORT <json>`: the final URL and every element of the decisions region.
  */
@@ -62,9 +63,12 @@ try {
     assert.ok(node, `no element for ${selector}`);
     return node;
   };
+  const report = () => JSON.stringify({url: place.href, elements: [...mount.descendants()].map(node => ({tag: node.tagName.toLowerCase(),
+    attrs: node.attributes, own: node.ownText, ...('value' in node ? {value: node.value} : {}), ...('checked' in node ? {checked: node.checked} : {})}))});
   await settle();
   for (const [op, selector, value] of steps) {
-    if (op === 'pause') {
+    if (op === 'snapshot') console.log('SNAPSHOT ' + report());
+    else if (op === 'pause') {
       console.log('READY');
       assert.equal((await lines.next()).value, 'GO');
     } else if (op === 'focus') events.dispatchEvent(new Event('focus'));
@@ -78,9 +82,7 @@ try {
     }
     await settle();
   }
-  const elements = [...mount.descendants()].map(node => ({tag: node.tagName.toLowerCase(), attrs: node.attributes, own: node.ownText,
-    ...('value' in node ? {value: node.value} : {}), ...('checked' in node ? {checked: node.checked} : {})}));
-  console.log('REPORT ' + JSON.stringify({url: place.href, elements}));
+  console.log('REPORT ' + report());
   decisions.close(); shell.close?.();
 } finally { await rm(directory, {recursive: true, force: true}); process.stdin.destroy(); }
 process.exit(0);
