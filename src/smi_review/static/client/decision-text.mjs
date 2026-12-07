@@ -129,7 +129,7 @@ export const LABEL = Object.freeze({
   methodRequired: tr => tr.t('decisions.methodRequired'), prepareComparison: tr => tr.t('decisions.prepareComparison'),
   comparison: tr => tr.t('decisions.comparison'), criteria: tr => tr.t('decisions.criteria'),
   previous: tr => tr.t('decisions.previous'), next: tr => tr.t('decisions.next'),
-  inspect: tr => tr.t('decisions.inspect'), unknowns: tr => tr.t('decisions.unknowns'), observations: tr => tr.t('decisions.observations'),
+  inspectEvidence: tr => tr.t('decisions.inspect'), unknowns: tr => tr.t('decisions.unknowns'), observations: tr => tr.t('decisions.observations'),
   limits: tr => tr.t('decisions.limits'), recommendFromBrief: tr => tr.t('decisions.recommendFromBrief'),
   curation: tr => tr.t('decisions.curation'), curationHelp: tr => tr.t('decisions.curationHelp'),
   select: tr => tr.t('decisions.select'), emptySelection: tr => tr.t('decisions.emptySelection'),

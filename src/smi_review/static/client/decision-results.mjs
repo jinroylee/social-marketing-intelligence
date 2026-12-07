@@ -192,7 +192,7 @@ export function openComparison(ctx, query) {
       }
       if (candidate.truncated_fields?.length) entry.add(entry.text('small', LABEL.shortened));
       if (actions.includes('inspect_candidate') && candidate.candidate_id) {
-        entry.add(ctx.link(entry, LABEL.inspect, {...query, candidate: candidate.candidate_id}, {'data-inspect': candidate.candidate_id}));
+        entry.add(ctx.link(entry, LABEL.inspectEvidence, {...query, candidate: candidate.candidate_id}, {'data-inspect': candidate.candidate_id}));
       }
       if (curation && candidate.candidate_id) {
         if (curation.attach(candidate)) attached = true;

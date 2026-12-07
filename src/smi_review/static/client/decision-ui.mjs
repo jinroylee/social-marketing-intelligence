@@ -97,7 +97,7 @@ export function region(document, mount, translator) {
 
 /** Render a refused read or command: the error text, plus the campaign reason text when the error has a reason. */
 export function errorNodes(part, error) {
-  const nodes = [part.text('p', tr => errorText(error, tr), {'data-error': error?.code ?? 'unavailable'})];
+  const nodes = [part.text('p', tr => errorText(error, tr), {'data-error': error?.code ?? ERROR.UNAVAILABLE})];
   if (error?.reason !== undefined && error?.reason !== null) {
     nodes.push(part.text('p', reasonText(error.reason), {'data-reason': error.reason}));
   }
@@ -110,7 +110,7 @@ export function commandOutcome(result) {
   const error = result?.error;
   if (error?.retry_kind === RETRY.UNKNOWN_EXTERNAL_RESPONSE || error?.retry_kind === RETRY.EXACT_LOCAL_RESUME
       || error?.code === ERROR.UNAVAILABLE) return 'uncertain';
-  if (error?.code === ERROR.CONFLICT) return 'conflict';
+  if (error?.code === ERROR.CONFLICT) return ERROR.CONFLICT;
   return 'refused';
 }
 
@@ -145,7 +145,7 @@ export function createCommand(part, api, {onDone, onConflict = () => {}}) {
       return outcome;
     }
     status.add(...errorNodes(status, result.error));
-    if (outcome === 'conflict') {
+    if (outcome === ERROR.CONFLICT) {
       const {expected_head: expected, current_head: current} = result.error;
       if (Number.isSafeInteger(expected) && Number.isSafeInteger(current)) {
         status.add(status.text('p', tr => tr.t('decisions.conflictHeads', {expected, current}), {'data-current-head': String(current)}));
@@ -164,7 +164,7 @@ export function createCommand(part, api, {onDone, onConflict = () => {}}) {
       let next;
       try { next = api.command(path, values); } catch {
         status.clear();
-        status.add(status.text('p', tr => tr.t('error.unavailable'), {'data-error': 'unavailable'}));
+        status.add(status.text('p', tr => tr.t('error.unavailable'), {'data-error': ERROR.UNAVAILABLE}));
         return Promise.resolve('refused');
       }
       return send(next);
