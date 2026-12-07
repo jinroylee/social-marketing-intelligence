@@ -818,3 +818,23 @@ def test_commands_refuse_nul_and_lone_surrogates(stack, tmp_path, text):
         assert snapshot(fixture.db) == before
     # Control: U+0001 is storable text.
     assert client.command('/campaigns', payload={'brief': fixture.brief(objective='Glow \x01 routine')})[0] == 200
+
+
+# --- S12-R3 C4: the client heads come from R10 and R11, which stay readable for the worst brief ----------------------------
+
+def test_r10_and_r11_give_the_heads_after_r1_and_r2_of_the_worst_brief(stack, tmp_path):
+    from decisions_support import MIB
+    fixture = build_f12(stack, tmp_path)
+    register_catalog(fixture.db, k15_catalog())
+    client = api(make_app(fixture))
+    worst = worst_brief()
+    campaign = start(client, worst)
+    status, revised = client.command(f"/campaigns/{campaign['campaign_id']}/briefs", expected_head=1, payload={'brief': worst})
+    assert status == 200, revised
+    heads = {}
+    for kind in ('briefs', 'shortlists'):
+        response = client.app.api.handle('GET', f"/api/v1/campaigns/{campaign['campaign_id']}/{kind}?limit=1")
+        assert response.status == 200 and len(response.body) <= MIB, (kind, response.status, len(response.body))
+        heads[kind] = json.loads(response.body)['data'][kind]
+    assert [(item['brief_id'], item['version']) for item in heads['briefs']] == [(revised['receipt']['brief_id'], 2)]
+    assert heads['shortlists'] == []

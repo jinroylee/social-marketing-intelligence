@@ -641,3 +641,27 @@ test('s12-r1-c4 every malformed decision ID shows not found without a request, w
     assert.equal(s.one('[data-view-state="not-found"]').textContent, catalogs.en['decisions.state.notFound'], search);
   }
 });
+
+test('s12-r3-c4 readHeads uses the S12 history reads, not the S10 campaign read', async () => {
+  const tooLarge = [500, readError('response_too_large', null, 'none')];
+  const latest = read({briefs: [{brief_id: B, version: 2, status: 'current', objective: 'Second', target_market: 'KR', recorded_by: 'm',
+    actor_kind: 'human', recorded_at: 'r2'}], next_cursor: '2'});
+  const routes = {[`GET /campaigns/${C}`]: tooLarge, [`GET /campaigns/${C}/briefs?limit=1`]: latest,
+    [`GET /campaigns/${C}/shortlists?limit=1`]: read({shortlists: [], next_cursor: null}),
+    [`GET /briefs/${B}`]: brief({version: 2, current_brief_version: 2}),
+    [`POST /campaigns/${C}/recommendations`]: receipt({status: 'blocked', assessment_id: X, shortlist_id: null, version: null,
+      reason: 'model_route_unavailable', disposition: null})};
+  const edit = setup({search: `?view=edit-brief&campaign=${C}`, routes});
+  await settle();
+  assert.equal(edit.one('[data-input="objective"]').value, W1.objective, 'the edit-brief form builds');
+  assert.ok(!edit.calls.some(call => call.path === `/campaigns/${C}`), 'no S10 campaign read');
+
+  const s = setup({search: `?view=interpretation&campaign=${C}&brief=${B}`, routes});
+  await settle();
+  s.check(s.one('[data-method="deterministic"]'));
+  s.click('[data-submit="recommend"]');
+  await settle();
+  const [recommend] = s.posts();
+  assert.deepEqual(recommend.body.expected_head, {brief_version: 2, shortlist_version: 0});
+  assert.ok(!s.calls.some(call => call.path === `/campaigns/${C}`), 'no S10 campaign read');
+});
