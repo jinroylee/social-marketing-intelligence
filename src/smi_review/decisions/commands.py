@@ -254,6 +254,10 @@ class Commands:
         result = self._fenced(campaign_id, command['expected'], self.w.campaigns.prepare_current_comparison, campaign_id,
                               command['brief_id'], self.w.automation, request_id=command['request_id'], include_synthetic=False,
                               interpretation_id=command['interpretation_id'])
+        # The owner digest holds no head. A saved comparison was fenced on the version of its target brief,
+        # so a replay with another head is a changed body (S12-R1-C1).
+        if result['status'] == 'duplicate' and self._brief_version(command['brief_id']) != command['expected']:
+            raise campaign_fault(EvidenceError('comparison_request_conflict'))
         receipt = {'status': result['status'], 'comparison_id': result['comparison_id']}
         return ApiRead(dict(receipt), receipt=receipt)
 
