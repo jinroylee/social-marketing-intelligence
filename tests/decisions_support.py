@@ -453,3 +453,67 @@ def model_options(db) -> dict[str, Any]:
     from test_ranked_recommendations import RankingTransport
     store, _, _ = configured((CampaignStore(db),))
     return {'model_route': store.model_route, 'model_transport': RankingTransport(), 'model_credential': store.model_credential}
+
+
+# --- Governed reads (R13, R14) ------------------------------------------------------------------------------------------
+
+MIB = 1_048_576
+UNREADABLE_VALUES = ['9' * 5_000, '-' + '9' * 5_000, '9' * 4_300, '-' + '9' * 4_300, '1' + '0' * 400, '-1' + '0' * 400, '1e400', '-1',
+                     '9007199254740992', 'true', '"x"', '[' * 33 + ']' * 33, '[' * 10_000 + ']' * 10_000]
+
+
+def compare(client: Api, campaign: dict, *, interpretation_id: str | None = None, brief_version: int = 1) -> str:
+    """R4 on the campaign's brief; returns the comparison ID."""
+    status, result = client.command(f"/campaigns/{campaign['campaign_id']}/comparisons", target=campaign['brief_id'],
+                                    expected_head=brief_version, payload={'interpretation_id': interpretation_id})
+    assert status == 200, result
+    return result['receipt']['comparison_id']
+
+
+def curate(client: Api, shortlist_id: str, selections: list[dict], *, shortlist_version: int) -> dict:
+    """R6 with ``confirmed: true``; returns the receipt."""
+    status, result = client.command(f'/shortlists/{shortlist_id}/curations', expected_head=shortlist_version,
+                                    payload={'selections': selections, 'confirmed': True})
+    assert status == 200, result
+    return result['receipt']
+
+
+def all_candidates(client: Api, comparison_id: str, *, limit: int = 23) -> list[dict]:
+    """Every R13 candidate of one comparison, page by page."""
+    items, cursor = [], None
+    while True:
+        status, page = client.get(f'/comparisons/{comparison_id}?limit={limit}' + (f'&cursor={cursor}' if cursor is not None else ''))
+        assert status == 200, page
+        items += page['data']['candidates']
+        cursor = page['data']['next_cursor']
+        if cursor is None:
+            return items
+
+
+def by_native(items: list[dict]) -> dict[str, dict]:
+    """Index R13 candidates or R14 selected items by the native ID of their account key."""
+    return {item['account_key']['native_id']: item for item in items}
+
+
+def deny(db, observation_id: str, permission: str = 'can_display') -> None:
+    """Withdraw one source permission of one observation through its stored policy (the S10 tamper path)."""
+    sql(db, psql.SQL("UPDATE source_observations SET policy=jsonb_set(policy,{},'false') WHERE id=%s").format(
+        psql.Literal('{' + permission + '}')), (observation_id,))
+
+
+def interpretation_options(db, criteria: list[dict]) -> dict[str, Any]:
+    """Trusted ``ReviewApp`` options for a simulated Responses interpretation that returns ``criteria``."""
+    from test_criteria_interpretation import configured
+    store, _, transport = configured((CampaignStore(db),))
+    transport.output = {'criteria': criteria}
+    return {'model_route': store.model_route, 'model_transport': transport, 'model_credential': store.model_credential}
+
+
+C_TOPIC = {'id': 'c-topic', 'label': 'Glow routine topic', 'kind': 'topic_mention', 'value': TOPIC_T1, 'required': False,
+           'operator': 'include', 'unknown_handling': 'acknowledge'}
+
+
+def confirmable(item: dict, reason: str = 'Fits the brief') -> dict:
+    """An R6 selection of one available R14 selected item that cites its support and acknowledges its gaps."""
+    return {'candidate_id': item['candidate_id'], 'reason': reason, 'support_ids': item['support_ids'],
+            'acknowledged_unknowns': item['gaps']}
