@@ -420,3 +420,47 @@ def test_e40_r13_and_r14_write_no_row_also_after_a_restart(journey):
             status, _ = reader.get(path)
             assert status == 200
         assert counts(fixture.db) == before
+
+
+# --- S12-R1-C5: candidate source dates of a wrong shape are unreadable ---------------------------------------------------------
+
+WRONG_DATES = ['null', '[{}]', '[{"captured_at": true}]', '[{"captured_at": "x"}]', '"x"', '[1]', '[{"captured_at": 1}]',
+               '[{"captured_at": "2025-01-01T00:00:00"}]', '[{"captured_at": "2025-01-01T00:00:00Z", "x": 1}, {"captured_at": "y"}]']
+READABLE_DATES = ['[{"captured_at": "9999-12-31T23:59:59-05:00"}]', '[{"captured_at": null}]', '[]',
+                  '[{"captured_at": "2025-01-01T00:00:00Z"}]']
+
+
+def test_e24_candidate_source_dates_of_a_wrong_shape_are_unreadable(journey):
+    fixture, _, client = journey
+    shortlist_id = recommend(client, start(client, fixture.brief()))[1]['receipt']['shortlist_id']
+    shortlist = client.get(f'/shortlists/{shortlist_id}')[1]['data']
+    comparison_path = f"/comparisons/{shortlist['comparison_id']}"
+    clean = client.get(comparison_path)[1]['data']
+    first = clean['candidates'][0]
+    assert first['support_state'] == 'available' and first['source_dates']
+    body = sql(fixture.db, 'SELECT body::text AS v FROM comparison_candidates WHERE id=%s', (first['candidate_id'],))[0]['v']
+    removed = "UPDATE comparison_candidates SET body=body - 'source_dates' WHERE id=%s"
+    for value in [*WRONG_DATES, None]:
+        if value is None:
+            sql(fixture.db, removed, (first['candidate_id'],))
+        else:
+            _tamper(fixture.db, 'comparison_candidates', 'body', '{source_dates}', 'leaf', value, first['candidate_id'])
+        status, page = client.get(comparison_path)
+        assert status == 200, value
+        item = page['data']['candidates'][0]
+        assert item['judgments'] == item['source_dates'] == UNREADABLE_BODY, value
+        assert page['data']['candidates'][1:] == clean['candidates'][1:], value
+        assert page['data']['result_statement']['freshness']['fresh_candidates'] is None, value
+        status, read = client.get(f'/shortlists/{shortlist_id}')
+        assert status == 200, value
+        selected = next(i for i in read['data']['selected'] if i['candidate_id'] == first['candidate_id'])
+        assert selected['rationale'] == selected['gaps'] == UNREADABLE_BODY, value
+        assert read['data']['result_statement']['freshness']['fresh_candidates'] is None, value
+        _restore(fixture.db, 'comparison_candidates', 'body', body, first['candidate_id'])
+    for value in READABLE_DATES:
+        _tamper(fixture.db, 'comparison_candidates', 'body', '{source_dates}', 'leaf', value, first['candidate_id'])
+        item = client.get(comparison_path)[1]['data']['candidates'][0]
+        assert item['source_dates'] == json.loads(value), value
+        assert client.get(f'/shortlists/{shortlist_id}')[0] == 200, value
+        _restore(fixture.db, 'comparison_candidates', 'body', body, first['candidate_id'])
+    assert client.get(comparison_path)[1]['data'] == clean
