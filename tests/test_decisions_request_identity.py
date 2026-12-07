@@ -315,7 +315,6 @@ def test_gf1_r4_same_request_with_a_changed_expected_head_is_a_comparison_reques
 def test_c1_class_check_each_replay_with_a_changed_head_is_a_request_conflict(journey):
     """R3, R6 and R2 (R2 last: it moves the brief head); R5 and R8 below. The owner digest holds the sent head."""
     shortlist_id = generated(journey)['shortlist_id']
-    campaign = journey.campaign
     cases = [
         ('r3', lambda request_id, head: interpret(journey, request_id, head=head), (1, 2), 'criteria_interpretation_request_conflict'),
         ('r6', lambda request_id, head: curate(journey, request_id, shortlist_id, head=head), (1, 2), 'shortlist_request_conflict'),
