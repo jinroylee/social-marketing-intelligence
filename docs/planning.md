@@ -38,4 +38,4 @@ Plan heads and note heads are separate sequences for each campaign. A save locks
 
 Support that has only metrics needs no field assertion. Callers do not query ingestion tables. Only a human can write, and reads are limited to one workspace.
 
-The campaign page of the [browser application](local-review.md) links to the measurement plans and notes. The page shows proposals and unknowns, human feedback and revision history separately. If an error is recoverable, the page keeps the edits and the intended version. If the support is unavailable, the page withholds the note text. The HTTP boundary supplies the named human actor.
+The campaign detail of the [browser application](local-review.md) links to the measurement plans and notes. The planning page shows proposals and unknowns, human feedback and revision history separately. If an error is recoverable, the page keeps the edits and the intended version. If the support is unavailable, the page withholds the note text. The HTTP boundary supplies the named human actor.

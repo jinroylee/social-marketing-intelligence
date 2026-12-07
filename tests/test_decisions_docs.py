@@ -79,7 +79,9 @@ def campaign_routes() -> str:
 
 
 def checked_documents() -> list[str]:
-    tracked = subprocess.run(['git', 'ls-files', 'docs', 'src'], cwd=ROOT, capture_output=True, text=True, check=True)
+    git = shutil.which('git')
+    assert git
+    tracked = subprocess.run([git, 'ls-files', 'docs', 'src'], cwd=ROOT, capture_output=True, text=True, check=True)
     return [path for path in tracked.stdout.splitlines()
             if path.endswith('.md') and (path.startswith('docs/') or path.endswith('/AGENTS.md'))]
 
@@ -171,7 +173,7 @@ def test_e29_user_guide_walks_the_campaign_journey_on_the_new_screens():
 
 def test_e29_architecture_names_the_decision_facade_that_holds_no_sql():
     paragraph = next(block for block in read('docs/architecture.md').split('\n\n') if '`smi_review.decisions.DecisionWorkspace`' in block)
-    for phrase in ('holds no SQL', '`CampaignStore`', '`CampaignRecommendations`', '`AcquisitionTasks`', '`include_synthetic`'):
+    for phrase in ('holds no SQL', '`CampaignStore`', '`CampaignRecommendations`', '`AcquisitionTasks`', '`include_synthetic=False`'):
         assert phrase in paragraph, phrase
 
 
