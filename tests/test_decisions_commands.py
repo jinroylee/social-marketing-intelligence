@@ -682,3 +682,45 @@ def test_command_heads_and_reasons_hold_over_loopback_http(stack, tmp_path):
 def test_discovery_route_fixture_is_offline_keyword_json(tmp_path):
     route = discovery_route(tmp_path)
     assert route.snapshot()[2]['adapter'] == 'offline-keyword-json'
+
+
+# --- S12-R1-C9: the reason stays in the closed list -------------------------------------------------------------------------
+
+def _owner_codes() -> set[str]:
+    """Every literal owner code of ``src``: the first argument of ``EvidenceError(...)`` and the last argument of ``require(...)``."""
+    import ast
+    from pathlib import Path
+    codes = set()
+    for path in Path(__file__).resolve().parents[1].joinpath('src').rglob('*.py'):
+        for node in ast.walk(ast.parse(path.read_text(encoding='utf-8'))):
+            if not isinstance(node, ast.Call) or not isinstance(node.func, (ast.Name, ast.Attribute)):
+                continue
+            name = node.func.id if isinstance(node.func, ast.Name) else node.func.attr
+            argument = node.args[0] if name == 'EvidenceError' and node.args else node.args[-1] if name == 'require' and node.args else None
+            if isinstance(argument, ast.Constant) and isinstance(argument.value, str):
+                codes.add(argument.value)
+    return codes
+
+
+def test_r1_with_an_unknown_catalog_gives_a_closed_reason(stack, tmp_path):
+    fixture = build_f12(stack, tmp_path)
+    client = api(make_app(fixture))
+    before = counts(fixture.db)
+    status, result = client.command('/campaigns', payload={'brief': fixture.brief(catalog_id='catalog-does-not-exist')})
+    assert (status, error(result)['code'], error(result)['reason']) == (404, 'not_found', None)
+    assert counts(fixture.db) == before
+
+
+def test_c9_an_unlisted_not_found_code_has_a_null_reason():
+    from smi_review.decisions import campaign_fault
+    for code in ('something_else_not_found', 'knowledge_catalog_not_found'):
+        fault = campaign_fault(EvidenceError(code))
+        assert (fault.status, fault.code, fault.detail) == (404, 'not_found', {'reason': None}), code
+
+
+def test_c9_class_check_every_owner_code_maps_to_a_listed_reason_or_null():
+    from smi_review.decisions import REASONS, campaign_fault
+    codes = _owner_codes()
+    assert len(codes) > 150 and {'knowledge_catalog_not_found', 'campaign_not_found', 'invalid_brief'} <= codes
+    escaped = sorted(code for code in codes if campaign_fault(EvidenceError(code)).detail.get('reason') not in (*REASONS, None))
+    assert escaped == []
