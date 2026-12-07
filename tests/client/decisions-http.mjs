@@ -85,4 +85,3 @@ try {
   console.log('REPORT ' + report());
   decisions.close(); shell.close?.();
 } finally { await rm(directory, {recursive: true, force: true}); process.stdin.destroy(); }
-process.exit(0);
