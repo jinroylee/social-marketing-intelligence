@@ -7,6 +7,8 @@ import json
 import uuid
 from datetime import timedelta
 
+from psycopg import sql as psql
+
 from decisions_support import (BRAND_B1, C_TOPIC, EMOJI, MIB, PRODUCT_P1, all_candidates, all_selected, api, build_f12, compare, confirmable,
                                criterion, curate, interpretation_options, make_app, publish_post, recommend, snapshot, sql,
                                start)
@@ -515,7 +517,7 @@ def test_r13_r14_cursor_domain_is_0_to_2147483647(stack, tmp_path):
             assert (status, page['error']['code'], page['error']['reason']) == (400, 'invalid_request', None), (path, cursor)
 
 
-BIG_LIST = "(SELECT jsonb_agg(repeat('x', 35) || g) FROM generate_series(1, 40000) g)"
+BIG_LIST = psql.SQL("(SELECT jsonb_agg(repeat('x', 35) || g) FROM generate_series(1, 40000) g)")
 
 
 def test_b1_oversized_stored_values_read_as_unreadable_within_one_mebibyte(stack, tmp_path):
@@ -528,10 +530,11 @@ def test_b1_oversized_stored_values_read_as_unreadable_within_one_mebibyte(stack
     shortlist_id = result['receipt']['shortlist_id']
     first = client.get(f'/comparisons/{comparison_id}?limit=1')[1]['data']['candidates'][0]['candidate_id']
     item = all_selected(client, shortlist_id)[0]
-    sql(fixture.db, f"UPDATE comparison_candidates SET body=jsonb_set(body,'{{observations}}',{BIG_LIST}) WHERE id=%s", (first,))
-    sql(fixture.db, f"UPDATE shortlist_revisions SET coverage_assessment=jsonb_set(coverage_assessment,'{{inputs,candidate_ids}}',{BIG_LIST}) "
-                    'WHERE id=%s', (shortlist_id,))
-    sql(fixture.db, f'UPDATE shortlist_selections SET acknowledged_unknowns={BIG_LIST} WHERE revision_id=%s AND candidate_id=%s',
+    sql(fixture.db, psql.SQL("UPDATE comparison_candidates SET body=jsonb_set(body,'{{observations}}',{}) WHERE id=%s").format(BIG_LIST),
+        (first,))
+    sql(fixture.db, psql.SQL("UPDATE shortlist_revisions SET coverage_assessment=jsonb_set(coverage_assessment,'{{inputs,candidate_ids}}',{}) "
+                             'WHERE id=%s').format(BIG_LIST), (shortlist_id,))
+    sql(fixture.db, psql.SQL('UPDATE shortlist_selections SET acknowledged_unknowns={} WHERE revision_id=%s AND candidate_id=%s').format(BIG_LIST),
         (shortlist_id, item['candidate_id']))
     candidate_marker = {'state': 'unreadable', 'code': 'candidate_body_unreadable'}
     shortlist_marker = {'state': 'unreadable', 'code': 'shortlist_unreadable'}
