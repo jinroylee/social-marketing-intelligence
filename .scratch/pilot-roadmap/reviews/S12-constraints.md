@@ -21,4 +21,8 @@
 - S12-GC2: The contract states that `result_statement.source_coverage` equals `data.coverage`, with the retrieval bound fields under `retrieval`.
 - S12-GC3: The contract states five keys for the R8 receipt: `status`, `regeneration_request_id`, `successor_shortlist_id`, `reason` and `disposition`, with `disposition` in the same shape as in R5 and R7.
 - S12-GC4: The contract states that the shortlist read puts the action name `retry_discovery_admission` in `allowed_actions` and the R7 path in `data.links.retry_discovery_admission`.
+- S12-R1-C2: R7 records no request ID, and AC2 states that a reused request ID is refused only against commands that save a request record.
+- S12-R1-C3: AC5 states that "writes nothing" means no new row and no assessment, and the installed removal of expired or withdrawn content on reads stays in the S12 reads.
+- S12-R1-C8: The shortlist read sends the criteria one time at the top, each judgment refers to a criterion by its ID, and the selected items come in pages (1 to 23, default 20, rank order) so that each page stays at or below 1 MiB.
+- S12-R1-C67: Fix both in this ticket: a tampered stored value makes the interpretation read report the value as unreadable (not HTTP 503), and the exact brief read returns a saved publication date unchanged (not cut).
 - S12-L: Run S12 in the full lane.
