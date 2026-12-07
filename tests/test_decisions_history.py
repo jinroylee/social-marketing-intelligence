@@ -435,3 +435,31 @@ def test_c7_class_check_no_s12_read_cuts_a_publication_date(journey):
             elif value is not None:
                 assert value in (LONG_DATE, LONG_DATE.replace('2025', '2027')), (path, key, len(value))
     assert seen.count('publication_from') >= 3 and seen.count('publication_to') >= 3
+
+
+# --- S12-R3 C3: an R10 page stops before the reply passes 1 MiB -------------------------------------------------------------
+
+def test_r10_page_of_fifty_six_byte_versions_fits(journey):
+    from decisions_support import MIB
+    fixture, app, client = journey
+    long = {'objective': '\x01' * 2_000, 'target_market': '\x01' * 2_000}
+    campaign = start(client, {**client.fixture_brief, **long})
+    for version in range(1, 50):
+        revise(client, campaign, version, **long)
+    path = f"/campaigns/{campaign['campaign_id']}/briefs"
+    for query in ('limit=43', 'limit=44', 'limit=50', 'limit=50&cursor=50'):
+        response = app.api.handle('GET', f'/api/v1{path}?{query}')
+        assert response.status == 200 and len(response.body) <= MIB, (query, response.status, len(response.body))
+    versions, cursor, pages = [], None, 0
+    while True:
+        response = app.api.handle('GET', f'/api/v1{path}?limit=50' + (f'&cursor={cursor}' if cursor else ''))
+        assert response.status == 200 and len(response.body) <= MIB
+        data = json.loads(response.body)['data']
+        assert 1 <= len(data['briefs']) <= 50
+        versions += [item['version'] for item in data['briefs']]
+        pages, cursor = pages + 1, data['next_cursor']
+        if cursor is None:
+            break
+        assert cursor == str(data['briefs'][-1]['version'])
+    # About 24,200 bytes for each version: a page of 50 would be about 1.21 MB, so the first page stops early.
+    assert versions == list(range(50, 0, -1)) and pages == 2
