@@ -175,7 +175,7 @@ class History:
 
     # R18
     def brief_options(self, context, catalog_id: str | None) -> ApiRead:
-        """The catalogs of a new brief and the choices of one catalog (R18, S12-P1, S12-P4).
+        """The catalogs of a new brief and the choices of one catalog (R18).
 
         ``default_catalog_id`` is the configured one, else the first registered. The brands,
         products and topics are of ``catalog_id``, else of the default when it is registered;
