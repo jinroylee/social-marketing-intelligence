@@ -13,6 +13,8 @@ from .catalog import Catalog
 
 METHOD_VERSION = "caption-literal-rules-v1"
 PREDICATES = {"brand_mention", "product_mention", "script_evidence", "topic_mention", "literal_marker"}
+# The catalog-independent values that `extract` gives: the kana script and the two literal markers.
+CAPTION_MARKERS = ("kana", "pr_marker", "qoo10_reference")
 
 
 @dataclass(frozen=True)

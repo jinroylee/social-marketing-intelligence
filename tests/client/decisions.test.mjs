@@ -713,6 +713,148 @@ test('s12-p1 new brief keeps a typed catalog when the options read is refused', 
   assert.equal(s.one('[data-input="catalog_id"]').tagName, 'INPUT');
 });
 
+// S12-P4: the catalog choices of the retired brief form.
+const choices = (catalog, brands, products, extra = {}) => ({default_catalog_id: 'beauty-v1', catalogs: [{catalog_id: 'beauty-v1'}, {catalog_id: 'k-second'}],
+  catalog_count: 2, catalogs_truncated: false, catalog_id: catalog, brands, brand_count: brands.length, brands_truncated: false,
+  products, product_count: products.length, products_truncated: false,
+  topics: [{topic_id: 'cushion-foundation', name: 'Cushion foundation mention'}], topic_count: 1, topics_truncated: false,
+  markers: [{marker: 'kana'}, {marker: 'pr_marker'}, {marker: 'qoo10_reference'}], marker_count: 3, markers_truncated: false, ...extra});
+const BEAUTY = choices('beauty-v1', [{brand_id: 'aprilskin', name: 'APRILSKIN'}, {brand_id: 'tirtir', name: 'TIRTIR'}], [
+  {product_id: 'aprilskin-hero-cushion', name: 'Hero Cushion', brand_id: 'aprilskin', specificity: 'family'},
+  {product_id: 'aprilskin-magic-snow-cushion', name: 'Magic Snow Cushion', brand_id: 'aprilskin', specificity: 'family'},
+  {product_id: 'tirtir-mask-fit-red-cushion', name: 'Mask Fit Red Cushion', brand_id: 'tirtir', specificity: 'variant'}]);
+const SECOND = choices('k-second', [{brand_id: 'b1-orbelle', name: 'Orbelle'}], [
+  {product_id: 'p1-lumen-serum', name: 'Lumen Serum', brand_id: 'b1-orbelle', specificity: 'family'}]);
+const productsChecked = s => s.root.querySelectorAll('[data-product-choice]').filter(node => node.checked).map(node => node.getAttribute('data-product-choice'));
+
+test('s12-parity new brief offers the catalog brands and products and starts with the old starting document (R18)', async () => {
+  const s = setup({search: '?view=new-brief', routes: {'GET /brief-options': read(BEAUTY),
+    'POST /campaigns': receipt({status: 'created', campaign_id: C, brief_id: B, brief_version: 1}), [`GET /briefs/${B}`]: brief(), ...heads()}});
+  await settle();
+  const input = name => s.one(`[data-input="${name}"]`);
+  const brand = s.one('[data-brand-choice]');
+  assert.equal(brand.tagName, 'SELECT');
+  assert.deepEqual(brand.querySelectorAll('option').map(node => [node.getAttribute('value'), node.textContent]),
+    [['', catalogs.en['decisions.option.typed']], ['aprilskin', 'APRILSKIN'], ['tirtir', 'TIRTIR']]);
+  assert.equal(brand.value, 'aprilskin', 'the first brand starts the form');
+  assert.equal(input('brand_id').value, 'aprilskin');
+  const product = id => s.one(`[data-product-choice="${id}"]`);
+  assert.equal(product('aprilskin-hero-cushion').parentNode.textContent, 'Hero Cushion · ' + catalogs.en['decisions.specificity.family']);
+  assert.equal(product('tirtir-mask-fit-red-cushion').parentNode.textContent, 'Mask Fit Red Cushion · ' + catalogs.en['decisions.specificity.variant']);
+  assert.equal(product('tirtir-mask-fit-red-cushion').parentNode.getAttribute('data-brand'), 'tirtir');
+  assert.deepEqual(productsChecked(s), ['aprilskin-hero-cushion'], 'the first product of the first brand starts the form');
+  assert.equal(input('product_ids').value, 'aprilskin-hero-cushion');
+  assert.deepEqual(['criterion_id', 'criterion_label', 'criterion_kind', 'criterion_value'].map(name => input(name).value),
+    ['relevance', catalogs.en['decisions.start.product'], 'product_mention', 'aprilskin-hero-cushion']);
+  assert.equal(input('criterion_required').checked, true);
+  assert.equal(input('platforms').value, 'tiktok');
+  const values = s.one('[data-catalog-values]');
+  assert.equal(values.tagName, 'DATALIST');
+  assert.equal(input('criterion_value').getAttribute('list'), values.getAttribute('id'));
+  assert.deepEqual(values.querySelectorAll('option').map(node => [node.getAttribute('value'), node.textContent]), [
+    ['aprilskin', 'APRILSKIN'], ['tirtir', 'TIRTIR'], ['aprilskin-hero-cushion', 'Hero Cushion'], ['aprilskin-magic-snow-cushion', 'Magic Snow Cushion'],
+    ['tirtir-mask-fit-red-cushion', 'Mask Fit Red Cushion'], ['cushion-foundation', 'Cushion foundation mention'],
+    ['kana', catalogs.en['decisions.marker.kana']], ['pr_marker', catalogs.en['decisions.marker.pr_marker']],
+    ['qoo10_reference', catalogs.en['decisions.marker.qoo10_reference']]]);
+  assert.equal(s.one('[data-truncated]'), null, 'no list is truncated');
+  brand.value = 'tirtir';
+  brand.dispatchEvent(new Event('change'));
+  assert.equal(input('brand_id').value, 'tirtir');
+  s.check(product('aprilskin-hero-cushion'), false);
+  s.check(product('tirtir-mask-fit-red-cushion'));
+  assert.equal(input('product_ids').value, 'tirtir-mask-fit-red-cushion');
+  s.type(input('objective'), 'Objective');
+  s.type(input('target_market'), 'JP');
+  s.click('[data-submit]');
+  await settle();
+  const sent = s.posts()[0].body.payload.brief;
+  assert.deepEqual([sent.catalog_id, sent.brand_id, sent.product_ids, sent.platforms], ['beauty-v1', 'tirtir', ['tirtir-mask-fit-red-cushion'], ['tiktok']]);
+  assert.deepEqual(sent.criteria, [{id: 'relevance', label: catalogs.en['decisions.start.product'], kind: 'product_mention',
+    value: 'aprilskin-hero-cushion', required: true, operator: 'include', unknown_handling: 'acknowledge'}]);
+});
+
+test('s12-parity new brief keeps typed entry beside the catalog choices', async () => {
+  const s = setup({search: '?view=new-brief', routes: {'GET /brief-options': read(BEAUTY),
+    'POST /campaigns': receipt({status: 'created', campaign_id: C, brief_id: B, brief_version: 1}), [`GET /briefs/${B}`]: brief(), ...heads()}});
+  await settle();
+  const input = name => s.one(`[data-input="${name}"]`);
+  s.type(input('brand_id'), 'brand-not-listed');
+  assert.equal(s.one('[data-brand-choice]').value, '', 'a typed ID that is not in the list shows the typed option');
+  s.type(input('product_ids'), 'product-not-listed, aprilskin-magic-snow-cushion');
+  assert.deepEqual(productsChecked(s), ['aprilskin-magic-snow-cushion']);
+  s.type(input('criterion_value'), 'value-not-listed');
+  s.click('[data-submit]');
+  await settle();
+  const sent = s.posts()[0].body.payload.brief;
+  assert.deepEqual([sent.brand_id, sent.product_ids, sent.criteria[0].value],
+    ['brand-not-listed', ['product-not-listed', 'aprilskin-magic-snow-cushion'], 'value-not-listed']);
+});
+
+test('s12-parity new brief says when a catalog list is truncated, and a catalog change reads the choices of that catalog', async () => {
+  const wide = {...BEAUTY, brand_count: 51, brands_truncated: true, product_count: 70, products_truncated: true};
+  const s = setup({search: '?view=new-brief', locale: 'ko', routes: {'GET /brief-options': read(wide), 'GET /brief-options?catalog_id=k-second': read(SECOND)}});
+  await settle();
+  assert.equal(s.one('[data-truncated="brands"]').textContent, catalogs.ko['decisions.truncated.brands'].replace('{shown}', '2').replace('{count}', '51'));
+  assert.equal(s.one('[data-truncated="products"]').textContent, catalogs.ko['decisions.truncated.products'].replace('{shown}', '3').replace('{count}', '70'));
+  assert.equal(s.one('[data-truncated="topics"]'), null);
+  s.translator.set('en');
+  assert.equal(s.one('[data-truncated="brands"]').textContent, 'Shows the first 2 of 51 brands. Type the ID of another brand.');
+  const catalog = s.one('[data-input="catalog_id"]');
+  catalog.value = 'k-second';
+  catalog.dispatchEvent(new Event('change'));
+  await settle();
+  assert.equal(s.calls.at(-1).path, '/brief-options?catalog_id=k-second');
+  assert.deepEqual(s.one('[data-brand-choice]').querySelectorAll('option').map(node => node.getAttribute('value')), ['', 'b1-orbelle']);
+  assert.equal(s.one('[data-input="brand_id"]').value, 'b1-orbelle', 'an unchanged starting document follows the catalog');
+  assert.deepEqual(productsChecked(s), ['p1-lumen-serum']);
+  assert.equal(s.one('[data-input="criterion_value"]').value, 'p1-lumen-serum');
+  assert.equal(s.one('[data-truncated]'), null);
+  assert.equal(s.one('[data-input="catalog_id"]').value, 'k-second');
+});
+
+test('s12-parity a catalog change keeps a changed draft, and a brand-only catalog starts with a brand criterion', async () => {
+  const brandOnly = choices('k-second', [{brand_id: 'b1-orbelle', name: 'Orbelle'}], []);
+  const s = setup({search: '?view=new-brief', routes: {'GET /brief-options': read(BEAUTY), 'GET /brief-options?catalog_id=k-second': read(brandOnly)}});
+  await settle();
+  s.type(s.one('[data-input="brand_id"]'), 'my-brand');
+  const catalog = s.one('[data-input="catalog_id"]');
+  catalog.value = 'k-second';
+  catalog.dispatchEvent(new Event('change'));
+  await settle();
+  assert.equal(s.one('[data-input="brand_id"]').value, 'my-brand', 'a changed draft stays');
+  assert.equal(s.one('[data-input="product_ids"]').value, 'aprilskin-hero-cushion');
+  assert.equal(s.one('[data-input="catalog_id"]').value, 'k-second');
+  const unlisted = setup({search: '?view=new-brief', routes: {'GET /brief-options': read({...BEAUTY, catalog_id: null, brands: [], products: [],
+    default_catalog_id: 'k-second'}), 'GET /brief-options?catalog_id=beauty-v1': read(BEAUTY)}});
+  await settle();
+  assert.equal(unlisted.one('[data-brand-choice]'), null, 'no choices without a listed catalog');
+  unlisted.type(unlisted.one('[data-input="brand_id"]'), 'typed-brand');
+  const select = unlisted.one('[data-input="catalog_id"]');
+  select.value = 'beauty-v1';
+  select.dispatchEvent(new Event('change'));
+  await settle();
+  assert.equal(unlisted.one('[data-input="brand_id"]').value, 'typed-brand', 'a typed draft stays when the first read gave no choices');
+  assert.equal(unlisted.one('[data-brand-choice]').value, '');
+  const fresh = setup({search: '?view=new-brief', routes: {'GET /brief-options': read({...brandOnly, default_catalog_id: 'k-second'})}});
+  await settle();
+  assert.deepEqual(['brand_id', 'product_ids', 'criterion_kind', 'criterion_label', 'criterion_value'].map(name => fresh.one(`[data-input="${name}"]`).value),
+    ['b1-orbelle', '', 'brand_mention', catalogs.en['decisions.start.brand'], 'b1-orbelle']);
+});
+
+test('s12-parity the revise form offers the choices of the brief catalog and keeps the saved document', async () => {
+  const saved = choices('beauty-v1', [{brand_id: 'B1', name: 'Brand One'}, {brand_id: 'B2', name: 'Brand Two'}],
+    [{product_id: 'P1', name: 'Product One', brand_id: 'B1', specificity: 'family'}, {product_id: 'P2', name: 'Product Two', brand_id: 'B1', specificity: 'variant'}]);
+  const s = setup({search: `?view=edit-brief&campaign=${C}`, routes: {...heads(1, 0), [`GET /briefs/${B}`]: brief(),
+    'GET /brief-options?catalog_id=beauty-v1': read(saved)}});
+  await settle();
+  assert.ok(s.calls.some(call => call.path === '/brief-options?catalog_id=beauty-v1'));
+  assert.equal(s.one('[data-brand-choice]').value, 'B1');
+  assert.deepEqual(productsChecked(s), ['P1']);
+  assert.deepEqual(['brand_id', 'product_ids', 'criterion_id'].map(name => s.one(`[data-input="${name}"]`).value), ['B1', 'P1', 'c-brand'],
+    'the saved document stays; no starting document');
+  assert.equal(s.one('[data-input="catalog_id"]').tagName, 'INPUT', 'the revise form keeps the saved catalog as text');
+});
+
 test('s12-p2 s12-p3 campaign screen: comparisons newest first with links and paging, and the ranking assessments (R19)', async () => {
   const comparison = (id, at) => ({comparison_id: id, brief_id: B, source_mode: 'current_knowledge', method_version: 'm-v1',
     prepared_by: 'local-preparation-worker', actor_kind: 'automation', prepared_at: at});

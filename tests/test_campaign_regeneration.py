@@ -118,6 +118,9 @@ def test_http_restart_journey_requires_action_preserves_history_and_rejects_forg
         for forged in ('actor', 'producer', 'method', 'ranked', 'provider', 'cost', 'approval', 'origin'):
             status, error = client.post(action, {**fields, 'payload': {**fields['payload'], forged: 'forged-authority'}})
             assert status == 400 and error['error']['code'] == 'invalid_request' and 'forged-authority' not in json.dumps(error)
+            # The same forged key beside the four envelope keys, as the base form field was.
+            status, error = client.post(action, {**fields, forged: 'forged-authority'})
+            assert status == 400 and error['error']['code'] == 'invalid_request' and 'forged-authority' not in json.dumps(error), forged
         assert client.post(action, fields, headers={'Origin': 'http://evil.invalid'})[0] == 403
         assert client.post(action, fields, headers={'Host': 'evil.invalid'})[0] == 403
         assert client.post(action, fields, csrf=False, headers={'X-CSRF-Token': 'bad'})[0] == 403

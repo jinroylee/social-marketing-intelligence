@@ -55,6 +55,9 @@ def test_http_returns_saved_empty_result_with_automatic_task_and_reopens_after_r
         fields = body(target=campaign['brief_id'], expected_head=heads(1, 0), payload={'method': 'deterministic', 'interpretation_id': None})
         for forged in ('origin', 'task_authority', 'approval', 'coverage_profile', 'route', 'query'):
             assert http.post(path + '/recommendations', {**fields, 'payload': {**fields['payload'], forged: 'campaign'}})[0] == 400
+            # The same forged key beside the four envelope keys, as the base form field was.
+            status, rejected = http.post(path + '/recommendations', {**fields, forged: 'campaign'})
+            assert status == 400 and rejected['error']['code'] == 'invalid_request', forged
         status, saved = http.post(path + '/recommendations', fields)
         assert status == 200
         shortlist_id = saved['receipt']['shortlist_id']
