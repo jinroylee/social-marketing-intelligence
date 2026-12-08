@@ -749,6 +749,21 @@ test('s12-p2 s12-p3 campaign screen: comparisons newest first with links and pag
   assert.equal(s.one('[data-ranking-truncated]').textContent, s.translator.t('decisions.rankingTruncated', {shown: 2, count: 25}));
 });
 
+test('s12-gate8 campaign screen: a ranking configuration that the reply budget made unreadable shows the unreadable text (R19)', async () => {
+  const item = (id, configuration) => ({assessment_id: id, comparison_id: X, shortlist_id: null, status: 'blocked', reason: 'model_route_unavailable',
+    operation_id: null, configuration, recorded_at: 'r1', finished_at: 'f1'});
+  const s = setup({search: `?campaign=${C}`, routes: {
+    [`GET /campaigns/${C}/briefs`]: read({briefs: [], next_cursor: null}), [`GET /campaigns/${C}/shortlists`]: read({shortlists: [], next_cursor: null}),
+    [`GET /campaigns/${C}/comparisons`]: read({comparisons: [], next_cursor: null,
+      ranking_assessments: [item(A1, {state: 'unreadable', code: 'comparison_unreadable'}), item(A2, null)],
+      ranking_assessment_count: 2, ranking_assessments_truncated: false})}});
+  await settle();
+  assert.deepEqual(s.root.querySelectorAll('[data-assessment-id]').map(node => node.getAttribute('data-assessment-id')), [A1, A2]);
+  assert.equal(s.one(`[data-assessment-id="${A1}"] [data-unreadable]`).textContent, catalogs.en['decisions.unreadable.comparison_unreadable']);
+  assert.equal(s.one(`[data-assessment-id="${A2}"] [data-unreadable]`), null);
+  assert.equal(s.root.querySelectorAll('[data-ranking-truncated]').length, 0);
+});
+
 test('s12-parity interpretation screen: the route state (R9) and the model configuration, cost link and usage (R12)', async () => {
   const s = setup({search: `?view=interpretation&campaign=${C}&brief=${B}&interpretation=${I1}`, routes: {
     [`GET /briefs/${B}`]: brief({interpretation_route: {status: 'configured', execution_mode: 'simulated', reason: null}}), ...heads(1, 0),

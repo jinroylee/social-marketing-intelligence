@@ -17,6 +17,7 @@ import re
 import uuid
 from dataclasses import dataclass
 
+import pytest
 from hypothesis import HealthCheck, Phase, example, given, settings
 from hypothesis import strategies as st
 
@@ -54,6 +55,87 @@ def test_every_s12_route_has_a_reply_shape_or_an_admission_check():
     assert {route.execute.shape.page for route in reads} == {None, *MAX_LIMIT}
 
 
+# Every capped list in an S12 read header (S12-gate8): the route, the path of the list, its identity keys, its count and truncated keys.
+CAPPED_LISTS = {
+    ('/briefs/(?P<brief_id>[^/]+)', ('interpretations',), frozenset({'interpretation_id'}), 'interpretation_count', 'interpretations_truncated'),
+    ('/regeneration-offers/(?P<event_id>[^/]+)', ('campaign', 'interpretations'), frozenset({'interpretation_id'}), 'interpretation_count',
+     'interpretations_truncated'),
+    ('/regeneration-offers/(?P<event_id>[^/]+)', ('actions',), frozenset({'request_id'}), 'action_count', 'actions_truncated'),
+    ('/brief-options', ('catalogs',), frozenset({'catalog_id'}), 'catalog_count', 'catalogs_truncated'),
+    ('/campaigns/(?P<campaign_id>[^/]+)/comparisons', ('ranking_assessments',), frozenset({'assessment_id', 'comparison_id', 'shortlist_id'}),
+     'ranking_assessment_count', 'ranking_assessments_truncated'),
+}
+
+
+def test_every_capped_header_list_is_declared_in_its_reply_shape():
+    declared = {(route.pattern, capped.path, capped.identity, capped.count, capped.truncated)
+                for route in _workspace_routes() if route.method == 'GET' for capped in route.execute.shape.lists}
+    assert declared == CAPPED_LISTS
+
+
+def _holder(data: dict, path: tuple[str, ...]) -> dict:
+    for key in path[:-1]:
+        data = data[key]
+    return data
+
+
+def _capped_read(shape, identity_bytes: int, value_bytes: int, count: int) -> dict:
+    """``data`` with 20 items in each capped list of ``shape``; the identity values and one other value of each item have the given sizes."""
+    data: dict = {'note': 'header'}
+    if shape.page is not None:
+        data.update({shape.page: [{'comparison_id': str(uuid.UUID(int=1))}], 'next_cursor': None})
+    for index, capped in enumerate(shape.lists):
+        holder = data
+        for key in capped.path[:-1]:
+            holder = holder.setdefault(key, {'campaign_id': str(uuid.UUID(int=2))})
+        holder[capped.path[-1]] = [{**{key: f'{index}-{item:02d}-' + 'i' * identity_bytes for key in sorted(capped.identity)},
+                                    'status': 'blocked', 'configuration': {'ranking_profile': 'x' * value_bytes}} for item in range(20)]
+        holder[capped.count], holder[capped.truncated] = count, count > 20
+    return data
+
+
+def _check_lists(shape, before: dict, after: dict) -> list[int]:
+    """Each capped list stays a list of items in their order with unchanged identity values; truncated is ``len < count``. Returns the lengths."""
+    lengths = []
+    for capped in shape.lists:
+        items, original = _holder(after, capped.path)[capped.path[-1]], _holder(before, capped.path)[capped.path[-1]]
+        assert isinstance(items, list) and 1 <= len(items) <= 20, (capped.path, items if not isinstance(items, list) else len(items))
+        for item, source in zip(items, original):
+            assert {key: item[key] for key in capped.identity} == {key: source[key] for key in capped.identity}
+            assert item['configuration'] in (source['configuration'], {'state': 'unreadable', 'code': shape.code})
+        holder = _holder(after, capped.path)
+        assert holder[capped.count] == _holder(before, capped.path)[capped.count]
+        assert holder[capped.truncated] is (len(items) < holder[capped.count])
+        lengths.append(len(items))
+    return lengths
+
+
+@pytest.mark.parametrize('pattern', sorted({entry[0] for entry in CAPPED_LISTS}))
+def test_every_capped_header_list_stays_a_list_under_the_reply_budget(pattern):
+    """S12-gate8: values of the items become unreadable, largest first; an item leaves the list only when its identity keys cannot fit."""
+    from smi_review.api.contracts import ApiRead, encoded, read_data_budget
+    from smi_review.decisions import reply
+    [shape] = [route.execute.shape for route in _workspace_routes() if route.method == 'GET' and route.pattern == pattern]
+    marker = {'state': 'unreadable', 'code': shape.code}
+    # 20 items of 200 kB in each list: every item stays, the largest values become unreadable, truncated stays false.
+    before = _capped_read(shape, 0, 200_000, 20)
+    data = reply.bounded(ApiRead(json.loads(json.dumps(before))), shape).data
+    assert len(encoded(data)) <= read_data_budget(None, ())
+    assert set(_check_lists(shape, before, data)) == {20}
+    values = [item['configuration'] for capped in shape.lists for item in _holder(data, capped.path)[capped.path[-1]]]
+    assert marker in values and {'ranking_profile': 'x' * 200_000} in values
+    # A count above 20 with small items: unchanged, truncated true.
+    before = _capped_read(shape, 0, 10, 25)
+    assert reply.bounded(ApiRead(json.loads(json.dumps(before))), shape).data == before
+    # Identity values of 100 kB: the list holds fewer items, newest first, and truncated is true with the count unchanged.
+    before = _capped_read(shape, 100_000, 10, 20)
+    data = reply.bounded(ApiRead(json.loads(json.dumps(before))), shape).data
+    assert len(encoded(data)) <= read_data_budget(None, ())
+    assert all(length < 20 for length in _check_lists(shape, before, data))
+    if shape.page is not None:
+        assert data[shape.page] == before[shape.page]
+
+
 @dataclass(frozen=True)
 class Case:
     """One admitted command sequence: the text character and fill of each brief part, the counts, and an optional stored tamper."""
@@ -74,7 +156,7 @@ class Case:
 CASES = st.builds(Case, char=st.sampled_from(['a', '\x01', '"', '😀', '가']), criteria_fill=st.sampled_from([0.01, 0.5, 1.0]),
                   text_fill=st.sampled_from([0.01, 0.5, 1.0]), criteria=st.integers(1, 50), accounts=st.integers(0, 100),
                   versions=st.integers(1, 3), additions=st.integers(0, 20), date_digits=st.sampled_from([None, 6, 3_000]),
-                  repeat=st.sampled_from([1, 2]), tamper=st.sampled_from([None, None, 'observations', 'acknowledged']))
+                  repeat=st.sampled_from([1, 2]), tamper=st.sampled_from([None, None, 'observations', 'acknowledged', 'assessments']))
 
 
 def _text(char: str, bound: int, fill: float) -> str:
@@ -121,6 +203,8 @@ class World:
         route = dataclasses.replace(options['model_route'], max_output_tokens=10_000, max_response_bytes=1_000_000)
         self.app = make_app(self.fixture, **{**options, 'model_route': route, 'model_transport': Wide()})
         self.client = api(self.app)
+        # The same database with no model route: a ranked R5 records a blocked assessment (S12-gate8).
+        self.blocked = api(make_app(self.fixture))
         self.reads: set[str] = set()
         offer = completed_offer(self.app, self.fixture, self.client)
         brief = self.fixture.brief(original_input='Orbelle skincare with a glow routine')
@@ -161,6 +245,7 @@ class World:
                 path = re.sub(r'\(\?P<\w+>\[\^/\]\+\)', value, route.pattern)
                 self.reads.add(route.pattern)
                 first = self.page(path)
+                self.check_lists(route, first)
                 # A paged read has ``next_cursor`` beside its one list of items.
                 key = next((name for name in MAX_LIMIT if isinstance(first.get(name), list)), None) if 'next_cursor' in first else None
                 if key is None:
@@ -168,6 +253,27 @@ class World:
                 walks = [self.walk(path, key, limit) for limit in (1, None, MAX_LIMIT[key])]
                 assert walks[0] == walks[1] == walks[2], path
                 assert len(set(map(json.dumps, walks[0]))) == len(walks[0]), path
+
+    @staticmethod
+    def check_lists(route, data: dict) -> None:
+        """Each ``*_truncated`` key of the header is a declared capped list: a list, with ``truncated`` true exactly when it holds fewer than the count."""
+        declared = {(capped.path, capped.truncated): capped for capped in route.execute.shape.lists}
+        found = 0
+
+        def walk(value: dict, prefix: tuple[str, ...]) -> None:
+            nonlocal found
+            for key, child in value.items():
+                if key.endswith('_truncated') and not isinstance(child, list) and key != 'truncated_fields':
+                    [capped] = [c for (path, name), c in declared.items() if name == key and path[:-1] == prefix]
+                    items = value[capped.path[-1]]
+                    assert isinstance(items, list), (route.pattern, capped.path, items)
+                    assert child is (len(items) < value[capped.count]), (route.pattern, capped.path, len(items), value[capped.count])
+                    assert all(isinstance(item, dict) and set(capped.identity) <= set(item) for item in items), (route.pattern, capped.path)
+                    found += 1
+                elif isinstance(child, dict) and key != route.execute.shape.page:
+                    walk(child, prefix + (key,))
+        walk(data, ())
+        assert found == len(declared), (route.pattern, found)
 
     def page(self, path: str) -> dict:
         response = self.app.api.handle('GET', '/api/v1' + path)
@@ -217,6 +323,12 @@ class World:
         status, compared = self.command(f'/campaigns/{campaign}/comparisons', target=current, expected_head=case.versions,
                                         payload={'interpretation_id': interpretation})
         ids['comparison_id'] = [compared['receipt']['comparison_id']]
+        if case.tamper == 'assessments':
+            for _ in range(20):
+                status, ranked = self.blocked.command(f'/campaigns/{campaign}/recommendations', target=current,
+                                                      expected_head={'brief_version': case.versions, 'shortlist_version': 0},
+                                                      payload={'method': 'ranked', 'interpretation_id': interpretation})
+                assert status == 200 and ranked['receipt']['status'] == 'blocked', ranked
         status, recommended = self.command(f'/campaigns/{campaign}/recommendations', target=current,
                                            expected_head={'brief_version': case.versions, 'shortlist_version': 0},
                                            payload={'method': 'deterministic', 'interpretation_id': interpretation})
@@ -262,6 +374,11 @@ class World:
             sql(db, psql.SQL('UPDATE shortlist_selections SET acknowledged_unknowns={} WHERE revision_id=%s').format(BIG_LIST), (ids['shortlist_id'][-1],))
             sql(db, psql.SQL("UPDATE shortlist_revisions SET coverage_assessment=jsonb_set(coverage_assessment,'{{inputs,candidate_ids}}',{}) "
                     'WHERE id=%s AND coverage_assessment IS NOT NULL').format(BIG_LIST), (ids['shortlist_id'][0],))
+        elif kind == 'assessments':
+            # S12-gate8: 20 ranking profiles of about 200 kB each; R19 keeps a list of 20 items.
+            sql(db, "UPDATE campaign_ranking_assessments SET configuration=jsonb_set(configuration, '{ranking_profile}', "
+                    "(SELECT jsonb_object_agg('k' || g, repeat('x', 2000)) FROM generate_series(1, 100) AS g)) WHERE campaign_id=%s",
+                (ids['campaign_id'][0],))
         elif kind == 'interpretations':
             sql(db, 'INSERT INTO campaign_criteria_interpretations (id,campaign_id,brief_id,request_id,request_digest,requested_by,status,'
                     'reason,configuration,operation_id,usage,executable_profile,recorded_at,finished_at) '
@@ -297,6 +414,8 @@ def test_every_s12_reply_fits_for_every_admitted_input(stack, tmp_path):
     @example(Case(tamper='observations'))
     @example(Case(tamper='acknowledged'))
     @example(Case(tamper='interpretations'))
+    # S12-gate8: 20 ranking assessments of about 200 kB each.
+    @example(Case(tamper='assessments'))
     def check(case: Case) -> None:
         world.run(case)
     check()
