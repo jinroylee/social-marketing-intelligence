@@ -9,11 +9,13 @@ from __future__ import annotations
 
 import json
 import uuid
+from pathlib import Path
 
 import pytest
 
-from decisions_support import (C_TOPIC, CATALOG_K, F12_CATALOG_ID, api, build_f12, compare, completed_offer, interpretation_options,
-                               make_app, migrate, model_options, recommend, register_catalog, run_discovery, snapshot, sql, start)
+from decisions_support import (BRAND_B1, BRAND_B2, C_TOPIC, CATALOG_K, F12_CATALOG_ID, PRODUCT_P1, PRODUCT_P2, TOPIC_T1, api, build_f12,
+                               compare, completed_offer, interpretation_options, make_app, migrate, model_options, recommend,
+                               register_catalog, run_discovery, snapshot, sql, start)
 from smi_campaigns.interpretation import METHOD_VERSION, SCHEMA_VERSION
 from smi_review import ReviewApp
 
@@ -32,7 +34,7 @@ def test_e91_brief_options_give_the_first_catalog_when_no_default_is_configured(
     status, read = client.get('/brief-options')
     assert status == 200 and read['content_state'] == 'source_free' and read['frontier'] is None, read
     assert read['data'] == {'default_catalog_id': F12_CATALOG_ID, 'catalogs': [{'catalog_id': F12_CATALOG_ID}, {'catalog_id': 'k-second'}],
-                            'catalog_count': 2, 'catalogs_truncated': False}
+                            'catalog_count': 2, 'catalogs_truncated': False, **K_CHOICES}
     assert snapshot(f12.db) == before, 'the read adds no row'
 
 
@@ -41,13 +43,17 @@ def test_e91_brief_options_give_the_configured_default_catalog(f12):
     status, read = api(make_app(f12, default_catalog_id='k-second')).get('/brief-options')
     assert status == 200 and read['data']['default_catalog_id'] == 'k-second'
     assert [item['catalog_id'] for item in read['data']['catalogs']] == [F12_CATALOG_ID, 'k-second']
+    assert read['data']['catalog_id'] == 'k-second', 'the choices are of the default catalog when none is chosen'
 
 
 def test_e91_brief_options_without_a_catalog_give_null_and_an_empty_list(stack):
     migrate(stack[0])
     app = ReviewApp(stack[0], display_max_age_seconds=30, revalidation_interval_seconds=15)
     status, read = api(app).get('/brief-options')
-    assert status == 200 and read['data'] == {'default_catalog_id': None, 'catalogs': [], 'catalog_count': 0, 'catalogs_truncated': False}
+    assert status == 200 and read['data'] == {'default_catalog_id': None, 'catalogs': [], 'catalog_count': 0, 'catalogs_truncated': False,
+                                              'catalog_id': None, 'brands': [], 'brand_count': 0, 'brands_truncated': False,
+                                              'products': [], 'product_count': 0, 'products_truncated': False,
+                                              'topics': [], 'topic_count': 0, 'topics_truncated': False, **MARKERS}
 
 
 def test_e91_brief_options_list_at_most_50_catalogs_with_the_count(f12):
@@ -58,10 +64,80 @@ def test_e91_brief_options_list_at_most_50_catalogs_with_the_count(f12):
     assert data['catalogs'][0] == {'catalog_id': F12_CATALOG_ID}
 
 
-@pytest.mark.parametrize('query', ['?limit=1', '?catalog_id=k-f12'])
-def test_e91_brief_options_refuse_a_query(f12, query):
+@pytest.mark.parametrize('query', ['?limit=1', '?catalog_id=', '?catalog_id=k-f12&catalog_id=k-f12', '?catalog_id=' + 'k' * 101,
+                                   '?catalog_id=k-f12&limit=1'])
+def test_e91_brief_options_refuse_a_query_other_than_one_catalog_id(f12, query):
     status, result = api(make_app(f12)).get('/brief-options' + query)
     assert (status, result['error']['code'], result['error']['reason']) == (400, 'invalid_request', None)
+
+
+# --- R18 catalog choices of the new-brief form (S12-P4) -----------------------------------------------------------------
+
+MARKERS = {'markers': [{'marker': 'kana'}, {'marker': 'pr_marker'}, {'marker': 'qoo10_reference'}], 'marker_count': 3, 'markers_truncated': False}
+K_CHOICES = {'catalog_id': F12_CATALOG_ID, 'brands': [{'brand_id': BRAND_B1, 'name': 'Orbelle'}, {'brand_id': BRAND_B2, 'name': 'Quintara'}],
+             'brand_count': 2, 'brands_truncated': False,
+             'products': [{'product_id': PRODUCT_P1, 'name': 'Lumen Serum', 'brand_id': BRAND_B1, 'specificity': 'family'},
+                          {'product_id': PRODUCT_P2, 'name': 'Velvet Balm', 'brand_id': BRAND_B1, 'specificity': 'family'}],
+             'product_count': 2, 'products_truncated': False,
+             'topics': [{'topic_id': TOPIC_T1, 'name': 'Glow routine'}], 'topic_count': 1, 'topics_truncated': False, **MARKERS}
+BEAUTY = Path(__file__).resolve().parents[1] / 'examples' / 'catalogs' / 'beauty-v1.json'
+
+
+def test_s12_parity_brief_options_list_catalog_brands_and_products(f12):
+    """S12-P4: R18 of a chosen catalog lists its brands, products, topics and the markers by name, in catalog order."""
+    register_catalog(f12.db, json.loads(BEAUTY.read_text(encoding='utf-8')))
+    before = snapshot(f12.db)
+    status, read = api(make_app(f12)).get('/brief-options?catalog_id=beauty-caption-lexicon-v1')
+    assert status == 200 and read['content_state'] == 'source_free' and read['frontier'] is None, read
+    data = read['data']
+    assert data['default_catalog_id'] == F12_CATALOG_ID and data['catalog_id'] == 'beauty-caption-lexicon-v1'
+    assert data['brands'] == [{'brand_id': 'aprilskin', 'name': 'APRILSKIN'}, {'brand_id': 'tirtir', 'name': 'TIRTIR'},
+                              {'brand_id': 'hera', 'name': 'HERA'}, {'brand_id': 'clio', 'name': 'CLIO'},
+                              {'brand_id': 'wakemake', 'name': 'WAKEMAKE'}, {'brand_id': 'fwee', 'name': 'fwee'}]
+    assert data['products'] == [
+        {'product_id': 'aprilskin-hero-cushion', 'name': 'Hero Cushion', 'brand_id': 'aprilskin', 'specificity': 'family'},
+        {'product_id': 'aprilskin-magic-snow-cushion', 'name': 'Magic Snow Cushion', 'brand_id': 'aprilskin', 'specificity': 'family'},
+        {'product_id': 'tirtir-mask-fit-red-cushion', 'name': 'Mask Fit Red Cushion', 'brand_id': 'tirtir', 'specificity': 'family'},
+        {'product_id': 'hera-black-cushion', 'name': 'Black Cushion', 'brand_id': 'hera', 'specificity': 'family'},
+        {'product_id': 'clio-mesh-glow-essential', 'name': 'キルカバーメッシュグロウエッセンシャルクッション', 'brand_id': 'clio', 'specificity': 'family'},
+        {'product_id': 'clio-founwear', 'name': 'キルカバーファンウェアクッション', 'brand_id': 'clio', 'specificity': 'family'},
+        {'product_id': 'clio-all-day-cover', 'name': 'オールデイカバークッション', 'brand_id': 'clio', 'specificity': 'family'}]
+    assert data['topics'] == [{'topic_id': 'cushion-foundation', 'name': 'Cushion foundation mention'},
+                              {'topic_id': 'durability', 'name': 'Durability-related wording'},
+                              {'topic_id': 'coverage', 'name': 'Coverage-related wording'}]
+    assert {key: data[key] for key in MARKERS} == MARKERS
+    assert [(data['brand_count'], data['brands_truncated']), (data['product_count'], data['products_truncated']),
+            (data['topic_count'], data['topics_truncated'])] == [(6, False), (7, False), (3, False)]
+    assert 'aliases' not in json.dumps(data) and 'エイプリルスキン' not in json.dumps(data, ensure_ascii=False), 'aliases are not sent'
+    assert snapshot(f12.db) == before, 'the read adds no row'
+
+
+def test_s12_parity_brief_options_cap_each_catalog_list_at_50_with_the_count(f12):
+    brands = [{'id': f'brand-{index:02d}', 'name': f'Brand {index:02d}', 'aliases': [f'Brand {index:02d}']} for index in range(51)]
+    products = [{'id': f'product-{index:02d}', 'brand_id': 'brand-00', 'name': f'Product {index:02d}', 'specificity': 'variant',
+                 'aliases': [f'Product {index:02d}']} for index in range(51)]
+    topics = [{'id': f'topic-{index:02d}', 'name': f'Topic {index:02d}', 'aliases': [f'topic{index:02d}']} for index in range(51)]
+    register_catalog(f12.db, {'catalog_id': 'k-wide', 'version': 'v1', 'brands': brands, 'products': products, 'topics': topics})
+    status, read = api(make_app(f12, default_catalog_id='k-wide')).get('/brief-options')
+    data = read['data']
+    assert status == 200 and data['catalog_id'] == 'k-wide'
+    assert [item['brand_id'] for item in data['brands']] == [f'brand-{index:02d}' for index in range(50)]
+    assert [item['product_id'] for item in data['products']] == [f'product-{index:02d}' for index in range(50)]
+    assert [item['topic_id'] for item in data['topics']] == [f'topic-{index:02d}' for index in range(50)]
+    assert data['products'][49] == {'product_id': 'product-49', 'name': 'Product 49', 'brand_id': 'brand-00', 'specificity': 'variant'}
+    assert [(data['brand_count'], data['brands_truncated']), (data['product_count'], data['products_truncated']),
+            (data['topic_count'], data['topics_truncated'])] == [(51, True), (51, True), (51, True)]
+    # 50 items: no truncation (the cap is not lower than 50).
+    register_catalog(f12.db, {'catalog_id': 'k-fifty', 'version': 'v1', 'brands': brands[:50], 'products': products[:50], 'topics': topics[:50]})
+    data = api(make_app(f12)).get('/brief-options?catalog_id=k-fifty')[1]['data']
+    assert [(len(data[key]), data[f'{key[:-1]}_count'], data[f'{key}_truncated']) for key in ('brands', 'products', 'topics')] == [(50, 50, False)] * 3
+
+
+def test_s12_parity_brief_options_of_an_unknown_catalog_are_not_found(f12):
+    before = snapshot(f12.db)
+    status, result = api(make_app(f12)).get('/brief-options?catalog_id=k-missing')
+    assert (status, result['error']['code'], result['error']['reason']) == (404, 'not_found', None)
+    assert snapshot(f12.db) == before
 
 
 # --- R19 campaign comparisons and ranking assessments (S12-P2, S12-P3) ---------------------------------------------------

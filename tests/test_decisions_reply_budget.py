@@ -62,6 +62,10 @@ CAPPED_LISTS = {
      'interpretations_truncated'),
     ('/regeneration-offers/(?P<event_id>[^/]+)', ('actions',), frozenset({'request_id'}), 'action_count', 'actions_truncated'),
     ('/brief-options', ('catalogs',), frozenset({'catalog_id'}), 'catalog_count', 'catalogs_truncated'),
+    ('/brief-options', ('brands',), frozenset({'brand_id'}), 'brand_count', 'brands_truncated'),
+    ('/brief-options', ('products',), frozenset({'product_id', 'brand_id'}), 'product_count', 'products_truncated'),
+    ('/brief-options', ('topics',), frozenset({'topic_id'}), 'topic_count', 'topics_truncated'),
+    ('/brief-options', ('markers',), frozenset({'marker'}), 'marker_count', 'markers_truncated'),
     ('/campaigns/(?P<campaign_id>[^/]+)/comparisons', ('ranking_assessments',), frozenset({'assessment_id', 'comparison_id', 'shortlist_id'}),
      'ranking_assessment_count', 'ranking_assessments_truncated'),
 }
