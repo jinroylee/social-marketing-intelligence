@@ -34,4 +34,5 @@
 - S12-P1: A new small read returns the default catalog (the configured default, else the first one) and the catalog IDs, and the new-campaign form fills the default, offers the other catalogs, and shows the setup guidance when no catalog exists.
 - S12-P2: A new paged read lists the comparisons of a campaign, newest first, with a link to each and the same page sizes as the other history reads (1 to 50, default 20), and the campaign screen links to it.
 - S12-P3: The S12-P2 read also lists the 20 newest ranking assessments, newest first, each with its status, reason, configuration, cost link and saved result, plus a count of all assessments and a "truncated" flag when it lists fewer.
+- S12-P4: The S12-P1 read returns, for the chosen catalog (the default when none is chosen), the brands (ID, name), the products (ID, name, brand, specificity) and the suggested topics and markers, each list capped at 50 with a count and a "truncated" flag; the form offers them by name, says when a list is truncated, keeps typed entry, and starts with the old starting document (the first brand, its first product, one required relevance criterion).
 - S12-L: Run S12 in the full lane.
