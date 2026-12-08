@@ -19,6 +19,11 @@ Source: review rounds 2 to 4 (harness v2.1 section 4.2: MINOR findings in rounds
 - **S12-R2-C6 (MINOR):** the client splits product IDs when the user revises a brief.
 - **S12-R2-C7 (MINOR, wording):** the AC2 R7 text differs from the behaviour.
 
+## Parity checks after round 4 (reviews/S12-parity-check/)
+- **S12-PC-F3 (MINOR, same as the retired page):** the inspector marks every caption "translation pending", not only captions outside the reviewer locale.
+- **S12-PC2-F1 (MINOR):** `GET /api/v1/brief-options?catalog_id=%00` (a NUL character) gives 503 in place of 400 `invalid_request`.
+- The parity checks also found and fixed a MAJOR parity gap (the brand, product and value choices of the new-campaign form) and weakened test assertions; both are corrected (S12-parity, S12-parity2).
+
 ## Gate and plan time
 - The R14 `data.links` retry link appears only in the R5, R7 and R8 results (holdout gate 4).
 - Round 1 MINOR findings that were corrected are not listed. Limits that the plan states are in reviews/S12-decided.md.
