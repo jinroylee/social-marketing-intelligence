@@ -7,4 +7,26 @@
 - S13-Q6: Write one event for each committed phase, as in the stored list, with one event for each observation in the two phases that do this today.
 - S13-Q7: Write the "accepted" event in each transaction that admits a task: campaign, approved assistant proposal, schedule and campaign discovery.
 - S13-Q8: The lineage read leaves out each support item whose rights were revoked, counts it in `support_restricted`, and keeps the rest of the read visible.
+- S13-G1: After a fault between the publication commit and completion, the task state is `recoverable`, and the read still shows the committed publication.
+- S13-G3: A `resumed` or `publication_committed` event carries the stored task status at the moment of that event.
+- S13-G4: Only `waiting` events and the `completed` event carry the failure code.
+- S13-G5: Each committed phase entry is one event, repeated waits and resumes are separate events, and only a replay of the same commit is not written again.
+- S13-G6: The transaction that records the phase in the task's list writes the evidence and canonical events.
+- S13-G8: When the last page of the task list is exactly full, its `next_cursor` is null.
+- S13-G9: Refuse a task ID in another UUID spelling (upper case, no hyphens, braces) as malformed, as the other reads of this product do.
+- S13-G10: The task screen address for an unknown or malformed task ID loads with HTTP 200 and shows "not found".
+- S13-G11: The owner of a task is null when its worker is gone or the task is finished.
+- S13-G13: Stored waiting data with two different codes uses the installed rule: the code is unknown, so the task is not resumable.
+- S13-G14: With synthetic off, the lineage read leaves out synthetic support items, counts them, and keeps the rest of the read visible.
+- S13-G15: The lineage read of a task with no support yet (queued, refused or no update) is a normal HTTP 200 read with an empty support list.
+- S13-G16: For a task with more than 10,000 support items, the lineage read checks and shows only the displayed items (at most 100), gives the total count, marks the list truncated, and its restricted count covers only the checked items.
+- S13-G17: A read may delete expired source data as the existing reads do, and a read never changes task or event data.
+- S13-G18: Remove restricted items before the 100-item display cap, count all restricted items that the read checked, and set "truncated" only when more visible items exist.
+- S13-G19: A support item that is in the prepared list and in the publication is counted and shown one time.
+- S13-G20: The task reads return HTTP 200 and show a stored value of a wrong type as unreadable or empty, and the shared task reader may change only for this case, with no change for valid data.
+- S13-G22: The failure phase and actor fields show only known values and show null for any other stored text.
+- S13-G24: One screen refresh reads event pages until it reaches the newest event.
+- S13-G25: When the "accepted" event does not exist, the screen shows the submit time as the acceptance and says that older events were removed or are not recorded.
+- S13-G26: The stored phases and the new events both count as proof that evidence was saved.
+- S13-G27: Add the listed facts (initiator, immutable scope, limits, attempt limit, proposal approval, original authority and producer, resumed by, recorded phases, resource limits) to the new reads and the screen before the old task pages go.
 - S13-L: Run S13 in the full lane.
