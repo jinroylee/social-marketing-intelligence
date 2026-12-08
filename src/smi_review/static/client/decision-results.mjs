@@ -11,7 +11,7 @@ import {ERROR} from './registry.mjs';
 import {UNAVAILABLE} from './freshness.mjs';
 import {reasonText} from './catalogs.mjs';
 import {
-  COVERAGE_REASON_TEXT, DISPOSITION_TEXT, EMPTY_REASON_TEXT, JUDGMENT_TEXT, LABEL, METHOD_LABEL_TEXT, METHOD_TEXT, OUTCOME_TEXT,
+  COVERAGE_REASON_TEXT, DISPOSITION_TEXT, EMPTY_REASON_TEXT, EXECUTION_TEXT, JUDGMENT_TEXT, LABEL, METHOD_LABEL_TEXT, METHOD_TEXT, OUTCOME_TEXT,
   STATUS_TEXT, SUPPORT_TEXT, UNREADABLE_TEXT, VIEW_STATE_TEXT, codeText,
 } from './decision-text.mjs';
 import {criteriaList} from './decision-briefs.mjs';
@@ -389,6 +389,14 @@ export function openShortlist(ctx, query) {
       disposition.add(disposition.text('p', codeText(DISPOSITION_TEXT, status), {'data-disposition-status': status ?? ''}));
       if (status === 'refused' && reason) disposition.add(disposition.text('p', reasonText(reason)), disposition.code(reason, {'data-disposition-reason': ''}));
       if (status === 'submitted' && task) disposition.add(disposition.text('a', LABEL.task, {href: `/tasks/${task}`, 'data-task': task}));
+      // The task state is the task owner's current execution state, outcome and progress or failure code (S12-parity).
+      const progress = data.disposition.task;
+      if (progress) {
+        disposition.add(disposition.text('span', codeText(EXECUTION_TEXT, progress.execution_state), {'data-task-state': progress.execution_state ?? ''}),
+          disposition.text('span', progress.outcome ? codeText(OUTCOME_TEXT, progress.outcome) : EXECUTION_TEXT.pending,
+            {'data-task-outcome': progress.outcome ?? 'pending'}));
+        if (progress.reason) disposition.add(disposition.code(progress.reason, {'data-task-reason': ''}));
+      }
       if (actions.includes('retry_discovery_admission')) {
         disposition.add(disposition.button(LABEL.retryAdmission, () => admission.submit(`/shortlists/${query.shortlist}/discovery-admission`,
           {target: null, expectedHead: null, payload: {}}), {'data-retry-admission': ''}));

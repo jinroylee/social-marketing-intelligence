@@ -29,7 +29,7 @@ BRIEF_REASONS = ('invalid_brief', 'invalid_brief.catalog_id', 'invalid_brief.bra
                  'invalid_brief.context', 'invalid_brief.original_input', 'invalid_brief.window_order', 'invalid_brief_window')
 INVALID_REASONS = (*BRIEF_REASONS, 'invalid_campaign_request_id', 'invalid_expected_brief_version', 'invalid_shortlist_version',
                    'invalid_selection', 'invalid_selection_support', 'invalid_selection_unknowns', 'invalid_selection_order',
-                   'invalid_recommendation_method', 'invalid_regeneration_request_id', 'invalid_interpretation_cursor',
+                   'invalid_recommendation_method', 'invalid_regeneration_request_id', 'invalid_interpretation_cursor', 'invalid_comparison_cursor',
                    'brief_window_requires_timezone', 'brief_product_scope_invalid', 'duplicate_brief_criterion',
                    'duplicate_known_account', 'duplicate_selected_account', 'selection_not_in_comparison',
                    'selection_reason_or_support_unavailable', 'selection_requires_relevance_support',

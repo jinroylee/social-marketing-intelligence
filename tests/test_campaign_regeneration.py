@@ -1,7 +1,5 @@
 """Explicit campaign regeneration at public owner and protected HTTP seams."""
 
-import json
-
 import pytest
 
 from smi_tasks import CompletionInbox, OfflineTaskWorker
@@ -126,6 +124,8 @@ def test_http_restart_journey_requires_action_preserves_history_and_rejects_forg
         status, page = client.post(action, fields)
         assert status == 200, page
         saved_path = '/shortlists/' + page['receipt']['successor_shortlist_id']
+        status, saved = client.get(saved_path)
+        assert status == 200 and saved['data']['shortlist_id'] == page['receipt']['successor_shortlist_id']
         assert client.post(action, fields)[1]['receipt']['successor_shortlist_id'] == saved_path.split('/')[-1]
     with served(ReviewApp(app.tasks.db, HUMAN.actor_id)) as client:
         assert client.get(saved_path)[0] == 200
@@ -212,33 +212,33 @@ def test_stale_http_action_preserves_retry_context_and_recovers_with_new_current
     from dataclasses import replace
     from smi_review import ReviewApp
     from test_campaigns import AUTOMATION, BRIEF
-    from decisions_support import Api, body, heads
+    from decisions_support import body, heads, served
     app, campaign, _, _ = completed_discovery(stack, tmp_path, monkeypatch)
     event = CompletionInbox(app.tasks.db).list(HUMAN)[0]
     offer = '/regeneration-offers/' + event['event_id']
-    client = Api(ReviewApp(app.tasks.db, HUMAN.actor_id, offline_route=app.tasks.route))
+    with served(ReviewApp(app.tasks.db, HUMAN.actor_id, offline_route=app.tasks.route)) as client:
 
-    def current_body():
-        context = client.get(offer)[1]['data']['campaign']
-        return body(target=context['brief_id'], expected_head=heads(context['brief_version'], context['shortlist_version']),
-                    payload={'interpretation_id': None})
-    fields = current_body()
-    if changed == 'brief':
-        app.campaigns.revise_brief(campaign['campaign_id'], replace(BRIEF, objective='New campaign context'), HUMAN,
-                                  expected_version=1, request_id='changed')
-    else:
-        app.campaigns.recommend(campaign['campaign_id'], campaign['brief_id'], AUTOMATION,
-            expected_brief_version=1, expected_shortlist_version=1, request_id='another-save')
-    status, page = client.post(offer + '/accept', fields)
-    assert status == 409 and page['error']['reason'] == changed + '_version_conflict'
-    assert page['error']['expected_head'] == 1 and page['error']['current_head'] == 2
-    fresh = current_body()
-    assert fresh['request_id'] != fields['request_id']
-    status, page = client.post(offer + '/accept', fresh)
-    assert status == 200, page
-    saved = app.campaigns.read_shortlist(page['receipt']['successor_shortlist_id'], HUMAN)
-    assert saved['version'] == (2 if changed == 'brief' else 3)
-    assert saved['execution_profile']['brief_version'] == (2 if changed == 'brief' else 1)
+        def current_body():
+            context = client.get(offer)[1]['data']['campaign']
+            return body(target=context['brief_id'], expected_head=heads(context['brief_version'], context['shortlist_version']),
+                        payload={'interpretation_id': None})
+        fields = current_body()
+        if changed == 'brief':
+            app.campaigns.revise_brief(campaign['campaign_id'], replace(BRIEF, objective='New campaign context'), HUMAN,
+                                      expected_version=1, request_id='changed')
+        else:
+            app.campaigns.recommend(campaign['campaign_id'], campaign['brief_id'], AUTOMATION,
+                expected_brief_version=1, expected_shortlist_version=1, request_id='another-save')
+        status, page = client.post(offer + '/accept', fields)
+        assert status == 409 and page['error']['reason'] == changed + '_version_conflict'
+        assert page['error']['expected_head'] == 1 and page['error']['current_head'] == 2
+        fresh = current_body()
+        assert fresh['request_id'] != fields['request_id']
+        status, page = client.post(offer + '/accept', fresh)
+        assert status == 200, page
+        saved = app.campaigns.read_shortlist(page['receipt']['successor_shortlist_id'], HUMAN)
+        assert saved['version'] == (2 if changed == 'brief' else 3)
+        assert saved['execution_profile']['brief_version'] == (2 if changed == 'brief' else 1)
 
 
 @pytest.mark.parametrize('policy', ['withdrawn', 'display_denied'])
@@ -267,6 +267,7 @@ def test_unavailable_publication_withholds_offer_and_source_wording_on_action_an
         status, page = client.get(offer)
         assert status == 200 and 'accept_regeneration' not in page['allowed_actions']
         page = json.dumps(page)
+        assert '/knowledge/publications/' not in page and completed['publication_ids'][0] not in page
         assert 'source-only-regeneration-secret' not in page and 'creator-1' not in page and 'synthetic://' not in page
         status, page = client.post(offer + '/accept', fields)
         assert status == 409 and page['error']['reason'] == 'campaign_regeneration_unavailable'
@@ -380,7 +381,7 @@ def test_same_ranked_action_can_reopen_in_flight_without_holding_database_locks_
 
 def test_http_recovers_exact_interrupted_action_after_restart_without_appending_another_successor(stack, tmp_path, monkeypatch):
     from smi_review import ReviewApp
-    from decisions_support import Api, body, heads
+    from decisions_support import body, heads, served
     app, campaign, original, _ = completed_discovery(stack, tmp_path, monkeypatch)
     event = CompletionInbox(app.tasks.db).list(HUMAN)[0]
     action = '/regeneration-offers/' + event['event_id'] + '/accept'
@@ -388,19 +389,21 @@ def test_http_recovers_exact_interrupted_action_after_restart_without_appending_
         setup.execute("CREATE FUNCTION interrupt_action_receipt() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'interrupted receipt'; END $$")
         setup.execute('CREATE TRIGGER interrupt_action_receipt BEFORE UPDATE ON campaign_regeneration_requests FOR EACH ROW EXECUTE FUNCTION interrupt_action_receipt()')
     fields = body(target=campaign['brief_id'], expected_head=heads(1, 1), payload={'interpretation_id': None})
-    status, page = Api(ReviewApp(app.tasks.db, HUMAN.actor_id, offline_route=app.tasks.route)).post(action, fields)
+    with served(ReviewApp(app.tasks.db, HUMAN.actor_id, offline_route=app.tasks.route)) as first:
+        status, page = first.post(action, fields)
     assert status == 503 and page['error']['code'] == 'unavailable'
     assert app.campaigns.list_campaigns(HUMAN)[0]['shortlist_version'] == 2
     with app.tasks.db.connect() as setup:
         setup.execute('DROP TRIGGER interrupt_action_receipt ON campaign_regeneration_requests')
-    client = Api(ReviewApp(app.tasks.db, HUMAN.actor_id))
-    status, page = client.get('/regenerations/' + fields['request_id'])
-    assert status == 200 and page['data']['outcome'] is None
-    assert page['data']['request_id'] == fields['request_id']
-    status, page = client.post(action, fields)
-    assert status == 200, page
-    assert client.get('/shortlists/' + page['receipt']['successor_shortlist_id'])[0] == 200
-    assert app.campaigns.list_campaigns(HUMAN)[0]['shortlist_version'] == 2
+    with served(ReviewApp(app.tasks.db, HUMAN.actor_id)) as client:
+        status, page = client.get('/regenerations/' + fields['request_id'])
+        assert status == 200 and page['data']['outcome'] is None
+        assert page['data']['request_id'] == fields['request_id']
+        assert page['data']['body']['expected_shortlist_version'] == 1 and page['data']['body']['expected_brief_version'] == 1
+        status, page = client.post(action, fields)
+        assert status == 200, page
+        assert client.get('/shortlists/' + page['receipt']['successor_shortlist_id'])[0] == 200
+        assert app.campaigns.list_campaigns(HUMAN)[0]['shortlist_version'] == 2
 
 
 def test_offer_shows_current_human_needs_and_generated_profile_provenance_before_selection(stack, tmp_path, monkeypatch):
@@ -408,7 +411,7 @@ def test_offer_shows_current_human_needs_and_generated_profile_provenance_before
     from smi_review import ReviewApp
     from test_campaigns import BRIEF
     from test_criteria_interpretation import configured
-    from decisions_support import Api
+    from decisions_support import served
     app, campaign, _, _ = completed_discovery(stack, tmp_path, monkeypatch)
     current = app.campaigns.revise_brief(campaign['campaign_id'], replace(BRIEF, original_input='Exclude PR <script>needs</script>'), HUMAN,
         expected_version=1, request_id='new-needs')
@@ -416,15 +419,16 @@ def test_offer_shows_current_human_needs_and_generated_profile_provenance_before
     interpretation = model.interpret_criteria(campaign['campaign_id'], current['brief_id'], HUMAN,
         expected_version=2, request_id='visible-profile')
     event = CompletionInbox(app.tasks.db).list(HUMAN)[0]
-    client = Api(ReviewApp(app.tasks.db, HUMAN.actor_id))
-    offer = client.get('/regeneration-offers/' + event['event_id'])[1]['data']['campaign']
-    brief = client.get('/briefs/' + offer['brief_id'])[1]['data']
-    assert brief['document']['original_input'] == 'Exclude PR <script>needs</script>' and brief['executable_profile']['criteria']
-    assert interpretation['interpretation_id'] in [i['interpretation_id'] for i in offer['interpretations']]
-    generated = client.get('/interpretations/' + interpretation['interpretation_id'])[1]['data']['generated_criteria']
-    assert {c['label'] for c in generated} == {'Exclude PR', 'Prefer skincare'}
-    stored = json.dumps(app.campaigns.read_interpretation(interpretation['interpretation_id'], HUMAN)['configuration'])
-    assert 'synthetic-model-revision-v1' in stored and 'campaign-criteria-responses-v1' in stored
+    with served(ReviewApp(app.tasks.db, HUMAN.actor_id)) as client:
+        offer = client.get('/regeneration-offers/' + event['event_id'])[1]['data']['campaign']
+        brief = client.get('/briefs/' + offer['brief_id'])[1]['data']
+        assert brief['document']['original_input'] == 'Exclude PR <script>needs</script>' and brief['executable_profile']['criteria']
+        assert interpretation['interpretation_id'] in [i['interpretation_id'] for i in offer['interpretations']]
+        generated = client.get('/interpretations/' + interpretation['interpretation_id'])[1]['data']['generated_criteria']
+        assert {c['label'] for c in generated} == {'Exclude PR', 'Prefer skincare'}
+        configuration = client.get('/interpretations/' + interpretation['interpretation_id'])[1]['data']['configuration']
+        assert configuration['model_version'] == 'synthetic-model-revision-v1'
+        assert configuration['method_version'] == 'campaign-criteria-responses-v1'
 
 
 

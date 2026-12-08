@@ -118,6 +118,9 @@ def test_http_ranked_save_protects_authority_and_reopens_escaped_provenance_afte
         assert data['execution_profile']['ranking'] == 'validated_llm_assessment'
         assessment = data['ranking_assessment']
         assert assessment['status'] == 'succeeded' and assessment['model_version'] == 'synthetic-model-revision-v1'
+        # The campaign screen lists the assessment through R19 (S12-P3).
+        listed = http.get(path + '/comparisons')[1]['data']['ranking_assessments']
+        assert [(a['status'], a['configuration']['model_version']) for a in listed] == [('succeeded', 'synthetic-model-revision-v1')]
     saved = store.read_shortlist(shortlist_id, HUMAN)
     assert saved['recorded_by'] == 'local-rule-preparation'
 
@@ -508,6 +511,9 @@ def test_http_unavailable_outcome_and_stale_form_retain_exact_retry_identity(sta
         assert status == 200
         receipt = page['receipt']
         assert (receipt['status'], receipt['reason'], receipt['shortlist_id']) == ('blocked', 'model_route_unavailable', None)
+        listed = http.get(path + '/comparisons')[1]['data']
+        assert [(a['status'], a['reason']) for a in listed['ranking_assessments']] == [('blocked', 'model_route_unavailable')]
+        assert listed['ranking_assessment_count'] == 1 and not listed['ranking_assessments_truncated']
         status, page = http.post(action, fields)
         assert status == 200 and page['receipt']['status'] == 'duplicate'
         assert len(store.read_campaign(campaign['campaign_id'], HUMAN)['ranking_assessments']) == 1

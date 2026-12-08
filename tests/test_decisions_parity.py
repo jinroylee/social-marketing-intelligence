@@ -69,7 +69,7 @@ def screen(url: str, search: str, steps: list | tuple = ()) -> Screen:
 
 def w1_steps() -> list[list]:
     """A person types brief W1 (one required brand criterion) into the empty brief form."""
-    return [['input', '[data-input="catalog_id"]', F12_CATALOG_ID], ['input', '[data-input="brand_id"]', BRAND_B1],
+    return [['select', '[data-input="catalog_id"]', F12_CATALOG_ID], ['input', '[data-input="brand_id"]', BRAND_B1],
             ['input', '[data-input="product_ids"]', PRODUCT_P1], ['input', '[data-input="objective"]', 'Orbelle skincare'],
             ['input', '[data-input="target_market"]', 'KR'], ['input', '[data-input="platforms"]', 'instagram'],
             ['input', '[data-input="criterion_id"]', 'c-brand'], ['input', '[data-input="criterion_label"]', 'Brand mention'],

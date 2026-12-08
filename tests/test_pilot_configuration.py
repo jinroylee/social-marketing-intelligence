@@ -142,6 +142,8 @@ def test_shipped_file_server_runs_three_simulated_journeys_with_exact_support(st
     path = write_config(tmp_path, doc)
     with shipped_server(path, db) as url:
         csrf = {'X-CSRF-Token': json.loads(exchange(url)[2])['data']['csrf_token']}
+        status, _, read = exchange(url, 'GET', '/api/v1/briefs/' + campaign['brief_id'])
+        assert status == 200 and 'interpret_criteria' in json.loads(read)['allowed_actions'], read
         base = '/api/v1/campaigns/' + campaign['campaign_id']
         interpretation_action = base + '/interpretations'
         status, _, page = exchange(url, 'POST', interpretation_action, api_body(target=campaign['brief_id'], expected_head=1), headers=csrf)
@@ -317,7 +319,8 @@ def test_catalog_default_change_preserves_older_brief_and_new_form_defaults(stac
     from test_campaigns import BRIEF, CATALOG_PATH
     from test_review import running
     from test_assistant import publish
-    from decisions_support import Api
+    from decisions_support import body as api_body
+    from test_client_foundation import exchange
     db = stack[0]
     store, campaign = current_campaign(stack, original_input='Keep original valid catalog')
     knowledge = KnowledgeStore(db)
@@ -334,9 +337,11 @@ def test_catalog_default_change_preserves_older_brief_and_new_form_defaults(stac
     composed = compose(PilotConfig.load(write_config(tmp_path, doc)))
     with running(composed.app) as url:
         assert form(request(url, path='/investigations/new')[2], '/investigations/new')['catalog_id'] == ['new-default-catalog']
-        base = '/campaigns/' + campaign['campaign_id']
-        action = base + '/interpretations'
-        assert Api(composed.app).command(action, target=campaign['brief_id'], expected_head=1)[0] == 200
+        status, _, options = exchange(url, 'GET', '/api/v1/brief-options')
+        assert status == 200 and json.loads(options)['data']['default_catalog_id'] == 'new-default-catalog'
+        csrf = {'X-CSRF-Token': json.loads(exchange(url)[2])['data']['csrf_token']}
+        action = '/api/v1/campaigns/' + campaign['campaign_id'] + '/interpretations'
+        assert exchange(url, 'POST', action, api_body(target=campaign['brief_id'], expected_head=1), headers=csrf)[0] == 200
         assert store.read_campaign(campaign['campaign_id'], HUMAN)['briefs'][0]['document']['catalog_id'] == BRIEF.catalog_id
         _, _, page = request(url, path='/monitoring/topics')
         settings = json.loads(form(page, '/monitoring/topics')['settings'][0])

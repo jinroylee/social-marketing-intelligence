@@ -1,6 +1,7 @@
-/** Brief screens of the campaign decisions (S12 AC13): the brief form (create and revise),
- * the campaign history (R10, R11) and the interpretation view with the explicit
- * interpretation choice and the recommend action (R3, R4, R5, R9, R12, R17).
+/** Brief screens of the campaign decisions (S12 AC13): the brief form (create and revise,
+ * with the catalog options of R18), the campaign history (R10, R11, R19) and the
+ * interpretation view with the explicit interpretation choice and the recommend action
+ * (R3, R4, R5, R9, R12, R17).
  *
  * The brief draft holds the person's text exactly as typed. The client checks the AC8
  * bounds only as hints; the server decides and never cuts brief input.
@@ -8,10 +9,11 @@
 import {ERROR} from './registry.mjs';
 import {reasonText} from './catalogs.mjs';
 import {
-  DISPOSITION_TEXT, EMPTY_REASON_TEXT, FIELD_TEXT, KIND_TEXT, LABEL, METHOD_LABEL_TEXT, METHOD_TEXT, OPTION_TEXT, STATUS_TEXT,
-  UNREADABLE_TEXT, VIEW_STATE_TEXT, codeText,
+  DISPOSITION_TEXT, EMPTY_REASON_TEXT, FIELD_TEXT, KIND_TEXT, LABEL, METHOD_LABEL_TEXT, METHOD_TEXT, OPTION_TEXT, ROUTE_TEXT,
+  SOURCE_MODE_TEXT, STATUS_TEXT, UNREADABLE_TEXT, VIEW_STATE_TEXT, codeText,
 } from './decision-text.mjs';
 import {codePoints, createCommand, errorNodes, headsLine, readHeads} from './decision-ui.mjs';
+import {SETUP_COMMANDS} from './workspace.mjs';
 
 export const CRITERION_KINDS = Object.freeze(['brand_mention', 'product_mention', 'topic_mention', 'script_evidence', 'literal_marker',
   'caption_language', 'audience_geography', 'fee', 'availability', 'sales', 'recent_history', 'custom']);
@@ -97,8 +99,12 @@ export function briefHints(draft) {
   return [...hints].map(([field, limit]) => ({field, limit}));
 }
 
-/** Render the brief form for `draft` (changed in place) into `part`. */
-function briefForm(part, draft) {
+/** Render the brief form for `draft` (changed in place) into `part`.
+ *
+ * With `catalogs` (the catalog IDs of R18) the catalog is a choice of those IDs and of the
+ * draft value; without them it is typed text.
+ */
+function briefForm(part, draft, catalogs = null) {
   const form = part.part('form', {'data-brief-form': '', novalidate: ''});
   const hints = form.part('div', {'data-brief-hints': '', role: 'status'});
   const showHints = () => {
@@ -109,7 +115,11 @@ function briefForm(part, draft) {
   };
   const text = (name, target = draft, attributes = {}) => form.field(FIELD_TEXT[name],
     form.input(target[name], value => { target[name] = value; showHints(); }, {'data-input': name, ...attributes}));
-  form.add(form.text('h2', LABEL.briefForm), text('catalog_id'), text('brand_id'),
+  const catalog = catalogs?.length
+    ? form.field(FIELD_TEXT.catalog_id, form.select([...new Set([...catalogs, draft.catalog_id].filter(Boolean))].map(id => [id, () => id]),
+      draft.catalog_id, value => { draft.catalog_id = value; showHints(); }, {'data-input': 'catalog_id'}))
+    : text('catalog_id');
+  form.add(form.text('h2', LABEL.briefForm), catalog, text('brand_id'),
     form.text('small', LABEL.listHelp), text('product_ids'), text('objective', draft, {rows: '3'}), text('target_market'), text('platforms'));
   const criteria = form.part('fieldset', {'data-criteria': ''});
   const accounts = form.part('fieldset', {'data-known-accounts': ''});
@@ -182,8 +192,9 @@ export function openBriefForm(ctx, query) {
   const revise = query.view === 'edit-brief';
   let closed = false;
   const draft = emptyBrief();
+  let catalogs = null;
   ui.add(ui.text('h2', revise ? LABEL.editBrief : LABEL.newBrief));
-  if (!revise) { start(); return {close() { closed = true; }}; }
+  if (!revise) { loadOptions(); return {close() { closed = true; }}; }
   if (query.campaign === null || query.campaign === 'invalid') { ui.add(ui.text('p', VIEW_STATE_TEXT['not-found'], {'data-view-state': 'not-found'})); return {close() {}}; }
   let heads = null;
   const headsPart = ui.part('div', {'data-heads-part': ''});
@@ -208,8 +219,25 @@ export function openBriefForm(ctx, query) {
     Object.assign(draft, briefDraft(document));
     start();
   })();
+  /** R18: fill the default catalog and offer the others; with no catalog show the setup guidance; a refused read keeps typed text. */
+  async function loadOptions() {
+    const response = await api.read('/brief-options');
+    if (closed) return;
+    if (response.kind !== 'read') { ui.add(...refusedNodes(ui, response)); start(); return; }
+    const ids = (response.data.catalogs ?? []).map(item => item?.catalog_id).filter(id => typeof id === 'string');
+    if (!ids.length) {
+      const setup = ui.part('section', {'data-setup': ''});
+      setup.add(setup.text('h3', LABEL.setupTitle), setup.text('p', LABEL.setupHelp), setup.value('pre', SETUP_COMMANDS));
+      ui.add(setup.mount);
+      return;
+    }
+    const fallback = response.data.default_catalog_id;
+    draft.catalog_id = typeof fallback === 'string' ? fallback : ids[0];
+    catalogs = ids;
+    start();
+  }
   function start() {
-    briefForm(ui, draft);
+    briefForm(ui, draft, catalogs);
     const actions = ui.part('div', {'data-brief-actions': ''});
     ui.add(actions.mount);
     const command = createCommand(actions, api, {onDone: receipt => {
@@ -224,7 +252,8 @@ export function openBriefForm(ctx, query) {
   return {draft, close() { closed = true; }};
 }
 
-/** Campaign history: brief versions (R10) and shortlist revisions (R11), newest first, with paging. */
+/** Campaign history: brief versions (R10), shortlist revisions (R11) and comparisons (R19), newest first, with
+ * paging; the first R19 page also gives the newest ranking assessments with their count (S12-P2, S12-P3). */
 export function openCampaign(ctx, query) {
   const {ui, api} = ctx;
   let closed = false;
@@ -240,9 +269,13 @@ export function openCampaign(ctx, query) {
   ui.add(pages.mount);
   const briefs = ui.part('section', {'data-brief-history': ''});
   const shortlists = ui.part('section', {'data-shortlist-history': ''});
+  const comparisons = ui.part('section', {'data-comparison-history': ''});
+  const rankings = ui.part('section', {'data-ranking-history': ''});
   briefs.add(briefs.text('h3', LABEL.briefHistory));
   shortlists.add(shortlists.text('h3', LABEL.shortlistHistory));
-  ui.add(briefs.mount, shortlists.mount);
+  comparisons.add(comparisons.text('h3', LABEL.comparisonHistory));
+  rankings.add(rankings.text('h3', LABEL.rankingHistory));
+  ui.add(briefs.mount, shortlists.mount, comparisons.mount, rankings.mount);
   const briefItem = (part, item) => {
     const entry = part.part('li', {'data-brief-id': item.brief_id ?? item.id ?? ''});
     entry.add(entry.text('strong', tr => tr.t('decisions.briefVersion', {version: item.version})),
@@ -265,23 +298,61 @@ export function openCampaign(ctx, query) {
     entry.add(ctx.link(entry, LABEL.openShortlist, {view: 'shortlist', campaign: id, shortlist: shortlistId}));
     return entry.mount;
   };
+  const comparisonItem = (part, item) => {
+    const entry = part.part('li', {'data-comparison-id': item.comparison_id ?? ''});
+    entry.add(entry.text('span', codeText(SOURCE_MODE_TEXT, item.source_mode), {'data-source-mode': item.source_mode ?? ''}),
+      entry.text('small', tr => tr.t('decisions.prepared', {actor: item.prepared_by, at: item.prepared_at})),
+      ctx.link(entry, LABEL.openComparison, {view: 'comparison', campaign: id, comparison: item.comparison_id}));
+    return entry.mount;
+  };
+  const rankingItem = item => {
+    const entry = rankings.part('li', {'data-assessment-id': item.assessment_id ?? ''});
+    entry.add(entry.text('span', codeText(STATUS_TEXT, item.status), {'data-status': item.status ?? ''}));
+    if (item.reason) entry.add(entry.code(item.reason, {'data-reason-code': ''}));
+    const configuration = item.configuration;
+    if (configuration?.state === 'unreadable') entry.add(entry.text('p', codeText(UNREADABLE_TEXT, configuration.code), {'data-unreadable': ''}));
+    else if (configuration) {
+      const facts = entry.part('span', {'data-configuration': ''});
+      facts.add(facts.text('small', LABEL.configuration), facts.code(configuration.method_version), facts.value('code', configuration.model),
+        facts.value('code', configuration.model_version), facts.code(configuration.execution_mode));
+      entry.add(facts.mount);
+    }
+    if (item.operation_id) entry.add(entry.text('a', LABEL.cost, {href: `/costs/${item.operation_id}`, 'data-cost': ''}));
+    if (item.shortlist_id) entry.add(ctx.link(entry, LABEL.savedResult, {view: 'shortlist', campaign: id, shortlist: item.shortlist_id}, {'data-saved-result': ''}));
+    entry.add(entry.value('small', item.recorded_at, {'data-recorded-at': ''}));
+    return entry.mount;
+  };
+  const showRankings = data => {
+    const items = data.ranking_assessments ?? [];
+    const list = rankings.make('ul');
+    for (const item of items) list.append(rankingItem(item));
+    rankings.add(items.length ? list : rankings.text('p', LABEL.noRankings, {'data-view-state': 'empty'}));
+    if (data.ranking_assessments_truncated) {
+      rankings.add(rankings.text('p', tr => tr.t('decisions.rankingTruncated', {shown: items.length, count: data.ranking_assessment_count}),
+        {'data-ranking-truncated': ''}));
+    }
+  };
+  const EMPTY = {shortlists: LABEL.noShortlists, comparisons: LABEL.noComparisons};
   async function page(part, path, key, render, list, cursor = null) {
     const response = await api.read(cursor === null ? path : `${path}?cursor=${encodeURIComponent(cursor)}`);
     if (closed) return;
     if (response.kind !== 'read') { part.add(...refusedNodes(part, response)); return; }
+    if (key === 'comparisons' && cursor === null) showRankings(response.data);
     const items = response.data[key] ?? [];
-    if (!items.length && cursor === null) part.add(part.text('p', key === 'shortlists' ? LABEL.noShortlists : VIEW_STATE_TEXT.empty, {'data-view-state': 'empty'}));
+    if (!items.length && cursor === null) part.add(part.text('p', EMPTY[key] ?? VIEW_STATE_TEXT.empty, {'data-view-state': 'empty'}));
     for (const item of items) list.append(render(part, item));
     if (response.data.next_cursor) {
       const more = part.button(LABEL.more, () => { more.setAttribute('hidden', ''); page(part, path, key, render, list, response.data.next_cursor); }, {'data-more': ''});
       part.add(more);
     }
   }
-  const briefList = briefs.make('ul'), shortlistList = shortlists.make('ul');
+  const briefList = briefs.make('ul'), shortlistList = shortlists.make('ul'), comparisonList = comparisons.make('ul');
   briefs.add(briefList);
   shortlists.add(shortlistList);
+  comparisons.add(comparisonList);
   page(briefs, `/campaigns/${id}/briefs`, 'briefs', briefItem, briefList);
   page(shortlists, `/campaigns/${id}/shortlists`, 'shortlists', shortlistItem, shortlistList);
+  page(comparisons, `/campaigns/${id}/comparisons`, 'comparisons', comparisonItem, comparisonList);
   return {close() { closed = true; }};
 }
 
@@ -346,6 +417,13 @@ export function openInterpretation(ctx, query) {
       briefPart.add(briefPart.code(profile.criteria_profile_version, {'data-profile': 'criteria'}), briefPart.code(profile.comparison_method_version),
         briefPart.code(profile.ranking_profile?.version), briefPart.code(profile.coverage_profile?.version));
     }
+    // R9 route state: the current server configuration of interpretation, not a saved value.
+    const route = data.interpretation_route;
+    if (route) {
+      const state = route.status === 'configured' ? route.execution_mode : route.status;
+      briefPart.add(briefPart.text('p', codeText(ROUTE_TEXT, state), {'data-interpretation-route': state ?? ''}));
+      if (route.reason) briefPart.add(briefPart.code(route.reason, {'data-route-reason': ''}));
+    }
   }
   function interpretationItem(part, list, item) {
     const id = item.interpretation_id;
@@ -389,6 +467,19 @@ export function openInterpretation(ctx, query) {
       detailPart.text('span', codeText(STATUS_TEXT, data.status), {'data-status': data.status ?? ''}));
     if (data.reason) detailPart.add(detailPart.text('p', reasonText(data.reason)), detailPart.code(data.reason, {'data-reason-code': ''}));
     if (producer) detailPart.add(detailPart.text('small', LABEL.producer), detailPart.code(producer.actor_id), detailPart.code(producer.kind));
+    const configuration = data.configuration;
+    if (configuration?.state === 'unreadable') detailPart.add(detailPart.text('p', codeText(UNREADABLE_TEXT, configuration.code), {'data-unreadable': ''}));
+    else if (configuration) {
+      const facts = detailPart.part('p', {'data-configuration': ''});
+      facts.add(facts.text('small', LABEL.configuration), facts.value('code', configuration.model), facts.value('code', configuration.model_version),
+        facts.code(configuration.method_version), facts.code(configuration.schema_version), facts.code(configuration.execution));
+      detailPart.add(facts.mount);
+    }
+    if (data.operation_id) detailPart.add(detailPart.text('a', LABEL.cost, {href: `/costs/${data.operation_id}`, 'data-cost': ''}));
+    const usage = data.usage;
+    if (usage && usage.state !== 'unreadable' && Number.isSafeInteger(usage.input_tokens) && Number.isSafeInteger(usage.output_tokens)) {
+      detailPart.add(detailPart.text('p', tr => tr.t('decisions.usage', {input: usage.input_tokens, output: usage.output_tokens}), {'data-usage': ''}));
+    }
     const human = briefData?.data.document?.criteria ?? [];
     const humanIds = new Set(human.map(item => item.id));
     const profile = Array.isArray(data.executable_profile?.criteria) ? data.executable_profile.criteria : [];

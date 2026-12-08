@@ -102,6 +102,8 @@ def test_http_recommends_and_saves_with_server_producer_without_review_then_reop
     action = path + '/recommendations'
     fields = body(target=campaign['brief_id'], expected_head=heads(1, 0), payload={'method': 'deterministic', 'interpretation_id': None})
     with served(ReviewApp(store.db, actor_id='actual-marketer')) as http:
+        status, read = http.get('/briefs/' + campaign['brief_id'])
+        assert status == 200 and 'recommend' in read['allowed_actions']
         for forged in ({'actor': 'human'}, {'recorded_by': 'actual-marketer'}, {'confirmed': 'yes'}, {'origin': 'campaign'}):
             status, rejected = http.post(action, {**fields, 'payload': {**fields['payload'], **forged}})
             assert status == 400 and rejected['error']['code'] == 'invalid_request'

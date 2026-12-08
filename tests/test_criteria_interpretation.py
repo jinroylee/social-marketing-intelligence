@@ -313,7 +313,7 @@ def test_request_and_response_byte_bounds_prevent_unbounded_interpretation(campa
 def test_browser_inspects_generated_profile_before_explicit_comparison_and_blocks_forged_authority(campaigns):
     from urllib.parse import parse_qs, urlsplit
     from smi_review import ReviewApp
-    from decisions_support import Api, body, served
+    from decisions_support import body, served
     from test_review import request, form
     store, _, transport = configured(campaigns)
     created = store.start(replace(BRIEF, original_input='Prefer skincare <script>unsafe</script>'), HUMAN, request_id='start')
@@ -337,7 +337,8 @@ def test_browser_inspects_generated_profile_before_explicit_comparison_and_block
         interpretation = app.campaigns.read_campaign(created['campaign_id'], HUMAN)['interpretations'][0]
         listed = client.get(f"/briefs/{created['brief_id']}/interpretations")[1]['data']['interpretations']
         assert interpretation['interpretation_id'] in [i['interpretation_id'] for i in listed]
-        assert 'synthetic-responses-model-v1' in json.dumps(interpretation['configuration'])
+        configuration = client.get(f"/interpretations/{interpretation['interpretation_id']}")[1]['data']['configuration']
+        assert configuration['model'] == 'synthetic-responses-model-v1'
         assert app.campaigns.read_campaign(created['campaign_id'], HUMAN)['comparisons'] == []
         _, _, html = request(url, path=path + '/dataset-comparison')
         compare_fields = form(html, path + '/comparisons')
@@ -352,37 +353,39 @@ def test_browser_inspects_generated_profile_before_explicit_comparison_and_block
         status, result = client.post(path + '/interpretations', fields)
         assert status == 200 and result['receipt']['status'] == 'duplicate'
         assert len(transport.calls) == 1
-    restarted = Api(ReviewApp(store.db, HUMAN.actor_id))
-    _, read = restarted.get(f"/interpretations/{interpretation['interpretation_id']}")
-    assert read['data']['status'] == 'succeeded' and read['data']['generated_criteria']
-    assert 'synthetic-responses-model-v1' in json.dumps(store.read_interpretation(interpretation['interpretation_id'], HUMAN)['configuration'])
-    assert restarted.app.campaigns.interpretation_capability(HUMAN)['reason'] == 'model_route_unavailable'
+    with served(ReviewApp(store.db, HUMAN.actor_id)) as restarted:
+        _, read = restarted.get(f"/interpretations/{interpretation['interpretation_id']}")
+        assert read['data']['status'] == 'succeeded' and read['data']['generated_criteria']
+        assert read['data']['configuration']['model'] == 'synthetic-responses-model-v1'
+        _, campaign = restarted.get(f"/briefs/{created['brief_id']}")
+        assert campaign['data']['interpretation_route']['status'] == 'unavailable'
+        assert campaign['data']['interpretation_route']['reason'] == 'model_route_unavailable'
 
 
 def test_browser_unavailable_route_and_stale_form_keep_exact_retry_context(campaigns, monkeypatch):
     from smi_review import ReviewApp
-    from decisions_support import Api, body
+    from decisions_support import body, served
     # A process secret cannot activate the installed simulated-only capability.
     monkeypatch.setenv('OPENAI_API_KEY', 'synthetic-environment-value-never-read')
     store = campaigns[0]
     created = store.start(replace(BRIEF, original_input='Prefer skincare'), HUMAN, request_id='start')
     path = f"/campaigns/{created['campaign_id']}"
-    client = Api(ReviewApp(store.db, HUMAN.actor_id))
-    fields = body(target=created['brief_id'], expected_head=1)
-    revised = store.revise_brief(created['campaign_id'], replace(BRIEF, original_input='Successor needs'), HUMAN,
-                                 expected_version=1, request_id='revise')
-    status, result = client.post(path + '/interpretations', fields)
-    assert status == 409
-    assert result['error']['reason'] == 'brief_version_conflict'
-    assert result['error']['expected_head'] == 1 and result['error']['current_head'] == 2
-    fields = body(target=revised['brief_id'], expected_head=revised['brief_version'])
-    status, result = client.post(path + '/interpretations', fields)
-    assert status == 200, result
-    assert result['receipt']['status'] == 'blocked' and result['receipt']['reason'] == 'model_route_unavailable'
-    result = store.read_campaign(created['campaign_id'], HUMAN)['interpretations'][0]
-    assert result['operation_id'] is None and result['executable_profile'] is None
-    assert client.post(path + '/interpretations', fields)[0] == 200
-    assert len(store.read_campaign(created['campaign_id'], HUMAN)['interpretations']) == 1
+    with served(ReviewApp(store.db, HUMAN.actor_id)) as client:
+        fields = body(target=created['brief_id'], expected_head=1)
+        revised = store.revise_brief(created['campaign_id'], replace(BRIEF, original_input='Successor needs'), HUMAN,
+                                     expected_version=1, request_id='revise')
+        status, result = client.post(path + '/interpretations', fields)
+        assert status == 409
+        assert result['error']['reason'] == 'brief_version_conflict'
+        assert result['error']['expected_head'] == 1 and result['error']['current_head'] == 2
+        fields = body(target=revised['brief_id'], expected_head=revised['brief_version'])
+        status, result = client.post(path + '/interpretations', fields)
+        assert status == 200, result
+        assert result['receipt']['status'] == 'blocked' and result['receipt']['reason'] == 'model_route_unavailable'
+        result = store.read_campaign(created['campaign_id'], HUMAN)['interpretations'][0]
+        assert result['operation_id'] is None and result['executable_profile'] is None
+        assert client.post(path + '/interpretations', fields)[0] == 200
+        assert len(store.read_campaign(created['campaign_id'], HUMAN)['interpretations']) == 1
 
 
 @pytest.mark.parametrize('outcome', ['success', 'missing_usage', 'redirect', 'timeout', 'oversize', 'refusal', 'incomplete', 'admission_refused', 'model_mismatch', 'in_progress', 'queued', 'unknown_status', 'wrong_tier'])

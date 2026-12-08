@@ -158,6 +158,10 @@ def brief(**changes):
 
 
 def start(review, objective="Investigate product content for this campaign"):
+    _, url = review
+    assert request(url, path="/?view=new-brief")[0] == 200
+    status, _, options = api(url, "/brief-options")
+    assert status == 200 and options["data"]["default_catalog_id"] == brief()["catalog_id"]
     known = {"platform": "tiktok", "namespace": "web:public", "kind": "account", "native_id": "6819904612390634498"}
     status, _, result = command(review, "/campaigns", {"brief": brief(objective=objective, target_market="JP", known_accounts=[known])})
     assert status == 200, result
@@ -201,6 +205,11 @@ def test_browser_forms_create_prepare_save_confirm_and_reopen_after_process_rest
     assert all(c["observation_ids"] for c in candidates if c["support_state"] == "available")
     assert any(c["account_key"]["native_id"] == "6819904612390634498" for c in candidates)
     assert any(c["origin"] == "both" for c in candidates)
+    # The comparison screen opens each candidate in the inspector: every caption has its validated original source link.
+    available = next(c for c in candidates if c["support_state"] == "available")
+    status, _, evidence = api(url, f"/evidence/candidates/{available['candidate_id']}")
+    captions = [item for item in evidence["data"]["observed"] if item["field"] == "caption"]
+    assert status == 200 and captions and all("Open original source" in source_link(item["source_reference"]) for item in captions)
     selection, chosen = chosen_form(review, comparison_id)
     draft_id = app.campaigns.save_shortlist(comparison_id, (chosen,), app.actor, confirmed=False, expected_version=0,
                                             request_id=str(uuid.uuid4()))["shortlist_id"]
@@ -271,8 +280,15 @@ def test_http_rejections_offer_trusted_recovery_navigation(review, headers, stat
     assert f'href="{url}/">Open campaign workspace</a>' in html
     assert f'href="{url}/?view=new-brief">Create a brief</a>' in html
     assert "foreign.example" not in html and "UNSAVED_REJECTED_INPUT" not in html
-    assert not app.campaigns.list_campaigns(app.actor)
     assert request(url, path="/knowledge/questions")[0] == 200
+    # The same rejection on R1, the route of the retired brief form: nothing is saved and the new brief screen still opens.
+    api_headers = {"Content-Type": "application/x-www-form-urlencoded"} if headers.get("Content-Type") else headers
+    actual, _, result = command(review, "/campaigns", {"brief": brief(objective="UNSAVED_REJECTED_INPUT", target_market="JP")},
+                                headers=api_headers)
+    assert actual == status, result
+    assert "foreign.example" not in json.dumps(result) and "UNSAVED_REJECTED_INPUT" not in json.dumps(result)
+    assert not app.campaigns.list_campaigns(app.actor)
+    assert request(url, path="/?view=new-brief")[0] == 200
 
 
 @pytest.mark.parametrize("missing", ["objective", "target_market", "platforms", "criterion_0_label"])
@@ -318,19 +334,25 @@ def test_http_retry_and_stale_save_preserve_edits_without_overwriting(review):
     app, url = review
     _, comparison_id = prepare(review)
     selection, chosen = chosen_form(review, comparison_id)
-    request_id = str(uuid.uuid4())
+    # Setup: R6 curates a saved revision, so the source revision is saved through the owner (no route saves a draft, AC15).
+    source = app.campaigns.save_shortlist(comparison_id, (chosen,), app.actor, confirmed=False, expected_version=0,
+                                          request_id=str(uuid.uuid4()))["shortlist_id"]
+    path, request_id = f"/shortlists/{source}/curations", str(uuid.uuid4())
     with ThreadPoolExecutor(max_workers=2) as pool:
-        replies = list(pool.map(lambda _: app.campaigns.save_shortlist(comparison_id, (chosen,), app.actor, confirmed=True,
-                                                                       expected_version=0, request_id=request_id), range(2)))
-    assert all(reply["status"] in {"confirmed", "duplicate"} for reply in replies)
-    assert len({reply["shortlist_id"] for reply in replies}) == 1
+        replies = list(pool.map(lambda _: command(review, path, {"selections": [selection], "confirmed": True}, expected_head=1,
+                                                  request_id=request_id), range(2)))
+    assert all(status == 200 for status, _, _ in replies), replies
+    assert sorted(result["receipt"]["status"] for _, _, result in replies) == ["confirmed", "duplicate"]
+    assert len({result["receipt"]["shortlist_id"] for _, _, result in replies}) == 1
+    saved = replies[0][2]["receipt"]["shortlist_id"]
+    status, _, successor = api(url, f"/shortlists/{saved}")
+    assert status == 200 and successor["data"]["source_shortlist_id"] == source and successor["data"]["status"] == "confirmed"
     stale = copy.deepcopy(selection)
     stale["reason"] = "PRESERVE_CONFLICT_EDIT"
-    status, _, result = command(review, f"/shortlists/{replies[0]['shortlist_id']}/curations",
-                                {"selections": [stale], "confirmed": True}, expected_head=0)
+    status, _, result = command(review, path, {"selections": [stale], "confirmed": True}, expected_head=1)
     assert status == 409 and result["error"]["reason"] == "shortlist_version_conflict"
-    assert result["error"]["expected_head"] == 0 and result["error"]["current_head"] == 1
-    unchanged = app.campaigns.read_shortlist(replies[0]["shortlist_id"], app.actor)
+    assert result["error"]["expected_head"] == 1 and result["error"]["current_head"] == 2
+    unchanged = app.campaigns.read_shortlist(saved, app.actor)
     assert unchanged["selected"][0]["reason"] == "CITED_HUMAN_REASON"
 
 
@@ -338,17 +360,19 @@ def test_confirmation_requires_reviewer_acknowledgement_and_current_brief(review
     app, url = review
     campaign_path, comparison_id = prepare(review)
     selection, chosen = chosen_form(review, comparison_id)
-    # R6 is the only confirmation route; it refuses a body without the acknowledgement before it reads any revision.
-    status, _, result = command(review, f"/shortlists/{uuid.uuid4()}/curations", {"selections": [selection]}, expected_head=0)
+    # Setup: the saved revision that R6 confirms (no route saves a draft, AC15).
+    source = app.campaigns.save_shortlist(comparison_id, (chosen,), app.actor, confirmed=False, expected_version=0,
+                                          request_id=str(uuid.uuid4()))["shortlist_id"]
+    path = f"/shortlists/{source}/curations"
+    status, _, result = command(review, path, {"selections": [selection]}, expected_head=1)
     assert status == 400 and result["error"]["reason"] == "human_review_acknowledgement_required"
     _, _, history = api(url, campaign_path + "/briefs")
     _, _, current = api(url, f"/briefs/{history['data']['briefs'][0]['brief_id']}")
     revision = {**current["data"]["document"], "objective": "Successor question"}
     assert command(review, campaign_path + "/briefs", {"brief": revision}, expected_head=1)[0] == 200
-    with pytest.raises(EvidenceError, match="brief_version_conflict"):
-        app.campaigns.save_shortlist(comparison_id, (chosen,), app.actor, confirmed=True, expected_version=0,
-                                     request_id=str(uuid.uuid4()))
-    assert app.campaigns.read_campaign(campaign_path.rsplit("/", 1)[1], app.actor)["shortlist_version"] == 0
+    status, _, result = command(review, path, {"selections": [selection], "confirmed": True}, expected_head=1)
+    assert status == 409 and result["error"]["reason"] == "brief_version_conflict"
+    assert app.campaigns.read_campaign(campaign_path.rsplit("/", 1)[1], app.actor)["shortlist_version"] == 1
 
 
 def test_withdrawal_hides_captions_and_saved_or_submitted_reasons(review):
@@ -418,10 +442,18 @@ def test_missing_setup_is_sanitized_and_empty_workspace_guides_loading(stack):
         assert status == 200 and "data-workspace-index" in html and "Create a brief" in html
         status, _, index = api(url, "/campaigns")
         assert status == 200 and index["data"]["inputs"]["catalog_count"] == 0
+        from test_decisions_parity import screen  # local: test_decisions_parity imports this module through its fixtures
+        status, _, options = api(url, "/brief-options")
+        assert status == 200 and options["data"]["catalogs"] == [] and options["data"]["default_catalog_id"] is None
+        setup = screen(url, "?view=new-brief")
+        assert setup.one("data-setup") and not setup.having("data-brief-form")
+        assert any("Offline sample setup" in node["own"] or "uv run smi-ingest register-catalog" in node["own"] for node in setup.elements)
 
 
 def test_structured_profile_http_create_revise_conflict_and_restart(review):
+    from test_decisions_parity import screen  # local: test_decisions_parity imports this module through its fixtures
     app, url = review
+    assert screen(url, "?view=new-brief").one("data-input", "original_input")
     original = 'Seek <Japan> partners; audience and fees remain unverified.'
     status, _, result = command(review, "/campaigns",
                                 {"brief": brief(objective="Structured campaign", target_market="JP", original_input=original)})

@@ -16,7 +16,7 @@ import {createInterface} from 'node:readline';
 import path from 'node:path';
 import {createDocument, location} from './dom.mjs';
 
-const MODULES = ['api', 'catalogs', 'i18n', 'freshness', 'registry', 'shell', 'decision-text', 'decision-ui', 'decision-briefs',
+const MODULES = ['api', 'catalogs', 'i18n', 'freshness', 'registry', 'shell', 'workspace', 'decision-text', 'decision-ui', 'decision-briefs',
   'decision-results', 'decisions'];
 const [origin, search, stepsJson = '[]'] = process.argv.slice(2);
 const steps = JSON.parse(stepsJson);

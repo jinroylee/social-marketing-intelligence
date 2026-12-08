@@ -263,6 +263,7 @@ def test_worker_cost_refusal_remains_waiting_beside_the_original_shortlist(stack
     with served(ReviewApp(app.tasks.db)) as http:
         page = http.get('/shortlists/' + result['shortlist_id'])[1]['data']
         assert page['selected'] == [] and page['disposition']['task_id'] == task_id
+        assert page['disposition']['task']['reason'] == 'cost_allowance_exhausted'
         assert 'cost_allowance_exhausted' in request(http.url, path='/tasks/' + task_id)[2]
 
 
