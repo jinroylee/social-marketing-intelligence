@@ -7,6 +7,7 @@ Every case goes through the public ``/api/v1`` routes of a real server on fixtur
 
 from __future__ import annotations
 
+import json
 import uuid
 
 import pytest
@@ -143,6 +144,37 @@ def test_e92_campaign_comparisons_show_an_unreadable_ranking_configuration(f12):
     sql(f12.db, "UPDATE campaign_ranking_assessments SET configuration='[1]'::jsonb")
     [item] = client.get(f"/campaigns/{campaign['campaign_id']}/comparisons")[1]['data']['ranking_assessments']
     assert item['configuration'] == {'state': 'unreadable', 'code': 'ranking_assessment_unreadable'}
+
+
+def test_e99_campaign_comparisons_keep_the_ranking_assessment_list_under_the_reply_budget(f12):
+    """S12-gate8: 20 assessments with a stored ranking profile of about 200 kB each stay a list of 20 items (AC5, S12-P3)."""
+    client = api(make_app(f12))
+    campaign = start(client, f12.brief())
+    comparison_id = compare(client, campaign)
+    receipts = []
+    for _ in range(20):
+        status, result = recommend(client, campaign, method='ranked')
+        assert status == 200 and (result['receipt']['status'], result['receipt']['reason']) == ('blocked', 'model_route_unavailable'), result
+        receipts.append(result['receipt']['assessment_id'])
+    sql(f12.db, "UPDATE campaign_ranking_assessments SET configuration=jsonb_set(configuration, '{ranking_profile}', "
+                "(SELECT jsonb_object_agg('k' || g, repeat('x', 2000)) FROM generate_series(1, 100) AS g)) WHERE campaign_id=%s",
+        (campaign['campaign_id'],))
+    response = client.app.api.handle('GET', f"/api/v1/campaigns/{campaign['campaign_id']}/comparisons")
+    assert response.status == 200 and len(response.body) <= 1_048_576, (response.status, len(response.body))
+    data = json.loads(response.body)['data']
+    items = data['ranking_assessments']
+    assert isinstance(items, list) and len(items) == 20, items if not isinstance(items, list) else len(items)
+    assert [item['assessment_id'] for item in items] == receipts[::-1] and len(set(receipts)) == 20
+    assert {item['status'] for item in items} == {'blocked'}
+    marker = {'state': 'unreadable', 'code': 'comparison_unreadable'}
+    cut_items = [item for item in items if item['configuration'] == marker]
+    kept = [item for item in items if item['configuration'] != marker]
+    assert cut_items and kept, (len(cut_items), len(kept))
+    assert all(len(item['configuration']['ranking_profile']) == 100 for item in kept)
+    assert (data['ranking_assessment_count'], data['ranking_assessments_truncated']) == (20, False)
+    # Each ranked R5 prepares its own comparison: the 20 newest comparisons are those of the assessments; the first R4 is on the next page.
+    assert [c['comparison_id'] for c in data['comparisons']] == [item['comparison_id'] for item in items]
+    assert data['next_cursor'] == items[-1]['comparison_id'] and comparison_id not in {item['comparison_id'] for item in items}
 
 
 def test_e92_campaign_comparisons_of_a_new_campaign_are_empty(f12):

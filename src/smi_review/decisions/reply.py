@@ -10,6 +10,10 @@ Every S12 route registers through ``read`` or ``command``; no other registration
   or a value of the read that cannot fit becomes ``{"state": "unreadable", "code": ...}``,
   the largest values first, so no S12 read answers HTTP 500 for size. Only a stored value
   that no command admits (old or hand-edited data) can need this.
+- Capped header lists (``CappedList``, S12-gate8): a list with a count and a truncated
+  flag (R9, R15, R18, R19) stays a list. The values of its items become unreadable first,
+  except the identity keys; an oldest item leaves only when that is not sufficient; the
+  truncated flag is set after the budget (fewer items than the count).
 - Writer rule (``Admitted`` and the command checks): every string of a command body is
   text that storage keeps (strict UTF-8 and no U+0000); R6 refuses a repeated support ID
   or unknown code; R1 and R2 refuse a brief whose exact read (R9) would not fit, with room
@@ -52,6 +56,21 @@ def unreadable(code: str) -> dict[str, str]:
 
 
 @dataclass(frozen=True)
+class CappedList:
+    """One capped list in the header of an S12 read (S12-gate8).
+
+    ``path`` names the list from the top of ``data``, for example ``('campaign',
+    'interpretations')``. ``count`` and ``truncated`` are keys of the object that holds the
+    list. The ``identity`` keys of an item never become unreadable.
+    """
+
+    path: tuple[str, ...]
+    identity: frozenset[str]
+    count: str
+    truncated: str
+
+
+@dataclass(frozen=True)
 class ReplyShape:
     """How one S12 read fits the budget.
 
@@ -59,6 +78,7 @@ class ReplyShape:
     (``page``), the code of an item that cannot fit (``item_code``), ``cursor(query,
     items, held)`` (the ``next_cursor`` after the first ``held`` items) and the longest
     ``next_cursor`` of its domain, so that the header is measured at its largest.
+    ``lists`` declares each capped list of the header.
     """
 
     code: str
@@ -66,26 +86,95 @@ class ReplyShape:
     item_code: str | None = None
     cursor: Callable[[Any, list, int], str] | None = None
     longest_cursor: str | None = None
+    lists: tuple[CappedList, ...] = ()
 
     def __post_init__(self):
         if self.page is not None and (self.item_code is None or self.cursor is None or self.longest_cursor is None):
             raise ValueError('a paged reply shape needs an item code, a cursor and the longest cursor')
 
 
-def _shrink(value: Any, limit: int, code: str, keep: frozenset[str] = frozenset()) -> Any:
-    """Return ``value`` when it fits ``limit`` bytes; else replace its largest values (not ``keep``) by the unreadable value."""
-    size = len(encoded(value))
-    if size <= limit:
-        return value
+def _located(data: dict, capped: CappedList) -> tuple[dict, list] | None:
+    """The object that holds the capped list and the list, or None when the read has no such list (an unreadable parent)."""
+    holder: Any = data
+    for key in capped.path[:-1]:
+        holder = holder.get(key) if isinstance(holder, dict) else None
+    items = holder.get(capped.path[-1]) if isinstance(holder, dict) else None
+    return (holder, items) if isinstance(items, list) else None
+
+
+def _copied(value: dict, lists: tuple[CappedList, ...]) -> dict:
+    """A copy of ``value`` that ``_fit`` can change: the top object, each parent of a capped list, the list and its items."""
+    result = dict(value)
+    for capped in lists:
+        holder = result
+        for key in capped.path[:-1]:
+            if not isinstance(holder.get(key), dict):
+                break
+            holder[key] = holder = dict(holder[key])
+        else:
+            if isinstance(holder.get(capped.path[-1]), list):
+                holder[capped.path[-1]] = [dict(item) if isinstance(item, dict) else item for item in holder[capped.path[-1]]]
+    return result
+
+
+def _flagged(value: dict, lists: tuple[CappedList, ...]) -> None:
+    """Set each truncated flag from the list as it is now: true when it holds fewer items than its count."""
+    for capped in lists:
+        found = _located(value, capped)
+        if found is not None and type(found[0].get(capped.count)) is int:
+            found[0][capped.truncated] = len(found[1]) < found[0][capped.count]
+
+
+def _slots(value: dict, lists: tuple[CappedList, ...], keep: frozenset[str]) -> list[tuple[int, dict, str]]:
+    """Each value that may become unreadable, with its size: the item values of a capped list except identity keys, and each other value."""
+    lists_at = {capped.path: capped for capped in lists}
+    parents = {capped.path[:index] for capped in lists for index in range(1, len(capped.path))}
+    fixed = {capped.path[:-1] + (key,) for capped in lists for key in (capped.count, capped.truncated)}
+    slots: list[tuple[int, dict, str]] = []
+
+    def walk(holder: dict, prefix: tuple[str, ...]) -> None:
+        for key, child in holder.items():
+            path = prefix + (key,)
+            if path in lists_at and isinstance(child, list):
+                identity = lists_at[path].identity
+                slots.extend((len(encoded(v)), item, k) for item in child if isinstance(item, dict) for k, v in item.items() if k not in identity)
+            elif path in parents and isinstance(child, dict):
+                walk(child, path)
+            elif path not in fixed and not (prefix == () and key in keep):
+                slots.append((len(encoded(child)), holder, key))
+    walk(value, ())
+    return slots
+
+
+def _fit(value: Any, limit: int, code: str, lists: tuple[CappedList, ...] = (), keep: frozenset[str] = frozenset()) -> Any:
+    """Return ``value`` fitted to ``limit`` bytes by the reader rule, with the truncated flag of each capped list set after the budget.
+
+    First the largest values (not ``keep``, not an identity key of a capped item) become
+    the unreadable value of ``code``; then the oldest (last) item leaves, one at a time,
+    from the capped list with the most items (then the largest last item). A value that still cannot fit becomes the
+    unreadable value.
+    """
     marker = unreadable(code)
     if not isinstance(value, dict):
-        return marker
-    small, result = len(encoded(marker)), dict(value)
-    for part, key in sorted(((len(encoded(v)), k) for k, v in result.items() if k not in keep), reverse=True):
+        return value if len(encoded(value)) <= limit else marker
+    result = _copied(value, lists)
+    _flagged(result, lists)
+    size = len(encoded(result))
+    if size <= limit:
+        return result
+    small = len(encoded(marker))
+    for part, holder, key in sorted(_slots(result, lists, keep), key=lambda slot: slot[0], reverse=True):
         if size <= limit or part <= small:
             break
-        result[key], size = marker, size - part + small
-    return result
+        holder[key], size = marker, size - part + small
+    while size > limit:
+        found = [items for items in (_located(result, capped) for capped in lists) if items is not None and items[1]]
+        if not found:
+            break
+        max(found, key=lambda pair: (len(pair[1]), len(encoded(pair[1][-1]))))[1].pop()
+        _flagged(result, lists)
+        size = len(encoded(result))
+    return result if size <= limit else marker
 
 
 def bounded(result: ApiRead, shape: ReplyShape, query: Any = None) -> ApiRead:
@@ -94,17 +183,17 @@ def bounded(result: ApiRead, shape: ReplyShape, query: Any = None) -> ApiRead:
         return result
     budget, data = read_data_budget(result.frontier, result.allowed_actions), result.data
     if shape.page is None:
-        return dataclasses.replace(result, data=_shrink(data, budget, shape.code))
+        return dataclasses.replace(result, data=_fit(data, budget, shape.code, shape.lists))
     key, items, item_code = shape.page, data[shape.page], shape.item_code or shape.code
-    header = _shrink({**data, key: [], 'next_cursor': shape.longest_cursor}, budget - len(encoded(unreadable(item_code))), shape.code,
-                     frozenset({key, 'next_cursor'}))
+    header = _fit({**data, key: [], 'next_cursor': shape.longest_cursor}, budget - len(encoded(unreadable(item_code))), shape.code,
+                  shape.lists, frozenset({key, 'next_cursor'}))
     used, held = len(encoded(header)), list[Any]()
     for item in items:
         size = len(encoded(item)) + (1 if held else 0)
         if used + size > budget:
             if held:
                 break
-            item = _shrink(item, budget - used, item_code)
+            item = _fit(item, budget - used, item_code)
             size = len(encoded(item))
         held.append(item)
         used += size
