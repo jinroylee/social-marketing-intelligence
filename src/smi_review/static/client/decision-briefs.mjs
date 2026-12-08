@@ -1,5 +1,5 @@
 /** Brief screens of the campaign decisions (S12 AC13): the brief form (create and revise,
- * with the catalog options of R18), the campaign history (R10, R11, R19) and the
+ * with the catalog options and the catalog choices of R18), the campaign history (R10, R11, R19) and the
  * interpretation view with the explicit interpretation choice and the recommend action
  * (R3, R4, R5, R9, R12, R17).
  *
@@ -9,8 +9,8 @@
 import {ERROR} from './registry.mjs';
 import {reasonText} from './catalogs.mjs';
 import {
-  DISPOSITION_TEXT, EMPTY_REASON_TEXT, FIELD_TEXT, KIND_TEXT, LABEL, METHOD_LABEL_TEXT, METHOD_TEXT, OPTION_TEXT, ROUTE_TEXT,
-  SOURCE_MODE_TEXT, STATUS_TEXT, UNREADABLE_TEXT, VIEW_STATE_TEXT, codeText,
+  CHOICE_TRUNCATED_TEXT, DISPOSITION_TEXT, EMPTY_REASON_TEXT, FIELD_TEXT, KIND_TEXT, LABEL, MARKER_TEXT, METHOD_LABEL_TEXT, METHOD_TEXT,
+  OPTION_TEXT, ROUTE_TEXT, SOURCE_MODE_TEXT, SPECIFICITY_TEXT, STATUS_TEXT, UNREADABLE_TEXT, VIEW_STATE_TEXT, codeText,
 } from './decision-text.mjs';
 import {codePoints, createCommand, errorNodes, headsLine, readHeads} from './decision-ui.mjs';
 import {SETUP_COMMANDS} from './workspace.mjs';
@@ -73,6 +73,28 @@ export function briefDocument(draft) {
   return document;
 }
 
+const VALUES_LIST = 'decision-catalog-values';
+const CHOICE_LISTS = Object.freeze({brands: 'brand_id', products: 'product_id', topics: 'topic_id', markers: 'marker'});
+
+/** The items of one R18 choice list whose identity is a string; a list that is not a list (unreadable) gives none. */
+function choiceItems(choices, list) {
+  const items = choices?.[list];
+  return Array.isArray(items) ? items.filter(item => typeof item?.[CHOICE_LISTS[list]] === 'string') : [];
+}
+const nameOf = (item, key) => typeof item.name === 'string' ? item.name : item[key];
+
+/** The starting document of the retired form for R18 `choices`: the first brand, its first product and one
+ * required relevance criterion; null when the catalog has no brand. Labels are in the current locale. */
+export function startingBrief(choices, translator) {
+  const [brand] = choiceItems(choices, 'brands');
+  if (!brand) return null;
+  const product = choiceItems(choices, 'products').find(item => item.brand_id === brand.brand_id);
+  return {brand_id: brand.brand_id, product_ids: product ? product.product_id : '', platforms: 'tiktok', criteria: [{id: 'relevance',
+    label: (product ? LABEL.startProduct : LABEL.startBrand)(translator), kind: product ? 'product_mention' : 'brand_mention',
+    value: product ? product.product_id : brand.brand_id, required: true, operator: 'include', unknown_handling: 'acknowledge'}]};
+}
+const startKey = draft => JSON.stringify([draft.brand_id, draft.product_ids, draft.platforms, draft.criteria]);
+
 /** The AC8 bounds that the draft goes above, as `{field, limit}` once per field, in form order. */
 export function briefHints(draft) {
   const hints = new Map();
@@ -102,9 +124,11 @@ export function briefHints(draft) {
 /** Render the brief form for `draft` (changed in place) into `part`.
  *
  * With `catalogs` (the catalog IDs of R18) the catalog is a choice of those IDs and of the
- * draft value; without them it is typed text.
+ * draft value, and `onCatalog` gets a changed choice; without them it is typed text. With
+ * `choices` (R18 data of one catalog) the form also offers its brands, products and criterion
+ * values by name (S12-P4); the typed fields stay and stay the source of the draft.
  */
-function briefForm(part, draft, catalogs = null) {
+function briefForm(part, draft, {catalogs = null, choices = null, onCatalog = () => {}} = {}) {
   const form = part.part('form', {'data-brief-form': '', novalidate: ''});
   const hints = form.part('div', {'data-brief-hints': '', role: 'status'});
   const showHints = () => {
@@ -117,10 +141,72 @@ function briefForm(part, draft, catalogs = null) {
     form.input(target[name], value => { target[name] = value; showHints(); }, {'data-input': name, ...attributes}));
   const catalog = catalogs?.length
     ? form.field(FIELD_TEXT.catalog_id, form.select([...new Set([...catalogs, draft.catalog_id].filter(Boolean))].map(id => [id, () => id]),
-      draft.catalog_id, value => { draft.catalog_id = value; showHints(); }, {'data-input': 'catalog_id'}))
+      draft.catalog_id, value => { draft.catalog_id = value; showHints(); onCatalog(value); }, {'data-input': 'catalog_id'}))
     : text('catalog_id');
-  form.add(form.text('h2', LABEL.briefForm), catalog, text('brand_id'),
-    form.text('small', LABEL.listHelp), text('product_ids'), text('objective', draft, {rows: '3'}), text('target_market'), text('platforms'));
+  const brands = choiceItems(choices, 'brands'), products = choiceItems(choices, 'products');
+  const listed = value => brands.some(item => item.brand_id === value) ? value : '';
+  let brandChoice = null;
+  const brandInput = form.input(draft.brand_id, value => {
+    draft.brand_id = value;
+    if (brandChoice) brandChoice.value = listed(value);
+    showHints();
+  }, {'data-input': 'brand_id'});
+  const productBoxes = [];
+  const productInput = form.input(draft.product_ids, value => {
+    draft.product_ids = value;
+    const chosen = new Set(splitList(value));
+    for (const box of productBoxes) box.checked = chosen.has(box.getAttribute('data-product-choice'));
+    showHints();
+  }, {'data-input': 'product_ids'});
+  form.add(form.text('h2', LABEL.briefForm), catalog);
+  if (brands.length) {
+    brandChoice = form.select([['', LABEL.typedChoice], ...brands.map(item => [item.brand_id, () => nameOf(item, 'brand_id')])],
+      listed(draft.brand_id), value => {
+        if (value === '') return;
+        draft.brand_id = value;
+        brandInput.value = value;
+        showHints();
+      }, {'data-brand-choice': ''});
+    form.add(form.field(LABEL.brandChoice, brandChoice));
+  }
+  form.add(form.field(FIELD_TEXT.brand_id, brandInput), form.text('small', LABEL.listHelp));
+  if (products.length) {
+    const box = form.part('fieldset', {'data-product-choices': ''});
+    box.add(box.text('legend', LABEL.productChoices));
+    const chosen = new Set(splitList(draft.product_ids));
+    for (const item of products) {
+      const choice = box.checkbox(chosen.has(item.product_id), checked => {
+        const ids = splitList(draft.product_ids).filter(id => id !== item.product_id);
+        if (checked) ids.push(item.product_id);
+        draft.product_ids = ids.join(', ');
+        productInput.value = draft.product_ids;
+        showHints();
+      }, {'data-product-choice': item.product_id});
+      productBoxes.push(choice);
+      const label = box.make('label', {'data-brand': typeof item.brand_id === 'string' ? item.brand_id : ''});
+      label.append(choice, box.text('span', tr => `${nameOf(item, 'product_id')} · ${codeText(SPECIFICITY_TEXT, item.specificity)(tr)}`));
+      box.add(label);
+    }
+    form.add(box.mount);
+  }
+  form.add(form.field(FIELD_TEXT.product_ids, productInput));
+  for (const list of Object.keys(CHOICE_LISTS)) {
+    const count = choices?.[`${list.slice(0, -1)}_count`];
+    if (choices?.[`${list}_truncated`] === true && Number.isInteger(count)) {
+      form.add(form.text('p', CHOICE_TRUNCATED_TEXT[list](choiceItems(choices, list).length, count), {'data-truncated': list}));
+    }
+  }
+  const values = [...brands.map(item => [item.brand_id, nameOf(item, 'brand_id')]), ...products.map(item => [item.product_id, nameOf(item, 'product_id')]),
+    ...choiceItems(choices, 'topics').map(item => [item.topic_id, nameOf(item, 'topic_id')])];
+  const markers = choiceItems(choices, 'markers').map(item => item.marker);
+  const suggested = values.length + markers.length > 0;
+  if (suggested) {
+    const list = form.part('datalist', {id: VALUES_LIST, 'data-catalog-values': ''});
+    for (const [value, name] of values) list.add(list.value('option', name, {value}));
+    for (const marker of markers) list.add(list.text('option', codeText(MARKER_TEXT, marker), {value: marker}));
+    form.add(list.mount);
+  }
+  form.add(text('objective', draft, {rows: '3'}), text('target_market'), text('platforms'));
   const criteria = form.part('fieldset', {'data-criteria': ''});
   const accounts = form.part('fieldset', {'data-known-accounts': ''});
   function renderCriteria() {
@@ -129,7 +215,8 @@ function briefForm(part, draft, catalogs = null) {
     draft.criteria.forEach((item, index) => {
       const row = criteria.part('div', {'data-criterion-row': String(index)});
       const input = name => row.field(FIELD_TEXT[`criterion_${name}`] ?? FIELD_TEXT[name],
-        row.input(item[name], value => { item[name] = value; showHints(); }, {'data-input': `criterion_${name}`}));
+        row.input(item[name], value => { item[name] = value; showHints(); },
+          {'data-input': `criterion_${name}`, ...(name === 'value' && suggested ? {list: VALUES_LIST} : {})}));
       row.add(input('id'), input('label'),
         row.field(FIELD_TEXT.criterion_kind, row.select(CRITERION_KINDS.map(kind => [kind, KIND_TEXT[kind]]), item.kind,
           value => { item.kind = value; }, {'data-input': 'criterion_kind'})),
@@ -192,8 +279,10 @@ export function openBriefForm(ctx, query) {
   const revise = query.view === 'edit-brief';
   let closed = false;
   const draft = emptyBrief();
-  let catalogs = null;
+  let catalogs = null, choices = null, started = null, formPart = null;
   ui.add(ui.text('h2', revise ? LABEL.editBrief : LABEL.newBrief));
+  const notice = ui.part('div', {'data-choices-notice': ''});
+  ui.add(notice.mount);
   if (!revise) { loadOptions(); return {close() { closed = true; }}; }
   if (query.campaign === null || query.campaign === 'invalid') { ui.add(ui.text('p', VIEW_STATE_TEXT['not-found'], {'data-view-state': 'not-found'})); return {close() {}}; }
   let heads = null;
@@ -217,6 +306,10 @@ export function openBriefForm(ctx, query) {
     const document = response.data.document;
     if (document?.state === 'unreadable') { ui.add(ui.text('p', codeText(UNREADABLE_TEXT, document.code), {'data-unreadable': ''})); return; }
     Object.assign(draft, briefDraft(document));
+    // The revise form offers the choices of the brief's catalog; without them the typed fields stay.
+    const options = draft.catalog_id ? await api.read(`/brief-options?catalog_id=${encodeURIComponent(draft.catalog_id)}`) : null;
+    if (closed) return;
+    if (options?.kind === 'read') choices = options.data;
     start();
   })();
   /** R18: fill the default catalog and offer the others; with no catalog show the setup guidance; a refused read keeps typed text. */
@@ -234,10 +327,36 @@ export function openBriefForm(ctx, query) {
     const fallback = response.data.default_catalog_id;
     draft.catalog_id = typeof fallback === 'string' ? fallback : ids[0];
     catalogs = ids;
+    if (response.data.catalog_id === draft.catalog_id) useChoices(response.data);
     start();
   }
+  /** Take the R18 choices of the chosen catalog; an unchanged starting document follows the catalog (S12-P4). */
+  function useChoices(data) {
+    choices = data;
+    const begin = startingBrief(data, ctx.translator);
+    if (started === null || started === startKey(draft)) {
+      if (begin) Object.assign(draft, begin);
+      started = startKey(draft);
+    }
+  }
+  async function chooseCatalog(id) {
+    if (choices?.catalog_id === id) return;
+    const response = await api.read(`/brief-options?catalog_id=${encodeURIComponent(id)}`);
+    if (closed || draft.catalog_id !== id) return;
+    notice.clear();
+    if (response.kind === 'read') useChoices(response.data);
+    else { choices = null; notice.add(...refusedNodes(notice, response)); }
+    render();
+  }
+  function render() {
+    formPart.clear();
+    briefForm(formPart, draft, {catalogs, choices, onCatalog: chooseCatalog});
+  }
   function start() {
-    briefForm(ui, draft, catalogs);
+    if (started === null) started = startKey(draft);
+    formPart = ui.part('div', {'data-brief-form-part': ''});
+    ui.add(formPart.mount);
+    render();
     const actions = ui.part('div', {'data-brief-actions': ''});
     ui.add(actions.mount);
     const command = createCommand(actions, api, {onDone: receipt => {

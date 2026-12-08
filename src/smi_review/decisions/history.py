@@ -5,8 +5,9 @@ points (``text.cut``) and keeps ``document.original_input`` of R9 uncut. History
 take a decimal version cursor (R10, R11) or the last interpretation or comparison ID
 (R17, R19). Each read registers through ``reply.read``, so its reply fits 1 MiB
 (S12-R3-B1). R15 lists the 20 newest succeeded interpretations and the 20 newest actions
-with their counts (S12-R3-B3); R18 lists at most 50 catalogs and R19 the 20 newest
-ranking assessments, each with its count.
+with their counts (S12-R3-B3); R18 lists at most 50 catalogs and at most 50 brands,
+products, topics and markers of one catalog (S12-P4), and R19 the 20 newest ranking
+assessments, each with its count.
 """
 
 from __future__ import annotations
@@ -15,14 +16,18 @@ import re
 import uuid
 from typing import TYPE_CHECKING
 
+import psycopg
+
 from smi_campaigns import reads as campaign_reads
+from smi_ingestion.evidence import EvidenceError
+from smi_knowledge.extraction import CAPTION_MARKERS
 from smi_tasks.campaigns import REGENERATION_UNREADABLE
 
 from ..api.contracts import ApiRead
 from ..api.router import Route
 from . import reply
-from .commands import canonical_uuid, owner_call
-from .faults import invalid
+from .commands import TEXT_BOUNDS, canonical_uuid, owner_call
+from .faults import campaign_fault, invalid, unavailable
 from .text import cut
 
 if TYPE_CHECKING:
@@ -37,7 +42,11 @@ _INTERPRETATIONS = reply.CappedList(('interpretations',), frozenset({'interpreta
 _OFFER_LISTS = (reply.CappedList(('campaign', 'interpretations'), frozenset({'interpretation_id'}), 'interpretation_count',
                                  'interpretations_truncated'),
                 reply.CappedList(('actions',), frozenset({'request_id'}), 'action_count', 'actions_truncated'))
-_CATALOGS = reply.CappedList(('catalogs',), frozenset({'catalog_id'}), 'catalog_count', 'catalogs_truncated')
+_CATALOGS = (reply.CappedList(('catalogs',), frozenset({'catalog_id'}), 'catalog_count', 'catalogs_truncated'),
+             reply.CappedList(('brands',), frozenset({'brand_id'}), 'brand_count', 'brands_truncated'),
+             reply.CappedList(('products',), frozenset({'product_id', 'brand_id'}), 'product_count', 'products_truncated'),
+             reply.CappedList(('topics',), frozenset({'topic_id'}), 'topic_count', 'topics_truncated'),
+             reply.CappedList(('markers',), frozenset({'marker'}), 'marker_count', 'markers_truncated'))
 _RANKINGS = reply.CappedList(('ranking_assessments',), frozenset({'assessment_id', 'comparison_id', 'shortlist_id'}),
                              'ranking_assessment_count', 'ranking_assessments_truncated')
 
@@ -69,6 +78,21 @@ def page_query(document: dict, *, version_cursor: bool) -> tuple[str | int | Non
 def _no_query(document: dict) -> None:
     if document:
         raise invalid()
+
+
+def options_query(document: dict) -> str | None:
+    """Parse the optional R18 ``catalog_id``: one value that is not blank and has at most 100 code points."""
+    if set(document) - {'catalog_id'}:
+        raise invalid()
+    catalog_id = _one(document, 'catalog_id')
+    if catalog_id is not None and (not catalog_id.strip() or len(catalog_id) > TEXT_BOUNDS['catalog_id']):
+        raise invalid()
+    return catalog_id
+
+
+def _capped(name: str, count: str, items: list) -> dict:
+    """A catalog list of R18: the first 50 items, the count and the truncated flag."""
+    return {name: items[:CATALOG_LIST_LIMIT], count: len(items), f'{name}_truncated': len(items) > CATALOG_LIST_LIMIT}
 
 
 class History:
@@ -150,13 +174,37 @@ class History:
         return ApiRead(cut({'interpretations': page['interpretations'], 'next_cursor': page['next_after']}), request_time=page['checked_at'])
 
     # R18
-    def brief_options(self, context, query: None) -> ApiRead:
-        """The default catalog of a new brief (the configured one, else the first registered) and the catalog IDs (R18)."""
-        catalogs = owner_call(self.w.knowledge.list_catalogs, self.w.reviewer())
+    def brief_options(self, context, catalog_id: str | None) -> ApiRead:
+        """The catalogs of a new brief and the choices of one catalog (R18, S12-P1, S12-P4).
+
+        ``default_catalog_id`` is the configured one, else the first registered. The brands,
+        products and topics are of ``catalog_id``, else of the default when it is registered;
+        an unknown ``catalog_id`` is 404. Names come from the catalog; aliases are not sent.
+        """
+        reviewer = self.w.reviewer()
+        catalogs = owner_call(self.w.knowledge.list_catalogs, reviewer)
         default = self.w.default_catalog_id or (catalogs[0]['catalog_id'] if catalogs else None)
-        data = {'default_catalog_id': default, 'catalogs': [{'catalog_id': c['catalog_id']} for c in catalogs[:CATALOG_LIST_LIMIT]],
-                'catalog_count': len(catalogs), 'catalogs_truncated': len(catalogs) > CATALOG_LIST_LIMIT}
+        chosen = catalog_id or (default if any(c['catalog_id'] == default for c in catalogs) else None)
+        document = self._catalog(chosen, reviewer) if chosen is not None else {'brands': [], 'products': [], 'topics': []}
+        data = {'default_catalog_id': default,
+                **_capped('catalogs', 'catalog_count', [{'catalog_id': c['catalog_id']} for c in catalogs]),
+                'catalog_id': chosen,
+                **_capped('brands', 'brand_count', [{'brand_id': b['id'], 'name': b['name']} for b in document['brands']]),
+                **_capped('products', 'product_count', [{'product_id': p['id'], 'name': p['name'], 'brand_id': p['brand_id'],
+                                                         'specificity': p['specificity']} for p in document['products']]),
+                **_capped('topics', 'topic_count', [{'topic_id': t['id'], 'name': t['name']} for t in document['topics']]),
+                **_capped('markers', 'marker_count', [{'marker': marker} for marker in CAPTION_MARKERS])}
         return ApiRead(cut(data))
+
+    def _catalog(self, catalog_id: str, reviewer) -> dict:
+        """The stored catalog document; an unknown catalog is 404, and a stored document that fails the owner check is 503."""
+        try:
+            return self.w.knowledge.catalog(catalog_id, reviewer).document
+        except EvidenceError as error:
+            # The request is valid; only a catalog that the owner cannot read is a server-side failure.
+            raise (campaign_fault(error) if error.code == 'knowledge_catalog_not_found' else unavailable()) from None
+        except (psycopg.Error, OSError):
+            raise unavailable() from None
 
     # R19
     def comparisons(self, context, query: tuple) -> ApiRead:
@@ -187,8 +235,6 @@ class History:
         def version(query, items, held):
             return str(items[held - 1]['version'])
 
-        def nothing(document, captures):
-            _no_query(document)
         return (reply.read('/briefs/(?P<brief_id>[^/]+)', exact('brief_id'), self.brief, reply.ReplyShape(brief, lists=(_INTERPRETATIONS,))),
                 reply.read('/campaigns/(?P<campaign_id>[^/]+)/briefs', paged('campaign_id', True), self.briefs,
                            reply.ReplyShape(brief, 'briefs', brief, version, longest_version)),
@@ -203,7 +249,8 @@ class History:
                 reply.read('/briefs/(?P<brief_id>[^/]+)/interpretations', paged('brief_id', False), self.interpretations,
                            reply.ReplyShape(brief, 'interpretations', brief, lambda query, items, held: items[held - 1]['interpretation_id'],
                                             longest_id)),
-                reply.read('/brief-options', nothing, self.brief_options, reply.ReplyShape(brief, lists=(_CATALOGS,))),
+                reply.read('/brief-options', lambda document, captures: options_query(document), self.brief_options,
+                           reply.ReplyShape(brief, lists=_CATALOGS)),
                 reply.read('/campaigns/(?P<campaign_id>[^/]+)/comparisons', paged('campaign_id', False), self.comparisons,
                            reply.ReplyShape(campaign_reads.COMPARISON_UNREADABLE, 'comparisons', campaign_reads.COMPARISON_UNREADABLE,
                                             lambda query, items, held: items[held - 1]['comparison_id'], longest_id, lists=(_RANKINGS,))))

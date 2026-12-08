@@ -133,6 +133,21 @@ def test_s12_parity_brief_options_cap_each_catalog_list_at_50_with_the_count(f12
     assert [(len(data[key]), data[f'{key[:-1]}_count'], data[f'{key}_truncated']) for key in ('brands', 'products', 'topics')] == [(50, 50, False)] * 3
 
 
+def test_s12_parity_brief_options_with_an_unregistered_default_give_no_choices(f12):
+    status, read = api(make_app(f12, default_catalog_id='k-not-registered')).get('/brief-options')
+    data = read['data']
+    assert status == 200 and data['default_catalog_id'] == 'k-not-registered' and data['catalogs'] == [{'catalog_id': F12_CATALOG_ID}]
+    assert (data['catalog_id'], data['brands'], data['products'], data['topics']) == (None, [], [], [])
+    assert (data['brand_count'], data['product_count'], data['topic_count'], data['marker_count']) == (0, 0, 0, 3)
+
+
+def test_s12_parity_brief_options_of_a_stored_catalog_that_fails_validation_are_unavailable(f12):
+    sql(f12.db, "UPDATE knowledge_catalogs SET document = document - 'brands' WHERE catalog_id = %s", (F12_CATALOG_ID,))
+    status, result = api(make_app(f12)).get('/brief-options')
+    assert (status, result['error']['code'], result['error']['reason']) == (503, 'unavailable', None)
+    assert 'Orbelle' not in json.dumps(result)
+
+
 def test_s12_parity_brief_options_of_an_unknown_catalog_are_not_found(f12):
     before = snapshot(f12.db)
     status, result = api(make_app(f12)).get('/brief-options?catalog_id=k-missing')

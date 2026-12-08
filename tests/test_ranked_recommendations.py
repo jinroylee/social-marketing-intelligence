@@ -99,6 +99,9 @@ def test_http_ranked_save_protects_authority_and_reopens_escaped_provenance_afte
     with served(app) as http:
         fields = body(target=campaign['brief_id'], expected_head=heads(1, 0), payload={'method': 'ranked', 'interpretation_id': None})
         assert http.post(action, {**fields, 'payload': {**fields['payload'], 'task_approval': 'yes'}})[0] == 400
+        # The same forged key beside the four envelope keys, as the base form field was.
+        status, rejected = http.post(action, {**fields, 'task_approval': 'yes'})
+        assert status == 400 and rejected['error']['code'] == 'invalid_request'
         assert http.post(action, fields, headers={'Origin': 'http://evil.invalid'})[0] == 403
         assert http.post(action, fields, csrf=False, headers={'X-CSRF-Token': 'bad'})[0] == 403
         status, page = http.post(action, fields)

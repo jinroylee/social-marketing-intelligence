@@ -107,6 +107,9 @@ def test_http_recommends_and_saves_with_server_producer_without_review_then_reop
         for forged in ({'actor': 'human'}, {'recorded_by': 'actual-marketer'}, {'confirmed': 'yes'}, {'origin': 'campaign'}):
             status, rejected = http.post(action, {**fields, 'payload': {**fields['payload'], **forged}})
             assert status == 400 and rejected['error']['code'] == 'invalid_request'
+            # The same forged key beside the four envelope keys, as the base form field was.
+            status, rejected = http.post(action, {**fields, **forged})
+            assert status == 400 and rejected['error']['code'] == 'invalid_request', forged
         status, saved = http.post(action, fields)
         assert status == 200 and saved['receipt']['status'] == 'generated'
         shortlist_id = saved['receipt']['shortlist_id']

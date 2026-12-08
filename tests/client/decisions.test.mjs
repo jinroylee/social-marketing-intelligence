@@ -824,10 +824,35 @@ test('s12-parity a catalog change keeps a changed draft, and a brand-only catalo
   assert.equal(s.one('[data-input="brand_id"]').value, 'my-brand', 'a changed draft stays');
   assert.equal(s.one('[data-input="product_ids"]').value, 'aprilskin-hero-cushion');
   assert.equal(s.one('[data-input="catalog_id"]').value, 'k-second');
+  const unlisted = setup({search: '?view=new-brief', routes: {'GET /brief-options': read({...BEAUTY, catalog_id: null, brands: [], products: [],
+    default_catalog_id: 'k-second'}), 'GET /brief-options?catalog_id=beauty-v1': read(BEAUTY)}});
+  await settle();
+  assert.equal(unlisted.one('[data-brand-choice]'), null, 'no choices without a listed catalog');
+  unlisted.type(unlisted.one('[data-input="brand_id"]'), 'typed-brand');
+  const select = unlisted.one('[data-input="catalog_id"]');
+  select.value = 'beauty-v1';
+  select.dispatchEvent(new Event('change'));
+  await settle();
+  assert.equal(unlisted.one('[data-input="brand_id"]').value, 'typed-brand', 'a typed draft stays when the first read gave no choices');
+  assert.equal(unlisted.one('[data-brand-choice]').value, '');
   const fresh = setup({search: '?view=new-brief', routes: {'GET /brief-options': read({...brandOnly, default_catalog_id: 'k-second'})}});
   await settle();
   assert.deepEqual(['brand_id', 'product_ids', 'criterion_kind', 'criterion_label', 'criterion_value'].map(name => fresh.one(`[data-input="${name}"]`).value),
     ['b1-orbelle', '', 'brand_mention', catalogs.en['decisions.start.brand'], 'b1-orbelle']);
+});
+
+test('s12-parity the revise form offers the choices of the brief catalog and keeps the saved document', async () => {
+  const saved = choices('beauty-v1', [{brand_id: 'B1', name: 'Brand One'}, {brand_id: 'B2', name: 'Brand Two'}],
+    [{product_id: 'P1', name: 'Product One', brand_id: 'B1', specificity: 'family'}, {product_id: 'P2', name: 'Product Two', brand_id: 'B1', specificity: 'variant'}]);
+  const s = setup({search: `?view=edit-brief&campaign=${C}`, routes: {...heads(1, 0), [`GET /briefs/${B}`]: brief(),
+    'GET /brief-options?catalog_id=beauty-v1': read(saved)}});
+  await settle();
+  assert.ok(s.calls.some(call => call.path === '/brief-options?catalog_id=beauty-v1'));
+  assert.equal(s.one('[data-brand-choice]').value, 'B1');
+  assert.deepEqual(productsChecked(s), ['P1']);
+  assert.deepEqual(['brand_id', 'product_ids', 'criterion_id'].map(name => s.one(`[data-input="${name}"]`).value), ['B1', 'P1', 'c-brand'],
+    'the saved document stays; no starting document');
+  assert.equal(s.one('[data-input="catalog_id"]').tagName, 'INPUT', 'the revise form keeps the saved catalog as text');
 });
 
 test('s12-p2 s12-p3 campaign screen: comparisons newest first with links and paging, and the ranking assessments (R19)', async () => {

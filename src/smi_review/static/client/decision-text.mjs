@@ -121,6 +121,20 @@ export const OPTION_TEXT = Object.freeze({
   include: tr => tr.t('decisions.option.include'), exclude: tr => tr.t('decisions.option.exclude'),
   acknowledge: tr => tr.t('decisions.option.acknowledge'), defer: tr => tr.t('decisions.option.defer'),
 });
+/** R18 catalog choices (S12-P4): product specificity, the caption markers and the truncation note of each list. */
+export const SPECIFICITY_TEXT = Object.freeze({
+  family: tr => tr.t('decisions.specificity.family'), variant: tr => tr.t('decisions.specificity.variant'),
+});
+export const MARKER_TEXT = Object.freeze({
+  kana: tr => tr.t('decisions.marker.kana'), pr_marker: tr => tr.t('decisions.marker.pr_marker'),
+  qoo10_reference: tr => tr.t('decisions.marker.qoo10_reference'),
+});
+export const CHOICE_TRUNCATED_TEXT = Object.freeze({
+  brands: (shown, count) => tr => tr.t('decisions.truncated.brands', {shown, count}),
+  products: (shown, count) => tr => tr.t('decisions.truncated.products', {shown, count}),
+  topics: (shown, count) => tr => tr.t('decisions.truncated.topics', {shown, count}),
+  markers: (shown, count) => tr => tr.t('decisions.truncated.markers', {shown, count}),
+});
 
 /** Fixed screen labels. */
 export const LABEL = Object.freeze({
@@ -172,4 +186,7 @@ export const LABEL = Object.freeze({
   noComparisons: tr => tr.t('decisions.noComparisons'), noRankings: tr => tr.t('decisions.noRankings'),
   cost: tr => tr.t('decisions.cost'), savedResult: tr => tr.t('decisions.savedResult'),
   configuration: tr => tr.t('decisions.configuration'),
+  typedChoice: tr => tr.t('decisions.option.typed'), brandChoice: tr => tr.t('decisions.field.brand_choice'),
+  productChoices: tr => tr.t('decisions.productChoices'),
+  startProduct: tr => tr.t('decisions.start.product'), startBrand: tr => tr.t('decisions.start.brand'),
 });
