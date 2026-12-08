@@ -1,0 +1,3 @@
+# Owner decisions 2026-12-09 (via AskUserQuestion in the orchestrator session)
+- S12 sign-off: APPROVED (decision S12-signoff-2026-12-09; approval commit b0b71d248534defe910af49b02da147cd6fafbb0; manifest SHA-256 060329fccd4f29e4f8419f075e36876b2946e887005f2ab8d96b022102fb10ec). The coordinator installed the trust entry (backup first).
+- S13-Q3: APPROVED. The Implementor may edit the existing tests that call the retired task pages /tasks, /tasks/{id} and /tasks/{id}/lineage (mainly tests/test_task_lineage.py, tests/test_tasks.py, tests/client/task-coverage.mjs). Only the route calls change; the owner assertions stay; one parity test for each retired page. The exact edit lines go to the S13 sign-off pack for the guard.
