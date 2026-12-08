@@ -420,7 +420,7 @@ export function openInterpretation(ctx, query) {
     // R9 route state: the current server configuration of interpretation, not a saved value.
     const route = data.interpretation_route;
     if (route) {
-      const state = route.status === 'configured' ? route.execution_mode : 'unavailable';
+      const state = route.status === 'configured' ? route.execution_mode : route.status;
       briefPart.add(briefPart.text('p', codeText(ROUTE_TEXT, state), {'data-interpretation-route': state ?? ''}));
       if (route.reason) briefPart.add(briefPart.code(route.reason, {'data-route-reason': ''}));
     }

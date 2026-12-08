@@ -62,7 +62,7 @@ export const EXECUTION_TEXT = Object.freeze({
 });
 /** The interpretation route state of R9: unavailable, or configured with its execution mode. */
 export const ROUTE_TEXT = Object.freeze({
-  unavailable: tr => tr.t('decisions.route.unavailable'), simulated: tr => tr.t('decisions.route.simulated'),
+  [UNAVAILABLE]: tr => tr.t('decisions.route.unavailable'), simulated: tr => tr.t('decisions.route.simulated'),
   provider: tr => tr.t('decisions.route.provider'),
 });
 export const JUDGMENT_TEXT = Object.freeze({
