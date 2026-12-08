@@ -165,14 +165,16 @@ def test_e99_campaign_comparisons_keep_the_ranking_assessment_list_under_the_rep
     items = data['ranking_assessments']
     assert isinstance(items, list) and len(items) == 20, items if not isinstance(items, list) else len(items)
     assert [item['assessment_id'] for item in items] == receipts[::-1] and len(set(receipts)) == 20
-    assert {(item['comparison_id'], item['status']) for item in items} == {(comparison_id, 'blocked')}
+    assert {item['status'] for item in items} == {'blocked'}
     marker = {'state': 'unreadable', 'code': 'comparison_unreadable'}
     cut_items = [item for item in items if item['configuration'] == marker]
     kept = [item for item in items if item['configuration'] != marker]
     assert cut_items and kept, (len(cut_items), len(kept))
     assert all(len(item['configuration']['ranking_profile']) == 100 for item in kept)
     assert (data['ranking_assessment_count'], data['ranking_assessments_truncated']) == (20, False)
-    assert [c['comparison_id'] for c in data['comparisons']] == [comparison_id]
+    # Each ranked R5 prepares its own comparison: the 20 newest comparisons are those of the assessments; the first R4 is on the next page.
+    assert [c['comparison_id'] for c in data['comparisons']] == [item['comparison_id'] for item in items]
+    assert data['next_cursor'] == items[-1]['comparison_id'] and comparison_id not in {item['comparison_id'] for item in items}
 
 
 def test_e92_campaign_comparisons_of_a_new_campaign_are_empty(f12):

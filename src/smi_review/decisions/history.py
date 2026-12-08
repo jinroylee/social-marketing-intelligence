@@ -32,6 +32,14 @@ DEFAULT_LIMIT = 20
 OFFER_LIST_LIMIT = 20
 CATALOG_LIST_LIMIT = 50
 _LIMIT = re.compile(r'[1-9][0-9]?')
+# The capped header lists (S12-gate8): each stays a list under the reply budget, with its identity keys.
+_INTERPRETATIONS = reply.CappedList(('interpretations',), frozenset({'interpretation_id'}), 'interpretation_count', 'interpretations_truncated')
+_OFFER_LISTS = (reply.CappedList(('campaign', 'interpretations'), frozenset({'interpretation_id'}), 'interpretation_count',
+                                 'interpretations_truncated'),
+                reply.CappedList(('actions',), frozenset({'request_id'}), 'action_count', 'actions_truncated'))
+_CATALOGS = reply.CappedList(('catalogs',), frozenset({'catalog_id'}), 'catalog_count', 'catalogs_truncated')
+_RANKINGS = reply.CappedList(('ranking_assessments',), frozenset({'assessment_id', 'comparison_id', 'shortlist_id'}),
+                             'ranking_assessment_count', 'ranking_assessments_truncated')
 
 
 def _one(document: dict, key: str) -> str | None:
@@ -181,20 +189,21 @@ class History:
 
         def nothing(document, captures):
             _no_query(document)
-        return (reply.read('/briefs/(?P<brief_id>[^/]+)', exact('brief_id'), self.brief, reply.ReplyShape(brief)),
+        return (reply.read('/briefs/(?P<brief_id>[^/]+)', exact('brief_id'), self.brief, reply.ReplyShape(brief, lists=(_INTERPRETATIONS,))),
                 reply.read('/campaigns/(?P<campaign_id>[^/]+)/briefs', paged('campaign_id', True), self.briefs,
                            reply.ReplyShape(brief, 'briefs', brief, version, longest_version)),
                 reply.read('/campaigns/(?P<campaign_id>[^/]+)/shortlists', paged('campaign_id', True), self.shortlists,
                            reply.ReplyShape(shortlist, 'shortlists', shortlist, version, longest_version)),
                 reply.read('/interpretations/(?P<interpretation_id>[^/]+)', exact('interpretation_id'), self.interpretation,
                            reply.ReplyShape(brief)),
-                reply.read('/regeneration-offers/(?P<event_id>[^/]+)', exact('event_id'), self.offer, reply.ReplyShape(REGENERATION_UNREADABLE)),
+                reply.read('/regeneration-offers/(?P<event_id>[^/]+)', exact('event_id'), self.offer,
+                           reply.ReplyShape(REGENERATION_UNREADABLE, lists=_OFFER_LISTS)),
                 reply.read('/regenerations/(?P<request_id>[^/]+)', exact('request_id'), self.regeneration,
                            reply.ReplyShape(REGENERATION_UNREADABLE)),
                 reply.read('/briefs/(?P<brief_id>[^/]+)/interpretations', paged('brief_id', False), self.interpretations,
                            reply.ReplyShape(brief, 'interpretations', brief, lambda query, items, held: items[held - 1]['interpretation_id'],
                                             longest_id)),
-                reply.read('/brief-options', nothing, self.brief_options, reply.ReplyShape(brief)),
+                reply.read('/brief-options', nothing, self.brief_options, reply.ReplyShape(brief, lists=(_CATALOGS,))),
                 reply.read('/campaigns/(?P<campaign_id>[^/]+)/comparisons', paged('campaign_id', False), self.comparisons,
                            reply.ReplyShape(campaign_reads.COMPARISON_UNREADABLE, 'comparisons', campaign_reads.COMPARISON_UNREADABLE,
-                                            lambda query, items, held: items[held - 1]['comparison_id'], longest_id)))
+                                            lambda query, items, held: items[held - 1]['comparison_id'], longest_id, lists=(_RANKINGS,))))

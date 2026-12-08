@@ -368,7 +368,7 @@ def counts(db) -> dict[str, int]:
                 for table in tables(db)}
 
 
-def sql(db, statement: str, parameters=()) -> list[dict]:
+def sql(db, statement: str | psql.Composable, parameters=()) -> list[dict]:
     with db.connect() as connection:
         cursor = connection.execute(statement, parameters)
         return cursor.fetchall() if cursor.description else []

@@ -100,7 +100,7 @@ def _check_lists(shape, before: dict, after: dict) -> list[int]:
     for capped in shape.lists:
         items, original = _holder(after, capped.path)[capped.path[-1]], _holder(before, capped.path)[capped.path[-1]]
         assert isinstance(items, list) and 1 <= len(items) <= 20, (capped.path, items if not isinstance(items, list) else len(items))
-        for item, source in zip(items, original):
+        for item, source in zip(items, original[:len(items)], strict=True):
             assert {key: item[key] for key in capped.identity} == {key: source[key] for key in capped.identity}
             assert item['configuration'] in (source['configuration'], {'state': 'unreadable', 'code': shape.code})
         holder = _holder(after, capped.path)
