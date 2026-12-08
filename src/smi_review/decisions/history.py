@@ -1,4 +1,4 @@
-"""The source-free S12 reads R9, R10, R11, R12, R15-R19 (AC8, AC10, AC16, S12-P1-S12-P3).
+"""The source-free S12 reads R9, R10, R11, R12, R15-R19 (AC8, AC10, AC16 and the S12 parity rules).
 
 Each read composes public owner reads, writes nothing, cuts text at 2,000 code
 points (``text.cut``) and keeps ``document.original_input`` of R9 uncut. History pages
@@ -143,7 +143,7 @@ class History:
 
     # R18
     def brief_options(self, context, query: None) -> ApiRead:
-        """The default catalog of a new brief (the configured one, else the first registered) and the catalog IDs (S12-P1)."""
+        """The default catalog of a new brief (the configured one, else the first registered) and the catalog IDs (R18)."""
         catalogs = owner_call(self.w.knowledge.list_catalogs, self.w.reviewer())
         default = self.w.default_catalog_id or (catalogs[0]['catalog_id'] if catalogs else None)
         data = {'default_catalog_id': default, 'catalogs': [{'catalog_id': c['catalog_id']} for c in catalogs[:CATALOG_LIST_LIMIT]],
