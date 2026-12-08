@@ -356,10 +356,24 @@ test('unknown availability shows the unavailable state', async () => {
   assert.ok(!panel.textContent.includes('M1 caption') && !panel.textContent.includes('Product label'));
 });
 
-test('detail links to no retired campaign page', async () => {
+test('detail links to the campaign page that holds the comparison and recommendation actions', async () => {
   const s = setup({search: `?campaign=${A}`, responses: {'/campaigns': index([campaign(A)]), [`/campaigns/${A}`]: detail()}});
   await flush();
-  const links = s.document.querySelector('[data-workspace-detail]').querySelectorAll('a').map(a => a.getAttribute('href'));
-  assert.ok(links.length > 0);
-  assert.ok(!links.includes(`/campaigns/${A}`) && !links.includes(`/campaigns/${A}/edit`));
+  const anchors = s.document.querySelector('[data-workspace-detail]').querySelectorAll('a');
+  const link = anchors.find(a => a.getAttribute('href') === `/?view=interpretation&campaign=${A}&brief=${B}`);
+  assert.ok(link, 'detail has a link to the decision screen of the current brief');
+  assert.equal(link.textContent, catalogs.en['campaigns.openPage']);
+  const links = anchors.map(a => a.getAttribute('href'));
+  assert.ok(!links.includes(`/campaigns/${A}`) && !links.includes(`/campaigns/${A}/edit`), 'no retired campaign page');
+});
+
+test('inspector: a caption has the translation-pending note beside the original source link', async () => {
+  const s = setup({search: `?candidate=${C1}`, responses: {[`/evidence/candidates/${C1}`]: governed(BASE, BASE + 30_000,
+    evidence({observed: [item(M1, 'M1 caption 新作'), item(M2, '120', {field: 'like_count'})]}))}});
+  await flush();
+  const caption = s.inspector().querySelector(`[data-assertion-id="${M1}"]`);
+  assert.equal(caption.querySelector('[data-translation-pending]').textContent, catalogs.en['inspector.translationPending']);
+  assert.equal(caption.querySelector('a').textContent, catalogs.en['inspector.link']);
+  assert.equal(caption.querySelector('a').getAttribute('href'), 'https://example.test/p');
+  assert.equal(s.inspector().querySelector(`[data-assertion-id="${M2}"]`).querySelector('[data-translation-pending]'), null);
 });

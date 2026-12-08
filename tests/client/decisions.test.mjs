@@ -669,3 +669,117 @@ test('s12-r3-c4 readHeads uses the S12 history reads, not the S10 campaign read'
   assert.deepEqual(recommend.body.expected_head, {brief_version: 2, shortlist_version: 0});
   assert.ok(!s.calls.some(call => call.path === `/campaigns/${C}`), 'no S10 campaign read');
 });
+
+// --- S12-parity: fields and actions of the retired legacy pages (rows E91-E97) ---------------------------------------
+
+const OPTIONS = {default_catalog_id: 'k-second', catalogs: [{catalog_id: 'beauty-v1'}, {catalog_id: 'k-second'}], catalog_count: 2, catalogs_truncated: false};
+
+test('s12-p1 new brief: the default catalog is filled, the other catalogs are offered and the choice is sent (R18)', async () => {
+  const s = setup({search: '?view=new-brief', routes: {'GET /brief-options': read(OPTIONS),
+    'POST /campaigns': receipt({status: 'created', campaign_id: C, brief_id: B, brief_version: 1}), [`GET /briefs/${B}`]: brief(), ...heads()}});
+  await settle();
+  assert.equal(s.calls[0].path, '/brief-options');
+  const select = s.one('[data-input="catalog_id"]');
+  assert.equal(select.tagName, 'SELECT');
+  assert.equal(select.value, 'k-second', 'the configured default fills the form');
+  assert.deepEqual(select.querySelectorAll('option').map(node => node.getAttribute('value')), ['beauty-v1', 'k-second']);
+  select.value = 'beauty-v1';
+  select.dispatchEvent(new Event('change'));
+  s.click('[data-submit]');
+  await settle();
+  assert.equal(s.posts()[0].body.payload.brief.catalog_id, 'beauty-v1');
+});
+
+test('s12-p1 new brief without a catalog shows the setup guidance and no form', async () => {
+  const s = setup({search: '?view=new-brief', routes: {'GET /brief-options': read({default_catalog_id: null, catalogs: [], catalog_count: 0,
+    catalogs_truncated: false})}});
+  await settle();
+  assert.equal(s.one('[data-setup] h3').textContent, catalogs.en['campaigns.inputsRequired']);
+  assert.ok(s.one('[data-setup] pre').textContent.includes('uv run smi-ingest register-catalog'));
+  assert.equal(s.one('[data-brief-form]'), null);
+});
+
+test('s12-p1 new brief keeps a typed catalog when the options read is refused', async () => {
+  const s = setup({search: '?view=new-brief', routes: {'GET /brief-options': readError('unavailable', null)}});
+  await settle();
+  assert.ok(s.one('[data-error]'));
+  assert.equal(s.one('[data-input="catalog_id"]').tagName, 'INPUT');
+});
+
+test('s12-p2 s12-p3 campaign screen: comparisons newest first with links and paging, and the ranking assessments (R19)', async () => {
+  const comparison = (id, at) => ({comparison_id: id, brief_id: B, source_mode: 'current_knowledge', method_version: 'm-v1',
+    prepared_by: 'local-preparation-worker', actor_kind: 'automation', prepared_at: at});
+  const rankings = {ranking_assessments: [
+    {assessment_id: A1, comparison_id: X, shortlist_id: S, status: 'succeeded', reason: null, operation_id: O1, recorded_at: 'r2', finished_at: 'f2',
+      configuration: {method_version: 'ranking-method-v1', schema_version: 'ranking-schema-v1', ranking_profile: {version: 'ranking-profile-v1'},
+        model: 'synthetic-responses-model-v1', model_version: 'synthetic-model-revision-v1', execution_mode: 'simulated'}},
+    {assessment_id: A2, comparison_id: E, shortlist_id: null, status: 'blocked', reason: 'model_route_unavailable', operation_id: null,
+      configuration: null, recorded_at: 'r1', finished_at: 'f1'}], ranking_assessment_count: 25, ranking_assessments_truncated: true};
+  const s = setup({search: `?campaign=${C}`, routes: {
+    [`GET /campaigns/${C}/briefs`]: read({briefs: [], next_cursor: null}), [`GET /campaigns/${C}/shortlists`]: read({shortlists: [], next_cursor: null}),
+    [`GET /campaigns/${C}/comparisons`]: read({comparisons: [comparison(X, 'p2')], next_cursor: X, ...rankings}),
+    [`GET /campaigns/${C}/comparisons?cursor=${X}`]: read({comparisons: [comparison(E, 'p1')], next_cursor: null, ...rankings})}});
+  await settle();
+  const ids = () => s.root.querySelectorAll('[data-comparison-id]').map(node => node.getAttribute('data-comparison-id'));
+  assert.deepEqual(ids(), [X]);
+  assert.equal(s.one(`[data-comparison-id="${X}"] a`).getAttribute('href'), `/?view=comparison&campaign=${C}&comparison=${X}`);
+  assert.equal(s.one(`[data-comparison-id="${X}"] [data-source-mode]`).textContent, catalogs.en['campaigns.modeCurrent']);
+  s.click('[data-comparison-history] [data-more]');
+  await settle();
+  assert.deepEqual(ids(), [X, E]);
+  assert.deepEqual(s.root.querySelectorAll('[data-assessment-id]').map(node => node.getAttribute('data-assessment-id')), [A1, A2],
+    'the newest assessments are shown one time');
+  const first = s.one(`[data-assessment-id="${A1}"]`);
+  assert.equal(first.querySelector('[data-status]').textContent, catalogs.en['decisions.status.succeeded']);
+  assert.equal(first.querySelector('[data-cost]').getAttribute('href'), `/costs/${O1}`);
+  assert.equal(first.querySelector('[data-saved-result]').getAttribute('href'), `/?view=shortlist&campaign=${C}&shortlist=${S}`);
+  assert.deepEqual(first.querySelector('[data-configuration]').querySelectorAll('code').map(node => node.textContent),
+    ['ranking-method-v1', 'synthetic-responses-model-v1', 'synthetic-model-revision-v1', 'simulated']);
+  const second = s.one(`[data-assessment-id="${A2}"]`);
+  assert.equal(second.querySelector('[data-reason-code]').textContent, 'model_route_unavailable');
+  assert.equal(second.querySelector('[data-cost]'), null);
+  assert.equal(second.querySelector('[data-saved-result]'), null);
+  assert.equal(s.one('[data-ranking-truncated]').textContent, s.translator.t('decisions.rankingTruncated', {shown: 2, count: 25}));
+});
+
+test('s12-parity interpretation screen: the route state (R9) and the model configuration, cost link and usage (R12)', async () => {
+  const s = setup({search: `?view=interpretation&campaign=${C}&brief=${B}&interpretation=${I1}`, routes: {
+    [`GET /briefs/${B}`]: brief({interpretation_route: {status: 'configured', execution_mode: 'simulated', reason: null}}), ...heads(1, 0),
+    [`GET /interpretations/${I1}`]: read({interpretation_id: I1, brief_id: B, status: 'succeeded', reason: null, selectable: false,
+      producer: {actor_id: 'campaign-criteria-model', kind: 'automation'}, generated_criteria: [], operation_id: O1,
+      configuration: {model: 'synthetic-responses-model-v1', model_version: 'synthetic-model-revision-v1', method_version: 'campaign-criteria-responses-v1',
+        schema_version: 'campaign-generated-criteria-v1', execution: 'simulated_only'}, usage: {input_tokens: 120, output_tokens: 30}})}});
+  await settle();
+  assert.equal(s.one('[data-interpretation-route]').getAttribute('data-interpretation-route'), 'simulated');
+  assert.equal(s.one('[data-interpretation-route]').textContent, catalogs.en['decisions.route.simulated']);
+  assert.deepEqual(s.one('[data-interpretation] [data-configuration]').querySelectorAll('code').map(node => node.textContent),
+    ['synthetic-responses-model-v1', 'synthetic-model-revision-v1', 'campaign-criteria-responses-v1', 'campaign-generated-criteria-v1', 'simulated_only']);
+  assert.equal(s.one('[data-interpretation] [data-cost]').getAttribute('href'), `/costs/${O1}`);
+  assert.equal(s.one('[data-interpretation] [data-usage]').textContent, s.translator.t('decisions.usage', {input: 120, output: 30}));
+
+  for (const [route, state] of [[{status: 'unavailable', execution_mode: null, reason: 'model_route_unavailable'}, 'unavailable'],
+    [{status: 'configured', execution_mode: 'provider', reason: null}, 'provider']]) {
+    const other = setup({search: `?view=interpretation&campaign=${C}&brief=${B}`, routes: {[`GET /briefs/${B}`]: brief({interpretation_route: route}), ...heads(1, 0)}});
+    await settle();
+    assert.equal(other.one('[data-interpretation-route]').getAttribute('data-interpretation-route'), state);
+    assert.equal(other.one('[data-interpretation-route]').textContent, catalogs.en[`decisions.route.${state}`]);
+    if (route.reason) assert.equal(other.one('[data-route-reason]').textContent, route.reason);
+    other.decisions.close();
+  }
+});
+
+test('s12-parity shortlist view: the discovery task state, outcome and reason (R14)', async () => {
+  const disposition = {status: 'submitted', reason: null, task_id: T,
+    task: {execution_state: 'waiting', outcome: null, reason: 'cost_allowance_exhausted'}};
+  const s = setup({search: `?view=shortlist&campaign=${C}&shortlist=${S}`, routes: {[`GET /shortlists/${S}`]: governed(shortlist({disposition}), [])}});
+  await settle();
+  assert.equal(s.one('[data-task]').getAttribute('href'), `/tasks/${T}`);
+  assert.equal(s.one('[data-task-state]').textContent, catalogs.en['decisions.execution.waiting']);
+  assert.equal(s.one('[data-task-outcome]').textContent, catalogs.en['decisions.execution.pending']);
+  assert.equal(s.one('[data-task-reason]').textContent, 'cost_allowance_exhausted');
+  const done = setup({search: `?view=shortlist&campaign=${C}&shortlist=${S}`, routes: {[`GET /shortlists/${S}`]: governed(shortlist({disposition:
+    {...disposition, task: {execution_state: 'completed', outcome: 'partial_update', reason: null}}}), [])}});
+  await settle();
+  assert.equal(done.one('[data-task-outcome]').textContent, catalogs.en['decisions.outcome.partial_update']);
+  assert.equal(done.one('[data-task-reason]'), null);
+});
