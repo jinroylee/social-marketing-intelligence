@@ -1,6 +1,6 @@
-"""The S12 campaign decision facade: eight commands and nine reads over public owners; it holds no SQL.
+"""The S12 campaign decision facade: eight commands and eleven reads over public owners; it holds no SQL.
 
-``DecisionWorkspace.routes()`` returns the R1-R17 registrations for ``ApiRouter``:
+``DecisionWorkspace.routes()`` returns the R1-R19 registrations for ``ApiRouter``:
 the commands (``commands``), the source-free reads (``history``) and the governed
 shortlist and comparison reads (``governed``).
 """
@@ -29,12 +29,15 @@ class DecisionWorkspace:
     ``reviewer`` returns the configured human reviewer at request time (a test can
     replace ``ReviewApp.actor`` after construction). ``automation`` is the server
     automation actor: it prepares comparisons, recommends, regenerates and admits
-    discovery. No request field selects either actor.
+    discovery. No request field selects either actor. ``default_catalog_id`` is the
+    trusted configured default of a new brief (R18); null means the first catalog.
     """
 
     def __init__(self, campaigns: CampaignStore, tasks: AcquisitionTasks, recommendations: CampaignRecommendations,
-                 inbox: CompletionInbox, knowledge: KnowledgeStore, *, reviewer: Callable[[], ActorContext], automation: ActorContext):
+                 inbox: CompletionInbox, knowledge: KnowledgeStore, *, reviewer: Callable[[], ActorContext], automation: ActorContext,
+                 default_catalog_id: str | None = None):
         self.campaigns, self.tasks, self.recommendations = campaigns, tasks, recommendations
+        self.default_catalog_id = default_catalog_id
         self.inbox, self.knowledge = inbox, knowledge
         self.reviewer, self.automation = reviewer, automation
 

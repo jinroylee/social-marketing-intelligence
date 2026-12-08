@@ -31,7 +31,7 @@ const AC3_REASONS = [
   'invalid_brief.known_account_namespace', 'invalid_brief.known_account_kind', 'invalid_brief.known_account_native_id', 'invalid_brief.context', 'invalid_brief.original_input',
   'invalid_brief.window_order', 'invalid_brief_window', 'invalid_recommendation_method', 'invalid_selection', 'invalid_selection_order',
   'invalid_selection_support', 'invalid_selection_unknowns', 'invalid_expected_brief_version', 'invalid_shortlist_version',
-  'invalid_campaign_request_id', 'invalid_regeneration_request_id', 'invalid_interpretation_cursor',
+  'invalid_campaign_request_id', 'invalid_regeneration_request_id', 'invalid_interpretation_cursor', 'invalid_comparison_cursor',
   'brief_window_requires_timezone', 'brief_product_scope_invalid', 'duplicate_brief_criterion', 'duplicate_known_account',
   'duplicate_selected_account', 'selection_not_in_comparison', 'selection_reason_or_support_unavailable',
   'selection_requires_relevance_support', 'selection_unknowns_not_acknowledged', 'selection_requirement_not_met',

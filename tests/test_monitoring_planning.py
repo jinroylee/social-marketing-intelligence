@@ -22,7 +22,7 @@ from smi_knowledge import Catalog
 from smi_review import ReviewApp
 from test_campaigns import BRIEF, comparison, save, selection, campaigns as campaigns_fixture
 from test_evidence_sets import DATASET, HUMAN
-from test_review import chosen_form, form, prepare, request, running
+from test_review import chosen_form, command, form, prepare, request, running
 
 
 campaigns = campaigns_fixture
@@ -286,6 +286,16 @@ def test_other_category_market_uses_same_monitoring_campaign_and_plan_objects(mo
     assert plans.read(campaign["campaign_id"], HUMAN)["plans"][0]["document"]["product_ids"] == ["camp-stove"]
 
 
+def confirm_over_http(review, comparison_id):
+    """The confirmed shortlist that planning needs: a saved revision (no route saves a draft, AC15), confirmed through HTTP R6."""
+    app, _ = review
+    selection, chosen = chosen_form(review, comparison_id)
+    source = app.campaigns.save_shortlist(comparison_id, (chosen,), app.actor, confirmed=False, expected_version=0,
+                                          request_id=str(uuid.uuid4()))["shortlist_id"]
+    status, _, result = command(review, f"/shortlists/{source}/curations", {"selections": [selection], "confirmed": True},
+                                expected_head=1)
+    assert status == 200 and result["receipt"]["status"] == "confirmed", result
+
 def test_independent_investigation_and_campaign_planning_http_paths(monitoring):
     app = ReviewApp(monitoring[0].db, "marketer-reviewer")
     with running(app) as url:
@@ -305,9 +315,7 @@ def test_independent_investigation_and_campaign_planning_http_paths(monitoring):
         with running(ReviewApp(app.campaigns.db, "marketer-reviewer")) as restarted:
             assert request(restarted, path=insight_path)[2] == html
         campaign_path, comparison_id = prepare((app, url))
-        _, chosen = chosen_form((app, url), comparison_id)
-        assert app.campaigns.save_shortlist(comparison_id, (chosen,), app.actor, confirmed=True, expected_version=0,
-                                            request_id=str(uuid.uuid4()))["status"] == "confirmed"
+        confirm_over_http((app, url), comparison_id)
         planning_path = campaign_path + "/planning"
         _, _, html = request(url, path=planning_path)
         plan_fields = form(html, campaign_path + "/plans")
@@ -326,9 +334,7 @@ def test_note_error_page_does_not_echo_withdrawn_source_text(monitoring):
     app = ReviewApp(monitoring[0].db, "marketer-reviewer")
     with running(app) as url:
         campaign_path, comparison_id = prepare((app, url))
-        _, chosen = chosen_form((app, url), comparison_id)
-        assert app.campaigns.save_shortlist(comparison_id, (chosen,), app.actor, confirmed=True, expected_version=0,
-                                            request_id=str(uuid.uuid4()))["status"] == "confirmed"
+        confirm_over_http((app, url), comparison_id)
         planning_path = campaign_path + "/planning"
         _, _, html = request(url, path=planning_path)
         fields = form(html, campaign_path + "/notes")

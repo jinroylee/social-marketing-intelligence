@@ -391,6 +391,8 @@ def test_command_created_model_controls_enable_shipped_three_journeys(stack, tmp
         assert result.stderr == '' and json.loads(result.stdout)['status'] in {'configured', 'allowance'}
     with shipped_server(path, db) as url:
         csrf = {'X-CSRF-Token': json.loads(exchange(url)[2])['data']['csrf_token']}
+        status, _, read = exchange(url, 'GET', '/api/v1/briefs/' + campaign['brief_id'])
+        assert status == 200 and 'interpret_criteria' in json.loads(read)['allowed_actions'], read
         base = '/api/v1/campaigns/' + campaign['campaign_id']
         interpretation_action = base + '/interpretations'
         status, _, page = exchange(url, 'POST', interpretation_action, api_body(target=campaign['brief_id'], expected_head=1), headers=csrf)

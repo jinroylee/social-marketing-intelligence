@@ -1,10 +1,12 @@
-"""The source-free S12 reads R9, R10, R11, R12, R15, R16 and R17 (AC8, AC10, AC16).
+"""The source-free S12 reads R9, R10, R11, R12, R15-R19 (AC8, AC10, AC16, S12-P1-S12-P3).
 
 Each read composes public owner reads, writes nothing, cuts text at 2,000 code
 points (``text.cut``) and keeps ``document.original_input`` of R9 uncut. History pages
-take a decimal version cursor (R10, R11) or the last interpretation ID (R17). Each read
-registers through ``reply.read``, so its reply fits 1 MiB (S12-R3-B1). R15 lists the 20
-newest succeeded interpretations and the 20 newest actions with their counts (S12-R3-B3).
+take a decimal version cursor (R10, R11) or the last interpretation or comparison ID
+(R17, R19). Each read registers through ``reply.read``, so its reply fits 1 MiB
+(S12-R3-B1). R15 lists the 20 newest succeeded interpretations and the 20 newest actions
+with their counts (S12-R3-B3); R18 lists at most 50 catalogs and R19 the 20 newest
+ranking assessments, each with its count.
 """
 
 from __future__ import annotations
@@ -28,6 +30,7 @@ if TYPE_CHECKING:
 
 DEFAULT_LIMIT = 20
 OFFER_LIST_LIMIT = 20
+CATALOG_LIST_LIMIT = 50
 _LIMIT = re.compile(r'[1-9][0-9]?')
 
 
@@ -68,8 +71,10 @@ class History:
 
     # R9
     def brief(self, context, brief_id: str) -> ApiRead:
-        found = owner_call(campaign_reads.read_brief, self.w.campaigns, brief_id, self.w.reviewer())
+        reviewer = self.w.reviewer()
+        found = owner_call(campaign_reads.read_brief, self.w.campaigns, brief_id, reviewer)
         checked_at = found.pop('checked_at')
+        found['interpretation_route'] = owner_call(self.w.campaigns.interpretation_capability, reviewer)
         data = reply.brief_data(found)
         current = data['version'] == data['current_brief_version']
         return ApiRead(data, reply.R9_ACTIONS if current else (), request_time=checked_at)
@@ -102,6 +107,7 @@ class History:
         data = {'interpretation_id': found['interpretation_id'], 'campaign_id': found['campaign_id'], 'brief_id': found['brief_id'],
                 'brief_version': found['brief_version'], 'status': found['status'], 'reason': found['reason'],
                 'human_criteria': human, 'generated_criteria': generated, 'producer': found['generated_by'],
+                'configuration': found['configuration'], 'operation_id': found['operation_id'], 'usage': found['usage'],
                 'recorded_at': found['recorded_at'], 'finished_at': found['finished_at'], 'selectable': selectable}
         return ApiRead(cut(data), ('select_interpretation',) if selectable else ())
 
@@ -135,8 +141,27 @@ class History:
         page = owner_call(campaign_reads.interpretation_page, self.w.campaigns, brief_id, self.w.reviewer(), after=cursor, limit=limit)
         return ApiRead(cut({'interpretations': page['interpretations'], 'next_cursor': page['next_after']}), request_time=page['checked_at'])
 
+    # R18
+    def brief_options(self, context, query: None) -> ApiRead:
+        """The default catalog of a new brief (the configured one, else the first registered) and the catalog IDs (S12-P1)."""
+        catalogs = owner_call(self.w.knowledge.list_catalogs, self.w.reviewer())
+        default = self.w.default_catalog_id or (catalogs[0]['catalog_id'] if catalogs else None)
+        data = {'default_catalog_id': default, 'catalogs': [{'catalog_id': c['catalog_id']} for c in catalogs[:CATALOG_LIST_LIMIT]],
+                'catalog_count': len(catalogs), 'catalogs_truncated': len(catalogs) > CATALOG_LIST_LIMIT}
+        return ApiRead(cut(data))
+
+    # R19
+    def comparisons(self, context, query: tuple) -> ApiRead:
+        """The comparisons of one campaign, newest first, and its 20 newest ranking assessments with their count (S12-P2, S12-P3)."""
+        campaign_id, (cursor, limit) = query
+        page = owner_call(campaign_reads.comparison_page, self.w.campaigns, campaign_id, self.w.reviewer(), after=cursor, limit=limit)
+        assessments, count = page['ranking_assessments'], page['ranking_assessment_count']
+        data = {'comparisons': page['comparisons'], 'next_cursor': page['next_after'], 'ranking_assessments': assessments,
+                'ranking_assessment_count': count, 'ranking_assessments_truncated': count > len(assessments)}
+        return ApiRead(cut(data), request_time=page['checked_at'])
+
     def routes(self) -> tuple[Route, ...]:
-        """R9-R12 and R15-R17; parsers validate every path ID and query key before an owner call."""
+        """R9-R12 and R15-R19; parsers validate every path ID and query key before an owner call."""
         def exact(capture):
             def parse(document, captures):
                 _no_query(document)
@@ -153,6 +178,9 @@ class History:
 
         def version(query, items, held):
             return str(items[held - 1]['version'])
+
+        def nothing(document, captures):
+            _no_query(document)
         return (reply.read('/briefs/(?P<brief_id>[^/]+)', exact('brief_id'), self.brief, reply.ReplyShape(brief)),
                 reply.read('/campaigns/(?P<campaign_id>[^/]+)/briefs', paged('campaign_id', True), self.briefs,
                            reply.ReplyShape(brief, 'briefs', brief, version, longest_version)),
@@ -165,4 +193,8 @@ class History:
                            reply.ReplyShape(REGENERATION_UNREADABLE)),
                 reply.read('/briefs/(?P<brief_id>[^/]+)/interpretations', paged('brief_id', False), self.interpretations,
                            reply.ReplyShape(brief, 'interpretations', brief, lambda query, items, held: items[held - 1]['interpretation_id'],
-                                            longest_id)))
+                                            longest_id)),
+                reply.read('/brief-options', nothing, self.brief_options, reply.ReplyShape(brief)),
+                reply.read('/campaigns/(?P<campaign_id>[^/]+)/comparisons', paged('campaign_id', False), self.comparisons,
+                           reply.ReplyShape(campaign_reads.COMPARISON_UNREADABLE, 'comparisons', campaign_reads.COMPARISON_UNREADABLE,
+                                            lambda query, items, held: items[held - 1]['comparison_id'], longest_id)))

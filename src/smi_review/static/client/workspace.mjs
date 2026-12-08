@@ -55,7 +55,8 @@ const LABEL = Object.freeze({
   emptyInspector: tr => tr.t('shell.emptyInspector'), truncated: tr => tr.t('inspector.truncated'), members: tr => tr.t('inspector.members'),
   observed: tr => tr.t('inspector.observed'), derived: tr => tr.t('inspector.derived'), human: tr => tr.t('inspector.human'),
   conflicts: tr => tr.t('inspector.conflicts'), unknowns: tr => tr.t('inspector.unknowns'), generated: tr => tr.t('inspector.generated'),
-  link: tr => tr.t('inspector.link'),
+  link: tr => tr.t('inspector.link'), translationPending: tr => tr.t('inspector.translationPending'),
+  openPage: tr => tr.t('campaigns.openPage'),
 });
 const DATE_TEXT = Object.freeze({
   published_at: tr => tr.t('inspector.date.published'), captured_at: tr => tr.t('inspector.date.captured'),
@@ -64,7 +65,8 @@ const DATE_TEXT = Object.freeze({
 });
 const unknownDate = tr => tr.t('inspector.date.unknown');
 const fallback = VIEW_STATE_TEXT[UNAVAILABLE];
-const SETUP = ['uv run smi-ingest migrate',
+/** The offline sample setup commands that the index and the new brief form show when inputs are missing. */
+export const SETUP_COMMANDS = ['uv run smi-ingest migrate',
   'uv run smi-ingest import-snapshot examples/curated/jp-kbeauty-tiktok-2026-10-05/snapshot-manifest.json',
   'uv run smi-ingest register-catalog examples/catalogs/beauty-v1.json'].join('\n');
 
@@ -153,7 +155,7 @@ export function mountWorkspace({document, api, translator, freshness, location =
     const data = response.data;
     if (data.inputs?.dataset_count === 0 || data.inputs?.catalog_count === 0) {
       const guidance = index.make('section', {'data-inputs-required': ''});
-      guidance.append(index.text('h2', LABEL.inputsRequired), index.text('p', LABEL.inputsHelp), index.value('pre', SETUP));
+      guidance.append(index.text('h2', LABEL.inputsRequired), index.text('p', LABEL.inputsHelp), index.value('pre', SETUP_COMMANDS));
       index.add(guidance);
     }
     index.add(index.text('h2', LABEL.heading));
@@ -201,6 +203,9 @@ export function mountWorkspace({document, api, translator, freshness, location =
       detail.text('p', tr => tr.t('campaigns.versions', {brief: data.brief_version, shortlist: data.shortlist_version})));
     if (actions.includes('revise_brief')) detail.add(detail.text('a', LABEL.revise, {href: `/?view=edit-brief&campaign=${id}`}));
     if (actions.includes('open_planning')) detail.add(detail.text('a', LABEL.planning, {href: `/campaigns/${id}/planning`}));
+    // The decision screen of the newest brief holds the comparison and recommendation actions of the retired campaign page.
+    const newest = data.briefs.at(-1);
+    if (newest?.id) detail.add(detail.text('a', LABEL.openPage, {href: `/?view=interpretation&campaign=${id}&brief=${newest.id}`}));
     const briefs = detail.make('ul', {'data-briefs': ''});
     briefs.append(detail.text('h3', LABEL.briefs));
     for (const brief of data.briefs) {
@@ -290,6 +295,8 @@ export function mountWorkspace({document, api, translator, freshness, location =
       if (item.source_reference && !(item.truncated_fields ?? []).includes('source_reference')) {
         entry.append(inspector.text('a', LABEL.link, {href: item.source_reference, target: '_blank', rel: 'noopener noreferrer'}));
       }
+      // No caption is translated: its original-language interpretation stays provisional.
+      if (item.field === 'caption') entry.append(inspector.text('p', LABEL.translationPending, {'data-translation-pending': ''}));
       entry.append(dates(item));
       observed.append(entry);
     }

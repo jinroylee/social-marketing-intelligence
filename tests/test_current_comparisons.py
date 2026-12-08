@@ -103,6 +103,8 @@ def test_http_prepares_current_support_without_a_dataset_and_reopens_after_resta
     _, observation = publish_account(stack, "http", native_id="<script>account</script>")
     campaign_path = "/campaigns/" + campaign["campaign_id"]
     with served(ReviewApp(store.db)) as http:
+        status, read = http.get("/briefs/" + campaign["brief_id"])
+        assert status == 200 and "prepare_comparison" in read["allowed_actions"]
         fields = body(target=campaign["brief_id"], expected_head=1, payload={"interpretation_id": None})
         status, rejected = http.post(campaign_path + "/comparisons", {**fields, "request_id": "invalid", "actor": "human"})
         assert status == 400 and rejected["error"]["code"] == "invalid_request"
@@ -119,6 +121,12 @@ def test_http_prepares_current_support_without_a_dataset_and_reopens_after_resta
         assert data["result_statement"]["time_window"]["max_age_seconds"] is None and "source_as_of_unknown" in candidate["unknowns"]
         assert data["prepared_by"] == "local-rule-preparation"
         assert data["coverage"]["discovery_seed_count"] == 1
+        # The retrieved support manifest: its scope digest and bounds, and the exact observation of each candidate.
+        retrieval = data["coverage"]["retrieval"]
+        assert retrieval["scope_digest"] and retrieval["scan_bound"] is not None and retrieval["publications_scanned"] >= 1
+        # The seed-only discovery account: counted on R13 and named on the brief that R13 links (R10).
+        status, brief = http.get("/briefs/" + data["brief_id"])
+        assert status == 200 and [a["native_id"] for a in brief["data"]["document"]["known_accounts"]] == ["seed-only"]
     stack[1].revoke(observation.id)
     with served(ReviewApp(store.db)) as http:
         status, page = http.get(path)

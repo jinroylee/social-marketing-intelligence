@@ -26,11 +26,12 @@ from decisions_support import (BRAND_B1, F12_CATALOG_ID, PRODUCT_P1, api, build_
                                start)
 
 MIB = 1_048_576
-MAX_LIMIT = {'candidates': 23, 'selected': 23, 'briefs': 50, 'shortlists': 50, 'interpretations': 50}
+MAX_LIMIT = {'candidates': 23, 'selected': 23, 'briefs': 50, 'shortlists': 50, 'interpretations': 50, 'comparisons': 50}
 READ_PATTERNS = {'/briefs/(?P<brief_id>[^/]+)', '/campaigns/(?P<campaign_id>[^/]+)/briefs', '/campaigns/(?P<campaign_id>[^/]+)/shortlists',
                  '/interpretations/(?P<interpretation_id>[^/]+)', '/regeneration-offers/(?P<event_id>[^/]+)',
                  '/regenerations/(?P<request_id>[^/]+)', '/briefs/(?P<brief_id>[^/]+)/interpretations',
-                 '/comparisons/(?P<comparison_id>[^/]+)', '/shortlists/(?P<shortlist_id>[^/]+)'}
+                 '/comparisons/(?P<comparison_id>[^/]+)', '/shortlists/(?P<shortlist_id>[^/]+)', '/brief-options',
+                 '/campaigns/(?P<campaign_id>[^/]+)/comparisons'}
 COMMAND_REFUSALS = {'invalid_briepsql.SQL(', 'invalid_selection'}
 BIG_LIST = psql.SQL("(SELECT jsonb_agg(repeat('x', 35) || g) FROM generate_series(1, 40000) g)")
 
@@ -155,7 +156,8 @@ class World:
             if route.method != 'GET':
                 continue
             names = re.findall(r'\(\?P<(\w+)>', route.pattern)
-            for value in ids.get(names[0], ()):
+            # R18 has no path ID: it is read one time.
+            for value in ids.get(names[0], ()) if names else ('',):
                 path = re.sub(r'\(\?P<\w+>\[\^/\]\+\)', value, route.pattern)
                 self.reads.add(route.pattern)
                 first = self.page(path)
@@ -179,7 +181,7 @@ class World:
             query = '&'.join([*((f'limit={limit}',) if limit else ()), *((f'cursor={cursor}',) if cursor is not None else ())])
             data = self.page(path + (f'?{query}' if query else ''))
             assert 1 <= len(data[key]) <= (limit or 20) or (cursor is None and data[key] == []), (path, limit, len(data[key]))
-            identities += [[item.get(name) for name in ('candidate_id', 'position', 'brief_id', 'shortlist_id', 'version', 'interpretation_id')]
+            identities += [[item.get(name) for name in ('candidate_id', 'position', 'brief_id', 'shortlist_id', 'version', 'interpretation_id', 'comparison_id')]
                            for item in data[key]]
             cursor = data['next_cursor']
             if cursor is None:

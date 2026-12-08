@@ -10,6 +10,7 @@ from test_publications import HUMAN
 from test_recommendations import recommend
 
 campaigns = campaigns_fixture
+ORDER_REASON = 'duplicate_selected_account'
 
 
 def curate(store, original, choices, actor=HUMAN, request_id="curate", **options):
@@ -98,12 +99,19 @@ def test_withdrawn_support_cannot_reenter_curation_or_error_forms_and_retry_neve
     stack[1].revoke(observation.id)
     with pytest.raises(EvidenceError, match='selection_reason_or_support_unavailable'):
         curate(store, curated, choices, request_id='withdrawn-new')
-    status, page = client.command('/shortlists/' + curated['shortlist_id'] + '/curations', expected_head=curated['version'],
-                                  payload={'selections': [{'candidate_id': item['candidate_id'], 'reason': item['reason'],
-                                                           'support_ids': item['support_ids'], 'acknowledged_unknowns': item['gaps']}],
-                                           'confirmed': True})
-    assert status == 400 and page['error']['reason'] == 'selection_reason_or_support_unavailable'
-    assert 'CURATED_SOURCE_SENTINEL' not in json.dumps(page)
+    import uuid
+    from decisions_support import served
+    refused_id = str(uuid.uuid4())
+    payload = {'selections': [{'candidate_id': item['candidate_id'], 'reason': item['reason'], 'support_ids': item['support_ids'],
+                               'acknowledged_unknowns': item['gaps']}], 'confirmed': True}
+    with served(ReviewApp(store.db)) as http:
+        # The refused save and its retry with the same request ID: each refused, neither rebuilds the reason.
+        for _ in range(2):
+            status, page = http.command('/shortlists/' + curated['shortlist_id'] + '/curations', expected_head=curated['version'],
+                                        payload=payload, request_id=refused_id)
+            assert status == 400 and page['error']['reason'] == 'selection_reason_or_support_unavailable'
+            assert 'CURATED_SOURCE_SENTINEL' not in json.dumps(page)
+        assert store.read_campaign(campaign['campaign_id'], HUMAN)['shortlist_version'] == curated['version']
     retry = curate(store, curated, (Selection(selected['candidate_id'], None),), request_id='membership-only')
     membership_only = store.read_shortlist(retry['shortlist_id'], HUMAN)
     assert membership_only['selected'][0]['reason'] is None and membership_only['review_required']
@@ -204,12 +212,19 @@ def test_curation_form_rejects_authority_and_invalid_order_and_preserves_stale_e
         for key in ('actor', 'actor_kind', 'recorded_by', 'origin', 'confirmed', 'method_version', 'model', 'configuration'):
             status, rejected = client.post(action, {**fields, 'payload': {**fields['payload'], key: 'forged'}})
             assert status == 400 and rejected['error']['code'] == 'invalid_request'
+            # The same forged key beside the four envelope keys.
+            status, rejected = client.post(action, {**fields, key: 'forged'})
+            assert status == 400 and rejected['error']['code'] == 'invalid_request', key
         status, _ = client.post(action, fields, headers={'Origin': 'https://foreign.test'})
         assert status == 403
         status, _ = client.post(action, fields, csrf=False, headers={'X-CSRF-Token': 'forged'})
         assert status == 403
         status, rejected = client.post(action, {**fields, 'payload': {'selections': selections, 'confirmed': False}})
         assert status == 400 and rejected['error']['reason'] == 'human_review_acknowledgement_required'
+        # An invalid order: R6 orders by list position, so the only invalid order names one account two times.
+        repeated = {**fields, 'payload': {'selections': [selections[0], selections[0]], 'confirmed': True}}
+        status, rejected = client.post(action, repeated)
+        assert status == 400 and rejected['error']['reason'] == ORDER_REASON
         curate(store, original, (), request_id='competing')
         status, rejected = client.post(action, fields)
         assert status == 409 and rejected['error']['reason'] == 'shortlist_version_conflict'

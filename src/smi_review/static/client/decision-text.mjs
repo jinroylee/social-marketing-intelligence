@@ -50,6 +50,21 @@ export const OUTCOME_TEXT = Object.freeze({
   usable_update: tr => tr.t('decisions.outcome.usable_update'), partial_update: tr => tr.t('decisions.outcome.partial_update'),
   no_usable_update: tr => tr.t('decisions.outcome.no_usable_update'), failure: tr => tr.t('decisions.outcome.failure'),
 });
+/** The source mode of a comparison (R19); the workspace catalog keys name the same two modes. */
+export const SOURCE_MODE_TEXT = Object.freeze({
+  current_knowledge: tr => tr.t('campaigns.modeCurrent'), frozen_dataset: tr => tr.t('campaigns.modeFrozen'),
+});
+/** The execution state of a discovery task (R14 `disposition.task`) and the outcome while none is recorded. */
+export const EXECUTION_TEXT = Object.freeze({
+  queued: tr => tr.t('decisions.execution.queued'), running: tr => tr.t('decisions.execution.running'),
+  waiting: tr => tr.t('decisions.execution.waiting'), recoverable: tr => tr.t('decisions.execution.recoverable'),
+  completed: tr => tr.t('decisions.execution.completed'), pending: tr => tr.t('decisions.execution.pending'),
+});
+/** The interpretation route state of R9: unavailable, or configured with its execution mode. */
+export const ROUTE_TEXT = Object.freeze({
+  unavailable: tr => tr.t('decisions.route.unavailable'), simulated: tr => tr.t('decisions.route.simulated'),
+  provider: tr => tr.t('decisions.route.provider'),
+});
 export const JUDGMENT_TEXT = Object.freeze({
   satisfied: tr => tr.t('decisions.judgment.satisfied'),
   not_satisfied_on_evidence: tr => tr.t('decisions.judgment.not_satisfied_on_evidence'),
@@ -152,4 +167,9 @@ export const LABEL = Object.freeze({
   requestId: tr => tr.t('decisions.requestId'), saved: tr => tr.t('decisions.saved'),
   shortened: tr => tr.t('decisions.shortened'), required: tr => tr.t('decisions.required'),
   preference: tr => tr.t('decisions.preference'), unknownDate: tr => tr.t('decisions.unknownDate'),
+  setupTitle: tr => tr.t('campaigns.inputsRequired'), setupHelp: tr => tr.t('campaigns.inputsHelp'),
+  comparisonHistory: tr => tr.t('decisions.comparisonHistory'), rankingHistory: tr => tr.t('decisions.rankingHistory'),
+  noComparisons: tr => tr.t('decisions.noComparisons'), noRankings: tr => tr.t('decisions.noRankings'),
+  cost: tr => tr.t('decisions.cost'), savedResult: tr => tr.t('decisions.savedResult'),
+  configuration: tr => tr.t('decisions.configuration'),
 });

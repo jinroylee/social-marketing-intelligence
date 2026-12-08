@@ -378,7 +378,9 @@ def test_e24_r12_and_r15_read_undecodable_stored_values_as_unreadable(stack, tmp
             assert {k: v for k, v in r12.items() if k != 'generated_criteria'} == {
                 k: v for k, v in expected.items() if k != 'generated_criteria'}
         else:
-            assert r12 == expected, column
+            # S12-parity: R12 returns the configuration and the usage and shows the code; every other key stays.
+            assert r12[column] == UNREADABLE_BRIEF, column
+            assert {k: v for k, v in r12.items() if k != column} == {k: v for k, v in expected.items() if k != column}, column
         _set(fixture.db, table, column, original, row_id)
     assert {name: client.get(path)[1]['data'] for name, path in paths.items()} == {name: read[1]['data'] for name, read in clean.items()}
 

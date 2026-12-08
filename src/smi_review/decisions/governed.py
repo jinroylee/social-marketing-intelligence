@@ -153,6 +153,15 @@ class Governed:
                     versions[successor] = owner_call(campaign_reads.shortlist_identity, self.w.campaigns, successor, reviewer)['version']
         return sorted(versions, key=lambda shortlist_id: versions[shortlist_id])
 
+    def _task(self, task_id: str | None, reviewer) -> dict | None:
+        """The source-free state of the discovery task of a disposition: execution state, outcome and the progress or failure code."""
+        if task_id is None:
+            return None
+        task = owner_call(self.w.tasks.read, task_id, reviewer)
+        progress = task['progress'] if isinstance(task['progress'], dict) else {}
+        return {'execution_state': task['execution']['state'], 'outcome': task['outcome'],
+                'reason': progress.get('reason') or (task['failure'] or {}).get('code')}
+
     # R14
     def shortlist(self, context, query: tuple) -> ApiRead:
         shortlist_id, (synthetic, cursor, limit) = query
@@ -163,6 +172,7 @@ class Governed:
             return ApiRead({}, content_state='withheld', metadata=view['metadata'], request_time=view['checked_at'])
         shortlist, facts = dict(view['shortlist']), view['statement']
         disposition = owner_call(self.w.recommendations.disposition, shortlist_id, reviewer)
+        disposition['task'] = self._task(disposition['task_id'], reviewer)
         successors = self._successors(shortlist, reviewer)
         del shortlist['curation_successors']
         next_after = shortlist.pop('next_after')

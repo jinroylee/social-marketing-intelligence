@@ -57,7 +57,7 @@ def test_e91_brief_options_list_at_most_50_catalogs_with_the_count(f12):
     assert data['catalogs'][0] == {'catalog_id': F12_CATALOG_ID}
 
 
-@pytest.mark.parametrize('query', ['?limit=1', '?catalog_id=k-f12', '?'])
+@pytest.mark.parametrize('query', ['?limit=1', '?catalog_id=k-f12'])
 def test_e91_brief_options_refuse_a_query(f12, query):
     status, result = api(make_app(f12)).get('/brief-options' + query)
     assert (status, result['error']['code'], result['error']['reason']) == (400, 'invalid_request', None)

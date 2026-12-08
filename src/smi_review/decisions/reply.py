@@ -42,6 +42,8 @@ _DECIMAL = re.compile(r'0|[1-9][0-9]{0,9}')
 _LONGEST_ID = str(uuid.UUID(int=0))
 # R9 lists at most 20 outcomes; a status is a stored code and a reason an owner code (ASCII, short).
 _WORST_OUTCOME = {'interpretation_id': _LONGEST_ID, 'status': 'transport_uncertain', 'reason': 'x' * 200}
+# The R9 route state: a capability status, an execution mode and an owner code (ASCII, short).
+_WORST_ROUTE = {'status': 'unavailable', 'execution_mode': 'simulated', 'reason': 'x' * 200}
 
 
 def unreadable(code: str) -> dict[str, str]:
@@ -193,5 +195,5 @@ def brief_fits(document: dict, recorded_by: str) -> bool:
              'document': {key: document[key] for key in BRIEF_KEYS if key in document},
              'executable_profile': structured_profile(document, _LONGEST_ID, MAX_READABLE_COUNT), 'recorded_by': recorded_by,
              'recorded_at': LONGEST_INSTANT, 'current_brief_version': MAX_READABLE_COUNT, 'interpretations': [_WORST_OUTCOME] * 20,
-             'interpretation_count': MAX_READABLE_COUNT, 'interpretations_truncated': False}
+             'interpretation_count': MAX_READABLE_COUNT, 'interpretations_truncated': False, 'interpretation_route': _WORST_ROUTE}
     return len(encoded(brief_data(found))) <= read_data_budget(None, R9_ACTIONS)

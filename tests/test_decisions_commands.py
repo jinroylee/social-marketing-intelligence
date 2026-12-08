@@ -384,7 +384,8 @@ S12_ROUTES = {('POST', '/campaigns'), ('POST', '/campaigns/(?P<campaign_id>[^/]+
               ('POST', '/regeneration-offers/(?P<event_id>[^/]+)/accept'), ('GET', '/briefs/(?P<brief_id>[^/]+)'),
               ('GET', '/campaigns/(?P<campaign_id>[^/]+)/briefs'), ('GET', '/campaigns/(?P<campaign_id>[^/]+)/shortlists'),
               ('GET', '/interpretations/(?P<interpretation_id>[^/]+)'), ('GET', '/regeneration-offers/(?P<event_id>[^/]+)'),
-              ('GET', '/regenerations/(?P<request_id>[^/]+)'), ('GET', '/briefs/(?P<brief_id>[^/]+)/interpretations')}
+              ('GET', '/regenerations/(?P<request_id>[^/]+)'), ('GET', '/briefs/(?P<brief_id>[^/]+)/interpretations'),
+              ('GET', '/brief-options'), ('GET', '/campaigns/(?P<campaign_id>[^/]+)/comparisons')}
 # R13 and R14 are the governed reads; ``governed.routes`` adds them.
 GOVERNED_ROUTES = {('GET', '/comparisons/(?P<comparison_id>[^/]+)'), ('GET', '/shortlists/(?P<shortlist_id>[^/]+)')}
 # The routes of the router before S12: the bootstrap, the S10 workspace and locale routes and the S17 graph page.
@@ -393,14 +394,14 @@ S10_ROUTES = {('GET', '/bootstrap'), ('GET', '/campaigns'), ('GET', '/source-cap
               ('POST', '/preferences/locale'), ('GET', '/graph/searches/(?P<search_id>[^/]+)/pages')}
 
 
-def test_e64_s12_routes_are_r1_to_r17_and_no_tool_route(stack, tmp_path):
+def test_e64_s12_routes_are_r1_to_r19_and_no_tool_route(stack, tmp_path):
     fixture = build_f12(stack, tmp_path)
     app = make_app(fixture)
     decisions = {(r.method, r.pattern) for r in app.decisions.routes()}
-    assert decisions == S12_ROUTES | GOVERNED_ROUTES and len(decisions) == 17
+    assert decisions == S12_ROUTES | GOVERNED_ROUTES and len(decisions) == 19
     assert all(r.reasons for r in app.decisions.routes())
     routes = [(r.method, r.pattern) for r in app.api.routes]
-    assert len(routes) == len(set(routes)) == len(S10_ROUTES) + 17
+    assert len(routes) == len(set(routes)) == len(S10_ROUTES) + 19
     assert set(routes) == S10_ROUTES | S12_ROUTES | GOVERNED_ROUTES
     assert not any('tool' in pattern for _, pattern in routes)
     assert not any(r.reasons for r in app.api.routes if (r.method, r.pattern) in S10_ROUTES)

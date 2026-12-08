@@ -633,20 +633,95 @@ def interpretation_page(store: CampaignStore, brief_id: str, actor: ActorContext
             'checked_at': checked_at}
 
 
+RANKING_HISTORY_LIMIT = 20
+INTERPRETATION_CONFIGURATION_KEYS = ('model', 'model_version', 'method_version', 'schema_version', 'execution')
+RANKING_CONFIGURATION_KEYS = ('method_version', 'schema_version', 'ranking_profile', 'model', 'model_version', 'execution_mode')
+USAGE_KEYS = ('input_tokens', 'output_tokens', 'total_tokens', 'cached_tokens', 'cache_write_tokens', 'reasoning_tokens')
+
+
+def _readable_interpretation_configuration(configuration: Any) -> bool:
+    return isinstance(configuration, dict) and all(_optional(configuration.get(key), lambda v: isinstance(v, str))
+                                                   for key in INTERPRETATION_CONFIGURATION_KEYS)
+
+
+def _readable_usage(usage: Any) -> bool:
+    return isinstance(usage, dict) and all(_optional(usage.get(key), readable_count) for key in USAGE_KEYS)
+
+
+def _projected(raw: Any, readable, code: str, keys: tuple[str, ...]) -> Any:
+    """A stored JSON object read as text: SQL or JSON null is null, a readable object keeps only ``keys``, else the unreadable value."""
+    if raw is None or raw == 'null':
+        return None
+    value, ok = decode_stored(raw, readable, code)
+    return {key: value.get(key) for key in keys} if ok else value
+
+
+def comparison_page(store: CampaignStore, campaign_id: str, actor: ActorContext, *, after: str | None = None,
+                    limit: int = 20) -> dict[str, Any]:
+    """Return the comparisons of one campaign, newest first by ``(prepared_at, id)``, and its newest ranking assessments (S12-P2, S12-P3).
+
+    ``limit`` is 1-50. ``after`` is the ID of the last comparison of the previous page; an
+    ID that is not a comparison of this campaign raises ``invalid_comparison_cursor``.
+    Comparison items are ``{comparison_id, brief_id, source_mode, method_version,
+    prepared_by, actor_kind, prepared_at}``. ``ranking_assessments`` holds the 20 newest
+    assessments by ``(recorded_at, id)``, newest first, each ``{assessment_id,
+    comparison_id, shortlist_id, status, reason, configuration, operation_id, recorded_at,
+    finished_at}``; ``configuration`` keeps ``RANKING_CONFIGURATION_KEYS``, is null when
+    none was stored and is the ``ranking_assessment_unreadable`` value when it cannot be
+    read. ``ranking_assessment_count`` counts all assessments of the campaign.
+    """
+    actor.require_workspace(store.workspace_id)
+    _history_bounds(None, limit)
+    with store.db.connect() as connection:
+        checked_at = connection.execute('SELECT now() AS now').fetchone()['now']
+        _campaign_row(connection, store, campaign_id)
+        anchor = None
+        if after is not None:
+            anchor = connection.execute('SELECT prepared_at,id FROM comparison_drafts WHERE id=%s AND campaign_id=%s',
+                                        (after, campaign_id)).fetchone() if _uuid(after) else None
+            if anchor is None:
+                raise EvidenceError('invalid_comparison_cursor')
+        rows = connection.execute('SELECT id,brief_id,method_version,prepared_by,actor_kind,prepared_at,knowledge_query_result_id '
+                                  'FROM comparison_drafts WHERE campaign_id=%s AND '
+                                  '(%s::timestamptz IS NULL OR (prepared_at,id)<(%s,%s::uuid)) ORDER BY prepared_at DESC,id DESC LIMIT %s',
+                                  (campaign_id, anchor and anchor['prepared_at'], anchor and anchor['prepared_at'], anchor and anchor['id'],
+                                   limit + 1)).fetchall()
+        rankings = connection.execute('SELECT id,comparison_id,shortlist_id,status,reason,configuration::text AS configuration,operation_id,'
+                                      'recorded_at,finished_at FROM campaign_ranking_assessments WHERE campaign_id=%s '
+                                      'ORDER BY recorded_at DESC,id DESC LIMIT %s', (campaign_id, RANKING_HISTORY_LIMIT)).fetchall()
+        count = connection.execute('SELECT count(*) AS n FROM campaign_ranking_assessments WHERE campaign_id=%s',
+                                   (campaign_id,)).fetchone()['n']
+    items = [{'comparison_id': str(row['id']), 'brief_id': str(row['brief_id']),
+              'source_mode': 'frozen_dataset' if row['knowledge_query_result_id'] is None else 'current_knowledge',
+              'method_version': row['method_version'], 'prepared_by': row['prepared_by'], 'actor_kind': row['actor_kind'],
+              'prepared_at': row['prepared_at'].isoformat()} for row in rows[:limit]]
+    assessments = [{'assessment_id': str(row['id']), 'comparison_id': str(row['comparison_id']),
+                    'shortlist_id': str(row['shortlist_id']) if row['shortlist_id'] else None, 'status': row['status'], 'reason': row['reason'],
+                    'configuration': _projected(row['configuration'], _readable_ranking, RANKING_ASSESSMENT_UNREADABLE, RANKING_CONFIGURATION_KEYS),
+                    'operation_id': str(row['operation_id']) if row['operation_id'] else None, 'recorded_at': row['recorded_at'].isoformat(),
+                    'finished_at': row['finished_at'].isoformat() if row['finished_at'] else None} for row in rankings]
+    return {'comparisons': items, 'next_after': items[-1]['comparison_id'] if len(rows) > limit else None,
+            'ranking_assessments': assessments, 'ranking_assessment_count': count, 'checked_at': checked_at}
+
+
 def read_interpretation_view(store: CampaignStore, interpretation_id: str, actor: ActorContext) -> dict[str, Any]:
     """Reopen one interpretation outcome for R12 with only the columns it returns, read as text (S12-R1-C6).
 
     The result has ``interpretation_id``, ``campaign_id``, ``brief_id``, ``brief_version``,
-    ``status``, ``reason``, ``generated_by``, ``executable_profile``, ``recorded_at`` and ``finished_at``. A
-    profile that the loader rule cannot read (``criteria`` not a list included) is
-    ``{state: 'unreadable', code: 'campaign_brief_unreadable'}``. The configuration, usage
-    and brief document are not read. Raises ``criteria_interpretation_not_found``.
+    ``status``, ``reason``, ``generated_by``, ``executable_profile``, ``configuration``,
+    ``operation_id``, ``usage``, ``recorded_at`` and ``finished_at``. A profile that the
+    loader rule cannot read (``criteria`` not a list included) is ``{state: 'unreadable',
+    code: 'campaign_brief_unreadable'}``. ``configuration`` keeps
+    ``INTERPRETATION_CONFIGURATION_KEYS`` and ``usage`` keeps ``USAGE_KEYS``; each is null
+    when none was stored and that unreadable value when it cannot be read (S12-parity).
+    The brief document is not read. Raises ``criteria_interpretation_not_found``.
     """
     actor.require_workspace(store.workspace_id)
     with store.db.connect() as connection:
         row = connection.execute(
             'SELECT i.id,i.campaign_id,i.brief_id,b.version,i.status,i.reason,i.recorded_at,i.finished_at,'
-            'i.executable_profile::text AS profile FROM campaign_criteria_interpretations i JOIN campaigns c ON c.id=i.campaign_id '
+            'i.executable_profile::text AS profile,i.configuration::text AS configuration,i.usage::text AS usage,i.operation_id '
+            'FROM campaign_criteria_interpretations i JOIN campaigns c ON c.id=i.campaign_id '
             'JOIN campaign_briefs b ON b.id=i.brief_id WHERE i.id=%s AND c.workspace_id=%s',
             (interpretation_id, store.workspace_id)).fetchone() if _uuid(interpretation_id) else None
     if row is None:
@@ -655,6 +730,10 @@ def read_interpretation_view(store: CampaignStore, interpretation_id: str, actor
             'brief_version': row['version'], 'status': row['status'], 'reason': row['reason'],
             'generated_by': {'actor_id': 'campaign-criteria-model', 'kind': 'automation'},
             'executable_profile': decode_stored(row['profile'], _readable_profile, CAMPAIGN_BRIEF_UNREADABLE)[0],
+            'configuration': _projected(row['configuration'], _readable_interpretation_configuration, CAMPAIGN_BRIEF_UNREADABLE,
+                                        INTERPRETATION_CONFIGURATION_KEYS),
+            'operation_id': str(row['operation_id']) if row['operation_id'] else None,
+            'usage': _projected(row['usage'], _readable_usage, CAMPAIGN_BRIEF_UNREADABLE, USAGE_KEYS),
             'recorded_at': row['recorded_at'].isoformat(), 'finished_at': row['finished_at'].isoformat() if row['finished_at'] else None}
 
 

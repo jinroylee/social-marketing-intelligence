@@ -88,7 +88,7 @@ class ReviewApp:
         self.preferences = LocalePreferences(db, workspace_id)
         self.workspace = ReviewWorkspace(self.campaigns, self.evidence, self.knowledge, self.preferences)
         self.decisions = DecisionWorkspace(self.campaigns, self.tasks, self.recommendations, self.inbox, self.knowledge,
-                                           reviewer=lambda: self.actor, automation=self.worker)
+                                           reviewer=lambda: self.actor, automation=self.worker, default_catalog_id=default_catalog_id)
         self.api = ApiRouter(actor=self.actor, csrf=self.csrf,
             routes=(*self.workspace.routes(), *graph_page_routes(self.graph), *self.decisions.routes()),
             preferences=self.preferences,

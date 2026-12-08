@@ -206,6 +206,10 @@ def test_e51_journey_reopens_the_same_values_after_a_restart(interpreted):
     reopened = api(restart(app, fixture))
     after = {path: reopened.get(path)[1]['data'] for path in paths}
     after['comparison'] = reopened.get(f'/comparisons/{comparison_id}')[1]['data']
+    # The route state is the current server configuration, not a saved value: the restarted server has no model route.
+    brief_path = f"/briefs/{campaign['brief_id']}"
+    assert before[brief_path].pop('interpretation_route') == {'status': 'configured', 'execution_mode': 'simulated', 'reason': None}
+    assert after[brief_path].pop('interpretation_route') == {'status': 'unavailable', 'execution_mode': None, 'reason': 'model_route_unavailable'}
     assert after == before
     assert before[f"/briefs/{campaign['brief_id']}"]['document']['original_input'] == 'Orbelle skincare with a glow routine, version two'
     assert before['comparison']['criteria_interpretation_id'] == interpretation_id

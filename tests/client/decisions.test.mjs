@@ -107,10 +107,12 @@ test('ac13 query keys: canonical UUIDs and known views only; a bad value shows n
 });
 
 test('ac13 new brief: one R1 command with the exact brief document, then the interpretation view in one history entry', async () => {
-  const s = setup({search: '?view=new-brief', routes: {'POST /campaigns': receipt({status: 'created', campaign_id: C, brief_id: B, brief_version: 1}),
-    [`GET /briefs/${B}`]: brief(), ...heads()}});
+  const s = setup({search: '?view=new-brief', routes: {'GET /brief-options': read(OPTIONS),
+    'POST /campaigns': receipt({status: 'created', campaign_id: C, brief_id: B, brief_version: 1}), [`GET /briefs/${B}`]: brief(), ...heads()}});
+  await settle();
   const input = name => s.one(`[data-input="${name}"]`);
-  s.type(input('catalog_id'), 'beauty-v1');
+  input('catalog_id').value = 'beauty-v1';
+  input('catalog_id').dispatchEvent(new Event('change'));
   s.type(input('brand_id'), 'B1');
   s.type(input('product_ids'), 'P1, P2');
   s.type(input('objective'), '  Objective with spaces 😀  ');
@@ -170,7 +172,9 @@ test('ac13 brief bounds (AC8) are hints only: the form shows them and still send
   assert.deepEqual(briefHints(within), []);
   assert.equal(briefDocument(within).original_input.length, 20_000);
 
-  const s = setup({search: '?view=new-brief', routes: {'POST /campaigns': refusal(400, {code: 'invalid_request', reason: 'invalid_brief.objective'})}});
+  const s = setup({search: '?view=new-brief', routes: {'GET /brief-options': read(OPTIONS),
+    'POST /campaigns': refusal(400, {code: 'invalid_request', reason: 'invalid_brief.objective'})}});
+  await settle();
   s.type(s.one('[data-input="objective"]'), '😀'.repeat(2001));
   assert.equal(s.one('[data-hint="objective"]').textContent, `${catalogs.en['decisions.field.objective']}: at most 2000. The server checks this limit.`);
   s.click('[data-submit]');
@@ -220,8 +224,9 @@ test('e60 KO draft with CJK and emoji survives the EN switch and a stale-head 40
 });
 
 test('ac13 a failure after a possible effect keeps the handle; only the person sends it again', async () => {
-  const s = setup({search: '?view=new-brief', routes: {'POST /campaigns': ['network', receipt({status: 'created', campaign_id: C, brief_id: B, brief_version: 1})],
-    [`GET /briefs/${B}`]: brief(), ...heads()}});
+  const s = setup({search: '?view=new-brief', routes: {'GET /brief-options': read(OPTIONS),
+    'POST /campaigns': ['network', receipt({status: 'created', campaign_id: C, brief_id: B, brief_version: 1})], [`GET /briefs/${B}`]: brief(), ...heads()}});
+  await settle();
   s.type(s.one('[data-input="objective"]'), 'Objective');
   s.click('[data-submit]');
   await settle();
@@ -234,7 +239,9 @@ test('ac13 a failure after a possible effect keeps the handle; only the person s
   assert.equal(second.serialized, first.serialized, 'the same handle is sent again');
   assert.equal(s.place.href, `${ORIGIN}/?view=interpretation&campaign=${C}&brief=${B}`);
 
-  const refused = setup({search: '?view=new-brief', routes: {'POST /campaigns': refusal(400, {code: 'invalid_request', reason: 'invalid_brief.catalog_id'})}});
+  const refused = setup({search: '?view=new-brief', routes: {'GET /brief-options': read(OPTIONS),
+    'POST /campaigns': refusal(400, {code: 'invalid_request', reason: 'invalid_brief.catalog_id'})}});
+  await settle();
   refused.click('[data-submit]');
   await settle();
   assert.equal(refused.one('[data-retry-same]'), null);
@@ -782,4 +789,24 @@ test('s12-parity shortlist view: the discovery task state, outcome and reason (R
   await settle();
   assert.equal(done.one('[data-task-outcome]').textContent, catalogs.en['decisions.outcome.partial_update']);
   assert.equal(done.one('[data-task-reason]'), null);
+});
+
+test('s12-parity offer view: a 409 keeps the request ID; reload reads the current context and the next accept is a new request', async () => {
+  const current = read({...offer().data, campaign: {...offer().data.campaign, brief_version: 3}}, ['accept_regeneration']);
+  const s = setup({search: `?view=offer&offer=${E}`, routes: {[`GET /regeneration-offers/${E}`]: [offer(), current],
+    [`POST /regeneration-offers/${E}/accept`]: [refusal(409, {code: 'conflict', reason: 'brief_version_conflict', expected_head: 2, current_head: 3}),
+      receipt({status: 'generated', regeneration_request_id: X, successor_shortlist_id: S2, reason: null})]}});
+  await settle();
+  s.click('[data-submit="accept"]');
+  await settle();
+  const first = s.posts()[0];
+  assert.equal(s.one('[data-accept] [data-request-id]').textContent, first.body.request_id, 'the refused request ID stays on the screen');
+  assert.equal(s.one('[data-reload]').textContent, catalogs.en['decisions.reload']);
+  s.click('[data-reload]');
+  await settle();
+  s.click('[data-submit="accept"]');
+  await settle();
+  const second = s.posts()[1];
+  assert.notEqual(second.body.request_id, first.body.request_id, 'the request after the reload is a new request');
+  assert.deepEqual(second.body.expected_head, {brief_version: 3, shortlist_version: 1});
 });

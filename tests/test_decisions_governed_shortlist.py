@@ -70,7 +70,7 @@ def test_ac5_deterministic_shortlist_read_has_every_key_and_the_fixture_values(j
     assert (data['source_shortlist_id'], data['successor_shortlist_ids'], data['current_shortlist_version']) == (None, [], 1)
     assert data['selection_summary'] == {'empty_reason': None, 'deferred_count': 0, 'excluded_count': 0, 'selected_count': 4,
                                          'candidate_count': 4}
-    assert data['disposition'] == {'status': 'refused', 'reason': 'offline_task_route_unconfigured', 'task_id': None}
+    assert data['disposition'] == {'status': 'refused', 'reason': 'offline_task_route_unconfigured', 'task_id': None, 'task': None}
     assert data['ranking_assessment'] is None and data['review_required'] is False and data['exploratory'] is True
     coverage = data['coverage_assessment']
     assert coverage['support_state'] == 'available' and len(coverage['inputs']['candidate_ids']) == 4
@@ -323,13 +323,14 @@ def test_e37_r14_reports_each_disposition_unchanged(stack, tmp_path):
     lost = recommend(client, start(client, fixture.brief(objective='Orbelle skincare second')))[1]['receipt']
     human = curate(client, submitted['shortlist_id'], [], shortlist_version=1)
     first = shortlist(client, submitted['shortlist_id'])
-    assert first['data']['disposition'] == submitted['disposition'] and submitted['disposition']['status'] == 'submitted'
+    assert first['data']['disposition'] == {**submitted['disposition'], 'task': {'execution_state': 'queued', 'outcome': None, 'reason': None}}
+    assert submitted['disposition']['status'] == 'submitted'
     assert first['allowed_actions'] == ['open_comparison']
     not_recorded = shortlist(client, lost['shortlist_id'])
-    assert not_recorded['data']['disposition'] == {'status': 'not_recorded', 'reason': None, 'task_id': None}
+    assert not_recorded['data']['disposition'] == {'status': 'not_recorded', 'reason': None, 'task_id': None, 'task': None}
     assert not_recorded['allowed_actions'] == ['curate', 'retry_discovery_admission', 'open_comparison']
     curated = shortlist(client, human['shortlist_id'])
-    assert curated['data']['disposition'] == {'status': 'not_applicable', 'reason': None, 'task_id': None}
+    assert curated['data']['disposition'] == {'status': 'not_applicable', 'reason': None, 'task_id': None, 'task': None}
     assert curated['allowed_actions'] == ['curate', 'open_comparison'] and curated['data']['method_label'] == 'human_curated'
 
 
@@ -338,7 +339,8 @@ def test_e37_r14_reports_not_needed(stack, tmp_path):
     client = api(make_app(fixture))
     receipt = recommend(client, start(client, fixture.brief()))[1]['receipt']
     data = shortlist(client, receipt['shortlist_id'])['data']
-    assert data['disposition'] == receipt['disposition'] == {'status': 'not_needed', 'reason': None, 'task_id': None}
+    assert data['disposition'] == {**receipt['disposition'], 'task': None}
+    assert receipt['disposition'] == {'status': 'not_needed', 'reason': None, 'task_id': None}
     assert A5[0] in by_native(data['selected'])
 
 
@@ -346,8 +348,8 @@ def test_e37_r14_reports_a_refused_disposition_with_its_reason(journey):
     fixture, _, client = journey
     receipt = recommend(client, start(client, fixture.brief()))[1]['receipt']
     data = shortlist(client, receipt['shortlist_id'])['data']
-    assert data['disposition'] == receipt['disposition'] == {'status': 'refused', 'reason': 'offline_task_route_unconfigured',
-                                                             'task_id': None}
+    assert data['disposition'] == {**receipt['disposition'], 'task': None}
+    assert receipt['disposition'] == {'status': 'refused', 'reason': 'offline_task_route_unconfigured', 'task_id': None}
 
 
 # --- E43 legacy shortlist ---------------------------------------------------------------------------------------------------------

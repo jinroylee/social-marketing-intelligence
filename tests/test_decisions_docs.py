@@ -38,6 +38,8 @@ S12_ROUTES = {
     'R15': 'GET /api/v1/regeneration-offers/{event_id}',
     'R16': 'GET /api/v1/regenerations/{request_id}',
     'R17': 'GET /api/v1/briefs/{brief_id}/interpretations',
+    'R18': 'GET /api/v1/brief-options',
+    'R19': 'GET /api/v1/campaigns/{campaign_id}/comparisons',
 }
 # AC15: the retired legacy routes.
 RETIRED = ('GET /campaigns/new', 'POST /campaigns', 'GET /campaigns/{id}', 'GET /campaigns/{id}/edit',
@@ -89,11 +91,11 @@ def checked_documents() -> list[str]:
 # E29: each changed public behaviour of AC1-AC16 is stated in an AC17 file ----------------------------------------
 
 
-def test_e29_local_review_lists_the_seventeen_s12_routes():
+def test_e29_local_review_lists_the_nineteen_s12_routes():
     routes = section(review(), '### Decision routes')
     for row, route in S12_ROUTES.items():
         assert f'| {row} | `{route}` |' in routes, row
-    assert '| R18 |' not in routes
+    assert '| R20 |' not in routes
 
 
 def test_e29_every_registered_s12_route_is_in_the_local_review_table():
@@ -110,7 +112,7 @@ def test_e29_the_documented_reason_list_equals_the_closed_server_list():
     listed = re.findall(r'`([a-z][a-z0-9_.]*)`', section(review(), '### Campaign reasons'))
     assert listed and len(listed) == len(set(listed))
     assert set(listed) == set(REASONS)
-    assert len(REASONS) == 71
+    assert len(REASONS) == 72
 
 
 def test_e29_local_review_states_envelope_receipts_errors_and_save_first():
