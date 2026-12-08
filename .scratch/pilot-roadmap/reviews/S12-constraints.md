@@ -31,4 +31,7 @@
 - S12-R3-B1: When a stored item or object cannot fit in the reply byte budget, the read answers HTTP 200 and shows that item or object as unreadable in the same shape as other unreadable stored values, and no S12 read answers HTTP 500 for size.
 - S12-R3-B2: The comparison and shortlist reads accept a cursor from 0 to 2,147,483,647, the same domain as the other paged reads, and only a current comparison stays limited to 100 candidates.
 - S12-R3-B3: The regeneration offer read lists the 20 newest succeeded interpretations and the 20 newest actions, newest first, each list with a count of all entries and a "truncated" flag when it lists fewer.
+- S12-P1: A new small read returns the default catalog (the configured default, else the first one) and the catalog IDs, and the new-campaign form fills the default, offers the other catalogs, and shows the setup guidance when no catalog exists.
+- S12-P2: A new paged read lists the comparisons of a campaign, newest first, with a link to each and the same page sizes as the other history reads (1 to 50, default 20), and the campaign screen links to it.
+- S12-P3: The S12-P2 read also lists the 20 newest ranking assessments, newest first, each with its status, reason, configuration, cost link and saved result, plus a count of all assessments and a "truncated" flag when it lists fewer.
 - S12-L: Run S12 in the full lane.
