@@ -537,3 +537,62 @@ def test_e71_a_wrong_type_interpretation_status_of_a_prepared_task_keeps_the_rea
     with served_tasks(tasks) as client:
         assert client.get(f'/tasks/{task_id}')[0] == 200
         assert client.get(f'/tasks/{task_id}/lineage?synthetic=true')[0] == 200
+
+
+# S13-R1-C5 (S13-R1-C56): the shared task reader reads the wrong-type shapes as unreadable or empty --------------------
+
+UNREADABLE = {'state': 'unreadable', 'code': 'task_value_unreadable'}
+SCOPE = 'UPDATE acquisition_tasks SET scope=%s::jsonb WHERE id=%s'
+SCHEDULE = "UPDATE acquisition_tasks SET scope=jsonb_set(scope,'{schedule}',%s::jsonb) WHERE id=%s"
+DAY = "UPDATE acquisition_tasks SET scope=jsonb_set(scope,'{schedule,accounting_day}',%s::jsonb) WHERE id=%s"
+SUPPLEMENTATION = 'UPDATE acquisition_tasks SET supplementation=%s::jsonb WHERE id=%s'
+PROGRESS = 'UPDATE acquisition_tasks SET progress=%s::jsonb WHERE id=%s'
+ROW_TAMPERS = [(SCOPE, '"text"'), (SCOPE, '12'), (SCHEDULE, '4'), (SUPPLEMENTATION, '"x"'), (SUPPLEMENTATION, '{"support": 1}'),
+               (SUPPLEMENTATION, '{"support": [null]}'), (SUPPLEMENTATION, '{"support": [{"observation_id": 1}]}'),
+               (SUPPLEMENTATION, '9' * 5001), (SUPPLEMENTATION, DEEP), (PROGRESS, '{"phase": []}')]
+
+
+def reads_answer(tasks, task_id):
+    """Both owner reads return, and HTTP TR2 and TR4 answer 200; return the TR2 data."""
+    from smi_tasks import TaskLineage
+
+    assert tasks.read(task_id, HUMAN)['task_id'] == task_id
+    assert TaskLineage(tasks.db).read(task_id, HUMAN, include_synthetic=True)['task_id'] == task_id
+    with served_tasks(tasks) as client:
+        status, tr2 = client.get(f'/tasks/{task_id}')
+        assert (status, client.get(f'/tasks/{task_id}/lineage?synthetic=true')[0]) == (200, 200)
+    return tr2['data']
+
+
+@pytest.mark.parametrize(('statement', 'value'), ROW_TAMPERS, ids=lambda v: short(v)[:30])
+def test_e71_wrong_type_task_row_values_keep_the_reads_at_200(stack, tmp_path, statement, value):
+    tasks, _, evidence, task_id = campaign_task(stack, tmp_path)
+    if statement != PROGRESS:
+        run(tasks, evidence, task_id)
+    sql(tasks, statement, (value, task_id))
+    data = reads_answer(tasks, task_id)
+    if statement == SCOPE:
+        assert data['scope'] == UNREADABLE and tasks.read(task_id, HUMAN)['selection'] == {'status': 'unreadable'}
+    if statement == SUPPLEMENTATION:
+        assert data['supplementation'] is None or data['supplementation']['current_support_count'] == 0
+    if statement == PROGRESS:
+        assert data['progress'] == {'phase': 'unknown'}
+
+
+def test_e71_the_untampered_task_read_equals_the_e29_literal(stack, tmp_path):
+    from test_task_callers import READ, shape
+
+    tasks, _, evidence, task_id = campaign_task(stack, tmp_path)
+    run(tasks, evidence, task_id)
+    assert shape(json.loads(json.dumps(tasks.read(task_id, HUMAN)))) == READ
+    reads_answer(tasks, task_id)
+
+
+@pytest.mark.parametrize(('statement', 'value'), [(SCOPE, '"text"'), (SCHEDULE, '4'), (SCHEDULE, '[]'), (DAY, '5')], ids=short)
+def test_e71_a_schedule_task_with_a_wrong_type_schedule_has_no_allowance_and_reads_at_200(stack, tmp_path, statement, value):
+    from test_task_parity import built
+
+    tasks, task_id = built('schedule', stack, tmp_path)
+    assert tasks.status(task_id, HUMAN)['daily_allowance'] is not None
+    sql(tasks, statement, (value, task_id))
+    assert reads_answer(tasks, task_id)['daily_allowance'] is None
