@@ -30,3 +30,9 @@ The edit of tests/test_graph_pages.py line 1265 ('all 92 installed tables' to 'a
 
 ## Evidence staged next to this file
 Check record for code head 1e76572 (label S13-r1). Full serial pytest: run 2 at 65076e8 (1 failed, 6254 passed; the one failure fixed in 1e76572 and passes in a focused rerun); Node 132 passed. No full run exists at the final code head 1e76572 (it changes no product code, only a doc phrase pin in one test).
+
+## Round 1 outcomes (do not re-report)
+- Fixed: C1 (TR2 progress of a wrong type), C3 and C4 (set membership on an unchecked stored value), C5 (the shared reader tolerates wrong-type scope, schedule, supplementation and support; S13-R1-C56), C6 (one closed projection for the TR2 scope and the TR4 authority; S13-R1-C56), C7 (TR4 validity call split per derivation).
+- Decided, not defects: C2 (S13-R1-C2: an event identity is kept only while its event is retained; no schema change; the contract AC1 and the docs say so).
+- Known limits after the correction: an operator route_version, subject_id or platform value with non-identifier characters (for example a space or Korean text) reads as null in TR2 and TR4. The projections TR2 supplementation.status and reason, discovery_history and daily_allowance were outside the round 1 candidates and keep their earlier shape.
+- Round 2 head: code head 4f7940209f9f8f9e35a2237abddce9d968c36969. Check record 4f79402 (label S13-r1fix); full serial pytest at 4f79402: 6301 passed, 0 failed; Node 132 passed.
