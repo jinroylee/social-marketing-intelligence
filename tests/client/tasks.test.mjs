@@ -1,0 +1,449 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFile} from 'node:fs/promises';
+import {createApi} from '../../src/smi_review/static/client/api.mjs';
+import {createFreshness} from '../../src/smi_review/static/client/freshness.mjs';
+import {createI18n, applyLocale} from '../../src/smi_review/static/client/i18n.mjs';
+import {catalogs, TASK_CODE_TEXT, TASK_FACT_TEXT, TASK_PHASE_TEXT, TASK_STATE_TEXT} from '../../src/smi_review/static/client/catalogs.mjs';
+import {mountTasks, readFilters, readTaskPath} from '../../src/smi_review/static/client/tasks.mjs';
+import {mountWorkspace, readLineage} from '../../src/smi_review/static/client/workspace.mjs';
+import {BASE, clock} from './fixtures.mjs';
+import {createDocument, inventory, location} from './dom.mjs';
+
+const ORIGIN = 'http://127.0.0.1:1';
+const T = '11111111-1111-4111-8111-111111111111', P1 = '22222222-2222-4222-8222-222222222222';
+const P2 = '22222222-2222-4222-8222-222222222223', E = '33333333-3333-4333-8333-333333333333';
+const PR = '44444444-4444-4444-8444-444444444444', PT = '55555555-5555-4555-8555-555555555555';
+const C = '66666666-6666-4666-8666-666666666666', O1 = '77777777-7777-4777-8777-777777777771';
+const O2 = '77777777-7777-4777-8777-777777777772', R = '88888888-8888-4888-8888-888888888888';
+const CORRELATION = '12345678-1234-1234-1234-123456789abc';
+const SUBMITTED = '2026-11-01T00:00:00+00:00', ACCEPTED = '2026-11-01T00:00:05+00:00';
+
+// The lists of the task owners (S13 contract); the client maps must equal them.
+const PHASES = ['accepted', 'snapshot', 'collecting', 'resumed', 'evidence_committed', 'canonical_committed', 'waiting',
+  'publication_prepared', 'interpretation_prepared', 'publication_committed', 'completed'];
+const STATES = ['failed', 'completed_usable', 'completed_partial', 'completed_no_update', 'waiting', 'queued', 'recoverable', 'published',
+  'retrieved_not_usable', 'running'];
+const CODES = ['byte_limit_reached', 'discovery_selection_unassessable', 'evidence_unavailable', 'incomplete_input', 'ingested_support_not_found',
+  'input_changed', 'interpretation_selection_limit', 'invalid_interpretation_caption', 'invalid_interpretation_support', 'invalid_interpretation_value',
+  'knowledge_preparation_method_changed', 'knowledge_preparation_request_conflict', 'knowledge_support_changed', 'normalization_failed',
+  'offline_input_unavailable', 'processing_not_permitted', 'provider_snapshot_canceled', 'provider_snapshot_failed', 'provider_snapshot_pending_limit',
+  'publication_request_conflict', 'publication_support_unavailable', 'record_limit_reached', 'replay_unavailable', 'request_limit_reached',
+  'source_capability_changed', 'source_unavailable', 'supplementary_source_failure', 'unsupported_task_route',
+  'cost_accounting_period_inactive', 'cost_allowance_exhausted', 'cost_control_missing', 'cost_coverage_unavailable', 'cost_scope_paused',
+  'live_discovery_cost_configuration_required', 'live_discovery_credentials_required', 'live_discovery_disabled',
+  'live_operation_authorization_required', 'live_source_use_authorization_required', 'provider_pending', 'provider_retry_not_due',
+  'scheduled_daily_new_post_allowance_exhausted', 'source_policy_disallows_discovery',
+  'provider_operation_ambiguous', 'cost_operation_already_executed', 'cost_operation_in_flight_or_uncertain', 'unclassified_failure', 'unclassified_wait'];
+const FACT_LABELS = {workspace: 'Workspace', origin: 'Origin', initiator: 'Initiator', submitted: 'Submitted', finished: 'Finished',
+  scope_version: 'Scope version', scope: 'Immutable scope', limits: 'Limits', attempt_limit: 'Attempt limit', proposal_approval: 'Proposal approval',
+  execution: 'Execution', execution_owner: 'Execution owner', progress: 'Progress', coverage: 'Coverage', failure: 'Failure', waiting: 'Waiting',
+  attempts: 'Attempts'};
+
+const base = {api_version: 1, correlation_id: CORRELATION, allowed_actions: [], checked_at: new Date(BASE).toISOString()};
+const read = data => ({...base, kind: 'read', data, content_state: 'source_free', frontier: null, display_valid_until: null});
+const governed = data => ({...base, kind: 'read', data, content_state: 'governed', frontier: {lineage: 'opaque-z'},
+  display_valid_until: new Date(BASE + 30_000).toISOString()});
+const withheld = metadata => ({...base, kind: 'read', data: metadata, content_state: 'withheld', frontier: null, display_valid_until: null});
+const readError = code => ({...base, kind: 'error', data: {}, content_state: 'source_free', frontier: null, display_valid_until: null,
+  error: {code, phase: 'read', retry_kind: 'same-read', next_action: 'retry-read', reason: null}});
+
+const task = (changes = {}) => ({task_id: T, workspace_id: 'local', origin: 'campaign', campaign_id: C, state: 'recoverable', status: 'collecting',
+  outcome: null, submitted_at: SUBMITTED, finished_at: null, initiator: {actor_id: 'local-marketer', kind: 'human'},
+  proposal_approval: null, scope_version: 1,
+  scope: {route: 'synthetic-fixture', purpose: '<script>x</script>', search_queries: ['cushion'], reference_count: 2},
+  limits: {max_requests: 5, max_pages: 2, max_records: 100, max_bytes: 1000}, attempt_limit: 3,
+  execution: {state: 'recoverable', owner: null}, failure: null, waiting: null, historical_coverage: {collected_observations: 2},
+  attempts: [{attempt_id: 'a1', number: 1, run_id: R, recovery_count: 0, started_at: SUBMITTED, finished_at: null}], attempt_count: 1,
+  attempts_truncated: false, publication_ids: [], publication_count: 0, publications_truncated: false, completion: null, head: 2,
+  progress: {phase: 'collecting'}, interpretation: null, discovery_history: null, daily_allowance: null, supplementation: null, ...changes});
+const event = (sequence, phase, changes = {}) => ({sequence, phase, status: 'collecting', outcome: null, attempt_id: 'a1', attempt_number: 1,
+  execution_id: null, code: null, publication_id: null, recorded_at: ACCEPTED, ...changes});
+const page = (events, changes = {}) => {
+  const last = events.at(-1)?.sequence ?? 0;
+  return {events, cursor: last, head: last, removed_through: 0, reset: null, ...changes};
+};
+const lineage = (changes = {}) => ({task_id: T, authority: {origin: 'campaign', initiator: {actor_id: 'local-marketer', kind: 'human'}, scope_version: 1,
+  approval: null}, limits: {max_requests: 5}, stages: {queue: 'accepted', source: 'collected', ingestion: 'ingested', publication: 'published',
+  completion: 'completed'},
+  attempts: [{attempt_id: 'a1', number: 1, run_id: R, recovery_count: 1, started_at: SUBMITTED, finished_at: ACCEPTED,
+    producer: {actor_id: 'worker-1', kind: 'service'}, resumed_by: [{actor_id: 'worker-2', kind: 'service'}, null], phases: ['collecting', 'resumed'],
+    run: {run_id: R, status: 'completed', input_complete: true, requests_used: 2, bytes_used: 300, records_used: 4, issue_count: 1,
+      counts: {quarantined: 1, canonical: 3}, waiting: null, sources: [{adapter: 'offline-file', provider: 'offline-synthetic', format_version: 'v1'}]}}],
+  attempt_count: 1, attempts_truncated: false,
+  publications: [{publication_id: P1, availability: 'available', available_members: 3, unavailable_members: 1}], publication_count: 1,
+  publications_truncated: false, support: [{observation_id: O1, derivation_id: null, run_id: R, state: 'usable'},
+    {observation_id: O2, derivation_id: null, run_id: R, state: 'usable'}], support_count: 2, support_truncated: false, support_restricted: 0,
+  costs_href: `/tasks/${T}/costs`, include_synthetic: true, ...changes});
+
+const settleWith = inFlight => async () => {
+  for (let quiet = 0; quiet < 6;) {
+    await new Promise(resolve => setImmediate(resolve));
+    quiet = inFlight() === 0 ? quiet + 1 : 0;
+  }
+};
+
+/** Mount T1 and the shared inspector on `/tasks...`; `routes` maps `path?query` to a response, a list (one per read) or a function. */
+function setup({path = `/tasks/${T}`, routes = {}, locale = 'en'} = {}) {
+  const document = createDocument(['data-tasks', 'data-workspace-detail', 'data-evidence-inspector', 'data-inspector-empty']);
+  const time = clock(), events = new EventTarget(), place = location(`${ORIGIN}${path}`);
+  const translator = createI18n(undefined, locale), calls = [];
+  const queues = Object.fromEntries(Object.entries(routes).map(([key, value]) => [key, Array.isArray(value) ? [...value] : [value]]));
+  let inFlight = 0;
+  const fetch = async url => {
+    inFlight++;
+    try {
+      const target = new URL(url);
+      const pathAndQuery = target.pathname.slice('/api/v1'.length) + target.search;
+      calls.push(pathAndQuery);
+      const queue = queues[pathAndQuery];
+      let next = !queue ? readError('not_found') : queue.length > 1 ? queue.shift() : queue[0];
+      if (typeof next === 'function') next = next(pathAndQuery);
+      const status = next.kind === 'error' ? (next.error.code === 'not_found' ? 404 : 400) : 200;
+      return new Response(JSON.stringify(next), {status, headers: {'content-type': 'application/json'}});
+    } finally { inFlight--; }
+  };
+  const api = createApi({origin: ORIGIN, fetch});
+  const freshness = createFreshness({clock: time, timers: time, events});
+  const screens = [];
+  // As in entry.mjs: a push of one screen routes every screen.
+  const history = {get state() { return place.history.state; },
+    pushState(...values) { place.history.pushState(...values); for (const screen of screens) screen.route(); },
+    replaceState(...values) { place.history.replaceState(...values); }};
+  const options = {document, api, translator, freshness, location: place, history, events};
+  const workspace = mountWorkspace(options), tasks = mountTasks(options);
+  screens.push(workspace, tasks);
+  const root = document.querySelector('[data-tasks]'), inspector = document.querySelector('[data-evidence-inspector]');
+  const all = selector => root.querySelectorAll(selector);
+  const one = selector => root.querySelector(selector);
+  const text = selector => one(selector)?.textContent ?? null;
+  const focus = () => events.dispatchEvent(new Event('focus'));
+  return {document, root, inspector, time, events, place, translator, calls, workspace, tasks, freshness, all, one, text, focus,
+    settle: settleWith(() => inFlight)};
+}
+const detailRoutes = (data = task(), events = [event(1, 'accepted'), event(2, 'collecting')], extra = {}) => ({
+  [`/tasks/${T}`]: read(data), [`/tasks/${T}/events?after=0`]: read(page(events)), ...extra});
+
+test('path and query parsing: canonical task IDs, list filters and the lineage selection', () => {
+  assert.deepEqual(readTaskPath('/tasks'), {mode: 'list'});
+  assert.deepEqual(readTaskPath('/tasks/'), {mode: 'list'});
+  assert.deepEqual(readTaskPath(`/tasks/${T}`), {mode: 'task', task: T});
+  for (const bad of [`/tasks/AAAAAAAA-AAAA-4AAA-8AAA-AAAAAAAAAAAA`, '/tasks/abc', `/tasks/${T}/extra`]) assert.deepEqual(readTaskPath(bad), {mode: 'task', task: 'invalid'});
+  assert.equal(readTaskPath('/'), null);
+  assert.deepEqual(readFilters(`?status=waiting&outcome=failure&origin=schedule&campaign_id=${C}`),
+    {status: 'waiting', outcome: 'failure', origin: 'schedule', campaign_id: C});
+  assert.deepEqual(readFilters('?status=bogus&campaign_id=x'), {status: 'invalid', outcome: null, origin: null, campaign_id: 'invalid'});
+  assert.deepEqual(readLineage(`?lineage=${T}&synthetic=true`), {task: T, synthetic: true});
+  assert.deepEqual(readLineage('?lineage=nope'), {task: 'invalid', synthetic: false});
+});
+
+test('E23 E24: every phase, state and code has EN and KO text; the maps equal the owner lists', () => {
+  assert.deepEqual(Object.keys(TASK_PHASE_TEXT).sort(), [...PHASES, 'unknown'].sort());
+  assert.deepEqual(Object.keys(TASK_STATE_TEXT).sort(), [...STATES].sort());
+  assert.deepEqual(Object.keys(TASK_CODE_TEXT).sort(), [...CODES, 'unknown'].sort());
+  assert.deepEqual(Object.keys(TASK_FACT_TEXT), Object.keys(FACT_LABELS));
+  for (const locale of ['en', 'ko']) {
+    const translator = createI18n(undefined, locale);
+    for (const [prefix, map] of [['task.phase.', TASK_PHASE_TEXT], ['task.state.', TASK_STATE_TEXT], ['task.code.', TASK_CODE_TEXT], ['task.fact.', TASK_FACT_TEXT]]) {
+      for (const [code, fn] of Object.entries(map)) {
+        assert.ok(catalogs[locale][`${prefix}${code}`], `${locale} ${prefix}${code}`);
+        assert.equal(fn(translator), catalogs[locale][`${prefix}${code}`]);
+      }
+    }
+  }
+  for (const [key, label] of Object.entries(FACT_LABELS)) assert.equal(catalogs.en[`task.fact.${key}`], label);
+  assert.equal(catalogs.en['task.interpretation.prepared'], 'Caption interpretation prepared');
+  assert.equal(catalogs.ko['task.interpretation.prepared'], '캡션 해석 준비 완료');
+});
+
+test('element text contract: state, facts, events, route note and stored text as text only', async () => {
+  const data = task({execution: {state: 'recoverable', owner: {actor_id: 'worker-1', kind: 'service'}},
+    limits: {state: 'unreadable', code: 'task_limits_unreadable'}, waiting: null});
+  const s = setup({routes: detailRoutes(data, [event(1, 'accepted'), event(2, 'collecting', {recorded_at: null, code: 'provider_pending'}),
+    event(3, 'publication_committed', {publication_id: P1})])});
+  await s.settle();
+  assert.equal(s.text('[data-task-state]'), 'Stopped. It can resume from saved progress');
+  const facts = Object.fromEntries(s.one('[data-task-facts]').children.map(node => [node.getAttribute('data-fact'), node]));
+  assert.deepEqual(Object.keys(facts), Object.keys(FACT_LABELS));
+  for (const node of Object.values(facts)) assert.equal(node.children.length, 0, 'one text node per fact');
+  assert.equal(facts.execution.textContent, 'Execution: recoverable');
+  assert.equal(facts.origin.textContent, 'Origin: campaign');
+  assert.equal(facts.workspace.textContent, 'Workspace: local');
+  assert.equal(facts.execution_owner.textContent, 'Execution owner: worker-1');
+  assert.equal(facts.progress.textContent, 'Progress: collecting');
+  assert.equal(facts.attempt_limit.textContent, 'Attempt limit: 3');
+  assert.equal(facts.failure.textContent, 'Failure: None');
+  assert.equal(facts.finished.textContent, 'Finished: None');
+  assert.equal(facts.limits.textContent, `Limits: ${catalogs.en['task.value.unreadable']}`);
+  assert.equal(facts.initiator.textContent, `Initiator: ${JSON.stringify(data.initiator)}`);
+  assert.equal(facts.scope.textContent, `Immutable scope: ${JSON.stringify(data.scope)}`);
+  assert.ok(facts.scope.textContent.includes('<script>x</script>'));
+  assert.ok(!inventory(s.document).tags.has('SCRIPT'));
+  assert.ok(s.text('[data-route-note]').startsWith('Synthetic development inputs.'));
+  assert.equal(s.text('[data-task-accepted]'), `Queue acceptance: ${ACCEPTED}`);
+  assert.equal(s.one('[data-task-history-note]'), null);
+  const rows = s.all('[data-task-event]');
+  assert.deepEqual(rows.map(row => row.getAttribute('data-sequence')), ['1', '2', '3']);
+  assert.equal(rows[0].querySelector('[data-phase]').textContent, 'Accepted in the queue');
+  assert.equal(rows[0].querySelector('[data-time]').textContent, ACCEPTED);
+  assert.equal(rows[0].querySelector('[data-code]'), null);
+  assert.equal(rows[0].querySelector('[data-publication]'), null);
+  assert.equal(rows[1].querySelector('[data-time]').textContent, catalogs.en['task.timeline.timeUnknown']);
+  assert.equal(rows[1].querySelector('[data-code]').textContent, catalogs.en['task.code.provider_pending']);
+  assert.equal(rows[2].querySelector('[data-publication]').textContent, P1);
+  assert.equal(rows[2].querySelector('[data-publication]').getAttribute('href'), `/knowledge/publications/${P1}?include_synthetic=yes`);
+  assert.deepEqual(s.calls, [`/tasks/${T}`, `/tasks/${T}/events?after=0`]);
+
+  const live = setup({routes: detailRoutes(task({scope: {route: 'brightdata-tiktok-keyword'}}))});
+  await live.settle();
+  assert.ok(live.text('[data-route-note]').startsWith('Bright Data TikTok keyword discovery.'));
+});
+
+test('E25: an unknown phase or code shows the unknown text and does not throw', async () => {
+  const s = setup({routes: detailRoutes(task({state: 'future_state'}), [event(1, 'accepted'), event(2, 'future_phase', {code: 'future_code'}),
+    event(3, {state: 'unreadable', code: 'x'}, {code: {state: 'unreadable', code: 'y'}})])});
+  await s.settle();
+  const rows = s.all('[data-task-event]');
+  assert.equal(rows.length, 3);
+  assert.equal(rows[1].querySelector('[data-phase]').textContent, catalogs.en['task.phase.unknown']);
+  assert.equal(rows[1].querySelector('[data-code]').textContent, catalogs.en['task.code.unknown']);
+  assert.equal(rows[2].querySelector('[data-phase]').textContent, catalogs.en['task.phase.unknown']);
+  assert.equal(rows[2].querySelector('[data-code]').textContent, catalogs.en['task.code.unknown']);
+  assert.equal(s.text('[data-task-state]'), catalogs.en['task.value.unreadable']);
+});
+
+test('E49: completion, offer, cost, publication and proposal links; no accept control', async () => {
+  const links = s => Object.fromEntries(s.all('[data-link]').map(node => [node.getAttribute('data-link'), node.getAttribute('href')]));
+  const accept = s => s.document.elements().filter(node => /accept/i.test(JSON.stringify(node.attributes)) && node.tagName === 'BUTTON');
+  const offered = setup({routes: detailRoutes(task({state: 'completed_usable', outcome: 'usable_update', completion: {event_id: E, regeneration_offered: true},
+    publication_ids: [P1, P2], publication_count: 2,
+    proposal_approval: {approval_id: 'ap', request_id: 'rq', proposal_id: PR, scope_digest: 'd', approver: {actor_id: 'local-marketer', kind: 'human'},
+      approved_at: SUBMITTED, task_id: T}}))});
+  await offered.settle();
+  assert.deepEqual(links(offered), {costs: `/tasks/${T}/costs`, completion: `/inbox/${E}`, offer: `/?view=offer&offer=${E}`, proposal: `/proposals/${PR}`});
+  assert.deepEqual(offered.all('[data-publication-link]').map(node => node.getAttribute('href')),
+    [`/knowledge/publications/${P1}?include_synthetic=yes`, `/knowledge/publications/${P2}?include_synthetic=yes`]);
+  assert.equal(accept(offered).length, 0);
+  const plain = setup({routes: detailRoutes(task({state: 'completed_usable', completion: {event_id: E, regeneration_offered: false}}))});
+  await plain.settle();
+  assert.deepEqual(links(plain), {costs: `/tasks/${T}/costs`, completion: `/inbox/${E}`});
+  const failed = setup({routes: detailRoutes(task({state: 'failed', status: 'failed', outcome: 'failure', failure: {phase: 'collecting', code: 'source_unavailable'},
+    completion: {event_id: E, regeneration_offered: false}}))});
+  await failed.settle();
+  assert.deepEqual(links(failed), {costs: `/tasks/${T}/costs`, completion: `/inbox/${E}`});
+  assert.equal(failed.text('[data-failure-code]'), catalogs.en['task.code.source_unavailable']);
+  assert.equal(accept(failed).length, 0);
+});
+
+test('E50: a reset drops the rows, shows the reset text and rebuilds from the returned events', async () => {
+  const s = setup({routes: detailRoutes(task(), [event(1, 'accepted'), event(2, 'collecting'), event(3, 'resumed')], {
+    [`/tasks/${T}/events?after=3`]: read({events: [event(7, 'snapshot'), event(8, 'waiting', {code: 'provider_pending'})], cursor: 8, head: 8,
+      removed_through: 6, reset: {oldest_sequence: 7}})})});
+  await s.settle();
+  assert.deepEqual(s.all('[data-task-event]').map(row => row.getAttribute('data-sequence')), ['1', '2', '3']);
+  assert.equal(s.one('[data-timeline-reset]'), null);
+  s.focus();
+  await s.settle();
+  assert.deepEqual(s.all('[data-task-event]').map(row => row.getAttribute('data-sequence')), ['7', '8']);
+  assert.equal(s.text('[data-timeline-reset]'), catalogs.en['task.timeline.reset']);
+  assert.equal(s.calls.at(-1), `/tasks/${T}/events?after=3`);
+});
+
+test('E79: one revalidation follows each cursor to the head; the next starts from the head', async () => {
+  const pages = {};
+  for (let after = 0; after < 230; after += 50) {
+    const events = Array.from({length: Math.min(50, 230 - after)}, (_, index) => event(after + index + 1, after + index === 0 ? 'accepted' : 'collecting'));
+    pages[`/tasks/${T}/events?after=${after}`] = read({events, cursor: after + events.length, head: 230, removed_through: 0, reset: null});
+  }
+  pages[`/tasks/${T}/events?after=230`] = read({events: [], cursor: 230, head: 230, removed_through: 0, reset: null});
+  const s = setup({routes: {[`/tasks/${T}`]: read(task({head: 230})), ...pages}});
+  await s.settle();
+  assert.deepEqual(s.calls.filter(call => call.includes('/events')), [0, 50, 100, 150, 200].map(after => `/tasks/${T}/events?after=${after}`));
+  assert.equal(s.all('[data-task-event]').length, 230);
+  const first = s.all('[data-task-event]')[0];
+  s.focus();
+  await s.settle();
+  assert.equal(s.calls.at(-1), `/tasks/${T}/events?after=230`);
+  assert.equal(s.all('[data-task-event]').length, 230);
+  assert.equal(s.all('[data-task-event]')[0], first, 'rows keep their elements');
+});
+
+test('E80: acceptance from the submission time with the removed or not-recorded history note', async () => {
+  const removed = setup({routes: detailRoutes(task(), [], {[`/tasks/${T}/events?after=0`]: read({events: [event(251, 'collecting')], cursor: 251, head: 251,
+    removed_through: 250, reset: null})})});
+  await removed.settle();
+  const accepted = removed.text('[data-task-accepted]');
+  assert.ok(accepted.includes(SUBMITTED));
+  assert.ok(accepted.includes(catalogs.en['task.timeline.acceptanceFromSubmit']));
+  assert.equal(removed.text('[data-task-history-note]'), catalogs.en['task.timeline.historyRemoved']);
+  const snapshot = setup({routes: detailRoutes(task(), [event(1, 'snapshot')])});
+  await snapshot.settle();
+  assert.ok(snapshot.text('[data-task-accepted]').includes(catalogs.en['task.timeline.acceptanceFromSubmit']));
+  assert.equal(snapshot.text('[data-task-history-note]'), catalogs.en['task.timeline.historyNotRecorded']);
+});
+
+test('not found: 404, 400 and a malformed ID show only the not-found text', async () => {
+  for (const code of ['not_found', 'invalid_request']) {
+    const s = setup({routes: {[`/tasks/${T}`]: readError(code)}});
+    await s.settle();
+    assert.equal(s.text('[data-task-state-text]'), catalogs.en['task.notFound'], code);
+    assert.equal(s.one('[data-task-state]'), null);
+    assert.equal(s.one('[data-task-facts]'), null);
+    assert.equal(s.all('[data-task-event]').length, 0);
+  }
+  const malformed = setup({path: '/tasks/not-a-task'});
+  await malformed.settle();
+  assert.equal(malformed.text('[data-task-state-text]'), catalogs.en['task.notFound']);
+  assert.deepEqual(malformed.calls, []);
+});
+
+test('interpretation, discovery history, daily allowance and supplementation panels', async () => {
+  const s = setup({routes: detailRoutes(task({
+    interpretation: {status: 'prepared', catalog_count: 2, processed: 4, missing_caption: 1, zero_matches: 0, not_retained: 0, published_claims: 3},
+    discovery_history: {decision: 'skip', reason: 'unchanged_fresh_published', decided_at: SUBMITTED, prior_task_id: PT, prior_publication_id: P2,
+      publication_id: null, processing_complete: true, outcome: 'no_usable_update'},
+    daily_allowance: {accounting_day: '2026-11-01', accounting_timezone: 'Asia/Tokyo', limit: 10, used: 3, remaining: 7, enforcement: 'enforced',
+      counts: {admitted_posts: 3, limit_excluded_posts: 1}, occurrence_counts: {admitted_posts: 2}},
+    supplementation: {status: 'not_requested', reason: null, current_support_count: 0, available_count: 0}}))});
+  await s.settle();
+  const labels = s.all('[data-i18n]').filter(node => node.getAttribute('data-i18n').startsWith('task.interpretation.'));
+  assert.equal(labels.length, 8);
+  assert.equal(s.one('[data-i18n="task.interpretation.prepared"]').textContent, 'Caption interpretation prepared');
+  assert.equal(s.one('[data-interpretation-count="processed"]').textContent, `${catalogs.en['task.interpretation.processed']}: 4`);
+  const discovery = s.one('[data-task-discovery]');
+  assert.equal(discovery.querySelector('h3').textContent, 'Discovery retrieval history');
+  assert.ok(discovery.textContent.includes('unchanged_fresh_published'));
+  assert.equal(discovery.querySelector('[data-discovery="skip"]').textContent, 'No new publication was created by this avoidance decision.');
+  assert.equal(discovery.querySelector('[data-link="prior-task"]').getAttribute('href'), `/tasks/${PT}`);
+  assert.equal(discovery.querySelector('[data-link="prior-publication"]').getAttribute('href'), `/knowledge/publications/${P2}?include_synthetic=yes`);
+  const allowance = s.one('[data-task-allowance]');
+  assert.equal(allowance.querySelector('h3').textContent, 'Shared daily new-post allowance');
+  const texts = allowance.querySelectorAll('p').map(node => node.textContent);
+  for (const line of ['Used: 3', 'Remaining: 7', 'Day: 2026-11-01', 'Limit: 10', 'limit_excluded_posts: 1', 'admitted_posts: 2']) {
+    assert.ok(texts.includes(line), line);
+  }
+  assert.ok(texts.some(text => text.startsWith('Fewer records can be returned')));
+  assert.ok(s.one('[data-task-supplementation]').textContent.includes('not_requested'));
+});
+
+test('E47: task lineage in the shared inspector; a left-out item goes on revalidation; withheld clears', async () => {
+  const lineagePath = `/tasks/${T}/lineage?synthetic=true`;
+  const s = setup({path: `/tasks/${T}?synthetic=true`, routes: detailRoutes(task(), undefined, {
+    [lineagePath]: [governed(lineage()), governed(lineage({support: [{observation_id: O1, derivation_id: null, run_id: R, state: 'usable'}],
+      support_count: 1})), withheld({selection: {kind: 'task_lineage', task_id: T}, reason: 'restricted'})]})});
+  await s.settle();
+  assert.equal(s.inspector.children.length, 0);
+  s.one('[data-open-lineage]').dispatchEvent(new Event('click'));
+  await s.settle();
+  assert.equal(new URL(s.place.href).searchParams.get('lineage'), T);
+  assert.equal(s.calls.at(-1), lineagePath);
+  assert.equal(s.inspector.getAttribute('data-inspector-kind'), 'task_lineage');
+  const lines = () => s.inspector.querySelectorAll('p').map(node => node.textContent);
+  for (const line of ['Queue acceptance: accepted', 'Source collection: collected', 'Ingestion: ingested', 'Publication: published',
+    'Historical completion: completed', 'Original producer: worker-1', 'Recovery count: 1', `Resumed by: worker-2, ${catalogs.en['task.fact.none']}`,
+    'Recorded phases: collecting, resumed', 'quarantined: 1', 'Availability: available', 'Currently permitted members: 3', 'Unavailable members: 1',
+    'Support count: 2', 'Support restricted: 0']) assert.ok(lines().includes(line), line);
+  assert.ok(lines().some(line => line.includes('offline-synthetic')));
+  assert.ok(lines().some(line => line.startsWith('Original authority: {')));
+  assert.ok(lines().some(line => line.startsWith('Resource limits: {')));
+  assert.ok(lines().some(line => line.startsWith(`Run ${R}: completed.`)));
+  assert.equal(s.inspector.querySelector('[data-costs-link]').getAttribute('href'), `/tasks/${T}/costs`);
+  // AC11 [data-task-facts]: the TR4 facts carry their `data-fact` key.
+  assert.deepEqual(s.inspector.querySelector('[data-task-facts]').querySelectorAll('[data-fact]').map(node => node.getAttribute('data-fact')), ['authority', 'resource_limits']);
+  for (const key of ['producer', 'resumed_by', 'recorded_phases']) assert.ok(s.inspector.querySelector(`[data-fact="${key}"]`), key);
+  assert.deepEqual(s.inspector.querySelectorAll('[data-support-observation]').map(node => node.textContent), [O1, O2]);
+  await s.time.tick(15_000);
+  await s.settle();
+  assert.deepEqual(s.inspector.querySelectorAll('[data-support-observation]').map(node => node.textContent), [O1]);
+  await s.time.tick(15_000);
+  await s.settle();
+  assert.equal(s.inspector.querySelectorAll('[data-support-observation]').length, 0);
+  assert.equal(s.inspector.getAttribute('data-view-state'), 'restricted');
+  assert.ok(!s.inspector.textContent.includes('worker-1'));
+  // The task timeline stays: the governed lineage is in the inspector only.
+  assert.equal(s.all('[data-task-event]').length, 2);
+});
+
+test('task lineage without `synthetic=true` reads synthetic=false; a malformed lineage ID shows not found', async () => {
+  const s = setup({path: `/tasks/${T}?lineage=${T}`, routes: detailRoutes(task(), undefined, {[`/tasks/${T}/lineage?synthetic=false`]: read(lineage())})});
+  await s.settle();
+  assert.ok(s.calls.includes(`/tasks/${T}/lineage?synthetic=false`));
+  assert.ok(s.inspector.textContent.includes('Queue acceptance: accepted'));
+  const bad = setup({path: `/tasks/${T}?lineage=nope`, routes: detailRoutes()});
+  await bad.settle();
+  assert.equal(bad.inspector.querySelector('[data-state-text]').getAttribute('data-state-text'), 'not-found');
+  assert.ok(!bad.calls.some(call => call.includes('/lineage')));
+});
+
+test('list screen: filters in the URL query and next_cursor paging', async () => {
+  const row = (id, state) => ({task_id: id, origin: 'campaign', campaign_id: C, state, status: 'completed', outcome: 'usable_update',
+    submitted_at: SUBMITTED, finished_at: SUBMITTED});
+  const s = setup({path: '/tasks?status=completed', routes: {
+    '/tasks?status=completed': read({tasks: [row(T, 'completed_usable')], next_cursor: 'c1'}),
+    '/tasks?status=completed&cursor=c1': read({tasks: [row(PT, 'completed_partial')], next_cursor: null}),
+    [`/tasks?status=completed&origin=schedule&campaign_id=${C}`]: read({tasks: [], next_cursor: null})}});
+  await s.settle();
+  const rows = s.all('[data-task-row]');
+  assert.equal(rows.length, 1);
+  assert.equal(rows[0].getAttribute('data-task-id'), T);
+  assert.equal(rows[0].querySelector('a').getAttribute('href'), `/tasks/${T}`);
+  assert.equal(rows[0].querySelector('[data-field="state"]').textContent, catalogs.en['task.state.completed_usable']);
+  for (const [field, value] of [['status', 'completed'], ['outcome', 'usable_update'], ['origin', 'campaign'], ['submitted', SUBMITTED]]) {
+    assert.equal(rows[0].querySelector(`[data-field="${field}"]`).textContent, value);
+  }
+  assert.equal(s.one('[data-filter="status"]').value, 'completed');
+  s.one('[data-next-page]').dispatchEvent(new Event('click'));
+  await s.settle();
+  assert.deepEqual(s.all('[data-task-row]').map(node => node.getAttribute('data-task-id')), [PT]);
+  assert.equal(s.one('[data-next-page]'), null);
+  const select = s.one('[data-filter="origin"]');
+  select.value = 'schedule';
+  s.one('[data-filter="campaign_id"]').value = C;
+  s.one('[data-apply-filters]').dispatchEvent(new Event('click'));
+  await s.settle();
+  assert.equal(s.place.search, `?status=completed&origin=schedule&campaign_id=${C}`);
+  assert.equal(s.text('[data-list-state]'), catalogs.en['task.list.empty']);
+  assert.equal(s.one('[data-filter="origin"]'), select, 'controls keep their elements');
+  const invalid = setup({path: '/tasks?status=bogus'});
+  await invalid.settle();
+  assert.equal(invalid.text('[data-list-state]'), catalogs.en['task.list.invalidFilter']);
+  assert.deepEqual(invalid.calls, []);
+});
+
+test('locale switch EN/KO/EN keeps element identity and relabels every task text', async () => {
+  const s = setup({routes: detailRoutes(task({interpretation: {status: 'pending', catalog_count: 1, processed: 0, missing_caption: 0, zero_matches: 0,
+    not_retained: 0, published_claims: 0}}))});
+  await s.settle();
+  const before = s.document.elements();
+  const calls = s.calls.length;
+  for (const locale of ['ko', 'en', 'ko']) {
+    s.translator.set(locale);
+    applyLocale(s.document, s.translator);
+    assert.deepEqual(s.document.elements(), before);
+    assert.equal(s.text('[data-task-state]'), catalogs[locale]['task.state.recoverable']);
+    assert.equal(s.text('[data-fact="execution"]'), `${catalogs[locale]['task.fact.execution']}: recoverable`);
+    assert.equal(s.text('[data-i18n="task.interpretation.pending"]'), catalogs[locale]['task.interpretation.pending']);
+    assert.equal(s.all('[data-task-event]')[0].querySelector('[data-phase]').textContent, catalogs[locale]['task.phase.accepted']);
+    assert.equal(s.root.getAttribute('lang'), locale);
+  }
+  assert.equal(s.calls.length, calls, 'a locale change starts no read');
+});
+
+test('close disposes the task view and the popstate listener', async () => {
+  const s = setup({routes: detailRoutes()});
+  await s.settle();
+  s.tasks.close();
+  s.workspace.close();
+  const calls = s.calls.length;
+  s.focus();
+  await s.time.tick(60_000);
+  await s.settle();
+  assert.equal(s.calls.length, calls);
+});
+
+test('T1 and the inspector use no browser storage and no markup API', async () => {
+  for (const name of ['tasks.mjs', 'workspace.mjs', 'entry.mjs']) {
+    const source = await readFile(new URL(`../../src/smi_review/static/client/${name}`, import.meta.url), 'utf8');
+    assert.ok(!/\b(?:localStorage|sessionStorage|indexedDB)\s*[.[(]|innerHTML|insertAdjacentHTML|outerHTML/.test(source), name);
+  }
+});
