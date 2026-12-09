@@ -134,6 +134,14 @@ def _interpretation(stored: Any) -> dict[str, Any] | None:
             'published_claims': (len(claims) if isinstance(claims, list) else None) if published else 0}
 
 
+def _progress(stored_type: str | None, view: dict[str, Any]) -> dict[str, Any]:
+    """TR2 ``progress``: unreadable for a stored value that is not a JSON object; JSON null and ``{}`` keep the status fallback."""
+    if stored_type not in (None, 'object', 'null'):
+        return unreadable()
+    phase = view.get('phase')
+    return {'phase': phase if isinstance(phase, str) and phase in PROGRESS_PHASES else 'unknown'}
+
+
 def _waiting(row) -> dict[str, Any] | None:
     """TR2 ``waiting``: the installed waiting-code rule; resumable only when no live session holds the task (S13-G12, G13, G23)."""
     if row['status'] != 'waiting':
@@ -209,7 +217,6 @@ def status(tasks, task_id: Any, actor) -> dict[str, Any]:
     view = tasks.read(task_id, actor)
     completion = CompletionInbox(tasks.db, tasks.workspace_id).read_task(task_id, actor) if row['outcome'] is not None else None
     offer = completion['campaign_discovery'] if completion else None
-    phase = view['progress'].get('phase')
     return {**progress.list_item(row), 'workspace_id': tasks.workspace_id,
             'initiator': progress.known_actor({'actor_id': row['initiator_id'], 'kind': row['initiator_kind']}),
             'proposal_approval': view['proposal_approval'], 'scope_version': row['scope_version'], 'scope': _scope(row['scope']),
@@ -225,7 +232,7 @@ def status(tasks, task_id: Any, actor) -> dict[str, Any]:
             'publications_truncated': publication_count > len(publications),
             'completion': {'event_id': completion['event_id'],
                            'regeneration_offered': bool(offer and offer.get('regeneration_href'))} if completion else None,
-            'head': head, 'progress': {'phase': phase if isinstance(phase, str) and phase in PROGRESS_PHASES else 'unknown'},
+            'head': head, 'progress': _progress(row['progress_type'], view['progress']),
             'interpretation': _interpretation(row['coverage']),
             'discovery_history': _closed(view['discovery_history'], HISTORY_KEYS), 'daily_allowance': _allowance(view['daily_allowance']),
             'supplementation': _supplementation(view['supplementation'])}
