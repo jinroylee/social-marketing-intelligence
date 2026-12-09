@@ -268,7 +268,8 @@ def test_e38_a_paused_connected_worker_stays_owner_and_a_second_worker_does_not_
 
 
 @pytest.mark.parametrize('tamper', ['"worker"', DIGITS, DEEP, '{"actor_id": "w", "kind": "root"}', '{"actor_id": "", "kind": "automation"}',
-                                    '{"actor_id": "w", "kind": "automation", "extra": 1}'], ids=short)
+                                    '{"actor_id": "w", "kind": "automation", "extra": 1}', '{"actor_id": "w", "kind": []}',
+                                    '{"actor_id": "w", "kind": {}}'], ids=short)
 def test_e72_an_unknown_stored_owner_or_failure_phase_reads_as_null(stack, tmp_path, tamper):
     tasks, _, evidence, task_id = campaign_task(stack, tmp_path)
     with paused(tasks, evidence, task_id, when=evidence_view):
@@ -490,3 +491,33 @@ def test_e19_a_non_object_progress_reads_as_unreadable(stack, tmp_path, stored, 
         code, body = client.get(f'/tasks/{task_id}')
     assert code == 200 and body['data']['progress'] == expected
     assert tasks.page(HUMAN)['tasks'][0]['state'] == 'queued'
+
+
+# S13-R1-C3 and C4: a set-membership test on a stored value of a wrong type --------------------------------------------
+
+
+@pytest.mark.parametrize('coverage', ['{"interpretation": {"status": []}}', '{"interpretation": {"status": {}}}'], ids=short)
+def test_e71_a_wrong_type_interpretation_status_reads_as_null(stack, tmp_path, coverage):
+    tasks, _, evidence, task_id = campaign_task(stack, tmp_path)
+    run(tasks, evidence, task_id)
+    sql(tasks, 'UPDATE acquisition_tasks SET coverage=%s::jsonb WHERE id=%s', (coverage, task_id))
+    assert tasks.status(task_id, HUMAN)['interpretation'] is None
+    with served_tasks(tasks) as client:
+        code, body = client.get(f'/tasks/{task_id}')
+    assert code == 200 and body['data']['interpretation'] is None
+
+
+@pytest.mark.parametrize('resumed', ['[{"actor_id": "w", "kind": []}]', '[{"actor_id": "w", "kind": {}}]'], ids=short)
+def test_e71_e72_an_actor_kind_of_a_wrong_type_reads_as_null(stack, tmp_path, resumed):
+    tasks, _, evidence, task_id = campaign_task(stack, tmp_path)
+    run(tasks, evidence, task_id)
+    sql(tasks, ATTEMPT_UPDATES['resumed_by'], (resumed, task_id))
+    with served_tasks(tasks) as client:
+        code, body = client.get(f'/tasks/{task_id}/lineage?synthetic=true')
+    assert code == 200 and body['data']['attempts'][0]['resumed_by'] == [None]
+
+
+@pytest.mark.parametrize('kind', [[], {}, ['human'], 1, None], ids=short)
+def test_e72_known_actor_of_a_kind_of_a_wrong_type_is_none(kind):
+    assert progress.known_actor({'actor_id': 'w', 'kind': kind}) is None
+    assert progress.known_actor({'actor_id': 'w', 'kind': 'human'}) == {'actor_id': 'w', 'kind': 'human'}
