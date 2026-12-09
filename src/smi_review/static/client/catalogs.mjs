@@ -102,6 +102,7 @@ export const catalogs = Object.freeze({
     'task.fact.attempts': 'Attempts',
     'task.fact.none': 'None',
     'task.value.unreadable': 'This value cannot be read.',
+    'task.value.unknown': 'Unknown value',
     'task.notFound': 'This task was not found.',
     'task.eyebrow': 'Pipeline',
     'task.title': 'Acquisition tasks',
@@ -158,10 +159,35 @@ export const catalogs = Object.freeze({
     'task.allowance.counts': 'Shared day counts',
     'task.allowance.occurrenceCounts': 'Counts of this occurrence',
     'task.supplementation.title': 'Selective supplementation',
-    'task.supplementation.status': 'Status: {value}',
+    'task.supplementation.state': 'State: {value}',
+    'task.supplementation.decision': 'Decision: {value}',
     'task.supplementation.reason': 'Reason: {value}',
     'task.supplementation.current': 'Current support: {value}',
     'task.supplementation.available': 'Available: {value}',
+    'task.supplementationState.selected': 'Selected',
+    'task.supplementationState.stopped': 'Stopped',
+    'task.supplementationState.returned': 'Returned',
+    'task.supplementationState.completed': 'Completed',
+    'task.supplementationDecision.retrieve': 'Retrieve',
+    'task.supplementationDecision.stop': 'Do not retrieve',
+    'task.supplementationReason.approved_profile_not_discovered': 'The approved profile is not in the collected evidence.',
+    'task.supplementationReason.awaiting_mapping': 'The returned profile waits for mapping.',
+    'task.supplementationReason.capability_unavailable': 'The profile source capability is not available.',
+    'task.supplementationReason.field_already_supported': 'The field already has support.',
+    'task.supplementationReason.field_observed': 'The field value was observed.',
+    'task.supplementationReason.field_still_unknown': 'The field value is still unknown.',
+    'task.supplementationReason.insufficient_information_value': 'The expected information value is too low.',
+    'task.supplementationReason.knowledge_scan_limit': 'The knowledge search reached its limit.',
+    'task.supplementationReason.knowledge_support_unavailable': 'The knowledge support is not available.',
+    'task.supplementationReason.primary_source_failure': 'The primary source failed.',
+    'task.supplementationReason.prior_support_scan_limit': 'The search of earlier support reached its limit.',
+    'task.supplementationReason.profile_supplementation_authorization_required': 'Profile supplementation needs runtime authorization.',
+    'task.supplementationReason.profile_target_not_approved': 'The profile target is not approved.',
+    'task.supplementationReason.shared_cost_configuration_required': 'A shared cost configuration is necessary.',
+    'task.supplementationReason.source_failure': 'The profile source failed.',
+    'task.supplementationReason.source_support_unavailable': 'The source support is not available.',
+    'task.supplementationReason.unchanged_evidence': 'The primary evidence did not change.',
+    'task.supplementationReason.valuable_missing_field': 'A valuable field is missing.',
     'task.lineage.title': 'Task lineage',
     'task.lineage.queue': 'Queue acceptance: {value}',
     'task.lineage.source': 'Source collection: {value}',
@@ -706,6 +732,7 @@ export const catalogs = Object.freeze({
     'task.fact.attempts': '시도',
     'task.fact.none': '없음',
     'task.value.unreadable': '이 값을 읽을 수 없습니다.',
+    'task.value.unknown': '알 수 없는 값',
     'task.notFound': '이 작업을 찾을 수 없습니다.',
     'task.eyebrow': '파이프라인',
     'task.title': '수집 작업',
@@ -762,10 +789,35 @@ export const catalogs = Object.freeze({
     'task.allowance.counts': '공유 일일 집계',
     'task.allowance.occurrenceCounts': '이 실행 회차의 집계',
     'task.supplementation.title': '선택적 보충',
-    'task.supplementation.status': '상태: {value}',
+    'task.supplementation.state': '상태: {value}',
+    'task.supplementation.decision': '결정: {value}',
     'task.supplementation.reason': '이유: {value}',
     'task.supplementation.current': '현재 근거: {value}',
     'task.supplementation.available': '사용 가능: {value}',
+    'task.supplementationState.selected': '선택됨',
+    'task.supplementationState.stopped': '중지됨',
+    'task.supplementationState.returned': '반환됨',
+    'task.supplementationState.completed': '완료됨',
+    'task.supplementationDecision.retrieve': '가져오기',
+    'task.supplementationDecision.stop': '가져오지 않음',
+    'task.supplementationReason.approved_profile_not_discovered': '승인된 프로필이 수집된 근거에 없습니다.',
+    'task.supplementationReason.awaiting_mapping': '반환된 프로필이 매핑을 기다립니다.',
+    'task.supplementationReason.capability_unavailable': '프로필 소스 기능을 사용할 수 없습니다.',
+    'task.supplementationReason.field_already_supported': '이 필드에는 이미 근거가 있습니다.',
+    'task.supplementationReason.field_observed': '필드 값이 관찰되었습니다.',
+    'task.supplementationReason.field_still_unknown': '필드 값을 아직 알 수 없습니다.',
+    'task.supplementationReason.insufficient_information_value': '예상 정보 가치가 너무 낮습니다.',
+    'task.supplementationReason.knowledge_scan_limit': '지식 검색이 한도에 도달했습니다.',
+    'task.supplementationReason.knowledge_support_unavailable': '지식 근거를 사용할 수 없습니다.',
+    'task.supplementationReason.primary_source_failure': '기본 소스가 실패했습니다.',
+    'task.supplementationReason.prior_support_scan_limit': '이전 근거 검색이 한도에 도달했습니다.',
+    'task.supplementationReason.profile_supplementation_authorization_required': '프로필 보충에는 실행 승인이 필요합니다.',
+    'task.supplementationReason.profile_target_not_approved': '프로필 대상이 승인되지 않았습니다.',
+    'task.supplementationReason.shared_cost_configuration_required': '공유 비용 설정이 필요합니다.',
+    'task.supplementationReason.source_failure': '프로필 소스가 실패했습니다.',
+    'task.supplementationReason.source_support_unavailable': '소스 근거를 사용할 수 없습니다.',
+    'task.supplementationReason.unchanged_evidence': '기본 근거가 변경되지 않았습니다.',
+    'task.supplementationReason.valuable_missing_field': '가치 있는 필드가 누락되었습니다.',
     'task.lineage.title': '작업 계보',
     'task.lineage.queue': '대기열 접수: {value}',
     'task.lineage.source': '소스 수집: {value}',
@@ -1413,6 +1465,42 @@ export const TASK_FACT_TEXT = Object.freeze({
   attempts: tr => tr.t('task.fact.attempts'),
 });
 
+/** The `state` values that the supplementation owner writes (TR2 `supplementation.state`). */
+export const TASK_SUPPLEMENTATION_STATE_TEXT = Object.freeze({
+  selected: tr => tr.t('task.supplementationState.selected'),
+  stopped: tr => tr.t('task.supplementationState.stopped'),
+  returned: tr => tr.t('task.supplementationState.returned'),
+  completed: tr => tr.t('task.supplementationState.completed'),
+});
+
+/** The `decision` values that the supplementation owner writes. */
+export const TASK_SUPPLEMENTATION_DECISION_TEXT = Object.freeze({
+  retrieve: tr => tr.t('task.supplementationDecision.retrieve'),
+  stop: tr => tr.t('task.supplementationDecision.stop'),
+});
+
+/** The reason codes that the supplementation owner writes itself. A shared failure, wait or cost code uses TASK_CODE_TEXT. */
+export const TASK_SUPPLEMENTATION_REASON_TEXT = Object.freeze({
+  approved_profile_not_discovered: tr => tr.t('task.supplementationReason.approved_profile_not_discovered'),
+  awaiting_mapping: tr => tr.t('task.supplementationReason.awaiting_mapping'),
+  capability_unavailable: tr => tr.t('task.supplementationReason.capability_unavailable'),
+  field_already_supported: tr => tr.t('task.supplementationReason.field_already_supported'),
+  field_observed: tr => tr.t('task.supplementationReason.field_observed'),
+  field_still_unknown: tr => tr.t('task.supplementationReason.field_still_unknown'),
+  insufficient_information_value: tr => tr.t('task.supplementationReason.insufficient_information_value'),
+  knowledge_scan_limit: tr => tr.t('task.supplementationReason.knowledge_scan_limit'),
+  knowledge_support_unavailable: tr => tr.t('task.supplementationReason.knowledge_support_unavailable'),
+  primary_source_failure: tr => tr.t('task.supplementationReason.primary_source_failure'),
+  prior_support_scan_limit: tr => tr.t('task.supplementationReason.prior_support_scan_limit'),
+  profile_supplementation_authorization_required: tr => tr.t('task.supplementationReason.profile_supplementation_authorization_required'),
+  profile_target_not_approved: tr => tr.t('task.supplementationReason.profile_target_not_approved'),
+  shared_cost_configuration_required: tr => tr.t('task.supplementationReason.shared_cost_configuration_required'),
+  source_failure: tr => tr.t('task.supplementationReason.source_failure'),
+  source_support_unavailable: tr => tr.t('task.supplementationReason.source_support_unavailable'),
+  unchanged_evidence: tr => tr.t('task.supplementationReason.unchanged_evidence'),
+  valuable_missing_field: tr => tr.t('task.supplementationReason.valuable_missing_field'),
+});
+
 /** Return the text function of a task phase, state or code; a value outside `map` gets the `unknown` entry of the map,
  * or the unreadable-value text when the map has no `unknown` entry. */
 export function taskText(map, value) {
@@ -1436,9 +1524,21 @@ export function taskValue(value, tr) {
   return JSON.stringify(value);
 }
 
+/** The text function of a coded task value: the entry of the first map that has the code. Null gives the none text and the
+ * unreadable value its text; any other value gives the unknown-value text, never the raw code. */
+export function codeText(value, ...maps) {
+  return tr => {
+    if (value === null || value === undefined || isUnreadable(value)) return taskValue(value, tr);
+    const map = typeof value === 'string' && value !== 'unknown' ? maps.find(item => Object.hasOwn(item, value)) : undefined;
+    return map ? map[value](tr) : tr.t('task.value.unknown');
+  };
+}
+
 // Import-time check (as for REASON_TEXT): each task map has one entry for each catalog key of its namespace.
 for (const [prefix, map, extra] of [['task.phase.', TASK_PHASE_TEXT, []], ['task.state.', TASK_STATE_TEXT, []],
-  ['task.code.', TASK_CODE_TEXT, []], ['task.fact.', TASK_FACT_TEXT, ['task.fact.none']]]) {
+  ['task.code.', TASK_CODE_TEXT, []], ['task.fact.', TASK_FACT_TEXT, ['task.fact.none']],
+  ['task.supplementationState.', TASK_SUPPLEMENTATION_STATE_TEXT, []], ['task.supplementationDecision.', TASK_SUPPLEMENTATION_DECISION_TEXT, []],
+  ['task.supplementationReason.', TASK_SUPPLEMENTATION_REASON_TEXT, []]]) {
   const catalogKeys = Object.keys(catalogs.en).filter(key => key.startsWith(prefix)).sort();
   const keys = Object.entries(map).map(([code, text]) => {
     const key = text({t: value => value});

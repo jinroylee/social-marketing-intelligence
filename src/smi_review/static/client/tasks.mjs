@@ -12,7 +12,8 @@
  */
 import {ERROR} from './registry.mjs';
 import {errorText} from './i18n.mjs';
-import {TASK_CODE_TEXT, TASK_FACT_TEXT, TASK_PHASE_TEXT, TASK_STATE_TEXT, isUnreadable, taskText, taskValue} from './catalogs.mjs';
+import {TASK_CODE_TEXT, TASK_FACT_TEXT, TASK_PHASE_TEXT, TASK_STATE_TEXT, TASK_SUPPLEMENTATION_DECISION_TEXT, TASK_SUPPLEMENTATION_REASON_TEXT,
+  TASK_SUPPLEMENTATION_STATE_TEXT, codeText, isUnreadable, taskText, taskValue} from './catalogs.mjs';
 
 const UUID = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
 /** An ID that can be one path segment of a link. */
@@ -459,8 +460,14 @@ export function mountTasks({document, api, translator, freshness, location = glo
       section.append(head.text('h3', LABEL.supplementation));
       if (isUnreadable(value)) section.append(head.text('p', tr => taskValue(value, tr)));
       else {
-        section.append(head.text('p', tr => tr.t('task.supplementation.status', {value: taskValue(value.status, tr)})),
-          head.text('p', tr => tr.t('task.supplementation.reason', {value: taskValue(value.reason, tr)})),
+        // State, decision and reason are owner codes: each renders through its catalog map (a shared code through TASK_CODE_TEXT);
+        // `data-code` keeps the code itself, as `data-task-state` does.
+        const code = item => ({'data-code': typeof item === 'string' ? item : ''});
+        const state = codeText(value.state, TASK_SUPPLEMENTATION_STATE_TEXT), decision = codeText(value.decision, TASK_SUPPLEMENTATION_DECISION_TEXT);
+        const reason = codeText(value.reason, TASK_SUPPLEMENTATION_REASON_TEXT, TASK_CODE_TEXT);
+        section.append(head.text('p', tr => tr.t('task.supplementation.state', {value: state(tr)}), {'data-supplementation': 'state', ...code(value.state)}),
+          head.text('p', tr => tr.t('task.supplementation.decision', {value: decision(tr)}), {'data-supplementation': 'decision', ...code(value.decision)}),
+          head.text('p', tr => tr.t('task.supplementation.reason', {value: reason(tr)}), {'data-supplementation': 'reason', ...code(value.reason)}),
           head.text('p', tr => tr.t('task.supplementation.current', {value: taskValue(value.current_support_count, tr)})),
           head.text('p', tr => tr.t('task.supplementation.available', {value: taskValue(value.available_count, tr)})));
       }

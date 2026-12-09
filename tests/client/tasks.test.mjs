@@ -336,7 +336,7 @@ test('C7: the supplementation state, decision and reason render through the cata
   for (const locale of ['en', 'ko']) {
     const s = setup({locale, routes: detailRoutes(task({supplementation: value}))});
     await s.settle();
-    const text = field => s.one(`[data-task-supplementation] [data-supplementation="${field}"]`).textContent;
+    const text = field => s.one('[data-task-supplementation]').querySelector(`[data-supplementation="${field}"]`).textContent;
     const c = catalogs[locale];
     assert.equal(text('state'), c['task.supplementation.state'].replace('{value}', c['task.supplementationState.completed']), locale);
     assert.equal(text('decision'), c['task.supplementation.decision'].replace('{value}', c['task.supplementationDecision.retrieve']), locale);

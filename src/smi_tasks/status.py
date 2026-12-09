@@ -36,6 +36,9 @@ ALLOWANCE_KEYS = ('accounting_day', 'accounting_timezone', 'limit', 'used', 'rem
 # The progress phases that a task stores, and the status fallback of an empty progress, as TR2 `progress.phase`.
 PROGRESS_PHASES = frozenset(progress.PHASES) | STATUSES
 INTERPRETATION_STATUSES = frozenset({'pending', 'prepared', 'no_catalogs', 'interpretation_failed'})
+# The `state` and `decision` values that the supplementation owner writes (supplementation/__init__.py).
+SUPPLEMENTATION_STATES = frozenset({'selected', 'stopped', 'returned', 'completed'})
+SUPPLEMENTATION_DECISIONS = frozenset({'retrieve', 'stop'})
 INTERPRETATION_COUNTS = ('processed', 'missing_caption', 'zero_matches', 'not_retained')
 
 
@@ -241,11 +244,13 @@ def _allowance(value: Any) -> dict[str, Any] | None:
 
 
 def _supplementation(value: Any) -> dict[str, Any] | None:
+    """The owner `state` and `decision` as closed values, the reason and the current support counts; no operation ID (AC7)."""
     if not isinstance(value, dict):
         return None
     support = value.get('current_support')
     current: list[Any] = support if isinstance(support, list) else []
-    return {'status': value.get('status') if isinstance(value.get('status'), str) else None,
+    return {'state': _member(SUPPLEMENTATION_STATES)(value.get('state')),
+            'decision': _member(SUPPLEMENTATION_DECISIONS)(value.get('decision')),
             'reason': value.get('reason') if isinstance(value.get('reason'), str) else None,
             'current_support_count': len(current),
             'available_count': sum(isinstance(m, dict) and m.get('availability') == 'available' for m in current)}

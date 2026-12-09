@@ -832,7 +832,7 @@ A live session is the PostgreSQL session of the stored execution actor that hold
 - `publication_ids`: at most 20, in ascending `publication_id` order, with `publication_count` and `publications_truncated`.
 - `completion` `{event_id, regeneration_offered}` or null. `regeneration_offered` is true only when the completion owner gives a non-null `regeneration_href`.
 - `head`: the highest event `sequence` of the task.
-- The parity keys of the retired task page: `progress` `{phase}`, `interpretation` (status and the six counts) or null, `discovery_history` or null, `daily_allowance` or null and `supplementation` or null. Each is a closed projection of the installed owner value.
+- The parity keys of the retired task page: `progress` `{phase}`, `interpretation` (status and the six counts) or null, `discovery_history` or null, `daily_allowance` or null and `supplementation` or null. Each is a closed projection of the installed owner value. `supplementation` is `{state, decision, reason, current_support_count, available_count}`. `state` is the owner state (`selected`, `stopped`, `returned` or `completed`) and `decision` is the owner decision (`retrieve` or `stop`); another stored value reads as null. `reason` is the stored reason code. The provider operation ID, the HTTP attempts, the policy, the checks and the basis stay out of TR2 (AC7).
 
 A stored count or scalar of a wrong type reads as null. A stored object or list of a wrong type (`scope`, `limits`, `progress`, `coverage`) reads as the unreadable value `{"state": "unreadable", "code": "task_value_unreadable"}`. TR2 then still answers.
 
