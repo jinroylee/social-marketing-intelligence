@@ -1,0 +1,32 @@
+# S13 decided points, known limits and expected guard result (do not re-report these)
+Ticket base: 4499aa6f0cb1b8f15847295e998d1f7ce03073a2 (the closed S12 code head). Round 1 head: coord 2a5c811178236ba1f67e072b0707b5336f97aeda (code head 1e76572).
+
+## Decided by the product owner and the Answerer
+All lines of `S13-constraints.md` are binding (S13-Q1, Q2, Q4 to Q8, G1 to G27, S13-L). Owner approvals 2026-12-09: S13-Q3 (the existing tests that call the retired task pages /tasks, /tasks/{id}, /tasks/{id}/lineage may change; only the route calls; the assertions stay) and S13-Q3b (the test_keyword_discovery, test_supplementation, test_tasks route-call edits; the table count 92 to 93 in test_graph_pages.py line 1833; the route count and route set in test_decisions_commands.py lines 404 and 405; the 12 listed ASSERTION_CHANGE lines). S12 is closed.
+The edit of tests/test_graph_pages.py line 1265 ('all 92 installed tables' to 'all 93 installed tables') was allowed by the coordinator only. The owner approves or rejects it at sign-off.
+
+## Expected guard result at the code head (not findings)
+- PROTECTED_CHANGE for 5 AGENTS.md paths: src/smi_review/AGENTS.md, src/smi_review/api/AGENTS.md, src/smi_review/static/client/AGENTS.md, src/smi_tasks/AGENTS.md, src/smi_tasks/lineage/AGENTS.md (CLAUDE.md symlinks unchanged).
+- TEST_CHANGE (29) and ASSERTION_CHANGE (16) lines, all in these existing test files: tests/client/task-coverage.mjs tests/test_automated_interpretation.py tests/test_campaign_coverage.py tests/test_cost_admission.py tests/test_cost_reconciliation.py tests/test_decisions_commands.py tests/test_discovery_history.py tests/test_graph_pages.py tests/test_keyword_discovery.py tests/test_live_discovery.py tests/test_schedule_allowance.py tests/test_schedules.py tests/test_supplementation.py tests/test_task_concurrency.py tests/test_task_lineage.py tests/test_tasks.py 
+- The check record stops at the guard; its test stages are `not run`. Any other guard diagnostic is a finding.
+
+## Known limits (reported by the implementer; not findings unless the contract says otherwise)
+
+- E06 uses 1,044 owner-written waiting events plus 205 worker events for the head of 1,250: the offline route caps `max_records` at 100.
+- E41 uses `evidence.revoke` as the policy owner's change: there is no public operation that sets only `can_display` false on a task observation.
+- E75, E77 and E11 name real saved observations in `publication_support` by SQL, as the contract allows for tamper rows.
+- "The reply-budget test lists the S13 shapes" is done in the new `tests/test_task_reply_budget.py`, not by an edit of `test_decisions_reply_budget.py` (an unapproved existing-test edit).
+- TR4 has one extra data key, `support_visible` (the `CappedList` count); `support_truncated` follows it. TR4 withheld reason is `unavailable`.
+- TR4 caps `publications` at 20 after `TaskLineage.read` reads all publications of the task.
+- E76: the support validity port reads the real time (its module is not in the `verification_clock` list of `conftest.py`, which this ticket may not edit), so the test uses a 4-second real expiry. After the expiry, TR4 leaves the support item out (`support_restricted` 1). The publication `availability` from `KnowledgePublications.read` still says `available` at that time; that owner's expiry rule is outside S13 and the test does not assert it.
+- E56: the three `implementation-roadmap` lines are kept: the roadmap files are generated from `source/plan_source.json` and say nothing about built behaviour (reason in the docs agent check; no roadmap regeneration in this ticket).
+- `docs/user-guide.md` also changed: its section 20.2 sent the reader to the retired lineage page.
+- T1 gained two facts that the retired task page showed (`status`, `outcome`); the inspector links a publication only when its current availability is `available` (the retired lineage page rule).
+- Full-suite run 1 (`da3e892`) had 6 failures: one H3 registry literal (fixed in `cff0f8a`); three tests that read the retired task page, two of them because of parity gaps (fixed in `96990af`, then the S13-Q3b route-call edits); the table count and the API route set (S13-Q3b edits). All are in `65076e8`.
+- The full-suite evidence is run 2 at `65076e8` (1 failed, 6254 passed) plus the focused rerun of the one failure at `1e76572` (2 passed). There is no full run at the final code head, by the coordinator's decision.
+- The `tests/test_graph_pages.py:1265` edit is allowed by the coordinator only; the owner approves or rejects it at sign-off. If the owner rejects it, the doc phrase and the C6 test cannot both hold.
+- TR2 `historical_coverage` keeps only the counts and the two closed statements. Other stored coverage values (`input_coverage`, `issues`, missing-field lists, `latest_captured_at`) stay out of TR2, as the contract closed projection says; the retired page showed them inside a whole JSON object.
+- S11 R2-C1/R2-C3 needed no change: `runner.py` is unchanged.
+
+## Evidence staged next to this file
+Check record for code head 1e76572 (label S13-r1). Full serial pytest: run 2 at 65076e8 (1 failed, 6254 passed; the one failure fixed in 1e76572 and passes in a focused rerun); Node 132 passed. No full run exists at the final code head 1e76572 (it changes no product code, only a doc phrase pin in one test).
