@@ -1,6 +1,6 @@
 # S13 plan notes
 
-Written against `57bd3a6` (S12 still in review). Contract: `.scratch/pilot-roadmap/contracts/S13-contract.md`.
+Written against `57bd3a6` (S12 still in review); the gap merge below is checked against `d01f5a2` (S12 closed). Contract: `.scratch/pilot-roadmap/contracts/S13-contract.md`.
 
 ## Goal
 
@@ -101,7 +101,9 @@ The spec says size S. The contract needs a table with a backfill, writes on four
 
 I found no conflict. The spec allows a table "only where cursor or timestamp requirements are unmet", and the findings above show that they are unmet. S13-Q1 asks the owner to confirm this.
 
-## S13-Q3: existing tests that the retirement would change
+## S13-Q3: existing tests that the retirement would change (first list, at `afca6a6`)
+
+The owner approved S13-Q3 on 2026-12-09. The current list, from `git grep` at `d01f5a2`, is in the contract Risk flags.
 
 Source: `git grep` at `afca6a6` for the retired views `GET /tasks`, `GET /tasks/{id}` (legacy HTML body) and `GET /tasks/{id}/lineage`. Under S13-Q4, `GET /tasks` and `GET /tasks/{id}` stay and serve the client shell (200). A test changes only when it reads the legacy HTML body or the lineage page. Each line says what changes.
 
@@ -148,3 +150,70 @@ No change (link or status only): `tests/test_costs.py` (link on the costs page; 
 - the cost summary.
 
 If S13-Q3 is approved, AC12 parity ("each fact of the old page in TR1, TR2 or TR4") needs TR2 or TR4 to add these facts. The other option is for the contract to name the facts that leave with the old page. This is not merged, because S13-Q3 is open.
+
+## Gap merge (S13-gapmerge, at `d01f5a2`)
+
+Inputs: `reviews/S13-contract-gaps.md`, `reviews/S13-constraints.md` (copied to this tree), the DECISION and RULE lines of `answers/S13-g1-ans-decisions.md` and `answers/S13-g2-ans-decisions.md`, and the owner decision of S13-Q3 (`answers/OWNER-2026-12-09-s12-signoff.md`).
+
+### Decisions merged into the contract
+
+| Gap | Rule | Contract change |
+|---|---|---|
+| G1 | `recoverable` after a fault between the publication commit and completion; the publication stays visible | State rule 5 note; AC10 last item; E36 and E44 oracles |
+| G2 | (Q6) a discovery skip has `collecting` | AC1; E09 oracle |
+| G3 | `resumed` and `publication_committed` carry the stored status at that moment | `status` definition; new E68 |
+| G4 | only `waiting` and `completed` carry the code | `code` definition; E26, E39; new E69 |
+| G5 | one event per committed entry; repeats are separate; a replay is not written | Effect identity definition; AC1; new E70 |
+| G6 | the transaction that records the phase writes the evidence and canonical events | AC1 writer list; E31 |
+| G7 | (AC2) one snapshot | AC2 snapshot item; new E63 |
+| G8 | exactly full last page: `next_cursor` null | AC3 (`limit` + 1 rows); new E64 |
+| G9 | another UUID spelling is malformed, as the other reads do | AC3; AC5 (400 for a malformed path ID, 404 for an unknown one); E17; new E65 |
+| G10 | 200 shell, "not found" | AC11; new E66 |
+| G11 | owner null when the worker is gone or the task is finished | Live session definition; AC4; new E67 |
+| G13 | two different codes: installed rule, not resumable | `code` definition; AC4; E19 |
+| G14 | synthetic off: leave out, count, keep the read | AC6 `support`; new E73 |
+| G15 | no support: HTTP 200, empty list | AC6 (`source_free`, ports only with IDs); new E74 |
+| G16 | above 10,000: check and show only the displayed items | AC6 `support`; new E75 |
+| G17 | a read may purge expired source data; no task or event change | AC8 (named tables as the oracle); E30; new E76 |
+| G18 | filter before the cap; truncated only when more visible items exist | AC6 `support`; new E77 |
+| G19 | one time | AC6 support identity; E41; new E78 |
+| G20 | wrong type: unreadable or empty; the shared reader changes only for this case | AC4, AC6, AC13; new E71 |
+| G21 | covered by the G20 rule (an undecodable JSON column is a stored value of a wrong type) | AC6; E71 |
+| G22 | known values only, else null | Known values definition; AC4; new E72 |
+| G23 | (E27) `resumable` needs the JSON boolean true | AC4; E19 |
+| G24 | one refresh pages to the newest event | AC11; new E79 |
+| G25 | submit time as acceptance, with a note | AC11 element contract; new E80 |
+| G26 | stored phases and events both count | State rule 7; new E81 |
+| G27 | add the facts to the reads and the screen | Wire locations; AC4; AC6; AC11 `[data-task-facts]`; AC12 fact lists; E53; new E82 |
+| Q3 | owner approved: only the route calls change; the assertions stay; one parity test per retired page | Status; AC12; Risk flags (list from `git grep` at `d01f5a2`) |
+
+### Acceptance criteria that were not testable
+
+- AC1: effect identity is defined (G5). The order oracle names the case above 100 entries. The evidence and canonical transaction is named (G6).
+- AC2: `recorded_at` is `now()` of the writing transaction; the `accepted` event equals `submitted_at`.
+- AC3: `list(actor)` stays as installed. The new owner method `page(...)` returns `{tasks, next_cursor}`. The cursor check reads one task row before the page query (the old text said "before any task row is read").
+- AC4: the TR2 `attempts` item shape and order are given. `publication_ids` use the installed receipt order (ascending ID), because the receipt has no time column.
+- AC5: the reply budget replaces the fixed 1 MiB statement (S12 rule).
+- AC6: withheld metadata has the closed `reason`; `frontier` owners are named (G15).
+- AC8: the oracle names the tables; source rows are out of it (G17).
+- AC10: the cost commitment is `UsageAccounting.task_operations` operation IDs, `limits.known_charge_bound` and `limits.billing_state`, equal before and after.
+- AC11: the element text contract for the Node tests is given.
+- AC12: each old-page fact is listed.
+- Each "unchanged" statement has an oracle: AC8 (rows of named tables), AC10 (coverage and cost values before and after), AC13 (literal expected values of the same fixture).
+
+### Statements changed to match the S12 final code (`git grep` at `d01f5a2`)
+
+- Registration: S13 reads register through `smi_review.decisions.reply.read` with a `ReplyShape` (`src/smi_review/decisions/reply.py:243`); capped lists are `reply.CappedList` (`reply.py:59`); unreadable values are `reply.unreadable` (`reply.py:53`); `reply.read` sets `reasons=True`, so S13 errors have `error.reason` (null). Before: "at most 1,048,576 bytes" with no registration path.
+- Cursor domain: `after` uses the S12 decimal rule and 0 to 2,147,483,647 (`reply.decimal_cursor`, `campaign_reads.MAX_POSITION`).
+- Malformed path IDs: S10 (`workspace.py:145`), S12 (`decisions/commands.py:47`, `history.py:221`) and S17 (`graph_routes.py:35`) refuse a non-canonical UUID with 400 `invalid_request` (`ApiFault()` default). Before: "malformed gives 404". Now 400 for malformed and 404 for unknown (G9).
+- S12 reads that compose task reads: only R14 (`decisions/governed.py:145-160`: `read_campaign_discovery`, `read`, `CompletionInbox.read_task`). Before: "R14 and R15".
+- Docs lines for E54 and E56: `docs/tasks.md:145` and `:729`; the lineage page section is now `docs/local-review.md:605` (before: `:314`).
+- Unchanged and checked: `navigation.json` `pipeline` (`/tasks`); `freshness.open`; the 303 `Location` of `POST /campaigns/{id}/tasks` (`app.py:476`) and `POST /proposals/{id}/approve` (`app.py:469`); the offer URL `/?view=offer&offer=<event_id>`; the inspector kinds in `workspace.mjs:80` (campaign, candidate).
+
+### Open item
+
+- G12 has no DECISION or RULE line in the Answerer files and no constraint line. AC4 and E27 carry [S13-G12]. The contract keeps E27 for tasks with no live session.
+
+### Note on the G1 decision line
+
+The Answerer DECISION line of G1 is "(a)", and option (a) of the gap table is `published`. The RULE line and the constraint S13-G1 say `recoverable`. The contract follows the RULE and the constraint, which bind.
