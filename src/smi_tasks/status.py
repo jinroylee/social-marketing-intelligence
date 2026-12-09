@@ -123,7 +123,8 @@ def _coverage(stored: Any) -> Any:
 def _interpretation(stored: Any) -> dict[str, Any] | None:
     """The interpretation panel of the old task page: status and the six counts."""
     interpretation = stored.get('interpretation') if isinstance(stored, dict) else None
-    if not isinstance(interpretation, dict) or interpretation.get('status') not in INTERPRETATION_STATUSES:
+    if not isinstance(interpretation, dict) or not isinstance(interpretation.get('status'), str) \
+            or interpretation['status'] not in INTERPRETATION_STATUSES:
         return None
     coverage = interpretation.get('coverage')
     counts: dict[str, Any] = coverage if isinstance(coverage, dict) else {}

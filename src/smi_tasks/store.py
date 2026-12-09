@@ -621,6 +621,7 @@ class AcquisitionTasks:
 
                     producer = interpretation.get('producer')
                     if (publication['producer'] != producer
+                            or not isinstance(interpretation['status'], str)
                             or interpretation['status'] not in {'prepared', 'no_catalogs', 'interpretation_failed'}
                             or interpretation['request_id'] != f'task:{task_id}'):
                         raise EvidenceError('publication_request_conflict')
