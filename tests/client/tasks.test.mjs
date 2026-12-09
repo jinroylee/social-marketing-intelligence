@@ -64,8 +64,8 @@ const page = (events, changes = {}) => {
   return {events, cursor: last, head: last, removed_through: 0, reset: null, ...changes};
 };
 const lineage = (changes = {}) => ({task_id: T, authority: {origin: 'campaign', initiator: {actor_id: 'local-marketer', kind: 'human'}, scope_version: 1,
-  approval: null}, limits: {max_requests: 5}, stages: {queue: 'accepted', source: 'collected', ingestion: 'ingested', publication: 'published',
-  completion: 'completed'},
+  approval: null}, limits: {max_requests: 5}, stages: {queue: 'accepted', source: 'completed', ingestion: 'completed', publication: 'published',
+  completion: 'usable_update'},
   attempts: [{attempt_id: 'a1', number: 1, run_id: R, recovery_count: 1, started_at: SUBMITTED, finished_at: ACCEPTED,
     producer: {actor_id: 'worker-1', kind: 'service'}, resumed_by: [{actor_id: 'worker-2', kind: 'service'}, null], phases: ['collecting', 'resumed'],
     run: {run_id: R, status: 'completed', input_complete: true, requests_used: 2, bytes_used: 300, records_used: 4, issue_count: 1,
@@ -166,13 +166,13 @@ test('element text contract: state, facts, events, route note and stored text as
   const facts = Object.fromEntries(s.one('[data-task-facts]').children.map(node => [node.getAttribute('data-fact'), node]));
   assert.deepEqual(Object.keys(facts), Object.keys(FACT_LABELS));
   for (const node of Object.values(facts)) assert.equal(node.children.length, 0, 'one text node per fact');
-  assert.equal(facts.execution.textContent, 'Execution: recoverable');
-  assert.equal(facts.origin.textContent, 'Origin: campaign');
-  assert.equal(facts.status.textContent, `Status: ${data.status}`);
+  assert.equal(facts.execution.textContent, `Execution: ${catalogs.en['task.execution.recoverable']}`);
+  assert.equal(facts.origin.textContent, `Origin: ${catalogs.en['task.origin.campaign']}`);
+  assert.equal(facts.status.textContent, `Status: ${catalogs.en['task.status.collecting']}`);
   assert.equal(facts.outcome.textContent, `Outcome: ${data.outcome ?? 'None'}`);
   assert.equal(facts.workspace.textContent, 'Workspace: local');
   assert.equal(facts.execution_owner.textContent, 'Execution owner: worker-1');
-  assert.equal(facts.progress.textContent, 'Progress: collecting');
+  assert.equal(facts.progress.textContent, `Progress: ${catalogs.en['task.phase.collecting']}`);
   assert.equal(facts.attempt_limit.textContent, 'Attempt limit: 3');
   assert.equal(facts.failure.textContent, 'Failure: None');
   assert.equal(facts.finished.textContent, 'Finished: None');
@@ -361,8 +361,9 @@ test('E47: task lineage in the shared inspector; a left-out item goes on revalid
   assert.equal(s.calls.at(-1), lineagePath);
   assert.equal(s.inspector.getAttribute('data-inspector-kind'), 'task_lineage');
   const lines = () => s.inspector.querySelectorAll('p').map(node => node.textContent);
-  for (const line of ['Queue acceptance: accepted', 'Source collection: collected', 'Ingestion: ingested', 'Publication: published',
-    'Historical completion: completed', 'Original producer: worker-1', 'Recovery count: 1', `Resumed by: worker-2, ${catalogs.en['task.fact.none']}`,
+  const en = catalogs.en;
+  for (const line of [`Queue acceptance: ${en['task.stage.accepted']}`, `Source collection: ${en['task.stage.completed']}`,
+    `Ingestion: ${en['task.stage.completed']}`, `Publication: ${en['task.stage.published']}`, `Historical completion: ${en['task.outcome.usable_update']}`, 'Original producer: worker-1', 'Recovery count: 1', `Resumed by: worker-2, ${catalogs.en['task.fact.none']}`,
     'Recorded phases: collecting, resumed', 'quarantined: 1', 'Availability: available', 'Currently permitted members: 3', 'Unavailable members: 1',
     'Support count: 2', 'Support restricted: 0']) assert.ok(lines().includes(line), line);
   assert.ok(lines().some(line => line.includes('offline-synthetic')));
@@ -406,7 +407,7 @@ test('task lineage without `synthetic=true` reads synthetic=false; a malformed l
   const s = setup({path: `/tasks/${T}?lineage=${T}`, routes: detailRoutes(task(), undefined, {[`/tasks/${T}/lineage?synthetic=false`]: read(lineage())})});
   await s.settle();
   assert.ok(s.calls.includes(`/tasks/${T}/lineage?synthetic=false`));
-  assert.ok(s.inspector.textContent.includes('Queue acceptance: accepted'));
+  assert.ok(s.inspector.textContent.includes(`Queue acceptance: ${catalogs.en['task.stage.accepted']}`));
   const bad = setup({path: `/tasks/${T}?lineage=nope`, routes: detailRoutes()});
   await bad.settle();
   assert.equal(bad.inspector.querySelector('[data-state-text]').getAttribute('data-state-text'), 'not-found');
@@ -426,7 +427,8 @@ test('list screen: filters in the URL query and next_cursor paging', async () =>
   assert.equal(rows[0].getAttribute('data-task-id'), T);
   assert.equal(rows[0].querySelector('a').getAttribute('href'), `/tasks/${T}`);
   assert.equal(rows[0].querySelector('[data-field="state"]').textContent, catalogs.en['task.state.completed_usable']);
-  for (const [field, value] of [['status', 'completed'], ['outcome', 'usable_update'], ['origin', 'campaign'], ['submitted', SUBMITTED]]) {
+  for (const [field, value] of [['status', catalogs.en['task.status.completed']], ['outcome', catalogs.en['task.outcome.usable_update']],
+    ['origin', catalogs.en['task.origin.campaign']], ['submitted', SUBMITTED]]) {
     assert.equal(rows[0].querySelector(`[data-field="${field}"]`).textContent, value);
   }
   assert.equal(s.one('[data-filter="status"]').value, 'completed');
@@ -448,6 +450,60 @@ test('list screen: filters in the URL query and next_cursor paging', async () =>
   assert.deepEqual(invalid.calls, []);
 });
 
+// The owner value lists of AC3 and AC11 (status.STATUSES, OUTCOMES, ORIGINS; the execution states of docs/tasks.md).
+const VALUES = {status: ['queued', 'collecting', 'ingesting', 'publishing', 'waiting', 'completed', 'failed'],
+  outcome: ['usable_update', 'partial_update', 'no_usable_update', 'failure'], origin: ['campaign', 'assistant', 'schedule']};
+const EXECUTION = ['queued', 'running', 'recoverable', 'waiting', 'completed'];
+const STAGES = ['accepted', 'not_started', 'pending', 'partial', 'failed', 'waiting', 'completed', 'published', 'no_update', 'not_reached'];
+const RAW = new Set([...Object.values(VALUES).flat(), ...EXECUTION, ...STAGES, ...PHASES]);
+
+test('T1 renders status, outcome and origin through the catalog in KO', async () => {
+  const ko = catalogs.ko;
+  const row = {task_id: T, origin: 'campaign', campaign_id: C, state: 'completed_usable', status: 'completed', outcome: 'usable_update',
+    submitted_at: SUBMITTED, finished_at: SUBMITTED};
+  const s = setup({path: '/tasks', locale: 'ko', routes: {'/tasks': read({tasks: [row], next_cursor: null})}});
+  await s.settle();
+  for (const [name, values] of Object.entries(VALUES)) {
+    const options = s.one(`[data-filter="${name}"]`).querySelectorAll('option');
+    // The option value attributes and so the query values stay the raw codes (AC3).
+    assert.deepEqual(options.map(option => option.getAttribute('value')), ['', ...values]);
+    const expected = [ko['task.filter.any'], ...values.map(value => ko[`task.${name}.${value}`])];
+    assert.ok(expected.every(text => typeof text === 'string' && text), `KO text for every ${name} value`);
+    assert.deepEqual(options.map(option => option.textContent), expected);
+  }
+  const shown = s.one('[data-task-row]');
+  for (const [field, key] of [['status', 'task.status.completed'], ['outcome', 'task.outcome.usable_update'], ['origin', 'task.origin.campaign']]) {
+    assert.equal(typeof ko[key], 'string');
+    assert.equal(shown.querySelector(`[data-field="${field}"]`).textContent, ko[key]);
+  }
+  const texts = s.document.elements().map(node => node.textContent);
+  assert.ok(texts.length > 0);
+  for (const text of texts) assert.ok(!RAW.has(text), `raw code shown: ${text}`);
+});
+
+test('C12: the T1 facts and the inspector stages render through the catalog in KO', async () => {
+  const ko = catalogs.ko;
+  const data = task({status: 'publishing', outcome: 'partial_update', origin: 'schedule', execution: {state: 'running', owner: null},
+    progress: {phase: 'interpretation_prepared'}});
+  const lineagePath = `/tasks/${T}/lineage?synthetic=true`;
+  const s = setup({path: `/tasks/${T}?lineage=${T}&synthetic=true`, locale: 'ko', routes: detailRoutes(data, undefined, {[lineagePath]: governed(lineage({
+    stages: {queue: 'accepted', source: 'completed', ingestion: 'partial', publication: 'no_update', completion: 'partial_update'}}))})});
+  await s.settle();
+  const expected = {status: 'task.status.publishing', outcome: 'task.outcome.partial_update', origin: 'task.origin.schedule',
+    execution: 'task.execution.running', progress: 'task.phase.interpretation_prepared'};
+  for (const [fact, key] of Object.entries(expected)) {
+    assert.equal(typeof ko[key], 'string', key);
+    assert.equal(s.text(`[data-fact="${fact}"]`), `${ko[`task.fact.${fact}`]}: ${ko[key]}`);
+  }
+  const stages = {queue: 'task.stage.accepted', source: 'task.stage.completed', ingestion: 'task.stage.partial', publication: 'task.stage.no_update',
+    completion: 'task.outcome.partial_update'};
+  for (const [stage, key] of Object.entries(stages)) {
+    assert.equal(typeof ko[key], 'string', key);
+    const line = s.inspector.querySelector(`[data-stage="${stage}"]`).textContent;
+    assert.equal(line, ko[`task.lineage.${stage}`].replace('{value}', ko[key]));
+  }
+});
+
 test('locale switch EN/KO/EN keeps element identity and relabels every task text', async () => {
   const s = setup({routes: detailRoutes(task({interpretation: {status: 'pending', catalog_count: 1, processed: 0, missing_caption: 0, zero_matches: 0,
     not_retained: 0, published_claims: 0}}))});
@@ -459,7 +515,7 @@ test('locale switch EN/KO/EN keeps element identity and relabels every task text
     applyLocale(s.document, s.translator);
     assert.deepEqual(s.document.elements(), before);
     assert.equal(s.text('[data-task-state]'), catalogs[locale]['task.state.recoverable']);
-    assert.equal(s.text('[data-fact="execution"]'), `${catalogs[locale]['task.fact.execution']}: recoverable`);
+    assert.equal(s.text('[data-fact="execution"]'), `${catalogs[locale]['task.fact.execution']}: ${catalogs[locale]['task.execution.recoverable']}`);
     assert.equal(s.text('[data-i18n="task.interpretation.pending"]'), catalogs[locale]['task.interpretation.pending']);
     assert.equal(s.all('[data-task-event]')[0].querySelector('[data-phase]').textContent, catalogs[locale]['task.phase.accepted']);
     assert.equal(s.root.getAttribute('lang'), locale);
