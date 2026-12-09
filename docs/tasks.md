@@ -770,7 +770,7 @@ The admission transaction writes `accepted` with the task row. The worker writes
 Obey these rules when you add or change an event write:
 
 - Write an event only inside the owner transaction of its effect, with `progress.record`. A rollback then removes the event together with the effect.
-- Give each event an effect identity. The table has UNIQUE (`task_id`, `effect`). An insert with an existing effect identity writes no row and raises no error (`ON CONFLICT DO NOTHING`). Thus a replay of the same commit writes no event. Repeated waits and resumes have different identities, so each one is a new event.
+- Give each event an effect identity. The table has UNIQUE (`task_id`, `effect`). An insert with an existing effect identity writes no row and raises no error (`ON CONFLICT DO NOTHING`). Thus a replay of the same commit writes no event. Repeated waits and resumes have different identities, so each one is a new event. An event identity is kept only while its event is retained. When retention removes an event, its identity is no longer recorded, and no other table keeps it.
 - `accepted`, `completed` and each `publication_committed` occur at most one time for each task. `collecting` occurs one time for each attempt.
 - A discovery skip (a history hit) writes `accepted`, `collecting` and `completed`. A refusal before dispatch writes `accepted` and `completed`, with the stored failure code.
 
