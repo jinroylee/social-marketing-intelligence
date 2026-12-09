@@ -9,6 +9,7 @@ from urllib.request import OpenerDirector
 
 from smi_tasks import AcquisitionTasks, OfflineRoute, OfflineTaskWorker
 from smi_knowledge import KnowledgePublications, KnowledgeQueries, QueryScope
+from task_page_support import task_page
 from test_tasks import HUMAN, WORKER
 from test_keyword_discovery import approved_task, proposal
 from test_live_discovery import live_setup, live_costs, enabled, post
@@ -134,7 +135,7 @@ def test_http_human_approves_exact_profile_target_and_reads_actual_support(stack
     completed = OfflineTaskWorker(tasks.db, evidence.root,
         live_discovery=replace(enabled(), profile_supplementation_authorized=True)).run_one(task_path.split('/')[-1], WORKER)
     with running(ReviewApp(tasks.db, actor_id=HUMAN.actor_id)) as url:
-        page = request(url, path=task_path)[2]
+        page = task_page(url, task_path)[2]
         assert 'Selective supplementation' in page and 'field_observed' in page
         page = request(url, path=f'/knowledge/publications/{completed["publication_ids"][0]}')[2]
         assert 'Example creator' in page and 'nickname' in page and 'account_equivalence_unestablished' in page

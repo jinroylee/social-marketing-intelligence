@@ -509,6 +509,7 @@ def test_concurrent_approval_and_submission_retries_cannot_mint_another_task(sta
 
 def test_local_supplied_proposal_requires_exact_review_and_reopens_approval_after_restart(stack, tmp_path):
     from smi_review import ReviewApp
+    from task_page_support import task_page as open_task
     from test_review import form, request, running
 
     tasks, _, _, _ = setup_task(stack, tmp_path)
@@ -546,7 +547,7 @@ def test_local_supplied_proposal_requires_exact_review_and_reopens_approval_afte
         assert status == 200
         assert 'configured-approver' in reopened
         assert task_path in reopened
-        status, _, task_page = request(url, path=task_path)
+        status, _, task_page = open_task(url, task_path)
         assert status == 200
         assert 'configured-approver' in task_page
         assert proposal_path in task_page

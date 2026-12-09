@@ -1830,7 +1830,7 @@ def test_c6_data_model_count_and_dictionary_match_installed_tables():
     assert paths
     installed = {name.lower() for path in paths
                  for name in re.findall(r'CREATE TABLE(?: IF NOT EXISTS)?\s+([A-Za-z_][A-Za-z0-9_]*)', (ROOT / path).read_text(), re.I)}
-    assert len(installed) == 92 and {'knowledge_query_pages', 'runtime_instances', 'runtime_component_states',
+    assert len(installed) == 93 and {'knowledge_query_pages', 'runtime_instances', 'runtime_component_states',
                                      'runtime_maintenance_runs', 'knowledge_graph_pages', 'knowledge_graph_seed_pages'} <= installed
     model = (ROOT / 'docs/data-model.md').read_text()
     assert f'all {len(installed)} installed tables' in model

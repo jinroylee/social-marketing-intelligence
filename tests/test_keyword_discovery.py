@@ -7,6 +7,7 @@ import pytest
 
 from smi_tasks import AcquisitionTasks, EnrichmentProposal, OfflineRoute, OfflineTaskWorker
 from smi_knowledge import KnowledgePublications, KnowledgeQueries, QueryScope
+from task_page_support import task_page
 from test_tasks import HUMAN, WORKER, setup_task
 
 
@@ -111,7 +112,7 @@ def test_http_reviews_explicit_query_window_before_approval_then_reopens_publish
         task_path = headers['Location']
     completed = OfflineTaskWorker(tasks.db, evidence.root).run_one(task_path.split('/')[-1], WORKER)
     with running(ReviewApp(tasks.db, actor_id=HUMAN.actor_id)) as url:
-        detail = request(url, path=task_path)[2]
+        detail = task_page(url, task_path)[2]
         assert 'usable_update' in detail and 'bounded_query_discovery' in detail
         assert path in detail
         publication_path = f'/knowledge/publications/{completed["publication_ids"][0]}?include_synthetic=yes'
