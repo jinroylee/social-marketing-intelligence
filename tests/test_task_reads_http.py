@@ -379,3 +379,70 @@ def test_c3_12_u0000_and_a_lone_surrogate_in_a_read_query_are_400_before_the_own
     with served_tasks(tasks) as client:
         bad_request(client.get('/tasks' + suffix.replace('{task}', task_id)))
     assert calls.names == [] and table_rows(tasks) == before
+
+
+# S13-R1-C6 (S13-R1-C56): the TR2 scope and the TR4 authority keep only values of the closed shape -----------------------
+
+PATH_TEXT = 'secret /srv/private.json'
+URL_TEXT = 'https://provider.invalid/secret'
+LEAKED = ('secret', 'private caption', 'https://provider.invalid', '/srv/private.json')
+
+
+def scope_and_authority(client, task_id):
+    tr2, tr4 = client.get(f'/tasks/{task_id}'), client.get(f'/tasks/{task_id}/lineage?synthetic=true')
+    assert (tr2[0], tr4[0]) == (200, 200)
+    return tr2[1]['data'], tr4[1]['data']
+
+
+def test_e45_tampered_scope_metadata_is_not_echoed(stack, tmp_path):
+    from smi_tasks.status import SCOPE_KEYS
+
+    tasks, _, evidence, task_id = campaign_task(stack, tmp_path)
+    run(tasks, evidence, task_id)
+    stored = tasks.read(task_id, HUMAN)['scope']
+    with served_tasks(tasks) as client:
+        tr2, tr4 = scope_and_authority(client, task_id)
+    # Control: the untampered task keeps its stored values (E82) and the installed authority.
+    assert {k: v for k, v in tr2['scope'].items() if k in SCOPE_KEYS} == {k: stored[k] for k in SCOPE_KEYS if k in stored}
+    assert tr4['authority'] == TaskLineage(tasks.db).read(task_id, HUMAN, include_synthetic=True)['authority']
+    assert tr2['scope']['route'] == 'fixture-json' and tr4['authority']['route'] == 'fixture-json'
+    sql(tasks, 'UPDATE acquisition_tasks SET scope=scope || %s::jsonb WHERE id=%s', (json.dumps(
+        {'route': PATH_TEXT, 'route_version': {'caption': 'private caption'}, 'manifest_hash': URL_TEXT, 'subject_ids': ['secret /tmp/private.json'],
+         'schedule': {'operator_id': URL_TEXT}}), task_id))
+    with served_tasks(tasks) as client:
+        tr2, tr4 = scope_and_authority(client, task_id)
+    body = json.dumps([tr2, tr4])
+    assert not [text for text in LEAKED if text in body]
+    assert tr2['scope']['route_version'] is None and tr4['authority']['route_version'] is None
+    assert tr2['scope']['route'] is None and tr4['authority']['route'] is None
+    assert tr2['scope']['subject_ids'] == [None] and tr2['scope']['schedule'] == {'operator_id': None} == tr4['authority']['schedule']
+
+
+SCALAR_KEYS = ('route', 'route_version', 'manifest_hash', 'execution_digest', 'campaign_id', 'brief_id', 'brief_version', 'shortlist_id',
+               'intent', 'published_from', 'published_before', 'coverage_profile', 'coverage_assessed_at', 'catalog_digest')
+LIST_KEYS = ('subject_ids', 'platforms', 'unsearched_platforms')
+
+
+@pytest.mark.parametrize('value', [PATH_TEXT, URL_TEXT, 'private caption', ['x'], {'caption': 'private caption'}, 12.5, True], ids=str)
+def test_e45_every_closed_scope_key_reads_a_tampered_value_as_null(stack, tmp_path, value):
+    tasks, _, evidence, task_id = campaign_task(stack, tmp_path)
+    run(tasks, evidence, task_id)
+    tamper = {**{key: value for key in SCALAR_KEYS}, **{key: [value] for key in LIST_KEYS}, 'purpose': 'kept as stored',
+              'search_queries': ['kept as stored'],
+              'discovery': {'query': 'kept as stored', 'subject_ids': [value], 'published_from': value, 'published_before': value},
+              'schedule': {key: value for key in ('occurrence_id', 'configuration_version', 'keyword_key', 'accounting_day', 'operator_id')}}
+    # An empty initiator ID is not a known actor (S13-G22); TR4 then shows null, as TR2 does.
+    sql(tasks, "UPDATE acquisition_tasks SET scope=scope || %s::jsonb, initiator_id='' WHERE id=%s", (json.dumps(tamper), task_id))
+    with served_tasks(tasks) as client:
+        tr2, tr4 = scope_and_authority(client, task_id)
+    scope, authority = tr2['scope'], tr4['authority']
+    assert {key: scope[key] for key in SCALAR_KEYS} == dict.fromkeys(SCALAR_KEYS) and len(SCALAR_KEYS) == 14
+    assert {key: scope[key] for key in LIST_KEYS} == dict.fromkeys(LIST_KEYS, [None])
+    assert (scope['purpose'], scope['search_queries'], scope['discovery']['query']) == ('kept as stored', ['kept as stored'], 'kept as stored')
+    assert scope['discovery'] == {'query': 'kept as stored', 'subject_ids': [None], 'published_from': None, 'published_before': None}
+    assert set(scope['schedule'].values()) == {None} and authority['schedule'] == scope['schedule']
+    keys = ('route', 'route_version', 'campaign_id', 'brief_id', 'brief_version', 'shortlist_id')
+    assert {key: authority[key] for key in keys} == dict.fromkeys(keys)
+    assert authority['initiator'] is None and tr2['initiator'] is None
+    body = json.dumps([tr2, tr4])
+    assert not [text for text in LEAKED if text in body]

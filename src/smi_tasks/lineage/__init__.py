@@ -65,11 +65,13 @@ class TaskLineage:
         if type(include_synthetic) is not bool:
             raise EvidenceError('invalid_synthetic_visibility')
         task = AcquisitionTasks(self.db, self.workspace_id).read(task_id, actor)
+        # A scope or schedule of a wrong type adds no authority key (S13-G20).
+        scope = task['scope'] if isinstance(task['scope'], dict) else {}
         authority = {'origin': task['origin'], 'initiator': task['initiator'], 'scope_version': task['scope_version'],
-                     **{key: task['scope'][key] for key in ('route', 'route_version', 'campaign_id', 'brief_id', 'brief_version', 'shortlist_id') if key in task['scope']},
+                     **{key: scope[key] for key in ('route', 'route_version', 'campaign_id', 'brief_id', 'brief_version', 'shortlist_id') if key in scope},
                      'approval': task['proposal_approval']}
-        if 'schedule' in task['scope']:
-            authority['schedule'] = {key: task['scope']['schedule'][key] for key in ('occurrence_id', 'configuration_version', 'keyword_key', 'accounting_day', 'operator_id') if key in task['scope']['schedule']}
+        if isinstance(scope.get('schedule'), dict):
+            authority['schedule'] = {key: scope['schedule'][key] for key in ('occurrence_id', 'configuration_version', 'keyword_key', 'accounting_day', 'operator_id') if key in scope['schedule']}
         attempts = []
         source = IngestedEvidence(self.db, self.workspace_id)
         for attempt in task['attempts']:

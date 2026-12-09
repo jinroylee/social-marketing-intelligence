@@ -158,3 +158,23 @@ def test_e76_an_expired_member_policy_reads_200_and_leaves_the_task_tables_uncha
     assert task['data']['historical_coverage']['published_members'] == 1
     assert lineage['data']['support'] == [] and lineage['data']['support_restricted'] == 1
     assert lineage['data']['support_count'] == 1 and lineage['data']['publication_count'] == 1
+
+
+# S13-R1-C7: two derivations of one observation are two support items -------------------------------------------------
+
+
+def test_e78_two_derivations_of_one_observation_are_two_items(stack, tmp_path, monkeypatch):
+    tasks, evidence, task_id, first = published_task(stack, tmp_path)
+    [(observation, derivation)] = ingested_pairs(tasks, evidence, 1)
+    account = ExternalKey('instagram', 'public', 'account', 'bulk-0')
+    changed = NormalizedBatch((account,), (FieldCandidate(account, 'handle', 'observed', 'bulk-0-changed', '$.handle'),), ())
+    newer = CanonicalWriter(tasks.db).apply(observation, changed, 'bulk:v2')['derivation_id']
+    assert newer != derivation
+    prepared(tasks, task_id, [first, (observation, derivation), (observation, newer)])
+    spy = Spy(monkeypatch)
+    with served_tasks(tasks) as client:
+        data = lineage(client, task_id)['data']
+    assert (data['support_count'], data['support_restricted'], data['support_visible'], data['support_truncated']) == (3, 1, 2, False)
+    assert [(s['observation_id'], s['derivation_id']) for s in data['support']] == [first, (observation, newer)]
+    # Each validity call names an observation at most once.
+    assert spy.sizes == [2, 1]

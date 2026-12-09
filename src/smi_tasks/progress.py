@@ -76,7 +76,7 @@ def failure_code(code: Any) -> str:
 def known_actor(value: Any) -> dict[str, str] | None:
     """An actor object with exactly ``actor_id`` (1-200 code points) and ``kind`` (human or automation), else None (S13-G22)."""
     if (isinstance(value, dict) and set(value) == {'actor_id', 'kind'} and isinstance(value['actor_id'], str)
-            and 1 <= len(value['actor_id']) <= 200 and value['kind'] in {'human', 'automation'}):
+            and 1 <= len(value['actor_id']) <= 200 and isinstance(value['kind'], str) and value['kind'] in {'human', 'automation'}):
         return {'actor_id': value['actor_id'], 'kind': value['kind']}
     return None
 
