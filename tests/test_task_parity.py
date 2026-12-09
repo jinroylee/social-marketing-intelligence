@@ -20,7 +20,7 @@ import pytest
 
 from smi_tasks import TaskLineage
 from smi_tasks.lineage import COVERAGE_KEYS
-from smi_tasks.status import SCOPE_KEYS
+from smi_tasks.status import COVERAGE_STATEMENTS, SCOPE_KEYS
 from task_events_support import HUMAN, WORKER, campaign_task, run, served_tasks
 
 ROOT = Path(__file__).parents[1]
@@ -128,7 +128,7 @@ def test_e53_e82_parity_of_the_retired_task_page(stack, tmp_path, kind):
         'scope': ({k: v for k, v in status['scope'].items() if k in scope}, scope),
         'limits': (status['limits'], read['limits']), 'attempt_limit': (status['attempt_limit'], read['attempt_limit']),
         'execution': (status['execution']['state'], read['execution']['state']), 'progress': (status['progress']['phase'], read['progress']['phase']),
-        'coverage': (status['historical_coverage'], {k: read['coverage'][k] for k in COVERAGE_KEYS if k in read['coverage']}),
+        'coverage': (status['historical_coverage'], {k: read['coverage'][k] for k in (*COVERAGE_KEYS, *COVERAGE_STATEMENTS) if k in read['coverage']}),
         'failure': (status['failure'], read['failure']),
         'attempts': ([(a['attempt_id'], a['number'], a['run_id'], a['recovery_count']) for a in status['attempts']],
                      [(a['attempt_id'], a['number'], a['run_id'], a['recovery_count']) for a in reversed(read['attempts'])]),
@@ -146,6 +146,8 @@ def test_e53_e82_parity_of_the_retired_task_page(stack, tmp_path, kind):
     # T1 renders each fact: the state, a [data-fact] element per TR2 fact, the publication links and the panels.
     assert own(report, 'data-task-state', status['state']) and sorted(n['attrs']['data-fact'] for n in having(report, 'data-fact')) == sorted(T1_FACTS)
     assert [n['attrs']['data-publication-link'] for n in having(report, 'data-publication-link')] == status['publication_ids']
+    statements = [read['coverage'][key] for key in COVERAGE_STATEMENTS if key in read['coverage']]
+    assert statements and all(text in report['text'] for text in statements)
     assert bool(having(report, 'data-task-discovery')) == (status['discovery_history'] is not None)
     assert bool(having(report, 'data-task-allowance')) == (status['daily_allowance'] is not None)
     assert len(having(report, 'data-i18n')) >= 8 * (status['interpretation'] is not None)

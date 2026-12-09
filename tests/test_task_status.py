@@ -369,6 +369,19 @@ def test_e20_a_tampered_coverage_count_reads_as_null(stack, tmp_path, count):
     assert TaskLineage(tasks.db).read(task_id, HUMAN, include_synthetic=True)['failure']['code'] == 'unclassified_failure'
 
 
+@pytest.mark.parametrize('stored', ['"secret /srv/x.json"', '"bounded_market"', '5', DIGITS, '[]', 'null'], ids=short)
+def test_e20_a_tampered_coverage_statement_reads_as_null(stack, tmp_path, stored):
+    tasks, _, evidence, task_id = campaign_task(stack, tmp_path)
+    run(tasks, evidence, task_id)
+    before = tasks.status(task_id, HUMAN)['historical_coverage']
+    assert (before['scope'], before['market_coverage']) == ('bounded_requested_input', 'unknown')
+    sql(tasks, "UPDATE acquisition_tasks SET coverage=jsonb_set(jsonb_set(coverage,'{scope}',%s::jsonb),'{market_coverage}',%s::jsonb) "
+               'WHERE id=%s', (stored, stored, task_id))
+    coverage = tasks.status(task_id, HUMAN)['historical_coverage']
+    assert (coverage['scope'], coverage['market_coverage']) == (None, None)
+    assert coverage['published_members'] == 1 and 'secret' not in json.dumps(coverage)
+
+
 @pytest.mark.parametrize('coverage', ['"x"', '[]', DIGITS, DEEP, f'{{"requested_inputs": {DEEP}}}'],
                          ids=['text', 'list', 'digits', 'depth-10000', 'nested-depth-10000'])
 def test_e71_a_coverage_value_of_a_wrong_type_is_unreadable_and_the_reads_return(stack, tmp_path, coverage):
