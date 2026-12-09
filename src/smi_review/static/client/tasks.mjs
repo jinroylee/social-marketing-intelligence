@@ -246,9 +246,9 @@ export function mountTasks({document, api, translator, freshness, location = glo
     function withhold(outcome) {
       cursor = 0; removedThrough = 0; wasReset = false; known.clear();
       head.clear(); notes.clear(); clearRows();
-      if (outcome.reason === 'unavailable' && (outcome.error === ERROR.NOT_FOUND || outcome.error === ERROR.INVALID_REQUEST)) {
+      if (outcome.reason === ERROR.UNAVAILABLE && (outcome.error === ERROR.NOT_FOUND || outcome.error === ERROR.INVALID_REQUEST)) {
         head.add(head.text('p', LABEL.notFound, {'data-task-state-text': 'not-found'}));
-      } else if (outcome.reason === 'unavailable' && !('error' in outcome)) {
+      } else if (outcome.reason === ERROR.UNAVAILABLE && !('error' in outcome)) {
         head.add(head.text('p', LABEL.loading, {'data-task-state-text': 'loading'}));
       } else if (!['closed', 'navigation', 'invalidated'].includes(outcome.reason)) {
         head.add(head.text('p', tr => errorText({code: outcome.error}, tr), {'data-task-state-text': 'error'}));
