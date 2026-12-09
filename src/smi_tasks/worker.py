@@ -30,6 +30,7 @@ from smi_ingestion.runner import IngestionRunner
 from smi_ingestion.support import IngestedEvidence, SupportReference
 from smi_knowledge import InterpretationFailure, KnowledgePublications, KnowledgeStore
 
+from . import progress as task_events
 from .store import AcquisitionTasks
 from .supplementation import ProfileSupplementation
 from smi_ingestion.adapters.bright_data import BrightDataNicknameMapper
@@ -175,14 +176,18 @@ class OfflineTaskWorker:
                     'run_ids': [], 'interpretation_ids': [], 'coverage': {}}
             connection.execute('UPDATE acquisition_tasks SET status=%s,progress=%s,coverage=%s,failure_phase=%s,failure_code=%s WHERE id=%s',
                                (status, Jsonb(progress), Jsonb(coverage), failure_phase, failure_code, execution.task_id))
-            phases = connection.execute('SELECT phases FROM acquisition_attempts WHERE id=%s', (attempt_id,)).fetchone()['phases']
-            connection.execute('UPDATE acquisition_attempts SET phases=%s WHERE id=%s', (Jsonb((phases + [phase])[-100:]), attempt_id))
+            attempt = connection.execute('SELECT phases,recovery_count FROM acquisition_attempts WHERE id=%s', (attempt_id,)).fetchone()
+            connection.execute('UPDATE acquisition_attempts SET phases=%s WHERE id=%s', (Jsonb((attempt['phases'] + [phase])[-100:]), attempt_id))
             if support is not None:
                 connection.execute('UPDATE acquisition_attempts SET publication_support=%s WHERE id=%s', (Jsonb([asdict(s) for s in support]), attempt_id))
+            # One event per committed effect: an observation commit by its observation, another checkpoint by its handoff.
+            effect = f'{phase}:{attempt_id}:{observation_id}' if observation_id else f'{phase}:{attempt_id}:{attempt["recovery_count"]}'
+            task_events.record(connection, execution.task_id, phase, effect, attempt_id=attempt_id, execution_id=execution.execution_id,
+                               code=(waiting.get('code') or waiting.get('reason')) if waiting else None)
         if caller_connection is None:
             self._notify(execution)
 
-    def _refuse_before_dispatch(self, connection, row, code):
+    def _refuse_before_dispatch(self, connection, execution, row, code):
         """End a task before its next dispatch: no new attempt, run, request, cost operation or observation."""
         scope = row['scope'] if isinstance(row['scope'], dict) else {}
         # A tuple compares by equality, so a stored list or object route cannot raise here.
@@ -195,6 +200,7 @@ class OfflineTaskWorker:
         connection.execute("UPDATE acquisition_tasks SET status='failed',outcome='failure',progress=%s,coverage=%s,failure_phase='collection',failure_code=%s,finished_at=now() WHERE id=%s",
                            (Jsonb({'phase': 'completed'}), Jsonb(coverage), code, row['id']))
         connection.execute('INSERT INTO task_completion_events(task_id,created_at) SELECT id,finished_at FROM acquisition_tasks WHERE id=%s ON CONFLICT (task_id) DO NOTHING', (row['id'],))
+        task_events.record(connection, execution.task_id, 'completed', 'completed', execution_id=execution.execution_id, code=code)
         # run_one reopens the committed terminal row after the ownership session is released.
         return {'outcome': None}
 
@@ -208,6 +214,8 @@ class OfflineTaskWorker:
             phases = connection.execute('SELECT phases FROM acquisition_attempts WHERE id=%s', (attempt_id,)).fetchone()['phases']
             connection.execute('UPDATE acquisition_attempts SET finished_at=now(),phases=%s WHERE id=%s', (Jsonb((phases + ['completed'])[-100:]), attempt_id))
             connection.execute('INSERT INTO task_completion_events(task_id,created_at) SELECT id,finished_at FROM acquisition_tasks WHERE id=%s ON CONFLICT (task_id) DO NOTHING', (execution.task_id,))
+            task_events.record(connection, execution.task_id, 'completed', 'completed', attempt_id=attempt_id,
+                               execution_id=execution.execution_id, code=failure_code)
         self._notify(execution)
 
     @staticmethod
@@ -276,18 +284,20 @@ class OfflineTaskWorker:
             if row['outcome'] is not None:
                 return self.tasks.read(task_id, actor)
             if not isinstance(row['scope'], dict) or not isinstance(row['scope'].get('route'), str):
-                return self._refuse_before_dispatch(connection, row, 'task_configuration_changed')
+                return self._refuse_before_dispatch(connection, execution, row, 'task_configuration_changed')
             if row['origin'] not in {'campaign', 'assistant', 'schedule'} or row['scope']['route'] not in {'fixture-json', ROUTE, LIVE_ROUTE}:
                 raise EvidenceError('unsupported_task_origin_or_route')
             if row['status'] == 'queued':
                 refusal = _capability_refusal(row)
                 if refusal:
-                    return self._refuse_before_dispatch(connection, row, refusal)
+                    return self._refuse_before_dispatch(connection, execution, row, refusal)
                 run_id = self.evidence.start_run(Path(row['manifest_path']), row['manifest_hash'], row['scope']['route'], RunLimits(**row['limits']), connection=connection, workspace_id=self.workspace_id)
                 attempt_id = str(uuid.uuid4())
                 attempt = connection.execute('INSERT INTO acquisition_attempts(id,task_id,number,run_id,producer_id,producer_kind) VALUES (%s,%s,1,%s,%s,%s) RETURNING *',
                                              (attempt_id, task_id, run_id, actor.actor_id, actor.kind)).fetchone()
                 connection.execute("UPDATE acquisition_tasks SET status='collecting',progress=%s WHERE id=%s", (Jsonb({'phase': 'collecting'}), task_id))
+                task_events.record(connection, task_id, 'collecting', f'collecting:{attempt_id}', attempt_id=attempt_id,
+                                   execution_id=execution.execution_id)
             else:
                 attempt = connection.execute('SELECT * FROM acquisition_attempts WHERE task_id=%s ORDER BY number DESC LIMIT 1', (task_id,)).fetchone()
                 if attempt is None:
@@ -296,6 +306,8 @@ class OfflineTaskWorker:
                 resumed_by = (attempt['resumed_by'] + [{'actor_id': actor.actor_id, 'kind': actor.kind}])[-20:]
                 connection.execute('UPDATE acquisition_attempts SET resumed_by=%s,recovery_count=recovery_count+1 WHERE id=%s',
                                    (Jsonb(resumed_by), attempt_id))
+                task_events.record(connection, task_id, 'resumed', f'resumed:{attempt_id}:{attempt["recovery_count"] + 1}',
+                                   attempt_id=attempt_id, execution_id=execution.execution_id)
         live = row['scope']['route'] == LIVE_ROUTE
         discovery = row['scope']['route'] in {ROUTE, LIVE_ROUTE}
         requested_inputs = 1 if discovery else len(row['scope']['references'])
@@ -458,6 +470,8 @@ class OfflineTaskWorker:
                     # a public caller choosing the request text cannot create it.
                     connection.execute('INSERT INTO acquisition_task_publications(task_id,publication_id) VALUES (%s,%s)',
                                        (task_id, published['publication_id']))
+                    task_events.record(connection, task_id, 'publication_committed', f'publication_committed:{published["publication_id"]}',
+                                       attempt_id=attempt_id, execution_id=execution.execution_id, publication_id=published['publication_id'])
                 self._notify(execution, phase='publication_committed', publication_id=published['publication_id'])
                 coverage['published_members'] = len(support)
                 if live:

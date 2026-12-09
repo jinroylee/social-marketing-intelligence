@@ -30,6 +30,7 @@ _COVERAGE_KEYS = ('collected_observations', 'ingested_observations', 'published_
     'requested_inputs', 'remaining_inputs', 'requests_used', 'bytes_used', 'eligible_members', 'unchanged_members',
     'unpublished_members', 'ineligible_observations', 'returned_records', 'eligible_records', 'admitted_records',
     'failed_records', 'published_records', 'unchanged_records', 'retrieval_skipped')
+COVERAGE_KEYS = _COVERAGE_KEYS
 _INTERPRETATION_STATUSES = frozenset({'pending', 'prepared', 'no_catalogs', 'interpretation_failed'})
 _INTERPRETATION_COUNTS = {
     'members': 'interpretation_members', 'processed': 'interpretation_processed',

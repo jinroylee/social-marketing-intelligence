@@ -262,10 +262,15 @@ def test_e32_legacy_schema_upgrade_backfills_snapshots(stack, tmp_path):
 
 
 def test_e06_e07_e08_retention_keeps_the_newest_1000_events_and_reads_reset_from_the_oldest(stack, tmp_path):
-    # 622 inputs: accepted, collecting, 622 evidence and 622 canonical commits, two preparations, publication, completion.
-    tasks, _, evidence, task_id = campaign_task(stack, tmp_path, inputs=622, limits=RunLimits(1000, 1000, 1000, 1_048_576))
+    # OfflineRoute caps max_records at 100, so one run commits at most 205 events: collecting, 100 evidence and
+    # 100 canonical commits, two preparations, publication and completion. 1,044 owner-written waits come first,
+    # so the worker commits are the newest events and their transactions apply the retention.
+    tasks, _, evidence, task_id = campaign_task(stack, tmp_path, inputs=100, limits=RunLimits(100, 100, 100, 10_485_760))
+    add_events(tasks, task_id, 1044)
     completed = run(tasks, evidence, task_id)
-    assert completed['outcome'] in {'usable_update', 'partial_update'}
+    assert completed['outcome'] == 'usable_update'
+    assert phases(tasks, task_id)[-205:] == (['collecting'] + ['evidence_committed', 'canonical_committed'] * 100
+                                             + ['publication_prepared', 'interpretation_prepared', 'publication_committed', 'completed'])
     first = tasks.events(task_id, HUMAN, after_sequence=0, limit=100)
     assert first['head'] == 1250
     assert (first['reset'], first['removed_through']) == ({'oldest_sequence': 251}, 250)

@@ -33,6 +33,17 @@ from smi_costs import codes as cost_codes
 
 _HEX64 = re.compile('[0-9a-f]{64}')
 
+
+def _progress():
+    # The event module reads the lineage failure codes, and lineage imports this store: import it at call time.
+    from . import progress
+    return progress
+
+
+def _list_or(value, empty):
+    """A stored JSON list, or ``empty`` for a value of another type (S13-G20)."""
+    return value if isinstance(value, list) else empty
+
 class AcquisitionTasks:
     """Submit and inspect bounded offline tasks in one trusted workspace."""
 
@@ -90,6 +101,7 @@ class AcquisitionTasks:
             task_id = str(uuid.uuid4())
             connection.execute('INSERT INTO acquisition_tasks(id,workspace_id,request_id,request_digest,origin,campaign_id,brief_id,initiator_id,initiator_kind,scope_version,scope,limits,manifest_path,manifest_hash) VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)',
                                (task_id, self.workspace_id, request_id, request_digest, 'campaign', campaign_id, brief_id, actor.actor_id, actor.kind, self.scope_version, Jsonb(scope), Jsonb(limits), str(path), digest))
+            _progress().accept(connection, task_id)
         return {'status': 'accepted', 'task_id': task_id}
 
     def submit_campaign_discovery(self, shortlist_id: str, actor: ActorContext, *, include_synthetic: bool = False) -> dict[str, Any] | None:
@@ -173,6 +185,7 @@ class AcquisitionTasks:
                                            "VALUES (%s,%s,%s,%s,'campaign',%s,%s,%s,%s,'campaign-coverage-discovery-v1',%s,%s,%s,%s)",
                                            (task_id, self.workspace_id, request_id, digest, saved['campaign_id'], saved['brief_id'],
                                             actor.actor_id, actor.kind, Jsonb(scope), Jsonb(limits), str(path), manifest_hash))
+                        _progress().accept(connection, task_id)
                         status = 'submitted'
                 except EvidenceError as error:
                     reason = error.code
@@ -255,6 +268,7 @@ class AcquisitionTasks:
             connection.execute('INSERT INTO acquisition_tasks(id,workspace_id,request_id,request_digest,origin,schedule_occurrence_id,initiator_id,initiator_kind,scope_version,scope,limits,manifest_path,manifest_hash) VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)',
                                (task_id, self.workspace_id, 'scheduled:' + occurrence_id, digest, 'schedule', occurrence_id,
                                 actor.actor_id, actor.kind, 'schedule-live-v1' if live else 'schedule-offline-v1', Jsonb(scope), Jsonb(limits), str(path), manifest_hash))
+            _progress().accept(connection, task_id)
         return {'status': 'accepted', 'task_id': task_id}
 
     def save_proposal(self, proposal: EnrichmentProposal, actor: ActorContext, *, request_id: str) -> dict[str, Any]:
@@ -410,6 +424,7 @@ class AcquisitionTasks:
             connection.execute('INSERT INTO acquisition_tasks(id,workspace_id,request_id,request_digest,origin,approval_id,initiator_id,initiator_kind,scope_version,scope,limits,manifest_path,manifest_hash) VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)',
                                (task_id, self.workspace_id, request_id, digest, 'assistant', approval_id, actor.actor_id, actor.kind,
                                 proposal['scope_version'], Jsonb(proposal['scope']), Jsonb(proposal['limits']), proposal['manifest_path'], proposal['manifest_hash']))
+            _progress().accept(connection, task_id)
         return {'status': 'accepted', 'task_id': task_id}
 
     def list(self, actor: ActorContext) -> list[dict[str, Any]]:
@@ -418,6 +433,32 @@ class AcquisitionTasks:
         with self.db.connect() as connection:
             rows = connection.execute('SELECT id,status,outcome,submitted_at FROM acquisition_tasks WHERE workspace_id=%s ORDER BY submitted_at DESC,id DESC LIMIT 100', (self.workspace_id,)).fetchall()
         return [{'task_id': str(r['id']), 'status': r['status'], 'outcome': r['outcome'], 'submitted_at': r['submitted_at'].isoformat()} for r in rows]
+
+    def page(self, actor: ActorContext, *, status: str | None = None, outcome: str | None = None, origin: str | None = None,
+             campaign_id: str | None = None, cursor: str | None = None, limit: int = 25) -> dict[str, Any]:
+        """One bounded page of the workspace tasks with their T1 state (TR1); writes no row.
+
+        Raises ``invalid_task_list_query`` before any SQL for a value outside the closed sets or
+        bounds, and for a cursor that is not a task of this workspace.
+        """
+        from . import status as task_status
+        actor.require_workspace(self.workspace_id)
+        return task_status.page(self.db, self.workspace_id, status=status, outcome=outcome, origin=origin, campaign_id=campaign_id,
+                                cursor=cursor, limit=limit)
+
+    def status(self, task_id: str, actor: ActorContext) -> dict[str, Any]:
+        """The source-free status of one task (TR2); writes no row. Raises ``acquisition_task_not_found``."""
+        from . import status as task_status
+        return task_status.status(self, task_id, actor)
+
+    def events(self, task_id: str, actor: ActorContext, *, after_sequence: int = 0, limit: int = 50) -> dict[str, Any]:
+        """The retained progress events after ``after_sequence`` (TR3) from one snapshot; writes no row.
+
+        Raises ``invalid_task_event_cursor`` or ``invalid_task_event_limit`` before any SQL, and
+        ``acquisition_task_not_found`` for a task ID that is not canonical or not of this workspace.
+        """
+        actor.require_workspace(self.workspace_id)
+        return _progress().read_events(self.db, self.workspace_id, task_id, after_sequence, limit)
 
     def runnable(self, actor: ActorContext, cursor: str | None = None, limit: int = 100, *, now: datetime | None = None,
                  diagnostics: bool = False) -> dict[str, Any]:
@@ -496,14 +537,17 @@ class AcquisitionTasks:
             if not scope_readable:
                 row = {**row, 'scope': cursor.execute("SELECT scope - 'selection_policy' - 'capability' AS scope FROM acquisition_tasks WHERE id=%s",
                                                       (row['id'],)).fetchone()['scope']}
-            cursor.close()
             task_id = str(row['id'])
+            # The attempt JSON columns also decode tolerantly; a value of a wrong type reads as the empty value of its type.
+            attempts = [{**a, 'phases': _list_or(a['phases'], []), 'resumed_by': _list_or(a['resumed_by'], []),
+                         'publication_support': _list_or(a['publication_support'], None)}
+                        for a in cursor.execute('SELECT * FROM acquisition_attempts WHERE task_id=%s ORDER BY number', (task_id,)).fetchall()]
+            cursor.close()
             approval = connection.execute('SELECT proposal_id FROM enrichment_approvals WHERE id=%s', (row['approval_id'],)).fetchone() if row['approval_id'] else None
-            attempts = connection.execute('SELECT * FROM acquisition_attempts WHERE task_id=%s ORDER BY number', (task_id,)).fetchall()
             publications = connection.execute('SELECT publication_id FROM acquisition_task_publications WHERE task_id=%s ORDER BY publication_id', (task_id,)).fetchall()
             running = execution_is_running(connection, row)
-        progress = row['progress'] or {'phase': row['status']}
-        coverage = dict(row['coverage'])
+        progress = (row['progress'] if isinstance(row['progress'], dict) else {}) or {'phase': row['status']}
+        coverage = dict(row['coverage']) if isinstance(row['coverage'], dict) else {}
         publication_ids = [str(p['publication_id']) for p in publications]
         if row['outcome'] is None and progress.get('phase') in {'publication_prepared', 'interpretation_prepared'}:
             try:

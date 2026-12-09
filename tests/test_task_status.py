@@ -7,7 +7,6 @@ import threading
 from contextlib import contextmanager
 
 import pytest
-from psycopg.types.json import Jsonb
 
 from smi_ingestion.evidence import EvidenceError
 from smi_ingestion.evidence_sets import ActorContext
@@ -17,6 +16,15 @@ from task_events_support import HUMAN, WORKER, SimulatedWait, all_events, campai
 ITEM_KEYS = {'task_id', 'origin', 'campaign_id', 'state', 'status', 'outcome', 'submitted_at', 'finished_at'}
 DEEP = '[' * 10_000 + ']' * 10_000
 DIGITS = '9' * 5000
+
+
+ATTEMPT_UPDATES = {'publication_support': 'UPDATE acquisition_attempts SET publication_support=%s::jsonb WHERE task_id=%s',
+                   'phases': 'UPDATE acquisition_attempts SET phases=%s::jsonb WHERE task_id=%s',
+                   'resumed_by': 'UPDATE acquisition_attempts SET resumed_by=%s::jsonb WHERE task_id=%s'}
+
+
+def short(value):
+    return str(value)[:40]
 
 
 def refused(tasks, evidence, task_id, monkeypatch):
@@ -75,7 +83,7 @@ def test_e01_e02_filters_restrict_and_combine_and_each_added_filter_gives_a_subs
                {'origin': 'campaign', 'status': 'completed', 'outcome': 'usable_update'}]
     results = [set(ids(tasks.page(HUMAN, limit=100, **query))) for query in queries]
     assert [len(r) for r in results][0] == 6 and results[1] == set(made['done'] + [made['failed']] + made['other'])
-    for wider, narrower in zip(results, results[1:]):
+    for wider, narrower in zip(results, results[1:], strict=False):
         assert narrower <= wider
     assert results[3] and results[3] <= set(made['done'])
     assert ids(tasks.page(HUMAN, origin='schedule')) == [made['schedule']]
@@ -118,18 +126,17 @@ def test_e04_e64_pages_of_25_reach_every_task_once_and_an_exactly_full_last_page
     assert seen == [t['task_id'] for t in tasks.list(HUMAN)] + seen[100:]
     listed = tasks.list(HUMAN)
     assert len(listed) == 100 and set(listed[0]) == {'task_id', 'status', 'outcome', 'submitted_at'}
-    # E64: 50 tasks of 25 each; the second page is exactly full and has no cursor.
-    fifty = AcquisitionTasks(tasks.db, 'fifty', route=tasks.route, authority=tasks.authority)
-    actor = ActorContext('fifty', HUMAN.actor_id, 'human')
-    from smi_campaigns import CampaignStore
-    from test_campaigns import BRIEF
-    started = CampaignStore(tasks.db, 'fifty').start(BRIEF, actor, request_id='fifty')
-    for index in range(50):
-        fifty.submit_campaign(started['campaign_id'], actor, brief_id=started['brief_id'], purpose='x', request_id=f'f{index}')
-    one = fifty.page(actor, limit=25)
-    two = fifty.page(actor, limit=25, cursor=one['next_cursor'])
+
+
+def test_e64_fifty_tasks_in_pages_of_25_end_with_a_full_page_and_no_cursor(stack, tmp_path):
+    tasks, campaign, _, _ = campaign_task(stack, tmp_path)
+    for index in range(49):
+        tasks.submit_campaign(campaign['campaign_id'], HUMAN, brief_id=campaign['brief_id'], purpose='x', request_id=f'f{index}')
+    one = tasks.page(HUMAN, limit=25)
+    two = tasks.page(HUMAN, limit=25, cursor=one['next_cursor'])
     assert (len(one['tasks']), one['next_cursor']) == (25, one['tasks'][24]['task_id'])
     assert (len(two['tasks']), two['next_cursor']) == (25, None)
+    assert not set(ids(one)) & set(ids(two))
 
 
 @pytest.mark.parametrize('query', [
@@ -260,16 +267,16 @@ def test_e38_a_paused_connected_worker_stays_owner_and_a_second_worker_does_not_
 
 
 @pytest.mark.parametrize('tamper', ['"worker"', DIGITS, DEEP, '{"actor_id": "w", "kind": "root"}', '{"actor_id": "", "kind": "automation"}',
-                                    '{"actor_id": "w", "kind": "automation", "extra": 1}'])
+                                    '{"actor_id": "w", "kind": "automation", "extra": 1}'], ids=short)
 def test_e72_an_unknown_stored_owner_or_failure_phase_reads_as_null(stack, tmp_path, tamper):
     tasks, _, evidence, task_id = campaign_task(stack, tmp_path)
     with paused(tasks, evidence, task_id, when=evidence_view):
-        sql(tasks, "UPDATE acquisition_tasks SET execution_actor=%s::jsonb, failure_phase='secret /tmp/x.json', failure_code='x' WHERE id=%s",
+        sql(tasks, "UPDATE acquisition_tasks SET execution_actor=%s::jsonb, failure_phase='secret /srv/x.json', failure_code='x' WHERE id=%s",
             (tamper, task_id))
         status = tasks.status(task_id, HUMAN)
         assert status['execution'] == {'state': 'running', 'owner': None}
         assert status['failure'] == {'phase': None, 'code': 'unclassified_failure'}
-        assert 'secret' not in json.dumps(status) and '/tmp/x.json' not in json.dumps(tasks.page(HUMAN))
+        assert 'secret' not in json.dumps(status) and '/srv/x.json' not in json.dumps(tasks.page(HUMAN))
 
 
 def test_e67_owner_is_null_without_a_live_session_and_on_a_terminal_task(stack, tmp_path, monkeypatch):
@@ -314,19 +321,19 @@ def test_e27_e84_resumable_follows_runnable_and_is_false_while_a_live_worker_hol
 
 
 @pytest.mark.parametrize(('stored', 'code', 'resumable'), [
-    ('{"phase": "waiting", "code": %s}' % DIGITS, 'unclassified_wait', False),
-    ('{"phase": "waiting", "code": -%s}' % DIGITS, 'unclassified_wait', False),
-    ('{"phase": "waiting", "code": %s}' % ('9' * 4300), 'unclassified_wait', False),
-    ('{"phase": "waiting", "code": 1%s}' % ('0' * 400), 'unclassified_wait', False),
+    (f'{{"phase": "waiting", "code": {DIGITS}}}', 'unclassified_wait', False),
+    (f'{{"phase": "waiting", "code": -{DIGITS}}}', 'unclassified_wait', False),
+    (f'{{"phase": "waiting", "code": {"9" * 4300}}}', 'unclassified_wait', False),
+    (f'{{"phase": "waiting", "code": 1{"0" * 400}}}', 'unclassified_wait', False),
     ('{"phase": "waiting", "code": 1e400}', 'unclassified_wait', False),
-    ('{"phase": "waiting", "code": %s}' % DEEP, 'unclassified_wait', False),
-    ('{"phase": "waiting", "code": %s}' % ('[' * 5000 + ']' * 5000), 'unclassified_wait', False),
+    (f'{{"phase": "waiting", "code": {DEEP}}}', 'unclassified_wait', False),
+    (f'{{"phase": "waiting", "code": {"[" * 5000 + "]" * 5000}}}', 'unclassified_wait', False),
     ('"waiting"', 'unclassified_wait', False),
     ('{"phase": "waiting", "code": "provider_pending", "reason": "cost_allowance_exhausted", "resumable": true}', 'unclassified_wait', False),
     ('{"phase": "waiting", "reason": "cost_allowance_exhausted", "resumable": "true"}', 'cost_allowance_exhausted', False),
     ('{"phase": "waiting", "code": "provider_pending", "resumable": false}', 'provider_pending', False),
-    ('{"phase": "waiting", "code": "secret /tmp/x.json", "resumable": true}', 'unclassified_wait', False),
-    ('{"phase": "waiting", "reason": "cost_allowance_exhausted", "resumable": true}', 'cost_allowance_exhausted', True)])
+    ('{"phase": "waiting", "code": "secret /srv/x.json", "resumable": true}', 'unclassified_wait', False),
+    ('{"phase": "waiting", "reason": "cost_allowance_exhausted", "resumable": true}', 'cost_allowance_exhausted', True)], ids=short)
 def test_e19_tampered_waiting_progress_reads_as_a_closed_code(stack, tmp_path, stored, code, resumable):
     tasks, _, evidence, task_id = campaign_task(stack, tmp_path)
     run(tasks, evidence, task_id, collector=SimulatedWait('provider_pending'))
@@ -347,11 +354,11 @@ def test_e21_retry_not_before_outside_the_utc_range_reads_as_null(stack, tmp_pat
     assert tasks.status(task_id, HUMAN)['waiting']['retry_not_before'] == expected
 
 
-@pytest.mark.parametrize('count', ['"x"', '-1', str(2**53), DIGITS, '1.5', 'true'])
+@pytest.mark.parametrize('count', ['"x"', '-1', str(2**53), DIGITS, '1.5', 'true'], ids=short)
 def test_e20_a_tampered_coverage_count_reads_as_null(stack, tmp_path, count):
     tasks, _, evidence, task_id = campaign_task(stack, tmp_path)
     run(tasks, evidence, task_id)
-    sql(tasks, "UPDATE acquisition_tasks SET coverage=jsonb_set(coverage,'{requested_inputs}',%s::jsonb), failure_code='secret /tmp/x.json' "
+    sql(tasks, "UPDATE acquisition_tasks SET coverage=jsonb_set(coverage,'{requested_inputs}',%s::jsonb), failure_code='secret /srv/x.json' "
                'WHERE id=%s', (count, task_id))
     status = tasks.status(task_id, HUMAN)
     assert status['historical_coverage']['requested_inputs'] is None
@@ -361,7 +368,8 @@ def test_e20_a_tampered_coverage_count_reads_as_null(stack, tmp_path, count):
     assert TaskLineage(tasks.db).read(task_id, HUMAN, include_synthetic=True)['failure']['code'] == 'unclassified_failure'
 
 
-@pytest.mark.parametrize('coverage', ['"x"', '[]', DIGITS, DEEP, '{"requested_inputs": %s}' % DEEP])
+@pytest.mark.parametrize('coverage', ['"x"', '[]', DIGITS, DEEP, f'{{"requested_inputs": {DEEP}}}'],
+                         ids=['text', 'list', 'digits', 'depth-10000', 'nested-depth-10000'])
 def test_e71_a_coverage_value_of_a_wrong_type_is_unreadable_and_the_reads_return(stack, tmp_path, coverage):
     from smi_tasks import TaskLineage
 
@@ -376,14 +384,24 @@ def test_e71_a_coverage_value_of_a_wrong_type_is_unreadable_and_the_reads_return
     assert tasks.page(HUMAN)['tasks'][0]['state'] == 'completed_usable'
 
 
+@pytest.mark.parametrize('column', ['phases', 'resumed_by'])
+def test_e71_a_depth_5000_list_is_a_list_and_reads_unchanged(stack, tmp_path, column):
+    tasks, _, evidence, task_id = campaign_task(stack, tmp_path)
+    run(tasks, evidence, task_id)
+    sql(tasks, ATTEMPT_UPDATES[column], ('[' * 5000 + ']' * 5000, task_id))
+    value = tasks.read(task_id, HUMAN)['attempts'][0][column]
+    assert isinstance(value, list) and len(value) == 1
+    assert tasks.status(task_id, HUMAN)['attempt_count'] == 1
+
+
 @pytest.mark.parametrize('column', ['publication_support', 'phases', 'resumed_by'])
-@pytest.mark.parametrize('value', [DIGITS, DEEP, '[' * 5000 + ']' * 5000, '"text"', '{"a": 1}'])
+@pytest.mark.parametrize('value', [DIGITS, DEEP, '"text"', '{"a": 1}'], ids=['digits', 'depth-10000', 'text', 'object'])
 def test_e71_attempt_json_columns_of_a_wrong_type_read_as_empty(stack, tmp_path, column, value):
     from smi_tasks import TaskLineage
 
     tasks, _, evidence, task_id = campaign_task(stack, tmp_path)
     completed = run(tasks, evidence, task_id)
-    sql(tasks, f'UPDATE acquisition_attempts SET {column}=%s::jsonb WHERE task_id=%s', (value, task_id))
+    sql(tasks, ATTEMPT_UPDATES[column], (value, task_id))
     read = tasks.read(task_id, HUMAN)
     expected = None if column == 'publication_support' else []
     assert read['attempts'][0][column] == expected
@@ -432,11 +450,11 @@ def test_e26_each_installed_code_round_trips_and_other_events_have_no_code(stack
 def test_e28_new_owner_codes_are_registered():
     assert {progress.INVALID_TASK_EVENT_CURSOR, progress.INVALID_TASK_EVENT_LIMIT, progress.INVALID_TASK_LIST_QUERY,
             progress.UNCLASSIFIED_WAIT} == {'invalid_task_event_cursor', 'invalid_task_event_limit', 'invalid_task_list_query', 'unclassified_wait'}
-    assert progress.UNREADABLE_CODES == frozenset({'task_list_unreadable', 'task_status_unreadable', 'task_events_unreadable',
-                                                   'task_lineage_unreadable', 'task_value_unreadable'})
-    assert progress.EVENT_CODES == (lineage.TASK_FAILURE_CODES | runnable.RETRYABLE_WAIT_CODES
+    assert frozenset({'task_list_unreadable', 'task_status_unreadable', 'task_events_unreadable',
+                                                   'task_lineage_unreadable', 'task_value_unreadable'}) == progress.UNREADABLE_CODES
+    assert (lineage.TASK_FAILURE_CODES | runnable.RETRYABLE_WAIT_CODES
         | {'provider_operation_ambiguous', 'cost_operation_already_executed', 'cost_operation_in_flight_or_uncertain',
-           'unclassified_failure', 'unclassified_wait'})
+           'unclassified_failure', 'unclassified_wait'}) == progress.EVENT_CODES
     assert progress.PHASES == ('accepted', 'snapshot', 'collecting', 'resumed', 'evidence_committed', 'canonical_committed', 'waiting',
                                'publication_prepared', 'interpretation_prepared', 'publication_committed', 'completed')
     assert progress.STATES == ('failed', 'completed_usable', 'completed_partial', 'completed_no_update', 'waiting', 'queued',
