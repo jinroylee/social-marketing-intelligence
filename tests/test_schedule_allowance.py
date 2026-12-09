@@ -36,6 +36,7 @@ def test_shared_allowance_excludes_new_canonical_posts_before_writes_and_reports
 
 def test_http_schedule_and_task_expose_current_allowance_and_legitimate_fewer_records(stack, tmp_path):
     from smi_review import ReviewApp
+    from task_page_support import task_page
     from test_review import request, running
 
     owner, tasks, evidence, _ = allowance_setup(stack, tmp_path, [record('one'), record('two')])
@@ -43,7 +44,7 @@ def test_http_schedule_and_task_expose_current_allowance_and_legitimate_fewer_re
     OfflineTaskWorker(tasks.db, evidence.root).run_one(occurrence['task_id'], WORKER)
     with running(ReviewApp(tasks.db, actor_id=HUMAN.actor_id, schedule_clock=Clock())) as url:
         for path in ['/schedules', '/tasks/' + occurrence['task_id']]:
-            status, _, page = request(url, path=path)
+            status, _, page = request(url, path=path) if path == '/schedules' else task_page(url, path)
             assert status == 200
             assert 'Used: 1' in page
             assert 'Remaining: 0' in page

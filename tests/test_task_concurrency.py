@@ -241,12 +241,15 @@ def test_local_task_detail_displays_recoverable_execution_state(stack, tmp_path)
 
     with pytest.raises(RuntimeError, match='interrupted'):
         OfflineTaskWorker(tasks.db, evidence.root, on_progress=interrupt).run_one(task_id, WORKER)
-    response = ReviewApp(tasks.db).handle('GET', f'/tasks/{task_id}')
+    response = ReviewApp(tasks.db).handle('GET', f'/api/v1/tasks/{task_id}')
     assert response.status == 200
     body = response.body.decode()
-    assert 'Execution' in body
+    assert '"execution"' in body
     assert 'recoverable' in body
-    assert 'offline-task-worker' in body
+    # S13-G11: TR2 names no owner of a recoverable task; the stored worker identity is the TR4 attempt producer.
+    lineage = ReviewApp(tasks.db).handle('GET', f'/api/v1/tasks/{task_id}/lineage?synthetic=true')
+    assert lineage.status == 200
+    assert 'offline-task-worker' in lineage.body.decode()
 
 
 def test_before_commit_observer_interrupts_without_turning_rollback_into_task_failure(stack, tmp_path):

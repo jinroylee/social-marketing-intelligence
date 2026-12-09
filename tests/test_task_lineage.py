@@ -125,6 +125,7 @@ def test_http_lineage_reopens_real_cost_attribution_and_governed_support_without
     import json
     from smi_costs import CostScope
     from smi_review import ReviewApp
+    from task_page_support import task_page
     from test_costs import accounting, START, END, MEASURED
     from test_review import request, running
 
@@ -163,24 +164,28 @@ def test_http_lineage_reopens_real_cost_attribution_and_governed_support_without
     assert by_id[oid]['entries'][0]['provenance'] == 'bounded-synthetic-adapter-v1'
     manifest.unlink()
     (tmp_path / 'account.json').unlink()
-    path = f'/tasks/{task_id}/lineage'
+    path = f'/tasks/{task_id}?lineage={task_id}'
     with running(ReviewApp(tasks.db)) as url:
-        assert path in request(url, path=f'/tasks/{task_id}')[2]
-        status, _, hidden = request(url, path=path)
+        assert 'data-open-lineage' in task_page(url, f'/tasks/{task_id}')[2]
+        status, _, hidden = task_page(url, path)
         assert status == 200
         assert 'synthetic_evidence_excluded' in hidden
-        status, _, page = request(url, path=path + '?include_synthetic=yes')
+        status, _, page = task_page(url, path + '&synthetic=true')
+        assert status == 200
+        status, _, cost_page = request(url, path=f'/tasks/{task_id}/costs')
         assert status == 200
         for text in ('Queue acceptance: accepted', 'Source collection: completed', 'Ingestion: completed',
                      'Publication: published', 'Historical completion: usable_update', task_id, attempt_id,
-                     completed['attempts'][0]['run_id'], completed['publication_ids'][0], oid, '0.125',
-                     '2.5', '1000', 'pending-report-v1', 'missing-report-v1', 'No enforced monetary ceiling',
-                     'No zero-overshoot guarantee', 'Billing lag bound: Unknown'):
+                     completed['attempts'][0]['run_id'], completed['publication_ids'][0]):
             assert text in page
-        assert 'test-account' not in page
-        assert str(tmp_path) not in page
-        assert 'checkpoint' not in page
-        assert request(url, path=path + '?actor_id=forged')[0] == 422
+        for text in (oid, '0.125', '2.5', '1000', 'pending-report-v1', 'missing-report-v1', 'No enforced monetary ceiling',
+                     'No zero-overshoot guarantee', 'Billing lag bound: Unknown'):
+            assert text in cost_page
+        for shown in (page, cost_page):
+            assert 'test-account' not in shown
+            assert str(tmp_path) not in shown
+            assert 'checkpoint' not in shown
+        assert request(url, path=f'/api/v1/tasks/{task_id}/lineage?actor_id=forged')[0] == 400
     observation_id = trace['publications'][0]['support'][0]['observation_id']
     evidence.revoke(observation_id)
     reopened = TaskLineage(tasks.db).read(task_id, HUMAN, include_synthetic=True)
@@ -189,10 +194,11 @@ def test_http_lineage_reopens_real_cost_attribution_and_governed_support_without
     assert reopened['publications'][0]['current_support'] == {'available_members': 0, 'unavailable_members': 1}
     assert reopened['publications'][0]['href'] is None
     with running(ReviewApp(tasks.db)) as url:
-        status, _, denied = request(url, path=path + '?include_synthetic=yes')
+        status, _, denied = task_page(url, path + '&synthetic=true')
         assert status == 200
         assert 'Currently permitted members: 0' in denied
-        assert f'href="/knowledge/publications/{completed["publication_ids"][0]}' not in denied
+        assert f'href="/knowledge/publications/{completed["publication_ids"][0]}' not in task_page(
+            url, path + '&synthetic=true', region='data-evidence-inspector')[2]
         assert 'test-account' not in denied
     assert 'test-account' not in json.dumps(reopened)
 
@@ -200,7 +206,8 @@ def test_http_lineage_reopens_real_cost_attribution_and_governed_support_without
 def test_partial_ingestion_and_publication_failure_have_distinct_historical_paths(stack, tmp_path):
     import json
     from smi_review import ReviewApp
-    from test_review import request, running
+    from task_page_support import task_page
+    from test_review import running
 
     tasks, campaign, evidence, _ = setup_task(stack, tmp_path, items=[
         {'path': 'account.json', 'reference': 'synthetic://valid'},
@@ -220,7 +227,7 @@ def test_partial_ingestion_and_publication_failure_have_distinct_historical_path
     assert trace['publications'][0]['support'][0]['observation_id'] == observations[0]['observation_id']
     assert trace['historical_coverage']['remaining_inputs'] == 1
     with running(ReviewApp(tasks.db)) as url:
-        status, _, page = request(url, path=f'/tasks/{task_id}/lineage?include_synthetic=yes')
+        status, _, page = task_page(url, f'/tasks/{task_id}?lineage={task_id}&synthetic=true')
         assert status == 200
         assert 'Ingestion: partial' in page
         assert 'normalization_failed' in page
@@ -243,7 +250,7 @@ def test_partial_ingestion_and_publication_failure_have_distinct_historical_path
     assert trace['historical_coverage']['published_members'] == 0
     assert trace['attempts'][0]['prepared_support'][0]['observation_id']
     with running(ReviewApp(tasks.db)) as url:
-        status, _, page = request(url, path=f'/tasks/{next_id}/lineage?include_synthetic=yes')
+        status, _, page = task_page(url, f'/tasks/{next_id}?lineage={next_id}&synthetic=true')
         assert status == 200
         assert 'Publication: failed' in page
         assert 'Historical completion: failure' in page
@@ -254,7 +261,8 @@ def test_restart_preserves_committed_publication_original_attempt_and_recovery_a
     import pytest
     from smi_ingestion.evidence_sets import ActorContext
     from smi_review import ReviewApp
-    from test_review import request, running
+    from task_page_support import task_page
+    from test_review import running
 
     tasks, campaign, evidence, _ = setup_task(stack, tmp_path)
     task_id = submit(tasks, campaign)['task_id']
@@ -282,7 +290,7 @@ def test_restart_preserves_committed_publication_original_attempt_and_recovery_a
     assert trace['publications'] == interrupted['publications']
     assert trace['publications'][0]['publication_id'] == completed['publication_ids'][0]
     with running(ReviewApp(tasks.db)) as url:
-        status, _, page = request(url, path=f'/tasks/{task_id}/lineage?include_synthetic=yes')
+        status, _, page = task_page(url, f'/tasks/{task_id}?lineage={task_id}&synthetic=true')
         assert status == 200
         assert 'successor-worker' in page
         assert 'Recovery count: 1' in page
@@ -294,7 +302,8 @@ def test_fake_source_error_and_pending_handle_never_escape_into_lineage(stack, t
     from smi_ingestion.contracts import CollectedBatch
     from smi_ingestion.evidence import EvidenceError
     from smi_review import ReviewApp
-    from test_review import request, running
+    from task_page_support import task_page
+    from test_review import running
 
     secret = 'provider-credential-and-unrestricted-payload'
 
@@ -323,7 +332,7 @@ def test_fake_source_error_and_pending_handle_never_escape_into_lineage(stack, t
     assert secret not in json.dumps(pending)
     with running(ReviewApp(tasks.db)) as url:
         for task_id in (failed['task_id'], waiting['task_id']):
-            status, _, page = request(url, path=f'/tasks/{task_id}/lineage?include_synthetic=yes')
+            status, _, page = task_page(url, f'/tasks/{task_id}?lineage={task_id}&synthetic=true')
             assert status == 200
             assert secret not in page
             assert 'provider_handle' not in page
@@ -355,7 +364,8 @@ def test_unchanged_and_empty_tasks_report_no_new_update_without_prior_receipt_tr
 
 def test_source_provenance_distinguishes_partial_collection_from_ingestion(stack, tmp_path):
     from smi_review import ReviewApp
-    from test_review import request, running
+    from task_page_support import task_page
+    from test_review import running
 
     tasks, campaign, evidence, _ = setup_task(stack, tmp_path, items=[
         {'path': 'account.json', 'reference': 'synthetic://first'},
@@ -369,7 +379,7 @@ def test_source_provenance_distinguishes_partial_collection_from_ingestion(stack
     observation = trace['attempts'][0]['run']['observations'][0]
     assert observation['source'] == {'adapter': 'fixture-json', 'provider': 'offline-synthetic', 'format_version': 'v1'}
     with running(ReviewApp(tasks.db)) as url:
-        status, _, page = request(url, path=f'/tasks/{result["task_id"]}/lineage?include_synthetic=yes')
+        status, _, page = task_page(url, f'/tasks/{result["task_id"]}?lineage={result["task_id"]}&synthetic=true')
         assert status == 200
         assert 'Source collection: partial' in page
         assert 'offline-synthetic' in page
@@ -381,7 +391,8 @@ def test_workspace_and_explicit_visibility_are_checked_at_public_lineage_ports(s
     from smi_ingestion.evidence_sets import ActorContext
     from smi_ingestion.support import IngestedEvidence
     from smi_review import ReviewApp
-    from test_review import request, running
+    from task_page_support import task_page
+    from test_review import running
 
     tasks, campaign, evidence, _ = setup_task(stack, tmp_path)
     result = OfflineTaskWorker(tasks.db, evidence.root).run_one(submit(tasks, campaign)['task_id'], WORKER)
@@ -403,14 +414,15 @@ def test_workspace_and_explicit_visibility_are_checked_at_public_lineage_ports(s
     assert hidden['attempts'][0]['run']['observations'][0]['captured_at'] is None
     assert hidden['publications'][0]['href'] is None
     with running(ReviewApp(tasks.db, workspace_id='foreign')) as url:
-        assert request(url, path=f'/tasks/{task_id}/lineage?include_synthetic=yes')[0] == 404
+        assert task_page(url, f'/tasks/{task_id}?lineage={task_id}&synthetic=true')[0] == 404
 
 
 @pytest.mark.parametrize("denied", ["can_display", "can_retain"])
 def test_process_display_and_retention_jointly_govern_current_lineage_support(stack, tmp_path, denied):
     import json
     from smi_review import ReviewApp
-    from test_review import request, running
+    from task_page_support import task_page
+    from test_review import running
 
     # Retention permission can be absent at acquisition: normalization uses the
     # transient response and publication is historical, not ongoing retention.
@@ -426,7 +438,7 @@ def test_process_display_and_retention_jointly_govern_current_lineage_support(st
     assert observation['captured_at'] is None
     assert 'test-account' not in json.dumps(trace)
     with running(ReviewApp(tasks.db)) as url:
-        status, _, page = request(url, path=f'/tasks/{result["task_id"]}/lineage?include_synthetic=yes')
+        status, _, page = task_page(url, f'/tasks/{result["task_id"]}?lineage={result["task_id"]}&synthetic=true')
         assert status == 200
         assert 'Currently permitted members: 0' in page
         assert 'test-account' not in page

@@ -35,7 +35,7 @@ DETAIL_FACTS = ('status', 'outcome', 'workspace', 'origin', 'proposal_approval',
 LINEAGE_FACTS = ('stages', 'authority', 'submitted', 'finished', 'execution', 'progress', 'failure', 'coverage', 'resource_limits',
                  'attempts', 'publications', 'cost_links')
 # The [data-fact] keys of T1 (TR2) and of the inspector (TR4).
-T1_FACTS = ('workspace', 'origin', 'initiator', 'submitted', 'finished', 'scope_version', 'scope', 'limits', 'attempt_limit',
+T1_FACTS = ('status', 'outcome', 'workspace', 'origin', 'initiator', 'submitted', 'finished', 'scope_version', 'scope', 'limits', 'attempt_limit',
             'proposal_approval', 'execution', 'execution_owner', 'progress', 'coverage', 'failure', 'waiting', 'attempts')
 KINDS = ('campaign', 'assistant', 'discovery', 'schedule')
 

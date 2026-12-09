@@ -184,6 +184,7 @@ def test_local_form_establishes_authority_and_reopens_task_publication_after_res
     import re
     from smi_review import ReviewApp
     from smi_tasks import OfflineTaskWorker
+    from task_page_support import task_page
     from test_review import request, running
 
     tasks, campaign, evidence, _ = setup_task(stack, tmp_path)
@@ -199,17 +200,17 @@ def test_local_form_establishes_authority_and_reopens_task_publication_after_res
         status, headers, _ = request(url, 'POST', f"/campaigns/{campaign['campaign_id']}/tasks", form)
         assert status == 303
         task_path = headers['Location']
-        status, _, queued = request(url, path=task_path)
+        status, _, queued = task_page(url, task_path)
         assert status == 200
         assert 'queued' in queued
         assert 'configured-marketer' in queued
-        assert 'Origin: &quot;campaign&quot;' in queued
+        assert 'Origin: campaign' in queued
         assert '&lt;script&gt;Research account coverage&lt;/script&gt;' in queued
         assert '<script>Research account coverage</script>' not in queued
     task_id = task_path.rsplit('/', 1)[1]
     completed = OfflineTaskWorker(tasks.db, evidence.root).run_one(task_id, WORKER)
     with running(ReviewApp(tasks.db)) as url:
-        status, _, detail = request(url, path=task_path)
+        status, _, detail = task_page(url, task_path)
         assert status == 200
         assert 'usable_update' in detail
         assert completed['attempts'][0]['run_id'] in detail
@@ -906,9 +907,10 @@ def test_pending_collection_resumes_saved_operation_and_ambiguous_operation_neve
     assert waiting['publication_ids'] == []
     assert tasks.read(task_id, HUMAN) == waiting
     from smi_review import ReviewApp
-    from test_review import request, running
+    from task_page_support import task_page
+    from test_review import running
     with running(ReviewApp(tasks.db)) as url:
-        status, _, detail = request(url, path=f'/tasks/{task_id}')
+        status, _, detail = task_page(url, f'/tasks/{task_id}')
         assert status == 200
         assert 'provider_pending' in detail
         assert 'resumable' in detail

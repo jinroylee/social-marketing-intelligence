@@ -135,6 +135,7 @@ def test_campaign_and_approved_assistant_workers_share_guard_and_http_reason(sta
     from smi_ingestion.adapters.local import LocalFileCollector
     from smi_review import ReviewApp
     from smi_tasks import EnrichmentProposal
+    from task_page_support import task_page
     from test_review import request, running
 
     tasks, campaign, evidence, _ = setup_task(stack, tmp_path)
@@ -168,7 +169,7 @@ def test_campaign_and_approved_assistant_workers_share_guard_and_http_reason(sta
     assert len(operations) == 1
     assert operations[0]['attempt_id'] == completed['attempts'][0]['attempt_id']
     with running(ReviewApp(tasks.db)) as url:
-        status, _, page = request(url, path=f'/tasks/{assistant_id}')
+        status, _, page = task_page(url, f'/tasks/{assistant_id}')
         assert status == 200 and 'cost_allowance_exhausted' in page
         status, _, page = request(url, path=f'/costs/{operations[0]["operation_id"]}')
         assert status == 200 and 'Enforced synthetic monetary ceiling' in page

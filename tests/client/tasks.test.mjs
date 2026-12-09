@@ -35,7 +35,7 @@ const CODES = ['byte_limit_reached', 'discovery_selection_unassessable', 'eviden
   'live_operation_authorization_required', 'live_source_use_authorization_required', 'provider_pending', 'provider_retry_not_due',
   'scheduled_daily_new_post_allowance_exhausted', 'source_policy_disallows_discovery',
   'provider_operation_ambiguous', 'cost_operation_already_executed', 'cost_operation_in_flight_or_uncertain', 'unclassified_failure', 'unclassified_wait'];
-const FACT_LABELS = {workspace: 'Workspace', origin: 'Origin', initiator: 'Initiator', submitted: 'Submitted', finished: 'Finished',
+const FACT_LABELS = {status: 'Status', outcome: 'Outcome', workspace: 'Workspace', origin: 'Origin', initiator: 'Initiator', submitted: 'Submitted', finished: 'Finished',
   scope_version: 'Scope version', scope: 'Immutable scope', limits: 'Limits', attempt_limit: 'Attempt limit', proposal_approval: 'Proposal approval',
   execution: 'Execution', execution_owner: 'Execution owner', progress: 'Progress', coverage: 'Coverage', failure: 'Failure', waiting: 'Waiting',
   attempts: 'Attempts'};
@@ -168,6 +168,8 @@ test('element text contract: state, facts, events, route note and stored text as
   for (const node of Object.values(facts)) assert.equal(node.children.length, 0, 'one text node per fact');
   assert.equal(facts.execution.textContent, 'Execution: recoverable');
   assert.equal(facts.origin.textContent, 'Origin: campaign');
+  assert.equal(facts.status.textContent, `Status: ${data.status}`);
+  assert.equal(facts.outcome.textContent, `Outcome: ${data.outcome ?? 'None'}`);
   assert.equal(facts.workspace.textContent, 'Workspace: local');
   assert.equal(facts.execution_owner.textContent, 'Execution owner: worker-1');
   assert.equal(facts.progress.textContent, 'Progress: collecting');
@@ -362,6 +364,22 @@ test('E47: task lineage in the shared inspector; a left-out item goes on revalid
   assert.ok(!s.inspector.textContent.includes('worker-1'));
   // The task timeline stays: the governed lineage is in the inspector only.
   assert.equal(s.all('[data-task-event]').length, 2);
+});
+
+test('the inspector links only a publication with current available support, with the synthetic query of the read', async () => {
+  const publications = [{publication_id: P1, availability: 'available', available_members: 1, unavailable_members: 0},
+    {publication_id: P2, availability: 'unavailable', available_members: 0, unavailable_members: 1}];
+  for (const [synthetic, query] of [[true, '?include_synthetic=yes'], [false, '']]) {
+    const path = `/tasks/${T}/lineage?synthetic=${synthetic}`;
+    const s = setup({path: `/tasks/${T}?lineage=${T}${synthetic ? '&synthetic=true' : ''}`,
+      routes: detailRoutes(task(), undefined, {[path]: read(lineage({publications, publication_count: 2, include_synthetic: synthetic}))})});
+    await s.settle();
+    const entries = s.inspector.querySelectorAll('[data-lineage-publication]');
+    assert.deepEqual(entries.map(node => node.getAttribute('data-lineage-publication')), [P1, P2]);
+    assert.deepEqual(s.inspector.querySelectorAll('a').filter(node => node.getAttribute('href')?.startsWith('/knowledge/'))
+      .map(node => node.getAttribute('href')), [`/knowledge/publications/${P1}${query}`]);
+    assert.ok(entries[1].textContent.includes(P2));
+  }
 });
 
 test('task lineage without `synthetic=true` reads synthetic=false; a malformed lineage ID shows not found', async () => {

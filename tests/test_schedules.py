@@ -104,6 +104,7 @@ def test_due_day_acknowledges_bounded_task_with_actual_authority_then_worker_pub
 def test_http_operator_configures_offline_schedule_then_acknowledges_tasks_without_origin_fields(stack, tmp_path):
     import json
     from smi_review import ReviewApp
+    from task_page_support import task_page
     from test_review import form, request, running
 
     clock = Clock()
@@ -131,7 +132,7 @@ def test_http_operator_configures_offline_schedule_then_acknowledges_tasks_witho
         page = request(url, path='/schedules')[2]
         assert f'/tasks/{task["task_id"]}' in page
         assert 'queued' in page
-        assert 'schedule-offline-v1' in request(url, path=f'/tasks/{task["task_id"]}')[2]
+        assert 'schedule-offline-v1' in task_page(url, f'/tasks/{task["task_id"]}')[2]
     app = ReviewApp(tasks.db, actor_id=HUMAN.actor_id, schedule_clock=clock)
     with running(app) as url:
         page = request(url, path='/schedules')[2]
