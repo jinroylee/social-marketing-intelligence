@@ -10,6 +10,8 @@ is false, so that a synthetic task is a restricted read and not an error.
 
 from __future__ import annotations
 
+import hashlib
+import json
 from typing import Any
 
 from smi_ingestion.evidence import EvidenceError
@@ -42,6 +44,23 @@ def _pairs(stored: Any) -> list[tuple[str, str]]:
             if observation and derivation:
                 pairs.append((observation, derivation))
     return pairs
+
+
+def _calls(pairs: list[tuple[str, str]]) -> list[list[tuple[str, str]]]:
+    """Split the checked pairs into validity calls in which each observation occurs at most once (S13-R1-C7).
+
+    The k-th pair of one observation goes to call k, so pairs with unique observations make one call. Each call
+    holds at most ``CHECKED_SUPPORT`` pairs because the read checks at most that many pairs.
+    """
+    calls: list[list[tuple[str, str]]] = []
+    seen: dict[str, int] = {}
+    for pair in pairs:
+        index = seen.get(pair[0], 0)
+        seen[pair[0]] = index + 1
+        if index == len(calls):
+            calls.append([])
+        calls[index].append(pair)
+    return calls
 
 
 def _usable(member: dict | None, include_synthetic: bool) -> bool:
@@ -94,9 +113,14 @@ def current(lineage, task_id: str, actor: ActorContext, *, include_synthetic: bo
     expiries: list[str] = []
     try:
         if checked:
-            validity = IngestedEvidence(lineage.db, lineage.workspace_id).validity(checked, actor, include_synthetic=True)
+            answers: dict[tuple[str, str], Any] = {}
+            results = []
+            for call in _calls(checked):
+                validity = IngestedEvidence(lineage.db, lineage.workspace_id).validity(call, actor, include_synthetic=True)
+                results.append(validity)
+                answers.update({pair: validity['members'].get(pair[0]) for pair in call})
             for observation_id, derivation_id in checked:
-                member = validity['members'].get(observation_id)
+                member = answers[(observation_id, derivation_id)]
                 if member is None or member['derivation_id'] != derivation_id or not _usable(member, include_synthetic):
                     restricted += 1
                     continue
@@ -105,7 +129,10 @@ def current(lineage, task_id: str, actor: ActorContext, *, include_synthetic: bo
                                   'state': 'usable'})
                     if member['expires_at'] is not None:
                         expiries.append(member['expires_at'])
-            owners['ingestion'] = {'checked_at': validity['checked_at'], 'frontier': validity['frontier'], 'expiries': expiries}
+            # One owner entry for all calls: the earliest check time and one frontier digest over the call frontiers.
+            frontier = results[0]['frontier'] if len(results) == 1 else hashlib.sha256(
+                json.dumps([r['frontier'] for r in results]).encode()).hexdigest()
+            owners['ingestion'] = {'checked_at': min(r['checked_at'] for r in results), 'frontier': frontier, 'expiries': expiries}
         coverage = task['coverage'].get('interpretation') if isinstance(task['coverage'], dict) else None
         claims = coverage.get('interpretation_ids') if isinstance(coverage, dict) else None
         interpretation_ids = list(dict.fromkeys(i for i in claims if progress.canonical_task_id(i)))[:CHECKED_SUPPORT] if isinstance(claims, list) else []
