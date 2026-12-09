@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+from contextlib import contextmanager
 
 from smi_ingestion.contracts import CollectedBatch, RunLimits
 from smi_ingestion.adapters.local import LocalFileCollector
@@ -53,6 +54,38 @@ def sql(tasks, statement, params=()):
         return connection.execute(statement, params).fetchall() if statement.lstrip().upper().startswith('SELECT') else connection.execute(statement, params)
 
 
+# The AC8 equality oracle: every row of these tables is the same before and after an S13 read.
+AC8_TABLES = ('acquisition_tasks', 'acquisition_attempts', 'task_progress_events', 'acquisition_task_publications', 'ingestion_runs',
+              'cost_operations', 'cost_admissions', 'task_completion_events')
+_ROWS = {'acquisition_tasks': 'SELECT to_jsonb(t)::text AS row FROM acquisition_tasks t ORDER BY 1',
+         'acquisition_attempts': 'SELECT to_jsonb(t)::text AS row FROM acquisition_attempts t ORDER BY 1',
+         'task_progress_events': 'SELECT to_jsonb(t)::text AS row FROM task_progress_events t ORDER BY 1',
+         'acquisition_task_publications': 'SELECT to_jsonb(t)::text AS row FROM acquisition_task_publications t ORDER BY 1',
+         'ingestion_runs': 'SELECT to_jsonb(t)::text AS row FROM ingestion_runs t ORDER BY 1',
+         'cost_operations': 'SELECT to_jsonb(t)::text AS row FROM cost_operations t ORDER BY 1',
+         'cost_admissions': 'SELECT to_jsonb(t)::text AS row FROM cost_admissions t ORDER BY 1',
+         'task_completion_events': 'SELECT to_jsonb(t)::text AS row FROM task_completion_events t ORDER BY 1'}
+
+
+def table_rows(tasks):
+    """The rows of the AC8 tables, as JSON text in a stable order."""
+    with tasks.db.connect() as connection:
+        return {table: [r['row'] for r in connection.execute(statement).fetchall()] for table, statement in _ROWS.items()}
+
+
+def review_app(tasks, **options):
+    from smi_review import ReviewApp
+    return ReviewApp(tasks.db, actor_id=HUMAN.actor_id, offline_route=tasks.route, **options)
+
+
+@contextmanager
+def served_tasks(tasks, **options):
+    """Serve the review application of ``tasks`` on loopback and yield an HTTP ``/api/v1`` client."""
+    from decisions_support import served
+    with served(review_app(tasks, **options)) as client:
+        yield client
+
+
 class SimulatedWait:
     """A simulated provider: the first call records a saved wait with ``code``; a later call reads the fixture files."""
 
@@ -67,4 +100,5 @@ class SimulatedWait:
         return LocalFileCollector('fixture-json').collect(manifest, checkpoint, limits)
 
 
-__all__ = ['HUMAN', 'WORKER', 'ONE_INPUT_PHASES', 'ONE_INPUT_STATUSES', 'SimulatedWait', 'all_events', 'campaign_task', 'phases', 'run', 'sql']
+__all__ = ['AC8_TABLES', 'HUMAN', 'WORKER', 'ONE_INPUT_PHASES', 'ONE_INPUT_STATUSES', 'SimulatedWait', 'all_events', 'campaign_task',
+           'phases', 'review_app', 'run', 'served_tasks', 'sql', 'table_rows']
