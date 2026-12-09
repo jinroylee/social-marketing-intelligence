@@ -103,6 +103,35 @@ export const catalogs = Object.freeze({
     'task.fact.none': 'None',
     'task.value.unreadable': 'This value cannot be read.',
     'task.value.unknown': 'Unknown value',
+    'task.status.queued': 'Queued',
+    'task.status.collecting': 'Collecting',
+    'task.status.ingesting': 'Ingesting records',
+    'task.status.publishing': 'Publishing',
+    'task.status.waiting': 'Waiting',
+    'task.status.completed': 'Completed',
+    'task.status.failed': 'Failed',
+    'task.outcome.usable_update': 'Usable update',
+    'task.outcome.partial_update': 'Partial update',
+    'task.outcome.no_usable_update': 'No usable update',
+    'task.outcome.failure': 'Failure',
+    'task.origin.campaign': 'Campaign',
+    'task.origin.assistant': 'Assistant proposal',
+    'task.origin.schedule': 'Schedule',
+    'task.execution.queued': 'Queued',
+    'task.execution.running': 'Running',
+    'task.execution.recoverable': 'Stopped, can resume',
+    'task.execution.waiting': 'Waiting',
+    'task.execution.completed': 'Completed',
+    'task.stage.accepted': 'Accepted',
+    'task.stage.not_started': 'Not started',
+    'task.stage.pending': 'Pending',
+    'task.stage.partial': 'Partial',
+    'task.stage.failed': 'Failed',
+    'task.stage.waiting': 'Waiting',
+    'task.stage.completed': 'Completed',
+    'task.stage.published': 'Published',
+    'task.stage.no_update': 'No update',
+    'task.stage.not_reached': 'Not reached',
     'task.notFound': 'This task was not found.',
     'task.eyebrow': 'Pipeline',
     'task.title': 'Acquisition tasks',
@@ -733,6 +762,35 @@ export const catalogs = Object.freeze({
     'task.fact.none': '없음',
     'task.value.unreadable': '이 값을 읽을 수 없습니다.',
     'task.value.unknown': '알 수 없는 값',
+    'task.status.queued': '대기열에 있음',
+    'task.status.collecting': '수집 중',
+    'task.status.ingesting': '기록 처리 중',
+    'task.status.publishing': '게시 중',
+    'task.status.waiting': '기다리는 중',
+    'task.status.completed': '완료',
+    'task.status.failed': '실패',
+    'task.outcome.usable_update': '사용 가능한 업데이트',
+    'task.outcome.partial_update': '부분 업데이트',
+    'task.outcome.no_usable_update': '사용 가능한 업데이트 없음',
+    'task.outcome.failure': '실패',
+    'task.origin.campaign': '캠페인',
+    'task.origin.assistant': '어시스턴트 제안',
+    'task.origin.schedule': '일정',
+    'task.execution.queued': '대기열에 있음',
+    'task.execution.running': '실행 중',
+    'task.execution.recoverable': '중지됨, 재개 가능',
+    'task.execution.waiting': '기다리는 중',
+    'task.execution.completed': '완료',
+    'task.stage.accepted': '접수됨',
+    'task.stage.not_started': '시작 안 함',
+    'task.stage.pending': '보류 중',
+    'task.stage.partial': '부분',
+    'task.stage.failed': '실패',
+    'task.stage.waiting': '기다리는 중',
+    'task.stage.completed': '완료',
+    'task.stage.published': '게시됨',
+    'task.stage.no_update': '업데이트 없음',
+    'task.stage.not_reached': '도달하지 않음',
     'task.notFound': '이 작업을 찾을 수 없습니다.',
     'task.eyebrow': '파이프라인',
     'task.title': '수집 작업',
@@ -1501,6 +1559,55 @@ export const TASK_SUPPLEMENTATION_REASON_TEXT = Object.freeze({
   valuable_missing_field: tr => tr.t('task.supplementationReason.valuable_missing_field'),
 });
 
+/** The task status values (status.STATUSES): TR1 `status` and the filter. */
+export const TASK_STATUS_TEXT = Object.freeze({
+  queued: tr => tr.t('task.status.queued'),
+  collecting: tr => tr.t('task.status.collecting'),
+  ingesting: tr => tr.t('task.status.ingesting'),
+  publishing: tr => tr.t('task.status.publishing'),
+  waiting: tr => tr.t('task.status.waiting'),
+  completed: tr => tr.t('task.status.completed'),
+  failed: tr => tr.t('task.status.failed'),
+});
+
+/** The task outcome values (status.OUTCOMES). */
+export const TASK_OUTCOME_TEXT = Object.freeze({
+  usable_update: tr => tr.t('task.outcome.usable_update'),
+  partial_update: tr => tr.t('task.outcome.partial_update'),
+  no_usable_update: tr => tr.t('task.outcome.no_usable_update'),
+  failure: tr => tr.t('task.outcome.failure'),
+});
+
+/** The task origin values (status.ORIGINS). */
+export const TASK_ORIGIN_TEXT = Object.freeze({
+  campaign: tr => tr.t('task.origin.campaign'),
+  assistant: tr => tr.t('task.origin.assistant'),
+  schedule: tr => tr.t('task.origin.schedule'),
+});
+
+/** The execution states of TR2 `execution.state`. */
+export const TASK_EXECUTION_TEXT = Object.freeze({
+  queued: tr => tr.t('task.execution.queued'),
+  running: tr => tr.t('task.execution.running'),
+  recoverable: tr => tr.t('task.execution.recoverable'),
+  waiting: tr => tr.t('task.execution.waiting'),
+  completed: tr => tr.t('task.execution.completed'),
+});
+
+/** The TR4 stage values other than an outcome (`TaskLineage._stages`). */
+export const TASK_STAGE_TEXT = Object.freeze({
+  accepted: tr => tr.t('task.stage.accepted'),
+  not_started: tr => tr.t('task.stage.not_started'),
+  pending: tr => tr.t('task.stage.pending'),
+  partial: tr => tr.t('task.stage.partial'),
+  failed: tr => tr.t('task.stage.failed'),
+  waiting: tr => tr.t('task.stage.waiting'),
+  completed: tr => tr.t('task.stage.completed'),
+  published: tr => tr.t('task.stage.published'),
+  no_update: tr => tr.t('task.stage.no_update'),
+  not_reached: tr => tr.t('task.stage.not_reached'),
+});
+
 /** Return the text function of a task phase, state or code; a value outside `map` gets the `unknown` entry of the map,
  * or the unreadable-value text when the map has no `unknown` entry. */
 export function taskText(map, value) {
@@ -1526,7 +1633,7 @@ export function taskValue(value, tr) {
 
 /** The text function of a coded task value: the entry of the first map that has the code. Null gives the none text and the
  * unreadable value its text; any other value gives the unknown-value text, never the raw code. */
-export function codeText(value, ...maps) {
+export function taskCodeText(value, ...maps) {
   return tr => {
     if (value === null || value === undefined || isUnreadable(value)) return taskValue(value, tr);
     const map = typeof value === 'string' && value !== 'unknown' ? maps.find(item => Object.hasOwn(item, value)) : undefined;
@@ -1538,7 +1645,9 @@ export function codeText(value, ...maps) {
 for (const [prefix, map, extra] of [['task.phase.', TASK_PHASE_TEXT, []], ['task.state.', TASK_STATE_TEXT, []],
   ['task.code.', TASK_CODE_TEXT, []], ['task.fact.', TASK_FACT_TEXT, ['task.fact.none']],
   ['task.supplementationState.', TASK_SUPPLEMENTATION_STATE_TEXT, []], ['task.supplementationDecision.', TASK_SUPPLEMENTATION_DECISION_TEXT, []],
-  ['task.supplementationReason.', TASK_SUPPLEMENTATION_REASON_TEXT, []]]) {
+  ['task.supplementationReason.', TASK_SUPPLEMENTATION_REASON_TEXT, []], ['task.status.', TASK_STATUS_TEXT, []],
+  ['task.outcome.', TASK_OUTCOME_TEXT, []], ['task.origin.', TASK_ORIGIN_TEXT, []], ['task.execution.', TASK_EXECUTION_TEXT, []],
+  ['task.stage.', TASK_STAGE_TEXT, []]]) {
   const catalogKeys = Object.keys(catalogs.en).filter(key => key.startsWith(prefix)).sort();
   const keys = Object.entries(map).map(([code, text]) => {
     const key = text({t: value => value});

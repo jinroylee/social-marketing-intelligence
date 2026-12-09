@@ -12,8 +12,9 @@
  */
 import {ERROR} from './registry.mjs';
 import {errorText} from './i18n.mjs';
-import {TASK_CODE_TEXT, TASK_FACT_TEXT, TASK_PHASE_TEXT, TASK_STATE_TEXT, TASK_SUPPLEMENTATION_DECISION_TEXT, TASK_SUPPLEMENTATION_REASON_TEXT,
-  TASK_SUPPLEMENTATION_STATE_TEXT, codeText, isUnreadable, taskText, taskValue} from './catalogs.mjs';
+import {TASK_CODE_TEXT, TASK_EXECUTION_TEXT, TASK_FACT_TEXT, TASK_ORIGIN_TEXT, TASK_OUTCOME_TEXT, TASK_PHASE_TEXT, TASK_STATE_TEXT, TASK_STATUS_TEXT,
+  TASK_SUPPLEMENTATION_DECISION_TEXT, TASK_SUPPLEMENTATION_REASON_TEXT, TASK_SUPPLEMENTATION_STATE_TEXT, taskCodeText, isUnreadable, taskText,
+  taskValue} from './catalogs.mjs';
 
 const UUID = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
 /** An ID that can be one path segment of a link. */
@@ -98,6 +99,12 @@ export function readFilters(search) {
   return Object.freeze(filters);
 }
 
+/** The catalog maps of the coded list values and T1 facts (C12); the code itself stays in the `data-value` attribute. */
+const VALUE_TEXT = Object.freeze({status: TASK_STATUS_TEXT, outcome: TASK_OUTCOME_TEXT, origin: TASK_ORIGIN_TEXT});
+const FACT_CODES = Object.freeze({status: [TASK_STATUS_TEXT], outcome: [TASK_OUTCOME_TEXT], origin: [TASK_ORIGIN_TEXT],
+  execution: [TASK_EXECUTION_TEXT], progress: [TASK_PHASE_TEXT, TASK_STATUS_TEXT]});
+const rawValue = value => ({'data-value': typeof value === 'string' ? value : ''});
+
 /** The TR1 query of the filters and an optional cursor. */
 export function listQuery(filters, cursor = null) {
   const params = new URLSearchParams();
@@ -152,7 +159,8 @@ export function mountTasks({document, api, translator, freshness, location = glo
     for (const [name, values] of Object.entries(FILTERS)) {
       const select = filters.make('select', {'data-filter': name, name});
       select.append(filters.text('option', LABEL.any, {value: ''}));
-      for (const value of values) select.append(filters.value('option', value, {value}));
+      // The option text is the catalog text; the `value` attribute and so the query value stay the code (AC3).
+      for (const value of values) select.append(filters.text('option', VALUE_TEXT[name][value], {value}));
       const label = filters.make('label');
       label.append(filters.text('span', FILTER_LABEL[name]), select);
       filters.add(label);
@@ -199,9 +207,10 @@ export function mountTasks({document, api, translator, freshness, location = glo
         const row = results.make('li', {'data-task-row': '', 'data-task-id': id});
         row.append(id ? results.value('a', id, {href: `/tasks/${id}`, 'data-task-link': ''}) : results.text('span', tr => taskValue(task?.task_id, tr)),
           results.text('span', taskText(TASK_STATE_TEXT, task?.state), {'data-field': 'state'}));
-        for (const [field, key] of [['status', 'status'], ['outcome', 'outcome'], ['origin', 'origin'], ['submitted', 'submitted_at']]) {
-          row.append(results.text('span', tr => taskValue(task?.[key], tr), {'data-field': field}));
+        for (const field of ['status', 'outcome', 'origin']) {
+          row.append(results.text('span', taskCodeText(task?.[field], VALUE_TEXT[field]), {'data-field': field, ...rawValue(task?.[field])}));
         }
+        row.append(results.text('span', tr => taskValue(task?.submitted_at, tr), {'data-field': 'submitted'}));
         list.append(row);
       }
       results.add(list);
@@ -355,7 +364,8 @@ export function mountTasks({document, api, translator, freshness, location = glo
       const facts = head.make('section', {'data-task-facts': ''});
       for (const [key, label] of Object.entries(TASK_FACT_TEXT)) {
         const value = FACT_VALUES[key](task);
-        facts.append(head.text('p', tr => `${label(tr)}: ${taskValue(value, tr)}`, {'data-fact': key}));
+        const text = FACT_CODES[key] ? taskCodeText(value, ...FACT_CODES[key]) : tr => taskValue(value, tr);
+        facts.append(head.text('p', tr => `${label(tr)}: ${text(tr)}`, {'data-fact': key, ...(FACT_CODES[key] ? rawValue(value) : {})}));
       }
       head.add(facts);
       const failure = task.failure, waiting = task.waiting;
@@ -461,13 +471,12 @@ export function mountTasks({document, api, translator, freshness, location = glo
       if (isUnreadable(value)) section.append(head.text('p', tr => taskValue(value, tr)));
       else {
         // State, decision and reason are owner codes: each renders through its catalog map (a shared code through TASK_CODE_TEXT);
-        // `data-code` keeps the code itself, as `data-task-state` does.
-        const code = item => ({'data-code': typeof item === 'string' ? item : ''});
-        const state = codeText(value.state, TASK_SUPPLEMENTATION_STATE_TEXT), decision = codeText(value.decision, TASK_SUPPLEMENTATION_DECISION_TEXT);
-        const reason = codeText(value.reason, TASK_SUPPLEMENTATION_REASON_TEXT, TASK_CODE_TEXT);
-        section.append(head.text('p', tr => tr.t('task.supplementation.state', {value: state(tr)}), {'data-supplementation': 'state', ...code(value.state)}),
-          head.text('p', tr => tr.t('task.supplementation.decision', {value: decision(tr)}), {'data-supplementation': 'decision', ...code(value.decision)}),
-          head.text('p', tr => tr.t('task.supplementation.reason', {value: reason(tr)}), {'data-supplementation': 'reason', ...code(value.reason)}),
+        // `data-value` keeps the code itself, as `data-task-state` does.
+        const state = taskCodeText(value.state, TASK_SUPPLEMENTATION_STATE_TEXT), decision = taskCodeText(value.decision, TASK_SUPPLEMENTATION_DECISION_TEXT);
+        const reason = taskCodeText(value.reason, TASK_SUPPLEMENTATION_REASON_TEXT, TASK_CODE_TEXT);
+        section.append(head.text('p', tr => tr.t('task.supplementation.state', {value: state(tr)}), {'data-supplementation': 'state', ...rawValue(value.state)}),
+          head.text('p', tr => tr.t('task.supplementation.decision', {value: decision(tr)}), {'data-supplementation': 'decision', ...rawValue(value.decision)}),
+          head.text('p', tr => tr.t('task.supplementation.reason', {value: reason(tr)}), {'data-supplementation': 'reason', ...rawValue(value.reason)}),
           head.text('p', tr => tr.t('task.supplementation.current', {value: taskValue(value.current_support_count, tr)})),
           head.text('p', tr => tr.t('task.supplementation.available', {value: taskValue(value.available_count, tr)})));
       }

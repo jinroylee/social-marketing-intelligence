@@ -13,7 +13,7 @@
 import {ERROR} from './registry.mjs';
 import {errorText} from './i18n.mjs';
 import {UNAVAILABLE} from './freshness.mjs';
-import {taskValue} from './catalogs.mjs';
+import {TASK_OUTCOME_TEXT, TASK_STAGE_TEXT, taskCodeText, taskValue} from './catalogs.mjs';
 
 const UUID = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
 
@@ -368,7 +368,11 @@ export function mountWorkspace({document, api, translator, freshness, location =
     if (!data || typeof data !== 'object') return;
     const stages = data.stages && typeof data.stages === 'object' ? data.stages : {};
     const stageList = inspector.make('section', {'data-lineage-stages': ''});
-    for (const [name, fn] of Object.entries(STAGE_TEXT)) stageList.append(line(labelled(fn, stages[name]), {'data-stage': name}));
+    // A stage value renders through the stage map (the completion stage holds an outcome); `data-value` keeps the code.
+    for (const [name, fn] of Object.entries(STAGE_TEXT)) {
+      const value = stages[name], text = taskCodeText(value, TASK_STAGE_TEXT, TASK_OUTCOME_TEXT);
+      stageList.append(line(tr => fn(tr, text(tr)), {'data-stage': name, 'data-value': typeof value === 'string' ? value : ''}));
+    }
     inspector.add(stageList);
     // The TR4 facts of AC11 (S13-G27): original authority and resource limits here, producer, resumed by and phases per attempt.
     const facts = inspector.make('section', {'data-task-facts': 'lineage'});
