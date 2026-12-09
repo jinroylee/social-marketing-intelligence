@@ -30,4 +30,6 @@
 - S13-G26: The stored phases and the new events both count as proof that evidence was saved.
 - S13-G27: Add the listed facts (initiator, immutable scope, limits, attempt limit, proposal approval, original authority and producer, resumed by, recorded phases, resource limits) to the new reads and the screen before the old task pages go.
 - S13-G12: `resumable` is false while a live worker holds the task, even when the stored status is "waiting" for a retryable reason, and it is true for a retryable reason only when no live worker holds the task.
+- S13-R1-C2: Keep the design with no schema change, and state in AC1 and in the docs that an event identity is kept only while its event is retained.
+- S13-R1-C56: Fix both in this ticket: the shared task reader reads the three wrong-type shapes as unreadable or empty so that TR2 and TR4 answer HTTP 200, and the scope and authority projections keep only values of the closed shape (known route and route-version values, and free text only where AC7 allows it).
 - S13-L: Run S13 in the full lane.
