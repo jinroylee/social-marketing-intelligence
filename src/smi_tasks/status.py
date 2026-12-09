@@ -8,11 +8,16 @@ or as the unreadable value (an object or a list), so the read never raises for i
 
 from __future__ import annotations
 
+import re
+from datetime import date
 from typing import Any
 
 from psycopg import sql
 from psycopg.types.json import set_json_loads
 
+from smi_ingestion.adapters.keyword_fixture import ROUTE
+from smi_ingestion.adapters.local import parse_time
+from smi_ingestion.adapters.tiktok_keyword import ROUTE as LIVE_ROUTE
 from smi_ingestion.evidence import EvidenceError
 from smi_ingestion.stored_json import tolerant_loads
 
@@ -25,11 +30,6 @@ ORIGINS = frozenset({'campaign', 'assistant', 'schedule'})
 LIST_LIMIT = 100
 HEADER_LIMIT = 20
 MAX_COUNT = 2**53 - 1
-SCOPE_KEYS = ('route', 'route_version', 'manifest_hash', 'execution_digest', 'campaign_id', 'brief_id', 'brief_version', 'shortlist_id',
-              'purpose', 'intent', 'subject_ids', 'search_queries', 'published_from', 'published_before', 'platforms',
-              'unsearched_platforms', 'coverage_profile', 'coverage_assessed_at', 'catalog_digest')
-DISCOVERY_KEYS = ('query', 'subject_ids', 'published_from', 'published_before')
-SCHEDULE_KEYS = ('occurrence_id', 'configuration_version', 'keyword_key', 'accounting_day', 'operator_id')
 LIMIT_KEYS = ('max_requests', 'max_pages', 'max_records', 'max_bytes')
 HISTORY_KEYS = ('decision', 'reason', 'decided_at', 'prior_task_id', 'prior_publication_id', 'publication_id', 'processing_complete', 'outcome')
 ALLOWANCE_KEYS = ('accounting_day', 'accounting_timezone', 'limit', 'used', 'remaining', 'enforcement')
@@ -78,14 +78,80 @@ def page(db, workspace_id: str, *, status=None, outcome=None, origin=None, campa
     return {'tasks': tasks, 'next_cursor': tasks[-1]['task_id'] if len(rows) > limit else None}
 
 
+# The closed shape of each projected scope key (AC7, S13-R1-C56). A stored value of another shape reads as null, so
+# no key other than the human-entered purpose, search_queries and discovery.query can hold free text, a path or a URL.
+TASK_ROUTES = frozenset({'fixture-json', ROUTE, LIVE_ROUTE})
+INTENTS = frozenset({'refresh', 'fill', 'expansion'})
+_HEX64 = re.compile('[0-9a-f]{64}')
+# An identifier: a version, subject, platform, keyword or actor ID with no space, slash, backslash or quote.
+_IDENTIFIER = re.compile('[A-Za-z0-9][A-Za-z0-9._:@+-]{0,199}')
+
+
+def _identifier(value: Any) -> str | None:
+    return value if isinstance(value, str) and _IDENTIFIER.fullmatch(value) else None
+
+
+def _hex64(value: Any) -> str | None:
+    return value if isinstance(value, str) and _HEX64.fullmatch(value) else None
+
+
+def _member(allowed: frozenset[str]):
+    return lambda value: value if isinstance(value, str) and value in allowed else None
+
+
+def _time(value: Any) -> str | None:
+    """A stored timezone-aware ISO 8601 time, as stored."""
+    if not isinstance(value, str) or len(value) > 100:
+        return None
+    try:
+        return value if parse_time(value) is not None else None
+    except (ValueError, EvidenceError):
+        return None
+
+
+def _day(value: Any) -> str | None:
+    try:
+        return value if isinstance(value, str) and date.fromisoformat(value).isoformat() == value else None
+    except ValueError:
+        return None
+
+
+def _text(value: Any) -> str | None:
+    return value if isinstance(value, str) else None
+
+
+def _each(check):
+    return lambda value: [check(item) for item in value] if isinstance(value, list) else None
+
+
+_FORMS = {'route': _member(TASK_ROUTES), 'route_version': _identifier, 'manifest_hash': _hex64, 'execution_digest': _hex64,
+          'campaign_id': progress.canonical_task_id, 'brief_id': progress.canonical_task_id, 'brief_version': _count,
+          'shortlist_id': progress.canonical_task_id, 'purpose': _text, 'intent': _member(INTENTS), 'subject_ids': _each(_identifier),
+          'search_queries': _each(_text), 'published_from': _time, 'published_before': _time, 'platforms': _each(_identifier),
+          'unsearched_platforms': _each(_identifier), 'coverage_profile': _identifier, 'coverage_assessed_at': _time, 'catalog_digest': _hex64}
+_DISCOVERY_FORMS = {'query': _text, 'subject_ids': _each(_identifier), 'published_from': _time, 'published_before': _time}
+_SCHEDULE_FORMS = {'occurrence_id': progress.canonical_task_id, 'configuration_version': _count, 'keyword_key': _identifier,
+                   'accounting_day': _day, 'operator_id': _identifier}
+SCOPE_KEYS, DISCOVERY_KEYS, SCHEDULE_KEYS = tuple(_FORMS), tuple(_DISCOVERY_FORMS), tuple(_SCHEDULE_FORMS)
+
+
+def closed_scope(stored: dict[str, Any]) -> dict[str, Any]:
+    """The closed projection of a stored scope object, shared by TR2 ``scope`` and TR4 ``authority``.
+
+    A key is present when it is stored; its value is the stored value when it has the closed shape of that key, else null.
+    """
+    scope = {key: form(stored[key]) for key, form in _FORMS.items() if key in stored}
+    for key, forms in (('discovery', _DISCOVERY_FORMS), ('schedule', _SCHEDULE_FORMS)):
+        if isinstance(stored.get(key), dict):
+            scope[key] = {name: form(stored[key][name]) for name, form in forms.items() if name in stored[key]}
+    return scope
+
+
 def _scope(stored: Any) -> Any:
-    """The closed projection of the stored scope; the manifest references only as their count."""
+    """TR2 ``scope``: the closed projection; the manifest references only as their count."""
     if not isinstance(stored, dict):
         return unreadable()
-    scope = {key: stored[key] for key in SCOPE_KEYS if key in stored}
-    for key, keys in (('discovery', DISCOVERY_KEYS), ('schedule', SCHEDULE_KEYS)):
-        if isinstance(stored.get(key), dict):
-            scope[key] = {name: stored[key][name] for name in keys if name in stored[key]}
+    scope = closed_scope(stored)
     if 'references' in stored:
         scope['reference_count'] = len(stored['references']) if isinstance(stored['references'], list) else None
     return scope
