@@ -4,7 +4,7 @@ import hashlib
 import json
 import re
 from dataclasses import asdict
-from datetime import datetime, timedelta, timezone
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 import uuid
 from contextlib import nullcontext
@@ -43,6 +43,23 @@ def _progress():
 def _list_or(value, empty):
     """A stored JSON list, or ``empty`` for a value of another type (S13-G20)."""
     return value if isinstance(value, list) else empty
+
+
+def _accounting_day(scope: Any) -> str | None:
+    """The stored schedule accounting day as an ISO date string, or None for a value of a wrong type (S13-G20)."""
+    schedule = scope.get('schedule') if isinstance(scope, dict) else None
+    day = schedule.get('accounting_day') if isinstance(schedule, dict) else None
+    try:
+        return day if isinstance(day, str) and date.fromisoformat(day).isoformat() == day else None
+    except ValueError:
+        return None
+
+
+def _support_entry(value: Any) -> bool:
+    """A stored supplementation support entry of the written shape; an entry of another shape is skipped (S13-G20)."""
+    return (isinstance(value, dict) and isinstance(value.get('observation_id'), str) and isinstance(value.get('derivation_id'), str)
+            and isinstance(value.get('assertion_ids'), list) and isinstance(value.get('metric_ids'), list))
+
 
 class AcquisitionTasks:
     """Submit and inspect bounded offline tasks in one trusted workspace."""
@@ -535,8 +552,10 @@ class AcquisitionTasks:
                 raise EvidenceError('acquisition_task_not_found')
             scope_readable = isinstance(row['scope'], dict)
             if not scope_readable:
-                row = {**row, 'scope': cursor.execute("SELECT scope - 'selection_policy' - 'capability' AS scope FROM acquisition_tasks WHERE id=%s",
-                                                      (row['id'],)).fetchone()['scope']}
+                # Only an object can lose its policy keys; a scalar or list scope reads as {} (S13-G20).
+                scope = cursor.execute("SELECT CASE WHEN jsonb_typeof(scope)='object' THEN scope - 'selection_policy' - 'capability' END "
+                                       'AS scope FROM acquisition_tasks WHERE id=%s', (row['id'],)).fetchone()['scope']
+                row = {**row, 'scope': scope if isinstance(scope, dict) else {}}
             task_id = str(row['id'])
             # The attempt JSON columns also decode tolerantly; a value of a wrong type reads as the empty value of its type.
             attempts = [{**a, 'phases': _list_or(a['phases'], []), 'resumed_by': _list_or(a['resumed_by'], []),
@@ -549,7 +568,8 @@ class AcquisitionTasks:
         progress = (row['progress'] if isinstance(row['progress'], dict) else {}) or {'phase': row['status']}
         coverage = dict(row['coverage']) if isinstance(row['coverage'], dict) else {}
         publication_ids = [str(p['publication_id']) for p in publications]
-        if row['outcome'] is None and progress.get('phase') in {'publication_prepared', 'interpretation_prepared'}:
+        phase = progress.get('phase')
+        if row['outcome'] is None and isinstance(phase, str) and phase in {'publication_prepared', 'interpretation_prepared'}:
             try:
                 committed = self.read_committed_publication(task_id, actor)
             except EvidenceError as error:
@@ -562,10 +582,12 @@ class AcquisitionTasks:
                 coverage.update(published_members=committed['coverage']['members'], unpublished_members=0)
                 publication_ids = [committed['publication_id']]
         from .schedules.allowance import ScheduledPostAllowance
-        allowance = ScheduledPostAllowance(self.db, self.workspace_id).read(row['scope']['schedule']['accounting_day'], actor, occurrence_id=str(row['schedule_occurrence_id'])) if row['origin'] == 'schedule' else None
-        supplementation = dict(row['supplementation']) if row['supplementation'] else None
+        day = _accounting_day(row['scope'])
+        allowance = ScheduledPostAllowance(self.db, self.workspace_id).read(day, actor, occurrence_id=str(row['schedule_occurrence_id'])) if row['origin'] == 'schedule' and day else None
+        supplementation = dict(row['supplementation']) if isinstance(row['supplementation'], dict) and row['supplementation'] else None
         if supplementation is not None:
-            refs = tuple(SupportReference(r['observation_id'], r['derivation_id'], tuple(r['assertion_ids']), tuple(r['metric_ids'])) for r in supplementation.get('support', []))
+            refs = tuple(SupportReference(r['observation_id'], r['derivation_id'], tuple(r['assertion_ids']), tuple(r['metric_ids']))
+                         for r in _list_or(supplementation.get('support'), []) if _support_entry(r))
             current = IngestedEvidence(self.db, self.workspace_id).read(refs, actor) if refs else []
             supplementation['current_support'] = [{key: m[key] for key in ('observation_id', 'availability', 'support_status')} for m in current]
         return {'task_id': task_id, 'workspace_id': self.workspace_id, 'request_id': row['request_id'],
