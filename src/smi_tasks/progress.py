@@ -130,13 +130,13 @@ def record(connection, task_id: str, phase: str, effect: str, *, attempt_id: str
     set removes the events older than the newest 1,000 of the task.
     """
     connection.execute(
-        'WITH task AS (SELECT status,outcome FROM acquisition_tasks WHERE id=%(task)s), '
+        'WITH admitted AS (SELECT status,outcome FROM acquisition_tasks WHERE id=%(task)s), '
         'head AS (SELECT coalesce(max(sequence),0) AS s FROM task_progress_events WHERE task_id=%(task)s) '
         'INSERT INTO task_progress_events(task_id,sequence,effect,phase,status,outcome,attempt_id,attempt_number,execution_id,code,'
         'publication_id,recorded_at) '
-        "SELECT %(task)s,head.s+1,%(effect)s,%(phase)s,task.status,CASE WHEN %(phase)s='completed' THEN task.outcome END,"
+        "SELECT %(task)s,head.s+1,%(effect)s,%(phase)s,admitted.status,CASE WHEN %(phase)s='completed' THEN admitted.outcome END,"
         '%(attempt)s,(SELECT number FROM acquisition_attempts WHERE id=%(attempt)s),%(execution)s,%(code)s,%(publication)s,now() '
-        'FROM task,head ON CONFLICT (task_id,effect) DO NOTHING',
+        'FROM admitted,head ON CONFLICT (task_id,effect) DO NOTHING',
         {'task': task_id, 'effect': effect, 'phase': phase, 'attempt': attempt_id, 'execution': execution_id, 'code': event_code(phase, code),
          'publication': publication_id})
     connection.execute('DELETE FROM task_progress_events WHERE task_id=%(task)s AND sequence <= '
