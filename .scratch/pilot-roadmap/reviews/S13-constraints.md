@@ -32,4 +32,5 @@
 - S13-G12: `resumable` is false while a live worker holds the task, even when the stored status is "waiting" for a retryable reason, and it is true for a retryable reason only when no live worker holds the task.
 - S13-R1-C2: Keep the design with no schema change, and state in AC1 and in the docs that an event identity is kept only while its event is retained.
 - S13-R1-C56: Fix both in this ticket: the shared task reader reads the three wrong-type shapes as unreadable or empty so that TR2 and TR4 answer HTTP 200, and the scope and authority projections keep only values of the closed shape (known route and route-version values, and free text only where AC7 allows it).
+- S13-R2-C5: Record a known issue (MINOR, no fix in this round): TR2 `proposal_approval.request_id` and TR4 `authority.approval.request_id` must show the value only in the closed identifier form and null for any other text, and E82 then holds for values in that form.
 - S13-L: Run S13 in the full lane.
