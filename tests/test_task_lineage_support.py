@@ -123,3 +123,38 @@ def test_e75_above_10000_items_only_the_first_100_are_checked(stack, tmp_path, m
             10_000, 100, 2, True)
     assert [(s['observation_id'], s['derivation_id']) for s in control['support']][:3] == [pairs[0], pairs[1], pairs[2]]
     assert pairs[4] not in [(s['observation_id'], s['derivation_id']) for s in control['support']]
+
+
+@pytest.mark.clock_sensitive
+def test_e76_an_expired_member_policy_reads_200_and_leaves_the_task_tables_unchanged(stack, tmp_path):
+    """S13-G17: TR4 and TR2 after the member policy `expires_at` has passed; only the source owner may remove the expired row.
+
+    The support validity port reads the real time (it is not one of the `verification_clock` modules), so the
+    policy expires a few seconds after the run and the test waits until that time has passed.
+    """
+    import time
+    from datetime import UTC, datetime, timedelta
+
+    from task_events_support import table_rows
+
+    expires = datetime.now(UTC) + timedelta(seconds=4)
+    policy = {'context_id': 'expiring', 'can_process': True, 'can_display': True, 'can_retain': True, 'expires_at': expires.isoformat()}
+    tasks, _, evidence, task_id = campaign_task(stack, tmp_path, policy=policy)
+    run(tasks, evidence, task_id)
+    with served_tasks(tasks) as client:
+        status, current = client.get(f'/tasks/{task_id}/lineage?synthetic=true')
+        assert status == 200 and current['data']['support_count'] == 1 and len(current['data']['support']) == 1
+        assert datetime.now(UTC) < expires, 'the run took longer than the policy lifetime'
+        while datetime.now(UTC) <= expires + timedelta(milliseconds=200):
+            time.sleep(0.1)
+        before = table_rows(tasks)
+        status, lineage = client.get(f'/tasks/{task_id}/lineage?synthetic=true')
+        assert status == 200, lineage
+        status, task = client.get(f'/tasks/{task_id}')
+        assert status == 200, task
+        assert table_rows(tasks) == before
+    # The historical outcome stays; the expired member is no longer current support.
+    assert (task['data']['state'], task['data']['outcome']) == ('completed_usable', 'usable_update')
+    assert task['data']['historical_coverage']['published_members'] == 1
+    assert lineage['data']['support'] == [] and lineage['data']['support_restricted'] == 1
+    assert lineage['data']['support_count'] == 1 and lineage['data']['publication_count'] == 1
