@@ -84,7 +84,7 @@ The execution that commits this outcome becomes its producer atomically. This in
 
 Recovery uses the checkpointed result, also `interpretation_failed`, without new extraction or catalog discovery. Publication commits those exact claim IDs with the source members and the task receipt. If a handoff occurs before the interpretation commit, the outcome and any runs are attributed to the successor actor. A resume after that commit keeps its producer for publication and receipt recovery, also when another worker publishes. The initial acquisition worker of the attempt and `resumed_by` / `recovery_count` stay separately attributable. Existing committed outcomes keep their historical authorship.
 
-Task progress shows these phases separately: collecting, evidence commit, canonical commit, publication preparation, interpretation preparation, publication commit, waiting and completion. At trusted worker composition, `on_progress=callback` receives source-free task snapshots after these owner commits. Callback exceptions propagate as interruptions, and committed effects stay. The publication callback runs before the acknowledgment of task completion. The publication and its `acquisition_task_publications` receipt, which the task owns, commit together on the fenced execution session. The later terminal outcome and completion event keep that receipt.
+Task progress shows these phases separately: collecting, evidence commit, canonical commit, publication preparation, interpretation preparation, publication commit, waiting and completion. Each committed phase entry also writes one source-free progress event in the same transaction ([progress events](#progress-events)). At trusted worker composition, `on_progress=callback` receives source-free task snapshots after these owner commits. Callback exceptions propagate as interruptions, and committed effects stay. The publication callback runs before the acknowledgment of task completion. The publication and its `acquisition_task_publications` receipt, which the task owns, commit together on the fenced execution session. The later terminal outcome and completion event keep that receipt.
 
 `AcquisitionTasks.read_committed_publication(task_id, actor, connection=None)` reopens a publication that is bound to a request only when all of these conditions are true:
 
@@ -142,7 +142,7 @@ A later capture or mapping is distinct.
 
 A publication time or ingestion time alone establishes no new benefit. The current process permission and derivation health apply to both inputs. This is a comparison of capture identities. It is not semantic deduplication or a freshness judgment.
 
-`read(task_id, actor)` is available after a restart. It returns the immutable scope and attribution, the durable progress and the exact support and publication metadata. It does not copy source text or payloads. `list(actor)` returns at most the 100 newest workspace tasks. Publication details and `KnowledgeQueries` reopen values under the current permissions, with explicit synthetic visibility. Terminal retries reopen the same outcome without more collection.
+`read(task_id, actor)` is available after a restart. It returns the immutable scope and attribution, the durable progress and the exact support and publication metadata. It does not copy source text or payloads. `list(actor)` returns at most the 100 newest workspace tasks, with the installed keys. S13 does not change it. To get one bounded page with filters, use `page(actor, *, status=None, outcome=None, origin=None, campaign_id=None, cursor=None, limit=25)` (TR1). `limit` is 1–100, and the default is 25. [Task progress events and task reads](#task-progress-events-and-task-reads) gives the TR1 rules. Publication details and `KnowledgeQueries` reopen values under the current permissions, with explicit synthetic visibility. Terminal retries reopen the same outcome without more collection.
 
 ### Simulated waiting and recovery limits
 
@@ -401,7 +401,7 @@ Workers claim a PostgreSQL session advisory lock for the specific task, without 
 
 A competing `run_one` returns the current task view. It does not collect, create an attempt or record a recovery. Terminal retries do not change the original result. Different tasks own independent sessions and can progress concurrently, also when they refer to the same canonical account.
 
-`read` exposes source-free `execution` metadata: its latest execution ID and owner and the `queued`, `running`, `recoverable`, `waiting` or `completed` state. Running means that PostgreSQL still holds the ownership lock of that exact task. A nonterminal task that is disconnected or interrupted becomes recoverable. Waiting keeps its distinction between safe resume and ambiguous. The phase status continues to describe committed work separately from active ownership. The local detail page and CLI inspection expose both.
+`read` exposes source-free `execution` metadata: its latest execution ID and owner and the `queued`, `running`, `recoverable`, `waiting` or `completed` state. Running means that PostgreSQL still holds the ownership lock of that exact task. A nonterminal task that is disconnected or interrupted becomes recoverable. Waiting keeps its distinction between safe resume and ambiguous. The phase status continues to describe committed work separately from active ownership. The task screen T1 and CLI inspection expose both.
 
 The connection of the lock also does every mutation that depends on the task. Public `TaskExecution.transaction(phase)` yields that connection after it locks the task row and validates the execution ID and the nonterminal state. `IngestionRunner.resume(..., transaction=...)` uses this owner scope for these items: evidence, checkpoints and usage; issues and quarantine; canonical application; and run completion. Collector I/O and normalization occur outside database transactions. Ownership is checked before dispatch and again in the effect transaction. `EvidenceStore` mutation methods and `CanonicalWriter.reconcile_applied` accept connections that the caller owns.
 
@@ -472,7 +472,7 @@ uv run smi-ingest run-offline-task TASK_ID --worker-id local-offline-task-worker
 
 The submission returns immediately. Run the bounded worker separately. To resume interrupted work, use the same command and task ID again. The worker uses the persisted configuration and needs no route from the caller. A failed task command exits with a nonzero code.
 
-Operators can run `smi-review --offline-manifest examples/synthetic/json-manifest.json`. The campaign history screen links to a submission form with same-origin and CSRF protection. `/tasks` lists work, and `/tasks/TASK_ID` reopens outcomes. Inspection needs no route configuration. The server establishes the browser actor, origin and limits. It rejects forged authority fields.
+Operators can run `smi-review --offline-manifest examples/synthetic/json-manifest.json`. The campaign history screen links to a submission form with same-origin and CSRF protection. `/tasks` and `/tasks/TASK_ID` serve the task screen T1: the filtered task list and the timeline of one task ([T1](local-review.md#task-screen-t1)). Inspection needs no route configuration. The server establishes the browser actor, origin and limits. It rejects forged authority fields.
 
 Supply and review an assistant proposal locally. Then explicitly approve its exact displayed digest:
 
@@ -697,7 +697,7 @@ A withdrawal can remove those links and the findings of later answers. It does n
 
 ## Read-only task pipeline lineage
 
-`TaskLineage(db, workspace_id).read(task_id, actor, include_synthetic=False)` reopens one exact task through the public readers for tasks, sources, publications and accounting. It needs the workspace of the trusted actor and a boolean flag for synthetic visibility. It needs no configured route, manifest, retained payload file, provider credential or transport. It creates no record and executes no acquisition work or model work. The task detail page links to the local [pipeline page](local-review.md#task-pipeline-lineage).
+`TaskLineage(db, workspace_id).read(task_id, actor, include_synthetic=False)` reopens one exact task through the public readers for tasks, sources, publications and accounting. It needs the workspace of the trusted actor and a boolean flag for synthetic visibility. It needs no configured route, manifest, retained payload file, provider credential or transport. It creates no record and executes no acquisition work or model work. TR4 composes this read with the current support state ([TR4](#tr4-task-lineage)). T1 opens TR4 in the shared inspector ([task lineage in the inspector](local-review.md#task-lineage-in-the-inspector)). The legacy HTML lineage page is retired.
 
 The projection keeps these items:
 
@@ -726,7 +726,7 @@ Empty or unchanged inputs report no new update. Historical published counts do n
 
 Lineage keeps the installed S06 reasons for extraction, preparation and refusal through its explicit allowlist of safe codes. Arbitrary codes stay `unclassified_failure`. A policy refusal in the interpretation phase reports the publication as `not_reached`. `historical_coverage` exposes only the existing `interpretation_status` and approved scalar counts: `interpretation_members`, `interpretation_processed`, `interpretation_missing_caption`, `interpretation_zero_matches`, `interpretation_not_retained`, `interpretation_claims` and `interpretation_failed_catalogs`.
 
-Only nonnegative JSON-safe integers are projected. Absent or invalid counts stay absent. Catalogs, run and claim IDs, source wording and nested interpretation coverage stay outside this scalar projection. It adds no stage and no timeline.
+Only nonnegative JSON-safe integers are projected. Absent or invalid counts stay absent. Catalogs, run and claim IDs, source wording and nested interpretation coverage stay outside this scalar projection. `TaskLineage.read` itself adds no stage and no timeline. S13 adds the event timeline (TR3) and the task screen T1 beside it. The stages of TR4 are the stages of this projection ([task progress events and task reads](#task-progress-events-and-task-reads)).
 
 Costs contain the newest 100 exact task operations, with an explicit truncation flag and `recorded_attribution_only` coverage (or `unknown` when absent). Each operation keeps these items:
 
@@ -743,6 +743,135 @@ Costs contain the newest 100 exact task operations, with an explicit truncation 
 Unknown cost is never zero. Amounts across scopes, currencies or periods are not added together. Synthetic values stay synthetic. Values that a provider reports do not establish verified commercial invoices, guaranteed bounds on charges or zero overshoot. Final accounting can exist together with an unfinished task.
 
 Each owner read observes its committed frontier independently. A running worker or a concurrent mutation of policy or accounting can change later reads. This is not an atomic snapshot across owners or a complete log of audit events. The projection adds no schema, no generic telemetry platform, no second store for raw facts and no graph dependency.
+
+## Task progress events and task reads
+
+S13 adds a source-free progress event store and four task reads, TR1 to TR4. A marketer uses them to follow a task through retrieval, publication and completion. `smi_tasks` owns the events and the reads TR1 to TR3 ([`progress.py`](../src/smi_tasks/progress.py), [`status.py`](../src/smi_tasks/status.py)). `smi_tasks.lineage` composes TR4 ([`current.py`](../src/smi_tasks/lineage/current.py)). `smi_review` serves the four reads under `/api/v1` and renders the task screen T1 ([local review](local-review.md#task-reads-and-the-task-screen-t1)).
+
+No read changes a task, attempt or event row. No read starts a dispatch or creates a cost operation. TR3 is a poll read. There is no event stream (server push). The agent tools for task status and task events are not installed; S14 adds read-only tools over TR2 and TR3.
+
+### Progress events
+
+`AcquisitionTasks.migrate` installs the table `task_progress_events` ([data model](data-model.md#implemented-offline-task-model)). One row is one event. The wire item of an event is `{sequence, phase, status, outcome, attempt_id, attempt_number, execution_id, code, publication_id, recorded_at}`.
+
+The admission transaction writes `accepted` with the task row. The worker writes all other events on its `TaskExecution.transaction` connection, in the transaction that commits the effect:
+
+| Phase | Transaction that writes the event | Effect identity |
+| --- | --- | --- |
+| `accepted` | The admission transaction of each origin: `submit_campaign`, `submit_approved`, `submit_scheduled` and `submit_campaign_discovery` | `accepted` |
+| `snapshot` | The migration, one time for each task that has no event | `snapshot` |
+| `collecting` | The attempt-insert transaction | `collecting:<attempt_id>` |
+| `resumed` | The recovery-claim transaction | `resumed:<attempt_id>:<recovery_count>`, with the count after the claim |
+| `evidence_committed`, `canonical_committed` | The worker checkpoint transaction that adds the phase entry to `acquisition_attempts.phases`, after the run commit. One event for each observation | `<phase>:<attempt_id>:<observation_id>` |
+| `waiting`, `publication_prepared`, `interpretation_prepared` | The checkpoint transaction of that phase | `<phase>:<attempt_id>:<recovery_count>` |
+| `publication_committed` | The publication transaction, with the task publication receipt | `publication_committed:<publication_id>` |
+| `completed` | The completion transaction, and the refusal before dispatch | `completed` |
+
+Obey these rules when you add or change an event write:
+
+- Write an event only inside the owner transaction of its effect, with `progress.record`. A rollback then removes the event together with the effect.
+- Give each event an effect identity. The table has UNIQUE (`task_id`, `effect`). An insert with an existing effect identity writes no row and raises no error (`ON CONFLICT DO NOTHING`). Thus a replay of the same commit writes no event. Repeated waits and resumes have different identities, so each one is a new event.
+- `accepted`, `completed` and each `publication_committed` occur at most one time for each task. `collecting` occurs one time for each attempt.
+- A discovery skip (a history hit) writes `accepted`, `collecting` and `completed`. A refusal before dispatch writes `accepted` and `completed`, with the stored failure code.
+
+The event fields have these values:
+
+- `sequence` is 1 for the first event of a task. Each later event of the task adds 1.
+- `phase` is one value of the closed phase list: `accepted`, `snapshot`, `collecting`, `resumed`, `evidence_committed`, `canonical_committed`, `waiting`, `publication_prepared`, `interpretation_prepared`, `publication_committed`, `completed`.
+- `status` is the stored task status after the transaction of the event. A `resumed` or `publication_committed` event has the stored status at the time of that event.
+- `outcome` is the stored task outcome on a `completed` event and on a `snapshot` event. It is null on all other events.
+- `attempt_id` and `attempt_number` are null for `accepted`, `snapshot` and a `completed` event with no attempt.
+- `execution_id` is the execution session that wrote the event. It is null for `accepted` and `snapshot`.
+- `code` is set only on `waiting` events and on the `completed` event. It is null on all other events and on a `completed` event with no stored failure code.
+- `publication_id` is set only on a `publication_committed` event.
+- `recorded_at` is `now()` of the transaction (the transaction start time, UTC, ISO 8601). It is null for `snapshot`. The `accepted` event has the same time as the task `submitted_at`.
+
+The closed event code list is `lineage.TASK_FAILURE_CODES`, `runnable.RETRYABLE_WAIT_CODES`, `provider_operation_ambiguous`, `cost_operation_already_executed`, `cost_operation_in_flight_or_uncertain`, `unclassified_failure` and `unclassified_wait`. A stored failure code outside the list reads as `unclassified_failure`. A stored waiting code outside the list reads as `unclassified_wait`.
+
+For an attempt with no replayed commit and at most 100 `phases` entries, its events other than `accepted`, `resumed` and `publication_committed` are equal to the `phases` entries, one for one and in the same order. With more than 100 entries, the newest 100 such events are equal to the stored list. `acquisition_attempts.phases` stays as installed.
+
+**Retention.** A task keeps its newest 1,000 events (the retained events). The transaction that writes an event also deletes the events of that task with a `sequence` of at most head − 1,000. The head is the highest `sequence` of the task. `removed_through` is the oldest retained `sequence` − 1, and it is 0 when no event of the task was removed. The read uses the same bound: it treats only the newest 1,000 events as retained, also before the next write deletes older rows.
+
+**Legacy tasks.** The migration writes one `snapshot` event for each task that has no event: `sequence` 1, `recorded_at` null and the stored status and outcome. A second migration writes nothing. The migration backfills no other historical phase. A new task gets `accepted` and never `snapshot`. When a worker resumes a legacy task, the task gets `resumed` at `sequence` 2.
+
+### T1 state
+
+TR1 and TR2 compute the T1 state with one predicate, `progress.state`. The first rule that applies gives the state:
+
+1. Stored status `failed`: `failed`.
+2. Stored status `completed`: `completed_usable` (outcome `usable_update`), `completed_partial` (`partial_update`) or `completed_no_update` (`no_usable_update`).
+3. Stored status `waiting`: `waiting`.
+4. Stored status `queued`: `queued`.
+5. No live session holds the task (execution state `recoverable`): `recoverable`. This also applies after a fault between the publication commit and the completion.
+6. A task publication receipt exists: `published`.
+7. An evidence commit is recorded for the task, in the stored `phases` of an attempt or as an `evidence_committed` event: `retrieved_not_usable`.
+8. Else: `running`.
+
+A live session is the PostgreSQL session of the stored execution actor that holds the task execution lock.
+
+### TR1 task list page
+
+`AcquisitionTasks.page(actor, *, status=None, outcome=None, origin=None, campaign_id=None, cursor=None, limit=25)` returns `{tasks, next_cursor}`. Each item is `{task_id, origin, campaign_id, state, status, outcome, submitted_at, finished_at}`.
+
+- The order is `submitted_at` descending, then task ID descending. `cursor` is the task ID of the last item of the previous page. The page holds the matching tasks after it in that order.
+- Each filter restricts the result, and the filters combine with AND. `status` takes a stored status. `outcome` takes a stored outcome. `origin` takes `campaign`, `assistant` or `schedule`. `campaign_id` takes a canonical lowercase UUID string.
+- `limit` is 1–100, and the default is 25. The owner reads `limit` + 1 rows. `next_cursor` is the task ID of the last item when a later task matches the filters, else null. Thus a last page that is exactly full has `next_cursor` null.
+- A value outside a closed list, a UUID that is not a canonical lowercase string or a bad `limit` raises `invalid_task_list_query` before any SQL. A cursor that is not a task of the actor workspace raises `invalid_task_list_query` after one read of that task row and before the page query.
+
+### TR2 task status
+
+`AcquisitionTasks.status(task_id, actor)` returns the source-free status of one task. A task ID that is not a canonical lowercase UUID string, or a task of another workspace, raises `acquisition_task_not_found`. The keys are:
+
+- The TR1 item keys, and `workspace_id`, `initiator`, `proposal_approval`, `scope_version`, `scope`, `limits` (`{max_requests, max_pages, max_records, max_bytes}`) and `attempt_limit`.
+- `scope` holds only the closed scope keys (route, manifest hash, execution digest, campaign and brief keys, `purpose`, `intent`, `subject_ids`, `search_queries`, the publication window, platforms, coverage keys, `catalog_digest`, `discovery` and `schedule`) and `reference_count`. The stored references are not in the read.
+- `execution` `{state, owner}`. `owner` is the stored execution actor only while a live session holds the task and the task is not `completed` or `failed`. A connected paused worker stays the owner. Else `owner` is null.
+- `failure` `{phase, code}` when a failure code is stored, else null. `phase` is `collection`, `ingestion`, `interpretation`, `publication` or null. `code` follows the event code rule.
+- `waiting` `{code, resumable, retry_not_before}` when the stored status is `waiting`, else null. `code` comes from the installed rule `runnable.waiting_code`. Two different codes in `code` and `reason` give `unclassified_wait`. `resumable` is true only when the code is in `RETRYABLE_WAIT_CODES`, the stored `progress.resumable` is the JSON boolean true and no live session holds the task. `retry_not_before` is an ISO 8601 UTC time from year 1 to 9999, else null.
+- `historical_coverage` holds the stored coverage counts. Current usability is only in TR4.
+- `attempts`: at most 20, newest first (`started_at` descending, then `attempt_id` descending). Each item is `{attempt_id, number, run_id, recovery_count, started_at, finished_at}`. `attempt_count` and `attempts_truncated` go with the list.
+- `publication_ids`: at most 20, in ascending `publication_id` order, with `publication_count` and `publications_truncated`.
+- `completion` `{event_id, regeneration_offered}` or null. `regeneration_offered` is true only when the completion owner gives a non-null `regeneration_href`.
+- `head`: the highest event `sequence` of the task.
+- The parity keys of the retired task page: `progress` `{phase}`, `interpretation` (status and the six counts) or null, `discovery_history` or null, `daily_allowance` or null and `supplementation` or null. Each is a closed projection of the installed owner value.
+
+A stored count or scalar of a wrong type reads as null. A stored object or list of a wrong type (`scope`, `limits`, `progress`, `coverage`) reads as the unreadable value `{"state": "unreadable", "code": "task_value_unreadable"}`. TR2 then still answers.
+
+### TR3 task events
+
+`AcquisitionTasks.events(task_id, actor, *, after_sequence=0, limit=50)` returns `{events, cursor, head, removed_through, reset}`.
+
+- `after_sequence` is an integer from 0 to 2,147,483,647. `limit` is an integer from 1 to 100, and the default is 50. Another value (a bool, a float, a string or a value out of range) raises `invalid_task_event_cursor` or `invalid_task_event_limit` before any SQL.
+- An unknown task ID, a task of another workspace or an ID that is not a canonical lowercase UUID string raises `acquisition_task_not_found`.
+- One SQL statement reads `head`, the oldest retained `sequence` and `events`. Thus the read sees one snapshot. A result with `reset` null never starts at a `sequence` above `after_sequence` + 1.
+- `events` holds the retained events with `sequence` above `after_sequence`, in ascending order, at most `limit`.
+- `cursor` is the `sequence` of the last returned event. When no event is returned, `cursor` is `after_sequence`.
+- `reset` is `{oldest_sequence}` when `after_sequence` is less than the oldest retained `sequence` − 1, or more than `head`. Then `events` start at the oldest retained event. Else `reset` is null.
+
+To follow a task, read from `after_sequence=0`. Then read again from each returned `cursor` until `cursor` is equal to `head`. On `reset`, drop the old rows and rebuild them from the returned events.
+
+### TR4 task lineage
+
+`TaskLineage.current(task_id, actor, *, include_synthetic=False)` composes `TaskLineage.read` with the owner validity ports `IngestedEvidence.validity` and `KnowledgeQueries.validity`. It returns the TR4 data and the metadata of each port that it called.
+
+- A support item is a distinct (`observation_id`, `derivation_id`) pair of the prepared support of the task attempts and of its publications. An item in both places is counted and shown one time. `support_count` is the number of distinct support items.
+- With `support_count` at most 10,000, the read checks all items. It leaves out each item whose current policy denies process, display or retention, whose support is revoked, or that is synthetic while `include_synthetic` is false. It counts each left-out item in `support_restricted`. It shows the first 100 remaining items, in stored order, each `{observation_id, derivation_id, run_id, state}` with `state` `usable`.
+- With `support_count` above 10,000, the read checks only the first 100 items. It shows the remaining ones of them, counts the left-out ones of them in `support_restricted` and sets `support_truncated` to true.
+- `support_visible` is the number of items that the read did not leave out (the usable checked items and the unchecked items). `support_truncated` is true when `support` holds fewer items than `support_visible`.
+- The read calls a validity port only with a non-empty ID set. The frontier holds only the owners whose port the read called. A task with no support item and no publication member is a source-free read with `support` [] and the counts 0.
+- `stages` holds `queue`, `source`, `ingestion`, `publication` and `completion` with the installed lineage stage values. Each owner value keeps its own frontier. The read claims no atomic pipeline snapshot.
+- `publications`: at most 20, each `{publication_id, availability, available_members, unavailable_members}` (current availability), with `publication_count` and `publications_truncated`.
+- `attempts`: at most 20, newest first, each `{attempt_id, number, run_id, recovery_count, started_at, finished_at, producer, resumed_by, phases, run}`. `producer` and each `resumed_by` entry are a known actor or null. `resumed_by` holds at most 20 entries. `phases` holds at most 100 entries, each a value of the phase list or `unknown`. `run` holds the run status, counts, waiting state and sources. `attempt_count` and `attempts_truncated` go with the list.
+- `authority` is the installed `TaskLineage.read` authority. `limits` holds the resource limits. `costs_href` is `/tasks/<task_id>/costs`. `include_synthetic` echoes the flag.
+- A known actor is an object with exactly `actor_id` (1 to 200 code points) and `kind` (`human` or `automation`). Another stored value reads as null.
+- A stored JSON value of a wrong type in the task row or in the attempt columns `publication_support`, `phases` and `resumed_by` reads as the empty value of its type or as the unreadable value `task_value_unreadable`.
+
+### Sanitized values and owner codes
+
+No S13 read holds source prose, a caption, a provider handle or operation ID, a file or manifest path, a URL other than an in-app link, a credential or arbitrary error text. Codes come only from the event code list, the installed lineage allowlists or the S13 unreadable codes. The only free text is the human-entered `purpose`, `search_queries` and `discovery.query` of the TR2 `scope`, as stored.
+
+The owner codes of S13 are in `smi_tasks.progress`: `invalid_task_event_cursor`, `invalid_task_event_limit`, `invalid_task_list_query`, `unclassified_wait`, and the unreadable codes `task_list_unreadable` (TR1 item), `task_status_unreadable` (TR2), `task_events_unreadable` (TR3), `task_lineage_unreadable` (TR4) and `task_value_unreadable` (a stored value of a wrong type).
+
+The installed owner reads can delete expired or withdrawn source data during a read, as the other reads do. A read failure never submits or resumes a task. `AcquisitionTasks.read`, `AcquisitionTasks.list`, `TaskLineage.read`, `runnable`, `CompletionInbox` and the CLI `inspect-task` give the same result as before S13. One change applies: the shared task reader gives the empty value of its type for a stored value of a wrong type, or for a JSON column that does not decode, and it does not raise.
 
 ## Configured one-shot workers
 

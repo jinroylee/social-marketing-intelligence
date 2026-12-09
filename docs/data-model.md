@@ -1120,6 +1120,8 @@ erDiagram
     shortlist_revisions ||--o{ campaign_regeneration_requests : preserves_source
     acquisition_tasks ||--o| task_completion_events : completes
     acquisition_tasks ||--o{ acquisition_attempts : executes
+    acquisition_tasks ||--o{ task_progress_events : reports
+    acquisition_attempts o|--o{ task_progress_events : attempts
     acquisition_tasks ||--o| discovery_history : explains_avoidance
     discovery_history o|--o{ discovery_history : cites_prior_retrieval
     knowledge_publications o|--o{ discovery_history : identifies_usable_basis
@@ -1250,6 +1252,20 @@ erDiagram
         uuid task_id PK, FK
         uuid publication_id PK, FK
     }
+    task_progress_events {
+        uuid task_id PK, FK
+        int sequence PK
+        text effect UK
+        text phase
+        text status
+        text outcome
+        uuid attempt_id FK
+        int attempt_number
+        uuid execution_id
+        text code
+        uuid publication_id
+        timestamptz recorded_at
+    }
 ```
 
 Before task admission returns, it persists these items:
@@ -1285,6 +1301,8 @@ Task `execution_id`, `execution_backend_pid` and `execution_actor` identify the 
 `recovery_count` keeps the total number of handoffs. `resumed_by` keeps the most recent 20 actors, and `phases` keeps the most recent 100 entries. Migration truncates legacy arrays. It keeps the original producer, the IDs, the exact support and the total known recovery count. See [ADR 0005](adr/0005-task-session-effect-ownership.md).
 
 A terminal outcome, the attempt completion and one `task_completion_events` row commit on the same fenced task connection. A task and publication receipt, if one exists, already committed atomically with its publication on that session. The receipt survives a lost terminal acknowledgment. The event has one unique task reference and keeps only a source-free identity and time. Migration and workspace reconciliation backfill legacy terminal tasks idempotently.
+
+`task_progress_events` (S13) holds the source-free progress events of a task. The primary key is (`task_id`, `sequence`), and `sequence` is above 0. UNIQUE (`task_id`, `effect`) makes a replay of the same commit write no row. `attempt_id` refers to `acquisition_attempts`. `publication_id` has no foreign key: the receipt in `acquisition_task_publications` owns that link. The admission transaction writes `accepted`, and the worker writes each other event in the owner transaction of its effect. The same transaction deletes the events of the task that are older than the newest 1,000. The migration writes one `snapshot` event (`sequence` 1, `recorded_at` null) for each task that has no event, and no other historical phase. The table holds no source text, path, provider handle or error text. See [progress events](tasks.md#progress-events).
 
 Inbox messages read the immutable outcome and coverage from the task. They read the current display and support state from the publication owner. They keep historical counts and withhold publication links that are unavailable. See [the completion contract](tasks.md#durable-completion-inbox).
 
@@ -1635,7 +1653,7 @@ The implemented `knowledge_graph_searches` table stores only human filter input,
 
 ## Task pipeline projection
 
-`TaskLineage` adds no table or physical relationship. It composes identities that already exist: `acquisition_tasks` → `acquisition_attempts` → `ingestion_runs` → `source_observations` → `derivations`. It also composes the exact prepared support and the `acquisition_task_publications` receipt → `knowledge_publications`/`knowledge_publication_support`.
+`TaskLineage` adds no table or physical relationship. The progress events of S13 are in `task_progress_events`, which the task owner writes; TR4 does not read them. It composes identities that already exist: `acquisition_tasks` → `acquisition_attempts` → `ingestion_runs` → `source_observations` → `derivations`. It also composes the exact prepared support and the `acquisition_task_publications` receipt → `knowledge_publications`/`knowledge_publication_support`.
 
 `cost_operations` keeps its logical task and attempt references. At creation, the public resolver of the task owner validates them, not a cross-owner accounting import or an SQL foreign key. The system reopens the current permissions, the derivation health and the accounting state independently. It persists no copied source text and no synthetic successful pipeline row. See [the task lineage contract](tasks.md#read-only-task-pipeline-lineage) for the finite history limits and the independent semantics of the committed frontier.
 
@@ -1815,7 +1833,7 @@ Owner: [`smi_ingestion`](../src/smi_ingestion/schema.sql), with [`evidence_sets`
 | `evidence_sets` | One named, immutable dataset registration: the manifest, byte digest, local import run, and actor and time. | The 19-post sample dataset. |
 | `evidence_set_members` | One ordered dataset member. It pins its local observation and derivation and the original source IDs. | Member 0 binds O1/D1 to the original exported observation reference. |
 
-### Task admission, schedules and outcomes — 14 tables
+### Task admission, schedules and outcomes — 15 tables
 
 Owner: [`smi_tasks`](../src/smi_tasks/schema.sql). See the [public task contract](tasks.md).
 
@@ -1835,6 +1853,7 @@ Owner: [`smi_tasks`](../src/smi_tasks/schema.sql). See the [public task contract
 | `acquisition_attempts` | One attributable worker attempt, with the exact ingestion run and the total recovery count. It has the most recent 20 recovery actors and 100 phases, the prepared support IDs and the times. | Worker B resumes the same run and support of Worker A after a disconnected session. A late Worker A cannot commit local effects. A valid subset can publish, and the failed remainder stays visible. |
 | `acquisition_task_publications` | A receipt that the task owns. It commits atomically with its exact knowledge publication. | Task T produced publication P. Recovery checks the prepared support and run lineage. Public request text and fetch-only input create no receipt. |
 | `task_completion_events` | One source-free event identity, task and time that commits with a terminal outcome. Each task has one unique event. | Reopen a usable, partial, no-update or failure result in **Inbox** after restart, with historical coverage and current permitted publication links. |
+| `task_progress_events` | One source-free progress event of a task: the `sequence` (PK with the task), the unique effect identity, the phase, the stored status and outcome, the attempt and execution, a closed code, a publication ID and the transaction time. A task keeps its newest 1,000 events. | T1 polls TR3 from its last cursor and shows `accepted`, `collecting`, `evidence_committed` and `publication_committed`. A legacy task shows one `snapshot` event. |
 
 ### Cost accounting — 8 tables
 
