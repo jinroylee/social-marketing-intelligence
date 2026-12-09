@@ -86,7 +86,7 @@ def state(status: str, outcome: str | None, running: bool, published: bool, evid
     if status == 'failed':
         return 'failed'
     if status == 'completed':
-        return _COMPLETED.get(outcome, 'completed_no_update')
+        return 'completed_no_update' if outcome is None else _COMPLETED.get(outcome, 'completed_no_update')
     if status in {'waiting', 'queued'}:
         return status
     if not running:

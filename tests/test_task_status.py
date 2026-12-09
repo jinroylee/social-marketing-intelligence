@@ -6,11 +6,12 @@ import json
 import threading
 from contextlib import contextmanager
 
+import psycopg
 import pytest
 
 from smi_ingestion.evidence import EvidenceError
 from smi_ingestion.evidence_sets import ActorContext
-from smi_tasks import AcquisitionTasks, OfflineRoute, OfflineTaskWorker, TaskAuthority, lineage, progress, runnable
+from smi_tasks import AcquisitionTasks, OfflineRoute, OfflineTaskWorker, TaskAuthority, TaskExecutionLost, lineage, progress, runnable
 from task_events_support import HUMAN, WORKER, SimulatedWait, all_events, campaign_task, run, sql
 
 ITEM_KEYS = {'task_id', 'origin', 'campaign_id', 'state', 'status', 'outcome', 'submitted_at', 'finished_at'}
@@ -238,7 +239,7 @@ def paused(tasks, evidence, task_id, *, when, collector=None):
         try:
             OfflineTaskWorker(tasks.db, evidence.root, collector=collector, on_execution=handles.append,
                               on_progress=hold, before_commit=hold).run_one(task_id, WORKER)
-        except Exception as error:  # the test may disconnect the session
+        except (TaskExecutionLost, psycopg.Error) as error:  # the test may disconnect the session
             errors.append(error)
 
     thread = threading.Thread(target=work)

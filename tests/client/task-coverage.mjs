@@ -16,6 +16,8 @@ try {
   }
   const {createI18n, applyLocale} = await import(pathToFileURL(path.join(directory, 'i18n.mjs')));
   const {catalogs} = await import(pathToFileURL(path.join(directory, 'catalogs.mjs')));
+  const response = await fetch(`${origin}/api/v1/tasks/${taskId}`);
+  assert.equal(response.status, 200);
   // S13: the task screen T1 renders the task page; tasks-http.mjs runs it over the same server and reports its elements.
   const output = execFileSync(process.execPath, [fileURLToPath(new URL('./tasks-http.mjs', import.meta.url)), origin, `/tasks/${taskId}`], {encoding: 'utf8', input: ''});
   const report = JSON.parse(output.trim().split('\n').at(-1).replace(/^REPORT /, ''));
