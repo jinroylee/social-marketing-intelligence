@@ -101,14 +101,22 @@ def _limits(stored: Any) -> Any:
     return {key: _count(stored.get(key)) for key in LIMIT_KEYS}
 
 
+# The old task page showed what the stored coverage covers. TR2 keeps these facts as closed values.
+COVERAGE_STATEMENTS = {'scope': frozenset({'bounded_query_discovery', 'bounded_requested_input'}), 'market_coverage': frozenset({'unknown'})}
+
+
 def _coverage(stored: Any) -> Any:
     if not isinstance(stored, dict):
         return unreadable()
-    projected = {}
+    projected: dict[str, Any] = {}
     for key in COVERAGE_KEYS:
         if key in stored:
             value = stored[key]
             projected[key] = (value if type(value) is bool else None) if key == 'retrieval_skipped' else _count(value)
+    for key, allowed in COVERAGE_STATEMENTS.items():
+        if key in stored:
+            value = stored[key]
+            projected[key] = value if type(value) is str and value in allowed else None
     return projected
 
 
