@@ -416,8 +416,10 @@ export function mountWorkspace({document, api, translator, freshness, location =
     for (const publication of Array.isArray(data.publications) ? data.publications : []) {
       const id = publication?.publication_id;
       const entry = inspector.make('article', {'data-lineage-publication': typeof id === 'string' ? id : ''});
-      entry.append(SAFE_ID.test(id ?? '') ? inspector.value('a', id, {href: `/knowledge/publications/${encodeURIComponent(id)}?include_synthetic=yes`})
-        : line(tr => taskValue(id, tr)),
+      // As the retired lineage page: a link only to a publication with current available support.
+      const query = data.include_synthetic === true ? '?include_synthetic=yes' : '';
+      entry.append(SAFE_ID.test(id ?? '') && publication?.availability === 'available'
+        ? inspector.value('a', id, {href: `/knowledge/publications/${encodeURIComponent(id)}${query}`}) : inspector.value('p', show(id)),
       line(labelled((tr, value) => tr.t('task.lineage.availability', {value}), publication?.availability), {'data-availability': ''}),
       line(labelled((tr, value) => tr.t('task.lineage.permitted', {value}), publication?.available_members), {'data-available-members': ''}),
       line(labelled((tr, value) => tr.t('task.lineage.unavailable', {value}), publication?.unavailable_members), {'data-unavailable-members': ''}));

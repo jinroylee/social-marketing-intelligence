@@ -66,6 +66,7 @@ const INTERPRETATION_COUNTS = Object.freeze([
 const part = (value, key) => isUnreadable(value) ? value : value && typeof value === 'object' ? value[key] : undefined;
 /** The value of each T1 fact, in the order of TASK_FACT_TEXT. An unreadable parent gives the unreadable value. */
 export const FACT_VALUES = Object.freeze({
+  status: task => task.status, outcome: task => task.outcome,
   workspace: task => task.workspace_id, origin: task => task.origin, initiator: task => task.initiator,
   submitted: task => task.submitted_at, finished: task => task.finished_at, scope_version: task => task.scope_version,
   scope: task => task.scope, limits: task => task.limits, attempt_limit: task => task.attempt_limit,

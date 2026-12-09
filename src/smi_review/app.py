@@ -34,7 +34,7 @@ from smi_monitoring.semantic import ControversyThreshold, SemanticAlerts
 from smi_tasks.schedules import ScheduledDiscovery
 from smi_tasks import AcquisitionTasks, TaskLineage, CampaignRecommendations, CompletionInbox, EnrichmentProposal, OfflineRoute, TaskAuthority, ProfileSupplement
 
-from . import lineage_views, context_views, semantic_views, alert_views, recent_views, enrichment_views, answer_views, cost_views, inbox_views, monitoring_views, planning_views, proposal_views, publication_views, query_views, schedule_views, task_views, views
+from . import context_views, semantic_views, alert_views, recent_views, enrichment_views, answer_views, cost_views, inbox_views, monitoring_views, planning_views, proposal_views, publication_views, query_views, schedule_views, task_views, views
 from .forms import identifier, one
 from .http import Response, BUNDLED_ASSETS, asset_response
 from .api import ApiRouter, PresentationSettings, is_api_target
@@ -288,16 +288,14 @@ class ReviewApp:
         match = re.fullmatch(r"/costs/([^/]+)", path)
         if match:
             return self.page("Cost detail", cost_views.detail(self.costs.read(identifier(match[1]), self.actor)))
-        match = re.fullmatch(r"/tasks/([^/]+)/lineage", path)
-        if match:
-            if not query.keys() <= {'include_synthetic'} or (query and query.get('include_synthetic') != ['yes']):
-                raise EvidenceError('invalid_form')
-            trace = self.lineage.read(identifier(match[1]), self.actor, include_synthetic=one(query, 'include_synthetic') == 'yes')
-            return self.page('Task pipeline lineage', lineage_views.detail(trace))
+        if re.fullmatch(r"/tasks/[^/]+/lineage", path):
+            # S13 AC12: the legacy lineage page is retired; TR4 and the shared inspector show the task lineage.
+            raise EvidenceError("record_not_found")
         match = re.fullmatch(r"/tasks/([^/]+)/costs", path)
         if match:
             task = self.tasks.read(identifier(match[1]), self.actor)
-            return self.page("Task costs", cost_views.index(self.costs.list(self.actor, task_id=task['task_id'])))
+            return self.page("Task costs", cost_views.index(self.costs.list(self.actor, task_id=task['task_id']))
+                             + cost_views.task_operations(self.costs.task_operations(task['task_id'], self.actor)))
         if path == "/inbox":
             return self.page("Completion inbox", inbox_views.index(self.inbox.list(self.actor), self.alerts.notifications(self.actor) + self.semantic_alerts.notifications(self.actor)))
         match = re.fullmatch(r"/inbox/([^/]+)", path)
@@ -310,13 +308,9 @@ class ReviewApp:
         match = re.fullmatch(r"/proposals/([^/]+)", path)
         if match:
             return self.page("Review enrichment proposal", proposal_views.detail(self.tasks.read_proposal(identifier(match[1]), self.actor), self.csrf))
-        if path == "/tasks":
-            return self.page("Acquisition tasks", task_views.index(self.tasks.list(self.actor)))
-        match = re.fullmatch(r"/tasks/([^/]+)", path)
-        if match:
-            task = self.tasks.read(identifier(match[1]), self.actor)
-            return self.page("Offline acquisition task", task_views.detail(task)
-                             + cost_views.task_summary(self.costs.list(self.actor, task_id=task['task_id'])))
+        if path == "/tasks" or re.fullmatch(r"/tasks/[^/]+", path):
+            # S13 AC11: the client shell of T1; an unknown or malformed task ID also gets the shell (T1 shows not found).
+            return self.page("Acquisition tasks", views.tasks_shell(), translated=True)
         match = re.fullmatch(r"/campaigns/([^/]+)/tasks/new", path)
         if match:
             return self._task_page(identifier(match[1]))

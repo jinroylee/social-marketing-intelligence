@@ -135,6 +135,16 @@ def workspace_index() -> str:
             '<section data-workspace-index aria-live="polite"></section><section data-workspace-detail aria-live="polite"></section>')
 
 
+def tasks_shell() -> str:
+    """Static mount points of the task screen T1 (S13 AC11); data comes from the /api/v1/tasks reads.
+
+    The page has no campaign index, so the workspace module mounts only the shared inspector.
+    """
+    return ('<div class="heading"><div><p class="eyebrow" data-i18n="task.eyebrow">Pipeline</p>'
+            '<h1 data-i18n="task.title">Acquisition tasks</h1></div></div>'
+            '<section data-tasks aria-live="polite"></section><section data-workspace-detail aria-live="polite"></section>')
+
+
 def dataset_comparison_page(campaign, current, datasets, csrf, error=None) -> str:
     """The frozen-dataset comparison form of the current brief; the result opens in the comparison screen."""
     campaign_id = campaign["campaign_id"]

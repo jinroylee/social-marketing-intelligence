@@ -27,6 +27,25 @@ def task_summary(operations):
     return content
 
 
+def task_operations(attributed):
+    """Show the current cost control and each operation detail of one task (S13 AC12, from the retired task pages).
+
+    ``attributed`` is ``UsageAccounting.task_operations``: the newest 100 exact task operations and ``truncated``.
+    """
+    operations = attributed['operations']
+    content = task_summary(operations)
+    content += ('<h2>Attributable usage and costs</h2><p>Newest 100 exact task operations. Recorded attribution does not establish '
+                'complete billing coverage. Missing costs are unknown; currencies and accounting periods are not combined.</p>')
+    if attributed['truncated']:
+        content += '<p>Cost operation history truncated; older attribution remains outside this view.</p>'
+    if not operations:
+        content += '<p>No recorded attributable operation. Cost is unknown.</p>'
+    for operation in operations:
+        content += f'<p><a href="/costs/{e(operation["operation_id"])}">Cost operation {e(operation["operation_id"])}</a></p>'
+        content += detail(operation).replace('<h1>Cost detail</h1>', '<h3>Cost detail</h3>')
+    return content
+
+
 def index(operations):
     """List at most 100 retained operations; missing records establish no zero cost."""
     content = '<h1>Usage and costs</h1><p>Newest 100 operations. Coverage beyond configured records is unknown. Open an operation for its authoritative scope allowance.</p>'
