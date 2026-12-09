@@ -210,9 +210,9 @@ Inputs: `reviews/S13-contract-gaps.md`, `reviews/S13-constraints.md` (copied to 
 - Docs lines for E54 and E56: `docs/tasks.md:145` and `:729`; the lineage page section is now `docs/local-review.md:605` (before: `:314`).
 - Unchanged and checked: `navigation.json` `pipeline` (`/tasks`); `freshness.open`; the 303 `Location` of `POST /campaigns/{id}/tasks` (`app.py:476`) and `POST /proposals/{id}/approve` (`app.py:469`); the offer URL `/?view=offer&offer=<event_id>`; the inspector kinds in `workspace.mjs:80` (campaign, candidate).
 
-### Open item
+### G12 (decided after the gap merge)
 
-- G12 has no DECISION or RULE line in the Answerer files and no constraint line. AC4 and E27 carry [S13-G12]. The contract keeps E27 for tasks with no live session.
+- S13-G12: `resumable` is false while a live worker holds the task, and true for a retryable code only when no live worker holds it. AC4 states the rule; E27, E42 and AC10 name the no-live-session case; the new row E84 covers the live-worker case. The [S13-G12] markers are removed.
 
 ### Note on the G1 decision line
 
