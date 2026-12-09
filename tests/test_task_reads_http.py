@@ -431,15 +431,18 @@ def test_e45_every_closed_scope_key_reads_a_tampered_value_as_null(stack, tmp_pa
               'search_queries': ['kept as stored'],
               'discovery': {'query': 'kept as stored', 'subject_ids': [value], 'published_from': value, 'published_before': value},
               'schedule': {key: value for key in ('occurrence_id', 'configuration_version', 'keyword_key', 'accounting_day', 'operator_id')}}
-    sql(tasks, 'UPDATE acquisition_tasks SET scope=scope || %s::jsonb, initiator_id=%s WHERE id=%s', (json.dumps(tamper), PATH_TEXT, task_id))
+    # An empty initiator ID is not a known actor (S13-G22); TR4 then shows null, as TR2 does.
+    sql(tasks, "UPDATE acquisition_tasks SET scope=scope || %s::jsonb, initiator_id='' WHERE id=%s", (json.dumps(tamper), task_id))
     with served_tasks(tasks) as client:
         tr2, tr4 = scope_and_authority(client, task_id)
     scope, authority = tr2['scope'], tr4['authority']
-    assert all(scope[key] is None for key in SCALAR_KEYS) and all(scope[key] == [None] for key in LIST_KEYS)
+    assert {key: scope[key] for key in SCALAR_KEYS} == dict.fromkeys(SCALAR_KEYS) and len(SCALAR_KEYS) == 14
+    assert {key: scope[key] for key in LIST_KEYS} == dict.fromkeys(LIST_KEYS, [None])
     assert (scope['purpose'], scope['search_queries'], scope['discovery']['query']) == ('kept as stored', ['kept as stored'], 'kept as stored')
     assert scope['discovery'] == {'query': 'kept as stored', 'subject_ids': [None], 'published_from': None, 'published_before': None}
     assert set(scope['schedule'].values()) == {None} and authority['schedule'] == scope['schedule']
-    assert all(authority[key] is None for key in ('route', 'route_version', 'campaign_id', 'brief_id', 'brief_version', 'shortlist_id'))
+    keys = ('route', 'route_version', 'campaign_id', 'brief_id', 'brief_version', 'shortlist_id')
+    assert {key: authority[key] for key in keys} == dict.fromkeys(keys)
     assert authority['initiator'] is None and tr2['initiator'] is None
     body = json.dumps([tr2, tr4])
     assert not [text for text in LEAKED if text in body]
