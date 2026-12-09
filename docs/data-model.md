@@ -23,7 +23,7 @@ These modules own the physical schemas:
 
 A campaign is a marketing effort in which a brand asks creators to promote a product. In this system, a campaign is an internal planning record that a marketer (the end user) creates. A creator is a person, group or organization that publishes content on social platforms. Monitoring (market monitoring) is the continuous observation of public social media evidence about a market. Monitoring is independent of campaigns. The [glossary](../GLOSSARY.md) gives the full definitions of these terms.
 
-The diagrams cover all 92 installed tables. They show primary keys, important foreign keys and ownership fields. The SQL is the authority for complete columns and constraints. The [reading guide](#reading-the-records) follows a real sample, and the [dictionary](#table-dictionary) explains every table. The linked schemas below also own graph manifests, periodic polling and operational review.
+The diagrams cover all 93 installed tables. They show primary keys, important foreign keys and ownership fields. The SQL is the authority for complete columns and constraints. The [reading guide](#reading-the-records) follows a real sample, and the [dictionary](#table-dictionary) explains every table. The linked schemas below also own graph manifests, periodic polling and operational review.
 
 ```mermaid
 erDiagram
