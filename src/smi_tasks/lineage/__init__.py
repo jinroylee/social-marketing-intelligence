@@ -120,6 +120,11 @@ class TaskLineage:
                 'costs': UsageAccounting(self.db, self.workspace_id).task_operations(task['task_id'], actor),
                 'include_synthetic': include_synthetic, 'snapshot': 'independent_committed_owner_reads', 'market_coverage': 'unknown'}
 
+    def current(self, task_id: str, actor: ActorContext, *, include_synthetic: bool = False) -> dict[str, Any]:
+        """The S13 TR4 lineage with the current state of each support item; see ``current.current``."""
+        from .current import current
+        return current(self, task_id, actor, include_synthetic=include_synthetic)
+
     @staticmethod
     def _stages(task, attempts):
         source = ingestion = publication = 'not_started'
