@@ -287,6 +287,9 @@ def status(tasks, task_id: Any, actor) -> dict[str, Any]:
     terminal = row['status'] in {'completed', 'failed'}
     owned = row['running'] and not terminal
     view = tasks.read(task_id, actor)
+    # The owner coverage holds the committed publication after G1 adoption (S13-G1); a stored value that is not
+    # an object keeps the unreadable value, because the owner reads it as {}.
+    coverage = view['coverage'] if isinstance(row['coverage'], dict) else row['coverage']
     completion = CompletionInbox(tasks.db, tasks.workspace_id).read_task(task_id, actor) if row['outcome'] is not None else None
     offer = completion['campaign_discovery'] if completion else None
     return {**progress.list_item(row), 'workspace_id': tasks.workspace_id,
@@ -296,7 +299,7 @@ def status(tasks, task_id: Any, actor) -> dict[str, Any]:
             'execution': {'state': view['execution']['state'], 'owner': progress.known_actor(row['execution_actor']) if owned else None},
             'failure': {'phase': row['failure_phase'] if row['failure_phase'] in progress.FAILURE_PHASES else None,
                         'code': progress.failure_code(row['failure_code'])} if row['failure_code'] is not None else None,
-            'waiting': _waiting(row), 'historical_coverage': _coverage(row['coverage']),
+            'waiting': _waiting(row), 'historical_coverage': _coverage(coverage),
             'attempts': [{'attempt_id': str(a['id']), 'number': a['number'], 'run_id': str(a['run_id']), 'recovery_count': a['recovery_count'],
                           'started_at': progress.utc(a['started_at']), 'finished_at': progress.utc(a['finished_at'])} for a in attempts],
             'attempt_count': attempt_count, 'attempts_truncated': attempt_count > len(attempts),
@@ -305,6 +308,6 @@ def status(tasks, task_id: Any, actor) -> dict[str, Any]:
             'completion': {'event_id': completion['event_id'],
                            'regeneration_offered': bool(offer and offer.get('regeneration_href'))} if completion else None,
             'head': head, 'progress': _progress(row['progress_type'], view['progress']),
-            'interpretation': _interpretation(row['coverage']),
+            'interpretation': _interpretation(coverage),
             'discovery_history': _closed(view['discovery_history'], HISTORY_KEYS), 'daily_allowance': _allowance(view['daily_allowance']),
             'supplementation': _supplementation(view['supplementation'])}
