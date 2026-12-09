@@ -217,3 +217,13 @@ Inputs: `reviews/S13-contract-gaps.md`, `reviews/S13-constraints.md` (copied to 
 ### Note on the G1 decision line
 
 The Answerer DECISION line of G1 is "(a)", and option (a) of the gap table is `published`. The RULE line and the constraint S13-G1 say `recoverable`. The contract follows the RULE and the constraint, which bind.
+
+## Correction round 1 (S13-r1fix)
+
+- C1: TR2 `progress` reads as unreadable when the stored value is not a JSON object.
+- C2: contract AC1 now says that an event identity is kept only while its event is retained (S13-R1-C2). The same line is in `docs/tasks.md` and `src/smi_tasks/AGENTS.md`. There is no code or schema change.
+- C3 and C4: each closed-set test on a stored value first requires a string (`progress.known_actor`, `status._interpretation`, `store.read_committed_publication`).
+- C5 (S13-R1-C56): `AcquisitionTasks.read` and `TaskLineage.read` read a wrong-type scope, schedule, accounting day, progress phase, supplementation or support entry as empty, so TR2 and TR4 answer 200.
+- C6 (S13-R1-C56): `status.closed_scope` is the one projection of TR2 `scope` and of the scope keys of TR4 `authority`. A value that does not have the closed shape of its key reads as null. TR4 `authority.initiator` is a known actor or null.
+- C7: TR4 sends two derivations of one observation in separate validity calls and combines the calls into one ingestion owner entry.
+- Report: `implementor/S13-r1fix-report.md`.
