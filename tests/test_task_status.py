@@ -12,7 +12,7 @@ import pytest
 from smi_ingestion.evidence import EvidenceError
 from smi_ingestion.evidence_sets import ActorContext
 from smi_tasks import AcquisitionTasks, OfflineRoute, OfflineTaskWorker, TaskAuthority, TaskExecutionLost, lineage, progress, runnable
-from task_events_support import HUMAN, WORKER, SimulatedWait, all_events, campaign_task, run, sql
+from task_events_support import HUMAN, WORKER, SimulatedWait, all_events, campaign_task, run, served_tasks, sql
 
 ITEM_KEYS = {'task_id', 'origin', 'campaign_id', 'state', 'status', 'outcome', 'submitted_at', 'finished_at'}
 DEEP = '[' * 10_000 + ']' * 10_000
@@ -473,3 +473,20 @@ def test_e28_new_owner_codes_are_registered():
                                'publication_prepared', 'interpretation_prepared', 'publication_committed', 'completed')
     assert progress.STATES == ('failed', 'completed_usable', 'completed_partial', 'completed_no_update', 'waiting', 'queued',
                                'recoverable', 'published', 'retrieved_not_usable', 'running')
+
+
+# S13-R1-C1: TR2 `progress` of a stored value that is not a JSON object --------------------------------------------------
+
+
+@pytest.mark.parametrize(('stored', 'expected'), [
+    ('"not-an-object"', {'state': 'unreadable', 'code': 'task_value_unreadable'}), ('[]', {'state': 'unreadable', 'code': 'task_value_unreadable'}),
+    ('5', {'state': 'unreadable', 'code': 'task_value_unreadable'}), ('true', {'state': 'unreadable', 'code': 'task_value_unreadable'}),
+    ('{"phase":"queued"}', {'phase': 'queued'}), ('null', {'phase': 'queued'}), ('{}', {'phase': 'queued'})], ids=short)
+def test_e19_a_non_object_progress_reads_as_unreadable(stack, tmp_path, stored, expected):
+    tasks, _, _, task_id = campaign_task(stack, tmp_path)
+    sql(tasks, 'UPDATE acquisition_tasks SET progress=%s::jsonb WHERE id=%s', (stored, task_id))
+    assert tasks.status(task_id, HUMAN)['progress'] == expected
+    with served_tasks(tasks) as client:
+        code, body = client.get(f'/tasks/{task_id}')
+    assert code == 200 and body['data']['progress'] == expected
+    assert tasks.page(HUMAN)['tasks'][0]['state'] == 'queued'
