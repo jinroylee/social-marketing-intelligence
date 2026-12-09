@@ -521,3 +521,19 @@ def test_e71_e72_an_actor_kind_of_a_wrong_type_reads_as_null(stack, tmp_path, re
 def test_e72_known_actor_of_a_kind_of_a_wrong_type_is_none(kind):
     assert progress.known_actor({'actor_id': 'w', 'kind': kind}) is None
     assert progress.known_actor({'actor_id': 'w', 'kind': 'human'}) == {'actor_id': 'w', 'kind': 'human'}
+
+
+@pytest.mark.parametrize('status', ['[]', '{}'])
+def test_e71_a_wrong_type_interpretation_status_of_a_prepared_task_keeps_the_reads_at_200(stack, tmp_path, status):
+    """C3/C4 class instance in the shared reader: the committed-publication check of a prepared task."""
+    tasks, _, evidence, task_id = campaign_task(stack, tmp_path)
+    run(tasks, evidence, task_id)
+    assert isinstance(tasks.read(task_id, HUMAN)['coverage'].get('interpretation'), dict)
+    sql(tasks, "UPDATE acquisition_tasks SET status='publishing', outcome=NULL, finished_at=NULL, "
+               "progress='{\"phase\": \"publication_prepared\"}'::jsonb, "
+               "coverage=jsonb_set(coverage,'{interpretation,status}',%s::jsonb) WHERE id=%s", (status, task_id))
+    assert tasks.read(task_id, HUMAN)['task_id'] == task_id
+    assert tasks.status(task_id, HUMAN)['interpretation'] is None
+    with served_tasks(tasks) as client:
+        assert client.get(f'/tasks/{task_id}')[0] == 200
+        assert client.get(f'/tasks/{task_id}/lineage?synthetic=true')[0] == 200
