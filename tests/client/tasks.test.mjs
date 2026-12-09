@@ -306,7 +306,7 @@ test('interpretation, discovery history, daily allowance and supplementation pan
       publication_id: null, processing_complete: true, outcome: 'no_usable_update'},
     daily_allowance: {accounting_day: '2026-11-01', accounting_timezone: 'Asia/Tokyo', limit: 10, used: 3, remaining: 7, enforcement: 'enforced',
       counts: {admitted_posts: 3, limit_excluded_posts: 1}, occurrence_counts: {admitted_posts: 2}},
-    supplementation: {status: 'not_requested', reason: null, current_support_count: 0, available_count: 0}}))});
+    supplementation: {state: 'stopped', decision: 'stop', reason: 'profile_target_not_approved', current_support_count: 0, available_count: 0}}))});
   await s.settle();
   const labels = s.all('[data-i18n]').filter(node => node.getAttribute('data-i18n').startsWith('task.interpretation.'));
   assert.equal(labels.length, 8);
@@ -325,7 +325,27 @@ test('interpretation, discovery history, daily allowance and supplementation pan
     assert.ok(texts.includes(line), line);
   }
   assert.ok(texts.some(text => text.startsWith('Fewer records can be returned')));
-  assert.ok(s.one('[data-task-supplementation]').textContent.includes('not_requested'));
+  const supplementation = s.one('[data-task-supplementation]');
+  assert.equal(supplementation.querySelector('[data-supplementation="state"]').textContent, 'State: Stopped');
+  assert.equal(supplementation.querySelector('[data-supplementation="decision"]').textContent, 'Decision: Do not retrieve');
+  assert.equal(supplementation.querySelector('[data-supplementation="reason"]').textContent, 'Reason: The profile target is not approved.');
+});
+
+test('C7: the supplementation state, decision and reason render through the catalog in EN and KO', async () => {
+  const value = {state: 'completed', decision: 'retrieve', reason: 'field_observed', current_support_count: 1, available_count: 1};
+  for (const locale of ['en', 'ko']) {
+    const s = setup({locale, routes: detailRoutes(task({supplementation: value}))});
+    await s.settle();
+    const text = field => s.one(`[data-task-supplementation] [data-supplementation="${field}"]`).textContent;
+    const c = catalogs[locale];
+    assert.equal(text('state'), c['task.supplementation.state'].replace('{value}', c['task.supplementationState.completed']), locale);
+    assert.equal(text('decision'), c['task.supplementation.decision'].replace('{value}', c['task.supplementationDecision.retrieve']), locale);
+    assert.equal(text('reason'), c['task.supplementation.reason'].replace('{value}', c['task.supplementationReason.field_observed']), locale);
+    for (const field of ['state', 'decision', 'reason']) {
+      assert.ok(!text(field).includes(c['task.fact.none']), `${locale} ${field}`);
+      assert.ok(!/completed|retrieve|field_observed/.test(text(field)), `${locale} ${field} shows a raw code`);
+    }
+  }
 });
 
 test('E47: task lineage in the shared inspector; a left-out item goes on revalidation; withheld clears', async () => {
