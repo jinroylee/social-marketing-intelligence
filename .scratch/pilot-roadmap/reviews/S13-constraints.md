@@ -29,4 +29,5 @@
 - S13-G25: When the "accepted" event does not exist, the screen shows the submit time as the acceptance and says that older events were removed or are not recorded.
 - S13-G26: The stored phases and the new events both count as proof that evidence was saved.
 - S13-G27: Add the listed facts (initiator, immutable scope, limits, attempt limit, proposal approval, original authority and producer, resumed by, recorded phases, resource limits) to the new reads and the screen before the old task pages go.
+- S13-G12: `resumable` is false while a live worker holds the task, even when the stored status is "waiting" for a retryable reason, and it is true for a retryable reason only when no live worker holds the task.
 - S13-L: Run S13 in the full lane.
