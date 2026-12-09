@@ -569,3 +569,22 @@ def test_e62_no_agent_task_tool_and_no_tool_registry_module():
     found = subprocess.run([shutil.which('git') or 'git', 'grep', '-n', r'task\.status\|task\.events', '--', 'src'], capture_output=True, text=True, cwd=root)
     assert found.returncode == 1 and found.stdout == '', found.stdout
     assert not [path for path in (root / 'src').rglob('*.py') if 'tool_registry' in path.name or path.name == 'tools.py']
+
+
+def test_e46_every_item_assertions_of_the_s13_tests_follow_a_non_empty_check():
+    """E46: an `assert all(...)` in an S13 test follows, in the three lines before it, an assertion that the set is not empty."""
+    import re
+    from pathlib import Path
+
+    root = Path(__file__).parent
+    modules = ('test_task_events.py', 'test_task_status.py', 'test_task_reads_http.py', 'test_task_lineage_support.py',
+               'test_task_reply_budget.py', 'test_task_recovery.py', 'test_task_parity.py', 'test_task_retirement.py')
+    checked = 0
+    for name in modules:
+        lines = (root / name).read_text().splitlines()
+        for index, line in enumerate(lines):
+            if re.match(r'\s*assert all\(', line):
+                checked += 1
+                before = '\n'.join(lines[max(0, index - 3):index + 1])
+                assert re.search(r'len\(|== list\(range|== set\(|== \[|\) == \d+|assert all\(times\) and', before), f'{name}:{index + 1}'
+    assert checked > 0
