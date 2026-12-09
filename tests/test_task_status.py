@@ -588,7 +588,8 @@ def test_e71_the_untampered_task_read_equals_the_e29_literal(stack, tmp_path):
     reads_answer(tasks, task_id)
 
 
-@pytest.mark.parametrize(('statement', 'value'), [(SCOPE, '"text"'), (SCHEDULE, '4'), (SCHEDULE, '[]'), (DAY, '5')], ids=short)
+@pytest.mark.parametrize(('statement', 'value'), [(SCOPE, '"text"'), (SCHEDULE, '4'), (SCHEDULE, '[]'), (DAY, '5'),
+                                                (DAY, '"not-a-day"'), (DAY, '"2026-13-40"')], ids=short)
 def test_e71_a_schedule_task_with_a_wrong_type_schedule_has_no_allowance_and_reads_at_200(stack, tmp_path, statement, value):
     from test_task_parity import built
 
