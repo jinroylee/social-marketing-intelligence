@@ -233,6 +233,27 @@ def test_e44_g1_tr2_coverage_shows_the_committed_publication(stack, tmp_path):
     assert recoverable['interpretation'] == completed['interpretation']
 
 
+def test_c10_g1_tr2_interpretation_counts_the_committed_claims(stack, tmp_path):
+    """C10: after G1 adoption TR2 `interpretation.published_claims` counts the claims of the committed publication."""
+    from smi_tasks import OfflineTaskWorker
+    from task_events_support import WORKER
+    from test_automated_interpretation import CAPTION, Interrupted, pause_at
+    from test_keyword_discovery import approved_task, discovery_setup, record
+
+    tasks, evidence, _ = discovery_setup(stack, tmp_path, [record('post-1', caption=CAPTION)])
+    task_id = approved_task(tasks)
+    with pytest.raises(Interrupted):
+        OfflineTaskWorker(tasks.db, evidence.root, on_progress=pause_at('publication_committed')).run_one(task_id, WORKER)
+    claims = len(tasks.read_committed_publication(task_id, HUMAN)['interpretation_ids'])
+    owner = tasks.read(task_id, HUMAN)['coverage']
+    assert claims > 0 and (owner['published_members'], owner['unpublished_members']) == (1, 0)
+    with served_tasks(tasks) as client:
+        data = client.get(f'/tasks/{task_id}')[1]['data']
+    assert data['state'] == 'recoverable'
+    assert data['interpretation']['published_claims'] == claims
+    assert (data['historical_coverage']['published_members'], data['historical_coverage']['unpublished_members']) == (1, 0)
+
+
 def test_e44_g1_a_fault_before_completion_after_the_publication_commit_is_recoverable(stack, tmp_path):
     tasks, _, evidence, task_id = campaign_task(stack, tmp_path)
 
