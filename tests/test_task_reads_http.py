@@ -366,3 +366,16 @@ def test_ac6_a_task_with_claims_reads_both_validity_ports(stack, tmp_path):
         assert (body['data']['support_count'], len(body['data']['support'])) == (1, 1)
         assert 'APRILSKIN' not in json.dumps(body)
         assert client.get(f'/tasks/{task_id}')[1]['data']['interpretation']['published_claims'] == 1
+
+
+@pytest.mark.parametrize('suffix', ['?status=%00', '?status=queued%00', '?campaign_id=%ED%A0%80', '?origin=campaign%ED%A0%80',
+                                    '/{task}?x=%00', '/{task}/events?after=%00', '/{task}/events?limit=1%ED%A0%80',
+                                    '/{task}/lineage?synthetic=true%00', '/{task}/lineage?synthetic=%ED%A0%80', '/%00', '/%ED%A0%80/events'])
+def test_c3_12_u0000_and_a_lone_surrogate_in_a_read_query_are_400_before_the_owner_call(stack, tmp_path, monkeypatch, suffix):
+    """C3.12: the reads store no text; a query value or path ID with U+0000 or a lone surrogate is 400 and calls no owner."""
+    tasks, _, _, task_id = campaign_task(stack, tmp_path)
+    before = table_rows(tasks)
+    calls = Calls(monkeypatch)
+    with served_tasks(tasks) as client:
+        bad_request(client.get('/tasks' + suffix.replace('{task}', task_id)))
+    assert calls.names == [] and table_rows(tasks) == before
