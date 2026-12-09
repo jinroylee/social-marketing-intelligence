@@ -69,7 +69,7 @@ def current(lineage, task_id: str, actor: ActorContext, *, include_synthetic: bo
     trace = lineage.read(task_id, actor, include_synthetic=include_synthetic)
     task = AcquisitionTasks(lineage.db, lineage.workspace_id).read(task_id, actor)
     attempts = sorted(trace['attempts'], key=lambda a: (a['started_at'], a['attempt_id']), reverse=True)
-    runs = {}
+    runs: dict[tuple[str, str], str] = {}
     items: list[tuple[str, str]] = []
     for attempt in trace['attempts']:
         for pair in _pairs(attempt['prepared_support']):
@@ -79,7 +79,10 @@ def current(lineage, task_id: str, actor: ActorContext, *, include_synthetic: bo
         items += _pairs(publication['support'])
     items = list(dict.fromkeys(items))
     checked = items if len(items) <= CHECKED_SUPPORT else items[:SHOWN_SUPPORT]
-    owners, shown, restricted, expiries = {}, [], 0, []
+    owners: dict[str, Any] = {}
+    shown: list[dict[str, Any]] = []
+    restricted = 0
+    expiries: list[str] = []
     try:
         if checked:
             validity = IngestedEvidence(lineage.db, lineage.workspace_id).validity(checked, actor, include_synthetic=True)

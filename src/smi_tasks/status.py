@@ -57,7 +57,8 @@ def page_query(status, outcome, origin, campaign_id, cursor, limit) -> None:
 def page(db, workspace_id: str, *, status=None, outcome=None, origin=None, campaign_id=None, cursor=None, limit=25) -> dict[str, Any]:
     """TR1: the matching tasks, ``submitted_at`` then task ID descending, strictly after ``cursor``; at most ``limit``."""
     page_query(status, outcome, origin, campaign_id, cursor, limit)
-    where, params = [sql.SQL('t.workspace_id=%s')], [workspace_id]
+    where: list[sql.Composable] = [sql.SQL('t.workspace_id=%s')]
+    params: list[Any] = [workspace_id]
     for column, value in (('status', status), ('outcome', outcome), ('origin', origin), ('campaign_id', campaign_id)):
         if value is not None:
             where.append(sql.SQL('t.{}=%s').format(sql.Identifier(column)))
@@ -116,7 +117,8 @@ def _interpretation(stored: Any) -> dict[str, Any] | None:
     interpretation = stored.get('interpretation') if isinstance(stored, dict) else None
     if not isinstance(interpretation, dict) or interpretation.get('status') not in INTERPRETATION_STATUSES:
         return None
-    counts = interpretation.get('coverage') if isinstance(interpretation.get('coverage'), dict) else {}
+    coverage = interpretation.get('coverage')
+    counts: dict[str, Any] = coverage if isinstance(coverage, dict) else {}
     catalogs, claims = interpretation.get('catalogs'), interpretation.get('interpretation_ids')
     published = bool(_count(stored.get('published_members')))
     return {'status': interpretation['status'], 'catalog_count': len(catalogs) if isinstance(catalogs, list) else None,
@@ -158,7 +160,8 @@ def _allowance(value: Any) -> dict[str, Any] | None:
 def _supplementation(value: Any) -> dict[str, Any] | None:
     if not isinstance(value, dict):
         return None
-    current = value.get('current_support') if isinstance(value.get('current_support'), list) else []
+    support = value.get('current_support')
+    current: list[Any] = support if isinstance(support, list) else []
     return {'status': value.get('status') if isinstance(value.get('status'), str) else None,
             'reason': value.get('reason') if isinstance(value.get('reason'), str) else None,
             'current_support_count': len(current),
