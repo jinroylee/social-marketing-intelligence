@@ -1,0 +1,282 @@
+comparison base=5460afeec3b5c26901d48767cdc8d208e706d04f head=working-tree-and-index
+All checks passed!
+mypy 2.4.1: 22 changed Python files
+Success: no issues found in 22 source files
+import-linter 2.17
+
+╔══╗─────────▶╔╗ ╔╗      ╔╗◀───┐
+╚╣╠╝◀─────┐  ╔╝╚╗║║────▶╔╝╚╗   │
+ ║║   ╔══╦══╦╩╗╔╝║║  ╔╦═╩╗╔╝╔═╦══╗
+ ║║╔══╣╔╗║╔╗║╔╣║ ║║ ╔╬╣╔╗║║ ║│║╔═╝
+╔╣╠╣║║║╚╝║╚╝║║║╚╗║╚═╝║║║║║╚╗║═╣║
+╚══╩╩╩╣╔═╩══╩╝╚═╝╚═══╩╩╝╚╩═╩╩═╩╝
+  └──▶║║                    ▲ 
+      ╚╝────────────────────┘
+
+
+---------
+Contracts
+---------
+
+Analyzed 175 files, 707 dependencies.
+-------------------------------------
+
+I1 accounting imports no task code KEPT
+I2 campaign core imports no tasks KEPT
+I3 the answer owner imports no tasks KEPT
+I4 knowledge imports no tasks KEPT
+I5 monitoring has no campaign dependency except the shared Responses transport KEPT (2 ignored imports)
+I6 the runtime imports no review code except its CLI entry point's configurationKEPT (1 ignored import)
+I7 domain owners import no review code except the entry points' configuration KEPT (5 ignored imports)
+I8 configuration imports no entry point KEPT
+I9 lower-level ingestion imports no monitoring (direct imports) KEPT
+I10 ReviewApp imports no configuration parser or CLI adapters KEPT
+I11 schedules import no other task module at run time KEPT
+
+Contracts: 11 kept, 0 broken.
+Documentation links, physical ERD coverage and instruction symlinks passed.
+Documentation freshness passed.
+Client catalogs passed: 425 keys in EN/KO; 367 references checked.
+✔ read/governed/withheld envelopes and all retry kinds parse without displaying server text (11.020042ms)
+✔ malformed envelope rejected: {"api_version":2} (0.461042ms)
+✔ malformed envelope rejected: {"kind":"unknown"} (0.121958ms)
+✔ malformed envelope rejected: {"content_state":"source_free","frontier":{"x":1}} (0.118042ms)
+✔ malformed envelope rejected: {"content_state":"governed"} (0.162833ms)
+✔ malformed envelope rejected: {"checked_at":"yesterday"} (0.110833ms)
+✔ malformed envelope rejected: {"correlation_id":"secret-handle"} (0.0965ms)
+✔ malformed envelope rejected: {"data":[]} (0.092666ms)
+✔ malformed envelope rejected: {"message":"server-secret"} (0.227875ms)
+✔ malformed envelope rejected: {"allowed_actions":["secret <script>"]} (0.295125ms)
+✔ malformed envelope rejected: {"request_id":"12345678-1234-1234-1234-123456789abc"} (0.101709ms)
+✔ malformed envelope rejected: {"receipt":{}} (0.077791ms)
+✔ new commands get independent IDs, exact retries retain frozen target/head/payload/ID (20.589625ms)
+✔ pre-dispatch command error can omit an unvalidated request ID (0.249417ms)
+✔ foreign destinations and redirects fail without raw text or an automatic retry (0.2975ms)
+✔ untrusted body becomes a fixed error (0.365166ms)
+✔ untrusted body becomes a fixed error (0.162334ms)
+✔ untrusted body becomes a fixed error (0.150666ms)
+✔ untrusted body becomes a fixed error (0.169416ms)
+✔ bounded response consumption cancels an oversized stream (0.441875ms)
+✔ timeout/lost command never reissues the operation (5.956ms)
+✔ e34 each AC3 reason has one client map entry with its own EN and KO text (4.684208ms)
+✔ e35 an unknown or null reason shows the unavailable text (2.86475ms)
+✔ e34 the error parser accepts reason as a code or null and refuses other values (2.906458ms)
+✔ ac14 decisions keys: identical EN/KO keys and placeholders; one key per status, label, code and view state (1.154459ms)
+✔ ac14 every finite decisions map entry has EN and KO text and unknown codes fall back (2.78325ms)
+✔ e36 check_client.mjs reads the reason map: removing one entry, or one KO decisions key, makes it fail (360.296417ms)
+✔ ac15 campaign history links to the task form, the planning page and the frozen-dataset form in EN and KO (35.1605ms)
+✔ ac15 curation dialog starts from the saved selections and order of the source revision; reasons start empty (7.31775ms)
+✔ ac15 curation prefill: seed keeps a later choice and drops withdrawn support (0.184375ms)
+✔ ac15 an ID that starts with a digit is shown as a code; text that is not a code is not shown (1.614875ms)
+✔ ac13 query keys: canonical UUIDs and known views only; a bad value shows not found and sends no request (30.291708ms)
+✔ ac13 new brief: one R1 command with the exact brief document, then the interpretation view in one history entry (8.94325ms)
+✔ ac13 brief bounds (AC8) are hints only: the form shows them and still sends the value uncut (3.964917ms)
+✔ e60 KO draft with CJK and emoji survives the EN switch and a stale-head 409 with request ID and selection kept (4.246334ms)
+✔ ac13 a failure after a possible effect keeps the handle; only the person sends it again (5.082542ms)
+✔ ac13 interpretation view: explicit "use this interpretation", no preselected method, exact R4 and R5 bodies (4.241792ms)
+✔ ac13 campaign history: R10 and R11 newest first with cursor paging and links to the screens (2.563917ms)
+✔ e59 shortlist view: after a support withdrawal the next successful revalidation removes reason, rationale, gaps and evidence (2.868375ms)
+✔ ac13 shortlist view: governed values only while the lease is valid; expiry clears them and an error restores nothing (1.666708ms)
+✔ ac13 shortlist view: method, producer, constraints, coverage, each disposition and the successor links (4.431666ms)
+✔ ac13 not_recorded disposition: the retry action sends one R7 command and reads the shortlist again (2.061666ms)
+✔ ac13 full unknown list: R13 unknowns plus criterion:<id> for each unknown judgment, in criteria order (0.343292ms)
+✔ ac13 comparison view: criteria at the top, judgments by criterion ID, paging and the curation dialog with confirmation (3.542ms)
+✔ ac13 curation: a confirmed empty selection is sent; a 409 keeps the selection and shows the heads (2.444667ms)
+✔ ac13 offer view: accept sends R8 with the brief, both heads and the explicitly chosen interpretation (2.914917ms)
+✔ ac13 screens build text nodes only and keep no value in browser storage (2.409167ms)
+✔ ac13 every module that entry.mjs loads is in the served bundled asset list of http.py (1.583ms)
+✔ s12-r1-c8 shortlist view: labels come from the criteria at the top; next and previous load the selected pages (2.100875ms)
+✔ s12-r1-c8 the saved acknowledgements join the other codes and each acknowledged judgment, in criteria order (0.090583ms)
+✔ s12-r1-c8 readAllSelected reads every page of 23 in rank order and stops on the first failure (0.086875ms)
+✔ s12-r2-c2 readAllSelected follows pages that stop before 1 MiB with fewer than 23 items (0.104ms)
+✔ s12-r1-c4 every malformed decision ID shows not found without a request, whichever screen the view selects (5.192458ms)
+✔ s12-r3-c4 readHeads uses the S12 history reads, not the S10 campaign read (2.81825ms)
+✔ s12-p1 new brief: the default catalog is filled, the other catalogs are offered and the choice is sent (R18) (1.703166ms)
+✔ s12-p1 new brief without a catalog shows the setup guidance and no form (0.719291ms)
+✔ s12-p1 new brief keeps a typed catalog when the options read is refused (1.037375ms)
+✔ s12-parity new brief offers the catalog brands and products and starts with the old starting document (R18) (3.250625ms)
+✔ s12-parity new brief keeps typed entry beside the catalog choices (1.913458ms)
+✔ s12-parity new brief says when a catalog list is truncated, and a catalog change reads the choices of that catalog (2.451916ms)
+✔ s12-parity a catalog change keeps a changed draft, and a brand-only catalog starts with a brand criterion (3.476708ms)
+✔ s12-parity the revise form offers the choices of the brief catalog and keeps the saved document (1.90075ms)
+✔ s12-p2 s12-p3 campaign screen: comparisons newest first with links and paging, and the ranking assessments (R19) (1.588792ms)
+✔ s12-gate8 campaign screen: a ranking configuration that the reply budget made unreadable shows the unreadable text (R19) (0.888208ms)
+✔ s12-parity interpretation screen: the route state (R9) and the model configuration, cost link and usage (R12) (3.431083ms)
+✔ s12-parity shortlist view: the discovery task state, outcome and reason (R14) (1.911375ms)
+✔ s12-parity offer view: a 409 keeps the request ID; reload reads the current context and the next accept is a new request (1.782ms)
+✔ deadline clears rendered values despite failed revalidation and preserves human context (1.636125ms)
+✔ earlier actual expiry wins over poll interval (0.1945ms)
+✔ healthy slower reads coalesce instead of being aborted by the timer (0.217625ms)
+✔ delayed responses cannot acquire a fresh maximum-age allowance (0.220458ms)
+✔ old checked time cannot grant a lease even with a future deadline (0.791917ms)
+✔ backward wall changes never extend a monotonic deadline (0.517417ms)
+✔ invalid governed metadata withholds: {"frontier":null} (0.322292ms)
+✔ invalid governed metadata withholds: {"frontier":[]} (0.087041ms)
+✔ invalid governed metadata withholds: {"frontier":{}} (0.150292ms)
+✔ invalid governed metadata withholds: {"display_valid_until":null} (0.114875ms)
+✔ invalid governed metadata withholds: {"display_valid_until":"bad"} (0.065958ms)
+✔ invalid governed metadata withholds: {"checked_at":"2026-02-30T00:00:00Z"} (0.050666ms)
+✔ invalid governed metadata withholds: {"checked_at":"2026-11-08T00:00:01.000Z"} (0.044458ms)
+✔ invalid governed metadata withholds: {"content_state":"unknown"} (0.046ms)
+✔ a newer tombstone defeats an earlier completion, even across pending reads (0.150208ms)
+✔ invalidation clears immediately and older values cannot replace a new successful read (0.095292ms)
+✔ focus, navigation, explicit and timer triggers use the real read port (0.219333ms)
+✔ pending work is finite; key changes and close ignore completions and dispose timers (0.327583ms)
+✔ close before read scheduling dispatches nothing (0.054416ms)
+✔ source-free status remains usable through errors and backward clocks (0.099ms)
+✔ persisted page suspension clears copies and restoration resumes without disposing controls (0.130542ms)
+✔ locale changes do not renew a display allowance or lose safe selection/drafts (3.366459ms)
+✔ registry module values are frozen and match the consumer maps (0.855542ms)
+✔ each registered error code keeps its translation (R62) (4.305958ms)
+✔ an unknown error code or retry kind shows the error.unavailable text (R63, R142) (1.24625ms)
+✔ each retry kind and next action is accepted; unknown values are rejected (R64, R65, R142) (0.28975ms)
+✔ actual catalogs and all discovered production UI references are complete (42.375834ms)
+✔ missing KO, placeholders, missing-both used keys and empty values fail (1.654208ms)
+✔ placeholder sets permit natural repeated names and interpolation stays plain text (0.195542ms)
+✔ unknown/runtime catalog errors never render keys or raw server values (0.520708ms)
+✔ actual reference discovery accepts whitespace and rejects hidden dynamic calls (1.43875ms)
+✔ unknown keys in spaced attributes and literal marker assignments are discovered (1.371291ms)
+✔ every finite map entry has EN and KO text and unknown codes fall back (2.914417ms)
+✔ selection query: canonical UUIDs, invalid values and absence (0.302458ms)
+✔ index parity: heads, links, guidance, empty, no more, unreadable and literal markup (8.09175ms)
+✔ detail: actions, candidates entry point, URL push, Back and not-found states (5.463583ms)
+✔ inspector loading, governed bases, separate dates and literal source text (2.085917ms)
+✔ revocation on the next revalidation removes the member values; old responses restore nothing (1.793709ms)
+✔ withheld, synthetic, invalid metadata, stale, errors with a valid lease and unknown codes (3.652042ms)
+✔ empty, truncated, review-required states and navigation/invalidation text (3.094333ms)
+✔ locale switch relabels screens, keeps values and starts no read (0.950542ms)
+✔ shell saves the locale with the head, one save in flight, and shows unsaved on failure (1.519041ms)
+✔ an expiry 20 ms after the checked time clears at that instant; a database failure shows unsaved (1.995125ms)
+✔ a KO key removed from the new namespaces fails catalog validation (1.628042ms)
+✔ an older revalidation that completes after a newer partial response restores nothing (0.950792ms)
+✔ unknown availability shows the unavailable state (0.8795ms)
+✔ detail links to the campaign page that holds the comparison and recommendation actions (0.923958ms)
+✔ inspector: a caption has the translation-pending note beside the original source link (0.762625ms)
+ℹ tests 115
+ℹ suites 0
+ℹ pass 115
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 432.173792
+........................................................................ [  1%]
+........................................................................ [  2%]
+........................................................................ [  3%]
+........................................................................ [  4%]
+........................................................................ [  5%]
+........................................................................ [  7%]
+........................................................................ [  8%]
+........................................................................ [  9%]
+........................................................................ [ 10%]
+........................................................................ [ 11%]
+........................................................................ [ 13%]
+........................................................................ [ 14%]
+........................................................................ [ 15%]
+........................................................................ [ 16%]
+........................................................................ [ 17%]
+........................................................................ [ 19%]
+........................................................................ [ 20%]
+........................................................................ [ 21%]
+........................................................................ [ 22%]
+........................................................................ [ 23%]
+........................................................................ [ 25%]
+........................................................................ [ 26%]
+........................................................................ [ 27%]
+........................................................................ [ 28%]
+........................................................................ [ 29%]
+........................................................................ [ 31%]
+........................................................................ [ 32%]
+........................................................................ [ 33%]
+........................................................................ [ 34%]
+........................................................................ [ 35%]
+........................................................................ [ 37%]
+........................................................................ [ 38%]
+........................................................................ [ 39%]
+........................................................................ [ 40%]
+........................................................................ [ 41%]
+........................................................................ [ 43%]
+........................................................................ [ 44%]
+........................................................................ [ 45%]
+........................................................................ [ 46%]
+........................................................................ [ 47%]
+........................................................................ [ 49%]
+........................................................................ [ 50%]
+........................................................................ [ 51%]
+........................................................................ [ 52%]
+........................................................................ [ 53%]
+........................................................................ [ 55%]
+........................................................................ [ 56%]
+........................................................................ [ 57%]
+........................................................................ [ 58%]
+........................................................................ [ 59%]
+........................................................................ [ 60%]
+........................................................................ [ 62%]
+........................................................................ [ 63%]
+........................................................................ [ 64%]
+........................................................................ [ 65%]
+........................................................................ [ 66%]
+........................................................................ [ 68%]
+........................................................................ [ 69%]
+........................................................................ [ 70%]
+........................................................................ [ 71%]
+........................................................................ [ 72%]
+........................................................................ [ 74%]
+........................................................................ [ 75%]
+........................................................................ [ 76%]
+........................................................................ [ 77%]
+........................................................................ [ 78%]
+........................................................................ [ 80%]
+........................................................................ [ 81%]
+........................................................................ [ 82%]
+........................................................................ [ 83%]
+........................................................................ [ 84%]
+........................................................................ [ 86%]
+........................................................................ [ 87%]
+........................................................................ [ 88%]
+........................................................................ [ 89%]
+........................................................................ [ 90%]
+........................................................................ [ 92%]
+........................................................................ [ 93%]
+........................................................................ [ 94%]
+........................................................................ [ 95%]
+........................................................................ [ 96%]
+........................................................................ [ 98%]
+........................................................................ [ 99%]
+............................................                             [100%]
+================================ tests coverage ================================
+______________ coverage: platform darwin, python 3.12.12-final-0 _______________
+
+Coverage XML written to file /var/folders/k1/6clt98bn44v86twdnxh8cx180000gn/T/smi-check-l3c7cml8/coverage.xml
+6020 passed in 5836.43s (1:37:16)
+diff-cover 11.0.4
+-------------
+Diff Coverage
+Diff: 5460afeec3b5c26901d48767cdc8d208e706d04f..HEAD, staged, unstaged and untracked changes
+-------------
+src/smi_campaigns/reads.py (94.0%): Missing lines 535,756,932-933,964-967,1005,1015-1020,1031,1038,1125,1144,1150,1205,1208,1220-1221
+src/smi_campaigns/store.py (100%)
+src/smi_knowledge/extraction.py (100%)
+src/smi_review/api/contracts.py (94.1%): Missing lines 37
+src/smi_review/api/router.py (90.9%): Missing lines 149
+src/smi_review/app.py (100%)
+src/smi_review/decisions/__init__.py (100%)
+src/smi_review/decisions/commands.py (95.9%): Missing lines 63-64,85,125,138,183-184,281,333-334,387
+src/smi_review/decisions/faults.py (100%)
+src/smi_review/decisions/governed.py (97.7%): Missing lines 78,127,172
+src/smi_review/decisions/history.py (97.8%): Missing lines 80,206-207
+src/smi_review/decisions/reply.py (97.0%): Missing lines 93,112,159,173,183
+src/smi_review/decisions/text.py (100%)
+src/smi_review/inbox_views.py (100%)
+src/smi_review/planning_views.py (100%)
+src/smi_review/server.py (100%)
+src/smi_review/task_views.py (100%)
+src/smi_review/views.py (87.5%): Missing lines 149
+src/smi_tasks/__init__.py (100%)
+src/smi_tasks/campaigns/__init__.py (97.1%): Missing lines 143,224
+-------------
+Total:   1284 lines
+Missing: 51 lines
+Coverage: 96.03%
+-------------
+
