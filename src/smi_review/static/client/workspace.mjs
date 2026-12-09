@@ -4,11 +4,16 @@
  * Translated text comes from the finite maps below (literal keys, discovered by
  * tools/check_client.mjs); a locale change re-runs those functions and starts no read.
  * Governed values exist only in the DOM between the freshness `show` and `withhold`
- * callbacks. Selection lives in the URL query (`campaign`, `candidate`).
+ * callbacks. Selection lives in the URL query (`campaign`, `candidate`, `lineage`).
+ *
+ * The inspector has two selection kinds: a comparison candidate (`candidate`) and the
+ * lineage of a task (`lineage`, S13 TR4; `synthetic=true` includes synthetic support).
+ * A page without the campaign index (for example `/tasks`) mounts the inspector only.
  */
 import {ERROR} from './registry.mjs';
 import {errorText} from './i18n.mjs';
 import {UNAVAILABLE} from './freshness.mjs';
+import {taskValue} from './catalogs.mjs';
 
 const UUID = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
 
@@ -44,6 +49,19 @@ export const AVAILABILITY_TEXT = Object.freeze({
   [UNAVAILABLE]: tr => tr.t('inspector.availability.unavailable'),
   review_required: tr => tr.t('inspector.availability.review_required'),
 });
+/** Fixed labels of the task lineage view (S13 TR4); STAGE_TEXT has one line per TR4 stage. */
+const LINEAGE = Object.freeze({
+  title: tr => tr.t('task.lineage.title'), attempts: tr => tr.t('task.lineage.attempts'), publications: tr => tr.t('task.lineage.publications'),
+  support: tr => tr.t('task.lineage.support'), supportTruncated: tr => tr.t('task.lineage.supportTruncated'), costs: tr => tr.t('task.link.costs'),
+});
+const STAGE_TEXT = Object.freeze({
+  queue: (tr, value) => tr.t('task.lineage.queue', {value}), source: (tr, value) => tr.t('task.lineage.source', {value}),
+  ingestion: (tr, value) => tr.t('task.lineage.ingestion', {value}), publication: (tr, value) => tr.t('task.lineage.publication', {value}),
+  completion: (tr, value) => tr.t('task.lineage.completion', {value}),
+});
+const SAFE_ID = /^[A-Za-z0-9][A-Za-z0-9_-]{0,199}$/;
+/** A same-origin path without a scheme, host, `..` segment or markup characters. */
+const SAFE_PATH = /^\/(?!\/)(?!.*\.\.)[A-Za-z0-9/_?=&.-]{0,500}$/;
 const LABEL = Object.freeze({
   heading: tr => tr.t('campaigns.heading'), empty: tr => tr.t('campaigns.empty'), noMore: tr => tr.t('campaigns.noMore'),
   next: tr => tr.t('campaigns.next'), inputsRequired: tr => tr.t('campaigns.inputsRequired'),
@@ -78,6 +96,13 @@ export function readSelection(search) {
   const params = new URLSearchParams(search);
   const pick = name => { const value = params.get(name); return value === null ? null : UUID.test(value) ? value : 'invalid'; };
   return {campaign: pick('campaign'), candidate: pick('candidate')};
+}
+
+/** Read the task lineage selection: `{task, synthetic}` with `task` a canonical UUID, 'invalid' or null. */
+export function readLineage(search) {
+  const params = new URLSearchParams(search);
+  const value = params.get('lineage');
+  return {task: value === null ? null : UUID.test(value) ? value : 'invalid', synthetic: params.get('synthetic') === 'true'};
 }
 
 /** One view state per settled freshness outcome; `loading` only before the first outcome. */
@@ -121,8 +146,9 @@ export function mountWorkspace({document, api, translator, freshness, location =
   const detail = region(document, document.querySelector('[data-workspace-detail]'), translator);
   const inspector = region(document, document.querySelector('[data-evidence-inspector]'), translator);
   const placeholder = document.querySelector('[data-inspector-empty]');
-  if (!index.mount) return Object.freeze({close() {}});
-  let selection = {campaign: null, candidate: undefined}, view = null, detailToken = 0, indexToken = 0, closed = false;
+  if (!index.mount && !inspector.mount) return Object.freeze({route() {}, close() {}});
+  // `inspected` is the freshness key of the open inspector view, 'invalid', or null; undefined before the first route.
+  let selection = {campaign: null}, inspected, synthetic = false, view = null, detailToken = 0, indexToken = 0, closed = false;
 
   const setLang = () => { for (const part of [index, detail, inspector]) part.mount?.setAttribute('lang', translator.locale); };
   const unsubscribe = translator.subscribe(() => { setLang(); index.relabel(); detail.relabel(); inspector.relabel(); });
@@ -331,33 +357,140 @@ export function mountWorkspace({document, api, translator, freshness, location =
     }
   }
 
-  function openInspector(candidate) {
-    if (placeholder) { if (candidate === null) placeholder.removeAttribute('hidden'); else placeholder.setAttribute('hidden', ''); }
-    if (candidate === null || candidate === 'invalid') {
+  /** Render the TR4 task lineage; each run re-renders the whole view, so a value that the newest response leaves out goes away. */
+  function renderLineage(data) {
+    inspector.clear();
+    state('available');
+    const line = (fn, attributes) => inspector.text('p', fn, attributes);
+    // `labelled(fn, item)` is one text node: the label function `fn` with the display text of `item`.
+    const labelled = (fn, item) => tr => fn(tr, taskValue(item, tr));
+    inspector.add(inspector.text('h3', LINEAGE.title));
+    if (!data || typeof data !== 'object') return;
+    const stages = data.stages && typeof data.stages === 'object' ? data.stages : {};
+    const stageList = inspector.make('section', {'data-lineage-stages': ''});
+    for (const [name, fn] of Object.entries(STAGE_TEXT)) stageList.append(line(labelled(fn, stages[name]), {'data-stage': name}));
+    inspector.add(stageList);
+    // The TR4 facts of AC11 (S13-G27): original authority and resource limits here, producer, resumed by and phases per attempt.
+    const facts = inspector.make('section', {'data-task-facts': 'lineage'});
+    facts.append(line(labelled((tr, value) => tr.t('task.lineage.authority', {value}), data.authority), {'data-lineage-authority': '', 'data-fact': 'authority'}),
+      line(labelled((tr, value) => tr.t('task.lineage.limits', {value}), data.limits), {'data-lineage-limits': '', 'data-fact': 'resource_limits'}));
+    inspector.add(facts, line(labelled((tr, value) => tr.t('task.lineage.synthetic', {value}), data.include_synthetic), {'data-lineage-synthetic': ''}));
+    const attempts = inspector.make('section', {'data-lineage-attempts': ''});
+    attempts.append(inspector.text('h4', LINEAGE.attempts));
+    for (const attempt of Array.isArray(data.attempts) ? data.attempts : []) {
+      const entry = inspector.make('article', {'data-lineage-attempt': typeof attempt?.attempt_id === 'string' ? attempt.attempt_id : ''});
+      const actor = item => item && typeof item === 'object' && 'actor_id' in item ? item.actor_id : item;
+      entry.append(line(tr => tr.t('task.lineage.attempt', {number: taskValue(attempt?.number, tr), value: taskValue(attempt?.attempt_id, tr)})),
+        line(labelled((tr, value) => tr.t('task.lineage.producer', {value}), actor(attempt?.producer)), {'data-producer': '', 'data-fact': 'producer'}),
+        line(labelled((tr, value) => tr.t('task.lineage.recovery', {value}), attempt?.recovery_count), {'data-recovery-count': ''}),
+        line(tr => tr.t('task.lineage.resumedBy', {value: Array.isArray(attempt?.resumed_by)
+          ? attempt.resumed_by.map(item => taskValue(actor(item), tr)).join(', ') || tr.t('task.fact.none') : taskValue(attempt?.resumed_by, tr)}), {'data-resumed-by': '', 'data-fact': 'resumed_by'}),
+        line(tr => tr.t('task.lineage.phases', {value: Array.isArray(attempt?.phases)
+          ? attempt.phases.map(item => taskValue(item, tr)).join(', ') || tr.t('task.fact.none') : taskValue(attempt?.phases, tr)}), {'data-phases': '', 'data-fact': 'recorded_phases'}));
+      const run = attempt?.run;
+      if (run && typeof run === 'object' && !Array.isArray(run)) {
+        const text = item => tr => taskValue(item, tr);
+        entry.append(line(tr => tr.t('task.lineage.run', {run: text(run.run_id)(tr), status: text(run.status)(tr), complete: text(run.input_complete)(tr),
+          requests: text(run.requests_used)(tr), bytes: text(run.bytes_used)(tr), records: text(run.records_used)(tr), issues: text(run.issue_count)(tr)}), {'data-run': ''}));
+        if (run.waiting && typeof run.waiting === 'object') {
+          entry.append(line(tr => tr.t('task.lineage.runWaiting', {code: text(run.waiting.code)(tr), resumable: text(run.waiting.resumable)(tr)}), {'data-run-waiting': ''}));
+        }
+        // Observation state names and source providers are codes of the data; they stay verbatim.
+        if (run.counts && typeof run.counts === 'object' && !Array.isArray(run.counts)) {
+          for (const [name, count] of Object.entries(run.counts)) entry.append(inspector.value('p', `${name}: ${show(count)}`, {'data-run-count': name}));
+        }
+        for (const source of Array.isArray(run.sources) ? run.sources : []) {
+          entry.append(line(tr => tr.t('task.lineage.runSource', {provider: text(source?.provider)(tr), adapter: text(source?.adapter)(tr),
+            version: text(source?.format_version)(tr)}), {'data-run-source': ''}));
+        }
+      } else if (run !== undefined) entry.append(line(tr => taskValue(run, tr), {'data-run': ''}));
+      attempts.append(entry);
+    }
+    if (data.attempts_truncated === true) {
+      attempts.append(line(tr => tr.t('task.attempts.truncated', {shown: Array.isArray(data.attempts) ? data.attempts.length : 0,
+        count: taskValue(data.attempt_count, tr)}), {'data-attempts-truncated': ''}));
+    }
+    inspector.add(attempts);
+    const publications = inspector.make('section', {'data-lineage-publications': ''});
+    publications.append(inspector.text('h4', LINEAGE.publications));
+    for (const publication of Array.isArray(data.publications) ? data.publications : []) {
+      const id = publication?.publication_id;
+      const entry = inspector.make('article', {'data-lineage-publication': typeof id === 'string' ? id : ''});
+      // As the retired lineage page: a link only to a publication with current available support.
+      const query = data.include_synthetic === true ? '?include_synthetic=yes' : '';
+      entry.append(SAFE_ID.test(id ?? '') && publication?.availability === 'available'
+        ? inspector.value('a', id, {href: `/knowledge/publications/${encodeURIComponent(id)}${query}`}) : inspector.value('p', show(id)),
+      line(labelled((tr, value) => tr.t('task.lineage.availability', {value}), publication?.availability), {'data-availability': ''}),
+      line(labelled((tr, value) => tr.t('task.lineage.permitted', {value}), publication?.available_members), {'data-available-members': ''}),
+      line(labelled((tr, value) => tr.t('task.lineage.unavailable', {value}), publication?.unavailable_members), {'data-unavailable-members': ''}));
+      publications.append(entry);
+    }
+    if (data.publications_truncated === true) {
+      publications.append(line(tr => tr.t('task.publications.truncated', {shown: Array.isArray(data.publications) ? data.publications.length : 0,
+        count: taskValue(data.publication_count, tr)}), {'data-publications-truncated': ''}));
+    }
+    inspector.add(publications);
+    const support = inspector.make('section', {'data-lineage-support': ''});
+    support.append(inspector.text('h4', LINEAGE.support), line(labelled((tr, value) => tr.t('task.lineage.supportCount', {value}), data.support_count), {'data-support-count': ''}),
+      line(labelled((tr, value) => tr.t('task.lineage.supportRestricted', {value}), data.support_restricted), {'data-support-restricted': ''}));
+    const items = inspector.make('ul', {'data-support-list': ''});
+    for (const item of Array.isArray(data.support) ? data.support : []) {
+      const id = typeof item?.observation_id === 'string' ? item.observation_id : '';
+      items.append(inspector.value('li', id, {'data-support-observation': id}));
+    }
+    support.append(items);
+    if (data.support_truncated === true) support.append(line(LINEAGE.supportTruncated, {'data-support-truncated': ''}));
+    inspector.add(support);
+    if (typeof data.costs_href === 'string' && SAFE_PATH.test(data.costs_href)) {
+      inspector.add(inspector.text('a', LINEAGE.costs, {href: data.costs_href, 'data-costs-link': ''}));
+    }
+  }
+
+  function openInspector(next, lineageSynthetic) {
+    const key = next === null || next === 'invalid' ? next : next.kind === 'task_lineage' ? `task-lineage:${next.id}` : `candidate:${next.id}`;
+    const changedSynthetic = lineageSynthetic !== synthetic;
+    synthetic = lineageSynthetic;
+    if (key === inspected) {
+      // The same task with another `synthetic` value reads TR4 again; the old values clear first.
+      if (changedSynthetic && view && key?.startsWith('task-lineage:')) { view.invalidate(); view.refresh('navigation'); }
+      return;
+    }
+    inspected = key;
+    if (placeholder) { if (key === null) placeholder.removeAttribute('hidden'); else placeholder.setAttribute('hidden', ''); }
+    if (key === null || key === 'invalid') {
       view?.close();
       view = null;
       inspector.clear();
       inspector.mount?.removeAttribute('data-view-state');
-      if (candidate === 'invalid') inspector.add(inspector.text('p', LABEL.evidenceNotFound, {'data-state-text': 'not-found'}));
+      inspector.mount?.removeAttribute('data-inspector-kind');
+      if (key === 'invalid') inspector.add(inspector.text('p', LABEL.evidenceNotFound, {'data-state-text': 'not-found'}));
       return;
     }
-    const key = `candidate:${candidate}`;
+    inspector.mount?.setAttribute('data-inspector-kind', next.kind);
     if (view) { view.setKey(key); return; }
-    view = freshness.open({key, show: render, withhold,
-      read: ({key: current, signal}) => api.read(`/evidence/candidates/${current.slice('candidate:'.length)}`, {signal})});
+    view = freshness.open({key, withhold,
+      // The key of the response decides the renderer; freshness drops a response of an earlier key.
+      show: data => (view?.state.key ?? key).startsWith('task-lineage:') ? renderLineage(data) : render(data),
+      read: ({key: current, signal}) => current.startsWith('task-lineage:')
+        ? api.read(`/tasks/${current.slice('task-lineage:'.length)}/lineage?synthetic=${synthetic}`, {signal})
+        : api.read(`/evidence/candidates/${current.slice('candidate:'.length)}`, {signal})});
     view.refresh('explicit');
   }
 
   function route() {
     if (closed) return;
     const next = readSelection(location.search);
-    if (next.campaign !== selection.campaign) loadDetail(next.campaign);
-    if (next.candidate !== selection.candidate) openInspector(next.candidate);
+    const lineage = readLineage(location.search);
+    if (index.mount && next.campaign !== selection.campaign) loadDetail(next.campaign);
+    // A lineage selection takes the inspector; without one, the candidate selection keeps it.
+    const target = lineage.task !== null ? (lineage.task === 'invalid' ? 'invalid' : {kind: 'task_lineage', id: lineage.task})
+      : next.candidate === null || next.candidate === 'invalid' ? next.candidate : {kind: 'candidate', id: next.candidate};
+    openInspector(target, lineage.synthetic);
     selection = next;
   }
   const popstate = () => route();
   events?.addEventListener('popstate', popstate);
-  loadIndex();
+  if (index.mount) loadIndex();
   route();
   return Object.freeze({
     route,

@@ -220,6 +220,7 @@ def test_lost_response_checkpoint_never_reissues_and_final_cost_reconciliation_d
 
 def test_http_reviews_live_contract_without_synthetic_or_readiness_claims_and_protects_server_config(stack, tmp_path, monkeypatch):
     from smi_review import ReviewApp
+    from task_page_support import task_page
     from test_review import form, request, running
 
     tasks, evidence = live_setup(stack, tmp_path)
@@ -242,7 +243,7 @@ def test_http_reviews_live_contract_without_synthetic_or_readiness_claims_and_pr
     task_id = approved_task(tasks, request_id='http-result')
     completed = OfflineTaskWorker(tasks.db, evidence.root, live_discovery=enabled()).run_one(task_id, WORKER)
     with running(ReviewApp(tasks.db, actor_id=HUMAN.actor_id)) as url:
-        page = request(url, path='/tasks/' + task_id)[2]
+        page = task_page(url, '/tasks/' + task_id)[2]
         assert 'Bright Data TikTok keyword discovery' in page
         assert 'Synthetic development inputs' not in page
         assert 'capture_time_unknown' not in page  # first retrieval has no preceding capture basis
@@ -419,14 +420,15 @@ def test_retry_after_is_persisted_and_checked_before_new_admission_or_http(stack
 
 def test_review_restart_reopens_existing_offline_receipt_after_manifest_disappears(stack, tmp_path):
     from smi_review import ReviewApp
-    from test_review import request, running
+    from task_page_support import task_page
+    from test_review import running
     from test_tasks import submit
 
     tasks, campaign, evidence, manifest = setup_task(stack, tmp_path)
     completed = OfflineTaskWorker(tasks.db, evidence.root).run_one(submit(tasks, campaign)['task_id'], WORKER)
     manifest.unlink()
     with running(ReviewApp(tasks.db, actor_id=HUMAN.actor_id, offline_route=tasks.route)) as url:
-        status, _, page = request(url, path='/tasks/' + completed['task_id'])
+        status, _, page = task_page(url, '/tasks/' + completed['task_id'])
         assert status == 200
         assert completed['publication_ids'][0] in page
 

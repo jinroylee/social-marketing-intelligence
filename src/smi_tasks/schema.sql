@@ -147,3 +147,29 @@ CREATE TABLE IF NOT EXISTS campaign_regeneration_requests (
 );
 
 ALTER TABLE acquisition_tasks ADD COLUMN IF NOT EXISTS supplementation jsonb;
+
+-- S13: source-free progress events. The admission transaction writes `accepted`; the worker writes
+-- each other event in the transaction that commits its effect. `effect` is unique per task, so a
+-- replayed commit writes no row. Each write keeps only the newest 1,000 events of its task.
+CREATE TABLE IF NOT EXISTS task_progress_events (
+    task_id uuid NOT NULL REFERENCES acquisition_tasks(id),
+    sequence integer NOT NULL CHECK (sequence > 0),
+    effect text NOT NULL,
+    phase text NOT NULL,
+    status text NOT NULL,
+    outcome text,
+    attempt_id uuid REFERENCES acquisition_attempts(id),
+    attempt_number integer,
+    execution_id uuid,
+    code text,
+    publication_id uuid,
+    recorded_at timestamptz,
+    PRIMARY KEY (task_id, sequence),
+    UNIQUE (task_id, effect)
+);
+
+-- A task from before S13 gets one `snapshot` event of its stored status and outcome; no other phase is backfilled.
+INSERT INTO task_progress_events(task_id,sequence,effect,phase,status,outcome)
+SELECT t.id,1,'snapshot','snapshot',t.status,t.outcome FROM acquisition_tasks t
+WHERE NOT EXISTS (SELECT 1 FROM task_progress_events e WHERE e.task_id=t.id) ORDER BY t.id
+ON CONFLICT DO NOTHING;

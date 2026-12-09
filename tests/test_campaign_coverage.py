@@ -48,7 +48,7 @@ def test_empty_supported_shortlist_is_saved_while_one_campaign_discovery_is_queu
 def test_http_returns_saved_empty_result_with_automatic_task_and_reopens_after_restart(stack, tmp_path):
     from decisions_support import body, heads, served
     from smi_review import ReviewApp
-    from test_review import request
+    from task_page_support import task_page as open_task
     app, campaign, _ = journey(stack, tmp_path)
     path = '/campaigns/' + campaign['campaign_id']
     with served(ReviewApp(app.tasks.db, HUMAN.actor_id, offline_route=app.tasks.route)) as http:
@@ -72,7 +72,7 @@ def test_http_returns_saved_empty_result_with_automatic_task_and_reopens_after_r
         tasks = app.tasks.list(HUMAN)
         assert len(tasks) == 1
         assert page['disposition']['task_id'] == tasks[0]['task_id']
-        task_page = request(http.url, path='/tasks/' + tasks[0]['task_id'])[2]
+        task_page = open_task(http.url, '/tasks/' + tasks[0]['task_id'])[2]
         assert 'queued' in task_page and 'Hero Cushion' in task_page
         replay = http.post(path + '/recommendations', fields)[1]['receipt']
         assert (replay['status'], replay['shortlist_id']) == ('duplicate', shortlist_id)
@@ -262,12 +262,12 @@ def test_worker_cost_refusal_remains_waiting_beside_the_original_shortlist(stack
     assert costs.allowance('fixture-oct', HUMAN)['actual_amount'] == '0'
     from decisions_support import served
     from smi_review import ReviewApp
-    from test_review import request
+    from task_page_support import task_page
     with served(ReviewApp(app.tasks.db)) as http:
         page = http.get('/shortlists/' + result['shortlist_id'])[1]['data']
         assert page['selected'] == [] and page['disposition']['task_id'] == task_id
         assert page['disposition']['task']['reason'] == 'cost_allowance_exhausted'
-        assert 'cost_allowance_exhausted' in request(http.url, path='/tasks/' + task_id)[2]
+        assert 'cost_allowance_exhausted' in task_page(http.url, '/tasks/' + task_id)[2]
 
 
 def test_assistant_cannot_select_campaign_authority_or_skip_exact_human_approval(stack, tmp_path):

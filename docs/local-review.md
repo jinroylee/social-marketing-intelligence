@@ -4,7 +4,7 @@
 
 This document describes the current local browser application. The application saves shortlists automatically, in a deterministic order or in a bounded model order, and it keeps human selections separate. A shortlist is the saved list of candidate creator accounts that a marketer considers for a campaign. A creator (also called an influencer) is a person or an organization that publishes content on social platforms. A platform account is the identity of a creator on one platform.
 
-The installed browser also gives bounded extractive KB answers and an explicit follow-up from a knowledge gap to approved enrichment. Bounded X alerts, graph traversal and task lineage are also installed. The [target operational UI](functional-requirements.md) adds broader autonomous research, semantic monitoring and operational exploration.
+The installed browser also gives bounded extractive KB answers and an explicit follow-up from a knowledge gap to approved enrichment. Bounded X alerts, graph traversal, the task screen T1 with its progress timeline and the task lineage inspector are also installed. The [target operational UI](functional-requirements.md) adds broader autonomous research, semantic monitoring and operational exploration.
 
 ## Knowledge search
 
@@ -169,7 +169,7 @@ After the parity tests, these legacy routes return 404:
 | `GET /shortlists/{id}` | `/?view=shortlist&shortlist=<id>` and R14 with the discovery task state |
 | `GET /inbox/{id}/regenerate`, `POST /inbox/{id}/regenerate` | `/?view=offer&offer=<id>` with R15 and R8 |
 
-The frozen-dataset comparison stays. Its form moves to the legacy page `GET /campaigns/{id}/dataset-comparison`. `POST /campaigns/{id}/comparisons` keeps its body and status, and its success redirect goes to `/?campaign=<id>&view=comparison&comparison=<comparison_id>`. The draft save of the legacy curation form is dropped on purpose. R6 saves only confirmed human revisions. An unconfirmed draft stays available only through the owner operation `save_shortlist` and the `smi-ingest save-shortlist` command. The planning, inbox and task pages keep their routes, and their links go to the new screen URLs. The inbox offer link opens `/?view=offer&offer=<event_id>`. The campaign history screen links to the task form, the planning page and the dataset-comparison page.
+The frozen-dataset comparison stays. Its form moves to the legacy page `GET /campaigns/{id}/dataset-comparison`. `POST /campaigns/{id}/comparisons` keeps its body and status, and its success redirect goes to `/?campaign=<id>&view=comparison&comparison=<comparison_id>`. The draft save of the legacy curation form is dropped on purpose. R6 saves only confirmed human revisions. An unconfirmed draft stays available only through the owner operation `save_shortlist` and the `smi-ingest save-shortlist` command. The planning and inbox pages keep their routes, and their links go to the new screen URLs. S13 replaces the task pages with the task screen T1 ([task routes retired by S13](#task-routes-retired-by-s13)). The inbox offer link opens `/?view=offer&offer=<event_id>`. The campaign history screen links to the task form, the planning page and the dataset-comparison page.
 
 ### Developer checks
 
@@ -267,9 +267,11 @@ An HTTP boundary error tells the user that the server did not save the request. 
 | --- | --- |
 | `GET /proposals`, `GET /proposals/new`, `POST /proposals`, `GET /proposals/{id}` | Supply and reopen an immutable scope (purpose, intent, subject, search and configuration) before acquisition |
 | `POST /proposals/{id}/approve` | Explicit approval of the exact scope by a named human, and a task acknowledgment that is safe to retry |
-| `GET /costs`, `GET /costs/{id}`, `GET /tasks/{id}/costs` | Source-free detail of synthetic usage, forecasts, unresolved commitments, final reconciliations and meter recovery |
+| `GET /costs`, `GET /costs/{id}`, `GET /tasks/{id}/costs` | Source-free detail of synthetic usage, forecasts, unresolved commitments, final reconciliations and meter recovery. `GET /tasks/{id}/costs` also shows the current cost control and each operation detail of the task ([task cost page](#task-cost-page)) |
 | `GET /inbox`, `GET /inbox/{id}` | Durable completion messages in the workspace scope, actual coverage and publication links under the current policy. A regeneration offer links to the offer screen |
-| `GET /tasks`, `GET /tasks/{id}`, `GET /campaigns/{id}/tasks/new`, `POST /campaigns/{id}/tasks` | Durable task status, exact scope, approval and attribution, and configured campaign submission |
+| `GET /tasks`, `GET /tasks/{id}` | Shell with the task screen T1: the filtered task list and the timeline of one task ([T1](#task-screen-t1)). An unknown or malformed task ID also gets the shell (HTTP 200), and T1 shows the not-found text |
+| `GET /campaigns/{id}/tasks/new`, `POST /campaigns/{id}/tasks` | Configured campaign task submission. The POST redirects (303) to `/tasks/{id}` |
+| `GET /api/v1/tasks`, `GET /api/v1/tasks/{task_id}`, `GET /api/v1/tasks/{task_id}/events`, `GET /api/v1/tasks/{task_id}/lineage` | S13 task reads TR1 to TR4 ([task reads](#task-reads)) |
 | `GET /knowledge/search`, `POST /knowledge/search`, `GET /knowledge/results/{id}` | Bounded knowledge query and exact saved support under the current display policy |
 | `GET /knowledge/publications`, `GET /knowledge/publications/{id}` | Committed publication metadata and exact permitted support |
 | `GET /` | Shell with the client campaign index, campaign detail, evidence inspector and [decision screens](#decision-screens); the `campaign`, `candidate`, `view`, `brief`, `interpretation`, `comparison`, `shortlist` and `offer` query keys select the open screens |
@@ -314,7 +316,7 @@ Show the acknowledgment, the status and the completion notifications. Answers us
 
 The installed surfaces for bounded X volume alerts and provisional quality-controversy alerts (alerts about a possible public dispute about product quality) show the original window support, the method and model configuration, the history and the uncertainty. Bounded investigations of existing KB context are installed for both methods. Semantic shift and richer explanations stay future work. A graph explorer searches, filters and traverses permitted entities and relationships, with source details.
 
-A pipeline and lineage view connects tasks, attempts, runs, failures, observations, transformations, KB publications and attributable cost information. The bounded graph and the read-only task pipeline page are installed. Broader exploration stays target behavior.
+A pipeline and lineage view connects tasks, attempts, runs, failures, observations, transformations, KB publications and attributable cost information. The bounded graph, the task screen T1 with its event timeline and the task lineage inspector are installed. Broader exploration stays target behavior.
 
 ## Offline acquisition submission and status
 
@@ -324,17 +326,9 @@ The server rejects supplied origin, actor, approval or collector fields. The exi
 
 Submitted origin, actor, approval and route fields never become hidden authority.
 
-`/tasks` lists at most 100 of the newest workspace tasks. Task details stay available after a restart, without configured route access. The details show these items:
+`/tasks` shows one page of the workspace tasks through TR1: 25 tasks by default, newest first, with filters and a next-page control. `/tasks/TASK_ID` shows the task state, the progress timeline, the task facts and the links. Both stay available after a restart, without configured route access. [The task screen T1](#task-screen-t1) gives the details.
 
-- The phases: queued, collecting, ingesting, publishing and waiting.
-- The exact commit progress.
-- The result: usable update, partial update, no usable update or failure.
-- The actual coverage and remainder counts.
-- The recovery actors.
-- The stable worker, run and support IDs.
-- The synthetic publication links.
-
-To execute at most one admitted task, run `smi-ingest run-offline-task TASK_ID` separately. Published source values reopen through the current policy. Task pages hold no copied source text. To recover interrupted committed work, repeat the same worker command with the same task ID. The execution metadata separates queued, running, recoverable, waiting and completed ownership, independently of the committed phase. Waiting progress shows its sanitized reason and shows if a resume is safe.
+To execute at most one admitted task, run `smi-ingest run-offline-task TASK_ID` separately. Published source values reopen through the current policy. T1 holds no copied source text. To recover interrupted committed work, repeat the same worker command with the same task ID. The execution metadata separates queued, running, recoverable, waiting and completed ownership, independently of the committed phase. Waiting progress shows its sanitized reason and shows if a resume is safe.
 
 If many workers compete, each task keeps one owner, and other tasks progress independently. A disconnected worker cannot commit late local effects. **Inbox** reopens one durable completion for each terminal task at `/inbox` or `/inbox/EVENT_ID`. It separates usable, partial, no-update and failure results, the historical publication coverage and the current permitted support. It withholds unavailable publication links, but the task history stays navigable. It stores no copied source wording or purpose text.
 
@@ -600,27 +594,100 @@ Numbers are plain decimal digits without a sign or a leading zero. Any other key
 
 Every page status, `restart_required` included, is HTTP 200 with the status in `data.status`. A page is a governed read: the `knowledge` owner supplies `checked_at`, the policy frontier and the display expiries. When stored search data cannot be read, `data` is only `{search_id, workspace_id, status: "stored_state_unreadable", checked_at}` with `content_state` `source_free`. With `byte_limit` at most 786,432, a response stays below the 1,048,576-byte limit; an oversize item appears only as its ID in `data.omitted_oversize`. The ID lists of a page (`seed_query_results`, `omitted_oversize`, `repeated_entity_ids` and `unavailable_ids`) have at most 2,000 IDs each and, with `memberships`, at most 2,500 IDs together, with a count in `data.list_truncation` ([ID-list cap](knowledge.md#branch-and-seed-pages)). The API error codes and the client registry do not change.
 
-## Task pipeline lineage
+## Task reads and the task screen T1
 
-Task detail links to the read-only `/tasks/TASK_ID/lineage`, which `TaskLineage.read` composes. The page separates queue acceptance, source collection, ingestion, publication and historical completion. It shows these items:
+S13 adds four source-free or governed task reads under `/api/v1` and the client task screen T1. The [task contract](tasks.md#task-progress-events-and-task-reads) gives the owner rules: the progress events, the T1 state rule, the bounds and the stored-value rules. `smi_review.task_reads` registers the four routes. No route changes a task, attempt or event row, starts a dispatch or creates a cost operation.
 
-- The exact original authority and producer.
-- Links to the attempt, run, observation and derivation, and to the method, version and date.
-- Partial and quarantined input.
-- Sanitized failure.
-- Prepared support.
-- Publication receipts.
-- The actual recovery actors and their count.
+### Task reads
 
-After an interruption, a committed publication can stay visible next to a pending completion. An unchanged or empty result creates no invented new update.
+All routes are GET routes under `/api/v1`. They use the S04 and S10 transport rules ([D2](#d2-versioned-adapters-and-transport)). `allowed_actions` is `[]` on each read.
 
-`?include_synthetic=yes` explicitly enables the visibility of development support. By default, synthetic history is only metadata, and the page withholds source dates and publication navigation. Other query or authority fields and malformed visibility controls fail closed. The page shows content-free history. Source wording stays in the governed publication and evidence pages. Publication navigation needs current process, display and retention permission and current derivation health.
+| Read | Route | Owner call | Content state |
+| --- | --- | --- | --- |
+| TR1 | `GET /api/v1/tasks?status=&outcome=&origin=&campaign_id=&cursor=&limit=` | `AcquisitionTasks.page` | `source_free` |
+| TR2 | `GET /api/v1/tasks/{task_id}` | `AcquisitionTasks.status` | `source_free` |
+| TR3 | `GET /api/v1/tasks/{task_id}/events?after=&limit=` | `AcquisitionTasks.events` | `source_free` |
+| TR4 | `GET /api/v1/tasks/{task_id}/lineage?synthetic=` | `TaskLineage.current` (`TaskLineage.read` and the validity ports) | `governed`, or `source_free` for a task with no support item and no publication member |
 
-After withdrawal, expiry or supersession, historical published counts never become a claim of current usability.
+The `data` keys are:
 
-Attributable cost panels use the existing exact operation detail of the task and attempt. They show actuals, forecasts, unresolved commitments and uncertainty, meter provenance, health and recovery, and unknown final billing, lag and bounds. Missing cost is unknown. The page does not add scopes into a total. Forecasts or declared bounds give no claim of an enforced ceiling or of zero overshoot. No GET executes work or needs a manifest, a source file or a credential.
+- TR1: `tasks` (each `{task_id, origin, campaign_id, state, status, outcome, submitted_at, finished_at}`) and `next_cursor` (a task ID or null).
+- TR2: the task facts, `state`, `execution`, `failure`, `waiting`, `historical_coverage`, at most 20 `attempts` and 20 `publication_ids` with their counts and truncated flags, `completion`, `head` and the parity keys of the retired task page.
+- TR3: `events`, `cursor`, `head`, `removed_through` and `reset` (null or `{oldest_sequence}`).
+- TR4: `task_id`, `authority`, `limits`, `stages`, at most 20 `attempts` and 20 `publications`, at most 100 `support` items with `support_count`, `support_visible`, `support_truncated` and `support_restricted`, the counts and truncated flags of the other lists, `costs_href` and `include_synthetic`.
 
-Reads are independent committed owner frontiers. Source history, recovery arrays and cost-operation limits and truncation are explicit. See [the public contract](tasks.md#read-only-task-pipeline-lineage).
+The parsers check each value before the owner call:
+
+- Each query key occurs at most one time. An unknown key or a repeated key gives 400 `invalid_request`.
+- TR1 `status`, `outcome` and `origin` take only the closed values. `campaign_id` and `cursor` take a canonical lowercase UUID. `limit` is 1–100, and the default is 25.
+- TR3 `after` is a decimal integer from 0 to 2,147,483,647, with no sign, no leading zero (except `0`) and at most 10 digits. The default is 0. `limit` is 1–100, and the default is 50.
+- TR4 `synthetic` is `true` or `false`, and the default is `false`.
+- A path task ID that is not a canonical lowercase UUID string (also upper case, no hyphens or braces) gives 400 `invalid_request`.
+- An owner refusal (`invalid_task_list_query`, `invalid_task_event_cursor`, `invalid_task_event_limit`) gives 400 `invalid_request`. A canonical task ID that is unknown or of another workspace gives 404 `not_found` with retry kind `same-read`.
+- Each error envelope of a task read has `error.reason` (null).
+
+Each read registers through `reply.read` with its `ReplyShape`, so each reply fits the S12 reply budget ([decision routes](#decision-routes)). Each response is HTTP 200 at each admitted bound and never 500 for size. A value that cannot fit becomes `{"state": "unreadable", "code": <code>}` with the code of the read: `task_list_unreadable`, `task_status_unreadable`, `task_events_unreadable` or `task_lineage_unreadable`. The capped lists are TR2 `attempts` and `publication_ids`, and TR4 `support`, `publications` and `attempts`. Each capped list stays a list and reports its count and its truncated flag after the budget. TR1 is paged by the budget: a page can hold fewer than `limit` tasks, and `next_cursor` then names the last held task. TR3 is not paged by the budget, because a page of 100 events fits.
+
+A withheld TR4 envelope carries `selection: {kind: "task_lineage", task_id}` and the closed `reason` (`restricted` or `unavailable`). TR4 frontiers are keyed by `ingestion` and `knowledge`. Each frontier holds only an owner whose port the read called.
+
+### Task screen T1
+
+`GET /tasks` and `GET /tasks/{task_id}` serve the client shell (`views.tasks_shell`). The client module `tasks.mjs` mounts T1. The `pipeline` navigation destination, the `CompletionInbox` task link `/tasks/{id}` and the 303 `Location` of `POST /campaigns/{id}/tasks` and `POST /proposals/{id}/approve` do not change.
+
+The list (`/tasks`) reads TR1. The URL query keys `status`, `outcome`, `origin` and `campaign_id` set the filters. A value outside the closed lists shows the invalid-filter text and sends no request. The next-page control reads TR1 from `next_cursor`. Each row shows the task ID link and the T1 state.
+
+The timeline (`/tasks/{task_id}`) reads TR2 and TR3 through one S04 freshness view (key `task:<task_id>`):
+
+- One revalidation reads TR3 from the last `cursor`. Then it reads the next page from each returned `cursor` until `cursor` is equal to `head`.
+- On `reset`, T1 drops its rows, shows `task.timeline.reset` and rebuilds the rows from the returned events.
+- When TR2 gives 404 or 400, T1 shows `task.notFound`. This also applies to a malformed task ID.
+
+T1 has this element text contract:
+
+- `[data-task-state]`: the `task.state.*` text of the T1 state.
+- `[data-task-accepted]`: the acceptance time. With an `accepted` event, T1 shows its time. With no `accepted` event (removed by retention, or a legacy task), T1 shows the TR2 `submitted_at` with `task.timeline.acceptanceFromSubmit`. Then `[data-task-history-note]` shows `task.timeline.historyRemoved` (`removed_through` above 0) or `task.timeline.historyNotRecorded` (a `snapshot` event at `sequence` 1).
+- `[data-task-event]`: one element for each event, with `data-sequence`. Its children are `[data-phase]` (`task.phase.*`), `[data-time]` (`recorded_at`, or `task.timeline.timeUnknown` when it is null), `[data-code]` (`task.code.*`, absent when `code` is null) and `[data-publication]` (the publication ID, absent when null). An unknown phase or code shows `task.phase.unknown` or `task.code.unknown`.
+- `[data-task-facts]`: the facts of TR2 and TR4, each in `[data-fact="<key>"]` with a `task.fact.*` label.
+
+T1 has these links:
+
+- **Open lineage** opens the shared inspector with the `task_lineage` kind ([task lineage in the inspector](#task-lineage-in-the-inspector)).
+- The costs link goes to `/tasks/{task_id}/costs`.
+- The completion link goes to `/inbox/{event_id}`.
+- The regeneration offer link goes to `/?view=offer&offer=<event_id>`, only when `regeneration_offered` is true. T1 does not accept or change the offer.
+
+T1 builds text nodes only, so stored text never becomes markup. Each text comes from a literal `task.*` key or from the finite task maps of `catalogs.mjs`, with EN and KO values. A locale change runs the label functions again on the same elements and starts no read.
+
+### Task lineage in the inspector
+
+S13 adds the selection kind `task_lineage` to the shared inspector of `workspace.mjs`. The URL query `?lineage=<task_id>` opens it, and `&synthetic=true` includes synthetic support. A value that is not a canonical UUID shows the not-found text. The inspector reads TR4 through the S04 freshness utility (`freshness.open`, key `task-lineage:<task_id>`). It renders the stages, the original authority and resource limits, the attempts (producer, recovery count, resumed by, recorded phases and run), the publications with their current availability and the support counts and items. Each revalidation renders the whole view again, so an item that the newest response leaves out goes away. A withheld response clears the view.
+
+### Task cost page
+
+`GET /tasks/{id}/costs` stays a legacy HTML page. It shows the cost operations of the task (`cost_views.index`). It also shows the current cost control of each operation (`cost_views.task_summary`) and each operation detail (`cost_views.task_operations`): the newest 100 exact task operations from `UsageAccounting.task_operations`, with the truncation note. The retired task and lineage pages showed these items before. A missing cost is unknown, never zero.
+
+### Task routes retired by S13
+
+| Retired route | Result | Replacement |
+| --- | --- | --- |
+| Legacy HTML of `GET /tasks` | Replaced: the route serves the T1 shell | T1 list with TR1 |
+| Legacy HTML of `GET /tasks/{id}` | Replaced: the route serves the T1 shell | T1 timeline with TR2 and TR3 |
+| `GET /tasks/{id}/lineage`, also with `?include_synthetic=yes` | 404 `record_not_found`, writes nothing | The `task_lineage` inspector kind (`?lineage=<id>`, `&synthetic=true`) with TR4 |
+
+`GET /tasks/{id}/costs`, `GET /campaigns/{id}/tasks/new`, `POST /campaigns/{id}/tasks`, the inbox pages and the proposal pages stay.
+
+### T1 browser checklist
+
+The S25/S35 human reviewers do these checks in a real browser. The checklist is not a completion gate of S13. The automated proof uses Node stub tests and HTTP tests only.
+
+1. Open `/tasks`. Make sure that the list shows the newest tasks with their states, and that the next-page control loads older tasks.
+2. Set each filter (status, outcome, origin, campaign ID). Make sure that the list changes. Set a bad filter value in the URL. Make sure that the invalid-filter text shows.
+3. Open a task. Make sure that the timeline shows each event with its phase, time, code and publication link, in sequence order.
+4. Run a worker on a queued task while the timeline is open. Make sure that new events show after a revalidation.
+5. Open a task with removed history (more than 1,000 events) and a legacy task. Make sure that the reset text and the history notes show, and that the acceptance line uses the submission time.
+6. Select **Open lineage**. Make sure that the inspector shows the stages, attempts, publications and support, and that `&synthetic=true` changes the support list.
+7. Switch the locale between EN and KO. Make sure that all T1 and inspector text changes and that the page starts no new read.
+8. Open `/tasks/not-a-uuid` and `/tasks/<random UUID>`. Make sure that the not-found text shows.
 
 ## Campaign workspace and evidence inspector
 

@@ -30,6 +30,7 @@ _COVERAGE_KEYS = ('collected_observations', 'ingested_observations', 'published_
     'requested_inputs', 'remaining_inputs', 'requests_used', 'bytes_used', 'eligible_members', 'unchanged_members',
     'unpublished_members', 'ineligible_observations', 'returned_records', 'eligible_records', 'admitted_records',
     'failed_records', 'published_records', 'unchanged_records', 'retrieval_skipped')
+COVERAGE_KEYS = _COVERAGE_KEYS
 _INTERPRETATION_STATUSES = frozenset({'pending', 'prepared', 'no_catalogs', 'interpretation_failed'})
 _INTERPRETATION_COUNTS = {
     'members': 'interpretation_members', 'processed': 'interpretation_processed',
@@ -118,6 +119,11 @@ class TaskLineage:
                 'stages': self._stages(task, attempts),
                 'costs': UsageAccounting(self.db, self.workspace_id).task_operations(task['task_id'], actor),
                 'include_synthetic': include_synthetic, 'snapshot': 'independent_committed_owner_reads', 'market_coverage': 'unknown'}
+
+    def current(self, task_id: str, actor: ActorContext, *, include_synthetic: bool = False) -> dict[str, Any]:
+        """The S13 TR4 lineage with the current state of each support item; see ``current.current``."""
+        from .current import current
+        return current(self, task_id, actor, include_synthetic=include_synthetic)
 
     @staticmethod
     def _stages(task, attempts):

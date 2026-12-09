@@ -18,7 +18,6 @@ from smi_knowledge import Catalog, KnowledgePublications, KnowledgeQueries, Know
 from smi_knowledge.graph import GraphScope, KnowledgeGraph
 from smi_tasks import OfflineTaskWorker, TaskExecutionLost
 from test_campaigns import BRIEF
-from test_client_foundation import exchange
 from test_evidence_sets import DATASET, MANIFEST, POLICY
 from test_keyword_discovery import approved_task, discovery_setup, record
 from test_knowledge import CATALOG, CATALOG_ID
@@ -517,16 +516,17 @@ def test_upgrade_preserves_frozen_publications_queries_and_mixed_interpretation_
 
 def test_task_http_coverage_contains_labels_and_counts_without_recovery_ids(stack, tmp_path):
     from smi_review import ReviewApp
+    from task_page_support import task_page
 
     tasks, evidence, _, result = discovery(stack, tmp_path)
     with running(ReviewApp(tasks.db, actor_id=HUMAN.actor_id)) as url:
-        status, _, body = exchange(url, path=f'/tasks/{result["task_id"]}')
+        status, _, body = task_page(url, f'/tasks/{result["task_id"]}')
         client = subprocess.run(['node', str(Path(__file__).with_name('client') / 'task-coverage.mjs'), url, result['task_id']],
                                 capture_output=True, text=True, timeout=20)
         assert client.returncode == 0, client.stdout + client.stderr
         assert 'HTTP-fed task coverage labels passed EN/KO/EN' in client.stdout
     assert status == 200
-    text = body.decode()
+    text = body
     assert 'data-i18n="task.interpretation.prepared"' in text
     assert 'data-i18n="task.interpretation.published"' in text
     assert CAPTION not in text

@@ -1,0 +1,231 @@
+"""The S13 task list page (TR1) and status read (TR2) of the task owner.
+
+Both reads compute the T1 state with ``progress.state`` over the same SQL inputs.
+They write no row. A stored value of a wrong type reads as null (a scalar or count)
+or as the unreadable value (an object or a list), so the read never raises for it
+(S13-G20). Only closed codes and the human-entered scope text leave this module.
+"""
+
+from __future__ import annotations
+
+from typing import Any
+
+from psycopg import sql
+from psycopg.types.json import set_json_loads
+
+from smi_ingestion.evidence import EvidenceError
+from smi_ingestion.stored_json import tolerant_loads
+
+from . import progress, runnable
+from .lineage import COVERAGE_KEYS
+
+STATUSES = frozenset({'queued', 'collecting', 'ingesting', 'publishing', 'waiting', 'completed', 'failed'})
+OUTCOMES = frozenset({'usable_update', 'partial_update', 'no_usable_update', 'failure'})
+ORIGINS = frozenset({'campaign', 'assistant', 'schedule'})
+LIST_LIMIT = 100
+HEADER_LIMIT = 20
+MAX_COUNT = 2**53 - 1
+SCOPE_KEYS = ('route', 'route_version', 'manifest_hash', 'execution_digest', 'campaign_id', 'brief_id', 'brief_version', 'shortlist_id',
+              'purpose', 'intent', 'subject_ids', 'search_queries', 'published_from', 'published_before', 'platforms',
+              'unsearched_platforms', 'coverage_profile', 'coverage_assessed_at', 'catalog_digest')
+DISCOVERY_KEYS = ('query', 'subject_ids', 'published_from', 'published_before')
+SCHEDULE_KEYS = ('occurrence_id', 'configuration_version', 'keyword_key', 'accounting_day', 'operator_id')
+LIMIT_KEYS = ('max_requests', 'max_pages', 'max_records', 'max_bytes')
+HISTORY_KEYS = ('decision', 'reason', 'decided_at', 'prior_task_id', 'prior_publication_id', 'publication_id', 'processing_complete', 'outcome')
+ALLOWANCE_KEYS = ('accounting_day', 'accounting_timezone', 'limit', 'used', 'remaining', 'enforcement')
+# The progress phases that a task stores, and the status fallback of an empty progress, as TR2 `progress.phase`.
+PROGRESS_PHASES = frozenset(progress.PHASES) | STATUSES
+INTERPRETATION_STATUSES = frozenset({'pending', 'prepared', 'no_catalogs', 'interpretation_failed'})
+INTERPRETATION_COUNTS = ('processed', 'missing_caption', 'zero_matches', 'not_retained')
+
+
+def _count(value: Any) -> int | None:
+    return value if type(value) is int and 0 <= value <= MAX_COUNT else None
+
+
+def page_query(status, outcome, origin, campaign_id, cursor, limit) -> None:
+    """Refuse a task list query before any SQL: ``invalid_task_list_query``."""
+    if (status is not None and (not isinstance(status, str) or status not in STATUSES)
+            or outcome is not None and (not isinstance(outcome, str) or outcome not in OUTCOMES)
+            or origin is not None and (not isinstance(origin, str) or origin not in ORIGINS)
+            or campaign_id is not None and progress.canonical_task_id(campaign_id) is None
+            or cursor is not None and progress.canonical_task_id(cursor) is None
+            or type(limit) is not int or not 1 <= limit <= LIST_LIMIT):
+        raise EvidenceError(progress.INVALID_TASK_LIST_QUERY)
+
+
+def page(db, workspace_id: str, *, status=None, outcome=None, origin=None, campaign_id=None, cursor=None, limit=25) -> dict[str, Any]:
+    """TR1: the matching tasks, ``submitted_at`` then task ID descending, strictly after ``cursor``; at most ``limit``."""
+    page_query(status, outcome, origin, campaign_id, cursor, limit)
+    where: list[sql.Composable] = [sql.SQL('t.workspace_id=%s')]
+    params: list[Any] = [workspace_id]
+    for column, value in (('status', status), ('outcome', outcome), ('origin', origin), ('campaign_id', campaign_id)):
+        if value is not None:
+            where.append(sql.SQL('t.{}=%s').format(sql.Identifier(column)))
+            params.append(value)
+    with db.connect() as connection:
+        if cursor is not None:
+            after = connection.execute('SELECT submitted_at FROM acquisition_tasks WHERE id=%s AND workspace_id=%s',
+                                       (cursor, workspace_id)).fetchone()
+            if after is None:
+                raise EvidenceError(progress.INVALID_TASK_LIST_QUERY)
+            where.append(sql.SQL('(t.submitted_at,t.id) < (%s,%s::uuid)'))
+            params += [after['submitted_at'], cursor]
+        query = sql.SQL('SELECT {},{} AS running FROM acquisition_tasks t WHERE {} ORDER BY t.submitted_at DESC,t.id DESC LIMIT %s').format(
+            sql.SQL(progress.STATE_COLUMNS), sql.SQL(runnable.RUNNING), sql.SQL(' AND ').join(where))
+        rows = connection.execute(query, (*params, limit + 1)).fetchall()
+    tasks = [progress.list_item(row) for row in rows[:limit]]
+    return {'tasks': tasks, 'next_cursor': tasks[-1]['task_id'] if len(rows) > limit else None}
+
+
+def _scope(stored: Any) -> Any:
+    """The closed projection of the stored scope; the manifest references only as their count."""
+    if not isinstance(stored, dict):
+        return unreadable()
+    scope = {key: stored[key] for key in SCOPE_KEYS if key in stored}
+    for key, keys in (('discovery', DISCOVERY_KEYS), ('schedule', SCHEDULE_KEYS)):
+        if isinstance(stored.get(key), dict):
+            scope[key] = {name: stored[key][name] for name in keys if name in stored[key]}
+    if 'references' in stored:
+        scope['reference_count'] = len(stored['references']) if isinstance(stored['references'], list) else None
+    return scope
+
+
+def unreadable() -> dict[str, str]:
+    return {'state': 'unreadable', 'code': progress.TASK_VALUE_UNREADABLE}
+
+
+def _limits(stored: Any) -> Any:
+    if not isinstance(stored, dict):
+        return unreadable()
+    return {key: _count(stored.get(key)) for key in LIMIT_KEYS}
+
+
+# The old task page showed what the stored coverage covers. TR2 keeps these facts as closed values.
+COVERAGE_STATEMENTS = {'scope': frozenset({'bounded_query_discovery', 'bounded_requested_input'}), 'market_coverage': frozenset({'unknown'})}
+
+
+def _coverage(stored: Any) -> Any:
+    if not isinstance(stored, dict):
+        return unreadable()
+    projected: dict[str, Any] = {}
+    for key in COVERAGE_KEYS:
+        if key in stored:
+            value = stored[key]
+            projected[key] = (value if type(value) is bool else None) if key == 'retrieval_skipped' else _count(value)
+    for key, allowed in COVERAGE_STATEMENTS.items():
+        if key in stored:
+            value = stored[key]
+            projected[key] = value if type(value) is str and value in allowed else None
+    return projected
+
+
+def _interpretation(stored: Any) -> dict[str, Any] | None:
+    """The interpretation panel of the old task page: status and the six counts."""
+    interpretation = stored.get('interpretation') if isinstance(stored, dict) else None
+    if not isinstance(interpretation, dict) or interpretation.get('status') not in INTERPRETATION_STATUSES:
+        return None
+    coverage = interpretation.get('coverage')
+    counts: dict[str, Any] = coverage if isinstance(coverage, dict) else {}
+    catalogs, claims = interpretation.get('catalogs'), interpretation.get('interpretation_ids')
+    published = bool(_count(stored.get('published_members')))
+    return {'status': interpretation['status'], 'catalog_count': len(catalogs) if isinstance(catalogs, list) else None,
+            **{key: _count(counts.get(key, 0)) for key in INTERPRETATION_COUNTS},
+            'published_claims': (len(claims) if isinstance(claims, list) else None) if published else 0}
+
+
+def _waiting(row) -> dict[str, Any] | None:
+    """TR2 ``waiting``: the installed waiting-code rule; resumable only when no live session holds the task (S13-G12, G13, G23)."""
+    if row['status'] != 'waiting':
+        return None
+    code, excluded = runnable.waiting_code(row)
+    if excluded is not None or code not in progress.EVENT_CODES:
+        code = progress.UNCLASSIFIED_WAIT
+    resumable = (code in runnable.RETRYABLE_WAIT_CODES and row['resumable_type'] == 'boolean' and row['resumable'] == 'true'
+                 and not row['running'])
+    due = runnable.instant(row['not_before']) if row['has_not_before'] and row['not_before_type'] == 'string' else None
+    return {'code': code, 'resumable': resumable, 'retry_not_before': due.isoformat() if due else None}
+
+
+def _closed(value: Any, keys: tuple[str, ...]) -> dict[str, Any] | None:
+    return {key: value[key] for key in keys if key in value} if isinstance(value, dict) else None
+
+
+def _counts(value: Any) -> dict[str, int | None] | None:
+    return {str(key): _count(count) for key, count in value.items()} if isinstance(value, dict) else None
+
+
+def _allowance(value: Any) -> dict[str, Any] | None:
+    allowance = _closed(value, ALLOWANCE_KEYS)
+    if allowance is None:
+        return None
+    allowance['counts'] = _counts(value.get('counts'))
+    if 'occurrence_counts' in value:
+        allowance['occurrence_counts'] = _counts(value['occurrence_counts'])
+    return allowance
+
+
+def _supplementation(value: Any) -> dict[str, Any] | None:
+    if not isinstance(value, dict):
+        return None
+    support = value.get('current_support')
+    current: list[Any] = support if isinstance(support, list) else []
+    return {'status': value.get('status') if isinstance(value.get('status'), str) else None,
+            'reason': value.get('reason') if isinstance(value.get('reason'), str) else None,
+            'current_support_count': len(current),
+            'available_count': sum(isinstance(m, dict) and m.get('availability') == 'available' for m in current)}
+
+
+def status(tasks, task_id: Any, actor) -> dict[str, Any]:
+    """TR2: the source-free status of one task with its T1 state and the AC12 parity facts."""
+    from .notifications import CompletionInbox
+
+    actor.require_workspace(tasks.workspace_id)
+    task_id = progress.canonical_task_id(task_id)
+    if task_id is None:
+        raise EvidenceError('acquisition_task_not_found')
+    with tasks.db.connect() as connection:
+        cursor = connection.cursor()
+        set_json_loads(tolerant_loads, cursor)
+        query = sql.SQL('SELECT {},t.workspace_id,t.origin,t.campaign_id,t.outcome,t.finished_at,{},t.initiator_id,t.initiator_kind,'
+                        't.scope_version,t.scope,t.limits,t.attempt_limit,t.coverage,t.failure_phase,t.failure_code,t.execution_actor '
+                        'FROM acquisition_tasks t WHERE t.id=%s AND t.workspace_id=%s').format(sql.SQL(runnable.COLUMNS),
+                                                                                               sql.SQL(progress.STATE_FACTS))
+        row = cursor.execute(query, (task_id, tasks.workspace_id)).fetchone()
+        cursor.close()
+        if row is None:
+            raise EvidenceError('acquisition_task_not_found')
+        attempts = connection.execute('SELECT id,number,run_id,recovery_count,started_at,finished_at FROM acquisition_attempts '
+                                      'WHERE task_id=%s ORDER BY started_at DESC,id DESC LIMIT %s', (task_id, HEADER_LIMIT)).fetchall()
+        attempt_count = connection.execute('SELECT count(*) AS n FROM acquisition_attempts WHERE task_id=%s', (task_id,)).fetchone()['n']
+        publications = connection.execute('SELECT publication_id FROM acquisition_task_publications WHERE task_id=%s '
+                                          'ORDER BY publication_id LIMIT %s', (task_id, HEADER_LIMIT)).fetchall()
+        publication_count = connection.execute('SELECT count(*) AS n FROM acquisition_task_publications WHERE task_id=%s',
+                                               (task_id,)).fetchone()['n']
+        head = connection.execute('SELECT coalesce(max(sequence),0) AS head FROM task_progress_events WHERE task_id=%s',
+                                  (task_id,)).fetchone()['head']
+    terminal = row['status'] in {'completed', 'failed'}
+    owned = row['running'] and not terminal
+    view = tasks.read(task_id, actor)
+    completion = CompletionInbox(tasks.db, tasks.workspace_id).read_task(task_id, actor) if row['outcome'] is not None else None
+    offer = completion['campaign_discovery'] if completion else None
+    phase = view['progress'].get('phase')
+    return {**progress.list_item(row), 'workspace_id': tasks.workspace_id,
+            'initiator': progress.known_actor({'actor_id': row['initiator_id'], 'kind': row['initiator_kind']}),
+            'proposal_approval': view['proposal_approval'], 'scope_version': row['scope_version'], 'scope': _scope(row['scope']),
+            'limits': _limits(row['limits']), 'attempt_limit': _count(row['attempt_limit']),
+            'execution': {'state': view['execution']['state'], 'owner': progress.known_actor(row['execution_actor']) if owned else None},
+            'failure': {'phase': row['failure_phase'] if row['failure_phase'] in progress.FAILURE_PHASES else None,
+                        'code': progress.failure_code(row['failure_code'])} if row['failure_code'] is not None else None,
+            'waiting': _waiting(row), 'historical_coverage': _coverage(row['coverage']),
+            'attempts': [{'attempt_id': str(a['id']), 'number': a['number'], 'run_id': str(a['run_id']), 'recovery_count': a['recovery_count'],
+                          'started_at': progress.utc(a['started_at']), 'finished_at': progress.utc(a['finished_at'])} for a in attempts],
+            'attempt_count': attempt_count, 'attempts_truncated': attempt_count > len(attempts),
+            'publication_ids': [str(p['publication_id']) for p in publications], 'publication_count': publication_count,
+            'publications_truncated': publication_count > len(publications),
+            'completion': {'event_id': completion['event_id'],
+                           'regeneration_offered': bool(offer and offer.get('regeneration_href'))} if completion else None,
+            'head': head, 'progress': {'phase': phase if isinstance(phase, str) and phase in PROGRESS_PHASES else 'unknown'},
+            'interpretation': _interpretation(row['coverage']),
+            'discovery_history': _closed(view['discovery_history'], HISTORY_KEYS), 'daily_allowance': _allowance(view['daily_allowance']),
+            'supplementation': _supplementation(view['supplementation'])}

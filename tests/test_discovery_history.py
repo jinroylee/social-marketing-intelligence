@@ -84,13 +84,14 @@ def test_processing_revision_reprocesses_without_relabeling_mapper_or_refreshing
 
 def test_http_shows_zero_request_avoidance_and_separate_prior_publication_after_restart(stack, tmp_path):
     from smi_review import ReviewApp
-    from test_review import request, running
+    from task_page_support import task_page
+    from test_review import running
 
     tasks, evidence, _ = history_setup(stack, tmp_path)
     first, _ = run(tasks, evidence, approved_task(tasks))
     second, _ = run(tasks, evidence, approved_task(tasks, request_id='http-repeat'))
     with running(ReviewApp(tasks.db, actor_id=HUMAN.actor_id)) as url:
-        status, _, page = request(url, path='/tasks/' + second['task_id'])
+        status, _, page = task_page(url, '/tasks/' + second['task_id'])
         assert status == 200
         assert 'Discovery retrieval history' in page
         assert 'unchanged_fresh_published' in page

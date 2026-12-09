@@ -223,7 +223,7 @@ def test_confirmed_uncharged_failure_releases_exact_bound_but_cannot_restart_sam
     assert resumed['progress']['reason'] == 'cost_operation_already_executed'
     assert calls == ['attempted']
     with running(ReviewApp(tasks.db)) as url:
-        for path in (f'/costs/{oid}', f'/tasks/{task_id}'):
+        for path in (f'/costs/{oid}', f'/tasks/{task_id}/costs'):
             status, _, page = request(url, path=path)
             assert status == 200
             assert 'final_measurement_recorded' in page

@@ -1051,9 +1051,9 @@ Breadth-first traversal removes duplicate cycles. The edge work budget applies a
 
 No graph operation calls a source or model, changes shortlist membership or infers cross-platform Creator identity. [Contract](knowledge.md#governed-entity-graph).
 
-### 20.2 Task pipeline lineage
+### 20.2 Task lineage and progress timeline
 
-Open the **Lineage** of a task, `/tasks/TASK_ID/lineage`. Alternatively, call `TaskLineage(db, "local").read(task_id, human, include_synthetic=False)` from `smi_tasks.lineage`. It needs the task ID, not its manifest, payload file or credential. Record the links to the actual attempt, run, observation, derivation, prepared support, task-owned publication, completion and cost operations. The page separates queue acceptance, collection, canonical ingestion, publication and terminal completion. It includes partial or quarantined inputs, a sanitized failure and the actual recovery actors and counts.
+Open the task at `/tasks/TASK_ID` (the task screen T1) and select **Open lineage**. The shared inspector opens with `?lineage=TASK_ID` and reads `GET /api/v1/tasks/TASK_ID/lineage` (TR4). Add `&synthetic=true` to include synthetic support. The legacy HTML lineage page is retired. Alternatively, call `TaskLineage(db, "local").read(task_id, human, include_synthetic=False)` from `smi_tasks.lineage`. It needs the task ID, not its manifest, payload file or credential. Record the links to the actual attempt, run, observation, derivation, prepared support, task-owned publication, completion and cost operations. The view separates queue acceptance, collection, canonical ingestion, publication and terminal completion. The T1 timeline shows the progress events of the task (TR3). See [the task screen T1](local-review.md#task-reads-and-the-task-screen-t1). It includes partial or quarantined inputs, a sanitized failure and the actual recovery actors and counts.
 
 `TaskLineage` composes public readers of tasks, sources, publications and accounting. It has no persistence of its own. It reads at most 100 run observations, the 20 newest derivations for each observation and 100 attributable cost operations. It shows explicit truncation and full persisted status counts. It reads the committed frontiers of the owners independently, not as an atomic audit snapshot.
 
