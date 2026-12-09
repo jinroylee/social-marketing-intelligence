@@ -207,6 +207,32 @@ def test_e43_an_unknown_external_response_stays_waiting_and_keeps_its_cost_commi
     assert (wait.starts, wait.resumes) == (1, 0)
 
 
+def test_e44_g1_tr2_coverage_shows_the_committed_publication(stack, tmp_path):
+    """C10 (S13-G1, AC12): after G1 adoption TR2 `historical_coverage` is the owner value, with the committed members published."""
+    tasks, _, evidence, task_id = campaign_task(stack, tmp_path)
+
+    def interrupt(phase):
+        if phase == 'completion':
+            raise RuntimeError('fault before completion')
+
+    with pytest.raises(RuntimeError):
+        run(tasks, evidence, task_id, before_commit=interrupt)
+    owner = tasks.read(task_id, HUMAN)['coverage']
+    assert (owner['published_members'], owner['unpublished_members']) == (1, 0)
+    with served_tasks(tasks) as client:
+        recoverable = client.get(f'/tasks/{task_id}')[1]['data']
+    assert recoverable['state'] == 'recoverable'
+    coverage = recoverable['historical_coverage']
+    assert (coverage['published_members'], coverage['unpublished_members']) == (owner['published_members'], owner['unpublished_members']) == (1, 0)
+    run(tasks, evidence, task_id)
+    with served_tasks(tasks) as client:
+        completed = client.get(f'/tasks/{task_id}')[1]['data']
+    assert completed['state'] == 'completed_usable'
+    assert (completed['historical_coverage']['published_members'], completed['historical_coverage']['unpublished_members']) == (1, 0)
+    assert recoverable['historical_coverage'] == completed['historical_coverage']
+    assert recoverable['interpretation'] == completed['interpretation']
+
+
 def test_e44_g1_a_fault_before_completion_after_the_publication_commit_is_recoverable(stack, tmp_path):
     tasks, _, evidence, task_id = campaign_task(stack, tmp_path)
 
