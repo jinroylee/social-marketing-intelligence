@@ -209,6 +209,10 @@ def test_e53_e82_parity_of_the_retired_lineage_page(stack, tmp_path, kind):
     assert [n['attrs']['href'] for n in having(report, 'data-costs-link')] == [f'/tasks/{task_id}/costs']
     assert f'Queue acceptance: {node_json("c.catalogs.en")["task.stage." + trace["stages"]["queue"]]}' in report['text']
     assert f'Recovery count: {attempts[0]["recovery_count"]}' in report['text']
+    # R3-C1 (validator pin, EN): the recorded phases render through the phase catalog, never as raw codes.
+    en = node_json('c.catalogs.en')
+    assert attempts and 'collecting' in attempts[0]['phases']
+    assert 'Recorded phases: collecting,' not in report['text'] and en['task.phase.collecting'] in report['text']
 
 
 def test_e24_the_client_maps_equal_the_owner_lists():

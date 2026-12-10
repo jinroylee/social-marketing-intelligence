@@ -506,6 +506,36 @@ test('C12: the T1 facts and the inspector stages render through the catalog in K
   }
 });
 
+test('C12 class: the waiting fact, discovery outcome, recorded phases, run wait and authority origin render through the catalog in KO', async () => {
+  // R3-C1 (validator instruction): the input and the expected values are those of the correction instruction.
+  const ko = catalogs.ko;
+  const data = task({status: 'waiting', waiting: {code: 'provider_pending', resumable: true, retry_not_before: null},
+    discovery_history: {decision: 'skip', reason: 'unchanged_fresh_published', decided_at: SUBMITTED, processing_complete: true,
+      outcome: 'no_usable_update', prior_task_id: null, prior_publication_id: null, publication_id: null}});
+  const base = lineage();
+  const attempt = {...base.attempts[0], phases: ['collecting', 'waiting', 'unknown'],
+    run: {...base.attempts[0].run, waiting: {code: 'provider_pending', resumable: true}}};
+  const lineagePath = `/tasks/${T}/lineage?synthetic=true`;
+  const s = setup({path: `/tasks/${T}?lineage=${T}&synthetic=true`, locale: 'ko', routes: detailRoutes(data, undefined,
+    {[lineagePath]: governed(lineage({authority: {...base.authority, origin: 'campaign'}, attempts: [attempt]}))})});
+  await s.settle();
+  const keys = ['task.code.provider_pending', 'task.outcome.no_usable_update', 'task.phase.collecting', 'task.phase.waiting', 'task.phase.unknown',
+    'task.origin.campaign', 'task.lineage.phases'];
+  for (const key of keys) assert.equal(typeof ko[key], 'string', key);
+  const texts = {waiting: s.text('[data-fact="waiting"]'), outcome: s.text('[data-discovery="outcome"]'),
+    phases: s.inspector.querySelector('[data-phases]')?.textContent, runWaiting: s.inspector.querySelector('[data-run-waiting]')?.textContent,
+    authority: s.inspector.querySelector('[data-fact="authority"]')?.textContent};
+  assert.ok(texts.waiting.includes(ko['task.code.provider_pending']), texts.waiting);
+  assert.ok(texts.outcome.includes(ko['task.outcome.no_usable_update']), texts.outcome);
+  assert.equal(texts.phases, ko['task.lineage.phases'].replace('{value}',
+    [ko['task.phase.collecting'], ko['task.phase.waiting'], ko['task.phase.unknown']].join(', ')));
+  assert.ok(texts.runWaiting.includes(ko['task.code.provider_pending']), texts.runWaiting);
+  assert.ok(texts.authority.includes(ko['task.origin.campaign']), texts.authority);
+  for (const [name, text] of Object.entries(texts)) {
+    for (const raw of ['provider_pending', 'no_usable_update', 'collecting', '"origin":"campaign"']) assert.ok(!text.includes(raw), `${name}: ${text}`);
+  }
+});
+
 test('locale switch EN/KO/EN keeps element identity and relabels every task text', async () => {
   const s = setup({routes: detailRoutes(task({interpretation: {status: 'pending', catalog_count: 1, processed: 0, missing_caption: 0, zero_matches: 0,
     not_retained: 0, published_claims: 0}}))});
