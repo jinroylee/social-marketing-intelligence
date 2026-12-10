@@ -4,7 +4,7 @@ import {readFile} from 'node:fs/promises';
 import {createApi} from '../../src/smi_review/static/client/api.mjs';
 import {createFreshness} from '../../src/smi_review/static/client/freshness.mjs';
 import {createI18n, applyLocale} from '../../src/smi_review/static/client/i18n.mjs';
-import {catalogs, TASK_CODE_TEXT, TASK_FACT_TEXT, TASK_PHASE_TEXT, TASK_STATE_TEXT} from '../../src/smi_review/static/client/catalogs.mjs';
+import {catalogs, TASK_CODE_TEXT, TASK_DISPLAY, TASK_FACT_TEXT, TASK_PHASE_TEXT, TASK_STATE_TEXT} from '../../src/smi_review/static/client/catalogs.mjs';
 import {mountTasks, readFilters, readTaskPath} from '../../src/smi_review/static/client/tasks.mjs';
 import {mountWorkspace, readLineage} from '../../src/smi_review/static/client/workspace.mjs';
 import {BASE, clock} from './fixtures.mjs';
@@ -534,6 +534,79 @@ test('C12 class: the waiting fact, discovery outcome, recorded phases, run wait 
   for (const [name, text] of Object.entries(texts)) {
     for (const raw of ['provider_pending', 'no_usable_update', 'collecting', '"origin":"campaign"']) assert.ok(!text.includes(raw), `${name}: ${text}`);
   }
+});
+
+/** The code leaves of a TASK_DISPLAY kind: `{path, codes, form}`; a list item is index 0, `form` says how the leaf holds its code. */
+function codeLeaves(kind, path = []) {
+  const codes = maps => [...new Set(maps.flatMap(map => Object.keys(map)))].filter(value => value !== 'unknown');
+  switch (kind.kind) {
+    case 'code': return [{path, codes: codes(kind.maps), maps: kind.maps, form: 'value'}];
+    case 'actor': return [{path, codes: codes(kind.code.maps), maps: kind.code.maps, form: 'actor'}];
+    case 'counts': return [{path, codes: codes([kind.map]), maps: [kind.map], form: 'counts'}];
+    case 'record': return Object.entries(kind.fields).flatMap(([key, field]) => codeLeaves(field, [...path, key]));
+    case 'list': return codeLeaves(kind.item, [...path, 0]);
+    default: return [];
+  }
+}
+/** A copy of `base` with the code `value` at the leaf: as the value, as an actor kind or as a count name. */
+function withLeaf(base, leaf, value) {
+  const copy = structuredClone(base), path = leaf.path;
+  let node = copy;
+  for (let index = 0; index < path.length - 1; index++) {
+    const key = path[index];
+    if (node[key] === null || typeof node[key] !== 'object') node[key] = typeof path[index + 1] === 'number' ? [] : {};
+    node = node[key];
+  }
+  const last = path.at(-1);
+  node[last] = leaf.form === 'actor' ? {actor_id: 'walk-actor', kind: value} : leaf.form === 'counts' ? {[value]: 7} : value;
+  return copy;
+}
+const WALK_ROW = {task_id: T, origin: 'campaign', campaign_id: C, state: 'completed_usable', status: 'completed', outcome: 'usable_update',
+  submitted_at: SUBMITTED, finished_at: SUBMITTED};
+/** Mount the screen of one TASK_DISPLAY root with its stub value. */
+function walkScreen(root, value, locale) {
+  const lineagePath = `/tasks/${T}/lineage?synthetic=true`;
+  if (root === 'list') return setup({path: '/tasks', locale, routes: {'/tasks': read({tasks: [value], next_cursor: null})}});
+  if (root === 'task') return setup({locale, routes: detailRoutes(value)});
+  if (root === 'event') return setup({locale, routes: detailRoutes(task(), [event(1, 'accepted'), value])});
+  return setup({path: `/tasks/${T}?lineage=${T}&synthetic=true`, locale, routes: detailRoutes(task(), undefined, {[lineagePath]: governed(value)})});
+}
+const tokens = document => new Set(document.elements().flatMap(node => node.ownText.split(/[^A-Za-z0-9_-]+/)).filter(Boolean));
+
+test('every coded leaf of T1 and the inspector renders through the catalog in EN and KO (TASK_DISPLAY walk)', async t => {
+  const bases = {list: WALK_ROW, task: task(), event: event(2, 'collecting'), lineage: lineage()};
+  assert.deepEqual(Object.keys(TASK_DISPLAY).sort(), Object.keys(bases).sort());
+  let leaves = 0, renders = 0;
+  for (const [root, kind] of Object.entries(TASK_DISPLAY)) {
+    const found = codeLeaves(kind);
+    assert.ok(found.length > 0, root);
+    for (const locale of ['en', 'ko']) {
+      const baseline = walkScreen(root, bases[root], locale);
+      await baseline.settle();
+      const known = tokens(baseline.document);
+      for (const leaf of found) {
+        assert.ok(leaf.codes.length > 0, leaf.path.join('.'));
+        for (const value of [...leaf.codes, 'zz_unknown_code']) {
+          const s = walkScreen(root, withLeaf(bases[root], leaf, value), locale);
+          await s.settle();
+          renders++;
+          const where = `${root}.${leaf.path.join('.')}=${value} (${locale})`;
+          const map = leaf.maps.find(item => Object.hasOwn(item, value)) ?? leaf.maps.find(item => Object.hasOwn(item, 'unknown'));
+          const expected = map ? map[Object.hasOwn(map, value) ? value : 'unknown'](s.translator) : s.translator.t('task.value.unknown');
+          assert.ok(typeof expected === 'string' && expected, where);
+          // The element that shows the leaf holds its code in `data-value` and shows the catalog text.
+          const shown = s.document.elements().filter(node => (node.getAttribute('data-value') ?? '').split(' ').includes(value));
+          assert.ok(shown.some(node => node.textContent.includes(expected)), `${where}: ${shown.map(node => node.textContent).join(' | ')}`);
+          // No text of the screen shows the code itself.
+          const added = [...tokens(s.document)].filter(token => !known.has(token));
+          assert.ok(!added.includes(value), `${where}: raw code shown`);
+        }
+        leaves++;
+      }
+    }
+  }
+  assert.ok(leaves > 0 && renders > 0);
+  t.diagnostic(`TASK_DISPLAY walk: ${leaves / 2} code leaves, ${renders} renders in EN and KO`);
 });
 
 test('locale switch EN/KO/EN keeps element identity and relabels every task text', async () => {
