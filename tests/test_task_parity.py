@@ -97,6 +97,36 @@ def own(report, attribute, value=None):
     return [n['own'] for n in having(report, attribute, value)]
 
 
+# TASK_DISPLAY declares each wire key whose value T1 or the inspector shows as text. These are the other keys of each read:
+# a key that the screen uses only as an attribute, a link, a page cursor or a condition, or does not use. A key that a screen
+# starts to show as text needs a schema leaf and leaves this list.
+NOT_SHOWN = {
+    # A list row shows the task link, state, status, outcome, origin and submitted time.
+    'list': {'.campaign_id', '.finished_at'},
+    # The heading shows the task ID of the route; campaign_id and completion give links; the flags select a note; head is the cursor.
+    'task': {'.task_id', '.campaign_id', '.attempts_truncated', '.publications_truncated', '.completion', '.head'},
+    # A timeline row shows phase, time, code and publication; sequence is its attribute.
+    'event': {'events[].sequence', 'events[].status', 'events[].outcome', 'events[].attempt_id', 'events[].execution_id'},
+    # The attempt line shows number and attempt ID; the support list shows observation IDs only (TaskLineage.current gives only
+    # usable support); costs_href is the costs link; the flags select a note.
+    'lineage': {'.task_id', '.attempts[].run_id', '.attempts[].started_at', '.attempts[].finished_at', '.attempts_truncated',
+                '.publications_truncated', '.support[].derivation_id', '.support[].run_id', '.support[].state', '.support_visible',
+                '.support_truncated', '.costs_href'},
+}
+
+
+def _undeclared(value, kind, path=''):
+    """R3-C1: the key paths of the wire value ``value`` that the TASK_DISPLAY kind ``kind`` (its JSON form, ``_schema``) does not declare."""
+    if isinstance(value, dict) and 'fields' in kind:
+        return [found for key, item in value.items()
+                for found in ([f'{path}.{key}'] if key not in kind['fields'] else _undeclared(item, kind['fields'][key], f'{path}.{key}'))]
+    if isinstance(value, list) and 'item' in kind:
+        return [found for item in value for found in _undeclared(item, kind['item'], f'{path}[]')]
+    if isinstance(value, dict) and 'actor' in kind:
+        return [f'{path}.{key}' for key in value if key not in ('actor_id', 'kind')]
+    return []
+
+
 @pytest.mark.parametrize('kind', KINDS)
 def test_e53_parity_of_the_retired_task_list(stack, tmp_path, kind):
     tasks, task_id = built(kind, stack, tmp_path)
@@ -108,6 +138,8 @@ def test_e53_parity_of_the_retired_task_list(stack, tmp_path, kind):
     with served_tasks(tasks) as client:
         item = {i['task_id']: i for i in client.get('/tasks')[1]['data']['tasks']}[task_id]
         assert {key: item[key] for key in LIST_FACTS} == expected
+        # R3-C1: TASK_DISPLAY declares each key of the real TR1 row.
+        assert set(_undeclared(item, _schema('list'))) <= NOT_SHOWN['list']
         report = screen(client.url, '/tasks')
     # The elements of this task's row: from its row element to the next row (document order).
     rows = [index for index, node in enumerate(report['elements']) if 'data-task-row' in node['attrs']]
@@ -129,7 +161,11 @@ def test_e53_e82_parity_of_the_retired_task_page(stack, tmp_path, kind):
     read = tasks.read(task_id, HUMAN)
     with served_tasks(tasks) as client:
         status = client.get(f'/tasks/{task_id}')[1]['data']
+        events = client.get(f'/tasks/{task_id}/events')[1]['data']['events']
         report = screen(client.url, f'/tasks/{task_id}')
+    # R3-C1: TASK_DISPLAY declares each key path of the real TR2 read and TR3 events.
+    assert set(_undeclared(status, _schema('task'))) <= NOT_SHOWN['task']
+    assert events and set(_undeclared(events, {'item': _schema('event')}, 'events')) <= NOT_SHOWN['event']
     scope = {key: read['scope'][key] for key in SCOPE_KEYS if key in read['scope']}
     expected = {
         'status': (status['status'], read['status']), 'outcome': (status['outcome'], read['outcome']),
@@ -219,6 +255,9 @@ def test_e53_e82_parity_of_the_retired_lineage_page(stack, tmp_path, kind):
     en = node_json('c.catalogs.en')
     assert attempts and 'collecting' in attempts[0]['phases']
     assert 'Recorded phases: collecting,' not in report['text'] and en['task.phase.collecting'] in report['text']
+    # R3-C1: TASK_DISPLAY declares each key path of the real TR4 read, and the inspector shows no JSON text.
+    assert set(_undeclared(lineage, _schema('lineage'))) <= NOT_SHOWN['lineage']
+    assert '{"' not in report['text']
 
 
 def test_e24_the_client_maps_equal_the_owner_lists():
@@ -436,3 +475,20 @@ def test_e66_t1_over_the_real_tr2_shows_not_found_for_an_unknown_task(stack, tmp
             report = screen(client.url, path)
             assert own(report, 'data-task-state-text', 'not-found') == ['This task was not found.']
             assert not having(report, 'data-task-event') and not having(report, 'data-task-facts')
+
+
+def test_r3_c1_no_key_is_both_declared_and_not_shown():
+    """R3-C1: a key of NOT_SHOWN is not a leaf of TASK_DISPLAY, so each wire key has one place."""
+    for root, paths in NOT_SHOWN.items():
+        schema = {'item': _schema(root)} if root == 'event' else _schema(root)
+        for path in paths:
+            kind = schema
+            for part in path.replace('[]', '.[]').strip('.').split('.')[1 if root == 'event' else 0:]:
+                if part == '[]':
+                    kind = kind['item']
+                elif 'fields' in kind and part in kind['fields']:
+                    kind = kind['fields'][part]
+                else:
+                    break
+            else:
+                raise AssertionError(f'{root}: {path} is declared and in NOT_SHOWN')

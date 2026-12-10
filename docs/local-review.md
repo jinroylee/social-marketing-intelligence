@@ -650,7 +650,7 @@ T1 has this element text contract:
 - `[data-task-facts]`: the facts of TR2 and TR4, each in `[data-fact="<key>"]` with a `task.fact.*` label. The values of `status`, `outcome`, `origin`, `execution` and `progress` show the `task.lifecycle.*`, `task.outcome.*`, `task.origin.*`, `task.execution.*` and `task.phase.*` text. The `data-value` attribute keeps the code. A code that the client does not know shows `task.value.unknown`, never the code.
 - The inspector stage lines show the `task.stage.*` text, and the completion stage the `task.outcome.*` text, with the code in `data-value`.
 
-Each value of T1 and of the `task_lineage` inspector shows through one display function, `taskDisplay` of `catalogs.mjs`, with its entry in the display schema `TASK_DISPLAY` (R3-C1). The schema has the roots `list` (a TR1 row), `task` (TR2), `event` (a TR3 event) and `lineage` (TR4). It declares each leaf with one of these kinds:
+Each value of T1 and of the `task_lineage` inspector shows through one display function, `taskDisplay` of `catalogs.mjs`, with its entry in the display schema `TASK_DISPLAY` (R3-C1). The schema has the roots `list` (a TR1 row), `task` (TR2), `event` (a TR3 event) and `lineage` (TR4). It declares each wire key whose value the screen shows as text. A key that the screen uses only as an attribute, a link, a page cursor or a condition is not in the schema; `tests/test_task_parity.py` lists these keys in one literal and checks the real reads against the schema and that list. The schema declares each leaf with one of these kinds:
 
 | Kind | Text | `data-value` |
 | --- | --- | --- |
