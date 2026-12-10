@@ -30,3 +30,7 @@ All items are MINOR. Round 5 had no MAJOR or BLOCKER finding. Each line gives th
 
 ## Not changed by the round 2 correction (class-check list in implementor/S13-r2fix-report.md)
 - scope.schedule.operator_id is never written; live_discovery_request_too_large reads as unclassified_wait; TR2 publication_ids reads the table in the owner conflict branch. The inspector display half of the old list was closed by the round 3 method change.
+
+## Parity check before the sign-off pack (reviews/S13-parity-check-vote.md; MINOR, new in S13)
+- S13-PC-F1: T1 and the task_lineage inspector have no control for synthetic support; the retired lineage page linked `?include_synthetic=yes` (base `lineage_views.py:15-17`). TR4 is read with `synthetic=false` from T1. The parity tests seed `?synthetic=true` in the URL. It is not in the AC12 fact list.
+- S13-PC-F2: the inspector has no empty-state text for "no attempt" and "no publication receipt" (base `lineage_views.py:50-51` and `:61-62`); it shows only the headings.
