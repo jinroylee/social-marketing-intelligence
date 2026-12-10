@@ -49,3 +49,8 @@ Check record for code head 1e76572 (label S13-r1). Full serial pytest: run 2 at 
 - Accepted MINOR, now a known issue (no fix): R3-C2 (see reviews/S13-r3/candidates.md).
 - Known limit: one run showed a single `KeyError: 'stages'` at the TR4 read that was not reproduced in 5 reruns.
 - Round 4 head: code head 2ba4b0059850 (full SHA in git). Check record 2ba4b00 (label S13-r3fix). Full serial pytest at 0f46f25: 6308 passed, 2 failed (both fixed later in aa2436e and 2ba4b00; focused reruns of the affected modules passed: 395, 1030, 1854, 665); Node 137 passed. There is no full run at the final code head.
+
+## Round 4 outcomes (do not re-report)
+- Fixed (MAJOR): R4-C1 (TR4 now passes the owner `checked_at` as the request time to `compose_governed`, as the other governed reads do). Narrow fixes: R4-C3 (docs), R4-C7, C8, C9, C10 (S13-new tests). Owner decision S13-Q5: one more narrow review round.
+- Known issues (no fix): R4-C2 (the TR4 G27 facts use `task.lineage.*` labels, not `task.fact.*`), R4-C4 (an out-of-range stored timestamp makes TR1 to TR4 answer 503; synthetic input). R4-C5 and R4-C6 were rejected by the votes.
+- Round 5 head: code head 7cc96c9efbeb1ce9b158e8fead289be231c24490. Check record 7cc96c9 (label S13-r4fix); full serial pytest at 7cc96c9: 6315 passed, 0 failed; Node 138 passed.
