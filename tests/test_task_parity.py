@@ -330,9 +330,11 @@ def test_c12_the_value_maps_equal_the_owner_lists():
     maps = node_json('{status: Object.keys(c.TASK_STATUS_TEXT), outcome: Object.keys(c.TASK_OUTCOME_TEXT), origin: Object.keys(c.TASK_ORIGIN_TEXT),'
                      'execution: Object.keys(c.TASK_EXECUTION_TEXT), stage: Object.keys(c.TASK_STAGE_TEXT),'
                      'en: Object.keys(c.catalogs.en), ko: Object.keys(c.catalogs.ko)}')
-    # The execution states of docs/tasks.md (`read` execution metadata) and the stage values of `TaskLineage._stages`.
-    execution = {'queued', 'running', 'recoverable', 'waiting', 'completed'}
-    stages = {'accepted', 'not_started', 'pending', 'partial', 'failed', 'waiting', 'completed', 'published', 'no_update', 'not_reached'}
+    # The execution states of the `read` execution metadata (`smi_tasks/store.py`) and the stage values of `TaskLineage._stages`,
+    # read with `ast` (R4-C10).
+    writers = _writer_sets(ROOT)
+    execution, stages = writers['execution'], writers['stage']
+    assert len(execution) == 5 and len(stages) == 10
     expected = {'status': set(task_status.STATUSES), 'outcome': set(task_status.OUTCOMES), 'origin': set(task_status.ORIGINS),
                 'execution': execution, 'stage': stages}
     # The status keys use `task.lifecycle.*`: E62 keeps the name `task.status` free for the S14 agent tool.
@@ -356,25 +358,6 @@ _SCHEMA = ("(function shape(k) { const keys = maps => [...new Set(maps.flatMap(m
 
 def _schema(root):
     return node_json(_SCHEMA.replace('ROOT', root))
-
-
-def _assigned_literals(path, function, name):
-    """The string literals that ``function`` in ``path`` assigns to the variable ``name`` (also as one target of a tuple)."""
-    import ast
-
-    found = set()
-    for node in ast.walk(ast.parse((ROOT / path).read_text())):
-        if isinstance(node, ast.FunctionDef) and node.name == function:
-            for statement in ast.walk(node):
-                if not isinstance(statement, ast.Assign):
-                    continue
-                for target in statement.targets:
-                    if isinstance(target, ast.Name) and target.id == name and isinstance(statement.value, ast.Constant):
-                        found.add(statement.value.value)
-                    if isinstance(target, ast.Tuple) and isinstance(statement.value, ast.Tuple):
-                        found |= {value.value for item, value in zip(target.elts, statement.value.elts, strict=True)
-                                  if isinstance(item, ast.Name) and item.id == name and isinstance(value, ast.Constant)}
-    return found
 
 
 def test_r3_c1_the_display_schema_equals_the_wire_and_the_owner_sets():
@@ -403,7 +386,8 @@ def test_r3_c1_the_display_schema_equals_the_wire_and_the_owner_sets():
     assert fields(lineage['fields']['authority']) == {'origin', 'initiator', 'scope_version', 'approval', *current.AUTHORITY_SCOPE_KEYS}
     # Each code leaf has one map entry for each owner value.
     codes = set(progress.EVENT_CODES) | {'unknown'}
-    discovery = _assigned_literals('src/smi_tasks/discovery/history.py', 'decide', 'reason')
+    writers = _writer_sets(ROOT)
+    discovery = writers['reason']
     supplementation = (_owner_literals('reason') | {'live_discovery_disabled', 'live_discovery_credentials_required', 'live_operation_authorization_required',
                        'live_source_use_authorization_required', 'record_limit_reached', 'request_limit_reached', 'byte_limit_reached',
                        'cost_operation_already_executed', 'cost_operation_in_flight_or_uncertain', 'cost_accounting_period_inactive',
@@ -417,22 +401,20 @@ def test_r3_c1_the_display_schema_equals_the_wire_and_the_owner_sets():
         (task, ('historical_coverage', 'market_coverage'), set(COVERAGE_STATEMENTS['market_coverage'])),
         (task, ('failure', 'phase'), set(progress.FAILURE_PHASES)), (task, ('failure', 'code'), codes), (task, ('waiting', 'code'), codes),
         (task, ('interpretation', 'status'), set(task_status.INTERPRETATION_STATUSES)),
-        # The CHECK of discovery_history.decision ('retrieve','skip') and the reason literals of DiscoveryHistory.decide.
-        (task, ('discovery_history', 'decision'), {'retrieve', 'skip'}), (task, ('discovery_history', 'reason'), discovery),
+        # The CHECK of discovery_history.decision and the decision and reason literals of DiscoveryHistory.decide (R4-C10).
+        (task, ('discovery_history', 'decision'), writers['decision']), (task, ('discovery_history', 'reason'), discovery),
         (task, ('discovery_history', 'outcome'), set(task_status.OUTCOMES)),
-        (task, ('daily_allowance', 'enforcement'), {'atomic_unique_new_posts'}),
+        (task, ('daily_allowance', 'enforcement'), writers['enforcement']),
         (task, ('supplementation', 'state'), set(task_status.SUPPLEMENTATION_STATES)),
         (task, ('supplementation', 'decision'), set(task_status.SUPPLEMENTATION_DECISIONS)),
         (event, ('phase',), set(progress.PHASES) | {'unknown'}), (event, ('code',), codes),
         (lineage, ('authority', 'origin'), set(task_status.ORIGINS)), (lineage, ('authority', 'route'), set(task_status.TASK_ROUTES)),
-        # `IngestedEvidence.finish` callers and the column default write these run statuses (ingestion_runs.status is free text).
-        (attempt, ('run', 'status'), {'running', 'completed', 'partial', 'waiting'}),
+        # `evidence.finish` callers, the SQL writers and the column default write the run statuses (ingestion_runs.status is free text).
+        (attempt, ('run', 'status'), writers['run_status']),
         (attempt, ('run', 'waiting', 'code'), codes),
         (lineage['fields']['publications']['item'], ('availability',), {'available', 'unavailable', 'synthetic_evidence_excluded'}),
     ]
     assert len(discovery) == 11 and 'unchanged_fresh_published' in discovery
-    assert "CHECK (decision IN ('retrieve','skip'))" in (ROOT / 'src/smi_tasks/discovery/schema.sql').read_text()
-    assert "'enforcement': 'atomic_unique_new_posts'" in (ROOT / 'src/smi_tasks/schedules/allowance.py').read_text()
     assert all(values for _, _, values in expected)
     for kind, path, values in expected:
         for key in path:
@@ -442,14 +424,144 @@ def test_r3_c1_the_display_schema_equals_the_wire_and_the_owner_sets():
     assert len(supplementation) == 32 and supplementation <= reasons, supplementation - reasons
     for name in ('counts', 'occurrence_counts'):
         assert set(task['fields']['daily_allowance']['fields'][name]['counts']) == set(ScheduledPostAllowance.dispositions)
-    # The observation statuses of source_observations: the insert default and the `mark` and `SET status=` writers.
-    assert set(attempt['fields']['run']['fields']['counts']['counts']) == {'pending', 'applied', 'quarantined', 'skipped'}
+    # The observation statuses of source_observations: the insert default and the `mark` and `SET status=` writers (R4-C10).
+    assert set(attempt['fields']['run']['fields']['counts']['counts']) == writers['observation_status']
     # The actor kinds of progress.known_actor.
     actors = [task['fields']['initiator'], task['fields']['execution']['fields']['owner'], task['fields']['proposal_approval']['fields']['approver'],
               lineage['fields']['authority']['fields']['initiator'], attempt['fields']['producer'], attempt['fields']['resumed_by']['item']]
     assert len(actors) == 6
     assert all(set(actor['actor']) == {'human', 'automation'} for actor in actors)
     assert [progress.known_actor({'actor_id': 'a', 'kind': kind}) is not None for kind in ('human', 'automation', 'service')] == [True, True, False]
+
+
+def _value_leaves(node):
+    """The string literals that ``node`` can evaluate to: a literal, the branches of ``x if c else y``, the operands of
+    ``or``/``and`` and the values of a dict literal. A comparison, a call or a subscript key gives nothing."""
+    import ast
+
+    if isinstance(node, ast.Constant) and isinstance(node.value, str):
+        return {node.value}
+    if isinstance(node, ast.IfExp):
+        return _value_leaves(node.body) | _value_leaves(node.orelse)
+    if isinstance(node, ast.BoolOp):
+        return set().union(*(_value_leaves(value) for value in node.values))
+    if isinstance(node, ast.Dict):
+        return set().union(set(), *(_value_leaves(value) for value in node.values))
+    return set()
+
+
+def _writer_sets(root):
+    """R4-C10: the owner value sets that the writers in ``root/src`` produce, read with ``ast`` and the schema SQL.
+
+    - ``run_status``: the default of ``ingestion_runs.status``, the literal statuses of each ``evidence.finish`` call (a name
+      argument reads the literals that its function assigns to that name) and each ``UPDATE ingestion_runs ... SET status='x'``.
+    - ``observation_status``: the default of ``source_observations.status``, each ``evidence.mark`` literal and each
+      ``UPDATE source_observations ... SET status='x'``.
+    - ``enforcement``: the values of the ``'enforcement'`` dict key in ``smi_tasks/schedules/allowance.py``.
+    - ``decision``: the values that ``DiscoveryHistory.decide`` assigns to ``decision`` and the CHECK of ``discovery_history``.
+    - ``reason``: the values that ``decide`` assigns to ``reason``.
+    - ``stage``: the values of ``TaskLineage._stages``; ``execution``: the ``execution.state`` values of ``smi_tasks/store.py``.
+    """
+    import ast
+    import re
+
+    src = root / 'src'
+    found = {name: set() for name in ('run_status', 'observation_status', 'enforcement', 'decision', 'reason', 'stage', 'execution')}
+    writers = {'finish': 'run_status', 'mark': 'observation_status'}
+    tables = {'ingestion_runs': 'run_status', 'source_observations': 'observation_status'}
+    for path in sorted(src.rglob('*.py')):
+        tree = ast.parse(path.read_text(), filename=str(path))
+        relative = path.relative_to(src).as_posix()
+        for function in (node for node in ast.walk(tree) if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef))):
+            assigned = {}
+            for statement in ast.walk(function):
+                if isinstance(statement, ast.Assign):
+                    for target in statement.targets:
+                        names = [target] if isinstance(target, ast.Name) else target.elts if isinstance(target, ast.Tuple) else []
+                        values = [statement.value] if isinstance(target, ast.Name) else (
+                            statement.value.elts if isinstance(statement.value, ast.Tuple) else [])
+                        for name, value in zip(names, values, strict=False):
+                            if isinstance(name, ast.Name):
+                                assigned.setdefault(name.id, set()).update(_value_leaves(value))
+            for call in (node for node in ast.walk(function) if isinstance(node, ast.Call)):
+                func = call.func
+                receiver = getattr(func, 'value', None)
+                receiver = getattr(receiver, 'attr', getattr(receiver, 'id', None))
+                if isinstance(func, ast.Attribute) and func.attr in writers and receiver == 'evidence' and len(call.args) >= 2:
+                    argument = call.args[1]
+                    values = assigned.get(argument.id, set()) if isinstance(argument, ast.Name) else _value_leaves(argument)
+                    found[writers[func.attr]] |= values
+            if relative == 'smi_tasks/discovery/history.py' and function.name == 'decide':
+                found['decision'] |= assigned.get('decision', set())
+                found['reason'] |= assigned.get('reason', set())
+            if relative == 'smi_tasks/lineage/__init__.py' and function.name == '_stages':
+                found['stage'] |= set().union(*assigned.values()) | set().union(
+                    set(), *(_value_leaves(node.value) for node in ast.walk(function) if isinstance(node, ast.Return) and node.value))
+        for node in ast.walk(tree):
+            if isinstance(node, ast.Constant) and isinstance(node.value, str):
+                for table, name in tables.items():
+                    found[name] |= set(re.findall(rf"UPDATE\s+{table}\b[^;]*?\bSET\s+status\s*=\s*'([a-z_]+)'", node.value, re.S))
+            if isinstance(node, ast.Dict):
+                for key, value in zip(node.keys, node.values, strict=True):
+                    if not isinstance(key, ast.Constant):
+                        continue
+                    if relative == 'smi_tasks/schedules/allowance.py' and key.value == 'enforcement':
+                        found['enforcement'] |= _value_leaves(value)
+                    if relative == 'smi_tasks/store.py' and key.value == 'execution' and isinstance(value, ast.Dict):
+                        found['execution'] |= set().union(set(), *(_value_leaves(v) for k, v in zip(value.keys, value.values, strict=True)
+                                                                   if isinstance(k, ast.Constant) and k.value == 'state'))
+    for path in sorted(src.rglob('*.sql')):
+        sql = path.read_text()
+        for table, name in tables.items():
+            for body in re.findall(rf'CREATE TABLE IF NOT EXISTS {table} \((.*?)\n\);', sql, re.S):
+                found[name] |= set(re.findall(r"\bstatus TEXT NOT NULL DEFAULT '([a-z_]+)'", body))
+        for check in re.findall(r"CHECK \(decision IN \(([^)]*)\)\)", sql):
+            found['decision'] |= set(re.findall(r"'([a-z_]+)'", check))
+    return found
+
+
+def test_r4_c10_the_code_maps_equal_the_writer_literals_read_by_ast(tmp_path):
+    """R4-C10 (step-back test plan 3): each code map whose owner set has no Python constant equals the set that an ``ast`` read
+    of the writers in ``src`` gives; a copy of ``src`` with one more writer literal gives a different set."""
+    task, lineage = _schema('task'), _schema('lineage')
+    attempt = lineage['fields']['attempts']['item']
+    maps = node_json('{execution: Object.keys(c.TASK_EXECUTION_TEXT), stage: Object.keys(c.TASK_STAGE_TEXT)}')
+    leaves = {
+        'run_status': set(attempt['fields']['run']['fields']['status']['code']),
+        'observation_status': set(attempt['fields']['run']['fields']['counts']['counts']),
+        'enforcement': set(task['fields']['daily_allowance']['fields']['enforcement']['code']),
+        'decision': set(task['fields']['discovery_history']['fields']['decision']['code']),
+        'reason': set(task['fields']['discovery_history']['fields']['reason']['code']),
+        'stage': set(maps['stage']), 'execution': set(maps['execution']),
+    }
+    writers = _writer_sets(ROOT)
+    assert len(writers) == 7
+    assert all(writers.values()), writers
+    assert writers == leaves
+    # Independent literals (IMPLEM-022): the sets of the S13-r3 reading, so a reader that finds nothing cannot pass.
+    assert writers['run_status'] == {'running', 'completed', 'partial', 'waiting'}
+    assert writers['observation_status'] == {'pending', 'applied', 'quarantined', 'skipped'}
+    assert writers['enforcement'] == {'atomic_unique_new_posts'} and writers['decision'] == {'retrieve', 'skip'}
+    assert len(writers['reason']) == 11 and 'unchanged_fresh_published' in writers['reason']
+    # Mutations on a copy of src: one more writer literal changes the set that the read gives.
+    copy = tmp_path / 'copy'
+    shutil.copytree(ROOT / 'src', copy / 'src', ignore=shutil.ignore_patterns('__pycache__', '*.pyc', 'static'))
+    mutations = [
+        ('run_status', 'smi_tasks/worker.py', "self.evidence.finish(run_id, 'completed', connection=connection)",
+         "self.evidence.finish(run_id, 'completed', connection=connection)\n                        evidence.finish(run_id, 'failed')"),
+        ('enforcement', 'smi_tasks/schedules/allowance.py', "'enforcement': 'atomic_unique_new_posts',",
+         "'enforcement': 'atomic_unique_new_posts' if counts else 'best_effort',"),
+        ('observation_status', 'smi_ingestion/runner.py', 'self.evidence.mark(observation.id, "quarantined", connection=connection)',
+         'self.evidence.mark(observation.id, "quarantined" if counts else "rejected", connection=connection)'),
+    ]
+    for name, path, old, new in mutations:
+        target = copy / 'src' / path
+        original = target.read_text()
+        assert original.count(old) == 1, (path, old)
+        target.write_text(original.replace(old, new))
+        mutated = _writer_sets(copy)
+        target.write_text(original)
+        assert mutated[name] != leaves[name] and mutated[name] - leaves[name], (name, mutated[name])
 
 
 def test_r3_c1_no_task_render_site_bypasses_the_display_function():
