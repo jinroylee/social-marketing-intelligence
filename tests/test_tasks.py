@@ -914,7 +914,7 @@ def test_pending_collection_resumes_saved_operation_and_ambiguous_operation_neve
         status, _, detail = task_page(url, f'/tasks/{task_id}')
         assert status == 200
         assert 'provider_pending' in detail
-        assert 'resumable' in detail
+        assert 'Resumable: Yes' in detail
     resumed = OfflineTaskWorker(tasks.db, evidence.root, collector=provider).run_one(task_id, WORKER)
     assert resumed['outcome'] == 'usable_update'
     assert resumed['coverage']['requests_used'] == 2
