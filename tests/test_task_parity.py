@@ -444,6 +444,7 @@ def test_r3_c1_the_display_schema_equals_the_wire_and_the_owner_sets():
     # The actor kinds of progress.known_actor.
     actors = [task['fields']['initiator'], task['fields']['execution']['fields']['owner'], task['fields']['proposal_approval']['fields']['approver'],
               lineage['fields']['authority']['fields']['initiator'], attempt['fields']['producer'], attempt['fields']['resumed_by']['item']]
+    assert len(actors) == 6
     assert all(set(actor['actor']) == {'human', 'automation'} for actor in actors)
     assert [progress.known_actor({'actor_id': 'a', 'kind': kind}) is not None for kind in ('human', 'automation', 'service')] == [True, True, False]
 

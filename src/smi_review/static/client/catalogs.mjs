@@ -1,3 +1,5 @@
+import {UNAVAILABLE} from './freshness.mjs';
+
 export const catalogs = Object.freeze({
   en: Object.freeze({
     'task.interpretation.title': 'Caption interpretation coverage',
@@ -2103,7 +2105,7 @@ export const TASK_ACTOR_KIND_TEXT = Object.freeze({
 });
 export const TASK_AVAILABILITY_TEXT = Object.freeze({
   available: tr => tr.t('task.availability.available'),
-  unavailable: tr => tr.t('task.availability.unavailable'),
+  [UNAVAILABLE]: tr => tr.t('task.availability.unavailable'),
   synthetic_evidence_excluded: tr => tr.t('task.availability.synthetic_evidence_excluded'),
 });
 export const TASK_DISCOVERY_DECISION_TEXT = Object.freeze({
