@@ -196,7 +196,9 @@ def test_e73_e78_tr4_synthetic_visibility_and_distinct_items(stack, tmp_path):
         assert (data['support'], data['support_count'], data['support_restricted'], data['support_truncated']) == ([], 3, 3, False)
         assert data['stages']['publication'] == 'published' and len(data['attempts']) == 1 and data['include_synthetic'] is False
         assert data['publications'][0]['availability'] == 'synthetic_evidence_excluded'
-        shown = client.get(f'/tasks/{task_id}/lineage?synthetic=true')[1]['data']
+        read = client.get(f'/tasks/{task_id}/lineage?synthetic=true')[1]
+        assert read['content_state'] == 'governed', read['data']
+        shown = read['data']
         pairs = [(s['observation_id'], s['derivation_id']) for s in shown['support']]
         assert (shown['support_count'], shown['support_restricted'], len(pairs), len(set(pairs))) == (3, 0, 3, 3)
         prepared = [(s['observation_id'], s['derivation_id']) for s in tasks.read(task_id, HUMAN)['attempts'][0]['publication_support']]
@@ -468,3 +470,19 @@ def test_r4_c1_tr4_stays_governed_when_the_database_clock_leads_the_router_clock
         assert datetime.fromisoformat(lineage['display_valid_until']) > datetime.fromisoformat(lineage['checked_at'])
         status, detail = client.get(f'/tasks/{task_id}')
         assert status == 200 and detail['content_state'] == 'source_free'
+
+
+def test_r4_c1_every_governed_read_passes_the_owner_request_time():
+    """R4-C1 class check: each ``compose_governed`` call in ``src`` passes ``request_time``, so no governed read compares
+    an owner ``checked_at`` with the process clock."""
+    import ast
+    from pathlib import Path
+
+    root = Path(__file__).resolve().parents[1] / 'src'
+    calls = [(path.relative_to(root).as_posix(), node.lineno, {k.arg for k in node.keywords})
+             for path in sorted(root.rglob('*.py')) for node in ast.walk(ast.parse(path.read_text(), filename=str(path)))
+             if isinstance(node, ast.Call) and getattr(node.func, 'id', getattr(node.func, 'attr', None)) == 'compose_governed']
+    assert len(calls) == 4, calls
+    assert {path for path, _, _ in calls} == {'smi_review/decisions/governed.py', 'smi_review/graph_routes.py', 'smi_review/workspace.py',
+                                              'smi_review/task_reads.py'}
+    assert [(path, line) for path, line, keywords in calls if 'request_time' not in keywords] == []

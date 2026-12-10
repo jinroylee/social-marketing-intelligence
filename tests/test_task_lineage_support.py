@@ -67,7 +67,7 @@ class Spy:
 
 def lineage(client, task_id):
     status, body = client.get(f'/tasks/{task_id}/lineage?synthetic=true')
-    assert status == 200, body
+    assert status == 200 and body['content_state'] == 'governed', body
     assert len(json.dumps(body, ensure_ascii=False, separators=(',', ':')).encode()) <= MIB
     return body
 

@@ -18,7 +18,7 @@ from smi_ingestion.evidence_sets import ActorContext
 from smi_tasks import AcquisitionTasks, TaskLineage, progress
 from smi_tasks import status as task_status
 
-from .api.contracts import ApiRead, compose_governed
+from .api.contracts import ApiRead, compose_governed, owner_metadata_valid, utc
 from .api.router import Route
 from .decisions import reply
 from .decisions.commands import canonical_uuid, owner_call
@@ -115,9 +115,14 @@ class TaskReads:
         metadata = {'selection': {'kind': 'task_lineage', 'task_id': task_id}, 'reason': view.get('reason', 'unavailable')}
         if view['outcome'] == 'withheld':
             return ApiRead({}, content_state='withheld', metadata=metadata)
-        if not view['owners']:
+        owners = view['owners']
+        if not owners:
             return ApiRead(view['data'])
-        return compose_governed(view['data'], view['owners'], metadata=metadata)
+        # The request time is the owner transaction time (the S10 rule), the same instant that compose_governed uses as
+        # checked_at, so a database clock ahead of the process clock does not withhold the read.
+        request_time = (min(utc(owner['checked_at']) for owner in owners.values())
+                        if all(owner_metadata_valid(owner) for owner in owners.values()) else None)
+        return compose_governed(view['data'], owners, metadata=metadata, request_time=request_time)
 
     def routes(self) -> tuple[Route, ...]:
         task = '/tasks/(?P<task_id>[^/]+)'

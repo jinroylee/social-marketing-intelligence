@@ -222,7 +222,10 @@ def test_e53_e82_parity_of_the_retired_lineage_page(stack, tmp_path, kind):
     trace = TaskLineage(tasks.db).read(task_id, HUMAN, include_synthetic=True)
     with served_tasks(tasks) as client:
         status = client.get(f'/tasks/{task_id}')[1]['data']
-        lineage = client.get(f'/tasks/{task_id}/lineage?synthetic=true')[1]['data']
+        read = client.get(f'/tasks/{task_id}/lineage?synthetic=true')[1]
+        # A task with no support item is source-free; a withheld read has no stages.
+        assert read['content_state'] in ('governed', 'source_free'), read['data']
+        lineage = read['data']
         report = screen(client.url, f'/tasks/{task_id}?synthetic=true', [['click', '[data-open-lineage]']])
     attempts = sorted(trace['attempts'], key=lambda a: (a['started_at'], a['attempt_id']), reverse=True)
     expected = {
