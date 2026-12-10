@@ -97,6 +97,36 @@ def own(report, attribute, value=None):
     return [n['own'] for n in having(report, attribute, value)]
 
 
+# TASK_DISPLAY declares each wire key whose value T1 or the inspector shows as text. These are the other keys of each read:
+# a key that the screen uses only as an attribute, a link, a page cursor or a condition, or does not use. A key that a screen
+# starts to show as text needs a schema leaf and leaves this list.
+NOT_SHOWN = {
+    # A list row shows the task link, state, status, outcome, origin and submitted time.
+    'list': {'.campaign_id', '.finished_at'},
+    # The heading shows the task ID of the route; campaign_id and completion give links; the flags select a note; head is the cursor.
+    'task': {'.task_id', '.campaign_id', '.attempts_truncated', '.publications_truncated', '.completion', '.head'},
+    # A timeline row shows phase, time, code and publication; sequence is its attribute.
+    'event': {'events[].sequence', 'events[].status', 'events[].outcome', 'events[].attempt_id', 'events[].execution_id'},
+    # The attempt line shows number and attempt ID; the support list shows observation IDs only (TaskLineage.current gives only
+    # usable support); costs_href is the costs link; the flags select a note.
+    'lineage': {'.task_id', '.attempts[].run_id', '.attempts[].started_at', '.attempts[].finished_at', '.attempts_truncated',
+                '.publications_truncated', '.support[].derivation_id', '.support[].run_id', '.support[].state', '.support_visible',
+                '.support_truncated', '.costs_href'},
+}
+
+
+def _undeclared(value, kind, path=''):
+    """R3-C1: the key paths of the wire value ``value`` that the TASK_DISPLAY kind ``kind`` (its JSON form, ``_schema``) does not declare."""
+    if isinstance(value, dict) and 'fields' in kind:
+        return [found for key, item in value.items()
+                for found in ([f'{path}.{key}'] if key not in kind['fields'] else _undeclared(item, kind['fields'][key], f'{path}.{key}'))]
+    if isinstance(value, list) and 'item' in kind:
+        return [found for item in value for found in _undeclared(item, kind['item'], f'{path}[]')]
+    if isinstance(value, dict) and 'actor' in kind:
+        return [f'{path}.{key}' for key in value if key not in ('actor_id', 'kind')]
+    return []
+
+
 @pytest.mark.parametrize('kind', KINDS)
 def test_e53_parity_of_the_retired_task_list(stack, tmp_path, kind):
     tasks, task_id = built(kind, stack, tmp_path)
@@ -108,6 +138,8 @@ def test_e53_parity_of_the_retired_task_list(stack, tmp_path, kind):
     with served_tasks(tasks) as client:
         item = {i['task_id']: i for i in client.get('/tasks')[1]['data']['tasks']}[task_id]
         assert {key: item[key] for key in LIST_FACTS} == expected
+        # R3-C1: TASK_DISPLAY declares each key of the real TR1 row.
+        assert set(_undeclared(item, _schema('list'))) <= NOT_SHOWN['list']
         report = screen(client.url, '/tasks')
     # The elements of this task's row: from its row element to the next row (document order).
     rows = [index for index, node in enumerate(report['elements']) if 'data-task-row' in node['attrs']]
@@ -129,7 +161,11 @@ def test_e53_e82_parity_of_the_retired_task_page(stack, tmp_path, kind):
     read = tasks.read(task_id, HUMAN)
     with served_tasks(tasks) as client:
         status = client.get(f'/tasks/{task_id}')[1]['data']
+        events = client.get(f'/tasks/{task_id}/events')[1]['data']['events']
         report = screen(client.url, f'/tasks/{task_id}')
+    # R3-C1: TASK_DISPLAY declares each key path of the real TR2 read and TR3 events.
+    assert set(_undeclared(status, _schema('task'))) <= NOT_SHOWN['task']
+    assert events and set(_undeclared(events, {'item': _schema('event')}, 'events')) <= NOT_SHOWN['event']
     scope = {key: read['scope'][key] for key in SCOPE_KEYS if key in read['scope']}
     expected = {
         'status': (status['status'], read['status']), 'outcome': (status['outcome'], read['outcome']),
@@ -157,8 +193,14 @@ def test_e53_e82_parity_of_the_retired_task_page(stack, tmp_path, kind):
     # T1 renders each fact: the state, a [data-fact] element per TR2 fact, the publication links and the panels.
     assert own(report, 'data-task-state', status['state']) and sorted(n['attrs']['data-fact'] for n in having(report, 'data-fact')) == sorted(T1_FACTS)
     assert [n['attrs']['data-publication-link'] for n in having(report, 'data-publication-link')] == status['publication_ids']
-    statements = [read['coverage'][key] for key in COVERAGE_STATEMENTS if key in read['coverage']]
-    assert statements and all(text in report['text'] for text in statements)
+    # R3-C1: the coverage statements show their catalog text, keep their codes in `data-value` and never show as raw codes or JSON.
+    statements = {key: read['coverage'][key] for key in COVERAGE_STATEMENTS if key in read['coverage']}
+    en, prefixes = node_json('c.catalogs.en'), {'scope': 'task.coverageScope.', 'market_coverage': 'task.marketCoverage.'}
+    assert set(statements) == set(prefixes)
+    coverage = having(report, 'data-fact', 'coverage')[0]
+    for key, code in statements.items():
+        assert en[prefixes[key] + code] in coverage['own'] and code in coverage['attrs']['data-value'].split(' '), key
+    assert statements['scope'] not in report['text'] and '{"' not in report['text']
     assert bool(having(report, 'data-task-discovery')) == (status['discovery_history'] is not None)
     assert bool(having(report, 'data-task-allowance')) == (status['daily_allowance'] is not None)
     assert len(having(report, 'data-i18n')) >= 8 * (status['interpretation'] is not None)
@@ -209,6 +251,13 @@ def test_e53_e82_parity_of_the_retired_lineage_page(stack, tmp_path, kind):
     assert [n['attrs']['href'] for n in having(report, 'data-costs-link')] == [f'/tasks/{task_id}/costs']
     assert f'Queue acceptance: {node_json("c.catalogs.en")["task.stage." + trace["stages"]["queue"]]}' in report['text']
     assert f'Recovery count: {attempts[0]["recovery_count"]}' in report['text']
+    # R3-C1 (validator pin, EN): the recorded phases render through the phase catalog, never as raw codes.
+    en = node_json('c.catalogs.en')
+    assert attempts and 'collecting' in attempts[0]['phases']
+    assert 'Recorded phases: collecting,' not in report['text'] and en['task.phase.collecting'] in report['text']
+    # R3-C1: TASK_DISPLAY declares each key path of the real TR4 read, and the inspector shows no JSON text.
+    assert set(_undeclared(lineage, _schema('lineage'))) <= NOT_SHOWN['lineage']
+    assert '{"' not in report['text']
 
 
 def test_e24_the_client_maps_equal_the_owner_lists():
@@ -295,6 +344,129 @@ def test_c12_the_value_maps_equal_the_owner_lists():
     assert 'task.value.unknown' in both
 
 
+# The JSON form of TASK_DISPLAY: a code leaf gives its sorted map keys, a record its fields, a list its item.
+_SCHEMA = ("(function shape(k) { const keys = maps => [...new Set(maps.flatMap(m => Object.keys(m)))].sort();"
+           " return k.kind === 'code' ? {code: keys(k.maps)} : k.kind === 'actor' ? {actor: keys(k.code.maps)} : k.kind === 'counts' ? {counts: keys([k.map])}"
+           " : k.kind === 'record' ? {fields: Object.fromEntries(Object.entries(k.fields).map(([n, f]) => [n, shape(f)]))}"
+           " : k.kind === 'list' ? {item: shape(k.item)} : {leaf: k.kind}; })(c.TASK_DISPLAY.ROOT)")
+
+
+def _schema(root):
+    return node_json(_SCHEMA.replace('ROOT', root))
+
+
+def _assigned_literals(path, function, name):
+    """The string literals that ``function`` in ``path`` assigns to the variable ``name`` (also as one target of a tuple)."""
+    import ast
+
+    found = set()
+    for node in ast.walk(ast.parse((ROOT / path).read_text())):
+        if isinstance(node, ast.FunctionDef) and node.name == function:
+            for statement in ast.walk(node):
+                if not isinstance(statement, ast.Assign):
+                    continue
+                for target in statement.targets:
+                    if isinstance(target, ast.Name) and target.id == name and isinstance(statement.value, ast.Constant):
+                        found.add(statement.value.value)
+                    if isinstance(target, ast.Tuple) and isinstance(statement.value, ast.Tuple):
+                        found |= {value.value for item, value in zip(target.elts, statement.value.elts, strict=True)
+                                  if isinstance(item, ast.Name) and item.id == name and isinstance(value, ast.Constant)}
+    return found
+
+
+def test_r3_c1_the_display_schema_equals_the_wire_and_the_owner_sets():
+    """R3-C1 (AC11, E23, E24, C5.1): each record of TASK_DISPLAY has the keys of its wire projection, and each code leaf has one map
+    entry for each value of its owner set. The expected sets are the owner constants, the owner literals or literals of the writers."""
+    from smi_tasks import progress
+    from smi_tasks import status as task_status
+    from smi_tasks.lineage import current
+    from smi_tasks.schedules.allowance import ScheduledPostAllowance
+
+    task, lineage, row, event = _schema('task'), _schema('lineage'), _schema('list'), _schema('event')
+    fields = lambda kind: set(kind['fields'])  # noqa: E731
+    scope = task['fields']['scope']
+    # The records have the keys of the closed TR2 and TR4 projections.
+    assert fields(scope) == set(task_status.SCOPE_KEYS) | {'discovery', 'schedule', 'reference_count'}
+    assert fields(scope['fields']['discovery']) == set(task_status.DISCOVERY_KEYS)
+    assert fields(scope['fields']['schedule']) == set(task_status.SCHEDULE_KEYS) == fields(lineage['fields']['authority']['fields']['schedule'])
+    assert fields(task['fields']['limits']) == set(task_status.LIMIT_KEYS) == set(current.LIMIT_KEYS) == fields(lineage['fields']['limits'])
+    assert fields(task['fields']['historical_coverage']) == set(COVERAGE_KEYS) | set(COVERAGE_STATEMENTS)
+    assert fields(task['fields']['discovery_history']) == set(task_status.HISTORY_KEYS)
+    assert fields(task['fields']['daily_allowance']) == set(task_status.ALLOWANCE_KEYS) | {'counts', 'occurrence_counts'}
+    assert fields(task['fields']['interpretation']) == {'status', 'catalog_count', 'published_claims', *task_status.INTERPRETATION_COUNTS}
+    assert fields(task['fields']['supplementation']) == {'state', 'decision', 'reason', 'current_support_count', 'available_count'}
+    attempt = lineage['fields']['attempts']['item']
+    assert fields(attempt['fields']['run']) == set(current.RUN_KEYS) | {'sources'}
+    assert fields(lineage['fields']['authority']) == {'origin', 'initiator', 'scope_version', 'approval', *current.AUTHORITY_SCOPE_KEYS}
+    # Each code leaf has one map entry for each owner value.
+    codes = set(progress.EVENT_CODES) | {'unknown'}
+    discovery = _assigned_literals('src/smi_tasks/discovery/history.py', 'decide', 'reason')
+    supplementation = (_owner_literals('reason') | {'live_discovery_disabled', 'live_discovery_credentials_required', 'live_operation_authorization_required',
+                       'live_source_use_authorization_required', 'record_limit_reached', 'request_limit_reached', 'byte_limit_reached',
+                       'cost_operation_already_executed', 'cost_operation_in_flight_or_uncertain', 'cost_accounting_period_inactive',
+                       'cost_control_missing', 'cost_scope_paused', 'cost_coverage_unavailable', 'cost_allowance_exhausted'})
+    expected = [
+        (row, ('state',), set(progress.STATES)), (row, ('status',), set(task_status.STATUSES)), (row, ('outcome',), set(task_status.OUTCOMES)),
+        (row, ('origin',), set(task_status.ORIGINS)),
+        (task, ('scope', 'route'), set(task_status.TASK_ROUTES)), (task, ('scope', 'intent'), set(task_status.INTENTS)),
+        (task, ('progress', 'phase'), set(task_status.PROGRESS_PHASES) | {'unknown'}),
+        (task, ('historical_coverage', 'scope'), set(COVERAGE_STATEMENTS['scope'])),
+        (task, ('historical_coverage', 'market_coverage'), set(COVERAGE_STATEMENTS['market_coverage'])),
+        (task, ('failure', 'phase'), set(progress.FAILURE_PHASES)), (task, ('failure', 'code'), codes), (task, ('waiting', 'code'), codes),
+        (task, ('interpretation', 'status'), set(task_status.INTERPRETATION_STATUSES)),
+        # The CHECK of discovery_history.decision ('retrieve','skip') and the reason literals of DiscoveryHistory.decide.
+        (task, ('discovery_history', 'decision'), {'retrieve', 'skip'}), (task, ('discovery_history', 'reason'), discovery),
+        (task, ('discovery_history', 'outcome'), set(task_status.OUTCOMES)),
+        (task, ('daily_allowance', 'enforcement'), {'atomic_unique_new_posts'}),
+        (task, ('supplementation', 'state'), set(task_status.SUPPLEMENTATION_STATES)),
+        (task, ('supplementation', 'decision'), set(task_status.SUPPLEMENTATION_DECISIONS)),
+        (event, ('phase',), set(progress.PHASES) | {'unknown'}), (event, ('code',), codes),
+        (lineage, ('authority', 'origin'), set(task_status.ORIGINS)), (lineage, ('authority', 'route'), set(task_status.TASK_ROUTES)),
+        # `IngestedEvidence.finish` callers and the column default write these run statuses (ingestion_runs.status is free text).
+        (attempt, ('run', 'status'), {'running', 'completed', 'partial', 'waiting'}),
+        (attempt, ('run', 'waiting', 'code'), codes),
+        (lineage['fields']['publications']['item'], ('availability',), {'available', 'unavailable', 'synthetic_evidence_excluded'}),
+    ]
+    assert len(discovery) == 11 and 'unchanged_fresh_published' in discovery
+    assert "CHECK (decision IN ('retrieve','skip'))" in (ROOT / 'src/smi_tasks/discovery/schema.sql').read_text()
+    assert "'enforcement': 'atomic_unique_new_posts'" in (ROOT / 'src/smi_tasks/schedules/allowance.py').read_text()
+    assert all(values for _, _, values in expected)
+    for kind, path, values in expected:
+        for key in path:
+            kind = kind['fields'][key]
+        assert set(kind['code']) == values, path
+    reasons = set(task['fields']['supplementation']['fields']['reason']['code'])
+    assert len(supplementation) == 32 and supplementation <= reasons, supplementation - reasons
+    for name in ('counts', 'occurrence_counts'):
+        assert set(task['fields']['daily_allowance']['fields'][name]['counts']) == set(ScheduledPostAllowance.dispositions)
+    # The observation statuses of source_observations: the insert default and the `mark` and `SET status=` writers.
+    assert set(attempt['fields']['run']['fields']['counts']['counts']) == {'pending', 'applied', 'quarantined', 'skipped'}
+    # The actor kinds of progress.known_actor.
+    actors = [task['fields']['initiator'], task['fields']['execution']['fields']['owner'], task['fields']['proposal_approval']['fields']['approver'],
+              lineage['fields']['authority']['fields']['initiator'], attempt['fields']['producer'], attempt['fields']['resumed_by']['item']]
+    assert len(actors) == 6
+    assert all(set(actor['actor']) == {'human', 'automation'} for actor in actors)
+    assert [progress.known_actor({'actor_id': 'a', 'kind': kind}) is not None for kind in ('human', 'automation', 'service')] == [True, True, False]
+
+
+def test_r3_c1_no_task_render_site_bypasses_the_display_function():
+    """R3-C1 static guard: T1 and the task_lineage inspector show values only through `taskDisplay`; the old helpers are gone."""
+    client = ROOT / 'src/smi_review/static/client'
+    tasks = (client / 'tasks.mjs').read_text()
+    workspace = (client / 'workspace.mjs').read_text()
+    start = workspace.index('function renderLineage(')
+    lineage = workspace[start:workspace.index('\n  function ', start + 1)]
+    catalogs = (client / 'catalogs.mjs').read_text()
+    assert 'taskDisplay' in tasks and 'taskDisplay' in lineage
+    for name, source in (('tasks.mjs', tasks), ('renderLineage', lineage)):
+        for pattern in ('taskValue', 'taskText(', 'taskCodeText', 'JSON.stringify'):
+            assert pattern not in source, f'{name}: {pattern}'
+    # `show` is the generic value text of the workspace inspector; the lineage render does not use it.
+    assert 'show(' not in lineage
+    for pattern in ('function taskValue', 'function taskText', 'function taskCodeText'):
+        assert pattern not in catalogs, pattern
+
+
 def test_e66_t1_over_the_real_tr2_shows_not_found_for_an_unknown_task(stack, tmp_path):
     import uuid
 
@@ -304,3 +476,20 @@ def test_e66_t1_over_the_real_tr2_shows_not_found_for_an_unknown_task(stack, tmp
             report = screen(client.url, path)
             assert own(report, 'data-task-state-text', 'not-found') == ['This task was not found.']
             assert not having(report, 'data-task-event') and not having(report, 'data-task-facts')
+
+
+def test_r3_c1_no_key_is_both_declared_and_not_shown():
+    """R3-C1: a key of NOT_SHOWN is not a leaf of TASK_DISPLAY, so each wire key has one place."""
+    for root, paths in NOT_SHOWN.items():
+        schema = {'item': _schema(root)} if root == 'event' else _schema(root)
+        for path in paths:
+            kind = schema
+            for part in path.replace('[]', '.[]').strip('.').split('.')[1 if root == 'event' else 0:]:
+                if part == '[]':
+                    kind = kind['item']
+                elif 'fields' in kind and part in kind['fields']:
+                    kind = kind['fields'][part]
+                else:
+                    break
+            else:
+                raise AssertionError(f'{root}: {path} is declared and in NOT_SHOWN')

@@ -4,7 +4,7 @@ import {readFile} from 'node:fs/promises';
 import {createApi} from '../../src/smi_review/static/client/api.mjs';
 import {createFreshness} from '../../src/smi_review/static/client/freshness.mjs';
 import {createI18n, applyLocale} from '../../src/smi_review/static/client/i18n.mjs';
-import {catalogs, TASK_CODE_TEXT, TASK_FACT_TEXT, TASK_PHASE_TEXT, TASK_STATE_TEXT} from '../../src/smi_review/static/client/catalogs.mjs';
+import {catalogs, TASK_CODE_TEXT, TASK_DISPLAY, TASK_FACT_TEXT, TASK_PHASE_TEXT, TASK_STATE_TEXT} from '../../src/smi_review/static/client/catalogs.mjs';
 import {mountTasks, readFilters, readTaskPath} from '../../src/smi_review/static/client/tasks.mjs';
 import {mountWorkspace, readLineage} from '../../src/smi_review/static/client/workspace.mjs';
 import {BASE, clock} from './fixtures.mjs';
@@ -67,7 +67,7 @@ const lineage = (changes = {}) => ({task_id: T, authority: {origin: 'campaign', 
   approval: null}, limits: {max_requests: 5}, stages: {queue: 'accepted', source: 'completed', ingestion: 'completed', publication: 'published',
   completion: 'usable_update'},
   attempts: [{attempt_id: 'a1', number: 1, run_id: R, recovery_count: 1, started_at: SUBMITTED, finished_at: ACCEPTED,
-    producer: {actor_id: 'worker-1', kind: 'service'}, resumed_by: [{actor_id: 'worker-2', kind: 'service'}, null], phases: ['collecting', 'resumed'],
+    producer: {actor_id: 'worker-1', kind: 'automation'}, resumed_by: [{actor_id: 'worker-2', kind: 'automation'}, null], phases: ['collecting', 'resumed'],
     run: {run_id: R, status: 'completed', input_complete: true, requests_used: 2, bytes_used: 300, records_used: 4, issue_count: 1,
       counts: {quarantined: 1, canonical: 3}, waiting: null, sources: [{adapter: 'offline-file', provider: 'offline-synthetic', format_version: 'v1'}]}}],
   attempt_count: 1, attempts_truncated: false,
@@ -171,14 +171,19 @@ test('element text contract: state, facts, events, route note and stored text as
   assert.equal(facts.status.textContent, `Status: ${catalogs.en['task.lifecycle.collecting']}`);
   assert.equal(facts.outcome.textContent, `Outcome: ${data.outcome ?? 'None'}`);
   assert.equal(facts.workspace.textContent, 'Workspace: local');
-  assert.equal(facts.execution_owner.textContent, 'Execution owner: worker-1');
+  // The owner kind `service` is outside the actor kinds of progress.known_actor: it shows the unknown text.
+  assert.equal(facts.execution_owner.textContent, `Execution owner: worker-1 (${catalogs.en['task.value.unknown']})`);
   assert.equal(facts.progress.textContent, `Progress: ${catalogs.en['task.phase.collecting']}`);
   assert.equal(facts.attempt_limit.textContent, 'Attempt limit: 3');
   assert.equal(facts.failure.textContent, 'Failure: None');
   assert.equal(facts.finished.textContent, 'Finished: None');
   assert.equal(facts.limits.textContent, `Limits: ${catalogs.en['task.value.unreadable']}`);
-  assert.equal(facts.initiator.textContent, `Initiator: ${JSON.stringify(data.initiator)}`);
-  assert.equal(facts.scope.textContent, `Immutable scope: ${JSON.stringify(data.scope)}`);
+  const en = catalogs.en;
+  assert.equal(facts.initiator.textContent, `Initiator: local-marketer (${en['task.actorKind.human']})`);
+  // R3-C1: a record shows its declared fields with catalog labels; the route outside TASK_ROUTES shows the unknown text.
+  assert.equal(facts.scope.textContent, `Immutable scope: ${en['task.field.route']}: ${en['task.value.unknown']}; ${en['task.field.purpose']}: <script>x</script>; `
+    + `${en['task.field.search_queries']}: (cushion); ${en['task.field.reference_count']}: 2`);
+  assert.ok(!facts.scope.textContent.includes('{'));
   assert.ok(facts.scope.textContent.includes('<script>x</script>'));
   assert.ok(!inventory(s.document).tags.has('SCRIPT'));
   assert.ok(s.text('[data-route-note]').startsWith('Synthetic development inputs.'));
@@ -209,9 +214,10 @@ test('E25: an unknown phase or code shows the unknown text and does not throw', 
   assert.equal(rows.length, 3);
   assert.equal(rows[1].querySelector('[data-phase]').textContent, catalogs.en['task.phase.unknown']);
   assert.equal(rows[1].querySelector('[data-code]').textContent, catalogs.en['task.code.unknown']);
-  assert.equal(rows[2].querySelector('[data-phase]').textContent, catalogs.en['task.phase.unknown']);
-  assert.equal(rows[2].querySelector('[data-code]').textContent, catalogs.en['task.code.unknown']);
-  assert.equal(s.text('[data-task-state]'), catalogs.en['task.value.unreadable']);
+  // R3-C1: the unreadable value shows the unreadable text at every leaf; a state outside the owner set shows the unknown text.
+  assert.equal(rows[2].querySelector('[data-phase]').textContent, catalogs.en['task.value.unreadable']);
+  assert.equal(rows[2].querySelector('[data-code]').textContent, catalogs.en['task.value.unreadable']);
+  assert.equal(s.text('[data-task-state]'), catalogs.en['task.value.unknown']);
 });
 
 test('E49: completion, offer, cost, publication and proposal links; no accept control', async () => {
@@ -314,14 +320,18 @@ test('interpretation, discovery history, daily allowance and supplementation pan
   assert.equal(s.one('[data-interpretation-count="processed"]').textContent, `${catalogs.en['task.interpretation.processed']}: 4`);
   const discovery = s.one('[data-task-discovery]');
   assert.equal(discovery.querySelector('h3').textContent, 'Discovery retrieval history');
-  assert.ok(discovery.textContent.includes('unchanged_fresh_published'));
+  assert.ok(discovery.textContent.includes(catalogs.en['task.discoveryReason.unchanged_fresh_published']));
+  assert.ok(!discovery.textContent.includes('unchanged_fresh_published'));
+  assert.equal(discovery.querySelector('[data-discovery="reason"]').getAttribute('data-value'), 'unchanged_fresh_published');
   assert.equal(discovery.querySelector('[data-discovery="skip"]').textContent, 'No new publication was created by this avoidance decision.');
   assert.equal(discovery.querySelector('[data-link="prior-task"]').getAttribute('href'), `/tasks/${PT}`);
   assert.equal(discovery.querySelector('[data-link="prior-publication"]').getAttribute('href'), `/knowledge/publications/${P2}?include_synthetic=yes`);
   const allowance = s.one('[data-task-allowance]');
   assert.equal(allowance.querySelector('h3').textContent, 'Shared daily new-post allowance');
   const texts = allowance.querySelectorAll('p').map(node => node.textContent);
-  for (const line of ['Used: 3', 'Remaining: 7', 'Day: 2026-11-01', 'Limit: 10', 'limit_excluded_posts: 1', 'admitted_posts: 2']) {
+  // `admitted_posts` is outside ScheduledPostAllowance.dispositions: it shows the unknown text.
+  for (const line of ['Used: 3', 'Remaining: 7', 'Day: 2026-11-01', 'Limit: 10', `${catalogs.en['task.disposition.limit_excluded_posts']}: 1`,
+    `${catalogs.en['task.value.unknown']}: 2`]) {
     assert.ok(texts.includes(line), line);
   }
   assert.ok(texts.some(text => text.startsWith('Fewer records can be returned')));
@@ -363,13 +373,17 @@ test('E47: task lineage in the shared inspector; a left-out item goes on revalid
   const lines = () => s.inspector.querySelectorAll('p').map(node => node.textContent);
   const en = catalogs.en;
   for (const line of [`Queue acceptance: ${en['task.stage.accepted']}`, `Source collection: ${en['task.stage.completed']}`,
-    `Ingestion: ${en['task.stage.completed']}`, `Publication: ${en['task.stage.published']}`, `Historical completion: ${en['task.outcome.usable_update']}`, 'Original producer: worker-1', 'Recovery count: 1', `Resumed by: worker-2, ${catalogs.en['task.fact.none']}`,
-    'Recorded phases: collecting, resumed', 'quarantined: 1', 'Availability: available', 'Currently permitted members: 3', 'Unavailable members: 1',
+    `Ingestion: ${en['task.stage.completed']}`, `Publication: ${en['task.stage.published']}`, `Historical completion: ${en['task.outcome.usable_update']}`, `Original producer: worker-1 (${en['task.actorKind.automation']})`, 'Recovery count: 1',
+    `Resumed by: worker-2 (${en['task.actorKind.automation']}), ${catalogs.en['task.fact.none']}`,
+    `Recorded phases: ${en['task.phase.collecting']}, ${en['task.phase.resumed']}`, `${en['task.observationStatus.quarantined']}: 1`,
+    `Availability: ${en['task.availability.available']}`, 'Currently permitted members: 3', 'Unavailable members: 1',
     'Support count: 2', 'Support restricted: 0']) assert.ok(lines().includes(line), line);
   assert.ok(lines().some(line => line.includes('offline-synthetic')));
-  assert.ok(lines().some(line => line.startsWith('Original authority: {')));
-  assert.ok(lines().some(line => line.startsWith('Resource limits: {')));
-  assert.ok(lines().some(line => line.startsWith(`Run ${R}: completed.`)));
+  assert.ok(lines().includes(`Original authority: ${en['task.field.origin']}: ${en['task.origin.campaign']}; `
+    + `${en['task.field.initiator']}: local-marketer (${en['task.actorKind.human']}); ${en['task.field.scope_version']}: 1; ${en['task.field.approval']}: ${en['task.fact.none']}`));
+  assert.ok(lines().includes(`Resource limits: ${en['task.field.max_requests']}: 5`));
+  assert.ok(lines().some(line => line.startsWith(`Run ${R}: ${en['task.runStatus.completed']}. Input complete: ${en['task.value.yes']}.`)));
+  assert.ok(!lines().some(line => /[{}]|"/.test(line)));
   assert.equal(s.inspector.querySelector('[data-costs-link]').getAttribute('href'), `/tasks/${T}/costs`);
   // AC11 [data-task-facts]: the TR4 facts carry their `data-fact` key.
   assert.deepEqual(s.inspector.querySelector('[data-task-facts]').querySelectorAll('[data-fact]').map(node => node.getAttribute('data-fact')), ['authority', 'resource_limits']);
@@ -504,6 +518,111 @@ test('C12: the T1 facts and the inspector stages render through the catalog in K
     const line = s.inspector.querySelector(`[data-stage="${stage}"]`).textContent;
     assert.equal(line, ko[`task.lineage.${stage}`].replace('{value}', ko[key]));
   }
+});
+
+test('C12 class: the waiting fact, discovery outcome, recorded phases, run wait and authority origin render through the catalog in KO', async () => {
+  // R3-C1 (validator instruction): the input and the expected values are those of the correction instruction.
+  const ko = catalogs.ko;
+  const data = task({status: 'waiting', waiting: {code: 'provider_pending', resumable: true, retry_not_before: null},
+    discovery_history: {decision: 'skip', reason: 'unchanged_fresh_published', decided_at: SUBMITTED, processing_complete: true,
+      outcome: 'no_usable_update', prior_task_id: null, prior_publication_id: null, publication_id: null}});
+  const base = lineage();
+  const attempt = {...base.attempts[0], phases: ['collecting', 'waiting', 'unknown'],
+    run: {...base.attempts[0].run, waiting: {code: 'provider_pending', resumable: true}}};
+  const lineagePath = `/tasks/${T}/lineage?synthetic=true`;
+  const s = setup({path: `/tasks/${T}?lineage=${T}&synthetic=true`, locale: 'ko', routes: detailRoutes(data, undefined,
+    {[lineagePath]: governed(lineage({authority: {...base.authority, origin: 'campaign'}, attempts: [attempt]}))})});
+  await s.settle();
+  const keys = ['task.code.provider_pending', 'task.outcome.no_usable_update', 'task.phase.collecting', 'task.phase.waiting', 'task.phase.unknown',
+    'task.origin.campaign', 'task.lineage.phases'];
+  for (const key of keys) assert.equal(typeof ko[key], 'string', key);
+  const texts = {waiting: s.text('[data-fact="waiting"]'), outcome: s.text('[data-discovery="outcome"]'),
+    phases: s.inspector.querySelector('[data-phases]')?.textContent, runWaiting: s.inspector.querySelector('[data-run-waiting]')?.textContent,
+    authority: s.inspector.querySelector('[data-fact="authority"]')?.textContent};
+  assert.ok(texts.waiting.includes(ko['task.code.provider_pending']), texts.waiting);
+  assert.ok(texts.outcome.includes(ko['task.outcome.no_usable_update']), texts.outcome);
+  assert.equal(texts.phases, ko['task.lineage.phases'].replace('{value}',
+    [ko['task.phase.collecting'], ko['task.phase.waiting'], ko['task.phase.unknown']].join(', ')));
+  assert.ok(texts.runWaiting.includes(ko['task.code.provider_pending']), texts.runWaiting);
+  assert.ok(texts.authority.includes(ko['task.origin.campaign']), texts.authority);
+  for (const [name, text] of Object.entries(texts)) {
+    for (const raw of ['provider_pending', 'no_usable_update', 'collecting', '"origin":"campaign"']) assert.ok(!text.includes(raw), `${name}: ${text}`);
+  }
+});
+
+/** The code leaves of a TASK_DISPLAY kind: `{path, codes, form}`; a list item is index 0, `form` says how the leaf holds its code. */
+function codeLeaves(kind, path = []) {
+  const codes = maps => [...new Set(maps.flatMap(map => Object.keys(map)))];
+  switch (kind.kind) {
+    case 'code': return [{path, codes: codes(kind.maps), maps: kind.maps, form: 'value'}];
+    case 'actor': return [{path, codes: codes(kind.code.maps), maps: kind.code.maps, form: 'actor'}];
+    case 'counts': return [{path, codes: codes([kind.map]), maps: [kind.map], form: 'counts'}];
+    case 'record': return Object.entries(kind.fields).flatMap(([key, field]) => codeLeaves(field, [...path, key]));
+    case 'list': return codeLeaves(kind.item, [...path, 0]);
+    default: return [];
+  }
+}
+/** A copy of `base` with the code `value` at the leaf: as the value, as an actor kind or as a count name. */
+function withLeaf(base, leaf, value) {
+  const copy = structuredClone(base), path = leaf.path;
+  let node = copy;
+  for (let index = 0; index < path.length - 1; index++) {
+    const key = path[index];
+    if (node[key] === null || typeof node[key] !== 'object') node[key] = typeof path[index + 1] === 'number' ? [] : {};
+    node = node[key];
+  }
+  const last = path.at(-1);
+  node[last] = leaf.form === 'actor' ? {actor_id: 'walk-actor', kind: value} : leaf.form === 'counts' ? {[value]: 7} : value;
+  return copy;
+}
+const WALK_ROW = {task_id: T, origin: 'campaign', campaign_id: C, state: 'completed_usable', status: 'completed', outcome: 'usable_update',
+  submitted_at: SUBMITTED, finished_at: SUBMITTED};
+/** Mount the screen of one TASK_DISPLAY root with its stub value. */
+function walkScreen(root, value, locale) {
+  const lineagePath = `/tasks/${T}/lineage?synthetic=true`;
+  if (root === 'list') return setup({path: '/tasks', locale, routes: {'/tasks': read({tasks: [value], next_cursor: null})}});
+  if (root === 'task') return setup({locale, routes: detailRoutes(value)});
+  if (root === 'event') return setup({locale, routes: detailRoutes(task(), [event(1, 'accepted'), value])});
+  return setup({path: `/tasks/${T}?lineage=${T}&synthetic=true`, locale, routes: detailRoutes(task(), undefined, {[lineagePath]: governed(value)})});
+}
+/** The words of every text of `document`; the catalog text `shown` is left out, because a catalog text can hold the code as a word. */
+const tokens = (document, shown = null) => new Set(document.elements()
+  .flatMap(node => (shown ? node.ownText.replaceAll(shown, ' ') : node.ownText).split(/[^A-Za-z0-9_-]+/)).filter(Boolean));
+
+test('every coded leaf of T1 and the inspector renders through the catalog in EN and KO (TASK_DISPLAY walk)', async t => {
+  const bases = {list: WALK_ROW, task: task(), event: event(2, 'collecting'), lineage: lineage()};
+  assert.deepEqual(Object.keys(TASK_DISPLAY).sort(), Object.keys(bases).sort());
+  let leaves = 0, renders = 0;
+  for (const [root, kind] of Object.entries(TASK_DISPLAY)) {
+    const found = codeLeaves(kind);
+    assert.ok(found.length > 0, root);
+    for (const locale of ['en', 'ko']) {
+      const baseline = walkScreen(root, bases[root], locale);
+      await baseline.settle();
+      const known = tokens(baseline.document);
+      for (const leaf of found) {
+        assert.ok(leaf.codes.length > 0, leaf.path.join('.'));
+        for (const value of [...leaf.codes, 'zz_unknown_code']) {
+          const s = walkScreen(root, withLeaf(bases[root], leaf, value), locale);
+          await s.settle();
+          renders++;
+          const where = `${root}.${leaf.path.join('.')}=${value} (${locale})`;
+          const map = leaf.maps.find(item => Object.hasOwn(item, value)) ?? leaf.maps.find(item => Object.hasOwn(item, 'unknown'));
+          const expected = map ? map[Object.hasOwn(map, value) ? value : 'unknown'](s.translator) : s.translator.t('task.value.unknown');
+          assert.ok(typeof expected === 'string' && expected, where);
+          // The element that shows the leaf holds its code in `data-value` and shows the catalog text.
+          const shown = s.document.elements().filter(node => (node.getAttribute('data-value') ?? '').split(' ').includes(value));
+          assert.ok(shown.some(node => node.textContent.includes(expected)), `${where}: ${shown.map(node => node.textContent).join(' | ')}`);
+          // No text of the screen shows the code itself.
+          const added = [...tokens(s.document, expected)].filter(token => !known.has(token));
+          assert.ok(!added.includes(value), `${where}: raw code shown`);
+        }
+        leaves++;
+      }
+    }
+  }
+  assert.ok(leaves > 0 && renders > 0);
+  t.diagnostic(`TASK_DISPLAY walk: ${leaves / 2} code leaves, ${renders} renders in EN and KO`);
 });
 
 test('locale switch EN/KO/EN keeps element identity and relabels every task text', async () => {
