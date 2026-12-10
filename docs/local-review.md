@@ -650,6 +650,21 @@ T1 has this element text contract:
 - `[data-task-facts]`: the facts of TR2 and TR4, each in `[data-fact="<key>"]` with a `task.fact.*` label. The values of `status`, `outcome`, `origin`, `execution` and `progress` show the `task.lifecycle.*`, `task.outcome.*`, `task.origin.*`, `task.execution.*` and `task.phase.*` text. The `data-value` attribute keeps the code. A code that the client does not know shows `task.value.unknown`, never the code.
 - The inspector stage lines show the `task.stage.*` text, and the completion stage the `task.outcome.*` text, with the code in `data-value`.
 
+Each value of T1 and of the `task_lineage` inspector shows through one display function, `taskDisplay` of `catalogs.mjs`, with its entry in the display schema `TASK_DISPLAY` (R3-C1). The schema has the roots `list` (a TR1 row), `task` (TR2), `event` (a TR3 event) and `lineage` (TR4). It declares each leaf with one of these kinds:
+
+| Kind | Text | `data-value` |
+| --- | --- | --- |
+| `data` | A free value (text, an ID, a time or a number) as it is. | Nothing. |
+| `count` | A safe integer as a number. | Nothing. |
+| `flag` | `task.value.yes` or `task.value.no`. | Nothing. |
+| `code` | The text of the first map of the leaf that has the code. A code that no map has shows the `unknown` entry of the first map that has one, else `task.value.unknown`. | The code. |
+| `actor` | The actor ID and the `task.actorKind.*` text of its kind. | The kind. |
+| `record` | Each declared field that is present, as `task.field.*` label and value, joined by `; `. | The codes of its fields. |
+| `list` | The items, joined by `, `. | The codes of its items. |
+| `counts` | Each count name as the text of its map, with the number. | The count names. |
+
+Null shows `task.fact.none`. The unreadable value and a value of a wrong JSON type show `task.value.unreadable`. A nested record or list is in parentheses. The function never shows JSON text, a field name or a raw code. The codes of the ingestion run status, the observation status, the run count names, the allowance enforcement, the disposition names, the discovery decision and reason, the supplementation reason, the route, the intent, the failure phase, the coverage statements, the actor kind and the publication availability show through the `task.runStatus.*`, `task.observationStatus.*`, `task.enforcement.*`, `task.disposition.*`, `task.discoveryDecision.*`, `task.discoveryReason.*`, `task.supplementationReason.*`, `task.code.*`, `task.scopeRoute.*`, `task.intent.*`, `task.failurePhase.*`, `task.coverageScope.*`, `task.marketCoverage.*`, `task.actorKind.*` and `task.availability.*` keys. The `data` kind is only for a leaf with an open value set. The option `value` attributes and the query values stay the codes.
+
 T1 has these links:
 
 - **Open lineage** opens the shared inspector with the `task_lineage` kind ([task lineage in the inspector](#task-lineage-in-the-inspector)).
@@ -657,7 +672,7 @@ T1 has these links:
 - The completion link goes to `/inbox/{event_id}`.
 - The regeneration offer link goes to `/?view=offer&offer=<event_id>`, only when `regeneration_offered` is true. T1 does not accept or change the offer.
 
-T1 builds text nodes only, so stored text never becomes markup. Each text comes from a literal `task.*` key or from the finite task maps of `catalogs.mjs`, with EN and KO values. A locale change runs the label functions again on the same elements and starts no read.
+T1 builds text nodes only, so stored text never becomes markup. Each text comes from a literal `task.*` key or from `taskDisplay` and the finite task maps of `catalogs.mjs`, with EN and KO values. A locale change runs the label functions again on the same elements and starts no read.
 
 ### Task lineage in the inspector
 
