@@ -36,6 +36,9 @@ ALLOWANCE_KEYS = ('accounting_day', 'accounting_timezone', 'limit', 'used', 'rem
 # The progress phases that a task stores, and the status fallback of an empty progress, as TR2 `progress.phase`.
 PROGRESS_PHASES = frozenset(progress.PHASES) | STATUSES
 INTERPRETATION_STATUSES = frozenset({'pending', 'prepared', 'no_catalogs', 'interpretation_failed'})
+# The `state` and `decision` values that the supplementation owner writes (supplementation/__init__.py).
+SUPPLEMENTATION_STATES = frozenset({'selected', 'stopped', 'returned', 'completed'})
+SUPPLEMENTATION_DECISIONS = frozenset({'retrieve', 'stop'})
 INTERPRETATION_COUNTS = ('processed', 'missing_caption', 'zero_matches', 'not_retained')
 
 
@@ -241,11 +244,13 @@ def _allowance(value: Any) -> dict[str, Any] | None:
 
 
 def _supplementation(value: Any) -> dict[str, Any] | None:
+    """The owner `state` and `decision` as closed values, the reason and the current support counts; no operation ID (AC7)."""
     if not isinstance(value, dict):
         return None
     support = value.get('current_support')
     current: list[Any] = support if isinstance(support, list) else []
-    return {'status': value.get('status') if isinstance(value.get('status'), str) else None,
+    return {'state': _member(SUPPLEMENTATION_STATES)(value.get('state')),
+            'decision': _member(SUPPLEMENTATION_DECISIONS)(value.get('decision')),
             'reason': value.get('reason') if isinstance(value.get('reason'), str) else None,
             'current_support_count': len(current),
             'available_count': sum(isinstance(m, dict) and m.get('availability') == 'available' for m in current)}
@@ -282,6 +287,9 @@ def status(tasks, task_id: Any, actor) -> dict[str, Any]:
     terminal = row['status'] in {'completed', 'failed'}
     owned = row['running'] and not terminal
     view = tasks.read(task_id, actor)
+    # The owner coverage holds the committed publication after G1 adoption (S13-G1); a stored value that is not
+    # an object keeps the unreadable value, because the owner reads it as {}.
+    coverage = view['coverage'] if isinstance(row['coverage'], dict) else row['coverage']
     completion = CompletionInbox(tasks.db, tasks.workspace_id).read_task(task_id, actor) if row['outcome'] is not None else None
     offer = completion['campaign_discovery'] if completion else None
     return {**progress.list_item(row), 'workspace_id': tasks.workspace_id,
@@ -291,7 +299,7 @@ def status(tasks, task_id: Any, actor) -> dict[str, Any]:
             'execution': {'state': view['execution']['state'], 'owner': progress.known_actor(row['execution_actor']) if owned else None},
             'failure': {'phase': row['failure_phase'] if row['failure_phase'] in progress.FAILURE_PHASES else None,
                         'code': progress.failure_code(row['failure_code'])} if row['failure_code'] is not None else None,
-            'waiting': _waiting(row), 'historical_coverage': _coverage(row['coverage']),
+            'waiting': _waiting(row), 'historical_coverage': _coverage(coverage),
             'attempts': [{'attempt_id': str(a['id']), 'number': a['number'], 'run_id': str(a['run_id']), 'recovery_count': a['recovery_count'],
                           'started_at': progress.utc(a['started_at']), 'finished_at': progress.utc(a['finished_at'])} for a in attempts],
             'attempt_count': attempt_count, 'attempts_truncated': attempt_count > len(attempts),
@@ -300,6 +308,6 @@ def status(tasks, task_id: Any, actor) -> dict[str, Any]:
             'completion': {'event_id': completion['event_id'],
                            'regeneration_offered': bool(offer and offer.get('regeneration_href'))} if completion else None,
             'head': head, 'progress': _progress(row['progress_type'], view['progress']),
-            'interpretation': _interpretation(row['coverage']),
+            'interpretation': _interpretation(coverage),
             'discovery_history': _closed(view['discovery_history'], HISTORY_KEYS), 'daily_allowance': _allowance(view['daily_allowance']),
             'supplementation': _supplementation(view['supplementation'])}

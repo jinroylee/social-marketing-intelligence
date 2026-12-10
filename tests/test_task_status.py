@@ -597,3 +597,31 @@ def test_e71_a_schedule_task_with_a_wrong_type_schedule_has_no_allowance_and_rea
     assert tasks.status(task_id, HUMAN)['daily_allowance'] is not None
     sql(tasks, statement, (value, task_id))
     assert reads_answer(tasks, task_id)['daily_allowance'] is None
+
+
+@pytest.mark.parametrize(('reply', 'expected'), [
+    (None, {'state': 'completed', 'decision': 'retrieve', 'reason': 'field_observed', 'current_support_count': 1, 'available_count': 1}),
+    ({'id': '5555'}, {'state': 'stopped', 'decision': 'retrieve', 'reason': 'source_failure', 'current_support_count': 0, 'available_count': 0}),
+], ids=['completed', 'stopped'])
+def test_e53_supplementation_projects_the_owner_state(stack, tmp_path, monkeypatch, reply, expected):
+    """C7 (AC12, E53): TR2 `supplementation` carries the owner `state` and `decision`, and no provider operation ID (AC7)."""
+    from dataclasses import replace
+
+    from test_keyword_discovery import approved_task, proposal
+    from test_live_discovery import enabled, post
+    from test_supplementation import boundary, configured, profile, target
+
+    tasks, evidence, _ = configured(stack, tmp_path)
+    boundary(monkeypatch, [(200, [post()]), (200, [profile(**(reply or {}))])])
+    task_id = approved_task(tasks, proposal(profile_supplement=target()))
+    OfflineTaskWorker(tasks.db, evidence.root, live_discovery=replace(enabled(), profile_supplementation_authorized=True)).run_one(task_id, WORKER)
+    owner = tasks.read(task_id, HUMAN)['supplementation']
+    assert isinstance(owner['operation_id'], str) and owner['operation_id']
+    with served_tasks(tasks) as client:
+        status, tr2 = client.get(f'/tasks/{task_id}')
+        lineage_status, tr4 = client.get(f'/tasks/{task_id}/lineage?synthetic=true')
+    assert (status, lineage_status) == (200, 200)
+    assert tr2['data']['supplementation'] == expected
+    assert tr2['data']['supplementation']['state'] == owner['state']
+    for body in (tr2, tr4):
+        assert owner['operation_id'] not in json.dumps(body)

@@ -403,7 +403,7 @@ Task details show the retrieval history of discovery, the freshness and policy a
 
 The [live keyword route](source-integrations.md#bounded-live-tiktok-keyword-discovery) needs `--enable-live-discovery` on the trusted server before a proposal save or a new task submission. This flag controls admission only. The separate worker still needs the operation, source-use, credential and cost gates. The existing navigation of tasks, history and publications does not read a manifest at app construction, and it continues to work after source inputs are removed. Live pages separate provider fields and unknown capture and final charges from synthetic fixture data. Browser fields cannot enable execution.
 
-The live proposal form, if configured, can include one exact profile URL or native ID for nickname supplementation. Before human approval, the review shows the pinned policy for the field and the value. Form fields cannot give runtime profile authorization, and they cannot select another field or route. Task detail shows the durable selection or stop reason, the known source outcome and the current health of supplementary support, separately from historical results. Publication pages keep separate namespaces, nickname support and explicit unknown profile attributes and equivalence. See [the bounded contract](tasks.md#one-missing-profile-nickname).
+The live proposal form, if configured, can include one exact profile URL or native ID for nickname supplementation. Before human approval, the review shows the pinned policy for the field and the value. Form fields cannot give runtime profile authorization, and they cannot select another field or route. Task detail shows the durable selection or stop reason, the known source outcome and the current health of supplementary support, separately from historical results. T1 shows the owner state, decision and reason through `task.*` catalog text, and the current and available support counts. The source outcome shows as the state and the reason (`completed` with `field_observed` or `field_still_unknown`, `stopped` with `source_failure`). Publication pages keep separate namespaces, nickname support and explicit unknown profile attributes and equivalence. See [the bounded contract](tasks.md#one-missing-profile-nickname).
 
 ## Free-form KB questions and exact supported findings
 
@@ -634,7 +634,7 @@ A withheld TR4 envelope carries `selection: {kind: "task_lineage", task_id}` and
 
 `GET /tasks` and `GET /tasks/{task_id}` serve the client shell (`views.tasks_shell`). The client module `tasks.mjs` mounts T1. The `pipeline` navigation destination, the `CompletionInbox` task link `/tasks/{id}` and the 303 `Location` of `POST /campaigns/{id}/tasks` and `POST /proposals/{id}/approve` do not change.
 
-The list (`/tasks`) reads TR1. The URL query keys `status`, `outcome`, `origin` and `campaign_id` set the filters. A value outside the closed lists shows the invalid-filter text and sends no request. The next-page control reads TR1 from `next_cursor`. Each row shows the task ID link and the T1 state.
+The list (`/tasks`) reads TR1. The URL query keys `status`, `outcome`, `origin` and `campaign_id` set the filters. A value outside the closed lists shows the invalid-filter text and sends no request. The next-page control reads TR1 from `next_cursor`. Each row shows the task ID link and the T1 state. The row `status`, `outcome` and `origin` and the filter options show the `task.lifecycle.*`, `task.outcome.*` and `task.origin.*` text. The option `value` attributes and the query values stay the codes.
 
 The timeline (`/tasks/{task_id}`) reads TR2 and TR3 through one S04 freshness view (key `task:<task_id>`):
 
@@ -647,7 +647,8 @@ T1 has this element text contract:
 - `[data-task-state]`: the `task.state.*` text of the T1 state.
 - `[data-task-accepted]`: the acceptance time. With an `accepted` event, T1 shows its time. With no `accepted` event (removed by retention, or a legacy task), T1 shows the TR2 `submitted_at` with `task.timeline.acceptanceFromSubmit`. Then `[data-task-history-note]` shows `task.timeline.historyRemoved` (`removed_through` above 0) or `task.timeline.historyNotRecorded` (a `snapshot` event at `sequence` 1).
 - `[data-task-event]`: one element for each event, with `data-sequence`. Its children are `[data-phase]` (`task.phase.*`), `[data-time]` (`recorded_at`, or `task.timeline.timeUnknown` when it is null), `[data-code]` (`task.code.*`, absent when `code` is null) and `[data-publication]` (the publication ID, absent when null). An unknown phase or code shows `task.phase.unknown` or `task.code.unknown`.
-- `[data-task-facts]`: the facts of TR2 and TR4, each in `[data-fact="<key>"]` with a `task.fact.*` label.
+- `[data-task-facts]`: the facts of TR2 and TR4, each in `[data-fact="<key>"]` with a `task.fact.*` label. The values of `status`, `outcome`, `origin`, `execution` and `progress` show the `task.lifecycle.*`, `task.outcome.*`, `task.origin.*`, `task.execution.*` and `task.phase.*` text. The `data-value` attribute keeps the code. A code that the client does not know shows `task.value.unknown`, never the code.
+- The inspector stage lines show the `task.stage.*` text, and the completion stage the `task.outcome.*` text, with the code in `data-value`.
 
 T1 has these links:
 

@@ -174,8 +174,8 @@ def test_http_lineage_reopens_real_cost_attribution_and_governed_support_without
         assert status == 200
         status, _, cost_page = request(url, path=f'/tasks/{task_id}/costs')
         assert status == 200
-        for text in ('Queue acceptance: accepted', 'Source collection: completed', 'Ingestion: completed',
-                     'Publication: published', 'Historical completion: usable_update', task_id, attempt_id,
+        for text in ('Queue acceptance: Accepted', 'Source collection: Completed', 'Ingestion: Completed',
+                     'Publication: Published', 'Historical completion: Usable update', task_id, attempt_id,
                      completed['attempts'][0]['run_id'], completed['publication_ids'][0]):
             assert text in page
         for text in (oid, '0.125', '2.5', '1000', 'pending-report-v1', 'missing-report-v1', 'No enforced monetary ceiling',
@@ -229,7 +229,7 @@ def test_partial_ingestion_and_publication_failure_have_distinct_historical_path
     with running(ReviewApp(tasks.db)) as url:
         status, _, page = task_page(url, f'/tasks/{task_id}?lineage={task_id}&synthetic=true')
         assert status == 200
-        assert 'Ingestion: partial' in page
+        assert 'Ingestion: Partial' in page
         assert 'normalization_failed' in page
         assert 'quarantined' in page
     # A new capture is not an unchanged publication; current process denial at
@@ -252,8 +252,8 @@ def test_partial_ingestion_and_publication_failure_have_distinct_historical_path
     with running(ReviewApp(tasks.db)) as url:
         status, _, page = task_page(url, f'/tasks/{next_id}?lineage={next_id}&synthetic=true')
         assert status == 200
-        assert 'Publication: failed' in page
-        assert 'Historical completion: failure' in page
+        assert 'Publication: Failed' in page
+        assert 'Historical completion: Failure' in page
         assert 'publication_support_unavailable' in page
 
 
@@ -294,7 +294,7 @@ def test_restart_preserves_committed_publication_original_attempt_and_recovery_a
         assert status == 200
         assert 'successor-worker' in page
         assert 'Recovery count: 1' in page
-        assert 'Historical completion: usable_update' in page
+        assert 'Historical completion: Usable update' in page
 
 
 def test_fake_source_error_and_pending_handle_never_escape_into_lineage(stack, tmp_path):
@@ -381,7 +381,7 @@ def test_source_provenance_distinguishes_partial_collection_from_ingestion(stack
     with running(ReviewApp(tasks.db)) as url:
         status, _, page = task_page(url, f'/tasks/{result["task_id"]}?lineage={result["task_id"]}&synthetic=true')
         assert status == 200
-        assert 'Source collection: partial' in page
+        assert 'Source collection: Partial' in page
         assert 'offline-synthetic' in page
 
 

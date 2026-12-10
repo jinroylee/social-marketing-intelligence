@@ -227,3 +227,11 @@ The Answerer DECISION line of G1 is "(a)", and option (a) of the gap table is `p
 - C6 (S13-R1-C56): `status.closed_scope` is the one projection of TR2 `scope` and of the scope keys of TR4 `authority`. A value that does not have the closed shape of its key reads as null. TR4 `authority.initiator` is a known actor or null.
 - C7: TR4 sends two derivations of one observation in separate validity calls and combines the calls into one ingestion owner entry.
 - Report: `implementor/S13-r1fix-report.md`.
+
+## Correction round 2 (S13-r2fix)
+
+- C7: TR2 `supplementation` is `{state, decision, reason, current_support_count, available_count}`. `state` and `decision` use the closed owner sets `status.SUPPLEMENTATION_STATES` and `status.SUPPLEMENTATION_DECISIONS`; another value reads as null. T1 shows the three codes through the `task.supplementationState.*`, `task.supplementationDecision.*` and `task.supplementationReason.*` keys. The code stays in `data-value`.
+- C10: when the stored coverage is a JSON object, TR2 `historical_coverage` and `interpretation` use the coverage of `AcquisitionTasks.read`. After G1 adoption they show the committed publication. `AcquisitionTasks.read` and TR4 do not change.
+- C12: T1 shows the filter options, the list-row status, outcome and origin, the facts status, outcome, origin, execution and progress, and the inspector stage values through the `task.lifecycle.*` (status), `task.outcome.*`, `task.origin.*`, `task.execution.*` and `task.stage.*` keys. `taskCodeText` shows `task.value.unknown` for an unknown code. The status keys are `task.lifecycle.*`, not `task.status.*`, because the E62 guard keeps `task.status` free for the S14 agent tool (follow-up commit `ab2c07e`).
+- S13-Q3c (owner approval, 2026-12-10): `tests/test_task_lineage.py:177-178, 232, 255, 256, 297, 384` and `tests/test_tasks.py:207` read the EN catalog text in place of the code.
+- Report: `implementor/S13-r2fix-report.md`. Summary: `reviews/S13-r2fix-summary.md`.

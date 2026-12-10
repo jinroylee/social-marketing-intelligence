@@ -81,6 +81,14 @@ def screen(url, page, steps=()):
     return json.loads(process.stdout.strip().splitlines()[-1].removeprefix('REPORT '))
 
 
+def node_json(expression):
+    """Evaluate ``expression`` over the client module ``c`` (catalogs.mjs) in Node and return its JSON value."""
+    code = f"import('./src/smi_review/static/client/catalogs.mjs').then(c => console.log(JSON.stringify({expression})))"
+    process = subprocess.run([NODE, '--input-type=module', '-e', code], capture_output=True, text=True, timeout=60, cwd=ROOT)
+    assert process.returncode == 0, process.stderr
+    return json.loads(process.stdout)
+
+
 def having(report, attribute, value=None):
     return [n for n in report['elements'] if attribute in n['attrs'] and (value is None or n['attrs'][attribute] == value)]
 
@@ -107,9 +115,12 @@ def test_e53_parity_of_the_retired_task_list(stack, tmp_path, kind):
     end = min([index for index in rows if index > start], default=len(report['elements']))
     row = {'elements': report['elements'][start:end]}
     assert task_id in own(row, 'data-task-link')
-    for field, key in (('status', 'status'), ('outcome', 'outcome'), ('origin', 'origin'), ('submitted', 'submitted_at')):
-        # A null value renders as the EN text of `task.fact.none`.
-        assert own(row, 'data-field', field) == [expected[key] if expected[key] is not None else 'None']
+    en = node_json('c.catalogs.en')
+    for field, key, prefix in (('status', 'status', 'lifecycle'), ('outcome', 'outcome', 'outcome'), ('origin', 'origin', 'origin'),
+                               ('submitted', 'submitted_at', None)):
+        # A coded value renders as the EN catalog text of its value (C12); a null value as the EN text of `task.fact.none`.
+        text = expected[key] if prefix is None else en[f'task.{prefix}.{expected[key]}'] if expected[key] is not None else 'None'
+        assert own(row, 'data-field', field) == [text]
 
 
 @pytest.mark.parametrize('kind', KINDS)
@@ -196,7 +207,7 @@ def test_e53_e82_parity_of_the_retired_lineage_page(stack, tmp_path, kind):
     for key in ('authority', 'resource_limits', 'producer', 'resumed_by', 'recorded_phases'):
         assert having(report, 'data-fact', key), key
     assert [n['attrs']['href'] for n in having(report, 'data-costs-link')] == [f'/tasks/{task_id}/costs']
-    assert f'Queue acceptance: {trace["stages"]["queue"]}' in report['text']
+    assert f'Queue acceptance: {node_json("c.catalogs.en")["task.stage." + trace["stages"]["queue"]]}' in report['text']
     assert f'Recovery count: {attempts[0]["recovery_count"]}' in report['text']
 
 
@@ -216,6 +227,72 @@ def test_e24_the_client_maps_equal_the_owner_lists():
     assert maps['en'] and sorted(maps['en']) == sorted(maps['ko'])
     assert {f'task.phase.{p}' for p in progress.PHASES} <= set(maps['en'])
     assert {f'task.state.{s}' for s in progress.STATES} <= set(maps['en'])
+
+
+def _owner_literals(key):
+    """The string literals that the supplementation owner writes under ``key`` (and, for ``reason``, the codes it passes to ``_stop``)."""
+    import ast
+
+    tree = ast.parse((ROOT / 'src/smi_tasks/supplementation/__init__.py').read_text())
+    found = set()
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Dict):
+            found |= {v.value for k, v in zip(node.keys, node.values, strict=True)
+                      if isinstance(k, ast.Constant) and k.value == key and isinstance(v, ast.Constant) and isinstance(v.value, str)}
+            found |= {c.value for k, v in zip(node.keys, node.values, strict=True) if isinstance(k, ast.Constant) and k.value == key and isinstance(v, ast.IfExp)
+                      for c in (v.body, v.orelse) if isinstance(c, ast.Constant)}
+        if key == 'reason' and isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute) and node.func.attr == '_stop' and node.args:
+            first = node.args[0]
+            # `_stop(limit or 'primary_source_failure')`: the literal of an `or` is the last operand.
+            options = [first.values[-1]] if isinstance(first, ast.BoolOp) else [first]
+            found |= {c.value for c in options if isinstance(c, ast.Constant) and isinstance(c.value, str)}
+    return found
+
+
+def test_c7_the_supplementation_maps_equal_the_owner_values():
+    """C7 and C5.1: the TR2 closed sets and the client maps have one entry for each state, decision and static reason of the owner."""
+    from smi_tasks import status as task_status
+
+    states, decisions, reasons = _owner_literals('state'), _owner_literals('decision'), _owner_literals('reason')
+    assert states == {'selected', 'stopped', 'returned', 'completed'}
+    assert decisions == {'retrieve', 'stop'}
+    assert len(reasons) == 18 and {'field_observed', 'field_still_unknown', 'source_failure', 'primary_source_failure'} <= reasons
+    assert set(task_status.SUPPLEMENTATION_STATES) == states and set(task_status.SUPPLEMENTATION_DECISIONS) == decisions
+    code = ("import('./src/smi_review/static/client/catalogs.mjs').then(c => console.log(JSON.stringify({"
+            "state: Object.keys(c.TASK_SUPPLEMENTATION_STATE_TEXT), decision: Object.keys(c.TASK_SUPPLEMENTATION_DECISION_TEXT),"
+            "reason: Object.keys(c.TASK_SUPPLEMENTATION_REASON_TEXT), en: Object.keys(c.catalogs.en), ko: Object.keys(c.catalogs.ko)})))")
+    process = subprocess.run([NODE, '--input-type=module', '-e', code], capture_output=True, text=True, timeout=60, cwd=ROOT)
+    assert process.returncode == 0, process.stderr
+    maps = json.loads(process.stdout)
+    assert (set(maps['state']), set(maps['decision']), set(maps['reason'])) == (states, decisions, reasons)
+    for prefix, values in (('task.supplementationState.', states), ('task.supplementationDecision.', decisions),
+                           ('task.supplementationReason.', reasons)):
+        assert {prefix + value for value in values} <= set(maps['en']) & set(maps['ko'])
+
+
+def test_c12_the_value_maps_equal_the_owner_lists():
+    """C12 (AC11) and C5.1: the client status, outcome, origin, execution and stage maps have one key for each owner value, with EN and KO text."""
+    from smi_tasks import progress
+    from smi_tasks import status as task_status
+
+    maps = node_json('{status: Object.keys(c.TASK_STATUS_TEXT), outcome: Object.keys(c.TASK_OUTCOME_TEXT), origin: Object.keys(c.TASK_ORIGIN_TEXT),'
+                     'execution: Object.keys(c.TASK_EXECUTION_TEXT), stage: Object.keys(c.TASK_STAGE_TEXT),'
+                     'en: Object.keys(c.catalogs.en), ko: Object.keys(c.catalogs.ko)}')
+    # The execution states of docs/tasks.md (`read` execution metadata) and the stage values of `TaskLineage._stages`.
+    execution = {'queued', 'running', 'recoverable', 'waiting', 'completed'}
+    stages = {'accepted', 'not_started', 'pending', 'partial', 'failed', 'waiting', 'completed', 'published', 'no_update', 'not_reached'}
+    expected = {'status': set(task_status.STATUSES), 'outcome': set(task_status.OUTCOMES), 'origin': set(task_status.ORIGINS),
+                'execution': execution, 'stage': stages}
+    # The status keys use `task.lifecycle.*`: E62 keeps the name `task.status` free for the S14 agent tool.
+    prefixes = {'status': 'lifecycle', 'outcome': 'outcome', 'origin': 'origin', 'execution': 'execution', 'stage': 'stage'}
+    assert set(prefixes) == set(expected)
+    assert all(expected.values())
+    both = set(maps['en']) & set(maps['ko'])
+    for name, values in expected.items():
+        assert set(maps[name]) == values, name
+        assert {f'task.{prefixes[name]}.{value}' for value in values} <= both, name
+    assert {f'task.phase.{phase}' for phase in progress.PHASES} <= both
+    assert 'task.value.unknown' in both
 
 
 def test_e66_t1_over_the_real_tr2_shows_not_found_for_an_unknown_task(stack, tmp_path):
