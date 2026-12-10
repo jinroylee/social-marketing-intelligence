@@ -446,3 +446,25 @@ def test_e45_every_closed_scope_key_reads_a_tampered_value_as_null(stack, tmp_pa
     assert authority['initiator'] is None and tr2['initiator'] is None
     body = json.dumps([tr2, tr4])
     assert not [text for text in LEAKED if text in body]
+
+
+def test_r4_c1_tr4_stays_governed_when_the_database_clock_leads_the_router_clock(stack, tmp_path):
+    """R4-C1 (AC6, the S10 rule): TR4 takes its request time from the owner transaction, so a router clock behind the
+    database clock keeps TR4 governed with its data and the S10 deadline rules; TR2 stays source-free."""
+    from datetime import UTC, datetime, timedelta
+
+    tasks, _, evidence, task_id = campaign_task(stack, tmp_path)
+    run(tasks, evidence, task_id)
+    with served_tasks(tasks) as client:
+        status, control = client.get(f'/tasks/{task_id}/lineage?synthetic=true')
+        assert status == 200 and control['content_state'] == 'governed', control
+        client.app.api.clock = lambda: datetime.now(UTC) - timedelta(seconds=1)
+        status, lineage = client.get(f'/tasks/{task_id}/lineage?synthetic=true')
+        assert status == 200 and lineage['content_state'] == 'governed', lineage['data']
+        assert lineage['data']['stages'] == control['data']['stages']
+        assert lineage['data']['stages'] == {'queue': 'accepted', 'source': 'completed', 'ingestion': 'completed',
+                                             'publication': 'published', 'completion': 'usable_update'}
+        assert set(lineage['frontier']) == {'ingestion'}
+        assert datetime.fromisoformat(lineage['display_valid_until']) > datetime.fromisoformat(lineage['checked_at'])
+        status, detail = client.get(f'/tasks/{task_id}')
+        assert status == 200 and detail['content_state'] == 'source_free'
