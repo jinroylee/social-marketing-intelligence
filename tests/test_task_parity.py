@@ -116,9 +116,10 @@ def test_e53_parity_of_the_retired_task_list(stack, tmp_path, kind):
     row = {'elements': report['elements'][start:end]}
     assert task_id in own(row, 'data-task-link')
     en = node_json('c.catalogs.en')
-    for field, key in (('status', 'status'), ('outcome', 'outcome'), ('origin', 'origin'), ('submitted', 'submitted_at')):
+    for field, key, prefix in (('status', 'status', 'lifecycle'), ('outcome', 'outcome', 'outcome'), ('origin', 'origin', 'origin'),
+                               ('submitted', 'submitted_at', None)):
         # A coded value renders as the EN catalog text of its value (C12); a null value as the EN text of `task.fact.none`.
-        text = expected[key] if key == 'submitted_at' else en[f'task.{key}.{expected[key]}'] if expected[key] is not None else 'None'
+        text = expected[key] if prefix is None else en[f'task.{prefix}.{expected[key]}'] if expected[key] is not None else 'None'
         assert own(row, 'data-field', field) == [text]
 
 
@@ -282,11 +283,14 @@ def test_c12_the_value_maps_equal_the_owner_lists():
     stages = {'accepted', 'not_started', 'pending', 'partial', 'failed', 'waiting', 'completed', 'published', 'no_update', 'not_reached'}
     expected = {'status': set(task_status.STATUSES), 'outcome': set(task_status.OUTCOMES), 'origin': set(task_status.ORIGINS),
                 'execution': execution, 'stage': stages}
+    # The status keys use `task.lifecycle.*`: E62 keeps the name `task.status` free for the S14 agent tool.
+    prefixes = {'status': 'lifecycle', 'outcome': 'outcome', 'origin': 'origin', 'execution': 'execution', 'stage': 'stage'}
+    assert set(prefixes) == set(expected)
     assert all(expected.values())
     both = set(maps['en']) & set(maps['ko'])
     for name, values in expected.items():
         assert set(maps[name]) == values, name
-        assert {f'task.{name}.{value}' for value in values} <= both, name
+        assert {f'task.{prefixes[name]}.{value}' for value in values} <= both, name
     assert {f'task.phase.{phase}' for phase in progress.PHASES} <= both
     assert 'task.value.unknown' in both
 

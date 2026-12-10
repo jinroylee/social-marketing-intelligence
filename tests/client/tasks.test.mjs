@@ -168,7 +168,7 @@ test('element text contract: state, facts, events, route note and stored text as
   for (const node of Object.values(facts)) assert.equal(node.children.length, 0, 'one text node per fact');
   assert.equal(facts.execution.textContent, `Execution: ${catalogs.en['task.execution.recoverable']}`);
   assert.equal(facts.origin.textContent, `Origin: ${catalogs.en['task.origin.campaign']}`);
-  assert.equal(facts.status.textContent, `Status: ${catalogs.en['task.status.collecting']}`);
+  assert.equal(facts.status.textContent, `Status: ${catalogs.en['task.lifecycle.collecting']}`);
   assert.equal(facts.outcome.textContent, `Outcome: ${data.outcome ?? 'None'}`);
   assert.equal(facts.workspace.textContent, 'Workspace: local');
   assert.equal(facts.execution_owner.textContent, 'Execution owner: worker-1');
@@ -427,7 +427,7 @@ test('list screen: filters in the URL query and next_cursor paging', async () =>
   assert.equal(rows[0].getAttribute('data-task-id'), T);
   assert.equal(rows[0].querySelector('a').getAttribute('href'), `/tasks/${T}`);
   assert.equal(rows[0].querySelector('[data-field="state"]').textContent, catalogs.en['task.state.completed_usable']);
-  for (const [field, value] of [['status', catalogs.en['task.status.completed']], ['outcome', catalogs.en['task.outcome.usable_update']],
+  for (const [field, value] of [['status', catalogs.en['task.lifecycle.completed']], ['outcome', catalogs.en['task.outcome.usable_update']],
     ['origin', catalogs.en['task.origin.campaign']], ['submitted', SUBMITTED]]) {
     assert.equal(rows[0].querySelector(`[data-field="${field}"]`).textContent, value);
   }
@@ -467,12 +467,14 @@ test('T1 renders status, outcome and origin through the catalog in KO', async ()
     const options = s.one(`[data-filter="${name}"]`).querySelectorAll('option');
     // The option value attributes and so the query values stay the raw codes (AC3).
     assert.deepEqual(options.map(option => option.getAttribute('value')), ['', ...values]);
-    const expected = [ko['task.filter.any'], ...values.map(value => ko[`task.${name}.${value}`])];
+    // The status keys use `task.lifecycle.*`: E62 keeps the name `task.status` free for the S14 agent tool.
+    const prefix = name === 'status' ? 'lifecycle' : name;
+    const expected = [ko['task.filter.any'], ...values.map(value => ko[`task.${prefix}.${value}`])];
     assert.ok(expected.every(text => typeof text === 'string' && text), `KO text for every ${name} value`);
     assert.deepEqual(options.map(option => option.textContent), expected);
   }
   const shown = s.one('[data-task-row]');
-  for (const [field, key] of [['status', 'task.status.completed'], ['outcome', 'task.outcome.usable_update'], ['origin', 'task.origin.campaign']]) {
+  for (const [field, key] of [['status', 'task.lifecycle.completed'], ['outcome', 'task.outcome.usable_update'], ['origin', 'task.origin.campaign']]) {
     assert.equal(typeof ko[key], 'string');
     assert.equal(shown.querySelector(`[data-field="${field}"]`).textContent, ko[key]);
   }
@@ -489,7 +491,7 @@ test('C12: the T1 facts and the inspector stages render through the catalog in K
   const s = setup({path: `/tasks/${T}?lineage=${T}&synthetic=true`, locale: 'ko', routes: detailRoutes(data, undefined, {[lineagePath]: governed(lineage({
     stages: {queue: 'accepted', source: 'completed', ingestion: 'partial', publication: 'no_update', completion: 'partial_update'}}))})});
   await s.settle();
-  const expected = {status: 'task.status.publishing', outcome: 'task.outcome.partial_update', origin: 'task.origin.schedule',
+  const expected = {status: 'task.lifecycle.publishing', outcome: 'task.outcome.partial_update', origin: 'task.origin.schedule',
     execution: 'task.execution.running', progress: 'task.phase.interpretation_prepared'};
   for (const [fact, key] of Object.entries(expected)) {
     assert.equal(typeof ko[key], 'string', key);
