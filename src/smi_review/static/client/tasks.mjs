@@ -6,15 +6,15 @@
  * A `reset` drops the rows and rebuilds them from the returned events.
  *
  * Screens build text nodes only: stored text never becomes markup. Translated text comes from
- * literal keys or the finite task maps of catalogs.mjs; a locale change re-runs the label functions
- * on the same elements and starts no read. The governed lineage (TR4) opens in the shared inspector
+ * literal keys, and every task value shows through `taskDisplay` with its TASK_DISPLAY entry of
+ * catalogs.mjs, so a code shows only as catalog text and stays in `data-value` (R3-C1). A locale
+ * change re-runs the label functions on the same elements and starts no read. The governed lineage (TR4) opens in the shared inspector
  * (workspace.mjs) through the `lineage` URL query key; this module shows no governed value.
  */
 import {ERROR} from './registry.mjs';
 import {errorText} from './i18n.mjs';
-import {TASK_CODE_TEXT, TASK_EXECUTION_TEXT, TASK_FACT_TEXT, TASK_ORIGIN_TEXT, TASK_OUTCOME_TEXT, TASK_PHASE_TEXT, TASK_STATE_TEXT, TASK_STATUS_TEXT,
-  TASK_SUPPLEMENTATION_DECISION_TEXT, TASK_SUPPLEMENTATION_REASON_TEXT, TASK_SUPPLEMENTATION_STATE_TEXT, taskCodeText, isUnreadable, taskText,
-  taskValue} from './catalogs.mjs';
+import {TASK_DISPLAY, TASK_FACT_TEXT, TASK_INTERPRETATION_STATUS_TEXT, isUnreadable, taskDisplay, taskDisplayAt,
+  taskDisplayAttributes} from './catalogs.mjs';
 
 const UUID = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
 /** An ID that can be one path segment of a link. */
@@ -49,13 +49,6 @@ const LABEL = Object.freeze({
 const FILTER_LABEL = Object.freeze({
   status: tr => tr.t('task.filter.status'), outcome: tr => tr.t('task.filter.outcome'), origin: tr => tr.t('task.filter.origin'),
 });
-/** The interpretation status labels: `[data-i18n key, text function]`; the shell patches these marked elements on a locale change. */
-const INTERPRETATION_STATUS = Object.freeze({
-  pending: ['task.interpretation.pending', tr => tr.t('task.interpretation.pending')],
-  prepared: ['task.interpretation.prepared', tr => tr.t('task.interpretation.prepared')],
-  no_catalogs: ['task.interpretation.noCatalogs', tr => tr.t('task.interpretation.noCatalogs')],
-  interpretation_failed: ['task.interpretation.failed', tr => tr.t('task.interpretation.failed')],
-});
 /** The six interpretation counts: `[TR2 key, data-i18n key, text function]`. */
 const INTERPRETATION_COUNTS = Object.freeze([
   ['catalog_count', 'task.interpretation.catalogs', tr => tr.t('task.interpretation.catalogs')],
@@ -66,17 +59,17 @@ const INTERPRETATION_COUNTS = Object.freeze([
   ['published_claims', 'task.interpretation.published', tr => tr.t('task.interpretation.published')],
 ]);
 const part = (value, key) => isUnreadable(value) ? value : value && typeof value === 'object' ? value[key] : undefined;
-/** The value of each T1 fact, in the order of TASK_FACT_TEXT. An unreadable parent gives the unreadable value. */
-export const FACT_VALUES = Object.freeze({
-  status: item => item.status, outcome: item => item.outcome,
-  workspace: task => task.workspace_id, origin: task => task.origin, initiator: task => task.initiator,
-  submitted: task => task.submitted_at, finished: task => task.finished_at, scope_version: task => task.scope_version,
-  scope: task => task.scope, limits: task => task.limits, attempt_limit: task => task.attempt_limit,
-  proposal_approval: task => task.proposal_approval, execution: task => part(task.execution, 'state'),
-  execution_owner: task => { const owner = part(task.execution, 'owner'); return owner === undefined ? null : part(owner, 'actor_id') ?? null; },
-  progress: task => part(task.progress, 'phase'), coverage: task => task.historical_coverage, failure: task => task.failure,
-  waiting: task => task.waiting, attempts: task => task.attempts,
+/** The TR2 path of each T1 fact, in the order of TASK_FACT_TEXT; the fact shows through its TASK_DISPLAY entry. */
+export const FACT_PATHS = Object.freeze({
+  status: ['status'], outcome: ['outcome'], workspace: ['workspace_id'], origin: ['origin'], initiator: ['initiator'],
+  submitted: ['submitted_at'], finished: ['finished_at'], scope_version: ['scope_version'], scope: ['scope'], limits: ['limits'],
+  attempt_limit: ['attempt_limit'], proposal_approval: ['proposal_approval'], execution: ['execution', 'state'],
+  execution_owner: ['execution', 'owner'], progress: ['progress', 'phase'], coverage: ['historical_coverage'], failure: ['failure'],
+  waiting: ['waiting'], attempts: ['attempts'],
 });
+const LIST = TASK_DISPLAY.list, TASK = TASK_DISPLAY.task, EVENT = TASK_DISPLAY.event;
+/** The display of the value at `path` of a TR2 task. */
+const at = (task, ...path) => taskDisplayAt(TASK, task, path);
 
 /** Read the T1 path: `{mode: 'list'}`, `{mode: 'task', task}` with `task` a canonical UUID or 'invalid', or null for another path. */
 export function readTaskPath(pathname) {
@@ -99,11 +92,6 @@ export function readFilters(search) {
   return Object.freeze(filters);
 }
 
-/** The catalog maps of the coded list values and T1 facts (C12); the code itself stays in the `data-value` attribute. */
-const VALUE_TEXT = Object.freeze({status: TASK_STATUS_TEXT, outcome: TASK_OUTCOME_TEXT, origin: TASK_ORIGIN_TEXT});
-const FACT_CODES = Object.freeze({status: [TASK_STATUS_TEXT], outcome: [TASK_OUTCOME_TEXT], origin: [TASK_ORIGIN_TEXT],
-  execution: [TASK_EXECUTION_TEXT], progress: [TASK_PHASE_TEXT, TASK_STATUS_TEXT]});
-const rawValue = value => ({'data-value': typeof value === 'string' ? value : ''});
 
 /** The TR1 query of the filters and an optional cursor. */
 export function listQuery(filters, cursor = null) {
@@ -160,7 +148,7 @@ export function mountTasks({document, api, translator, freshness, location = glo
       const select = filters.make('select', {'data-filter': name, name});
       select.append(filters.text('option', LABEL.any, {value: ''}));
       // The option text is the catalog text; the `value` attribute and so the query value stay the code (AC3).
-      for (const value of values) select.append(filters.text('option', VALUE_TEXT[name][value], {value}));
+      for (const value of values) select.append(filters.text('option', taskDisplay(LIST.fields[name], value).text, {value}));
       const label = filters.make('label');
       label.append(filters.text('span', FILTER_LABEL[name]), select);
       filters.add(label);
@@ -205,12 +193,13 @@ export function mountTasks({document, api, translator, freshness, location = glo
       for (const task of tasks) {
         const id = safeId(task?.task_id) ? task.task_id : '';
         const row = results.make('li', {'data-task-row': '', 'data-task-id': id});
-        row.append(id ? results.value('a', id, {href: `/tasks/${id}`, 'data-task-link': ''}) : results.text('span', tr => taskValue(task?.task_id, tr)),
-          results.text('span', taskText(TASK_STATE_TEXT, task?.state), {'data-field': 'state'}));
-        for (const field of ['status', 'outcome', 'origin']) {
-          row.append(results.text('span', taskCodeText(task?.[field], VALUE_TEXT[field]), {'data-field': field, ...rawValue(task?.[field])}));
+        const field = name => taskDisplayAt(LIST, task, [name]);
+        row.append(id ? results.value('a', id, {href: `/tasks/${id}`, 'data-task-link': ''}) : results.text('span', field('task_id').text));
+        for (const name of ['state', 'status', 'outcome', 'origin']) {
+          const shown = field(name);
+          row.append(results.text('span', shown.text, {'data-field': name, ...taskDisplayAttributes(shown)}));
         }
-        row.append(results.text('span', tr => taskValue(task?.submitted_at, tr), {'data-field': 'submitted'}));
+        row.append(results.text('span', field('submitted_at').text, {'data-field': 'submitted'}));
         list.append(row);
       }
       results.add(list);
@@ -225,7 +214,7 @@ export function mountTasks({document, api, translator, freshness, location = glo
     /** Read TR1 again when the filter query changed (or always with `force`); the controls take the query values. */
     function update(force = false) {
       const query = readFilters(location.search);
-      const text = JSON.stringify(query);
+      const text = listQuery(query);
       if (!force && text === loaded) return;
       loaded = text;
       for (const name of Object.keys(controls)) controls[name].value = query[name] === 'invalid' ? '' : query[name] ?? '';
@@ -302,14 +291,18 @@ export function mountTasks({document, api, translator, freshness, location = glo
     }
     function eventRow(event) {
       const row = rows.make('li', {'data-task-event': '', 'data-sequence': String(event.sequence)});
-      row.append(rows.text('span', taskText(TASK_PHASE_TEXT, event.phase), {'data-phase': ''}),
-        rows.text('span', tr => event.recorded_at === null || event.recorded_at === undefined ? tr.t('task.timeline.timeUnknown') : taskValue(event.recorded_at, tr),
+      const field = name => taskDisplayAt(EVENT, event, [name]), phase = field('phase'), time = field('recorded_at');
+      row.append(rows.text('span', phase.text, {'data-phase': '', ...taskDisplayAttributes(phase)}),
+        rows.text('span', tr => event.recorded_at === null || event.recorded_at === undefined ? tr.t('task.timeline.timeUnknown') : time.text(tr),
           {'data-time': ''}));
-      if (event.code !== null && event.code !== undefined) row.append(rows.text('span', taskText(TASK_CODE_TEXT, event.code), {'data-code': ''}));
+      if (event.code !== null && event.code !== undefined) {
+        const code = field('code');
+        row.append(rows.text('span', code.text, {'data-code': '', ...taskDisplayAttributes(code)}));
+      }
       if (event.publication_id !== null && event.publication_id !== undefined) {
         const pid = event.publication_id;
         row.append(safeId(pid) ? rows.value('a', pid, {href: `/knowledge/publications/${pid}?include_synthetic=yes`, 'data-publication': ''})
-          : rows.text('span', tr => taskValue(pid, tr), {'data-publication': ''}));
+          : rows.text('span', field('publication_id').text, {'data-publication': ''}));
       }
       if (Number.isSafeInteger(event.attempt_number)) {
         row.append(rows.text('span', tr => tr.t('task.timeline.attempt', {number: event.attempt_number}), {'data-attempt': ''}));
@@ -323,10 +316,12 @@ export function mountTasks({document, api, translator, freshness, location = glo
       const accepted = [...known.values()].sort((a, b) => a.sequence - b.sequence).find(event => event.phase === 'accepted');
       const line = notes.make('p', {'data-task-accepted': ''});
       if (accepted) {
+        const time = taskDisplayAt(EVENT, accepted, ['recorded_at']);
         line.append(notes.text('span', tr => tr.t('task.timeline.accepted', {value: accepted.recorded_at === null || accepted.recorded_at === undefined
-          ? tr.t('task.timeline.timeUnknown') : taskValue(accepted.recorded_at, tr)}), {'data-accepted-time': ''}));
+          ? tr.t('task.timeline.timeUnknown') : time.text(tr)}), {'data-accepted-time': ''}));
       } else {
-        line.append(notes.text('span', tr => tr.t('task.timeline.accepted', {value: taskValue(task.submitted_at, tr)}), {'data-accepted-time': ''}),
+        const submitted = at(task, 'submitted_at');
+        line.append(notes.text('span', tr => tr.t('task.timeline.accepted', {value: submitted.text(tr)}), {'data-accepted-time': ''}),
           notes.text('span', LABEL.fromSubmit, {'data-accepted-source': 'submitted'}));
       }
       notes.add(line);
@@ -337,7 +332,8 @@ export function mountTasks({document, api, translator, freshness, location = glo
     function link(part, fn, href, name) { return part.text('a', fn, {href, 'data-link': name}); }
     function renderSummary(task) {
       head.clear();
-      head.add(head.text('p', taskText(TASK_STATE_TEXT, task.state), {'data-task-state': typeof task.state === 'string' ? task.state : ''}));
+      const state = at(task, 'state');
+      head.add(head.text('p', state.text, {'data-task-state': typeof task.state === 'string' ? task.state : '', ...taskDisplayAttributes(state)}));
       const route = part(task.scope, 'route');
       head.add(head.text('p', route === LIVE_ROUTE ? LABEL.routeLive : LABEL.routeSynthetic, {'data-route-note': route === LIVE_ROUTE ? 'live' : 'synthetic'}));
       const links = head.make('nav', {'data-task-links': ''});
@@ -363,17 +359,20 @@ export function mountTasks({document, api, translator, freshness, location = glo
       head.add(lineage);
       const facts = head.make('section', {'data-task-facts': ''});
       for (const [key, label] of Object.entries(TASK_FACT_TEXT)) {
-        const value = FACT_VALUES[key](task);
-        const text = FACT_CODES[key] ? taskCodeText(value, ...FACT_CODES[key]) : tr => taskValue(value, tr);
-        facts.append(head.text('p', tr => `${label(tr)}: ${text(tr)}`, {'data-fact': key, ...(FACT_CODES[key] ? rawValue(value) : {})}));
+        const shown = at(task, ...FACT_PATHS[key]);
+        facts.append(head.text('p', tr => `${label(tr)}: ${shown.text(tr)}`, {'data-fact': key, ...taskDisplayAttributes(shown)}));
       }
       head.add(facts);
       const failure = task.failure, waiting = task.waiting;
-      if (failure && !isUnreadable(failure)) head.add(head.text('p', taskText(TASK_CODE_TEXT, failure.code), {'data-failure-code': ''}));
-      if (waiting && !isUnreadable(waiting)) head.add(head.text('p', taskText(TASK_CODE_TEXT, waiting.code), {'data-waiting-code': ''}));
+      for (const [value, name, attribute] of [[failure, 'failure', 'data-failure-code'], [waiting, 'waiting', 'data-waiting-code']]) {
+        if (!value || isUnreadable(value)) continue;
+        const code = at(task, name, 'code');
+        head.add(head.text('p', code.text, {[attribute]: '', ...taskDisplayAttributes(code)}));
+      }
       if (task.attempts_truncated === true) {
+        const count = at(task, 'attempt_count');
         head.add(head.text('p', tr => tr.t('task.attempts.truncated', {shown: Array.isArray(task.attempts) ? task.attempts.length : 0,
-          count: taskValue(task.attempt_count, tr)}), {'data-attempts-truncated': ''}));
+          count: count.text(tr)}), {'data-attempts-truncated': ''}));
       }
       publications(task);
       interpretation(task.interpretation);
@@ -387,12 +386,13 @@ export function mountTasks({document, api, translator, freshness, location = glo
       if (Array.isArray(task.publication_ids)) {
         for (const pid of task.publication_ids) {
           section.append(safeId(pid) ? head.value('a', pid, {href: `/knowledge/publications/${pid}?include_synthetic=yes`, 'data-publication-link': pid})
-            : head.text('p', tr => taskValue(pid, tr)));
+            : head.text('p', taskDisplay(TASK.fields.publication_ids.item, pid).text));
         }
-      } else section.append(head.text('p', tr => taskValue(task.publication_ids, tr)));
+      } else section.append(head.text('p', at(task, 'publication_ids').text));
       if (task.publications_truncated === true) {
+        const count = at(task, 'publication_count');
         section.append(head.text('p', tr => tr.t('task.publications.truncated', {shown: Array.isArray(task.publication_ids) ? task.publication_ids.length : 0,
-          count: taskValue(task.publication_count, tr)}), {'data-publications-truncated': ''}));
+          count: count.text(tr)}), {'data-publications-truncated': ''}));
       }
       head.add(section);
     }
@@ -400,18 +400,21 @@ export function mountTasks({document, api, translator, freshness, location = glo
       if (value === null || value === undefined) return;
       const section = head.make('section', {'data-task-interpretation': ''});
       section.append(head.text('h3', tr => tr.t('task.interpretation.title'), {'data-i18n': 'task.interpretation.title'}));
+      const field = name => taskDisplayAt(TASK.fields.interpretation, value, [name]);
       if (isUnreadable(value)) {
-        section.append(head.text('p', tr => taskValue(value, tr)));
+        section.append(head.text('p', taskDisplay(TASK.fields.interpretation, value).text));
         head.add(section);
         return;
       }
-      const status = INTERPRETATION_STATUS[value.status];
-      section.append(status ? head.text('span', status[1], {'data-i18n': status[0], 'data-interpretation-status': value.status})
-        : head.text('span', tr => tr.t('task.value.unreadable'), {'data-interpretation-status': ''}));
+      // A known status element carries its key in `data-i18n`, so that the shell patches it on a locale change. The map entry
+      // called with a translator that returns the key gives that key, so the key list has one source.
+      const status = field('status'), known = typeof value.status === 'string' && Object.hasOwn(TASK_INTERPRETATION_STATUS_TEXT, value.status);
+      section.append(head.text('span', status.text, {...(known ? {'data-i18n': TASK_INTERPRETATION_STATUS_TEXT[value.status]({t: key => key})} : {}),
+        'data-interpretation-status': known ? value.status : '', ...taskDisplayAttributes(status)}));
       for (const [key, i18n, fn] of INTERPRETATION_COUNTS) {
-        const line = head.make('p', {'data-interpretation-count': key});
+        const line = head.make('p', {'data-interpretation-count': key}), count = field(key);
         // The count is a sibling element of the label, so that a locale change patches only the label.
-        line.append(head.text('span', fn, {'data-i18n': i18n}), head.text('span', tr => `: ${taskValue(value[key], tr)}`));
+        line.append(head.text('span', fn, {'data-i18n': i18n}), head.text('span', tr => `: ${count.text(tr)}`));
         section.append(line);
       }
       head.add(section);
@@ -420,13 +423,17 @@ export function mountTasks({document, api, translator, freshness, location = glo
       if (value === null || value === undefined) return;
       const section = head.make('section', {'data-task-discovery': ''});
       section.append(head.text('h3', LABEL.discovery));
-      if (isUnreadable(value)) section.append(head.text('p', tr => taskValue(value, tr)));
+      if (isUnreadable(value)) section.append(head.text('p', taskDisplay(TASK.fields.discovery_history, value).text));
       else {
-        section.append(head.text('p', tr => tr.t('task.discovery.decision', {value: taskValue(value.decision, tr)}), {'data-discovery': 'decision'}),
-          head.text('p', tr => tr.t('task.discovery.reason', {value: taskValue(value.reason, tr)}), {'data-discovery': 'reason'}),
-          head.text('p', tr => tr.t('task.discovery.decided', {value: taskValue(value.decided_at, tr)}), {'data-discovery': 'decided'}),
-          head.text('p', tr => tr.t('task.discovery.processing', {value: taskValue(value.processing_complete, tr)}), {'data-discovery': 'processing'}),
-          head.text('p', tr => tr.t('task.discovery.outcome', {value: taskValue(value.outcome, tr)}), {'data-discovery': 'outcome'}));
+        const lines = [['decision', 'decision', (tr, text) => tr.t('task.discovery.decision', {value: text})],
+          ['reason', 'reason', (tr, text) => tr.t('task.discovery.reason', {value: text})],
+          ['decided', 'decided_at', (tr, text) => tr.t('task.discovery.decided', {value: text})],
+          ['processing', 'processing_complete', (tr, text) => tr.t('task.discovery.processing', {value: text})],
+          ['outcome', 'outcome', (tr, text) => tr.t('task.discovery.outcome', {value: text})]];
+        for (const [name, key, label] of lines) {
+          const shown = taskDisplayAt(TASK.fields.discovery_history, value, [key]);
+          section.append(head.text('p', tr => label(tr, shown.text(tr)), {'data-discovery': name, ...taskDisplayAttributes(shown)}));
+        }
         if (value.decision === 'skip') section.append(head.text('p', LABEL.skip, {'data-discovery': 'skip'}));
         if (safeId(value.prior_task_id)) section.append(link(head, LABEL.priorTask, `/tasks/${value.prior_task_id}`, 'prior-task'));
         if (safeId(value.prior_publication_id)) {
@@ -438,29 +445,35 @@ export function mountTasks({document, api, translator, freshness, location = glo
       }
       head.add(section);
     }
-    function counts(section, title, value, name) {
+    function counts(section, title, kind, value, name) {
       if (value === undefined) return;
       section.append(head.text('h4', title));
       if (value && typeof value === 'object' && !Array.isArray(value) && !isUnreadable(value)) {
-        // Count names are codes of the data; they stay verbatim.
-        for (const [key, count] of Object.entries(value)) section.append(head.text('p', tr => `${key}: ${taskValue(count, tr)}`, {[name]: key}));
-      } else section.append(head.text('p', tr => taskValue(value, tr)));
+        // A count name is a disposition code: it shows through the catalog, and the attribute keeps the code.
+        for (const [key, count] of Object.entries(value)) {
+          const shown = taskDisplay(kind, {[key]: count});
+          section.append(head.text('p', shown.text, {[name]: key, ...taskDisplayAttributes(shown)}));
+        }
+      } else section.append(head.text('p', taskDisplay(kind, value).text));
     }
     function allowance(value) {
       if (value === null || value === undefined) return;
       const section = head.make('section', {'data-task-allowance': ''});
       section.append(head.text('h3', LABEL.allowance));
-      if (isUnreadable(value)) section.append(head.text('p', tr => taskValue(value, tr)));
+      const kind = TASK.fields.daily_allowance;
+      if (isUnreadable(value)) section.append(head.text('p', taskDisplay(kind, value).text));
       else {
-        section.append(head.text('p', tr => tr.t('task.allowance.day', {value: taskValue(value.accounting_day, tr)}), {'data-allowance': 'day'}),
-          head.text('p', tr => tr.t('task.allowance.timezone', {value: taskValue(value.accounting_timezone, tr)}), {'data-allowance': 'timezone'}),
-          head.text('p', tr => tr.t('task.allowance.limit', {value: taskValue(value.limit, tr)}), {'data-allowance': 'limit'}),
-          head.text('p', tr => tr.t('task.allowance.used', {value: taskValue(value.used, tr)}), {'data-allowance': 'used'}),
-          head.text('p', tr => tr.t('task.allowance.remaining', {value: taskValue(value.remaining, tr)}), {'data-allowance': 'remaining'}),
-          head.text('p', tr => tr.t('task.allowance.enforcement', {value: taskValue(value.enforcement, tr)}), {'data-allowance': 'enforcement'}),
-          head.text('p', LABEL.allowanceNote, {'data-allowance': 'note'}));
-        counts(section, LABEL.counts, value.counts, 'data-allowance-count');
-        counts(section, LABEL.occurrenceCounts, value.occurrence_counts, 'data-occurrence-count');
+        for (const [name, key, label] of [['day', 'accounting_day', (tr, text) => tr.t('task.allowance.day', {value: text})],
+          ['timezone', 'accounting_timezone', (tr, text) => tr.t('task.allowance.timezone', {value: text})],
+          ['limit', 'limit', (tr, text) => tr.t('task.allowance.limit', {value: text})], ['used', 'used', (tr, text) => tr.t('task.allowance.used', {value: text})],
+          ['remaining', 'remaining', (tr, text) => tr.t('task.allowance.remaining', {value: text})],
+          ['enforcement', 'enforcement', (tr, text) => tr.t('task.allowance.enforcement', {value: text})]]) {
+          const shown = taskDisplayAt(kind, value, [key]);
+          section.append(head.text('p', tr => label(tr, shown.text(tr)), {'data-allowance': name, ...taskDisplayAttributes(shown)}));
+        }
+        section.append(head.text('p', LABEL.allowanceNote, {'data-allowance': 'note'}));
+        counts(section, LABEL.counts, kind.fields.counts, value.counts, 'data-allowance-count');
+        counts(section, LABEL.occurrenceCounts, kind.fields.occurrence_counts, value.occurrence_counts, 'data-occurrence-count');
       }
       head.add(section);
     }
@@ -468,17 +481,18 @@ export function mountTasks({document, api, translator, freshness, location = glo
       if (value === null || value === undefined) return;
       const section = head.make('section', {'data-task-supplementation': ''});
       section.append(head.text('h3', LABEL.supplementation));
-      if (isUnreadable(value)) section.append(head.text('p', tr => taskValue(value, tr)));
+      const kind = TASK.fields.supplementation;
+      if (isUnreadable(value)) section.append(head.text('p', taskDisplay(kind, value).text));
       else {
-        // State, decision and reason are owner codes: each renders through its catalog map (a shared code through TASK_CODE_TEXT);
-        // `data-value` keeps the code itself, as `data-task-state` does.
-        const state = taskCodeText(value.state, TASK_SUPPLEMENTATION_STATE_TEXT), decision = taskCodeText(value.decision, TASK_SUPPLEMENTATION_DECISION_TEXT);
-        const reason = taskCodeText(value.reason, TASK_SUPPLEMENTATION_REASON_TEXT, TASK_CODE_TEXT);
-        section.append(head.text('p', tr => tr.t('task.supplementation.state', {value: state(tr)}), {'data-supplementation': 'state', ...rawValue(value.state)}),
-          head.text('p', tr => tr.t('task.supplementation.decision', {value: decision(tr)}), {'data-supplementation': 'decision', ...rawValue(value.decision)}),
-          head.text('p', tr => tr.t('task.supplementation.reason', {value: reason(tr)}), {'data-supplementation': 'reason', ...rawValue(value.reason)}),
-          head.text('p', tr => tr.t('task.supplementation.current', {value: taskValue(value.current_support_count, tr)})),
-          head.text('p', tr => tr.t('task.supplementation.available', {value: taskValue(value.available_count, tr)})));
+        // State, decision and reason are owner codes (a shared reason through TASK_CODE_TEXT); `data-value` keeps the code itself.
+        for (const [name, key, label] of [['state', 'state', (tr, text) => tr.t('task.supplementation.state', {value: text})],
+          ['decision', 'decision', (tr, text) => tr.t('task.supplementation.decision', {value: text})],
+          ['reason', 'reason', (tr, text) => tr.t('task.supplementation.reason', {value: text})],
+          [null, 'current_support_count', (tr, text) => tr.t('task.supplementation.current', {value: text})],
+          [null, 'available_count', (tr, text) => tr.t('task.supplementation.available', {value: text})]]) {
+          const shown = taskDisplayAt(kind, value, [key]);
+          section.append(head.text('p', tr => label(tr, shown.text(tr)), {...(name ? {'data-supplementation': name} : {}), ...taskDisplayAttributes(shown)}));
+        }
       }
       head.add(section);
     }

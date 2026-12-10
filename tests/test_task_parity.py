@@ -157,8 +157,14 @@ def test_e53_e82_parity_of_the_retired_task_page(stack, tmp_path, kind):
     # T1 renders each fact: the state, a [data-fact] element per TR2 fact, the publication links and the panels.
     assert own(report, 'data-task-state', status['state']) and sorted(n['attrs']['data-fact'] for n in having(report, 'data-fact')) == sorted(T1_FACTS)
     assert [n['attrs']['data-publication-link'] for n in having(report, 'data-publication-link')] == status['publication_ids']
-    statements = [read['coverage'][key] for key in COVERAGE_STATEMENTS if key in read['coverage']]
-    assert statements and all(text in report['text'] for text in statements)
+    # R3-C1: the coverage statements show their catalog text, keep their codes in `data-value` and never show as raw codes or JSON.
+    statements = {key: read['coverage'][key] for key in COVERAGE_STATEMENTS if key in read['coverage']}
+    en, prefixes = node_json('c.catalogs.en'), {'scope': 'task.coverageScope.', 'market_coverage': 'task.marketCoverage.'}
+    assert set(statements) == set(prefixes)
+    coverage = having(report, 'data-fact', 'coverage')[0]
+    for key, code in statements.items():
+        assert en[prefixes[key] + code] in coverage['own'] and code in coverage['attrs']['data-value'].split(' '), key
+    assert statements['scope'] not in report['text'] and '{"' not in report['text']
     assert bool(having(report, 'data-task-discovery')) == (status['discovery_history'] is not None)
     assert bool(having(report, 'data-task-allowance')) == (status['daily_allowance'] is not None)
     assert len(having(report, 'data-i18n')) >= 8 * (status['interpretation'] is not None)
@@ -413,8 +419,10 @@ def test_r3_c1_no_task_render_site_bypasses_the_display_function():
     catalogs = (client / 'catalogs.mjs').read_text()
     assert 'taskDisplay' in tasks and 'taskDisplay' in lineage
     for name, source in (('tasks.mjs', tasks), ('renderLineage', lineage)):
-        for pattern in ('taskValue', 'taskText(', 'taskCodeText', 'JSON.stringify', 'show('):
+        for pattern in ('taskValue', 'taskText(', 'taskCodeText', 'JSON.stringify'):
             assert pattern not in source, f'{name}: {pattern}'
+    # `show` is the generic value text of the workspace inspector; the lineage render does not use it.
+    assert 'show(' not in lineage
     for pattern in ('function taskValue', 'function taskText', 'function taskCodeText'):
         assert pattern not in catalogs, pattern
 

@@ -2146,37 +2146,10 @@ export const TASK_OBSERVATION_STATUS_TEXT = Object.freeze({
   skipped: tr => tr.t('task.observationStatus.skipped'),
 });
 
-/** Return the text function of a task phase, state or code; a value outside `map` gets the `unknown` entry of the map,
- * or the unreadable-value text when the map has no `unknown` entry. */
-export function taskText(map, value) {
-  if (typeof value === 'string' && value !== 'unknown' && Object.hasOwn(map, value)) return map[value];
-  return Object.hasOwn(map, 'unknown') ? map.unknown : tr => tr.t('task.value.unreadable');
-}
-
 /** True for the unreadable value `{state: 'unreadable', code}` of a task read. */
 export function isUnreadable(value) {
   return value !== null && typeof value === 'object' && !Array.isArray(value) && value.state === 'unreadable'
     && Object.keys(value).every(key => key === 'state' || key === 'code');
-}
-
-/** The display text of one task value: a string as is, a number or boolean as text, null as the none text,
- * the unreadable value as its text, and any other object or array as JSON. The result is text, never markup. */
-export function taskValue(value, tr) {
-  if (value === null || value === undefined) return tr.t('task.fact.none');
-  if (isUnreadable(value)) return tr.t('task.value.unreadable');
-  if (typeof value === 'string') return value;
-  if (typeof value === 'number' || typeof value === 'boolean') return String(value);
-  return JSON.stringify(value);
-}
-
-/** The text function of a coded task value: the entry of the first map that has the code. Null gives the none text and the
- * unreadable value its text; any other value gives the unknown-value text, never the raw code. */
-export function taskCodeText(value, ...maps) {
-  return tr => {
-    if (value === null || value === undefined || isUnreadable(value)) return taskValue(value, tr);
-    const map = typeof value === 'string' && value !== 'unknown' ? maps.find(item => Object.hasOwn(item, value)) : undefined;
-    return map ? map[value](tr) : tr.t('task.value.unknown');
-  };
 }
 
 /** The interpretation status texts (TR2 `interpretation.status`); the keys share the `task.interpretation.` namespace with the panel labels. */

@@ -13,7 +13,7 @@
 import {ERROR} from './registry.mjs';
 import {errorText} from './i18n.mjs';
 import {UNAVAILABLE} from './freshness.mjs';
-import {TASK_OUTCOME_TEXT, TASK_STAGE_TEXT, taskCodeText, taskValue} from './catalogs.mjs';
+import {TASK_DISPLAY, taskDisplay, taskDisplayAt, taskDisplayAttributes} from './catalogs.mjs';
 
 const UUID = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
 
@@ -362,81 +362,92 @@ export function mountWorkspace({document, api, translator, freshness, location =
     inspector.clear();
     state('available');
     const line = (fn, attributes) => inspector.text('p', fn, attributes);
-    // `labelled(fn, item)` is one text node: the label function `fn` with the display text of `item`.
-    const labelled = (fn, item) => tr => fn(tr, taskValue(item, tr));
+    // Every TR4 value shows through `taskDisplay` with its TASK_DISPLAY entry: a code only as catalog text, kept in `data-value`.
+    const LINEAGE_KIND = TASK_DISPLAY.lineage, ATTEMPT = LINEAGE_KIND.fields.attempts.item, PUBLICATION = LINEAGE_KIND.fields.publications.item;
+    // `labelled(fn, shown, attributes)` is one text node: the label function `fn` with the display text of `shown`.
+    const labelled = (fn, shown, attributes) => line(tr => fn(tr, shown.text(tr)), {...attributes, ...taskDisplayAttributes(shown)});
+    const at = (...path) => taskDisplayAt(LINEAGE_KIND, data, path);
     inspector.add(inspector.text('h3', LINEAGE.title));
     if (!data || typeof data !== 'object') return;
-    const stages = data.stages && typeof data.stages === 'object' ? data.stages : {};
     const stageList = inspector.make('section', {'data-lineage-stages': ''});
-    // A stage value renders through the stage map (the completion stage holds an outcome); `data-value` keeps the code.
-    for (const [name, fn] of Object.entries(STAGE_TEXT)) {
-      const value = stages[name], text = taskCodeText(value, TASK_STAGE_TEXT, TASK_OUTCOME_TEXT);
-      stageList.append(line(tr => fn(tr, text(tr)), {'data-stage': name, 'data-value': typeof value === 'string' ? value : ''}));
-    }
+    // A stage value renders through the stage map (the completion stage holds an outcome).
+    for (const [name, fn] of Object.entries(STAGE_TEXT)) stageList.append(labelled(fn, at('stages', name), {'data-stage': name}));
     inspector.add(stageList);
     // The TR4 facts of AC11 (S13-G27): original authority and resource limits here, producer, resumed by and phases per attempt.
     const facts = inspector.make('section', {'data-task-facts': 'lineage'});
-    facts.append(line(labelled((tr, value) => tr.t('task.lineage.authority', {value}), data.authority), {'data-lineage-authority': '', 'data-fact': 'authority'}),
-      line(labelled((tr, value) => tr.t('task.lineage.limits', {value}), data.limits), {'data-lineage-limits': '', 'data-fact': 'resource_limits'}));
-    inspector.add(facts, line(labelled((tr, value) => tr.t('task.lineage.synthetic', {value}), data.include_synthetic), {'data-lineage-synthetic': ''}));
+    facts.append(labelled((tr, value) => tr.t('task.lineage.authority', {value}), at('authority'), {'data-lineage-authority': '', 'data-fact': 'authority'}),
+      labelled((tr, value) => tr.t('task.lineage.limits', {value}), at('limits'), {'data-lineage-limits': '', 'data-fact': 'resource_limits'}));
+    inspector.add(facts, labelled((tr, value) => tr.t('task.lineage.synthetic', {value}), at('include_synthetic'), {'data-lineage-synthetic': ''}));
     const attempts = inspector.make('section', {'data-lineage-attempts': ''});
     attempts.append(inspector.text('h4', LINEAGE.attempts));
     for (const attempt of Array.isArray(data.attempts) ? data.attempts : []) {
       const entry = inspector.make('article', {'data-lineage-attempt': typeof attempt?.attempt_id === 'string' ? attempt.attempt_id : ''});
-      const actor = item => item && typeof item === 'object' && 'actor_id' in item ? item.actor_id : item;
-      entry.append(line(tr => tr.t('task.lineage.attempt', {number: taskValue(attempt?.number, tr), value: taskValue(attempt?.attempt_id, tr)})),
-        line(labelled((tr, value) => tr.t('task.lineage.producer', {value}), actor(attempt?.producer)), {'data-producer': '', 'data-fact': 'producer'}),
-        line(labelled((tr, value) => tr.t('task.lineage.recovery', {value}), attempt?.recovery_count), {'data-recovery-count': ''}),
-        line(tr => tr.t('task.lineage.resumedBy', {value: Array.isArray(attempt?.resumed_by)
-          ? attempt.resumed_by.map(item => taskValue(actor(item), tr)).join(', ') || tr.t('task.fact.none') : taskValue(attempt?.resumed_by, tr)}), {'data-resumed-by': '', 'data-fact': 'resumed_by'}),
-        line(tr => tr.t('task.lineage.phases', {value: Array.isArray(attempt?.phases)
-          ? attempt.phases.map(item => taskValue(item, tr)).join(', ') || tr.t('task.fact.none') : taskValue(attempt?.phases, tr)}), {'data-phases': '', 'data-fact': 'recorded_phases'}));
+      const field = (...path) => taskDisplayAt(ATTEMPT, attempt, path);
+      const number = field('number'), id = field('attempt_id');
+      entry.append(line(tr => tr.t('task.lineage.attempt', {number: number.text(tr), value: id.text(tr)})),
+        labelled((tr, value) => tr.t('task.lineage.producer', {value}), field('producer'), {'data-producer': '', 'data-fact': 'producer'}),
+        labelled((tr, value) => tr.t('task.lineage.recovery', {value}), field('recovery_count'), {'data-recovery-count': ''}),
+        labelled((tr, value) => tr.t('task.lineage.resumedBy', {value}), field('resumed_by'), {'data-resumed-by': '', 'data-fact': 'resumed_by'}),
+        labelled((tr, value) => tr.t('task.lineage.phases', {value}), field('phases'), {'data-phases': '', 'data-fact': 'recorded_phases'}));
       const run = attempt?.run;
       if (run && typeof run === 'object' && !Array.isArray(run)) {
-        const text = item => tr => taskValue(item, tr);
-        entry.append(line(tr => tr.t('task.lineage.run', {run: text(run.run_id)(tr), status: text(run.status)(tr), complete: text(run.input_complete)(tr),
-          requests: text(run.requests_used)(tr), bytes: text(run.bytes_used)(tr), records: text(run.records_used)(tr), issues: text(run.issue_count)(tr)}), {'data-run': ''}));
+        const part = key => field('run', key);
+        const [runId, status, complete, requests, bytes, records, issues] = ['run_id', 'status', 'input_complete', 'requests_used', 'bytes_used',
+          'records_used', 'issue_count'].map(part);
+        entry.append(line(tr => tr.t('task.lineage.run', {run: runId.text(tr), status: status.text(tr), complete: complete.text(tr),
+          requests: requests.text(tr), bytes: bytes.text(tr), records: records.text(tr), issues: issues.text(tr)}), {'data-run': '', ...taskDisplayAttributes(status)}));
         if (run.waiting && typeof run.waiting === 'object') {
-          entry.append(line(tr => tr.t('task.lineage.runWaiting', {code: text(run.waiting.code)(tr), resumable: text(run.waiting.resumable)(tr)}), {'data-run-waiting': ''}));
+          const code = field('run', 'waiting', 'code'), resumable = field('run', 'waiting', 'resumable');
+          entry.append(line(tr => tr.t('task.lineage.runWaiting', {code: code.text(tr), resumable: resumable.text(tr)}),
+            {'data-run-waiting': '', ...taskDisplayAttributes(code)}));
         }
-        // Observation state names and source providers are codes of the data; they stay verbatim.
+        // An observation state name is a code: it shows through the catalog, and the attribute keeps the code.
         if (run.counts && typeof run.counts === 'object' && !Array.isArray(run.counts)) {
-          for (const [name, count] of Object.entries(run.counts)) entry.append(inspector.value('p', `${name}: ${show(count)}`, {'data-run-count': name}));
+          for (const [name, count] of Object.entries(run.counts)) {
+            const shown = taskDisplay(ATTEMPT.fields.run.fields.counts, {[name]: count});
+            entry.append(line(shown.text, {'data-run-count': name, ...taskDisplayAttributes(shown)}));
+          }
         }
+        const SOURCE = ATTEMPT.fields.run.fields.sources.item;
         for (const source of Array.isArray(run.sources) ? run.sources : []) {
-          entry.append(line(tr => tr.t('task.lineage.runSource', {provider: text(source?.provider)(tr), adapter: text(source?.adapter)(tr),
-            version: text(source?.format_version)(tr)}), {'data-run-source': ''}));
+          const [provider, adapter, version] = ['provider', 'adapter', 'format_version'].map(key => taskDisplayAt(SOURCE, source, [key]));
+          entry.append(line(tr => tr.t('task.lineage.runSource', {provider: provider.text(tr), adapter: adapter.text(tr), version: version.text(tr)}),
+            {'data-run-source': ''}));
         }
-      } else if (run !== undefined) entry.append(line(tr => taskValue(run, tr), {'data-run': ''}));
+      } else if (run !== undefined) entry.append(line(field('run').text, {'data-run': ''}));
       attempts.append(entry);
     }
     if (data.attempts_truncated === true) {
+      const count = at('attempt_count');
       attempts.append(line(tr => tr.t('task.attempts.truncated', {shown: Array.isArray(data.attempts) ? data.attempts.length : 0,
-        count: taskValue(data.attempt_count, tr)}), {'data-attempts-truncated': ''}));
+        count: count.text(tr)}), {'data-attempts-truncated': ''}));
     }
     inspector.add(attempts);
     const publications = inspector.make('section', {'data-lineage-publications': ''});
     publications.append(inspector.text('h4', LINEAGE.publications));
     for (const publication of Array.isArray(data.publications) ? data.publications : []) {
       const id = publication?.publication_id;
+      const field = key => taskDisplayAt(PUBLICATION, publication, [key]);
       const entry = inspector.make('article', {'data-lineage-publication': typeof id === 'string' ? id : ''});
       // As the retired lineage page: a link only to a publication with current available support.
       const query = data.include_synthetic === true ? '?include_synthetic=yes' : '';
       entry.append(SAFE_ID.test(id ?? '') && publication?.availability === 'available'
-        ? inspector.value('a', id, {href: `/knowledge/publications/${encodeURIComponent(id)}${query}`}) : inspector.value('p', show(id)),
-      line(labelled((tr, value) => tr.t('task.lineage.availability', {value}), publication?.availability), {'data-availability': ''}),
-      line(labelled((tr, value) => tr.t('task.lineage.permitted', {value}), publication?.available_members), {'data-available-members': ''}),
-      line(labelled((tr, value) => tr.t('task.lineage.unavailable', {value}), publication?.unavailable_members), {'data-unavailable-members': ''}));
+        ? inspector.value('a', id, {href: `/knowledge/publications/${encodeURIComponent(id)}${query}`}) : line(field('publication_id').text),
+      labelled((tr, value) => tr.t('task.lineage.availability', {value}), field('availability'), {'data-availability': ''}),
+      labelled((tr, value) => tr.t('task.lineage.permitted', {value}), field('available_members'), {'data-available-members': ''}),
+      labelled((tr, value) => tr.t('task.lineage.unavailable', {value}), field('unavailable_members'), {'data-unavailable-members': ''}));
       publications.append(entry);
     }
     if (data.publications_truncated === true) {
+      const count = at('publication_count');
       publications.append(line(tr => tr.t('task.publications.truncated', {shown: Array.isArray(data.publications) ? data.publications.length : 0,
-        count: taskValue(data.publication_count, tr)}), {'data-publications-truncated': ''}));
+        count: count.text(tr)}), {'data-publications-truncated': ''}));
     }
     inspector.add(publications);
     const support = inspector.make('section', {'data-lineage-support': ''});
-    support.append(inspector.text('h4', LINEAGE.support), line(labelled((tr, value) => tr.t('task.lineage.supportCount', {value}), data.support_count), {'data-support-count': ''}),
-      line(labelled((tr, value) => tr.t('task.lineage.supportRestricted', {value}), data.support_restricted), {'data-support-restricted': ''}));
+    support.append(inspector.text('h4', LINEAGE.support),
+      labelled((tr, value) => tr.t('task.lineage.supportCount', {value}), at('support_count'), {'data-support-count': ''}),
+      labelled((tr, value) => tr.t('task.lineage.supportRestricted', {value}), at('support_restricted'), {'data-support-restricted': ''}));
     const items = inspector.make('ul', {'data-support-list': ''});
     for (const item of Array.isArray(data.support) ? data.support : []) {
       const id = typeof item?.observation_id === 'string' ? item.observation_id : '';
