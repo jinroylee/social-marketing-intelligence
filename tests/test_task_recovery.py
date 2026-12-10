@@ -72,13 +72,16 @@ def poll(client, task_id, cursor):
 def test_e35_polling_and_a_new_client_from_the_saved_cursor_read_each_event_once_in_order(stack, tmp_path):
     tasks, _, evidence, task_id = campaign_task(stack, tmp_path, inputs=5)
     process = worker(tasks, evidence, task_id, pause=0.15)
-    seen, cursor, reads = [], 0, 0
+    seen, live, cursor = [], [], 0
+    deadline = time.monotonic() + 60
     try:
         with served_tasks(tasks) as client:
-            while process.poll() is None and reads < 6:
+            # Poll until the worker exits. An event counts as live when the worker is still alive after the read returns.
+            while process.poll() is None and time.monotonic() < deadline:
                 events, cursor = poll(client, task_id, cursor)
                 seen += events
-                reads += 1
+                if process.poll() is None:
+                    live += events
                 time.sleep(0.1)
         # Reconnect: a new server and client continue from the saved cursor.
         process.wait(timeout=60)
@@ -88,7 +91,9 @@ def test_e35_polling_and_a_new_client_from_the_saved_cursor_read_each_event_once
     finally:
         stop(process)
     assert process.returncode == 0
-    assert reads >= 2
+    # S13-A01, AC9, E35: the poll reads worker events while the worker runs, not only after it exits.
+    assert len(live) > 0
+    assert {e['phase'] for e in live} & {'collecting', 'evidence_committed', 'canonical_committed'}, [e['phase'] for e in live]
     sequences = [e['sequence'] for e in seen]
     assert sequences == list(range(1, 17)) and cursor == 16
     assert [e['phase'] for e in seen] == (['accepted', 'collecting'] + ['evidence_committed', 'canonical_committed'] * 5

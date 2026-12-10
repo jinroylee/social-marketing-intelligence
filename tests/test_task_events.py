@@ -221,6 +221,39 @@ def test_e70_repeated_waits_are_separate_events_and_a_replayed_commit_writes_not
     assert len(all_events(tasks, task_id)) == 5
 
 
+def test_r4_c8_e70_a_replayed_observation_commit_adds_no_evidence_event(stack, tmp_path):
+    """R4-C8 (E70, S13-G5): a fault after the checkpoint that wrote evidence_committed for the first observation and before
+    its canonical commit; the successor replays that observation and writes one evidence and one canonical event for it."""
+    from smi_ingestion.evidence_sets import ActorContext
+
+    class Interrupted(Exception):
+        pass
+
+    tasks, _, evidence, task_id = campaign_task(stack, tmp_path)
+    commits = []
+
+    def fault(phase):
+        commits.append(phase)
+        if phase == 'canonical':
+            raise Interrupted(phase)
+
+    with pytest.raises(Interrupted):
+        run(tasks, evidence, task_id, before_commit=fault)
+    assert commits[-3:] == ['evidence', 'checkpoint', 'canonical'], commits
+    assert [e['phase'] for e in all_events(tasks, task_id)] == ['accepted', 'collecting', 'evidence_committed']
+    observations = sql(tasks, "SELECT effect FROM task_progress_events WHERE task_id=%s AND phase='evidence_committed'", (task_id,))
+    assert len(observations) == 1
+    observation_id = observations[0]['effect'].rsplit(':', 1)[1]
+    completed = run(tasks, evidence, task_id, actor=ActorContext('local', 'successor', 'automation'))
+    assert completed['outcome'] == 'usable_update'
+    events = all_events(tasks, task_id)
+    assert [e['sequence'] for e in events] == list(range(1, len(events) + 1))
+    effects = sql(tasks, 'SELECT phase, effect FROM task_progress_events WHERE task_id=%s AND effect LIKE %s ORDER BY sequence',
+                  (task_id, f'%:{observation_id}'))
+    assert [row['phase'] for row in effects] == ['evidence_committed', 'canonical_committed']
+    assert [e['phase'] for e in events].count('evidence_committed') == 1
+
+
 def test_e32_migration_writes_one_snapshot_per_legacy_task_and_a_second_migration_writes_none(stack, tmp_path):
     from test_tasks import setup_task
 

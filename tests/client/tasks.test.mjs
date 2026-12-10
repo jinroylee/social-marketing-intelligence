@@ -4,7 +4,8 @@ import {readFile} from 'node:fs/promises';
 import {createApi} from '../../src/smi_review/static/client/api.mjs';
 import {createFreshness} from '../../src/smi_review/static/client/freshness.mjs';
 import {createI18n, applyLocale} from '../../src/smi_review/static/client/i18n.mjs';
-import {catalogs, TASK_CODE_TEXT, TASK_DISPLAY, TASK_FACT_TEXT, TASK_PHASE_TEXT, TASK_STATE_TEXT} from '../../src/smi_review/static/client/catalogs.mjs';
+import {catalogs, TASK_CODE_TEXT, TASK_DISPLAY, TASK_FACT_TEXT, TASK_OUTCOME_TEXT, TASK_PHASE_TEXT, TASK_STATE_TEXT, TASK_STATUS_TEXT}
+  from '../../src/smi_review/static/client/catalogs.mjs';
 import {mountTasks, readFilters, readTaskPath} from '../../src/smi_review/static/client/tasks.mjs';
 import {mountWorkspace, readLineage} from '../../src/smi_review/static/client/workspace.mjs';
 import {BASE, clock} from './fixtures.mjs';
@@ -623,6 +624,74 @@ test('every coded leaf of T1 and the inspector renders through the catalog in EN
   }
   assert.ok(leaves > 0 && renders > 0);
   t.diagnostic(`TASK_DISPLAY walk: ${leaves / 2} code leaves, ${renders} renders in EN and KO`);
+});
+
+/** Every code of every map of TASK_DISPLAY, and the coded wire values of the NOT_SHOWN keys `events[].status` and `events[].outcome`. */
+const CODE_UNION = new Set([...Object.values(TASK_DISPLAY).flatMap(kind => codeLeaves(kind).flatMap(leaf => leaf.codes)),
+  ...Object.keys(TASK_STATUS_TEXT), ...Object.keys(TASK_OUTCOME_TEXT)]);
+/** Codes that are also ordinary words of a catalog text (case-sensitive). Each reason names catalog texts that hold the word. */
+const CODE_WORDS = new Map([
+  ['resumed', 'EN task.phase.resumed "Work resumed"'],
+  ['pending', 'EN task.interpretation.pending "Interpretation pending"'],
+  ['prepared', 'EN task.interpretation.prepared "Caption interpretation prepared"'],
+  ['partial', 'EN task.state.completed_partial "Completed with a partial update"'],
+  ['ingestion', 'EN task.route.synthetic "... usable only after ingestion and publication ..."'],
+  ['publication', 'EN task.route.synthetic "... usable only after ingestion and publication ..."'],
+  ['collection', 'EN task.phase.collecting "Source collection started"'],
+  ['unknown', 'EN task.route.live "... times may be unknown ..." and task.timeline.timeUnknown'],
+  ['available', 'EN task.code.* "... is not available."'],
+  ['failed', 'EN task.code.provider_snapshot_failed "The provider snapshot failed."'],
+  ['failure', 'EN task.code.unclassified_failure "The failure has no known classification."'],
+  ['interpretation', 'EN task.interpretation.title "Caption interpretation coverage"'],
+  ['published', 'EN task.discoveryReason.prior_support_not_published "Prior support is not published"'],
+  ['retrieve', 'EN task.discoveryDecision.skip "Do not retrieve"'],
+  ['returned', 'EN task.allowance.note "Fewer records can be returned ..."'],
+  ['snapshot', 'EN task.code.provider_snapshot_failed "The provider snapshot failed."'],
+]);
+const words = text => text.split(/[^A-Za-z0-9_-]+/).filter(Boolean);
+/** The code tokens of the own text of each element of `document` (attributes are not checked, no text is left out). */
+const codeTokens = document => document.elements().flatMap(node => words(node.ownText).filter(token => CODE_UNION.has(token) && !CODE_WORDS.has(token))
+  .map(token => `${token} in <${node.tagName}> "${node.ownText}"`));
+
+test('R4-C9: no code token shows anywhere in T1 or the inspector, and no catalog text equals its code', async () => {
+  assert.ok(CODE_UNION.size > 0 && CODE_UNION.has('collecting') && CODE_UNION.has('usable_update'));
+  // Each exemption is still a word of some catalog text.
+  const catalogWords = new Set(['en', 'ko'].flatMap(locale => Object.values(catalogs[locale]).flatMap(words)));
+  assert.deepEqual([...CODE_WORDS.keys()].filter(word => !catalogWords.has(word) || !CODE_UNION.has(word)), []);
+  const maps = [...new Set(Object.values(TASK_DISPLAY).flatMap(kind => codeLeaves(kind).flatMap(leaf => leaf.maps)))];
+  assert.ok(maps.length > 0);
+  const named = [];
+  for (const locale of ['en', 'ko']) {
+    const translator = createI18n(undefined, locale);
+    for (const map of maps) {
+      for (const [value, text] of Object.entries(map)) {
+        const shown = text(translator);
+        if (shown === value || (words(shown).includes(value) && !CODE_WORDS.has(value))) named.push(`${locale}: ${value} -> ${shown}`);
+      }
+    }
+  }
+  assert.deepEqual(named, []);
+  const bases = {list: WALK_ROW, task: task(), event: event(2, 'collecting'), lineage: lineage()};
+  let screens = 0;
+  for (const [root, kind] of Object.entries(TASK_DISPLAY)) {
+    const found = codeLeaves(kind);
+    assert.ok(found.length > 0, root);
+    for (const locale of ['en', 'ko']) {
+      const baseline = walkScreen(root, bases[root], locale);
+      await baseline.settle();
+      assert.deepEqual(codeTokens(baseline.document), [], `${root} baseline (${locale})`);
+      screens++;
+      for (const leaf of found) {
+        for (const value of [...leaf.codes, 'zz_unknown_code']) {
+          const s = walkScreen(root, withLeaf(bases[root], leaf, value), locale);
+          await s.settle();
+          assert.deepEqual(codeTokens(s.document), [], `${root}.${leaf.path.join('.')}=${value} (${locale})`);
+          screens++;
+        }
+      }
+    }
+  }
+  assert.ok(screens > 0);
 });
 
 test('locale switch EN/KO/EN keeps element identity and relabels every task text', async () => {

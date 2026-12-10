@@ -62,6 +62,18 @@ def test_e56_e57_old_route_phrases_and_the_retired_route_table():
     assert '#task-pipeline-lineage' not in ''.join(text(path) for path in DOCS + ('docs/user-guide.md',))
 
 
+def test_r4_c3_the_t1_value_rule_matches_the_display_schema():
+    """R4-C3 (AC14, E25): the T1 facts rule states the progress status fallback and the unknown entry of the first map."""
+    review = text('docs/local-review.md')
+    start = review.index('### Task screen T1')
+    section = review[start:review.index('\n### ', start + 1)]
+    facts = next(line for line in section.splitlines() if line.startswith('- `[data-task-facts]`'))
+    assert 'A code that the client does not know shows `task.value.unknown`, never the code.' not in section
+    assert '`task.lifecycle.*` text for the status fallback of an empty stored progress' in facts
+    assert ('A code that the client does not know shows the `unknown` entry of its first map (`task.phase.unknown` for '
+            '`progress`), else `task.value.unknown`, never the code.') in facts
+
+
 def test_e58_the_documented_migration_and_inspect_task_commands(stack, tmp_path):
     """`smi-ingest migrate` (run two times) backfills one `snapshot` per legacy task; `inspect-task` reopens the task."""
     from task_events_support import HUMAN, all_events, campaign_task, run

@@ -89,10 +89,12 @@ def _authority(installed: dict[str, Any], stored_scope: Any) -> dict[str, Any]:
 
 
 def current(lineage, task_id: str, actor: ActorContext, *, include_synthetic: bool) -> dict[str, Any]:
-    """Return ``{'outcome', 'checked_at', 'owners', 'data'}`` for TR4, or ``outcome`` ``withheld`` with ``checked_at`` only.
+    """Return ``{'outcome', 'owners', 'data'}`` for TR4, or ``{'outcome': 'withheld', 'reason'}``.
 
     ``owners`` holds the metadata of each validity port that the read called; a task with
-    no support item and no publication member calls none (a source-free read).
+    no support item and no publication member calls none (a source-free read). Each owner
+    ``checked_at`` is the time of its own transaction; the TR4 executor uses the earliest
+    one as the request time.
     """
     trace = lineage.read(task_id, actor, include_synthetic=include_synthetic)
     task = AcquisitionTasks(lineage.db, lineage.workspace_id).read(task_id, actor)
