@@ -246,3 +246,14 @@ The Answerer DECISION line of G1 is "(a)", and option (a) of the gap table is `p
 - The one full run at `0f46f25` found two regressions of this round. Fixes: `TASK_AVAILABILITY_TEXT` keys `unavailable` by `UNAVAILABLE` from `freshness.mjs` (H3 registry scan), and `tests/test_task_parity.py` has a size check before the actor-kind `assert all(` (E46).
 - S13-Q3e (owner approval, 2026-12-10, option A): `tests/client/task-coverage.mjs:12` copies `['api', 'catalogs', 'i18n', 'freshness', 'registry']`, because `catalogs.mjs` now imports `UNAVAILABLE`. Option B (an exception entry in the protected `tools/registry_literal_exceptions.toml`) was not approved.
 - Report: `implementor/S13-r3fix-report.md`. Summary: `reviews/S13-r3fix-summary.md`.
+
+## Correction round 4 (S13-r4fix)
+
+- C1: `TaskReads.lineage_read` passes the earliest owner `checked_at` to `compose_governed` as `request_time` (the S10 rule), so a database clock ahead of the process clock keeps TR4 governed. A static test checks that every `compose_governed` call in `src` passes `request_time` (4 calls). `TaskLineage.current` docstring and `docs/tasks.md` TR4 changed. The S13 tests that read TR4 `data` check the content state first.
+- C3: `docs/local-review.md:650` states the `task.lifecycle.*` progress fallback and the `unknown` entry of the first map.
+- C7: the E35 test polls until the worker exits and asserts the events read while the worker is alive.
+- C8: a new E70 test replays one committed observation through the worker (fault at the first canonical commit, successor run). No public fault point makes the run commit return the existing observation; the direct `progress.record` check stays as a unit check.
+- C9: a strict Node walk finds no code as a word in any element text of T1 and the inspector, in EN and KO, and no catalog text equals or holds its code; 16 ordinary-word codes are listed with their catalog texts.
+- C10: `_writer_sets` reads the run status, observation status, enforcement, discovery decision and reason, stage and execution sets from the writers in `src` with `ast`; the S13 owner tests use them. The publication availability set stays a literal.
+- C2 and C4: known issues, not changed. No existing-test edit.
+- Report: `implementor/S13-r4fix-report.md`. Summary: `reviews/S13-r4fix-summary.md`.
