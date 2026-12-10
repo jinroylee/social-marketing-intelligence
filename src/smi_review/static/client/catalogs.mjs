@@ -103,6 +103,176 @@ export const catalogs = Object.freeze({
     'task.fact.none': 'None',
     'task.value.unreadable': 'This value cannot be read.',
     'task.value.unknown': 'Unknown value',
+    'task.value.yes': 'Yes',
+    'task.value.no': 'No',
+    'task.field.actor_id': 'Actor ID',
+    'task.field.kind': 'Kind',
+    'task.field.route': 'Route',
+    'task.field.route_version': 'Route version',
+    'task.field.manifest_hash': 'Manifest hash',
+    'task.field.execution_digest': 'Execution digest',
+    'task.field.campaign_id': 'Campaign ID',
+    'task.field.brief_id': 'Brief ID',
+    'task.field.brief_version': 'Brief version',
+    'task.field.shortlist_id': 'Shortlist ID',
+    'task.field.purpose': 'Purpose',
+    'task.field.intent': 'Intent',
+    'task.field.subject_ids': 'Subject IDs',
+    'task.field.search_queries': 'Search queries',
+    'task.field.published_from': 'Published from',
+    'task.field.published_before': 'Published before',
+    'task.field.platforms': 'Platforms',
+    'task.field.unsearched_platforms': 'Platforms not searched',
+    'task.field.coverage_profile': 'Coverage profile',
+    'task.field.coverage_assessed_at': 'Coverage assessed',
+    'task.field.catalog_digest': 'Catalog digest',
+    'task.field.discovery': 'Discovery',
+    'task.field.schedule': 'Schedule',
+    'task.field.reference_count': 'References',
+    'task.field.query': 'Query',
+    'task.field.occurrence_id': 'Occurrence ID',
+    'task.field.configuration_version': 'Configuration version',
+    'task.field.keyword_key': 'Keyword key',
+    'task.field.accounting_day': 'Accounting day',
+    'task.field.operator_id': 'Operator ID',
+    'task.field.max_requests': 'Maximum requests',
+    'task.field.max_pages': 'Maximum pages',
+    'task.field.max_records': 'Maximum records',
+    'task.field.max_bytes': 'Maximum bytes',
+    'task.field.approval_id': 'Approval ID',
+    'task.field.request_id': 'Request ID',
+    'task.field.proposal_id': 'Proposal ID',
+    'task.field.scope_digest': 'Scope digest',
+    'task.field.approver': 'Approver',
+    'task.field.approved_at': 'Approved',
+    'task.field.task_id': 'Task ID',
+    'task.field.collected_observations': 'Collected observations',
+    'task.field.ingested_observations': 'Ingested observations',
+    'task.field.published_members': 'Published members',
+    'task.field.quarantined_observations': 'Quarantined observations',
+    'task.field.requested_inputs': 'Requested inputs',
+    'task.field.remaining_inputs': 'Remaining inputs',
+    'task.field.requests_used': 'Requests used',
+    'task.field.bytes_used': 'Bytes used',
+    'task.field.eligible_members': 'Eligible members',
+    'task.field.unchanged_members': 'Unchanged members',
+    'task.field.unpublished_members': 'Unpublished members',
+    'task.field.ineligible_observations': 'Ineligible observations',
+    'task.field.returned_records': 'Returned records',
+    'task.field.eligible_records': 'Eligible records',
+    'task.field.admitted_records': 'Admitted records',
+    'task.field.failed_records': 'Failed records',
+    'task.field.published_records': 'Published records',
+    'task.field.unchanged_records': 'Unchanged records',
+    'task.field.retrieval_skipped': 'Retrieval skipped',
+    'task.field.scope': 'Scope',
+    'task.field.market_coverage': 'Market coverage',
+    'task.field.phase': 'Phase',
+    'task.field.code': 'Code',
+    'task.field.resumable': 'Resumable',
+    'task.field.retry_not_before': 'Retry not before',
+    'task.field.attempt_id': 'Attempt ID',
+    'task.field.number': 'Number',
+    'task.field.run_id': 'Run ID',
+    'task.field.recovery_count': 'Recovery count',
+    'task.field.started_at': 'Started',
+    'task.field.finished_at': 'Finished',
+    'task.field.origin': 'Origin',
+    'task.field.initiator': 'Initiator',
+    'task.field.scope_version': 'Scope version',
+    'task.field.approval': 'Approval',
+    'task.field.state': 'State',
+    'task.field.owner': 'Owner',
+    'task.field.status': 'Status',
+    'task.field.catalog_count': 'Selected catalogs',
+    'task.field.processed': 'Processed pairs',
+    'task.field.missing_caption': 'Pairs with no caption',
+    'task.field.zero_matches': 'Pairs with no matches',
+    'task.field.not_retained': 'Pairs left out by retention',
+    'task.field.published_claims': 'Published claims',
+    'task.field.decision': 'Decision',
+    'task.field.reason': 'Reason',
+    'task.field.decided_at': 'Decided',
+    'task.field.prior_task_id': 'Prior task ID',
+    'task.field.prior_publication_id': 'Prior publication ID',
+    'task.field.publication_id': 'Publication ID',
+    'task.field.processing_complete': 'Processing complete',
+    'task.field.outcome': 'Outcome',
+    'task.field.accounting_timezone': 'Time zone',
+    'task.field.limit': 'Limit',
+    'task.field.used': 'Used',
+    'task.field.remaining': 'Remaining',
+    'task.field.enforcement': 'Enforcement',
+    'task.field.counts': 'Counts',
+    'task.field.occurrence_counts': 'Counts of this occurrence',
+    'task.field.current_support_count': 'Current support',
+    'task.field.available_count': 'Available',
+    'task.field.queue': 'Queue acceptance',
+    'task.field.source': 'Source collection',
+    'task.field.ingestion': 'Ingestion',
+    'task.field.publication': 'Publication',
+    'task.field.completion': 'Historical completion',
+    'task.field.producer': 'Original producer',
+    'task.field.resumed_by': 'Resumed by',
+    'task.field.phases': 'Recorded phases',
+    'task.field.run': 'Run',
+    'task.field.input_complete': 'Input complete',
+    'task.field.records_used': 'Records used',
+    'task.field.issue_count': 'Problems',
+    'task.field.waiting': 'Wait',
+    'task.field.sources': 'Sources',
+    'task.field.provider': 'Provider',
+    'task.field.adapter': 'Adapter',
+    'task.field.format_version': 'Format version',
+    'task.field.availability': 'Availability',
+    'task.field.available_members': 'Currently permitted members',
+    'task.field.unavailable_members': 'Unavailable members',
+    'task.field.observation_id': 'Observation ID',
+    'task.scopeRoute.fixture-json': 'Fixture file (synthetic)',
+    'task.scopeRoute.offline-keyword-json': 'Offline keyword file (synthetic)',
+    'task.scopeRoute.brightdata-tiktok-keyword': 'Live TikTok keyword search',
+    'task.intent.refresh': 'Refresh',
+    'task.intent.fill': 'Fill gaps',
+    'task.intent.expansion': 'Expansion',
+    'task.failurePhase.collection': 'Collection',
+    'task.failurePhase.ingestion': 'Ingestion',
+    'task.failurePhase.interpretation': 'Interpretation',
+    'task.failurePhase.publication': 'Publication',
+    'task.coverageScope.bounded_query_discovery': 'Bounded query discovery',
+    'task.coverageScope.bounded_requested_input': 'Bounded requested input',
+    'task.marketCoverage.unknown': 'Not known',
+    'task.actorKind.human': 'Person',
+    'task.actorKind.automation': 'Automation',
+    'task.availability.available': 'Available',
+    'task.availability.unavailable': 'Not available',
+    'task.availability.synthetic_evidence_excluded': 'Synthetic evidence left out',
+    'task.discoveryDecision.retrieve': 'Retrieve',
+    'task.discoveryDecision.skip': 'Skip',
+    'task.discoveryReason.no_prior_retrieval': 'No prior retrieval',
+    'task.discoveryReason.prior_support_unavailable': 'Prior support is not available',
+    'task.discoveryReason.prior_incomplete_or_failed': 'Prior retrieval is incomplete or failed',
+    'task.discoveryReason.retrieval_or_processing_context_changed': 'Retrieval or processing context changed',
+    'task.discoveryReason.freshness_policy_unconfigured': 'No freshness policy is set',
+    'task.discoveryReason.prior_support_superseded': 'Prior support was replaced',
+    'task.discoveryReason.prior_support_not_published': 'Prior support is not published',
+    'task.discoveryReason.capture_time_unknown': 'Capture time is not known',
+    'task.discoveryReason.capture_time_in_future': 'Capture time is in the future',
+    'task.discoveryReason.capture_stale': 'Capture is too old',
+    'task.discoveryReason.unchanged_fresh_published': 'Unchanged, fresh and published',
+    'task.enforcement.atomic_unique_new_posts': 'Each new post counts one time',
+    'task.disposition.new_posts': 'New posts',
+    'task.disposition.known_refreshes': 'Refreshes of known posts',
+    'task.disposition.deduplicated_posts': 'Duplicate posts',
+    'task.disposition.limit_excluded_posts': 'Posts left out by the limit',
+    'task.disposition.ineligible_posts': 'Ineligible posts',
+    'task.runStatus.running': 'Running',
+    'task.runStatus.completed': 'Completed',
+    'task.runStatus.partial': 'Partial',
+    'task.runStatus.waiting': 'Waiting',
+    'task.observationStatus.pending': 'Pending',
+    'task.observationStatus.applied': 'Applied',
+    'task.observationStatus.quarantined': 'Quarantined',
+    'task.observationStatus.skipped': 'Skipped',
     'task.lifecycle.queued': 'Queued',
     'task.lifecycle.collecting': 'Collecting',
     'task.lifecycle.ingesting': 'Ingesting records',
@@ -762,6 +932,176 @@ export const catalogs = Object.freeze({
     'task.fact.none': '없음',
     'task.value.unreadable': '이 값을 읽을 수 없습니다.',
     'task.value.unknown': '알 수 없는 값',
+    'task.value.yes': '예',
+    'task.value.no': '아니요',
+    'task.field.actor_id': '행위자 ID',
+    'task.field.kind': '종류',
+    'task.field.route': '경로',
+    'task.field.route_version': '경로 버전',
+    'task.field.manifest_hash': '매니페스트 해시',
+    'task.field.execution_digest': '실행 다이제스트',
+    'task.field.campaign_id': '캠페인 ID',
+    'task.field.brief_id': '브리프 ID',
+    'task.field.brief_version': '브리프 버전',
+    'task.field.shortlist_id': '후보 목록 ID',
+    'task.field.purpose': '목적',
+    'task.field.intent': '의도',
+    'task.field.subject_ids': '대상 ID',
+    'task.field.search_queries': '검색어',
+    'task.field.published_from': '게시 시작',
+    'task.field.published_before': '게시 종료',
+    'task.field.platforms': '플랫폼',
+    'task.field.unsearched_platforms': '검색하지 않은 플랫폼',
+    'task.field.coverage_profile': '커버리지 프로필',
+    'task.field.coverage_assessed_at': '커버리지 평가 시각',
+    'task.field.catalog_digest': '카탈로그 다이제스트',
+    'task.field.discovery': '발견',
+    'task.field.schedule': '일정',
+    'task.field.reference_count': '참조 수',
+    'task.field.query': '질의',
+    'task.field.occurrence_id': '실행 회차 ID',
+    'task.field.configuration_version': '설정 버전',
+    'task.field.keyword_key': '키워드 키',
+    'task.field.accounting_day': '집계일',
+    'task.field.operator_id': '운영자 ID',
+    'task.field.max_requests': '최대 요청 수',
+    'task.field.max_pages': '최대 페이지 수',
+    'task.field.max_records': '최대 기록 수',
+    'task.field.max_bytes': '최대 바이트 수',
+    'task.field.approval_id': '승인 ID',
+    'task.field.request_id': '요청 ID',
+    'task.field.proposal_id': '제안 ID',
+    'task.field.scope_digest': '범위 다이제스트',
+    'task.field.approver': '승인자',
+    'task.field.approved_at': '승인 시각',
+    'task.field.task_id': '작업 ID',
+    'task.field.collected_observations': '수집한 관측',
+    'task.field.ingested_observations': '처리한 관측',
+    'task.field.published_members': '게시한 항목',
+    'task.field.quarantined_observations': '격리한 관측',
+    'task.field.requested_inputs': '요청한 입력',
+    'task.field.remaining_inputs': '남은 입력',
+    'task.field.requests_used': '사용한 요청',
+    'task.field.bytes_used': '사용한 바이트',
+    'task.field.eligible_members': '적격 항목',
+    'task.field.unchanged_members': '변경 없는 항목',
+    'task.field.unpublished_members': '게시하지 않은 항목',
+    'task.field.ineligible_observations': '부적격 관측',
+    'task.field.returned_records': '반환된 기록',
+    'task.field.eligible_records': '적격 기록',
+    'task.field.admitted_records': '수용한 기록',
+    'task.field.failed_records': '실패한 기록',
+    'task.field.published_records': '게시한 기록',
+    'task.field.unchanged_records': '변경 없는 기록',
+    'task.field.retrieval_skipped': '조회 건너뜀',
+    'task.field.scope': '범위',
+    'task.field.market_coverage': '시장 커버리지',
+    'task.field.phase': '단계',
+    'task.field.code': '코드',
+    'task.field.resumable': '재개 가능',
+    'task.field.retry_not_before': '재시도 가능 시각',
+    'task.field.attempt_id': '시도 ID',
+    'task.field.number': '번호',
+    'task.field.run_id': '실행 ID',
+    'task.field.recovery_count': '복구 횟수',
+    'task.field.started_at': '시작 시각',
+    'task.field.finished_at': '종료 시각',
+    'task.field.origin': '출처',
+    'task.field.initiator': '시작한 사람',
+    'task.field.scope_version': '범위 버전',
+    'task.field.approval': '승인',
+    'task.field.state': '상태',
+    'task.field.owner': '소유자',
+    'task.field.status': '상태',
+    'task.field.catalog_count': '선택한 카탈로그',
+    'task.field.processed': '처리한 쌍',
+    'task.field.missing_caption': '캡션 없는 쌍',
+    'task.field.zero_matches': '일치 없는 쌍',
+    'task.field.not_retained': '보존 기간으로 제외된 쌍',
+    'task.field.published_claims': '게시한 주장',
+    'task.field.decision': '결정',
+    'task.field.reason': '이유',
+    'task.field.decided_at': '결정 시각',
+    'task.field.prior_task_id': '이전 작업 ID',
+    'task.field.prior_publication_id': '이전 게시 ID',
+    'task.field.publication_id': '게시 ID',
+    'task.field.processing_complete': '처리 완료',
+    'task.field.outcome': '결과',
+    'task.field.accounting_timezone': '시간대',
+    'task.field.limit': '한도',
+    'task.field.used': '사용량',
+    'task.field.remaining': '남은 양',
+    'task.field.enforcement': '적용 방식',
+    'task.field.counts': '개수',
+    'task.field.occurrence_counts': '이 회차의 개수',
+    'task.field.current_support_count': '현재 근거',
+    'task.field.available_count': '사용 가능',
+    'task.field.queue': '대기열 수락',
+    'task.field.source': '소스 수집',
+    'task.field.ingestion': '처리',
+    'task.field.publication': '게시',
+    'task.field.completion': '과거 완료',
+    'task.field.producer': '원래 생산자',
+    'task.field.resumed_by': '재개한 행위자',
+    'task.field.phases': '기록된 단계',
+    'task.field.run': '실행',
+    'task.field.input_complete': '입력 완료',
+    'task.field.records_used': '사용한 기록',
+    'task.field.issue_count': '문제',
+    'task.field.waiting': '대기',
+    'task.field.sources': '소스',
+    'task.field.provider': '제공자',
+    'task.field.adapter': '어댑터',
+    'task.field.format_version': '형식 버전',
+    'task.field.availability': '가용성',
+    'task.field.available_members': '현재 허용된 항목',
+    'task.field.unavailable_members': '사용할 수 없는 항목',
+    'task.field.observation_id': '관측 ID',
+    'task.scopeRoute.fixture-json': '고정 파일(합성)',
+    'task.scopeRoute.offline-keyword-json': '오프라인 키워드 파일(합성)',
+    'task.scopeRoute.brightdata-tiktok-keyword': '실시간 TikTok 키워드 검색',
+    'task.intent.refresh': '새로 고침',
+    'task.intent.fill': '빈 곳 채우기',
+    'task.intent.expansion': '확장',
+    'task.failurePhase.collection': '수집',
+    'task.failurePhase.ingestion': '처리',
+    'task.failurePhase.interpretation': '해석',
+    'task.failurePhase.publication': '게시',
+    'task.coverageScope.bounded_query_discovery': '제한된 검색어 발견',
+    'task.coverageScope.bounded_requested_input': '제한된 요청 입력',
+    'task.marketCoverage.unknown': '알 수 없음',
+    'task.actorKind.human': '사람',
+    'task.actorKind.automation': '자동화',
+    'task.availability.available': '사용 가능',
+    'task.availability.unavailable': '사용 불가',
+    'task.availability.synthetic_evidence_excluded': '합성 증거 제외',
+    'task.discoveryDecision.retrieve': '조회',
+    'task.discoveryDecision.skip': '건너뜀',
+    'task.discoveryReason.no_prior_retrieval': '이전 조회 없음',
+    'task.discoveryReason.prior_support_unavailable': '이전 근거를 사용할 수 없음',
+    'task.discoveryReason.prior_incomplete_or_failed': '이전 조회가 완료되지 않았거나 실패함',
+    'task.discoveryReason.retrieval_or_processing_context_changed': '조회 또는 처리 조건이 바뀜',
+    'task.discoveryReason.freshness_policy_unconfigured': '최신성 정책이 설정되지 않음',
+    'task.discoveryReason.prior_support_superseded': '이전 근거가 대체됨',
+    'task.discoveryReason.prior_support_not_published': '이전 근거가 게시되지 않음',
+    'task.discoveryReason.capture_time_unknown': '수집 시각을 알 수 없음',
+    'task.discoveryReason.capture_time_in_future': '수집 시각이 미래임',
+    'task.discoveryReason.capture_stale': '수집 시점이 너무 오래됨',
+    'task.discoveryReason.unchanged_fresh_published': '변경 없음, 최신, 게시됨',
+    'task.enforcement.atomic_unique_new_posts': '새 게시물은 한 번만 계산',
+    'task.disposition.new_posts': '새 게시물',
+    'task.disposition.known_refreshes': '알려진 게시물 갱신',
+    'task.disposition.deduplicated_posts': '중복 게시물',
+    'task.disposition.limit_excluded_posts': '한도로 제외된 게시물',
+    'task.disposition.ineligible_posts': '부적격 게시물',
+    'task.runStatus.running': '실행 중',
+    'task.runStatus.completed': '완료',
+    'task.runStatus.partial': '일부 완료',
+    'task.runStatus.waiting': '대기 중',
+    'task.observationStatus.pending': '대기',
+    'task.observationStatus.applied': '적용됨',
+    'task.observationStatus.quarantined': '격리됨',
+    'task.observationStatus.skipped': '건너뜀',
     'task.lifecycle.queued': '대기열에 있음',
     'task.lifecycle.collecting': '수집 중',
     'task.lifecycle.ingesting': '기록 처리 중',
@@ -1608,6 +1948,204 @@ export const TASK_STAGE_TEXT = Object.freeze({
   not_reached: tr => tr.t('task.stage.not_reached'),
 });
 
+/** The label of each field of a task record value (TASK_DISPLAY). */
+export const TASK_FIELD_TEXT = Object.freeze({
+  actor_id: tr => tr.t('task.field.actor_id'),
+  kind: tr => tr.t('task.field.kind'),
+  route: tr => tr.t('task.field.route'),
+  route_version: tr => tr.t('task.field.route_version'),
+  manifest_hash: tr => tr.t('task.field.manifest_hash'),
+  execution_digest: tr => tr.t('task.field.execution_digest'),
+  campaign_id: tr => tr.t('task.field.campaign_id'),
+  brief_id: tr => tr.t('task.field.brief_id'),
+  brief_version: tr => tr.t('task.field.brief_version'),
+  shortlist_id: tr => tr.t('task.field.shortlist_id'),
+  purpose: tr => tr.t('task.field.purpose'),
+  intent: tr => tr.t('task.field.intent'),
+  subject_ids: tr => tr.t('task.field.subject_ids'),
+  search_queries: tr => tr.t('task.field.search_queries'),
+  published_from: tr => tr.t('task.field.published_from'),
+  published_before: tr => tr.t('task.field.published_before'),
+  platforms: tr => tr.t('task.field.platforms'),
+  unsearched_platforms: tr => tr.t('task.field.unsearched_platforms'),
+  coverage_profile: tr => tr.t('task.field.coverage_profile'),
+  coverage_assessed_at: tr => tr.t('task.field.coverage_assessed_at'),
+  catalog_digest: tr => tr.t('task.field.catalog_digest'),
+  discovery: tr => tr.t('task.field.discovery'),
+  schedule: tr => tr.t('task.field.schedule'),
+  reference_count: tr => tr.t('task.field.reference_count'),
+  query: tr => tr.t('task.field.query'),
+  occurrence_id: tr => tr.t('task.field.occurrence_id'),
+  configuration_version: tr => tr.t('task.field.configuration_version'),
+  keyword_key: tr => tr.t('task.field.keyword_key'),
+  accounting_day: tr => tr.t('task.field.accounting_day'),
+  operator_id: tr => tr.t('task.field.operator_id'),
+  max_requests: tr => tr.t('task.field.max_requests'),
+  max_pages: tr => tr.t('task.field.max_pages'),
+  max_records: tr => tr.t('task.field.max_records'),
+  max_bytes: tr => tr.t('task.field.max_bytes'),
+  approval_id: tr => tr.t('task.field.approval_id'),
+  request_id: tr => tr.t('task.field.request_id'),
+  proposal_id: tr => tr.t('task.field.proposal_id'),
+  scope_digest: tr => tr.t('task.field.scope_digest'),
+  approver: tr => tr.t('task.field.approver'),
+  approved_at: tr => tr.t('task.field.approved_at'),
+  task_id: tr => tr.t('task.field.task_id'),
+  collected_observations: tr => tr.t('task.field.collected_observations'),
+  ingested_observations: tr => tr.t('task.field.ingested_observations'),
+  published_members: tr => tr.t('task.field.published_members'),
+  quarantined_observations: tr => tr.t('task.field.quarantined_observations'),
+  requested_inputs: tr => tr.t('task.field.requested_inputs'),
+  remaining_inputs: tr => tr.t('task.field.remaining_inputs'),
+  requests_used: tr => tr.t('task.field.requests_used'),
+  bytes_used: tr => tr.t('task.field.bytes_used'),
+  eligible_members: tr => tr.t('task.field.eligible_members'),
+  unchanged_members: tr => tr.t('task.field.unchanged_members'),
+  unpublished_members: tr => tr.t('task.field.unpublished_members'),
+  ineligible_observations: tr => tr.t('task.field.ineligible_observations'),
+  returned_records: tr => tr.t('task.field.returned_records'),
+  eligible_records: tr => tr.t('task.field.eligible_records'),
+  admitted_records: tr => tr.t('task.field.admitted_records'),
+  failed_records: tr => tr.t('task.field.failed_records'),
+  published_records: tr => tr.t('task.field.published_records'),
+  unchanged_records: tr => tr.t('task.field.unchanged_records'),
+  retrieval_skipped: tr => tr.t('task.field.retrieval_skipped'),
+  scope: tr => tr.t('task.field.scope'),
+  market_coverage: tr => tr.t('task.field.market_coverage'),
+  phase: tr => tr.t('task.field.phase'),
+  code: tr => tr.t('task.field.code'),
+  resumable: tr => tr.t('task.field.resumable'),
+  retry_not_before: tr => tr.t('task.field.retry_not_before'),
+  attempt_id: tr => tr.t('task.field.attempt_id'),
+  number: tr => tr.t('task.field.number'),
+  run_id: tr => tr.t('task.field.run_id'),
+  recovery_count: tr => tr.t('task.field.recovery_count'),
+  started_at: tr => tr.t('task.field.started_at'),
+  finished_at: tr => tr.t('task.field.finished_at'),
+  origin: tr => tr.t('task.field.origin'),
+  initiator: tr => tr.t('task.field.initiator'),
+  scope_version: tr => tr.t('task.field.scope_version'),
+  approval: tr => tr.t('task.field.approval'),
+  state: tr => tr.t('task.field.state'),
+  owner: tr => tr.t('task.field.owner'),
+  status: tr => tr.t('task.field.status'),
+  catalog_count: tr => tr.t('task.field.catalog_count'),
+  processed: tr => tr.t('task.field.processed'),
+  missing_caption: tr => tr.t('task.field.missing_caption'),
+  zero_matches: tr => tr.t('task.field.zero_matches'),
+  not_retained: tr => tr.t('task.field.not_retained'),
+  published_claims: tr => tr.t('task.field.published_claims'),
+  decision: tr => tr.t('task.field.decision'),
+  reason: tr => tr.t('task.field.reason'),
+  decided_at: tr => tr.t('task.field.decided_at'),
+  prior_task_id: tr => tr.t('task.field.prior_task_id'),
+  prior_publication_id: tr => tr.t('task.field.prior_publication_id'),
+  publication_id: tr => tr.t('task.field.publication_id'),
+  processing_complete: tr => tr.t('task.field.processing_complete'),
+  outcome: tr => tr.t('task.field.outcome'),
+  accounting_timezone: tr => tr.t('task.field.accounting_timezone'),
+  limit: tr => tr.t('task.field.limit'),
+  used: tr => tr.t('task.field.used'),
+  remaining: tr => tr.t('task.field.remaining'),
+  enforcement: tr => tr.t('task.field.enforcement'),
+  counts: tr => tr.t('task.field.counts'),
+  occurrence_counts: tr => tr.t('task.field.occurrence_counts'),
+  current_support_count: tr => tr.t('task.field.current_support_count'),
+  available_count: tr => tr.t('task.field.available_count'),
+  queue: tr => tr.t('task.field.queue'),
+  source: tr => tr.t('task.field.source'),
+  ingestion: tr => tr.t('task.field.ingestion'),
+  publication: tr => tr.t('task.field.publication'),
+  completion: tr => tr.t('task.field.completion'),
+  producer: tr => tr.t('task.field.producer'),
+  resumed_by: tr => tr.t('task.field.resumed_by'),
+  phases: tr => tr.t('task.field.phases'),
+  run: tr => tr.t('task.field.run'),
+  input_complete: tr => tr.t('task.field.input_complete'),
+  records_used: tr => tr.t('task.field.records_used'),
+  issue_count: tr => tr.t('task.field.issue_count'),
+  waiting: tr => tr.t('task.field.waiting'),
+  sources: tr => tr.t('task.field.sources'),
+  provider: tr => tr.t('task.field.provider'),
+  adapter: tr => tr.t('task.field.adapter'),
+  format_version: tr => tr.t('task.field.format_version'),
+  availability: tr => tr.t('task.field.availability'),
+  available_members: tr => tr.t('task.field.available_members'),
+  unavailable_members: tr => tr.t('task.field.unavailable_members'),
+  observation_id: tr => tr.t('task.field.observation_id'),
+});
+export const TASK_ROUTE_TEXT = Object.freeze({
+  'fixture-json': tr => tr.t('task.scopeRoute.fixture-json'),
+  'offline-keyword-json': tr => tr.t('task.scopeRoute.offline-keyword-json'),
+  'brightdata-tiktok-keyword': tr => tr.t('task.scopeRoute.brightdata-tiktok-keyword'),
+});
+export const TASK_INTENT_TEXT = Object.freeze({
+  refresh: tr => tr.t('task.intent.refresh'),
+  fill: tr => tr.t('task.intent.fill'),
+  expansion: tr => tr.t('task.intent.expansion'),
+});
+export const TASK_FAILURE_PHASE_TEXT = Object.freeze({
+  collection: tr => tr.t('task.failurePhase.collection'),
+  ingestion: tr => tr.t('task.failurePhase.ingestion'),
+  interpretation: tr => tr.t('task.failurePhase.interpretation'),
+  publication: tr => tr.t('task.failurePhase.publication'),
+});
+export const TASK_COVERAGE_SCOPE_TEXT = Object.freeze({
+  bounded_query_discovery: tr => tr.t('task.coverageScope.bounded_query_discovery'),
+  bounded_requested_input: tr => tr.t('task.coverageScope.bounded_requested_input'),
+});
+export const TASK_MARKET_COVERAGE_TEXT = Object.freeze({
+  unknown: tr => tr.t('task.marketCoverage.unknown'),
+});
+export const TASK_ACTOR_KIND_TEXT = Object.freeze({
+  human: tr => tr.t('task.actorKind.human'),
+  automation: tr => tr.t('task.actorKind.automation'),
+});
+export const TASK_AVAILABILITY_TEXT = Object.freeze({
+  available: tr => tr.t('task.availability.available'),
+  unavailable: tr => tr.t('task.availability.unavailable'),
+  synthetic_evidence_excluded: tr => tr.t('task.availability.synthetic_evidence_excluded'),
+});
+export const TASK_DISCOVERY_DECISION_TEXT = Object.freeze({
+  retrieve: tr => tr.t('task.discoveryDecision.retrieve'),
+  skip: tr => tr.t('task.discoveryDecision.skip'),
+});
+export const TASK_DISCOVERY_REASON_TEXT = Object.freeze({
+  no_prior_retrieval: tr => tr.t('task.discoveryReason.no_prior_retrieval'),
+  prior_support_unavailable: tr => tr.t('task.discoveryReason.prior_support_unavailable'),
+  prior_incomplete_or_failed: tr => tr.t('task.discoveryReason.prior_incomplete_or_failed'),
+  retrieval_or_processing_context_changed: tr => tr.t('task.discoveryReason.retrieval_or_processing_context_changed'),
+  freshness_policy_unconfigured: tr => tr.t('task.discoveryReason.freshness_policy_unconfigured'),
+  prior_support_superseded: tr => tr.t('task.discoveryReason.prior_support_superseded'),
+  prior_support_not_published: tr => tr.t('task.discoveryReason.prior_support_not_published'),
+  capture_time_unknown: tr => tr.t('task.discoveryReason.capture_time_unknown'),
+  capture_time_in_future: tr => tr.t('task.discoveryReason.capture_time_in_future'),
+  capture_stale: tr => tr.t('task.discoveryReason.capture_stale'),
+  unchanged_fresh_published: tr => tr.t('task.discoveryReason.unchanged_fresh_published'),
+});
+export const TASK_ENFORCEMENT_TEXT = Object.freeze({
+  atomic_unique_new_posts: tr => tr.t('task.enforcement.atomic_unique_new_posts'),
+});
+export const TASK_DISPOSITION_TEXT = Object.freeze({
+  new_posts: tr => tr.t('task.disposition.new_posts'),
+  known_refreshes: tr => tr.t('task.disposition.known_refreshes'),
+  deduplicated_posts: tr => tr.t('task.disposition.deduplicated_posts'),
+  limit_excluded_posts: tr => tr.t('task.disposition.limit_excluded_posts'),
+  ineligible_posts: tr => tr.t('task.disposition.ineligible_posts'),
+});
+export const TASK_RUN_STATUS_TEXT = Object.freeze({
+  running: tr => tr.t('task.runStatus.running'),
+  completed: tr => tr.t('task.runStatus.completed'),
+  partial: tr => tr.t('task.runStatus.partial'),
+  waiting: tr => tr.t('task.runStatus.waiting'),
+});
+export const TASK_OBSERVATION_STATUS_TEXT = Object.freeze({
+  pending: tr => tr.t('task.observationStatus.pending'),
+  applied: tr => tr.t('task.observationStatus.applied'),
+  quarantined: tr => tr.t('task.observationStatus.quarantined'),
+  skipped: tr => tr.t('task.observationStatus.skipped'),
+});
+
 /** Return the text function of a task phase, state or code; a value outside `map` gets the `unknown` entry of the map,
  * or the unreadable-value text when the map has no `unknown` entry. */
 export function taskText(map, value) {
@@ -1641,13 +2179,188 @@ export function taskCodeText(value, ...maps) {
   };
 }
 
+/** The interpretation status texts (TR2 `interpretation.status`); the keys share the `task.interpretation.` namespace with the panel labels. */
+export const TASK_INTERPRETATION_STATUS_TEXT = Object.freeze({
+  pending: tr => tr.t('task.interpretation.pending'),
+  prepared: tr => tr.t('task.interpretation.prepared'),
+  no_catalogs: tr => tr.t('task.interpretation.noCatalogs'),
+  interpretation_failed: tr => tr.t('task.interpretation.failed'),
+});
+
+// The kinds of the task display schema. `data` is a value of an open set (an ID, a time, free text): it shows as it is.
+// `code` is a value of a closed owner set: it shows only through its catalog maps. A record shows only its declared fields.
+const DATA = Object.freeze({kind: 'data'});
+const COUNT = Object.freeze({kind: 'count'});
+const FLAG = Object.freeze({kind: 'flag'});
+const code = (...maps) => Object.freeze({kind: 'code', maps: Object.freeze(maps)});
+const record = fields => Object.freeze({kind: 'record', fields: Object.freeze(fields)});
+const list = item => Object.freeze({kind: 'list', item});
+const counts = map => Object.freeze({kind: 'counts', map});
+/** An actor `{actor_id, kind}` (S13-G22): the actor ID and the text of its kind. */
+const ACTOR = Object.freeze({kind: 'actor', code: code(TASK_ACTOR_KIND_TEXT)});
+const LIMITS = record({max_requests: COUNT, max_pages: COUNT, max_records: COUNT, max_bytes: COUNT});
+const SCHEDULE = record({occurrence_id: DATA, configuration_version: COUNT, keyword_key: DATA, accounting_day: DATA, operator_id: DATA});
+const APPROVAL = record({approval_id: DATA, request_id: DATA, proposal_id: DATA, scope_digest: DATA, approver: ACTOR, approved_at: DATA,
+  task_id: DATA});
+const ROUTE = code(TASK_ROUTE_TEXT);
+const OUTCOME = code(TASK_OUTCOME_TEXT);
+const COVERAGE_COUNTS = ['collected_observations', 'ingested_observations', 'published_members', 'quarantined_observations', 'requested_inputs',
+  'remaining_inputs', 'requests_used', 'bytes_used', 'eligible_members', 'unchanged_members', 'unpublished_members', 'ineligible_observations',
+  'returned_records', 'eligible_records', 'admitted_records', 'failed_records', 'published_records', 'unchanged_records'];
+
+/** The display schema of every task value that T1 and the task_lineage inspector show: TR1 `list` items, TR2 `task`, TR3 `event`
+ * and TR4 `lineage`. Each visible leaf has one kind; a screen shows a value only through `taskDisplay` with its entry here. */
+export const TASK_DISPLAY = Object.freeze({
+  list: record({task_id: DATA, state: code(TASK_STATE_TEXT), status: code(TASK_STATUS_TEXT), outcome: OUTCOME, origin: code(TASK_ORIGIN_TEXT),
+    submitted_at: DATA}),
+  task: record({
+    state: code(TASK_STATE_TEXT), status: code(TASK_STATUS_TEXT), outcome: OUTCOME, workspace_id: DATA, origin: code(TASK_ORIGIN_TEXT),
+    initiator: ACTOR, submitted_at: DATA, finished_at: DATA, scope_version: DATA,
+    scope: record({route: ROUTE, route_version: DATA, manifest_hash: DATA, execution_digest: DATA, campaign_id: DATA, brief_id: DATA,
+      brief_version: COUNT, shortlist_id: DATA, purpose: DATA, intent: code(TASK_INTENT_TEXT), subject_ids: list(DATA), search_queries: list(DATA),
+      published_from: DATA, published_before: DATA, platforms: list(DATA), unsearched_platforms: list(DATA), coverage_profile: DATA,
+      coverage_assessed_at: DATA, catalog_digest: DATA,
+      discovery: record({query: DATA, subject_ids: list(DATA), published_from: DATA, published_before: DATA}),
+      schedule: SCHEDULE, reference_count: COUNT}),
+    limits: LIMITS, attempt_limit: COUNT, proposal_approval: APPROVAL,
+    execution: record({state: code(TASK_EXECUTION_TEXT), owner: ACTOR}),
+    progress: record({phase: code(TASK_PHASE_TEXT, TASK_STATUS_TEXT)}),
+    historical_coverage: record({...Object.fromEntries(COVERAGE_COUNTS.map(key => [key, COUNT])), retrieval_skipped: FLAG,
+      scope: code(TASK_COVERAGE_SCOPE_TEXT), market_coverage: code(TASK_MARKET_COVERAGE_TEXT)}),
+    failure: record({phase: code(TASK_FAILURE_PHASE_TEXT), code: code(TASK_CODE_TEXT)}),
+    waiting: record({code: code(TASK_CODE_TEXT), resumable: FLAG, retry_not_before: DATA}),
+    attempts: list(record({attempt_id: DATA, number: COUNT, run_id: DATA, recovery_count: COUNT, started_at: DATA, finished_at: DATA})),
+    attempt_count: COUNT, publication_ids: list(DATA), publication_count: COUNT,
+    interpretation: record({status: code(TASK_INTERPRETATION_STATUS_TEXT), catalog_count: COUNT, processed: COUNT, missing_caption: COUNT,
+      zero_matches: COUNT, not_retained: COUNT, published_claims: COUNT}),
+    discovery_history: record({decision: code(TASK_DISCOVERY_DECISION_TEXT), reason: code(TASK_DISCOVERY_REASON_TEXT), decided_at: DATA,
+      prior_task_id: DATA, prior_publication_id: DATA, publication_id: DATA, processing_complete: FLAG, outcome: OUTCOME}),
+    daily_allowance: record({accounting_day: DATA, accounting_timezone: DATA, limit: COUNT, used: COUNT, remaining: COUNT,
+      enforcement: code(TASK_ENFORCEMENT_TEXT), counts: counts(TASK_DISPOSITION_TEXT), occurrence_counts: counts(TASK_DISPOSITION_TEXT)}),
+    supplementation: record({state: code(TASK_SUPPLEMENTATION_STATE_TEXT), decision: code(TASK_SUPPLEMENTATION_DECISION_TEXT),
+      reason: code(TASK_SUPPLEMENTATION_REASON_TEXT, TASK_CODE_TEXT), current_support_count: COUNT, available_count: COUNT}),
+  }),
+  event: record({phase: code(TASK_PHASE_TEXT), recorded_at: DATA, code: code(TASK_CODE_TEXT), publication_id: DATA, attempt_number: COUNT}),
+  lineage: record({
+    stages: record(Object.fromEntries(['queue', 'source', 'ingestion', 'publication', 'completion'].map(key => [key, code(TASK_STAGE_TEXT, TASK_OUTCOME_TEXT)]))),
+    authority: record({origin: code(TASK_ORIGIN_TEXT), initiator: ACTOR, scope_version: DATA, route: ROUTE, route_version: DATA, campaign_id: DATA,
+      brief_id: DATA, brief_version: COUNT, shortlist_id: DATA, approval: APPROVAL, schedule: SCHEDULE}),
+    limits: LIMITS, include_synthetic: FLAG,
+    attempts: list(record({attempt_id: DATA, number: COUNT, producer: ACTOR, recovery_count: COUNT, resumed_by: list(ACTOR),
+      phases: list(code(TASK_PHASE_TEXT)),
+      run: record({run_id: DATA, status: code(TASK_RUN_STATUS_TEXT), input_complete: FLAG, requests_used: COUNT, bytes_used: COUNT,
+        records_used: COUNT, issue_count: COUNT, counts: counts(TASK_OBSERVATION_STATUS_TEXT),
+        waiting: record({code: code(TASK_CODE_TEXT), resumable: FLAG}),
+        sources: list(record({provider: DATA, adapter: DATA, format_version: DATA}))})})),
+    attempt_count: COUNT,
+    publications: list(record({publication_id: DATA, availability: code(TASK_AVAILABILITY_TEXT), available_members: COUNT, unavailable_members: COUNT})),
+    publication_count: COUNT, support: list(record({observation_id: DATA})), support_count: COUNT, support_restricted: COUNT,
+  }),
+});
+
+const plain = value => value !== null && typeof value === 'object' && !Array.isArray(value);
+const noneText = tr => tr.t('task.fact.none');
+const unreadableText = tr => tr.t('task.value.unreadable');
+const NONE = Object.freeze({text: noneText, codes: Object.freeze([])});
+const WRONG = Object.freeze({text: unreadableText, codes: Object.freeze([])});
+
+/** The text function of a code: the entry of the first map that has it; else the `unknown` entry of the first map that has one;
+ * else the unknown-value text. The code itself is never the text. */
+function codeText(maps, value) {
+  const map = maps.find(item => Object.hasOwn(item, value));
+  if (map) return map[value];
+  return maps.find(item => Object.hasOwn(item, 'unknown'))?.unknown ?? (tr => tr.t('task.value.unknown'));
+}
+
+/** Show one task value of the schema kind `kind` (an entry of TASK_DISPLAY). Total: every value gives a result.
+ *
+ * The result is `{text, codes, composite}`: `text` is a text function of the translator, `codes` holds the code strings of
+ * the value in document order (for the `data-value` attribute), and `composite` is true for a record or a list with entries.
+ * Null gives the none text, the unreadable value and a value of a wrong JSON type give the unreadable text, and a code outside
+ * its maps gives the unknown text. A record shows its declared fields as "label: value" parts, a list its items. */
+export function taskDisplay(kind, value) {
+  if (value === null || value === undefined) return NONE;
+  if (isUnreadable(value)) return WRONG;
+  switch (kind.kind) {
+    case 'data':
+      return typeof value === 'string' || Number.isFinite(value) ? {text: () => String(value), codes: []} : WRONG;
+    case 'count':
+      return Number.isSafeInteger(value) ? {text: () => String(value), codes: []} : WRONG;
+    case 'flag':
+      return typeof value === 'boolean' ? {text: tr => tr.t(value ? 'task.value.yes' : 'task.value.no'), codes: []} : WRONG;
+    case 'code':
+      return typeof value === 'string' ? {text: codeText(kind.maps, value), codes: [value]} : WRONG;
+    case 'actor': {
+      if (!plain(value)) return WRONG;
+      const id = taskDisplay(DATA, value.actor_id), type = taskDisplay(kind.code, value.kind);
+      return {text: tr => `${id.text(tr)} (${type.text(tr)})`, codes: type.codes};
+    }
+    case 'record': {
+      if (!plain(value)) return WRONG;
+      const parts = Object.entries(kind.fields).filter(([key]) => Object.hasOwn(value, key))
+        .map(([key, field]) => [TASK_FIELD_TEXT[key], taskDisplay(field, value[key])]);
+      return composite(parts, '; ');
+    }
+    case 'counts': {
+      if (!plain(value)) return WRONG;
+      const parts = Object.entries(value).map(([name, count]) => [codeText([kind.map], name), taskDisplay(COUNT, count), name]);
+      return composite(parts, '; ');
+    }
+    case 'list':
+      return Array.isArray(value) ? composite(value.map(item => [null, taskDisplay(kind.item, item)]), ', ') : WRONG;
+    default:
+      throw new Error('invalid_task_display_kind');
+  }
+}
+
+/** Join the parts `[label | null, shown, code?]` of a record, a count map or a list; a nested composite value is in parentheses. */
+function composite(parts, separator) {
+  if (!parts.length) return NONE;
+  const nested = shown => shown.composite ? tr => `(${shown.text(tr)})` : shown.text;
+  const texts = parts.map(([label, shown]) => {
+    const value = nested(shown);
+    return label ? tr => `${label(tr)}: ${value(tr)}` : value;
+  });
+  return {text: tr => texts.map(text => text(tr)).join(separator), composite: true,
+    codes: parts.flatMap(([, shown, name]) => name === undefined ? shown.codes : [name, ...shown.codes])};
+}
+
+/** The schema kind and the value at `path` below `kind` and `value`; an unreadable parent gives the unreadable value. */
+export function taskDisplayAt(kind, value, path) {
+  for (const key of path) {
+    kind = kind.kind === 'record' ? kind.fields[key] : undefined;
+    if (!kind) throw new Error('invalid_task_display_path');
+    value = isUnreadable(value) ? value : plain(value) ? value[key] : undefined;
+  }
+  return taskDisplay(kind, value);
+}
+
+/** The attributes of an element that shows `shown`: `data-value` holds its codes, so a reader of the markup finds each code. */
+export function taskDisplayAttributes(shown) { return {'data-value': shown.codes.join(' ')}; }
+
+// Import-time check: every field of a record below the four roots of TASK_DISPLAY has a TASK_FIELD_TEXT label.
+(function labelled(kind, root) {
+  if (kind.kind === 'list') labelled(kind.item, false);
+  if (kind.kind !== 'record') return;
+  for (const [key, field] of Object.entries(kind.fields)) {
+    if (!root && !Object.hasOwn(TASK_FIELD_TEXT, key)) throw new Error('unlabelled_task_field');
+    labelled(field, false);
+  }
+})(record(Object.fromEntries(Object.values(TASK_DISPLAY).flatMap(root => Object.entries(root.fields)))), true);
+
 // Import-time check (as for REASON_TEXT): each task map has one entry for each catalog key of its namespace.
 for (const [prefix, map, extra] of [['task.phase.', TASK_PHASE_TEXT, []], ['task.state.', TASK_STATE_TEXT, []],
   ['task.code.', TASK_CODE_TEXT, []], ['task.fact.', TASK_FACT_TEXT, ['task.fact.none']],
   ['task.supplementationState.', TASK_SUPPLEMENTATION_STATE_TEXT, []], ['task.supplementationDecision.', TASK_SUPPLEMENTATION_DECISION_TEXT, []],
   ['task.supplementationReason.', TASK_SUPPLEMENTATION_REASON_TEXT, []], ['task.lifecycle.', TASK_STATUS_TEXT, []],
   ['task.outcome.', TASK_OUTCOME_TEXT, []], ['task.origin.', TASK_ORIGIN_TEXT, []], ['task.execution.', TASK_EXECUTION_TEXT, []],
-  ['task.stage.', TASK_STAGE_TEXT, []]]) {
+  ['task.stage.', TASK_STAGE_TEXT, []], ['task.field.', TASK_FIELD_TEXT, []],
+  ['task.scopeRoute.', TASK_ROUTE_TEXT, []], ['task.intent.', TASK_INTENT_TEXT, []], ['task.failurePhase.', TASK_FAILURE_PHASE_TEXT, []],
+  ['task.coverageScope.', TASK_COVERAGE_SCOPE_TEXT, []], ['task.marketCoverage.', TASK_MARKET_COVERAGE_TEXT, []],
+  ['task.actorKind.', TASK_ACTOR_KIND_TEXT, []], ['task.availability.', TASK_AVAILABILITY_TEXT, []],
+  ['task.discoveryDecision.', TASK_DISCOVERY_DECISION_TEXT, []], ['task.discoveryReason.', TASK_DISCOVERY_REASON_TEXT, []],
+  ['task.enforcement.', TASK_ENFORCEMENT_TEXT, []], ['task.disposition.', TASK_DISPOSITION_TEXT, []], ['task.runStatus.', TASK_RUN_STATUS_TEXT, []],
+  ['task.observationStatus.', TASK_OBSERVATION_STATUS_TEXT, []]]) {
   const catalogKeys = Object.keys(catalogs.en).filter(key => key.startsWith(prefix)).sort();
   const keys = Object.entries(map).map(([code, text]) => {
     const key = text({t: value => value});
