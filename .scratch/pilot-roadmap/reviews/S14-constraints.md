@@ -9,3 +9,11 @@
 - S14-Q8: Keep every saved revision approvable, admit at most one task for each approval, and show the newest revision first.
 - S14-L: Lane is full.
 - S14-Q5 (open until the owner decides at implementation start): edits of existing tests follow the S13-Q3 rule: only the route calls and the text source change; the owner assertions stay; one parity test for each retired page.
+- S14-G4: Store the "include synthetic" choice on the journey at the first save; reopen, approve and submit read it from the saved journey, take no new flag, and agent tools refuse a journey saved with "yes".
+- S14-G6: Refuse any tool name longer than 128 characters with the error `tool_not_found`, do not call an owner, and put no tool name in that error result.
+- S14-G7: `knowledge.search` returns the status `read` with the saved result identity for every call, and a repeat of the same request ID returns the same saved result.
+- S14-G8: An exact retry of the same `campaign.recommend` request returns the saved shortlist without a second revision and tries the missing coverage admission once; if that try fails, the receipt shows the disposition `not_recorded`.
+- S14-G1: AR2 shows the exact scope that the retired detail page shows: the supplied references, the profile supplement (target and policy) and the pinned selection and supplementation policy, with the original limits. Fix E17 and the AR2 field list.
+- S14-G2: The oracle of E10 compares AR3 with all pages of AR1, or both reads use the same explicit limit.
+- S14-G3: An omitted `include_synthetic` in AC1 means false; the exact-key declaration lists it as optional.
+- S14-G5: Request identity of a tool command binds the exact command inputs, including the target campaign; the same request ID with a changed target is a conflict and creates nothing.
