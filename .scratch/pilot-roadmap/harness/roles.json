@@ -7,12 +7,12 @@
     "agent": "claude"
   },
   "implementor": {
-    "handle": "t4q",
+    "handle": "t5x",
     "where": "smi / Implementor",
     "agent": "claude"
   },
   "answerer": {
-    "handle": "t4p",
+    "handle": "t5y",
     "where": "smi / Answerer",
     "agent": "claude"
   },

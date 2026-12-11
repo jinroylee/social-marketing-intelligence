@@ -8,7 +8,7 @@
  "result": "/Users/makinarocks/smi-h2/outputs/implementor/1a05a042635841a6b68b635b5f453d4c/dispatches/S14-plan/result.md",
  "terminal": {
   "agent": "claude",
-  "handle": "t4q",
+  "handle": "t5x",
   "where": "smi / Implementor"
  },
  "database_label": "implementor",
