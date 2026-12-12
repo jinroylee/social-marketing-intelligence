@@ -70,8 +70,51 @@ Goal: write the S14 contract for exact enrichment scope review (A1) and governed
 
 **S14-Q9 — Lane.** Full lane: public /api/v1 change (8 routes), legacy route retirement, protected `AGENTS.md` and existing-test edits. **Recommended: full.**
 
-## Counts
+## Counts (plan task)
 
 - Acceptance criteria: 15 (AC1–AC15).
 - Edge-case rows: 63 (E01–E63); C7 not applicable.
 - Questions: 9 (S14-Q1 to S14-Q9).
+
+## Gap merge
+
+Inputs: `reviews/S14-contract-gaps.md` (8 gaps, AC list), `reviews/S14-constraints.md` (copied into this tree), the DECISION and RULE lines of `answers/S14-g1-ans-decisions.md`. Head `05a70b3`; no product, test or docs file changed since `e3a1c62`. The lessons and the catalog in the control checkout are unchanged since the plan task (same line counts and `updated` dates).
+
+Lessons applied in this merge: IMPLEM-014 (a new existing-test edit from S14-G4 goes into Risk flags), IMPLEM-021 (G5 uses the installed `smi_campaigns.reads.request_records`; G8 uses the installed `CampaignRecommendations.admit`), IMPLEM-015 (E72 tampers each new G1 field), IMPLEM-022 (E71 uses the real manifest producer; the 101-reference case is a SQL tamper control because the owner refuses more than 100 items).
+
+### Decision merge
+
+| Decision | Contract change | Rows |
+|---|---|---|
+| S14-G1 | AC2: AR2 adds `references` (capped list, at most 100), `profile_supplement`, `supplementation_policy`, `selection_policy`, `discovery_policy`, `capability`, each projected to its known keys. AC14: parity covers these fields; display leaves added. | E17 changed; E18 changed; E71, E72 new |
+| S14-G2 | E10 compares AR3 with the union of all AR1 pages. | E10 changed |
+| S14-G3 | AC1 payload: five required keys and optional `include_synthetic` (omitted = false). | E70 new |
+| S14-G4 | Definition "saved synthetic choice". AC1: `read`, `approve`, `submit` take no synthetic argument; `propose` stores it. AC3/AC4: AR4 and AR5 have no synthetic key. AC5: AC2/AC3 refuse a synthetic key. AC6: recovery holds for a synthetic journey. AC11: tools refuse a synthetic journey (`refused`, `synthetic_evidence_excluded`). AC10: `include_synthetic` is not a tool argument. | E64, E65 new |
+| S14-G5 | Definition "tool request identity" binds the target. AC11: `campaign.recommend` checks `request_records` first (`tool_request_conflict`). | E69 new |
+| S14-G6 | Definition "tool name bound" (128 characters, `tool_not_found`, no name). Tool result `tool` is null for every name outside `TOOLS` and `HUMAN_ONLY`. AC10 check order. | E66 new |
+| S14-G7 | AC11: `knowledge.search` receipt status `read` on each call; a repeat gives the same `result_id`. | E67 new |
+| S14-G8 | AC11: `campaign.recommend` maps to `recommend_with_disposition`; on a replay with `not_recorded` it calls `admit` one time; an exception gives `not_recorded`. Receipt status `generated` or `duplicate` plus `disposition`. | E68 new |
+
+Not-testable ACs of the gap list: AC2 and AC14 (G1), AC3, AC5 and AC6 (G4), AC10 and AC13 (G6), AC11 (G7, G8) now each name the exact field, input and result.
+
+AR3 keeps an explicit `synthetic` query key (default false). It reads the answer, not a saved journey, so S14-G4 does not apply to it; S14-Q7 allows an explicit boolean that defaults to no. Each journey item in AR3 uses its own saved choice. I see no conflict between decisions.
+
+[S14-Q5] stays open in the contract header and in Risk flags, with its rule text.
+
+### Code check at the current head (statements changed)
+
+1. `CampaignStore.recommend` returns `status` `generated` for a new revision (`src/smi_campaigns/store.py`), not `saved`. AC11 now says `generated`.
+2. A removed manifest makes `OfflineRoute.snapshot` raise `invalid_offline_route` (`src/smi_tasks/contracts.py:126-127`), not `proposal_input_changed`. AC6 and E57 now separate the removed manifest (503 `configuration_required`, reason `invalid_offline_route`) from the changed manifest (409 `proposal_input_changed`). `invalid_offline_route` is added to the `configuration_required` reasons, and the reason map now states its order (listed codes first, then the `not_found` and `invalid_` prefixes).
+3. An empty or whitespace-only query fails `EnrichmentProposal.validate` with `invalid_enrichment_proposal` before `keyword_scope` (`src/smi_tasks/contracts.py:202-206`). E07 is corrected. E13 now gives the exact code for each of its three inputs.
+4. A journey proposal reads the requester before `require_approver` (`AssistantEnrichment._answer`). AC7 and E58 now give `answer_requester_required` for a non-requester and `proposal_human_approval_required` for a requester who is not a configured approver.
+5. A fixture manifest has at most 100 items (`OfflineRoute.snapshot`). E71 uses 100 references; the 101-reference case moved to the E72 tamper control.
+6. No public owner port finds an approval or a task by a request ID of another command kind, so the plan rule "an ID that another A1 command holds is `a1_request_conflict`" cannot be implemented through public owners. The contract now gives each A1 command the owner identity `a1:<command>:<request_id>` (as the tools do) and removes `a1_request_conflict`. A changed body or target keeps the owner conflict reason.
+7. `list_proposals` has `LIMIT 100` and no cursor, and `read_proposal` decodes stored JSON in the driver. AR1 and the tamper rows need new owner reads: `proposal_page` (with the new owner code `invalid_proposal_cursor`) and `proposal_view`. `AssistantEnrichment.context` has `LIMIT 100` and no count; it gets `limit` and `journey_count`. AR2 needs `find_journey`. Interfaces touched lists them; `a1_value_unreadable` now belongs to `smi_tasks`.
+8. `reply.command` takes the refusal reason of the admission check; the contract now says reason null.
+9. The tool argument rule now also refuses U+0000 and lone surrogates (E34 already expected it; AC10 did not say it).
+
+### Counts (after the merge)
+
+- Acceptance criteria: 15 (AC1–AC15).
+- Edge-case rows: 72 (E01–E72); C7 not applicable.
+- Open owner question: [S14-Q5] (decided at implementation start). No new question.
