@@ -209,7 +209,8 @@ def _raw(api: Api, path: str, text: str):
     return api.post(path, raw=text.encode('utf-8', 'surrogatepass'))
 
 
-def test_e23_e24_e25_e34_ac5_parsers_refuse_bodies_before_any_owner_call(stack, tmp_path):
+def test_e23_e24_e25_e34_e50_ac5_parsers_refuse_bodies_before_any_owner_call(stack, tmp_path):
+    """E23-E34 refusals; E50: every table is byte-identical before and after them (``snapshot``)."""
     journey, _, answer, app, api = saved_journey(stack, tmp_path)
     receipt = enrich(api, answer['answer_id'])[1]['receipt']
     approval = approve(api, receipt['proposal_id'], receipt['scope_digest'])[1]['receipt']

@@ -11,8 +11,9 @@ import pytest
 
 from a1_support import loopback
 from decisions_support import snapshot
+from smi_tasks import CompletionInbox
 from test_keyword_discovery import proposal
-from test_research_commands import enrich, saved_journey
+from test_research_commands import approve, enrich, saved_journey, submit
 from test_review import request, running
 from test_tasks import HUMAN, WORKER
 
@@ -79,3 +80,21 @@ def test_e14_retired_form_posts_are_404_and_write_no_row(stack, tmp_path):
                                                                  'published_before': '2026-10-10T00:00:00Z'})
         assert status == 303 and re.fullmatch(r'/proposals/[0-9a-f-]{36}', headers['Location'])
         assert mount(request(url, path=headers['Location'])[2])[0] == 'proposal'
+
+
+def test_e48_task_reads_keep_the_proposal_approval_and_the_t1_proposal_link_opens_the_a1_shell(stack, tmp_path):
+    """E48: TR2 ``proposal_approval`` and the completion read of the task owner are unchanged; ``/proposals/{id}`` is the A1 shell."""
+    journey, _, answer, app, api = saved_journey(stack, tmp_path)
+    receipt = enrich(api, answer['answer_id'])[1]['receipt']
+    proposal_id, digest = receipt['proposal_id'], receipt['scope_digest']
+    approval = approve(api, proposal_id, digest)[1]['receipt']
+    task_id = submit(api, proposal_id, digest, approval['approval_id'])[1]['receipt']['task_id']
+    status = api.get(f'/tasks/{task_id}')
+    assert status[0] == 200
+    linked = status[1]['data']['proposal_approval']
+    assert (linked['proposal_id'], linked['approval_id'], linked['scope_digest']) == (proposal_id, approval['approval_id'], digest)
+    assert linked == journey.tasks.read(task_id, HUMAN)['proposal_approval']
+    assert CompletionInbox(journey.tasks.db, journey.tasks.workspace_id).read_task(task_id, HUMAN) is None  # queued: no completion yet
+    with running(app) as url:
+        status_code, _, page = request(url, path=f'/proposals/{linked["proposal_id"]}')
+    assert status_code == 200 and mount(page) == ('proposal', {'data-proposal-id': proposal_id})

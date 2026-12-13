@@ -58,7 +58,7 @@ def _item(capped, index: int, size: int):
     return {**{key: str(uuid.UUID(int=index + 1)) for key in sorted(capped.identity)}, 'value': 'v' * size, 'kind': 'brand_mention'}
 
 
-@settings(max_examples=60, deadline=None, suppress_health_check=[HealthCheck.too_slow, HealthCheck.data_too_large])
+@settings(max_examples=60, deadline=None, derandomize=True, database=None, suppress_health_check=[HealthCheck.too_slow, HealthCheck.data_too_large])
 @given(name=st.sampled_from(sorted(SHAPES)), header=st.integers(0, 1_500_000), size=st.integers(0, 120_000),
        items=st.integers(1, 100), extra=st.integers(0, 5))
 def test_every_a1_read_fits_the_budget_for_any_size(name, header, size, items, extra):
