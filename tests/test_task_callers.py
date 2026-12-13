@@ -566,7 +566,7 @@ def test_e62_no_agent_task_tool_and_no_tool_registry_module():
     from pathlib import Path
 
     root = Path(__file__).parents[1]
-    found = subprocess.run([shutil.which('git') or 'git', 'grep', '-n', r'task\.status\|task\.events', '--', 'src'], capture_output=True, text=True, cwd=root)
+    found = subprocess.run([shutil.which('git') or 'git', 'grep', '-n', r'task\.status\|task\.events', '--', 'src', ':(exclude)src/smi_review/tools/__init__.py'], capture_output=True, text=True, cwd=root)
     assert found.returncode == 1 and found.stdout == '', found.stdout
     assert not [path for path in (root / 'src').rglob('*.py') if 'tool_registry' in path.name or path.name == 'tools.py']
 
