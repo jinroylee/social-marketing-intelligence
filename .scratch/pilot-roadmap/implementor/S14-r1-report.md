@@ -18,6 +18,9 @@ Goal: the A1 scope review reads and commands with a separate human approval and 
 
 | `e0aea81` | test | E48 test in `tests/test_research_retirement.py` (TR2 `proposal_approval`, the queued completion read, the T1 proposal link opens the shell); the E23–E34 refusal test names E50; `tests/test_research_reply_budget.py` uses `database=None, derandomize=True` (no `.hypothesis` directory) |
 
+| `ac3be4b` | test | S14-Q6 approved edits: `tests/test_task_callers.py:569` and `tests/test_task_reads_http.py:485-487`; contract Risk flags list both |
+| `238cc9c` and this commit | scratch | This report and the neutral summary |
+
 `tests/client/research.test.mjs` and `tests/test_research_docs.py` are in the code commit with the code that they check. The client test came from the same work unit as the client module; the docs test checks the docs of the same commit.
 
 ## Files
@@ -56,7 +59,7 @@ E17 rows: `test_research_features.py` (5 tests). E48: `test_research_retirement.
 
 E37 grep (`approve.*and.*submit|one action approves|/assistant-enrichments/.*/approve|/proposals/.*/approve|no agent tool|agent tool.*(future|absent)` over `docs/`, `src/**/AGENTS.md`, `implementation-roadmap/traceability.md`): every hit is new S14 text or a correct statement. `implementation-roadmap/traceability.md` lines 24 and 26 (FR-B07, FR-B09) stay as the planning snapshot: they say that a marketer reviews and approves an exact revision, which stays true.
 
-## Existing-test edits (approved, S14-Q5b and S14-Q5c)
+## Existing-test edits (approved, S14-Q5b, S14-Q5c and S14-Q6)
 
 Exact lines that the guard reports against the base (T = TEST_CHANGE, A = ASSERTION_CHANGE, P = PARAMETER_CHANGE):
 
@@ -69,8 +72,9 @@ Exact lines that the guard reports against the base (T = TEST_CHANGE, A = ASSERT
 - `tests/test_source_capability_docs.py`: 175(T)
 - `tests/test_supplementation.py`: 109(T) 129(A) 133(A) 134(T)
 - `tests/test_task_retirement.py`: 60(T) 84(A)
+- S14-Q6: `tests/test_task_callers.py`: 562(T) (the edit is line 569: the grep pathspec adds `':(exclude)src/smi_review/tools/__init__.py'`); `tests/test_task_reads_http.py`: 475(T) 485(A) 486(A) (count 4 to 5; `'smi_review/research_reads.py'` added to the path set)
 
-Each edit moves the same owner outcome from a retired form route to AC2/AC3/AR2/AR4 or to the catalog text. No check got weaker. No other existing test, helper or fixture changed.
+S14-Q6 is the implementation question of this ticket, recorded as S14-Q6 in `answers/OWNER-2026-12-09-s12-signoff.md` (not the plan-gate S14-Q6 tool result budget). The coordinator approved it on 2026-12-13 under the owner's delegation, with one change: the grep excludes only the file `src/smi_review/tools/__init__.py`, not the directory. Each S14-Q5b/Q5c edit moves the same owner outcome from a retired form route to AC2/AC3/AR2/AR4 or to the catalog text. No check got weaker. No other existing test, helper or fixture changed.
 
 ## Protected paths
 
@@ -78,7 +82,8 @@ PROTECTED_CHANGE: `src/smi_review/AGENTS.md`, `src/smi_review/api/AGENTS.md`, `s
 
 ## Checks
 
-- **Recorder (final head).** `/Users/makinarocks/workspace/personal/social-marketing-intelligence/.scratch/pilot-roadmap/harness/check-records/e0aea8159115-1797205685772824000-989314dfa1564f6ab834b3af13c9ce33.json` at `e0aea81`, label `S14-r1`: exit 1 (CHECK_FAILED by the guard), `valid` true, `source_unchanged` true. The same diagnostics as the first record. Stages `node` and `python`: `not_run`.
+- **Recorder (final code head).** `/Users/makinarocks/workspace/personal/social-marketing-intelligence/.scratch/pilot-roadmap/harness/check-records/ac3be4b679f9-1797205952539698000-e99e712d95fb4728ab31ee3178d7e76f.json` at `ac3be4b`, label `S14-r1`: exit 1 (CHECK_FAILED by the guard), `valid` true, `source_unchanged` true. Diagnostics: 7 PROTECTED_CHANGE; 24 TEST_CHANGE, 69 ASSERTION_CHANGE and 1 PARAMETER_CHANGE, all on the approved S14-Q5b, S14-Q5c and S14-Q6 lines. Stages `node` and `python`: `not_run`.
+- **Recorder (second).** `/Users/makinarocks/workspace/personal/social-marketing-intelligence/.scratch/pilot-roadmap/harness/check-records/e0aea8159115-1797205685772824000-989314dfa1564f6ab834b3af13c9ce33.json` at `e0aea81`, label `S14-r1`: exit 1 (CHECK_FAILED by the guard), `valid` true, `source_unchanged` true. The same diagnostics as the first record. Stages `node` and `python`: `not_run`.
 - **Recorder (first).** `/Users/makinarocks/workspace/personal/social-marketing-intelligence/.scratch/pilot-roadmap/harness/check-records/f13f6bb5870d-1797165592026582000-57d0e1c481154c49a29ff80ddb3179ed.json` at `f13f6bb`, label `S14-r1`: exit 1 (CHECK_FAILED by the guard), `valid` true, `source_unchanged` true. Diagnostics: 7 PROTECTED_CHANGE; 22 TEST_CHANGE, 67 ASSERTION_CHANGE and 1 PARAMETER_CHANGE, all on the approved lines above. Stages `node` and `python`: `not_run`.
 - **Static stages by hand** (the guard stops `--static` before them): ruff passed; mypy on the 28 changed Python files passed; import contracts 11 kept, 0 broken; `tools/check_docs.py` passed (links, ERD, symlinks, freshness); client catalogs 1065 keys in EN/KO, 501 references.
 - **Node stage** (`node --test tests/client/*.test.mjs`, as `check.py` runs it): 155 tests, 155 pass, 0 fail, 0 cancelled.
@@ -86,17 +91,17 @@ PROTECTED_CHANGE: `src/smi_review/AGENTS.md`, `src/smi_review/api/AGENTS.md`, `s
   1. `tests/test_edge_cases_library.py::test_e31_import_creates_no_repository_directory`: a `.hypothesis` directory at the repository root. Cause: my new property test in `tests/test_research_reply_budget.py` used the default Hypothesis example database. Fixed in `e0aea81` (`database=None, derandomize=True`, as `tests/test_decisions_reply_budget.py`); the leftover directory is removed; the budget file then `test_edge_cases_library.py` under the lock: 19 passed and no directory.
   2. `tests/test_task_callers.py::test_e62_no_agent_task_tool_and_no_tool_registry_module` (S13): `git grep 'task\.status\|task\.events' -- src` now finds the S14 tool names in `src/smi_review/tools/__init__.py` (lines 38, 73, 74, 88, 89, 188). S14 AC10/AC11 require these tools; the S13 docstring says "S14 registers them over TR2 and TR3". Not changed: an existing-test edit needs owner approval (QUESTION).
   3. `tests/test_task_reads_http.py::test_r4_c1_every_governed_read_passes_the_owner_request_time` (S13): finds 5 `compose_governed` calls; the fifth is AR5 in `smi_review/research_reads.py`, and it passes `request_time` (the class rule holds). The test fixes the count at 4 and the path set at 4 files. Not changed: QUESTION.
-- **Targeted runs after the full suite** (managed lock): `tests/test_research_reply_budget.py`, `tests/test_research_retirement.py`, `tests/test_research_commands.py`, `tests/test_edge_cases_library.py`: 29 passed and 1 failed (e31, the leftover directory was still present at that run); after its removal, `test_research_reply_budget.py` then `test_edge_cases_library.py`: 19 passed. The full suite was run one time (one of the two permitted runs is left).
+- **Targeted runs after the full suite** (managed lock): `tests/test_research_reply_budget.py`, `tests/test_research_retirement.py`, `tests/test_research_commands.py`, `tests/test_edge_cases_library.py`: 29 passed and 1 failed (e31, the leftover directory was still present at that run); after its removal, `test_research_reply_budget.py` then `test_edge_cases_library.py`: 19 passed. After the S14-Q6 edits (`ac3be4b`), run `implementor-20261214085040-83233` under the lock: `tests/test_task_callers.py`, `tests/test_task_reads_http.py`, `tests/test_research_reply_budget.py`, `tests/test_edge_cases_library.py`: 95 passed, 0 failed, and no `.hypothesis` directory. So all three failures of the full suite now pass. The full suite was run one time; the coordinator decided that no second full run is needed for these test-only edits.
 
-## Open question (QUESTION)
+## S14-Q6 (decided)
 
-Two S13 tests fix facts that S14 changes on purpose. The proposed exact edits keep every check:
+Two S13 tests fixed facts that S14 changes on purpose. The question proposed these edits; the coordinator approved them with the one change above (the grep excludes only the file):
 
 1. `tests/test_task_callers.py:569`, from
    `found = subprocess.run([shutil.which('git') or 'git', 'grep', '-n', r'task\.status\|task\.events', '--', 'src'], capture_output=True, text=True, cwd=root)`
-   to
-   `found = subprocess.run([shutil.which('git') or 'git', 'grep', '-n', r'task\.status\|task\.events', '--', 'src', ':(exclude)src/smi_review/tools'], capture_output=True, text=True, cwd=root)`
-   (the S14 adapter package is the one permitted owner; lines 570 and 571 stay, so a task tool anywhere else in `src`, and a `tool_registry` or `tools.py` module, still fail).
+   to (as applied)
+   `found = subprocess.run([shutil.which('git') or 'git', 'grep', '-n', r'task\.status\|task\.events', '--', 'src', ':(exclude)src/smi_review/tools/__init__.py'], capture_output=True, text=True, cwd=root)`
+   (lines 570 and 571 stay, so a task tool name in any other file of `src`, and a `tool_registry` or `tools.py` module, still fail).
 2. `tests/test_task_reads_http.py:485-487`, from
    `assert len(calls) == 4, calls` and the set `{'smi_review/decisions/governed.py', 'smi_review/graph_routes.py', 'smi_review/workspace.py', 'smi_review/task_reads.py'}`
    to
