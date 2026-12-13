@@ -154,7 +154,8 @@ class AssistantEnrichment:
     def find_journey(self, proposal_id: str, actor: ActorContext) -> dict | None:
         """The journey that saved a proposal: ``{journey_id, answer_id, requester_id, include_synthetic}``, or None.
 
-        A supplied proposal (saved through ``POST /proposals``) has no journey. Reads no answer and grants nothing.
+        A supplied proposal (saved through ``POST /proposals``) has no journey. A database where this owner
+        is not migrated (a task-only installation) holds no journey either. Reads no answer and grants nothing.
         """
         actor.require_workspace(self.tasks.workspace_id)
         try:
@@ -162,6 +163,8 @@ class AssistantEnrichment:
         except (ValueError, TypeError, AttributeError):
             return None
         with self.tasks.db.connect() as connection:
+            if connection.execute("SELECT to_regclass('assistant_enrichment_requests') IS NULL AS absent").fetchone()['absent']:
+                return None
             row = connection.execute('SELECT id,answer_id,requester_id,include_synthetic FROM assistant_enrichment_requests WHERE proposal_id=%s AND workspace_id=%s',
                                      (proposal_id, self.tasks.workspace_id)).fetchone()
         return {'journey_id': str(row['id']), 'answer_id': str(row['answer_id']), 'requester_id': row['requester_id'],

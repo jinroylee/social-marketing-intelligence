@@ -829,6 +829,244 @@ export const catalogs = Object.freeze({
     'decisions.reason.human_action_required': 'Only the configured human reviewer can do this action.',
     'decisions.reason.automation_action_required': 'The server automation is not configured for this action.',
     'decisions.reason.campaign_task_authority_required': 'The server has no campaign task authority. Ask the operator.',
+    'research.eyebrow': 'Research',
+    'research.title': 'Enrichment proposals',
+    'research.loading': 'Loading…',
+    'research.notFound': 'This proposal, answer or follow-up was not found.',
+    'research.list.title': 'Enrichment proposals',
+    'research.list.loading': 'Loading the proposals…',
+    'research.list.empty': 'There are no proposals yet.',
+    'research.list.next': 'Next page',
+    'research.link.list': 'All proposals',
+    'research.link.task': 'Open the task',
+    'research.link.proposal': 'Open the scope review',
+    'research.link.journey': 'Open the enrichment follow-up',
+    'research.link.answer': 'Original answer',
+    'research.link.laterQuestion': 'Ask a later question',
+    'research.link.completion': 'Completion record',
+    'research.proposal.title': 'Scope review',
+    'research.proposal.evidence': 'Open the answer evidence',
+    'research.proposal.digestNote': 'An approval binds this exact scope digest. A changed scope gets a new digest and needs a new approval.',
+    'research.proposal.actionsNote': 'The server checks your authority again for each action.',
+    'research.proposal.referencesTruncated': '{shown} of {count} references are shown.',
+    'research.approve.confirm': 'I reviewed this exact scope, its limits and its spending basis. I give my approval.',
+    'research.approve.button': 'Approve this scope',
+    'research.submit.note': 'Submission starts one task for this approval. It does not run the worker.',
+    'research.submit.button': 'Send the task for this approval',
+    'research.command.requestId': 'Request ID',
+    'research.command.uncertain': 'The result is not known. Send the same request again to check it.',
+    'research.command.retrySame': 'Send the same request again',
+    'research.enrichment.title': 'Propose bounded enrichment',
+    'research.enrichment.note': 'Enter the exact scope. Saving grants no acquisition authority. A person must review the stored scope and give the approval.',
+    'research.enrichment.noGap': 'This answer has no supported knowledge gap. You cannot propose enrichment for it.',
+    'research.enrichment.synthetic': 'This answer includes synthetic evidence. The proposal keeps this choice.',
+    'research.enrichment.intent': 'Intent',
+    'research.enrichment.subjects': 'Exact subject IDs (one on each line)',
+    'research.enrichment.query': 'One exact keyword query',
+    'research.enrichment.from': 'Published from (UTC ISO time, inclusive)',
+    'research.enrichment.before': 'Published before (UTC ISO time, exclusive)',
+    'research.enrichment.save': 'Save the exact proposal for review',
+    'research.enrichment.journeys': 'Saved follow-ups of this answer',
+    'research.enrichment.journeysTruncated': '{shown} of {count} follow-ups are shown.',
+    'research.journey.title': 'Enrichment follow-up',
+    'research.journey.answerNote': 'The original answer stays unchanged. Only a later explicit question can use new published support.',
+    'research.journey.pending': 'The proposal save stopped before its end. Send the same scope again from the original answer to reopen it.',
+    'research.journey.noCompletion': 'Completion is not recorded yet.',
+    'research.evidence.title': 'Answer evidence',
+    'research.evidence.notApplicable': 'This proposal has no answer evidence. A person gave its scope directly.',
+    'research.evidence.findings': 'Findings',
+    'research.evidence.findingsTruncated': '{shown} of {count} findings are shown.',
+    'research.value.none': 'None',
+    'research.value.unreadable': 'This value cannot be read.',
+    'research.value.unknown': 'Unknown value',
+    'research.value.yes': 'Yes',
+    'research.value.no': 'No',
+    'research.routeDescription.fixture': 'The synthetic fixture route reads only the listed supplied references. Search queries describe approved intent; this route does not perform query discovery. Approval does not grant live access or expand task limits.',
+    'research.routeDescription.keywordUnranked': 'Bounded offline keyword discovery · literal-caption-subject-time-v1. All query terms, any exact subject and the half-open publication-time window select the pinned synthetic response in source response order (no selection policy). Capture times remain original; market coverage is unknown. Approval does not grant live access or expand limits.',
+    'research.routeDescription.keywordRanked': 'Bounded offline keyword discovery · literal-caption-subject-time-v1. All query terms, any exact subject and the half-open publication-time window select the pinned synthetic response in the bounded recency and engagement order of the pinned selection policy. Capture times remain original; market coverage is unknown. Approval does not grant live access or expand limits.',
+    'research.routeDescription.live': 'Bright Data TikTok keyword discovery · brightdata-keyword-caption-time-v1. At most one returned post; local all-term caption and half-open publication-time eligibility. Subjects remain approved investigation context. Capture/measurement times and final charges may remain unknown. Human proposal approval does not supply server enablement, source-use permission, execution authorization or cost configuration.',
+    'research.routeDescription.unknown': 'The stored route is not an installed route. This review shows only the stored values.',
+    'research.field.proposal_id': 'Proposal ID',
+    'research.field.workspace_id': 'Workspace',
+    'research.field.kind': 'Kind',
+    'research.field.journey_id': 'Follow-up ID',
+    'research.field.answer_id': 'Answer ID',
+    'research.field.created_at': 'Created',
+    'research.field.proposer': 'Proposer',
+    'research.field.purpose': 'Purpose',
+    'research.field.intent': 'Intent',
+    'research.field.subject_ids': 'Subject IDs',
+    'research.field.search_query': 'Search query',
+    'research.field.search_queries': 'Search queries',
+    'research.field.published_from': 'Published from',
+    'research.field.published_before': 'Published before',
+    'research.field.route': 'Route',
+    'research.field.route_version': 'Route version',
+    'research.field.scope_version': 'Scope version',
+    'research.field.scope_digest': 'Scope digest',
+    'research.field.limits': 'Limits',
+    'research.field.spending_basis': 'Spending basis',
+    'research.field.uncertainty': 'Uncertainty',
+    'research.field.approval': 'Approval',
+    'research.field.task': 'Task',
+    'research.field.allowed_actions': 'Possible actions',
+    'research.field.references': 'References',
+    'research.field.reference_count': 'Reference count',
+    'research.field.references_truncated': 'References shortened',
+    'research.field.profile_supplement': 'Profile supplement',
+    'research.field.profile_url': 'Profile URL',
+    'research.field.native_id': 'Native ID',
+    'research.field.supplementation_policy': 'Supplementation policy',
+    'research.field.selection_policy': 'Selection policy',
+    'research.field.discovery_policy': 'Discovery policy',
+    'research.field.capability': 'Capability pin',
+    'research.field.version': 'Version',
+    'research.field.field': 'Field',
+    'research.field.max_capture_age_seconds': 'Maximum capture age (seconds)',
+    'research.field.expected_information_value': 'Expected information value',
+    'research.field.minimum_information_value': 'Minimum information value',
+    'research.field.method': 'Method',
+    'research.field.recency_rule': 'Recency rule',
+    'research.field.recency_bucket_days': 'Recency bucket (days)',
+    'research.field.engagement_rule': 'Engagement rule',
+    'research.field.trend_baseline': 'Trend baseline',
+    'research.field.unknown_disposition': 'Handling of values that are not known',
+    'research.field.processing_revision': 'Processing revision',
+    'research.field.registry_version': 'Registry version',
+    'research.field.entry_digest': 'Entry digest',
+    'research.field.max_requests': 'Maximum requests',
+    'research.field.max_pages': 'Maximum pages',
+    'research.field.max_records': 'Maximum records',
+    'research.field.max_bytes': 'Maximum bytes',
+    'research.field.approval_id': 'Approval ID',
+    'research.field.approver': 'Approver',
+    'research.field.approved_at': 'Approval time',
+    'research.field.task_id': 'Task ID',
+    'research.field.status': 'Status',
+    'research.field.approved': 'Approval recorded',
+    'research.field.gap': 'Knowledge gap',
+    'research.field.journeys': 'Follow-ups',
+    'research.field.journey_count': 'Follow-up count',
+    'research.field.journeys_truncated': 'Follow-ups shortened',
+    'research.field.include_synthetic': 'Synthetic evidence included',
+    'research.field.pending_scope': 'Unsaved scope',
+    'research.field.completion': 'Completion',
+    'research.field.event_id': 'Completion event ID',
+    'research.field.outcome': 'Outcome',
+    'research.field.published_count': 'Published count',
+    'research.field.failure_code': 'Failure reason',
+    'research.field.available_count': 'Currently available count',
+    'research.field.later_question_href': 'Later question page',
+    'research.field.answer_href': 'Answer page',
+    'research.field.usable': 'Usable',
+    'research.field.limitation': 'Limitation',
+    'research.field.findings': 'Findings',
+    'research.field.finding_count': 'Finding count',
+    'research.field.findings_truncated': 'Findings shortened',
+    'research.field.missing_information': 'Missing information',
+    'research.field.support_id': 'Support ID',
+    'research.field.value': 'Value',
+    'research.field.observation_id': 'Observation ID',
+    'research.field.publication_id': 'Publication ID',
+    'research.field.captured_at': 'Captured',
+    'research.field.source_as_of': 'Source as of',
+    'research.field.freshness': 'Freshness',
+    'research.field.state': 'State',
+    'research.field.reason': 'Reason',
+    'research.field.basis': 'Basis',
+    'research.field.age_seconds': 'Age (seconds)',
+    'research.field.max_age_seconds': 'Maximum age (seconds)',
+    'research.field.approval_state': 'Approval state',
+    'research.intent.refresh': 'Refresh existing support',
+    'research.intent.fill': 'Fill missing information',
+    'research.intent.expansion': 'Expand coverage',
+    'research.gap.missing_published_information': 'Published information is missing',
+    'research.gap.published_support_unavailable': 'Published support can no longer be used',
+    'research.gap.stale_published_information': 'Published information is old',
+    'research.gap.ambiguous_question_requires_explicit_scope': 'The question is ambiguous. Enter an exact scope',
+    'research.route.fixture-json': 'Synthetic fixture references (offline)',
+    'research.route.offline-keyword-json': 'Offline keyword discovery',
+    'research.route.brightdata-tiktok-keyword': 'Live TikTok keyword discovery through Bright Data',
+    'research.spending.no_external_spend': 'No external spending',
+    'research.spending.metered_unknown_final_charge': 'Metered. The final charge is not known',
+    'research.uncertainty.market_coverage_unknown': 'Market coverage is not known',
+    'research.uncertainty.capture_time_unknown': 'Capture times can be missing',
+    'research.uncertainty.final_charge_unknown': 'The final charge is not known before the provider bills',
+    'research.uncertainty.route_cannot_supply_absent_field': 'The route cannot supply a field that the source does not have',
+    'research.uncertainty.supplied_reference_no_query_discovery': 'Only the given references are read. There is no query discovery',
+    'research.action.approve': 'Approval is possible',
+    'research.action.submit': 'Submission is possible',
+    'research.approval.not_approved': 'No approval yet',
+    'research.approval.approved': 'Approval recorded. No task yet',
+    'research.approval.submitted': 'Approval recorded. The task started',
+    'research.kind.journey': 'Follow-up proposal of an answer',
+    'research.kind.supplied': 'Proposal with a directly given scope',
+    'research.receipt.saved': 'The proposal is stored',
+    'research.receipt.approved': 'Approval recorded',
+    'research.receipt.accepted': 'The task is admitted to the queue',
+    'research.receipt.duplicate': 'Already recorded. This is the original result',
+    'research.answerStatus.succeeded': 'The answer is ready',
+    'research.answerStatus.empty': 'No permitted published facts',
+    'research.answerStatus.failed': 'Answer generation stopped with an error',
+    'research.answerStatus.incomplete': 'The model response is not complete',
+    'research.answerStatus.invalid': 'The model output is not valid',
+    'research.answerStatus.blocked': 'Stopped by configuration or cost control',
+    'research.answerStatus.meter_failure': 'Cost meter error',
+    'research.answerStatus.transport_uncertain': 'The result of the model call is not known',
+    'research.answerStatus.stale': 'Support changed during the answer',
+    'research.limitation.bounded_support': 'Bounded support only',
+    'research.limitation.missing_information': 'Information is missing',
+    'research.limitation.ambiguous_question': 'The question is ambiguous',
+    'research.answerLimit.not_complete_market_coverage': 'Market coverage is not complete',
+    'research.answerLimit.generated_relevance_not_verified_answer': 'Generated relevance is not a verified answer',
+    'research.answerLimit.source_claims_not_independent_verification': 'Source claims are not independent verification',
+    'research.answerLimit.no_external_search_or_enrichment': 'No external search or enrichment',
+    'research.answerLimit.ranking_within_inspected_window': 'Ranking only in the inspected window',
+    'research.answerLimit.derived_scope_limited_recall': 'The derived scope can miss items',
+    'research.answerLimit.indexing_limited_or_unsupported': 'Indexing is limited or not supported',
+    'research.answerLimit.no_matching_permitted_published_support': 'No matching permitted published support',
+    'research.answerLimit.model_input_fact_limit_reached': 'The model input fact limit was reached',
+    'research.answerLimit.stale_source_capture': 'Some source captures are old',
+    'research.answerLimit.missing_information': 'Information is missing',
+    'research.answerLimit.ambiguous_question': 'The question is ambiguous',
+    'research.answerLimit.answer_input_support_unavailable_or_superseded': 'Answer input support can no longer be used or was replaced',
+    'research.findingKind.assertion': 'Observed source statement',
+    'research.findingKind.metric': 'Metric',
+    'research.findingKind.interpretation': 'Interpreted caption meaning',
+    'research.freshnessState.fresh': 'Fresh',
+    'research.freshnessState.stale': 'Old',
+    'research.freshnessState.unknown': 'Freshness is not known',
+    'research.freshnessState.not_assessed': 'Not assessed',
+    'research.freshnessReason.source_support_unavailable': 'Source support can no longer be used',
+    'research.freshnessReason.freshness_threshold_not_configured': 'No freshness threshold is configured',
+    'research.freshnessReason.capture_time_unknown': 'The capture time is not known',
+    'research.freshnessReason.capture_time_in_future': 'The capture time is in the future',
+    'research.freshnessBasis.source_capture': 'Source capture time',
+    'research.reason.enrichment_proposal_not_found': 'The proposal does not exist in this workspace.',
+    'research.reason.assistant_enrichment_not_found': 'The enrichment follow-up does not exist.',
+    'research.reason.knowledge_answer_not_found': 'The answer does not exist.',
+    'research.reason.proposal_scope_conflict': 'The scope changed after you read it. Read the current revision and review it again.',
+    'research.reason.proposal_request_conflict': 'This request ID already belongs to another proposal.',
+    'research.reason.approval_request_conflict': 'This request ID already belongs to another approval.',
+    'research.reason.proposal_already_approved': 'Another person already gave the approval for this proposal.',
+    'research.reason.assistant_enrichment_request_conflict': 'This request ID already belongs to another follow-up or another scope.',
+    'research.reason.task_request_conflict': 'This approval already started a task, or the request ID belongs to another task.',
+    'research.reason.proposal_input_changed': 'A stored scope, limit or route file changed. Make a new proposal.',
+    'research.reason.proposal_approval_required': 'This proposal needs the approval of a person first.',
+    'research.reason.assistant_knowledge_gap_required': 'The answer has no supported knowledge gap.',
+    'research.reason.assistant_proposal_not_saved': 'The proposal save did not complete. Send the same request again.',
+    'research.reason.invalid_enrichment_proposal': 'The scope is not valid. Check the subjects and the query.',
+    'research.reason.invalid_keyword_discovery_scope': 'The query or the publication window is not valid for keyword discovery.',
+    'research.reason.synthetic_evidence_excluded': 'Synthetic evidence is not included for this action.',
+    'research.reason.approval_confirmation_required': 'Select the confirmation before the approval.',
+    'research.reason.invalid_proposal_cursor': 'The page position is not valid. Open the list again.',
+    'research.reason.proposal_human_approval_required': 'You are not a configured approver of proposals.',
+    'research.reason.answer_requester_required': 'Only the person who asked the question can do this.',
+    'research.reason.human_action_required': 'A person must do this action.',
+    'research.reason.live_discovery_disabled': 'Live discovery is off on this server.',
+    'research.reason.offline_task_route_unconfigured': 'The server has no configured offline task route.',
+    'research.reason.assistant_keyword_discovery_unavailable': 'Keyword discovery for follow-ups is not available on this server.',
+    'research.reason.invalid_offline_route': 'The offline route file is missing or not valid. Ask the operator.',
   }),
   ko: Object.freeze({
     'task.interpretation.title': '캡션 해석 범위',
@@ -1658,6 +1896,244 @@ export const catalogs = Object.freeze({
     'decisions.reason.human_action_required': '설정된 사람 검토자만 이 작업을 할 수 있습니다.',
     'decisions.reason.automation_action_required': '이 작업에 필요한 서버 자동화가 설정되지 않았습니다.',
     'decisions.reason.campaign_task_authority_required': '서버에 캠페인 작업 권한이 없습니다. 운영자에게 문의하세요.',
+    'research.eyebrow': '리서치',
+    'research.title': '보강 제안',
+    'research.loading': '불러오는 중…',
+    'research.notFound': '이 제안, 답변 또는 후속 조치를 찾을 수 없습니다.',
+    'research.list.title': '보강 제안',
+    'research.list.loading': '제안을 불러오는 중…',
+    'research.list.empty': '저장된 제안이 없습니다.',
+    'research.list.next': '다음 페이지',
+    'research.link.list': '모든 제안',
+    'research.link.task': '작업 열기',
+    'research.link.proposal': '범위 검토 열기',
+    'research.link.journey': '보강 후속 조치 열기',
+    'research.link.answer': '원래 답변',
+    'research.link.laterQuestion': '새 질문하기',
+    'research.link.completion': '완료 기록',
+    'research.proposal.title': '범위 검토',
+    'research.proposal.evidence': '답변 근거 열기',
+    'research.proposal.digestNote': '승인은 이 범위 다이제스트에만 적용됩니다. 범위가 바뀌면 새 다이제스트가 생기고 새 승인이 필요합니다.',
+    'research.proposal.actionsNote': '서버는 각 조치마다 권한을 다시 확인합니다.',
+    'research.proposal.referencesTruncated': '참조 {count}개 중 {shown}개를 표시합니다.',
+    'research.approve.confirm': '이 범위, 한도와 지출 기준을 정확히 검토했습니다. 승인합니다.',
+    'research.approve.button': '이 범위 승인',
+    'research.submit.note': '제출하면 이 승인으로 작업 하나가 시작됩니다. 작업자를 실행하지는 않습니다.',
+    'research.submit.button': '이 승인으로 작업 보내기',
+    'research.command.requestId': '요청 ID',
+    'research.command.uncertain': '결과를 알 수 없습니다. 같은 요청을 다시 보내 확인하세요.',
+    'research.command.retrySame': '같은 요청 다시 보내기',
+    'research.enrichment.title': '범위가 정해진 보강 제안',
+    'research.enrichment.note': '정확한 범위를 입력하세요. 저장해도 수집 권한은 생기지 않습니다. 사람이 저장된 범위를 검토하고 승인해야 합니다.',
+    'research.enrichment.noGap': '이 답변에는 지원되는 지식 공백이 없습니다. 보강을 제안할 수 없습니다.',
+    'research.enrichment.synthetic': '이 답변에는 합성 근거가 포함됩니다. 제안은 이 선택을 유지합니다.',
+    'research.enrichment.intent': '의도',
+    'research.enrichment.subjects': '정확한 대상 ID(한 줄에 하나)',
+    'research.enrichment.query': '정확한 키워드 검색어 하나',
+    'research.enrichment.from': '게시 시작(UTC ISO 시각, 포함)',
+    'research.enrichment.before': '게시 종료(UTC ISO 시각, 미포함)',
+    'research.enrichment.save': '검토용으로 정확한 제안 저장',
+    'research.enrichment.journeys': '이 답변의 저장된 후속 조치',
+    'research.enrichment.journeysTruncated': '후속 조치 {count}개 중 {shown}개를 표시합니다.',
+    'research.journey.title': '보강 후속 조치',
+    'research.journey.answerNote': '원래 답변은 바뀌지 않습니다. 새로 게시된 근거는 나중에 명시적으로 한 질문에서만 쓸 수 있습니다.',
+    'research.journey.pending': '제안 저장이 끝나기 전에 멈췄습니다. 원래 답변에서 같은 범위를 다시 보내 다시 여세요.',
+    'research.journey.noCompletion': '아직 완료가 기록되지 않았습니다.',
+    'research.evidence.title': '답변 근거',
+    'research.evidence.notApplicable': '이 제안에는 답변 근거가 없습니다. 사람이 범위를 직접 제공했습니다.',
+    'research.evidence.findings': '발견 사항',
+    'research.evidence.findingsTruncated': '발견 사항 {count}개 중 {shown}개를 표시합니다.',
+    'research.value.none': '없음',
+    'research.value.unreadable': '이 값을 읽을 수 없습니다.',
+    'research.value.unknown': '알 수 없는 값',
+    'research.value.yes': '예',
+    'research.value.no': '아니요',
+    'research.routeDescription.fixture': '합성 픽스처 경로는 나열된 제공 참조만 읽습니다. 검색어는 승인된 의도를 설명할 뿐이며, 이 경로는 검색어 발견을 하지 않습니다. 승인은 실시간 접근 권한을 주지 않고 작업 한도를 늘리지도 않습니다.',
+    'research.routeDescription.keywordUnranked': '범위가 정해진 오프라인 키워드 발견 · literal-caption-subject-time-v1. 모든 검색어, 정확한 대상과 반개구간 게시 시각 창으로 고정된 합성 응답에서 출처 응답 순서대로 선택합니다(선택 정책 없음). 수집 시각은 원래 값을 유지하며, 시장 범위는 알 수 없습니다. 승인은 실시간 접근 권한을 주지 않고 한도를 늘리지도 않습니다.',
+    'research.routeDescription.keywordRanked': '범위가 정해진 오프라인 키워드 발견 · literal-caption-subject-time-v1. 모든 검색어, 정확한 대상과 반개구간 게시 시각 창으로 고정된 합성 응답에서 고정된 선택 정책의 제한된 최신성 및 참여 순서대로 선택합니다. 수집 시각은 원래 값을 유지하며, 시장 범위는 알 수 없습니다. 승인은 실시간 접근 권한을 주지 않고 한도를 늘리지도 않습니다.',
+    'research.routeDescription.live': 'Bright Data TikTok 키워드 발견 · brightdata-keyword-caption-time-v1. 반환된 게시물은 최대 하나이며, 모든 검색어의 로컬 캡션 일치와 반개구간 게시 시각으로 적격성을 판단합니다. 대상은 승인된 조사 맥락으로 남습니다. 수집·측정 시각과 최종 요금은 알 수 없을 수 있습니다. 사람의 제안 승인은 서버 활성화, 출처 사용 허가, 실행 권한 또는 비용 설정을 제공하지 않습니다.',
+    'research.routeDescription.unknown': '저장된 경로는 설치된 경로가 아닙니다. 이 검토는 저장된 값만 표시합니다.',
+    'research.field.proposal_id': '제안 ID',
+    'research.field.workspace_id': '작업 공간',
+    'research.field.kind': '유형',
+    'research.field.journey_id': '후속 조치 ID',
+    'research.field.answer_id': '답변 ID',
+    'research.field.created_at': '생성 시각',
+    'research.field.proposer': '제안자',
+    'research.field.purpose': '목적',
+    'research.field.intent': '의도',
+    'research.field.subject_ids': '대상 ID',
+    'research.field.search_query': '검색어',
+    'research.field.search_queries': '검색어 목록',
+    'research.field.published_from': '게시 시작',
+    'research.field.published_before': '게시 종료(미포함)',
+    'research.field.route': '경로',
+    'research.field.route_version': '경로 버전',
+    'research.field.scope_version': '범위 버전',
+    'research.field.scope_digest': '범위 다이제스트',
+    'research.field.limits': '한도',
+    'research.field.spending_basis': '지출 기준',
+    'research.field.uncertainty': '불확실성',
+    'research.field.approval': '승인',
+    'research.field.task': '작업',
+    'research.field.allowed_actions': '가능한 조치',
+    'research.field.references': '참조',
+    'research.field.reference_count': '참조 수',
+    'research.field.references_truncated': '참조 목록 잘림',
+    'research.field.profile_supplement': '프로필 보충',
+    'research.field.profile_url': '프로필 URL',
+    'research.field.native_id': '플랫폼 고유 ID',
+    'research.field.supplementation_policy': '보충 정책',
+    'research.field.selection_policy': '선택 정책',
+    'research.field.discovery_policy': '발견 정책',
+    'research.field.capability': '고정된 기능 정보',
+    'research.field.version': '버전',
+    'research.field.field': '필드',
+    'research.field.max_capture_age_seconds': '최대 수집 경과 시간(초)',
+    'research.field.expected_information_value': '예상 정보 가치',
+    'research.field.minimum_information_value': '최소 정보 가치',
+    'research.field.method': '방법',
+    'research.field.recency_rule': '최신성 규칙',
+    'research.field.recency_bucket_days': '최신성 구간(일)',
+    'research.field.engagement_rule': '참여 규칙',
+    'research.field.trend_baseline': '추세 기준선',
+    'research.field.unknown_disposition': '알 수 없는 값의 처리',
+    'research.field.processing_revision': '처리 개정판',
+    'research.field.registry_version': '레지스트리 버전',
+    'research.field.entry_digest': '항목 다이제스트',
+    'research.field.max_requests': '최대 요청 수',
+    'research.field.max_pages': '최대 페이지 수',
+    'research.field.max_records': '최대 레코드 수',
+    'research.field.max_bytes': '최대 바이트 수',
+    'research.field.approval_id': '승인 ID',
+    'research.field.approver': '승인자',
+    'research.field.approved_at': '승인 시각',
+    'research.field.task_id': '작업 ID',
+    'research.field.status': '상태',
+    'research.field.approved': '승인 기록 여부',
+    'research.field.gap': '지식 공백',
+    'research.field.journeys': '후속 조치',
+    'research.field.journey_count': '후속 조치 수',
+    'research.field.journeys_truncated': '후속 조치 목록 잘림',
+    'research.field.include_synthetic': '합성 근거 포함',
+    'research.field.pending_scope': '저장되지 않은 범위',
+    'research.field.completion': '완료',
+    'research.field.event_id': '완료 이벤트 ID',
+    'research.field.outcome': '결과',
+    'research.field.published_count': '게시된 수',
+    'research.field.failure_code': '실패 사유',
+    'research.field.available_count': '현재 이용 가능한 수',
+    'research.field.later_question_href': '새 질문 페이지',
+    'research.field.answer_href': '답변 페이지',
+    'research.field.usable': '사용 가능',
+    'research.field.limitation': '제한',
+    'research.field.findings': '발견 사항',
+    'research.field.finding_count': '발견 사항 수',
+    'research.field.findings_truncated': '발견 사항 목록 잘림',
+    'research.field.missing_information': '누락 정보',
+    'research.field.support_id': '근거 ID',
+    'research.field.value': '값',
+    'research.field.observation_id': '관측 ID',
+    'research.field.publication_id': '게시 ID',
+    'research.field.captured_at': '수집 시각',
+    'research.field.source_as_of': '출처 기준 시각',
+    'research.field.freshness': '최신성',
+    'research.field.state': '상태',
+    'research.field.reason': '사유',
+    'research.field.basis': '기준',
+    'research.field.age_seconds': '경과 시간(초)',
+    'research.field.max_age_seconds': '최대 경과 시간(초)',
+    'research.field.approval_state': '승인 상태',
+    'research.intent.refresh': '기존 근거 새로 고침',
+    'research.intent.fill': '누락 정보 채우기',
+    'research.intent.expansion': '범위 확장',
+    'research.gap.missing_published_information': '게시된 정보가 없습니다',
+    'research.gap.published_support_unavailable': '게시된 근거를 더 이상 쓸 수 없습니다',
+    'research.gap.stale_published_information': '게시된 정보가 오래되었습니다',
+    'research.gap.ambiguous_question_requires_explicit_scope': '질문이 모호합니다. 정확한 범위를 입력하세요',
+    'research.route.fixture-json': '합성 픽스처 참조(오프라인)',
+    'research.route.offline-keyword-json': '오프라인 키워드 발견',
+    'research.route.brightdata-tiktok-keyword': 'Bright Data를 통한 실시간 TikTok 키워드 발견',
+    'research.spending.no_external_spend': '외부 지출 없음',
+    'research.spending.metered_unknown_final_charge': '종량제입니다. 최종 요금은 알 수 없습니다',
+    'research.uncertainty.market_coverage_unknown': '시장 범위를 알 수 없습니다',
+    'research.uncertainty.capture_time_unknown': '수집 시각이 없을 수 있습니다',
+    'research.uncertainty.final_charge_unknown': '공급자가 청구하기 전에는 최종 요금을 알 수 없습니다',
+    'research.uncertainty.route_cannot_supply_absent_field': '출처에 없는 필드는 이 경로로 얻을 수 없습니다',
+    'research.uncertainty.supplied_reference_no_query_discovery': '제공된 참조만 읽습니다. 검색어 발견은 없습니다',
+    'research.action.approve': '승인할 수 있습니다',
+    'research.action.submit': '제출할 수 있습니다',
+    'research.approval.not_approved': '아직 승인되지 않았습니다',
+    'research.approval.approved': '승인이 기록되었습니다. 아직 작업이 없습니다',
+    'research.approval.submitted': '승인이 기록되었습니다. 작업이 시작되었습니다',
+    'research.kind.journey': '답변의 후속 제안',
+    'research.kind.supplied': '범위를 직접 제공한 제안',
+    'research.receipt.saved': '제안이 저장되었습니다',
+    'research.receipt.approved': '승인이 기록되었습니다',
+    'research.receipt.accepted': '작업이 접수되었습니다',
+    'research.receipt.duplicate': '이미 기록되었습니다. 원래 결과입니다',
+    'research.answerStatus.succeeded': '답변 완료',
+    'research.answerStatus.empty': '허용된 게시 사실이 없습니다',
+    'research.answerStatus.failed': '답변 생성이 오류로 중단되었습니다',
+    'research.answerStatus.incomplete': '모델 응답이 완전하지 않습니다',
+    'research.answerStatus.invalid': '모델 출력이 유효하지 않습니다',
+    'research.answerStatus.blocked': '설정 또는 비용 통제로 중단되었습니다',
+    'research.answerStatus.meter_failure': '비용 계량 오류',
+    'research.answerStatus.transport_uncertain': '모델 호출 결과를 알 수 없습니다',
+    'research.answerStatus.stale': '답변하는 동안 근거가 바뀌었습니다',
+    'research.limitation.bounded_support': '제한된 근거만 있습니다',
+    'research.limitation.missing_information': '정보가 누락되었습니다',
+    'research.limitation.ambiguous_question': '질문이 모호합니다',
+    'research.answerLimit.not_complete_market_coverage': '시장 범위가 완전하지 않습니다',
+    'research.answerLimit.generated_relevance_not_verified_answer': '생성된 관련성은 검증된 답변이 아닙니다',
+    'research.answerLimit.source_claims_not_independent_verification': '출처의 주장은 독립적인 검증이 아닙니다',
+    'research.answerLimit.no_external_search_or_enrichment': '외부 검색이나 보강이 없습니다',
+    'research.answerLimit.ranking_within_inspected_window': '검사한 범위 안에서만 순위를 매깁니다',
+    'research.answerLimit.derived_scope_limited_recall': '파생된 범위는 항목을 놓칠 수 있습니다',
+    'research.answerLimit.indexing_limited_or_unsupported': '색인이 제한되거나 지원되지 않습니다',
+    'research.answerLimit.no_matching_permitted_published_support': '일치하는 허용된 게시 근거가 없습니다',
+    'research.answerLimit.model_input_fact_limit_reached': '모델 입력 사실 한도에 도달했습니다',
+    'research.answerLimit.stale_source_capture': '일부 출처 수집본이 오래되었습니다',
+    'research.answerLimit.missing_information': '정보가 누락되었습니다',
+    'research.answerLimit.ambiguous_question': '질문이 모호합니다',
+    'research.answerLimit.answer_input_support_unavailable_or_superseded': '답변 입력 근거를 더 이상 쓸 수 없거나 대체되었습니다',
+    'research.findingKind.assertion': '관측된 주장',
+    'research.findingKind.metric': '지표',
+    'research.findingKind.interpretation': '캡션 해석',
+    'research.freshnessState.fresh': '최신',
+    'research.freshnessState.stale': '오래됨',
+    'research.freshnessState.unknown': '최신성을 알 수 없습니다',
+    'research.freshnessState.not_assessed': '평가되지 않았습니다',
+    'research.freshnessReason.source_support_unavailable': '출처 근거를 더 이상 쓸 수 없습니다',
+    'research.freshnessReason.freshness_threshold_not_configured': '최신성 기준이 설정되지 않았습니다',
+    'research.freshnessReason.capture_time_unknown': '수집 시각을 알 수 없습니다',
+    'research.freshnessReason.capture_time_in_future': '수집 시각이 미래입니다',
+    'research.freshnessBasis.source_capture': '출처 수집 시각',
+    'research.reason.enrichment_proposal_not_found': '이 작업 공간에 해당 제안이 없습니다.',
+    'research.reason.assistant_enrichment_not_found': '해당 보강 후속 조치가 없습니다.',
+    'research.reason.knowledge_answer_not_found': '해당 답변이 없습니다.',
+    'research.reason.proposal_scope_conflict': '읽은 뒤에 범위가 바뀌었습니다. 현재 개정본을 다시 읽고 검토하세요.',
+    'research.reason.proposal_request_conflict': '이 요청 ID는 이미 다른 제안에 쓰였습니다.',
+    'research.reason.approval_request_conflict': '이 요청 ID는 이미 다른 승인에 쓰였습니다.',
+    'research.reason.proposal_already_approved': '다른 사람이 이미 이 제안을 승인했습니다.',
+    'research.reason.assistant_enrichment_request_conflict': '이 요청 ID는 이미 다른 후속 조치 또는 다른 범위에 쓰였습니다.',
+    'research.reason.task_request_conflict': '이 승인으로 이미 작업이 시작되었거나, 요청 ID가 다른 작업에 쓰였습니다.',
+    'research.reason.proposal_input_changed': '저장된 범위, 한도 또는 경로 파일이 바뀌었습니다. 새 제안을 만드세요.',
+    'research.reason.proposal_approval_required': '이 제안은 먼저 사람의 승인이 필요합니다.',
+    'research.reason.assistant_knowledge_gap_required': '이 답변에는 지원되는 지식 공백이 없습니다.',
+    'research.reason.assistant_proposal_not_saved': '제안 저장이 끝나지 않았습니다. 같은 요청을 다시 보내세요.',
+    'research.reason.invalid_enrichment_proposal': '범위가 유효하지 않습니다. 대상과 검색어를 확인하세요.',
+    'research.reason.invalid_keyword_discovery_scope': '검색어 또는 게시 기간이 키워드 발견에 유효하지 않습니다.',
+    'research.reason.synthetic_evidence_excluded': '이 조치에는 합성 근거가 포함되지 않습니다.',
+    'research.reason.approval_confirmation_required': '승인 전에 확인란을 선택하세요.',
+    'research.reason.invalid_proposal_cursor': '페이지 위치가 유효하지 않습니다. 목록을 다시 여세요.',
+    'research.reason.proposal_human_approval_required': '제안 승인자로 설정되어 있지 않습니다.',
+    'research.reason.answer_requester_required': '질문한 사람만 이 조치를 할 수 있습니다.',
+    'research.reason.human_action_required': '사람이 이 조치를 해야 합니다.',
+    'research.reason.live_discovery_disabled': '이 서버에서는 실시간 발견이 꺼져 있습니다.',
+    'research.reason.offline_task_route_unconfigured': '서버에 설정된 오프라인 작업 경로가 없습니다.',
+    'research.reason.assistant_keyword_discovery_unavailable': '이 서버에서는 후속 조치의 키워드 발견을 쓸 수 없습니다.',
+    'research.reason.invalid_offline_route': '오프라인 경로 파일이 없거나 유효하지 않습니다. 운영자에게 문의하세요.',
   }),
 });
 
@@ -2234,18 +2710,84 @@ export const TASK_DISPLAY = Object.freeze({
 });
 
 const plain = value => value !== null && typeof value === 'object' && !Array.isArray(value);
-const noneText = tr => tr.t('task.fact.none');
-const unreadableText = tr => tr.t('task.value.unreadable');
-const NONE = Object.freeze({text: noneText, codes: Object.freeze([])});
-const WRONG = Object.freeze({text: unreadableText, codes: Object.freeze([])});
 
-/** The text function of a code: the entry of the first map that has it; else the `unknown` entry of the first map that has one;
- * else the unknown-value text. The code itself is never the text. */
-function codeText(maps, value) {
-  const map = maps.find(item => Object.hasOwn(item, value));
-  if (map) return map[value];
-  return maps.find(item => Object.hasOwn(item, 'unknown'))?.unknown ?? (tr => tr.t('task.value.unknown'));
+/** Make the one total display function of a schema family (task or scope review). The engine is shared; the texts are not.
+ *
+ * `fields` labels each record field, `none`, `unreadable`, `unknown`, `yes` and `no` are text functions, and
+ * `unknownEntry` says whether a code outside its maps takes the `unknown` entry of the first map that has one
+ * (the task maps) before the `unknown` text. The result is `{display, displayAt}`.
+ */
+function createDisplay({fields, none, unreadable, unknown, yes, no, unknownEntry, name}) {
+  const NONE = Object.freeze({text: none, codes: Object.freeze([])});
+  const WRONG = Object.freeze({text: unreadable, codes: Object.freeze([])});
+  /** The text function of a code: the entry of the first map that has it, else the unknown text. The code itself is never the text. */
+  function codeText(maps, value) {
+    const map = maps.find(item => Object.hasOwn(item, value));
+    if (map) return map[value];
+    return (unknownEntry && maps.find(item => Object.hasOwn(item, 'unknown'))?.unknown) || unknown;
+  }
+  /** Join the parts `[label | null, shown, code?]` of a record, a count map or a list; a nested composite value is in parentheses. */
+  function composite(parts, separator) {
+    if (!parts.length) return NONE;
+    const nested = shown => shown.composite ? tr => `(${shown.text(tr)})` : shown.text;
+    const texts = parts.map(([label, shown]) => {
+      const value = nested(shown);
+      return label ? tr => `${label(tr)}: ${value(tr)}` : value;
+    });
+    return {text: tr => texts.map(text => text(tr)).join(separator), composite: true,
+      codes: parts.flatMap(([, shown, code]) => code === undefined ? shown.codes : [code, ...shown.codes])};
+  }
+  function display(kind, value) {
+    if (value === null || value === undefined) return NONE;
+    if (isUnreadable(value)) return WRONG;
+    switch (kind.kind) {
+      case 'data':
+        return typeof value === 'string' || Number.isFinite(value) ? {text: () => String(value), codes: []} : WRONG;
+      case 'value':
+        if (typeof value === 'boolean') return {text: value ? yes : no, codes: []};
+        return typeof value === 'string' || Number.isFinite(value) ? {text: () => String(value), codes: []} : WRONG;
+      case 'count':
+        return Number.isSafeInteger(value) ? {text: () => String(value), codes: []} : WRONG;
+      case 'flag':
+        return typeof value === 'boolean' ? {text: value ? yes : no, codes: []} : WRONG;
+      case 'code':
+        return typeof value === 'string' ? {text: codeText(kind.maps, value), codes: [value]} : WRONG;
+      case 'actor': {
+        if (!plain(value)) return WRONG;
+        const id = display(DATA, value.actor_id), type = display(kind.code, value.kind);
+        return {text: tr => `${id.text(tr)} (${type.text(tr)})`, codes: type.codes};
+      }
+      case 'record': {
+        if (!plain(value)) return WRONG;
+        const parts = Object.entries(kind.fields).filter(([key]) => Object.hasOwn(value, key))
+          .map(([key, field]) => [fields[key], display(field, value[key])]);
+        return composite(parts, '; ');
+      }
+      case 'counts': {
+        if (!plain(value)) return WRONG;
+        const parts = Object.entries(value).map(([code, count]) => [codeText([kind.map], code), display(COUNT, count), code]);
+        return composite(parts, '; ');
+      }
+      case 'list':
+        return Array.isArray(value) ? composite(value.map(item => [null, display(kind.item, item)]), ', ') : WRONG;
+      default:
+        throw new Error(`invalid_${name}_display_kind`);
+    }
+  }
+  /** The schema kind and the value at `path` below `kind` and `value`; an unreadable parent gives the unreadable value. */
+  function displayAt(kind, value, path) {
+    for (const key of path) {
+      kind = kind.kind === 'record' ? kind.fields[key] : undefined;
+      if (!kind) throw new Error(`invalid_${name}_display_path`);
+      value = isUnreadable(value) ? value : plain(value) ? value[key] : undefined;
+    }
+    return display(kind, value);
+  }
+  return Object.freeze({display, displayAt});
 }
+
+const TASK_VIEW = createDisplay({fields: TASK_FIELD_TEXT, none: tr => tr.t('task.fact.none'), unreadable: tr => tr.t('task.value.unreadable'),
+  unknown: tr => tr.t('task.value.unknown'), yes: tr => tr.t('task.value.yes'), no: tr => tr.t('task.value.no'), unknownEntry: true, name: 'task'});
 
 /** Show one task value of the schema kind `kind` (an entry of TASK_DISPLAY). Total: every value gives a result.
  *
@@ -2253,62 +2795,10 @@ function codeText(maps, value) {
  * the value in document order (for the `data-value` attribute), and `composite` is true for a record or a list with entries.
  * Null gives the none text, the unreadable value and a value of a wrong JSON type give the unreadable text, and a code outside
  * its maps gives the unknown text. A record shows its declared fields as "label: value" parts, a list its items. */
-export function taskDisplay(kind, value) {
-  if (value === null || value === undefined) return NONE;
-  if (isUnreadable(value)) return WRONG;
-  switch (kind.kind) {
-    case 'data':
-      return typeof value === 'string' || Number.isFinite(value) ? {text: () => String(value), codes: []} : WRONG;
-    case 'count':
-      return Number.isSafeInteger(value) ? {text: () => String(value), codes: []} : WRONG;
-    case 'flag':
-      return typeof value === 'boolean' ? {text: tr => tr.t(value ? 'task.value.yes' : 'task.value.no'), codes: []} : WRONG;
-    case 'code':
-      return typeof value === 'string' ? {text: codeText(kind.maps, value), codes: [value]} : WRONG;
-    case 'actor': {
-      if (!plain(value)) return WRONG;
-      const id = taskDisplay(DATA, value.actor_id), type = taskDisplay(kind.code, value.kind);
-      return {text: tr => `${id.text(tr)} (${type.text(tr)})`, codes: type.codes};
-    }
-    case 'record': {
-      if (!plain(value)) return WRONG;
-      const parts = Object.entries(kind.fields).filter(([key]) => Object.hasOwn(value, key))
-        .map(([key, field]) => [TASK_FIELD_TEXT[key], taskDisplay(field, value[key])]);
-      return composite(parts, '; ');
-    }
-    case 'counts': {
-      if (!plain(value)) return WRONG;
-      const parts = Object.entries(value).map(([name, count]) => [codeText([kind.map], name), taskDisplay(COUNT, count), name]);
-      return composite(parts, '; ');
-    }
-    case 'list':
-      return Array.isArray(value) ? composite(value.map(item => [null, taskDisplay(kind.item, item)]), ', ') : WRONG;
-    default:
-      throw new Error('invalid_task_display_kind');
-  }
-}
-
-/** Join the parts `[label | null, shown, code?]` of a record, a count map or a list; a nested composite value is in parentheses. */
-function composite(parts, separator) {
-  if (!parts.length) return NONE;
-  const nested = shown => shown.composite ? tr => `(${shown.text(tr)})` : shown.text;
-  const texts = parts.map(([label, shown]) => {
-    const value = nested(shown);
-    return label ? tr => `${label(tr)}: ${value(tr)}` : value;
-  });
-  return {text: tr => texts.map(text => text(tr)).join(separator), composite: true,
-    codes: parts.flatMap(([, shown, name]) => name === undefined ? shown.codes : [name, ...shown.codes])};
-}
+export function taskDisplay(kind, value) { return TASK_VIEW.display(kind, value); }
 
 /** The schema kind and the value at `path` below `kind` and `value`; an unreadable parent gives the unreadable value. */
-export function taskDisplayAt(kind, value, path) {
-  for (const key of path) {
-    kind = kind.kind === 'record' ? kind.fields[key] : undefined;
-    if (!kind) throw new Error('invalid_task_display_path');
-    value = isUnreadable(value) ? value : plain(value) ? value[key] : undefined;
-  }
-  return taskDisplay(kind, value);
-}
+export function taskDisplayAt(kind, value, path) { return TASK_VIEW.displayAt(kind, value, path); }
 
 /** The attributes of an element that shows `shown`: `data-value` holds its codes, so a reader of the markup finds each code. */
 export function taskDisplayAttributes(shown) { return {'data-value': shown.codes.join(' ')}; }
@@ -2343,4 +2833,360 @@ for (const [prefix, map, extra] of [['task.phase.', TASK_PHASE_TEXT, []], ['task
     return key;
   });
   if (catalogKeys.join('\n') !== [...keys, ...extra].sort().join('\n')) throw new Error('incomplete_task_map');
+}
+
+// S14: the scope review screen (research.mjs) and the scope_review inspector kind (workspace.mjs).
+// Each map is a finite code-to-text map of one closed list. An import-time check below makes each map equal its catalog namespace.
+
+/** Proposal intent (`smi_tasks.status.INTENTS`). */
+export const RESEARCH_INTENT_TEXT = Object.freeze({
+  refresh: tr => tr.t('research.intent.refresh'),
+  fill: tr => tr.t('research.intent.fill'),
+  expansion: tr => tr.t('research.intent.expansion'),
+});
+/** Knowledge gap of an answer (`AssistantEnrichment._gap`); a null gap shows the none text. */
+export const RESEARCH_GAP_TEXT = Object.freeze({
+  missing_published_information: tr => tr.t('research.gap.missing_published_information'),
+  published_support_unavailable: tr => tr.t('research.gap.published_support_unavailable'),
+  stale_published_information: tr => tr.t('research.gap.stale_published_information'),
+  ambiguous_question_requires_explicit_scope: tr => tr.t('research.gap.ambiguous_question_requires_explicit_scope'),
+});
+/** The installed task routes; another stored route shows the unknown text. */
+export const RESEARCH_ROUTE_TEXT = Object.freeze({
+  'fixture-json': tr => tr.t('research.route.fixture-json'),
+  'offline-keyword-json': tr => tr.t('research.route.offline-keyword-json'),
+  'brightdata-tiktok-keyword': tr => tr.t('research.route.brightdata-tiktok-keyword'),
+});
+/** The route description of the scope review (the facts of the retired detail page); `routeDescriptionKey` picks one. */
+export const RESEARCH_ROUTE_DESCRIPTION_TEXT = Object.freeze({
+  fixture: tr => tr.t('research.routeDescription.fixture'),
+  keywordUnranked: tr => tr.t('research.routeDescription.keywordUnranked'),
+  keywordRanked: tr => tr.t('research.routeDescription.keywordRanked'),
+  live: tr => tr.t('research.routeDescription.live'),
+  unknown: tr => tr.t('research.routeDescription.unknown'),
+});
+/** Spending basis (`research_reads.SPENDING_BASES`). The server code `unknown` shows the unknown-value text (S14 E42). */
+export const RESEARCH_SPENDING_TEXT = Object.freeze({
+  no_external_spend: tr => tr.t('research.spending.no_external_spend'),
+  metered_unknown_final_charge: tr => tr.t('research.spending.metered_unknown_final_charge'),
+  unknown: tr => tr.t('research.value.unknown'),
+});
+/** Uncertainty codes (`research_reads.UNCERTAINTY`). */
+export const RESEARCH_UNCERTAINTY_TEXT = Object.freeze({
+  market_coverage_unknown: tr => tr.t('research.uncertainty.market_coverage_unknown'),
+  capture_time_unknown: tr => tr.t('research.uncertainty.capture_time_unknown'),
+  final_charge_unknown: tr => tr.t('research.uncertainty.final_charge_unknown'),
+  route_cannot_supply_absent_field: tr => tr.t('research.uncertainty.route_cannot_supply_absent_field'),
+  supplied_reference_no_query_discovery: tr => tr.t('research.uncertainty.supplied_reference_no_query_discovery'),
+});
+/** Allowed actions (`research_reads.ALLOWED_ACTIONS`): display data only; each command rechecks authority. */
+export const RESEARCH_ACTION_TEXT = Object.freeze({
+  approve: tr => tr.t('research.action.approve'),
+  submit: tr => tr.t('research.action.submit'),
+});
+/** The approval state that the screen derives from the approval and the task of a proposal (`approvalState` of research.mjs). */
+export const RESEARCH_APPROVAL_TEXT = Object.freeze({
+  not_approved: tr => tr.t('research.approval.not_approved'),
+  approved: tr => tr.t('research.approval.approved'),
+  submitted: tr => tr.t('research.approval.submitted'),
+});
+/** Proposal kind (`research_reads.KINDS`). */
+export const RESEARCH_KIND_TEXT = Object.freeze({
+  journey: tr => tr.t('research.kind.journey'),
+  supplied: tr => tr.t('research.kind.supplied'),
+});
+/** The receipt status of an S14 command. */
+export const RESEARCH_RECEIPT_TEXT = Object.freeze({
+  saved: tr => tr.t('research.receipt.saved'),
+  approved: tr => tr.t('research.receipt.approved'),
+  accepted: tr => tr.t('research.receipt.accepted'),
+  duplicate: tr => tr.t('research.receipt.duplicate'),
+});
+/** Answer status of the AR5 evidence (the `knowledge_answers.status` values that `KnowledgeAssistant` writes). */
+export const RESEARCH_ANSWER_STATUS_TEXT = Object.freeze({
+  succeeded: tr => tr.t('research.answerStatus.succeeded'),
+  empty: tr => tr.t('research.answerStatus.empty'),
+  failed: tr => tr.t('research.answerStatus.failed'),
+  incomplete: tr => tr.t('research.answerStatus.incomplete'),
+  invalid: tr => tr.t('research.answerStatus.invalid'),
+  blocked: tr => tr.t('research.answerStatus.blocked'),
+  meter_failure: tr => tr.t('research.answerStatus.meter_failure'),
+  transport_uncertain: tr => tr.t('research.answerStatus.transport_uncertain'),
+  stale: tr => tr.t('research.answerStatus.stale'),
+});
+/** Answer limitation of the AR5 evidence. */
+export const RESEARCH_LIMITATION_TEXT = Object.freeze({
+  bounded_support: tr => tr.t('research.limitation.bounded_support'),
+  missing_information: tr => tr.t('research.limitation.missing_information'),
+  ambiguous_question: tr => tr.t('research.limitation.ambiguous_question'),
+});
+/** Answer limits of the AR5 evidence (`smi_assistant.answers.LIMITS`, the query unknowns and the limits that the answer read adds). */
+export const RESEARCH_ANSWER_LIMIT_TEXT = Object.freeze({
+  not_complete_market_coverage: tr => tr.t('research.answerLimit.not_complete_market_coverage'),
+  generated_relevance_not_verified_answer: tr => tr.t('research.answerLimit.generated_relevance_not_verified_answer'),
+  source_claims_not_independent_verification: tr => tr.t('research.answerLimit.source_claims_not_independent_verification'),
+  no_external_search_or_enrichment: tr => tr.t('research.answerLimit.no_external_search_or_enrichment'),
+  ranking_within_inspected_window: tr => tr.t('research.answerLimit.ranking_within_inspected_window'),
+  derived_scope_limited_recall: tr => tr.t('research.answerLimit.derived_scope_limited_recall'),
+  indexing_limited_or_unsupported: tr => tr.t('research.answerLimit.indexing_limited_or_unsupported'),
+  no_matching_permitted_published_support: tr => tr.t('research.answerLimit.no_matching_permitted_published_support'),
+  model_input_fact_limit_reached: tr => tr.t('research.answerLimit.model_input_fact_limit_reached'),
+  stale_source_capture: tr => tr.t('research.answerLimit.stale_source_capture'),
+  missing_information: tr => tr.t('research.answerLimit.missing_information'),
+  ambiguous_question: tr => tr.t('research.answerLimit.ambiguous_question'),
+  answer_input_support_unavailable_or_superseded: tr => tr.t('research.answerLimit.answer_input_support_unavailable_or_superseded'),
+});
+/** Finding kind of the AR5 evidence. */
+export const RESEARCH_FINDING_KIND_TEXT = Object.freeze({
+  assertion: tr => tr.t('research.findingKind.assertion'),
+  metric: tr => tr.t('research.findingKind.metric'),
+  interpretation: tr => tr.t('research.findingKind.interpretation'),
+});
+/** Freshness of a finding (`smi_knowledge.queries.store._freshness`): state, reason and basis. */
+export const RESEARCH_FRESHNESS_STATE_TEXT = Object.freeze({
+  fresh: tr => tr.t('research.freshnessState.fresh'),
+  stale: tr => tr.t('research.freshnessState.stale'),
+  unknown: tr => tr.t('research.freshnessState.unknown'),
+  not_assessed: tr => tr.t('research.freshnessState.not_assessed'),
+});
+export const RESEARCH_FRESHNESS_REASON_TEXT = Object.freeze({
+  source_support_unavailable: tr => tr.t('research.freshnessReason.source_support_unavailable'),
+  freshness_threshold_not_configured: tr => tr.t('research.freshnessReason.freshness_threshold_not_configured'),
+  capture_time_unknown: tr => tr.t('research.freshnessReason.capture_time_unknown'),
+  capture_time_in_future: tr => tr.t('research.freshnessReason.capture_time_in_future'),
+});
+export const RESEARCH_FRESHNESS_BASIS_TEXT = Object.freeze({
+  source_capture: tr => tr.t('research.freshnessBasis.source_capture'),
+});
+/** The S14 error reasons: one entry for each code of `smi_review.research_reads.A1_REASONS` (S14 E41). Change both together. */
+export const RESEARCH_REASON_TEXT = Object.freeze({
+  enrichment_proposal_not_found: tr => tr.t('research.reason.enrichment_proposal_not_found'),
+  assistant_enrichment_not_found: tr => tr.t('research.reason.assistant_enrichment_not_found'),
+  knowledge_answer_not_found: tr => tr.t('research.reason.knowledge_answer_not_found'),
+  proposal_scope_conflict: tr => tr.t('research.reason.proposal_scope_conflict'),
+  proposal_request_conflict: tr => tr.t('research.reason.proposal_request_conflict'),
+  approval_request_conflict: tr => tr.t('research.reason.approval_request_conflict'),
+  proposal_already_approved: tr => tr.t('research.reason.proposal_already_approved'),
+  assistant_enrichment_request_conflict: tr => tr.t('research.reason.assistant_enrichment_request_conflict'),
+  task_request_conflict: tr => tr.t('research.reason.task_request_conflict'),
+  proposal_input_changed: tr => tr.t('research.reason.proposal_input_changed'),
+  proposal_approval_required: tr => tr.t('research.reason.proposal_approval_required'),
+  assistant_knowledge_gap_required: tr => tr.t('research.reason.assistant_knowledge_gap_required'),
+  assistant_proposal_not_saved: tr => tr.t('research.reason.assistant_proposal_not_saved'),
+  invalid_enrichment_proposal: tr => tr.t('research.reason.invalid_enrichment_proposal'),
+  invalid_keyword_discovery_scope: tr => tr.t('research.reason.invalid_keyword_discovery_scope'),
+  synthetic_evidence_excluded: tr => tr.t('research.reason.synthetic_evidence_excluded'),
+  approval_confirmation_required: tr => tr.t('research.reason.approval_confirmation_required'),
+  invalid_proposal_cursor: tr => tr.t('research.reason.invalid_proposal_cursor'),
+  proposal_human_approval_required: tr => tr.t('research.reason.proposal_human_approval_required'),
+  answer_requester_required: tr => tr.t('research.reason.answer_requester_required'),
+  human_action_required: tr => tr.t('research.reason.human_action_required'),
+  live_discovery_disabled: tr => tr.t('research.reason.live_discovery_disabled'),
+  offline_task_route_unconfigured: tr => tr.t('research.reason.offline_task_route_unconfigured'),
+  assistant_keyword_discovery_unavailable: tr => tr.t('research.reason.assistant_keyword_discovery_unavailable'),
+  invalid_offline_route: tr => tr.t('research.reason.invalid_offline_route'),
+});
+
+/** The label of each field of an S14 record value (RESEARCH_DISPLAY). */
+export const RESEARCH_FIELD_TEXT = Object.freeze({
+  proposal_id: tr => tr.t('research.field.proposal_id'),
+  workspace_id: tr => tr.t('research.field.workspace_id'),
+  kind: tr => tr.t('research.field.kind'),
+  journey_id: tr => tr.t('research.field.journey_id'),
+  answer_id: tr => tr.t('research.field.answer_id'),
+  created_at: tr => tr.t('research.field.created_at'),
+  proposer: tr => tr.t('research.field.proposer'),
+  purpose: tr => tr.t('research.field.purpose'),
+  intent: tr => tr.t('research.field.intent'),
+  subject_ids: tr => tr.t('research.field.subject_ids'),
+  search_query: tr => tr.t('research.field.search_query'),
+  search_queries: tr => tr.t('research.field.search_queries'),
+  published_from: tr => tr.t('research.field.published_from'),
+  published_before: tr => tr.t('research.field.published_before'),
+  route: tr => tr.t('research.field.route'),
+  route_version: tr => tr.t('research.field.route_version'),
+  scope_version: tr => tr.t('research.field.scope_version'),
+  scope_digest: tr => tr.t('research.field.scope_digest'),
+  limits: tr => tr.t('research.field.limits'),
+  spending_basis: tr => tr.t('research.field.spending_basis'),
+  uncertainty: tr => tr.t('research.field.uncertainty'),
+  approval: tr => tr.t('research.field.approval'),
+  task: tr => tr.t('research.field.task'),
+  allowed_actions: tr => tr.t('research.field.allowed_actions'),
+  references: tr => tr.t('research.field.references'),
+  reference_count: tr => tr.t('research.field.reference_count'),
+  references_truncated: tr => tr.t('research.field.references_truncated'),
+  profile_supplement: tr => tr.t('research.field.profile_supplement'),
+  profile_url: tr => tr.t('research.field.profile_url'),
+  native_id: tr => tr.t('research.field.native_id'),
+  supplementation_policy: tr => tr.t('research.field.supplementation_policy'),
+  selection_policy: tr => tr.t('research.field.selection_policy'),
+  discovery_policy: tr => tr.t('research.field.discovery_policy'),
+  capability: tr => tr.t('research.field.capability'),
+  version: tr => tr.t('research.field.version'),
+  field: tr => tr.t('research.field.field'),
+  max_capture_age_seconds: tr => tr.t('research.field.max_capture_age_seconds'),
+  expected_information_value: tr => tr.t('research.field.expected_information_value'),
+  minimum_information_value: tr => tr.t('research.field.minimum_information_value'),
+  method: tr => tr.t('research.field.method'),
+  recency_rule: tr => tr.t('research.field.recency_rule'),
+  recency_bucket_days: tr => tr.t('research.field.recency_bucket_days'),
+  engagement_rule: tr => tr.t('research.field.engagement_rule'),
+  trend_baseline: tr => tr.t('research.field.trend_baseline'),
+  unknown_disposition: tr => tr.t('research.field.unknown_disposition'),
+  processing_revision: tr => tr.t('research.field.processing_revision'),
+  registry_version: tr => tr.t('research.field.registry_version'),
+  entry_digest: tr => tr.t('research.field.entry_digest'),
+  max_requests: tr => tr.t('research.field.max_requests'),
+  max_pages: tr => tr.t('research.field.max_pages'),
+  max_records: tr => tr.t('research.field.max_records'),
+  max_bytes: tr => tr.t('research.field.max_bytes'),
+  approval_id: tr => tr.t('research.field.approval_id'),
+  approver: tr => tr.t('research.field.approver'),
+  approved_at: tr => tr.t('research.field.approved_at'),
+  task_id: tr => tr.t('research.field.task_id'),
+  status: tr => tr.t('research.field.status'),
+  approved: tr => tr.t('research.field.approved'),
+  gap: tr => tr.t('research.field.gap'),
+  journeys: tr => tr.t('research.field.journeys'),
+  journey_count: tr => tr.t('research.field.journey_count'),
+  journeys_truncated: tr => tr.t('research.field.journeys_truncated'),
+  include_synthetic: tr => tr.t('research.field.include_synthetic'),
+  pending_scope: tr => tr.t('research.field.pending_scope'),
+  completion: tr => tr.t('research.field.completion'),
+  event_id: tr => tr.t('research.field.event_id'),
+  outcome: tr => tr.t('research.field.outcome'),
+  published_count: tr => tr.t('research.field.published_count'),
+  failure_code: tr => tr.t('research.field.failure_code'),
+  available_count: tr => tr.t('research.field.available_count'),
+  later_question_href: tr => tr.t('research.field.later_question_href'),
+  answer_href: tr => tr.t('research.field.answer_href'),
+  usable: tr => tr.t('research.field.usable'),
+  limitation: tr => tr.t('research.field.limitation'),
+  findings: tr => tr.t('research.field.findings'),
+  finding_count: tr => tr.t('research.field.finding_count'),
+  findings_truncated: tr => tr.t('research.field.findings_truncated'),
+  missing_information: tr => tr.t('research.field.missing_information'),
+  support_id: tr => tr.t('research.field.support_id'),
+  value: tr => tr.t('research.field.value'),
+  observation_id: tr => tr.t('research.field.observation_id'),
+  publication_id: tr => tr.t('research.field.publication_id'),
+  captured_at: tr => tr.t('research.field.captured_at'),
+  source_as_of: tr => tr.t('research.field.source_as_of'),
+  freshness: tr => tr.t('research.field.freshness'),
+  state: tr => tr.t('research.field.state'),
+  reason: tr => tr.t('research.field.reason'),
+  basis: tr => tr.t('research.field.basis'),
+  age_seconds: tr => tr.t('research.field.age_seconds'),
+  max_age_seconds: tr => tr.t('research.field.max_age_seconds'),
+  approval_state: tr => tr.t('research.field.approval_state'),
+});
+
+/** A governed answer value: a string or a number as it is, a boolean as yes or no; another type is unreadable. */
+const VALUE = Object.freeze({kind: 'value'});
+const INTENT = code(RESEARCH_INTENT_TEXT);
+const GAP = code(RESEARCH_GAP_TEXT);
+const RESEARCH_ROUTE = code(RESEARCH_ROUTE_TEXT);
+const TASK_LINK = record({task_id: DATA, status: code(TASK_STATUS_TEXT)});
+
+/** The display schema of every S14 value (S14 AC14): AR1 `list` items, AR2 `proposal`, AR3 `enrichments`, AR4 `journey`, AR5
+ * `evidence`, the S14 `receipt`, the `error` reason and the client-derived `derived` approval state. A screen shows an S14 value
+ * only through `researchDisplay` with its entry here. `data` is an open value set: an ID, a time, human text, a reference, a
+ * profile URL (text, never a link) or a configuration name. */
+export const RESEARCH_DISPLAY = Object.freeze({
+  list: record({proposal_id: DATA, created_at: DATA, purpose: DATA, intent: INTENT, route: RESEARCH_ROUTE, approved: FLAG, task_id: DATA}),
+  proposal: record({
+    proposal_id: DATA, workspace_id: DATA, kind: code(RESEARCH_KIND_TEXT), journey_id: DATA, answer_id: DATA, created_at: DATA,
+    proposer: ACTOR, purpose: DATA, intent: INTENT, subject_ids: list(DATA), search_query: DATA, search_queries: list(DATA),
+    published_from: DATA, published_before: DATA, route: RESEARCH_ROUTE, route_version: DATA, scope_version: COUNT, scope_digest: DATA,
+    limits: LIMITS, spending_basis: code(RESEARCH_SPENDING_TEXT), uncertainty: list(code(RESEARCH_UNCERTAINTY_TEXT)),
+    approval: record({approval_id: DATA, approver: ACTOR, approved_at: DATA}), task: TASK_LINK,
+    allowed_actions: list(code(RESEARCH_ACTION_TEXT)),
+    references: list(DATA), reference_count: COUNT, references_truncated: FLAG,
+    profile_supplement: record({profile_url: DATA, native_id: DATA}),
+    supplementation_policy: record({version: DATA, field: DATA, route: DATA, max_capture_age_seconds: COUNT, expected_information_value: COUNT,
+      minimum_information_value: COUNT}),
+    selection_policy: record({version: DATA, method: DATA, recency_rule: DATA, recency_bucket_days: COUNT, engagement_rule: DATA,
+      trend_baseline: DATA, unknown_disposition: DATA}),
+    discovery_policy: record({max_capture_age_seconds: COUNT, processing_revision: DATA}),
+    capability: record({registry_version: DATA, route: RESEARCH_ROUTE, entry_digest: DATA}),
+  }),
+  enrichments: record({answer_id: DATA, gap: GAP,
+    journeys: list(record({journey_id: DATA, proposal_id: DATA, scope_digest: DATA, created_at: DATA, approved: FLAG, task_id: DATA})),
+    journey_count: COUNT, journeys_truncated: FLAG}),
+  journey: record({journey_id: DATA, answer_id: DATA, gap: GAP, include_synthetic: FLAG, proposal_id: DATA,
+    pending_scope: record({purpose: DATA, intent: INTENT, subject_ids: list(DATA), search_queries: list(DATA), published_from: DATA,
+      published_before: DATA}),
+    task: TASK_LINK,
+    completion: record({event_id: DATA, outcome: OUTCOME, published_count: COUNT, failure_code: code(TASK_CODE_TEXT), available_count: COUNT}),
+    later_question_href: DATA, answer_href: DATA}),
+  evidence: record({answer_id: DATA, status: code(RESEARCH_ANSWER_STATUS_TEXT), usable: FLAG, limitation: code(RESEARCH_LIMITATION_TEXT),
+    limits: list(code(RESEARCH_ANSWER_LIMIT_TEXT)),
+    findings: list(record({support_id: DATA, kind: code(RESEARCH_FINDING_KIND_TEXT), value: VALUE, observation_id: DATA, publication_id: DATA,
+      captured_at: DATA, source_as_of: DATA, freshness: record({state: code(RESEARCH_FRESHNESS_STATE_TEXT), reason: code(RESEARCH_FRESHNESS_REASON_TEXT),
+        basis: code(RESEARCH_FRESHNESS_BASIS_TEXT), age_seconds: COUNT, max_age_seconds: COUNT})})),
+    finding_count: COUNT, findings_truncated: FLAG, missing_information: list(DATA)}),
+  receipt: record({status: code(RESEARCH_RECEIPT_TEXT), proposal_id: DATA, scope_digest: DATA, approval_id: DATA, task_id: DATA, journey_id: DATA}),
+  error: record({reason: code(RESEARCH_REASON_TEXT)}),
+  derived: record({approval_state: code(RESEARCH_APPROVAL_TEXT)}),
+});
+
+const RESEARCH_VIEW = createDisplay({fields: RESEARCH_FIELD_TEXT, none: tr => tr.t('research.value.none'),
+  unreadable: tr => tr.t('research.value.unreadable'), unknown: tr => tr.t('research.value.unknown'), yes: tr => tr.t('research.value.yes'),
+  no: tr => tr.t('research.value.no'), unknownEntry: false, name: 'research'});
+
+/** Show one S14 value of the schema kind `kind` (an entry of RESEARCH_DISPLAY). Total: every value gives `{text, codes, composite}`.
+ * Null gives `research.value.none`; the unreadable value and a value of a wrong JSON type (a number in a code leaf) give
+ * `research.value.unreadable`; a code outside its map gives `research.value.unknown`. A raw code or JSON is never the text. */
+export function researchDisplay(kind, value) { return RESEARCH_VIEW.display(kind, value); }
+
+/** The S14 value at `path` below `kind` and `value`, shown as `researchDisplay` shows it. */
+export function researchDisplayAt(kind, value, path) { return RESEARCH_VIEW.displayAt(kind, value, path); }
+
+/** The attributes of an element that shows an S14 value: `data-value` keeps its codes (as `taskDisplayAttributes`). */
+export const researchDisplayAttributes = taskDisplayAttributes;
+
+/** The RESEARCH_ROUTE_DESCRIPTION_TEXT key of an AR2 scope review: the route and, for keyword discovery, the selection policy. */
+export function routeDescriptionKey(proposal) {
+  const route = plain(proposal) ? proposal.route : undefined;
+  if (route === 'fixture-json') return 'fixture';
+  if (route === 'offline-keyword-json') return proposal.selection_policy === null || proposal.selection_policy === undefined ? 'keywordUnranked' : 'keywordRanked';
+  if (route === 'brightdata-tiktok-keyword') return 'live';
+  return 'unknown';
+}
+
+// Import-time check: every field of every record of RESEARCH_DISPLAY has a RESEARCH_FIELD_TEXT label, and every label is used.
+{
+  const used = new Set();
+  const labelled = kind => {
+    if (kind.kind === 'list') labelled(kind.item);
+    if (kind.kind !== 'record') return;
+    for (const [key, field] of Object.entries(kind.fields)) {
+      if (!Object.hasOwn(RESEARCH_FIELD_TEXT, key)) throw new Error('unlabelled_research_field');
+      used.add(key);
+      labelled(field);
+    }
+  };
+  Object.values(RESEARCH_DISPLAY).forEach(root => labelled(root));
+  if (Object.keys(RESEARCH_FIELD_TEXT).some(key => !used.has(key))) throw new Error('unused_research_field');
+}
+
+// Import-time check (as for the task maps): each research map has one entry for each catalog key of its namespace. An entry may
+// also use a `research.value.*` key (the spending basis `unknown`, S14 E42).
+for (const [prefix, map] of [['research.intent.', RESEARCH_INTENT_TEXT], ['research.gap.', RESEARCH_GAP_TEXT], ['research.route.', RESEARCH_ROUTE_TEXT],
+  ['research.routeDescription.', RESEARCH_ROUTE_DESCRIPTION_TEXT], ['research.spending.', RESEARCH_SPENDING_TEXT],
+  ['research.uncertainty.', RESEARCH_UNCERTAINTY_TEXT], ['research.action.', RESEARCH_ACTION_TEXT], ['research.approval.', RESEARCH_APPROVAL_TEXT],
+  ['research.kind.', RESEARCH_KIND_TEXT], ['research.receipt.', RESEARCH_RECEIPT_TEXT], ['research.answerStatus.', RESEARCH_ANSWER_STATUS_TEXT],
+  ['research.limitation.', RESEARCH_LIMITATION_TEXT], ['research.answerLimit.', RESEARCH_ANSWER_LIMIT_TEXT],
+  ['research.findingKind.', RESEARCH_FINDING_KIND_TEXT], ['research.freshnessState.', RESEARCH_FRESHNESS_STATE_TEXT],
+  ['research.freshnessReason.', RESEARCH_FRESHNESS_REASON_TEXT], ['research.freshnessBasis.', RESEARCH_FRESHNESS_BASIS_TEXT],
+  ['research.reason.', RESEARCH_REASON_TEXT], ['research.field.', RESEARCH_FIELD_TEXT]]) {
+  const catalogKeys = Object.keys(catalogs.en).filter(key => key.startsWith(prefix)).sort();
+  const keys = Object.entries(map).flatMap(([value, text]) => {
+    const key = text({t: item => item});
+    if (key === `${prefix}${value}`) return [key];
+    if (key.startsWith('research.value.') && Object.hasOwn(catalogs.en, key)) return [];
+    throw new Error('invalid_research_map');
+  });
+  if (catalogKeys.join('\n') !== keys.sort().join('\n')) throw new Error('incomplete_research_map');
 }

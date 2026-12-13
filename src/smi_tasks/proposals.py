@@ -1,9 +1,9 @@
-"""The S14 proposal reads of the task owner: the proposal page (A1 AR1) and the scope review projection (A1 AR2).
+"""The S14 proposal reads of the task owner: the proposal page (S14 AR1) and the scope review projection (S14 AR2).
 
 Both reads write no row and hold no source value: a proposal holds human-entered scope, route
 configuration, limits and IDs. Each stored JSON value is decoded one top-level key at a time
 with a loader that keeps an oversized number, a non-finite number or nesting that the decoder
-refuses as a damaged marker. A known key of a wrong type therefore reads as the A1 unreadable
+refuses as a damaged marker. A known key of a wrong type therefore reads as the S14 unreadable
 value ``{state: "unreadable", code: "a1_value_unreadable"}`` (a scalar limit as null when it
 is missing) and the read never raises for a stored value (S14 AC2, E15, E28, E30, E72).
 """
@@ -48,7 +48,7 @@ DAMAGED = _Damaged()
 
 
 def unreadable() -> dict[str, str]:
-    """The A1 unreadable value."""
+    """The S14 unreadable value."""
     return {'state': 'unreadable', 'code': A1_VALUE_UNREADABLE}
 
 

@@ -1,4 +1,4 @@
-"""Shared helpers of the S14 A1 tests: a loopback A1 client and the A1 catalog text."""
+"""Shared helpers of the S14 tests: a loopback client and the scope review catalog text."""
 
 from __future__ import annotations
 
@@ -26,6 +26,6 @@ def approve_and_submit(client: HttpApi, proposal_id: str, *, request_id: str | N
 
 
 def route_description(locale: str, key: str) -> str:
-    """The A1 route description text ``research.routeDescription.<key>`` of the client catalog."""
+    """The scope review route description text ``research.routeDescription.<key>`` of the client catalog."""
     from test_task_parity import node_json
     return node_json(f"c.catalogs[{locale!r}]['research.routeDescription.{key}']")

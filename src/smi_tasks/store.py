@@ -379,7 +379,7 @@ class AcquisitionTasks:
         return [{'proposal_id': str(r['id']), 'purpose': r['scope']['purpose'], 'created_at': r['created_at'].isoformat()} for r in rows]
 
     def proposal_page(self, actor: ActorContext, *, after: str | None = None, limit: int = 25) -> dict[str, Any]:
-        """One page of saved revisions, newest first by ``(created_at, id)`` (A1 AR1); writes no row.
+        """One page of saved revisions, newest first by ``(created_at, id)`` (S14 AR1); writes no row.
 
         ``after`` is the ``proposal_id`` of the last item of the prior page. Raises
         ``invalid_proposal_cursor`` before any page SQL for a limit outside 1-100 and for a
@@ -390,7 +390,7 @@ class AcquisitionTasks:
         return proposals.page(self.db, self.workspace_id, after=after, limit=limit)
 
     def proposal_view(self, proposal_id: str, actor: ActorContext) -> dict[str, Any]:
-        """The scope review projection of one revision (A1 AR2); writes no row.
+        """The scope review projection of one revision (S14 AR2); writes no row.
 
         Stored scope, limits and approval values are decoded per key; a known key of a wrong
         type reads as the unreadable value of ``a1_value_unreadable`` and ``intact`` is then

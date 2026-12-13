@@ -74,7 +74,7 @@ The governed controller uses local generations, public owner metadata, monotonic
 | `smi_campaigns.planning` | Proposed measurement plans and human decision notes | Public interfaces for campaigns and exact support |
 | `smi_assistant` | Durable questions and bounded extractive model selection of relevant facts | Public knowledge queries and the shared Responses port |
 | `smi_tasks` | Admission of configured campaign and schedule tasks and of exactly approved assistant tasks, worker ownership and recovery, outcomes, source-free progress events, the task reads TR1 to TR4 and the completion inbox | Public campaigns, ingestion, publication and injected cost operations |
-| `smi_tasks.campaigns` / `assistant` | Coverage discovery that saves first, and regeneration. The exact journey from an answer gap to a proposal, approval and task | Campaign and answer owners, and the interfaces for tasks and completion |
+| `smi_tasks.campaigns` / `assistant` | Coverage discovery that saves first, and regeneration. The exact journey from an answer gap to a proposal, a separate human approval and a separate task submission | Campaign and answer owners, and the interfaces for tasks and completion |
 | `smi_tasks.schedules` / `discovery` / `supplementation` | Keyword authority and day allowance, avoidance that uses captures, and one exact approved choice for a missing field | Task composition and public ports for sources, canonical data and costs |
 | `smi_costs` | Configuration of scopes and rates, usage, forecasts, commitments, admission, final reconciliation and meter recovery | PostgreSQL and an injected resolver for task attribution |
 | `smi_monitoring` | Frozen investigations. Separate recent X evidence, volume alerts and provisional semantic alerts, KB context, promotion and gated periodic polling | Public knowledge and evidence, shared Responses and cost ports |
@@ -138,7 +138,8 @@ flowchart LR
     Brief[Configured campaign role + exact brief] --> Task[Durable bounded task]
     Schedule[Recorded keyword occurrence] --> Task
     Proposal[Explicit bounded proposal] --> Approval[Human approves exact saved scope]
-    Approval --> Task
+    Approval --> Submission[Separate submission of the saved approval]
+    Submission --> Task
     Task --> Worker[run_one: one owned attempt/run]
     Worker --> Ingest[Existing ingestion pipeline]
     Ingest --> Interpret[Catalog-pinned caption preparation]
@@ -211,6 +212,8 @@ The shared Responses route serves criteria, ranking, answers and semantic monito
 Final reconciliation names exact liabilities, keeps audit entries and truthful overage (spend above the ceiling). It never restores a lost response or grants another dispatch. Meter health needs a separate recovery. Billing lag and charges that are unverified or unbounded stay visible. For these charges, the system cannot promise zero overshoot. Commercial rates and real billing acceptance stay external readiness work. See [costs](costs.md) and [source integrations](source-integrations.md).
 
 ## Application, exploration and quality
+
+S14 adds the A1 scope review reads and commands (`smi_review.research_reads`, registered through `decisions.reply`) and the in-process agent tool adapter `smi_review.tools.AgentTools`. The adapter calls only public owners with an automation actor that trusted host code supplies. It has no HTTP route, it cannot approve or regenerate, and it can propose only a scope that the human requester entered ([A1 and tools](local-review.md#research-proposals-and-the-a1-screen)).
 
 `ReviewApp` constructs trusted local actors and composes public owners into escaped forms. It enforces a loopback Host, same-origin writes, CSRF, bounded input, bundled assets and a restrictive response policy. After a restart, the user must reopen the page to get a fresh token. Hosted authentication is future work. Ingestion and catalog registration use the CLI. The browser has no general editor for the database or catalog, and no translation tool. A named automation actor records actual automated preparation. It is not an autonomous agent or a human review.
 

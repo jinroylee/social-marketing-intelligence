@@ -1,4 +1,4 @@
-"""The S14 A1 scope review reads AR1-AR5 and commands AC1-AC3 under ``/api/v1`` (S14 AC2-AC7).
+"""The S14 scope review reads AR1-AR5 and commands AC1-AC3 under ``/api/v1`` (S14 AC2-AC7).
 
 Every route registers through ``decisions.reply`` (a read with its ``ReplyShape``, a command
 behind the admission check), so ``Route.reasons`` is set and the S12 reply budget fits every
@@ -23,8 +23,6 @@ from typing import Any
 
 import psycopg
 
-from smi_ingestion.adapters.keyword_fixture import ROUTE as KEYWORD_ROUTE
-from smi_ingestion.adapters.tiktok_keyword import ROUTE as LIVE_ROUTE
 from smi_ingestion.evidence import EvidenceError
 from smi_ingestion.evidence_sets import ActorContext
 from smi_ingestion.support import IngestedEvidence
@@ -51,10 +49,14 @@ INVALID_REASONS = ('invalid_enrichment_proposal', 'invalid_keyword_discovery_sco
 CONFIGURATION_REASONS = ('proposal_human_approval_required', 'answer_requester_required', 'human_action_required',
                          'live_discovery_disabled', 'offline_task_route_unconfigured', 'assistant_keyword_discovery_unavailable',
                          'invalid_offline_route')
-# The closed reason list of every A1 error; the client map of research.mjs has one entry for each.
+# The closed reason list of every scope review error; the client map of research.mjs has one entry for each.
 A1_REASONS = (*NOT_FOUND_REASONS, *CONFLICT_REASONS, *RESUME_REASONS, *INVALID_REASONS, *CONFIGURATION_REASONS)
 
 FIXTURE_ROUTE = 'fixture-json'
+# The installed route codes, as closed display codes; a capability consumer imports no adapter module (S08 AC12).
+# tests/test_research_reply_budget.py checks that they equal the adapter route constants.
+KEYWORD_ROUTE = 'offline-keyword-json'
+LIVE_ROUTE = 'brightdata-tiktok-keyword'
 SPENDING_BASIS = {FIXTURE_ROUTE: 'no_external_spend', KEYWORD_ROUTE: 'no_external_spend', LIVE_ROUTE: 'metered_unknown_final_charge'}
 SPENDING_BASES = ('no_external_spend', 'metered_unknown_final_charge', 'unknown')
 UNCERTAINTY = ('market_coverage_unknown', 'capture_time_unknown', 'final_charge_unknown', 'route_cannot_supply_absent_field',
@@ -204,7 +206,7 @@ def _strings(value: Any) -> bool:
 
 
 def _body(document: dict, payload_keys: frozenset[str], optional: frozenset[str] = frozenset()) -> tuple[str, dict]:
-    """The A1 command body: exactly ``request_id`` and ``payload``; the payload holds ``payload_keys`` and may hold ``optional``."""
+    """The S14 command body: exactly ``request_id`` and ``payload``; the payload holds ``payload_keys`` and may hold ``optional``."""
     if set(document) != {'request_id', 'payload'} or not isinstance(document['payload'], dict):
         raise invalid()
     payload = document['payload']
@@ -254,7 +256,7 @@ def submission_command(document: dict, captures: dict) -> dict:
 
 
 def receipt(status: str, *, proposal_id=None, scope_digest=None, approval_id=None, task_id=None, journey_id=None) -> ApiRead:
-    """The A1 receipt: IDs, the digest and the status only."""
+    """The S14 receipt: IDs, the digest and the status only."""
     data = {'status': status, 'proposal_id': proposal_id, 'scope_digest': scope_digest, 'approval_id': approval_id,
             'task_id': task_id, 'journey_id': journey_id}
     return ApiRead(data, receipt=data)
