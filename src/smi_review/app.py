@@ -39,6 +39,7 @@ from .forms import identifier, one
 from .http import Response, BUNDLED_ASSETS, asset_response
 from .api import ApiRouter, PresentationSettings, is_api_target
 from .decisions import DecisionWorkspace
+from .research_reads import ResearchReads
 from .task_reads import TaskReads
 from .graph_routes import graph_page_routes
 from .preferences import LocalePreferences
@@ -92,7 +93,8 @@ class ReviewApp:
                                            reviewer=lambda: self.actor, automation=self.worker, default_catalog_id=default_catalog_id)
         self.api = ApiRouter(actor=self.actor, csrf=self.csrf,
             routes=(*self.workspace.routes(), *graph_page_routes(self.graph), *self.decisions.routes(),
-                    *TaskReads(self.tasks, self.lineage, lambda: self.actor).routes()),
+                    *TaskReads(self.tasks, self.lineage, lambda: self.actor).routes(),
+                    *ResearchReads(self.tasks, self.enrichment, lambda: self.actor).routes()),
             preferences=self.preferences,
             capabilities=frozenset(name for name, enabled in (
                 ('schedule_operator', schedule_operator), ('monitoring_operator', monitoring_operator)) if enabled),
@@ -208,7 +210,7 @@ class ReviewApp:
                     match = re.fullmatch(r"/assistant-enrichments/([^/]+)/approve", path)
                     if match:
                         synthetic = one(form, "include_synthetic") == "yes"
-                        journey = self.enrichment.read(identifier(match[1]), self.actor, include_synthetic=synthetic)
+                        journey = self.enrichment.read(identifier(match[1]), self.actor)
                         return self.page("Assistant enrichment journey", enrichment_views.detail(journey, self.csrf, form, code, include_synthetic=synthetic), status)
                     if path == "/knowledge/questions":
                         allowed = {"request_id", "question", "text", "include_synthetic"}
@@ -321,7 +323,7 @@ class ReviewApp:
         match = re.fullmatch(r"/assistant-enrichments/([^/]+)", path)
         if match:
             synthetic = one(query, "include_synthetic") == "yes"
-            return self.page("Assistant enrichment journey", enrichment_views.detail(self.enrichment.read(identifier(match[1]), self.actor, include_synthetic=synthetic), self.csrf, include_synthetic=synthetic))
+            return self.page("Assistant enrichment journey", enrichment_views.detail(self.enrichment.read(identifier(match[1]), self.actor), self.csrf, include_synthetic=synthetic))
         if path == "/knowledge/questions":
             return self.page("Ask current knowledge", answer_views.question_form(self.csrf))
         match = re.fullmatch(r"/knowledge/answers/([^/]+)", path)
@@ -487,7 +489,9 @@ class ReviewApp:
             if one(form, "reviewed") != "yes":
                 raise EvidenceError("proposal_human_approval_required")
             synthetic = one(form, "include_synthetic") == "yes"
-            saved = self.enrichment.approve(identifier(match[1]), self.actor, scope_digest=one(form, "scope_digest"), request_id=request_id, include_synthetic=synthetic)
+            approved = self.enrichment.approve(identifier(match[1]), self.actor, scope_digest=one(form, "scope_digest"), request_id=request_id)
+            saved = self.enrichment.submit(identifier(match[1]), self.actor, approval_id=approved['approval_id'],
+                                           scope_digest=one(form, "scope_digest"), request_id=request_id)
             suffix = "?include_synthetic=yes" if synthetic else ""
             return Response(303, location=f"/assistant-enrichments/{saved['journey_id']}{suffix}")
         if path == "/knowledge/questions":

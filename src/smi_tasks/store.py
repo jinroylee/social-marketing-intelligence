@@ -378,6 +378,28 @@ class AcquisitionTasks:
             rows = connection.execute('SELECT id,scope,created_at FROM enrichment_proposals WHERE workspace_id=%s ORDER BY created_at DESC,id DESC LIMIT 100', (self.workspace_id,)).fetchall()
         return [{'proposal_id': str(r['id']), 'purpose': r['scope']['purpose'], 'created_at': r['created_at'].isoformat()} for r in rows]
 
+    def proposal_page(self, actor: ActorContext, *, after: str | None = None, limit: int = 25) -> dict[str, Any]:
+        """One page of saved revisions, newest first by ``(created_at, id)`` (A1 AR1); writes no row.
+
+        ``after`` is the ``proposal_id`` of the last item of the prior page. Raises
+        ``invalid_proposal_cursor`` before any page SQL for a limit outside 1-100 and for a
+        cursor that is not a proposal of this workspace.
+        """
+        from . import proposals
+        actor.require_workspace(self.workspace_id)
+        return proposals.page(self.db, self.workspace_id, after=after, limit=limit)
+
+    def proposal_view(self, proposal_id: str, actor: ActorContext) -> dict[str, Any]:
+        """The scope review projection of one revision (A1 AR2); writes no row.
+
+        Stored scope, limits and approval values are decoded per key; a known key of a wrong
+        type reads as the unreadable value of ``a1_value_unreadable`` and ``intact`` is then
+        false. Raises ``enrichment_proposal_not_found``.
+        """
+        from . import proposals
+        actor.require_workspace(self.workspace_id)
+        return proposals.view(self.db, self.workspace_id, proposal_id)
+
     def approve_proposal(self, proposal_id: str, actor: ActorContext, *, scope_digest: str, request_id: str) -> dict[str, Any]:
         """Record a configured human's explicit action on the reviewed revision digest."""
         actor.require_workspace(self.workspace_id)
