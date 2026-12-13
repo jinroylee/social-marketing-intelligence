@@ -3,7 +3,11 @@
 import hashlib
 import json
 
+import uuid
+
 import pytest
+
+from a1_support import loopback, route_description
 
 from smi_tasks import AcquisitionTasks, EnrichmentProposal, OfflineRoute, OfflineTaskWorker
 from smi_knowledge import KnowledgePublications, KnowledgeQueries, QueryScope
@@ -98,18 +102,18 @@ def test_http_reviews_explicit_query_window_before_approval_then_reopens_publish
         status, headers, _ = request(url, 'POST', '/proposals', supplied)
         assert status == 303
         path = headers['Location']
-        review = request(url, path=path)[2]
-        assert 'literal-caption-subject-time-v1' in review
-        assert '2026-10-10T00:00:00Z' in review
-        assert 'does not perform query discovery' not in review
-        action = path + '/approve'
-        approval = form(review, action)
-        assert request(url, 'POST', action, approval)[0] == 422
+        review = loopback(url).get(path)[1]['data']
+        assert review['route'] == 'offline-keyword-json' and review['selection_policy'] is None and 'literal-caption-subject-time-v1' in route_description('en', 'keywordUnranked')
+        assert review['published_before'] == '2026-10-10T00:00:00Z'
+        assert 'does not perform query discovery' not in route_description('en', 'keywordUnranked')
+        action = path + '/approval'
+        approval = {'request_id': str(uuid.uuid4()), 'payload': {'scope_digest': review['scope_digest'], 'confirmed': False}}
+        assert loopback(url).post(action, approval)[0] == 400
         assert tasks.list(HUMAN) == []
-        approval['reviewed'] = ['yes']
-        status, headers, _ = request(url, 'POST', action, approval)
-        assert status == 303
-        task_path = headers['Location']
+        approval['payload']['confirmed'] = True
+        status, approved = loopback(url).post(action, approval)
+        assert status == 200
+        task_path = '/tasks/' + loopback(url).post(path + '/submission', {'request_id': approval['request_id'], 'payload': {'scope_digest': review['scope_digest'], 'approval_id': approved['receipt']['approval_id']}})[1]['receipt']['task_id']
     completed = OfflineTaskWorker(tasks.db, evidence.root).run_one(task_path.split('/')[-1], WORKER)
     with running(ReviewApp(tasks.db, actor_id=HUMAN.actor_id)) as url:
         detail = task_page(url, task_path)[2]

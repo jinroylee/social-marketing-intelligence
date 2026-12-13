@@ -394,6 +394,10 @@ S10_ROUTES = {('GET', '/bootstrap'), ('GET', '/campaigns'), ('GET', '/source-cap
               ('POST', '/preferences/locale'), ('GET', '/graph/searches/(?P<search_id>[^/]+)/pages')}
 S13_ROUTES = {('GET', '/tasks'), ('GET', '/tasks/(?P<task_id>[^/]+)'), ('GET', '/tasks/(?P<task_id>[^/]+)/events'),
               ('GET', '/tasks/(?P<task_id>[^/]+)/lineage')}
+S14_ROUTES = {('GET', '/proposals'), ('GET', '/proposals/(?P<proposal_id>[^/]+)'), ('GET', '/answers/(?P<answer_id>[^/]+)/enrichments'),
+              ('GET', '/assistant-enrichments/(?P<journey_id>[^/]+)'), ('GET', '/proposals/(?P<proposal_id>[^/]+)/evidence'),
+              ('POST', '/answers/(?P<answer_id>[^/]+)/enrichments'), ('POST', '/proposals/(?P<proposal_id>[^/]+)/approval'),
+              ('POST', '/proposals/(?P<proposal_id>[^/]+)/submission')}
 
 
 def test_e64_s12_routes_are_r1_to_r19_and_no_tool_route(stack, tmp_path):
@@ -403,8 +407,8 @@ def test_e64_s12_routes_are_r1_to_r19_and_no_tool_route(stack, tmp_path):
     assert decisions == S12_ROUTES | GOVERNED_ROUTES and len(decisions) == 19
     assert all(r.reasons for r in app.decisions.routes())
     routes = [(r.method, r.pattern) for r in app.api.routes]
-    assert len(routes) == len(set(routes)) == len(S10_ROUTES) + 19 + len(S13_ROUTES)
-    assert set(routes) == S10_ROUTES | S12_ROUTES | GOVERNED_ROUTES | S13_ROUTES
+    assert len(routes) == len(set(routes)) == len(S10_ROUTES) + 19 + len(S13_ROUTES) + len(S14_ROUTES)
+    assert set(routes) == S10_ROUTES | S12_ROUTES | GOVERNED_ROUTES | S13_ROUTES | S14_ROUTES
     assert not any('tool' in pattern for _, pattern in routes)
     assert not any(r.reasons for r in app.api.routes if (r.method, r.pattern) in S10_ROUTES)
 

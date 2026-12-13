@@ -173,18 +173,16 @@ def sentences(text):
 
 
 def test_source_order_sentences_name_the_selection_policy_condition():
-    from smi_review import proposal_views
+    from a1_support import route_description
     views = read('src/smi_review/proposal_views.py')
     form = views.split('Bounded offline keyword discovery: one literal', 1)[1].split("</p>'", 1)[0]
     tasks = read('docs/tasks.md').split('Results follow the response order of the source', 1)[1].split('\n', 1)[0]
     guide = read('docs/user-guide.md').split('The results follow the order of the source response', 1)[1].split('\n', 1)[0]
     for text in (form, tasks, guide):
         assert 'selection policy' in text and 'without' in text.lower(), text
-    proposal = {'proposal_id': 'p', 'workspace_id': 'local', 'proposer': {}, 'created_at': 't', 'limits': {}, 'scope_version': 'v',
-                'scope_digest': 'd', 'approval': None, 'task': None,
-                'scope': {'purpose': 'p', 'intent': 'expansion', 'route': 'offline-keyword-json', 'discovery': {'query': 'q'}}}
-    unranked = proposal_views.detail(proposal, 'c')
-    ranked = proposal_views.detail({**proposal, 'scope': {**proposal['scope'], 'selection_policy': {'version': 'v'}}}, 'c')
+    proposal = {'route': 'offline-keyword-json', 'selection_policy': None}
+    unranked = route_description('en', 'keywordUnranked' if proposal['selection_policy'] is None else 'keywordRanked')
+    ranked = route_description('en', 'keywordRanked' if {**proposal, 'selection_policy': {'version': 'v'}}['selection_policy'] else 'keywordUnranked')
     assert any('source response order' in s for s in sentences(unranked))
     assert sentences(ranked) == [] and 'pinned selection policy' in ranked
 

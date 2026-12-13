@@ -2,14 +2,13 @@
 
 The retired pages rendered owner reads (``AcquisitionTasks.list_proposals`` and ``read_proposal``,
 ``AssistantEnrichment.context`` and ``read``). Each test takes the facts of one retired page from the
-same owner read and finds each one in the A1 data. ``LEGACY`` also renders the retired view while it
-exists, to show that the fact list holds every fact of the page.
+same owner read and finds each one in the A1 data. Before the retirement commit, each test also rendered
+the retired view and found each fact there (see the commit "parity of each retired proposal and journey
+page with the A1 reads"); the views are removed now.
 """
 
 from __future__ import annotations
 
-import html
-import json
 from datetime import datetime
 
 import pytest
@@ -23,13 +22,6 @@ pytestmark = pytest.mark.clock_sensitive
 
 def instant(text: str) -> datetime:
     return datetime.fromisoformat(text)
-
-
-def legacy(page: str, facts: list) -> None:
-    """Each fact shows in the retired page (escaped as that page escaped it)."""
-    for fact in facts:
-        text = fact if isinstance(fact, str) else json.dumps(fact, ensure_ascii=False)
-        assert html.escape(text, quote=True) in page, text
 
 
 def journey_with_task(stack, tmp_path):
@@ -48,8 +40,6 @@ def test_parity_proposal_index_facts_are_in_ar1(stack, tmp_path):
     for proposal in owner:
         item = items[proposal['proposal_id']]
         assert item['purpose'] == proposal['purpose'] and instant(item['created_at']) == instant(proposal['created_at'])
-    from smi_review import proposal_views
-    legacy(proposal_views.index(owner), [f'/proposals/{p["proposal_id"]}' for p in owner] + [p['purpose'] for p in owner])
 
 
 def test_parity_proposal_detail_facts_are_in_ar2(stack, tmp_path):
@@ -71,10 +61,6 @@ def test_parity_proposal_detail_facts_are_in_ar2(stack, tmp_path):
     assert instant(data['approval']['approved_at']) == instant(approval['approved_at'])
     assert data['task']['task_id'] == approval['task_id'] == task_id
     assert (data['journey_id'], data['answer_id']) == (receipt['journey_id'], answer['answer_id'])
-    from smi_review import proposal_views
-    legacy(proposal_views.detail(proposal, 'csrf'), [proposal['workspace_id'], proposal['proposer'], scope['purpose'], scope['intent'],
-                                                    proposal['limits'], proposal['scope_version'], proposal['scope_digest'],
-                                                    f'/tasks/{task_id}'])
 
 
 def test_parity_enrichment_form_facts_are_in_ar3(stack, tmp_path):
@@ -82,9 +68,6 @@ def test_parity_enrichment_form_facts_are_in_ar3(stack, tmp_path):
     context = journey.context(answer['answer_id'], HUMAN, include_synthetic=True)
     data = api.get(f'/answers/{answer["answer_id"]}/enrichments?synthetic=true')[1]['data']
     assert (data['answer_id'], data['gap']) == (answer['answer_id'], context['gap']) and data['journeys'] == []
-    from smi_review import enrichment_views
-    legacy(enrichment_views.proposal_form(context, 'csrf', include_synthetic=True),
-           [context['gap'], f'/knowledge/answers/{answer["answer_id"]}/enrichments', 'refresh', 'fill', 'expansion'])
 
 
 def test_parity_journey_detail_facts_are_in_ar4(stack, tmp_path):
@@ -96,6 +79,3 @@ def test_parity_journey_detail_facts_are_in_ar4(stack, tmp_path):
     assert data['task'] == {'task_id': task_id, 'status': owner['task']['status']}
     assert data['completion']['event_id'] == owner['completion']['event_id']
     assert data['completion']['outcome'] == owner['completion']['outcome']
-    from smi_review import enrichment_views
-    legacy(enrichment_views.detail(owner, 'csrf'), [f'/knowledge/answers/{answer["answer_id"]}', '/knowledge/questions', owner['gap'],
-                                                     f'/tasks/{task_id}', f'/inbox/{owner["completion"]["event_id"]}'])

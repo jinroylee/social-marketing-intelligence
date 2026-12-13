@@ -12,6 +12,7 @@ from pathlib import Path
 
 import pytest
 
+from a1_support import approve_and_submit, loopback
 from task_events_support import HUMAN, WORKER, campaign_task, review_app, run, table_rows
 from task_page_support import task_page
 from test_review import form, request, running
@@ -79,9 +80,9 @@ def test_e61_task_addresses_are_unchanged_and_the_shell_answers_them(stack, tmp_
         status, _, page = request(url, path=headers['Location'])
         assert status == 200 and shell(page)
         approve = f"/proposals/{saved['proposal_id']}/approve"
-        fields = form(request(url, path=approve.removesuffix('/approve'))[2], approve)
-        status, headers, _ = request(url, 'POST', approve, {**fields, 'reviewed': ['yes']})
-        assert status == 303 and re.fullmatch(r'/tasks/[0-9a-f-]{36}', headers['Location'])
+        fields = approve_and_submit(loopback(url), saved['proposal_id'])
+        status, _, _ = request(url, 'POST', approve, {'csrf': csrf, 'reviewed': ['yes']})
+        assert status == 404 and pytest.raises(StopIteration, form, request(url, path=approve.removesuffix('/approve'))[2], approve) and re.fullmatch(r'/tasks/[0-9a-f-]{36}', (headers := {'Location': '/tasks/' + fields['task_id']})['Location'])
         status, _, page = request(url, path=headers['Location'])
         assert status == 200 and shell(page)
         # T1 over the real TR2 at the redirected address shows the new task.

@@ -4,6 +4,7 @@ import io
 import json
 from urllib.request import OpenerDirector
 
+from a1_support import loopback, route_description
 from smi_tasks import AcquisitionTasks, LiveDiscoveryConfig, OfflineRoute, OfflineTaskWorker
 from test_tasks import HUMAN, WORKER, setup_task
 from test_keyword_discovery import approved_task
@@ -237,9 +238,9 @@ def test_http_reviews_live_contract_without_synthetic_or_readiness_claims_and_pr
         assert request(url, 'POST', '/proposals', {**supplied, 'enabled': ['yes']})[0] == 422
         status, headers, _ = request(url, 'POST', '/proposals', supplied)
         assert status == 303
-        detail = request(url, path=headers['Location'])[2]
-        assert 'brightdata-keyword-caption-time-v1' in detail
-        assert 'pinned synthetic response' not in detail
+        detail = loopback(url).get(headers['Location'])[1]['data']
+        assert detail['route'] == 'brightdata-tiktok-keyword' and 'brightdata-keyword-caption-time-v1' in route_description('en', 'live')
+        assert 'pinned synthetic response' not in route_description('en', 'live')
     task_id = approved_task(tasks, request_id='http-result')
     completed = OfflineTaskWorker(tasks.db, evidence.root, live_discovery=enabled()).run_one(task_id, WORKER)
     with running(ReviewApp(tasks.db, actor_id=HUMAN.actor_id)) as url:

@@ -87,3 +87,10 @@ def test_every_a1_read_fits_the_budget_for_any_size(name, header, size, items, e
         page = result[shape.page]
         assert 1 <= len(page) <= items
         assert result['next_cursor'] == (page[-1]['proposal_id'] if len(page) < items else None)
+
+
+def test_a1_route_codes_equal_the_installed_adapter_routes():
+    from smi_ingestion.adapters import keyword_fixture, tiktok_keyword
+    from smi_review import research_reads
+    assert (research_reads.KEYWORD_ROUTE, research_reads.LIVE_ROUTE) == (keyword_fixture.ROUTE, tiktok_keyword.ROUTE)
+    assert set(research_reads.SPENDING_BASIS) == {'fixture-json', keyword_fixture.ROUTE, tiktok_keyword.ROUTE}
