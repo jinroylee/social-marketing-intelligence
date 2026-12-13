@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 import uuid
 from datetime import datetime, timezone
 from html import escape
@@ -143,6 +144,39 @@ def tasks_shell() -> str:
     return ('<div class="heading"><div><p class="eyebrow" data-i18n="task.eyebrow">Pipeline</p>'
             '<h1 data-i18n="task.title">Acquisition tasks</h1></div></div>'
             '<section data-tasks aria-live="polite"></section><section data-workspace-detail aria-live="polite"></section>')
+
+
+RESEARCH_ADDRESSES = ((re.compile(r'/proposals'), 'proposals', None),
+                      (re.compile(r'/proposals/([^/]+)'), 'proposal', 'data-proposal-id'),
+                      (re.compile(r'/knowledge/answers/([^/]+)/enrichment/new'), 'enrichment-new', 'data-answer-id'),
+                      (re.compile(r'/assistant-enrichments/([^/]+)'), 'journey', 'data-journey-id'))
+
+
+def research_mount(path: str) -> tuple[str, str | None, str | None] | None:
+    """The scope review view of a shell address (S14-Q3) as ``(view, attribute, path ID)``, or None for another path.
+
+    The path ID is not validated here: the client sends it to the S14 read, which answers not found.
+    """
+    for pattern, view, attribute in RESEARCH_ADDRESSES:
+        match = pattern.fullmatch(path)
+        if match:
+            return view, attribute, match[1] if attribute else None
+    return None
+
+
+def research_shell(view: str, attribute: str | None, identifier: str | None, *, synthetic: bool = False) -> str:
+    """Static mount points of the S14 scope review screen (AC14); data comes from the /api/v1 S14 reads.
+
+    ``research.mjs`` mounts on ``[data-research]`` and reads ``data-research-view`` and the one ID
+    attribute of the view; the workspace module mounts only the shared inspector. ``synthetic`` (the page
+    query ``include_synthetic=yes`` of the answer page links) sets ``data-include-synthetic="true"``: the
+    new-enrichment view then reads AR3 with ``synthetic=true`` and sends ``include_synthetic`` true in AC1.
+    """
+    target = (f' {attribute}="{e(identifier)}"' if attribute else '') + (' data-include-synthetic="true"' if synthetic else '')
+    return ('<div class="heading"><div><p class="eyebrow" data-i18n="research.eyebrow">Research</p>'
+            '<h1 data-i18n="research.title">Enrichment proposals</h1></div></div>'
+            f'<section data-research data-research-view="{e(view)}"{target} aria-live="polite"></section>'
+            '<section data-workspace-detail aria-live="polite"></section>')
 
 
 def dataset_comparison_page(campaign, current, datasets, csrf, error=None) -> str:

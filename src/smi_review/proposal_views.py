@@ -1,17 +1,8 @@
-"""Supplied enrichment scope and exact named-human approval, without generation."""
+"""The supplied enrichment proposal form (``GET /proposals/new``); the S14 scope review screen reviews and approves the saved proposal."""
 
-import json
 import uuid
 
-from .views import checked, e, error_message, hidden, options, value
-
-
-def index(proposals):
-    """List immutable proposal revisions separately from submitted tasks."""
-    content = '<h1>Enrichment proposals</h1><p><a href="/proposals/new">Supply an enrichment proposal</a></p>'
-    for proposal in proposals:
-        content += f'<p><a href="/proposals/{e(proposal["proposal_id"])}">{e(proposal["purpose"])}</a> · {e(proposal["created_at"])}</p>'
-    return content
+from .views import e, error_message, hidden, options, value
 
 
 def supplied_form(csrf, route, submitted=None, error=None, *, live_enabled=False):
@@ -47,35 +38,3 @@ def supplied_form(csrf, route, submitted=None, error=None, *, live_enabled=False
         for name, label in (('profile_url', 'Exact profile URL'), ('profile_native_id', 'Expected stable native account ID')):
             content += f'<label>{e(label)}<input name="{e(name)}" value="{e(value(submitted, name))}" maxlength="200"></label>'
     return content + '<button type="submit">Save proposal for review</button></form>'
-
-
-def detail(proposal, csrf, submitted=None, error=None, *, approval_action=None, include_synthetic=False):
-    """Display the exact revision/configuration and an explicit approval interaction."""
-    content = f'<h1>Review enrichment proposal</h1><p>Immutable proposal revision {e(proposal["proposal_id"])}</p><p><a href="/proposals">All proposals</a></p>'
-    if error:
-        content += error_message(error)
-    for label, item in (('Workspace', proposal['workspace_id']), ('Proposed by', proposal['proposer']),
-                         ('Created', proposal['created_at']), ('Purpose', proposal['scope']['purpose']),
-                         ('Refresh / fill / expansion intent', proposal['scope']['intent']), ('Exact subject / search and input scope', proposal['scope']),
-                         ('Limits', proposal['limits']), ('Scope version', proposal['scope_version']), ('Scope digest', proposal['scope_digest'])):
-        content += f'<p>{e(label)}: {e(json.dumps(item, ensure_ascii=False))}</p>'
-    if proposal['scope']['route'] == 'brightdata-tiktok-keyword':
-        content += '<p>Bright Data TikTok keyword discovery · brightdata-keyword-caption-time-v1. At most one returned post; local all-term caption and half-open publication-time eligibility. Subjects remain approved investigation context. Capture/measurement times and final charges may remain unknown. Human proposal approval does not supply server enablement, source-use permission, execution authorization or cost configuration.</p>'
-    elif proposal['scope'].get('discovery'):
-        order = ('in the bounded recency and engagement order of the pinned selection policy' if 'selection_policy' in proposal['scope']
-                 else 'in source response order (no selection policy)')
-        content += f'<p>Bounded offline keyword discovery · literal-caption-subject-time-v1. All query terms, any exact subject and the half-open publication-time window select the pinned synthetic response {order}. Capture times remain original; market coverage is unknown. Approval does not grant live access or expand limits.</p>'
-    else:
-        content += '<p>The synthetic fixture route reads only the listed supplied references. Search queries describe approved intent; this route does not perform query discovery. Approval does not grant live access or expand task limits.</p>'
-    approval = proposal['approval']
-    if approval:
-        content += f'<p>Human approval: {e(json.dumps(approval, ensure_ascii=False))}</p>'
-        if approval['task_id']:
-            return content + f'<p><a href="/tasks/{e(approval["task_id"])}">Resulting acquisition task</a></p>'
-    action = approval_action or f'/proposals/{proposal["proposal_id"]}/approve'
-    content += f'<form action="{e(action)}" method="post">'
-    if approval_action:
-        content += hidden('include_synthetic', 'yes' if include_synthetic else '')
-    content += hidden('csrf', csrf) + hidden('request_id', approval['request_id'] if approval else value(submitted, 'request_id', str(uuid.uuid4()))) + hidden('scope_digest', proposal['scope_digest'])
-    content += f'<label><input type="checkbox" name="reviewed" value="yes"{checked(value(submitted, "reviewed") == "yes")} required>I approve this exact proposal revision, scope and limits in this workspace.</label>'
-    return content + '<button type="submit">Approve exact scope and submit task</button></form>'

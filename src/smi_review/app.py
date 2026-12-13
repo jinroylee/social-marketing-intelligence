@@ -39,6 +39,7 @@ from .forms import identifier, one
 from .http import Response, BUNDLED_ASSETS, asset_response
 from .api import ApiRouter, PresentationSettings, is_api_target
 from .decisions import DecisionWorkspace
+from .research_reads import ResearchReads
 from .task_reads import TaskReads
 from .graph_routes import graph_page_routes
 from .preferences import LocalePreferences
@@ -92,7 +93,8 @@ class ReviewApp:
                                            reviewer=lambda: self.actor, automation=self.worker, default_catalog_id=default_catalog_id)
         self.api = ApiRouter(actor=self.actor, csrf=self.csrf,
             routes=(*self.workspace.routes(), *graph_page_routes(self.graph), *self.decisions.routes(),
-                    *TaskReads(self.tasks, self.lineage, lambda: self.actor).routes()),
+                    *TaskReads(self.tasks, self.lineage, lambda: self.actor).routes(),
+                    *ResearchReads(self.tasks, self.enrichment, lambda: self.actor).routes()),
             preferences=self.preferences,
             capabilities=frozenset(name for name, enabled in (
                 ('schedule_operator', schedule_operator), ('monitoring_operator', monitoring_operator)) if enabled),
@@ -192,24 +194,9 @@ class ReviewApp:
                             self.schedule_operator, {k: v for k, v in form.items() if k in allowed}, code), status)
                     if path == "/proposals":
                         return self.page("Supply enrichment proposal", proposal_views.supplied_form(self.csrf, self.tasks.route, form, code, live_enabled=self.tasks.live_discovery_enabled), status)
-                    match = re.fullmatch(r"/proposals/([^/]+)/approve", path)
-                    if match:
-                        proposal = self.tasks.read_proposal(identifier(match[1]), self.actor)
-                        return self.page("Review enrichment proposal", proposal_views.detail(proposal, self.csrf, form, code), status)
                     match = re.fullmatch(r"/campaigns/([^/]+)/tasks", path)
                     if match:
                         return self._task_page(identifier(match[1]), form, code, status)
-                    match = re.fullmatch(r"/knowledge/answers/([^/]+)/enrichments", path)
-                    if match:
-                        allowed = {"request_id", "intent", "subject_ids", "search_query", "published_from", "published_before", "include_synthetic"}
-                        synthetic = one(form, "include_synthetic") == "yes"
-                        context = self.enrichment.context(identifier(match[1]), self.actor, include_synthetic=synthetic)
-                        return self.page("Propose bounded enrichment", enrichment_views.proposal_form(context, self.csrf, {k: v for k, v in form.items() if k in allowed}, code, include_synthetic=synthetic), status)
-                    match = re.fullmatch(r"/assistant-enrichments/([^/]+)/approve", path)
-                    if match:
-                        synthetic = one(form, "include_synthetic") == "yes"
-                        journey = self.enrichment.read(identifier(match[1]), self.actor, include_synthetic=synthetic)
-                        return self.page("Assistant enrichment journey", enrichment_views.detail(journey, self.csrf, form, code, include_synthetic=synthetic), status)
                     if path == "/knowledge/questions":
                         allowed = {"request_id", "question", "text", "include_synthetic"}
                         return self.page("Ask current knowledge", answer_views.question_form(self.csrf, {k: v for k, v in form.items() if k in allowed}, code), status)
@@ -301,27 +288,18 @@ class ReviewApp:
         match = re.fullmatch(r"/inbox/([^/]+)", path)
         if match:
             return self.page("Task completion", inbox_views.detail(self.inbox.read(identifier(match[1]), self.actor)))
-        if path == "/proposals":
-            return self.page("Enrichment proposals", proposal_views.index(self.tasks.list_proposals(self.actor)))
         if path == "/proposals/new":
             return self.page("Supply enrichment proposal", proposal_views.supplied_form(self.csrf, self.tasks.route, live_enabled=self.tasks.live_discovery_enabled))
-        match = re.fullmatch(r"/proposals/([^/]+)", path)
-        if match:
-            return self.page("Review enrichment proposal", proposal_views.detail(self.tasks.read_proposal(identifier(match[1]), self.actor), self.csrf))
+        shell = views.research_mount(path)
+        if shell is not None:
+            # S14 AC14: the scope review client shell; an unknown or malformed ID also gets the shell (the screen shows not found).
+            return self.page("Research proposals", views.research_shell(*shell, synthetic=one(query, "include_synthetic") == "yes"), translated=True)
         if path == "/tasks" or re.fullmatch(r"/tasks/[^/]+", path):
             # S13 AC11: the client shell of T1; an unknown or malformed task ID also gets the shell (T1 shows not found).
             return self.page("Acquisition tasks", views.tasks_shell(), translated=True)
         match = re.fullmatch(r"/campaigns/([^/]+)/tasks/new", path)
         if match:
             return self._task_page(identifier(match[1]))
-        match = re.fullmatch(r"/knowledge/answers/([^/]+)/enrichment/new", path)
-        if match:
-            synthetic = one(query, "include_synthetic") == "yes"
-            return self.page("Propose bounded enrichment", enrichment_views.proposal_form(self.enrichment.context(identifier(match[1]), self.actor, include_synthetic=synthetic), self.csrf, include_synthetic=synthetic))
-        match = re.fullmatch(r"/assistant-enrichments/([^/]+)", path)
-        if match:
-            synthetic = one(query, "include_synthetic") == "yes"
-            return self.page("Assistant enrichment journey", enrichment_views.detail(self.enrichment.read(identifier(match[1]), self.actor, include_synthetic=synthetic), self.csrf, include_synthetic=synthetic))
         if path == "/knowledge/questions":
             return self.page("Ask current knowledge", answer_views.question_form(self.csrf))
         match = re.fullmatch(r"/knowledge/answers/([^/]+)", path)
@@ -452,17 +430,6 @@ class ReviewApp:
                 if one(form, "profile_url") or one(form, "profile_native_id") else None)
             saved = self.tasks.save_proposal(proposal, self.actor, request_id=request_id)
             return Response(303, location=f"/proposals/{saved['proposal_id']}")
-        match = re.fullmatch(r"/proposals/([^/]+)/approve", path)
-        if match:
-            if not form.keys() <= {"csrf", "request_id", "scope_digest", "reviewed"}:
-                raise EvidenceError("invalid_form")
-            if one(form, "reviewed") != "yes":
-                raise EvidenceError("proposal_human_approval_required")
-            proposal_id = identifier(match[1])
-            approval = self.tasks.approve_proposal(proposal_id, self.actor, scope_digest=one(form, "scope_digest"), request_id=request_id)
-            submitted = self.tasks.submit_approved(proposal_id, self.actor, approval_id=approval['approval_id'],
-                scope_digest=one(form, "scope_digest"), request_id=request_id)
-            return Response(303, location=f"/tasks/{submitted['task_id']}")
         match = re.fullmatch(r"/campaigns/([^/]+)/tasks", path)
         if match:
             if not form.keys() <= {"csrf", "request_id", "brief_id", "purpose"}:
@@ -470,26 +437,6 @@ class ReviewApp:
             submitted = self.tasks.submit_campaign(identifier(match[1]), self.actor, brief_id=identifier(one(form, "brief_id")),
                                                     purpose=one(form, "purpose"), request_id=request_id)
             return Response(303, location=f"/tasks/{submitted['task_id']}")
-        match = re.fullmatch(r"/knowledge/answers/([^/]+)/enrichments", path)
-        if match:
-            if not form.keys() <= {"csrf", "request_id", "intent", "subject_ids", "search_query", "published_from", "published_before", "include_synthetic"} or one(form, "include_synthetic") not in {"", "yes"}:
-                raise EvidenceError("invalid_form")
-            synthetic = one(form, "include_synthetic") == "yes"
-            saved = self.enrichment.propose(identifier(match[1]), self.actor, request_id=request_id,
-                intent=one(form, "intent"), subject_ids=tuple(v.strip() for v in one(form, "subject_ids").splitlines() if v.strip()),
-                search_query=one(form, "search_query"), published_from=one(form, "published_from"), published_before=one(form, "published_before"), include_synthetic=synthetic)
-            suffix = "?include_synthetic=yes" if synthetic else ""
-            return Response(303, location=f"/assistant-enrichments/{saved['journey_id']}{suffix}")
-        match = re.fullmatch(r"/assistant-enrichments/([^/]+)/approve", path)
-        if match:
-            if not form.keys() <= {"csrf", "request_id", "scope_digest", "reviewed", "include_synthetic"} or one(form, "include_synthetic") not in {"", "yes"}:
-                raise EvidenceError("invalid_form")
-            if one(form, "reviewed") != "yes":
-                raise EvidenceError("proposal_human_approval_required")
-            synthetic = one(form, "include_synthetic") == "yes"
-            saved = self.enrichment.approve(identifier(match[1]), self.actor, scope_digest=one(form, "scope_digest"), request_id=request_id, include_synthetic=synthetic)
-            suffix = "?include_synthetic=yes" if synthetic else ""
-            return Response(303, location=f"/assistant-enrichments/{saved['journey_id']}{suffix}")
         if path == "/knowledge/questions":
             if not form.keys() <= {"csrf", "request_id", "question", "text", "include_synthetic"} or one(form, "include_synthetic") not in {"", "yes"}:
                 raise EvidenceError("invalid_form")

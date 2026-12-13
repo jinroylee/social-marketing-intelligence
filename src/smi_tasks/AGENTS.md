@@ -25,6 +25,8 @@ For the single live keyword extension, read [the live task contract](../../docs/
 
 For the optional nickname extension, follow [the supplementary owner](supplementation/AGENTS.md). Pin exact approved profile URL/native ID and trusted policy; append at most one profile operation to the original run/budgets/receipt. Revalidate current gates after recovery. Recorded schedule authority includes the pinned policy but grants no profile target; missing target keeps primary collection unchanged.
 
+S14 proposal reads (`proposals.py`): `AcquisitionTasks.proposal_page` (newest first by `(created_at, id)`, limit 1–100, cursor = the last proposal ID, `invalid_proposal_cursor`) and `proposal_view` (the scope review projection) are read ports of the scope review screen. They decode each stored scope, limits and approval value on its own with the tolerant decoder; a value of a wrong type, a number out of range or a refused nesting reads as `{state: "unreadable", code: "a1_value_unreadable"}` and sets `intact` false, never an exception. They write no row. Keep proposal SQL here; the review package only composes these reads.
+
 For assistant knowledge-gap proposal composition, exact asker ownership, interrupted proposal linkage or follow-up completion, follow [the journey owner](assistant/AGENTS.md). Keep all proposal/approval/task SQL here and expose original proposer-bound request recovery through `find_proposal`; replaying a saved revision does not rebind it to current route files.
 
 For the read-only pipeline projection and its TR4 composition (`TaskLineage.current`), follow [the lineage owner](lineage/AGENTS.md). Keep historical effects and current support/cost coverage separate, and compose public owner reads without files, credentials or acquisition.

@@ -208,7 +208,7 @@ def test_ac3_registry_module_opens_no_file_network_or_database(monkeypatch):
 
 
 @pytest.mark.parametrize('module', ['src/smi_review/proposal_views.py', 'src/smi_review/task_views.py',
-                                    'src/smi_tasks/assistant/__init__.py'])
+                                    'src/smi_tasks/assistant/__init__.py', 'src/smi_review/research_reads.py', 'src/smi_review/tools/__init__.py'])
 def test_ac12_capability_consumers_import_no_adapter_module(module):
     tree = ast.parse((ROOT / module).read_text(encoding='utf-8'))
     imported = []

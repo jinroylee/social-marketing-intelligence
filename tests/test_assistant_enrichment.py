@@ -1,5 +1,10 @@
 """Assistant gap-to-publication journeys through public owners and loopback HTTP."""
 
+import json
+import uuid
+
+from a1_support import loopback
+from decisions_support import HttpApi
 from smi_tasks import OfflineTaskWorker
 from test_assistant import configured
 from test_keyword_discovery import discovery_setup
@@ -8,6 +13,8 @@ from test_tasks import HUMAN, WORKER
 import pytest
 
 pytestmark = pytest.mark.clock_sensitive
+
+R = 'a14e0000-0000-4000-8000-000000000229'
 
 
 def scope(**changes):
@@ -38,13 +45,14 @@ def test_gap_proposal_approval_acknowledgment_publication_and_explicit_later_que
     assert proposal['proposer']['kind'] == 'automation'
     assert proposal['approval'] is None and saved['task'] is None and saved['completion'] is None
     assert journey.tasks.list(HUMAN) == [] and model.calls == []
-    accepted = journey.approve(saved['journey_id'], HUMAN, scope_digest=proposal['scope_digest'], request_id='approval-1', include_synthetic=True)
+    accepted = journey.submit(saved['journey_id'], HUMAN, approval_id=journey.approve(saved['journey_id'], HUMAN, scope_digest=proposal['scope_digest'], request_id='approval-1')['approval_id'],
+        scope_digest=proposal['scope_digest'], request_id='approval-1')
     assert accepted['task']['outcome'] is None and accepted['task']['attempts'] == []
     assert accepted['task']['origin'] == 'assistant'
     assert accepted['task']['proposal_approval']['approver']['actor_id'] == HUMAN.actor_id
-    assert journey.approve(saved['journey_id'], HUMAN, scope_digest=proposal['scope_digest'], request_id='approval-1', include_synthetic=True)['task']['task_id'] == accepted['task']['task_id']
+    assert journey.submit(saved['journey_id'], HUMAN, approval_id=journey.approve(saved['journey_id'], HUMAN, scope_digest=proposal['scope_digest'], request_id='approval-1')['approval_id'], scope_digest=proposal['scope_digest'], request_id='approval-1')['task']['task_id'] == accepted['task']['task_id']
     completed = OfflineTaskWorker(journey.tasks.db, evidence.root).run_one(accepted['task']['task_id'], WORKER)
-    reopened = AssistantEnrichment(journey.assistant, journey.tasks).read(saved['journey_id'], HUMAN, include_synthetic=True)
+    reopened = AssistantEnrichment(journey.assistant, journey.tasks).read(saved['journey_id'], HUMAN)
     assert completed['outcome'] == 'usable_update'
     assert reopened['completion']['outcome'] == 'usable_update'
     assert reopened['completion']['current_coverage']['available_members'] == 1
@@ -61,40 +69,40 @@ def test_http_gap_review_approval_status_completion_and_later_ask_survive_restar
     app = ReviewApp(journey.tasks.db, actor_id=HUMAN.actor_id, offline_route=journey.tasks.route,
                     model_route=journey.assistant.model_route, model_transport=model, model_credential='synthetic')
     answer_path = f'/knowledge/answers/{answer["answer_id"]}?include_synthetic=yes'
-    action = f'/knowledge/answers/{answer["answer_id"]}/enrichments'
+    action = f'/answers/{answer["answer_id"]}/enrichments'
     with running(app) as url:
         answer_page = request(url, path=answer_path)[2]
         assert 'Propose bounded enrichment' in answer_page
         status, _, page = request(url, path=f'/knowledge/answers/{answer["answer_id"]}/enrichment/new?include_synthetic=yes')
-        assert status == 200 and 'missing_published_information' in page
-        supplied = form(page, action)
-        supplied.update(intent=['expansion'], subject_ids=['product:sunscreen'], search_query=['sunscreen review'],
-                        published_from=['2026-10-01T00:00:00Z'], published_before=['2026-10-10T00:00:00Z'])
-        assert request(url, 'POST', action, {**supplied, 'approved': ['yes'], 'origin': ['schedule']})[0] == 422
+        assert status == 200 and HttpApi(app, url).get(action + '?synthetic=true')[1]['data']['gap'] == 'missing_published_information'
+        supplied = {'request_id': str(uuid.uuid4()), 'payload': {'include_synthetic': True}}
+        supplied['payload'].update(intent='expansion', subject_ids=['product:sunscreen'], search_query='sunscreen review',
+                                   published_from='2026-10-01T00:00:00Z', published_before='2026-10-10T00:00:00Z')
+        assert HttpApi(app, url).post(action, {**supplied, 'payload': {**supplied['payload'], 'approved': True, 'origin': 'schedule'}})[0] == 400
         assert journey.tasks.list_proposals(HUMAN) == []
-        status, headers, _ = request(url, 'POST', action, supplied)
-        assert status == 303
-        saved_path = headers['Location']
-        review = request(url, path=saved_path)[2]
-        assert 'sunscreen review' in review and '2026-10-10T00:00:00Z' in review
-        assert 'Original answer' in review and 'expansion' in review
-        approval_action = saved_path.split('?')[0] + '/approve'
-        approval = form(review, approval_action)
-        assert request(url, 'POST', approval_action, approval)[0] == 422
+        status, saved = HttpApi(app, url).post(action, supplied)
+        assert status == 200
+        saved_path = f"/assistant-enrichments/{saved['receipt']['journey_id']}"
+        review = HttpApi(app, url).get(f"/proposals/{saved['receipt']['proposal_id']}")[1]['data']
+        assert review['search_query'] == 'sunscreen review' and review['published_before'] == '2026-10-10T00:00:00Z'
+        assert HttpApi(app, url).get(saved_path)[1]['data']['answer_href'] == f'/knowledge/answers/{answer["answer_id"]}' and review['intent'] == 'expansion'
+        approval_action = f"/proposals/{saved['receipt']['proposal_id']}/approval"
+        approval = {'request_id': str(uuid.uuid4()), 'payload': {'scope_digest': review['scope_digest'], 'confirmed': False}}
+        assert HttpApi(app, url).post(approval_action, approval)[0] == 400
         assert journey.tasks.list(HUMAN) == []
-        approval['reviewed'] = ['yes']
-        status, _, _ = request(url, 'POST', approval_action, approval)
-        assert status == 303
-        assert request(url, 'POST', approval_action, approval)[0] == 303
-        queued_page = request(url, path=saved_path)[2]
-        assert 'Task acknowledged' in queued_page and 'queued' in queued_page
+        approval['payload']['confirmed'] = True
+        status, approved = HttpApi(app, url).post(approval_action, approval)
+        assert status == 200 and HttpApi(app, url).post(f"/proposals/{saved['receipt']['proposal_id']}/submission", {'request_id': approval['request_id'], 'payload': {'scope_digest': review['scope_digest'], 'approval_id': approved['receipt']['approval_id']}})[0] == 200
+        assert HttpApi(app, url).post(approval_action, approval)[1]['receipt']['status'] == 'duplicate'
+        queued_page = HttpApi(app, url).get(saved_path)[1]['data']
+        assert queued_page['task'] is not None and queued_page['task']['status'] == 'queued'
         task_id = journey.tasks.list(HUMAN)[0]['task_id']
         assert len(journey.tasks.list(HUMAN)) == 1
     OfflineTaskWorker(journey.tasks.db, evidence.root).run_one(task_id, WORKER)
     with running(ReviewApp(journey.tasks.db, actor_id=HUMAN.actor_id)) as url:
-        page = request(url, path=saved_path)[2]
-        assert 'Usable update completed.' in page and '/inbox/' in page and 'Ask again' in page
-        assert 'Daily sunscreen review' not in page
+        page = HttpApi(None, url).get(saved_path)[1]['data']
+        assert page['completion']['outcome'] == 'usable_update' and page['completion']['event_id'] and page['later_question_href'] == '/knowledge/questions'
+        assert 'Daily sunscreen review' not in json.dumps(page)
         old = request(url, path=answer_path)[2]
         assert saved_path.split('?')[0] in old and 'No usable selected finding.' in old
         newer = form(request(url, path='/knowledge/questions')[2], '/knowledge/questions')
@@ -117,7 +125,8 @@ def test_expansion_outside_registered_keywords_needs_its_own_exact_approval(stac
         authority=TaskAuthority(schedule_operators=frozenset({HUMAN.actor_id}))))
     schedules.configure(config(keywords=[{'key': 'foundation', 'query': 'foundation', 'subject_ids': ['product:foundation']}]), HUMAN, expected_version=0)
     first = journey.propose(answer['answer_id'], HUMAN, request_id='scope-1', include_synthetic=True, **scope())
-    accepted = journey.approve(first['journey_id'], HUMAN, scope_digest=first['proposal']['scope_digest'], request_id='approve-first', include_synthetic=True)
+    accepted = journey.submit(first['journey_id'], HUMAN, approval_id=journey.approve(first['journey_id'], HUMAN, scope_digest=first['proposal']['scope_digest'], request_id='approve-first')['approval_id'],
+        scope_digest=first['proposal']['scope_digest'], request_id='approve-first')
     assert accepted['task']['scope']['discovery']['query'] == 'sunscreen review'
     assert schedules.read(HUMAN)['document']['keywords'][0]['query'] == 'foundation'
     with pytest.raises(EvidenceError, match='assistant_enrichment_request_conflict'):
@@ -126,11 +135,12 @@ def test_expansion_outside_registered_keywords_needs_its_own_exact_approval(stac
     assert broader['proposal']['scope_digest'] != first['proposal']['scope_digest']
     assert broader['proposal']['approval'] is None and broader['task'] is None
     with pytest.raises(EvidenceError, match='proposal_scope_conflict'):
-        journey.approve(broader['journey_id'], HUMAN, scope_digest=first['proposal']['scope_digest'], request_id='wrong', include_synthetic=True)
+        journey.approve(broader['journey_id'], HUMAN, scope_digest=first['proposal']['scope_digest'], request_id='wrong')
     with pytest.raises(EvidenceError, match='approval_request_conflict'):
-        journey.approve(broader['journey_id'], HUMAN, scope_digest=broader['proposal']['scope_digest'], request_id='approve-first', include_synthetic=True)
+        journey.approve(broader['journey_id'], HUMAN, scope_digest=broader['proposal']['scope_digest'], request_id='approve-first')
     assert len(journey.tasks.list(HUMAN)) == 1
-    expanded = journey.approve(broader['journey_id'], HUMAN, scope_digest=broader['proposal']['scope_digest'], request_id='approve-broader', include_synthetic=True)
+    expanded = journey.submit(broader['journey_id'], HUMAN, approval_id=journey.approve(broader['journey_id'], HUMAN, scope_digest=broader['proposal']['scope_digest'], request_id='approve-broader')['approval_id'],
+        scope_digest=broader['proposal']['scope_digest'], request_id='approve-broader')
     assert expanded['task']['task_id'] != accepted['task']['task_id']
     assert expanded['task']['limits'] == accepted['task']['limits']
 
@@ -149,12 +159,12 @@ def test_only_actual_question_owner_and_configured_human_can_approve_no_forged_o
         with pytest.raises(EvidenceError, match=error):
             journey.propose(answer['answer_id'], actor, request_id='forged', include_synthetic=True, **scope())
         with pytest.raises(EvidenceError, match=error):
-            journey.approve(saved['journey_id'], actor, scope_digest=saved['proposal']['scope_digest'], request_id='forged', include_synthetic=True)
-    path = f'/assistant-enrichments/{saved["journey_id"]}?include_synthetic=yes'
+            journey.approve(saved['journey_id'], actor, scope_digest=saved['proposal']['scope_digest'], request_id='forged')
+    path = f'/assistant-enrichments/{saved["journey_id"]}'
     with running(ReviewApp(journey.tasks.db, actor_id='other-human')) as url:
-        assert request(url, path=path)[0] == 422
+        assert request(url, path=path)[0] == 200 and HttpApi(None, url).get(path)[1]['error']['reason'] == 'answer_requester_required'
     with running(ReviewApp(journey.tasks.db, actor_id=HUMAN.actor_id, workspace_id='foreign')) as url:
-        assert request(url, path=path)[0] == 404
+        assert HttpApi(None, url).get(path)[0] == 404
     assert journey.tasks.list(HUMAN) == []
 
 
@@ -163,7 +173,8 @@ def test_publication_failure_never_answers_from_fetched_data_and_http_reports_ac
     from test_review import request, running
     journey, evidence, answer, _, model = journey_setup(stack, tmp_path)
     saved = journey.propose(answer['answer_id'], HUMAN, request_id='fail', include_synthetic=True, **scope(intent='fill'))
-    queued = journey.approve(saved['journey_id'], HUMAN, scope_digest=saved['proposal']['scope_digest'], request_id='approve-fail', include_synthetic=True)
+    queued = journey.submit(saved['journey_id'], HUMAN, approval_id=journey.approve(saved['journey_id'], HUMAN, scope_digest=saved['proposal']['scope_digest'], request_id='approve-fail')['approval_id'],
+        scope_digest=saved['proposal']['scope_digest'], request_id='approve-fail')
     pending_answers = []
     def withdraw_before_publication(progress):
         if progress['progress']['phase'] == 'interpretation_prepared':
@@ -174,13 +185,13 @@ def test_publication_failure_never_answers_from_fetched_data_and_http_reports_ac
     assert model.calls == []
     assert failed['coverage']['collected_observations'] == 1 and failed['publication_ids'] == []
     assert failed['outcome'] == 'failure' and failed['failure']['phase'] == 'publication'
-    reopened = journey.read(saved['journey_id'], HUMAN, include_synthetic=True)
+    reopened = journey.read(saved['journey_id'], HUMAN)
     assert reopened['completion']['outcome'] == 'failure'
     assert reopened['completion']['current_coverage']['available_members'] == 0
     with running(ReviewApp(journey.tasks.db, actor_id=HUMAN.actor_id)) as url:
-        page = request(url, path=f'/assistant-enrichments/{saved["journey_id"]}?include_synthetic=yes')[2]
-        assert 'Task failed.' in page and 'No new publication.' in page and 'publication_support_unavailable' in page
-        assert 'Daily sunscreen review' not in page
+        page = HttpApi(None, url).get(f'/assistant-enrichments/{saved["journey_id"]}')[1]['data']
+        assert request(url, path=f'/assistant-enrichments/{saved["journey_id"]}')[0] == 200 and page['completion']['outcome'] == 'failure' and page['completion']['published_count'] == 0 and page['completion']['failure_code'] == 'publication_support_unavailable'
+        assert 'Daily sunscreen review' not in json.dumps(page)
     assert journey.assistant.ask(answer['question'], HUMAN, request_id='after-failure', include_synthetic=True)['status'] == 'empty'
 
 
@@ -191,15 +202,16 @@ def test_partial_completion_and_current_source_withdrawal_keep_original_answer_a
     from test_review import request, running
     journey, evidence, answer, _, model = journey_setup(stack, tmp_path, records=[record('valid'), record('invalid', published='unknown')])
     saved = journey.propose(answer['answer_id'], HUMAN, request_id='partial', include_synthetic=True, **scope(intent='refresh'))
-    queued = journey.approve(saved['journey_id'], HUMAN, scope_digest=saved['proposal']['scope_digest'], request_id='approve-partial', include_synthetic=True)
+    queued = journey.submit(saved['journey_id'], HUMAN, approval_id=journey.approve(saved['journey_id'], HUMAN, scope_digest=saved['proposal']['scope_digest'], request_id='approve-partial')['approval_id'],
+        scope_digest=saved['proposal']['scope_digest'], request_id='approve-partial')
     completed = OfflineTaskWorker(journey.tasks.db, evidence.root).run_one(queued['task']['task_id'], WORKER)
-    event = journey.read(saved['journey_id'], HUMAN, include_synthetic=True)['completion']
+    event = journey.read(saved['journey_id'], HUMAN)['completion']
     assert completed['outcome'] == event['outcome'] == 'partial_update'
     later = journey.assistant.ask(answer['question'], HUMAN, request_id='partial-later', include_synthetic=True)
     assert later['findings'] and len(model.calls) == 1
     publication = KnowledgePublications(journey.tasks.db).read(completed['publication_ids'][0], HUMAN, include_synthetic=True)
     evidence.revoke(publication['members'][0]['observation_id'])
-    current = journey.read(saved['journey_id'], HUMAN, include_synthetic=True)
+    current = journey.read(saved['journey_id'], HUMAN)
     assert current['completion']['event_id'] == event['event_id']
     assert current['completion']['coverage']['published_members'] == 1
     assert current['completion']['current_coverage']['available_members'] == 0
@@ -208,8 +220,8 @@ def test_partial_completion_and_current_source_withdrawal_keep_original_answer_a
     assert current['answer']['knowledge_query']['manifest'] == []
     assert journey.assistant.ask(answer['question'], HUMAN, request_id='withdrawn-later', include_synthetic=True)['status'] == 'empty'
     with running(ReviewApp(journey.tasks.db, actor_id=HUMAN.actor_id)) as url:
-        page = request(url, path=f'/assistant-enrichments/{saved["journey_id"]}?include_synthetic=yes')[2]
-        assert 'Partial update completed.' in page and 'Support unavailable' in page
+        page = HttpApi(None, url).get(f'/assistant-enrichments/{saved["journey_id"]}')[1]['data']
+        assert page['completion']['outcome'] == 'partial_update' and page['completion']['available_count'] == 0
         inbox = request(url, path=f'/inbox/{event["event_id"]}')[2]
         assert 'Daily sunscreen review' not in inbox and f'/knowledge/publications/{completed["publication_ids"][0]}' not in inbox
 
@@ -226,7 +238,7 @@ def test_interrupted_proposal_link_recovers_exact_saved_revision_without_route_f
         connection.execute("CREATE FUNCTION fail_proposal_link() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'simulated linkage interruption'; END $$")
         connection.execute('CREATE TRIGGER fail_proposal_link BEFORE UPDATE OF proposal_id ON assistant_enrichment_requests FOR EACH ROW EXECUTE FUNCTION fail_proposal_link()')
     with pytest.raises(psycopg.Error):
-        journey.propose(answer['answer_id'], HUMAN, request_id='lost-link', include_synthetic=True, **scope())
+        journey.propose(answer['answer_id'], HUMAN, request_id='a1:enrichment:' + R, include_synthetic=True, **scope())
     proposals = journey.tasks.list_proposals(HUMAN)
     assert len(proposals) == 1
     exact = journey.tasks.read_proposal(proposals[0]['proposal_id'], HUMAN)
@@ -238,15 +250,15 @@ def test_interrupted_proposal_link_recovers_exact_saved_revision_without_route_f
     from smi_review import ReviewApp
     from test_review import form, request, running
     with running(ReviewApp(journey.tasks.db, actor_id=HUMAN.actor_id)) as url:
-        page = request(url, path=f'/assistant-enrichments/{pending[0]["journey_id"]}?include_synthetic=yes')[2]
-        retry = form(page, f'/knowledge/answers/{answer["answer_id"]}/enrichments')
-        assert retry['request_id'] == ['lost-link'] and retry['search_query'] == ['sunscreen review']
-        assert request(url, 'POST', f'/knowledge/answers/{answer["answer_id"]}/enrichments', {**retry, 'search_query': ['broader']})[0] == 409
+        page = loopback(url).get(f'/assistant-enrichments/{pending[0]["journey_id"]}')[1]['data']['pending_scope']
+        retry = {'request_id': R, 'payload': {**{key: page[key] for key in ('intent', 'subject_ids', 'published_from', 'published_before')}, 'search_query': page['search_queries'][0], 'include_synthetic': True}}
+        assert retry['payload']['search_query'] == 'sunscreen review' and pytest.raises(StopIteration, form, request(url, path=f'/assistant-enrichments/{pending[0]["journey_id"]}')[2], f'/knowledge/answers/{answer["answer_id"]}/enrichments')
+        assert loopback(url).post(f'/answers/{answer["answer_id"]}/enrichments', {**retry, 'payload': {**retry['payload'], 'search_query': 'broader'}})[0] == 409
         assert journey.tasks.list_proposals(HUMAN) == proposals
-        status, _, _ = request(url, 'POST', f'/knowledge/answers/{answer["answer_id"]}/enrichments', retry)
-        assert status == 303
+        status, _ = loopback(url).post(f'/answers/{answer["answer_id"]}/enrichments', retry)
+        assert status == 200
     restarted = AssistantEnrichment(KnowledgeAssistant(journey.tasks.db), AcquisitionTasks(journey.tasks.db))
-    recovered = restarted.propose(answer['answer_id'], HUMAN, request_id='lost-link', include_synthetic=True, **scope())
+    recovered = restarted.propose(answer['answer_id'], HUMAN, request_id='a1:enrichment:' + R, include_synthetic=True, **scope())
     assert recovered['journey_id'] == pending[0]['journey_id']
     assert recovered['proposal'] == exact and recovered['task'] is None
     assert journey.tasks.list_proposals(HUMAN) == proposals
@@ -296,12 +308,12 @@ def test_saved_human_approval_reopens_original_submission_identity_after_restart
     assert journey.tasks.list(HUMAN) == []
     path = f'/assistant-enrichments/{saved["journey_id"]}'
     with running(ReviewApp(journey.tasks.db, actor_id=HUMAN.actor_id)) as url:
-        review = request(url, path=path + '?include_synthetic=yes')[2]
-        approval = form(review, path + '/approve')
-        assert approval['request_id'] == ['original-human-approval']
-        approval['reviewed'] = ['yes']
-        assert request(url, 'POST', path + '/approve', approval)[0] == 303
-        assert request(url, 'POST', path + '/approve', approval)[0] == 303
-    reopened = journey.read(saved['journey_id'], HUMAN, include_synthetic=True)
-    assert reopened['task']['request_id'] == 'original-human-approval'
+        review = loopback(url).get(f'/proposals/{saved["proposal"]["proposal_id"]}')[1]['data']
+        approval = {'request_id': str(uuid.uuid4()), 'payload': {'scope_digest': review['scope_digest'], 'approval_id': review['approval']['approval_id']}}
+        assert review['approval']['approval_id'] == journey.tasks.read_proposal(saved['proposal']['proposal_id'], HUMAN)['approval']['approval_id'] and pytest.raises(StopIteration, form, request(url, path=path)[2], path + '/approve')
+        assert review['allowed_actions'] == ['submit']
+        assert loopback(url).post(f'/proposals/{saved["proposal"]["proposal_id"]}/submission', approval)[1]['receipt']['status'] == 'accepted'
+        assert loopback(url).post(f'/proposals/{saved["proposal"]["proposal_id"]}/submission', approval)[1]['receipt']['status'] == 'duplicate'
+    reopened = journey.read(saved['journey_id'], HUMAN)
+    assert reopened['task']['proposal_approval']['request_id'] == 'original-human-approval' and reopened['task']['proposal_approval']['approval_id'] == review['approval']['approval_id'] and reopened['task']['request_id'] == 'a1:submission:' + approval['request_id']
     assert len(journey.tasks.list(HUMAN)) == 1

@@ -265,8 +265,8 @@ An HTTP boundary error tells the user that the server did not save the request. 
 
 | Route | Purpose |
 | --- | --- |
-| `GET /proposals`, `GET /proposals/new`, `POST /proposals`, `GET /proposals/{id}` | Supply and reopen an immutable scope (purpose, intent, subject, search and configuration) before acquisition |
-| `POST /proposals/{id}/approve` | Explicit approval of the exact scope by a named human, and a task acknowledgment that is safe to retry |
+| `GET /proposals/new`, `POST /proposals` | Supply an immutable scope (purpose, intent, subject, search and configuration) before acquisition; the save redirects to the A1 address |
+| `GET /proposals`, `GET /proposals/{id}`, `GET /knowledge/answers/{id}/enrichment/new`, `GET /assistant-enrichments/{id}` | Shell with the A1 screen: proposal list, scope review, approval, submission and the journey ([A1](#research-proposals-and-the-a1-screen)) |
 | `GET /costs`, `GET /costs/{id}`, `GET /tasks/{id}/costs` | Source-free detail of synthetic usage, forecasts, unresolved commitments, final reconciliations and meter recovery. `GET /tasks/{id}/costs` also shows the current cost control and each operation detail of the task ([task cost page](#task-cost-page)) |
 | `GET /inbox`, `GET /inbox/{id}` | Durable completion messages in the workspace scope, actual coverage and publication links under the current policy. A regeneration offer links to the offer screen |
 | `GET /tasks`, `GET /tasks/{id}` | Shell with the task screen T1: the filtered task list and the timeline of one task ([T1](#task-screen-t1)). An unknown or malformed task ID also gets the shell (HTTP 200), and T1 shows the not-found text |
@@ -339,9 +339,9 @@ Migration and reconciliation cover older terminal tasks. External transports sta
 
 With the keyword fixture capability, the form needs one caption query, exact subjects and explicit inclusive and exclusive publication timestamps. Before approval, the review shows the saved method, scope and configuration. When a query route is configured, the campaign task form links to this explicit proposal journey. See [the discovery contract](tasks.md#bounded-offline-keyword-discovery).
 
-The approval POST accepts only the CSRF and request identity, the displayed scope digest and an explicit checked `reviewed=yes` action. The named human of the server must have its configured approver role. Model text and submitted origin, actor or scope fields give no authority. The approval and the task commit separately, and identical retries are safe. After a restart when only the approval exists, the original request identity stays, so the human can complete the submission. A saved approval cannot create a second task with a new request ID.
+The A1 screen reviews the saved proposal. The approval (AC2) needs the displayed scope digest and an explicit confirmation. The named human of the server must have its configured approver role. The submission (AC3) is a separate command with the saved approval. Model text and submitted origin, actor or scope fields give no authority. Identical retries are safe. After a restart when only the approval exists, A1 offers the submission. A saved approval cannot create a second task with a new request ID. See [A1](#research-proposals-and-the-a1-screen).
 
-After a restart, proposal and task pages keep the exact attribution and the links in both directions, without route configuration. A materially different scope needs a new proposal and a new approval. A recoverable proposal error keeps these values in editable fields: the escaped purpose, the intent, the subjects, the searches, the discovery time window and the request identity. An approval or submission error reopens the immutable scope and digest that the server reads. It keeps the reviewed action, and it keeps the durable original approval request identity if it exists. The server derives the CSRF token and the authority.
+After a restart, A1 and the task screen keep the exact attribution and the links in both directions, without route configuration. A materially different scope needs a new proposal and a new approval. A recoverable proposal error keeps these values in editable fields: the escaped purpose, the intent, the subjects, the searches, the discovery time window and the request identity. An approval or submission error keeps the request ID of the A1 command for an exact retry. The server derives the CSRF token and the authority.
 
 Conversation generation stays future work.
 
@@ -437,18 +437,18 @@ A save creates an immutable proposal for review, without approval or acquisition
 
 | Route | Action |
 | --- | --- |
-| `GET /knowledge/answers/{id}/enrichment/new` | Render the current gap and an explicit bounded scope form for the original asker |
-| `POST /knowledge/answers/{id}/enrichments` | Save one source-free journey claim and an exact proposal revision for review |
-| `GET /assistant-enrichments/{id}` | Reopen the original answer, the exact review, the actual task status and the durable completion |
-| `POST /assistant-enrichments/{id}/approve` | Require an actual human checkbox action on the saved digest. Then acknowledge one exact approved task |
+| `GET /knowledge/answers/{id}/enrichment/new` | A1 shell: the current gap and an explicit bounded scope form for the original asker |
+| `POST /api/v1/answers/{id}/enrichments` (AC1) | Save one source-free journey claim and an exact proposal revision for review |
+| `GET /assistant-enrichments/{id}` | A1 shell: the original answer, the exact review, the actual task status and the durable completion |
+| `POST /api/v1/proposals/{id}/approval` (AC2), then `POST /api/v1/proposals/{id}/submission` (AC3) | Record an actual human approval with an explicit confirmation on the saved digest. Then submit one exact approved task in a separate step |
 
-Protected POSTs keep the Host, Origin and CSRF checks and strict field allowlists. Scope forms accept only the request, intent, subjects, query, window and explicit synthetic visibility. Approval forms accept only the request, digest, reviewed and synthetic context. The server owns the actors, origin, route, limits, models and cost controls. A recoverable error keeps the escaped scope. After a restart, the application can reopen the exact original scope and request of an interrupted proposal and recover its saved revision, also when route inputs are absent.
+The A1 commands keep the Host, Origin and CSRF checks and closed payloads. The scope payload accepts only the intent, subjects, query, window and explicit synthetic visibility. The journey saves this synthetic choice; the later reads and commands use it and take no synthetic key. The approval payload accepts only the digest and the confirmation. The server owns the actors, origin, route, limits, models and cost controls. A recoverable error keeps the escaped scope. After a restart, the application can reopen the exact original scope and request of an interrupted proposal and recover its saved revision, also when route inputs are absent.
 
 If an interruption occurs when only the approval exists, the original approval request stays available for a retry. Identical approvals acknowledge the same logical task. Materially broader work gets a new proposal and a new approval.
 
-The journey page immediately shows **Task acknowledged**, with the queued, running or waiting status and the exact task link. The independent worker owns the execution. GET, save and approval do not collect evidence. Later, **Actual completion** shows the durable message (usable, partial, no-update or failure) and the exact inbox link. The current publication support controls its navigation, separately from the historical counts. The **Original answer** stays pinned.
+The journey view shows the queued task after the submission, with the queued, running or waiting status and the exact task link. The independent worker owns the execution. GET, save and approval do not collect evidence. Later, the journey view shows the durable completion (usable, partial, no-update or failure), the published and currently available counts and the exact inbox link. The current publication support controls its navigation, separately from the historical counts. The original answer stays pinned.
 
-**Ask again** starts an explicit new KB question. Raw fetches and fetches that are pending and unpublished never answer it. A source withdrawal withholds dependent findings and current publication links. It does not invent another event and does not replace historical support. This local journey adds no external notification, no source or model provider and no autonomous tool loop. See [the contract](tasks.md#assistant-knowledge-gap-enrichment).
+The later-question link (`/knowledge/questions`) starts an explicit new KB question. Raw fetches and fetches that are pending and unpublished never answer it. A source withdrawal withholds dependent findings and current publication links. It does not invent another event and does not replace historical support. This local journey adds no external notification, no source or model provider and no autonomous tool loop. See [the contract](tasks.md#assistant-knowledge-gap-enrichment).
 
 
 ## Bounded offline recent X topics
@@ -593,6 +593,71 @@ Every graph render uses the current checks of the owning graph reader for proces
 Numbers are plain decimal digits without a sign or a leading zero. Any other key, a repeated single key, more than ten list values or a value that does not parse gives 400 `invalid_request` before the owner call. The owner codes `invalid_graph_page`, `invalid_graph_cursor`, `invalid_graph_branch`, `invalid_graph_entity`, `invalid_graph_selection` and `invalid_graph_traversal` give 400 `invalid_request` with retry kind `new-human-request`; `graph_search_not_found` gives 404 `not_found`; other owner codes give 503 `unavailable`.
 
 Every page status, `restart_required` included, is HTTP 200 with the status in `data.status`. A page is a governed read: the `knowledge` owner supplies `checked_at`, the policy frontier and the display expiries. When stored search data cannot be read, `data` is only `{search_id, workspace_id, status: "stored_state_unreadable", checked_at}` with `content_state` `source_free`. With `byte_limit` at most 786,432, a response stays below the 1,048,576-byte limit; an oversize item appears only as its ID in `data.omitted_oversize`. The ID lists of a page (`seed_query_results`, `omitted_oversize`, `repeated_entity_ids` and `unavailable_ids`) have at most 2,000 IDs each and, with `memberships`, at most 2,500 IDs together, with a count in `data.list_truncation` ([ID-list cap](knowledge.md#branch-and-seed-pages)). The API error codes and the client registry do not change.
+
+## Research proposals and the A1 screen
+
+S14 replaces the proposal and journey pages with the A1 screen. A1 shows the exact scope of a proposal, records the human approval and submits one task in a separate step. The client module `research.mjs` mounts on `[data-research]`. The server serves the A1 shell (`views.research_shell`) at `GET /proposals`, `GET /proposals/{id}`, `GET /knowledge/answers/{answer_id}/enrichment/new` and `GET /assistant-enrichments/{journey_id}`, also for an unknown or malformed ID (HTTP 200; A1 shows the not-found text). `GET /proposals/new` and `POST /proposals` stay: the supplied form saves one immutable proposal and redirects to `/proposals/{proposal_id}`. `smi_review.research_reads.ResearchReads` serves the reads and commands. It calls only public owner operations, holds no SQL and registers each route through `decisions.reply` (the S12 reply budget and admission check).
+
+### A1 reads
+
+| Route | Data |
+| --- | --- |
+| `GET /api/v1/proposals` (AR1) | Proposals of the workspace, newest first. Query keys `limit` (1–100, default 25) and `cursor` (the `next_cursor` of the previous page) |
+| `GET /api/v1/proposals/{proposal_id}` (AR2) | The scope review: the exact scope, the route and its version, the limits, the spending basis, the uncertainty codes, the approval, the task status and `allowed_actions` |
+| `GET /api/v1/answers/{answer_id}/enrichments` (AR3) | The gap of one answer and its newest 100 journeys, for the requester. Query keys `limit` (1–100, default 100) and `synthetic` (`true` or `false`) |
+| `GET /api/v1/assistant-enrichments/{journey_id}` (AR4) | One journey: the answer link, the gap, the proposal, the pending scope of an interrupted save, the task and the completion |
+| `GET /api/v1/proposals/{proposal_id}/evidence` (AR5) | The governed answer evidence of a journey proposal. A supplied proposal gives `not_applicable` |
+
+AR1 to AR4 are source-free. AR5 is governed: it composes the checked time and frontier of the support owners, and it withholds the findings (`restricted`) when the answer support is not usable now. A read writes no row. A stored value of a wrong type reads as `{state: "unreadable", code: "a1_value_unreadable"}`, never as an error.
+
+### A1 commands
+
+Each command body has exactly `request_id` (a canonical lowercase UUID) and `payload`. The CSRF token and the Origin check apply.
+
+| Route | Payload | Receipt status |
+| --- | --- | --- |
+| `POST /api/v1/answers/{answer_id}/enrichments` (AC1) | `intent`, `subject_ids`, `search_query`, `published_from`, `published_before`, optional `include_synthetic` | `saved` or `duplicate` |
+| `POST /api/v1/proposals/{proposal_id}/approval` (AC2) | `scope_digest`, `confirmed` (must be `true`) | `approved` or `duplicate` |
+| `POST /api/v1/proposals/{proposal_id}/submission` (AC3) | `scope_digest`, `approval_id` | `accepted` or `duplicate` |
+
+The approval and the submission are separate. AC2 records only the approval of a configured human and creates no task. AC3 submits one task from a saved approval; one approval admits at most one task, whoever submits it. An approval without a task stays visible after a restart (`allowed_actions` `["submit"]`). The owner request identity of a command is `a1:enrichment:<request_id>`, `a1:approval:<request_id>` or `a1:submission:<request_id>`. An exact retry returns the same IDs with `duplicate`; a changed body under the same request ID is a conflict and writes nothing. No payload field selects an actor, an origin, a route, a model, a limit or an approval.
+
+### A1 reasons
+
+The `error.reason` of an A1 route is one code of `A1_REASONS` or null.
+
+- 404 `not_found`: `enrichment_proposal_not_found`, `assistant_enrichment_not_found`, `knowledge_answer_not_found`.
+- 409 `conflict`: `proposal_scope_conflict`, `proposal_request_conflict`, `approval_request_conflict`, `proposal_already_approved`, `assistant_enrichment_request_conflict`, `task_request_conflict`, `proposal_input_changed`, `proposal_approval_required`, `assistant_knowledge_gap_required`, `assistant_proposal_not_saved`.
+- 400 `invalid_request`: `invalid_enrichment_proposal`, `invalid_keyword_discovery_scope`, `synthetic_evidence_excluded`, `approval_confirmation_required`, `invalid_proposal_cursor`.
+- 503 `configuration_required`: `proposal_human_approval_required`, `answer_requester_required`, `human_action_required`, `live_discovery_disabled`, `offline_task_route_unconfigured`, `assistant_keyword_discovery_unavailable`, `invalid_offline_route`.
+
+Another owner code that ends in `not_found` is 404 with reason null, another code that starts with `invalid_` is 400 with reason null, and every other failure is 503 `unavailable` with reason null.
+
+### Spending basis and uncertainty
+
+- Spending basis: `no_external_spend`, `metered_unknown_final_charge`, `unknown`.
+- Uncertainty codes: `market_coverage_unknown`, `capture_time_unknown`, `final_charge_unknown`, `route_cannot_supply_absent_field`, `supplied_reference_no_query_discovery`.
+- Allowed actions: `approve`, `submit`.
+
+The synthetic fixture and offline keyword routes have no external spend. The live keyword route is metered, and its final charge is unknown. `allowed_actions` is display data; each command checks the authority again.
+
+### A1 screen
+
+The screen shows each value through one display schema (`RESEARCH_DISPLAY`) and one function (`researchDisplay`) in `catalogs.mjs`, with `research.*` EN and KO keys. A null, unreadable, wrong-type or unknown value shows a catalog text, never a raw code. The approval needs an explicit confirmation. The open views revalidate through the shared freshness utility, and the `scope_review` inspector clears its values when the answer support is withheld.
+
+### A1 routes retired by S14
+
+`POST /proposals/{id}/approve`, `POST /knowledge/answers/{id}/enrichments` and `POST /assistant-enrichments/{id}/approve` are retired: each answers 404 and writes no row. The list, detail, scope form and journey views of `proposal_views` and `enrichment_views` are removed; `proposal_views.supplied_form` and `enrichment_views.answer_actions` stay. Their facts are in AR1 to AR4 (`tests/test_research_parity.py`).
+
+### Internal agent tools
+
+`smi_review.tools.AgentTools` is an in-process adapter for agents. `describe()` returns the tool descriptors (name, description, JSON Schema `inputSchema`). `call(context, name, arguments)` returns one result in the MCP shape (`isError`, `structuredContent`) and never raises. Trusted host code builds the `ToolContext`: the agent (an automation), the human requester, the workspace, a correlation ID and the exact scope that the requester entered. No `/api/v1` route serves a tool.
+
+- Tool list: `knowledge.search`, `knowledge.read`, `campaign.recommend`, `enrichment.propose`, `enrichment.submit`, `proposal.read`, `task.status`, `task.events`, `graph.read`.
+- Human-only names: `proposal.approve`, `campaign.regenerate`.
+- Tool errors: `tool_not_found`, `human_action_required`, `invalid_tool_arguments`, `agent_scope_not_human_supplied`, `not_found`, `conflict`, `refused`, `tool_result_too_large`, `unavailable`.
+
+An agent cannot approve and cannot regenerate: a human-only name gives `human_action_required`. `enrichment.propose` saves a proposal only when each scope value is equal to the value that the human entered, code point for code point. `enrichment.submit` needs a saved human approval. A tool never sends `include_synthetic`, and it refuses a journey saved with synthetic evidence. A name longer than 128 characters, an unknown name or an argument outside the schema is refused before any owner call. A result above 1,048,576 bytes is `tool_result_too_large`. See [the tool owner](../src/smi_review/tools/AGENTS.md).
 
 ## Task reads and the task screen T1
 

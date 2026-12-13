@@ -6,14 +6,16 @@
  * Governed values exist only in the DOM between the freshness `show` and `withhold`
  * callbacks. Selection lives in the URL query (`campaign`, `candidate`, `lineage`).
  *
- * The inspector has two selection kinds: a comparison candidate (`candidate`) and the
- * lineage of a task (`lineage`, S13 TR4; `synthetic=true` includes synthetic support).
+ * The inspector has three selection kinds: a comparison candidate (`candidate`), the
+ * lineage of a task (`lineage`, S13 TR4; `synthetic=true` includes synthetic support) and the
+ * scope review of a proposal (`scope`, S14 AR5, freshness key `scope-review:<proposal_id>`).
  * A page without the campaign index (for example `/tasks`) mounts the inspector only.
  */
 import {ERROR} from './registry.mjs';
 import {errorText} from './i18n.mjs';
 import {UNAVAILABLE} from './freshness.mjs';
-import {TASK_DISPLAY, taskDisplay, taskDisplayAt, taskDisplayAttributes} from './catalogs.mjs';
+import {RESEARCH_DISPLAY, RESEARCH_FIELD_TEXT, TASK_DISPLAY, researchDisplayAt, researchDisplayAttributes, taskDisplay, taskDisplayAt,
+  taskDisplayAttributes} from './catalogs.mjs';
 
 const UUID = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
 
@@ -54,6 +56,13 @@ const LINEAGE = Object.freeze({
   title: tr => tr.t('task.lineage.title'), attempts: tr => tr.t('task.lineage.attempts'), publications: tr => tr.t('task.lineage.publications'),
   support: tr => tr.t('task.lineage.support'), supportTruncated: tr => tr.t('task.lineage.supportTruncated'), costs: tr => tr.t('task.link.costs'),
 });
+/** Fixed labels of the scope review view (S14 AR5). */
+const EVIDENCE = Object.freeze({
+  title: tr => tr.t('research.evidence.title'), notApplicable: tr => tr.t('research.evidence.notApplicable'),
+  findings: tr => tr.t('research.evidence.findings'),
+});
+/** The AR5 fields that show as one line each, in this order; the findings show as a list. */
+const EVIDENCE_LINES = Object.freeze(['answer_id', 'status', 'usable', 'limitation', 'limits', 'missing_information', 'finding_count']);
 const STAGE_TEXT = Object.freeze({
   queue: (tr, value) => tr.t('task.lineage.queue', {value}), source: (tr, value) => tr.t('task.lineage.source', {value}),
   ingestion: (tr, value) => tr.t('task.lineage.ingestion', {value}), publication: (tr, value) => tr.t('task.lineage.publication', {value}),
@@ -103,6 +112,12 @@ export function readLineage(search) {
   const params = new URLSearchParams(search);
   const value = params.get('lineage');
   return {task: value === null ? null : UUID.test(value) ? value : 'invalid', synthetic: params.get('synthetic') === 'true'};
+}
+
+/** Read the scope review selection (S14): the `scope` proposal ID, a canonical UUID, 'invalid' or null. */
+export function readScope(search) {
+  const value = new URLSearchParams(search).get('scope');
+  return value === null ? null : UUID.test(value) ? value : 'invalid';
 }
 
 /** One view state per settled freshness outcome; `loading` only before the first outcome. */
@@ -461,8 +476,39 @@ export function mountWorkspace({document, api, translator, freshness, location =
     }
   }
 
+  /** Render the AR5 answer evidence of a proposal (S14 AC4). Governed values exist only here, inside the freshness `show` callback;
+   * each run re-renders the whole view, and a withhold clears it through `withhold`. */
+  function renderScopeReview(data) {
+    inspector.clear();
+    state('available');
+    inspector.add(inspector.text('h3', EVIDENCE.title));
+    if (!data || typeof data !== 'object') return;
+    // A supplied proposal has no answer evidence: AR5 is source-free `{state: "not_applicable"}`.
+    if (data.state === 'not_applicable') { inspector.add(inspector.text('p', EVIDENCE.notApplicable, {'data-evidence-state': 'not_applicable'})); return; }
+    const KIND = RESEARCH_DISPLAY.evidence, FINDING = KIND.fields.findings.item;
+    const line = (kind, value, key) => {
+      const shown = researchDisplayAt(kind, value, [key]), label = RESEARCH_FIELD_TEXT[key];
+      return inspector.text('p', tr => `${label(tr)}: ${shown.text(tr)}`, {'data-field': key, ...researchDisplayAttributes(shown)});
+    };
+    for (const key of EVIDENCE_LINES) if (Object.hasOwn(data, key)) inspector.add(line(KIND, data, key));
+    const findings = inspector.make('section', {'data-evidence-findings': ''});
+    findings.append(inspector.text('h4', EVIDENCE.findings));
+    for (const finding of Array.isArray(data.findings) ? data.findings : []) {
+      const entry = inspector.make('article', {'data-support-id': typeof finding?.support_id === 'string' ? finding.support_id : ''});
+      for (const key of Object.keys(FINDING.fields)) if (finding && typeof finding === 'object' && Object.hasOwn(finding, key)) entry.append(line(FINDING, finding, key));
+      findings.append(entry);
+    }
+    if (data.findings_truncated === true) {
+      const count = researchDisplayAt(KIND, data, ['finding_count']);
+      findings.append(inspector.text('p', tr => tr.t('research.evidence.findingsTruncated', {shown: Array.isArray(data.findings) ? data.findings.length : 0,
+        count: count.text(tr)}), {'data-findings-truncated': ''}));
+    }
+    inspector.add(findings);
+  }
+
   function openInspector(next, lineageSynthetic) {
-    const key = next === null || next === 'invalid' ? next : next.kind === 'task_lineage' ? `task-lineage:${next.id}` : `candidate:${next.id}`;
+    const prefix = {task_lineage: 'task-lineage:', scope_review: 'scope-review:', candidate: 'candidate:'};
+    const key = next === null || next === 'invalid' ? next : `${prefix[next.kind]}${next.id}`;
     const changedSynthetic = lineageSynthetic !== synthetic;
     synthetic = lineageSynthetic;
     if (key === inspected) {
@@ -485,21 +531,28 @@ export function mountWorkspace({document, api, translator, freshness, location =
     if (view) { view.setKey(key); return; }
     view = freshness.open({key, withhold,
       // The key of the response decides the renderer; freshness drops a response of an earlier key.
-      show: data => (view?.state.key ?? key).startsWith('task-lineage:') ? renderLineage(data) : render(data),
+      show: data => {
+        const current = view?.state.key ?? key;
+        if (current.startsWith('task-lineage:')) renderLineage(data);
+        else if (current.startsWith('scope-review:')) renderScopeReview(data);
+        else render(data);
+      },
       read: ({key: current, signal}) => current.startsWith('task-lineage:')
         ? api.read(`/tasks/${current.slice('task-lineage:'.length)}/lineage?synthetic=${synthetic}`, {signal})
-        : api.read(`/evidence/candidates/${current.slice('candidate:'.length)}`, {signal})});
+        : current.startsWith('scope-review:') ? api.read(`/proposals/${current.slice('scope-review:'.length)}/evidence`, {signal})
+          : api.read(`/evidence/candidates/${current.slice('candidate:'.length)}`, {signal})});
     view.refresh('explicit');
   }
 
   function route() {
     if (closed) return;
     const next = readSelection(location.search);
-    const lineage = readLineage(location.search);
+    const lineage = readLineage(location.search), scope = readScope(location.search);
     if (index.mount && next.campaign !== selection.campaign) loadDetail(next.campaign);
-    // A lineage selection takes the inspector; without one, the candidate selection keeps it.
+    // A lineage selection takes the inspector, then a scope review selection; without either, the candidate selection keeps it.
     const target = lineage.task !== null ? (lineage.task === 'invalid' ? 'invalid' : {kind: 'task_lineage', id: lineage.task})
-      : next.candidate === null || next.candidate === 'invalid' ? next.candidate : {kind: 'candidate', id: next.candidate};
+      : scope !== null ? (scope === 'invalid' ? 'invalid' : {kind: 'scope_review', id: scope})
+        : next.candidate === null || next.candidate === 'invalid' ? next.candidate : {kind: 'candidate', id: next.candidate};
     openInspector(target, lineage.synthetic);
     selection = next;
   }

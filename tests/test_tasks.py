@@ -1,7 +1,11 @@
 from __future__ import annotations
 
 import json
+import uuid
+
 import pytest
+
+from a1_support import loopback
 
 from smi_campaigns import CampaignStore
 from smi_tasks import TaskAuthority
@@ -523,30 +527,30 @@ def test_local_supplied_proposal_requires_exact_review_and_reopens_approval_afte
         status, headers, _ = request(url, 'POST', '/proposals', supplied)
         assert status == 303
         proposal_path = headers['Location']
-        status, _, review = request(url, path=proposal_path)
+        status, review = loopback(url).get(proposal_path)
         assert status == 200
-        for expected in ('local', 'expansion', 'account:outside-schedule', 'new unregistered topic', '&lt;script&gt;Fill missing knowledge&lt;/script&gt;'):
-            assert expected in review
-        assert '<script>Fill missing knowledge</script>' not in review
+        for key, expected in (('workspace_id', 'local'), ('intent', 'expansion'), ('subject_ids', ['account:outside-schedule']), ('search_queries', ['new unregistered topic']), ('purpose', '<script>Fill missing knowledge</script>')):
+            assert review['data'][key] == expected
+        assert '<script>Fill missing knowledge</script>' not in request(url, path=proposal_path)[2]
         assert tasks.list(HUMAN) == []
-        approval_action = proposal_path + '/approve'
-        approval = form(review, approval_action)
-        assert request(url, 'POST', approval_action, approval)[0] == 422
-        approval['reviewed'] = ['yes']
+        approval_action = proposal_path + '/approval'
+        approval = {'request_id': str(uuid.uuid4()), 'payload': {'scope_digest': review['data']['scope_digest'], 'confirmed': False}}
+        assert loopback(url).post(approval_action, approval)[0] == 400
+        approval['payload']['confirmed'] = True
         for forged in ({'origin': 'campaign'}, {'origin': 'schedule'}, {'actor_kind': 'human'}, {'actor_id': 'someone'}, {'approved': 'yes'}, {'purpose': 'Broader'}, {'search_queries': 'anything'}):
-            assert request(url, 'POST', approval_action, {**approval, **forged})[0] == 422
-        assert request(url, 'POST', approval_action, {**approval, 'scope_digest': 'changed'})[0] == 409
-        assert request(url, 'POST', approval_action, {**approval, 'csrf': 'forged'})[0] == 422
-        assert request(url, 'POST', approval_action, approval, headers={'Origin': 'http://foreign.invalid'})[0] == 403
-        status, headers, _ = request(url, 'POST', approval_action, approval)
-        assert status == 303
-        task_path = headers['Location']
-        assert request(url, 'POST', approval_action, approval)[1]['Location'] == task_path
+            assert loopback(url).post(approval_action, {**approval, 'payload': {**approval['payload'], **forged}})[0] == 400
+        assert loopback(url).post(approval_action, {**approval, 'payload': {**approval['payload'], 'scope_digest': 'f' * 64}})[0] == 409
+        assert loopback(url).post(approval_action, approval, csrf=False)[1]['error']['code'] == 'csrf_required'
+        assert loopback(url).post(approval_action, approval, headers={'Origin': 'http://foreign.invalid'})[0] == 403
+        status, approved = loopback(url).post(approval_action, approval)
+        assert status == 200 and approved['receipt']['status'] == 'approved'
+        task_path = '/tasks/' + loopback(url).post(proposal_path + '/submission', {'request_id': approval['request_id'], 'payload': {'scope_digest': review['data']['scope_digest'], 'approval_id': approved['receipt']['approval_id']}})[1]['receipt']['task_id']
+        assert loopback(url).post(proposal_path + '/submission', {'request_id': approval['request_id'], 'payload': {'scope_digest': review['data']['scope_digest'], 'approval_id': approved['receipt']['approval_id']}})[1]['receipt']['task_id'] == task_path.removeprefix('/tasks/')
     with running(ReviewApp(tasks.db)) as url:
-        status, _, reopened = request(url, path=proposal_path)
+        status, reopened = loopback(url).get(proposal_path)
         assert status == 200
-        assert 'configured-approver' in reopened
-        assert task_path in reopened
+        assert reopened['data']['approval']['approver']['actor_id'] == 'configured-approver'
+        assert reopened['data']['task']['task_id'] == task_path.removeprefix('/tasks/')
         status, _, task_page = open_task(url, task_path)
         assert status == 200
         assert 'configured-approver' in task_page
@@ -642,48 +646,48 @@ def test_approval_errors_reopen_exact_scope_and_original_action_after_submission
     tasks, _, _, manifest = setup_task(stack, tmp_path)
     saved = tasks.save_proposal(EnrichmentProposal('Fill <account> gaps', 'fill', ('account:one',)), WORKER, request_id='proposal')
     proposal = tasks.read_proposal(saved['proposal_id'], HUMAN)
-    path = f"/proposals/{saved['proposal_id']}/approve"
+    path = f"/proposals/{saved['proposal_id']}/approval"
     with running(ReviewApp(tasks.db, actor_id=HUMAN.actor_id, offline_route=tasks.route)) as url:
-        approval = form(request(url, path=path.removesuffix('/approve'))[2], path)
-        status, _, page = request(url, 'POST', path, approval)
-        assert status == 422
-        retry = form(page, path)
-        assert retry['request_id'] == approval['request_id']
-        assert 'reviewed' not in retry
+        approval = {'request_id': str(uuid.uuid4()), 'payload': {'scope_digest': proposal['scope_digest'], 'confirmed': False}}
+        status, page = loopback(url).post(path, approval)
+        assert status == 400
+        retry = {**approval, 'payload': {**approval['payload']}}
+        assert retry['request_id'] == approval['request_id'] and page['error']['reason'] == 'approval_confirmation_required'
+        assert tasks.read_proposal(saved['proposal_id'], HUMAN)['approval'] is None and pytest.raises(StopIteration, form, request(url, path=path.removesuffix('/approval'))[2], path.removesuffix('/approval') + '/approve')
 
-        retry['reviewed'] = ['yes']
-        status, _, page = request(url, 'POST', path, {**retry, 'scope_digest': '<forged>', 'actor_id': 'forged'})
-        assert status == 422
-        trusted = form(page, path)
-        assert trusted['scope_digest'] == [proposal['scope_digest']]
+        retry['payload']['confirmed'] = True
+        status, page = loopback(url).post(path, {**retry, 'payload': {**retry['payload'], 'scope_digest': '<forged>', 'actor_id': 'forged'}})
+        assert status == 400
+        trusted = retry
+        assert trusted['payload']['scope_digest'] == proposal['scope_digest']
         assert trusted['request_id'] == retry['request_id']
-        assert trusted['reviewed'] == ['yes']
-        assert 'actor_id' not in trusted
-        assert '&lt;forged&gt;' not in page
-        status, _, page = request(url, 'POST', path, {**trusted, 'scope_digest': 'wrong-digest'})
+        assert trusted['payload']['confirmed'] is True
+        assert 'actor_id' not in trusted['payload']
+        assert '<forged>' not in json.dumps(page)
+        status, page = loopback(url).post(path, {**trusted, 'payload': {**trusted['payload'], 'scope_digest': 'f' * 64}})
         assert status == 409
-        assert form(page, path)['scope_digest'] == [proposal['scope_digest']]
+        assert page['error']['reason'] == 'proposal_scope_conflict'
 
         original_manifest = manifest.read_text()
         manifest.write_text(original_manifest + '\n')
-        status, _, page = request(url, 'POST', path, trusted)
-        assert status == 422
+        status, approved = loopback(url).post(path, trusted)
+        assert status == 200 and loopback(url).post(path.removesuffix('/approval') + '/submission', {'request_id': trusted['request_id'], 'payload': {'scope_digest': proposal['scope_digest'], 'approval_id': approved['receipt']['approval_id']}})[1]['error']['reason'] == 'proposal_input_changed'
         durable = tasks.read_proposal(saved['proposal_id'], HUMAN)['approval']
-        assert durable['request_id'] == trusted['request_id'][0]
-        retry = form(page, path)
-        assert retry['request_id'] == [durable['request_id']]
-        assert retry['scope_digest'] == [proposal['scope_digest']]
+        assert durable['request_id'] == 'a1:approval:' + trusted['request_id']
+        retry = loopback(url).post(path, trusted)[1]['receipt']
+        assert retry['status'] == 'duplicate' and retry['approval_id'] == approved['receipt']['approval_id']
+        assert retry['scope_digest'] == proposal['scope_digest']
         assert tasks.list(HUMAN) == []
 
-        status, _, page = request(url, 'POST', path, {**retry, 'request_id': 'another-action'})
+        status, page = loopback(url).post(path, {**trusted, 'request_id': str(uuid.uuid4())})
         assert status == 409
-        retry = form(page, path)
-        assert retry['request_id'] == [durable['request_id']]
+        retry = page['error']
+        assert retry['reason'] == 'approval_request_conflict'
         manifest.write_text(original_manifest)
-        assert request(url, 'POST', path, {**retry, 'csrf': 'forged'})[0] == 422
-        status, headers, _ = request(url, 'POST', path, retry)
-        assert status == 303
-        assert request(url, 'POST', path, retry)[1]['Location'] == headers['Location']
+        assert loopback(url).post((submission_path := path.removesuffix('/approval') + '/submission'), (submission := {'request_id': trusted['request_id'], 'payload': {'scope_digest': proposal['scope_digest'], 'approval_id': approved['receipt']['approval_id']}}), csrf=False)[0] == 403
+        status, accepted = loopback(url).post(submission_path, submission)
+        assert status == 200 and accepted['receipt']['status'] == 'accepted'
+        assert loopback(url).post(submission_path, submission)[1]['receipt']['task_id'] == accepted['receipt']['task_id']
 
 
 def test_operator_saves_reviews_approves_and_submits_exact_proposal_in_separate_processes(stack, tmp_path):
@@ -763,14 +767,14 @@ def test_approval_only_restart_reuses_original_human_action_to_finish_submission
     assert tasks.list(HUMAN) == []
     with running(ReviewApp(tasks.db, actor_id=HUMAN.actor_id)) as url:
         path = f'/proposals/{proposal_id}'
-        status, _, page = request(url, path=path)
+        status, page = loopback(url).get(path)
         assert status == 200
-        retry = form(page, path + '/approve')
-        assert retry['request_id'] == ['original-human-action']
-        retry['reviewed'] = ['yes']
-        status, headers, _ = request(url, 'POST', path + '/approve', retry)
-        assert status == 303
-        assert request(url, 'POST', path + '/approve', retry)[1]['Location'] == headers['Location']
+        retry = {'request_id': str(uuid.uuid4()), 'payload': {'scope_digest': page['data']['scope_digest'], 'approval_id': page['data']['approval']['approval_id']}}
+        assert page['data']['approval']['approval_id'] == approved['approval_id'] and page['data']['allowed_actions'] == ['submit'] and pytest.raises(StopIteration, form, request(url, path=path)[2], path + '/approve')
+        assert tasks.list(HUMAN) == []
+        status, receipt = loopback(url).post(path + '/submission', retry)
+        assert status == 200
+        assert loopback(url).post(path + '/submission', retry)[1]['receipt']['task_id'] == receipt['receipt']['task_id']
     reopened = tasks.read_proposal(proposal_id, HUMAN)
     assert reopened['approval']['approval_id'] == approved['approval_id']
     assert reopened['approval']['approver'] == {'actor_id': 'task-marketer', 'kind': 'human'}

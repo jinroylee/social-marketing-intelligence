@@ -7,6 +7,9 @@ from email.message import Message
 from urllib.parse import parse_qs, urlsplit
 from urllib.request import OpenerDirector
 
+import uuid
+
+from a1_support import loopback
 from smi_tasks import AcquisitionTasks, OfflineRoute, OfflineTaskWorker
 from smi_knowledge import KnowledgePublications, KnowledgeQueries, QueryScope
 from task_page_support import task_page
@@ -125,13 +128,13 @@ def test_http_human_approves_exact_profile_target_and_reads_actual_support(stack
         status, headers, _ = request(url, 'POST', '/proposals', supplied)
         assert status == 303
         proposal_path = headers['Location']
-        review = request(url, path=proposal_path)[2]
-        assert 'nickname' in review and 'https://www.tiktok.com/@example' in review and '9876' in review
-        approval = form(review, proposal_path + '/approve')
-        approval['reviewed'] = ['yes']
-        status, headers, _ = request(url, 'POST', proposal_path + '/approve', approval)
-        assert status == 303
-        task_path = headers['Location']
+        review = loopback(url).get(proposal_path)[1]['data']
+        assert review['supplementation_policy']['field'] == 'nickname' and review['profile_supplement'] == {'profile_url': 'https://www.tiktok.com/@example', 'native_id': '9876'}
+        approval = {'request_id': str(uuid.uuid4()), 'payload': {'scope_digest': review['scope_digest'], 'confirmed': True}}
+        approval['payload']['approval_id'] = loopback(url).post(proposal_path + '/approval', approval)[1]['receipt']['approval_id']
+        status, receipt = loopback(url).post(proposal_path + '/submission', {**approval, 'payload': {key: approval['payload'][key] for key in ('scope_digest', 'approval_id')}})
+        assert status == 200
+        task_path = '/tasks/' + receipt['receipt']['task_id']
     completed = OfflineTaskWorker(tasks.db, evidence.root,
         live_discovery=replace(enabled(), profile_supplementation_authorized=True)).run_one(task_path.split('/')[-1], WORKER)
     with running(ReviewApp(tasks.db, actor_id=HUMAN.actor_id)) as url:

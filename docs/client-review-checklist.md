@@ -39,4 +39,14 @@ These cases belong to S25/S35. They are not a build gate. Do each case one time 
 8. Stop the database while a command runs, or make the response fail after the server can have saved. Confirm the `decisions.uncertain` text and that the screen offers to send the same request again. Confirm that it does not start a new request by itself.
 9. Open a screen URL with a bad ID, for example `view=shortlist` with `shortlist=abc`. Confirm the not-found text. Confirm that Back and Forward follow the screens. Review all reason texts and status texts in EN and KO with the intended user.
 
-Each S10/S12/S15/S18/S20/S21/S26/S29 consumer adds its own cases for interaction and governed copies. A missing owner port for expiry or frontier is a blocker for that response with source data. It is not permission to invent a lease. [Shared contract](local-review.md#shared-client-foundation).
+## S14 scope review (A1)
+
+These cases belong to S25/S35. They are not a build gate, and no agent executed them in S14. Do each case one time in EN and one time in KO. Use the A1 screen ([A1](local-review.md#research-proposals-and-the-a1-screen)).
+
+1. Ask a KB question that has no published support. On the answer page, follow the enrichment link. Enter Korean or Japanese text in the query and a subject. Save the scope. Confirm that the journey view shows the exact query, subjects and window, the route description, the limits, the spending basis and the uncertainty codes, with no raw code or JSON.
+2. On the scope review, try to approve without the confirmation and confirm the refusal text. Confirm and approve. Confirm that no task exists yet and that the screen offers the submission. Restart the server, reload and submit. Confirm the task link and the queued status.
+3. Open a second tab and approve the same proposal with another request. Confirm the conflict text and that the first approval stays.
+4. Keep the evidence view of a journey open. Withdraw the display policy of one answer support in the database and wait for the next revalidation. Confirm that the findings clear and that the withheld text shows.
+5. Open `/proposals/abc` and `/assistant-enrichments/abc`. Confirm the not-found text. Review all reason texts and status texts in EN and KO with the intended user.
+
+Each S10/S12/S14/S15/S18/S20/S21/S26/S29 consumer adds its own cases for interaction and governed copies. A missing owner port for expiry or frontier is a blocker for that response with source data. It is not permission to invent a lease. [Shared contract](local-review.md#shared-client-foundation).
