@@ -1,0 +1,31 @@
+{
+ "schema_version": 1,
+ "role": "implementor",
+ "generation": "1a05a042635841a6b68b635b5f453d4c",
+ "dispatch_id": "S14-implement",
+ "source": "/Users/makinarocks/smi-h2/sources/implementor/1a05a042635841a6b68b635b5f453d4c/tree",
+ "request": "/Users/makinarocks/smi-h2/outputs/implementor/1a05a042635841a6b68b635b5f453d4c/dispatches/S14-implement/request.txt",
+ "result": "/Users/makinarocks/smi-h2/outputs/implementor/1a05a042635841a6b68b635b5f453d4c/dispatches/S14-implement/result.md",
+ "terminal": {
+  "agent": "claude",
+  "handle": "t5x",
+  "where": "smi / Implementor"
+ },
+ "database_label": "implementor",
+ "credential_env": "H2_IMPLEMENTOR_DB",
+ "lease": "/Users/makinarocks/smi-h2/leases/implementor.active.json",
+ "inputs": {
+  "external": [],
+  "optional": [],
+  "required": []
+ },
+ "profile": {
+  "config": "5aedc0959c62b117480d154144a0f55295da63500c873ef171c3643511c1e630",
+  "dependencies": "04bdb6c46712a47f1c4ece7602e053f0446e82e3d72b2cdc152b95a2252deb93",
+  "signature": "2e2345176af383e6e71706740bbbbe28809ba86a99789b5981be71637597ef14",
+  "uid": 501,
+  "version": 1
+ },
+ "activation_required": true,
+ "sha": "2e59414bdb89a0b36efd592b1b785415bbed1555"
+}
