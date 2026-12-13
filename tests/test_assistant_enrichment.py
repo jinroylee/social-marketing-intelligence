@@ -38,13 +38,14 @@ def test_gap_proposal_approval_acknowledgment_publication_and_explicit_later_que
     assert proposal['proposer']['kind'] == 'automation'
     assert proposal['approval'] is None and saved['task'] is None and saved['completion'] is None
     assert journey.tasks.list(HUMAN) == [] and model.calls == []
-    accepted = journey.approve(saved['journey_id'], HUMAN, scope_digest=proposal['scope_digest'], request_id='approval-1', include_synthetic=True)
+    accepted = journey.submit(saved['journey_id'], HUMAN, approval_id=journey.approve(saved['journey_id'], HUMAN, scope_digest=proposal['scope_digest'], request_id='approval-1')['approval_id'],
+        scope_digest=proposal['scope_digest'], request_id='approval-1')
     assert accepted['task']['outcome'] is None and accepted['task']['attempts'] == []
     assert accepted['task']['origin'] == 'assistant'
     assert accepted['task']['proposal_approval']['approver']['actor_id'] == HUMAN.actor_id
-    assert journey.approve(saved['journey_id'], HUMAN, scope_digest=proposal['scope_digest'], request_id='approval-1', include_synthetic=True)['task']['task_id'] == accepted['task']['task_id']
+    assert journey.submit(saved['journey_id'], HUMAN, approval_id=journey.approve(saved['journey_id'], HUMAN, scope_digest=proposal['scope_digest'], request_id='approval-1')['approval_id'], scope_digest=proposal['scope_digest'], request_id='approval-1')['task']['task_id'] == accepted['task']['task_id']
     completed = OfflineTaskWorker(journey.tasks.db, evidence.root).run_one(accepted['task']['task_id'], WORKER)
-    reopened = AssistantEnrichment(journey.assistant, journey.tasks).read(saved['journey_id'], HUMAN, include_synthetic=True)
+    reopened = AssistantEnrichment(journey.assistant, journey.tasks).read(saved['journey_id'], HUMAN)
     assert completed['outcome'] == 'usable_update'
     assert reopened['completion']['outcome'] == 'usable_update'
     assert reopened['completion']['current_coverage']['available_members'] == 1
@@ -117,7 +118,8 @@ def test_expansion_outside_registered_keywords_needs_its_own_exact_approval(stac
         authority=TaskAuthority(schedule_operators=frozenset({HUMAN.actor_id}))))
     schedules.configure(config(keywords=[{'key': 'foundation', 'query': 'foundation', 'subject_ids': ['product:foundation']}]), HUMAN, expected_version=0)
     first = journey.propose(answer['answer_id'], HUMAN, request_id='scope-1', include_synthetic=True, **scope())
-    accepted = journey.approve(first['journey_id'], HUMAN, scope_digest=first['proposal']['scope_digest'], request_id='approve-first', include_synthetic=True)
+    accepted = journey.submit(first['journey_id'], HUMAN, approval_id=journey.approve(first['journey_id'], HUMAN, scope_digest=first['proposal']['scope_digest'], request_id='approve-first')['approval_id'],
+        scope_digest=first['proposal']['scope_digest'], request_id='approve-first')
     assert accepted['task']['scope']['discovery']['query'] == 'sunscreen review'
     assert schedules.read(HUMAN)['document']['keywords'][0]['query'] == 'foundation'
     with pytest.raises(EvidenceError, match='assistant_enrichment_request_conflict'):
@@ -126,11 +128,12 @@ def test_expansion_outside_registered_keywords_needs_its_own_exact_approval(stac
     assert broader['proposal']['scope_digest'] != first['proposal']['scope_digest']
     assert broader['proposal']['approval'] is None and broader['task'] is None
     with pytest.raises(EvidenceError, match='proposal_scope_conflict'):
-        journey.approve(broader['journey_id'], HUMAN, scope_digest=first['proposal']['scope_digest'], request_id='wrong', include_synthetic=True)
+        journey.approve(broader['journey_id'], HUMAN, scope_digest=first['proposal']['scope_digest'], request_id='wrong')
     with pytest.raises(EvidenceError, match='approval_request_conflict'):
-        journey.approve(broader['journey_id'], HUMAN, scope_digest=broader['proposal']['scope_digest'], request_id='approve-first', include_synthetic=True)
+        journey.approve(broader['journey_id'], HUMAN, scope_digest=broader['proposal']['scope_digest'], request_id='approve-first')
     assert len(journey.tasks.list(HUMAN)) == 1
-    expanded = journey.approve(broader['journey_id'], HUMAN, scope_digest=broader['proposal']['scope_digest'], request_id='approve-broader', include_synthetic=True)
+    expanded = journey.submit(broader['journey_id'], HUMAN, approval_id=journey.approve(broader['journey_id'], HUMAN, scope_digest=broader['proposal']['scope_digest'], request_id='approve-broader')['approval_id'],
+        scope_digest=broader['proposal']['scope_digest'], request_id='approve-broader')
     assert expanded['task']['task_id'] != accepted['task']['task_id']
     assert expanded['task']['limits'] == accepted['task']['limits']
 
@@ -149,7 +152,7 @@ def test_only_actual_question_owner_and_configured_human_can_approve_no_forged_o
         with pytest.raises(EvidenceError, match=error):
             journey.propose(answer['answer_id'], actor, request_id='forged', include_synthetic=True, **scope())
         with pytest.raises(EvidenceError, match=error):
-            journey.approve(saved['journey_id'], actor, scope_digest=saved['proposal']['scope_digest'], request_id='forged', include_synthetic=True)
+            journey.approve(saved['journey_id'], actor, scope_digest=saved['proposal']['scope_digest'], request_id='forged')
     path = f'/assistant-enrichments/{saved["journey_id"]}?include_synthetic=yes'
     with running(ReviewApp(journey.tasks.db, actor_id='other-human')) as url:
         assert request(url, path=path)[0] == 422
@@ -163,7 +166,8 @@ def test_publication_failure_never_answers_from_fetched_data_and_http_reports_ac
     from test_review import request, running
     journey, evidence, answer, _, model = journey_setup(stack, tmp_path)
     saved = journey.propose(answer['answer_id'], HUMAN, request_id='fail', include_synthetic=True, **scope(intent='fill'))
-    queued = journey.approve(saved['journey_id'], HUMAN, scope_digest=saved['proposal']['scope_digest'], request_id='approve-fail', include_synthetic=True)
+    queued = journey.submit(saved['journey_id'], HUMAN, approval_id=journey.approve(saved['journey_id'], HUMAN, scope_digest=saved['proposal']['scope_digest'], request_id='approve-fail')['approval_id'],
+        scope_digest=saved['proposal']['scope_digest'], request_id='approve-fail')
     pending_answers = []
     def withdraw_before_publication(progress):
         if progress['progress']['phase'] == 'interpretation_prepared':
@@ -174,7 +178,7 @@ def test_publication_failure_never_answers_from_fetched_data_and_http_reports_ac
     assert model.calls == []
     assert failed['coverage']['collected_observations'] == 1 and failed['publication_ids'] == []
     assert failed['outcome'] == 'failure' and failed['failure']['phase'] == 'publication'
-    reopened = journey.read(saved['journey_id'], HUMAN, include_synthetic=True)
+    reopened = journey.read(saved['journey_id'], HUMAN)
     assert reopened['completion']['outcome'] == 'failure'
     assert reopened['completion']['current_coverage']['available_members'] == 0
     with running(ReviewApp(journey.tasks.db, actor_id=HUMAN.actor_id)) as url:
@@ -191,15 +195,16 @@ def test_partial_completion_and_current_source_withdrawal_keep_original_answer_a
     from test_review import request, running
     journey, evidence, answer, _, model = journey_setup(stack, tmp_path, records=[record('valid'), record('invalid', published='unknown')])
     saved = journey.propose(answer['answer_id'], HUMAN, request_id='partial', include_synthetic=True, **scope(intent='refresh'))
-    queued = journey.approve(saved['journey_id'], HUMAN, scope_digest=saved['proposal']['scope_digest'], request_id='approve-partial', include_synthetic=True)
+    queued = journey.submit(saved['journey_id'], HUMAN, approval_id=journey.approve(saved['journey_id'], HUMAN, scope_digest=saved['proposal']['scope_digest'], request_id='approve-partial')['approval_id'],
+        scope_digest=saved['proposal']['scope_digest'], request_id='approve-partial')
     completed = OfflineTaskWorker(journey.tasks.db, evidence.root).run_one(queued['task']['task_id'], WORKER)
-    event = journey.read(saved['journey_id'], HUMAN, include_synthetic=True)['completion']
+    event = journey.read(saved['journey_id'], HUMAN)['completion']
     assert completed['outcome'] == event['outcome'] == 'partial_update'
     later = journey.assistant.ask(answer['question'], HUMAN, request_id='partial-later', include_synthetic=True)
     assert later['findings'] and len(model.calls) == 1
     publication = KnowledgePublications(journey.tasks.db).read(completed['publication_ids'][0], HUMAN, include_synthetic=True)
     evidence.revoke(publication['members'][0]['observation_id'])
-    current = journey.read(saved['journey_id'], HUMAN, include_synthetic=True)
+    current = journey.read(saved['journey_id'], HUMAN)
     assert current['completion']['event_id'] == event['event_id']
     assert current['completion']['coverage']['published_members'] == 1
     assert current['completion']['current_coverage']['available_members'] == 0
@@ -302,6 +307,6 @@ def test_saved_human_approval_reopens_original_submission_identity_after_restart
         approval['reviewed'] = ['yes']
         assert request(url, 'POST', path + '/approve', approval)[0] == 303
         assert request(url, 'POST', path + '/approve', approval)[0] == 303
-    reopened = journey.read(saved['journey_id'], HUMAN, include_synthetic=True)
+    reopened = journey.read(saved['journey_id'], HUMAN)
     assert reopened['task']['request_id'] == 'original-human-approval'
     assert len(journey.tasks.list(HUMAN)) == 1
