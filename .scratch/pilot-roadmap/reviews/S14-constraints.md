@@ -17,3 +17,5 @@
 - S14-G2: The oracle of E10 compares AR3 with all pages of AR1, or both reads use the same explicit limit.
 - S14-G3: An omitted `include_synthetic` in AC1 means false; the exact-key declaration lists it as optional.
 - S14-G5: Request identity of a tool command binds the exact command inputs, including the target campaign; the same request ID with a changed target is a conflict and creates nothing.
+- S14-D1: AR2 `allowed_actions` lists an action only for a reader who may run it: for a journey proposal, `approve` and `submit` only for the requester.
+- S14-D2: The AR5 frontier holds `knowledge` only when the answer support has an interpretation (the S10 rule).
