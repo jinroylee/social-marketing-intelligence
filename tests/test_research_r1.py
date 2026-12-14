@@ -66,3 +66,37 @@ def test_e69_concurrent_recommend_same_request_two_campaigns_creates_one_revisio
     with pytest.raises(EvidenceError, match='^shortlist_request_conflict$'):
         app.campaigns.recommend(loser, campaigns[refused[0]]['brief_id'], app.worker, expected_brief_version=1,
                                 expected_shortlist_version=0, request_id=identity)
+
+
+# C4: a changed body under a saved request ID gives the request conflict of the command (AC5, AC11).
+
+def test_ac5_changed_body_under_a_saved_request_id_returns_the_request_conflict(stack, tmp_path):
+    journey, _, answer, app, api = saved_journey(stack, tmp_path)
+    db = journey.tasks.db
+    receipt = enrich(api, answer['answer_id'])[1]['receipt']
+    proposal_id, digest, x, y = receipt['proposal_id'], receipt['scope_digest'], rid(), rid()
+    status, body = approve(api, proposal_id, digest, x)
+    assert status == 200
+    approval_id = body['receipt']['approval_id']
+    assert submit(api, proposal_id, digest, approval_id, y)[0] == 200
+    agent = tools(app)
+    plain = propose(agent, app, plain_answer(app)['answer_id'], rid())['structuredContent']['receipt']
+    plain_approval = approve(api, plain['proposal_id'], plain['scope_digest'])[1]['receipt']['approval_id']
+    arguments = {'request_id': rid(), 'proposal_id': plain['proposal_id'], 'approval_id': plain_approval, 'scope_digest': plain['scope_digest']}
+    assert agent.call(context(app), 'enrichment.submit', arguments)['structuredContent']['receipt']['status'] == 'accepted'
+    before = snapshot(db)
+    status, body = approve(api, proposal_id, 'f' * 64, x)
+    assert (status, reason(body)) == (409, ('conflict', 'approval_request_conflict'))
+    for scope_digest, approval in (('f' * 64, approval_id), (digest, rid())):
+        status, body = submit(api, proposal_id, scope_digest, approval, y)
+        assert (status, reason(body)) == (409, ('conflict', 'task_request_conflict')), (scope_digest, approval)
+    for key, value in (('approval_id', rid()), ('scope_digest', 'f' * 64)):
+        assert error(agent.call(context(app), 'enrichment.submit', {**arguments, key: value})) == ('conflict', 'task_request_conflict'), key
+    with pytest.raises(EvidenceError, match='^approval_request_conflict$'):
+        journey.tasks.approve_proposal(proposal_id, HUMAN, scope_digest='f' * 64, request_id='a1:approval:' + x)
+    with pytest.raises(EvidenceError, match='^task_request_conflict$'):
+        journey.tasks.submit_approved(proposal_id, HUMAN, approval_id=rid(), scope_digest=digest, request_id='a1:submission:' + y)
+    # The exact retries stay duplicates.
+    assert approve(api, proposal_id, digest, x)[1]['receipt']['status'] == 'duplicate'
+    assert submit(api, proposal_id, digest, approval_id, y)[1]['receipt']['status'] == 'duplicate'
+    assert snapshot(db) == before
