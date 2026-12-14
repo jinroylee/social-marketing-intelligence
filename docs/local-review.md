@@ -608,7 +608,7 @@ S14 replaces the proposal and journey pages with the A1 screen. A1 shows the exa
 | `GET /api/v1/assistant-enrichments/{journey_id}` (AR4) | One journey: the answer link, the gap, the proposal, the pending scope of an interrupted save, the task and the completion |
 | `GET /api/v1/proposals/{proposal_id}/evidence` (AR5) | The governed answer evidence of a journey proposal. A supplied proposal gives `not_applicable` |
 
-AR1 to AR4 are source-free. AR5 is governed: it composes the checked time and frontier of the support owners (`ingestion` always, `knowledge` only when the answer support has an interpretation, S14-D2), and it withholds the findings (`restricted`) when the answer support is not usable now. A read writes no row. A stored value of a wrong type reads as `{state: "unreadable", code: "a1_value_unreadable"}`, never as an error.
+AR1 to AR4 are source-free. AR5 is governed: it composes the checked time and frontier of the support owners (`ingestion` always, `knowledge` only when the answer support has an interpretation, S14-D2), and it withholds the findings (`restricted`) when the answer support is not usable now. A read writes no row. A stored value of a wrong type reads as `{state: "unreadable", code: "a1_value_unreadable"}`, never as an error. An oversized or non-finite stored number and a refused nesting also read as this unreadable value, never as digits and never as an error (AR1 to AR4). The AR1 cursor compares the stored time of its proposal in the database, so a time that the server cannot hold (year 10000, `infinity`) does not stop the paging.
 
 ### A1 commands
 

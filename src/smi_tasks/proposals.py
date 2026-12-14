@@ -245,18 +245,19 @@ def page(db, workspace_id: str, *, after: Any = None, limit: Any = 25) -> dict[s
     """AR1: the proposals of the workspace, newest first by ``(created_at, id)``, strictly after ``after``.
 
     Raises ``invalid_proposal_cursor`` for a limit outside 1-100 and for a cursor that is not a proposal of the workspace.
+    The cursor time is compared in SQL and never read into Python, so a stored time that Python cannot hold (year
+    10000, ``infinity``) pages by the same order as any other time.
     """
     if type(limit) is not int or not 1 <= limit <= PAGE_LIMIT or after is not None and canonical_task_id(after) is None:
         raise EvidenceError(INVALID_PROPOSAL_CURSOR)
     with db.connect() as connection:
         where, params = sql.SQL('p.workspace_id=%s'), [workspace_id]
         if after is not None:
-            found = connection.execute('SELECT created_at FROM enrichment_proposals WHERE id=%s AND workspace_id=%s',
-                                       (after, workspace_id)).fetchone()
+            found = connection.execute('SELECT 1 FROM enrichment_proposals WHERE id=%s AND workspace_id=%s', (after, workspace_id)).fetchone()
             if found is None:
                 raise EvidenceError(INVALID_PROPOSAL_CURSOR)
-            where = sql.SQL('p.workspace_id=%s AND (p.created_at,p.id) < (%s,%s::uuid)')
-            params += [found['created_at'], after]
+            where = sql.SQL('p.workspace_id=%s AND (p.created_at,p.id) < ((SELECT c.created_at FROM enrichment_proposals c WHERE c.id=%s),%s::uuid)')
+            params += [after, after]
         cursor = connection.cursor()
         set_json_loads(loads, cursor)
         query = sql.SQL("SELECT p.id,{created_at},"

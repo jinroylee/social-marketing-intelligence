@@ -180,7 +180,11 @@ def scope_review(tasks: AcquisitionTasks, enrichment: AssistantEnrichment, propo
 
 
 def _pending(body: Any) -> Any:
-    """The saved scope of a journey whose proposal is not saved; a stored value of a wrong type reads as unreadable."""
+    """The saved scope of a journey whose proposal is not saved; a stored value of a wrong type reads as unreadable.
+
+    The journey owner decodes the body with ``smi_tasks.proposals.loads``, so an oversized or non-finite number or
+    a refused nesting is the ``DAMAGED`` marker (no string, no list of strings) and the scope reads as unreadable.
+    """
     if not isinstance(body, dict):
         return task_proposals.unreadable()
     forms = {'purpose': str, 'intent': str, 'subject_ids': list, 'search_queries': list, 'published_from': str, 'published_before': str}
