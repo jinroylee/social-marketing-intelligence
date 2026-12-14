@@ -13,8 +13,8 @@
  *   and send no request. The view does not change on the client: a link opens another server page.
  *
  * Screens build text nodes only: stored text never becomes markup. Every S14 value shows through `researchDisplay` with its
- * RESEARCH_DISPLAY entry of catalogs.mjs, so a code shows only as catalog text and stays in `data-value`. The scope review, the
- * enrichment context and the follow-up revalidate through the shared freshness utility. The governed answer evidence (AR5) opens
+ * RESEARCH_DISPLAY entry of catalogs.mjs, so a code shows only as catalog text and stays in `data-value`. The open list page, the scope
+ * review, the enrichment context and the follow-up revalidate through the shared freshness utility. The governed answer evidence (AR5) opens
  * in the shared inspector (workspace.mjs, `?scope=<proposal_id>`); this module shows no governed value.
  *
  * Commands use the shared transport: each deliberate click prepares one new command with a fresh request ID. A result that is
@@ -197,8 +197,9 @@ export function mountResearch({document, api, translator, freshness, location = 
     });
   }
 
-  /** Open one source-free S14 read through freshness: `render(data)` on each read; a withhold clears `part` and shows the state. */
-  function openRead(key, path, part, render, onWithhold = () => {}) {
+  /** Open one source-free S14 read through freshness: `render(data)` on each read; a withhold clears `part` and shows the state
+   * (`loading` is the text while no read has returned). */
+  function openRead(key, path, part, render, onWithhold = () => {}, loading = L.loading) {
     let lastError = null;
     const view = freshness.open({key,
       read: async ({signal}) => {
@@ -210,7 +211,7 @@ export function mountResearch({document, api, translator, freshness, location = 
       withhold: outcome => {
         part.clear();
         onWithhold();
-        if (outcome.reason === UNAVAILABLE && !('error' in outcome)) part.add(part.text('p', L.loading, {'data-research-state': 'loading'}));
+        if (outcome.reason === UNAVAILABLE && !('error' in outcome)) part.add(part.text('p', loading, {'data-research-state': 'loading'}));
         else if (outcome.reason === UNAVAILABLE && (outcome.error === ERROR.NOT_FOUND || outcome.error === ERROR.INVALID_REQUEST)) {
           part.add(part.text('p', L.notFound, {'data-research-state': 'not-found'}));
           if (typeof lastError?.reason === 'string') part.add(...errorNodes(part, lastError).slice(1));
@@ -222,20 +223,15 @@ export function mountResearch({document, api, translator, freshness, location = 
     return view;
   }
 
+  /** The AR1 page of `cursor` (null: the first page) through one freshness view; a next-page click opens the view of the next page. */
   function openList() {
     const LIST = RESEARCH_DISPLAY.list;
     const results = ui.part('section', {'data-research-results': ''});
     ui.add(ui.text('h2', L.listTitle), results.mount);
-    let token = 0;
-    async function load(cursor) {
-      const mine = ++token;
+    let view = null;
+    function show(data) {
       results.clear();
-      results.add(results.text('p', L.listLoading, {'data-research-state': 'loading'}));
-      const response = await api.read(cursor === null ? '/proposals' : `/proposals?cursor=${cursor}`);
-      if (closed || mine !== token) return;
-      results.clear();
-      if (response.kind !== 'read') { results.add(...errorNodes(results, response.error)); return; }
-      const items = Array.isArray(response.data?.proposals) ? response.data.proposals : [];
+      const items = Array.isArray(data.proposals) ? data.proposals : [];
       if (!items.length) results.add(results.text('p', L.empty, {'data-research-state': 'empty'}));
       const list = results.make('ul', {'data-proposal-list': ''});
       for (const item of items) {
@@ -249,15 +245,20 @@ export function mountResearch({document, api, translator, freshness, location = 
         list.append(row);
       }
       results.add(list);
-      const next = response.data?.next_cursor;
+      const next = data.next_cursor;
       if (uuid(next)) {
         const more = results.text('button', L.next, {type: 'button', 'data-next-page': ''});
-        more.addEventListener('click', event => { event.preventDefault?.(); load(next); });
+        more.addEventListener('click', event => { event.preventDefault?.(); open(next); });
         results.add(more);
       }
     }
-    load(null);
-    return {close() { token++; }};
+    function open(cursor) {
+      view?.close();
+      view = openRead(`proposals:${cursor ?? 'first'}`, cursor === null ? '/proposals' : `/proposals?cursor=${cursor}`, results, show, () => {},
+        L.listLoading);
+    }
+    open(null);
+    return {close() { view?.close(); view = null; }, get view() { return view; }};
   }
 
   function openProposal(id) {
