@@ -12,6 +12,7 @@ import threading
 from concurrent.futures import ThreadPoolExecutor
 
 import pytest
+from psycopg import sql as psql
 
 from decisions_support import Api, snapshot, sql
 from smi_ingestion.evidence import EvidenceError
@@ -101,7 +102,7 @@ def test_ac5_changed_body_under_a_saved_request_id_returns_the_request_conflict(
 # Class D (C7, C8, C10): no S14 read raises for a stored value; an oversized number reads as unreadable, never as digits.
 
 def _journey_body(db, statement, parameters=()):
-    sql(db, 'UPDATE assistant_enrichment_requests SET proposal_body=' + statement, parameters)
+    sql(db, psql.SQL('UPDATE assistant_enrichment_requests SET proposal_body={}').format(psql.SQL(statement)), parameters)
 
 
 @pytest.mark.parametrize('sign', ['', '-'])

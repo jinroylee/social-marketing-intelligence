@@ -130,7 +130,7 @@ def _interpretation_values() -> tuple[set[str], dict[str, set[str]]]:
             for item in table.values:
                 keys.update(strings(item))
         if isinstance(node, ast.Dict):
-            for key, item in zip(node.keys, node.values):
+            for key, item in zip(node.keys, node.values, strict=True):
                 if isinstance(key, ast.Constant) and isinstance(key.value, str) and isinstance(item, ast.Constant) and isinstance(item.value, str):
                     codes.setdefault(key.value, set()).add(item.value)
         if isinstance(node, ast.Assign) and len(node.targets) == 1 and key_of(node.targets[0]) and strings(node.value):
