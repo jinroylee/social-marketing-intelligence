@@ -428,6 +428,9 @@ class CampaignStore:
         requests require both current heads; deterministic order expresses no score
         or human endorsement. Required exclusions/deferred unknowns stay unselected.
         Coverage policy, input references and assessment clock commit with the result.
+        One ``request_id`` names one revision in the workspace: under a lock on the
+        request ID, a revision of another campaign that holds it gives
+        ``shortlist_request_conflict``, also for two concurrent calls.
         """
         actor.require_workspace(self.workspace_id)
         require(actor.kind == 'automation', 'automation_action_required')
@@ -439,7 +442,12 @@ class CampaignStore:
                           'interpretation_id': interpretation_id, 'include_synthetic': include_synthetic,
                           'max_age_seconds': max_age_seconds})
         with self.db.connect() as connection:
+            connection.execute('SELECT pg_advisory_xact_lock(hashtext(%s))', (f'shortlist-request:{self.workspace_id}:{request_id}',))
             campaign = self._campaign(connection, campaign_id, lock=True)
+            held = connection.execute('SELECT 1 FROM shortlist_revisions s JOIN campaigns c ON c.id=s.campaign_id '
+                                      'WHERE c.workspace_id=%s AND s.request_id=%s AND s.campaign_id<>%s',
+                                      (self.workspace_id, request_id, campaign_id)).fetchone()
+            require(held is None, 'shortlist_request_conflict')
             prior = connection.execute('SELECT * FROM shortlist_revisions WHERE campaign_id=%s AND request_id=%s',
                                        (campaign_id, request_id)).fetchone()
             if prior:
