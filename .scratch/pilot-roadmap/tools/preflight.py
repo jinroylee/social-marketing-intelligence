@@ -111,7 +111,15 @@ def codex_status(handle: str) -> dict:
     time.sleep(1)
     run(HC, "keys", handle, "enter")
     time.sleep(4)
-    st = parse_status("\n".join(screen(handle)))
+    text = "\n".join(screen(handle))
+    st = parse_status(text)
+    if "esc close" in text:  # Codex 0.177 tabbed status dialog: permissions are on the Configuration tab
+        if st["permissions"] is None:
+            run(HC, "keys", handle, "right")
+            time.sleep(2)
+            st["permissions"] = parse_status("\n".join(screen(handle)))["permissions"]
+        run(HC, "keys", handle, "escape")  # the dialog would swallow the next dispatch
+        time.sleep(1)
     st["quota_source"] = "screen"
     if st["5h"] is None or st["weekly"] is None:
         fallback = session_quota()
