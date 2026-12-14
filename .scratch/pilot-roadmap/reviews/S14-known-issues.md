@@ -14,4 +14,4 @@ Parity check before the sign-off pack (reviews/S14-parity-check-vote.md; MINOR, 
 - S14-PC-F2: the answer page labels an approved but unsubmitted journey "Awaiting exact proposal approval".
 - S14-PC-F3: the answer link of the scope review drops `?include_synthetic=yes` for a synthetic journey, so the answer page gives 422.
 - S14-PC-F4: the new proposal list has no link to `/proposals/new`.
-(S14-PC-F5, weak edited test assertions, is corrected in the sign-off preparation.)
+(S14-PC-F5, weak edited test assertions, is corrected in the sign-off preparation, together with four more weak lines that the Implementor flagged.)
