@@ -411,7 +411,13 @@ class AcquisitionTasks:
         return proposals.view(self.db, self.workspace_id, proposal_id)
 
     def approve_proposal(self, proposal_id: str, actor: ActorContext, *, scope_digest: str, request_id: str) -> dict[str, Any]:
-        """Record a configured human's explicit action on the reviewed revision digest."""
+        """Record a configured human's explicit action on the reviewed revision digest.
+
+        Order (S14 AC5): the proposal of this workspace (``enrichment_proposal_not_found``); the saved
+        approval of the request ID or of the proposal (exact retry ``duplicate``, else the owner conflict);
+        then, for new work only, the stored scope, limits and approval (``proposal_input_changed``) and the
+        digest (``proposal_scope_conflict``). A refusal writes no row.
+        """
         actor.require_workspace(self.workspace_id)
         self.authority.require_approver(actor)
         self._request_id(request_id)
@@ -420,19 +426,20 @@ class AcquisitionTasks:
             proposal = connection.execute('SELECT scope_digest FROM enrichment_proposals WHERE id=%s AND workspace_id=%s FOR UPDATE', (proposal_id, self.workspace_id)).fetchone()
             if proposal is None:
                 raise EvidenceError('enrichment_proposal_not_found')
+            prior = connection.execute('SELECT id,proposal_id,request_id,scope_digest,approver_id FROM enrichment_approvals WHERE workspace_id=%s AND request_id=%s', (self.workspace_id, request_id)).fetchone()
+            existing = prior or connection.execute('SELECT id,proposal_id,request_id,scope_digest,approver_id FROM enrichment_approvals WHERE proposal_id=%s', (proposal_id,)).fetchone()
+            if existing is None:
+                self._require_intact(proposal_id)
             if proposal['scope_digest'] != scope_digest:
                 raise EvidenceError('proposal_scope_conflict')
-            prior = connection.execute('SELECT id,proposal_id,request_id,scope_digest,approver_id FROM enrichment_approvals WHERE workspace_id=%s AND request_id=%s', (self.workspace_id, request_id)).fetchone()
             if prior and (str(prior['proposal_id']) != proposal_id or prior['approver_id'] != actor.actor_id):
                 raise EvidenceError('approval_request_conflict')
-            existing = prior or connection.execute('SELECT id,proposal_id,request_id,scope_digest,approver_id FROM enrichment_approvals WHERE proposal_id=%s', (proposal_id,)).fetchone()
             if existing:
                 if existing['approver_id'] != actor.actor_id:
                     raise EvidenceError('proposal_already_approved')
                 if existing['request_id'] != request_id:
                     raise EvidenceError('approval_request_conflict')
                 return {'status': 'duplicate', 'approval_id': str(existing['id'])}
-            self._require_intact(proposal_id)
             approval_id = str(uuid.uuid4())
             connection.execute('INSERT INTO enrichment_approvals(id,proposal_id,workspace_id,request_id,scope_digest,approver_id,approver_kind) VALUES (%s,%s,%s,%s,%s,%s,%s)',
                                (approval_id, proposal_id, self.workspace_id, request_id, scope_digest, actor.actor_id, actor.kind))
@@ -441,15 +448,24 @@ class AcquisitionTasks:
     def _require_intact(self, proposal_id: str) -> None:
         """Refuse new work on a proposal whose stored scope, limits or approval no longer read whole (``proposal_input_changed``).
 
-        Approval and submission call this after the saved request of their request ID, so an exact replay
-        stays ``duplicate`` and a changed body keeps its request conflict (S14 AC5). One predicate with AR2.
+        Approval and submission call this after the proposal lookup and the saved rows of the request, and
+        before every check of new work against the saved approval or the configuration, so an exact replay
+        stays ``duplicate``, a changed body keeps its request conflict and a damaged scope is never hidden
+        behind another refusal (S14 AC5). One predicate with AR2.
         """
         from . import proposals
         if not proposals.view(self.db, self.workspace_id, proposal_id)['intact']:
             raise EvidenceError('proposal_input_changed')
 
     def submit_approved(self, proposal_id: str, actor: ActorContext, *, approval_id: str, scope_digest: str, request_id: str) -> dict[str, Any]:
-        """Submit only saved approved scope; one approval can acknowledge at most one task."""
+        """Submit only saved approved scope; one approval can acknowledge at most one task.
+
+        Order (S14 AC5): the proposal of this workspace (``enrichment_proposal_not_found``); the saved task
+        of the request ID or of the approval (exact retry ``duplicate``, else the owner conflict); then, for new
+        work only, the stored scope, limits and approval (``proposal_input_changed``), the saved approval
+        (``proposal_approval_required``, ``proposal_scope_conflict``), the live gate and the route manifest.
+        A refusal writes no row.
+        """
         actor.require_workspace(self.workspace_id)
         self._request_id(request_id)
         body = {'proposal_id': proposal_id, 'approval_id': approval_id, 'scope_digest': scope_digest,
@@ -457,22 +473,25 @@ class AcquisitionTasks:
         digest = self._digest(body)
         with self.db.connect() as connection:
             connection.execute('SELECT pg_advisory_xact_lock(hashtext(%s))', (f'task:{self.workspace_id}:{request_id}',))
+            if connection.execute('SELECT 1 FROM enrichment_proposals WHERE id=%s AND workspace_id=%s', (proposal_id, self.workspace_id)).fetchone() is None:
+                raise EvidenceError('enrichment_proposal_not_found')
             approval = connection.execute('SELECT id,proposal_id,request_id,scope_digest,approver_id FROM enrichment_approvals WHERE id=%s AND workspace_id=%s FOR UPDATE', (approval_id, self.workspace_id)).fetchone()
+            by_request = connection.execute('SELECT id,request_digest FROM acquisition_tasks WHERE workspace_id=%s AND request_id=%s', (self.workspace_id, request_id)).fetchone()
+            by_approval = connection.execute('SELECT id,request_digest,request_id FROM acquisition_tasks WHERE approval_id=%s', (approval_id,)).fetchone()
+            if by_request is None and by_approval is None:
+                self._require_intact(proposal_id)
             if approval is None:
                 raise EvidenceError('proposal_approval_required')
             if str(approval['proposal_id']) != proposal_id or approval['scope_digest'] != scope_digest:
                 raise EvidenceError('proposal_scope_conflict')
-            prior = connection.execute('SELECT id,request_digest FROM acquisition_tasks WHERE workspace_id=%s AND request_id=%s', (self.workspace_id, request_id)).fetchone()
-            if prior:
-                if prior['request_digest'] != digest:
+            if by_request:
+                if by_request['request_digest'] != digest:
                     raise EvidenceError('task_request_conflict')
-                return {'status': 'duplicate', 'task_id': str(prior['id'])}
-            prior = connection.execute('SELECT id,request_digest,request_id FROM acquisition_tasks WHERE approval_id=%s', (approval_id,)).fetchone()
-            if prior:
-                if prior['request_digest'] != digest or prior['request_id'] != request_id:
+                return {'status': 'duplicate', 'task_id': str(by_request['id'])}
+            if by_approval:
+                if by_approval['request_digest'] != digest or by_approval['request_id'] != request_id:
                     raise EvidenceError('task_request_conflict')
-                return {'status': 'duplicate', 'task_id': str(prior['id'])}
-            self._require_intact(proposal_id)
+                return {'status': 'duplicate', 'task_id': str(by_approval['id'])}
             proposal = connection.execute('SELECT * FROM enrichment_proposals WHERE id=%s AND workspace_id=%s', (proposal_id, self.workspace_id)).fetchone()
             if proposal['scope']['route'] == LIVE_ROUTE and self.live_discovery_enabled is not True:
                 raise EvidenceError('live_discovery_disabled')
