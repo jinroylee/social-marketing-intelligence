@@ -755,3 +755,37 @@ test('every finding value shape of the owners shows as labelled text in EN and K
     }
   }
 });
+
+// S14 review round 1 (C3): the open AR1 page revalidates through the shared freshness utility (AC14).
+test('the proposal list revalidates through shared freshness', async () => {
+  const page = (id, approved) => read({proposals: [proposalItem({proposal_id: id, approved, task_id: null})], next_cursor: id === P ? P : null});
+  const s = setup({view: 'proposals', routes: {'/proposals': [page(P, false), page(P, true)], [`/proposals?cursor=${P}`]: [page(P2, false), page(P2, true)]}});
+  await s.settle();
+  const state = () => s.one('[data-proposal-row]').querySelector('[data-field="approval_state"]').getAttribute('data-value');
+  assert.equal(state(), 'not_approved');
+  s.focus();
+  await s.time.tick(60_000);
+  await s.settle();
+  assert.ok(s.gets().filter(path => path === '/proposals').length >= 2, s.gets().join(' '));
+  assert.equal(state(), 'approved');
+  assert.equal(s.text('[data-field="approval_state"]'), `${catalogs.en['research.field.approval_state']}: ${catalogs.en['research.approval.approved']}`);
+  // The next page registers its own key and path; the first page is no longer read.
+  s.click(s.one('[data-next-page]'));
+  await s.settle();
+  assert.equal(s.one('[data-proposal-row]').getAttribute('data-proposal-id'), P2);
+  const before = s.gets().length;
+  s.focus();
+  await s.time.tick(60_000);
+  await s.settle();
+  const later = s.gets().slice(before);
+  assert.ok(later.length >= 1 && later.every(path => path === `/proposals?cursor=${P}`), later.join(' '));
+  assert.equal(state(), 'approved');
+  s.research.close();
+  s.workspace.close();
+  assert.equal(s.time.timers, 0);
+  const calls = s.calls.length;
+  s.focus();
+  await s.time.tick(60_000);
+  await s.settle();
+  assert.equal(s.calls.length, calls);
+});
