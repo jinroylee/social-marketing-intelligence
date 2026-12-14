@@ -19,7 +19,9 @@ from typing import Any
 from psycopg import sql
 from psycopg.types.json import set_json_loads
 
+from smi_ingestion.adapters.keyword_fixture import ROUTE as KEYWORD_ROUTE, validate_keyword_scope
 from smi_ingestion.adapters.local import parse_time
+from smi_ingestion.adapters.tiktok_keyword import ROUTE as LIVE_ROUTE
 from smi_ingestion.evidence import EvidenceError
 
 from .status import INTENTS, LIMIT_KEYS, MAX_COUNT, TASK_ROUTES, _identifier
@@ -36,6 +38,8 @@ SELECTION_KEYS = {'version': str, 'method': str, 'recency_rule': str, 'recency_b
 DISCOVERY_POLICY_KEYS = {'max_capture_age_seconds': int, 'processing_revision': str}
 CAPABILITY_KEYS = {'registry_version': str, 'route': str, 'entry_digest': str}
 PROFILE_KEYS = {'profile_url': str, 'native_id': str}
+# The hard limits that ``OfflineRoute.validate`` accepts (S14 AC5: a stored limit outside them is unreadable).
+LIMIT_BOUNDS = {'max_requests': 100, 'max_pages': 100, 'max_records': 100, 'max_bytes': 10_485_760}
 # Python can hold a time from year 1 to 9999; the reads take a stored time only between 0002-01-01 and 9999-12-30
 # (``readable_time`` in each query), so a time outside these bounds reads as null.
 
@@ -137,8 +141,31 @@ def _route(value: Any) -> Any:
     return _identifier(value) or unreadable()
 
 
-def _limit(value: Any) -> Any:
-    return value if type(value) is int and 0 <= value <= MAX_COUNT else unreadable()
+def _limit(key: str, value: Any) -> Any:
+    """A stored hard limit, readable exactly when ``OfflineRoute.validate`` accepts it: an ``int`` from 1 to its bound."""
+    return value if type(value) is int and 1 <= value <= LIMIT_BOUNDS[key] else unreadable()
+
+
+def _route_version(value: Any) -> Any:
+    """A stored route version, readable exactly when ``OfflineRoute.validate`` accepts it: non-blank text of at most 100 characters."""
+    return value if isinstance(value, str) and value.strip() and len(value) <= 100 else unreadable()
+
+
+def _discovery(kind: str | None, stored: dict[str, Any]) -> bool:
+    """Whether the executable discovery scope of a keyword route passes ``validate_keyword_scope`` (else not intact).
+
+    A supplied-reference route has no discovery scope. The value is not an AR2 field; it only decides ``intact``.
+    """
+    if kind != 'object' or stored.get('route') not in (KEYWORD_ROUTE, LIVE_ROUTE):
+        return True
+    value = stored.get('discovery')
+    if not isinstance(value, dict) or not _valid(value):
+        return False
+    try:
+        validate_keyword_scope(value)
+    except EvidenceError:
+        return False
+    return True
 
 
 def _stored(connection, column: str, proposal_id: str) -> tuple[str | None, dict[str, Any]]:
@@ -169,7 +196,7 @@ def _scope(kind: str | None, stored: dict[str, Any]) -> dict[str, Any]:
         'search_query': queries[0] if isinstance(queries, list) and len(queries) == 1 else None,
         'published_from': None, 'published_before': None,
         'route': _route(route),
-        'route_version': _identifier(stored.get('route_version')) or unreadable(),
+        'route_version': _route_version(stored.get('route_version')),
         'profile_supplement': _policy(stored.get('profile_supplement'), PROFILE_KEYS),
         'supplementation_policy': _policy(stored.get('supplementation_policy'), SUPPLEMENTATION_KEYS),
         'selection_policy': _policy(stored.get('selection_policy'), SELECTION_KEYS),
@@ -188,7 +215,11 @@ def _scope(kind: str | None, stored: dict[str, Any]) -> dict[str, Any]:
 
 
 def _intact(view: dict[str, Any]) -> bool:
-    """Whether every executable scope, limit and approval value of the view is readable (AC5: else ``proposal_input_changed``)."""
+    """Whether every executable scope, limit and approval value of the view is readable (AC5: else ``proposal_input_changed``).
+
+    A value is readable exactly when the admission validation of the owner accepts it (``_route_version``, ``_limit``);
+    ``view`` adds the discovery scope of a keyword route (``_discovery``).
+    """
     def unreadable_value(value: Any) -> bool:
         return isinstance(value, dict) and value.get('state') == 'unreadable'
     if 'scope' in view or any(unreadable_value(view[key]) for key in SCOPE_FIELDS):
@@ -230,14 +261,14 @@ def view(db, workspace_id: str, proposal_id: Any) -> dict[str, Any]:
         'created_at': row['created_at'].astimezone(UTC).isoformat() if row['created_at'] else None,
         'proposer': {'actor_id': row['proposer_id'], 'kind': row['proposer_kind']},
         'scope_version': row['scope_version'], 'scope_digest': row['scope_digest'], **_scope(scope_kind, scope),
-        'limits': {key: _limit(limits[key]) if key in limits else None for key in LIMIT_KEYS} if limits_kind == 'object' else unreadable(),
+        'limits': {key: _limit(key, limits[key]) if key in limits else None for key in LIMIT_KEYS} if limits_kind == 'object' else unreadable(),
         'approval': {'approval_id': str(approval['id']),
                      'approver': {'actor_id': approval['approver_id'],
                                   'kind': approval['approver_kind'] if approval['approver_kind'] in ('human', 'automation') else None},
                      'approved_at': approval['approved_at'].astimezone(UTC).isoformat() if approval['approved_at'] else None,
                      'task_id': str(approval['task_id']) if approval['task_id'] else None} if approval else None,
     }
-    result['intact'] = _intact(result)
+    result['intact'] = _intact(result) and _discovery(scope_kind, scope)
     return result
 
 
