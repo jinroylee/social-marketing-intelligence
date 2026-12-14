@@ -253,10 +253,8 @@ class AgentTools:
 
     def _recommend(self, context: ToolContext, arguments: dict) -> dict:
         identity = 'tool:campaign.recommend:' + arguments['request_id']
-
-        def held_elsewhere() -> bool:
-            return bool({campaign for _, campaign in campaign_reads.request_records(self.campaigns, identity)} - {arguments['campaign_id']})
-        if held_elsewhere():
+        held = {campaign for _, campaign in campaign_reads.request_records(self.campaigns, identity)}
+        if held - {arguments['campaign_id']}:
             raise ToolFault('conflict', 'tool_request_conflict')
         try:
             result = self.recommendations.recommend_with_disposition(
@@ -264,8 +262,10 @@ class AgentTools:
                 expected_brief_version=arguments['expected_brief_version'], expected_shortlist_version=arguments['expected_shortlist_version'],
                 include_synthetic=False)
         except EvidenceError as error:
-            # A concurrent call of another campaign saved this identity after the preflight; the owner refused it under its lock.
-            if error.code == 'shortlist_request_conflict' and held_elsewhere():
+            # The owner refuses under its lock an identity that a revision of another campaign holds (a concurrent call saved it
+            # after the preflight). When this campaign holds no revision of the identity, the refusal is that case.
+            if (error.code == 'shortlist_request_conflict'
+                    and 'shortlist' not in campaign_reads.recorded_requests(self.campaigns, arguments['campaign_id'], identity)):
                 raise ToolFault('conflict', 'tool_request_conflict') from None
             raise
         saved, disposition = result['saved'], result['disposition']

@@ -35,16 +35,12 @@ def test_e69_concurrent_recommend_same_request_two_campaigns_creates_one_revisio
     app = make_app(fixture)
     client = Api(app)
     campaigns = [start(client, fixture.brief()), start(client, fixture.brief())]
-    original, barrier, lock, calls = campaign_reads.request_records, threading.Barrier(2), threading.Lock(), []
+    original, barrier = campaign_reads.request_records, threading.Barrier(2)
 
     def synchronized(*args, **kwargs):
-        # Both preflight reads see no record; the two calls then race to the owner write.
+        # Both preflight reads see no record; the two calls then race to the owner write. Each call reads one time.
         result = original(*args, **kwargs)
-        with lock:
-            calls.append(1)
-            first = len(calls) <= 2
-        if first:
-            barrier.wait(timeout=30)
+        barrier.wait(timeout=30)
         return result
     monkeypatch.setattr(campaign_reads, 'request_records', synchronized)
     request = rid()
