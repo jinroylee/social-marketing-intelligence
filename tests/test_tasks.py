@@ -473,7 +473,7 @@ def test_proposal_approval_rejects_missing_changed_foreign_and_unconfigured_huma
         tasks.approve_proposal(proposal_id, foreign, scope_digest=digest, request_id='foreign')
     with pytest.raises(EvidenceError, match='enrichment_proposal_not_found'):
         AcquisitionTasks(tasks.db, 'foreign').read_proposal(proposal_id, foreign)
-    with pytest.raises(EvidenceError, match='proposal_approval_required'):
+    with pytest.raises(EvidenceError, match='enrichment_proposal_not_found'):
         AcquisitionTasks(tasks.db, 'foreign').submit_approved(proposal_id, foreign, approval_id=approval['approval_id'], scope_digest=digest, request_id='foreign')
     manifest.write_text(manifest.read_text() + '\n')
     with pytest.raises(EvidenceError, match='proposal_input_changed'):
