@@ -37,3 +37,13 @@ Ticket: S14-implement. Base `7cc96c9efbeb1ce9b158e8fead289be231c24490`. Contract
 - **After the fixes.** Run `implementor-20261214085040-83233` under the lock (`test_task_callers.py`, `test_task_reads_http.py`, `test_research_reply_budget.py`, `test_edge_cases_library.py`): 95 passed, 0 failed. No second full run (coordinator decision).
 - **Node.** 155 pass, 0 fail. Client catalogs: 1065 keys, 501 references.
 - **Static stages by hand.** Ruff, mypy (28 changed files), import contracts (11 kept) and docs freshness passed.
+
+## Gate fix (S14-gatefix)
+
+- **Scope.** Six gate items: AC5/E65 (the order of the saved-request check and the checks of current state), four documentation items (AC14, AC15, E37), and the contract points S14-D1 and S14-D2.
+- **Commits.** `9db002a` contract; `293918f` failing tests (9 of 10 failed); `4782b27` code; `60c75c0` docs; then the report commit.
+- **Code.** `AssistantEnrichment.propose` checks the workspace, the actor and the answer requester, then the saved request, then (new request only) the synthetic visibility, the gap and the route. The A1 intact pre-gate of AC2 and AC3 moved into `approve_proposal` and `submit_approved`, after the replay lookups. `read_proposal` reads damaged JSON and an out-of-range approval time without an exception. The tool commands needed no change (see the report table).
+- **Tests.** One new file, `tests/test_research_gatefix.py` (10 tests). No existing test, helper or fixture changed.
+- **Docs.** `docs/source-integrations.md` (agent tools and the route boundary), `docs/local-review.md` (retired approve route, A1 check order, D1, D2), `docs/tasks.md` (tool submission, installed task tools, check order), two AGENTS.md files.
+- **Checks.** Focused runs under the lock: 931 passed (29 files) and 904 passed (20 files, final code and docs), 0 failed. Ruff, mypy (4 modules), import contracts (11 kept) and docs freshness passed. Node not run (no client file changed). Full suite not run (ticket).
+- **Report.** `.scratch/pilot-roadmap/implementor/S14-gatefix-report.md`.
