@@ -153,3 +153,59 @@ def test_e29_ar4_pending_oversized_number_is_unreadable(stack, tmp_path):
             _journey_body(db, '%s::jsonb', (json.dumps(original),))
     status, body = api.get(f'/assistant-enrichments/{journey_id}')
     assert status == 200 and body['data']['pending_scope']['search_queries'] == ['sunscreen review']
+
+
+# Class P (C9, C11): a stored executable value is readable exactly when the admission validation of the owner accepts it.
+
+@pytest.mark.parametrize('version', ['offline fixture v1', '오프라인-v1', ' v', 'v' * 100])
+def test_q8_operator_route_version_with_space_or_hangul_stays_approvable(stack, tmp_path, version):
+    from smi_tasks import AcquisitionTasks, OfflineRoute
+    journey, _, answer, app, api = saved_journey(stack, tmp_path)
+    route = OfflineRoute(journey.tasks.route.manifest_path, version=version)
+    tasks = AcquisitionTasks(journey.tasks.db, route=route, authority=journey.tasks.authority)
+    proposal_id = supplied(tasks, 'version-' + rid(), search_queries=('version',))
+    api = Api(a1_app(journey, route=route))
+    status, body = api.get(f'/proposals/{proposal_id}')
+    data = body['data']
+    assert status == 200 and data['route_version'] == version and data['allowed_actions'] == ['approve']
+    status, body = approve(api, proposal_id, data['scope_digest'])
+    assert status == 200 and body['receipt']['status'] == 'approved'
+    status, body = submit(api, proposal_id, data['scope_digest'], body['receipt']['approval_id'])
+    assert status == 200 and body['receipt']['status'] == 'accepted'
+    assert tasks_count(journey.tasks.db) == 1
+
+
+DAMAGE = [
+    ("scope = jsonb_set(scope, '{discovery}', '[]'::jsonb)", ()),
+    ("scope = jsonb_set(scope, '{discovery}', 'null'::jsonb)", ()),
+    ("scope = jsonb_set(scope, '{discovery}', (%s)::jsonb)", ('9' * 5001,)),
+    ("scope = jsonb_set(scope, '{discovery}', (%s)::jsonb)", (_nested(10_000),)),
+    ("scope = scope #- '{discovery,query}'", ()),
+    ("scope = jsonb_set(scope, '{discovery,subject_ids}', '[]'::jsonb)", ()),
+    ("scope = scope - 'discovery'", ()),
+    ("limits = jsonb_set(limits, '{max_requests}', '0'::jsonb)", ()),
+    ("limits = jsonb_set(limits, '{max_requests}', '101'::jsonb)", ()),
+    ("limits = jsonb_set(limits, '{max_pages}', '0'::jsonb)", ()),
+    ("limits = jsonb_set(limits, '{max_records}', '101'::jsonb)", ()),
+    ("limits = jsonb_set(limits, '{max_bytes}', '0'::jsonb)", ()),
+    ("limits = jsonb_set(limits, '{max_bytes}', '10485761'::jsonb)", ()),
+    ("scope = jsonb_set(scope, '{route_version}', '\"  \"'::jsonb)", ()),
+    ("scope = jsonb_set(scope, '{route_version}', (%s)::jsonb)", (json.dumps('v' * 101),)),
+]
+
+
+@pytest.mark.parametrize(('statement', 'parameters'), DAMAGE, ids=[f'damage-{n}' for n in range(len(DAMAGE))])
+def test_ac5_damaged_discovery_or_out_of_bound_limits_refuse_before_approval(stack, tmp_path, statement, parameters):
+    journey, _, answer, app, api = saved_journey(stack, tmp_path)
+    db = journey.tasks.db
+    receipt = enrich(api, answer['answer_id'], search_query='damage')[1]['receipt']
+    proposal_id, digest = receipt['proposal_id'], receipt['scope_digest']
+    tamper(db, proposal_id, statement, parameters)
+    status, body = api.get(f'/proposals/{proposal_id}')
+    assert status == 200 and body['data']['allowed_actions'] == []
+    before = snapshot(db)
+    status, body = approve(api, proposal_id, digest)
+    assert (status, reason(body)) == INPUT_CHANGED
+    status, body = submit(api, proposal_id, digest, rid())
+    assert (status, reason(body)) == INPUT_CHANGED
+    assert snapshot(db) == before and tasks_count(db) == 0
