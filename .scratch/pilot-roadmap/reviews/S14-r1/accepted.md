@@ -57,9 +57,9 @@ Status: `consistent`.
 Status: `consistent`.
 
 **CORRECTION INSTRUCTION (C5), if the owner chooses reading 1.**
-- Behaviour: for a journey proposal whose stored purpose equals the owner template for one known gap code, the A1 views show the catalog text of that gap (`RESEARCH_GAP_TEXT`) with a localized "assistant gap follow-up" label instead of the raw string. Any other purpose shows verbatim. The stored purpose, the digest and the owner template stay unchanged (non-binding: the recognition can be client-side or an AR2/AR1/AR4 `purpose_gap` field).
-- Failing test first: client test `owner gap purpose is localized in EN and KO`, with AR1/AR2/AR4 purpose `Investigate assistant knowledge gap: <each of the 4 gaps>`. Expected: no gap code token in the root text, and the gap catalog text is present.
-- Scope limits: display only. No owner template change (that would change digests of new revisions) and no migration.
+- Behaviour: for a journey proposal whose stored purpose equals the owner template for one known gap code, the A1 views show the catalog text of that gap (`RESEARCH_GAP_TEXT`) with a localized "assistant gap follow-up" label instead of the raw string. Any other purpose shows verbatim. The stored purpose, the digest and the owner template stay unchanged (non-binding: the recognition can be client-side or an AR2/AR1/AR4 `purpose_gap` field). [consistent]
+- Failing test first: client test `owner gap purpose is localized in EN and KO`, with AR1/AR2/AR4 purpose `Investigate assistant knowledge gap: <each of the 4 gaps>`. Expected: no gap code token in the root text, and the gap catalog text is present. [consistent]
+- Scope limits: display only. No owner template change (that would change digests of new revisions) and no migration. [consistent]
 
 Status: `consistent`.
 
