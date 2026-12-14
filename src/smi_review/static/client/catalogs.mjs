@@ -849,6 +849,7 @@ export const catalogs = Object.freeze({
     'research.proposal.digestNote': 'An approval binds this exact scope digest. A changed scope gets a new digest and needs a new approval.',
     'research.proposal.actionsNote': 'The server checks your authority again for each action.',
     'research.proposal.referencesTruncated': '{shown} of {count} references are shown.',
+    'research.purpose.gap': 'Assistant knowledge gap follow-up: {gap}',
     'research.approve.confirm': 'I reviewed this exact scope, its limits and its spending basis. I give my approval.',
     'research.approve.button': 'Approve this scope',
     'research.submit.note': 'Submission starts one task for this approval. It does not run the worker.',
@@ -1937,6 +1938,7 @@ export const catalogs = Object.freeze({
     'research.proposal.digestNote': '승인은 이 범위 다이제스트에만 적용됩니다. 범위가 바뀌면 새 다이제스트가 생기고 새 승인이 필요합니다.',
     'research.proposal.actionsNote': '서버는 각 조치마다 권한을 다시 확인합니다.',
     'research.proposal.referencesTruncated': '참조 {count}개 중 {shown}개를 표시합니다.',
+    'research.purpose.gap': '어시스턴트 지식 공백 후속 조사: {gap}',
     'research.approve.confirm': '이 범위, 한도와 지출 기준을 정확히 검토했습니다. 승인합니다.',
     'research.approve.button': '이 범위 승인',
     'research.submit.note': '제출하면 이 승인으로 작업 하나가 시작됩니다. 작업자를 실행하지는 않습니다.',
@@ -2785,6 +2787,14 @@ function createDisplay({fields, none, unreadable, unknown, yes, no, unknownEntry
     switch (kind.kind) {
       case 'data':
         return typeof value === 'string' || Number.isFinite(value) ? {text: () => String(value), codes: []} : WRONG;
+      case 'template': {
+        // The exact system template with a known code shows the label of the template with the code text; any other text as stored.
+        if (typeof value !== 'string') return WRONG;
+        const code = value.startsWith(kind.prefix) ? value.slice(kind.prefix.length) : null;
+        if (code === null || !kind.maps.some(map => Object.hasOwn(map, code))) return {text: () => value, codes: []};
+        const text = codeText(kind.maps, code);
+        return {text: tr => kind.label(tr, text(tr)), codes: [code]};
+      }
       case 'value': {
         if (typeof value === 'boolean') return {text: value ? yes : no, codes: []};
         if (plain(value) && kind.object) {
@@ -3177,6 +3187,10 @@ const VALUE = Object.freeze({kind: 'value', object: record({kind: DATA, platform
   language: code(RESEARCH_LANGUAGE_TEXT), marker: code(RESEARCH_MARKER_TEXT)})});
 const INTENT = code(RESEARCH_INTENT_TEXT);
 const GAP = code(RESEARCH_GAP_TEXT);
+/** A stored purpose: human text as it is, and the exact purpose template of the journey owner (`AssistantEnrichment.propose`) with a
+ * known gap code as the localized label `research.purpose.gap` with the gap text (S14-R1-C5). The stored purpose does not change. */
+const PURPOSE = Object.freeze({kind: 'template', prefix: 'Investigate assistant knowledge gap: ', maps: Object.freeze([RESEARCH_GAP_TEXT]),
+  label: (tr, gap) => tr.t('research.purpose.gap', {gap})});
 const RESEARCH_ROUTE = code(RESEARCH_ROUTE_TEXT);
 const TASK_LINK = record({task_id: DATA, status: code(TASK_STATUS_TEXT)});
 
@@ -3185,10 +3199,10 @@ const TASK_LINK = record({task_id: DATA, status: code(TASK_STATUS_TEXT)});
  * only through `researchDisplay` with its entry here. `data` is an open value set: an ID, a time, human text, a reference, a
  * profile URL (text, never a link) or a configuration name. */
 export const RESEARCH_DISPLAY = Object.freeze({
-  list: record({proposal_id: DATA, created_at: DATA, purpose: DATA, intent: INTENT, route: RESEARCH_ROUTE, approved: FLAG, task_id: DATA}),
+  list: record({proposal_id: DATA, created_at: DATA, purpose: PURPOSE, intent: INTENT, route: RESEARCH_ROUTE, approved: FLAG, task_id: DATA}),
   proposal: record({
     proposal_id: DATA, workspace_id: DATA, kind: code(RESEARCH_KIND_TEXT), journey_id: DATA, answer_id: DATA, created_at: DATA,
-    proposer: ACTOR, purpose: DATA, intent: INTENT, subject_ids: list(DATA), search_query: DATA, search_queries: list(DATA),
+    proposer: ACTOR, purpose: PURPOSE, intent: INTENT, subject_ids: list(DATA), search_query: DATA, search_queries: list(DATA),
     published_from: DATA, published_before: DATA, route: RESEARCH_ROUTE, route_version: DATA, scope_version: DATA, scope_digest: DATA,
     limits: LIMITS, spending_basis: code(RESEARCH_SPENDING_TEXT), uncertainty: list(code(RESEARCH_UNCERTAINTY_TEXT)),
     approval: record({approval_id: DATA, approver: ACTOR, approved_at: DATA}), task: TASK_LINK,
@@ -3206,7 +3220,7 @@ export const RESEARCH_DISPLAY = Object.freeze({
     journeys: list(record({journey_id: DATA, proposal_id: DATA, scope_digest: DATA, created_at: DATA, approved: FLAG, task_id: DATA})),
     journey_count: COUNT, journeys_truncated: FLAG}),
   journey: record({journey_id: DATA, answer_id: DATA, gap: GAP, include_synthetic: FLAG, proposal_id: DATA,
-    pending_scope: record({purpose: DATA, intent: INTENT, subject_ids: list(DATA), search_queries: list(DATA), published_from: DATA,
+    pending_scope: record({purpose: PURPOSE, intent: INTENT, subject_ids: list(DATA), search_queries: list(DATA), published_from: DATA,
       published_before: DATA}),
     task: TASK_LINK,
     completion: record({event_id: DATA, outcome: OUTCOME, published_count: COUNT, failure_code: code(TASK_CODE_TEXT), available_count: COUNT}),

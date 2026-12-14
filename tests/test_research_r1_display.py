@@ -126,7 +126,8 @@ def _interpretation_values() -> tuple[set[str], dict[str, set[str]]]:
         return node.slice.value if isinstance(node, ast.Subscript) and isinstance(node.slice, ast.Constant) else None
     for node in ast.walk(tree):
         if isinstance(node, ast.Assign) and any(isinstance(target, ast.Name) and target.id == 'required' for target in node.targets):
-            for item in node.value.values:
+            table = node.value.value if isinstance(node.value, ast.Subscript) else node.value  # ``{...}[claim.predicate]``
+            for item in table.values:
                 keys.update(strings(item))
         if isinstance(node, ast.Dict):
             for key, item in zip(node.keys, node.values):
