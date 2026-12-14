@@ -53,14 +53,14 @@ The replay rules of S14-gatefix stay. An exact replay is `duplicate`, also over 
 
 ## Guard
 
-No test, helper or fixture that existed at `7cc96c9` was changed. The existing row `test_agent_tools.py::test_ac11_...` (an intact proposal with no approval gives `proposal_approval_required`) still holds, because the intact check passes first.
+No test, helper or fixture that existed at `7cc96c9` was changed, except the approved line `tests/test_tasks.py:476` (S14-Q7). The existing row `test_agent_tools.py::test_ac11_...` (an intact proposal with no approval gives `proposal_approval_required`) still holds, because the intact check passes first.
 
 ## Checks
 
 - New and earlier gate fix files under the lock: 14 passed.
 - Focused files under the lock, run `implementor-20261214101035-7443` (30 files): 1143 passed, 1 failed, 680 s. The failure is `tests/test_tasks.py::test_proposal_approval_rejects_missing_changed_foreign_and_unconfigured_human_authority` at line 476: that row expects the old (defective) result `proposal_approval_required` for `submit_approved` of a local proposal from workspace `foreign`; the fix gives `enrichment_proposal_not_found` (symptom 1). The test existed at `7cc96c9`, so the guard rule applies: QUESTION S14-Q7 (see below).
 
-## Open question S14-Q7
+## Question S14-Q7 (answered: option A, approved 2026-12-14)
 
 `tests/test_tasks.py:476` (unchanged since `7cc96c9`, where it is line 472):
 
@@ -75,5 +75,9 @@ Requested edit, this line only:
 ```
 
 Line 477 (the call `AcquisitionTasks(tasks.db, 'foreign').submit_approved(...)`) stays. No other existing test failed.
+
+The coordinator approved option A on 2026-12-14 (record: `answers/OWNER-2026-12-09-s12-signoff.md`, S14-Q7). The edit is in the contract Risk flags. After the edit, run `implementor-20261214102416-11870` under the lock (`tests/test_tasks.py`, `tests/test_research_gatefix.py`, `tests/test_research_gatefix2.py`): 51 passed, 0 failed.
+
+Existing-test edit lines of this ticket: `tests/test_tasks.py:476` only (S14-Q7).
 - Ruff, mypy (`store.py`), import contracts (11 kept, 0 broken), docs freshness: passed.
 - Node: not run (no client file changed). Full suite: not run (ticket).
