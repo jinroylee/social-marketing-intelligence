@@ -101,7 +101,7 @@ def test_http_gap_review_approval_status_completion_and_later_ask_survive_restar
     OfflineTaskWorker(journey.tasks.db, evidence.root).run_one(task_id, WORKER)
     with running(ReviewApp(journey.tasks.db, actor_id=HUMAN.actor_id)) as url:
         page = HttpApi(None, url).get(saved_path)[1]['data']
-        assert page['completion']['outcome'] == 'usable_update' and page['completion']['event_id'] and page['later_question_href'] == '/knowledge/questions'
+        assert page['completion']['outcome'] == 'usable_update' and request(url, path=f"/inbox/{page['completion']['event_id']}")[0] == 200 and page['later_question_href'] == '/knowledge/questions'
         assert 'Daily sunscreen review' not in json.dumps(page)
         old = request(url, path=answer_path)[2]
         assert saved_path.split('?')[0] in old and 'No usable selected finding.' in old

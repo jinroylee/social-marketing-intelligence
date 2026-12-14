@@ -820,3 +820,21 @@ test('owner gap purpose is localized in EN and KO', async () => {
     }
   }
 });
+
+// S14 sign-off preparation 2: the escaping fact of the retired review page (base tests/test_tasks.py 530) on the A1 screen. A purpose
+// that holds markup shows as its exact text, never escaped again, stripped or turned into elements.
+test('a purpose that holds markup shows as text on the scope review, the list and the follow-up, never as elements', async () => {
+  const MARKUP = '<script>Fill missing knowledge</script><b>bold</b>';
+  const markupTags = s => s.document.elements().map(node => node.tagName).filter(tag => tag === 'SCRIPT' || tag === 'B');
+  for (const locale of ['en', 'ko']) {
+    const label = catalogs[locale]['research.field.purpose'];
+    for (const [root, value] of [['proposal', review({purpose: MARKUP})], ['list', proposalItem({purpose: MARKUP})]]) {
+      const s = await screenFor(root, value, locale);
+      assert.equal(s.text('[data-field="purpose"]'), `${label}: ${MARKUP}`, `${locale} ${root}`);
+      assert.deepEqual(markupTags(s), [], `${locale} ${root}`);
+    }
+    const s = await screenFor('journey', journey({pending_scope: {...journey().pending_scope, purpose: MARKUP}}), locale);
+    assert.ok(s.text('[data-field="pending_scope"]').includes(`${label}: ${MARKUP}`), `${locale}: ${s.text('[data-field="pending_scope"]')}`);
+    assert.deepEqual(markupTags(s), [], `${locale} journey`);
+  }
+});

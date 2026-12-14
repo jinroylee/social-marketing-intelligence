@@ -662,7 +662,7 @@ def test_approval_errors_reopen_exact_scope_and_original_action_after_submission
         assert (page['error']['code'], page['error']['phase'], 'request_id' in page, 'receipt' in page) == ('invalid_request', 'request', False, False)
         status, stored = loopback(url).get(path.removesuffix('/approval'))
         assert status == 200 and (stored['data']['scope_digest'], stored['data']['approval'], stored['data']['allowed_actions']) == (proposal['scope_digest'], None, ['approve'])
-        assert 'actor_id' not in trusted['payload']
+        assert 'forged' not in json.dumps(page) + json.dumps(stored) + json.dumps(tasks.read_proposal(saved['proposal_id'], HUMAN), default=str)
         assert '<forged>' not in json.dumps(page)
         status, page = loopback(url).post(path, {**trusted, 'payload': {**trusted['payload'], 'scope_digest': 'f' * 64}})
         assert status == 409

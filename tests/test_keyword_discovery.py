@@ -7,7 +7,7 @@ import uuid
 
 import pytest
 
-from a1_support import loopback, route_description
+from a1_support import loopback, selected_route_description
 
 from smi_tasks import AcquisitionTasks, EnrichmentProposal, OfflineRoute, OfflineTaskWorker
 from smi_knowledge import KnowledgePublications, KnowledgeQueries, QueryScope
@@ -103,9 +103,9 @@ def test_http_reviews_explicit_query_window_before_approval_then_reopens_publish
         assert status == 303
         path = headers['Location']
         review = loopback(url).get(path)[1]['data']
-        assert review['route'] == 'offline-keyword-json' and review['selection_policy'] is None and 'literal-caption-subject-time-v1' in route_description('en', 'keywordUnranked')
+        assert review['route'] == 'offline-keyword-json' and review['selection_policy'] is None and 'literal-caption-subject-time-v1' in selected_route_description('en', review)
         assert review['published_before'] == '2026-10-10T00:00:00Z'
-        assert 'does not perform query discovery' not in route_description('en', 'keywordUnranked')
+        assert 'does not perform query discovery' not in selected_route_description('en', review)
         action = path + '/approval'
         approval = {'request_id': str(uuid.uuid4()), 'payload': {'scope_digest': review['scope_digest'], 'confirmed': False}}
         assert loopback(url).post(action, approval)[0] == 400

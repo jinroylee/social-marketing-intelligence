@@ -29,3 +29,10 @@ def route_description(locale: str, key: str) -> str:
     """The scope review route description text ``research.routeDescription.<key>`` of the client catalog."""
     from test_task_parity import node_json
     return node_json(f"c.catalogs[{locale!r}]['research.routeDescription.{key}']")
+
+
+def selected_route_description(locale: str, review: dict) -> str:
+    """The route description text that the client product selection ``routeDescriptionKey`` picks for the AR2 data ``review``."""
+    import json
+    from test_task_parity import node_json
+    return route_description(locale, node_json(f'c.routeDescriptionKey({json.dumps(review)})'))
