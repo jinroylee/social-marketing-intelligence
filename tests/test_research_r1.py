@@ -16,6 +16,7 @@ from psycopg import sql as psql
 
 from decisions_support import Api, snapshot, sql
 from smi_ingestion.evidence import EvidenceError
+from smi_ingestion.evidence_sets import ActorContext
 from test_agent_tools import context, error, plain_answer, propose, tools
 from test_research_commands import a1_app, approve, enrich, reason, rid, saved_journey, submit, tasks_count
 from test_research_reads import UNREADABLE, _claim_without_proposal, _nested, supplied, tamper
@@ -64,6 +65,21 @@ def test_e69_concurrent_recommend_same_request_two_campaigns_creates_one_revisio
         app.campaigns.recommend(loser, campaigns[refused[0]]['brief_id'], app.worker, expected_brief_version=1,
                                 expected_shortlist_version=0, request_id=identity, unique_in_workspace=True)
 
+
+
+# S14-Q8b: the coverage that test_campaign_coverage.py:285 had before the S14-Q7 order. A REAL saved proposal without an
+# approval: the assistant's submission with a forged approval ID is refused, and no task exists.
+def test_q8b_assistant_submit_of_a_saved_proposal_without_approval_is_refused(stack, tmp_path):
+    journey, _, answer, _, api = saved_journey(stack, tmp_path)
+    receipt = enrich(api, answer['answer_id'])[1]['receipt']
+    tasks = journey.tasks
+    assistant = ActorContext(tasks.workspace_id, 'assistant', 'automation')
+    before = snapshot(tasks.db)
+    with pytest.raises(EvidenceError, match='^proposal_approval_required$'):
+        tasks.submit_approved(receipt['proposal_id'], assistant, approval_id=rid(), scope_digest=receipt['scope_digest'],
+                              request_id=rid())
+    assert tasks_count(tasks.db) == 0
+    assert snapshot(tasks.db) == before
 
 # C4: a changed body under a saved request ID gives the request conflict of the command (AC5, AC11).
 
