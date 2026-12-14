@@ -20,3 +20,12 @@
 - Check record (staged): commit ac3be4b, exit 1 at the guard, `valid` true, test stages not run.
 - Full suite (staged log): one managed run at f13f6bb, 6390 passed and 3 failed. The 3 failures are fixed (e0aea81, ac3be4b); a targeted run of 95 tests passed. Node: 155 passed.
 - After that run, two corrections changed product code (src/smi_tasks, src/smi_review/research_reads.py, docs). Each has focused test runs; no full run at the review head yet.
+
+## Round 1 (reviews/S14-r1/)
+- All 11 findings (C1 to C11) were accepted and corrected (reviews/S14-r1/accepted.md). Answerer rule S14-R1-C5: an exact system gap template purpose shows as localized gap text; every other purpose shows unchanged.
+- Recorded, not fixed (outside S14): the S12 R5 `_own_request` preflight has the same two-campaign race that C1 had in the tool.
+- Owner-delegated edits of existing tests in round 1: tests/test_campaign_coverage.py:285 (S14-Q8b), with a new test that keeps the approval-required check on a real proposal.
+
+## Test evidence at the round 2 head (supersedes the list above)
+- Check record S14-r1fix (staged): code head cf7247f, exit 1 at the guard, `valid` true, test stages not run. Diagnostics are only the expected ones, plus EXCEPTION_GUARD_CHANGE on an approved line.
+- Full suite (staged log S14-full-suite.log): one managed run at e6ec91a, 6435 passed and 3 failed. The 3 failures are fixed (6f7cfac, cf7247f and a stale local cache). Targeted run at cf7247f: 957 passed, 0 failed, 47 files. Node: 160 of 160 pass.
