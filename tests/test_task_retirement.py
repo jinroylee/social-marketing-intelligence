@@ -82,7 +82,7 @@ def test_e61_task_addresses_are_unchanged_and_the_shell_answers_them(stack, tmp_
         approve = f"/proposals/{saved['proposal_id']}/approve"
         fields = approve_and_submit(loopback(url), saved['proposal_id'])
         status, _, _ = request(url, 'POST', approve, {'csrf': csrf, 'reviewed': ['yes']})
-        assert status == 404 and pytest.raises(StopIteration, form, request(url, path=approve.removesuffix('/approve'))[2], approve) and re.fullmatch(r'/tasks/[0-9a-f-]{36}', (headers := {'Location': '/tasks/' + fields['task_id']})['Location'])
+        assert status == 404 and pytest.raises(StopIteration, form, request(url, path=approve.removesuffix('/approve'))[2], approve) and loopback(url).get(approve.removesuffix('/approve'))[1]['data']['task'] == {'task_id': fields['task_id'], 'status': 'queued'} and (headers := {'Location': '/tasks/' + fields['task_id']})
         status, _, page = request(url, path=headers['Location'])
         assert status == 200 and shell(page)
         # T1 over the real TR2 at the redirected address shows the new task.

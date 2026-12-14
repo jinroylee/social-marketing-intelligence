@@ -652,16 +652,16 @@ def test_approval_errors_reopen_exact_scope_and_original_action_after_submission
         status, page = loopback(url).post(path, approval)
         assert status == 400
         retry = {**approval, 'payload': {**approval['payload']}}
-        assert retry['request_id'] == approval['request_id'] and page['error']['reason'] == 'approval_confirmation_required'
+        assert (page['request_id'], page['error']['reason'], 'receipt' in page) == (approval['request_id'], 'approval_confirmation_required', False)
         assert tasks.read_proposal(saved['proposal_id'], HUMAN)['approval'] is None and pytest.raises(StopIteration, form, request(url, path=path.removesuffix('/approval'))[2], path.removesuffix('/approval') + '/approve')
 
         retry['payload']['confirmed'] = True
         status, page = loopback(url).post(path, {**retry, 'payload': {**retry['payload'], 'scope_digest': '<forged>', 'actor_id': 'forged'}})
         assert status == 400
         trusted = retry
-        assert trusted['payload']['scope_digest'] == proposal['scope_digest']
-        assert trusted['request_id'] == retry['request_id']
-        assert trusted['payload']['confirmed'] is True
+        assert (page['error']['code'], page['error']['phase'], 'request_id' in page, 'receipt' in page) == ('invalid_request', 'request', False, False)
+        status, stored = loopback(url).get(path.removesuffix('/approval'))
+        assert status == 200 and (stored['data']['scope_digest'], stored['data']['approval'], stored['data']['allowed_actions']) == (proposal['scope_digest'], None, ['approve'])
         assert 'actor_id' not in trusted['payload']
         assert '<forged>' not in json.dumps(page)
         status, page = loopback(url).post(path, {**trusted, 'payload': {**trusted['payload'], 'scope_digest': 'f' * 64}})
