@@ -789,3 +789,34 @@ test('the proposal list revalidates through shared freshness', async () => {
   await s.settle();
   assert.equal(s.calls.length, calls);
 });
+
+// S14 review round 1 (C5, Answerer rule S14-R1-C5): the purpose that the journey owner saves from its gap template shows a localized
+// label with the gap text of the screen language in every view; every other purpose shows unchanged.
+const GAPS = Object.keys(RESEARCH_GAP_TEXT);
+const ownerPurpose = gap => `Investigate assistant knowledge gap: ${gap}`;
+
+test('owner gap purpose is localized in EN and KO', async () => {
+  assert.equal(GAPS.length, 4);
+  for (const locale of ['en', 'ko']) {
+    for (const gap of GAPS) {
+      const purpose = ownerPurpose(gap);
+      const screens = {list: await screenFor('list', proposalItem({purpose}), locale), proposal: await screenFor('proposal', review({purpose}), locale),
+        journey: await screenFor('journey', journey({proposal_id: null, gap: 'missing_published_information',
+          pending_scope: {...journey().pending_scope, purpose}}), locale)};
+      for (const [view, s] of Object.entries(screens)) {
+        const text = s.root.textContent, where = `${locale} ${view} ${gap}`;
+        assert.ok(!tokens(s.document).has(gap), `${where}: ${text}`);
+        assert.ok(!text.includes('Investigate assistant knowledge gap'), `${where}: ${text}`);
+        assert.ok(text.includes(RESEARCH_GAP_TEXT[gap](s.translator)), `${where}: ${text}`);
+        const line = s.root.querySelector(view === 'journey' ? '[data-field="pending_scope"]' : '[data-field="purpose"]');
+        assert.ok(line.getAttribute('data-value').split(' ').includes(gap), `${where}: ${line.getAttribute('data-value')}`);
+      }
+    }
+    // Every other purpose shows exactly as stored: an unknown gap code, another case, other spaces and human text.
+    for (const purpose of [ownerPurpose('zzz'), ownerPurpose('').trimEnd(), `investigate assistant knowledge gap: ${GAPS[0]}`, ` ${ownerPurpose(GAPS[0])}`,
+      `${ownerPurpose(GAPS[0])} `, `${ownerPurpose(GAPS[0])}.`, 'Aster lipstick follow-up']) {
+      const s = await screenFor('proposal', review({purpose}), locale);
+      assert.equal(s.text('[data-field="purpose"]'), `${catalogs[locale]['research.field.purpose']}: ${purpose}`, `${locale} ${JSON.stringify(purpose)}`);
+    }
+  }
+});
