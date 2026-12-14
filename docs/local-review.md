@@ -643,7 +643,7 @@ The synthetic fixture and offline keyword routes have no external spend. The liv
 
 ### A1 screen
 
-The screen shows each value through one display schema (`RESEARCH_DISPLAY`) and one function (`researchDisplay`) in `catalogs.mjs`, with `research.*` EN and KO keys. A null, unreadable, wrong-type or unknown value shows a catalog text, never a raw code. The approval needs an explicit confirmation. The open views revalidate through the shared freshness utility, and the `scope_review` inspector clears its values when the answer support is withheld.
+The screen shows each value through one display schema (`RESEARCH_DISPLAY`) and one function (`researchDisplay`) in `catalogs.mjs`, with `research.*` EN and KO keys. A null, unreadable, wrong-type or unknown value shows a catalog text, never a raw code. The scope version shows its stored text. A governed finding value that is an object, the account key of an assertion or the value of a caption interpretation, shows as labelled parts, and each code in it shows as catalog text; an object of another shape is unreadable. The approval needs an explicit confirmation. The open views revalidate through the shared freshness utility, and the `scope_review` inspector clears its values when the answer support is withheld.
 
 ### A1 routes retired by S14
 
