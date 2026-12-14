@@ -17,13 +17,13 @@
     "agent": "claude"
   },
   "validator": {
-    "handle": "t62",
+    "handle": "t65",
     "where": "smi / Validator",
     "agent": "claude"
   },
   "review_lead": {
-    "handle": "t63",
+    "handle": "t64",
     "where": "smi / Reviewer",
-    "agent": "claude"
+    "agent": "codex"
   }
 }
