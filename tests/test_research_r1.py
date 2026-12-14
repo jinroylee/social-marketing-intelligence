@@ -59,10 +59,10 @@ def test_e69_concurrent_recommend_same_request_two_campaigns_creates_one_revisio
     assert sql(fixture.db, 'SELECT count(*) AS n FROM shortlist_revisions WHERE campaign_id=%s', (loser,))[0]['n'] == 0
     assert sql(fixture.db, 'SELECT count(*) AS n FROM campaign_discovery_requests d JOIN shortlist_revisions s ON s.id=d.shortlist_id '
                            'WHERE s.campaign_id=%s', (loser,))[0]['n'] == 0
-    # The owner refuses the held request ID for the other campaign also without the tool preflight.
+    # The owner refuses the held request ID for the other campaign also without the tool preflight (tool caller flag).
     with pytest.raises(EvidenceError, match='^shortlist_request_conflict$'):
         app.campaigns.recommend(loser, campaigns[refused[0]]['brief_id'], app.worker, expected_brief_version=1,
-                                expected_shortlist_version=0, request_id=identity)
+                                expected_shortlist_version=0, request_id=identity, unique_in_workspace=True)
 
 
 # C4: a changed body under a saved request ID gives the request conflict of the command (AC5, AC11).

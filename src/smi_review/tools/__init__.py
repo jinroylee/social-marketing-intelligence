@@ -260,7 +260,7 @@ class AgentTools:
             result = self.recommendations.recommend_with_disposition(
                 arguments['campaign_id'], arguments['brief_id'], context.agent, ranked=False, request_id=identity,
                 expected_brief_version=arguments['expected_brief_version'], expected_shortlist_version=arguments['expected_shortlist_version'],
-                include_synthetic=False)
+                include_synthetic=False, unique_in_workspace=True)
         except EvidenceError as error:
             # The owner refuses under its lock an identity that a revision of another campaign holds (a concurrent call saved it
             # after the preflight). When this campaign holds no revision of the identity, the refusal is that case.
