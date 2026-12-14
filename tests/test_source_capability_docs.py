@@ -180,9 +180,10 @@ def test_source_order_sentences_name_the_selection_policy_condition():
     guide = read('docs/user-guide.md').split('The results follow the order of the source response', 1)[1].split('\n', 1)[0]
     for text in (form, tasks, guide):
         assert 'selection policy' in text and 'without' in text.lower(), text
+    from test_task_parity import node_json
     proposal = {'route': 'offline-keyword-json', 'selection_policy': None}
-    unranked = route_description('en', 'keywordUnranked' if proposal['selection_policy'] is None else 'keywordRanked')
-    ranked = route_description('en', 'keywordRanked' if {**proposal, 'selection_policy': {'version': 'v'}}['selection_policy'] else 'keywordUnranked')
+    unranked = route_description('en', node_json(f'c.routeDescriptionKey({json.dumps(proposal)})'))
+    ranked = route_description('en', node_json(f"c.routeDescriptionKey({json.dumps({**proposal, 'selection_policy': {'version': 'v'}})})"))
     assert any('source response order' in s for s in sentences(unranked))
     assert sentences(ranked) == [] and 'pinned selection policy' in ranked
 
