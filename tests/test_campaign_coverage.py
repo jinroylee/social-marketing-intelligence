@@ -282,7 +282,7 @@ def test_assistant_cannot_select_campaign_authority_or_skip_exact_human_approval
         app.tasks.submit_campaign_discovery(result['shortlist_id'], assistant)
     with pytest.raises(EvidenceError, match='invalid_enrichment_proposal'):
         EnrichmentProposal.from_document({'purpose': 'Need more', 'intent': 'fill', 'origin': 'campaign'})
-    with pytest.raises(EvidenceError, match='proposal_approval_required'):
+    with pytest.raises(EvidenceError, match='enrichment_proposal_not_found'):
         app.tasks.submit_approved(campaign['campaign_id'], assistant, approval_id=campaign['brief_id'], scope_digest='forged', request_id='forged')
     assert len(app.tasks.list(HUMAN)) == 1
 

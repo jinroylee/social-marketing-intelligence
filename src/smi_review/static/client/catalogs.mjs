@@ -849,6 +849,7 @@ export const catalogs = Object.freeze({
     'research.proposal.digestNote': 'An approval binds this exact scope digest. A changed scope gets a new digest and needs a new approval.',
     'research.proposal.actionsNote': 'The server checks your authority again for each action.',
     'research.proposal.referencesTruncated': '{shown} of {count} references are shown.',
+    'research.purpose.gap': 'Assistant knowledge gap follow-up: {gap}',
     'research.approve.confirm': 'I reviewed this exact scope, its limits and its spending basis. I give my approval.',
     'research.approve.button': 'Approve this scope',
     'research.submit.note': 'Submission starts one task for this approval. It does not run the worker.',
@@ -977,6 +978,27 @@ export const catalogs = Object.freeze({
     'research.field.age_seconds': 'Age (seconds)',
     'research.field.max_age_seconds': 'Maximum age (seconds)',
     'research.field.approval_state': 'Approval state',
+    'research.field.platform': 'Platform',
+    'research.field.namespace': 'Namespace',
+    'research.field.brand_id': 'Brand ID',
+    'research.field.product_id': 'Product ID',
+    'research.field.topic_id': 'Topic ID',
+    'research.field.interpretation': 'Interpretation method',
+    'research.field.stance': 'Stance',
+    'research.field.specificity': 'Specificity',
+    'research.field.ambiguity': 'Ambiguity',
+    'research.field.script': 'Script',
+    'research.field.language': 'Language',
+    'research.field.marker': 'Marker',
+    'research.interpretationMethod.literal_catalog_alias': 'A catalog alias found literally in the caption',
+    'research.stance.not_assessed': 'Not assessed',
+    'research.specificity.family': 'Product family',
+    'research.specificity.variant': 'Product variant',
+    'research.ambiguity.multiple_catalog_products': 'More than one catalog product matches',
+    'research.script.kana': 'Japanese kana',
+    'research.language.unknown': 'Language not known',
+    'research.marker.pr_marker': 'Advertising (PR) marker',
+    'research.marker.qoo10_reference': 'Qoo10 reference',
     'research.intent.refresh': 'Refresh existing support',
     'research.intent.fill': 'Fill missing information',
     'research.intent.expansion': 'Expand coverage',
@@ -1916,6 +1938,7 @@ export const catalogs = Object.freeze({
     'research.proposal.digestNote': '승인은 이 범위 다이제스트에만 적용됩니다. 범위가 바뀌면 새 다이제스트가 생기고 새 승인이 필요합니다.',
     'research.proposal.actionsNote': '서버는 각 조치마다 권한을 다시 확인합니다.',
     'research.proposal.referencesTruncated': '참조 {count}개 중 {shown}개를 표시합니다.',
+    'research.purpose.gap': '어시스턴트 지식 공백 후속 조사: {gap}',
     'research.approve.confirm': '이 범위, 한도와 지출 기준을 정확히 검토했습니다. 승인합니다.',
     'research.approve.button': '이 범위 승인',
     'research.submit.note': '제출하면 이 승인으로 작업 하나가 시작됩니다. 작업자를 실행하지는 않습니다.',
@@ -2044,6 +2067,27 @@ export const catalogs = Object.freeze({
     'research.field.age_seconds': '경과 시간(초)',
     'research.field.max_age_seconds': '최대 경과 시간(초)',
     'research.field.approval_state': '승인 상태',
+    'research.field.platform': '플랫폼',
+    'research.field.namespace': '네임스페이스',
+    'research.field.brand_id': '브랜드 ID',
+    'research.field.product_id': '제품 ID',
+    'research.field.topic_id': '주제 ID',
+    'research.field.interpretation': '해석 방법',
+    'research.field.stance': '입장',
+    'research.field.specificity': '구체성',
+    'research.field.ambiguity': '모호성',
+    'research.field.script': '문자 체계',
+    'research.field.language': '언어',
+    'research.field.marker': '표시',
+    'research.interpretationMethod.literal_catalog_alias': '캡션에서 그대로 찾은 카탈로그 별칭',
+    'research.stance.not_assessed': '평가하지 않음',
+    'research.specificity.family': '제품군',
+    'research.specificity.variant': '제품 변형',
+    'research.ambiguity.multiple_catalog_products': '카탈로그 제품 여러 개가 일치합니다',
+    'research.script.kana': '일본어 가나',
+    'research.language.unknown': '언어를 알 수 없음',
+    'research.marker.pr_marker': '광고(PR) 표시',
+    'research.marker.qoo10_reference': 'Qoo10 언급',
     'research.intent.refresh': '기존 근거 새로 고침',
     'research.intent.fill': '누락 정보 채우기',
     'research.intent.expansion': '범위 확장',
@@ -2743,9 +2787,24 @@ function createDisplay({fields, none, unreadable, unknown, yes, no, unknownEntry
     switch (kind.kind) {
       case 'data':
         return typeof value === 'string' || Number.isFinite(value) ? {text: () => String(value), codes: []} : WRONG;
-      case 'value':
+      case 'template': {
+        // The exact system template with a known code shows the label of the template with the code text; any other text as stored.
+        if (typeof value !== 'string') return WRONG;
+        const code = value.startsWith(kind.prefix) ? value.slice(kind.prefix.length) : null;
+        if (code === null || !kind.maps.some(map => Object.hasOwn(map, code))) return {text: () => value, codes: []};
+        const text = codeText(kind.maps, code);
+        return {text: tr => kind.label(tr, text(tr)), codes: [code]};
+      }
+      case 'value': {
         if (typeof value === 'boolean') return {text: value ? yes : no, codes: []};
+        if (plain(value) && kind.object) {
+          const entries = Object.entries(value);
+          const known = entries.length && entries.every(([key, item]) => Object.hasOwn(kind.object.fields, key)
+            && (typeof item === 'string' || Number.isFinite(item)));
+          return known ? display(kind.object, value) : WRONG;
+        }
         return typeof value === 'string' || Number.isFinite(value) ? {text: () => String(value), codes: []} : WRONG;
+      }
       case 'count':
         return Number.isSafeInteger(value) ? {text: () => String(value), codes: []} : WRONG;
       case 'flag':
@@ -2942,6 +3001,30 @@ export const RESEARCH_FINDING_KIND_TEXT = Object.freeze({
   metric: tr => tr.t('research.findingKind.metric'),
   interpretation: tr => tr.t('research.findingKind.interpretation'),
 });
+/** The codes of a caption interpretation value (`smi_knowledge.extraction.extract` and `validate_support`), one map for each key. */
+export const RESEARCH_INTERPRETATION_METHOD_TEXT = Object.freeze({
+  literal_catalog_alias: tr => tr.t('research.interpretationMethod.literal_catalog_alias'),
+});
+export const RESEARCH_STANCE_TEXT = Object.freeze({
+  not_assessed: tr => tr.t('research.stance.not_assessed'),
+});
+export const RESEARCH_SPECIFICITY_TEXT = Object.freeze({
+  family: tr => tr.t('research.specificity.family'),
+  variant: tr => tr.t('research.specificity.variant'),
+});
+export const RESEARCH_AMBIGUITY_TEXT = Object.freeze({
+  multiple_catalog_products: tr => tr.t('research.ambiguity.multiple_catalog_products'),
+});
+export const RESEARCH_SCRIPT_TEXT = Object.freeze({
+  kana: tr => tr.t('research.script.kana'),
+});
+export const RESEARCH_LANGUAGE_TEXT = Object.freeze({
+  unknown: tr => tr.t('research.language.unknown'),
+});
+export const RESEARCH_MARKER_TEXT = Object.freeze({
+  pr_marker: tr => tr.t('research.marker.pr_marker'),
+  qoo10_reference: tr => tr.t('research.marker.qoo10_reference'),
+});
 /** Freshness of a finding (`smi_knowledge.queries.store._freshness`): state, reason and basis. */
 export const RESEARCH_FRESHNESS_STATE_TEXT = Object.freeze({
   fresh: tr => tr.t('research.freshnessState.fresh'),
@@ -3080,12 +3163,34 @@ export const RESEARCH_FIELD_TEXT = Object.freeze({
   age_seconds: tr => tr.t('research.field.age_seconds'),
   max_age_seconds: tr => tr.t('research.field.max_age_seconds'),
   approval_state: tr => tr.t('research.field.approval_state'),
+  platform: tr => tr.t('research.field.platform'),
+  namespace: tr => tr.t('research.field.namespace'),
+  brand_id: tr => tr.t('research.field.brand_id'),
+  product_id: tr => tr.t('research.field.product_id'),
+  topic_id: tr => tr.t('research.field.topic_id'),
+  interpretation: tr => tr.t('research.field.interpretation'),
+  stance: tr => tr.t('research.field.stance'),
+  specificity: tr => tr.t('research.field.specificity'),
+  ambiguity: tr => tr.t('research.field.ambiguity'),
+  script: tr => tr.t('research.field.script'),
+  language: tr => tr.t('research.field.language'),
+  marker: tr => tr.t('research.field.marker'),
 });
 
-/** A governed answer value: a string or a number as it is, a boolean as yes or no; another type is unreadable. */
-const VALUE = Object.freeze({kind: 'value'});
+/** A governed answer value (`smi_assistant.answers.support_facts`): a string or a number as it is, a boolean as yes or no, and an object
+ * as the labelled parts of `object`: the external account key of an assertion (`smi_ingestion.contracts.ExternalKey`) or the value of a
+ * caption interpretation (`smi_knowledge.extraction.validate_support`). An object shows only when it has at least one key, each key is a
+ * field of `object` and each value is a string or a number; another type or shape is unreadable. */
+const VALUE = Object.freeze({kind: 'value', object: record({kind: DATA, platform: DATA, namespace: DATA, native_id: DATA, brand_id: DATA,
+  product_id: DATA, topic_id: DATA, interpretation: code(RESEARCH_INTERPRETATION_METHOD_TEXT), stance: code(RESEARCH_STANCE_TEXT),
+  specificity: code(RESEARCH_SPECIFICITY_TEXT), ambiguity: code(RESEARCH_AMBIGUITY_TEXT), script: code(RESEARCH_SCRIPT_TEXT),
+  language: code(RESEARCH_LANGUAGE_TEXT), marker: code(RESEARCH_MARKER_TEXT)})});
 const INTENT = code(RESEARCH_INTENT_TEXT);
 const GAP = code(RESEARCH_GAP_TEXT);
+/** A stored purpose: human text as it is, and the exact purpose template of the journey owner (`AssistantEnrichment.propose`) with a
+ * known gap code as the localized label `research.purpose.gap` with the gap text (S14-R1-C5). The stored purpose does not change. */
+const PURPOSE = Object.freeze({kind: 'template', prefix: 'Investigate assistant knowledge gap: ', maps: Object.freeze([RESEARCH_GAP_TEXT]),
+  label: (tr, gap) => tr.t('research.purpose.gap', {gap})});
 const RESEARCH_ROUTE = code(RESEARCH_ROUTE_TEXT);
 const TASK_LINK = record({task_id: DATA, status: code(TASK_STATUS_TEXT)});
 
@@ -3094,11 +3199,11 @@ const TASK_LINK = record({task_id: DATA, status: code(TASK_STATUS_TEXT)});
  * only through `researchDisplay` with its entry here. `data` is an open value set: an ID, a time, human text, a reference, a
  * profile URL (text, never a link) or a configuration name. */
 export const RESEARCH_DISPLAY = Object.freeze({
-  list: record({proposal_id: DATA, created_at: DATA, purpose: DATA, intent: INTENT, route: RESEARCH_ROUTE, approved: FLAG, task_id: DATA}),
+  list: record({proposal_id: DATA, created_at: DATA, purpose: PURPOSE, intent: INTENT, route: RESEARCH_ROUTE, approved: FLAG, task_id: DATA}),
   proposal: record({
     proposal_id: DATA, workspace_id: DATA, kind: code(RESEARCH_KIND_TEXT), journey_id: DATA, answer_id: DATA, created_at: DATA,
-    proposer: ACTOR, purpose: DATA, intent: INTENT, subject_ids: list(DATA), search_query: DATA, search_queries: list(DATA),
-    published_from: DATA, published_before: DATA, route: RESEARCH_ROUTE, route_version: DATA, scope_version: COUNT, scope_digest: DATA,
+    proposer: ACTOR, purpose: PURPOSE, intent: INTENT, subject_ids: list(DATA), search_query: DATA, search_queries: list(DATA),
+    published_from: DATA, published_before: DATA, route: RESEARCH_ROUTE, route_version: DATA, scope_version: DATA, scope_digest: DATA,
     limits: LIMITS, spending_basis: code(RESEARCH_SPENDING_TEXT), uncertainty: list(code(RESEARCH_UNCERTAINTY_TEXT)),
     approval: record({approval_id: DATA, approver: ACTOR, approved_at: DATA}), task: TASK_LINK,
     allowed_actions: list(code(RESEARCH_ACTION_TEXT)),
@@ -3115,7 +3220,7 @@ export const RESEARCH_DISPLAY = Object.freeze({
     journeys: list(record({journey_id: DATA, proposal_id: DATA, scope_digest: DATA, created_at: DATA, approved: FLAG, task_id: DATA})),
     journey_count: COUNT, journeys_truncated: FLAG}),
   journey: record({journey_id: DATA, answer_id: DATA, gap: GAP, include_synthetic: FLAG, proposal_id: DATA,
-    pending_scope: record({purpose: DATA, intent: INTENT, subject_ids: list(DATA), search_queries: list(DATA), published_from: DATA,
+    pending_scope: record({purpose: PURPOSE, intent: INTENT, subject_ids: list(DATA), search_queries: list(DATA), published_from: DATA,
       published_before: DATA}),
     task: TASK_LINK,
     completion: record({event_id: DATA, outcome: OUTCOME, published_count: COUNT, failure_code: code(TASK_CODE_TEXT), available_count: COUNT}),
@@ -3160,6 +3265,7 @@ export function routeDescriptionKey(proposal) {
   const used = new Set();
   const labelled = kind => {
     if (kind.kind === 'list') labelled(kind.item);
+    if (kind.kind === 'value' && kind.object) labelled(kind.object);
     if (kind.kind !== 'record') return;
     for (const [key, field] of Object.entries(kind.fields)) {
       if (!Object.hasOwn(RESEARCH_FIELD_TEXT, key)) throw new Error('unlabelled_research_field');
@@ -3180,7 +3286,10 @@ for (const [prefix, map] of [['research.intent.', RESEARCH_INTENT_TEXT], ['resea
   ['research.limitation.', RESEARCH_LIMITATION_TEXT], ['research.answerLimit.', RESEARCH_ANSWER_LIMIT_TEXT],
   ['research.findingKind.', RESEARCH_FINDING_KIND_TEXT], ['research.freshnessState.', RESEARCH_FRESHNESS_STATE_TEXT],
   ['research.freshnessReason.', RESEARCH_FRESHNESS_REASON_TEXT], ['research.freshnessBasis.', RESEARCH_FRESHNESS_BASIS_TEXT],
-  ['research.reason.', RESEARCH_REASON_TEXT], ['research.field.', RESEARCH_FIELD_TEXT]]) {
+  ['research.reason.', RESEARCH_REASON_TEXT], ['research.field.', RESEARCH_FIELD_TEXT],
+  ['research.interpretationMethod.', RESEARCH_INTERPRETATION_METHOD_TEXT], ['research.stance.', RESEARCH_STANCE_TEXT],
+  ['research.specificity.', RESEARCH_SPECIFICITY_TEXT], ['research.ambiguity.', RESEARCH_AMBIGUITY_TEXT], ['research.script.', RESEARCH_SCRIPT_TEXT],
+  ['research.language.', RESEARCH_LANGUAGE_TEXT], ['research.marker.', RESEARCH_MARKER_TEXT]]) {
   const catalogKeys = Object.keys(catalogs.en).filter(key => key.startsWith(prefix)).sort();
   const keys = Object.entries(map).flatMap(([value, text]) => {
     const key = text({t: item => item});

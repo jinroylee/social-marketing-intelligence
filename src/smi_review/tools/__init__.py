@@ -256,10 +256,18 @@ class AgentTools:
         held = {campaign for _, campaign in campaign_reads.request_records(self.campaigns, identity)}
         if held - {arguments['campaign_id']}:
             raise ToolFault('conflict', 'tool_request_conflict')
-        result = self.recommendations.recommend_with_disposition(
-            arguments['campaign_id'], arguments['brief_id'], context.agent, ranked=False, request_id=identity,
-            expected_brief_version=arguments['expected_brief_version'], expected_shortlist_version=arguments['expected_shortlist_version'],
-            include_synthetic=False)
+        try:
+            result = self.recommendations.recommend_with_disposition(
+                arguments['campaign_id'], arguments['brief_id'], context.agent, ranked=False, request_id=identity,
+                expected_brief_version=arguments['expected_brief_version'], expected_shortlist_version=arguments['expected_shortlist_version'],
+                include_synthetic=False, unique_in_workspace=True)
+        except EvidenceError as error:
+            # The owner refuses under its lock an identity that a revision of another campaign holds (a concurrent call saved it
+            # after the preflight). When this campaign holds no revision of the identity, the refusal is that case.
+            if (error.code == 'shortlist_request_conflict'
+                    and 'shortlist' not in campaign_reads.recorded_requests(self.campaigns, arguments['campaign_id'], identity)):
+                raise ToolFault('conflict', 'tool_request_conflict') from None
+            raise
         saved, disposition = result['saved'], result['disposition']
         shortlist_id = saved.get('shortlist_id')
         if result['replay'] and shortlist_id and disposition and disposition['status'] == 'not_recorded':

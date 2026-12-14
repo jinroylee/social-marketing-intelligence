@@ -608,7 +608,7 @@ S14 replaces the proposal and journey pages with the A1 screen. A1 shows the exa
 | `GET /api/v1/assistant-enrichments/{journey_id}` (AR4) | One journey: the answer link, the gap, the proposal, the pending scope of an interrupted save, the task and the completion |
 | `GET /api/v1/proposals/{proposal_id}/evidence` (AR5) | The governed answer evidence of a journey proposal. A supplied proposal gives `not_applicable` |
 
-AR1 to AR4 are source-free. AR5 is governed: it composes the checked time and frontier of the support owners (`ingestion` always, `knowledge` only when the answer support has an interpretation, S14-D2), and it withholds the findings (`restricted`) when the answer support is not usable now. A read writes no row. A stored value of a wrong type reads as `{state: "unreadable", code: "a1_value_unreadable"}`, never as an error.
+AR1 to AR4 are source-free. AR5 is governed: it composes the checked time and frontier of the support owners (`ingestion` always, `knowledge` only when the answer support has an interpretation, S14-D2), and it withholds the findings (`restricted`) when the answer support is not usable now. A read writes no row. A stored value of a wrong type reads as `{state: "unreadable", code: "a1_value_unreadable"}`, never as an error. An oversized or non-finite stored number and a refused nesting also read as this unreadable value, never as digits and never as an error (AR1 to AR4). The AR1 cursor compares the stored time of its proposal in the database, so a time that the server cannot hold (year 10000, `infinity`) does not stop the paging.
 
 ### A1 commands
 
@@ -643,7 +643,7 @@ The synthetic fixture and offline keyword routes have no external spend. The liv
 
 ### A1 screen
 
-The screen shows each value through one display schema (`RESEARCH_DISPLAY`) and one function (`researchDisplay`) in `catalogs.mjs`, with `research.*` EN and KO keys. A null, unreadable, wrong-type or unknown value shows a catalog text, never a raw code. The approval needs an explicit confirmation. The open views revalidate through the shared freshness utility, and the `scope_review` inspector clears its values when the answer support is withheld.
+The screen shows each value through one display schema (`RESEARCH_DISPLAY`) and one function (`researchDisplay`) in `catalogs.mjs`, with `research.*` EN and KO keys. A null, unreadable, wrong-type or unknown value shows a catalog text, never a raw code. The scope version shows its stored text. A purpose that is exactly the gap template of the journey owner (`Investigate assistant knowledge gap: <gap>`) with a known gap code shows the label "Assistant knowledge gap follow-up" with the gap text of the screen language, in the list, the scope review and the pending scope. Every other purpose shows as stored, and the stored purpose does not change. A governed finding value that is an object, the account key of an assertion or the value of a caption interpretation, shows as labelled parts, and each code in it shows as catalog text; an object of another shape is unreadable. The approval needs an explicit confirmation. The open views, also the open page of the proposal list (one freshness key for each page), revalidate through the shared freshness utility, and the `scope_review` inspector clears its values when the answer support is withheld.
 
 ### A1 routes retired by S14
 

@@ -11,9 +11,9 @@ from psycopg.types.json import Jsonb, set_json_loads
 from smi_assistant import KnowledgeAssistant
 from smi_ingestion.evidence import EvidenceError
 from smi_ingestion.evidence_sets import ActorContext
-from smi_ingestion.stored_json import tolerant_loads
 
 from ..contracts import EnrichmentProposal
+from ..proposals import loads as stored_loads
 from ..store import AcquisitionTasks
 from ..notifications import CompletionInbox
 
@@ -76,14 +76,17 @@ class AssistantEnrichment:
         """Reopen one asker's answer, current gap, the newest ``limit`` (1-100) saved journeys and their count; do no work.
 
         ``include_synthetic`` applies to the answer read only; each journey reads the answer
-        with its own saved synthetic choice (S14-G4).
+        with its own saved synthetic choice (S14-G4). Stored JSON is decoded as ``_row`` decodes it.
         """
         if type(limit) is not int or not 1 <= limit <= 100:
             raise EvidenceError('invalid_enrichment_journey_limit')
         answer = self._answer(answer_id, actor, include_synthetic)
         with self.tasks.db.connect() as connection:
-            rows = connection.execute('SELECT * FROM assistant_enrichment_requests WHERE workspace_id=%s AND answer_id=%s ORDER BY created_at DESC,id DESC LIMIT %s',
-                                      (self.tasks.workspace_id, answer_id, limit)).fetchall()
+            cursor = connection.cursor()
+            set_json_loads(stored_loads, cursor)
+            rows = cursor.execute('SELECT * FROM assistant_enrichment_requests WHERE workspace_id=%s AND answer_id=%s ORDER BY created_at DESC,id DESC LIMIT %s',
+                                  (self.tasks.workspace_id, answer_id, limit)).fetchall()
+            cursor.close()
             count = connection.execute('SELECT count(*) AS n FROM assistant_enrichment_requests WHERE workspace_id=%s AND answer_id=%s',
                                        (self.tasks.workspace_id, answer_id)).fetchone()['n']
         answers = {include_synthetic: answer}
@@ -153,9 +156,13 @@ class AssistantEnrichment:
         return {**self.read(str(row['id']), actor), 'status': status}
 
     def _row(self, connection, column: str, value: str):
-        """One journey row of the workspace by ``id``, ``request_id`` or ``proposal_id``; stored JSON is decoded tolerantly."""
+        """One journey row of the workspace by ``id``, ``request_id`` or ``proposal_id``.
+
+        Stored JSON is decoded with ``smi_tasks.proposals.loads``: an oversized or non-finite number or
+        a refused nesting becomes the ``DAMAGED`` marker, never an exception and never text.
+        """
         cursor = connection.cursor()
-        set_json_loads(tolerant_loads, cursor)
+        set_json_loads(stored_loads, cursor)
         query = sql.SQL('SELECT * FROM assistant_enrichment_requests WHERE {}=%s AND workspace_id=%s').format(sql.Identifier(column))
         row = cursor.execute(query, (value, self.tasks.workspace_id)).fetchone()
         cursor.close()
