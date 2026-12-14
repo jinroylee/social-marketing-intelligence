@@ -608,7 +608,7 @@ S14 replaces the proposal and journey pages with the A1 screen. A1 shows the exa
 | `GET /api/v1/assistant-enrichments/{journey_id}` (AR4) | One journey: the answer link, the gap, the proposal, the pending scope of an interrupted save, the task and the completion |
 | `GET /api/v1/proposals/{proposal_id}/evidence` (AR5) | The governed answer evidence of a journey proposal. A supplied proposal gives `not_applicable` |
 
-AR1 to AR4 are source-free. AR5 is governed: it composes the checked time and frontier of the support owners, and it withholds the findings (`restricted`) when the answer support is not usable now. A read writes no row. A stored value of a wrong type reads as `{state: "unreadable", code: "a1_value_unreadable"}`, never as an error.
+AR1 to AR4 are source-free. AR5 is governed: it composes the checked time and frontier of the support owners (`ingestion` always, `knowledge` only when the answer support has an interpretation, S14-D2), and it withholds the findings (`restricted`) when the answer support is not usable now. A read writes no row. A stored value of a wrong type reads as `{state: "unreadable", code: "a1_value_unreadable"}`, never as an error.
 
 ### A1 commands
 
@@ -620,7 +620,7 @@ Each command body has exactly `request_id` (a canonical lowercase UUID) and `pay
 | `POST /api/v1/proposals/{proposal_id}/approval` (AC2) | `scope_digest`, `confirmed` (must be `true`) | `approved` or `duplicate` |
 | `POST /api/v1/proposals/{proposal_id}/submission` (AC3) | `scope_digest`, `approval_id` | `accepted` or `duplicate` |
 
-The approval and the submission are separate. AC2 records only the approval of a configured human and creates no task. AC3 submits one task from a saved approval; one approval admits at most one task, whoever submits it. An approval without a task stays visible after a restart (`allowed_actions` `["submit"]`). The owner request identity of a command is `a1:enrichment:<request_id>`, `a1:approval:<request_id>` or `a1:submission:<request_id>`. An exact retry returns the same IDs with `duplicate`; a changed body under the same request ID is a conflict and writes nothing. No payload field selects an actor, an origin, a route, a model, a limit or an approval.
+The approval and the submission are separate. AC2 records only the approval of a configured human and creates no task. AC3 submits one task from a saved approval; one approval admits at most one task, whoever submits it. An approval without a task stays visible after a restart (`allowed_actions` `["submit"]`). The owner request identity of a command is `a1:enrichment:<request_id>`, `a1:approval:<request_id>` or `a1:submission:<request_id>`. An exact retry returns the same IDs with `duplicate`; a changed body under the same request ID is a conflict and writes nothing. The owner checks the saved request before the current state: after the workspace and actor checks, an exact retry stays `duplicate` and a changed body (AC1: also a changed `include_synthetic`) gives the conflict, also when the stored scope is damaged or the answer is not visible with the new choice. Only new work gets `proposal_input_changed` or `synthetic_evidence_excluded` (S14 AC5). No payload field selects an actor, an origin, a route, a model, a limit or an approval.
 
 ### A1 reasons
 
@@ -639,7 +639,7 @@ Another owner code that ends in `not_found` is 404 with reason null, another cod
 - Uncertainty codes: `market_coverage_unknown`, `capture_time_unknown`, `final_charge_unknown`, `route_cannot_supply_absent_field`, `supplied_reference_no_query_discovery`.
 - Allowed actions: `approve`, `submit`.
 
-The synthetic fixture and offline keyword routes have no external spend. The live keyword route is metered, and its final charge is unknown. `allowed_actions` is display data; each command checks the authority again.
+The synthetic fixture and offline keyword routes have no external spend. The live keyword route is metered, and its final charge is unknown. `allowed_actions` lists an action only for a reader who may run it (S14-D1): `approve` when there is no approval and the reader is a configured approver, `submit` when there is an approval with no task. For a journey proposal, only the requester of the answer gets either action; another reader gets `[]`. `allowed_actions` is display data; each command checks the authority again.
 
 ### A1 screen
 
@@ -697,7 +697,7 @@ A withheld TR4 envelope carries `selection: {kind: "task_lineage", task_id}` and
 
 ### Task screen T1
 
-`GET /tasks` and `GET /tasks/{task_id}` serve the client shell (`views.tasks_shell`). The client module `tasks.mjs` mounts T1. The `pipeline` navigation destination, the `CompletionInbox` task link `/tasks/{id}` and the 303 `Location` of `POST /campaigns/{id}/tasks` and `POST /proposals/{id}/approve` do not change.
+`GET /tasks` and `GET /tasks/{task_id}` serve the client shell (`views.tasks_shell`). The client module `tasks.mjs` mounts T1. The `pipeline` navigation destination, the `CompletionInbox` task link `/tasks/{id}` and the 303 `Location` of `POST /campaigns/{id}/tasks` do not change. S14 retired `POST /proposals/{id}/approve`: it answers 404. AC3 on the A1 screen gives the task ID, and the screen links to `/tasks/{id}`.
 
 The list (`/tasks`) reads TR1. The URL query keys `status`, `outcome`, `origin` and `campaign_id` set the filters. A value outside the closed lists shows the invalid-filter text and sends no request. The next-page control reads TR1 from `next_cursor`. Each row shows the task ID link and the T1 state. The row `status`, `outcome` and `origin` and the filter options show the `task.lifecycle.*`, `task.outcome.*` and `task.origin.*` text. The option `value` attributes and the query values stay the codes.
 

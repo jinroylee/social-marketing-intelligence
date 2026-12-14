@@ -79,6 +79,16 @@ The receipt does not establish these items:
 
 These gaps stay relevant to progressive acquisition and to spending control.
 
+### Agent tools and the route boundary
+
+An agent can start acquisition work only through the in-process [agent tools](local-review.md#internal-agent-tools) (`smi_review.tools.AgentTools`, S14). No `/api/v1` route serves a tool, and no tool calls a source or a provider. A tool calls the task owner, and the task owner sends the work to the routes above through the normal task, ingestion and publication path:
+
+- `enrichment.propose` saves a proposal only for the scope that the human requester supplied. Each scope value must be equal to the value that the human entered. The save grants no approval and starts no task.
+- An agent cannot approve. The name `proposal.approve` is human-only and gives `human_action_required`. Only a configured human approves, on the A1 screen or with the CLI.
+- `enrichment.submit` needs a saved human approval of the exact scope digest. It submits through `AcquisitionTasks.submit_approved` with the agent as the initiator. One approval admits at most one task.
+
+The route, the limits and the cost admission come from the saved proposal and the operator configuration. Text from an agent, a model or a source cannot change them.
+
 ## Operational work still required
 
 - Get a bounded live verification, with its own authorization, for the installed keyword route below. The contract from the primary documentation and the local simulated software checks do not establish current live readiness. Receipts for supplied references stay separate.
