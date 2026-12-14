@@ -100,3 +100,56 @@ def test_ac5_changed_body_under_a_saved_request_id_returns_the_request_conflict(
     assert approve(api, proposal_id, digest, x)[1]['receipt']['status'] == 'duplicate'
     assert submit(api, proposal_id, digest, approval_id, y)[1]['receipt']['status'] == 'duplicate'
     assert snapshot(db) == before
+
+
+# Class D (C7, C8, C10): no S14 read raises for a stored value; an oversized number reads as unreadable, never as digits.
+
+def _journey_body(db, statement, parameters=()):
+    sql(db, 'UPDATE assistant_enrichment_requests SET proposal_body=' + statement, parameters)
+
+
+@pytest.mark.parametrize('sign', ['', '-'])
+def test_e29_ar3_reads_a_journey_with_an_oversized_body_number(stack, tmp_path, sign):
+    journey, _, answer, app, api = saved_journey(stack, tmp_path)
+    journey_id = enrich(api, answer['answer_id'])[1]['receipt']['journey_id']
+    _journey_body(journey.tasks.db, "jsonb_set(proposal_body, '{purpose}', (%s)::jsonb)", (sign + '9' * 5000,))
+    status, body = api.get(f'/answers/{answer["answer_id"]}/enrichments?synthetic=true')
+    assert status == 200 and [item['journey_id'] for item in body['data']['journeys']] == [journey_id]
+    assert api.get(f'/assistant-enrichments/{journey_id}')[0] == 200
+    assert journey.context(answer['answer_id'], HUMAN, include_synthetic=True)['journey_count'] == 1
+
+
+@pytest.mark.parametrize('stored', ['10000-01-01 00:00:00+00', 'infinity', '-infinity'])
+def test_e33_ar1_cursor_over_an_unreadable_time(stack, tmp_path, stored):
+    journey, _, answer, app, api = saved_journey(stack, tmp_path)
+    ids = [supplied(journey.tasks, f'cursor-{n}', search_queries=(f'cursor {n}',)) for n in range(3)]
+    sql(journey.tasks.db, 'UPDATE enrichment_proposals SET created_at=%s::timestamptz WHERE id=%s', (stored, ids[1]))
+    status, body = api.get('/proposals')
+    assert status == 200 and {item['proposal_id'] for item in body['data']['proposals']} == set(ids)
+    status, body = api.get(f'/proposals?cursor={ids[1]}')
+    assert status in (200, 400), (status, body)
+    if status == 400:
+        assert reason(body) == ('invalid_request', 'invalid_proposal_cursor')
+    else:
+        assert ids[1] not in [item['proposal_id'] for item in body['data']['proposals']]
+
+
+PENDING_FIELDS = ['purpose', 'intent', 'published_from', 'published_before', 'subject_ids', 'search_queries']
+
+
+def test_e29_ar4_pending_oversized_number_is_unreadable(stack, tmp_path):
+    journey, _, answer, app, api = saved_journey(stack, tmp_path)
+    journey_id = _claim_without_proposal(journey, api, answer, rid())
+    db = journey.tasks.db
+    original = sql(db, 'SELECT proposal_body FROM assistant_enrichment_requests')[0]['proposal_body']
+    for field in PENDING_FIELDS:
+        for sign in ('', '-'):
+            number = sign + '9' * 5000
+            value = f'[{number}]' if field in ('subject_ids', 'search_queries') else number
+            _journey_body(db, "jsonb_set(proposal_body, %s::text[], (%s)::jsonb)", ('{' + field + '}', value))
+            status, body = api.get(f'/assistant-enrichments/{journey_id}')
+            assert status == 200 and body['data']['pending_scope'] == UNREADABLE, (field, sign)
+            assert '9' * 100 not in json.dumps(body), (field, sign)
+            _journey_body(db, '%s::jsonb', (json.dumps(original),))
+    status, body = api.get(f'/assistant-enrichments/{journey_id}')
+    assert status == 200 and body['data']['pending_scope']['search_queries'] == ['sunscreen review']
