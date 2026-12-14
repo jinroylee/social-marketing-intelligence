@@ -39,13 +39,19 @@ class AssistantEnrichment:
         with self.tasks.db.connect() as connection:
             connection.execute(Path(__file__).with_name('schema.sql').read_text())
 
-    def _answer(self, answer_id, actor, include_synthetic):
+    def _answer(self, answer_id, actor, include_synthetic, *, requester_only=False):
+        """The answer read with ``include_synthetic``, for its human requester only.
+
+        Checks the workspace, the visibility type and the human kind, then reads the answer and refuses
+        another actor with ``answer_requester_required``. ``requester_only`` reads with synthetic evidence
+        visible, so the check of the requester never applies the visibility of ``include_synthetic``.
+        """
         actor.require_workspace(self.tasks.workspace_id)
         if type(include_synthetic) is not bool:
             raise EvidenceError('invalid_enrichment_visibility')
         if actor.kind != 'human':
             raise EvidenceError('human_action_required')
-        answer = self.assistant.read(answer_id, actor, include_synthetic=include_synthetic)
+        answer = self.assistant.read(answer_id, actor, include_synthetic=include_synthetic or requester_only)
         if answer['requested_by']['actor_id'] != actor.actor_id:
             raise EvidenceError('answer_requester_required')
         return answer
@@ -94,14 +100,18 @@ class AssistantEnrichment:
         """Save an exact bounded keyword proposal for review, never approve or submit.
 
         A durable server-owned nested identity recovers interruption between the
-        linkage claim and proposal save. Exact retries reopen existing revisions
-        before current gap/route checks; changed scope or actor conflicts. The first
+        linkage claim and proposal save. After the workspace, actor and requester
+        checks, exact retries reopen existing revisions before the synthetic visibility, gap and
+        route checks; a changed scope, actor or synthetic choice conflicts. The first
         save stores ``include_synthetic``; later reads of the journey use it (S14-G4).
         The result is the journey with ``status`` ``saved`` (this call saved or linked the
         proposal) or ``duplicate``. A stored body that no longer parses raises
         ``assistant_proposal_not_saved``.
         """
-        answer = self._answer(answer_id, actor, include_synthetic)
+        # The workspace, actor and requester checks come first and need no synthetic visibility. The saved request
+        # comes next, so an exact replay or a changed body (also a changed synthetic choice) is never hidden by a
+        # check of current state; the visibility of the read, the gap and the route apply to a new request only (S14 AC5).
+        self._answer(answer_id, actor, include_synthetic, requester_only=True)
         if not isinstance(request_id, str) or not request_id.strip() or len(request_id) > 200:
             raise EvidenceError('invalid_enrichment_request_id')
         answer_id = str(uuid.UUID(answer_id))
@@ -116,7 +126,7 @@ class AssistantEnrichment:
                 if row['request_digest'] != digest:
                     raise EvidenceError('assistant_enrichment_request_conflict')
             else:
-                gap = self._gap(answer)
+                gap = self._gap(self._answer(answer_id, actor, include_synthetic))
                 if gap is None:
                     raise EvidenceError('assistant_knowledge_gap_required')
                 if self.tasks.route is None or not self.tasks.route.capability()['query_discovery']:

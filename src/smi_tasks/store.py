@@ -10,6 +10,7 @@ import uuid
 from contextlib import nullcontext
 from typing import Any
 
+from psycopg import sql
 from psycopg.types.json import Jsonb, set_json_loads
 
 from smi_campaigns import CampaignStore
@@ -353,13 +354,22 @@ class AcquisitionTasks:
         return hashlib.sha256(json.dumps(body, sort_keys=True).encode()).hexdigest()
 
     def read_proposal(self, proposal_id: str, actor: ActorContext) -> dict[str, Any]:
-        """Reopen the exact immutable revision, human approval and resulting task link."""
+        """Reopen the exact immutable revision, human approval and resulting task link.
+
+        Stored JSON decodes tolerantly and an approval time outside the readable range reads as null, so a
+        damaged row cannot fail the read at the driver (the task read and the journey read use this read).
+        """
         actor.require_workspace(self.workspace_id)
         with self.db.connect() as connection:
-            row = connection.execute('SELECT * FROM enrichment_proposals WHERE id=%s AND workspace_id=%s', (proposal_id, self.workspace_id)).fetchone()
+            cursor = connection.cursor()
+            set_json_loads(tolerant_loads, cursor)
+            row = cursor.execute('SELECT * FROM enrichment_proposals WHERE id=%s AND workspace_id=%s', (proposal_id, self.workspace_id)).fetchone()
             if row is None:
                 raise EvidenceError('enrichment_proposal_not_found')
-            approval = connection.execute('SELECT a.*,t.id AS task_id FROM enrichment_approvals a LEFT JOIN acquisition_tasks t ON t.approval_id=a.id WHERE a.proposal_id=%s', (proposal_id,)).fetchone()
+            from .proposals import readable_time
+            approval = cursor.execute(sql.SQL('SELECT a.id,a.request_id,a.proposal_id,a.scope_digest,a.approver_id,a.approver_kind,{},'
+                                              't.id AS task_id FROM enrichment_approvals a LEFT JOIN acquisition_tasks t ON t.approval_id=a.id '
+                                              'WHERE a.proposal_id=%s').format(readable_time('a', 'approved_at')), (proposal_id,)).fetchone()
         return {'proposal_id': str(row['id']), 'workspace_id': row['workspace_id'], 'scope_digest': row['scope_digest'],
                 'scope_version': row['scope_version'], 'scope': row['scope'], 'limits': row['limits'],
                 'proposer': {'actor_id': row['proposer_id'], 'kind': row['proposer_kind']}, 'created_at': row['created_at'].isoformat(),
@@ -368,7 +378,7 @@ class AcquisitionTasks:
     @staticmethod
     def _approval_view(row) -> dict[str, Any]:
         return {'approval_id': str(row['id']), 'request_id': row['request_id'], 'proposal_id': str(row['proposal_id']), 'scope_digest': row['scope_digest'],
-                'approver': {'actor_id': row['approver_id'], 'kind': row['approver_kind']}, 'approved_at': row['approved_at'].isoformat(),
+                'approver': {'actor_id': row['approver_id'], 'kind': row['approver_kind']}, 'approved_at': row['approved_at'].isoformat() if row['approved_at'] else None,
                 'task_id': str(row['task_id']) if row.get('task_id') else None}
 
     def list_proposals(self, actor: ActorContext) -> list[dict[str, Any]]:
@@ -412,20 +422,31 @@ class AcquisitionTasks:
                 raise EvidenceError('enrichment_proposal_not_found')
             if proposal['scope_digest'] != scope_digest:
                 raise EvidenceError('proposal_scope_conflict')
-            prior = connection.execute('SELECT * FROM enrichment_approvals WHERE workspace_id=%s AND request_id=%s', (self.workspace_id, request_id)).fetchone()
+            prior = connection.execute('SELECT id,proposal_id,request_id,scope_digest,approver_id FROM enrichment_approvals WHERE workspace_id=%s AND request_id=%s', (self.workspace_id, request_id)).fetchone()
             if prior and (str(prior['proposal_id']) != proposal_id or prior['approver_id'] != actor.actor_id):
                 raise EvidenceError('approval_request_conflict')
-            existing = prior or connection.execute('SELECT * FROM enrichment_approvals WHERE proposal_id=%s', (proposal_id,)).fetchone()
+            existing = prior or connection.execute('SELECT id,proposal_id,request_id,scope_digest,approver_id FROM enrichment_approvals WHERE proposal_id=%s', (proposal_id,)).fetchone()
             if existing:
                 if existing['approver_id'] != actor.actor_id:
                     raise EvidenceError('proposal_already_approved')
                 if existing['request_id'] != request_id:
                     raise EvidenceError('approval_request_conflict')
                 return {'status': 'duplicate', 'approval_id': str(existing['id'])}
+            self._require_intact(proposal_id)
             approval_id = str(uuid.uuid4())
             connection.execute('INSERT INTO enrichment_approvals(id,proposal_id,workspace_id,request_id,scope_digest,approver_id,approver_kind) VALUES (%s,%s,%s,%s,%s,%s,%s)',
                                (approval_id, proposal_id, self.workspace_id, request_id, scope_digest, actor.actor_id, actor.kind))
         return {'status': 'approved', 'approval_id': approval_id}
+
+    def _require_intact(self, proposal_id: str) -> None:
+        """Refuse new work on a proposal whose stored scope, limits or approval no longer read whole (``proposal_input_changed``).
+
+        Approval and submission call this after the saved request of their request ID, so an exact replay
+        stays ``duplicate`` and a changed body keeps its request conflict (S14 AC5). One predicate with AR2.
+        """
+        from . import proposals
+        if not proposals.view(self.db, self.workspace_id, proposal_id)['intact']:
+            raise EvidenceError('proposal_input_changed')
 
     def submit_approved(self, proposal_id: str, actor: ActorContext, *, approval_id: str, scope_digest: str, request_id: str) -> dict[str, Any]:
         """Submit only saved approved scope; one approval can acknowledge at most one task."""
@@ -436,7 +457,7 @@ class AcquisitionTasks:
         digest = self._digest(body)
         with self.db.connect() as connection:
             connection.execute('SELECT pg_advisory_xact_lock(hashtext(%s))', (f'task:{self.workspace_id}:{request_id}',))
-            approval = connection.execute('SELECT * FROM enrichment_approvals WHERE id=%s AND workspace_id=%s FOR UPDATE', (approval_id, self.workspace_id)).fetchone()
+            approval = connection.execute('SELECT id,proposal_id,request_id,scope_digest,approver_id FROM enrichment_approvals WHERE id=%s AND workspace_id=%s FOR UPDATE', (approval_id, self.workspace_id)).fetchone()
             if approval is None:
                 raise EvidenceError('proposal_approval_required')
             if str(approval['proposal_id']) != proposal_id or approval['scope_digest'] != scope_digest:
@@ -451,6 +472,7 @@ class AcquisitionTasks:
                 if prior['request_digest'] != digest or prior['request_id'] != request_id:
                     raise EvidenceError('task_request_conflict')
                 return {'status': 'duplicate', 'task_id': str(prior['id'])}
+            self._require_intact(proposal_id)
             proposal = connection.execute('SELECT * FROM enrichment_proposals WHERE id=%s AND workspace_id=%s', (proposal_id, self.workspace_id)).fetchone()
             if proposal['scope']['route'] == LIVE_ROUTE and self.live_discovery_enabled is not True:
                 raise EvidenceError('live_discovery_disabled')

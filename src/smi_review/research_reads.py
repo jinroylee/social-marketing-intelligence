@@ -364,10 +364,11 @@ class ResearchReads:
                        scope_digest=proposal['scope_digest'] if proposal else None, journey_id=journey['journey_id'])
 
     def _reviewed(self, proposal_id: str, actor: ActorContext) -> dict | None:
-        """The journey of a proposal whose stored scope, limits and approval read whole; else 409 ``proposal_input_changed``."""
-        view = call(self.tasks.proposal_view, proposal_id, actor)
-        if not view['intact']:
-            raise a1_fault(EvidenceError('proposal_input_changed'))
+        """The journey of a proposal, or None for a supplied proposal.
+
+        The owner writes check that the stored scope, limits and approval read whole (409 ``proposal_input_changed``)
+        after the saved request of the request ID, so an exact replay stays ``duplicate`` (S14 AC5).
+        """
         return call(self.enrichment.find_journey, proposal_id, actor)
 
     def approve(self, context, command: dict) -> ApiRead:
