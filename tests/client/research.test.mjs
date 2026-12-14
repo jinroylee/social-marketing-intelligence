@@ -697,3 +697,61 @@ test('close disposes the views; the screen uses no browser storage, markup API o
   const entry = await readFile(new URL('../../src/smi_review/static/client/entry.mjs', import.meta.url), 'utf8');
   assert.match(entry, /\[data-research\]/);
 });
+
+// S14 review round 1 (C2): a value that an owner produces shows as text. AR2 `scope_version` is the stored string; a governed finding
+// value is a string, a number, a boolean, the external account key or a caption interpretation value (smi_knowledge.extraction).
+const ACCOUNT = {kind: 'account', platform: 'tiktok', namespace: 'public', native_id: 'a1-creator'};
+const finding = value => evidence({findings: [{...evidence().findings[0], value}]});
+
+test('scope version from the owner shows as text', async () => {
+  for (const locale of ['en', 'ko']) {
+    const s = await screenFor('proposal', review({scope_version: 'assistant-offline-v1'}), locale);
+    assert.ok(s.text('[data-field="scope_version"]').includes('assistant-offline-v1'), locale);
+    assert.ok(!s.root.textContent.includes(catalogs[locale]['research.value.unreadable']), locale);
+  }
+});
+
+test('an account-key finding value shows its fields', async () => {
+  for (const locale of ['en', 'ko']) {
+    const s = await screenFor('evidence', finding(ACCOUNT), locale);
+    const text = s.inspector.textContent;
+    for (const part of ['a1-creator', 'tiktok', 'public', catalogs[locale]['research.field.native_id']]) assert.ok(text.includes(part), `${locale} ${part}`);
+    assert.ok(!text.includes(catalogs[locale]['research.value.unreadable']) && !text.includes('{'), `${locale}: ${text}`);
+  }
+});
+
+/** Each value shape of a caption interpretation (the `required` and `allowed` keys of `smi_knowledge.extraction.validate_support`). */
+const INTERPRETATIONS = [
+  {brand_id: 'brand-b1', interpretation: 'literal_catalog_alias', stance: 'not_assessed'},
+  {product_id: 'product-p1', brand_id: 'brand-b1', specificity: 'family', interpretation: 'literal_catalog_alias', stance: 'not_assessed'},
+  {product_id: 'product-p2', brand_id: 'brand-b1', specificity: 'variant', interpretation: 'literal_catalog_alias', stance: 'not_assessed',
+    ambiguity: 'multiple_catalog_products'},
+  {topic_id: 'topic-t1', interpretation: 'literal_catalog_alias', stance: 'not_assessed'},
+  {script: 'kana', language: 'unknown'},
+  {marker: 'pr_marker'},
+  {marker: 'qoo10_reference'},
+];
+/** The interpretation codes that are not ordinary words of a catalog text. */
+const VALUE_CODES = ['literal_catalog_alias', 'not_assessed', 'multiple_catalog_products', 'pr_marker', 'qoo10_reference'];
+
+test('every finding value shape of the owners shows as labelled text in EN and KO, never as JSON or a code', async () => {
+  for (const locale of ['en', 'ko']) {
+    for (const value of [ACCOUNT, ...INTERPRETATIONS, 'Aster Velvet 12', 12, true]) {
+      const s = await screenFor('evidence', finding(value), locale);
+      const text = s.inspector.textContent, where = `${locale} ${JSON.stringify(value)}`;
+      assert.ok(!text.includes(catalogs[locale]['research.value.unreadable']) && !text.includes('{'), `${where}: ${text}`);
+      const shown = tokens(s.document);
+      for (const code of VALUE_CODES) assert.ok(!shown.has(code), `${where}: ${code}`);
+      for (const id of ['brand-b1', 'product-p1', 'topic-t1', 'a1-creator']) {
+        if (Object.values(value ?? {}).includes(id)) assert.ok(text.includes(id), `${where}: ${id}`);
+      }
+    }
+    // A value of another shape stays unreadable (E46): an unknown key, a nested object, a list and an unknown code.
+    for (const value of [{other: 'x'}, {native_id: {deep: 'x'}}, ['a'], {marker: 'zzz'}]) {
+      const s = await screenFor('evidence', finding(value), locale);
+      const text = s.inspector.textContent;
+      const expected = value?.marker === 'zzz' ? 'research.value.unknown' : 'research.value.unreadable';
+      assert.ok(text.includes(catalogs[locale][expected]) && !text.includes('{'), `${locale} ${JSON.stringify(value)}: ${text}`);
+    }
+  }
+});
