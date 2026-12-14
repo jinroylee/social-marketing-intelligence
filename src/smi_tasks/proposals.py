@@ -37,7 +37,14 @@ DISCOVERY_POLICY_KEYS = {'max_capture_age_seconds': int, 'processing_revision': 
 CAPABILITY_KEYS = {'registry_version': str, 'route': str, 'entry_digest': str}
 PROFILE_KEYS = {'profile_url': str, 'native_id': str}
 # Python can hold a time from year 1 to 9999; the reads take a stored time only between 0002-01-01 and 9999-12-30
-# (``BETWEEN`` in each query), so a time outside these bounds reads as null.
+# (``readable_time`` in each query), so a time outside these bounds reads as null.
+
+
+def readable_time(table: str, column: str) -> sql.Composed:
+    """The select item for one stored time column that reads as null outside 0002-01-01 to 9999-12-30."""
+    name = sql.Identifier(table, column)
+    return sql.SQL("CASE WHEN {name} BETWEEN '0002-01-01 00:00+00' AND '9999-12-30 00:00+00' THEN {name} END AS {alias}").format(
+        name=name, alias=sql.Identifier(column))
 
 
 class _Damaged:
@@ -208,16 +215,16 @@ def view(db, workspace_id: str, proposal_id: Any) -> dict[str, Any]:
     if proposal_id is None:
         raise EvidenceError('enrichment_proposal_not_found')
     with db.connect() as connection:
-        row = connection.execute('SELECT id,workspace_id,scope_digest,scope_version,proposer_id,proposer_kind,'
-                                 "CASE WHEN created_at BETWEEN '0002-01-01 00:00+00' AND '9999-12-30 00:00+00' THEN created_at END AS created_at "
-                                 'FROM enrichment_proposals WHERE id=%s AND workspace_id=%s', (proposal_id, workspace_id)).fetchone()
+        row = connection.execute(sql.SQL('SELECT p.id,p.workspace_id,p.scope_digest,p.scope_version,p.proposer_id,p.proposer_kind,{} '
+                                         'FROM enrichment_proposals p WHERE p.id=%s AND p.workspace_id=%s').format(readable_time('p', 'created_at')),
+                                 (proposal_id, workspace_id)).fetchone()
         if row is None:
             raise EvidenceError('enrichment_proposal_not_found')
         scope_kind, scope = _stored(connection, 'scope', proposal_id)
         limits_kind, limits = _stored(connection, 'limits', proposal_id)
-        approval = connection.execute("SELECT a.id,a.approver_id,a.approver_kind,CASE WHEN a.approved_at BETWEEN '0002-01-01 00:00+00' AND '9999-12-30 00:00+00' "
-                                      'THEN a.approved_at END AS approved_at,t.id AS task_id FROM enrichment_approvals a '
-                                      'LEFT JOIN acquisition_tasks t ON t.approval_id=a.id WHERE a.proposal_id=%s', (proposal_id,)).fetchone()
+        approval = connection.execute(sql.SQL('SELECT a.id,a.approver_id,a.approver_kind,{},t.id AS task_id FROM enrichment_approvals a '
+                                              'LEFT JOIN acquisition_tasks t ON t.approval_id=a.id WHERE a.proposal_id=%s').format(
+                                          readable_time('a', 'approved_at')), (proposal_id,)).fetchone()
     result: dict[str, Any] = {
         'proposal_id': str(row['id']), 'workspace_id': row['workspace_id'],
         'created_at': row['created_at'].astimezone(UTC).isoformat() if row['created_at'] else None,
@@ -252,13 +259,14 @@ def page(db, workspace_id: str, *, after: Any = None, limit: Any = 25) -> dict[s
             params += [found['created_at'], after]
         cursor = connection.cursor()
         set_json_loads(loads, cursor)
-        query = sql.SQL("SELECT p.id,CASE WHEN p.created_at BETWEEN '0002-01-01 00:00+00' AND '9999-12-30 00:00+00' THEN p.created_at END AS created_at,"
+        query = sql.SQL("SELECT p.id,{created_at},"
                         "CASE WHEN jsonb_typeof(p.scope)='object' THEN p.scope->'purpose' END AS purpose,"
                         "CASE WHEN jsonb_typeof(p.scope)='object' THEN p.scope->'intent' END AS intent,"
                         "CASE WHEN jsonb_typeof(p.scope)='object' THEN p.scope->'route' END AS route,"
                         "a.id AS approval_id,t.id AS task_id FROM enrichment_proposals p "
                         "LEFT JOIN enrichment_approvals a ON a.proposal_id=p.id LEFT JOIN acquisition_tasks t ON t.approval_id=a.id "
-                        "WHERE {} ORDER BY p.created_at DESC,p.id DESC LIMIT %s").format(where)
+                        "WHERE {where} ORDER BY p.created_at DESC,p.id DESC LIMIT %s").format(
+                            created_at=readable_time('p', 'created_at'), where=where)
         rows = cursor.execute(query, (*params, limit + 1)).fetchall()
         cursor.close()
     items = [{'proposal_id': str(r['id']), 'created_at': r['created_at'].astimezone(UTC).isoformat() if r['created_at'] else None,
