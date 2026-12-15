@@ -22,7 +22,7 @@ from smi_campaigns.planning import CampaignPlanning, DecisionNote, MeasurementPl
 from smi_ingestion.db import Database
 from smi_ingestion.evidence import EvidenceError, EvidenceStore
 from smi_ingestion.evidence_sets import ActorContext, EvidenceSetReader
-from smi_knowledge import KnowledgePublications, KnowledgeQueries, KnowledgeStore, QueryScope
+from smi_knowledge import KnowledgePublications, KnowledgeQueries, KnowledgeStore
 from smi_knowledge.graph import KnowledgeGraph
 from . import graph_views
 from smi_monitoring import MonitoringStore
@@ -35,7 +35,7 @@ from smi_monitoring.semantic import ControversyThreshold, SemanticAlerts
 from smi_tasks.schedules import ScheduledDiscovery
 from smi_tasks import AcquisitionTasks, TaskLineage, CampaignRecommendations, CompletionInbox, EnrichmentProposal, OfflineRoute, TaskAuthority, ProfileSupplement
 
-from . import context_views, semantic_views, alert_views, recent_views, enrichment_views, answer_views, cost_views, inbox_views, monitoring_views, planning_views, proposal_views, publication_views, query_views, schedule_views, task_views, views
+from . import context_views, semantic_views, alert_views, recent_views, cost_views, inbox_views, monitoring_views, planning_views, proposal_views, publication_views, query_views, schedule_views, task_views, views
 from .forms import identifier, one
 from .http import Response, BUNDLED_ASSETS, asset_response
 from .api import ApiRouter, PresentationSettings, is_api_target
@@ -202,9 +202,6 @@ class ReviewApp:
                     match = re.fullmatch(r"/campaigns/([^/]+)/tasks", path)
                     if match:
                         return self._task_page(identifier(match[1]), form, code, status)
-                    if path == "/knowledge/questions":
-                        allowed = {"request_id", "question", "text", "include_synthetic"}
-                        return self.page("Ask current knowledge", answer_views.question_form(self.csrf, {k: v for k, v in form.items() if k in allowed}, code), status)
                     if path == "/knowledge/graph":
                         return self.page("Knowledge graph", graph_views.search_form(self.csrf, {k: v for k, v in form.items() if k in graph_views.FIELDS}, code), status)
                     if path == "/knowledge/search":
@@ -299,21 +296,16 @@ class ReviewApp:
         if shell is not None:
             # S14 AC14: the scope review client shell; an unknown or malformed ID also gets the shell (the screen shows not found).
             return self.page("Research proposals", views.research_shell(*shell, synthetic=one(query, "include_synthetic") == "yes"), translated=True)
+        shell = views.conversation_mount(path)
+        if shell is not None:
+            # S15 AC15: the conversation client shell; an unknown or malformed ID also gets the shell (the screen shows not found).
+            return self.page("Knowledge assistant", views.conversation_shell(*shell, synthetic=one(query, "include_synthetic") == "yes"), translated=True)
         if path == "/tasks" or re.fullmatch(r"/tasks/[^/]+", path):
             # S13 AC11: the client shell of T1; an unknown or malformed task ID also gets the shell (T1 shows not found).
             return self.page("Acquisition tasks", views.tasks_shell(), translated=True)
         match = re.fullmatch(r"/campaigns/([^/]+)/tasks/new", path)
         if match:
             return self._task_page(identifier(match[1]))
-        if path == "/knowledge/questions":
-            return self.page("Ask current knowledge", answer_views.question_form(self.csrf))
-        match = re.fullmatch(r"/knowledge/answers/([^/]+)", path)
-        if match:
-            include_synthetic = one(query, "include_synthetic") == "yes"
-            answer_id = identifier(match[1])
-            answer = self.assistant.read(answer_id, self.actor, include_synthetic=include_synthetic)
-            actions = enrichment_views.answer_actions(self.enrichment.context(answer_id, self.actor, include_synthetic=include_synthetic), include_synthetic=include_synthetic) if answer['requested_by']['actor_id'] == self.actor.actor_id else ''
-            return self.page("Saved KB answer", answer_views.detail(answer, include_synthetic=include_synthetic) + actions)
         if path == "/knowledge/graph":
             return self.page("Knowledge graph", graph_views.search_form(self.csrf))
         match = re.fullmatch(r"/knowledge/graph/([^/]+)", path)
@@ -442,14 +434,6 @@ class ReviewApp:
             submitted = self.tasks.submit_campaign(identifier(match[1]), self.actor, brief_id=identifier(one(form, "brief_id")),
                                                     purpose=one(form, "purpose"), request_id=request_id)
             return Response(303, location=f"/tasks/{submitted['task_id']}")
-        if path == "/knowledge/questions":
-            if not form.keys() <= {"csrf", "request_id", "question", "text", "include_synthetic"} or one(form, "include_synthetic") not in {"", "yes"}:
-                raise EvidenceError("invalid_form")
-            include_synthetic = one(form, "include_synthetic") == "yes"
-            answer = self.assistant.ask(one(form, "question"), self.actor, request_id=request_id,
-                scope=QueryScope(text=one(form, "text"), limit=20, max_age_seconds=2592000), include_synthetic=include_synthetic)
-            suffix = "?include_synthetic=yes" if include_synthetic else ""
-            return Response(303, location=f"/knowledge/answers/{answer['answer_id']}{suffix}")
         if path == "/knowledge/graph":
             synthetic = one(form, 'include_synthetic') == 'yes'
             result = self.graph.search(graph_views.scope_from_form(form), self.actor, request_id=request_id, include_synthetic=synthetic)

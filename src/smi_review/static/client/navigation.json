@@ -37,6 +37,7 @@
       "group": "primary",
       "prefixes": [
         "/knowledge/questions",
+        "/knowledge/conversations",
         "/knowledge/answers"
       ]
     },

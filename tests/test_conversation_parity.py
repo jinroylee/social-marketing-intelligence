@@ -3,7 +3,7 @@
 The retired pages rendered ``KnowledgeAssistant.read`` and ``AssistantEnrichment.context``. Each test takes the facts from
 the same owner reads and finds each one in the K1 (CR3, CR4) and A1 (AR3) data, and each view item in the EN and KO
 catalogs and the client module that shows it. Before the retirement commit, each test also rendered the retired view and
-found each item there (``RETIRED``); the retirement commit removes that part with the views.
+found each item there (see the commit "parity of the retired question form and answer page"); the views are removed now.
 """
 
 from __future__ import annotations
@@ -44,16 +44,12 @@ def keys_in_both_locales(*keys: str) -> None:
 
 
 def test_e53_each_item_of_the_retired_question_form_has_a_k1_place_or_a_drop_decision():
-    from smi_review import answer_views
-    retired = answer_views.question_form('csrf-token', {'request_id': 'r', 'question': 'q'}, 'invalid_question')
     for item, (text, place, keys, marker) in FORM.items():
-        assert text in retired, item
-        assert place
+        assert text and place
         keys_in_both_locales(*keys)
         if marker is not None:
             assert marker in VIEWS, item
-    for item, text in DROPPED.items():
-        assert text in retired, item
+    assert all(DROPPED.values())
     assert set(FORM) | set(DROPPED) == {'title', 'intro', 'error alert', 'request ID preservation', '4,000-byte label', 'literal text filter',
                                          'include_synthetic', 'budget note', 'submit button'}
 
@@ -65,11 +61,9 @@ def migrated(journey):
     return journey
 
 
-def retired_page(journey, answer_id):
-    from smi_review import answer_views, enrichment_views
-    owner = journey.assistant.read(answer_id, MARKETER)
-    context = journey.app.enrichment.context(answer_id, MARKETER, include_synthetic=False)
-    return owner, answer_views.detail(owner) + enrichment_views.answer_actions(context)
+def owner_read(journey, answer_id):
+    """The owner read that the retired answer page rendered."""
+    return journey.assistant.read(answer_id, MARKETER)
 
 
 def test_e54_each_fact_of_the_retired_answer_page_is_in_the_k1_reads(stack):
@@ -77,7 +71,7 @@ def test_e54_each_fact_of_the_retired_answer_page_is_in_the_k1_reads(stack):
     journey.publish('account-1', 'Aster skincare')
     conversation_id = journey.conversation()
     turn_id, answer_id = journey.answered(conversation_id, 'Aster skincare reviews', 0)
-    owner, page = retired_page(journey, answer_id)
+    owner = owner_read(journey, answer_id)
     answer = journey.api.get(f'/answers/{answer_id}')[1]['data']
     sources = journey.api.get(f'/conversation-turns/{turn_id}')[1]['data']
     assert sources['answer']['answer_id'] == answer_id
@@ -93,15 +87,13 @@ def test_e54_each_fact_of_the_retired_answer_page_is_in_the_k1_reads(stack):
     }
     for item, (expected, *found) in facts.items():
         assert all(value == expected for value in found), item
-    assert owner['question'] in page and f"/costs/{owner['operation_id']}" in page
-    assert owner['recorded_at'] in page and answer['recorded_at']
+    assert owner['recorded_at'] == answer['recorded_at'] and owner['operation_id']
     for key in ('model', 'model_version', 'method_version', 'schema_version', 'scope_digest', 'scope_compiler'):
         assert answer[key] == owner['configuration'][key], key
     assert [f['support_id'] for f in answer['findings']] == [f['support_id'] for f in owner['findings']] != []
     for kept, retired in zip(answer['findings'], owner['findings'], strict=True):
         for key in ('kind', 'value', 'observation_id', 'captured_at', 'source_as_of', 'freshness'):
             assert kept[key] == retired[key], key
-        assert retired['support_id'] in page and retired['observation_id'] in page
     # The views of each item: the basis note, the no-authority footer, the cost and query links, the finding list.
     keys_in_both_locales('conversation.answer.basisNote', 'conversation.answer.noAuthority', 'conversation.link.costs', 'conversation.link.query',
                          'conversation.answer.findings', 'conversation.field.requested_by', 'conversation.field.recorded_at',
@@ -109,9 +101,6 @@ def test_e54_each_fact_of_the_retired_answer_page_is_in_the_k1_reads(stack):
                          'conversation.field.question', 'conversation.field.status', 'conversation.field.reason', 'conversation.field.model_version')
     for marker in ('data-basis-note', 'data-no-authority', 'data-answer-costs', 'data-answer-query', 'data-answer-findings'):
         assert marker in VIEWS, marker
-    for text in ('Answer basis: bounded extractive findings', 'No external search, tools, acquisition approval or task submission',
-                 'Exact model input support IDs', 'Usage', 'Ask another question'):
-        assert text in page, text
     # "Ask another question" and "Usage": the composer of the same conversation and the cost page of the operation.
     keys_in_both_locales('conversation.composer.label', 'conversation.link.costs')
 
@@ -124,15 +113,15 @@ def test_e54_state_notes_gap_link_and_journeys_are_in_the_k1_and_a1_reads(stack,
     journey.app.enrichment.migrate()
     conversation_id = journey.conversation()
     turn_id, answer_id = journey.answered(conversation_id, 'Which sunscreen reviews are known?', 0)
-    owner, page = retired_page(journey, answer_id)
-    assert owner['status'] == 'empty' and 'Propose bounded enrichment' in page and 'Required information is missing' in page
+    owner = owner_read(journey, answer_id)
+    assert owner['status'] == 'empty' and owner['limitation'] == 'missing_information'
     gap = journey.api.get(f'/answers/{answer_id}/enrichments')[1]['data']
     assert gap['gap'] == journey.app.enrichment.context(answer_id, MARKETER, include_synthetic=False)['gap'] == 'missing_published_information'
     assert gap['journeys'] == []
     receipt = enrich(journey.api, answer_id, synthetic=None)[1]['receipt']
-    owner, page = retired_page(journey, answer_id)
     listed = journey.api.get(f'/answers/{answer_id}/enrichments')[1]['data']['journeys']
-    assert [item['journey_id'] for item in listed] == [receipt['journey_id']] and f"/assistant-enrichments/{receipt['journey_id']}" in page
+    assert [item['journey_id'] for item in listed] == [item['journey_id'] for item in journey.app.enrichment.context(
+        answer_id, MARKETER, include_synthetic=False)['journeys']] == [receipt['journey_id']]
     data = journey.api.get(f'/conversation-turns/{turn_id}')[1]['data']
     assert (data['answer']['status'], data['answer']['limitation'], data['answer']['missing_information']) == (
         owner['status'], owner['limitation'], owner['missing_information'])

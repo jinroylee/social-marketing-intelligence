@@ -179,6 +179,38 @@ def research_shell(view: str, attribute: str | None, identifier: str | None, *, 
             '<section data-workspace-detail aria-live="polite"></section>')
 
 
+CONVERSATION_ADDRESSES = ((re.compile(r'/knowledge/questions'), 'questions', None),
+                          (re.compile(r'/knowledge/conversations/([^/]+)'), 'conversation', 'data-conversation-id'),
+                          (re.compile(r'/knowledge/answers/([^/]+)'), 'answer', 'data-answer-id'))
+
+
+def conversation_mount(path: str) -> tuple[str, str | None, str | None] | None:
+    """The conversation view of a shell address (S15 AC15) as ``(view, attribute, path ID)``, or None for another path.
+
+    The path ID is not validated here: the client shows not found for an ID that is not a canonical UUID and the K1 read
+    answers not found for an unknown one.
+    """
+    for pattern, view, attribute in CONVERSATION_ADDRESSES:
+        match = pattern.fullmatch(path)
+        if match:
+            return view, attribute, match[1] if attribute else None
+    return None
+
+
+def conversation_shell(view: str, attribute: str | None, identifier: str | None, *, synthetic: bool = False) -> str:
+    """Static mount points of the S15 conversation screen (AC13, AC15); data comes from the /api/v1 K1 reads.
+
+    ``conversations.mjs`` mounts on ``[data-conversations]`` and reads ``data-conversations-view`` and the one ID attribute of
+    the view. ``synthetic`` (the page query ``include_synthetic=yes`` of an answer link) sets ``data-include-synthetic="true"``:
+    the answer view then reads CR4 with ``synthetic=true``. The workspace module mounts the shared inspector.
+    """
+    target = (f' {attribute}="{e(identifier)}"' if attribute else '') + (' data-include-synthetic="true"' if synthetic else '')
+    return ('<div class="heading"><div><p class="eyebrow" data-i18n="nav.assistant">Knowledge assistant</p>'
+            '<h1 data-i18n="conversation.rail.title">Conversations</h1></div></div>'
+            f'<section data-conversations data-conversations-view="{e(view)}"{target} aria-live="polite"></section>'
+            '<section data-workspace-detail aria-live="polite"></section>')
+
+
 def dataset_comparison_page(campaign, current, datasets, csrf, error=None) -> str:
     """The frozen-dataset comparison form of the current brief; the result opens in the comparison screen."""
     campaign_id = campaign["campaign_id"]
