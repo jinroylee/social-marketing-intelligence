@@ -6,12 +6,13 @@ fact (IMPLEM-021, IMPLEM-023).
 
 from __future__ import annotations
 
+import uuid
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from typing import Any
 
-from smi_assistant.context import ContextItem
+from smi_assistant.context import ContextItem, canonical
 
 # Blank text (contract definition): the Unicode White_Space characters plus the information separators
 # U+001C–U+001F, ZERO WIDTH SPACE and ZERO WIDTH NO-BREAK SPACE. The client (composer.mjs) holds the same list.
@@ -26,6 +27,9 @@ MAX_TURNS = 500
 MAX_VERSION = 2_147_483_647
 MAX_CONTEXT_TURNS = 10
 MAX_CONTEXT_BYTES = 16_384
+#: The most bytes that an answer ID adds to an item whose answer ID is null: a quoted canonical UUID in place of ``null``
+#: (S15-R1-C3). The send-time byte bound counts this reserve, so the item with its fixed answer ID still fits at preparation.
+ANSWER_ID_RESERVE = len(canonical(str(uuid.UUID(int=0)))) - len(canonical(None))
 INTERRUPTION_SECONDS = 120
 FIRST_INPUT_CUT = 200
 
@@ -153,23 +157,28 @@ class Candidate:
     def item(self) -> ContextItem:
         return ContextItem(self.ordinal, self.question, self.answer_id)
 
+    def counted_bytes(self) -> int:
+        """The size that the send-time byte bound counts: the item bytes plus the answer-ID reserve when no answer exists yet."""
+        return self.item().item_bytes() + (ANSWER_ID_RESERVE if self.answer_id is None else 0)
+
 
 def select_context(candidates: Sequence[Candidate], max_bytes: int) -> list[tuple[Candidate, str, str | None, int]]:
     """Classify the examined prior turns, newest first (AC5).
 
     Return ``(candidate, disposition, reason, item_bytes)`` for each candidate in the given order. A cancelled
-    turn is ``cancelled``; a turn whose item bytes would make the included total exceed ``max_bytes`` is
-    ``omitted`` with ``context_byte_limit`` and the examination continues; each other turn is ``included``.
+    turn is ``cancelled``; a turn whose counted bytes (``Candidate.counted_bytes``, S15-R1-C3) would make the
+    counted total exceed ``max_bytes`` is ``omitted`` with ``context_byte_limit`` and the examination continues;
+    each other turn is ``included``. ``item_bytes`` is the length of the item as it is now.
     """
     total = 0
     result: list[tuple[Candidate, str, str | None, int]] = []
     for candidate in candidates:
-        size = candidate.item().item_bytes()
+        size, counted = candidate.item().item_bytes(), candidate.counted_bytes()
         if candidate.cancelled:
             result.append((candidate, 'cancelled', None, size))
-        elif total + size > max_bytes:
+        elif total + counted > max_bytes:
             result.append((candidate, 'omitted', CONTEXT_BYTE_LIMIT, size))
         else:
-            total += size
+            total += counted
             result.append((candidate, 'included', None, size))
     return result

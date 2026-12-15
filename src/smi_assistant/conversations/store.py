@@ -20,7 +20,8 @@ from typing import Any
 
 from psycopg import sql
 
-from smi_assistant.context import QuestionContext, context_digest
+from smi_assistant.context import MAX_CONTEXT_BYTES as PORT_CONTEXT_BYTES
+from smi_assistant.context import ContextItem, QuestionContext, context_digest
 from smi_assistant.store import KnowledgeAssistant
 from smi_ingestion.db import Database
 from smi_ingestion.evidence import EvidenceError
@@ -388,25 +389,28 @@ class Conversations:
         return self._receipt('prepared', conversation_id=conversation_id, turn_id=turn_id, answer_id=answer['answer_id'], state=state)
 
     def _fix_context(self, connection, turn: dict, actor: ActorContext) -> list:
-        """At preparation: mark included members whose turn is now cancelled, fix the answer IDs, apply the byte bound again."""
+        """At preparation: mark included members whose turn is now cancelled and fix the answer IDs (AC5, S15-R1-C3).
+
+        No byte bound applies again: the send-time bound reserved the answer-ID bytes, so the included items fit the
+        context port. A stored context above the port bound is damaged state: ``conversation_state_unreadable`` before any
+        write, so the turn never starts a preparation that ``ask`` would refuse.
+        """
         members = connection.execute('SELECT m.position, m.member_turn_id, m.member_ordinal, m.disposition, t.input, t.cancelled_at '
                                      'FROM turn_context_members m JOIN conversation_turns t ON t.id = m.member_turn_id '
-                                     'WHERE m.turn_id = %s ORDER BY m.position', (turn['id'],)).fetchall()
+                                     'WHERE m.turn_id = %s AND m.disposition <> %s ORDER BY m.position', (turn['id'], 'omitted')).fetchall()
         _require(all(_bounded(m['member_ordinal'], 1, MAX_TURNS) == m['member_ordinal'] for m in members), codes.CONVERSATION_STATE_UNREADABLE)
         answers = self.assistant.find_answers(['k1:turn:' + str(m['member_turn_id']) for m in members], actor, connection=connection)
-        candidates = [Candidate(str(m['member_turn_id']), m['member_ordinal'], m['input'],
-                                m['disposition'] == 'cancelled' or m['disposition'] == 'included' and m['cancelled_at'] is not None,
-                                answers.get('k1:turn:' + str(m['member_turn_id']))) for m in members if m['disposition'] != 'omitted']
-        selected = {c.turn_id: (disposition, reason, size) for c, disposition, reason, size in select_context(candidates, turn['context_max_bytes'])}
-        items = []
-        for member, candidate in zip([m for m in members if m['disposition'] != 'omitted'], candidates, strict=True):
-            disposition, reason, size = selected[candidate.turn_id]
-            connection.execute('UPDATE turn_context_members SET disposition = %s, reason = %s, item_bytes = %s, answer_id = %s '
-                               'WHERE turn_id = %s AND position = %s',
-                               (disposition, reason, size, candidate.answer_id, turn['id'], member['position']))
-            if disposition == 'included':
-                items.append(candidate.item())
-        return sorted(items, key=lambda item: item.ordinal)
+        fixed = []
+        for member in members:
+            item = ContextItem(member['member_ordinal'], member['input'], answers.get('k1:turn:' + str(member['member_turn_id'])))
+            cancelled = member['disposition'] == 'cancelled' or member['cancelled_at'] is not None
+            fixed.append((member['position'], 'cancelled' if cancelled else 'included', item))
+        items = sorted((item for _, disposition, item in fixed if disposition == 'included'), key=lambda item: item.ordinal)
+        _require(sum(item.item_bytes() for item in items) <= PORT_CONTEXT_BYTES, codes.CONVERSATION_STATE_UNREADABLE)
+        for position, disposition, item in fixed:
+            connection.execute('UPDATE turn_context_members SET disposition = %s, reason = NULL, item_bytes = %s, answer_id = %s '
+                               'WHERE turn_id = %s AND position = %s', (disposition, item.item_bytes(), item.answer_id, turn['id'], position))
+        return items
 
     def cancel(self, turn_id: str, actor: ActorContext) -> dict:
         """CC4: cancel a turn whose preparation did not start; a second cancel is ``duplicate``."""
