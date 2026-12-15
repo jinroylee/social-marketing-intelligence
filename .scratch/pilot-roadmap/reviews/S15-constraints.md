@@ -27,3 +27,4 @@
 - S15-G26: When the context makes the model request too large, the follow-up fails before any model call with a clear localized reason, and the table and documents list this case.
 - S15-G28: A conversation or draft expires at the earlier of its stored date and the date that the current setting gives from its last activity or last save.
 - S15-G32: An old tab clears a deleted thread at its next read or command, and also at each periodic read that the screen already makes, with no extra polling.
+- S15-H1: For each journey of an answer, a thread turn shows only the approval state from the journey list, a link to the journey review screen, and a link to the task screen when the journey has a task ID, with no task status and no generated prose.
