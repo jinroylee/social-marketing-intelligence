@@ -21,6 +21,6 @@
 - `check.py --static` stops at the guard.
 
 ## Test evidence
-- Check record (staged): code head 56e7e748, exit 1 at the guard, `valid` true, test stages not run.
+- Check record (staged): recorded at f58455d6 (its product files equal the code head 0c57794b), exit 1 at the guard, `valid` true, test stages not run. Diagnostics: 7 PROTECTED_CHANGE (6 AGENTS.md files and the new CLAUDE.md link), 13 TEST_CHANGE, 26 ASSERTION_CHANGE.
 - Full suite (staged log): one managed run at 7edc0cfd, 6545 passed and 1 failed (a client literal check, fixed in 56e7e748; the affected files passed in a targeted run). Node: 214 passed.
 - Holdout gate 1 found 1 product defect and contract points; the corrections are in 0c57794b (the code head under review). Gate 3: all 394 independent tests pass. After the full run, product code changed in src/smi_assistant/conversations, src/smi_review/conversation_reads.py, src/smi_review/decisions/reply.py and the client; each change has focused test runs; there is no full run at the review head yet.
