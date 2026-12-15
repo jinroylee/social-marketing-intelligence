@@ -37,3 +37,14 @@ Ticket: S15-implement. Base `0c17ac1c4cef7995c941dc4943cdbb42b757868c`. Contract
 - Full managed pytest at `7edc0cfd`: 6545 passed, 1 failed (the H3 client-literal scan). The client-only fix `56e7e748` followed. After the fix, 451 tests of the affected modules passed on the managed database. There was no second full run.
 - Node at `56e7e748`: `check_client.mjs` passes; 214 of 214 tests pass.
 - The known limits are in the report.
+
+## Gate fix (S15-gatefix, neutral)
+
+Report: `.scratch/pilot-roadmap/implementor/S15-gatefix-report.md`. Commits `de514baf`..`0c57794b` on top of `72615254`.
+
+- **Expiry order (AC4, AC10, E109).** `Conversations.begin` (storage, authority, `expire()`) is the first step of CC1–CC6. The K1 command routes run it before the writer rule and the parser, through a new optional `first` argument of `reply.command`. CC6 passes `confirmed` to the owner, which checks it after the existence and the saved deletion request. The shared router's envelope refusals (CSRF, JSON, request ID, authority keys, 413) still come first.
+- **Labels (S15-G13).** The EN turn actions are `Prepare` and `Cancel`, and KO is `준비` and `취소`.
+- **Unreadable values (E108).** An effective expiry with one damaged stored term is unreadable. CR3 range-checks the member `position`, the member `item_bytes`, and the acceptance bounds `max_turns` and `max_bytes`. CC3 refuses a damaged bound or member ordinal with `conversation_state_unreadable`.
+- **Contract text and journey row.** The answer projection lists `finding_count` and `findings_truncated`. CR2 `next_cursor` is a decimal string. A journey row shows only the approval state, the journey link and the task link (S15-H1), so the `created_at` line and the proposal link are removed.
+- **Tests.** There are 2 new Python test files. Two test files of this ticket changed: the reply-budget stub owner and the Node conversation tests. No test that existed at the base changed.
+- **Checks.** The focused managed runs, ruff, mypy, the import contracts, the docs check and Node all pass. The counts are in the report. No full suite was run.
