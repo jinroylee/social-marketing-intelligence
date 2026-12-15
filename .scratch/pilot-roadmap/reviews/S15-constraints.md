@@ -12,3 +12,18 @@
 - S15-Q11: A conversation takes an optional title at creation, the thread list shows the first question when there is no title, and there is no rename command.
 - S15-L: Lane is full.
 - S15-Q10: The existing-test lines in the contract Risk flags may change under this rule: only the route calls, the text source and the stated counts change; the owner assertions stay and no assertion becomes weaker; one parity test for each retired page; the stub DOM helper gets new features without a change of existing behaviour.
+- S15-G1: When conversation storage is off, the single saved answer page (CR4) stays open, every ask command and thread read stays off, and the user guide says that asking needs storage.
+- S15-G2: Deletion and expiry also blank the question words in the saved search record of each affected answer.
+- S15-G4: Deletion removes the turn records, delete and create retries stay exact, a send retry after deletion returns "conversation deleted" and never makes a turn, model call or charge, and an old turn link returns "not found".
+- S15-G6: The single-answer page returns "not found" for a thread answer of another user, and old standalone answers stay visible as before.
+- S15-G8: A turn whose source was withdrawn shows its question, the context list, the IDs and the dates, shows no findings, and states that the answer is withheld because a source was withdrawn.
+- S15-G12: A turn whose preparation started without an answer record shows "preparing" for 120 s and then "interrupted", and the system refuses a second prepare for it.
+- S15-G13: The screen starts "prepare" automatically after a send, reads the turn state every few seconds while a turn is not final, and shows "Prepare" and "Cancel" only for a turn whose preparation did not start.
+- S15-G16: The input box is locked from the send click until the send receipt or error returns, and answer preparation does not lock it.
+- S15-G18: On a draft conflict, automatic saves stop until the user chooses "keep mine" or "load the saved text".
+- S15-G20: Save the draft at once when the user leaves the page, keep scroll and cursor only between threads and on a language change, and use no browser storage.
+- S15-G23: Show "draft expired" only when the expired draft had text.
+- S15-G24: At preparation time, omit from the context each listed turn that was cancelled, record it with the disposition "cancelled", and do not replace it with an older turn.
+- S15-G26: When the context makes the model request too large, the follow-up fails before any model call with a clear localized reason, and the table and documents list this case.
+- S15-G28: A conversation or draft expires at the earlier of its stored date and the date that the current setting gives from its last activity or last save.
+- S15-G32: An old tab clears a deleted thread at its next read or command, and also at each periodic read that the screen already makes, with no extra polling.
