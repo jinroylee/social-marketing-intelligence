@@ -18,6 +18,8 @@
  * Rules: a send locks the box until its receipt or error; the text must not be blank and must be at most 4,000 UTF-8 bytes. A save
  * runs 1,000 ms after the last input, at most one save is in flight, the newest text wins, and no save runs when the text equals the
  * last saved or loaded text. A send cancels the scheduled save and waits for a save in flight, then uses its new draft version.
+ * A leave during a save or a send keeps its intent (`leaving`): when the save or the send ends, one save of the newest text goes at
+ * once, with `keepalive` after a page leave. A draft conflict drops the intent.
  */
 
 import {ERROR} from './registry.mjs';
@@ -71,7 +73,7 @@ export function initialComposer(draft = null, head = null) {
   const text = draftText(draft);
   return freeze({text, saved: text, version: plain(draft) ? version(draft.version) : null, head: version(head), composing: false,
     locked: false, message: plain(draft) && draft.state === 'expired' ? 'expired' : tooLong(text) ? 'tooLong' : null, conflicted: false,
-    resolving: null, saving: null, due: false, waiting: null, sending: null, retry: null});
+    resolving: null, saving: null, due: false, leaving: null, waiting: null, sending: null, retry: null});
 }
 
 const result = (state, effects = []) => ({state: freeze(state), effects: Object.freeze(effects)});
@@ -79,7 +81,7 @@ const canSave = state => !state.conflicted && !state.saving && !state.locked && 
   && state.text !== state.saved;
 /** Start one save of the current text. */
 function save(state, keepalive = false) {
-  return {state: {...state, saving: Object.freeze({text: state.text}), due: false},
+  return {state: {...state, saving: Object.freeze({text: state.text}), due: false, leaving: null},
     effect: Object.freeze({kind: 'saveDraft', text: state.text, expectedVersion: state.version, keepalive})};
 }
 /** Start the send `command` now. */
@@ -110,10 +112,16 @@ function release(state, effects = []) {
   const sent = sendNow(state, command(state.waiting.requestId, state.waiting.input, state));
   return {state: sent.state, effects: Object.freeze([...effects, ...sent.effects])};
 }
-/** After a send ends without clearing the text: unlock and schedule a save of an unsaved text. */
+/** The save that a leave asked for during a save or a send, now that it can go; else `fallback`. */
+function leaveSave(state, effects, fallback) {
+  if (!state.leaving || !canSave(state)) return fallback;
+  const started = save(state, state.leaving === 'page');
+  return result(started.state, [...effects, started.effect]);
+}
+/** After a send ends without clearing the text: unlock, then save at once after a leave, else schedule a save of an unsaved text. */
 const unlocked = (state, effects = []) => {
   const next = {...state, locked: false, sending: null};
-  return result(next, canSave(next) ? [...effects, SCHEDULE] : effects);
+  return leaveSave(next, effects, result(next, canSave(next) ? [...effects, SCHEDULE] : effects));
 };
 
 /** Apply one event. Unknown events and events that do not apply change nothing. */
@@ -143,7 +151,7 @@ export function reduceComposer(state, event) {
       if (!state.locked) return result(state);
       const draftVersion = version(event.draftVersion);
       // The server empties the draft in the same transaction when the send carried the current draft version.
-      const next = {...state, locked: false, sending: null, retry: null, text: '', message: state.conflicted ? ERROR.CONFLICT : null,
+      const next = {...state, locked: false, sending: null, retry: null, text: '', leaving: null, message: state.conflicted ? ERROR.CONFLICT : null,
         ...(draftVersion === null ? {} : {version: draftVersion, saved: ''})};
       return result(next, [CANCEL]);
     }
@@ -164,17 +172,24 @@ export function reduceComposer(state, event) {
       if (!state.saving) return result(state);
       const saved = {...state, saved: state.saving.text, saving: null, version: version(event.version) ?? state.version};
       if (saved.waiting) return release(saved);
-      if (saved.due && canSave(saved)) { const started = save(saved); return result(started.state, [started.effect]); }
-      return result({...saved, due: false});
+      if ((saved.due || saved.leaving) && canSave(saved)) {
+        const started = save(saved, saved.leaving === 'page');
+        return result(started.state, [started.effect]);
+      }
+      return result({...saved, due: false, leaving: null});
     }
     case 'draftConflict': {
       // Automatic saves stop until the person chooses an action; a waiting send goes with the known draft version.
-      const stopped = {...state, saving: null, due: false, conflicted: true, message: ERROR.CONFLICT};
+      const stopped = {...state, saving: null, due: false, leaving: null, conflicted: true, message: ERROR.CONFLICT};
       return release(stopped, [CANCEL]);
     }
     case 'draftFailed': {
       if (!state.saving) return result(state);
-      return release({...state, saving: null, due: false});
+      // No automatic retry of the failed text; a leave during the save still saves a newer text.
+      const failed = {...state, saving: null, due: false};
+      if (failed.waiting) return release(failed);
+      if (failed.text === state.saving.text) return result({...failed, leaving: null});
+      return leaveSave(failed, [], result({...failed, leaving: null}));
     }
     case 'conflictKeepMine':
     case 'conflictLoadSaved':
@@ -197,9 +212,14 @@ export function reduceComposer(state, event) {
     }
     case 'threadLeave':
     case 'pageLeave': {
-      if (!canSave(state)) return result(state, [CANCEL]);
-      const started = save(state, type === 'pageLeave');
-      return result(started.state, [CANCEL, started.effect]);
+      if (canSave(state)) {
+        const started = save(state, type === 'pageLeave');
+        return result(started.state, [CANCEL, started.effect]);
+      }
+      // A save or a send in flight: keep the intent; the end of that request saves the newest text.
+      const holds = (state.saving || state.locked) && !state.conflicted && state.resolving === null && !tooLong(state.text);
+      if (!holds) return result(state, [CANCEL]);
+      return result({...state, leaving: type === 'pageLeave' || state.leaving === 'page' ? 'page' : 'thread', due: false}, [CANCEL]);
     }
     default: return result(state);
   }

@@ -157,7 +157,9 @@ export function mountConversations({document, api, translator, freshness, locati
     for (const effect of effects) perform(entry, effect);
     return effects;
   }
+  /** After `close()` only the requests of a leave go (a save, or a send that waited for it): no timer, no read, no DOM. */
   function perform(entry, effect) {
+    if (closed && effect.kind !== 'saveDraft' && effect.kind !== 'send') return;
     if (effect.kind === 'schedule') {
       if (entry.timer !== null) timers.clear(entry.timer);
       entry.timer = timers.set(() => { entry.timer = null; if (!closed) dispatch(entry, {type: 'draftDue'}); }, effect.delayMs);
@@ -183,8 +185,14 @@ export function mountConversations({document, api, translator, freshness, locati
       entry.handles.set(requestId, handle);
     }
     const result = await api.request(handle);
-    if (closed) return;
     const outcome = commandOutcome(result), reason = reasonOf(result);
+    if (closed) {
+      // The composer still learns the result, so that a leave during this send saves the newest text.
+      if (outcome === 'done') dispatch(entry, {type: 'sendAccepted', draftVersion: plain(result.receipt) ? result.receipt.draft_version : null});
+      else if (reason === 'conversation_head_conflict') dispatch(entry, {type: 'sendConflict'});
+      else dispatch(entry, {type: 'sendFailed', outcome: outcome === 'uncertain' ? 'uncertain' : 'refused'});
+      return;
+    }
     const here = thread?.id === entry.id ? thread : null;
     if (outcome === 'done') {
       const receipt = plain(result.receipt) ? result.receipt : {};
@@ -213,13 +221,13 @@ export function mountConversations({document, api, translator, freshness, locati
       return;
     }
     const result = await api.request(handle, keepalive ? {keepalive: true} : {});
-    if (closed) return;
+    // Also after `close()`: the result reaches the composer, so that a leave during this save can save the newest text (AC13).
     const reason = reasonOf(result);
     if (commandOutcome(result) === 'done') dispatch(entry, {type: 'draftSaved', version: result.receipt?.draft_version});
     else if (reason === 'conversation_draft_conflict') dispatch(entry, {type: 'draftConflict'});
     else {
       dispatch(entry, {type: 'draftFailed'});
-      if (Object.hasOwn(CLEARING, reason ?? '')) clearThread(entry.id, CLEARING[reason]);
+      if (!closed && Object.hasOwn(CLEARING, reason ?? '')) clearThread(entry.id, CLEARING[reason]);
     }
   }
 
