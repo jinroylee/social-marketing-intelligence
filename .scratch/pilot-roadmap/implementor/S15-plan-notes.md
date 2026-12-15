@@ -160,3 +160,75 @@ Options:
 - (a) An optional human title at creation (1–120 code points, or null). The rail shows the first turn input when the title is null. No rename in S15. **Recommended.**
 - (b) Add a rename command with its own request identity.
 - (c) No title; the rail shows the first input only.
+
+## Gap merge
+
+Inputs: `reviews/S15-constraints.md` (in the tree through the merge of `coord/pilot-roadmap`; it is byte-identical to the control checkout), `reviews/S15-contract-gaps.md`, and the DECISION and RULE lines of `answers/S15-ans-gate-decisions.md` and `answers/S15-g1-ans-decisions.md`. Base: `21f7093`. Lessons applied: IMPLEM-010 (each body and state refusal happens before any row change: E103, E108), IMPLEM-011 (G33 applies to every code leaf, not only the cited ones), IMPLEM-014 (AC17 and E31 list each docs and AGENTS.md sentence that G2 and G1 contradict), IMPLEM-015 (literal rows for each untrusted boundary: argv E28, configuration E15, stored JSONB E26 and E108, HTTP E103), IMPLEM-019 (sibling clauses: G2 applies to expiry as to deletion; G4 to CR3, CC3 and CC4), IMPLEM-020 (row E80 has more rows than the old default limit 100; E20 grows each field to its bound), IMPLEM-021 (`turn_state` reads `usable` from `KnowledgeAssistant.read`; one `BLANK_CODE_POINTS` list compared across server and client), IMPLEM-022 (E111 states a literal digest), IMPLEM-023 (CR2 and CR3 share `turn_state`: E37).
+
+### Status and decided questions
+
+- The open markers [S15-Q1] to [S15-Q11] are removed. The Status line names the merged decisions and the constraints file. The S15-Q10 rule text stays in Risk flags as "Rule of S15-Q10 (decided)".
+
+### Decided gaps (constraint line applied)
+
+- G1: AC2 and E16: storage off closes every K1 route except CR4. AC13 and E78: the question page shows that asking needs storage. AC17: user guide. Risk flags: the tests at `tests/test_operator_commands.py` 415–420 and `tests/test_pilot_configuration.py` 166–171 add a `[conversations]` section.
+- G2: AC10: `remove_question` also calls the new `KnowledgeQueries.remove_question_words`, which blanks `query_scope.text` and `logical_terms` of `answer:` results only and adds no key (graph continuations rebuild `QueryScope` from the saved scope; `tests/test_graph_pages.py` 1580–1592 refuse an unknown key). Row E79. AC17 and E31: `docs/knowledge.md:334` and `src/smi_knowledge/queries/AGENTS.md:3` say "immutable". Interfaces and Risk flags updated (protected AGENTS.md, the query result write).
+- G4: definitions and AC4, AC6, AC10: deletion removes turn and member rows; a send replay after deletion is `conversation_deleted` with no turn, model call or charge; an old turn ID is `conversation_turn_not_found`. The prepare refusals `conversation_deleted` and `conversation_expired` are gone (no turn row remains). Row E81; E51 and E73 updated.
+- G6: AC8 and E76: CR4 of another actor's `k1:turn:` answer is `knowledge_answer_not_found`; legacy answers stay visible (E55).
+- G8: definitions (`withheld_reason`, `answer_source_withdrawn`, governed answer) and AC8, AC12: CR3 is never withheld as a whole. E64 rewritten. This also fixes untestable criterion 2.
+- G12: turn state definitions (no answer row with `preparation_started_at`); AC6: a second prepare is `duplicate` or `conversation_turn_preparing`. Rows E87; E37, E43 and E49 updated.
+- G13: AC13: automatic prepare after an accepted send, CR2 every 3,000 ms while a turn is non-final, buttons only for `accepted`. Row E88.
+- G16: AC14: lock from send to receipt or error. Row E91.
+- G18: AC14: `draftConflict` stops saves; events `conflictKeepMine` and `conflictLoadSaved`. Row E93. This also fixes untestable criterion 5.
+- G20: AC13 and AC14: immediate save on `pagehide`, `visibilitychange` hidden and a leaving link click, with `keepalive`; caret and scroll only in memory; no browser storage. Rows E95; E62 rewritten. Interfaces: `api.mjs` request option `keepalive`, `entry.mjs`. This also fixes untestable criterion 4.
+- G23: draft state definition and AC9. Row E72 rewritten.
+- G24: member disposition `cancelled` (3 dispositions); AC5: reclassification at preparation in the conversation lock, no replacement; `context_digest` at preparation over the items sent. Rows E98; E14 updated.
+- G26: AC5: `blocked` with `answer_context_bound_exceeded` or `model_request_bound_exceeded` before any model call; AC13 text; AC17 docs. Row E100.
+- G28: definitions (effective expiry) and AC10. Row E102; E74 updated.
+- G32: AC12 and AC13: CR2 opens through freshness (key `conversation:<id>`); the screen clears a deleted thread at a read, a command or a periodic read, with no other polling. Row E106.
+
+### Other gaps (gap table output made binding)
+
+- G3: AC10: `expire()` has no default limit; each command expires all rows; CLI `--limit` optional, 1–10,000. Rows E80; E28 updated.
+- G5: AC8 and AC10: CR3 and CR4 hide the human text of an expired, not yet removed conversation; CR1 refuses its cursor. Row E82.
+- G7: AC8: CR3 answers 200 for each turn state; source-free outside governed answers. Row E83.
+- G9: AC12: `display_valid_until` covers all actual inputs. Row E84.
+- G10: AC12: CR4 opens through freshness (key `answer:<id>`); the log label changes on revalidation. Row E85.
+- G11: AC13: AR3 and CR4 with `synthetic=true` for a synthetic conversation; `?include_synthetic=yes` kept. Row E86.
+- G14: AC14: `sendFailed` keeps the same command for the same text. Row E89.
+- G15: AC14: the send cancels a scheduled save and waits for an in-flight save. Row E90.
+- G17: AC14: head conflict reads CR2 and uses the new head. Row E92.
+- G19: AC14: no save of unchanged text. Row E94.
+- G21: AC14: `conversation.composer.tooLong`, no send, no save. Row E96.
+- G22: definition `BLANK_CODE_POINTS`, shared by server and client. Rows E97; E07 updated.
+- G25: AC5 continues past an omitted turn. Rows E99; E14 updated.
+- G27: turn columns `context_max_turns` and `context_max_bytes`; CR3 shows them. Row E101.
+- G29: definition "K1 body errors" and the new reason `invalid_conversation_request`. Row E103; E22 and E23 updated.
+- G30: request locks before the conversation lock; draft and deletion request uniqueness per workspace. Row E104; E47 updated.
+- G31: AC10: a new deletion on a removed conversation is `conversation_deleted` or `conversation_expired`. Row E105.
+- G33: AC13 and display codes: `answer.reason` and `missing_information` are code leaves. Row E107; E35 and E38 updated.
+- G34: definition of the K1 unreadable value for the new tables and the new reason `conversation_state_unreadable` (409, `operator-reconciliation`). Row E108; E59 updated.
+
+### Untestable acceptance criteria
+
+1. Context digest and item bytes: definitions "Canonical encoding", "Item bytes", "`context_digest`". Row E111 (literal digest).
+2. Withdrawn turn read: fixed by G8 (E64).
+3. Expire counts: AC10 states each count and the limit range. Rows E19 and E80.
+4. Navigation draft save: fixed by G20 (E62, E95).
+5. Draft conflict: fixed by G18 (E93).
+6. Repeat prepare and cancel receipts: AC6 `duplicate`. Row E110.
+7. Refusal versus expiry: E42 runs with no expired row; new row E109 proves that the expiry of a refused command stays.
+8. Deletion during preparation: fixed by G4 (AC6, E51).
+9. Non-owner exception in `ask`: AC6 (503 `unavailable`, retry `unknown-external-response`, reason null; the turn keeps `preparation_started_at`). Row E43.
+
+### Counts
+
+- 17 acceptance criteria (unchanged). Edge-case rows E01–E111 (111 rows; 34 new: E78–E111). C7.2–C7.6 not applicable (unchanged).
+- `K1_REASONS` 20 → 22 (`invalid_conversation_request`, `conversation_state_unreadable`). Member dispositions 2 → 3 (`cancelled`); the reason `turn_cancelled` is removed. New code `answer_source_withdrawn` (`withheld_reason`). Operator commands 7 → 8 (`docs/architecture.md:46`, `src/smi_review/configuration/operator.py:76`).
+
+### Code re-check at `21f7093`
+
+- `git grep` confirmed every Risk flags line again. New lines: the G1 configuration change of two tests; `tests/test_graph_pages.py` 899–914, 1538–1551 and 1587 (graph `query_scope` tamper; not reached because `remove_question_words` accepts only `answer:` results); `tests/client/api.test.mjs` (each fetch option is asserted one by one, line 37; `keepalive` off by default does not change them).
+- No other test reads the retired answer page: `tests/test_assistant_enrichment.py` lines 76 and 255 use the S14 address `/knowledge/answers/{id}/enrichment/new` and the AR3 route, which stay (AC15 states it). `tests/test_alert_investigations.py` 115–119 reads an alert page, not an answer page.
+- The CR4 visibility rule (G6) reaches no existing test: CR4 is a new route, and `KnowledgeAssistant.read` keeps its rule.
+- The prepare refusals of the plan contract (`conversation_deleted`, `conversation_expired`) are removed because a removed turn has no row (G4).
