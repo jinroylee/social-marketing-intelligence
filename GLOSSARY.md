@@ -106,6 +106,18 @@ A durable identity for the terminal outcome of one enrichment task. The system c
 **Knowledge answer**:
 A response to a question from a marketer, with identified knowledge support, relevant dates, uncertainty and missing information. Relevance selection and a source claim do not show independent verification or complete coverage.
 
+**Conversation**:
+A saved thread of knowledge questions of one marketer in one workspace. It keeps the order of the questions and one unsent draft. Only its owner can read it. A deletion or the end of its retention time removes its human text. The answers and their costs stay.
+
+**Turn**:
+One question that a marketer sends in a conversation, and its one knowledge answer. A turn has a state, for example accepted, preparing, complete or unavailable. A turn holds the exact question text but no source value or model output.
+
+**Conversation draft**:
+The unsent text of the composer of one conversation, saved for a limited time. It has its own version, so a draft save never changes the order of the turns. It is not a question until the marketer sends it.
+
+**Turn context**:
+The prior questions of the same conversation that go with a new question to the answer model. A fixed number of turns and bytes limits it, and the system records each prior question that it included, omitted or cancelled. The context is a set of human statements, not evidence: it adds no support, no search term and no authority.
+
 **Assistant knowledge gap**:
 Knowledge support that is missing, ambiguous, stale or currently unavailable, and that prevents a bounded answer from meeting a question. It can be a reason for research with an explicit scope. A model failure or a configuration failure alone does not show a knowledge gap.
 

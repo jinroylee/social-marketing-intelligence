@@ -66,7 +66,7 @@ The actual review is **pending**. The packet and export software and the simulat
 A real review needs an actual named reviewer and attestation, a timezone and the prior exposure. Identify the qualified Japanese-original adjudication separately. Select the exact permitted records before you show the assisted results:
 
 - A generated current-KB recommendation (model-ranked when you assess the rank and the rationale), its campaign, brief, comparison and shortlist, and its regeneration history. A campaign brief is the input record that a marketer writes to start campaign planning: it gives the brand and product scope, the objective, the target market, the platforms and at least one rule to select creators.
-- A saved KB answer with its exact query and input manifest, and its enrichment proposal, revision and digest, approval, task, completion and publication history.
+- A saved KB answer with its exact query and input manifest, and its enrichment proposal, revision and digest, approval, task, completion and publication history. Since S15, a new browser answer is the answer of a conversation turn. Also record its conversation ID, turn ID and the exact context of the turn (CR3: the included, omitted and cancelled prior questions and the bounds).
 - Quantitative and semantic X alerts, the memberships of their assessment, topic, revision, window and baseline, and the saved existing-KB context. X windows keep their own sampling, coverage and retention, and they do not silently become the TikTok corpus.
 - The frozen dataset ID and digest and the exact observations and assertions for the baseline of the same-corpus investigation and campaign. The legacy evaluator needs actual reviewer attribution on its linked human records. An operational generated shortlist and a shortlist that a human confirms are different records.
 
@@ -82,6 +82,14 @@ Record the baseline observations before the assisted observations, honestly. Rec
 If prior assistance prevents a valid baseline, disclose it and keep that gate pending. Missing journey states stay limitations. Do not reconstruct them as historical evidence. Put the feedback on quantitative alerts and on the journey in the actual review record or the session note. The reason is that the operational packet tool supports only the recommendation, the answer and the semantic alert.
 
 Keep the full denominators: selected, submitted, currently countable and unavailable. Also keep the negative, ambiguous and not-assessable judgments and the material corrections. No actual human gate for language or usefulness has passed. Japanese-original accuracy stays `not_validated` without a qualified adjudication in the original language. Recorded annotations alone do not establish source truth, generalized accuracy, a causal speed improvement or sales.
+
+For a conversation turn answer, obey these rules:
+
+- Judge the selected findings against the question of that turn. The prior questions in the context are human statements, not evidence. A finding, a support ID or a limit never comes from them.
+- Review the answer before the conversation retention ends. A deletion or an expiry removes the question of the answer (`question_state` `removed`) and the question words of its query. The answer, the input IDs and the costs stay, but the reviewer cannot read the question again. Keep the question in the actual review record only where the source and the human permit it.
+- A follow-up that a human types in the conversation is not a review judgment, a correction or an approval.
+
+The usefulness of follow-up questions, the composer behavior with Korean and Japanese input methods and the EN/KO screen text need actual human review in the [S15 checklist](client-review-checklist.md#s15-conversations). The technical tests of S15 do not establish them.
 
 The [shared acceptance scenarios](implementation-spec.md#acceptance-scenarios) cover authority, eligibility, publication, recovery, costs and policy independently. The technical verification and the four quality dimensions below stay separate.
 

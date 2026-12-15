@@ -22,7 +22,7 @@ You choose the request IDs, for example `guide-campaign-1`. Keep them for retrie
 | Automatically saved recommendations, model order, human curation | [10](#10-save-recommendations-and-optionally-curate-them) | Automatic generated revisions. The browser saves only a confirmed human curation |
 | Coverage discovery and explicit regeneration | [11](#11-coverage-triggered-discovery-and-explicit-regeneration) | Saves first, acknowledges a bounded task and never runs it implicitly |
 | Supplied proposals, queued work, worker recovery and inbox | [12](#12-proposals-task-acknowledgment-worker-and-recovery) | Explicit execution of one task. Local durable completion messages |
-| Free-form KB questions and approved gap enrichment | [13](#13-ask-knowledge-and-follow-a-gap-to-a-new-answer) | Extractive model selection. Exact human approval of acquisition |
+| Free-form KB questions, saved conversations and approved gap enrichment | [13](#13-ask-knowledge-and-follow-a-gap-to-a-new-answer) | Extractive model selection. Exact human approval of acquisition |
 | Registered keyword configuration, due ticks and day allowance | [14](#14-configure-keywords-and-acknowledge-due-work) | At most ten registrations. Shared admission of unique new posts |
 | Independent frozen investigations | [15](#15-investigate-a-frozen-snapshot-without-a-campaign) | Literal snapshot summaries. No trend baseline |
 | Recent X topics, windows and timelines | [16](#16-configure-and-poll-recent-x-offline) | Separate bounded synthetic route, policy and retention |
@@ -655,9 +655,20 @@ A source withdrawal can remove current links without a change to the historical 
 
 ## 13. Ask knowledge and follow a gap to a new answer
 
-**Prerequisites.** Committed permitted publications support a question. Answers that use a model and are not empty need an explicit model route, transport, credential and cost configuration ([24](#24-configure-model-and-live-source-operations)). At default startup, the system reports that this configuration is unavailable. If the published support is empty, the system can produce an explicit missing-information result without a call. A failure of the model, the configuration or the cost control alone is not a research gap.
+**Prerequisites.** Committed permitted publications support a question. Asking in the browser needs conversation storage: the `[conversations]` section of the pilot configuration with `enabled = true` ([development](development.md#conversation-settings)). Without it, `/knowledge/questions` shows that asking needs conversation storage, and every conversation read and command except the answer read answers 503 `conversation_persistence_disabled`. The single saved answer page `/knowledge/answers/ANSWER_ID` stays open in both cases. Answers that use a model and are not empty need an explicit model route, transport, credential and cost configuration ([24](#24-configure-model-and-live-source-operations)). At default startup, the system reports that this configuration is unavailable. If the published support is empty, the system can produce an explicit missing-information result without a call. A failure of the model, the configuration or the cost control alone is not a research gap.
 
-**Answer action and result.** The marketer opens **Ask knowledge**, `/knowledge/questions`. The marketer enters a free-form question and an optional literal narrowing, and then submits the question. Record `answer_id`, the exact query and input IDs, the status and limitations, the method, model and bounds, the usage and `operation_id`. `/knowledge/answers/ANSWER_ID` reopens the answer after a restart, without a transport. The public operation is:
+**Answer action and result.** Do these steps in the browser:
+
+1. Open the **Knowledge assistant** destination, `/knowledge/questions`. The rail shows your saved conversations, newest first.
+2. Start a conversation (**Start the conversation**). The title is optional (at most 120 code points). Select synthetic evidence only for a development check. You cannot change the title or the synthetic choice later.
+3. Type a free-form question in the composer (at most 4,000 UTF-8 bytes) and press Enter. Shift+Enter adds a new line. The screen accepts the turn and then prepares its answer without another action.
+4. While the turn is `accepted` or `preparing`, the screen reads the log again every 3,000 ms. A turn that prepares for more than 120 seconds shows `interrupted`. The screen does not send the model call again.
+5. Open the sources of the turn. Record `answer_id`, the exact query and input IDs, the status and limitations, the method, model and bounds, the context of the turn, the usage and `operation_id`.
+6. Send a follow-up question in the same conversation. The newest prior questions of the thread go to the model as context references (at most 10 turns and 16,384 bytes, as the configuration sets). They are human statements, not evidence. The scope of each turn comes from its own question only.
+
+`/knowledge/conversations/CONVERSATION_ID` reopens the thread, and `/knowledge/answers/ANSWER_ID` reopens one answer, after a restart and without a transport. The unsent text of each thread stays as a saved draft. The old literal narrowing field is gone from the browser; `smi-ingest ask-knowledge` still accepts `--text`.
+
+To remove a conversation, select the confirmation and then **Delete the conversation**. The deletion removes the title, the questions and the draft, and the question words of each answer. The answers, the costs, the journeys and the tasks stay. Conversations and drafts also expire after the configured retention; run `smi-ingest expire-conversations` to remove expired rows ([development](development.md#conversation-expiry)). The public operation for one answer without a conversation is:
 
 ```python
 from smi_assistant import KnowledgeAssistant
@@ -674,7 +685,7 @@ All actual model inputs, including facts that the model did not select, govern a
 
 **Exact gap-to-update sequence.** The original human requester is the marketer who asked the question. For this requester, a supported gap of type missing, ambiguous, stale or unavailable offers **Propose bounded enrichment**. The requester does the steps below in the browser:
 
-1. Inspect the gap of the original answer and its input coverage. Open `/knowledge/answers/ANSWER_ID/enrichment/new`.
+1. Inspect the gap of the original answer and its input coverage in the sources of the turn. Follow **Propose bounded enrichment for this answer**, which opens `/knowledge/answers/ANSWER_ID/enrichment/new`.
 2. Supply the human intent (`refresh`, `fill` or `expansion`), one exact query, exact subjects and a bounded publication window. The configured keyword capability, route and limits stay under the control of the server.
 3. Save the proposal. Record `journey_id`, `proposal_id` and `scope_digest`. `/proposals/PROPOSAL_ID` shows the exact immutable scope and the actual automation proposer. `/assistant-enrichments/JOURNEY_ID` shows the follow-up: the answer, the gap, the link to the proposal, the task and the completion. The save gives no approval and creates no task.
 4. If the scope needs a change, save a **new** proposal revision with a new request. Review its new digest. The earlier approval cannot cover it. Do not change or reuse the identity of the earlier proposal.
@@ -682,7 +693,7 @@ All actual model inputs, including facts that the model did not select, govern a
 6. Submit the saved approval on the same page (**Send the task for this approval**). Record the `task_id` that the system queues. One approval admits at most one task. This POST does no collection.
 7. Invoke the independent one-shot worker for that exact task. Reopen the journey and the task while the task is queued, running or waiting.
 8. Reopen **Actual completion** and its exact event and publication links. A fetch success or prepared support alone is not sufficient. Only a committed publication is usable knowledge.
-9. Use **Ask again** to submit a **new explicit question/request**. It can read newly published support. The original answer and its empty or old membership stay unchanged.
+9. Use **Ask a later question** to open the conversation screen, and send a **new explicit question** as a new turn. It can read newly published support. The original answer and its empty or old membership stay unchanged.
 
 `AssistantEnrichment(assistant, tasks)` supplies `context`, `propose`, `read`, `approve`, `submit` and `find_journey`. `propose(answer_id, human, request_id=..., intent=..., subject_ids=(...), search_query=..., published_from=..., published_before=...)` saves the linkage with a new nested proposal request. `approve(journey_id, human, scope_digest=..., request_id=...)` records only the approval of a configured human through the approval owner and creates no task. `submit(journey_id, human, approval_id=..., scope_digest=..., request_id=...)` submits one task from that saved approval through the submission owner. `find_journey(proposal_id, actor)` gives the journey that saved a proposal, or None for a supplied proposal. Work that is materially broader needs a new scope and approval, also outside registered keywords.
 

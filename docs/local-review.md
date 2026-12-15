@@ -269,6 +269,9 @@ An HTTP boundary error tells the user that the server did not save the request. 
 | `GET /proposals`, `GET /proposals/{id}`, `GET /knowledge/answers/{id}/enrichment/new`, `GET /assistant-enrichments/{id}` | Shell with the A1 screen: proposal list, scope review, approval, submission and the journey ([A1](#research-proposals-and-the-a1-screen)) |
 | `GET /costs`, `GET /costs/{id}`, `GET /tasks/{id}/costs` | Source-free detail of synthetic usage, forecasts, unresolved commitments, final reconciliations and meter recovery. `GET /tasks/{id}/costs` also shows the current cost control and each operation detail of the task ([task cost page](#task-cost-page)) |
 | `GET /inbox`, `GET /inbox/{id}` | Durable completion messages in the workspace scope, actual coverage and publication links under the current policy. A regeneration offer links to the offer screen |
+| `GET /knowledge/questions`, `GET /knowledge/conversations/{id}`, `GET /knowledge/answers/{id}` | Shell with the conversation screen: the rail, the log, the composer, the sources of each turn and the standalone answer ([conversations](#conversations-and-the-k1-screen)). An unknown or malformed ID also gets the shell (HTTP 200), and the screen shows the not-found text |
+| CR1 to CR4: `GET /api/v1/conversations`, `GET /api/v1/conversations/{conversation_id}`, `GET /api/v1/conversation-turns/{turn_id}`, `GET /api/v1/answers/{answer_id}` | S15 conversation reads ([K1 reads](#k1-reads)) |
+| CC1 to CC6: `POST /api/v1/conversations`, `POST /api/v1/conversations/{conversation_id}/turns`, `POST /api/v1/conversation-turns/{turn_id}/answer`, `POST /api/v1/conversation-turns/{turn_id}/cancellation`, `POST /api/v1/conversations/{conversation_id}/draft`, `POST /api/v1/conversations/{conversation_id}/deletion` | S15 conversation commands ([K1 commands](#k1-commands)) |
 | `GET /tasks`, `GET /tasks/{id}` | Shell with the task screen T1: the filtered task list and the timeline of one task ([T1](#task-screen-t1)). An unknown or malformed task ID also gets the shell (HTTP 200), and T1 shows the not-found text |
 | `GET /campaigns/{id}/tasks/new`, `POST /campaigns/{id}/tasks` | Configured campaign task submission. The POST redirects (303) to `/tasks/{id}` |
 | `GET /api/v1/tasks`, `GET /api/v1/tasks/{task_id}`, `GET /api/v1/tasks/{task_id}/events`, `GET /api/v1/tasks/{task_id}/lineage` | S13 task reads TR1 to TR4 ([task reads](#task-reads)) |
@@ -343,7 +346,7 @@ The A1 screen reviews the saved proposal. The approval (AC2) needs the displayed
 
 After a restart, A1 and the task screen keep the exact attribution and the links in both directions, without route configuration. A materially different scope needs a new proposal and a new approval. A recoverable proposal error keeps these values in editable fields: the escaped purpose, the intent, the subjects, the searches, the discovery time window and the request identity. An approval or submission error keeps the request ID of the A1 command for an exact retry. The server derives the CSRF token and the authority.
 
-Conversation generation stays future work.
+Saved conversations are installed (S15, see [conversations](#conversations-and-the-k1-screen)). Each turn answer is a bounded extractive selection. Fluent synthesis, generated factual prose, streaming and inferred executable scope stay future work.
 
 
 ## Synthetic cost detail
@@ -407,11 +410,11 @@ The live proposal form, if configured, can include one exact profile URL or nati
 
 ## Free-form KB questions and exact supported findings
 
-**Ask knowledge** opens `GET /knowledge/questions`. `POST /knowledge/questions` accepts only the CSRF and request values, a free-form `question`, an optional literal support `text` and an explicit `include_synthetic=yes`. A read of existing knowledge needs no approval. The trusted constructor supplies the same optional model route, transport and credential that campaign generation uses. The default startup has none. Forms cannot supply the model, rates, actor, tools, approval or acquisition authority.
+The **Knowledge assistant** destination opens `GET /knowledge/questions`, the conversation screen (S15). The marketer creates a conversation, types a question in the composer and sends it. The screen then prepares the answer of the turn without another user action. See [conversations](#conversations-and-the-k1-screen) for the routes and the screen. A read of existing knowledge needs no approval. The trusted constructor supplies the same optional model route, transport and credential that campaign generation uses. The default startup has none. A command body cannot supply the model, rates, actor, tools, approval, scope or acquisition authority.
 
-Invalid or conflicting edits keep the escaped question, filter and request context.
+The old question form is retired: `POST /knowledge/questions` answers 404 and writes no row. The form had an optional literal support filter. The conversation screen has no such filter: the scope of each turn comes from its question (S15 §Scope).
 
-The action redirects to `/knowledge/answers/ANSWER_ID`. If the user selected synthetic visibility, the redirect keeps it explicitly. The saved page labels these items:
+The per-turn sources (CR3) and the standalone answer page `/knowledge/answers/ANSWER_ID` (CR4) label these items:
 
 - The bounded extractive selection.
 - The human who asked.
@@ -419,19 +422,22 @@ The action redirects to `/knowledge/answers/ANSWER_ID`. If the user selected syn
 - The actual model, method and bounds.
 - The full actual input IDs and the query manifest.
 - The usage and cost link.
-- The exact source values, citations and dates.
+- The exact source values and dates.
 - The explicit limits: missing, stale, ambiguous and unsupported.
+- The exact context of the turn: the included, omitted and cancelled prior questions and the bounds at acceptance.
+
+The standalone answer page stays open for every saved answer, also for an answer from before S15 and when conversation storage is off. A link with `?include_synthetic=yes` reads the answer with synthetic visibility.
 
 The default scope uses a budget of 5,000 inspections and selects at most 20 members. It sends at most 100 exact facts and assesses capture age against 30 days. It does not supply semantic search or fluent uncited synthesis. A valid selection is not an independent verification or a complete answer.
 
-These states stay visible: empty support, absent model or configuration, cost refusal, invalid or incomplete output, interrupted calls and unknown usage. An exact retry reopens the answer without another model call. In-progress and interrupted pages make that uncertainty explicit. A reopen after a restart needs no transport. The current permission and health of every input, also of unselected inputs, govern the derived selection. A withdrawal withholds the selection but keeps the historical IDs, model, method and accounting.
+These states stay visible: empty support, absent model or configuration, cost refusal, invalid or incomplete output, interrupted calls and unknown usage. An exact retry reopens the answer without another model call. The turn states `preparing` and `interrupted` make that uncertainty explicit. A reopen after a restart needs no transport. The current permission and health of every input, also of unselected inputs, govern the derived selection. A withdrawal withholds the selection but keeps the historical IDs, model, method and accounting.
 
-Later publications need a new question. The page uses the current public evidence panels, never a raw provider response or a cache of source text. The answer operation does no acquisition and no external search. Its supported gaps offer the separate follow-up below. This follow-up does not give approval and does not change the answer. See [the answer contract](knowledge.md#bounded-free-form-knowledge-answers).
+Later publications need a new question. The screen uses the governed K1 reads, never a raw provider response or a cache of source text. The answer operation does no acquisition and no external search. Its supported gaps offer the separate follow-up below. This follow-up does not give approval and does not change the answer. See [the answer contract](knowledge.md#bounded-free-form-knowledge-answers).
 
 
 ## Assistant gap to approved enrichment
 
-The original human who asked a question can follow **Propose bounded enrichment** from a saved answer that is empty, missing, ambiguous, stale or currently unsupported. A failure of the model, the configuration or the accounting alone offers no gap proposal. The installed template asks for the intent (refresh, fill or expansion), exact subject IDs, one keyword query and inclusive and exclusive publication timestamps. It uses the configured bounded keyword capability. It promises only research in that scope, not the return of an absent field.
+The original human who asked a question can follow **Propose bounded enrichment for this answer** from the sources of a turn in the conversation screen when its answer is empty, missing, ambiguous, stale or currently unsupported. The screen reads AR3 for each turn with an answer and shows the gap and the journey status with the S14 display codes. A failure of the model, the configuration or the accounting alone offers no gap proposal. The installed template asks for the intent (refresh, fill or expansion), exact subject IDs, one keyword query and inclusive and exclusive publication timestamps. It uses the configured bounded keyword capability. It promises only research in that scope, not the return of an absent field.
 
 A save creates an immutable proposal for review, without approval or acquisition. The page shows the exact workspace, the proposer, the query and window, the route and configuration digest, and the limits. The proposal can go beyond the scheduled keywords only under its own exact approval.
 
@@ -448,7 +454,7 @@ If an interruption occurs when only the approval exists, the original approval r
 
 The journey view shows the queued task after the submission, with the queued, running or waiting status and the exact task link. The independent worker owns the execution. GET, save and approval do not collect evidence. Later, the journey view shows the durable completion (usable, partial, no-update or failure), the published and currently available counts and the exact inbox link. The current publication support controls its navigation, separately from the historical counts. The original answer stays pinned.
 
-The later-question link (`/knowledge/questions`) starts an explicit new KB question. Raw fetches and fetches that are pending and unpublished never answer it. A source withdrawal withholds dependent findings and current publication links. It does not invent another event and does not replace historical support. This local journey adds no external notification, no source or model provider and no autonomous tool loop. See [the contract](tasks.md#assistant-knowledge-gap-enrichment).
+The later-question link (`/knowledge/questions`) opens the conversation screen, where the human starts an explicit new KB question. Raw fetches and fetches that are pending and unpublished never answer it. A source withdrawal withholds dependent findings and current publication links. It does not invent another event and does not replace historical support. This local journey adds no external notification, no source or model provider and no autonomous tool loop. See [the contract](tasks.md#assistant-knowledge-gap-enrichment).
 
 
 ## Bounded offline recent X topics
@@ -647,7 +653,7 @@ The screen shows each value through one display schema (`RESEARCH_DISPLAY`) and 
 
 ### A1 routes retired by S14
 
-`POST /proposals/{id}/approve`, `POST /knowledge/answers/{id}/enrichments` and `POST /assistant-enrichments/{id}/approve` are retired: each answers 404 and writes no row. The list, detail, scope form and journey views of `proposal_views` and `enrichment_views` are removed; `proposal_views.supplied_form` and `enrichment_views.answer_actions` stay. Their facts are in AR1 to AR4 (`tests/test_research_parity.py`).
+`POST /proposals/{id}/approve`, `POST /knowledge/answers/{id}/enrichments` and `POST /assistant-enrichments/{id}/approve` are retired: each answers 404 and writes no row. The list, detail, scope form and journey views of `proposal_views` and of the enrichment views module are removed; `proposal_views.supplied_form` stays. S15 removed the enrichment follow-up block of the old answer page; AR3 gives its facts. The facts of the retired views are in AR1 to AR4 (`tests/test_research_parity.py`).
 
 ### Internal agent tools
 
@@ -658,6 +664,71 @@ The screen shows each value through one display schema (`RESEARCH_DISPLAY`) and 
 - Tool errors: `tool_not_found`, `human_action_required`, `invalid_tool_arguments`, `agent_scope_not_human_supplied`, `not_found`, `conflict`, `refused`, `tool_result_too_large`, `unavailable`.
 
 An agent cannot approve and cannot regenerate: a human-only name gives `human_action_required`. `enrichment.propose` saves a proposal only when each scope value is equal to the value that the human entered, code point for code point. `enrichment.submit` needs a saved human approval. A tool never sends `include_synthetic`, and it refuses a journey saved with synthetic evidence. A name longer than 128 characters, an unknown name or an argument outside the schema is refused before any owner call. A result above 1,048,576 bytes is `tool_result_too_large`. See [the tool owner](../src/smi_review/tools/AGENTS.md).
+
+## Conversations and the K1 screen
+
+S15 replaces the old question form and the old answer page with the conversation screen. A conversation is a saved thread of questions of one human (see the [glossary](../GLOSSARY.md)). The client module `conversations.mjs` mounts on `[data-conversations]`. The server serves the shell (`views.conversation_shell`) at `GET /knowledge/questions`, `GET /knowledge/conversations/{conversation_id}` and `GET /knowledge/answers/{answer_id}`, also for an unknown or malformed ID (HTTP 200; the screen shows the not-found text). `GET /knowledge/answers/{answer_id}/enrichment/new` keeps the A1 shell. `smi_review.conversation_reads.ConversationReads` serves the four reads and six commands. It calls only the public conversation owner (`smi_assistant.conversations.Conversations`) and the validity ports, holds no SQL and registers each route through `decisions.reply` (the S12 reply budget of 1,048,576 bytes and the admission check). See [the owner contract](knowledge.md#saved-conversations).
+
+### K1 reads
+
+| Route | Data |
+| --- | --- |
+| `GET /api/v1/conversations` (CR1) | The rail: the active, unexpired conversations of the actor, newest first. Each item has the ID, the title, the first input (cut at 200 code points), the synthetic choice, the head, the times and the draft state. Query keys `limit` (1–50, default 20) and `cursor` (the conversation ID of the last item) |
+| `GET /api/v1/conversations/{conversation_id}` (CR2) | The log: the state, the title, the head, the times, the draft (`state`, `version`, `text`, `saved_at`, `expires_at`) and one page of turns. Each turn has its input, its state, its answer ID and the counts of included, omitted and cancelled context members. Query keys `limit` (1–20, default 20) and `before` (a decimal ordinal 1–501). `next_cursor` is the smallest ordinal of the page when older turns exist |
+| `GET /api/v1/conversation-turns/{turn_id}` (CR3) | The sources of one turn: the input, the state, the times, the exact context (each member with its disposition, reason, item bytes, answer ID and input, the count of older turns, the digest and the bounds at acceptance) and the answer projection, or null when no answer exists |
+| `GET /api/v1/answers/{answer_id}` (CR4) | The standalone answer: the answer projection, `question` (null after removal or for an expired conversation), `question_state` (`kept` or `removed`), `include_synthetic` and `turn` (the conversation and turn of the actor, or null). Query key `synthetic` (`true` or `false`, default `false`) |
+
+The answer projection has the status, reason, usability, limitation, limits, findings, `withheld_reason`, missing information, the query result ID, the scope digest and compiler, the input support IDs (at most 100, with a count and a truncated flag), the selected IDs, the method, schema and model versions, the context digest, the cost operation, the times, the basis and the requester. A finding text is cut at 2,000 code points.
+
+CR1 and CR2 are source-free. CR3 and CR4 are governed only when the turn state is `complete` or `partial` and the findings are not empty. Then the read composes `compose_governed` over every actual input of the answer, selected or not, with the frontier keys `ingestion` and `knowledge`. Every other answer projection has `findings` `[]`. When one actual input loses process, display, retention or current status, the turn state is `unavailable`, `findings` is `[]` and `withheld_reason` is `answer_source_withdrawn`. A deleted or expired conversation reads with its state and no human text: CR2 gives `title` null, `draft` null and `turns` `[]`, and CR1 omits it. A read writes no row. A stored value of a wrong type, an out-of-range number or a time that the server cannot hold reads as `{state: "unreadable", code: "k1_value_unreadable"}`.
+
+CR4 also works when conversation storage is off. A turn answer of another actor gives 404 `knowledge_answer_not_found`. Every other answer of the workspace stays visible to each human of the workspace. A synthetic answer without `synthetic=true` gives 400 `synthetic_evidence_excluded`.
+
+### K1 commands
+
+Each command body has exactly `request_id` (a canonical lowercase UUID), `payload` (an object) and, where the table says so, `expected_head`. The CSRF token and the Origin check apply. A missing key, an extra key or a value of the wrong type gives 400 `invalid_conversation_request`, unless the table names another reason. A boolean is never an integer.
+
+| Route | Body | Receipt status |
+| --- | --- | --- |
+| `POST /api/v1/conversations` (CC1) | Optional `title` (1–120 code points, not blank, or null) and optional `include_synthetic` (boolean, default false) | `created` or `duplicate` |
+| `POST /api/v1/conversations/{conversation_id}/turns` (CC2) | `expected_head` (the head that the client read); payload `input` (not blank, at most 4,000 UTF-8 bytes) and `draft_version` (integer or null) | `accepted` or `duplicate` |
+| `POST /api/v1/conversation-turns/{turn_id}/answer` (CC3) | Payload `{}` | `prepared` or `duplicate` |
+| `POST /api/v1/conversation-turns/{turn_id}/cancellation` (CC4) | Payload `{}` | `cancelled` or `duplicate` |
+| `POST /api/v1/conversations/{conversation_id}/draft` (CC5) | `expected_head` (the draft version that the client read); payload `text` (at most 4,000 UTF-8 bytes; blank text is allowed) | `saved` or `duplicate` |
+| `POST /api/v1/conversations/{conversation_id}/deletion` (CC6) | Payload `confirmed` (must be `true`) | `deleted` or `duplicate` |
+
+A receipt has `status`, `conversation_id`, `turn_id`, `answer_id`, `head`, `draft_version` and `state` (a turn state or null). It holds no human text and no source value. CC2 accepts the turn and calls no model. CC3 prepares the answer of one turn: it calls the model at most one time for each turn. CC3 and CC4 are idempotent for each turn, so their `request_id` is required but not stored. Each command first removes the expired conversations and drafts of the workspace. No command creates or changes a proposal, an approval, a task or an acquisition. No body field selects an actor, a workspace, a model, a route, an approval or a scope.
+
+### K1 reasons
+
+The `error.reason` of a K1 route is one code of `K1_REASONS` (22 codes) or null.
+
+- 404 `not_found`: `conversation_not_found`, `conversation_turn_not_found`, `knowledge_answer_not_found`.
+- 409 `conflict`, retry `new-human-request`: `conversation_request_conflict`, `conversation_head_conflict`, `conversation_draft_conflict`, `conversation_deleted`, `conversation_expired`, `conversation_turn_limit_reached`, `conversation_turn_cancelled`, `conversation_turn_preparing`. `conversation_head_conflict` and `conversation_draft_conflict` carry `expected_head` and `current_head`.
+- 409 `conflict`, retry `operator-reconciliation`: `conversation_state_unreadable`.
+- 400 `invalid_request`: `invalid_conversation_request`, `invalid_conversation_input`, `invalid_conversation_title`, `invalid_conversation_draft`, `invalid_conversation_head`, `invalid_conversation_cursor`, `deletion_confirmation_required`, `synthetic_evidence_excluded`.
+- 503 `configuration_required`: `conversation_persistence_disabled`, `human_action_required`.
+
+Another owner code that ends in `not_found` is 404 with reason null, and another code that starts with `invalid_` is 400 with reason null. Every other failure is 503 `unavailable` with reason null. With conversation storage off, every K1 route except CR4 answers 503 `configuration_required` with `conversation_persistence_disabled` and writes no row.
+
+### Conversation screen
+
+The screen shows the rail (CR1), the log (CR2), the composer, the sources of each turn (CR3, inline and in the `conversation_turn` inspector with `?turn=<turn_id>`) and the standalone answer (CR4). The marketer can create, open and delete a conversation. Deletion needs an explicit confirmation.
+
+- After an `accepted` receipt, the screen sends CC3 for the turn without a user action.
+- While a shown turn is `accepted` or `preparing`, the screen reads CR2 every 3,000 ms through its freshness view. It stops when every shown turn is final. A turn in the state `accepted` shows **Prepare the answer** (CC3) and **Stop this turn** (CC4).
+- Enter sends the text. Shift+Enter adds a new line. Enter during an IME composition never sends. Text above 4,000 UTF-8 bytes stays in the box with a message, and the screen sends and saves nothing.
+- The screen saves the draft 1,000 ms after the last input, with at most one save in flight. It also saves at once when the page hides or when the marketer follows a link that leaves the screen (`keepalive`). A draft conflict stops the automatic saves and offers two actions: keep my text, or load the saved text.
+- The composer text, the caret and the scroll position stay in memory for each thread, also across an EN/KO switch. A page load keeps only the saved draft. The client keeps no browser storage.
+- When a read or a command finds the conversation deleted, expired or not found, the screen clears the thread and shows the catalog text of that state.
+- For a turn with an answer, the screen reads AR3 and shows the gap and the journey status with the S14 display codes. With a synthetic conversation, the links keep `?include_synthetic=yes`.
+- With storage off, `/knowledge/questions` shows that asking needs conversation storage. `/knowledge/answers/{answer_id}` still shows CR4.
+
+Every visible text comes from the `conversation.*` keys of `catalogs.mjs` in EN and KO, through the one display schema `CONVERSATION_DISPLAY`. The `assistant` navigation destination keeps `/knowledge/questions` and adds the prefix `/knowledge/conversations`.
+
+### Routes retired by S15
+
+`POST /knowledge/questions` (the old question form) answers 404 and writes no row. `GET /knowledge/questions` and `GET /knowledge/answers/{answer_id}` serve the conversation shell instead of the old form and the old answer page. The old answer views module and the enrichment views module (the follow-up block of the old answer page) are removed. Their facts are in CR1 to CR4 and AR3 (`tests/test_conversation_parity.py`). The old literal support filter `text` is dropped: the scope comes from the question. `smi-ingest ask-knowledge` stays.
 
 ## Task reads and the task screen T1
 
@@ -925,7 +996,7 @@ S04 shipped source-free endpoints and a tested governed controller, not invented
 | Later consumer | Inherited integration obligation |
 | --- | --- |
 | S12 campaign decisions | Installed in S12. R13 and R14 are governed reads over the owner validity ports, and the comparison and shortlist screens use `createFreshness`. The screens keep the original draft, record and request identity, the exact dependencies on all inputs and the owner heads. The catalog has the `decisions.*` namespace |
-| S15 conversations | Own the composer and thread reducer and the durable draft contracts. Reuse transport, i18n and freshness, and do not keep source snapshots |
+| S15 conversations | Installed in S15. CR3 and CR4 are governed reads over the owner validity ports (one `compose_governed` call over every actual input of the answer). The conversation screen opens CR2, CR3, CR4 and the `conversation_turn` inspector through `createFreshness` and keeps no source snapshot. `composer.mjs` owns the composer and draft reducer, and the drafts are durable owner rows (`conversation_drafts`). The catalog has the `conversation.*` namespace |
 | S18 graph | Own the library, camera and branch reducer. Keep the source-free selection and positions, and clear every governed label, tooltip and edge copy |
 | S20 monitoring workspace | Use real topic and window authority and complete recent-policy metadata. Do not use capture time as display validity |
 | S21 monitoring history | Own the series reducer, the method registration and the exact denominators. Govern series and summary copies with the same lease |
@@ -937,6 +1008,6 @@ Each consumer adds EN/KO keys, replaces only its own legacy routes after parity 
 
 ### Literal scope adoption
 
-When its optional text filter is blank, the existing question form derives a versioned scope automatically. No extra field or screen is necessary. Current comparison forms derive only from their saved human brief and exact catalog, independently of generated assessment profiles. Graph seeds share the governed query port. Their existing pinned query and coverage renderers show the compiler context, the actual work, member and account limits, and the continuation. They do not add a client cache of source values or provider authority.
+Each conversation turn derives a versioned scope automatically from its question (the old question form with its optional text filter is retired in S15). No extra field or screen is necessary. Current comparison forms derive only from their saved human brief and exact catalog, independently of generated assessment profiles. Graph seeds share the governed query port. Their existing pinned query and coverage renderers show the compiler context, the actual work, member and account limits, and the continuation. They do not add a client cache of source values or provider authority.
 
 The S04 obligations for the API envelope, errors, translation and source expiry stay unchanged. [Retrieval contract](knowledge.md#bounded-current-knowledge-queries).

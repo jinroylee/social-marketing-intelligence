@@ -20,7 +20,7 @@ Start with the [complete user and operator guide](user-guide.md). It gives the s
 | Owner / workflow | Contract |
 | --- | --- |
 | Frozen import and exact source support | [Evidence sets](evidence-sets.md) |
-| Catalog, interpretations, publication, queries, answers and graph | [Shared knowledge](knowledge.md) |
+| Catalog, interpretations, publication, queries, answers, saved conversations and graph | [Shared knowledge](knowledge.md) |
 | Campaign briefs, model criteria, comparisons of creators, shortlists, coverage and regeneration. A campaign brief is the input record that a marketer writes to start campaign planning. A creator is a person or group that makes social media content | [Campaigns](campaigns.md) |
 | Proposal approval, tasks, schedules, recovery, completion and lineage | [Tasks](tasks.md) |
 | Usage, forecasts, admission, reconciliation and meter recovery | [Costs](costs.md) |

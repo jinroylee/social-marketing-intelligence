@@ -347,9 +347,34 @@ The fixture model does not understand prose, judge relevance or establish the qu
 | `defaults` | `topic_cadence_minutes = 60` (1–1440), `topic_window_minutes = 120` (1–10080), `topic_max_records = 50` (1–100), `topic_retention_hours = 24` (1–720), `runtime_interval_seconds = 60` (1–3600). Topic values fill only new topic forms. `runtime_interval_seconds` is the time between two ticks of `smi-runtime run` |
 | `runtime` | Optional. Without it, `smi-runtime tick` and `smi-runtime run` exit 1 with `runtime_unconfigured`. When present, every key is required and has no default: `automation_id` (a text that is not `local.actor_id`), `components` (a non-empty list of distinct names from `schedule`, `tasks`, `polling`, `volume`, `maintenance`), `restart_policy` (`on-failure`, `always` or `never`) and `max_backoff_seconds` (60–86400) |
 | `runtime.tick` | Required with `runtime`: `max_tasks` (1–100), `max_polls` (1–50), `max_concurrency` (1–8), `max_seconds` (1–3600) |
+| `conversations` | Optional. When present, every key is required and has no default: `enabled` (boolean), `retention_days` (1–3,650), `draft_retention_days` (1 to `retention_days`), `max_context_turns` (0–10), `max_context_bytes` (0–16,384). See [conversation settings](#conversation-settings) |
 | `runtime.maintenance` | Required when `components` contains `maintenance`, and refused otherwise: `cadence_seconds` (60–86400), `max_items` (1–10000). Each of the three maintenance stages has its own `max_items` bound, counted in items changed. Thus one run can change up to 3 × `max_items` items |
 
 The bound catalog is the default for new campaign and investigation forms. The catalog must exist in the trusted workspace. There is no automatic registration or substitution. An older valid saved brief keeps its own catalog and stays usable when the default changes. A brief (campaign brief) is the input record that a marketer (the end user) writes to start campaign planning. File edits never rewrite the history of admitted tasks, windows, occurrences, topics or schedules.
+
+### Conversation settings
+
+The optional `[conversations]` table turns on the saved conversations of the knowledge assistant (S15). See [the owner contract](knowledge.md#saved-conversations).
+
+```toml
+[conversations]
+enabled = true
+retention_days = 90
+draft_retention_days = 30
+max_context_turns = 10
+max_context_bytes = 16384
+```
+
+Obey these rules:
+
+- Each key is required when the table is present. No key has a default.
+- A missing or out-of-bound integer key stops loading with `ConfigurationError('invalid_bound', 'conversations.<key>')`. A missing or non-boolean `enabled` stops loading with `invalid_boolean`. An unknown key stops loading with `unknown_key`.
+- `draft_retention_days` larger than `retention_days` stops loading with `invalid_bound` for `conversations.draft_retention_days`.
+- The table enters the configuration digest only when it is present. Without it, the digest is the same as before S15. The readiness keys do not change.
+- Storage is off when the table is absent or `enabled` is false. Then every conversation route of `/api/v1` except the answer read `GET /api/v1/answers/{answer_id}` answers 503 `configuration_required` with the reason `conversation_persistence_disabled` and writes no row. The browser page `/knowledge/questions` shows that asking needs conversation storage.
+- A change of `retention_days` or `draft_retention_days` applies at once to the saved rows: the effective expiry is the earlier of the stored date and the last activity plus the current retention. A change of the context bounds applies only to new turns. Each turn keeps the bounds of its acceptance.
+
+`smi-ingest migrate` installs the four conversation tables and the column `knowledge_answers.question_removed_at`.
 
 ### Exact secret references and legacy precedence
 
@@ -404,13 +429,23 @@ For focused verification, run `uv run --locked pytest -q tests/test_pilot_config
 
 ### Explicit operator commands
 
-The seven controls need `smi-ingest --config PATH COMMAND`. The effective file supplies the human workspace and actor. The parser rejects override flags for actor, workspace and worker, also their abbreviations. Existing explicit overrides for connection and schema and unambiguous option abbreviations stay available. For parse failures, the ingestion parser emits the fixed JSON `invalid_arguments` with exit 2, also for legacy subcommands. The parser does not echo the submitted values.
+The eight controls need `smi-ingest --config PATH COMMAND`. The effective file supplies the human workspace and actor. The parser rejects override flags for actor, workspace and worker, also their abbreviations. Existing explicit overrides for connection and schema and unambiguous option abbreviations stay available. For parse failures, the ingestion parser emits the fixed JSON `invalid_arguments` with exit 2, also for legacy subcommands. The parser does not echo the submitted values.
 
 `configure-cost-scope --section NAME` applies exactly one validated `[cost_scopes.NAME]` through accounting. Canonical definitions contribute to the non-secret digest. Load, compose, readiness and the command of a different section do not apply them. Migration stays explicit. The commands do not create a schema, register a catalog, configure a topic or source policy or materialize payload directories. See the [cost setup sequence](user-guide.md#221-explicit-scope-rates-binding-and-allowance) and the [bounded polling sequence](user-guide.md#19-configure-separate-periodic-live-x-authority).
 
 The command facade is `OperatorCommands` in `smi_review.configuration.operator`. It delegates all validation, locks, retries and writes to the composed public owners. Operator controls use `app.actor`. `run-x-due --once` uses the permitted `app.worker` automation. No command selects a worker identity.
 
 Result projections contain fixed statuses and reasons, generated UUIDs and selected monetary metadata. They do not contain source records, request arguments, provider handles or raw exceptions. Failures of configuration, database and unknown owners have fixed codes. A failure exits 1, and a parse failure or an uncertain outcome exits 2. Outcomes with no work or with a wait stay distinct statuses with exit 0. A result with a wait status is not a successful dispatch.
+
+### Conversation expiry
+
+`expire-conversations` is the eighth operator control (S15). It removes expired conversations, expired drafts and the questions of turn answers that have no turn. It calls `Conversations.expire` with the current settings, or with the stored dates when storage is off. Thus it also runs when the `[conversations]` table is absent.
+
+```bash
+uv run --locked smi-ingest --config pilot.toml expire-conversations --limit 10
+```
+
+The command prints one JSON object, for example `{"status":"expired","conversations":1,"drafts":0,"answers":1}`, and exits 0. `conversations` counts the conversations that this run removed, `drafts` counts the drafts of remaining conversations that this run emptied, and `answers` counts the answers whose question this run removed. `--limit N` (1–10,000) bounds each of the three counts. Without `--limit`, the command removes all expired rows. Another value, and an abbreviation such as `--lim`, exits 2 with `{"status":"failed","code":"invalid_arguments"}` and removes nothing. Each conversation command of the review server also removes the expired rows of the workspace before its own work. There is no runtime maintenance stage for this expiry.
 
 Run `uv run --locked pytest tests/test_operator_commands.py tests/test_pilot_configuration.py tests/test_live_recent.py -q` sequentially before the full shared check. These tests use real PostgreSQL, the shipped CLI parser and server, accounting that the commands create, counted fake HTTPS and the shared controlled clock. They establish only local software behavior. Provider authorization and actual live acceptance stay separate.
 

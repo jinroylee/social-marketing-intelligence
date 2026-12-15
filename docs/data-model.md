@@ -19,11 +19,12 @@ These modules own the physical schemas:
 - [discovery history](../src/smi_tasks/discovery/schema.sql)
 - [offline costs](../src/smi_costs/schema.sql)
 - [knowledge answers](../src/smi_assistant/schema.sql)
+- [saved conversations](../src/smi_assistant/conversations/schema.sql)
 - [assistant enrichment linkage](../src/smi_tasks/assistant/schema.sql)
 
 A campaign is a marketing effort in which a brand asks creators to promote a product. In this system, a campaign is an internal planning record that a marketer (the end user) creates. A creator is a person, group or organization that publishes content on social platforms. Monitoring (market monitoring) is the continuous observation of public social media evidence about a market. Monitoring is independent of campaigns. The [glossary](../GLOSSARY.md) gives the full definitions of these terms.
 
-The diagrams cover all 93 installed tables. They show primary keys, important foreign keys and ownership fields. The SQL is the authority for complete columns and constraints. The [reading guide](#reading-the-records) follows a real sample, and the [dictionary](#table-dictionary) explains every table. The linked schemas below also own graph manifests, periodic polling and operational review.
+The diagrams cover all 97 installed tables. They show primary keys, important foreign keys and ownership fields. The SQL is the authority for complete columns and constraints. The [reading guide](#reading-the-records) follows a real sample, and the [dictionary](#table-dictionary) explains every table. The linked schemas below also own graph manifests, periodic polling and operational review.
 
 ```mermaid
 erDiagram
@@ -1606,12 +1607,86 @@ erDiagram
         jsonb usage
         timestamptz recorded_at
         timestamptz finished_at
+        timestamptz question_removed_at
     }
 ```
 
 `input_support_ids` records every actual fact of the model input, also support that the model did not select. `query_result_id` keeps the full original query manifest. The immutable configuration pins the method, schema, model, measurement and bounds. Claims commit before I/O, and exact retries never dispatch again. Shared cost admission checks the exact current support under source locks until the dispatch commits. Then finalization checks it again.
 
 If the current process or display permission is lost, or support is lost, the system withholds the entire derived selection. It does not rewrite the historical context of model, input and accounting. The system reads values again each time. Thus, the answer table has no cache of source text to purge. See [the answer interface](knowledge.md#bounded-free-form-knowledge-answers).
+
+S15 adds the nullable column `knowledge_answers.question_removed_at` (`ADD COLUMN IF NOT EXISTS`). Only the answer of a conversation turn (a `request_id` that starts with `k1:turn:`) can get it. When a human deletes the conversation or the conversation expires, `KnowledgeAssistant.remove_question` sets `question` to the empty text and sets `question_removed_at`. In the same transaction, `KnowledgeQueries.remove_question_words` sets `query_scope.text` to `""` and `query_scope.logical_terms` to `[]` in the pinned `knowledge_query_results` row of that answer (a `request_id` that starts with `answer:`). It adds no key and changes no other key. The status, the support IDs, the usage, the cost operation and `scope_digest` do not change. The answer configuration of a turn with context also records `context_version`, `context_digest`, `context_items` and `context_bytes`. It records no context text.
+
+## Saved conversations
+
+The [conversation schema](../src/smi_assistant/conversations/schema.sql) (S15) owns the saved conversations of the knowledge assistant. A conversation is one thread of questions of one human in one workspace. A turn is one human question in that thread. The answer of a turn is the `knowledge_answers` row with `request_id = 'k1:turn:<turn_id>'`. No conversation table holds a source value, a finding, a model output or a copy of an answer field.
+
+```mermaid
+erDiagram
+    assistant_conversations ||--o{ conversation_turns : holds
+    assistant_conversations ||--o| conversation_drafts : keeps
+    conversation_turns ||--o{ turn_context_members : examines
+    conversation_turns o|--o| knowledge_answers : "request_id k1:turn"
+    assistant_conversations {
+        uuid id PK
+        text workspace_id
+        text actor_id
+        text request_id UK
+        text request_digest
+        text title
+        boolean include_synthetic
+        text state
+        integer head
+        timestamptz created_at
+        timestamptz last_activity_at
+        timestamptz expires_at
+        timestamptz removed_at
+        text deletion_request_id UK
+        text deletion_digest
+    }
+    conversation_turns {
+        uuid id PK
+        uuid conversation_id FK
+        text workspace_id
+        integer ordinal
+        text request_id UK
+        text request_digest
+        text input
+        uuid parent_turn_id
+        integer context_max_turns
+        integer context_max_bytes
+        integer older_omitted_count
+        text context_digest
+        timestamptz accepted_at
+        timestamptz preparation_started_at
+        timestamptz cancelled_at
+    }
+    turn_context_members {
+        uuid turn_id PK,FK
+        integer position PK
+        uuid member_turn_id
+        integer member_ordinal
+        text disposition
+        text reason
+        integer item_bytes
+        uuid answer_id
+    }
+    conversation_drafts {
+        uuid conversation_id PK,FK
+        text workspace_id
+        integer version
+        text text
+        timestamptz saved_at
+        timestamptz expires_at
+        timestamptz expired_at
+        text request_id UK
+        text request_digest
+    }
+```
+
+A conversation has the `state` `active`, `deleted` or `expired`. Its `head` is the ordinal of the last turn (0 to 500; 0 when it has no turn). `UNIQUE (conversation_id, ordinal)` makes each ordinal occur one time. A member row records one prior turn that the context window examined: `disposition` is `included`, `omitted` (with `reason` `context_byte_limit`) or `cancelled`. A member row keeps no copy of the member input. A draft row has its own `version`, so a draft save never changes `head`. The readers check the integer ranges, not the constraints: a value outside its range reads as unreadable.
+
+A deletion or an expiry removes the human text from every table in one transaction for each conversation. It deletes the turns, the member rows and the draft. It sets `title` to null, `state` to `deleted` or `expired`, and `removed_at`. It removes the question of each turn answer and the question words of its pinned query, as described above. The answers, the cost operations, the enrichment journeys and the tasks stay. An expired draft of a conversation that stays gets `text` null and `expired_at`. See [the conversation contract](knowledge.md#saved-conversations).
 
 
 ## Assistant enrichment linkage
@@ -1915,9 +1990,9 @@ Owner: [`smi_assistant`](../src/smi_assistant/schema.sql).
 
 | Table | What one row stores | Example |
 | --- | --- | --- |
-| `knowledge_answers` | The human question and request identity, the pinned query, all actual model-input IDs and the source-free selected IDs. It also has the fixed uncertainty, the immutable model, method and bounds, the attributable usage and cost, and the outcome. | A model selects observed source values that are relevant to a question. If any input is withdrawn, the system withholds the derived selection and does not rewrite history. |
+| `knowledge_answers` | The human question and request identity, the pinned query, all actual model-input IDs and the source-free selected IDs. It also has the fixed uncertainty, the immutable model, method and bounds, the attributable usage and cost, and the outcome. `question_removed_at` records the removal of the question of a conversation turn answer. | A model selects observed source values that are relevant to a question. If any input is withdrawn, the system withholds the derived selection and does not rewrite history. |
 
-The **Ask knowledge** form in the browser needs no enrichment approval. It selects exact published findings with dates and explicit limits. It gives no semantic search, no unconstrained synthesis and no independent verification. A supported gap offers these separate items:
+A question in the conversation screen needs no enrichment approval. It selects exact published findings with dates and explicit limits. It gives no semantic search, no unconstrained synthesis and no independent verification. A supported gap offers these separate items:
 
 - An exact scope of keyword, subject and window.
 - A review of the saved proposal.
@@ -1926,6 +2001,17 @@ The **Ask knowledge** form in the browser needs no enrichment approval. It selec
 - A durable actual completion.
 
 A model or configuration failure alone offers no acquisition gap. Only a later explicit question uses publications that are newly usable. Read [the answer contract](knowledge.md#bounded-free-form-knowledge-answers).
+
+### Conversations — 4 tables
+
+Owner: [`smi_assistant.conversations`](../src/smi_assistant/conversations/schema.sql).
+
+| Table | What one row stores | Example |
+| --- | --- | --- |
+| `assistant_conversations` | One saved thread of one human actor: the create request identity, the optional title, the synthetic choice, the state, the head, the activity and expiry times, and the deletion request identity. | A marketer opens a thread with the title "Aster launch". A deletion sets the title to null and keeps the row with the state `deleted`. |
+| `conversation_turns` | One human question of a thread: the ordinal, the send request identity, the exact input, the context bounds at acceptance, the count of older turns outside the window, the context digest and the acceptance, preparation and cancellation times. It holds no answer value. | Turn 2 asks "What about price claims?". Its answer is the `knowledge_answers` row with the request ID `k1:turn:<turn_id>`. |
+| `turn_context_members` | One prior turn that the context window of a turn examined: its position, turn and ordinal, the disposition and reason, the item bytes and the answer ID that was fixed at preparation. It holds no copy of the prior question. | Turn 1 is `included` in the context of turn 2. A long older turn is `omitted` with `context_byte_limit`. |
+| `conversation_drafts` | The one unsent composer text of a thread, with its own version, the save and expiry times and the request identity of the last save. | The marketer types a note and leaves. The note is there after a server restart until the draft retention ends. |
 
 ### Recent X evidence, alerts and context — 14 tables
 

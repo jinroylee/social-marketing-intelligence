@@ -54,7 +54,7 @@ The saved scope includes these items:
 
 `read_proposal(id, actor)` reopens that scope, its digest, the actual proposer, the creation time and the optional human approval and task. `list_proposals(actor)` returns at most 100 recent revision summaries. The digest pins the full executable configuration and also the stated intent.
 
-The `fixture-json` route executes its listed supplied references. Descriptive subject and search metadata grants no query-discovery capability and no semantic relevance. Explicit discovery time fields on this route fail with `keyword_discovery_unavailable_supplied_reference_route`. No conversation and no model generation are installed.
+The `fixture-json` route executes its listed supplied references. Descriptive subject and search metadata grants no query-discovery capability and no semantic relevance. Explicit discovery time fields on this route fail with `keyword_discovery_unavailable_supplied_reference_route`. This route has no conversation input and no model generation. The saved conversations of S15 belong to the [knowledge assistant](knowledge.md#saved-conversations), and a conversation turn creates no task.
 
 `approve_proposal(id, human_actor, scope_digest=..., request_id=...)` is the explicit human action. It needs the human kind and an approver identity that the operator configures. It records the exact revision and digest, the workspace, the actual human and the time. Saved assistant text, a generated `approved` statement, the actor kind alone and a supplied origin cannot create approval. Approval does not execute acquisition.
 
@@ -701,7 +701,7 @@ The worker runs separately. It keeps these items:
 
 The journey never treats records that are fetched, or ingested but not published, as knowledge. `CompletionInbox.read_task(task_id, actor)` gets the exact task event, also outside the bounded list window. The queued or waiting status is distinct from a durable completion (usable, partial, no update or failure). The current publication permission determines navigation and usable support, independently of historical counts.
 
-A withdrawal can remove those links and the findings of later answers. It does not change the completion identity or the membership of the original answer. Only a later explicit `KnowledgeAssistant.ask` can use newly usable publications. No new model or provider, no external notification and no autonomous acquisition loop is installed.
+A withdrawal can remove those links and the findings of later answers. It does not change the completion identity or the membership of the original answer. Only a later explicit `KnowledgeAssistant.ask`, for example a new turn in a conversation, can use newly usable publications. No new model or provider, no external notification and no autonomous acquisition loop is installed.
 
 ## Read-only task pipeline lineage
 

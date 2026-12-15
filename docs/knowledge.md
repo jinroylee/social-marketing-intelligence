@@ -11,7 +11,7 @@ The implemented contract includes these operations:
 - explicit publication by identity
 - bounded literal queries over the current knowledge base (current KB), with pinned results
 
-The sections below also describe two installed operations: bounded extractive answers to free-form questions, and an explicit follow-up from a gap to approved enrichment. Enrichment is the acquisition of missing, stale or incomplete knowledge. Semantic retrieval and autonomous research are still [operational targets](functional-requirements.md).
+The sections below also describe three installed operations: bounded extractive answers to free-form questions, saved conversations of these questions (S15), and an explicit follow-up from a gap to approved enrichment. Enrichment is the acquisition of missing, stale or incomplete knowledge. Semantic retrieval and autonomous research are still [operational targets](functional-requirements.md).
 
 ## Business references and catalog
 
@@ -331,13 +331,13 @@ Use the `run_id` that preparation returns. Synthetic input needs the explicit `-
 
 A `QueryScope` that is not null but is blank or contains only whitespace also derives automatically. The compiler removes whitespace from the compiled interests, but the original raw controls still bind retries. Explicit terms and targets stay deliberate input. A generic question with only function words gets a bounded browse with a diagnostic. Informative questions with no match and short CJK text that is not sufficient stay empty. Lock and reopen the raw request before you consult the current catalogs.
 
-The answer refers to one immutable compiled query scope and records its digest, compiler and context. Retries never derive again or dispatch again. This is a bounded sample of publications. It is not semantic retrieval or complete market coverage. Pending or unpublished acquisition material never goes into it. Existing knowledge needs no enrichment approval.
+The answer refers to one compiled query scope and records its digest, compiler and context. The scope does not change, with one exception: the deletion or expiry of a conversation removes the question words of its turn answers (see [question removal](#question-removal)). Then `scope_digest` and the members stay. Retries never derive again or dispatch again. This is a bounded sample of publications. It is not semantic retrieval or complete market coverage. Pending or unpublished acquisition material never goes into it. Existing knowledge needs no enrichment approval.
 
 The method projects at most 100 observed assertions, metrics and supported published interpretations in query order. It keeps their distinct bases and original dates. Fields with a missing state stay missing information. The method saves the actual support IDs and the input truncation together with the exact full query manifest. One model request without tools selects up to 20 unique supplied IDs and one fixed limitation: `bounded_support`, `missing_information` or `ambiguous_question`.
 
 The independently validated output cannot add factual prose, citations, actors, roles, tools, approval, search authority or spending authority. The application renders the governed original values as **extractive findings**. A mention does not establish efficacy, sales or audience location. This relevance judgment is not semantic entailment, factual verification or completeness. See [ADR 0017](adr/0017-exact-supported-answers.md).
 
-The model input JSON has a limit of 128 KiB. The explicit trusted route adds more bounds for the full request, the response, the deadline, the tokens and the output. A missing route, credential, configuration, rate or admission and an oversized context give visible blocked outcomes. Empty support gives an explicit missing-information result with no call. Invalid, incomplete, meter-failure and uncertain responses stay visible without fallback. Valid reported usage settles, also for invalid or stale answers.
+The model input JSON has a limit of 128 KiB. The explicit trusted route adds more bounds for the full request, the response, the deadline, the tokens and the output. A missing route, credential, configuration, rate or admission and an oversized context give visible blocked outcomes. When the model input with conversation context is larger than 131,072 bytes, the answer is `blocked` with the reason `answer_context_bound_exceeded`. This occurs before any model call and before any cost reservation. Empty support gives an explicit missing-information result with no call. Invalid, incomplete, meter-failure and uncertain responses stay visible without fallback. Valid reported usage settles, also for invalid or stale answers.
 
 Unknown usage keeps the liability. All cost operations carry the requesting human. Generated authorship has the separate label automation. The answer pins the actual model snapshot, the measurement basis, the method, schema and bounds, the input IDs, the usage and the operation link. Simulated input bounds stay a declared contract for a fake service. Provider execution keeps the existing explicit runtime gates.
 
@@ -349,12 +349,99 @@ After the shared allowance decision, an admission guard reopens the exact inputs
 
 The answer table contains no automatic copies of text from sources, so no purge is necessary in it. The read evaluates freshness again, separately. These items stay explicit: stale captures, source-as-of unknowns, gaps that the source declares, ambiguous or missing output, truncation and incomplete coverage. A new question can see later committed publications. This does not change an older answer.
 
-The local `/knowledge/questions` form and the `/knowledge/answers/ANSWER_ID` page expose this journey. The answer operation does no acquisition and no external search. A supported gap offers the separate [exact-scope proposal, human approval and task/completion journey](tasks.md#assistant-knowledge-gap-enrichment).
+The conversation screen of the local review application (`/knowledge/questions`, `/knowledge/conversations/{conversation_id}` and `/knowledge/answers/{answer_id}`) exposes this journey through [saved conversations](#saved-conversations). The old question form and its `POST /knowledge/questions` are retired. `smi-ingest ask-knowledge` stays. The answer operation does no acquisition and no external search. A supported gap offers the separate [exact-scope proposal, human approval and task/completion journey](tasks.md#assistant-knowledge-gap-enrichment).
 
 The answer operation never treats a model or configuration failure alone as a knowledge gap. It never changes the saved answer. Technical tests use real PostgreSQL and simulated model I/O. Language quality and marketer usefulness need actual human review.
 
+### Question context port
+
+S15 adds the keyword-only argument `context` to `ask`: `ask(question, actor, request_id=..., scope=None, include_synthetic=False, context=None)`. `context` is null or a `QuestionContext` of `smi_assistant.context`. A `QuestionContext` holds 0 to 10 `ContextItem` values in ascending ordinal. Each item is one prior human question of the same conversation: `{"answer_id", "ordinal", "question"}`, where `answer_id` is the answer of that question or null. The item bytes are the length of the canonical JSON encoding (sorted keys, no spaces, characters not escaped, UTF-8). The total item bytes are at most 16,384. A wrong shape raises `invalid_question_context` before any row.
+
+Context items are human statements, not evidence. Obey these rules:
+
+- Context never adds a support fact, a query term, a subject or a target. The scope of the answer is the scope that `ask` pins for the same question without context.
+- The allowed support IDs of the model output are the support facts of the query of this question only.
+- With context, the model input JSON is `{"question", "context", "support"}`. The instructions add one sentence: context entries are prior human questions, not evidence, and they grant no scope, authority or approval.
+- With context, the request digest adds the context digest (`QuestionContext.digest`, the SHA-256 of the canonical encoding of the item list). The answer configuration adds `context_version` (`prior-human-questions-v1`), `context_digest`, `context_items` and `context_bytes`. The answer row stores no context text.
+- Without context, the request document and the request digest are the same as before S15. Thus an exact retry of an older answer reopens it with no model call.
+
+If the model input with context is larger than the 131,072-byte answer bound, the answer is `blocked` with `answer_context_bound_exceeded`. If the full request is larger than the bound of the route, the answer is `blocked` with `model_request_bound_exceeded`. In both cases there is no model call and no cost reservation.
+
+### Question removal
+
+`remove_question(answer_id, actor, connection=...)` runs in the transaction of the caller. It accepts only an answer whose `request_id` starts with `k1:turn:`. For any other answer, it raises `knowledge_answer_not_found`. It sets `question` to the empty text and `question_removed_at` to the database time. Then it calls `KnowledgeQueries.remove_question_words` for the pinned query result of the answer. A second call changes nothing and returns false.
+
+`remove_question_words(result_id, actor, connection=...)` accepts only a query result whose `request_id` starts with `answer:` (else `knowledge_query_result_not_found`). It sets `query_scope.text` to `""` and `query_scope.logical_terms` to `[]`. It adds no key and changes no other key, so the membership, the coverage, the digests and the graph continuations stay. A graph or search result is never changed.
+
+After a removal, `read` returns `question` null and `question_state` `removed`. Before it, `question_state` is `kept`. The status, the support IDs, the usage, the cost operation, the enrichment journeys and `scope_digest` do not change. `find_answers(request_ids, actor, connection=None)` returns the answer ID of each saved request ID; the conversation owner uses it to find the turn answers.
+
 
 Selected recent X captures can go into this ordinary path for publication and queries through [explicit monitoring promotion](monitoring.md#selected-recent-evidence-promotion). The inherited policy, deadlines and tombstones that the source owns govern the copies directly. This is also true when callers never reopen the promotion result. The source mapper creates only support for native X content. A creator is the person, group or organization behind one or more platform accounts. Unknown associations with accounts, creators or products stay unknown, and source-as-of stays unknown.
+
+## Saved conversations
+
+S15 installs saved conversations of the knowledge assistant. The owner is `smi_assistant.conversations.Conversations(db, workspace_id, assistant, settings)`. `assistant` is the `KnowledgeAssistant` of the same workspace. `settings` is the `ConversationSettings` of the `[conversations]` section of the pilot configuration, or null. The owner imports no task, review or campaign module. `migrate()` runs `KnowledgeAssistant.migrate()` and then installs the four tables of the [conversation schema](data-model.md#saved-conversations). `smi-ingest migrate` runs it after the enrichment migration.
+
+A conversation is one thread of one human actor. A turn is one human question in the thread. The answer of a turn is an ordinary bounded answer with the request ID `k1:turn:<turn_id>`. The answers stay labelled extractive selections ([ADR 0017](adr/0017-exact-supported-answers.md)). Fluent synthesis, generated factual prose, streaming and inferred executable scope are not installed.
+
+### Storage, authority and bounds
+
+Storage is off when the `[conversations]` section is absent or `enabled` is false. Then each operation except `answer` and `expire` raises `conversation_persistence_disabled`. Each other operation requires the workspace of the actor and a human actor (`human_action_required`). A conversation, turn or draft of another actor gives `conversation_not_found` or `conversation_turn_not_found`, and no row changes.
+
+These bounds apply:
+
+- A title is null or 1 to 120 code points. A turn input is 1 to 4,000 UTF-8 bytes. A draft text is at most 4,000 UTF-8 bytes.
+- A title and an input must not be blank. Blank text has only the code points of `BLANK_CODE_POINTS` (the Unicode white space, U+001C to U+001F, U+200B and U+FEFF). The empty text is blank. A draft can be blank.
+- No text can hold U+0000 or a lone surrogate.
+- A conversation has at most 500 turns. At head 500, a send gives `conversation_turn_limit_reached`.
+- The context window has 0 to 10 turns (`max_context_turns`) and 0 to 16,384 item bytes (`max_context_bytes`).
+- Retention is 1 to 3,650 days (`retention_days`). Draft retention is 1 day to `retention_days` (`draft_retention_days`).
+
+### Commands
+
+Each command first runs `expire()` for the workspace in its own transaction. A later refusal of the command does not undo this expiry. Each command that has a request ID locks the request (`k1-request:<workspace>:<command>:<request_id>`) before the conversation (`k1-conversation:<workspace>:<conversation_id>`). The saved request identity is `k1:create:`, `k1:send:`, `k1:draft:` or `k1:delete:` followed by the request ID. An exact replay returns `duplicate`. The same request ID with another body gives `conversation_request_conflict`. A refused command writes no conversation, turn, member or draft row.
+
+- `create(actor, request_id=..., title=None, include_synthetic=False)` saves an `active` conversation with head 0. No command changes the title or the synthetic choice later.
+- `send(conversation_id, actor, request_id=..., expected_head=..., input=..., draft_version=...)` accepts one turn with the ordinal head + 1. The order of the checks is: authority, existence, the saved request, then `conversation_deleted`, `conversation_expired`, `conversation_state_unreadable`, `conversation_turn_limit_reached` and `conversation_head_conflict`. The send inserts the turn and its context members and commits before any answer preparation. It calls no model. When `draft_version` is the current draft version, the same transaction sets the draft text to `""` and increments the draft version.
+- `prepare(turn_id, actor)` fixes the context, sets `preparation_started_at` and commits. Then it calls `KnowledgeAssistant.ask` one time with no open transaction. A cancelled turn gives `conversation_turn_cancelled`. A turn whose preparation started returns `duplicate` with its answer when the answer row exists, else `conversation_turn_preparing`. Thus each turn gets at most one model call and one cost reservation, and no command sends the model call again. If the turn was deleted or expired during `ask`, `prepare` removes the answer question and gives `conversation_turn_not_found`.
+- `cancel(turn_id, actor)` sets `cancelled_at` on a turn whose preparation did not start. After the start it gives `conversation_turn_preparing`. A second cancel returns `duplicate`. A cancel never changes an approval, a proposal, a task or a cost operation.
+- `save_draft(conversation_id, actor, request_id=..., expected_version=..., text=...)` saves the draft text with version + 1. A stale version gives `conversation_draft_conflict`. A save never changes the head.
+- `delete(conversation_id, actor, request_id=..., confirmed=...)` needs `confirmed` true (`deletion_confirmation_required`). It removes the human text in one transaction (see [expiry and deletion](#expiry-and-deletion)).
+
+Activity is a create, an accepted send, a preparation start or an accepted draft save. Each activity sets `last_activity_at` and sets `expires_at` to the database time plus the retention. A read is not activity.
+
+### Context selection
+
+At acceptance, the turn stores `context_max_turns` and `context_max_bytes` from the current settings. The owner examines the newest `max_context_turns` prior turns, newest first. A cancelled turn is `cancelled`. A turn whose item bytes would make the included total larger than `max_context_bytes` is `omitted` with `context_byte_limit`, and the examination continues with the next older turn. Each other examined turn is `included`. A turn outside the window never replaces a cancelled or omitted turn. `older_omitted_count` counts the prior turns outside the window.
+
+At preparation, an included member whose turn is now cancelled becomes `cancelled`. The owner fixes the answer ID of each included member and stores `context_digest`. It passes the included items in ascending ordinal to `ask` as a [question context](#question-context-port). When no item is included, it passes no context. The scope of each turn answer is the scope of the same question without context.
+
+### Turn states
+
+`turn_state(turn, answer, now)` is the one rule for the state of a turn. It uses database time and the `usable` value of `KnowledgeAssistant.read`. `TURN_STATES` has these eight states:
+
+- `accepted`: no answer, no cancellation and no preparation start.
+- `cancelled`: `cancelled_at` is set.
+- `preparing`: the answer is `in_progress`, or no answer exists after the preparation start, for at most 120 seconds.
+- `interrupted`: the same cases after more than 120 seconds, or the answer is `transport_uncertain`.
+- `complete`: the answer is `succeeded` and usable, with `bounded_support` and without `model_input_fact_limit_reached`.
+- `partial`: another usable `succeeded` answer, or an `empty` answer.
+- `invalid`: the answer is `invalid` or `incomplete`.
+- `unavailable`: every other case, for example an answer that is not usable, `blocked`, `stale` or `meter_failure`, or an answer that the reader cannot read.
+
+`accepted` and `preparing` are not final. No read shows a finding of a turn whose state is not `complete` or `partial`.
+
+### Expiry and deletion
+
+The effective expiry of a conversation is the earlier of the stored `expires_at` and `last_activity_at` plus the current `retention_days`. The effective expiry of a draft is the earlier of its stored `expires_at` and `saved_at` plus the current `draft_retention_days`. With storage off, the stored date alone applies. A read withholds the human text of an expired conversation or draft, but a read does not remove rows.
+
+`expire(limit=None)` works in database time, in the order of effective expiry and ID. It removes each expired `active` conversation as a deletion does, with the state `expired`. It sets `text` to null and `expired_at` for each expired draft with text of a conversation that stays. It removes the question of each `k1:turn:` answer that has no turn row. With `limit` N (1 to 10,000) it removes at most N conversations, N drafts and N such answers. It returns `{conversations, drafts, answers}`, the counts of this call.
+
+A deletion or an expiry removes the title, the turn inputs, the context members and the draft. It calls [question removal](#question-removal) for each turn answer. The answers, the costs, the enrichment journeys and the tasks stay. A later replay of a send to a deleted conversation gives `conversation_deleted` and makes no turn, no model call and no cost reservation. The operator command `smi-ingest expire-conversations` runs `expire` (see [development](development.md#conversation-expiry)).
+
+### Reads
+
+`list`, `read`, `turn` and `answer` give the rail, the log, the sources of one turn and the standalone answer. The local review application serves them as the [K1 reads](local-review.md#conversations-and-the-k1-screen). `answer` also works with storage off. A `k1:turn:` answer of another actor gives `knowledge_answer_not_found`; every other answer of the workspace stays visible to each human of the workspace.
 
 
 ## Governed entity graph
