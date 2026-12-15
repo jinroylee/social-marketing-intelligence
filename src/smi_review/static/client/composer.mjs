@@ -20,6 +20,8 @@
  * last saved or loaded text. A send cancels the scheduled save and waits for a save in flight, then uses its new draft version.
  */
 
+import {ERROR} from './registry.mjs';
+
 /** The blank code points (contract definition "Blank text"), as sorted inclusive `[start, end]` ranges. The server holds the same list. */
 export const BLANK_CODE_POINTS = Object.freeze([
   [0x0009, 0x000D], [0x001C, 0x001F], [0x0020, 0x0020], [0x0085, 0x0085], [0x00A0, 0x00A0], [0x1680, 0x1680], [0x2000, 0x200B],
@@ -68,12 +70,12 @@ function draftText(draft) {
 export function initialComposer(draft = null, head = null) {
   const text = draftText(draft);
   return freeze({text, saved: text, version: plain(draft) ? version(draft.version) : null, head: version(head), composing: false,
-    locked: false, message: plain(draft) && draft.state === 'expired' ? 'expired' : tooLong(text) ? 'tooLong' : null, conflict: false,
+    locked: false, message: plain(draft) && draft.state === 'expired' ? 'expired' : tooLong(text) ? 'tooLong' : null, conflicted: false,
     resolving: null, saving: null, due: false, waiting: null, sending: null, retry: null});
 }
 
 const result = (state, effects = []) => ({state: freeze(state), effects: Object.freeze(effects)});
-const canSave = state => !state.conflict && !state.saving && !state.locked && state.resolving === null && !tooLong(state.text)
+const canSave = state => !state.conflicted && !state.saving && !state.locked && state.resolving === null && !tooLong(state.text)
   && state.text !== state.saved;
 /** Start one save of the current text. */
 function save(state, keepalive = false) {
@@ -91,7 +93,7 @@ const command = (requestId, input, state) => Object.freeze({requestId,
 function trySend(state, requestId, extra = []) {
   if (state.locked || isBlank(state.text)) return result(state, extra);
   if (tooLong(state.text)) return result({...state, message: 'tooLong'}, extra);
-  const locked = {...state, locked: true, due: false, message: state.message === 'conflict' ? 'conflict' : null};
+  const locked = {...state, locked: true, due: false, message: state.message === ERROR.CONFLICT ? ERROR.CONFLICT : null};
   // An exact resend after an unknown outcome keeps the request ID and the body; a changed text is a new request.
   if (state.retry && state.retry.body.input === state.text) {
     const sent = sendNow(locked, state.retry);
@@ -122,9 +124,9 @@ export function reduceComposer(state, event) {
       // A locked box refuses input: the screen writes the kept text back.
       if (state.locked || typeof event.text !== 'string') return result(state);
       const text = event.text;
-      const message = tooLong(text) ? 'tooLong' : state.conflict ? 'conflict' : null;
+      const message = tooLong(text) ? 'tooLong' : state.conflicted ? ERROR.CONFLICT : null;
       const next = {...state, text, message};
-      if (state.conflict || state.resolving !== null) return result(next);
+      if (state.conflicted || state.resolving !== null) return result(next);
       if (tooLong(text) || text === state.saved) return result({...next, due: false}, [CANCEL]);
       return result(next, [SCHEDULE]);
     }
@@ -141,7 +143,7 @@ export function reduceComposer(state, event) {
       if (!state.locked) return result(state);
       const draftVersion = version(event.draftVersion);
       // The server empties the draft in the same transaction when the send carried the current draft version.
-      const next = {...state, locked: false, sending: null, retry: null, text: '', message: state.conflict ? 'conflict' : null,
+      const next = {...state, locked: false, sending: null, retry: null, text: '', message: state.conflicted ? ERROR.CONFLICT : null,
         ...(draftVersion === null ? {} : {version: draftVersion, saved: ''})};
       return result(next, [CANCEL]);
     }
@@ -152,7 +154,7 @@ export function reduceComposer(state, event) {
       if (!state.locked) return result(state);
       return unlocked({...state, retry: event.outcome === 'uncertain' ? state.sending : null});
     case 'draftDue': {
-      if (state.conflict || state.locked || tooLong(state.text) || state.resolving !== null) return result(state);
+      if (state.conflicted || state.locked || tooLong(state.text) || state.resolving !== null) return result(state);
       if (state.saving) return result({...state, due: true});
       if (state.text === state.saved) return result(state);
       const started = save(state);
@@ -167,7 +169,7 @@ export function reduceComposer(state, event) {
     }
     case 'draftConflict': {
       // Automatic saves stop until the person chooses an action; a waiting send goes with the known draft version.
-      const stopped = {...state, saving: null, due: false, conflict: true, message: 'conflict'};
+      const stopped = {...state, saving: null, due: false, conflicted: true, message: ERROR.CONFLICT};
       return release(stopped, [CANCEL]);
     }
     case 'draftFailed': {
@@ -176,14 +178,14 @@ export function reduceComposer(state, event) {
     }
     case 'conflictKeepMine':
     case 'conflictLoadSaved':
-      if (!state.conflict || state.resolving !== null) return result(state);
+      if (!state.conflicted || state.resolving !== null) return result(state);
       return result({...state, resolving: type === 'conflictKeepMine' ? 'keepMine' : 'loadSaved'}, [READ]);
     case 'logLoaded': {
       const head = version(event.head) ?? state.head;
       const next = {...state, head};
       if (next.resolving === null) return result(next);
       const draft = plain(event.draft) ? event.draft : null;
-      const server = {...next, saved: draftText(draft), version: draft ? version(draft.version) : null, conflict: false, resolving: null};
+      const server = {...next, saved: draftText(draft), version: draft ? version(draft.version) : null, conflicted: false, resolving: null};
       if (next.resolving === 'loadSaved') {
         const text = server.saved;
         return result({...server, text, message: tooLong(text) ? 'tooLong' : null}, [CANCEL]);

@@ -3898,7 +3898,7 @@ export const CONVERSATION_TURN_STATE_TEXT = Object.freeze({
   complete: tr => tr.t('conversation.turnState.complete'),
   partial: tr => tr.t('conversation.turnState.partial'),
   invalid: tr => tr.t('conversation.turnState.invalid'),
-  unavailable: tr => tr.t('conversation.turnState.unavailable'),
+  [UNAVAILABLE]: tr => tr.t('conversation.turnState.unavailable'),
 });
 /** Draft states of the reads (contract definition "Draft state"). */
 export const CONVERSATION_DRAFT_STATE_TEXT = Object.freeze({
@@ -3984,7 +3984,7 @@ export const CONVERSATION_ANSWER_REASON_TEXT = Object.freeze({
 /** The field assertion states that are not `observed` (`field_assertions.state`), the second part of `<field>:<state>`. */
 export const CONVERSATION_MISSING_STATE_TEXT = Object.freeze({
   not_returned: tr => tr.t('conversation.missingState.not_returned'),
-  unavailable: tr => tr.t('conversation.missingState.unavailable'),
+  [UNAVAILABLE]: tr => tr.t('conversation.missingState.unavailable'),
   removed: tr => tr.t('conversation.missingState.removed'),
 });
 /** Source field names of missing information: the `unavailable_fields` that the adapters declare and the field assertions

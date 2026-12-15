@@ -197,7 +197,7 @@ test('E93: a draft conflict stops saves; keep mine reads the log and saves the l
   const inFlight = run(start('', 3), {type: 'input', text: 'Mine'}, {type: 'draftDue'}).state;
   const conflict = run(inFlight, {type: 'draftConflict'});
   assert.equal(conflict.state.message, 'conflict');
-  assert.equal(conflict.state.conflict, true);
+  assert.equal(conflict.state.conflicted, true);
   const typed = run(conflict.state, {type: 'input', text: 'Mine 2'}, {type: 'draftDue'});
   assert.deepEqual(kinds(typed.effects), []);
   const keep = run(typed.state, {type: 'conflictKeepMine'});
@@ -220,7 +220,7 @@ test('E93: load saved reads the log and replaces the local text with the server 
   assert.equal(loaded.state.text, 'Theirs');
   assert.equal(loaded.state.saved, 'Theirs');
   assert.equal(loaded.state.version, 6);
-  assert.equal(loaded.state.conflict, false);
+  assert.equal(loaded.state.conflicted, false);
   assert.deepEqual(kinds(run(loaded.state, {type: 'input', text: 'Theirs+'}).effects), ['schedule']);
   // Before the conflict, the actions do nothing.
   assert.deepEqual(run(start(), {type: 'conflictKeepMine'}, {type: 'conflictLoadSaved'}).effects, []);

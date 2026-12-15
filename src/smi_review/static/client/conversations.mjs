@@ -54,7 +54,7 @@ const L = Object.freeze({
   newButton: tr => tr.t('conversation.new.button'), select: tr => tr.t('conversation.select'), logTitle: tr => tr.t('conversation.log.title'),
   older: tr => tr.t('conversation.log.older'), logEmpty: tr => tr.t('conversation.log.empty'), logSynthetic: tr => tr.t('conversation.log.synthetic'),
   prepare: tr => tr.t('conversation.turn.prepare'), cancel: tr => tr.t('conversation.turn.cancel'), sources: tr => tr.t('conversation.turn.sources'),
-  inspect: tr => tr.t('conversation.turn.inspect'), answerPage: tr => tr.t('conversation.answer.page'),
+  inspectTurn: tr => tr.t('conversation.turn.inspect'), answerPage: tr => tr.t('conversation.answer.page'),
   sourcesLoading: tr => tr.t('conversation.turn.sourcesLoading'), sourcesUnavailable: tr => tr.t('conversation.turn.sourcesUnavailable'),
   researchTitle: tr => tr.t('conversation.research.title'), researchUnavailable: tr => tr.t('conversation.research.unavailable'),
   answerLink: tr => tr.t('conversation.link.answer'), journeyLink: tr => tr.t('conversation.link.journey'),
@@ -69,7 +69,7 @@ const L = Object.freeze({
 /** The composer messages of composer.mjs (`state.message`). */
 export const COMPOSER_MESSAGE_TEXT = Object.freeze({
   tooLong: tr => tr.t('conversation.composer.tooLong'), expired: tr => tr.t('conversation.draft.expired'),
-  conflict: tr => tr.t('conversation.draft.conflict'),
+  [ERROR.CONFLICT]: tr => tr.t('conversation.draft.conflict'),
 });
 /** The text of a cleared thread (CLEARING). */
 export const CLEARED_TEXT = Object.freeze({
@@ -274,7 +274,7 @@ export function mountConversations({document, api, translator, freshness, locati
     const response = await api.read(`/answers/${answerId}/enrichments?synthetic=${synthetic}`);
     if (closed) return;
     part.clear();
-    if (response.kind !== 'read' || !plain(response.data)) { part.add(part.text('p', L.researchUnavailable, {'data-research-state': 'unavailable'})); return; }
+    if (response.kind !== 'read' || !plain(response.data)) { part.add(part.text('p', L.researchUnavailable, {'data-research-state': UNAVAILABLE})); return; }
     const data = response.data, CONTEXT = RESEARCH_DISPLAY.enrichments, JOURNEY = CONTEXT.fields.journeys.item;
     const query = synthetic ? '?include_synthetic=yes' : '';
     const line = (kind, value, key, tag = 'p') => {
@@ -416,7 +416,7 @@ export function mountConversations({document, api, translator, freshness, locati
       box.removeAttribute('disabled');
       if (box.value !== state.text) box.value = state.text;
       for (const node of [box, send]) { if (state.locked) node.setAttribute(node === box ? 'readonly' : 'disabled', ''); else node.removeAttribute(node === box ? 'readonly' : 'disabled'); }
-      const key = [state.message, state.locked, state.conflict && state.resolving === null].join('|');
+      const key = [state.message, state.locked, state.conflicted && state.resolving === null].join('|');
       if (key === shown) return;
       shown = key;
       notes.clear();
@@ -424,7 +424,7 @@ export function mountConversations({document, api, translator, freshness, locati
         notes.add(notes.text('p', COMPOSER_MESSAGE_TEXT[state.message], {'data-composer-message': state.message}));
       }
       if (state.locked) notes.add(notes.text('p', L.sending, {'data-composer-sending': ''}));
-      if (state.conflict && state.resolving === null) {
+      if (state.conflicted && state.resolving === null) {
         const keep = notes.text('button', L.keepMine, {type: 'button', 'data-conflict-keep': ''});
         const load = notes.text('button', L.loadSaved, {type: 'button', 'data-conflict-load': ''});
         keep.addEventListener('click', event => { event.preventDefault?.(); if (active) dispatch(active, {type: 'conflictKeepMine'}); });
@@ -496,7 +496,7 @@ export function mountConversations({document, api, translator, freshness, locati
       const links = view.part('nav', {'data-turn-links': ''});
       sources.add(sources.text('summary', L.sources), content.mount);
       view.add(head.mount, buttons.mount, sources.mount, study.mount, links.mount);
-      const inspect = links.text('a', L.inspect, {href: `?turn=${turnId}`, 'data-link': 'inspect'});
+      const inspect = links.text('a', L.inspectTurn, {href: `?turn=${turnId}`, 'data-link': 'inspect-turn'});
       inspect.addEventListener('click', event => {
         event.preventDefault?.();
         const url = new URL(location.href);
@@ -514,7 +514,7 @@ export function mountConversations({document, api, translator, freshness, locati
           if (outcome.reason === 'closed') return;
           if (outcome.reason === UNAVAILABLE && outcome.error === ERROR.NOT_FOUND) content.add(content.text('p', L.notFound, {'data-sources-state': 'not-found'}));
           else content.add(content.text('p', shownSources || 'error' in outcome ? L.sourcesUnavailable : L.sourcesLoading,
-            {'data-sources-state': shownSources || 'error' in outcome ? 'unavailable' : 'loading'}));
+            {'data-sources-state': shownSources || 'error' in outcome ? UNAVAILABLE : 'loading'}));
         }});
       freshView.refresh('explicit');
       return {node: view.mount,

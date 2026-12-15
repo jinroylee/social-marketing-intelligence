@@ -477,7 +477,7 @@ test('rail and thread: CR1 rows, the CR2 log in ordinal order, the CR3 sources i
   assert.equal(study.querySelector('[data-link="task"]').getAttribute('href'), `/tasks/${TK}`);
   assert.equal(study.querySelector('[data-link="enrichment"]').getAttribute('href'), `/knowledge/answers/${A}/enrichment/new`);
   assert.equal(s.one(`[data-turn="${T1}"] [data-link="answer"]`).getAttribute('href'), `/knowledge/answers/${A}`);
-  assert.equal(s.one(`[data-turn="${T1}"] [data-link="inspect"]`).getAttribute('href'), `?turn=${T1}`);
+  assert.equal(s.one(`[data-turn="${T1}"] [data-link="inspect-turn"]`).getAttribute('href'), `?turn=${T1}`);
   assert.equal(s.gets(`/answers/${A}/enrichments?synthetic=false`).length, 1);
   // Prepare and Cancel show only for `accepted`.
   assert.equal(s.all('[data-prepare]').length, 0);
@@ -1042,7 +1042,7 @@ test('E77: inspector precedence lineage, scope, turn, candidate; the turn key re
   // The turn link of the screen opens the inspector.
   const s = setup();
   await s.settle();
-  s.click(s.one(`[data-turn="${T1}"] [data-link="inspect"]`));
+  s.click(s.one(`[data-turn="${T1}"] [data-link="inspect-turn"]`));
   await s.settle();
   assert.equal(s.place.search, `?turn=${T1}`);
   assert.equal(s.inspector.getAttribute('data-inspector-kind'), 'conversation_turn');
