@@ -72,3 +72,20 @@ def test_ac10_the_limit_text_names_the_three_bounded_sets():
     docstring = ' '.join((Conversations.expire.__doc__ or '').split())
     assert 'bounds each count' not in docstring
     assert 'answers without a turn' in docstring and 'can be larger than' in docstring
+
+
+def _names_the_removal(paragraph: str) -> bool:
+    return 'remove_question_words' in paragraph or 'knowledge.md#question-removal' in paragraph
+
+
+def test_e31_each_immutable_scope_statement_names_the_question_word_removal():
+    """C6: deletion or expiry blanks `query_scope.text` and `logical_terms`; each immutable-scope statement names that exception."""
+    adr = text('docs/adr/0024-governed-literal-retrieval.md')
+    section = adr[adr.index('## Scope and retry'):]
+    section = section[:section.index('\n## ')] if '\n## ' in section else section
+    assert _names_the_removal(section)
+    paragraphs = [p for p in text('docs/data-model.md').split('\n\n')
+                  if 'immutable' in p and ('query_scope' in p or 'query scope' in p.lower() or 'immutable scope' in p)]
+    assert paragraphs
+    for paragraph in paragraphs:
+        assert _names_the_removal(paragraph), paragraph[:120]
