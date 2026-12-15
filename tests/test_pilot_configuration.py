@@ -139,6 +139,7 @@ def test_shipped_file_server_runs_three_simulated_journeys_with_exact_support(st
     AssistantEnrichment(KnowledgeAssistant(db), AcquisitionTasks(db)).migrate()
     doc = config_document(db)
     doc['local']['catalog_id'] = store.read_campaign(campaign['campaign_id'], HUMAN)['briefs'][0]['document']['catalog_id']
+    doc['conversations'] = {'enabled': True, 'retention_days': 30, 'draft_retention_days': 7, 'max_context_turns': 10, 'max_context_bytes': 16384}
     path = write_config(tmp_path, doc)
     with shipped_server(path, db) as url:
         csrf = {'X-CSRF-Token': json.loads(exchange(url)[2])['data']['csrf_token']}
@@ -163,13 +164,24 @@ def test_shipped_file_server_runs_three_simulated_journeys_with_exact_support(st
         assert saved['ranking_assessment']['candidates'][0]['input']['support_manifest'][0]['publication_id'] == publication['publication_id']
         comparison = store.read_comparison(saved['comparison_id'], HUMAN)
         assert comparison['criteria_interpretation_id'] == interpretation['interpretation_id']
-        _, _, page = request(url, path='/knowledge/questions')
-        fields = form(page, '/knowledge/questions')
-        fields.update(question=['Which creator is known?'], request_id=['pilot-question'])
-        status, headers, page = request(url, 'POST', '/knowledge/questions', fields)
-        assert status == 303, page
-        _, _, page = request(url, path=headers['Location'])
-        assert 'Known skincare creator' in page and 'pilot-fixture-v1' in page
+        # S15: the question form is retired; the question runs through CC1, CC2 and CC3 and CR3 shows the answer.
+        import uuid
+        migrated = subprocess.run([sys.executable, '-m', 'smi_ingestion', '--config', str(path), 'migrate'], capture_output=True, text=True, timeout=60,
+                                  env={**os.environ, 'PILOT_TEST_DATABASE': db.dsn})
+        assert migrated.returncode == 0, migrated.stdout
+        with pytest.raises(StopIteration):
+            form(request(url, path='/knowledge/questions')[2], '/knowledge/questions')
+        status, _, page = exchange(url, 'POST', '/api/v1/conversations', {'request_id': str(uuid.uuid4()), 'payload': {}}, headers=csrf)
+        assert status == 200, page
+        conversation = json.loads(page)['data']['conversation_id']
+        status, _, page = exchange(url, 'POST', f'/api/v1/conversations/{conversation}/turns', {'request_id': str(uuid.uuid4()), 'expected_head': 0,
+                                   'payload': {'input': 'Which creator is known?', 'draft_version': None}}, headers=csrf)
+        assert status == 200, page
+        turn = json.loads(page)['data']['turn_id']
+        status, _, page = exchange(url, 'POST', f'/api/v1/conversation-turns/{turn}/answer', {'request_id': str(uuid.uuid4()), 'payload': {}}, headers=csrf)
+        assert status == 200, page
+        answer = json.loads(exchange(url, 'GET', f'/api/v1/conversation-turns/{turn}')[2])['data']['answer']
+        assert [finding['value'] for finding in answer['findings']] == ['Known skincare creator'] and answer['model_version'] == 'pilot-fixture-v1', answer
         status, headers, body = request(url, path='/readiness')
         assert status == 200 and headers['Cache-Control'] == 'no-store'
         projection = json.loads(body)

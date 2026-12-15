@@ -271,10 +271,10 @@ def test_campaign_form_policy_preserves_origin_and_creation(review, hostname):
 ])
 def test_http_rejections_offer_trusted_recovery_navigation(review, headers, status):
     app, url = review
-    _, _, html = request(url, path="/knowledge/questions")
-    fields = form(html, "/knowledge/questions")
-    fields.update(question=["UNSAVED_REJECTED_INPUT"])
-    actual, _, html = request(url, "POST", "/knowledge/questions", fields, headers)
+    _, _, html = request(url, path="/knowledge/search")
+    fields = form(html, "/knowledge/search")
+    fields.update(text=["UNSAVED_REJECTED_INPUT"])
+    actual, _, html = request(url, "POST", "/knowledge/search", fields, headers)
     assert actual == status
     assert "This request was not saved" in html
     assert f'href="{url}/">Open campaign workspace</a>' in html

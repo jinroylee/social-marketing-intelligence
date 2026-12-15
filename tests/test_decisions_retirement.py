@@ -87,7 +87,7 @@ def test_ac15_home_and_recovery_link_to_the_new_brief_screen(frozen):
     status, _, html = request(url)
     assert status == 200 and 'href="/?view=new-brief"' in html and '/campaigns/new' not in html
     assert '/static/review.js' not in html and request(url, path='/static/review.js')[0] == 404
-    status, _, html = request(url, 'POST', '/knowledge/questions', {'csrf': ['x']}, headers={'Origin': 'http://evil.example'})
+    status, _, html = request(url, 'POST', '/proposals', {'csrf': ['x']}, headers={'Origin': 'http://evil.example'})
     assert status == 403 and f'href="{url}/?view=new-brief"' in html and '/campaigns/new' not in html
 
 

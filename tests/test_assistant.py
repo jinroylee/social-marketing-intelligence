@@ -160,33 +160,42 @@ def test_local_question_surface_reopens_after_restart_and_withdrawal_and_rejects
     CampaignStore(db).migrate()
     AssistantEnrichment(assistant, AcquisitionTasks(db)).migrate()
     app = ReviewApp(db, model_route=assistant.model_route, model_transport=model, model_credential='synthetic-test-key')
+    # S15: the question form is retired; the same journey runs through the K1 routes (CC1, CC2, CC3, CR3) with the conversation settings.
+    from conversation_support import settings as conversation_settings
+    from decisions_support import HttpApi
+    app = ReviewApp(db, model_route=assistant.model_route, model_transport=model, model_credential='synthetic-test-key',
+                    conversations=conversation_settings())
+    app.conversations.migrate()
     with running(app) as url:
         status, _, page = request(url, path='/knowledge/questions')
-        assert status == 200 and 'extractive' in page and 'no enrichment approval' in page
-        assert '5,000 combined metadata and candidate inspections' in page
-        assert '20 members' in page and '100 exact facts' in page
-        assert '100 recent publications' not in page
-        csrf = re.search(r'name="csrf" value="([^"]+)"', page)[1]
-        status, _, error = request(url, 'POST', '/knowledge/questions', {
-            'csrf': csrf, 'request_id': 'forged', 'question': 'Who?', 'actor_id': 'admin', 'approved': 'yes'})
-        assert status == 422 and model.calls == []
-        assert 'name="actor_id"' not in error and 'name="approved"' not in error
-        status, headers, _ = request(url, 'POST', '/knowledge/questions', {
-            'csrf': csrf, 'request_id': 'http-question', 'question': 'Which source account is known?'})
-        assert status == 303
-        location = headers['Location']
-        status, _, page = request(url, path=location)
-        assert status == 200 and '&lt;script&gt;Untrusted source&lt;/script&gt;' in page
-        assert '<script>Untrusted' not in page and '2026-10-01' in page
-        assert 'Actual support manifest' in page and 'synthetic-model-revision-v1' in page
-        assert 'No external search' in page and 'Costs' in page
-    with running(ReviewApp(db)) as url:
-        status, _, page = request(url, path=location)
-        assert status == 200 and '&lt;script&gt;Untrusted source' in page
+        assert status == 200 and re.search(r'data-conversations-view="questions"', page) and 'Untrusted' not in page
+        api = HttpApi(app, url)
+        conversation_id = api.post('/conversations', {'request_id': '15000000-0000-4000-8000-000000000001', 'payload': {}})[1]['data']['conversation_id']
+        status, error = api.post(f'/conversations/{conversation_id}/turns', {'request_id': '15000000-0000-4000-8000-000000000002', 'expected_head': 0, 'payload': {
+            'input': 'Who?', 'draft_version': None, 'actor_id': 'admin', 'approved': 'yes'}})
+        assert status == 400 and model.calls == []
+        # The router refuses an authority key before the K1 parser (reason null).
+        assert error['error']['code'] == 'invalid_request' and 'admin' not in json.dumps(error)
+        status, sent = api.post(f'/conversations/{conversation_id}/turns', {'request_id': '15000000-0000-4000-8000-000000000003', 'expected_head': 0, 'payload': {
+            'input': 'Which source account is known?', 'draft_version': None}})
+        assert status == 200
+        location = f"/conversation-turns/{sent['data']['turn_id']}"
+        assert api.post(location + '/answer', {'request_id': '15000000-0000-4000-8000-000000000004', 'payload': {}})[1]['data']['status'] == 'prepared'
+        status, read = api.get(location)
+        answer = read['data']['answer']
+        assert status == 200 and [finding['value'] for finding in answer['findings']] == ['<script>Untrusted source</script>']
+        assert answer['findings'][0]['captured_at'].startswith('2026-10-01')
+        assert answer['query_result_id'] and answer['model_version'] == 'synthetic-model-revision-v1'
+        assert answer['answer_basis'] == 'model_selected_exact_published_findings' and answer['operation_id']
+    restarted = ReviewApp(db, conversations=conversation_settings())
+    with running(restarted) as url:
+        api = HttpApi(restarted, url)
+        status, read = api.get(location)
+        assert status == 200 and read['data']['answer']['findings'][0]['value'] == '<script>Untrusted source</script>'
         evidence.revoke(observation.id)
-        status, _, page = request(url, path=location)
-        assert status == 200 and 'Untrusted source' not in page
-        assert 'withheld' in page
+        status, read = api.get(location)
+        assert status == 200 and 'Untrusted source' not in json.dumps(read)
+        assert read['data']['answer']['withheld_reason'] == 'answer_source_withdrawn' and read['data']['answer']['findings'] == []
     assert len(model.calls) == 1
 
 

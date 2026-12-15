@@ -68,11 +68,11 @@ def test_http_gap_review_approval_status_completion_and_later_ask_survive_restar
     journey, evidence, answer, _, model = journey_setup(stack, tmp_path)
     app = ReviewApp(journey.tasks.db, actor_id=HUMAN.actor_id, offline_route=journey.tasks.route,
                     model_route=journey.assistant.model_route, model_transport=model, model_credential='synthetic')
-    answer_path = f'/knowledge/answers/{answer["answer_id"]}?include_synthetic=yes'
+    answer_path = f'/answers/{answer["answer_id"]}?synthetic=true'
     action = f'/answers/{answer["answer_id"]}/enrichments'
     with running(app) as url:
-        answer_page = request(url, path=answer_path)[2]
-        assert 'Propose bounded enrichment' in answer_page
+        answer_page = HttpApi(app, url).get(answer_path)[1]['data']
+        assert answer_page['status'] == 'empty' and HttpApi(app, url).get(action + '?synthetic=true')[1]['data']['gap'] == 'missing_published_information'
         status, _, page = request(url, path=f'/knowledge/answers/{answer["answer_id"]}/enrichment/new?include_synthetic=yes')
         assert status == 200 and HttpApi(app, url).get(action + '?synthetic=true')[1]['data']['gap'] == 'missing_published_information'
         supplied = {'request_id': str(uuid.uuid4()), 'payload': {'include_synthetic': True}}
@@ -103,15 +103,24 @@ def test_http_gap_review_approval_status_completion_and_later_ask_survive_restar
         page = HttpApi(None, url).get(saved_path)[1]['data']
         assert page['completion']['outcome'] == 'usable_update' and request(url, path=f"/inbox/{page['completion']['event_id']}")[0] == 200 and page['later_question_href'] == '/knowledge/questions'
         assert 'Daily sunscreen review' not in json.dumps(page)
-        old = request(url, path=answer_path)[2]
-        assert saved_path.split('?')[0] in old and 'No usable selected finding.' in old
-        newer = form(request(url, path='/knowledge/questions')[2], '/knowledge/questions')
-        newer.update(question=[answer['question']], include_synthetic=['yes'])
-        status, headers, _ = request(url, 'POST', '/knowledge/questions', newer)
-        assert status == 303
+        # S15: the answer page and the question form are retired; CR4, AR3 and the K1 commands carry the same facts.
+        from conversation_support import settings as conversation_settings
+        from decisions_support import Api
+        restarted = Api(ReviewApp(journey.tasks.db, actor_id=HUMAN.actor_id, conversations=conversation_settings()))
+        restarted.app.conversations.migrate()
+        assert restarted.get(answer_path)[1]['data']['findings'] == []
+        listed = restarted.get(action + '?synthetic=true')[1]['data']['journeys']
+        assert [item['journey_id'] for item in listed] == [saved_path.split('/')[-1]]
+        with pytest.raises(StopIteration):
+            form(request(url, path='/knowledge/questions')[2], '/knowledge/questions')
+        conversation_id = restarted.post('/conversations', {'request_id': str(uuid.uuid4()), 'payload': {'include_synthetic': True}})[1]['data']['conversation_id']
+        turn_id = restarted.post(f'/conversations/{conversation_id}/turns', {'request_id': str(uuid.uuid4()), 'expected_head': 0,
+                                                                              'payload': {'input': answer['question'], 'draft_version': None}})[1]['data']['turn_id']
+        status, receipt = restarted.post(f'/conversation-turns/{turn_id}/answer', {'request_id': str(uuid.uuid4()), 'payload': {}})
+        assert status == 200 and receipt['data']['state'] == 'unavailable'
         # Restart without model configuration gives an explicit model-unavailable result,
         # not a gap that silently authorizes more collection.
-        assert 'model_route_unavailable' in request(url, path=headers['Location'])[2]
+        assert restarted.get(f'/conversation-turns/{turn_id}')[1]['data']['answer']['reason'] == 'model_route_unavailable'
 
 
 def test_expansion_outside_registered_keywords_needs_its_own_exact_approval(stack, tmp_path):

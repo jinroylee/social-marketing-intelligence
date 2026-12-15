@@ -142,7 +142,7 @@ def test_e29_local_review_marks_the_d4_s12_row_installed_and_keeps_the_s10_sente
     d4 = section(text, '### D4. Governed display validity')
     rows = [line for line in d4.splitlines() if line.startswith('| S12 campaign decisions |')]
     assert len(rows) == 1 and rows[0].startswith('| S12 campaign decisions | Installed in S12.')
-    assert [line for line in d4.splitlines() if line.startswith('| S15 conversations |')][0].count('Installed') == 0
+    assert [line for line in d4.splitlines() if line.startswith('| S15 conversations |')][0].startswith('| S15 conversations | Installed in S15.')
     assert 'both comparison modes, frozen-dataset and current-knowledge' in text
     table = section(text, '## Implemented routes and ownership')
     for route in RETIRED:

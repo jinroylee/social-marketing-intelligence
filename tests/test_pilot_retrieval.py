@@ -294,15 +294,20 @@ def test_installed_cli_question_current_comparison_and_blank_question_form(stack
     view = store.read_comparison(comparison['comparison_id'], HUMAN)
     assert view['knowledge_query']['scope']['selection_mode'] == 'accounts'
     assert view['coverage']['execution_profile']['scope_digest'] == view['knowledge_query']['coverage']['scope_digest']
-    with running(ReviewApp(stack[0])) as url:
+    from conversation_support import settings as conversation_settings
+    with running(app := ReviewApp(stack[0], conversations=conversation_settings())) as url:
+        # S15: the question form is retired; the same blank-scope question runs through CC1, CC2 and CC3 and CR3 shows its scope.
+        from decisions_support import HttpApi
         status, _, page = request(url, path='/knowledge/questions')
-        csrf = re.search(r'name="csrf" value="([^"]+)"', page)[1]
-        status, headers, _ = request(url, 'POST', '/knowledge/questions', {
-            'csrf': csrf, 'request_id': 'blank-form', 'question': 'Which uniqueinstalledterm accounts?', 'text': ''})
-        assert status == 303
-        status, _, page = request(url, path=headers['Location'])
-        assert status == 200 and 'uniqueinstalledterm' in page
-        assert 'human-literal-scope-v4' in page
+        assert status == 200 and re.search(r'data-conversations-view="questions"', page)
+        api = HttpApi(app, url)
+        conversation_id = api.post('/conversations', {'request_id': str(uuid.uuid4()), 'payload': {}})[1]['data']['conversation_id']
+        turn_id = api.post(f'/conversations/{conversation_id}/turns', {'request_id': str(uuid.uuid4()), 'expected_head': 0, 'payload': {
+            'input': 'Which uniqueinstalledterm accounts?', 'draft_version': None}})[1]['data']['turn_id']
+        assert api.post(f'/conversation-turns/{turn_id}/answer', {'request_id': str(uuid.uuid4()), 'payload': {}})[0] == 200
+        status, read = api.get(f'/conversation-turns/{turn_id}')
+        assert status == 200 and read['data']['input'] == 'Which uniqueinstalledterm accounts?'
+        assert read['data']['answer']['scope_compiler'] == 'human-literal-scope-v4'
 
 
 def test_more_than_100_accounts_preserves_overflow_continuation(stack):
