@@ -15,6 +15,7 @@ from smi_ingestion.evidence import EvidenceError
 
 from conversation_support import (AUTOMATION, MARKETER, OTHER, Barrier, Journey, lock_seam, model_inputs, owner_rows, reason, rid, settings,
                                   together)
+from decisions_support import snapshot
 
 pytestmark = pytest.mark.clock_sensitive
 
@@ -23,6 +24,10 @@ def item_bytes(ordinal, question, answer_id=None) -> int:
     """The canonical item length, written out independently of ``ContextItem`` (contract definition)."""
     return len(json.dumps({'answer_id': answer_id, 'ordinal': ordinal, 'question': question}, ensure_ascii=False, sort_keys=True,
                           separators=(',', ':')).encode('utf-8'))
+
+
+#: The most bytes that an answer ID adds to an item without one: a quoted canonical UUID (38 bytes) in place of ``null`` (4).
+RESERVE = 34
 
 
 def filler(ordinal, size) -> str:
@@ -275,14 +280,15 @@ def test_e09_e14_e99_context_window_and_byte_bound(stack):
         journey.restart(settings(max_context_bytes=bound))
         conversation_id = journey.conversation()
         ordinals = range(len(sizes), 0, -1)
-        texts = {ordinal: filler(ordinal, size) for ordinal, size in zip(ordinals, sizes, strict=True)}
+        # S15-R1-C3: each size is the counted size at send time, the item bytes of a turn without an answer plus RESERVE.
+        texts = {ordinal: filler(ordinal, size - RESERVE) for ordinal, size in zip(ordinals, sizes, strict=True)}
         for head in range(len(sizes)):
             journey.turn(conversation_id, texts[head + 1], head)
         last = journey.turn(conversation_id, 'last', len(sizes))
         found = members(journey, last)
         assert [m['disposition'] for m in found] == expected, (bound, sizes)
         assert [m['reason'] for m in found] == [('context_byte_limit' if d == 'omitted' else None) for d in expected]
-        assert [m['item_bytes'] for m in found] == list(sizes)
+        assert [m['item_bytes'] for m in found] == [size - RESERVE for size in sizes]
     journey.restart(settings(max_context_turns=0))
     conversation_id = journey.conversation()
     for head in range(3):
@@ -308,6 +314,106 @@ def test_e99_e98_cancelled_members_are_never_replaced(stack):
     assert 'context' not in model_inputs(journey.model)[-1]
     assert journey.sources(fourth)[1]['data']['context']['digest'] == hashlib.sha256(b'[]').hexdigest()
     del first
+
+
+def test_ac5_the_send_bound_reserves_the_answer_id_bytes(stack):
+    """S15-R1-C3: at send time each listed turn counts at its item bytes plus the most bytes that its answer ID can add."""
+    assert item_bytes(1, 'Aster', '00000000-0000-4000-8000-000000000001') - item_bytes(1, 'Aster') == RESERVE
+    bound = item_bytes(1, 'Aster') + RESERVE
+    journey = Journey(stack)
+    for limit, expected in ((item_bytes(1, 'Aster'), ('omitted', 'context_byte_limit')), (bound - 1, ('omitted', 'context_byte_limit')),
+                            (bound, ('included', None))):
+        journey.restart(settings(max_context_bytes=limit))
+        conversation_id = journey.conversation()
+        journey.turn(conversation_id, 'Aster', 0)
+        [member] = members(journey, journey.turn(conversation_id, 'Aster skincare price', 1))
+        assert (member['disposition'], member['reason'], member['item_bytes']) == (*expected, item_bytes(1, 'Aster')), limit
+    # A turn that has its answer counts at its item bytes: its answer ID adds nothing more.
+    journey.publish()
+    journey.restart(settings(max_context_bytes=bound))
+    conversation_id = journey.conversation()
+    _, answer_id = journey.answered(conversation_id, 'Aster', 0)
+    [member] = members(journey, journey.turn(conversation_id, 'Aster skincare price', 1))
+    assert (member['disposition'], member['item_bytes'], member['answer_id']) == ('included', bound, answer_id)
+
+
+def test_ac5_preparation_keeps_an_included_member_when_its_answer_id_appears(stack):
+    """S15-R1-C3: preparation applies no byte bound; an included member stays included when its answer ID appears."""
+    journey = Journey(stack)
+    journey.publish()
+    bound = item_bytes(1, 'Aster') + RESERVE
+    for limit, inputs in ((bound, ['Aster']), (2 * (1044 + RESERVE), [filler(1, 1044), filler(2, 1044)])):
+        journey.restart(settings(max_context_bytes=limit))
+        conversation_id = journey.conversation()
+        prior = [journey.turn(conversation_id, text, head) for head, text in enumerate(inputs)]
+        last = journey.turn(conversation_id, 'Aster skincare price', len(inputs))
+        assert [m['disposition'] for m in members(journey, last)] == ['included'] * len(inputs)
+        answers = {}
+        for ordinal, turn_id in enumerate(prior, start=1):
+            status, body = journey.prepare(turn_id)
+            assert status == 200, body
+            answers[ordinal] = body['data']['answer_id']
+        assert journey.prepare(last)[0] == 200
+        found = members(journey, last)
+        assert [(m['disposition'], m['reason'], m['answer_id']) for m in found] == [
+            ('included', None, answers[ordinal]) for ordinal in range(len(inputs), 0, -1)], limit
+        items = [ContextItem(ordinal, text, answers[ordinal]) for ordinal, text in enumerate(inputs, start=1)]
+        assert sum(m['item_bytes'] for m in found) == sum(item.item_bytes() for item in items) == limit
+        assert journey.sources(last)[1]['data']['context']['digest'] == context_digest([item.document() for item in items])
+        assert model_inputs(journey.model)[-1]['context'] == [item.document() for item in items]
+
+
+def test_ac5_preparation_applies_no_byte_bound_again(stack):
+    """S15-R1-C3: preparation omits only cancelled turns; a lower stored bound after acceptance changes no member."""
+    journey = Journey(stack)
+    journey.publish()
+    conversation_id = journey.conversation()
+    journey.turn(conversation_id, 'Aster', 0)
+    second = journey.turn(conversation_id, 'Aster skincare price', 1)
+    journey.sql('UPDATE conversation_turns SET context_max_bytes = 0 WHERE id = %s', (second,))
+    assert journey.prepare(second)[0] == 200
+    [member] = members(journey, second)
+    assert (member['disposition'], member['reason']) == ('included', None)
+    assert model_inputs(journey.model)[-1]['context'] == [{'answer_id': None, 'ordinal': 1, 'question': 'Aster'}]
+
+
+def full_window(journey) -> tuple[str, list[str]]:
+    """Five prior turns of 3,276 item bytes each (3,310 counted) and a sixth turn, all accepted before any preparation."""
+    conversation_id = journey.conversation()
+    prior = [journey.turn(conversation_id, filler(head + 1, 3276), head) for head in range(5)]
+    return journey.turn(conversation_id, 'Aster skincare price', 5), prior
+
+
+def test_ac5_s15_g26_a_full_16384_byte_window_keeps_its_members_and_gets_an_answer(stack):
+    """S15-R1-C3: with the answer-ID bytes reserved at send time, a full window always fits the 16,384-byte context port."""
+    journey = Journey(stack, storage=settings(max_context_turns=10, max_context_bytes=16_384))
+    journey.publish()
+    last, prior = full_window(journey)
+    accepted = [(m['ordinal'], m['disposition']) for m in members(journey, last)]
+    # 4 x 3,310 = 13,240 counted bytes; the fifth would make 16,550.
+    assert accepted == [(5, 'included'), (4, 'included'), (3, 'included'), (2, 'included'), (1, 'omitted')]
+    for turn_id in prior:
+        assert journey.prepare(turn_id)[0] == 200
+    status, body = journey.prepare(last)
+    assert (status, body['data']['status']) == (200, 'prepared'), body
+    found = members(journey, last)
+    assert [(m['ordinal'], m['disposition']) for m in found] == accepted
+    assert sum(m['item_bytes'] for m in found if m['disposition'] == 'included') == 4 * (3276 + RESERVE)
+    assert [item['ordinal'] for item in model_inputs(journey.model)[-1]['context']] == [2, 3, 4, 5]
+
+
+def test_ac5_prepare_refuses_a_stored_context_over_the_port_bound_before_any_write(stack):
+    """S15-R1-C3: a stored context that would exceed the 16,384-byte port fails before any model call, with no row change."""
+    journey = Journey(stack, storage=settings(max_context_turns=10, max_context_bytes=16_384))
+    journey.publish()
+    last, prior = full_window(journey)
+    for turn_id in prior:
+        assert journey.prepare(turn_id)[0] == 200
+    journey.sql("UPDATE turn_context_members SET disposition = 'included', reason = NULL WHERE turn_id = %s AND member_ordinal = 1", (last,))
+    calls, before = len(model_inputs(journey.model)), snapshot(journey.db)
+    status, body = journey.prepare(last)
+    assert (status, reason(body)) == (409, ('conflict', 'conversation_state_unreadable'))
+    assert snapshot(journey.db) == before and len(model_inputs(journey.model)) == calls
 
 
 def test_e111_context_digest_is_the_sha256_of_the_canonical_items(stack):
