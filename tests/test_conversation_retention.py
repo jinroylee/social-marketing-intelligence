@@ -132,6 +132,17 @@ def test_e51_a_deletion_during_preparation_removes_the_question_of_the_new_answe
     assert journey.count('conversation_turns') == 0 and text_hits(journey.db, ('jiyeon',)) == []
 
 
+def test_ac10_answers_can_exceed_the_limit(stack):
+    """C5: the limit bounds the removed conversations; `answers` also counts every answer of a removed conversation."""
+    journey = Journey(stack)
+    journey.publish('account-1', 'Aster skincare')
+    conversation_id = journey.conversation()
+    journey.answered(conversation_id, 'Aster skincare', 0)
+    journey.answered(conversation_id, 'Aster price', 1)
+    journey.sql("UPDATE assistant_conversations SET expires_at = now() - interval '1 second' WHERE id = %s", (conversation_id,))
+    assert journey.owner.expire(limit=1) == {'conversations': 1, 'drafts': 0, 'answers': 2}
+
+
 def test_e74_e80_e109_each_command_expires_first_and_a_refusal_keeps_the_expiry(stack):
     journey = Journey(stack)
     journey.publish()

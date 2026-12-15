@@ -58,3 +58,17 @@ def test_e31_retired_flow_phrases_are_gone_or_say_retired():
         for line in body.splitlines():
             if 'POST /knowledge/questions' in line:
                 assert 'retired' in line or '404' in line, (name, line[:200])
+
+
+def test_ac10_the_limit_text_names_the_three_bounded_sets():
+    """C5: `--limit N` bounds the conversations, the drafts and the answers without a turn; `answers` can be larger than N."""
+    from smi_assistant.conversations import Conversations
+
+    development = text('docs/development.md')
+    assert 'bounds each of the three counts' not in development
+    expiry = development[development.index('### Conversation expiry'):]
+    expiry = expiry[:expiry.index('\n## ')]
+    assert 'answers without a turn' in expiry and 'can be larger than N' in expiry
+    docstring = ' '.join((Conversations.expire.__doc__ or '').split())
+    assert 'bounds each count' not in docstring
+    assert 'answers without a turn' in docstring and 'can be larger than' in docstring
