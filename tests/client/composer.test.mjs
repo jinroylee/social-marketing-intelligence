@@ -253,6 +253,26 @@ test('AC14: a leave during a draft save saves the newest text after draftSaved',
   }
 });
 
+test('E89 and E90: an exact resend waits for the draft save in flight and keeps its body', () => {
+  const sent = run(start(), {type: 'input', text: 'q'}, {type: 'send', requestId: 'r1'});
+  const first = sends(sent.effects)[0];
+  const waiting = run(sent.state, {type: 'sendFailed', outcome: 'uncertain'}, {type: 'draftDue'}, {type: 'send', requestId: 'r2'});
+  assert.deepEqual(sends(waiting.effects), []);
+  assert.equal(waiting.state.locked, true);
+  const released = run(waiting.state, {type: 'draftSaved', version: 4});
+  assert.deepEqual(sends(released.effects).map(({requestId, body}) => ({requestId, body})), [{requestId: 'r1', body: first.body}]);
+  // The resend carried draft version 3, so the server kept the saved draft: the receipt empties it with one CC5 at version 4.
+  const accepted = run(released.state, {type: 'sendAccepted', draftVersion: 4});
+  assert.equal(accepted.state.text, '');
+  assert.equal(accepted.state.locked, false);
+  assert.deepEqual(saveFields(accepted.effects), [{text: '', expectedVersion: 4, keepalive: false}]);
+  // Control: a resend before any save carries the current version; the server emptied the draft, so no CC5.
+  const direct = run(sent.state, {type: 'sendFailed', outcome: 'uncertain'}, {type: 'send', requestId: 'r2'}, {type: 'sendAccepted', draftVersion: 4});
+  assert.deepEqual(saves(direct.effects), []);
+  assert.equal(direct.state.saved, '');
+  assert.equal(direct.state.version, 4);
+});
+
 /** Run `steps` against a draft and turn server that follows AC4 and AC9, and check the one-request rules at each effect. A step is a
  * composer event or a server step: `saveDone` (a CC5 at the stored version saves, else it is a draft conflict), `saveFail`,
  * `sendDone` (a CC2 empties the draft only when it carries the stored draft version; a known request ID must have the same body),

@@ -1165,3 +1165,55 @@ test('AC13: each leave event during a held CC5 sends the newest text when the CC
       [['older', 3, false], ['newest 초안', 4, name !== 'thread']], name);
   }
 });
+
+/** A CC2 and CC5 stub that keeps the draft text and version as the owner does (AC4, AC9). The first CC2 is lost before the server. */
+function draftServer({holdSave = false} = {}) {
+  const server = {text: 'A stored draft', version: 3, turns: new Map(), releases: []};
+  const saveDraft = (path, body) => {
+    const answer = () => {
+      if (body.expected_head !== server.version) return commandError('conflict', 'conversation_draft_conflict')(path, body);
+      server.text = body.payload.text;
+      server.version += 1;
+      return receiptOf(receipt({status: 'saved', draft_version: server.version}))(path, body);
+    };
+    return holdSave ? new Promise(resolve => server.releases.push(() => resolve(answer()))) : answer();
+  };
+  let lost = false;
+  const send = (path, body) => {
+    if (!lost) { lost = true; return commandError('unavailable', null, 'unknown-external-response')(path, body); }
+    if (!server.turns.has(body.request_id)) {
+      server.turns.set(body.request_id, body);
+      if (body.payload.draft_version === server.version) { server.text = ''; server.version += 1; }
+    }
+    return receiptOf(receipt({turn_id: T2, draft_version: server.version}))(path, body);
+  };
+  return {server, routes: threadRoutes({[`POST /conversations/${C}/draft`]: saveDraft, [`POST /conversations/${C}/turns`]: send,
+    [`POST /conversation-turns/${T2}/answer`]: held})};
+}
+
+test('E90: after a lost send, an automatic save and an exact resend, the sent text is not the server draft', async () => {
+  for (const name of ['save held', 'save finished', 'no save']) {
+    const {server, routes} = draftServer({holdSave: name === 'save held'});
+    const s = setup({routes});
+    await s.settle();
+    s.type('question to send');
+    s.enter();
+    await s.settle();
+    if (name !== 'no save') { await s.time.tick(1000); await s.settle(); }
+    s.enter();
+    await s.settle();
+    if (name === 'save held') {
+      assert.equal(s.posts(`/conversations/${C}/turns`).length, 1, `${name}: the resend waits for the save`);
+      server.releases.shift()();
+      await s.settle();
+    }
+    await s.settle();
+    const sends = s.posts(`/conversations/${C}/turns`);
+    assert.equal(sends.length, 2, name);
+    assert.deepEqual(sends[1].body, sends[0].body, name);
+    assert.equal(server.turns.size, 1, name);
+    assert.equal(s.box().value, '', name);
+    assert.equal(server.text, '', name);
+    if (name === 'no save') assert.equal(s.posts(`/conversations/${C}/draft`).length, 0, name);
+  }
+});
