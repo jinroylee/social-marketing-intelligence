@@ -24,6 +24,8 @@ MAX_TEXT_BYTES = 4_000
 MAX_TITLE_CODE_POINTS = 120
 MAX_TURNS = 500
 MAX_VERSION = 2_147_483_647
+MAX_CONTEXT_TURNS = 10
+MAX_CONTEXT_BYTES = 16_384
 INTERRUPTION_SECONDS = 120
 FIRST_INPUT_CUT = 200
 
@@ -92,7 +94,7 @@ class ConversationSettings:
         if (type(self.enabled) is not bool or not all(type(value) is int for value in (
                 self.retention_days, self.draft_retention_days, self.max_context_turns, self.max_context_bytes))
                 or not 1 <= self.retention_days <= 3650 or not 1 <= self.draft_retention_days <= self.retention_days
-                or not 0 <= self.max_context_turns <= 10 or not 0 <= self.max_context_bytes <= 16_384):
+                or not 0 <= self.max_context_turns <= MAX_CONTEXT_TURNS or not 0 <= self.max_context_bytes <= MAX_CONTEXT_BYTES):
             raise ValueError('invalid_conversation_settings')
 
     def document(self) -> dict[str, Any]:

@@ -27,7 +27,7 @@ from smi_ingestion.evidence import EvidenceError
 from smi_ingestion.evidence_sets import ActorContext
 
 from . import codes
-from .model import (FIRST_INPUT_CUT, MAX_TURNS, MAX_VERSION, UNREADABLE_ANSWER, Candidate, ConversationSettings, select_context,
+from .model import (FIRST_INPUT_CUT, MAX_CONTEXT_BYTES, MAX_CONTEXT_TURNS, MAX_TURNS, MAX_VERSION, UNREADABLE_ANSWER, Candidate, ConversationSettings, select_context,
                     turn_state, valid_draft, valid_input, valid_title, version_value)
 
 UNREADABLE = {'state': 'unreadable', 'code': codes.K1_VALUE_UNREADABLE}
@@ -42,10 +42,15 @@ def _readable(expression: sql.Composable) -> sql.Composed:
     return sql.SQL('({e} BETWEEN {low}::timestamptz AND {high}::timestamptz)').format(e=expression, low=sql.Literal(_LOW), high=sql.Literal(_HIGH))
 
 
-def _guarded(expression: sql.Composable, name: str) -> sql.Composed:
-    """Select a time as ``name`` when readable, else null, and the flag ``<name>__damaged``."""
+def _guarded(expression: sql.Composable, name: str, *terms: sql.Composable) -> sql.Composed:
+    """Select a time as ``name`` when readable, else null, and the flag ``<name>__damaged``.
+
+    ``terms`` are the stored times that ``expression`` is computed from (the two terms of an effective expiry). A
+    damaged term makes the value unreadable also when the result is readable; a null term is no term.
+    """
+    readable = sql.SQL(' AND ').join([_readable(expression), *(sql.SQL('({t} IS NULL OR {r})').format(t=t, r=_readable(t)) for t in terms)])
     return sql.SQL('CASE WHEN {r} THEN {e} END AS {a}, ({e} IS NOT NULL AND NOT coalesce({r}, false)) AS {d}').format(
-        r=_readable(expression), e=expression, a=sql.Identifier(name), d=sql.Identifier(name + '__damaged'))
+        r=readable, e=expression, a=sql.Identifier(name), d=sql.Identifier(name + '__damaged'))
 
 
 class ConversationConflict(EvidenceError):
@@ -198,7 +203,7 @@ class Conversations:
     def _turn_row(self, connection, turn_id: str, actor: ActorContext) -> dict:
         identity = _identity(turn_id, codes.CONVERSATION_TURN_NOT_FOUND)
         row = connection.execute(sql.SQL(
-            'SELECT t.id, t.conversation_id, t.input, t.context_max_bytes, c.include_synthetic, {times} FROM conversation_turns t '
+            'SELECT t.id, t.conversation_id, t.input, t.context_max_turns, t.context_max_bytes, c.include_synthetic, {times} FROM conversation_turns t '
             'JOIN assistant_conversations c ON c.id = t.conversation_id WHERE t.id = %s AND t.workspace_id = %s AND c.actor_id = %s').format(
             times=_times('t', 'preparation_started_at', 'cancelled_at')), (identity, self.workspace_id, actor.actor_id)).fetchone()
         _require(row is not None, codes.CONVERSATION_TURN_NOT_FOUND)
@@ -356,6 +361,9 @@ class Conversations:
             turn = self._turn_row(connection, turn_id, actor)
             self._current(self._conversation(connection, conversation_id, actor))
             _require(not turn['cancelled_at__damaged'] and not turn['preparation_started_at__damaged'], codes.CONVERSATION_STATE_UNREADABLE)
+            # The stored acceptance bounds fix the context; a value outside the settings range is damaged state.
+            _require(_bounded(turn['context_max_turns'], 0, MAX_CONTEXT_TURNS) == turn['context_max_turns']
+                     and _bounded(turn['context_max_bytes'], 0, MAX_CONTEXT_BYTES) == turn['context_max_bytes'], codes.CONVERSATION_STATE_UNREADABLE)
             _require(turn['cancelled_at'] is None, codes.CONVERSATION_TURN_CANCELLED)
             if turn['preparation_started_at'] is not None:
                 answer_id = self.assistant.find_answers(['k1:turn:' + turn_id], actor, connection=connection).get('k1:turn:' + turn_id)
@@ -384,6 +392,7 @@ class Conversations:
         members = connection.execute('SELECT m.position, m.member_turn_id, m.member_ordinal, m.disposition, t.input, t.cancelled_at '
                                      'FROM turn_context_members m JOIN conversation_turns t ON t.id = m.member_turn_id '
                                      'WHERE m.turn_id = %s ORDER BY m.position', (turn['id'],)).fetchall()
+        _require(all(_bounded(m['member_ordinal'], 1, MAX_TURNS) == m['member_ordinal'] for m in members), codes.CONVERSATION_STATE_UNREADABLE)
         answers = self.assistant.find_answers(['k1:turn:' + str(m['member_turn_id']) for m in members], actor, connection=connection)
         candidates = [Candidate(str(m['member_turn_id']), m['member_ordinal'], m['input'],
                                 m['disposition'] == 'cancelled' or m['disposition'] == 'included' and m['cancelled_at'] is not None,
@@ -514,8 +523,9 @@ class Conversations:
             'd.version AS draft_version, d.text AS draft_text, ({de} <= now()) IS TRUE AS draft_is_expired, {ds}, {dx}, {dd} '
             'FROM assistant_conversations c LEFT JOIN conversation_drafts d ON d.conversation_id = c.id').format(
             ct=_times('c', 'created_at', 'last_activity_at'), e=self._conversation_expiry(),
-            ee=_guarded(self._conversation_expiry(), 'effective_expires_at'), de=self._draft_expiry(),
-            ds=_guarded(sql.Identifier('d', 'saved_at'), 'draft_saved_at'), dx=_guarded(self._draft_expiry(), 'draft_expires_at'),
+            ee=_guarded(self._conversation_expiry(), 'effective_expires_at', sql.Identifier('c', 'expires_at'), sql.Identifier('c', 'last_activity_at')),
+            de=self._draft_expiry(), ds=_guarded(sql.Identifier('d', 'saved_at'), 'draft_saved_at'),
+            dx=_guarded(self._draft_expiry(), 'draft_expires_at', sql.Identifier('d', 'expires_at'), sql.Identifier('d', 'saved_at')),
             dd=_guarded(sql.Identifier('d', 'expired_at'), 'draft_expired_at'))
 
     def _draft(self, row: dict) -> dict | None:
@@ -623,12 +633,14 @@ class Conversations:
         return {'turn_id': identity, 'conversation_id': str(t['conversation_id']), 'ordinal': _bounded(t['ordinal'], 1, MAX_TURNS),
                 'input': None if hidden else t['input'], 'state': state, 'accepted_at': _time(t, 'accepted_at'),
                 'preparation_started_at': _time(t, 'preparation_started_at'), 'cancelled_at': _time(t, 'cancelled_at'),
-                'context': {'members': [{'position': m['position'], 'turn_id': str(m['member_turn_id']), 'ordinal': _bounded(m['member_ordinal'], 1, MAX_TURNS),
-                                         'disposition': m['disposition'], 'reason': m['reason'], 'item_bytes': m['item_bytes'],
+                'context': {'members': [{'position': _bounded(m['position'], 1, MAX_CONTEXT_TURNS), 'turn_id': str(m['member_turn_id']),
+                                         'ordinal': _bounded(m['member_ordinal'], 1, MAX_TURNS), 'disposition': m['disposition'],
+                                         'reason': m['reason'], 'item_bytes': _bounded(m['item_bytes'], 0, MAX_VERSION),
                                          'answer_id': str(m['answer_id']) if m['answer_id'] else None, 'input': None if hidden else m['input']}
                                         for m in members],
                             'older_omitted_count': _bounded(t['older_omitted_count'], 0, MAX_TURNS), 'digest': t['context_digest'],
-                            'max_turns': t['context_max_turns'], 'max_bytes': t['context_max_bytes']},
+                            'max_turns': _bounded(t['context_max_turns'], 0, MAX_CONTEXT_TURNS),
+                            'max_bytes': _bounded(t['context_max_bytes'], 0, MAX_CONTEXT_BYTES)},
                 'answer_id': answer_id, 'answer': answer, 'include_synthetic': t['include_synthetic']}
 
     def answer(self, answer_id: str, actor: ActorContext, *, include_synthetic: bool = False) -> dict:
