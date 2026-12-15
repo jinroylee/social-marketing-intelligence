@@ -10,8 +10,6 @@ is missing) and the read never raises for a stored value (S14 AC2, E15, E28, E30
 
 from __future__ import annotations
 
-import json
-import math
 from collections.abc import Mapping
 from datetime import UTC
 from typing import Any
@@ -23,6 +21,7 @@ from smi_ingestion.adapters.keyword_fixture import ROUTE as KEYWORD_ROUTE, valid
 from smi_ingestion.adapters.local import parse_time
 from smi_ingestion.adapters.tiktok_keyword import ROUTE as LIVE_ROUTE
 from smi_ingestion.evidence import EvidenceError
+from smi_ingestion.stored_json import intact as _valid, marked_loads as loads
 
 from .status import INTENTS, LIMIT_KEYS, MAX_COUNT, TASK_ROUTES, _identifier
 from .progress import canonical_task_id
@@ -51,50 +50,9 @@ def readable_time(table: str, column: str) -> sql.Composed:
         name=name, alias=sql.Identifier(column))
 
 
-class _Damaged:
-    """A stored JSON value that the reader refuses: an oversized or non-finite number or too deep nesting."""
-
-
-DAMAGED = _Damaged()
-
-
 def unreadable() -> dict[str, str]:
     """The S14 unreadable value."""
     return {'state': 'unreadable', 'code': A1_VALUE_UNREADABLE}
-
-
-def _number(text: str) -> Any:
-    try:
-        return int(text)
-    except ValueError:
-        return DAMAGED
-
-
-def _float(text: str) -> Any:
-    value = float(text)
-    return value if math.isfinite(value) else DAMAGED
-
-
-def loads(data: Any) -> Any:
-    """Decode stored JSON; a value that the decoder refuses becomes ``DAMAGED`` (the whole value or the number)."""
-    try:
-        return json.loads(data, parse_int=_number, parse_float=_float, parse_constant=lambda _: DAMAGED)
-    except (RecursionError, ValueError):
-        return DAMAGED
-
-
-def _valid(value: Any) -> bool:
-    """Whether a decoded value holds no damaged marker (an iterative walk, so deep values cannot raise)."""
-    stack = [value]
-    while stack:
-        item = stack.pop()
-        if item is DAMAGED:
-            return False
-        if isinstance(item, dict):
-            stack.extend(item.values())
-        elif isinstance(item, list):
-            stack.extend(item)
-    return True
 
 
 def _time(value: Any) -> str | None:
