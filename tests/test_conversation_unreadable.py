@@ -12,7 +12,7 @@ from __future__ import annotations
 from psycopg import sql
 import pytest
 
-from conversation_support import Journey, reason
+from conversation_support import Journey, model_inputs, reason
 from decisions_support import snapshot
 
 UNREADABLE = {'state': 'unreadable', 'code': 'k1_value_unreadable'}
@@ -112,3 +112,76 @@ def test_e108_ac6_a_damaged_member_ordinal_makes_prepare_refuse(stack):
     status, body = journey.prepare(turn_id)
     assert (status, reason(body)) == (409, ('conflict', 'conversation_state_unreadable'))
     assert snapshot(journey.db) == before and journey.model.calls == []
+
+
+TURN_STATES = ('accepted', 'preparing', 'interrupted', 'cancelled', 'complete', 'partial', 'unavailable', 'failed')
+
+
+def answered_turn(journey) -> tuple[str, str, str]:
+    journey.publish()
+    conversation_id = journey.conversation()
+    turn_id, answer_id = journey.answered(conversation_id, 'Aster skincare', 0)
+    return conversation_id, turn_id, answer_id
+
+
+@pytest.mark.parametrize('damaged', DAMAGED_TIMES)
+@pytest.mark.parametrize('column', ['recorded_at', 'finished_at', 'question_removed_at'])
+def test_e108_a_damaged_answer_time_reads_as_unreadable(stack, column, damaged):
+    """C4 layer 1: a damaged answer time never raises at the driver; CR2, CR3 and CR4 answer 200."""
+    journey = Journey(stack)
+    conversation_id, turn_id, answer_id = answered_turn(journey)
+    control = journey.log(conversation_id)['turns'][0]['state']
+    journey.sql(sql.SQL('UPDATE knowledge_answers SET {} = %s::timestamptz WHERE id = %s').format(sql.Identifier(column)), (damaged, answer_id))
+    log_state = journey.log(conversation_id)['turns'][0]['state']
+    status, sources = journey.sources(turn_id)
+    assert status == 200, sources
+    status, page = journey.api.get(f'/answers/{answer_id}')
+    assert status == 200, page
+    turn, answers = sources['data']['turn'] if 'turn' in sources['data'] else sources['data'], [sources['data']['answer'], page['data']]
+    assert log_state == turn['state'] and log_state in TURN_STATES
+    if column == 'finished_at':
+        assert log_state == control
+    for answer in answers:
+        for key in ('recorded_at', 'finished_at'):
+            assert (answer[key] == UNREADABLE) is (key == column), (key, answer[key])
+    assert (page['data']['question'], page['data']['question_state']) == (
+        (None, 'removed') if column == 'question_removed_at' else ('Aster skincare', 'kept'))
+
+
+@pytest.mark.parametrize('damaged', DAMAGED_TIMES)
+def test_e108_a_damaged_member_cancellation_refuses_send_and_prepare(stack, damaged):
+    """C4 layer 2: a damaged prior `cancelled_at` in the context window refuses send and prepare with no row change and no model call."""
+    journey = Journey(stack)
+    journey.publish()
+    conversation_id = journey.conversation()
+    first = journey.turn(conversation_id, 'Aster', 0)
+    second = journey.turn(conversation_id, 'Aster price', 1)
+    journey.sql('UPDATE conversation_turns SET cancelled_at = %s::timestamptz WHERE id = %s', (damaged, first))
+    calls, before = len(model_inputs(journey.model)), snapshot(journey.db)
+    status, body = journey.send(conversation_id, 'Aster shade', 2)
+    assert (status, reason(body)) == (409, ('conflict', 'conversation_state_unreadable'))
+    status, body = journey.prepare(second)
+    assert (status, reason(body)) == (409, ('conflict', 'conversation_state_unreadable'))
+    assert snapshot(journey.db) == before and len(model_inputs(journey.model)) == calls
+
+
+@pytest.mark.parametrize('ordinal', [0, 501])
+def test_e108_a_damaged_prior_ordinal_refuses_send(stack, ordinal):
+    """C4 class check: a prior turn ordinal outside 1-500 in the context window refuses send with no row change."""
+    journey = Journey(stack)
+    conversation_id = journey.conversation()
+    first = journey.turn(conversation_id, 'Aster', 0)
+    journey.sql('UPDATE conversation_turns SET ordinal = %s WHERE id = %s', (ordinal, first))
+    before = snapshot(journey.db)
+    status, body = journey.send(conversation_id, 'Aster price', 1)
+    assert (status, reason(body)) == (409, ('conflict', 'conversation_state_unreadable'))
+    assert snapshot(journey.db) == before
+
+
+def test_e108_a_damaged_question_removal_time_still_deletes(stack):
+    """C4 class check: CC6 removes a conversation whose turn answer has a damaged non-null `question_removed_at` (a removed question)."""
+    journey = Journey(stack)
+    conversation_id, _, answer_id = answered_turn(journey)
+    journey.sql("UPDATE knowledge_answers SET question_removed_at = 'infinity' WHERE id = %s", (answer_id,))
+    status, body = journey.delete(conversation_id)
+    assert (status, body['data']['status']) == (200, 'deleted'), body
