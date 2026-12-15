@@ -96,8 +96,10 @@ function trySend(state, requestId, extra = []) {
   if (state.locked || isBlank(state.text)) return result(state, extra);
   if (tooLong(state.text)) return result({...state, message: 'tooLong'}, extra);
   const locked = {...state, locked: true, due: false, message: state.message === ERROR.CONFLICT ? ERROR.CONFLICT : null};
-  // An exact resend after an unknown outcome keeps the request ID and the body; a changed text is a new request.
+  // An exact resend after an unknown outcome keeps the request ID and the body; a changed text is a new request. It also waits for
+  // a save in flight.
   if (state.retry && state.retry.body.input === state.text) {
+    if (state.saving) return result({...locked, waiting: Object.freeze({command: state.retry})}, [...extra, CANCEL]);
     const sent = sendNow(locked, state.retry);
     return {state: sent.state, effects: Object.freeze([...extra, ...sent.effects])};
   }
@@ -106,10 +108,10 @@ function trySend(state, requestId, extra = []) {
   const sent = sendNow(locked, command(requestId, state.text, state));
   return {state: sent.state, effects: Object.freeze([...extra, ...sent.effects])};
 }
-/** Send the waiting command, if any, after the save in flight ended. */
+/** Send the waiting command, if any, after the save in flight ended: an exact resend as it was, else with the known draft version. */
 function release(state, effects = []) {
   if (!state.waiting) return result(state, effects);
-  const sent = sendNow(state, command(state.waiting.requestId, state.waiting.input, state));
+  const sent = sendNow(state, state.waiting.command ?? command(state.waiting.requestId, state.waiting.input, state));
   return {state: sent.state, effects: Object.freeze([...effects, ...sent.effects])};
 }
 /** The save that a leave asked for during a save or a send, now that it can go; else `fallback`. */
@@ -150,10 +152,15 @@ export function reduceComposer(state, event) {
     case 'sendAccepted': {
       if (!state.locked) return result(state);
       const draftVersion = version(event.draftVersion);
-      // The server empties the draft in the same transaction when the send carried the current draft version.
-      const next = {...state, locked: false, sending: null, retry: null, text: '', leaving: null, message: state.conflicted ? ERROR.CONFLICT : null,
-        ...(draftVersion === null ? {} : {version: draftVersion, saved: ''})};
-      return result(next, [CANCEL]);
+      const next = {...state, locked: false, sending: null, retry: null, text: '', leaving: null, message: state.conflicted ? ERROR.CONFLICT : null};
+      if (draftVersion === null) return result(next, [CANCEL]);
+      // The server empties the draft in the same transaction when the send carried the current draft version. An exact resend can
+      // carry an older version (a save ended after its first try): then the server kept the saved text, and one save empties it
+      // at the known version, so a draft that another tab changed gives a conflict and is not overwritten.
+      if (state.sending?.body.draftVersion === state.version) return result({...next, version: draftVersion, saved: ''}, [CANCEL]);
+      if (!canSave(next)) return result(next, [CANCEL]);
+      const started = save(next, state.leaving === 'page');
+      return result(started.state, [CANCEL, started.effect]);
     }
     case 'sendConflict':
       if (!state.locked) return result(state);

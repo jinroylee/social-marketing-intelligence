@@ -1207,6 +1207,8 @@ test('E90: after a lost send, an automatic save and an exact resend, the sent te
       server.releases.shift()();
       await s.settle();
     }
+    // Release each later held save (the save that empties the draft after the receipt).
+    while (server.releases.length) { server.releases.shift()(); await s.settle(); }
     await s.settle();
     const sends = s.posts(`/conversations/${C}/turns`);
     assert.equal(sends.length, 2, name);
