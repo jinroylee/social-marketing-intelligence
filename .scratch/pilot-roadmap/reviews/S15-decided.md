@@ -24,3 +24,11 @@
 - Check record (staged): recorded at f58455d6 (its product files equal the code head 0c57794b), exit 1 at the guard, `valid` true, test stages not run. Diagnostics: 7 PROTECTED_CHANGE (6 AGENTS.md files and the new CLAUDE.md link), 13 TEST_CHANGE, 26 ASSERTION_CHANGE.
 - Full suite (staged log): one managed run at 7edc0cfd, 6545 passed and 1 failed (a client literal check, fixed in 56e7e748; the affected files passed in a targeted run). Node: 214 passed.
 - Holdout gate 1 found 1 product defect and contract points; the corrections are in 0c57794b (the code head under review). Gate 3: all 394 independent tests pass. After the full run, product code changed in src/smi_assistant/conversations, src/smi_review/conversation_reads.py, src/smi_review/decisions/reply.py and the client; each change has focused test runs; there is no full run at the review head yet.
+
+## Round 1 (reviews/S15-r1/)
+- All 6 findings (C1 to C6) were accepted and corrected (reviews/S15-r1/accepted.md). Answerer rule S15-R1-C3: at send time the byte bound counts each listed turn at its size plus the largest number of bytes that its answer ID can add; at preparation no byte bound is applied again and only cancelled turns are omitted; a request over the port limit fails before any model call with a clear reason.
+- Known limit: when the browser destroys the page while a draft save is in flight, no script runs after the response.
+
+## Test evidence at the round 2 head (supersedes the list above)
+- Check record S15-r1fix (staged): recorded at 97374a11 (code head 3f7c1f6b plus text-only commits), exit 1 at the guard, `valid` true, test stages not run. Diagnostics: 7 PROTECTED_CHANGE (6 AGENTS.md files and the new CLAUDE.md link), 16 TEST_CHANGE, 32 ASSERTION_CHANGE on the lines of the contract Risk flags.
+- Full suite (staged log): one managed run at 3f7c1f6b, 6595 passed and 1 failed (`test_role_worktrees_round1::test_runtime_npm_config_isolation`: `npm ci` failed while the network was down; the test passes alone). Node: 220 passed.
