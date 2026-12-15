@@ -1,3 +1,11 @@
+NEXT (2026-12-15; written for a fresh session)
+- S14 CLOSED WITH KNOWN ISSUES (owner sign-off approval 2026-12-15; green record 31425e9 label S14-final, exit 0, Python 6,439 passed, Node 161 passed; trust entry S14-signoff-2026-12-14). Completed spec tickets: 14. Next owner checkpoint at 20. Known issues: reviews/S14-known-issues.md.
+- Next: S15 plan phase (spec 15-conversations.md, depends S14, S10, S07, S02; wayfinder, size L), then S16, S18, S20 (W02 acceptance at S20 plan), S21-S24, S26-S30. Skip and report U1, W01, W02 and live/human tickets. Do NOT start H6.
+- Carried: fold S11 known issues R2-C1/R2-C3 into the next ticket that changes src/smi_ingestion/runner.py.
+- Owner rule (2026-12-13): ask less. Take the recommended option or ask the Answerer; one sign-off question per ticket (memory ask-owner-less).
+- Readers: review gen 8e5bb667, validator gen 7903cb8a (refresh to the new head before the next review). Review lead: Codex first each round (Codex 0.177.4; preflight reads its tabbed status), Claude fallback `rf` if blocked.
+- Lessons of S14: trace every existing test before the contract Risk flags (the list was extended five times); do a full serial run at the final head before the sign-off pack; keep the Mac on AC power (battery sleep made a 2 h run take 11 h).
+
 NEXT (2026-12-12; written for a fresh session)
 - S13 CLOSED WITH KNOWN ISSUES (owner final approval 2026-12-12). Completed spec tickets: 13. Next owner checkpoint at 20. Next: S14 plan phase (depends S13, S10), then S15, S16, S18, S20 (W02 acceptance at S20 plan), S21-S24, S26-S30. Skip and report U1, W01, W02 and live/human tickets. Do NOT start H6. Review lead: roles.json agent claude by S13-Q4 while the Codex quota is low (weekly resets 13 Dec); try Codex first when the preflight allows.
 

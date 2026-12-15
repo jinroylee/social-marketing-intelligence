@@ -187,3 +187,4 @@ only the lines whose class occurred in 2 or more spec tickets. A preflight item 
   - S14 retro, known issue (parity check): S14-PC-F3, the answer link of the scope review drops `?include_synthetic=yes`, so the answer page gives 422.
   - S14 retro, known issue (parity check): S14-PC-F4, the new proposal list has no link to `/proposals/new`.
   - S14 retro, recorded outside S14: the S12 R5 `_own_request` pre-check has the two-campaign race of S14-R1-C1.
+- mypy on the whole tree fails (93 errors at the S14 head, 132 on main); the types stage checks only changed files.
