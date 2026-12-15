@@ -64,7 +64,7 @@ const L = Object.freeze({
   sending: tr => tr.t('conversation.composer.sending'), keepMine: tr => tr.t('conversation.draft.keepMine'),
   loadSaved: tr => tr.t('conversation.draft.loadSaved'), deleteConfirm: tr => tr.t('conversation.delete.confirm'),
   deleteButton: tr => tr.t('conversation.delete.button'), uncertain: tr => tr.t('conversation.command.uncertain'),
-  retrySame: tr => tr.t('conversation.command.retrySame'), proposal: tr => tr.t('research.link.proposal'), task: tr => tr.t('research.link.task'),
+  retrySame: tr => tr.t('conversation.command.retrySame'), task: tr => tr.t('research.link.task'),
 });
 /** The composer messages of composer.mjs (`state.message`). */
 export const COMPOSER_MESSAGE_TEXT = Object.freeze({
@@ -269,13 +269,15 @@ export function mountConversations({document, api, translator, freshness, locati
     }
   }
 
-  /** The AR3 research status of one answer (S14 display): the gap, the follow-ups and their links. One read for each answer. */
+  /** The AR3 research status of one answer (S14 display): the gap and, for each journey, only its approval state, the journey
+   * review link and the task screen link when the journey has a task ID (S15-H1: no task status, no generated prose). One read
+   * for each answer. */
   async function research(part, answerId, synthetic) {
     const response = await api.read(`/answers/${answerId}/enrichments?synthetic=${synthetic}`);
     if (closed) return;
     part.clear();
     if (response.kind !== 'read' || !plain(response.data)) { part.add(part.text('p', L.researchUnavailable, {'data-research-state': UNAVAILABLE})); return; }
-    const data = response.data, CONTEXT = RESEARCH_DISPLAY.enrichments, JOURNEY = CONTEXT.fields.journeys.item;
+    const data = response.data, CONTEXT = RESEARCH_DISPLAY.enrichments;
     const query = synthetic ? '?include_synthetic=yes' : '';
     const line = (kind, value, key, tag = 'p') => {
       const shown = researchDisplayAt(kind, value, [key]), label = RESEARCH_FIELD_TEXT[key];
@@ -287,11 +289,9 @@ export function mountConversations({document, api, translator, freshness, locati
     for (const journey of Array.isArray(data.journeys) ? data.journeys : []) {
       const row = part.make('li', {'data-journey-row': uuid(journey?.journey_id) ? journey.journey_id : ''});
       if (uuid(journey?.journey_id)) row.append(leaveLink(part, L.journeyLink, `/assistant-enrichments/${journey.journey_id}${query}`, 'journey'));
-      row.append(line(JOURNEY, journey, 'created_at', 'span'));
       const derived = researchDisplayAt(RESEARCH_DISPLAY.derived, {approval_state: approvalState(journey?.approved, journey?.task_id)}, ['approval_state']);
       row.append(part.text('span', tr => `${RESEARCH_FIELD_TEXT.approval_state(tr)}: ${derived.text(tr)}`,
         {'data-field': 'approval_state', ...researchDisplayAttributes(derived)}));
-      if (uuid(journey?.proposal_id)) row.append(leaveLink(part, L.proposal, `/proposals/${journey.proposal_id}`, 'proposal'));
       if (uuid(journey?.task_id)) row.append(leaveLink(part, L.task, `/tasks/${journey.task_id}`, 'task'));
       list.append(row);
     }
