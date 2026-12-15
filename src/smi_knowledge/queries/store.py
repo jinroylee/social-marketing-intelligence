@@ -170,6 +170,22 @@ class KnowledgeQueries:
                                      'unavailable_members': sum(m['availability'] != 'available' for m in members),
                                      'superseded_members': sum(m['support_status'] != 'current' for m in members)}}
 
+    def remove_question_words(self, result_id: str, actor: ActorContext, *, connection) -> None:
+        """Remove the question words from the saved scope of one answer result, in the caller transaction (S15-G2).
+
+        Accept only a result whose request ID starts with ``answer:`` (else ``knowledge_query_result_not_found``).
+        Set ``query_scope.text`` to the empty text and ``query_scope.logical_terms`` to the empty list; add no
+        key and change no other field, so the membership, coverage, digests and graph continuations stay. A
+        second call changes nothing.
+        """
+        actor.require_workspace(self.workspace_id)
+        row = connection.execute("SELECT id FROM knowledge_query_results WHERE id=%s AND workspace_id=%s AND request_id LIKE 'answer:%%'",
+                                 (result_id, self.workspace_id)).fetchone()
+        if row is None:
+            raise EvidenceError('knowledge_query_result_not_found')
+        connection.execute("UPDATE knowledge_query_results SET query_scope=jsonb_set(jsonb_set(query_scope,'{text}','\"\"'::jsonb,false),"
+                           "'{logical_terms}','[]'::jsonb,false) WHERE id=%s AND jsonb_typeof(query_scope)='object'", (result_id,))
+
     def statuses(self, result_id: str, actor: ActorContext, *, include_synthetic: bool = False, connection=None) -> dict[str, dict[str, bool]]:
         """Lock exact source policy/derivation health without locking interpretation copies."""
         actor.require_workspace(self.workspace_id)

@@ -3,18 +3,21 @@
 import hashlib
 import json
 import uuid
+from typing import Any
 from contextlib import nullcontext
 from pathlib import Path
 
-from psycopg.types.json import Jsonb
+from psycopg.types.json import Jsonb, set_json_loads
 
 from smi_campaigns.responses import ResponsesRoute, ResponsesTransport, execute_request
 from smi_costs import UsageAccounting
 from smi_ingestion.db import Database
 from smi_ingestion.evidence import EvidenceError
 from smi_ingestion.evidence_sets import ActorContext
+from smi_ingestion.stored_json import marked_loads
 from smi_knowledge import KnowledgeQueries, QueryScope
 
+from .context import CONTEXT_VERSION, INVALID_QUESTION_CONTEXT, QuestionContext
 from .answers import LIMITS, METHOD_VERSION, SCHEMA_VERSION, request_document, require, support_facts, validate
 from smi_costs import codes as cost_codes
 
@@ -41,8 +44,12 @@ class KnowledgeAssistant:
             connection.execute(Path(__file__).with_name('schema.sql').read_text())
 
     def ask(self, question: str, actor: ActorContext, *, request_id: str, scope: QueryScope | None = None,
-            include_synthetic: bool = False) -> dict:
+            include_synthetic: bool = False, context: QuestionContext | None = None) -> dict:
         """Save/reopen one human question, with visible no-support/config/failure outcomes.
+
+        ``context`` (S15 AC5) holds prior human questions of one conversation as context references.
+        They enter the model input and the request digest, never the scope, the support or the
+        allowed output IDs. Without context the request document and digest are as before S15.
 
         At most 20 published members and 100 exact facts enter one model call; JSON
         input is bounded to 128 KiB plus the route's whole-request bound. Interrupted
@@ -60,10 +67,16 @@ class KnowledgeAssistant:
             raise EvidenceError('invalid_knowledge_question') from None
         scope = scope if scope is not None else QueryScope(limit=20, max_age_seconds=2592000)
         require(isinstance(scope, QueryScope) and scope.limit <= 20 and type(include_synthetic) is bool, 'invalid_answer_scope')
-        digest = hashlib.sha256(json.dumps({'question': question, 'scope': scope.document(), 'synthetic': include_synthetic,
-            'actor': actor.actor_id, 'method': METHOD_VERSION}, sort_keys=True).encode()).hexdigest()
+        require(context is None or isinstance(context, QuestionContext), INVALID_QUESTION_CONTEXT)
+        request = {'question': question, 'scope': scope.document(), 'synthetic': include_synthetic, 'actor': actor.actor_id, 'method': METHOD_VERSION}
+        if context is not None:
+            request['context_digest'] = context.digest()
+        digest = hashlib.sha256(json.dumps(request, sort_keys=True).encode()).hexdigest()
         config = {'method_version': METHOD_VERSION, 'schema_version': SCHEMA_VERSION,
                   'member_limit': 20, 'fact_limit': 100, 'input_byte_limit': 131072, 'model_status': 'not_requested'}
+        if context is not None:
+            config.update(context_version=CONTEXT_VERSION, context_digest=context.digest(), context_items=len(context.items),
+                          context_bytes=context.item_bytes())
         with self.db.connect() as connection:
             connection.execute('SELECT pg_advisory_xact_lock(hashtext(%s))', (f'knowledge-answer:{self.workspace_id}:{request_id}',))
             prior = connection.execute('SELECT * FROM knowledge_answers WHERE workspace_id=%s AND request_id=%s', (self.workspace_id, request_id)).fetchone()
@@ -96,16 +109,19 @@ class KnowledgeAssistant:
                      [f['support_id'] for f in facts], truncated, Jsonb(config)))
         if prior:
             return self.read(answer_id, actor, include_synthetic=include_synthetic)
-        outcome = {'status': 'empty', 'reason': 'no_permitted_published_facts', 'limitation': 'missing_information'}
+        outcome: dict[str, Any] = {'status': 'empty', 'reason': 'no_permitted_published_facts', 'limitation': 'missing_information'}
         if facts:
             try:
-                require(self.model_route is not None and self.model_transport is not None, 'model_route_unavailable')
-                require(isinstance(self.model_credential, str) and bool(self.model_credential.strip()), 'model_credential_unavailable')
-                config = {**config, **self.model_route.document(), 'model_status': 'requested'}
-                require(getattr(self.model_transport, 'execution_mode', 'simulated') == self.model_route.execution_mode, 'model_transport_classification_mismatch')
-                if self.model_route.execution_mode == 'provider':
-                    require(getattr(self.model_transport, 'enabled', False) is True, 'model_live_disabled')
-                request = request_document(self.model_route, question, facts)
+                route, transport, credential = self.model_route, self.model_transport, self.model_credential
+                if route is None or transport is None:
+                    raise EvidenceError('model_route_unavailable')
+                if not isinstance(credential, str) or not credential.strip():
+                    raise EvidenceError('model_credential_unavailable')
+                config = {**config, **route.document(), 'model_status': 'requested'}
+                require(getattr(transport, 'execution_mode', 'simulated') == route.execution_mode, 'model_transport_classification_mismatch')
+                if route.execution_mode == 'provider':
+                    require(getattr(transport, 'enabled', False) is True, 'model_live_disabled')
+                request = request_document(route, question, facts, context.documents() if context is not None else None)
                 require(len(request['input'][0]['content'][0]['text'].encode('utf-8')) <= 131072, 'answer_context_bound_exceeded')
                 with self.db.connect() as connection:
                     connection.execute('UPDATE knowledge_answers SET configuration=%s WHERE id=%s', (Jsonb(config), answer_id))
@@ -114,7 +130,7 @@ class KnowledgeAssistant:
                         connection.execute('UPDATE knowledge_answers SET operation_id=%s WHERE id=%s', (operation_id, answer_id))
                 # The initiating human is the actual cost actor; generated authorship
                 # is separately labelled by the method, not a forged human statement.
-                outcome = execute_request(self.model_route, self.model_transport, self.model_credential,
+                outcome = execute_request(route, transport, credential,
                     UsageAccounting(self.db, self.workspace_id), actor, operation_request='answer:' + answer_id,
                     method_version=METHOD_VERSION, request=request,
                     validate=lambda response: validate(response, {f['support_id'] for f in facts}), attach_operation=attach_operation,
@@ -136,6 +152,36 @@ class KnowledgeAssistant:
                  outcome.get('support_ids', []), answer_id))
         return self.read(answer_id, actor, include_synthetic=include_synthetic)
 
+    def remove_question(self, answer_id: str, actor: ActorContext, *, connection) -> bool:
+        """Remove the question words of one conversation-turn answer (S15 AC10, S15-G2), in the caller transaction.
+
+        Accept only an answer whose request ID starts with ``k1:turn:`` (else ``knowledge_answer_not_found``).
+        Set ``question`` to the empty text and ``question_removed_at``, and remove the question words of the
+        pinned query result through ``KnowledgeQueries.remove_question_words``. The status, support IDs, usage,
+        cost operation and ``scope_digest`` stay. Return False when the question was already removed (no change).
+        """
+        actor.require_workspace(self.workspace_id)
+        row = connection.execute("SELECT id,query_result_id,question_removed_at FROM knowledge_answers "
+                                 "WHERE id=%s AND workspace_id=%s AND request_id LIKE 'k1:turn:%%' FOR UPDATE",
+                                 (answer_id, self.workspace_id)).fetchone()
+        require(row is not None, 'knowledge_answer_not_found')
+        if row['question_removed_at'] is not None:
+            return False
+        connection.execute("UPDATE knowledge_answers SET question='',question_removed_at=now() WHERE id=%s", (answer_id,))
+        self.queries.remove_question_words(str(row['query_result_id']), actor, connection=connection)
+        return True
+
+    def find_answers(self, request_ids, actor: ActorContext, *, connection=None) -> dict[str, str]:
+        """The answer ID of each saved request ID of the workspace (a request ID without an answer is absent)."""
+        actor.require_workspace(self.workspace_id)
+        identities = list(dict.fromkeys(request_ids))
+        if not identities:
+            return {}
+        with nullcontext(connection) if connection is not None else self.db.connect() as connection:
+            rows = connection.execute('SELECT id,request_id FROM knowledge_answers WHERE workspace_id=%s AND request_id = ANY(%s)',
+                                      (self.workspace_id, identities)).fetchall()
+        return {row['request_id']: str(row['id']) for row in rows}
+
     def _inputs_permitted(self, query_id, actor, input_ids, include_synthetic, connection):
         query = self.queries.read(query_id, actor, include_synthetic=include_synthetic, connection=connection)
         statuses = self.queries.statuses(query_id, actor, include_synthetic=include_synthetic, connection=connection)
@@ -156,7 +202,10 @@ class KnowledgeAssistant:
         """
         actor.require_workspace(self.workspace_id)
         with nullcontext(connection) if connection is not None else self.db.connect() as connection:
-            row = connection.execute('SELECT * FROM knowledge_answers WHERE id=%s AND workspace_id=%s', (answer_id, self.workspace_id)).fetchone()
+            # Stored JSON decodes with the marked loader: a damaged number or nesting is a marker, never a driver error.
+            cursor = connection.cursor()
+            set_json_loads(marked_loads, cursor)
+            row = cursor.execute('SELECT * FROM knowledge_answers WHERE id=%s AND workspace_id=%s', (answer_id, self.workspace_id)).fetchone()
             require(row is not None, 'knowledge_answer_not_found')
             require(not row['include_synthetic'] or include_synthetic, 'synthetic_evidence_excluded')
             query_id = str(row['query_result_id'])
@@ -179,7 +228,9 @@ class KnowledgeAssistant:
                 limits.append('answer_input_support_unavailable_or_superseded')
             # Selected IDs encode a source-derived judgment; withhold that judgment
             # whenever any actual input loses policy, retaining only input lineage.
-            return {'answer_id': answer_id, 'question': row['question'], 'request_id': row['request_id'],
+            removed = row['question_removed_at'] is not None
+            return {'answer_id': answer_id, 'question': None if removed else row['question'],
+                'question_state': 'removed' if removed else 'kept', 'request_id': row['request_id'], 'include_synthetic': row['include_synthetic'],
                 'requested_by': {'actor_id': row['requested_by'], 'kind': 'human'},
                 'generated_by': {'actor_id': 'knowledge-answer-model', 'kind': 'automation'},
                 'answer_basis': 'model_selected_exact_published_findings', 'status': row['status'], 'reason': row['reason'],

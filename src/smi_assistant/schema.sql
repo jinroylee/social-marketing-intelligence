@@ -20,3 +20,4 @@ CREATE TABLE IF NOT EXISTS knowledge_answers (
     finished_at TIMESTAMPTZ,
     UNIQUE (workspace_id, request_id)
 );
+ALTER TABLE knowledge_answers ADD COLUMN IF NOT EXISTS question_removed_at TIMESTAMPTZ;
