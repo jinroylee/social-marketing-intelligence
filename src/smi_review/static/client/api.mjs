@@ -133,7 +133,8 @@ export function createApi({origin = globalThis.location?.origin, fetch: send = g
     handles.add(handle);
     return handle;
   }
-  async function request(operation, {signal} = {}) {
+  /** Send a read or a prepared command. `keepalive: true` lets a command outlive the page (a leave-save); no other value adds it. */
+  async function request(operation, {signal, keepalive} = {}) {
     const isCommand = operation?.kind === 'command';
     const controller = new AbortController();
     const abort = () => controller.abort();
@@ -150,7 +151,7 @@ export function createApi({origin = globalThis.location?.origin, fetch: send = g
         headers['X-CSRF-Token'] = csrf();
       }
       response = await send(url.href, {method: isCommand ? 'POST' : 'GET', headers,
-        ...(isCommand ? {body: operation.serialized} : {}), signal: controller.signal,
+        ...(isCommand ? {body: operation.serialized} : {}), ...(keepalive === true ? {keepalive: true} : {}), signal: controller.signal,
         mode: 'same-origin', credentials: 'same-origin', redirect: 'error', cache: 'no-store'});
       if (response.url && new URL(response.url).origin !== base.origin) fail();
       const result = parseEnvelope(await consume(response), {requestId: isCommand ? operation.body.request_id : null});

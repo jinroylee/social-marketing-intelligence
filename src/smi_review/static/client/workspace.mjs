@@ -4,17 +4,20 @@
  * Translated text comes from the finite maps below (literal keys, discovered by
  * tools/check_client.mjs); a locale change re-runs those functions and starts no read.
  * Governed values exist only in the DOM between the freshness `show` and `withhold`
- * callbacks. Selection lives in the URL query (`campaign`, `candidate`, `lineage`).
+ * callbacks. Selection lives in the URL query (`campaign`, `candidate`, `lineage`, `scope`, `turn`).
  *
- * The inspector has three selection kinds: a comparison candidate (`candidate`), the
- * lineage of a task (`lineage`, S13 TR4; `synthetic=true` includes synthetic support) and the
- * scope review of a proposal (`scope`, S14 AR5, freshness key `scope-review:<proposal_id>`).
+ * The inspector has four selection kinds: a comparison candidate (`candidate`), the
+ * lineage of a task (`lineage`, S13 TR4; `synthetic=true` includes synthetic support), the
+ * scope review of a proposal (`scope`, S14 AR5, freshness key `scope-review:<proposal_id>`) and the
+ * sources of a conversation turn (`turn`, S15 CR3, freshness key `conversation-turn:<turn_id>`).
+ * When the query has more than one, the order is: lineage, scope, turn, candidate.
  * A page without the campaign index (for example `/tasks`) mounts the inspector only.
  */
 import {ERROR} from './registry.mjs';
 import {errorText} from './i18n.mjs';
 import {UNAVAILABLE} from './freshness.mjs';
-import {RESEARCH_DISPLAY, RESEARCH_FIELD_TEXT, TASK_DISPLAY, researchDisplayAt, researchDisplayAttributes, taskDisplay, taskDisplayAt,
+import {CONVERSATION_DISPLAY, CONVERSATION_FIELD_TEXT, RESEARCH_DISPLAY, RESEARCH_FIELD_TEXT, TASK_DISPLAY, conversationDisplay,
+  conversationDisplayAt, conversationDisplayAttributes, researchDisplayAt, researchDisplayAttributes, taskDisplay, taskDisplayAt,
   taskDisplayAttributes} from './catalogs.mjs';
 
 const UUID = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
@@ -120,6 +123,12 @@ export function readScope(search) {
   return value === null ? null : UUID.test(value) ? value : 'invalid';
 }
 
+/** Read the conversation turn selection (S15): the `turn` ID, a canonical UUID, 'invalid' or null. */
+export function readTurn(search) {
+  const value = new URLSearchParams(search).get('turn');
+  return value === null ? null : UUID.test(value) ? value : 'invalid';
+}
+
 /** One view state per settled freshness outcome; `loading` only before the first outcome. */
 export function withheldState(outcome) {
   if (outcome.reason === 'withheld') return outcome.metadata?.reason === 'restricted' ? 'restricted' : UNAVAILABLE;
@@ -153,6 +162,99 @@ function region(document, mount, translator) {
     add(...nodes) { mount?.append(...nodes); },
     relabel() { for (const [node, fn] of labels) node.textContent = fn(translator); },
   };
+}
+
+// ----- S15: the CR3 sources of a conversation turn. The inspector kind `conversation_turn` shows them, and the conversation screen
+// (conversations.mjs) imports the same renderers for its inline sources, so both views show one projection. -----
+const plain = value => value !== null && typeof value === 'object' && !Array.isArray(value);
+const SOURCES = CONVERSATION_DISPLAY.sources, MEMBER = SOURCES.fields.context.fields.members.item;
+/** Fixed labels of the CR3 sources and of an answer projection. */
+const SOURCES_LABEL = Object.freeze({
+  basisNote: tr => tr.t('conversation.answer.basisNote'), findings: tr => tr.t('conversation.answer.findings'),
+  noAuthority: tr => tr.t('conversation.answer.noAuthority'), contextTitle: tr => tr.t('conversation.context.title'),
+  contextNote: tr => tr.t('conversation.context.note'), contextNone: tr => tr.t('conversation.context.none'),
+  answerTitle: tr => tr.t('conversation.answer.title'), noAnswer: tr => tr.t('conversation.turn.noAnswer'),
+  costs: tr => tr.t('conversation.link.costs'), query: tr => tr.t('conversation.link.query'),
+});
+
+/** One "label: value" line of the field `key` of `data` (an S15 record of the schema kind `kind`). `part` needs `text` only. */
+export function conversationLine(part, kind, data, key, tag = 'p') {
+  const shown = conversationDisplayAt(kind, data, [key]), label = CONVERSATION_FIELD_TEXT[key];
+  return part.text(tag, tr => `${label(tr)}: ${shown.text(tr)}`, {'data-field': key, ...conversationDisplayAttributes(shown)});
+}
+/** The lines of the fields `keys` that `data` has. */
+export const conversationLines = (part, kind, data, keys, tag) => plain(data) ? keys.filter(key => Object.hasOwn(data, key)).map(key => conversationLine(part, kind, data, key, tag)) : [];
+
+/** The nodes of an answer projection (`kind` is CR3 `answer` or the CR4 root): every field line, the findings and the fixed notes.
+ * Call it only inside a freshness `show` callback, because the findings are governed values. `part` needs `make` and `text`. */
+export function renderAnswer(part, kind, data) {
+  if (!plain(data)) return [part.text('p', conversationDisplay(kind, data).text, {'data-answer-state': 'unreadable'})];
+  const nodes = [part.text('p', SOURCES_LABEL.basisNote, {'data-basis-note': ''})];
+  const first = ['question', 'question_state'].filter(key => Object.hasOwn(kind.fields, key));
+  const keys = [...first, ...Object.keys(kind.fields).filter(key => key !== 'findings' && !first.includes(key))];
+  nodes.push(...conversationLines(part, kind, data, keys));
+  const FINDING = kind.fields.findings.item;
+  const findings = part.make('section', {'data-answer-findings': ''});
+  findings.append(part.text('h4', SOURCES_LABEL.findings));
+  for (const finding of Array.isArray(data.findings) ? data.findings : []) {
+    const entry = part.make('article', {'data-support-id': typeof finding?.support_id === 'string' ? finding.support_id : ''});
+    if (plain(finding)) entry.append(...conversationLines(part, FINDING, finding, Object.keys(FINDING.fields)));
+    else entry.append(part.text('p', conversationDisplay(FINDING, finding).text));
+    findings.append(entry);
+  }
+  if (data.findings_truncated === true) {
+    const count = conversationDisplayAt(kind, data, ['finding_count']);
+    findings.append(part.text('p', tr => tr.t('conversation.answer.findingsTruncated', {shown: Array.isArray(data.findings) ? data.findings.length : 0,
+      count: count.text(tr)}), {'data-findings-truncated': ''}));
+  }
+  if (data.input_support_truncated === true) {
+    const count = conversationDisplayAt(kind, data, ['input_support_count']);
+    findings.append(part.text('p', tr => tr.t('conversation.answer.inputTruncated', {shown: Array.isArray(data.input_support_ids)
+      ? data.input_support_ids.length : 0, count: count.text(tr)}), {'data-input-truncated': ''}));
+  }
+  nodes.push(findings);
+  // The usage of the answer: the cost page of its model operation (the retired answer page had the same link, S15 E54).
+  if (typeof data.operation_id === 'string' && UUID.test(data.operation_id)) {
+    nodes.push(part.text('a', SOURCES_LABEL.costs, {href: `/costs/${data.operation_id}`, 'data-answer-costs': ''}));
+  }
+  // The pinned query of the answer (scope, coverage and publication support) stays on the kept result page.
+  if (typeof data.query_result_id === 'string' && UUID.test(data.query_result_id)) {
+    nodes.push(part.text('a', SOURCES_LABEL.query, {href: `/knowledge/results/${data.query_result_id}`, 'data-answer-query': ''}));
+  }
+  nodes.push(part.text('p', SOURCES_LABEL.noAuthority, {'data-no-authority': ''}));
+  return nodes;
+}
+
+/** The nodes of one CR3 read: the turn, its exact context (with the acceptance bounds) and its answer. Used inline and by the
+ * `conversation_turn` inspector kind; call it only inside a freshness `show` callback. `part` needs `make` and `text`. */
+export function renderSources(part, data) {
+  if (!plain(data)) return [part.text('p', conversationDisplay(SOURCES, data).text, {'data-sources-state': 'unreadable'})];
+  const nodes = conversationLines(part, SOURCES, data, ['ordinal', 'input', 'state', 'accepted_at', 'preparation_started_at', 'cancelled_at', 'turn_id',
+    'conversation_id']);
+  const context = part.make('section', {'data-turn-context': ''});
+  context.append(part.text('h4', SOURCES_LABEL.contextTitle), part.text('p', SOURCES_LABEL.contextNote, {'data-context-note': ''}));
+  const CONTEXT = SOURCES.fields.context;
+  if (plain(data.context)) {
+    context.append(...conversationLines(part, CONTEXT, data.context, ['max_turns', 'max_bytes', 'older_omitted_count', 'digest']));
+    const members = Array.isArray(data.context.members) ? data.context.members : null;
+    if (members === null) context.append(conversationLine(part, CONTEXT, data.context, 'members'));
+    else if (!members.length) context.append(part.text('p', SOURCES_LABEL.contextNone, {'data-context-none': ''}));
+    const list = part.make('ul', {'data-context-members': ''});
+    for (const member of members ?? []) {
+      const item = part.make('li', {'data-context-member': typeof member?.turn_id === 'string' ? member.turn_id : ''});
+      if (plain(member)) item.append(...conversationLines(part, MEMBER, member, ['ordinal', 'input', 'disposition', 'reason', 'item_bytes', 'answer_id', 'position', 'turn_id']));
+      else item.append(part.text('span', conversationDisplay(MEMBER, member).text));
+      list.append(item);
+    }
+    context.append(list);
+  } else context.append(conversationLine(part, SOURCES, data, 'context'));
+  nodes.push(context);
+  const answer = part.make('section', {'data-turn-answer': ''});
+  answer.append(part.text('h4', SOURCES_LABEL.answerTitle));
+  if (data.answer === null || data.answer === undefined) answer.append(part.text('p', SOURCES_LABEL.noAnswer, {'data-no-answer': ''}));
+  else answer.append(...renderAnswer(part, SOURCES.fields.answer, data.answer));
+  nodes.push(answer);
+  return nodes;
 }
 
 export function mountWorkspace({document, api, translator, freshness, location = globalThis.location, history = globalThis.history,
@@ -506,8 +608,16 @@ export function mountWorkspace({document, api, translator, freshness, location =
     inspector.add(findings);
   }
 
+  /** Render the CR3 sources of a conversation turn (S15 AC12): the turn, its exact context and its answer. Governed values (the
+   * findings) exist only here, inside the freshness `show` callback; a withhold clears them through `withhold`. */
+  function renderTurn(data) {
+    inspector.clear();
+    state('available');
+    inspector.add(...renderSources(inspector, data));
+  }
+
   function openInspector(next, lineageSynthetic) {
-    const prefix = {task_lineage: 'task-lineage:', scope_review: 'scope-review:', candidate: 'candidate:'};
+    const prefix = {task_lineage: 'task-lineage:', scope_review: 'scope-review:', conversation_turn: 'conversation-turn:', candidate: 'candidate:'};
     const key = next === null || next === 'invalid' ? next : `${prefix[next.kind]}${next.id}`;
     const changedSynthetic = lineageSynthetic !== synthetic;
     synthetic = lineageSynthetic;
@@ -535,11 +645,13 @@ export function mountWorkspace({document, api, translator, freshness, location =
         const current = view?.state.key ?? key;
         if (current.startsWith('task-lineage:')) renderLineage(data);
         else if (current.startsWith('scope-review:')) renderScopeReview(data);
+        else if (current.startsWith('conversation-turn:')) renderTurn(data);
         else render(data);
       },
       read: ({key: current, signal}) => current.startsWith('task-lineage:')
         ? api.read(`/tasks/${current.slice('task-lineage:'.length)}/lineage?synthetic=${synthetic}`, {signal})
         : current.startsWith('scope-review:') ? api.read(`/proposals/${current.slice('scope-review:'.length)}/evidence`, {signal})
+          : current.startsWith('conversation-turn:') ? api.read(`/conversation-turns/${current.slice('conversation-turn:'.length)}`, {signal})
           : api.read(`/evidence/candidates/${current.slice('candidate:'.length)}`, {signal})});
     view.refresh('explicit');
   }
@@ -547,11 +659,13 @@ export function mountWorkspace({document, api, translator, freshness, location =
   function route() {
     if (closed) return;
     const next = readSelection(location.search);
-    const lineage = readLineage(location.search), scope = readScope(location.search);
+    const lineage = readLineage(location.search), scope = readScope(location.search), turn = readTurn(location.search);
     if (index.mount && next.campaign !== selection.campaign) loadDetail(next.campaign);
-    // A lineage selection takes the inspector, then a scope review selection; without either, the candidate selection keeps it.
+    // A lineage selection takes the inspector, then a scope review selection, then a conversation turn; without any of them,
+    // the candidate selection keeps it.
     const target = lineage.task !== null ? (lineage.task === 'invalid' ? 'invalid' : {kind: 'task_lineage', id: lineage.task})
       : scope !== null ? (scope === 'invalid' ? 'invalid' : {kind: 'scope_review', id: scope})
+        : turn !== null ? (turn === 'invalid' ? 'invalid' : {kind: 'conversation_turn', id: turn})
         : next.candidate === null || next.candidate === 'invalid' ? next.candidate : {kind: 'candidate', id: next.candidate};
     openInspector(target, lineage.synthetic);
     selection = next;
