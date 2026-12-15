@@ -473,7 +473,6 @@ test('rail and thread: CR1 rows, the CR2 log in ordinal order, the CR3 sources i
   assert.ok(gap.textContent.includes(catalogs.en['research.gap.missing_published_information']));
   assert.equal(study.querySelector('[data-field="approval_state"]').getAttribute('data-value'), 'submitted');
   assert.equal(study.querySelector('[data-link="journey"]').getAttribute('href'), `/assistant-enrichments/${J}`);
-  assert.equal(study.querySelector('[data-link="proposal"]').getAttribute('href'), `/proposals/${P}`);
   assert.equal(study.querySelector('[data-link="task"]').getAttribute('href'), `/tasks/${TK}`);
   assert.equal(study.querySelector('[data-link="enrichment"]').getAttribute('href'), `/knowledge/answers/${A}/enrichment/new`);
   assert.equal(s.one(`[data-turn="${T1}"] [data-link="answer"]`).getAttribute('href'), `/knowledge/answers/${A}`);
@@ -927,6 +926,9 @@ test('E87: Prepare and Cancel show only for accepted; each click sends CC3 or CC
     [`POST /conversation-turns/${T1}/answer`]: commandError('conflict', 'conversation_turn_preparing'),
     [`POST /conversation-turns/${T1}/cancellation`]: receiptOf(receipt({status: 'cancelled'}))})});
   await s.settle();
+  // S15-G13: the EN labels are exactly "Prepare" and "Cancel".
+  assert.equal(s.one(`[data-prepare="${T1}"]`).textContent, 'Prepare');
+  assert.equal(s.one(`[data-cancel="${T1}"]`).textContent, 'Cancel');
   s.click(s.one(`[data-prepare="${T1}"]`));
   await s.settle();
   assert.ok(s.one('[data-conversation-reason]').textContent.includes(catalogs.en['conversation.reason.conversation_turn_preparing']));
@@ -1111,4 +1113,22 @@ test('locale switch EN/KO/EN keeps element identity and the composer text, and s
   }
   assert.equal(s.box().value, 'Aster는');
   assert.equal(s.calls.length, reads);
+});
+
+test('E75 and S15-H1: a journey row shows only its approval state, the journey link and the task link when the journey has a task ID', async () => {
+  const second = '00000000-0000-4000-8000-0000000000aa';
+  const journeys = [{journey_id: J, proposal_id: P, scope_digest: 'sha256-scope', created_at: '2026-10-01T00:00:00+00:00', approved: true, task_id: TK},
+    {journey_id: second, proposal_id: P, scope_digest: 'sha256-scope', created_at: '2026-10-01T00:00:00+00:00', approved: false, task_id: null}];
+  const s = setup({routes: threadRoutes({[`/answers/${A}/enrichments?synthetic=false`]: read(enrichments({journeys, journey_count: 2}))})});
+  await s.settle();
+  const rows = s.all(`[data-turn="${T1}"] [data-journey-row]`);
+  assert.deepEqual(rows.map(row => row.getAttribute('data-journey-row')), [J, second]);
+  const parts = row => [...row.children].map(node => node.getAttribute('data-field') ?? `link:${node.getAttribute('data-link')}`);
+  assert.deepEqual(parts(rows[0]), ['link:journey', 'approval_state', 'link:task']);
+  assert.deepEqual(parts(rows[1]), ['link:journey', 'approval_state']);
+  assert.equal(rows[0].querySelector('[data-link="task"]').getAttribute('href'), `/tasks/${TK}`);
+  assert.equal(rows[0].querySelector('[data-field="approval_state"]').getAttribute('data-value'), 'submitted');
+  assert.equal(rows[1].querySelector('[data-field="approval_state"]').getAttribute('data-value'), 'not_approved');
+  // No task status text, no proposal link and no other journey field.
+  for (const row of rows) assert.equal(row.querySelectorAll('[data-link="proposal"], [data-field="created_at"], [data-field="status"]').length, 0);
 });

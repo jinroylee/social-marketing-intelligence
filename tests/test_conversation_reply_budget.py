@@ -45,8 +45,22 @@ K1 = ('conversation_not_found', 'conversation_turn_not_found', 'knowledge_answer
       'conversation_persistence_disabled', 'human_action_required')
 
 
-def _routes():
-    return ConversationReads(None, lambda: None).routes()
+class StubOwner:
+    """A stub conversation owner: ``begin`` (storage, authority and expiry, which run before the parser) passes; any
+    other owner call fails the test, so a parser refusal reaches no owner command."""
+
+    def __init__(self):
+        self.begun = 0
+
+    def begin(self, actor) -> None:
+        self.begun += 1
+
+    def __getattr__(self, name):
+        raise AssertionError(f'owner call {name} after a parser refusal')
+
+
+def _routes(owner=None):
+    return ConversationReads(owner or StubOwner(), lambda: None).routes()
 
 
 def test_e34_every_k1_route_registers_through_the_reply_path_with_the_closed_reasons():
@@ -132,8 +146,8 @@ def test_the_property_fails_for_a_reader_without_the_budget():
         run_property(CASES, check, lambda result, shape, query: result)
 
 
-def k1_router():
-    return ApiRouter(actor=ActorContext('local', 'local-marketer', 'human'), csrf='t', routes=_routes())
+def k1_router(owner=None):
+    return ApiRouter(actor=ActorContext('local', 'local-marketer', 'human'), csrf='t', routes=_routes(owner))
 
 
 def head_check(router, case) -> None:
@@ -146,8 +160,11 @@ def head_check(router, case) -> None:
     del negative
 
 
-def test_e23_huge_integers_are_refused_as_the_head_before_any_owner_call():
-    run_property(hostile.huge_integers(), head_check, k1_router())
+def test_e23_huge_integers_are_refused_as_the_head_before_any_owner_command():
+    owner = StubOwner()
+    run_property(hostile.huge_integers(), head_check, k1_router(owner))
+    # E109: each refusal ran the owner's first step (storage, authority, expiry) before the parser.
+    assert owner.begun > 0
 
 
 def test_the_head_property_fails_for_a_parser_that_accepts_any_integer(monkeypatch):
