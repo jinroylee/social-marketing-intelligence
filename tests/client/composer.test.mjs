@@ -1,0 +1,238 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {BLANK_CODE_POINTS, DRAFT_DELAY_MS, MAX_TEXT_BYTES, blankCodePoints, initialComposer, isBlank, reduceComposer,
+  utf8Bytes} from '../../src/smi_review/static/client/composer.mjs';
+
+/** Apply events in order; return the final state and every effect with the index of its event. */
+function run(state, ...events) {
+  const effects = [];
+  for (const [index, event] of events.entries()) {
+    const result = reduceComposer(state, event);
+    state = result.state;
+    for (const effect of result.effects) effects.push({...effect, at: index});
+  }
+  return {state, effects};
+}
+const kinds = effects => effects.map(effect => effect.kind);
+const sends = effects => effects.filter(effect => effect.kind === 'send');
+const saves = effects => effects.filter(effect => effect.kind === 'saveDraft');
+const start = (text = '', version = 3, head = 2) => initialComposer({state: text ? 'saved' : 'empty', version, text, saved_at: null, expires_at: null}, head);
+const enter = (requestId, changes = {}) => ({type: 'keydown', key: 'Enter', shiftKey: false, isComposing: false, keyCode: 13, requestId, ...changes});
+
+test('BLANK_CODE_POINTS: the frozen contract list; isBlank and utf8Bytes', () => {
+  assert.ok(Object.isFrozen(BLANK_CODE_POINTS) && BLANK_CODE_POINTS.every(range => Object.isFrozen(range)));
+  const points = blankCodePoints();
+  assert.deepEqual(points, [0x09, 0x0A, 0x0B, 0x0C, 0x0D, 0x1C, 0x1D, 0x1E, 0x1F, 0x20, 0x85, 0xA0, 0x1680, 0x2000, 0x2001, 0x2002, 0x2003,
+    0x2004, 0x2005, 0x2006, 0x2007, 0x2008, 0x2009, 0x200A, 0x200B, 0x2028, 0x2029, 0x202F, 0x205F, 0x3000, 0xFEFF]);
+  assert.deepEqual(points, [...points].sort((a, b) => a - b));
+  for (const point of points) assert.ok(isBlank(String.fromCodePoint(point)), point.toString(16));
+  assert.ok(isBlank('') && isBlank(' \t\u3000\u200B\uFEFF') && isBlank(42));
+  assert.ok(!isBlank('a') && !isBlank(' \u00ADx') && !isBlank('\u200C'));
+  assert.equal(utf8Bytes('a'), 1);
+  assert.equal(utf8Bytes('한'), 3);
+  assert.equal(utf8Bytes('😀'), 4);
+  assert.equal(MAX_TEXT_BYTES, 4000);
+  assert.equal(DRAFT_DELAY_MS, 1000);
+});
+
+test('initialComposer: the loaded draft is the saved text; an expired draft shows its message; no draft is empty', () => {
+  const state = start('Kept', 7, 4);
+  assert.equal(state.text, 'Kept');
+  assert.equal(state.saved, 'Kept');
+  assert.equal(state.version, 7);
+  assert.equal(state.head, 4);
+  assert.equal(state.message, null);
+  assert.ok(Object.isFrozen(state));
+  assert.equal(initialComposer({state: 'expired', version: 2, text: null}, 1).message, 'expired');
+  assert.equal(initialComposer().text, '');
+  assert.equal(initialComposer().version, null);
+});
+
+test('E70 IME: Enter with isComposing, keyCode 229 or an open composition never sends; compositionend then Enter sends', () => {
+  const typed = run(start(), {type: 'input', text: '안녕'}).state;
+  for (const event of [enter('r1', {isComposing: true}), enter('r1', {keyCode: 229})]) {
+    const {state, effects} = run(typed, event);
+    assert.deepEqual(sends(effects), []);
+    assert.equal(state.locked, false);
+    assert.ok(!kinds(effects).includes('consumeKey'));
+  }
+  const composing = run(typed, {type: 'compositionstart'}, enter('r1'));
+  assert.deepEqual(sends(composing.effects), []);
+  const ended = run(composing.state, {type: 'compositionend'}, enter('r2'));
+  assert.equal(sends(ended.effects).length, 1);
+  assert.equal(sends(ended.effects)[0].requestId, 'r2');
+  assert.equal(sends(ended.effects)[0].body.input, '안녕');
+  assert.ok(kinds(ended.effects).includes('consumeKey'));
+  assert.equal(ended.state.locked, true);
+});
+
+test('E70: Shift+Enter is a newline and sends nothing; a multi-line text sends exactly', () => {
+  const text = 'line one\nline two\n\n  indented';
+  const shifted = run(start(), {type: 'input', text}, enter('r1', {shiftKey: true}));
+  assert.deepEqual(sends(shifted.effects), []);
+  assert.ok(!kinds(shifted.effects).includes('consumeKey'));
+  const sent = run(shifted.state, enter('r2'));
+  assert.deepEqual(sends(sent.effects)[0].body, {input: text, expectedHead: 2, draftVersion: 3});
+  // Another key does nothing.
+  assert.deepEqual(run(start('x'), {type: 'keydown', key: 'a', requestId: 'r3'}).effects, []);
+});
+
+test('E97 and E96: blank text (E97) and text over 4,000 bytes (E96) do not send; too long shows tooLong and saves nothing', () => {
+  for (const text of ['', '   ', '\u3000\n\t', '\uFEFF', '\u0085', '\u001C', '\u200B']) {
+    const {state, effects} = run(start(), {type: 'input', text}, enter('r1'), {type: 'send', requestId: 'r2'});
+    assert.deepEqual(sends(effects), [], JSON.stringify(text));
+    assert.equal(state.locked, false);
+  }
+  const long = '한'.repeat(1334); // 4,002 bytes
+  assert.ok(utf8Bytes(long) > MAX_TEXT_BYTES);
+  const {state, effects} = run(start(), {type: 'input', text: long}, {type: 'draftDue'}, enter('r1'), {type: 'pageLeave'});
+  assert.deepEqual(sends(effects), []);
+  assert.deepEqual(saves(effects), []);
+  assert.equal(state.message, 'tooLong');
+  assert.equal(state.text, long);
+  // E97: `a` plus U+FEFF is not blank, so it sends.
+  assert.equal(sends(run(start(), {type: 'input', text: 'a\uFEFF'}, enter('r9')).effects)[0].body.input, 'a\uFEFF');
+  const exact = 'a'.repeat(4000);
+  assert.equal(sends(run(start(), {type: 'input', text: exact}, enter('r1')).effects).length, 1);
+  // Shorter again: the message goes away.
+  assert.equal(run(state, {type: 'input', text: 'short'}).state.message, null);
+});
+
+test('E91: a send locks the box until the receipt; a second Enter does nothing; input while locked is refused', () => {
+  const sent = run(start(), {type: 'input', text: 'Question'}, enter('r1'));
+  assert.equal(sent.state.locked, true);
+  const again = run(sent.state, enter('r2'), {type: 'send', requestId: 'r3'}, {type: 'input', text: 'changed'});
+  assert.deepEqual(sends(again.effects), []);
+  assert.equal(again.state.text, 'Question');
+  const accepted = run(again.state, {type: 'sendAccepted', draftVersion: 4});
+  assert.equal(accepted.state.locked, false);
+  assert.equal(accepted.state.text, '');
+  assert.equal(accepted.state.version, 4);
+  assert.equal(accepted.state.saved, '');
+  // A receipt without a draft version keeps the version.
+  assert.equal(run(sent.state, {type: 'sendAccepted', draftVersion: null}).state.version, 3);
+  // Preparation is not a composer event: after the receipt the box takes input again.
+  assert.equal(run(accepted.state, {type: 'input', text: 'next'}).state.text, 'next');
+});
+
+test('E89: an unknown outcome keeps the request ID and body for the same text; a changed text gets a new request ID', () => {
+  const sent = run(start(), {type: 'input', text: 'Question'}, enter('r1'));
+  const first = sends(sent.effects)[0];
+  const failed = run(sent.state, {type: 'sendFailed', outcome: 'uncertain'});
+  assert.equal(failed.state.locked, false);
+  assert.equal(failed.state.text, 'Question');
+  const resend = run(failed.state, enter('r2'));
+  assert.deepEqual(sends(resend.effects)[0], {...first, at: 0});
+  assert.equal(sends(resend.effects)[0].requestId, 'r1');
+  const changed = run(failed.state, {type: 'input', text: 'Question!'}, enter('r3'));
+  assert.equal(sends(changed.effects)[0].requestId, 'r3');
+  assert.equal(sends(changed.effects)[0].body.input, 'Question!');
+  // A refusal keeps no retry.
+  const refused = run(sent.state, {type: 'sendFailed', outcome: 'refused'}, enter('r4'));
+  assert.equal(sends(refused.effects)[0].requestId, 'r4');
+});
+
+test('E92: a head conflict unlocks, keeps the text, reads the log and the next send uses the new head', () => {
+  const sent = run(start('', 3, 3), {type: 'input', text: 'B question'}, enter('r1'));
+  assert.equal(sends(sent.effects)[0].body.expectedHead, 3);
+  const conflict = run(sent.state, {type: 'sendConflict'});
+  assert.ok(kinds(conflict.effects).includes('readLog'));
+  assert.equal(conflict.state.locked, false);
+  assert.equal(conflict.state.text, 'B question');
+  const loaded = run(conflict.state, {type: 'logLoaded', head: 4, draft: {state: 'saved', version: 3, text: 'other'}});
+  assert.equal(loaded.state.text, 'B question');
+  const again = run(loaded.state, enter('r2'));
+  assert.equal(sends(again.effects)[0].body.expectedHead, 4);
+  assert.equal(sends(again.effects)[0].requestId, 'r2');
+});
+
+test('E90: a send cancels the scheduled save; a send during a save waits and uses the new draft version', () => {
+  const typed = run(start(), {type: 'input', text: 'Question'});
+  assert.deepEqual(kinds(typed.effects), ['schedule']);
+  const sent = run(typed.state, enter('r1'));
+  assert.ok(kinds(sent.effects).includes('cancelSchedule'));
+  assert.equal(sends(sent.effects).length, 1);
+  const saving = run(typed.state, {type: 'draftDue'});
+  assert.deepEqual(saves(saving.effects).map(({text, expectedVersion, keepalive}) => ({text, expectedVersion, keepalive})),
+    [{text: 'Question', expectedVersion: 3, keepalive: false}]);
+  const waiting = run(saving.state, enter('r2'));
+  assert.deepEqual(sends(waiting.effects), []);
+  assert.equal(waiting.state.locked, true);
+  const saved = run(waiting.state, {type: 'draftSaved', version: 4});
+  assert.equal(sends(saved.effects).length, 1);
+  assert.deepEqual(sends(saved.effects)[0].body, {input: 'Question', expectedHead: 2, draftVersion: 4});
+  assert.equal(sends(saved.effects)[0].requestId, 'r2');
+  // A failed save releases the waiting send with the known version.
+  const failed = run(waiting.state, {type: 'draftFailed'});
+  assert.equal(sends(failed.effects)[0].body.draftVersion, 3);
+});
+
+test('E71 and E94: one save after the last input, one save in flight, the newest text wins; no save of an unchanged text (E94)', () => {
+  const a = run(start('Saved'), {type: 'input', text: 'a'}, {type: 'input', text: 'ab'});
+  assert.deepEqual(a.effects.map(effect => [effect.kind, effect.delayMs]), [['schedule', 1000], ['schedule', 1000]]);
+  const first = run(a.state, {type: 'draftDue'});
+  assert.equal(saves(first.effects)[0].text, 'ab');
+  const during = run(first.state, {type: 'input', text: 'abc'}, {type: 'draftDue'});
+  assert.deepEqual(saves(during.effects), []);
+  const done = run(during.state, {type: 'draftSaved', version: 4});
+  assert.deepEqual(saves(done.effects).map(effect => [effect.text, effect.expectedVersion]), [['abc', 4]]);
+  // The same text as the saved text: no save, the scheduled save is cancelled.
+  const back = run(start('Saved'), {type: 'input', text: 'Saved!'}, {type: 'input', text: 'Saved'}, {type: 'draftDue'});
+  assert.deepEqual(saves(back.effects), []);
+  assert.deepEqual(kinds(back.effects), ['schedule', 'cancelSchedule']);
+  assert.deepEqual(saves(run(start('Saved'), {type: 'pageLeave'}, {type: 'threadLeave'}).effects), []);
+});
+
+test('E95: threadLeave and pageLeave save at once; pageLeave uses keepalive; none runs during a save or a conflict', () => {
+  const typed = run(start(), {type: 'input', text: 'Leave me'}).state;
+  assert.deepEqual(saves(run(typed, {type: 'threadLeave'}).effects).map(effect => effect.keepalive), [false]);
+  assert.deepEqual(saves(run(typed, {type: 'pageLeave'}).effects).map(effect => effect.keepalive), [true]);
+  const inFlight = run(typed, {type: 'draftDue'}).state;
+  assert.deepEqual(saves(run(inFlight, {type: 'pageLeave'}).effects), []);
+  const conflicted = run(inFlight, {type: 'draftConflict'}).state;
+  assert.deepEqual(saves(run(conflicted, {type: 'pageLeave'}).effects), []);
+});
+
+test('E93: a draft conflict stops saves; keep mine reads the log and saves the local text with the server version', () => {
+  const inFlight = run(start('', 3), {type: 'input', text: 'Mine'}, {type: 'draftDue'}).state;
+  const conflict = run(inFlight, {type: 'draftConflict'});
+  assert.equal(conflict.state.message, 'conflict');
+  assert.equal(conflict.state.conflict, true);
+  const typed = run(conflict.state, {type: 'input', text: 'Mine 2'}, {type: 'draftDue'});
+  assert.deepEqual(kinds(typed.effects), []);
+  const keep = run(typed.state, {type: 'conflictKeepMine'});
+  assert.deepEqual(kinds(keep.effects), ['readLog']);
+  const loaded = run(keep.state, {type: 'logLoaded', head: 2, draft: {state: 'saved', version: 6, text: 'Theirs'}});
+  assert.deepEqual(saves(loaded.effects).map(effect => [effect.text, effect.expectedVersion]), [['Mine 2', 6]]);
+  assert.equal(loaded.state.text, 'Mine 2');
+  assert.equal(loaded.state.message, null);
+  // Automatic saves restart after the action.
+  const restarted = run(loaded.state, {type: 'draftSaved', version: 7}, {type: 'input', text: 'Mine 3'});
+  assert.deepEqual(kinds(restarted.effects), ['schedule']);
+});
+
+test('E93: load saved reads the log and replaces the local text with the server text', () => {
+  const conflicted = run(start('', 3), {type: 'input', text: 'Mine'}, {type: 'draftDue'}, {type: 'draftConflict'}).state;
+  const load = run(conflicted, {type: 'conflictLoadSaved'});
+  assert.deepEqual(kinds(load.effects), ['readLog']);
+  const loaded = run(load.state, {type: 'logLoaded', head: 2, draft: {state: 'saved', version: 6, text: 'Theirs'}});
+  assert.deepEqual(saves(loaded.effects), []);
+  assert.equal(loaded.state.text, 'Theirs');
+  assert.equal(loaded.state.saved, 'Theirs');
+  assert.equal(loaded.state.version, 6);
+  assert.equal(loaded.state.conflict, false);
+  assert.deepEqual(kinds(run(loaded.state, {type: 'input', text: 'Theirs+'}).effects), ['schedule']);
+  // Before the conflict, the actions do nothing.
+  assert.deepEqual(run(start(), {type: 'conflictKeepMine'}, {type: 'conflictLoadSaved'}).effects, []);
+});
+
+test('the reducer is pure: no request ID of its own, frozen state, unknown events change nothing', () => {
+  const state = start('x');
+  assert.deepEqual(run(state, {type: 'send'}).effects, []);
+  assert.equal(run(state, {type: 'send'}).state.locked, false);
+  for (const event of [null, {}, {type: 'future'}, 'send']) assert.deepEqual(reduceComposer(state, event).state, state);
+  const sent = run(state, {type: 'send', requestId: 'r1'});
+  assert.ok(Object.isFrozen(sent.state));
+  assert.equal(sends(sent.effects)[0].requestId, 'r1');
+  assert.ok(Object.isFrozen(sends(sent.effects)[0].body));
+});

@@ -47,6 +47,13 @@ export function createDocument(mounts = ['data-workspace-index', 'data-workspace
   document.querySelectorAll = selector => document.body.querySelectorAll(selector);
   document.querySelector = selector => document.body.querySelector(selector);
   document.elements = () => [...document.body.descendants()];
+  // Added for the S15 leave-saves: document events (`visibilitychange`) and a settable `visibilityState`. Form values (`value`,
+  // `checked`, `selectionStart`, `selectionEnd`, `scrollTop`) are plain properties of a node; a test sets them and dispatches the event.
+  const events = new EventTarget();
+  document.visibilityState = 'visible';
+  document.addEventListener = (...values) => events.addEventListener(...values);
+  document.removeEventListener = (...values) => events.removeEventListener(...values);
+  document.dispatchEvent = event => events.dispatchEvent(event);
   return document;
 }
 
