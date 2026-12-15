@@ -131,6 +131,15 @@ class Conversations:
         _require(actor.kind == 'human', codes.HUMAN_ACTION_REQUIRED)
         return settings
 
+    def begin(self, actor: ActorContext) -> ConversationSettings:
+        """The first step of each command (CC1-CC6): storage, authority, then ``expire()`` with no limit; return the settings.
+
+        The K1 routes call it before they parse the body, so a later refusal, also a parse refusal, keeps this expiry.
+        """
+        settings = self._start(actor)
+        self.expire()
+        return settings
+
     def _conversation_expiry(self, alias: str = 'c') -> sql.Composable:
         """The effective expiry of a conversation: the earlier of the stored date and the last activity plus the current retention."""
         stored = sql.Identifier(alias, 'expires_at')
@@ -263,8 +272,7 @@ class Conversations:
 
     def create(self, actor: ActorContext, *, request_id: str, title: str | None = None, include_synthetic: bool = False) -> dict:
         """CC1: save an active conversation with head 0, or reopen the exact saved request (``duplicate``)."""
-        settings = self._start(actor)
-        self.expire()
+        settings = self.begin(actor)
         _require(valid_title(title), codes.INVALID_CONVERSATION_TITLE)
         _require(type(include_synthetic) is bool and isinstance(request_id, str) and 0 < len(request_id) <= 200, codes.INVALID_CONVERSATION_REQUEST)
         identity, digest = 'k1:create:' + request_id, _digest({'actor': actor.actor_id, 'title': title, 'synthetic': include_synthetic})
@@ -287,8 +295,7 @@ class Conversations:
     def send(self, conversation_id: str, actor: ActorContext, *, request_id: str, expected_head: int, input: str,
              draft_version: int | None) -> dict:
         """CC2: accept one turn at ``expected_head`` and fix its context window; no model call."""
-        settings = self._start(actor)
-        self.expire()
+        settings = self.begin(actor)
         _require(valid_input(input), codes.INVALID_CONVERSATION_INPUT)
         _require(version_value(expected_head), codes.INVALID_CONVERSATION_HEAD)
         _require(draft_version is None or version_value(draft_version), codes.INVALID_CONVERSATION_DRAFT)
@@ -341,8 +348,7 @@ class Conversations:
 
     def prepare(self, turn_id: str, actor: ActorContext) -> dict:
         """CC3: fix the context, mark the preparation start, then ask the answer owner once with no open transaction."""
-        settings = self._start(actor)
-        self.expire()
+        settings = self.begin(actor)
         with self._transaction() as connection:
             turn = self._turn_row(connection, turn_id, actor)
             turn_id, conversation_id = str(turn['id']), str(turn['conversation_id'])
@@ -395,8 +401,7 @@ class Conversations:
 
     def cancel(self, turn_id: str, actor: ActorContext) -> dict:
         """CC4: cancel a turn whose preparation did not start; a second cancel is ``duplicate``."""
-        self._start(actor)
-        self.expire()
+        self.begin(actor)
         with self._transaction() as connection:
             turn = self._turn_row(connection, turn_id, actor)
             turn_id, conversation_id = str(turn['id']), str(turn['conversation_id'])
@@ -412,8 +417,7 @@ class Conversations:
 
     def save_draft(self, conversation_id: str, actor: ActorContext, *, request_id: str, expected_version: int, text: str) -> dict:
         """CC5: save the draft text at ``expected_version``; the head never changes."""
-        settings = self._start(actor)
-        self.expire()
+        settings = self.begin(actor)
         _require(valid_draft(text) and version_value(expected_version), codes.INVALID_CONVERSATION_DRAFT)
         _require(isinstance(request_id, str) and 0 < len(request_id) <= 200, codes.INVALID_CONVERSATION_REQUEST)
         identity = 'k1:draft:' + request_id
@@ -442,8 +446,7 @@ class Conversations:
 
     def delete(self, conversation_id: str, actor: ActorContext, *, request_id: str, confirmed: bool) -> dict:
         """CC6: remove the turns, members, draft and title, and the question of each turn answer, in one transaction."""
-        self._start(actor)
-        self.expire()
+        self.begin(actor)
         _require(isinstance(request_id, str) and 0 < len(request_id) <= 200 and type(confirmed) is bool, codes.INVALID_CONVERSATION_REQUEST)
         identity = 'k1:delete:' + request_id
         with self._transaction() as connection:

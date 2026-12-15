@@ -230,12 +230,17 @@ def storable(value: Any, reason: str | None) -> None:
 
 
 class Admitted:
-    """A command parser behind the writer rule: the whole body is storable text before the parser and any owner call."""
+    """A command parser behind the writer rule: the whole body is storable text before the parser and any owner call.
 
-    def __init__(self, parse: Callable[[dict, dict], Any], reason: str | None):
-        self.parse, self.reason = parse, reason
+    ``first``, when given, runs before the writer rule and the parser (S15: the owner's storage, authority and expiry step).
+    """
+
+    def __init__(self, parse: Callable[[dict, dict], Any], reason: str | None, first: Callable[[], None] | None = None):
+        self.parse, self.reason, self.first = parse, reason, first
 
     def __call__(self, document: dict, captures: dict) -> Any:
+        if self.first is not None:
+            self.first()
         storable(document, self.reason)
         return self.parse(document, captures)
 
@@ -245,9 +250,13 @@ def read(pattern: str, parse: Callable[[dict, dict], Any], execute: Callable[[An
     return Route('GET', pattern, parse, Bounded(execute, shape), reasons=True)
 
 
-def command(pattern: str, parse: Callable[[dict, dict], Any], execute: Callable[[Any, Any], ApiRead], reason: str | None = None) -> Route:
-    """The one registration of an S12 command; ``reason`` is the refusal reason of text that storage cannot keep."""
-    return Route('POST', pattern, Admitted(parse, reason), execute, reasons=True)
+def command(pattern: str, parse: Callable[[dict, dict], Any], execute: Callable[[Any, Any], ApiRead], reason: str | None = None, *,
+            first: Callable[[], None] | None = None) -> Route:
+    """The one registration of an S12 command; ``reason`` is the refusal reason of text that storage cannot keep.
+
+    ``first`` runs before the writer rule and the parser, so its effect stays when the body is refused.
+    """
+    return Route('POST', pattern, Admitted(parse, reason, first), execute, reasons=True)
 
 
 def decimal_cursor(raw: str, minimum: int) -> int:

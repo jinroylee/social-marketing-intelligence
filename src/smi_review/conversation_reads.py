@@ -238,14 +238,13 @@ def draft_command(document: dict, captures: dict) -> dict:
 
 
 def deletion_command(document: dict, captures: dict) -> dict:
-    """CC6: payload exactly ``confirmed`` (``true``)."""
+    """CC6: payload exactly ``confirmed`` (a boolean). The owner checks ``confirmed is True`` after the existence and the
+    saved deletion request (contract AC10), so ``false`` reaches the owner."""
     conversation_id = canonical_uuid(captures['conversation_id'])
     request_id, payload, _ = _body(document, frozenset({'confirmed'}))
     if type(payload['confirmed']) is not bool:
         raise invalid(k1.INVALID_CONVERSATION_REQUEST)
-    if payload['confirmed'] is not True:
-        raise invalid(k1.DELETION_CONFIRMATION_REQUIRED)
-    return {'conversation_id': conversation_id, 'request_id': request_id}
+    return {'conversation_id': conversation_id, 'request_id': request_id, 'confirmed': payload['confirmed']}
 
 
 def receipt(found: dict) -> ApiRead:
@@ -409,7 +408,11 @@ class ConversationReads:
 
     def delete(self, context, command: dict) -> ApiRead:
         return receipt(command_call(self.conversations.delete, command['conversation_id'], self.reviewer(),
-                                    request_id=command['request_id'], confirmed=True))
+                                    request_id=command['request_id'], confirmed=command['confirmed']))
+
+    def begin(self) -> None:
+        """The owner's first step of each K1 command (storage, authority, expiry), before the body is parsed (contract AC10, E109)."""
+        command_call(self.conversations.begin, self.reviewer())
 
     def routes(self) -> tuple[Route, ...]:
         conversation = '/conversations/(?P<conversation_id>[^/]+)'
@@ -418,10 +421,10 @@ class ConversationReads:
                 reply.read(conversation, conversation_query, self.conversation, CR2_SHAPE),
                 reply.read(turn, turn_query, self.turn, CR3_SHAPE),
                 reply.read('/answers/(?P<answer_id>[^/]+)', answer_query, self.answer, CR4_SHAPE),
-                reply.command('/conversations', create_command, self.create, k1.INVALID_CONVERSATION_TITLE),
-                reply.command(f'{conversation}/turns', send_command, self.send, k1.INVALID_CONVERSATION_INPUT),
-                reply.command(f'{turn}/answer', turn_command, self.prepare, k1.INVALID_CONVERSATION_REQUEST),
-                reply.command(f'{turn}/cancellation', turn_command, self.cancel, k1.INVALID_CONVERSATION_REQUEST),
-                reply.command(f'{conversation}/draft', draft_command, self.save_draft, k1.INVALID_CONVERSATION_DRAFT),
-                reply.command(f'{conversation}/deletion', deletion_command, self.delete, k1.INVALID_CONVERSATION_REQUEST))
+                reply.command('/conversations', create_command, self.create, k1.INVALID_CONVERSATION_TITLE, first=self.begin),
+                reply.command(f'{conversation}/turns', send_command, self.send, k1.INVALID_CONVERSATION_INPUT, first=self.begin),
+                reply.command(f'{turn}/answer', turn_command, self.prepare, k1.INVALID_CONVERSATION_REQUEST, first=self.begin),
+                reply.command(f'{turn}/cancellation', turn_command, self.cancel, k1.INVALID_CONVERSATION_REQUEST, first=self.begin),
+                reply.command(f'{conversation}/draft', draft_command, self.save_draft, k1.INVALID_CONVERSATION_DRAFT, first=self.begin),
+                reply.command(f'{conversation}/deletion', deletion_command, self.delete, k1.INVALID_CONVERSATION_REQUEST, first=self.begin))
 
