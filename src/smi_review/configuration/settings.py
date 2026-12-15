@@ -10,6 +10,7 @@ import re
 import tomllib
 from typing import Any
 
+from smi_assistant.conversations import ConversationSettings
 from smi_costs import CostScope
 from smi_campaigns import Criterion
 from smi_campaigns.responses import ResponsesRoute
@@ -144,6 +145,17 @@ class RouteSettings:
                    fixture=(base / fixture).resolve() if fixture else None, **gates)
 
 
+def _conversations(document):
+    """Validate the optional `[conversations]` table (S15 AC2); every key is required and has no default."""
+    section = table(document, ('enabled', 'retention_days', 'draft_retention_days', 'max_context_turns', 'max_context_bytes'), 'conversations')
+    enabled = boolean(section.get('enabled'), 'conversations.enabled')
+    retention = integer(section.get('retention_days'), 'conversations.retention_days', 1, 3650)
+    draft = integer(section.get('draft_retention_days'), 'conversations.draft_retention_days', 1, retention)
+    turns = integer(section.get('max_context_turns'), 'conversations.max_context_turns', 0, 10)
+    size = integer(section.get('max_context_bytes'), 'conversations.max_context_bytes', 0, 16_384)
+    return ConversationSettings(enabled, retention, draft, turns, size)
+
+
 def _runtime(document, actor):
     """Validate the optional `[runtime]` table; every key is required and has no default."""
     section = table(document, ('automation_id', 'components', 'restart_policy', 'max_backoff_seconds', 'tick', 'maintenance'), 'runtime')
@@ -206,6 +218,7 @@ class PilotConfig:
     _base: Path
     _database_identity: tuple[tuple[str, str], ...] = ()
     runtime: RuntimeSettings | None = None
+    conversations: ConversationSettings | None = None
 
     def __repr__(self):
         return f'PilotConfig(digest={self.digest!r})'
@@ -234,7 +247,7 @@ class PilotConfig:
     @classmethod
     def from_document(cls, document: dict, *, base: Path | None = None) -> PilotConfig:
         """Validate the same effective contract for files and legacy CLI adapters."""
-        doc = table(document, ('version', 'local', 'database', 'review', 'routes', 'offline', 'monitoring', 'defaults', 'cost_scopes', 'runtime', 'sources'), 'configuration')
+        doc = table(document, ('version', 'local', 'database', 'review', 'routes', 'offline', 'monitoring', 'defaults', 'cost_scopes', 'runtime', 'sources', 'conversations'), 'configuration')
         if type(doc.get('version')) is not int or doc['version'] != 1:
             raise ConfigurationError('unsupported_version')
         base = (base or Path.cwd()).resolve()
@@ -338,6 +351,7 @@ class PilotConfig:
             ('cadence_minutes', 60, 1440), ('window_minutes', 120, 10080), ('max_records', 50, 100), ('retention_hours', 24, 720)))
         interval = integer(defaults.get('runtime_interval_seconds', 60), 'defaults.runtime_interval_seconds', 1, 3600)
         runtime = _runtime(doc['runtime'], actor) if 'runtime' in doc else None
+        conversations = _conversations(doc['conversations']) if 'conversations' in doc else None
         canonical = json.dumps(doc, sort_keys=True, separators=(',', ':'))
         effective = {'actor': actor, 'workspace': workspace, 'database_url_env': env, 'schema': schema,
             'catalog': catalog, 'evidence_dir': str((base / evidence).resolve()), 'port': port,
@@ -355,10 +369,12 @@ class PilotConfig:
         registry = _registry(doc['sources']) if 'sources' in doc else None
         if registry is not None:
             effective['sources'] = {'capability_registry': registry}
+        if conversations is not None:
+            effective['conversations'] = conversations.document()
         digest = hashlib.sha256(json.dumps(effective, sort_keys=True, default=str, separators=(',', ':')).encode()).hexdigest()
         return cls(digest, actor, workspace, env, schema, (base / evidence).resolve(), port, display_age, revalidation, schedule, monitoring, catalog,
                    tuple(parsed), tuple(scopes), model_route, criteria, offline_route, limits, volume, controversy, topic, interval, canonical, base,
-                   runtime=runtime)
+                   runtime=runtime, conversations=conversations)
 
     def override(self, updates: dict[str, dict], *, database_identity=()) -> PilotConfig:
         """Apply explicit CLI fields through the same validator and refresh the effective digest."""

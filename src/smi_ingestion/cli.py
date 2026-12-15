@@ -214,6 +214,7 @@ def main(argv: list[str] | None = None) -> int:
             app.tasks.migrate()
             app.costs.migrate()
             app.enrichment.migrate()
+            app.conversations.migrate()
             app.preferences.migrate()
             from smi_runtime import migrate as migrate_runtime
             migrate_runtime(db)

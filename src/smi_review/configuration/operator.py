@@ -18,8 +18,9 @@ from smi_monitoring.recent import codes as recent_codes
 
 COMMANDS = frozenset({
     'configure-cost-scope', 'bind-cost-route', 'set-cost-ceiling', 'read-allowance',
-    'activate-x-topic', 'deactivate-x-topic', 'run-x-due',
+    'activate-x-topic', 'deactivate-x-topic', 'run-x-due', 'expire-conversations',
 })
+MAX_EXPIRY_LIMIT = 10_000
 
 # Only installed contracts supply diagnostic vocabulary. Owner exception text is never output.
 REASONS = frozenset({
@@ -72,8 +73,15 @@ class OperatorArgumentParser(PilotArgumentParser):
         raise SystemExit(2)
 
 
+def expiry_limit(raw: str) -> int:
+    """A decimal integer from 1 to 10,000 (``--limit`` of ``expire-conversations``); argparse reports any other value."""
+    if not raw.isascii() or not raw.isdecimal() or len(raw) > 5 or not 1 <= int(raw) <= MAX_EXPIRY_LIMIT:
+        raise argparse.ArgumentTypeError('invalid limit')
+    return int(raw)
+
+
 def add_commands(commands) -> None:
-    """Register the seven explicit controls without identity or implicit defaults."""
+    """Register the eight explicit controls without identity or implicit defaults."""
     scope = commands.add_parser('configure-cost-scope', help='Apply one named TOML cost definition')
     scope.add_argument('--section', required=True)
     binding = commands.add_parser('bind-cost-route', help='Bind an installed source adapter immutably')
@@ -98,6 +106,9 @@ def add_commands(commands) -> None:
     deactivate.add_argument('--topic-key', required=True)
     due = commands.add_parser('run-x-due', help='Run one bounded automation selection pass')
     due.add_argument('--once', action='store_true', required=True)
+    # No abbreviation: `--lim 5` is refused, so a typing error cannot select an unintended bound (S15 E28).
+    expiry = commands.add_parser('expire-conversations', help='Remove expired conversations, drafts and turn questions', allow_abbrev=False)
+    expiry.add_argument('--limit', type=expiry_limit, default=None)
 
 
 class OperatorCommands:
@@ -133,6 +144,9 @@ class OperatorCommands:
             if result.get('blocked_reason'):
                 projected['blocked_reason'] = safe_reason(result['blocked_reason'])
             return projected
+        if args.command == 'expire-conversations':
+            counts = app.conversations.expire(limit=args.limit)
+            return {'status': 'expired', 'conversations': counts['conversations'], 'drafts': counts['drafts'], 'answers': counts['answers']}
         if args.command == 'activate-x-topic':
             result = app.recent_polling.activate(args.topic_key, app.actor,
                 expected_topic_version=args.expected_topic_version,

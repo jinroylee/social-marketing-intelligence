@@ -137,7 +137,7 @@ def compose(config: PilotConfig, *, environ=None, dsn=None, legacy_profile_crede
         monitoring_controversy_threshold=config.controversy_threshold,
         model_route=route, model_transport=transport, model_credential=credential,
         default_catalog_id=config.catalog_id, topic_defaults=dict(config.topic_defaults), semantic_model_enabled=model.mode != 'simulated', display_max_age_seconds=config.display_max_age_seconds,
-        revalidation_interval_seconds=config.revalidation_interval_seconds)
+        revalidation_interval_seconds=config.revalidation_interval_seconds, conversations=config.conversations)
     app.recent_polling = RecentPolling(app.recent, config=LiveXConfig(x.enabled and x.mode == 'provider',
         x.operation_authorized, x.source_use_authorized, secrets.get(x.credential_env)),
         workers=frozenset({app.worker.actor_id}))

@@ -13,6 +13,7 @@ from urllib.parse import parse_qs, urlsplit
 import psycopg
 
 from smi_assistant import KnowledgeAssistant
+from smi_assistant.conversations import ConversationSettings, Conversations
 from smi_tasks.assistant import AssistantEnrichment
 from smi_costs import UsageAccounting
 from smi_campaigns import CampaignStore
@@ -39,6 +40,7 @@ from .forms import identifier, one
 from .http import Response, BUNDLED_ASSETS, asset_response
 from .api import ApiRouter, PresentationSettings, is_api_target
 from .decisions import DecisionWorkspace
+from .conversation_reads import ConversationReads
 from .research_reads import ResearchReads
 from .task_reads import TaskReads
 from .graph_routes import graph_page_routes
@@ -53,7 +55,7 @@ class ReviewApp:
                  live_discovery_enabled: bool = False, schedule_operator: bool = False, schedule_clock: Callable[[], datetime] | None = None,
                  recent_x_route: OfflineXRoute | None = None, monitoring_operator: bool = False, monitoring_clock: Callable[[], datetime] | None = None, monitoring_threshold: VolumeThreshold | None = None, monitoring_controversy_threshold: ControversyThreshold | None = None,
                  model_route: ResponsesRoute | None = None, model_transport: ResponsesTransport | None = None, model_credential: str | None = None, default_catalog_id: str | None = None, topic_defaults: dict | None = None, semantic_model_enabled: bool = True,
-                 display_max_age_seconds: int = 30, revalidation_interval_seconds: int = 15):
+                 display_max_age_seconds: int = 30, revalidation_interval_seconds: int = 15, conversations: ConversationSettings | None = None):
         self.default_catalog_id = default_catalog_id
         self.topic_defaults = topic_defaults
         self.readiness_reader: Callable[[], Any] | None = None
@@ -80,6 +82,8 @@ class ReviewApp:
         self.tasks = AcquisitionTasks(db, workspace_id, route=offline_route, live_discovery_enabled=live_discovery_enabled, authority=TaskAuthority(campaign_humans=frozenset({actor_id}),
             campaign_automations=frozenset({self.worker.actor_id}), proposal_approvers=frozenset({actor_id}), schedule_operators=frozenset({actor_id}) if schedule_operator else frozenset()))
         self.enrichment = AssistantEnrichment(self.assistant, self.tasks)
+        # Storage off (None or enabled false): only CR4 and expiry work (S15 AC2).
+        self.conversations = Conversations(db, workspace_id, self.assistant, conversations)
         self.schedules = ScheduledDiscovery(self.tasks, clock=schedule_clock)
         self.schedule_operator = schedule_operator
         self.recommendations = CampaignRecommendations(self.campaigns, self.tasks)
@@ -94,7 +98,8 @@ class ReviewApp:
         self.api = ApiRouter(actor=self.actor, csrf=self.csrf,
             routes=(*self.workspace.routes(), *graph_page_routes(self.graph), *self.decisions.routes(),
                     *TaskReads(self.tasks, self.lineage, lambda: self.actor).routes(),
-                    *ResearchReads(self.tasks, self.enrichment, lambda: self.actor).routes()),
+                    *ResearchReads(self.tasks, self.enrichment, lambda: self.actor).routes(),
+                    *ConversationReads(self.conversations, lambda: self.actor).routes()),
             preferences=self.preferences,
             capabilities=frozenset(name for name, enabled in (
                 ('schedule_operator', schedule_operator), ('monitoring_operator', monitoring_operator)) if enabled),
