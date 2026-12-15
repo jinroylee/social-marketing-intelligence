@@ -217,7 +217,9 @@ class Conversations:
 
         ``conversations``: conversations removed (state ``expired``); ``drafts``: drafts of remaining
         conversations whose text this call set to null; ``answers``: answers whose question this call removed
-        (of removed conversations and of turn answers without a turn). ``limit`` (1–10,000) bounds each count.
+        (of removed conversations and of turn answers without a turn). ``limit`` N (1–10,000) limits one call to at
+        most N conversations, N drafts and N answers without a turn; ``answers`` can be larger than N, because it also
+        counts each answer of a removed conversation.
         """
         _require(limit is None or type(limit) is int and 1 <= limit <= MAX_EXPIRY_LIMIT, codes.INVALID_EXPIRY_LIMIT)
         bound = sql.SQL('') if limit is None else sql.SQL(' LIMIT {}').format(sql.Literal(limit))
