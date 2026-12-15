@@ -327,8 +327,12 @@ class Conversations:
             if expected_head != head:
                 raise ConversationConflict(codes.CONVERSATION_HEAD_CONFLICT, expected_head, head)
             turn_id = str(uuid.uuid4())
-            window = connection.execute('SELECT id, ordinal, input, cancelled_at FROM conversation_turns WHERE conversation_id = %s '
-                                        'ORDER BY ordinal DESC LIMIT %s', (conversation_id, settings.max_context_turns)).fetchall()
+            window = connection.execute(sql.SQL('SELECT id, ordinal, input, {cancelled} FROM conversation_turns WHERE conversation_id = %s '
+                                                'ORDER BY ordinal DESC LIMIT %s').format(cancelled=_times('conversation_turns', 'cancelled_at')),
+                                        (conversation_id, settings.max_context_turns)).fetchall()
+            # A damaged stored time or ordinal of a prior turn is damaged state: no context is fixed from it.
+            _require(all(not t['cancelled_at__damaged'] and _bounded(t['ordinal'], 1, MAX_TURNS) == t['ordinal'] for t in window),
+                     codes.CONVERSATION_STATE_UNREADABLE)
             answers = self.assistant.find_answers(['k1:turn:' + str(t['id']) for t in window], actor, connection=connection)
             candidates = [Candidate(str(t['id']), t['ordinal'], t['input'], t['cancelled_at'] is not None, answers.get('k1:turn:' + str(t['id'])))
                           for t in window]
@@ -395,10 +399,12 @@ class Conversations:
         context port. A stored context above the port bound is damaged state: ``conversation_state_unreadable`` before any
         write, so the turn never starts a preparation that ``ask`` would refuse.
         """
-        members = connection.execute('SELECT m.position, m.member_turn_id, m.member_ordinal, m.disposition, t.input, t.cancelled_at '
-                                     'FROM turn_context_members m JOIN conversation_turns t ON t.id = m.member_turn_id '
-                                     'WHERE m.turn_id = %s AND m.disposition <> %s ORDER BY m.position', (turn['id'], 'omitted')).fetchall()
-        _require(all(_bounded(m['member_ordinal'], 1, MAX_TURNS) == m['member_ordinal'] for m in members), codes.CONVERSATION_STATE_UNREADABLE)
+        members = connection.execute(sql.SQL('SELECT m.position, m.member_turn_id, m.member_ordinal, m.disposition, t.input, {cancelled} '
+                                             'FROM turn_context_members m JOIN conversation_turns t ON t.id = m.member_turn_id '
+                                             'WHERE m.turn_id = %s AND m.disposition <> %s ORDER BY m.position').format(
+                                                 cancelled=_times('t', 'cancelled_at')), (turn['id'], 'omitted')).fetchall()
+        _require(all(_bounded(m['member_ordinal'], 1, MAX_TURNS) == m['member_ordinal'] and not m['cancelled_at__damaged'] for m in members),
+                 codes.CONVERSATION_STATE_UNREADABLE)
         answers = self.assistant.find_answers(['k1:turn:' + str(m['member_turn_id']) for m in members], actor, connection=connection)
         fixed = []
         for member in members:

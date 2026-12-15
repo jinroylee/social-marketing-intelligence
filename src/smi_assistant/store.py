@@ -7,6 +7,8 @@ from typing import Any
 from contextlib import nullcontext
 from pathlib import Path
 
+from psycopg import DataError
+from psycopg.types.datetime import TimestamptzLoader
 from psycopg.types.json import Jsonb, set_json_loads
 
 from smi_campaigns.responses import ResponsesRoute, ResponsesTransport, execute_request
@@ -14,12 +16,27 @@ from smi_costs import UsageAccounting
 from smi_ingestion.db import Database
 from smi_ingestion.evidence import EvidenceError
 from smi_ingestion.evidence_sets import ActorContext
-from smi_ingestion.stored_json import marked_loads
+from smi_ingestion.stored_json import DAMAGED, marked_loads
 from smi_knowledge import KnowledgeQueries, QueryScope
 
 from .context import CONTEXT_VERSION, INVALID_QUESTION_CONTEXT, QuestionContext
 from .answers import LIMITS, METHOD_VERSION, SCHEMA_VERSION, request_document, require, support_facts, validate
 from smi_costs import codes as cost_codes
+
+
+class _MarkedTimestamptzLoader(TimestamptzLoader):
+    """A stored time that Python cannot hold (``infinity``, year 10000) loads as ``DAMAGED``, never as a driver error."""
+
+    def load(self, data: Any) -> Any:
+        try:
+            return super().load(data)
+        except DataError:
+            return DAMAGED
+
+
+def _iso(value: Any) -> Any:
+    """The ISO text of a stored time, None, or ``DAMAGED``."""
+    return value if value is None or value is DAMAGED else value.isoformat()
 
 
 class KnowledgeAssistant:
@@ -161,11 +178,12 @@ class KnowledgeAssistant:
         cost operation and ``scope_digest`` stay. Return False when the question was already removed (no change).
         """
         actor.require_workspace(self.workspace_id)
-        row = connection.execute("SELECT id,query_result_id,question_removed_at FROM knowledge_answers "
+        # Only null or not null matters: a damaged stored time is not decoded (as ``read``, it is a removed question).
+        row = connection.execute("SELECT id,query_result_id,question_removed_at IS NOT NULL AS removed FROM knowledge_answers "
                                  "WHERE id=%s AND workspace_id=%s AND request_id LIKE 'k1:turn:%%' FOR UPDATE",
                                  (answer_id, self.workspace_id)).fetchone()
         require(row is not None, 'knowledge_answer_not_found')
-        if row['question_removed_at'] is not None:
+        if row['removed']:
             return False
         connection.execute("UPDATE knowledge_answers SET question='',question_removed_at=now() WHERE id=%s", (answer_id,))
         self.queries.remove_question_words(str(row['query_result_id']), actor, connection=connection)
@@ -202,9 +220,11 @@ class KnowledgeAssistant:
         """
         actor.require_workspace(self.workspace_id)
         with nullcontext(connection) if connection is not None else self.db.connect() as connection:
-            # Stored JSON decodes with the marked loader: a damaged number or nesting is a marker, never a driver error.
+            # Stored JSON and times decode with marked loaders: a damaged number, nesting or time is ``DAMAGED``, never a
+            # driver error. A damaged non-null ``question_removed_at`` is a removed question.
             cursor = connection.cursor()
             set_json_loads(marked_loads, cursor)
+            cursor.adapters.register_loader('timestamptz', _MarkedTimestamptzLoader)
             row = cursor.execute('SELECT * FROM knowledge_answers WHERE id=%s AND workspace_id=%s', (answer_id, self.workspace_id)).fetchone()
             require(row is not None, 'knowledge_answer_not_found')
             require(not row['include_synthetic'] or include_synthetic, 'synthetic_evidence_excluded')
@@ -239,4 +259,4 @@ class KnowledgeAssistant:
                 'usage': row['usage'], 'knowledge_query': query, 'input_support_ids': input_ids,
                 'selected_support_ids': selected if usable else [], 'findings': [by_id[i] for i in selected] if usable else [],
                 'missing_information': missing, 'limits': sorted(set(limits)),
-                'recorded_at': row['recorded_at'].isoformat(), 'finished_at': row['finished_at'].isoformat() if row['finished_at'] else None}
+                'recorded_at': _iso(row['recorded_at']), 'finished_at': _iso(row['finished_at'])}

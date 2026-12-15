@@ -283,7 +283,8 @@ def projection(answer: dict) -> dict:
             'query_result_id': query.get('result_id') if isinstance(query, dict) else _marker(),
             'input_support_ids': inputs[:INPUT_CAP], 'input_support_count': len(inputs), 'input_support_truncated': len(inputs) > INPUT_CAP,
             'selected_support_ids': answer['selected_support_ids'],
-            'operation_id': answer.get('operation_id'), 'recorded_at': answer.get('recorded_at'), 'finished_at': answer.get('finished_at'),
+            'operation_id': answer.get('operation_id'), 'recorded_at': _typed(answer.get('recorded_at'), str),
+            'finished_at': _typed(answer.get('finished_at'), *nullable),
             'answer_basis': answer.get('answer_basis'), 'requested_by': answer.get('requested_by')}
     for key in CONFIGURATION_KEYS:
         # A missing key (an answer saved before the key existed) is null; a damaged or wrongly typed value is unreadable.

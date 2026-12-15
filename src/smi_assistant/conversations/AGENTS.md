@@ -25,7 +25,7 @@ This package depends on `smi_assistant` (`KnowledgeAssistant.ask`, `read`, `remo
 - `turn_state` is the one state rule. Compare times with database `now()`. The interruption bound is 120 seconds.
 - Effective expiry is the earlier of the stored date and the last activity (or draft save) plus the current retention. Reads withhold expired human text but never remove rows; only commands and `expire` remove them.
 - Deletion and expiry remove the title, the inputs, the members, the draft, the answer question and its query words in one transaction for each conversation. Answers, costs, journeys and tasks stay.
-- Readers check integer ranges and stored times: a damaged value reads as unreadable, and a damaged `head` or draft `version` makes each command `conversation_state_unreadable` with no row change. An effective expiry is unreadable when one of its stored terms is damaged (`_guarded` with its terms), also when the result is readable. `prepare` refuses a damaged acceptance bound or member ordinal with `conversation_state_unreadable` before any write.
+- Readers check integer ranges and stored times: a damaged value reads as unreadable, and a damaged `head` or draft `version` makes each command `conversation_state_unreadable` with no row change. An effective expiry is unreadable when one of its stored terms is damaged (`_guarded` with its terms), also when the result is readable. `prepare` refuses a damaged acceptance bound, member ordinal or member `cancelled_at` with `conversation_state_unreadable` before any write, and `send` refuses a damaged `cancelled_at` or ordinal of a prior turn in the context window in the same way. A damaged answer time (`DAMAGED` from `KnowledgeAssistant.read`) reads as unreadable in CR3 and CR4.
 
 ## Local rules
 
