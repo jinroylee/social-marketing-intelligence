@@ -1132,3 +1132,36 @@ test('E75 and S15-H1: a journey row shows only its approval state, the journey l
   // No task status text, no proposal link and no other journey field.
   for (const row of rows) assert.equal(row.querySelectorAll('[data-link="proposal"], [data-field="created_at"], [data-field="status"]').length, 0);
 });
+
+test('AC13: each leave event during a held CC5 sends the newest text when the CC5 returns', async () => {
+  const LEAVES = {
+    thread: s => s.click(s.one(`[data-conversation-link="${C2}"]`)),
+    pagehide: s => s.events.dispatchEvent(new Event('pagehide')),
+    hidden: s => { s.document.visibilityState = 'hidden'; s.document.dispatchEvent(new Event('visibilitychange')); },
+    link: s => s.click(s.document.querySelector('[data-navigation="/tasks"]')),
+    close: s => s.screen.close(),
+  };
+  for (const [name, leave] of Object.entries(LEAVES)) {
+    let release;
+    const s = setup({routes: threadRoutes({[`/conversations/${C2}`]: read(log({conversation_id: C2, turns: [], draft: draft({text: 'B draft'})})),
+      [`POST /conversations/${C}/draft`]: [(path, body) => new Promise(resolve => {
+        release = () => resolve(receiptOf(receipt({status: 'saved', draft_version: 4}))(path, body));
+      }), receiptOf(receipt({status: 'saved', draft_version: 5}))]})});
+    await s.settle();
+    s.type('older');
+    await s.time.tick(1000);
+    await s.settle();
+    s.type('newest 초안');
+    leave(s);
+    await s.settle();
+    // Never two CC5 in flight.
+    assert.equal(s.posts(`/conversations/${C}/draft`).length, 1, name);
+    release();
+    await s.settle();
+    await s.time.tick(5000);
+    await s.settle();
+    const saves = s.posts(`/conversations/${C}/draft`);
+    assert.deepEqual(saves.map(save => [save.body.payload.text, save.body.expected_head, save.keepalive === true]),
+      [['older', 3, false], ['newest 초안', 4, name !== 'thread']], name);
+  }
+});

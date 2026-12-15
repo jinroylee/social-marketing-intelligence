@@ -236,3 +236,128 @@ test('the reducer is pure: no request ID of its own, frozen state, unknown event
   assert.equal(sends(sent.effects)[0].requestId, 'r1');
   assert.ok(Object.isFrozen(sends(sent.effects)[0].body));
 });
+
+const saveFields = effects => saves(effects).map(({text, expectedVersion, keepalive}) => ({text, expectedVersion, keepalive}));
+
+test('AC14: a leave during a draft save saves the newest text after draftSaved', () => {
+  for (const [leave, keepalive] of [['threadLeave', false], ['pageLeave', true]]) {
+    const inFlight = run(start(), {type: 'input', text: 'a'}, {type: 'draftDue'}, {type: 'input', text: 'ab'}).state;
+    const left = run(inFlight, {type: leave});
+    assert.deepEqual(saves(left.effects), [], leave);
+    const done = run(left.state, {type: 'draftSaved', version: 4});
+    assert.deepEqual(saveFields(done.effects), [{text: 'ab', expectedVersion: 4, keepalive}], leave);
+    // Controls: no newer text gives no second save; a conflict gives no save.
+    const same = run(start(), {type: 'input', text: 'a'}, {type: 'draftDue'}, {type: leave}, {type: 'draftSaved', version: 4});
+    assert.deepEqual(saves(same.effects).map(effect => effect.text), ['a'], leave);
+    assert.deepEqual(saves(run(left.state, {type: 'draftConflict'}).effects), [], leave);
+  }
+});
+
+/** Run `steps` against a draft and turn server that follows AC4 and AC9, and check the one-request rules at each effect. A step is a
+ * composer event or a server step: `saveDone` (a CC5 at the stored version saves, else it is a draft conflict), `saveFail`,
+ * `sendDone` (a CC2 empties the draft only when it carries the stored draft version; a known request ID must have the same body),
+ * `sendLost` (the CC2 did not reach the server: an unknown outcome) and `otherTab` (another tab saves the draft). */
+function simulate(steps) {
+  const server = {text: '', version: 3, turns: new Map()};
+  let state = start('', 3, 2), save = null, send = null;
+  const saved = [], sent = [];
+  const apply = event => {
+    const out = reduceComposer(state, event);
+    state = out.state;
+    for (const effect of out.effects) {
+      if (effect.kind === 'saveDraft') {
+        assert.equal(save, null, 'a second CC5 while one is in flight');
+        assert.equal(send, null, 'a CC5 while a CC2 is in flight');
+        save = effect;
+        saved.push(effect);
+      } else if (effect.kind === 'send') {
+        assert.equal(save, null, 'a CC2 while a CC5 is in flight');
+        assert.equal(send, null, 'a second CC2 in flight');
+        send = effect;
+        sent.push(effect);
+      }
+    }
+  };
+  for (const step of steps) {
+    if (typeof step === 'object') apply(step);
+    else if (step === 'otherTab') { server.text = 'other tab'; server.version += 1; }
+    else if (step === 'saveDone' || step === 'saveFail') {
+      assert.ok(save, `${step} without a CC5 in flight`);
+      const effect = save;
+      save = null;
+      if (step === 'saveFail') apply({type: 'draftFailed'});
+      else if (effect.expectedVersion !== server.version) apply({type: 'draftConflict'});
+      else { server.text = effect.text; server.version += 1; apply({type: 'draftSaved', version: server.version}); }
+    } else {
+      assert.ok(send, `${step} without a CC2 in flight`);
+      const effect = send;
+      send = null;
+      if (step === 'sendLost') { apply({type: 'sendFailed', outcome: 'uncertain'}); continue; }
+      const prior = server.turns.get(effect.requestId);
+      if (prior) assert.deepEqual(prior, effect.body, 'an exact resend keeps its body');
+      else {
+        server.turns.set(effect.requestId, effect.body);
+        if (effect.body.draftVersion === server.version) { server.text = ''; server.version += 1; }
+      }
+      apply({type: 'sendAccepted', draftVersion: server.version});
+    }
+  }
+  return {state, server, saved, sent, idle: save === null && send === null};
+}
+
+const I = text => ({type: 'input', text}), DUE = {type: 'draftDue'}, TL = {type: 'threadLeave'}, PL = {type: 'pageLeave'};
+const SEND = requestId => ({type: 'send', requestId});
+/** Each pair of a save in flight, a leave, a send, an exact retry, a draft conflict and a failed save; `saves` lists [text, keepalive]. */
+const PAIRS = [
+  {name: 'save in flight, thread leave', steps: [I('a'), DUE, I('ab'), TL, 'saveDone', 'saveDone'], saves: [['a', false], ['ab', false]], server: 'ab', box: 'ab'},
+  {name: 'save in flight, page leave', steps: [I('a'), DUE, I('ab'), PL, 'saveDone', 'saveDone'], saves: [['a', false], ['ab', true]], server: 'ab', box: 'ab'},
+  {name: 'save in flight, leave with the text in flight', steps: [I('a'), DUE, PL, 'saveDone'], saves: [['a', false]], server: 'a', box: 'a'},
+  {name: 'save in flight, two leaves', steps: [I('a'), DUE, I('ab'), TL, I('abc'), PL, 'saveDone', 'saveDone'], saves: [['a', false], ['abc', true]],
+    server: 'abc', box: 'abc'},
+  {name: 'save in flight, leave, too long text', steps: [I('a'), DUE, I('x'.repeat(4001)), PL, 'saveDone'], saves: [['a', false]], server: 'a',
+    box: 'x'.repeat(4001)},
+  {name: 'save in flight, leave, conflict', steps: [I('a'), DUE, I('ab'), PL, 'otherTab', 'saveDone'], saves: [['a', false]], server: 'other tab',
+    box: 'ab', conflicted: true},
+  {name: 'conflict, then leave', steps: [I('a'), DUE, 'otherTab', 'saveDone', I('ab'), PL], saves: [['a', false]], server: 'other tab', box: 'ab',
+    conflicted: true},
+  {name: 'save in flight, leave, failed save', steps: [I('a'), DUE, I('ab'), PL, 'saveFail', 'saveDone'], saves: [['a', false], ['ab', true]],
+    server: 'ab', box: 'ab'},
+  {name: 'save in flight, leave with the text in flight, failed save (no retry)', steps: [I('a'), DUE, PL, 'saveFail'], saves: [['a', false]],
+    server: '', box: 'a'},
+  {name: 'save in flight, timer, failed save (the next input saves)', steps: [I('a'), DUE, I('ab'), DUE, 'saveFail'], saves: [['a', false]],
+    server: '', box: 'ab'},
+  {name: 'save in flight, send', steps: [I('q'), DUE, SEND('r1'), 'saveDone', 'sendDone'], saves: [['q', false]], sends: ['r1'], server: '',
+    box: '', turns: 1},
+  {name: 'save in flight, send, leave, send lost', steps: [I('q'), DUE, SEND('r1'), PL, 'saveDone', 'sendLost'], saves: [['q', false]],
+    sends: ['r1'], server: 'q', box: 'q'},
+  {name: 'send in flight, leave, send lost', steps: [I('q'), SEND('r1'), PL, 'sendLost', 'saveDone'], saves: [['q', true]], sends: ['r1'],
+    server: 'q', box: 'q'},
+  {name: 'send in flight, leave, send accepted', steps: [I('q'), SEND('r1'), PL, 'sendDone'], saves: [], sends: ['r1'], server: '', box: '', turns: 1},
+  {name: 'retry, save in flight', steps: [I('q'), SEND('r1'), 'sendLost', DUE, SEND('r2'), 'saveDone', 'sendDone', 'saveDone'],
+    saves: [['q', false], ['', false]], sends: ['r1', 'r1'], server: '', box: '', turns: 1},
+  {name: 'retry after the save finished', steps: [I('q'), SEND('r1'), 'sendLost', DUE, 'saveDone', SEND('r2'), 'sendDone', 'saveDone'],
+    saves: [['q', false], ['', false]], sends: ['r1', 'r1'], server: '', box: '', turns: 1},
+  {name: 'retry before any save', steps: [I('q'), SEND('r1'), 'sendLost', SEND('r2'), 'sendDone'], saves: [], sends: ['r1', 'r1'], server: '',
+    box: '', turns: 1},
+  {name: 'retry, save in flight, leave', steps: [I('q'), SEND('r1'), 'sendLost', DUE, SEND('r2'), PL, 'saveDone', 'sendDone', 'saveDone'],
+    saves: [['q', false], ['', true]], sends: ['r1', 'r1'], server: '', box: '', turns: 1},
+  {name: 'retry, save in flight, failed save', steps: [I('q'), SEND('r1'), 'sendLost', DUE, SEND('r2'), 'saveFail', 'sendDone'],
+    saves: [['q', false]], sends: ['r1', 'r1'], server: '', box: '', turns: 1},
+  {name: 'retry, save in flight, conflict', steps: [I('q'), SEND('r1'), 'sendLost', DUE, SEND('r2'), 'otherTab', 'saveDone', 'sendDone'],
+    saves: [['q', false]], sends: ['r1', 'r1'], server: 'other tab', box: '', turns: 1, conflicted: true},
+];
+
+test('AC13, AC14, E89 and E90: each pair of a save in flight, a leave, a send, a retry, a conflict and a failed save', () => {
+  for (const row of PAIRS) {
+    const out = simulate(row.steps);
+    assert.ok(out.idle, `${row.name}: a request is still in flight`);
+    assert.deepEqual(out.saved.map(effect => [effect.text, effect.keepalive]), row.saves, row.name);
+    assert.deepEqual(out.sent.map(effect => effect.requestId), row.sends ?? [], row.name);
+    assert.equal(new Set(out.sent.map(effect => JSON.stringify(effect.body))).size, Math.min(out.sent.length, 1), `${row.name}: one body`);
+    assert.equal(out.server.text, row.server, row.name);
+    assert.equal(out.server.turns.size, row.turns ?? 0, row.name);
+    assert.equal(out.state.text, row.box, row.name);
+    assert.equal(out.state.locked, false, row.name);
+    assert.equal(out.state.conflicted, row.conflicted ?? false, row.name);
+  }
+});
