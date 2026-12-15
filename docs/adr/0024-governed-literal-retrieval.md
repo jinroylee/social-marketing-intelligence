@@ -42,6 +42,8 @@ The immutable query scope pins these items:
 - controls
 - the selection mode.
 
+One later exception (S15) applies to the logical runs. When a person deletes a conversation or the conversation expires, `KnowledgeQueries.remove_question_words` sets `query_scope.text` to `""` and `query_scope.logical_terms` to `[]` in the saved query of each turn answer. The other pins, the members and `scope_digest` stay. See [question removal](../knowledge.md#question-removal).
+
 Answers and comparisons refer to that query, and they record its digest, method and context. The system compares the raw request for retry and acquires the locks before it reads the current catalog. New query claims and answer claims commit before model I/O. Legacy scopes and absent contexts stay unchanged and unrecorded. Their retry compatibility is limited to their original controls.
 
 ## Windows, ordering and continuation
