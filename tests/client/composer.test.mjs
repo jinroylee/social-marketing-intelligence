@@ -442,3 +442,26 @@ test('AC14: no order of the events with a conflict choice loses a text or lets t
   assert.deepEqual(violations({leaves: 0, pages: 0, polls: 0, acts: 1}, 6000), {});
   assert.deepEqual(violations({lost: 0, leaves: 0, pages: 0, acts: 1}, 5000), {});
 });
+
+test('AC14: a late CR2 read does not move the head back', () => {
+  const state = run(start('', 3, 2), {type: 'logLoaded', head: 4, draft: null, read: null}, {type: 'logLoaded', head: 3, draft: null, read: 1},
+    {type: 'input', text: 'q'}, {type: 'send', requestId: 'r1'});
+  assert.equal(sends(state.effects)[0].body.expectedHead, 4);
+});
+
+test('AC14: one receipt causes at most one extra CR2 read, also when each CR2 value is older than the receipt', () => {
+  const old = {type: 'logLoaded', head: 1, draft: {state: 'saved', version: 0, text: 'old'}};
+  const accepted = run(start('', 0, 0), {type: 'input', text: 'q'}, {type: 'send', requestId: 'r1'}, {type: 'sendAccepted', draftVersion: 5});
+  // No text waits: no extra read.
+  assert.deepEqual(run(accepted.state, {...old, read: null}, {type: 'threadLeave'}, {type: 'pageLeave'}).effects.filter(item => item.kind === 'readLog'), []);
+  const typed = run(accepted.state, {type: 'input', text: 'n'}, {type: 'draftDue'});
+  const reads = effects => effects.filter(item => item.kind === 'readLog').length;
+  assert.equal(reads(typed.effects), 1);
+  const later = run(typed.state, {...old, read: 1}, {...old, read: null}, {type: 'input', text: 'n2'}, {type: 'draftDue'}, {type: 'threadLeave'},
+    {type: 'pageLeave'}, {type: 'logFailed', read: 1}, {...old, read: null});
+  assert.equal(reads(later.effects), 0);
+  assert.deepEqual(saves(later.effects), []);
+  // The text still waits: the next CR2 read at the receipt version saves it, with the intent of the page leave.
+  const proved = run(later.state, {type: 'logLoaded', head: 1, draft: {state: 'empty', version: 5, text: ''}, read: null});
+  assert.deepEqual(saveFields(proved.effects), [{text: 'n2', expectedVersion: 5, keepalive: true}]);
+});

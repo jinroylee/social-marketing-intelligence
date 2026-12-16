@@ -1368,3 +1368,32 @@ test('E93: a conflict choice does not use a CR2 read that started before it; a f
   await s.settle();
   assert.equal(server.text, 'Mine');
 });
+
+const PAGE_LEAVES = {
+  pagehide: s => s.events.dispatchEvent(new Event('pagehide')),
+  hidden: s => { s.document.visibilityState = 'hidden'; s.document.dispatchEvent(new Event('visibilitychange')); },
+  link: s => s.click(s.document.querySelector('[data-navigation="/tasks"]')),
+  close: s => s.screen.close(),
+};
+
+test('AC14: a leave after a receipt and before its CR2 result saves the new text after one CR2 read of its own', async () => {
+  const leaves = {thread: s => s.click(s.one(`[data-conversation-link="${C2}"]`)), ...PAGE_LEAVES};
+  for (const [name, leave] of Object.entries(leaves)) for (const withB of [false, true]) {
+    const {server, routes} = twoTabs(), s = setup({routes});
+    await s.settle();
+    s.type('question of A');
+    if (withB) server.otherTab();
+    server.hold = 'read';
+    s.enter();
+    await s.settle();
+    s.type('late note');
+    const before = s.gets(`/conversations/${C}`).length;
+    leave(s);
+    await s.settle();
+    assert.equal(s.gets(`/conversations/${C}`).length, before + 1, name);
+    assert.deepEqual(draftSaves(s), [], name);
+    while (server.held.length) { server.release(); await s.settle(); }
+    assert.deepEqual(draftSaves(s), withB ? [] : [[1, 'late note', name !== 'thread']], name);
+    assert.equal(server.text, withB ? NOTE_OF_B : 'late note', name);
+  }
+});

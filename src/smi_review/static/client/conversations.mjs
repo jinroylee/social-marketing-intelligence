@@ -157,9 +157,11 @@ export function mountConversations({document, api, translator, freshness, locati
     for (const effect of effects) perform(entry, effect);
     return effects;
   }
-  /** After `close()` only the requests of a leave go (a save, or a send that waited for it): no timer, no read, no DOM. */
+  /** After `close()` only the requests of a leave go (a save, the CR2 read that it needs, or a send that waited for it): no timer, no
+   * view refresh, no DOM. */
   function perform(entry, effect) {
-    if (closed && effect.kind !== 'saveDraft' && effect.kind !== 'send') return;
+    const ownRead = effect.kind === 'readLog' && effect.read !== undefined;
+    if (closed && effect.kind !== 'saveDraft' && effect.kind !== 'send' && !ownRead) return;
     if (effect.kind === 'schedule') {
       if (entry.timer !== null) timers.clear(entry.timer);
       entry.timer = timers.set(() => { entry.timer = null; if (!closed) dispatch(entry, {type: 'draftDue'}); }, effect.delayMs);
@@ -168,6 +170,7 @@ export function mountConversations({document, api, translator, freshness, locati
       entry.timer = null;
     } else if (effect.kind === 'send') sendTurn(entry, effect);
     else if (effect.kind === 'saveDraft') saveDraft(entry, effect);
+    else if (ownRead) readStoredDraft(entry, effect.read);
     else if (effect.kind === 'readLog' && thread?.id === entry.id) thread.view.refresh('explicit');
   }
   const pageLeave = () => { if (active && !closed) dispatch(active, {type: 'pageLeave'}); };
@@ -212,6 +215,14 @@ export function mountConversations({document, api, translator, freshness, locati
     if (reason === 'conversation_head_conflict') dispatch(entry, {type: 'sendConflict'});
     else dispatch(entry, {type: 'sendFailed', outcome: outcome === 'uncertain' ? 'uncertain' : 'refused'});
     here?.showError(result.error, outcome === 'uncertain');
+  }
+
+  /** One CR2 read for a draft decision of `entry`, also when its thread is not open: it does not join a view read that started before. */
+  async function readStoredDraft(entry, number) {
+    const response = await api.read(`/conversations/${entry.id}`);
+    if (memory.get(entry.id) !== entry) return;
+    const data = response.kind === 'read' && plain(response.data) && plain(response.data.draft) ? response.data : null;
+    dispatch(entry, data ? {type: 'logLoaded', head: data.head, draft: data.draft, read: number} : {type: 'logFailed', read: number});
   }
 
   async function saveDraft(entry, {text, expectedVersion, keepalive}) {
@@ -611,7 +622,7 @@ export function mountConversations({document, api, translator, freshness, locati
       if (!entry) {
         entry = {id, state: initialComposer(data.draft ?? null, data.head), timer: null, handles: new Map(), selection: null, scroll: null};
         memory.set(id, entry);
-      } else dispatch(entry, {type: 'logLoaded', head: data.head, draft: data.draft});
+      } else dispatch(entry, {type: 'logLoaded', head: data.head, draft: data.draft, read: null});
       if (!shownOnce) { shownOnce = true; deleteControls(); }
       if (active !== entry) { active = entry; restore(entry); }
       renderLog();

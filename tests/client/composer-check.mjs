@@ -19,7 +19,7 @@ export function checkComposer({initialComposer, reduceComposer}, changes = {}) {
   const budget = {...BUDGET, ...changes};
   const start = () => ({st: clone(initialComposer({state: 'empty', version: 0, text: ''}, 0)), timer: false, active: true, net: [], n: 0,
     server: {version: 0, text: '', by: null, head: 0, turns: {}}, observed: [0], chosen: -1, left: {...budget}, broken: null, lostSave: false,
-    tabB: false, late: false, extra: 0});
+    lostRead: false, tabB: false, late: false, extra: 0});
 
   /** Apply one event; `old` is true for the result of a CR2 read that started before the open conflict choice. */
   function apply(w, event, old = false) {
@@ -79,7 +79,8 @@ export function checkComposer({initialComposer, reduceComposer}, changes = {}) {
     const [item] = w.net.splice(index, 1);
     const observe = version => { if (!w.observed.includes(version)) w.observed = [...w.observed, version].sort((a, b) => a - b); };
     if (item.kind === 'CR2') {
-      if (!lost) observe(item.reply.draft.version);
+      if (lost) w.lostRead = true;
+      else observe(item.reply.draft.version);
       if (item.read !== undefined) apply(w, lost ? {type: 'logFailed', read: item.read} : {type: 'logLoaded', ...item.reply, read: item.read}, item.old);
       else if (!lost) apply(w, {type: 'logLoaded', ...item.reply, read: null}, item.old);
     } else if (lost) {
@@ -124,13 +125,14 @@ export function checkComposer({initialComposer, reduceComposer}, changes = {}) {
     }
     return out;
   }
-  /** The rules of one state; the last four apply when no request and no timer is left. */
+  /** The rules of one state; all but the first apply when no request and no timer is left. */
   function rules(w) {
     if (w.broken) return [w.broken];
     if (w.net.length || w.timer) return [];
     const {st, server} = w, out = [];
     const held = st.unproved !== undefined && st.unproved !== null;
     if (st.locked || st.saving || st.resolving !== null) out.push('the composer waits and nothing is in flight');
+    if (held && (st.due || st.leaving) && !w.lostRead) out.push('a save waits and no CR2 read is in flight');
     if (st.conflicted && !held && !w.tabB && !w.late) out.push('a conflict shows after a receipt and no other tab wrote');
     if (w.active && !st.conflicted && !held && !w.lostSave && !st.retry && server.by !== 'B' && st.text !== server.text) {
       out.push('the text in the box is not the stored draft');
