@@ -1591,3 +1591,112 @@ test('AC13: an older AR3 response does not replace a newer one, and a turn that 
   for (const value of [false, true]) { shown = value; await back.time.tick(15_000); await back.settle(); }
   assert.deepEqual(gapOf(back).slice(0, 2), [GAP_TEXT, 1]);
 });
+
+// ----- sign-off: facts that the edited tests of the retired pages no longer check -----
+
+/** The inline sources, the turn inspector and the standalone answer of one turn and its answer, in `locale`. */
+async function answerViews({locale = 'en', input = turn().input, answerChanges = {}, context = sources().context, turnChanges = {}} = {}) {
+  const thread = setup({locale, search: `?turn=${T1}`, routes: threadRoutes({[`/conversations/${C}`]: read(log({turns: [turn({input, ...turnChanges})]})),
+    '/conversations': read(list([item({title: null, first_input: input})])),
+    [`/conversation-turns/${T1}`]: governed(sources({input, context, ...turnChanges, answer: answer(answerChanges)}))})});
+  const single = setup({locale, view: 'answer', id: A, routes: {[`/answers/${A}?synthetic=false`]: governed(page({question: input, ...answerChanges})),
+    [`/answers/${A}/enrichments?synthetic=false`]: read(enrichments())}});
+  for (const s of [thread, single]) await s.settle();
+  return {thread, single, views: [['inline', thread.one(`[data-turn="${T1}"]`)], ['inspector', thread.inspector], ['standalone', single.root]]};
+}
+
+/** Give the element stub an `innerHTML` setter that makes elements from tags, as a browser does, while `run` runs. The stub refuses
+ * `innerHTML`; with this setter, a screen that writes markup makes a real element, so the "no element" assertions can fail. */
+async function withMarkupElements(run) {
+  const prototype = Object.getPrototypeOf(createDocument().body), refused = Object.getOwnPropertyDescriptor(prototype, 'innerHTML');
+  Object.defineProperty(prototype, 'innerHTML', {configurable: true, get() { return this.textContent; }, set(html) {
+    this.replaceChildren();
+    for (const part of String(html).split(/(<\/?[a-z][^>]*>)/i)) {
+      const tag = part.match(/^<([a-z]+)/i);
+      if (tag) this.append(this.ownerDocument.createElement(tag[1]));
+      else if (!part.startsWith('</')) this.append(part);
+    }
+  }});
+  try { await run(); } finally { Object.defineProperty(prototype, 'innerHTML', refused); }
+}
+
+test('AC15: a finding name, a finding value and a question that hold markup show as text in the three answer views, never as elements', async () => {
+  const MARKUP = '<img src=x onerror=1><script>alert(1)</script>';
+  const LABEL = `${MARKUP}name`, VALUE = `${MARKUP}value`, QUESTION = `${MARKUP}question`, EARLIER = `${MARKUP}earlier`;
+  const elements = node => ['img', 'script'].flatMap(tag => node.querySelectorAll(tag)).map(found => found.tagName);
+  const field = (node, key) => node.querySelector(`[data-field="${key}"]`)?.textContent;
+  await withMarkupElements(async () => {
+    // Control: the stub makes elements from markup here, so the checks below can fail.
+    const probe = createDocument();
+    probe.body.innerHTML = MARKUP;
+    assert.deepEqual(elements(probe.body), ['IMG', 'SCRIPT']);
+    for (const [locale, name, value, question] of [['en', 'Finding name', 'Value', 'Question'], ['ko', '발견 사항 이름', '값', '질문']]) {
+      const {thread, single, views} = await answerViews({locale, input: QUESTION, answerChanges: {findings: [finding({label: LABEL, value: VALUE})]},
+        context: {...sources().context, members: [member({input: EARLIER})]}});
+      const check = step => {
+        for (const [view, node] of views) {
+          const where = `${view} ${locale} ${step}`, entry = node.querySelector('[data-support-id]');
+          assert.equal(field(entry, 'label'), `${name}: ${LABEL}`, where);
+          assert.equal(field(entry, 'value'), `${value}: ${VALUE}`, where);
+          assert.equal(field(node, view === 'standalone' ? 'question' : 'input'), `${question}: ${QUESTION}`, where);
+          if (view !== 'standalone') assert.equal(field(node.querySelector('[data-context-member]'), 'input'), `${question}: ${EARLIER}`, where);
+        }
+        assert.equal(thread.text('[data-turn-input]'), QUESTION, `${locale} ${step}`);
+        assert.equal(thread.text('[data-conversation-link]'), QUESTION, `${locale} ${step}`);
+        for (const s of [thread, single]) assert.deepEqual(elements(s.document.body), [], `${locale} ${step}`);
+      };
+      check('first display');
+      // The labels are written again on a language change (a second write path).
+      for (const s of [thread, single]) { s.translator.set(locale === 'en' ? 'ko' : 'en'); s.translator.set(locale); }
+      check('after a language change');
+    }
+  });
+});
+
+test('AC15: the three answer views show the external search limit, the cost link and the saved search link of the answer', async () => {
+  const operation = '60000000-0000-4000-8000-000000000001', result = '70000000-0000-4000-8000-000000000001';
+  const texts = {en: ['No external search or enrichment', 'A question gives no approval, scope, task or spending authority.', 'Costs of this answer',
+    'Open the saved knowledge search of this answer'],
+  ko: ['외부 검색이나 보강이 없습니다', '질문은 승인, 범위, 작업 또는 지출 권한을 주지 않습니다.', '이 답변의 비용', '이 답변의 저장된 지식 검색 열기']};
+  for (const [locale, [limit, authority, costs, search]] of Object.entries(texts)) {
+    const {views} = await answerViews({locale, answerChanges: {operation_id: operation, query_result_id: result,
+      limits: ['not_complete_market_coverage', 'no_external_search_or_enrichment']}});
+    for (const [view, node] of views) {
+      const where = `${view} ${locale}`;
+      assert.ok(node.querySelector('[data-field="limits"]').textContent.includes(limit), where);
+      assert.equal(node.querySelector('[data-no-authority]').textContent, authority, where);
+      assert.ok(node.querySelector('[data-field="input_support_ids"]').textContent.includes(SU), where);
+      for (const [attribute, text, href] of [['data-answer-costs', costs, `/costs/${operation}`], ['data-answer-query', search, `/knowledge/results/${result}`]]) {
+        const link = node.querySelector(`[${attribute}]`);
+        assert.deepEqual([link.tagName, link.textContent, link.getAttribute('href')], ['A', text, href], where);
+      }
+    }
+  }
+});
+
+test('AC15: the enrichment action of an answer with a gap has its visible text in the conversation and on the standalone answer', async () => {
+  for (const [locale, text] of [['en', 'Propose bounded enrichment for this answer'], ['ko', '이 답변에 대해 범위가 정해진 보강 제안']]) {
+    const {thread, single} = await answerViews({locale});
+    for (const [name, link] of [['inline', thread.one(`[data-turn="${T1}"] [data-link="enrichment"]`)], ['standalone', single.one('[data-link="enrichment"]')]]) {
+      assert.deepEqual([link?.tagName, link?.textContent, link?.getAttribute('href')], ['A', text, `/knowledge/answers/${A}/enrichment/new`], `${name} ${locale}`);
+    }
+  }
+});
+
+test('AC15: an answer without a finding says so in visible text in the three answer views', async () => {
+  // The values of a real empty answer: tests/test_conversation_http.py reads the same ones through the server.
+  const empty = {status: 'empty', reason: 'no_permitted_published_facts', usable: false, limitation: 'missing_information', findings: [], finding_count: 0,
+    withheld_reason: null, input_support_ids: [], input_support_count: 0, selected_support_ids: []};
+  const lines = {en: {status: 'Status: No permitted published facts', reason: 'Reason: No permitted published facts match the question.',
+    limitation: 'Limitation: Information is missing', finding_count: 'Finding count: 0'},
+  ko: {status: '상태: 허용된 게시 사실이 없습니다', reason: '사유: 질문에 맞는 허용된 게시 사실이 없습니다.', limitation: '한계: 정보가 누락되었습니다',
+    finding_count: '발견 사항 수: 0'}};
+  for (const locale of ['en', 'ko']) {
+    const {views} = await answerViews({locale, answerChanges: empty, turnChanges: {state: 'partial'}});
+    for (const [view, node] of views) {
+      assert.equal(node.querySelectorAll('[data-support-id]').length, 0, `${view} ${locale}`);
+      const part = view === 'standalone' ? node : node.querySelector('[data-turn-answer]');
+      for (const [key, text] of Object.entries(lines[locale])) assert.equal(part.querySelector(`[data-field="${key}"]`)?.textContent, text, `${view} ${locale}`);
+    }
+  }
+});
