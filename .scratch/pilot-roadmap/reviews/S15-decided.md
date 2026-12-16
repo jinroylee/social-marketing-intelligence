@@ -41,3 +41,8 @@
 ## Test evidence at the round 3 head (supersedes the earlier lists)
 - Check record S15-r2fix (staged): recorded at a9a34f7e, exit 1 at the guard, `valid` true, test stages not run. Diagnostics unchanged: 7 PROTECTED_CHANGE, 16 TEST_CHANGE, 32 ASSERTION_CHANGE (the lines of the contract Risk flags).
 - Full suite (staged log): one managed run at a9a34f7e, 6596 passed, 0 failed. Node: 237 passed.
+
+## Round 3 (reviews/S15-r3/)
+- Accepted and corrected: C1 (choosing "Load the stored draft" together with a send emptied the stored draft of the other tab; fixed in `sendAccepted`, two orders with the CR2 result before the CC2 receipt).
+- Known issues, not to be reported again: R3-C2 (a text put back to the saved text during a CC5 is not saved) and its two siblings, R3-C3 (page leave during the "Keep my text" CR2 read has keepalive false), R3-C4 (a conflict action that finds the thread gone does not clear it), R3-C5 (false head conflict on a quick second send), R3-C6 (late delete refusal of thread A clears thread B), R3-C7 (`cost_scope_not_found` has no catalog text), R3-C8 (duplicate CC2 receipt state `accepted`), R3-C10 (damaged selected_support_ids gives 503).
+- Test evidence at the final head: check record S15-r3fix (staged) at badbc5f5: exit 1 at the guard, `valid` true, diagnostics unchanged (7 PROTECTED_CHANGE, 16 TEST_CHANGE, 32 ASSERTION_CHANGE). Full suite (staged log): one managed run at badbc5f5, 6596 passed, 0 failed. Node: 239 passed. This supersedes the round 3 evidence.

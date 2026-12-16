@@ -15,3 +15,5 @@ Round 3 findings that are MINOR (evidence in reviews/S15-r3/candidates.md and va
 - S15-R3-C7: the code `cost_scope_not_found` has no catalog text.
 - S15-R3-C8: a duplicate CC2 receipt always has state `accepted` (the Validator voted NOT REAL: the contract allows it; tally 2 of 3 REAL).
 - S15-R3-C10: damaged `selected_support_ids` gives 503 on CR2, CR3 and CR4 (synthetic input; pre-existing line).
+- Two siblings of S15-R3-C2 that the extended composer checker finds (no text of another tab is lost): after a lost CC5 response, putting back the saved text leaves the older text as the stored draft; after a lost accepted-CC2 response, putting back the last saved text leaves the stored draft empty while the box holds that text.
+- Limits recorded in S15-r3fix-report: when tab B stored the same text as the sent text, the receipt still empties the stored draft; when tab B empties its draft between the CR2 read of a load and the CC2, the box keeps the old text with no conflict; no contract row names the order of a load with a send.
