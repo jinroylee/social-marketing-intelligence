@@ -173,7 +173,8 @@ export function mountConversations({document, api, translator, freshness, locati
     else if (ownRead) readStoredDraft(entry, effect.read);
     else if (effect.kind === 'readLog' && thread?.id === entry.id) thread.view.refresh('explicit');
   }
-  const pageLeave = () => { if (active && !closed) dispatch(active, {type: 'pageLeave'}); };
+  /** A page leave concerns each thread in memory: one that is not open can still have a save or a send in flight. */
+  const pageLeave = () => { if (!closed) for (const entry of [...memory.values()]) dispatch(entry, {type: 'pageLeave'}); };
 
   async function sendTurn(entry, {requestId, body}) {
     let handle = entry.handles.get(requestId);
