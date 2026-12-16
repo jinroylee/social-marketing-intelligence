@@ -460,6 +460,29 @@ test('E93: load the stored draft together with a send starts no save of its own'
   }
 });
 
+test('E93: a draft loaded during a send stays when it equals the sent text', () => {
+  const send = {type: 'send', requestId: 'r1'}, accepted = {type: 'sendAccepted', draftVersion: 1};
+  const loaded = {type: 'logLoaded', head: 1, draft: {state: 'saved', version: 1, text: 'Mine'}, read: 1};
+  const conflict = run(start('', 0, 1), {type: 'input', text: 'Mine'}, {type: 'draftDue'}, {type: 'draftConflict'}).state;
+  for (const sendFirst of [false, true]) for (const [name, results] of [['CR2 first', [loaded, accepted]], ['CC2 first', [accepted, loaded]]]) {
+    const label = `${name}, send first: ${sendFirst}`, choice = {type: 'conflictLoadSaved'};
+    const load = run(conflict, ...(sendFirst ? [send, choice] : [choice, send]), ...results);
+    assert.deepEqual(saves(load.effects), [], label);
+    assert.deepEqual([load.state.text, load.state.locked, load.state.conflicted], ['Mine', false, false], label);
+    assert.deepEqual(saves(run(load.state, {type: 'draftDue'}, {type: 'threadLeave'}, {type: 'pageLeave'}).effects), [], label);
+    // The load belongs to one send: the next send of the same text empties the box and the draft that it names.
+    const next = run(load.state, {type: 'send', requestId: 'r2'}, {type: 'sendAccepted', draftVersion: 2});
+    assert.deepEqual(sends(next.effects).map(effect => effect.body.draftVersion), [1], label);
+    assert.equal(next.state.text, '', label);
+  }
+  // The send fails after the load: its exact resend is a new decision of the person, so its receipt empties the sent text (S15 r1 C2).
+  const failed = run(conflict, {type: 'conflictLoadSaved'}, send, loaded, {type: 'sendFailed', outcome: 'uncertain'});
+  assert.deepEqual([failed.state.text, saves(failed.effects)], ['Mine', []]);
+  const resent = run(failed.state, {type: 'send', requestId: 'r2'}, accepted);
+  assert.equal(sends(resent.effects)[0].requestId, 'r1');
+  assert.deepEqual(saveFields(resent.effects), [{text: '', expectedVersion: 1, keepalive: false}]);
+});
+
 test('AC14: no order of the events with a conflict choice loses a text or lets the composer wait for nothing', () => {
   assert.deepEqual(violations({leaves: 0, pages: 0, polls: 0, acts: 1}, 6000), {});
   assert.deepEqual(violations({lost: 0, leaves: 0, pages: 0, acts: 1}, 5000), {});

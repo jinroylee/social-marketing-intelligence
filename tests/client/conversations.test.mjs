@@ -1409,6 +1409,49 @@ test('E93: load the stored draft together with a send keeps the draft of the oth
   }
 });
 
+test('E93: load the stored draft together with a send keeps an equal draft of the other tab', async () => {
+  for (const lose of [null, 'after']) for (const action of ['load', 'keep']) for (const sendFirst of [false, true]) for (const first of ['read', 'send']) {
+    const name = `${lose ? 'duplicate' : 'accepted'} receipt, ${action}, send first: ${sendFirst}, first response: ${first}`;
+    const {server, routes} = twoTabs({lose}), waiting = {read: [], send: []};
+    let hold = false;
+    /** Keep the response of `handler` until its list runs; the server has already run the request. */
+    const late = (kind, handler) => (...args) => {
+      const value = handler(...args);
+      return hold ? new Promise(resolve => waiting[kind].push(() => resolve(value))) : value;
+    };
+    const cr2 = `/conversations/${C}`, cc2 = `POST /conversations/${C}/turns`;
+    const s = setup({routes: {...routes, [cr2]: late('read', routes[cr2]), [cc2]: late('send', routes[cc2])}});
+    await s.settle();
+    s.type('Mine');
+    // The server accepts the first send, and its response is lost: the later send is its exact resend.
+    if (lose) { s.enter(); await s.settle(); }
+    server.otherTab('Mine');
+    const stored = lose ? 2 : 1;
+    await s.time.tick(1000);
+    await s.settle();
+    assert.ok(showsConflict(s), name);
+    assert.deepEqual([server.text, server.version], ['Mine', stored], name);
+    hold = true;
+    const choose = () => s.click(s.one(`[data-conflict-${action}]`));
+    if (sendFirst) { s.enter(); choose(); } else { choose(); s.enter(); }
+    await s.settle();
+    assert.deepEqual([waiting.read.length, waiting.send.length], [1, 1], name);
+    hold = false;
+    for (const kind of [first, first === 'read' ? 'send' : 'read']) { waiting[kind].shift()(); await s.settle(); }
+    await s.time.tick(5000);
+    await s.settle();
+    assert.deepEqual([...server.turns.values()].map(body => body.payload.input), ['Mine'], name);
+    if (action === 'load') {
+      assert.deepEqual([server.text, server.version], ['Mine', stored], name);
+      assert.deepEqual(draftSaves(s), [[0, 'Mine', false]], name);
+      assert.ok(s.box().value === 'Mine' || showsConflict(s), name);
+    } else {
+      assert.deepEqual(draftSaves(s), [[0, 'Mine', false], [stored, '', false]], name);
+      assert.deepEqual([server.text, s.box().value], ['', ''], name);
+    }
+  }
+});
+
 const PAGE_LEAVES = {
   pagehide: s => s.events.dispatchEvent(new Event('pagehide')),
   hidden: s => { s.document.visibilityState = 'hidden'; s.document.dispatchEvent(new Event('visibilitychange')); },
