@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import json
 import threading
+import types
 import uuid
 from contextlib import contextmanager, suppress
 from typing import Any
@@ -150,6 +151,19 @@ def rid() -> str:
 
 def reason(body: dict) -> tuple[str, Any]:
     return body['error']['code'], body['error']['reason']
+
+
+def select_kinds(model, counts: dict[str, int]) -> None:
+    """Make the simulated model select the first ``counts[kind]`` supplied support IDs of each kind."""
+    def create(self, request, **bounds):
+        self.calls.append(request)
+        facts = model_inputs(self)[-1]['support']
+        chosen = [fact['support_id'] for kind, count in counts.items() for fact in [f for f in facts if f['kind'] == kind][:count]]
+        return json.dumps({'model': 'synthetic-responses-model-v1', 'status': 'completed',
+                           'output': [{'type': 'message', 'role': 'assistant', 'status': 'completed', 'content': [
+                               {'type': 'output_text', 'text': json.dumps({'support_ids': chosen, 'limitation': 'bounded_support'})}]}],
+                           'usage': self.usage}).encode()
+    model.create = types.MethodType(create, model)
 
 
 def model_inputs(model) -> list[dict]:

@@ -12,7 +12,7 @@ import {POLL_MS, mountConversations, readMount, threadOfPath} from '../../src/sm
 import {mountWorkspace, readTurn} from '../../src/smi_review/static/client/workspace.mjs';
 import {BASE, clock} from './fixtures.mjs';
 import {createDocument, location} from './dom.mjs';
-import {A, A2, C, C2, J, P, T1, T2, TK, answer, draft, enrichments, item, list, log, member, page, receipt, sources, turn,
+import {A, A2, C, C2, J, P, SU, T1, T2, TK, answer, draft, enrichments, finding, item, list, log, member, page, receipt, sources, turn,
   STATES} from './conversation-values.mjs';
 
 const ORIGIN = 'http://127.0.0.1:1';
@@ -937,6 +937,26 @@ test('E87: Prepare and Cancel show only for accepted; each click sends CC3 or CC
   assert.deepEqual(s.posts().map(post => [post.path, post.body.payload]),
     [[`/conversation-turns/${T1}/answer`, {}], [`/conversation-turns/${T1}/cancellation`, {}]]);
   assert.equal(s.one('[data-receipt]').getAttribute('data-value'), 'cancelled');
+});
+
+test('E54: each finding shows its label in the inline sources, the turn inspector and the standalone answer, in EN and KO', async () => {
+  const metrics = [['d0000000-0000-4000-8000-000000000011', 'tiktok.web.views.v1', 13100], ['d0000000-0000-4000-8000-000000000012', 'tiktok.web.likes.v1', 94]];
+  const findings = [finding({support_id: SU, label: 'brand_claim', value: 'Aster'}),
+    ...metrics.map(([support_id, label, value]) => finding({support_id, label, value, kind: 'metric'}))];
+  for (const [locale, caption] of [['en', 'Finding name'], ['ko', '발견 사항 이름']]) {
+    const thread = setup({locale, search: `?turn=${T1}`, routes: threadRoutes({
+      [`/conversation-turns/${T1}`]: governed(sources({answer: answer({findings, finding_count: 3})}))})});
+    const single = setup({locale, view: 'answer', id: A, routes: {[`/answers/${A}?synthetic=false`]: governed(page({findings, finding_count: 3})),
+      [`/answers/${A}/enrichments?synthetic=false`]: read(enrichments())}});
+    for (const s of [thread, single]) await s.settle();
+    for (const [name, view] of [['inline', thread.one(`[data-turn="${T1}"]`)], ['inspector', thread.inspector], ['standalone', single.root]]) {
+      const shown = view.querySelectorAll('[data-support-id]');
+      assert.equal(shown.length, 3, `${name} ${locale}`);
+      for (const [index, entry] of shown.entries()) {
+        assert.equal(entry.querySelector('[data-field="label"]')?.textContent, `${caption}: ${findings[index].label}`, `${name} ${locale} ${index}`);
+      }
+    }
+  }
 });
 
 test('E66 and E85(b): after the revalidation the turn label is the unavailable text and its findings leave the document and the inspector', async () => {

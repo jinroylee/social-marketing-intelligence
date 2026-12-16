@@ -84,7 +84,7 @@ def test_every_capped_k1_list_is_declared_in_its_shape():
 def _answer(capped_lists, items: int, size: int, extra: int) -> dict:
     data: dict = {'answer_id': str(uuid.UUID(int=9)), 'status': 'succeeded', 'reason': 'r' * size}
     for capped in capped_lists:
-        values = ([{'support_id': str(uuid.UUID(int=index + 1)), 'value': 'v' * size, 'kind': 'assertion'} for index in range(items)]
+        values = ([{'support_id': str(uuid.UUID(int=index + 1)), 'label': 'l' * size, 'value': 'v' * size, 'kind': 'assertion'} for index in range(items)]
                   if capped.identity else [str(uuid.UUID(int=index + 1)) for index in range(items)])
         data[capped.path[-1]], data[capped.count], data[capped.truncated] = values, items + extra, extra > 0
     return data

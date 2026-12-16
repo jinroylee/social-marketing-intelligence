@@ -12,7 +12,8 @@ from pathlib import Path
 
 import pytest
 
-from conversation_support import MARKETER, Journey
+from conversation_support import MARKETER, Journey, select_kinds
+from test_conversation_display import _show
 
 pytestmark = pytest.mark.clock_sensitive
 
@@ -94,6 +95,7 @@ def test_e54_each_fact_of_the_retired_answer_page_is_in_the_k1_reads(stack):
     for kept, retired in zip(answer['findings'], owner['findings'], strict=True):
         for key in ('kind', 'value', 'observation_id', 'captured_at', 'source_as_of', 'freshness'):
             assert kept[key] == retired[key], key
+        assert kept.get('label') == retired_label(retired) == 'display_name'
     # The views of each item: the basis note, the no-authority footer, the cost and query links, the finding list.
     keys_in_both_locales('conversation.answer.basisNote', 'conversation.answer.noAuthority', 'conversation.link.costs', 'conversation.link.query',
                          'conversation.answer.findings', 'conversation.field.requested_by', 'conversation.field.recorded_at',
@@ -103,6 +105,91 @@ def test_e54_each_fact_of_the_retired_answer_page_is_in_the_k1_reads(stack):
         assert marker in VIEWS, marker
     # "Ask another question" and "Usage": the composer of the same conversation and the cost page of the operation.
     keys_in_both_locales('conversation.composer.label', 'conversation.link.costs')
+
+
+def retired_label(finding) -> str:
+    """The finding title of the retired answer page: the assertion field, the interpretation predicate or the metric definition."""
+    detail = finding['detail']
+    return detail.get('field') or detail.get('predicate') or detail.get('definition')
+
+
+def test_e54_each_finding_has_the_label_of_the_owner_read_in_both_answer_views(stack, tmp_path):
+    """P1: one observation with four metrics, observed fields and a caption interpretation; the number alone does not name a finding."""
+    from smi_ingestion.evidence_sets import SnapshotImporter
+    from smi_ingestion.support import IngestedEvidence
+    from smi_knowledge import KnowledgePublications, KnowledgeStore
+    from test_evidence_sets import DATASET, MANIFEST, POLICY
+    from test_knowledge import CATALOG, CATALOG_ID
+    from test_publications import HUMAN, WORKER
+    db, evidence, _, _ = stack
+    journey = migrated(Journey(stack))
+    knowledge = KnowledgeStore(db)
+    knowledge.migrate()
+    imported = SnapshotImporter(evidence).import_snapshot(MANIFEST, HUMAN, POLICY)
+    knowledge.register_catalog(CATALOG, HUMAN)
+    claim = knowledge.read(knowledge.prepare(DATASET, CATALOG_ID, WORKER)['run_id'], HUMAN)['interpretations'][0]
+    support = tuple(r for r in IngestedEvidence(db).select_run(imported['run_id'], HUMAN) if r.observation_id == claim['observation_id'])
+    publications = KnowledgePublications(db)
+    publications.migrate()
+    publications.publish(support, WORKER, request_id='labels', interpretation_ids=(claim['id'],))
+    select_kinds(journey.model, {'assertion': 3, 'metric': 4, 'interpretation': 1})
+    turn_id, answer_id = journey.answered(journey.conversation(), claim['span']['text'], 0)
+    owner = owner_read(journey, answer_id)
+    expected = {finding['support_id']: retired_label(finding) for finding in owner['findings']}
+    assert {finding['observation_id'] for finding in owner['findings']} == {claim['observation_id']}
+    # Literals of the frozen dataset, so the owner read itself is checked too.
+    assert {expected[f['support_id']] for f in owner['findings'] if f['kind'] == 'metric'} == {
+        'tiktok.web.views.v1', 'tiktok.web.likes.v1', 'tiktok.web.comments.v1', 'tiktok.web.shares.v1'}
+    assert expected[claim['id']] == claim['predicate'] and len(expected) == 8
+    sources = journey.api.get(f'/conversation-turns/{turn_id}')[1]
+    answer = journey.api.get(f'/answers/{answer_id}')[1]
+    assert sources['content_state'] == answer['content_state'] == 'governed'
+    for findings in (sources['data']['answer']['findings'], answer['data']['findings']):
+        assert {finding['support_id']: finding.get('label') for finding in findings} == expected
+    # The display text of each single finding, in the inline sources (CR3) and the standalone answer (CR4).
+    order = [finding['support_id'] for finding in answer['data']['findings']]
+    report = _show(tmp_path, {
+        'sources': [{**sources['data'], 'answer': {**sources['data']['answer'], 'findings': [finding]}} for finding in sources['data']['answer']['findings']],
+        'answer': [{**answer['data'], 'findings': [finding]} for finding in answer['data']['findings']]})
+    for locale, caption in (('en', 'Finding name'), ('ko', '발견 사항 이름')):
+        for root in ('sources', 'answer'):
+            texts = [item['text'] for item in report[locale]['shown'][root]]
+            assert len(texts) == len(order) == 8
+            for support_id, text in zip(order, texts, strict=True):
+                assert f'{caption}: {expected[support_id]}' in text, (locale, root, expected[support_id])
+    # The label is a governed value: after a withdrawal no K1 body has it.
+    evidence.revoke(claim['observation_id'])
+    for path in (f'/conversation-turns/{turn_id}', f'/answers/{answer_id}'):
+        status, body = journey.api.get(path)
+        assert status == 200 and body['content_state'] == 'source_free' and 'tiktok.web.views.v1' not in str(body), path
+
+
+def test_e54_two_fields_with_one_value_have_different_labels(stack):
+    """P1 control: two assertions of one account with the same text are two named findings, and a long name is cut as a source text."""
+    from datetime import UTC, datetime
+
+    from smi_ingestion.canonical import CanonicalWriter
+    from smi_ingestion.contracts import ExternalKey, FieldCandidate, NormalizedBatch
+    from smi_ingestion.support import IngestedEvidence
+    from smi_knowledge import KnowledgePublications
+    from test_publications import HUMAN, WORKER, ingest_account
+    journey = migrated(Journey(stack))
+    db = journey.db
+    run, observation = ingest_account(stack, native_id='account-1', captured_at=datetime(2026, 10, 1, tzinfo=UTC))
+    key = ExternalKey('test', 'public', 'account', 'account-1')
+    long = 'n' * 2_001
+    CanonicalWriter(db).apply(observation.id, NormalizedBatch((key,), tuple(
+        FieldCandidate(key, name, 'observed', 'Aster', f'$.f{index}') for index, name in enumerate(('display_name', 'brand_claim', long))), ()),
+        'assistant-fixture:v1')
+    publications = KnowledgePublications(db)
+    publications.migrate()
+    publications.publish(IngestedEvidence(db).select_run(run, HUMAN), WORKER, request_id='account-1')
+    select_kinds(journey.model, {'assertion': 3})
+    turn_id, answer_id = journey.answered(journey.conversation(), 'Aster', 0)
+    for findings in (journey.sources(turn_id)[1]['data']['answer']['findings'], journey.api.get(f'/answers/{answer_id}')[1]['data']['findings']):
+        assert {finding['value'] for finding in findings} == {'Aster'}
+        assert sorted(finding.get('label') or '' for finding in findings) == ['brand_claim', 'display_name', long[:2_000]]
+        assert [finding['truncated_fields'] for finding in findings if 'truncated_fields' in finding] == [['label']]
 
 
 def test_e54_state_notes_gap_link_and_journeys_are_in_the_k1_and_a1_reads(stack, tmp_path):
