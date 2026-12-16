@@ -28,6 +28,9 @@
  * the observed one, `unproved` is set: no save starts and a send carries `draftVersion: null`, until a CR2 draft at `floor` or above
  * shows the stored text. The empty text, the sent text, the text of a save with no known result or the text in the box is then the new
  * pair; any other text is a draft conflict. A save that waits for this asks for one CR2 read, one time for each receipt.
+ *
+ * `loaded` is true from a "load the stored draft" result during a send until that send ends: the box then holds the stored draft and not
+ * the sent text.
  */
 
 import {ERROR} from './registry.mjs';
@@ -82,7 +85,7 @@ export function initialComposer(draft = null, head = null) {
   return freeze({text, saved: text, version: plain(draft) ? version(draft.version) : null, head: version(head), composing: false,
     locked: false, message: plain(draft) && draft.state === 'expired' ? 'expired' : tooLong(text) ? 'tooLong' : null, conflicted: false,
     resolving: null, choice: null, reads: 0, saving: null, due: false, leaving: null, waiting: null, sending: null, retry: null,
-    unproved: null, unknownSave: null});
+    unproved: null, unknownSave: null, loaded: false});
 }
 
 const result = (state, effects = []) => ({state: freeze(state), effects: Object.freeze(effects)});
@@ -149,7 +152,7 @@ function release(state, effects = []) {
 const leaveSave = (state, effects, fallback) => state.leaving && unsaved(state) ? flush(state, effects, state.leaving) : fallback;
 /** After a send ends without clearing the text: unlock, then save at once after a leave, else schedule a save of an unsaved text. */
 const unlocked = (state, effects = []) => {
-  const next = {...state, locked: false, sending: null};
+  const next = {...state, locked: false, sending: null, loaded: false};
   return leaveSave(next, effects, result(next, unsaved(next) ? [...effects, SCHEDULE] : effects));
 };
 /** Take the stored draft of a CR2 read while it is not known (`unproved`), and make the save that waits for it. */
@@ -193,9 +196,9 @@ export function reduceComposer(state, event) {
     case 'sendAccepted': {
       if (!state.locked) return result(state);
       const draftVersion = version(event.draftVersion);
-      // A locked box refuses input, so only "load the stored draft" can change it during a send. That text was not sent: keep it.
-      const text = state.sending && state.text !== state.sending.body.input ? state.text : '';
-      const next = {...state, locked: false, sending: null, retry: null, text, leaving: null, message: state.conflicted ? ERROR.CONFLICT : null};
+      // "Load the stored draft" during this send put the stored draft in the box, also when it equals the sent text: keep it.
+      const next = {...state, locked: false, sending: null, retry: null, text: state.loaded ? state.text : '', loaded: false, leaving: null,
+        message: state.conflicted ? ERROR.CONFLICT : null};
       const mode = state.leaving ?? 'timer';
       // The stored draft is still the observed pair: an exact resend carried an older version, so one save empties the saved text.
       if (draftVersion !== null && draftVersion === state.version && state.unproved === null) return flush(next, [CANCEL], mode);
@@ -261,7 +264,7 @@ export function reduceComposer(state, event) {
         unknownSave: null};
       if (next.resolving === 'loadSaved') {
         const text = server.saved;
-        return result({...server, text, message: tooLong(text) ? 'tooLong' : null}, [CANCEL]);
+        return result({...server, text, loaded: state.locked, message: tooLong(text) ? 'tooLong' : null}, [CANCEL]);
       }
       const kept = {...server, message: tooLong(server.text) ? 'tooLong' : null};
       return flush(kept, [], 'timer');
