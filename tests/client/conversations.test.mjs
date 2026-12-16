@@ -1428,3 +1428,63 @@ test('AC14: a page leave reaches a thread that is not active', async () => {
     assert.equal(s.posts(`/conversations/${C2}/draft`).length, 0, where);
   }
 });
+
+const AR3 = `/answers/${A}/enrichments?synthetic=false`;
+const GAP_TEXT = 'Knowledge gap: Published information is missing';
+/** The gap text, the number of enrichment links and the number of AR3 reads. */
+const gapOf = (s, scope = '[data-turn-research]') => [s.text(`${scope} [data-field="gap"]`), s.all('[data-link="enrichment"]').length, s.gets(AR3).length];
+const gapBody = gap => read(enrichments({gap}));
+
+test('AC13: the gap shows when an answer that was in progress ends', async () => {
+  let state = 'preparing';
+  const routes = threadRoutes({[`/conversations/${C}`]: () => read(log({turns: [turn({state, answer_id: A})]})),
+    [AR3]: () => gapBody(state === 'preparing' ? null : 'missing_published_information')});
+  const s = setup({routes});
+  await s.settle();
+  assert.equal(gapOf(s)[1], 0);
+  state = 'partial';
+  await s.time.tick(POLL_MS);
+  await s.settle();
+  const ended = gapOf(s);
+  assert.deepEqual(ended.slice(0, 2), [GAP_TEXT, 1]);
+  await s.time.tick(60_000);
+  await s.settle();
+  assert.deepEqual(gapOf(s), ended);
+  // Control: a turn that is final at the first read makes exactly one AR3 read.
+  const final = setup({routes});
+  await final.settle();
+  await final.time.tick(60_000);
+  await final.settle();
+  assert.deepEqual(gapOf(final), [GAP_TEXT, 1, 1]);
+});
+
+test('AC13: the standalone answer shows the gap when the answer ends', async () => {
+  let status = 'in_progress';
+  const s = setup({view: 'answer', id: A, routes: {[`/answers/${A}?synthetic=false`]: () => governed(page({status, usable: false}))(),
+    [AR3]: () => gapBody(status === 'in_progress' ? null : 'missing_published_information')}});
+  await s.settle();
+  assert.equal(gapOf(s, '[data-answer-research]')[1], 0);
+  status = 'empty';
+  for (let index = 0; index < 2; index++) { await s.time.tick(15_000); await s.settle(); }
+  assert.deepEqual(gapOf(s, '[data-answer-research]'), [GAP_TEXT, 1, 2]);
+});
+
+test('AC13: an older AR3 response does not replace a newer one, and a turn that comes back shows its research status', async () => {
+  let state = 'preparing';
+  const late = [];
+  const s = setup({routes: threadRoutes({[`/conversations/${C}`]: () => read(log({turns: [turn({state, answer_id: A})]})),
+    [AR3]: () => { const body = gapBody(state === 'preparing' ? null : 'missing_published_information'); return new Promise(resolve => late.push(() => resolve(body))); }})});
+  await s.settle();
+  state = 'partial';
+  await s.time.tick(POLL_MS);
+  await s.settle();
+  assert.equal(late.length, 2);
+  for (const index of [1, 0]) { late[index](); await s.settle(); }
+  assert.deepEqual(gapOf(s), [GAP_TEXT, 1, 2]);
+
+  let shown = true;
+  const back = setup({routes: threadRoutes({[`/conversations/${C}`]: () => read(log({turns: shown ? [turn()] : []}))})});
+  await back.settle();
+  for (const value of [false, true]) { shown = value; await back.time.tick(15_000); await back.settle(); }
+  assert.deepEqual(gapOf(back).slice(0, 2), [GAP_TEXT, 1]);
+});
