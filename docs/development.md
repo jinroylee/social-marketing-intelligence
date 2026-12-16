@@ -564,6 +564,8 @@ uv run --locked pytest tests/test_client_foundation.py tests/test_review.py test
 uv run --locked python tools/check.py
 ```
 
+`tests/client/composer-check.mjs` explores each order of the composer events of a budget against a model server. `composer.test.mjs` runs small budgets. After a change of `composer.mjs`, run the larger default budget also: `node tests/client/composer-check.mjs` (`violations` must be empty).
+
 Run PostgreSQL suites sequentially in one shared or unconfigured database pool. Verified separate H2 role bindings have the concurrent path that the H2 section below describes. `tests/test_client_foundation.py` starts a real loopback server with PostgreSQL owners and downloads the shipped module assets. Then it executes those actual modules in Node against real bootstrap and command responses. Its element contracts are not a browser or a DOM renderer. The successful command is explicitly composed for tests and is not installed in production.
 
 The tests send these cases over HTTP: Host, Origin and CSRF checks, unknown or duplicate fields, forged authority and bounded serialization. Node tests with a controlled clock prove the behavior for these cases: the removal of displayed values, races, delays, invalid metadata, disposal and the safe preservation of state. A controlled broken Node test must make the shared static command fail. If Node is missing, the command also fails explicitly. Neither check silently skips missing prerequisites.

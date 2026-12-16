@@ -16,6 +16,7 @@
  * (`conversation:<id>`), CR3 for each shown turn (`turn-answer:<turn_id>`) and CR4 (`answer:<answer_id>`). Governed values (the
  * findings) exist only in the CR3 and CR4 `show` callbacks; a withhold removes them. While a shown turn is `accepted` or
  * `preparing`, the screen refreshes the CR2 view every 3,000 ms and stops when every shown turn is final; there is no other poll.
+ * A draft decision of the composer makes one CR2 read of its own, outside the view, because it must start after the receipt or the click.
  * Every value shows through `conversationDisplay` with its CONVERSATION_DISPLAY entry; the AR3 research status uses the S14
  * display. Screens build text nodes only.
  */
