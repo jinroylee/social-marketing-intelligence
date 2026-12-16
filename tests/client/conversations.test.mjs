@@ -1302,3 +1302,27 @@ test('E93: the next send does not empty a draft that another tab stored', async 
   assert.equal(server.text, NOTE_OF_B);
   assert.ok(showsConflict(s));
 });
+
+test('E89: a conflict that the same lost send caused ends with its duplicate receipt', async () => {
+  for (const withB of [false, true]) {
+    const {server, routes} = twoTabs({lose: 'after'}), s = setup({routes});
+    await s.settle();
+    s.type('question one');
+    s.enter();
+    await s.settle();
+    await s.time.tick(1000);
+    await s.settle();
+    assert.deepEqual(draftSaves(s), [[0, 'question one', false]]);
+    if (withB) server.otherTab('B');
+    s.enter();
+    await s.settle();
+    assert.equal(server.turns.size, 1);
+    assert.equal(showsConflict(s), withB);
+    s.type('next note');
+    await s.time.tick(1000);
+    await s.settle();
+    assert.equal(showsConflict(s), withB);
+    assert.deepEqual(draftSaves(s).slice(1), withB ? [] : [[1, 'next note', false]]);
+    assert.equal(server.text, withB ? 'B' : 'next note');
+  }
+});

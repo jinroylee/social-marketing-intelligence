@@ -413,3 +413,7 @@ function violations(budget, states) {
 test('AC14 and S15-G18: no order of the events writes over the text of another tab or names a version that this tab did not observe', () => {
   assert.deepEqual(violations({lost: 0, pages: 0, polls: 0}, 3000), {});
 });
+
+test('E89: with one lost request or response, a receipt ends a conflict of the same send, and the sent text is not the draft', () => {
+  assert.deepEqual(violations({bsaves: 0, pages: 0, polls: 0}, 5000), {});
+});
