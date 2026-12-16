@@ -36,8 +36,8 @@ export const turn = (changes = {}) => ({turn_id: T1, ordinal: 1, input: 'Which c
 export const log = (changes = {}) => ({conversation_id: C, state: 'active', title: 'Aster launch questions', include_synthetic: false, head: 1,
   created_at: TIME, last_activity_at: TIME, expires_at: LATER, draft: draft(), turns: [turn()], turn_count: 1, next_cursor: null, ...changes});
 
-/** An AR5-shaped finding (S14 `FINDING_KEYS`). */
-export const finding = (changes = {}) => ({support_id: SU, kind: 'assertion', value: 'Aster Velvet 12', observation_id: O, publication_id: PB,
+/** A finding of the answer projection (`FINDING_KEYS` of `smi_review.conversation_reads` and the `label`). */
+export const finding = (changes = {}) => ({support_id: SU, label: 'display_name', kind: 'assertion', value: 'Aster Velvet 12', observation_id: O, publication_id: PB,
   captured_at: TIME, source_as_of: TIME,
   freshness: {state: 'fresh', reason: 'capture_time_unknown', basis: 'source_capture', age_seconds: 10, max_age_seconds: 100}, ...changes});
 /** The answer projection (contract definition "Answer projection"). */

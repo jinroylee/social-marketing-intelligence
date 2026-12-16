@@ -1347,6 +1347,7 @@ export const catalogs = Object.freeze({
     'conversation.field.answer_basis': 'Answer basis',
     'conversation.field.requested_by': 'Asked by',
     'conversation.field.support_id': 'Support ID',
+    'conversation.field.label': 'Finding name',
     'conversation.field.kind': 'Kind',
     'conversation.field.value': 'Value',
     'conversation.field.observation_id': 'Observation ID',
@@ -2721,6 +2722,7 @@ export const catalogs = Object.freeze({
     'conversation.field.answer_basis': '답변 근거 방식',
     'conversation.field.requested_by': '질문자',
     'conversation.field.support_id': '근거 ID',
+    'conversation.field.label': '발견 사항 이름',
     'conversation.field.kind': '종류',
     'conversation.field.value': '값',
     'conversation.field.observation_id': '관찰 ID',
@@ -4123,6 +4125,7 @@ export const CONVERSATION_FIELD_TEXT = Object.freeze({
   answer_basis: tr => tr.t('conversation.field.answer_basis'),
   requested_by: tr => tr.t('conversation.field.requested_by'),
   support_id: tr => tr.t('conversation.field.support_id'),
+  label: tr => tr.t('conversation.field.label'),
   kind: tr => tr.t('conversation.field.kind'),
   value: tr => tr.t('conversation.field.value'),
   observation_id: tr => tr.t('conversation.field.observation_id'),
@@ -4163,10 +4166,13 @@ const MISSING = Object.freeze({kind: 'missing', codes: Object.freeze([CONVERSATI
   declared: (tr, field) => tr.t('conversation.missing.declared', {field}), metric: (tr, field) => tr.t('conversation.missing.metric', {field}),
   qualified: (tr, field, state) => tr.t('conversation.missing.field', {field, state})});
 const TURN_STATE = code(CONVERSATION_TURN_STATE_TEXT);
-/** The answer projection of CR3 `answer` and CR4 (contract definition "Answer projection"); a finding is the AR5 finding of S14. */
+/** A finding of the answer projection: the AR5 finding of S14 and its `label`, the assertion field, interpretation predicate or
+ * metric definition that names the value. The label is an open value set of the source adapters, so it shows as stored. */
+const ANSWER_FINDING = record({label: DATA, ...RESEARCH_DISPLAY.evidence.fields.findings.item.fields});
+/** The answer projection of CR3 `answer` and CR4 (contract definition "Answer projection"). */
 const ANSWER_FIELDS = Object.freeze({answer_id: DATA, status: code(CONVERSATION_ANSWER_STATUS_TEXT, RESEARCH_ANSWER_STATUS_TEXT),
   reason: code(CONVERSATION_ANSWER_REASON_TEXT), usable: FLAG, limitation: code(RESEARCH_LIMITATION_TEXT),
-  limits: list(code(RESEARCH_ANSWER_LIMIT_TEXT)), findings: RESEARCH_DISPLAY.evidence.fields.findings, finding_count: COUNT,
+  limits: list(code(RESEARCH_ANSWER_LIMIT_TEXT)), findings: list(ANSWER_FINDING), finding_count: COUNT,
   findings_truncated: FLAG, withheld_reason: code(CONVERSATION_WITHHELD_TEXT), missing_information: list(MISSING), query_result_id: DATA,
   scope_digest: DATA, scope_compiler: DATA, input_support_ids: list(DATA), input_support_count: COUNT, input_support_truncated: FLAG,
   selected_support_ids: list(DATA), method_version: DATA, schema_version: DATA, model: DATA, model_version: DATA, context_digest: DATA,
