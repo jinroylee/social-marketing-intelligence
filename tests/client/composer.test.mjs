@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {BLANK_CODE_POINTS, DRAFT_DELAY_MS, MAX_TEXT_BYTES, blankCodePoints, initialComposer, isBlank, reduceComposer,
   utf8Bytes} from '../../src/smi_review/static/client/composer.mjs';
+import {checkComposer} from './composer-check.mjs';
 
 /** Apply events in order; return the final state and every effect with the index of its event. */
 function run(state, ...events) {
@@ -380,4 +381,35 @@ test('AC13, AC14, E89 and E90: each pair of a save in flight, a leave, a send, a
     assert.equal(out.state.locked, false, row.name);
     assert.equal(out.state.conflicted, row.conflicted ?? false, row.name);
   }
+});
+
+test('AC14: after sendAccepted a different stored draft gives the conflict state', () => {
+  const accepted = run(start('', 0, 0), {type: 'input', text: 'q'}, {type: 'send', requestId: 'r1'}, {type: 'sendAccepted', draftVersion: 1},
+    {type: 'input', text: 'n'}).state;
+  const other = run(accepted, {type: 'logLoaded', head: 1, draft: {state: 'saved', version: 1, text: 'B'}}, {type: 'draftDue'});
+  assert.deepEqual(saves(other.effects), []);
+  assert.equal(other.state.conflicted, true);
+  assert.equal(other.state.message, 'conflict');
+  assert.equal(other.state.text, 'n');
+  // Control: the send emptied the draft.
+  const empty = run(accepted, {type: 'logLoaded', head: 1, draft: {state: 'empty', version: 1, text: ''}}, {type: 'draftDue'});
+  assert.deepEqual(saveFields(empty.effects), [{text: 'n', expectedVersion: 1, keepalive: false}]);
+  assert.equal(empty.state.conflicted, false);
+});
+
+test('AC14: a send before the stored draft is known carries no draft version', () => {
+  const second = run(start('', 0, 0), {type: 'input', text: 'q'}, {type: 'send', requestId: 'r1'}, {type: 'sendAccepted', draftVersion: 1},
+    {type: 'input', text: 'q2'}, {type: 'send', requestId: 'r2'});
+  assert.deepEqual(sends(second.effects).map(effect => effect.body.draftVersion), [0, null]);
+});
+
+/** The violations of the checker for `budget`; each budget explores more than `states` states, so an empty check fails. */
+function violations(budget, states) {
+  const out = checkComposer({initialComposer, reduceComposer}, budget);
+  assert.ok(out.states > states, `only ${out.states} states`);
+  return Object.fromEntries(Object.entries(out.violations).map(([rule, count]) => [rule, `${count}: ${out.paths[rule].join(' > ')}`]));
+}
+
+test('AC14 and S15-G18: no order of the events writes over the text of another tab or names a version that this tab did not observe', () => {
+  assert.deepEqual(violations({lost: 0, pages: 0, polls: 0}, 3000), {});
 });

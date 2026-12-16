@@ -1219,3 +1219,86 @@ test('E90: after a lost send, an automatic save and an exact resend, the sent te
     if (name === 'no save') assert.equal(s.posts(`/conversations/${C}/draft`).length, 0, name);
   }
 });
+
+const NOTE_OF_B = 'long unsent note of tab B';
+/** A CR2, CC2 and CC5 stub for two tabs: it keeps the draft and the turns as the owner does (AC4, AC9). `otherTab(text)` saves the draft
+ * of tab B. `lose` ('before' or 'after' the server) loses the first CC2; `hold` keeps each response of that kind until `release()`. */
+function twoTabs({lose = null, hold = null} = {}) {
+  const server = {text: '', version: 0, head: 1, turns: new Map(), held: [], hold,
+    otherTab(text = NOTE_OF_B) { server.text = text; server.version += 1; },
+    release() { server.held.shift()(); }};
+  let lost = lose;
+  const reply = (kind, value) => server.hold === kind ? new Promise(resolve => server.held.push(() => resolve(value))) : value;
+  const uncertain = commandError('unavailable', null, 'unknown-external-response');
+  const cr2 = () => reply('read', read(log({head: server.head, draft: draft({state: server.text ? 'saved' : 'empty', version: server.version, text: server.text})})));
+  const cc5 = (path, body) => {
+    if (body.expected_head !== server.version) return reply('save', commandError('conflict', 'conversation_draft_conflict')(path, body));
+    server.text = body.payload.text;
+    server.version += 1;
+    return reply('save', receiptOf(receipt({status: 'saved', draft_version: server.version}))(path, body));
+  };
+  const cc2 = (path, body) => {
+    const now = lost, known = server.turns.has(body.request_id);
+    lost = null;
+    if (now === 'before') return reply('send', uncertain(path, body));
+    if (!known) {
+      server.turns.set(body.request_id, body);
+      server.head += 1;
+      if (body.payload.draft_version === server.version) { server.text = ''; server.version += 1; }
+    }
+    if (now === 'after') return reply('send', uncertain(path, body));
+    return reply('send', receiptOf(receipt({status: known ? 'duplicate' : 'accepted', turn_id: T2, draft_version: server.version}))(path, body));
+  };
+  const empty = draft({state: 'empty', version: 0, text: ''});
+  return {server, routes: threadRoutes({[`/conversations/${C}`]: cr2, [`/conversations/${C2}`]: read(log({conversation_id: C2, turns: [], draft: empty})),
+    [`POST /conversations/${C}/draft`]: cc5, [`POST /conversations/${C}/turns`]: cc2, [`POST /conversation-turns/${T2}/answer`]: held})};
+}
+const draftSaves = s => s.posts(`/conversations/${C}/draft`).map(({body, keepalive}) => [body.expected_head, body.payload.text, keepalive === true]);
+const showsConflict = s => s.one('[data-composer-message="conflict"]') !== null && s.one('[data-conflict-keep]') !== null && s.one('[data-conflict-load]') !== null;
+
+test('E93: a send does not let the next save replace a draft that another tab stored', async () => {
+  for (const [name, times, lose] of [['B saves one time', 1, null], ['B saves two times', 2, null], ['the first send is lost, then B saves', 1, 'before']]) {
+    const {server, routes} = twoTabs({lose}), s = setup({routes});
+    await s.settle();
+    s.type('question of A');
+    if (lose) { s.enter(); await s.settle(); }
+    for (let index = 0; index < times; index++) server.otherTab();
+    s.enter();
+    await s.settle();
+    s.type('n');
+    await s.time.tick(1000);
+    await s.settle();
+    assert.equal(server.turns.size, 1, name);
+    assert.equal(server.text, NOTE_OF_B, name);
+    assert.ok(showsConflict(s), name);
+    assert.equal(s.box().value, 'n', name);
+    assert.deepEqual(draftSaves(s), [], name);
+  }
+  // Control: no save in B.
+  const {server, routes} = twoTabs(), s = setup({routes});
+  await s.settle();
+  s.type('question of A');
+  s.enter();
+  await s.settle();
+  s.type('n');
+  await s.time.tick(1000);
+  await s.settle();
+  assert.deepEqual(draftSaves(s), [[1, 'n', false]]);
+  assert.equal(server.text, 'n');
+  assert.equal(s.one('[data-composer-message="conflict"]'), null);
+});
+
+test('E93: the next send does not empty a draft that another tab stored', async () => {
+  const {server, routes} = twoTabs(), s = setup({routes});
+  await s.settle();
+  s.type('question of A');
+  server.otherTab();
+  s.enter();
+  await s.settle();
+  s.type('second question');
+  s.enter();
+  await s.settle();
+  assert.equal(server.turns.size, 2);
+  assert.equal(server.text, NOTE_OF_B);
+  assert.ok(showsConflict(s));
+});
