@@ -102,4 +102,11 @@ What I measured:
 
 The cause is not proved. The test does not print the withhold reason. In `workspace.mjs` and `freshness.mjs`, `stale` comes from an expired lease, and `unavailable` comes from a failed read, from metadata that fails the clock checks, or from a withheld answer. A clock or timing effect agrees with the two failures, but this is an inference.
 
-I did not change the test and did not start a second full run: the ticket permits one.
+I did not change the test and did not start a second full run. The coordinator accepted this run.
+
+### For the coordinator's backlog: intermittent failure
+
+- Test: `tests/test_workspace_http.py::test_real_modules_show_and_then_remove_revoked_support`.
+- Run `implementor-20261203140351-27084` (2026-12-03): inspector state `stale`.
+- Run `implementor-20261216161715-12395` (2026-12-16): inspector state `unavailable`.
+- Cause: not known. A first step is to print the withhold reason when the assertion fails.
