@@ -1,0 +1,3 @@
+{"offset": 0, "kind": "start", "stage": "guard"}
+{"offset": 7607, "kind": "end", "stage": "guard", "exit_code": 1}
+{"offset": 7607, "kind": "finish", "exit_code": 1}
