@@ -17,7 +17,7 @@
     "agent": "claude"
   },
   "validator": {
-    "handle": "t6m",
+    "handle": "t6n",
     "where": "smi / Validator",
     "agent": "claude"
   },
