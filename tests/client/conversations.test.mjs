@@ -1397,3 +1397,34 @@ test('AC14: a leave after a receipt and before its CR2 result saves the new text
     assert.equal(server.text, withB ? NOTE_OF_B : 'late note', name);
   }
 });
+
+test('AC14: a page leave reaches a thread that is not active', async () => {
+  for (const pending of ['save', 'send']) for (const [name, leave] of Object.entries({...PAGE_LEAVES, none: () => {}})) {
+    const where = `${pending}, ${name}`;
+    const {server, routes} = twoTabs({hold: pending, lose: pending === 'send' ? 'before' : null}), s = setup({routes});
+    await s.settle();
+    s.type('older');
+    if (pending === 'save') {
+      await s.time.tick(1000);
+      await s.settle();
+      s.type('newest');
+    } else s.enter();
+    await s.settle();
+    s.click(s.one(`[data-conversation-link="${C2}"]`));
+    await s.settle();
+    leave(s);
+    await s.settle();
+    assert.equal(server.held.length, 1, `${where}: one request in flight`);
+    const before = draftSaves(s).length;
+    server.hold = null;
+    server.release();
+    await s.settle();
+    await s.time.tick(5000);
+    await s.settle();
+    // One save of the newest text; `keepalive` only after a page leave.
+    assert.deepEqual(draftSaves(s).slice(before).map(([, text, keepalive]) => [text, keepalive]),
+      [[pending === 'save' ? 'newest' : 'older', name !== 'none']], where);
+    // Control: the open thread has no changed text (E94).
+    assert.equal(s.posts(`/conversations/${C2}/draft`).length, 0, where);
+  }
+});
