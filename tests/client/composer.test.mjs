@@ -417,3 +417,28 @@ test('AC14 and S15-G18: no order of the events writes over the text of another t
 test('E89: with one lost request or response, a receipt ends a conflict of the same send, and the sent text is not the draft', () => {
   assert.deepEqual(violations({bsaves: 0, pages: 0, polls: 0}, 5000), {});
 });
+
+test('AC14: a conflict choice uses only the CR2 read that it started', () => {
+  for (const type of ['conflictKeepMine', 'conflictLoadSaved']) {
+    const chosen = run(start('', 3), {type: 'input', text: 'Mine'}, {type: 'draftDue'}, {type: 'draftConflict'}, {type});
+    const [effect] = chosen.effects.filter(item => item.kind === 'readLog');
+    assert.ok(Number.isInteger(effect.read), type);
+    // Any other CR2 read (`read` null, or the number of an older read) does not answer the choice.
+    const old = {head: 2, draft: {state: 'saved', version: 4, text: 'Old'}};
+    const waiting = run(chosen.state, {type: 'logLoaded', ...old, read: null}, {type: 'logLoaded', ...old, read: effect.read - 1});
+    assert.deepEqual(waiting.effects, [], type);
+    assert.equal(waiting.state.text, 'Mine', type);
+    assert.equal(waiting.state.conflicted, true, type);
+    const loaded = run(waiting.state, {type: 'logLoaded', head: 2, draft: {state: 'saved', version: 6, text: 'Theirs'}, read: effect.read});
+    assert.equal(loaded.state.conflicted, false, type);
+    assert.equal(loaded.state.text, type === 'conflictKeepMine' ? 'Mine' : 'Theirs', type);
+    // A read that fails gives the two actions back.
+    const failed = run(waiting.state, {type: 'logFailed', read: effect.read}).state;
+    assert.deepEqual([failed.conflicted, failed.resolving, failed.message], [true, null, 'conflict'], type);
+  }
+});
+
+test('AC14: no order of the events with a conflict choice loses a text or lets the composer wait for nothing', () => {
+  assert.deepEqual(violations({leaves: 0, pages: 0, polls: 0, acts: 1}, 6000), {});
+  assert.deepEqual(violations({lost: 0, leaves: 0, pages: 0, acts: 1}, 5000), {});
+});

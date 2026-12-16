@@ -1326,3 +1326,45 @@ test('E89: a conflict that the same lost send caused ends with its duplicate rec
     assert.equal(server.text, withB ? 'B' : 'next note');
   }
 });
+
+test('E93: a conflict choice does not use a CR2 read that started before it; a failed read gives the actions back', async () => {
+  for (const action of ['keep', 'load']) {
+    const {server, routes} = twoTabs(), s = setup({routes});
+    await s.settle();
+    server.otherTab('B1');
+    s.type('Mine');
+    await s.time.tick(1000);
+    await s.settle();
+    assert.ok(showsConflict(s), action);
+    // A revalidation reads `B1`, and its response is late; tab B then saves `B2`.
+    server.hold = 'read';
+    await s.time.tick(15_000);
+    await s.settle();
+    assert.equal(server.held.length, 1, action);
+    server.hold = null;
+    server.otherTab('B2');
+    s.click(s.one(`[data-conflict-${action}]`));
+    server.release();
+    await s.settle();
+    assert.equal(s.box().value, action === 'keep' ? 'Mine' : 'B2', action);
+    assert.deepEqual(draftSaves(s), action === 'keep' ? [[0, 'Mine', false], [2, 'Mine', false]] : [[0, 'Mine', false]], action);
+    assert.ok(!showsConflict(s), action);
+  }
+  const {server, routes} = twoTabs();
+  let down = false;
+  const cr2 = routes[`/conversations/${C}`];
+  const s = setup({routes: {...routes, [`/conversations/${C}`]: () => down ? readError('unavailable') : cr2()}});
+  await s.settle();
+  server.otherTab('B1');
+  s.type('Mine');
+  await s.time.tick(1000);
+  await s.settle();
+  down = true;
+  s.click(s.one('[data-conflict-keep]'));
+  await s.settle();
+  assert.ok(showsConflict(s));
+  down = false;
+  s.click(s.one('[data-conflict-keep]'));
+  await s.settle();
+  assert.equal(server.text, 'Mine');
+});
