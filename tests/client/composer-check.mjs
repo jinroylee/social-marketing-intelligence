@@ -30,14 +30,15 @@ export function checkComposer({initialComposer, reduceComposer}, changes = {}) {
   function apply(w, event, old = false) {
     const choice = w.st.resolving;
     // The loaded text belongs to the person only after input or a send in a box that is not locked.
-    if ((event.type === 'input' || event.type === 'send') && !w.st.locked && w.loaded >= 0) w.chosen = w.loaded;
+    if ((event.type === 'input' || event.type === 'send') && !w.st.locked && w.loaded >= 0) Object.assign(w, {chosen: w.loaded, loaded: -1});
     const {state, effects} = reduceComposer(w.st, event);
     w.st = clone(state);
     if (event.type === 'draftConflict') w.late = true;
     else if (event.type === 'sendAccepted') { w.late = false; w.extra = 0; }
     // The person chose an action, and this CR2 value answered it: after "keep mine" a write at this version is wanted.
     if (event.type === 'logLoaded' && choice !== null && w.st.resolving === null) {
-      if (choice === 'keepMine') w.chosen = event.draft.version;
+      // The newest choice replaces an older load.
+      if (choice === 'keepMine') Object.assign(w, {chosen: event.draft.version, loaded: -1});
       else w.loaded = event.draft.version;
       if (old) w.broken ??= 'a conflict choice used a CR2 read that started before it';
     }
