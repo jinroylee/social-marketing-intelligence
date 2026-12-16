@@ -1219,3 +1219,272 @@ test('E90: after a lost send, an automatic save and an exact resend, the sent te
     if (name === 'no save') assert.equal(s.posts(`/conversations/${C}/draft`).length, 0, name);
   }
 });
+
+const NOTE_OF_B = 'long unsent note of tab B';
+/** A CR2, CC2 and CC5 stub for two tabs: it keeps the draft and the turns as the owner does (AC4, AC9). `otherTab(text)` saves the draft
+ * of tab B. `lose` ('before' or 'after' the server) loses the first CC2; `hold` keeps each response of that kind until `release()`. */
+function twoTabs({lose = null, hold = null} = {}) {
+  const server = {text: '', version: 0, head: 1, turns: new Map(), held: [], hold,
+    otherTab(text = NOTE_OF_B) { server.text = text; server.version += 1; },
+    release() { server.held.shift()(); }};
+  let lost = lose;
+  const reply = (kind, value) => server.hold === kind ? new Promise(resolve => server.held.push(() => resolve(value))) : value;
+  const uncertain = commandError('unavailable', null, 'unknown-external-response');
+  const cr2 = () => reply('read', read(log({head: server.head, draft: draft({state: server.text ? 'saved' : 'empty', version: server.version, text: server.text})})));
+  const cc5 = (path, body) => {
+    if (body.expected_head !== server.version) return reply('save', commandError('conflict', 'conversation_draft_conflict')(path, body));
+    server.text = body.payload.text;
+    server.version += 1;
+    return reply('save', receiptOf(receipt({status: 'saved', draft_version: server.version}))(path, body));
+  };
+  const cc2 = (path, body) => {
+    const now = lost, known = server.turns.has(body.request_id);
+    lost = null;
+    if (now === 'before') return reply('send', uncertain(path, body));
+    if (!known) {
+      server.turns.set(body.request_id, body);
+      server.head += 1;
+      if (body.payload.draft_version === server.version) { server.text = ''; server.version += 1; }
+    }
+    if (now === 'after') return reply('send', uncertain(path, body));
+    return reply('send', receiptOf(receipt({status: known ? 'duplicate' : 'accepted', turn_id: T2, draft_version: server.version}))(path, body));
+  };
+  const empty = draft({state: 'empty', version: 0, text: ''});
+  return {server, routes: threadRoutes({[`/conversations/${C}`]: cr2, [`/conversations/${C2}`]: read(log({conversation_id: C2, turns: [], draft: empty})),
+    [`POST /conversations/${C}/draft`]: cc5, [`POST /conversations/${C}/turns`]: cc2, [`POST /conversation-turns/${T2}/answer`]: held})};
+}
+const draftSaves = s => s.posts(`/conversations/${C}/draft`).map(({body, keepalive}) => [body.expected_head, body.payload.text, keepalive === true]);
+const showsConflict = s => s.one('[data-composer-message="conflict"]') !== null && s.one('[data-conflict-keep]') !== null && s.one('[data-conflict-load]') !== null;
+
+test('E93: a send does not let the next save replace a draft that another tab stored', async () => {
+  for (const [name, times, lose] of [['B saves one time', 1, null], ['B saves two times', 2, null], ['the first send is lost, then B saves', 1, 'before']]) {
+    const {server, routes} = twoTabs({lose}), s = setup({routes});
+    await s.settle();
+    s.type('question of A');
+    if (lose) { s.enter(); await s.settle(); }
+    for (let index = 0; index < times; index++) server.otherTab();
+    s.enter();
+    await s.settle();
+    s.type('n');
+    await s.time.tick(1000);
+    await s.settle();
+    assert.equal(server.turns.size, 1, name);
+    assert.equal(server.text, NOTE_OF_B, name);
+    assert.ok(showsConflict(s), name);
+    assert.equal(s.box().value, 'n', name);
+    assert.deepEqual(draftSaves(s), [], name);
+  }
+  // Control: no save in B.
+  const {server, routes} = twoTabs(), s = setup({routes});
+  await s.settle();
+  s.type('question of A');
+  s.enter();
+  await s.settle();
+  s.type('n');
+  await s.time.tick(1000);
+  await s.settle();
+  assert.deepEqual(draftSaves(s), [[1, 'n', false]]);
+  assert.equal(server.text, 'n');
+  assert.equal(s.one('[data-composer-message="conflict"]'), null);
+});
+
+test('E93: the next send does not empty a draft that another tab stored', async () => {
+  const {server, routes} = twoTabs(), s = setup({routes});
+  await s.settle();
+  s.type('question of A');
+  server.otherTab();
+  s.enter();
+  await s.settle();
+  s.type('second question');
+  s.enter();
+  await s.settle();
+  assert.equal(server.turns.size, 2);
+  assert.equal(server.text, NOTE_OF_B);
+  assert.ok(showsConflict(s));
+});
+
+test('E89: a conflict that the same lost send caused ends with its duplicate receipt', async () => {
+  for (const withB of [false, true]) {
+    const {server, routes} = twoTabs({lose: 'after'}), s = setup({routes});
+    await s.settle();
+    s.type('question one');
+    s.enter();
+    await s.settle();
+    await s.time.tick(1000);
+    await s.settle();
+    assert.deepEqual(draftSaves(s), [[0, 'question one', false]]);
+    if (withB) server.otherTab('B');
+    s.enter();
+    await s.settle();
+    assert.equal(server.turns.size, 1);
+    assert.equal(showsConflict(s), withB);
+    s.type('next note');
+    await s.time.tick(1000);
+    await s.settle();
+    assert.equal(showsConflict(s), withB);
+    assert.deepEqual(draftSaves(s).slice(1), withB ? [] : [[1, 'next note', false]]);
+    assert.equal(server.text, withB ? 'B' : 'next note');
+  }
+});
+
+test('E93: a conflict choice does not use a CR2 read that started before it; a failed read gives the actions back', async () => {
+  for (const action of ['keep', 'load']) {
+    const {server, routes} = twoTabs(), s = setup({routes});
+    await s.settle();
+    server.otherTab('B1');
+    s.type('Mine');
+    await s.time.tick(1000);
+    await s.settle();
+    assert.ok(showsConflict(s), action);
+    // A revalidation reads `B1`, and its response is late; tab B then saves `B2`.
+    server.hold = 'read';
+    await s.time.tick(15_000);
+    await s.settle();
+    assert.equal(server.held.length, 1, action);
+    server.hold = null;
+    server.otherTab('B2');
+    s.click(s.one(`[data-conflict-${action}]`));
+    server.release();
+    await s.settle();
+    assert.equal(s.box().value, action === 'keep' ? 'Mine' : 'B2', action);
+    assert.deepEqual(draftSaves(s), action === 'keep' ? [[0, 'Mine', false], [2, 'Mine', false]] : [[0, 'Mine', false]], action);
+    assert.ok(!showsConflict(s), action);
+  }
+  const {server, routes} = twoTabs();
+  let down = false;
+  const cr2 = routes[`/conversations/${C}`];
+  const s = setup({routes: {...routes, [`/conversations/${C}`]: () => down ? readError('unavailable') : cr2()}});
+  await s.settle();
+  server.otherTab('B1');
+  s.type('Mine');
+  await s.time.tick(1000);
+  await s.settle();
+  down = true;
+  s.click(s.one('[data-conflict-keep]'));
+  await s.settle();
+  assert.ok(showsConflict(s));
+  down = false;
+  s.click(s.one('[data-conflict-keep]'));
+  await s.settle();
+  assert.equal(server.text, 'Mine');
+});
+
+const PAGE_LEAVES = {
+  pagehide: s => s.events.dispatchEvent(new Event('pagehide')),
+  hidden: s => { s.document.visibilityState = 'hidden'; s.document.dispatchEvent(new Event('visibilitychange')); },
+  link: s => s.click(s.document.querySelector('[data-navigation="/tasks"]')),
+  close: s => s.screen.close(),
+};
+
+test('AC14: a leave after a receipt and before its CR2 result saves the new text after one CR2 read of its own', async () => {
+  const leaves = {thread: s => s.click(s.one(`[data-conversation-link="${C2}"]`)), ...PAGE_LEAVES};
+  for (const [name, leave] of Object.entries(leaves)) for (const withB of [false, true]) {
+    const {server, routes} = twoTabs(), s = setup({routes});
+    await s.settle();
+    s.type('question of A');
+    if (withB) server.otherTab();
+    server.hold = 'read';
+    s.enter();
+    await s.settle();
+    s.type('late note');
+    const before = s.gets(`/conversations/${C}`).length;
+    leave(s);
+    await s.settle();
+    assert.equal(s.gets(`/conversations/${C}`).length, before + 1, name);
+    assert.deepEqual(draftSaves(s), [], name);
+    while (server.held.length) { server.release(); await s.settle(); }
+    assert.deepEqual(draftSaves(s), withB ? [] : [[1, 'late note', name !== 'thread']], name);
+    assert.equal(server.text, withB ? NOTE_OF_B : 'late note', name);
+  }
+});
+
+test('AC14: a page leave reaches a thread that is not active', async () => {
+  for (const pending of ['save', 'send']) for (const [name, leave] of Object.entries({...PAGE_LEAVES, none: () => {}})) {
+    const where = `${pending}, ${name}`;
+    const {server, routes} = twoTabs({hold: pending, lose: pending === 'send' ? 'before' : null}), s = setup({routes});
+    await s.settle();
+    s.type('older');
+    if (pending === 'save') {
+      await s.time.tick(1000);
+      await s.settle();
+      s.type('newest');
+    } else s.enter();
+    await s.settle();
+    s.click(s.one(`[data-conversation-link="${C2}"]`));
+    await s.settle();
+    leave(s);
+    await s.settle();
+    assert.equal(server.held.length, 1, `${where}: one request in flight`);
+    const before = draftSaves(s).length;
+    server.hold = null;
+    server.release();
+    await s.settle();
+    await s.time.tick(5000);
+    await s.settle();
+    // One save of the newest text; `keepalive` only after a page leave.
+    assert.deepEqual(draftSaves(s).slice(before).map(([, text, keepalive]) => [text, keepalive]),
+      [[pending === 'save' ? 'newest' : 'older', name !== 'none']], where);
+    // Control: the open thread has no changed text (E94).
+    assert.equal(s.posts(`/conversations/${C2}/draft`).length, 0, where);
+  }
+});
+
+const AR3 = `/answers/${A}/enrichments?synthetic=false`;
+const GAP_TEXT = 'Knowledge gap: Published information is missing';
+/** The gap text, the number of enrichment links and the number of AR3 reads. */
+const gapOf = (s, scope = '[data-turn-research]') => [s.text(`${scope} [data-field="gap"]`), s.all('[data-link="enrichment"]').length, s.gets(AR3).length];
+const gapBody = gap => read(enrichments({gap}));
+
+test('AC13: the gap shows when an answer that was in progress ends', async () => {
+  let state = 'preparing';
+  const routes = threadRoutes({[`/conversations/${C}`]: () => read(log({turns: [turn({state, answer_id: A})]})),
+    [AR3]: () => gapBody(state === 'preparing' ? null : 'missing_published_information')});
+  const s = setup({routes});
+  await s.settle();
+  assert.equal(gapOf(s)[1], 0);
+  state = 'partial';
+  await s.time.tick(POLL_MS);
+  await s.settle();
+  const ended = gapOf(s);
+  assert.deepEqual(ended.slice(0, 2), [GAP_TEXT, 1]);
+  await s.time.tick(60_000);
+  await s.settle();
+  assert.deepEqual(gapOf(s), ended);
+  // Control: a turn that is final at the first read makes exactly one AR3 read.
+  const final = setup({routes});
+  await final.settle();
+  await final.time.tick(60_000);
+  await final.settle();
+  assert.deepEqual(gapOf(final), [GAP_TEXT, 1, 1]);
+});
+
+test('AC13: the standalone answer shows the gap when the answer ends', async () => {
+  let status = 'in_progress';
+  const s = setup({view: 'answer', id: A, routes: {[`/answers/${A}?synthetic=false`]: () => governed(page({status, usable: false}))(),
+    [AR3]: () => gapBody(status === 'in_progress' ? null : 'missing_published_information')}});
+  await s.settle();
+  assert.equal(gapOf(s, '[data-answer-research]')[1], 0);
+  status = 'empty';
+  for (let index = 0; index < 2; index++) { await s.time.tick(15_000); await s.settle(); }
+  assert.deepEqual(gapOf(s, '[data-answer-research]'), [GAP_TEXT, 1, 2]);
+});
+
+test('AC13: an older AR3 response does not replace a newer one, and a turn that comes back shows its research status', async () => {
+  let state = 'preparing';
+  const late = [];
+  const s = setup({routes: threadRoutes({[`/conversations/${C}`]: () => read(log({turns: [turn({state, answer_id: A})]})),
+    [AR3]: () => { const body = gapBody(state === 'preparing' ? null : 'missing_published_information'); return new Promise(resolve => late.push(() => resolve(body))); }})});
+  await s.settle();
+  state = 'partial';
+  await s.time.tick(POLL_MS);
+  await s.settle();
+  assert.equal(late.length, 2);
+  for (const index of [1, 0]) { late[index](); await s.settle(); }
+  assert.deepEqual(gapOf(s), [GAP_TEXT, 1, 2]);
+
+  let shown = true;
+  const back = setup({routes: threadRoutes({[`/conversations/${C}`]: () => read(log({turns: shown ? [turn()] : []}))})});
+  await back.settle();
+  for (const value of [false, true]) { shown = value; await back.time.tick(15_000); await back.settle(); }
+  assert.deepEqual(gapOf(back).slice(0, 2), [GAP_TEXT, 1]);
+});

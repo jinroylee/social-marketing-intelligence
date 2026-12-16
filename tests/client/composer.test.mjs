@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {BLANK_CODE_POINTS, DRAFT_DELAY_MS, MAX_TEXT_BYTES, blankCodePoints, initialComposer, isBlank, reduceComposer,
   utf8Bytes} from '../../src/smi_review/static/client/composer.mjs';
+import {checkComposer} from './composer-check.mjs';
 
 /** Apply events in order; return the final state and every effect with the index of its event. */
 function run(state, ...events) {
@@ -380,4 +381,87 @@ test('AC13, AC14, E89 and E90: each pair of a save in flight, a leave, a send, a
     assert.equal(out.state.locked, false, row.name);
     assert.equal(out.state.conflicted, row.conflicted ?? false, row.name);
   }
+});
+
+test('AC14: after sendAccepted a different stored draft gives the conflict state', () => {
+  const accepted = run(start('', 0, 0), {type: 'input', text: 'q'}, {type: 'send', requestId: 'r1'}, {type: 'sendAccepted', draftVersion: 1},
+    {type: 'input', text: 'n'}).state;
+  const other = run(accepted, {type: 'logLoaded', head: 1, draft: {state: 'saved', version: 1, text: 'B'}}, {type: 'draftDue'});
+  assert.deepEqual(saves(other.effects), []);
+  assert.equal(other.state.conflicted, true);
+  assert.equal(other.state.message, 'conflict');
+  assert.equal(other.state.text, 'n');
+  // Control: the send emptied the draft.
+  const empty = run(accepted, {type: 'logLoaded', head: 1, draft: {state: 'empty', version: 1, text: ''}}, {type: 'draftDue'});
+  assert.deepEqual(saveFields(empty.effects), [{text: 'n', expectedVersion: 1, keepalive: false}]);
+  assert.equal(empty.state.conflicted, false);
+});
+
+test('AC14: a send before the stored draft is known carries no draft version', () => {
+  const second = run(start('', 0, 0), {type: 'input', text: 'q'}, {type: 'send', requestId: 'r1'}, {type: 'sendAccepted', draftVersion: 1},
+    {type: 'input', text: 'q2'}, {type: 'send', requestId: 'r2'});
+  assert.deepEqual(sends(second.effects).map(effect => effect.body.draftVersion), [0, null]);
+});
+
+/** The violations of the checker for `budget`; each budget explores more than `states` states, so an empty check fails. */
+function violations(budget, states) {
+  const out = checkComposer({initialComposer, reduceComposer}, budget);
+  assert.ok(out.states > states, `only ${out.states} states`);
+  return Object.fromEntries(Object.entries(out.violations).map(([rule, count]) => [rule, `${count}: ${out.paths[rule].join(' > ')}`]));
+}
+
+test('AC14 and S15-G18: no order of the events writes over the text of another tab or names a version that this tab did not observe', () => {
+  assert.deepEqual(violations({lost: 0, pages: 0, polls: 0}, 3000), {});
+});
+
+test('E89: with one lost request or response, a receipt ends a conflict of the same send, and the sent text is not the draft', () => {
+  assert.deepEqual(violations({bsaves: 0, pages: 0, polls: 0}, 5000), {});
+});
+
+test('AC14: a conflict choice uses only the CR2 read that it started', () => {
+  for (const type of ['conflictKeepMine', 'conflictLoadSaved']) {
+    const chosen = run(start('', 3), {type: 'input', text: 'Mine'}, {type: 'draftDue'}, {type: 'draftConflict'}, {type});
+    const [effect] = chosen.effects.filter(item => item.kind === 'readLog');
+    assert.ok(Number.isInteger(effect.read), type);
+    // Any other CR2 read (`read` null, or the number of an older read) does not answer the choice.
+    const old = {head: 2, draft: {state: 'saved', version: 4, text: 'Old'}};
+    const waiting = run(chosen.state, {type: 'logLoaded', ...old, read: null}, {type: 'logLoaded', ...old, read: effect.read - 1});
+    assert.deepEqual(waiting.effects, [], type);
+    assert.equal(waiting.state.text, 'Mine', type);
+    assert.equal(waiting.state.conflicted, true, type);
+    const loaded = run(waiting.state, {type: 'logLoaded', head: 2, draft: {state: 'saved', version: 6, text: 'Theirs'}, read: effect.read});
+    assert.equal(loaded.state.conflicted, false, type);
+    assert.equal(loaded.state.text, type === 'conflictKeepMine' ? 'Mine' : 'Theirs', type);
+    // A read that fails gives the two actions back.
+    const failed = run(waiting.state, {type: 'logFailed', read: effect.read}).state;
+    assert.deepEqual([failed.conflicted, failed.resolving, failed.message], [true, null, 'conflict'], type);
+  }
+});
+
+test('AC14: no order of the events with a conflict choice loses a text or lets the composer wait for nothing', () => {
+  assert.deepEqual(violations({leaves: 0, pages: 0, polls: 0, acts: 1}, 6000), {});
+  assert.deepEqual(violations({lost: 0, leaves: 0, pages: 0, acts: 1}, 5000), {});
+});
+
+test('AC14: a late CR2 read does not move the head back', () => {
+  const state = run(start('', 3, 2), {type: 'logLoaded', head: 4, draft: null, read: null}, {type: 'logLoaded', head: 3, draft: null, read: 1},
+    {type: 'input', text: 'q'}, {type: 'send', requestId: 'r1'});
+  assert.equal(sends(state.effects)[0].body.expectedHead, 4);
+});
+
+test('AC14: one receipt causes at most one extra CR2 read, also when each CR2 value is older than the receipt', () => {
+  const old = {type: 'logLoaded', head: 1, draft: {state: 'saved', version: 0, text: 'old'}};
+  const accepted = run(start('', 0, 0), {type: 'input', text: 'q'}, {type: 'send', requestId: 'r1'}, {type: 'sendAccepted', draftVersion: 5});
+  // No text waits: no extra read.
+  assert.deepEqual(run(accepted.state, {...old, read: null}, {type: 'threadLeave'}, {type: 'pageLeave'}).effects.filter(item => item.kind === 'readLog'), []);
+  const typed = run(accepted.state, {type: 'input', text: 'n'}, {type: 'draftDue'});
+  const reads = effects => effects.filter(item => item.kind === 'readLog').length;
+  assert.equal(reads(typed.effects), 1);
+  const later = run(typed.state, {...old, read: 1}, {...old, read: null}, {type: 'input', text: 'n2'}, {type: 'draftDue'}, {type: 'threadLeave'},
+    {type: 'pageLeave'}, {type: 'logFailed', read: 1}, {...old, read: null});
+  assert.equal(reads(later.effects), 0);
+  assert.deepEqual(saves(later.effects), []);
+  // The text still waits: the next CR2 read at the receipt version saves it, with the intent of the page leave.
+  const proved = run(later.state, {type: 'logLoaded', head: 1, draft: {state: 'empty', version: 5, text: ''}, read: null});
+  assert.deepEqual(saveFields(proved.effects), [{text: 'n2', expectedVersion: 5, keepalive: true}]);
 });
