@@ -438,6 +438,28 @@ test('AC14: a conflict choice uses only the CR2 read that it started', () => {
   }
 });
 
+test('E93: load the stored draft together with a send starts no save of its own', () => {
+  const choice = type => ({type}), send = {type: 'send', requestId: 'r1'}, accepted = {type: 'sendAccepted', draftVersion: 1};
+  const loaded = {type: 'logLoaded', head: 1, draft: {state: 'saved', version: 1, text: 'Theirs'}, read: 1};
+  const conflict = run(start('', 0, 1), {type: 'input', text: 'Mine'}, {type: 'draftDue'}, {type: 'draftConflict'}).state;
+  const quiet = [{type: 'draftDue'}, {type: 'threadLeave'}, {type: 'pageLeave'}];
+  for (const [name, results] of [['CR2 first', [loaded, accepted]], ['CC2 first', [accepted, loaded]]]) {
+    for (const sendFirst of [false, true]) {
+      const order = type => sendFirst ? [send, choice(type)] : [choice(type), send], label = `${name}, send first: ${sendFirst}`;
+      const load = run(conflict, ...order('conflictLoadSaved'), ...results);
+      assert.equal(sends(load.effects).length, 1, label);
+      assert.deepEqual(saves(run(load.state, ...quiet).effects.concat(load.effects)), [], label);
+      assert.deepEqual([load.state.text, load.state.locked, load.state.conflicted], ['Theirs', false, false], label);
+      // The person types after the load: the next save replaces the loaded text.
+      const typed = run(load.state, {type: 'input', text: 'Theirs and mine'}, {type: 'draftDue'});
+      assert.deepEqual(saveFields(typed.effects), [{text: 'Theirs and mine', expectedVersion: 1, keepalive: false}], label);
+      // Control, "keep mine": the sent text is not the draft, so one save empties the stored draft.
+      const keep = run(conflict, ...order('conflictKeepMine'), ...results);
+      assert.deepEqual(saveFields(keep.effects), [{text: '', expectedVersion: 1, keepalive: false}], label);
+    }
+  }
+});
+
 test('AC14: no order of the events with a conflict choice loses a text or lets the composer wait for nothing', () => {
   assert.deepEqual(violations({leaves: 0, pages: 0, polls: 0, acts: 1}, 6000), {});
   assert.deepEqual(violations({lost: 0, leaves: 0, pages: 0, acts: 1}, 5000), {});
