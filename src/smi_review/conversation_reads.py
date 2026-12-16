@@ -56,6 +56,8 @@ WITHDRAWN = 'answer_source_withdrawn'
 TEXT_CUT = 2_000
 INPUT_CAP = 100
 FINDING_KEYS = ('support_id', 'kind', 'value', 'observation_id', 'publication_id', 'captured_at', 'source_as_of', 'freshness')
+# The key of the owner `detail` that names a finding of each kind (the `label` of the projection).
+LABEL_KEYS = {'assertion': 'field', 'interpretation': 'predicate', 'metric': 'definition'}
 CONFIGURATION_KEYS = ('scope_digest', 'scope_compiler', 'method_version', 'schema_version', 'model', 'model_version', 'context_digest')
 _LIMIT = re.compile(r'[1-9][0-9]{0,1}')
 _BOOLEAN = {'true': True, 'false': False}
@@ -292,6 +294,14 @@ def projection(answer: dict) -> dict:
     return data
 
 
+def _finding(finding: dict) -> dict:
+    """One finding of the governed read: the owner values and the ``label`` that names the value. ``label`` is a text key of
+    ``cut``, so a long name is cut as a source text."""
+    detail = finding.get('detail')
+    label = detail.get(LABEL_KEYS.get(finding['kind'])) if isinstance(detail, dict) else None
+    return cut({**{name: finding.get(name) for name in FINDING_KEYS}, 'label': _typed(label, str)}, TEXT_CUT)
+
+
 def _usable(member: dict | None, derivation_id: str, include_synthetic: bool) -> bool:
     return (member is not None and member['derivation_id'] == derivation_id and member['readable'] and member['can_process']
             and member['can_display'] and member['can_retain'] and member['current'] and (include_synthetic or not member['synthetic']))
@@ -353,7 +363,7 @@ class ConversationReads:
             raise unavailable() from None
         if owners is None:
             return ApiRead(withdrawn)
-        shown = [cut({name: finding.get(name) for name in FINDING_KEYS}, TEXT_CUT) for finding in findings]
+        shown = [_finding(finding) for finding in findings]
         governed = placed({**projected, 'findings': shown, 'finding_count': len(shown), 'findings_truncated': False})
         # The request time is the owner transaction time (the S10 rule), so a skewed process clock does not withhold the read.
         request_time = (min(utc(owner['checked_at']) for owner in owners.values())
