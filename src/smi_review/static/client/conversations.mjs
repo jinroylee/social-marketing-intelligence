@@ -290,11 +290,23 @@ export function mountConversations({document, api, translator, freshness, locati
   }
 
   /** The AR3 research status of one answer (S14 display): the gap and, for each journey, only its approval state, the journey
-   * review link and the task screen link when the journey has a task ID (S15-H1: no task status, no generated prose). One read
-   * for each answer. */
-  async function research(part, answerId, synthetic) {
+   * review link and the task screen link when the journey has a task ID (S15-H1: no task status, no generated prose).
+   * The returned function reads AR3 when the answer ID or `state` (each code that ends or withholds the answer) changes, because the
+   * gap of an answer in progress is null. The CR2 and CR4 reads call it; an AR3 response older than the newest request shows nothing. */
+  function researchView(part) {
+    let shown = null, newest = 0;
+    return (answerId, synthetic, ...state) => {
+      const key = [answerId, ...state].join('|');
+      if (key === shown) return;
+      shown = key;
+      const request = ++newest;
+      research(part, answerId, synthetic, () => request === newest);
+    };
+  }
+  /** One AR3 read and its display; `isNewest()` is false when a later read of the same part started. */
+  async function research(part, answerId, synthetic, isNewest) {
     const response = await api.read(`/answers/${answerId}/enrichments?synthetic=${synthetic}`);
-    if (closed) return;
+    if (closed || !isNewest()) return;
     part.clear();
     if (response.kind !== 'read' || !plain(response.data)) { part.add(part.text('p', L.researchUnavailable, {'data-research-state': UNAVAILABLE})); return; }
     const data = response.data, CONTEXT = RESEARCH_DISPLAY.enrichments;
@@ -471,7 +483,6 @@ export function mountConversations({document, api, translator, freshness, locati
     if (composer) { composer.reset(); part.add(composer.part.mount); }
     part.add(status.mount);
     const turnViews = new Map();
-    const researched = new Set();
     let pollTimer = null, lastError = null, data = null, shownOnce = false;
     const self = {id, view: null, pages: 1, synthetic: false, cleared: false,
       showReceipt(receipt) {
@@ -525,6 +536,7 @@ export function mountConversations({document, api, translator, freshness, locati
       });
       links.add(inspect);
       let state, answerId = null, shownSources = false;
+      const readResearch = researchView(study);
       // CR3 of this turn through its own freshness view; the findings exist only between `show` and `withhold`.
       const freshView = freshness.open({key: `turn-answer:${turnId}`,
         read: ({signal}) => api.read(`/conversation-turns/${turnId}`, {signal}),
@@ -565,8 +577,8 @@ export function mountConversations({document, api, translator, freshness, locati
             answerId = turn.answer_id;
             const query = self.synthetic ? '?include_synthetic=yes' : '';
             links.add(leaveLink(links, L.answerLink, `/knowledge/answers/${answerId}${query}`, 'answer'));
-            if (!researched.has(answerId)) { researched.add(answerId); research(study, answerId, self.synthetic); }
           }
+          if (answerId !== null) readResearch(answerId, self.synthetic, turn.state);
         },
         close() { freshView.close(); logPart.release(view); }};
     }
@@ -722,7 +734,8 @@ export function mountConversations({document, api, translator, freshness, locati
     const links = part.part('nav', {'data-answer-links': ''});
     ui.add(ui.text('h2', L.answerPage), part.mount);
     part.add(body.mount, links.mount, study.mount);
-    let lastError = null, researchedOnce = false;
+    let lastError = null;
+    const readResearch = researchView(study);
     const view = freshness.open({key: `answer:${id}`,
       read: async ({signal}) => {
         const response = await api.read(`/answers/${id}?synthetic=${synthetic}`, {signal});
@@ -736,7 +749,7 @@ export function mountConversations({document, api, translator, freshness, locati
         const turn = plain(value) && plain(value.turn) ? value.turn : null;
         if (turn && uuid(turn.conversation_id)) links.add(leaveLink(links, L.conversationLink, `/knowledge/conversations/${turn.conversation_id}`, 'conversation'));
         links.add(leaveLink(links, L.questionsLink, '/knowledge/questions', 'questions'));
-        if (!researchedOnce) { researchedOnce = true; research(study, id, synthetic); }
+        readResearch(id, synthetic, value?.status, value?.usable);
       },
       withhold: outcome => {
         body.clear();
