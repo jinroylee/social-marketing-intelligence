@@ -193,7 +193,9 @@ export function reduceComposer(state, event) {
     case 'sendAccepted': {
       if (!state.locked) return result(state);
       const draftVersion = version(event.draftVersion);
-      const next = {...state, locked: false, sending: null, retry: null, text: '', leaving: null, message: state.conflicted ? ERROR.CONFLICT : null};
+      // A locked box refuses input, so only "load the stored draft" can change it during a send. That text was not sent: keep it.
+      const text = state.sending && state.text !== state.sending.body.input ? state.text : '';
+      const next = {...state, locked: false, sending: null, retry: null, text, leaving: null, message: state.conflicted ? ERROR.CONFLICT : null};
       const mode = state.leaving ?? 'timer';
       // The stored draft is still the observed pair: an exact resend carried an older version, so one save empties the saved text.
       if (draftVersion !== null && draftVersion === state.version && state.unproved === null) return flush(next, [CANCEL], mode);

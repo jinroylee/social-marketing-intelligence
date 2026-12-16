@@ -1369,6 +1369,46 @@ test('E93: a conflict choice does not use a CR2 read that started before it; a f
   assert.equal(server.text, 'Mine');
 });
 
+test('E93: load the stored draft together with a send keeps the draft of the other tab', async () => {
+  for (const action of ['load', 'keep']) for (const sendFirst of [false, true]) for (const first of ['read', 'send']) {
+    const name = `${action}, send first: ${sendFirst}, first response: ${first}`;
+    const {server, routes} = twoTabs(), waiting = {read: [], send: []};
+    let hold = false;
+    /** Keep the response of `handler` until its list runs; the server has already run the request. */
+    const late = (kind, handler) => (...args) => {
+      const value = handler(...args);
+      return hold ? new Promise(resolve => waiting[kind].push(() => resolve(value))) : value;
+    };
+    const cr2 = `/conversations/${C}`, cc2 = `POST /conversations/${C}/turns`;
+    const s = setup({routes: {...routes, [cr2]: late('read', routes[cr2]), [cc2]: late('send', routes[cc2])}});
+    await s.settle();
+    server.otherTab();
+    s.type('Mine');
+    await s.time.tick(1000);
+    await s.settle();
+    assert.ok(showsConflict(s), name);
+    hold = true;
+    const choose = () => s.click(s.one(`[data-conflict-${action}]`));
+    if (sendFirst) { s.enter(); choose(); } else { choose(); s.enter(); }
+    await s.settle();
+    assert.deepEqual([waiting.read.length, waiting.send.length], [1, 1], name);
+    hold = false;
+    for (const kind of [first, first === 'read' ? 'send' : 'read']) { waiting[kind].shift()(); await s.settle(); }
+    await s.time.tick(5000);
+    await s.settle();
+    assert.deepEqual([...server.turns.values()].map(body => body.payload.input), ['Mine'], name);
+    if (action === 'load') {
+      assert.deepEqual([server.text, server.version], [NOTE_OF_B, 1], name);
+      assert.deepEqual(draftSaves(s), [[0, 'Mine', false]], name);
+      assert.ok(s.box().value === NOTE_OF_B || showsConflict(s), name);
+    } else {
+      // Control: "keep mine" lets this tab replace the stored draft, and the sent text is no longer a draft.
+      assert.deepEqual(draftSaves(s), [[0, 'Mine', false], [1, '', false]], name);
+      assert.deepEqual([server.text, s.box().value], ['', ''], name);
+    }
+  }
+});
+
 const PAGE_LEAVES = {
   pagehide: s => s.events.dispatchEvent(new Event('pagehide')),
   hidden: s => { s.document.visibilityState = 'hidden'; s.document.dispatchEvent(new Event('visibilitychange')); },

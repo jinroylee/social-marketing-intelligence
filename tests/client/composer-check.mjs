@@ -6,31 +6,40 @@
  * the draft by AC4 and AC9. Each request can arrive or not, and each reply can be lost. A `readLog` effect with `read` is a CR2 read of its
  * own; one without it uses the CR2 view, which has one read at a time and closes with the thread.
  *
+ * Tab A may replace the text of tab B in two cases: after "keep mine", and after "load the saved text" when the person then types or sends
+ * in a box that is not locked. `returns` is the number of times that the person puts back the saved text. Its default is 0, because the
+ * known issue S15-R3-C2 then breaks rules about the stored draft.
+ *
  * Run a larger budget by hand: `node tests/client/composer-check.mjs [--inputs N] [--sends N] [--bsaves N] [--lost N] [--leaves N]
- * [--pages N] [--polls N] [--acts N] [--composer PATH]`.
+ * [--pages N] [--polls N] [--acts N] [--returns N] [--composer PATH]`.
  */
+import {hash} from 'node:crypto';
 import {pathToFileURL} from 'node:url';
 
 /** The default budget: the largest number of each event in one run. */
-export const BUDGET = Object.freeze({inputs: 2, sends: 2, bsaves: 1, lost: 1, leaves: 1, pages: 1, polls: 1, acts: 0});
+export const BUDGET = Object.freeze({inputs: 2, sends: 2, bsaves: 1, lost: 1, leaves: 1, pages: 1, polls: 1, acts: 0, returns: 0});
 const clone = value => JSON.parse(JSON.stringify(value));
 
 export function checkComposer({initialComposer, reduceComposer}, changes = {}) {
   const budget = {...BUDGET, ...changes};
   const start = () => ({st: clone(initialComposer({state: 'empty', version: 0, text: ''}, 0)), timer: false, active: true, net: [], n: 0,
-    server: {version: 0, text: '', by: null, head: 0, turns: {}}, observed: [0], chosen: -1, left: {...budget}, broken: null, lostSave: false,
+    server: {version: 0, text: '', by: null, head: 0, turns: {}}, observed: [0], chosen: -1, loaded: -1, left: {...budget}, broken: null, lostSave: false,
     lostRead: false, tabB: false, late: false, extra: 0});
 
   /** Apply one event; `old` is true for the result of a CR2 read that started before the open conflict choice. */
   function apply(w, event, old = false) {
     const choice = w.st.resolving;
+    // The loaded text belongs to the person only after input or a send in a box that is not locked.
+    if ((event.type === 'input' || event.type === 'send') && !w.st.locked && w.loaded >= 0) Object.assign(w, {chosen: w.loaded, loaded: -1});
     const {state, effects} = reduceComposer(w.st, event);
     w.st = clone(state);
     if (event.type === 'draftConflict') w.late = true;
     else if (event.type === 'sendAccepted') { w.late = false; w.extra = 0; }
-    // The person chose an action, and this CR2 value answered it: a write at this version is wanted.
+    // The person chose an action, and this CR2 value answered it: after "keep mine" a write at this version is wanted.
     if (event.type === 'logLoaded' && choice !== null && w.st.resolving === null) {
-      w.chosen = event.draft.version;
+      // The newest choice replaces an older load.
+      if (choice === 'keepMine') Object.assign(w, {chosen: event.draft.version, loaded: -1});
+      else w.loaded = event.draft.version;
       if (old) w.broken ??= 'a conflict choice used a CR2 read that started before it';
     }
     for (const effect of effects) {
@@ -97,6 +106,7 @@ export function checkComposer({initialComposer, reduceComposer}, changes = {}) {
     const use = (key, name, step) => { if (w.left[key] > 0) add(name, x => { x.left[key]--; step(x); }); };
     if (w.active) {
       use('inputs', 'A types', x => apply(x, {type: 'input', text: `a${++x.n}`}));
+      if (!w.st.locked && w.st.text !== w.st.saved) use('returns', 'A puts back the saved text', x => apply(x, {type: 'input', text: x.st.saved}));
       if (w.st.text !== '' && !w.st.locked) use('sends', 'A sends', x => apply(x, {type: 'send', requestId: `r${++x.n}`}));
       use('leaves', 'A opens another thread', x => {
         apply(x, {type: 'threadLeave'});
@@ -140,23 +150,31 @@ export function checkComposer({initialComposer, reduceComposer}, changes = {}) {
     if (st.text === '' && !st.conflicted && !held && server.by === 'A' && server.text !== '') out.push('the sent text stays the stored draft');
     return out;
   }
-  const first = start(), seen = new Map([[JSON.stringify(first), null]]), queue = [first], violations = {}, ends = {};
+  // A visited state stays only as its digest, its step and the index of the state before it; `queue` keeps the states still to explore.
+  const seen = new Set(), queue = [], steps = [], violations = {}, ends = {};
+  const visit = (w, from, name) => {
+    const key = JSON.stringify(w), digest = hash('sha1', key, 'base64');
+    if (seen.has(digest)) return;
+    seen.add(digest);
+    queue.push(key);
+    steps.push([from, name]);
+  };
+  visit(start(), -1, null);
   for (let index = 0; index < queue.length; index++) {
-    const w = queue[index], key = JSON.stringify(w);
+    const key = queue[index], w = JSON.parse(key);
     queue[index] = null;
-    for (const rule of rules(w)) { violations[rule] = (violations[rule] ?? 0) + 1; ends[rule] ??= key; }
+    for (const rule of rules(w)) { violations[rule] = (violations[rule] ?? 0) + 1; ends[rule] ??= index; }
     if (w.broken) continue;
     for (const [name, step] of moves(w)) {
-      const next = clone(w);
+      const next = JSON.parse(key);
       step(next);
-      const nextKey = JSON.stringify(next);
-      if (!seen.has(nextKey)) { seen.set(nextKey, [key, name]); queue.push(next); }
+      visit(next, index, name);
     }
   }
   const paths = {};
   for (const [rule, end] of Object.entries(ends)) {
     paths[rule] = [];
-    for (let at = end; seen.get(at); at = seen.get(at)[0]) paths[rule].unshift(seen.get(at)[1]);
+    for (let [from, name] = steps[end]; from >= 0; [from, name] = steps[from]) paths[rule].unshift(name);
   }
   return {states: seen.size, violations, paths};
 }
