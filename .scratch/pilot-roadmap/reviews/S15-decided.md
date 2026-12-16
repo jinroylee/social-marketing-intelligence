@@ -32,3 +32,12 @@
 ## Test evidence at the round 2 head (supersedes the list above)
 - Check record S15-r1fix (staged): recorded at 97374a11 (code head 3f7c1f6b plus text-only commits), exit 1 at the guard, `valid` true, test stages not run. Diagnostics: 7 PROTECTED_CHANGE (6 AGENTS.md files and the new CLAUDE.md link), 16 TEST_CHANGE, 32 ASSERTION_CHANGE on the lines of the contract Risk flags.
 - Full suite (staged log): one managed run at 3f7c1f6b, 6595 passed and 1 failed (`test_role_worktrees_round1::test_runtime_npm_config_isolation`: `npm ci` failed while the network was down; the test passes alone). Node: 220 passed.
+
+## Round 2 (reviews/S15-r2/)
+- Accepted and corrected in round 2: C1 (a send receipt does not give the stored draft; the next save or send must not overwrite a draft of another tab), C2 (AR3 read again when the answer ends), C3 (page leave reaches every thread in memory), C6 (conflict caused by the same lost send ends with its receipt). The corrections are in the contract rows E112 to E118 and AC14 ("or null while the stored draft is not known").
+- Known issues, not to be reported again: R2-C4 (damaged query, publication and evidence rows give 503 on CR2, CR3, CR4), R2-C5 (damaged non-null question_removed_at), R2-C7 (rail keeps old rows when the cursor conversation is removed), a false conflict message after a lost CC5 or CC2 response with no other tab (S15-G18 stops saves on every conflict).
+- Known limits: when the browser destroys the page while a CC5 or the CR2 read after a receipt is in flight, the newer text is not saved; when the one extra CR2 read fails, the text stays in the box until the next CR2 read.
+
+## Test evidence at the round 3 head (supersedes the earlier lists)
+- Check record S15-r2fix (staged): recorded at a9a34f7e, exit 1 at the guard, `valid` true, test stages not run. Diagnostics unchanged: 7 PROTECTED_CHANGE, 16 TEST_CHANGE, 32 ASSERTION_CHANGE (the lines of the contract Risk flags).
+- Full suite (staged log): one managed run at a9a34f7e, 6596 passed, 0 failed. Node: 237 passed.
