@@ -107,3 +107,90 @@ The owner reads decode JSONB in the driver (`document`, `route_authority`, `cont
 ## 5. Not a spec conflict
 
 The spec, the contract and testability can all hold. A04 "the legacy /schedules routes are removed" holds with Q13 (a) in the same way as S15 AC15: the legacy POST routes and the legacy view go, and the address serves the new screen.
+
+## 6. Gap merge
+
+Inputs: `reviews/S16-contract-gaps.md` (21 gaps, 7 untestable criteria, 8 questions), `reviews/S16-constraints.md` (already in this tree at `5967f3cb`, byte-identical to the control copy), the DECISION and RULE lines of `answers/S16-ans-gate-decisions.md` and `answers/S16-g1-ans-decisions.md`. Code checked at `5967f3cb` with `git grep`. Lessons applied: IMPLEM-011, IMPLEM-014, IMPLEM-019, IMPLEM-021, IMPLEM-022.
+
+Counts after the merge: 16 ACs, 114 rows (E01–E114). Rows E85–E114 are new.
+
+### 6.1 Constraint lines
+
+| Card | Contract change |
+|---|---|
+| S16-Q1 | AC4: DC1 `save_settings` saves with `live = False` and is refused while live; DC2 `change_activation` changes the mode with `confirmed: true`. |
+| S16-Q2 | P19 keeps "Acknowledge due tasks" as `discovery.tick.action`. |
+| S16-Q3 | AC5 and the request identity definition (two columns, one partial unique index). |
+| S16-Q4 | Document bound definition; E11; stored documents above the bound read as unreadable (AC14). |
+| S16-Q5 | AC12 and E113: the lineage inspector is the source-dependent view, with the unsafe-text check. |
+| S16-Q6 | AC11 "Leave" and E78. |
+| S16-Q7 | AC14: field-level unreadable in DR1, DR2 and DR3. |
+| S16-Q8 | AC11 "Field round trip"; P16, P17; E09. |
+| S16-Q9 | AC1 and AC2 counts and truncated flags; E13, E14. |
+| S16-Q10 | Rule text kept in Risk flags; the open marker is removed. |
+| S16-Q10b | Risk flags: each other existing-test line is listed as "no change" with the reason. No line outside the S16-Q10 list needs a change, so no QUESTION. |
+| S16-Q11 | Request errors step 1; AC10; E30, E114. |
+| S16-Q12 | AC8, AC9 "last recorded" labels with `heartbeat_at`; no next due. |
+| S16-Q13 | AC13 and E60. |
+| S16-L | Lane full (header). |
+| S16-G1 | Mode predicate `configuration_mode`; receipt `mode` can be the D1 unreadable value; E105. |
+| S16-G2 | Request errors order 1–9 in Definitions; E94 and E106. Gap 11 expected the keyword limit to win; the constraint puts the document bound first, so E94 expects `schedule_document_too_large`. |
+| S16-G3 | AC11 "Dirty" by canonical comparison; E107. |
+| S16-G4 | AC11 R2 and R3; E108. |
+| S16-G5 | `ACCOUNTING_TIMEZONES` (597 names: `zoneinfo.available_timezones()` of IANA 2026f that Node 25 `Intl` accepts with the same spelling, without `Factory`, `localtime`, `posixrules`, `posix/*`, `right/*`; measured on this machine); time display rule; E103, E109. `configure` keeps its `ZoneInfo` rule, so `tests/test_schedules.py` lines 210–224 stay. |
+| S16-G6 | `NO_OCCURRENCE_REASONS` and the receipt key `no_occurrence_reason`; E110. |
+| S16-G7 | `scheduled_live_authority` and DR1 `live_authority`; AC8; E111. No combined command (Out of scope). |
+| S16-G8 | AC1: newest 20 versions, `configuration_count`, `configurations_truncated`; P23 drop; E12, E112. |
+
+### 6.2 Gaps 1–21
+
+| Gap | Contract change | Row |
+|---|---|---|
+| 1 | Request digest is the body that the command received; DC2 digest holds `mode` and `expected_head`, not the current document. | E85 |
+| 2 | AC4 order: the saved request check runs inside the lock before the live gates. | E86 |
+| 3 | One mode predicate for DR1, `allowed_actions`, receipts and commands; the owner `tick` keeps its rule at `5967f3cb` (`tests/test_source_selection_live.py` 263–273 unchanged). | E87 |
+| 4 | DR3 `instance_count` (new `RuntimeStore.instance_count()`) and `instances_truncated`. | E14 |
+| 5 | AC9: a failed DR3 read or the screen stale bound shows `discovery.health.notCurrent`. | E88 |
+| 6 | Events `withheld` and `navigated`; R8. | E89 |
+| 7 | R9 and the checker tab B mode events. | E90 |
+| 8 | R2–R4 for `activate`, `deactivate` and `tick`. | E91 |
+| 9 | Request errors step 1 (more than 4,300 digits). | E92 |
+| 10 | Request errors steps 1 and 2: one rule for identity keys, `target` and `request_id`; E22 and E80 changed. | E93 |
+| 11 | Order of S16-G2. | E94 |
+| 12 | Accepted edges. | E95 |
+| 13 | `parseInteger`. | E96 |
+| 14 | Field round trip: an unedited field keeps its stored value; an edited subject field splits at U+000A; `discovery.form.subjectLineBreak`. This meets the gap's expected output, so no product question. | E97 |
+| 15 | Unreadable definition names a stored document that `_validate` refuses; the owner `tick` refuses with `schedule_state_unreadable`; `OWNER_REFUSAL_CODES` gets the code. | E98 |
+| 16 | Exact bound rows. | E99 |
+| 17 | AC8: `enabled` with the instance state and "last recorded". | E100 |
+| 18 | AC3 slot texts `facetUnavailable` and `facetRouteAbsent`. | E101 |
+| 19 | E40: `EvidenceError` calls of the reached functions with a resolution table for non-literal arguments. | E40 |
+| 20 | Day-edge rows; DST bounds measured with `zoneinfo` (2026-03-08 23 h, 2026-11-01 25 h, 02:30 gives 07:30Z). | E102, E103 |
+| 21 | AC16 phrase table with ADR 0015 lines 5 and 7, `docs/tasks.md:603` and the AGENTS sentences; Interfaces "Docs" line. Each removed phrase occurs once in its file at `5967f3cb`. | E37, E104 |
+
+### 6.3 Untestable criteria
+
+| Criterion | Change |
+|---|---|
+| AC11 / E79 | Checker budget: sequence length 8, the alphabet with counts, two tabs, coverage assertion, rule mutations. |
+| AC1 / E12 | Cut is 20 (S16-G8); E12 asserts 20 items, count 200, truncated true. |
+| AC12 / E56 | One read for each open key on each revalidation, the inspector key included. |
+| AC10 | Two controls: link `openTask` to `/tasks/{task_id}` and button `inspectLineage` with `?lineage=`. |
+| AC9 / E70 | Server side real time and real process; client side fake clock and stub server. |
+| AC16 / E32 | Phrase table with required and removed substrings; `tests/test_discovery_docs.py`. |
+| AC13 / E61–E63 | Committed fixtures `tests/fixtures/s16/legacy-schedules-<state>.html` of five states; parity map P01–P31 from `schedule_views.py` at `5967f3cb`. |
+
+### 6.4 Re-check against the code at `5967f3cb`
+
+- `ScheduledDiscovery.read` has no counts and uses `bool(route_authority)`; `tick` uses `is not None`; `tick` raises `ValueError` on a `daily_at` that `time.fromisoformat` refuses. The contract changes the read and the commands and adds the `tick` refusal.
+- `submit_scheduled` refuses a non-object authority with `live_schedule_route_configuration_changed`; an object without `capability` takes the legacy path. E87 expects the refusal.
+- `RuntimeStore.health` keys `instances`, `maintenance`, `next_due` are pinned by `tests/test_runtime_health.py` lines 35, 94, 105; the count is a separate owner read.
+- `OWNER_REFUSAL_CODES` is not pinned by a test; `tests/test_runtime_health.py:266` checks a subset.
+- `parse_json` refuses identity keys at any depth; `request_identity` accepts `target`. The request error steps follow this order.
+- Python `json` reads nesting 5,000 (E24 control).
+- The `tzdata` wheel is installed only on Windows (`uv.lock`); the closed list is a committed literal, so the server and the client use the same names on each platform.
+- New Risk flags lines: `tests/test_source_selection_live.py` 263–273, `tests/test_runtime_health.py` 35/94/105/266, `tests/test_runtime_tick.py:26`, `tests/test_schedules.py` 198, 210–224 and 268, `tests/test_runtime_acceptance.py:185`, `tests/client/decisions.test.mjs` 570–585, `tests/client/conversations.test.mjs:1116`, `tests/client/research.test.mjs:697`. Each is "no change".
+
+### 6.5 Questions
+
+None. Each gap has a constraint line or an expected output that the contract can state.
