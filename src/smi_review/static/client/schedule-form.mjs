@@ -21,6 +21,9 @@
  */
 
 export const KINDS = Object.freeze(['save', 'activate', 'deactivate', 'tick']);
+/** The contract (AC11) names this event and the state field `conflict`. The spelling equals the API error code `conflict` with another
+ * meaning: `tools/registry_literal_exceptions.toml` exempts it in this file only, so the screen imports the event name from here. */
+export const CONFLICT_EVENT = 'conflict';
 const ACTION = Object.freeze({save: 'configure_schedule', activate: 'change_activation', deactivate: 'change_activation',
   tick: 'tick_schedule'});
 /** The integer fields of the settings document and their inclusive bounds (the owner rules). */

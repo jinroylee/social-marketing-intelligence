@@ -255,8 +255,8 @@ def check(item: str, view: Screen, body: dict) -> None:
         for task in (occurrence['task'] for occurrence in data['occurrences'] if occurrence['task']):
             link = view.find('data-occurrence-task', task['task_id'])[0]
             assert link['attributes']['href'] == f"/tasks/{task['task_id']}" and link['text'] == view.t('discovery.occurrence.openTask')
-            assert view.find('data-discovery-value', 'task.status')[0]['text'] == view.t('task.lifecycle.queued')
-            assert view.find('data-discovery-field', 'task.outcome')[0]['text'] == view.t('discovery.occurrence.outcomePending')
+            assert view.find('data-discovery-value', 'occurrence.task_status')[0]['text'] == view.t('task.lifecycle.queued')
+            assert view.find('data-discovery-field', 'occurrence.task_outcome')[0]['text'] == view.t('discovery.occurrence.outcomePending')
             assert view.action('inspectLineage')['text'] == view.t('discovery.occurrence.inspectLineage')
         assert len(view.find('data-occurrence-task')) == sum(1 for occurrence in data['occurrences'] if occurrence['task'])
     elif item == 'P23':

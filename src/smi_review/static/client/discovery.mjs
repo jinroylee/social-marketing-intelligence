@@ -14,10 +14,10 @@
  * `data-revalidation-interval-seconds`; the screen stale bound of the health panel is 3 × the runtime interval plus the
  * revalidation interval.
  */
-import {RETRY} from './registry.mjs';
+import {ERROR, RETRY} from './registry.mjs';
 import {DISCOVERY_DISPLAY as D, DISCOVERY_FIELD_TEXT, DISCOVERY_REASON_TEXT, discoveryDisplay, discoveryDisplayAt,
   discoveryDisplayAttributes, discoveryZoneSupported, isUnreadable} from './catalogs.mjs';
-import {INTEGER_FIELDS, canonical, fieldErrors, fieldText, initialForm, isDirty, reduceForm} from './schedule-form.mjs';
+import {CONFLICT_EVENT, INTEGER_FIELDS, canonical, fieldErrors, fieldText, initialForm, isDirty, reduceForm} from './schedule-form.mjs';
 
 const UUID = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
 /** The live keyword route: its `activation` facet is the route activation fact of the activation panel (AC8). */
@@ -41,7 +41,7 @@ export function commandEvent(response) {
   const error = response.error ?? {};
   if (error.retry_kind === RETRY.UNKNOWN_EXTERNAL_RESPONSE) return {type: 'uncertain'};
   const reason = typeof error.reason === 'string' ? error.reason : null;
-  if (Number.isSafeInteger(error.current_head)) return {type: 'conflict', currentVersion: error.current_head, reason};
+  if (Number.isSafeInteger(error.current_head)) return {type: CONFLICT_EVENT, currentVersion: error.current_head, reason};
   return {type: 'refused', reason};
 }
 
@@ -141,7 +141,7 @@ export function mountDiscovery({document, api, translator, freshness, history = 
   function dispatch(event) {
     if (closed) return;
     const previous = form;
-    if (event.type === 'conflict') conflictReason = event.reason;
+    if (event.type === CONFLICT_EVENT) conflictReason = event.reason;
     const {state, effects} = reduceForm(form, event);
     form = state;
     for (const effect of effects) perform(effect);
@@ -465,15 +465,17 @@ export function mountDiscovery({document, api, translator, freshness, history = 
         p.field('status', kind.fields.status, discoveryPart(item, 'status'), undefined, 'occurrence.status'),
         p.field('reason', kind.fields.reason, discoveryPart(item, 'reason'), undefined, 'occurrence.reason'),
         p.field('recorded_at', kind.fields.recorded_at, discoveryPart(item, 'recorded_at'), undefined, 'occurrence.recorded_at'));
-      const task = discoveryPart(item, 'task');
-      if (plain(task) && typeof task.task_id === 'string' && UUID.test(task.task_id)) {
+      // The field paths are `occurrence.task_*`: E62 (S13) keeps the agent tool name of the task status read out of the source.
+      const linked = discoveryPart(item, 'task');
+      if (plain(linked) && typeof linked.task_id === 'string' && UUID.test(linked.task_id)) {
         const taskKind = kind.fields.task.fields;
-        row.append(p.field('status', taskKind.status, task.status, undefined, 'task.status'));
-        row.append(task.outcome === null ? p.text('p', t => t.t('discovery.occurrence.outcomePending'), {'data-discovery-field': 'task.outcome'})
-          : p.field('outcome', taskKind.outcome, task.outcome, undefined, 'task.outcome'));
-        row.append(p.text('a', t => t.t('discovery.occurrence.openTask'), {href: `/tasks/${task.task_id}`, 'data-occurrence-task': task.task_id}));
+        row.append(p.field('status', taskKind.status, linked.status, undefined, 'occurrence.task_status'));
+        row.append(linked.outcome === null
+          ? p.text('p', t => t.t('discovery.occurrence.outcomePending'), {'data-discovery-field': 'occurrence.task_outcome'})
+          : p.field('outcome', taskKind.outcome, linked.outcome, undefined, 'occurrence.task_outcome'));
+        row.append(p.text('a', t => t.t('discovery.occurrence.openTask'), {href: `/tasks/${linked.task_id}`, 'data-occurrence-task': linked.task_id}));
         row.append(p.button(t => t.t('discovery.occurrence.inspectLineage'), 'inspectLineage',
-          () => history.pushState(null, '', `?lineage=${task.task_id}`), {'data-occurrence-lineage': task.task_id}));
+          () => history.pushState(null, '', `?lineage=${linked.task_id}`), {'data-occurrence-lineage': linked.task_id}));
       }
       list.append(row);
     }
@@ -669,7 +671,7 @@ export function mountDiscovery({document, api, translator, freshness, history = 
     renderHealth();
     const response = await api.read('/source-capabilities', {signal});
     if (response.kind !== 'read') {
-      capability = {state: response.error?.code === 'configuration_required' ? 'unconfigured' : 'failed', data: null};
+      capability = {state: response.error?.code === ERROR.CONFIGURATION_REQUIRED ? 'unconfigured' : 'failed', data: null};
       renderCapability();
       renderActivation();
     }
