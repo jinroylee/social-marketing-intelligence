@@ -15,3 +15,11 @@
 - S16-Q13: After parity tests pass, `GET /schedules` serves the new screen and the legacy POST routes return 404.
 - S16-L: Lane is full.
 - S16-Q10b (coordinator, under the owner's delegation of 2026-12-13): the existing-test lines in the contract Risk flags may change only under rule S16-Q10; any other existing-test line needs a QUESTION first with the file and lines.
+- S16-G1: An exact replay of save or activate returns "duplicate" with `mode` set to the "unreadable" value when the stored authority is damaged, an empty object or an empty list.
+- S16-G2: Check errors in this fixed order and return only the first: request shape (extra key, request ID, expected version), document size bound, keyword limit, each keyword rule in key order, then time and timezone.
+- S16-G3: The form is dirty only while its values differ from the stored values.
+- S16-G4: After a command result is unknown, the screen blocks every other save, activation and tick until it reads the saved state, offers only "check the saved state", and permits a resend with the same request ID.
+- S16-G5: Show times in the schedule's accounting time zone with its name, and accept only zone names from a closed list that is the same on every platform, with exact case.
+- S16-G6: A tick that creates nothing returns a reason (`before_daily_at`, `already_created_today` or `no_keywords`), and the screen shows its EN or KO text.
+- S16-G7: For a live schedule whose recorded authority is out of date, the screen shows "authority out of date" with the reason and tells the operator to deactivate and then activate, with no combined command.
+- S16-G8: Show the newest 20 configuration versions with the total count and a truncated flag, and record in the contract that older versions are not reachable on this screen.
