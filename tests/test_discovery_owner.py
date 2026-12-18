@@ -15,6 +15,7 @@ import uuid
 from datetime import datetime
 
 import pytest
+from psycopg import sql as psql
 
 from smi_ingestion.evidence import EvidenceError
 from smi_runtime import RuntimeStore, codes as runtime_codes
@@ -47,7 +48,7 @@ def current_row(db) -> dict:
     return sql(db, 'SELECT * FROM keyword_schedule_configurations ORDER BY version DESC LIMIT 1')[0]
 
 
-def tamper(db, statement: str, parameters=()) -> None:
+def tamper(db, statement, parameters=()) -> None:
     sql(db, statement, parameters)
 
 
@@ -296,7 +297,7 @@ DOCUMENT_TAMPERS = [
 def test_e24_e98_a_damaged_document_field_reads_unreadable_and_every_command_and_the_tick_refuse(stack, tmp_path, expression, field):
     owner, tasks, _, _ = scheduled(stack, tmp_path)
     owner.save_settings(config(), HUMAN, expected_version=0, request_id=rid())
-    tamper(tasks.db, f'UPDATE keyword_schedule_configurations SET document={expression}')
+    tamper(tasks.db, psql.SQL('UPDATE keyword_schedule_configurations SET document={}').format(psql.SQL(expression)))
     view = owner.read(HUMAN)
     assert view['document'][field] == UNREADABLE
     assert all(view['document'][name] == config()[name] for name in config() if name != field)
@@ -327,7 +328,7 @@ def test_e98_a_deep_route_authority_reads_unreadable_without_an_exception(stack,
     deep = '{"route": "x", "a": ' + '[' * 10_000 + ']' * 10_000 + '}'
     tamper(tasks.db, 'UPDATE keyword_schedule_configurations SET route_authority=%s::jsonb', (deep,))
     version = owner.read(HUMAN)['configurations'][0]
-    assert version['route_authority'] == UNREADABLE and version['mode'] == 'live'
+    assert version['route_authority'] == UNREADABLE and version['mode'] == UNREADABLE  # the decoder refuses the whole value
 
 
 def test_e25_damaged_timezone_and_last_tick_read_unreadable_and_refuse(stack, tmp_path):

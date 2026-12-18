@@ -8,19 +8,140 @@ import json
 from pathlib import Path
 import re
 from typing import TYPE_CHECKING, Any
-from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
+from zoneinfo import ZoneInfo
 
-from psycopg.types.json import Jsonb
+from psycopg.types.json import Jsonb, set_json_loads
 
 from .allowance import ScheduledPostAllowance
+from .stored import UNPARSED, bounded, day as stored_day, instant, parse_instant, readable_zone, unreadable
+from .timezones import ACCOUNTING_TIMEZONE_SET
 
 from smi_ingestion.adapters.tiktok_keyword import ROUTE as LIVE_ROUTE
 from smi_ingestion.db import Database
 from smi_ingestion.evidence import EvidenceError
 from smi_ingestion.evidence_sets import ActorContext
+from smi_ingestion.stored_json import marked_loads
 
 if TYPE_CHECKING:
     from smi_tasks import AcquisitionTasks
+
+
+# The largest number of keywords of one configuration (S16-A01); the D1 adapter and the client read it.
+KEYWORD_LIMIT = 10
+DOCUMENT_KEYS = ('timezone', 'daily_at', 'lookback_days', 'daily_allowance', 'keywords')
+# The closed reasons of a tick that creates no occurrence, in the order of the owner rule (S16-G6).
+NO_KEYWORDS, BEFORE_DAILY_AT, ALREADY_CREATED_TODAY = 'no_keywords', 'before_daily_at', 'already_created_today'
+NO_OCCURRENCE_REASONS = (NO_KEYWORDS, BEFORE_DAILY_AT, ALREADY_CREATED_TODAY)
+SCHEDULE_STATE_UNREADABLE = 'schedule_state_unreadable'
+MAX_VERSION = 2_147_483_647
+_DAILY_AT = re.compile(r'(?:[01][0-9]|2[0-3]):[0-5][0-9]')
+_KEY = re.compile(r'[a-z0-9][a-z0-9_-]{0,63}')
+# Tolerant selects: times as text, so a stored time that Python cannot hold never raises in the driver.
+_VERSION_SQL = ('SELECT version,document,digest,operator_id,recorded_at::text AS recorded_at,route_authority '
+                'FROM keyword_schedule_configurations WHERE workspace_id=%s AND version=%s')
+_VERSIONS_SQL = ('SELECT version,document,digest,operator_id,recorded_at::text AS recorded_at,route_authority '
+                 'FROM keyword_schedule_configurations WHERE workspace_id=%s ORDER BY version')
+_OCCURRENCES_SQL = ('SELECT id,configuration_version,keyword_key,accounting_day::text AS accounting_day,context,status,reason,'
+                    'initiator_id,initiator_kind,recorded_at::text AS recorded_at,task_id FROM keyword_schedule_occurrences '
+                    'WHERE workspace_id=%s ORDER BY accounting_day DESC,keyword_key LIMIT 100')
+_OCCURRENCE_SQL = ('SELECT id,configuration_version,keyword_key,accounting_day::text AS accounting_day,context,status,reason,'
+                   'initiator_id,initiator_kind,recorded_at::text AS recorded_at,task_id FROM keyword_schedule_occurrences '
+                   'WHERE id=%s AND workspace_id=%s')
+
+
+class ScheduleConflict(EvidenceError):
+    """``schedule_configuration_conflict`` with the expected and the current version (a D1 head conflict)."""
+
+    def __init__(self, expected: int, current: int):
+        super().__init__('schedule_configuration_conflict')
+        self.expected, self.current = expected, current
+
+
+def configuration_mode(route_authority: Any) -> str:
+    """The one mode predicate of a stored ``route_authority`` (S16 gap 3, S16-G1).
+
+    None is ``offline``; an object whose ``route`` is a non-empty string is ``live``; every
+    other value (``{}``, ``[]``, a scalar, an object without ``route``) is ``unreadable``.
+    """
+    if route_authority is None:
+        return 'offline'
+    if isinstance(route_authority, dict) and isinstance(route_authority.get('route'), str) and route_authority['route']:
+        return 'live'
+    return 'unreadable'
+
+
+def mode_value(mode: str) -> Any:
+    """A mode for a read or a receipt: ``live``, ``offline`` or the unreadable value."""
+    return unreadable() if mode == 'unreadable' else mode
+
+
+def _count(value: Any, low: int, high: int) -> bool:
+    return type(value) is int and low <= value <= high
+
+
+def keyword_valid(keyword: Any) -> bool:
+    """Whether one keyword entry passes the owner rules (shape, ``key``, ``query``, ``subject_ids``); uniqueness is separate."""
+    return (isinstance(keyword, dict) and set(keyword) == {'key', 'query', 'subject_ids'}
+            and isinstance(keyword['key'], str) and _KEY.fullmatch(keyword['key']) is not None
+            and isinstance(keyword['query'], str) and bool(keyword['query'].strip()) and len(keyword['query']) <= 500
+            and isinstance(keyword['subject_ids'], list) and 1 <= len(keyword['subject_ids']) <= 30
+            and all(isinstance(s, str) and s.strip() and len(s) <= 500 for s in keyword['subject_ids'])
+            and len(set(keyword['subject_ids'])) == len(keyword['subject_ids']))
+
+
+def keywords_valid(keywords: Any) -> bool:
+    """Whether the keyword list passes the owner rules: at most ``KEYWORD_LIMIT`` valid entries with unique keys and queries."""
+    if not isinstance(keywords, list) or len(keywords) > KEYWORD_LIMIT:
+        return False
+    keys, queries = set(), set()
+    for keyword in keywords:
+        if not keyword_valid(keyword) or keyword['key'] in keys or keyword['query'].strip().casefold() in queries:
+            return False
+        keys.add(keyword['key'])
+        queries.add(keyword['query'].strip().casefold())
+    return True
+
+
+def field_valid(name: str, value: Any) -> bool:
+    """Whether one document field other than ``timezone`` passes the owner rule."""
+    if name == 'daily_at':
+        return isinstance(value, str) and _DAILY_AT.fullmatch(value) is not None
+    if name == 'lookback_days':
+        return _count(value, 1, 30)
+    if name == 'daily_allowance':
+        return _count(value, 1, 100_000)
+    return keywords_valid(value)
+
+
+def document_view(document: Any) -> Any:
+    """A stored document for a read: each field that the owner rules refuse is the unreadable value (S16 AC14)."""
+    if not isinstance(document, dict) or set(document) != set(DOCUMENT_KEYS):
+        return unreadable()
+    if document_readable(document):
+        return document
+    return {name: document[name] if (readable_zone(document[name]) is not None if name == 'timezone' else field_valid(name, document[name]))
+            else unreadable() for name in DOCUMENT_KEYS}
+
+
+def document_readable(document: Any) -> bool:
+    """Whether a stored document passes every owner rule (``_validate``)."""
+    try:
+        ScheduledDiscovery._validate(document)
+    except EvidenceError:
+        return False
+    return True
+
+
+def authority_view(route_authority: Any) -> Any:
+    """A stored ``route_authority`` for a read: null, an intact object of bounded depth, else the unreadable value."""
+    if route_authority is None:
+        return None
+    return route_authority if isinstance(route_authority, dict) and bounded(route_authority) else unreadable()
+
+
+def request_digest(body: dict[str, Any]) -> str:
+    """The D1 request digest: sha256 of the canonical JSON of the received body (sorted keys, no spaces, UTF-8)."""
+    return hashlib.sha256(json.dumps(body, sort_keys=True, separators=(',', ':'), ensure_ascii=False).encode()).hexdigest()
 
 
 def migrate(db: Database) -> None:
@@ -67,30 +188,11 @@ class ScheduledDiscovery:
 
     @staticmethod
     def _validate(document: dict[str, Any]) -> dict[str, Any]:
-        if (not isinstance(document, dict) or set(document) != {'timezone', 'daily_at', 'lookback_days', 'daily_allowance', 'keywords'}
-                or not isinstance(document['timezone'], str)
-                or not isinstance(document['daily_at'], str) or re.fullmatch(r'(?:[01][0-9]|2[0-3]):[0-5][0-9]', document['daily_at']) is None
-                or type(document['lookback_days']) is not int or not 1 <= document['lookback_days'] <= 30
-                or type(document['daily_allowance']) is not int or not 1 <= document['daily_allowance'] <= 100_000
-                or not isinstance(document['keywords'], list) or len(document['keywords']) > 10):
+        if (not isinstance(document, dict) or set(document) != set(DOCUMENT_KEYS) or not isinstance(document['timezone'], str)
+                or not all(field_valid(name, document[name]) for name in DOCUMENT_KEYS[1:])):
             raise EvidenceError('invalid_keyword_schedule')
-        try:
-            ZoneInfo(document['timezone'])
-        except (ZoneInfoNotFoundError, ValueError):
-            raise EvidenceError('invalid_keyword_schedule_timezone') from None
-        keys, queries = set(), set()
-        for keyword in document['keywords']:
-            if (not isinstance(keyword, dict) or set(keyword) != {'key', 'query', 'subject_ids'}
-                    or not isinstance(keyword['key'], str) or re.fullmatch(r'[a-z0-9][a-z0-9_-]{0,63}', keyword['key']) is None
-                    or keyword['key'] in keys
-                    or not isinstance(keyword['query'], str) or not keyword['query'].strip() or len(keyword['query']) > 500
-                    or keyword['query'].strip().casefold() in queries
-                    or not isinstance(keyword['subject_ids'], list) or not 1 <= len(keyword['subject_ids']) <= 30
-                    or any(not isinstance(s, str) or not s.strip() or len(s) > 500 for s in keyword['subject_ids'])
-                    or len(set(keyword['subject_ids'])) != len(keyword['subject_ids'])):
-                raise EvidenceError('invalid_keyword_schedule')
-            keys.add(keyword['key'])
-            queries.add(keyword['query'].strip().casefold())
+        if readable_zone(document['timezone']) is None:
+            raise EvidenceError('invalid_keyword_schedule_timezone')
         return json.loads(json.dumps(document))
 
     def configure(self, document: dict[str, Any], actor: ActorContext, *, expected_version: int, live: bool = False) -> dict[str, Any]:
@@ -138,44 +240,184 @@ class ScheduledDiscovery:
             ScheduledPostAllowance.configure_day(connection, self.workspace_id, now.astimezone(ZoneInfo(document['timezone'])).date(), document, version)
         return self.read(actor)
 
+    def save_settings(self, document: dict[str, Any], actor: ActorContext, *, expected_version: int, request_id: str) -> dict[str, Any]:
+        """DC1: save the settings and keywords as a new offline version; the mode never changes (S16-Q1).
+
+        Refused while the mode is live (``schedule_live_activation_active``). Returns the D1
+        receipt ``{status, version, mode}`` with status ``saved`` or ``duplicate``.
+        """
+        document = self._validate(document)
+        body = {'command': 'configure', 'document': document, 'expected_head': expected_version}
+        return self._command('configure', body, actor, expected_version, request_id, document=document)
+
+    def change_activation(self, actor: ActorContext, *, expected_version: int, live: bool, request_id: str) -> dict[str, Any]:
+        """DC2: save the current document again with the live route authority (``live``) or with none (offline).
+
+        Returns the D1 receipt ``{status, version, mode}`` with status ``activated``,
+        ``deactivated`` or ``duplicate``. Offline is accepted when only the mode is unreadable.
+        """
+        if type(live) is not bool:
+            raise EvidenceError('invalid_live_schedule_activation')
+        body = {'command': 'activation', 'expected_head': expected_version, 'mode': 'live' if live else 'offline'}
+        return self._command('activation', body, actor, expected_version, request_id, live=live)
+
+    def _command(self, command: str, body: dict[str, Any], actor: ActorContext, expected_version: int, request_id: str, *,
+                 document: dict[str, Any] | None = None, live: bool = False) -> dict[str, Any]:
+        """The D1 command order (S16 AC4): authority, the saved request, the timezone, unreadable state, the head, the rules, the clock."""
+        actor.require_workspace(self.workspace_id)
+        self.tasks.authority.require_schedule_operator(actor)
+        if type(expected_version) is not int or not 0 <= expected_version <= MAX_VERSION:
+            raise EvidenceError('invalid_schedule_head')
+        try:
+            if not isinstance(request_id, str) or str(uuid.UUID(request_id)) != request_id:
+                raise ValueError('request id')
+        except ValueError:
+            raise EvidenceError('invalid_schedule_request') from None
+        identity, digest = f'd1:{command}:{request_id}', request_digest(body)
+        with self.db.connect() as connection:
+            connection.execute('SELECT pg_advisory_xact_lock(hashtext(%s))', ('keyword-schedule:' + self.workspace_id,))
+            cursor = connection.cursor()
+            set_json_loads(marked_loads, cursor)
+            saved = cursor.execute('SELECT version,request_digest,route_authority FROM keyword_schedule_configurations '
+                                   'WHERE workspace_id=%s AND request_id=%s', (self.workspace_id, identity)).fetchone()
+            if saved is not None:
+                if saved['request_digest'] != digest:
+                    raise EvidenceError('schedule_request_conflict')
+                return {'status': 'duplicate', 'version': saved['version'], 'mode': mode_value(configuration_mode(saved['route_authority']))}
+            schedule = cursor.execute('SELECT accounting_timezone,current_version,last_tick_at::text AS last_tick_at '
+                                      'FROM keyword_schedules WHERE workspace_id=%s FOR UPDATE', (self.workspace_id,)).fetchone()
+            version = schedule['current_version'] if schedule else 0
+            current = cursor.execute(_VERSION_SQL, (self.workspace_id, version)).fetchone() if version else None
+            if document is not None and document['timezone'] not in ACCOUNTING_TIMEZONE_SET and (
+                    schedule is None or document['timezone'] != schedule['accounting_timezone']):
+                raise EvidenceError('invalid_keyword_schedule_timezone')
+            mode = configuration_mode(current['route_authority']) if current else None
+            last_tick = parse_instant(schedule['last_tick_at']) if schedule else None
+            damaged = schedule is not None and (readable_zone(schedule['accounting_timezone']) is None or last_tick is UNPARSED or current is None
+                                                or not document_readable(current['document']) or not isinstance(parse_instant(current['recorded_at']), datetime))
+            if damaged or mode == 'unreadable' and (command == 'configure' or live):
+                raise EvidenceError(SCHEDULE_STATE_UNREADABLE)
+            if expected_version != version:
+                raise ScheduleConflict(expected_version, version)
+            route_authority = None
+            if document is not None:
+                if mode == 'live':
+                    raise EvidenceError('schedule_live_activation_active')
+                if schedule is not None and schedule['accounting_timezone'] != document['timezone']:
+                    raise EvidenceError('schedule_accounting_timezone_fixed')
+                saved_document, status = document, 'saved'
+            else:
+                if current is None:
+                    raise EvidenceError('keyword_schedule_unconfigured')
+                if mode == ('live' if live else 'offline'):
+                    raise EvidenceError('schedule_activation_unchanged')
+                if live:
+                    route_authority = self._live_authority()
+                saved_document, status = json.loads(json.dumps(current['document'])), 'activated' if live else 'deactivated'
+            now = self._now()
+            if isinstance(last_tick, datetime) and now < last_tick:
+                raise EvidenceError('schedule_clock_regressed')
+            saved_version = self._insert(connection, saved_document, route_authority, actor, now, version, identity, digest)
+        return {'status': status, 'version': saved_version, 'mode': 'live' if route_authority is not None else 'offline'}
+
+    def _live_authority(self) -> dict[str, Any]:
+        """The live route authority of a live save, behind the live gates (the rule of ``configure``)."""
+        if self.tasks.live_discovery_enabled is not True:
+            raise EvidenceError('live_discovery_disabled')
+        if self.tasks.route is None:
+            raise EvidenceError('offline_task_route_unconfigured')
+        route_authority = self.tasks.route.discovery_authority()
+        if route_authority['route'] != LIVE_ROUTE:
+            raise EvidenceError('live_schedule_route_required')
+        return route_authority
+
+    def _insert(self, connection, document: dict[str, Any], route_authority: dict[str, Any] | None, actor: ActorContext, now: datetime,
+                version: int, identity: str | None, digest: str | None) -> int:
+        """Insert the next version with its request identity and pin the cap of the current day (the rule of ``configure``)."""
+        digest_input = {'document': document, 'route_authority': route_authority} if route_authority is not None else document
+        configuration_digest = hashlib.sha256(json.dumps(digest_input, sort_keys=True).encode()).hexdigest()
+        connection.execute('INSERT INTO keyword_schedules(workspace_id,accounting_timezone) VALUES (%s,%s) ON CONFLICT DO NOTHING',
+                           (self.workspace_id, document['timezone']))
+        connection.execute('INSERT INTO keyword_schedule_configurations(workspace_id,version,document,digest,operator_id,recorded_at,route_authority,'
+                           'request_id,request_digest) VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s)',
+                           (self.workspace_id, version + 1, Jsonb(document), configuration_digest, actor.actor_id, now, Jsonb(route_authority),
+                            identity, digest))
+        connection.execute('UPDATE keyword_schedules SET current_version=%s WHERE workspace_id=%s', (version + 1, self.workspace_id))
+        ScheduledPostAllowance.configure_day(connection, self.workspace_id, now.astimezone(ZoneInfo(document['timezone'])).date(), document, version + 1)
+        return version + 1
+
     def read(self, actor: ActorContext) -> dict[str, Any]:
-        """Read current settings, immutable versions and the latest 100 occurrence dispositions."""
+        """Read current settings, immutable versions and the latest 100 occurrence dispositions.
+
+        A damaged stored value reads as the unreadable value (S16 AC14). ``occurrence_count``
+        counts every occurrence and ``configuration_count`` every version of the workspace.
+        """
         actor.require_workspace(self.workspace_id)
         with self.db.connect() as connection:
             connection.execute('SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY')
-            schedule = connection.execute('SELECT * FROM keyword_schedules WHERE workspace_id=%s', (self.workspace_id,)).fetchone()
-            configurations = connection.execute('SELECT * FROM keyword_schedule_configurations WHERE workspace_id=%s ORDER BY version', (self.workspace_id,)).fetchall()
-            occurrences = connection.execute('SELECT * FROM keyword_schedule_occurrences WHERE workspace_id=%s ORDER BY accounting_day DESC,keyword_key LIMIT 100', (self.workspace_id,)).fetchall()
-            daily_allowance = ScheduledPostAllowance(self.db, self.workspace_id).read(
-                self._now().astimezone(ZoneInfo(schedule['accounting_timezone'])).date(), actor, connection=connection) if schedule else None
-        versions = [{'version': c['version'], 'document': c['document'], 'digest': c['digest'],
-                     'operator_id': c['operator_id'], 'recorded_at': c['recorded_at'].isoformat(), 'route_authority': c['route_authority']} for c in configurations]
+            cursor = connection.cursor()
+            set_json_loads(marked_loads, cursor)
+            schedule = cursor.execute('SELECT accounting_timezone,current_version,last_tick_at::text AS last_tick_at FROM keyword_schedules WHERE workspace_id=%s',
+                                      (self.workspace_id,)).fetchone()
+            configurations = cursor.execute(_VERSIONS_SQL, (self.workspace_id,)).fetchall()
+            occurrences = cursor.execute(_OCCURRENCES_SQL, (self.workspace_id,)).fetchall()
+            occurrence_count = cursor.execute('SELECT count(*) AS n FROM keyword_schedule_occurrences WHERE workspace_id=%s',
+                                              (self.workspace_id,)).fetchone()['n']
+            zone = readable_zone(schedule['accounting_timezone']) if schedule else None
+            daily_allowance = None
+            if schedule:
+                daily_allowance = ScheduledPostAllowance(self.db, self.workspace_id).read(
+                    self._now().astimezone(zone).date(), actor, connection=connection) if zone else unreadable()
+        versions = [self._version(row) for row in configurations]
+        current = configurations[-1]['route_authority'] if configurations else None
         return {'workspace_id': self.workspace_id, 'version': schedule['current_version'] if schedule else 0,
                 'document': versions[-1]['document'] if versions else None,
-                'accounting_timezone': schedule['accounting_timezone'] if schedule else None,
-                'last_tick_at': schedule['last_tick_at'].isoformat() if schedule and schedule['last_tick_at'] else None,
-                'cadence': 'daily-local-v1', 'live_activation': bool(configurations and configurations[-1]['route_authority']), 'allowance_enforcement': 'atomic_unique_new_posts', 'daily_allowance': daily_allowance,
-                'catch_up': 'current_day_only', 'configurations': versions,
-                'occurrences': [self._occurrence(row, actor) for row in occurrences]}
+                'accounting_timezone': (schedule['accounting_timezone'] if zone else unreadable()) if schedule else None,
+                'last_tick_at': instant(schedule['last_tick_at']) if schedule else None,
+                'cadence': 'daily-local-v1', 'live_activation': bool(configurations) and configuration_mode(current) == 'live',
+                'allowance_enforcement': 'atomic_unique_new_posts', 'daily_allowance': daily_allowance,
+                'catch_up': 'current_day_only', 'configurations': versions, 'configuration_count': len(versions),
+                'occurrences': [self._occurrence(row, actor) for row in occurrences], 'occurrence_count': occurrence_count}
+
+    def read_configuration(self, version: int, actor: ActorContext) -> dict[str, Any]:
+        """Read one configuration version (DR2); an unknown version is ``schedule_configuration_not_found``."""
+        actor.require_workspace(self.workspace_id)
+        if type(version) is not int or not 1 <= version <= MAX_VERSION:
+            raise EvidenceError('invalid_schedule_configuration_version')
+        with self.db.connect() as connection:
+            cursor = connection.cursor()
+            set_json_loads(marked_loads, cursor)
+            row = cursor.execute(_VERSION_SQL, (self.workspace_id, version)).fetchone()
+        if row is None:
+            raise EvidenceError('schedule_configuration_not_found')
+        return self._version(row)
+
+    @staticmethod
+    def _version(row) -> dict[str, Any]:
+        return {'version': row['version'], 'document': document_view(row['document']), 'digest': row['digest'],
+                'operator_id': row['operator_id'], 'recorded_at': instant(row['recorded_at']),
+                'route_authority': authority_view(row['route_authority']), 'mode': mode_value(configuration_mode(row['route_authority']))}
 
     def read_occurrence(self, occurrence_id: str, actor: ActorContext) -> dict[str, Any]:
         """Reopen an exact historical occurrence beyond the bounded recent list."""
         actor.require_workspace(self.workspace_id)
         occurrence_id = str(uuid.UUID(occurrence_id))
         with self.db.connect() as connection:
-            row = connection.execute('SELECT * FROM keyword_schedule_occurrences WHERE id=%s AND workspace_id=%s',
-                                     (occurrence_id, self.workspace_id)).fetchone()
+            cursor = connection.cursor()
+            set_json_loads(marked_loads, cursor)
+            row = cursor.execute(_OCCURRENCE_SQL, (occurrence_id, self.workspace_id)).fetchone()
         if row is None:
             raise EvidenceError('schedule_occurrence_not_found')
         return self._occurrence(row, actor)
 
     def _occurrence(self, row, actor):
         task_id = str(row['task_id']) if row['task_id'] else None
+        context = row['context']
         return {'occurrence_id': str(row['id']), 'configuration_version': row['configuration_version'],
-                'keyword_key': row['keyword_key'], 'accounting_day': row['accounting_day'].isoformat(),
-                'context': row['context'], 'status': row['status'], 'reason': row['reason'],
+                'keyword_key': row['keyword_key'], 'accounting_day': stored_day(row['accounting_day']),
+                'context': context if isinstance(context, dict) and bounded(context) else unreadable(), 'status': row['status'], 'reason': row['reason'],
                 'initiator': {'actor_id': row['initiator_id'], 'kind': row['initiator_kind']},
-                'recorded_at': row['recorded_at'].isoformat(), 'task_id': task_id,
+                'recorded_at': instant(row['recorded_at']), 'task_id': task_id,
                 'task': self.tasks.read(task_id, actor) if task_id else None}
 
     def tick(self, actor: ActorContext) -> dict[str, Any]:
@@ -183,28 +425,38 @@ class ScheduledDiscovery:
 
         Earlier unticked days are never replayed. Refused occurrences keep their
         disposition for that day; edits and restarts cannot retry them as new work.
+        A current state that cannot be read (document, accounting timezone, last tick or
+        recorded time) is ``schedule_state_unreadable`` before any write. When the tick
+        creates no occurrence, ``no_occurrence_reason`` is ``no_keywords``,
+        ``before_daily_at`` or ``already_created_today`` (in this order); else it is None.
         """
         actor.require_workspace(self.workspace_id)
         self.tasks.authority.require_schedule_tick(actor)
         created = []
         with self.db.connect() as connection:
             connection.execute('SELECT pg_advisory_xact_lock(hashtext(%s))', ('keyword-schedule:' + self.workspace_id,))
-            schedule = connection.execute('SELECT * FROM keyword_schedules WHERE workspace_id=%s FOR UPDATE', (self.workspace_id,)).fetchone()
+            schedule = connection.execute('SELECT accounting_timezone,current_version,last_tick_at::text AS last_tick_at '
+                                          'FROM keyword_schedules WHERE workspace_id=%s FOR UPDATE', (self.workspace_id,)).fetchone()
             if schedule is None:
                 raise EvidenceError('keyword_schedule_unconfigured')
-            configuration = connection.execute('SELECT * FROM keyword_schedule_configurations WHERE workspace_id=%s AND version=%s',
+            # The document is decoded by the tolerant loader; ``route_authority`` keeps the decoder of the rule before S16.
+            configuration = connection.execute('SELECT version,document::text AS document,digest,recorded_at::text AS recorded_at,route_authority '
+                                               'FROM keyword_schedule_configurations WHERE workspace_id=%s AND version=%s',
                                                (self.workspace_id, schedule['current_version'])).fetchone()
+            document = marked_loads(configuration['document'])
+            zone = readable_zone(schedule['accounting_timezone'])
+            last_tick, recorded = parse_instant(schedule['last_tick_at']), parse_instant(configuration['recorded_at'])
+            if zone is None or last_tick is UNPARSED or not isinstance(recorded, datetime) or not document_readable(document):
+                raise EvidenceError(SCHEDULE_STATE_UNREADABLE)
             now = self._now()
-            if now < configuration['recorded_at'] or (schedule['last_tick_at'] and now < schedule['last_tick_at']):
+            if now < recorded or (isinstance(last_tick, datetime) and now < last_tick):
                 raise EvidenceError('schedule_clock_regressed')
-            document = configuration['document']
-            zone = ZoneInfo(schedule['accounting_timezone'])
             day = now.astimezone(zone).date()
             ScheduledPostAllowance.configure_day(connection, self.workspace_id, day, document, configuration['version'])
             # fold=0 chooses the earlier overlap; UTC roundtrip shifts a gap forward.
             due_local = datetime.combine(day, time.fromisoformat(document['daily_at']), zone)
             due = due_local.astimezone(timezone.utc)
-            missed = max(0, (day - schedule['last_tick_at'].astimezone(zone).date()).days - 1) if schedule['last_tick_at'] else 0
+            missed = max(0, (day - last_tick.astimezone(zone).date()).days - 1) if isinstance(last_tick, datetime) else 0
             connection.execute('UPDATE keyword_schedules SET last_tick_at=%s WHERE workspace_id=%s', (now, self.workspace_id))
             if now >= due:
                 for keyword in document['keywords']:
@@ -235,6 +487,9 @@ class ScheduledDiscovery:
                     connection.execute('UPDATE keyword_schedule_occurrences SET status=%s,reason=%s,task_id=%s WHERE id=%s',
                                        (status, reason, task_id, occurrence_id))
                     created.append(occurrence_id)
+            reason = None
+            if not created:
+                reason = NO_KEYWORDS if not document['keywords'] else BEFORE_DAILY_AT if now < due else ALREADY_CREATED_TODAY
         view = self.read(actor)
         return {'created_occurrences': [self.read_occurrence(occurrence_id, actor) for occurrence_id in created],
-                'missed_days_not_replayed': missed, 'schedule': view}
+                'missed_days_not_replayed': missed, 'no_occurrence_reason': reason, 'schedule': view}

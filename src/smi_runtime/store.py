@@ -34,6 +34,39 @@ def _iso(value):
     return value.astimezone(timezone.utc).isoformat() if isinstance(value, datetime) else None
 
 
+def unreadable() -> dict[str, str]:
+    """The value of a stored runtime field that the health read cannot decode (S16 AC14)."""
+    return {'state': 'unreadable', 'code': codes.RUNTIME_VALUE_UNREADABLE}
+
+
+def _instant(text):
+    """A stored time from its text form (``column::text``): the aware time, None for null, else ``unreadable()``."""
+    if text is None:
+        return None
+    try:
+        value = datetime.fromisoformat(text)
+        return value if value.tzinfo is not None and value.astimezone(timezone.utc) else unreadable()
+    except (ValueError, OverflowError):
+        return unreadable()
+
+
+def _shown(value):
+    """A decoded time as UTC ISO 8601 text; None and the unreadable value stay."""
+    return _iso(value) if isinstance(value, datetime) else value
+
+
+# Health selects read times as text (S16 AC14).
+_INSTANCES_SQL = ('SELECT id,automation_id,configuration_digest,components,interval_seconds,backend_pid,started_at::text AS started_at,'
+                  'heartbeat_at::text AS heartbeat_at,last_tick_at::text AS last_tick_at,'
+                  'last_successful_tick_at::text AS last_successful_tick_at,stopped_at::text AS stopped_at '
+                  'FROM runtime_instances WHERE workspace_id=%s ORDER BY started_at DESC,id')
+_COMPONENTS_SQL = ('SELECT component,enabled,state,reason,last_attempt_at::text AS last_attempt_at,last_success_at::text AS last_success_at,'
+                   'next_due_at::text AS next_due_at FROM runtime_component_states WHERE instance_id=%s')
+_RUN_SQL = ('SELECT id,instance_id,started_at::text AS started_at,finished_at::text AS finished_at,succeeded,expired,removed_orphan_files,'
+            'purged_interpretations,datasets_reconciled,remaining FROM runtime_maintenance_runs WHERE workspace_id=%s '
+            'ORDER BY finished_at DESC,id DESC LIMIT 1')
+
+
 class RuntimeStore:
     """SQL owner of the runtime schema."""
 
@@ -92,36 +125,48 @@ class RuntimeStore:
 
     # Reads.
     def health(self, now):
-        """Return the source-free health projection; writes nothing."""
+        """Return the source-free health projection; writes nothing.
+
+        Times are read as text, so a stored time that Python cannot hold (``infinity``,
+        year 10000) reads as ``unreadable()`` and never raises (S16 AC14). An instance whose
+        heartbeat cannot be read is not fresh.
+        """
         empty = {'instances': [], 'maintenance': None, 'next_due': None}
         with self.db.connect() as connection:
             if not self.installed(connection):
                 return empty
-            rows = connection.execute('SELECT * FROM runtime_instances WHERE workspace_id=%s ORDER BY started_at DESC,id', (self.workspace_id,)).fetchall()
+            rows = connection.execute(_INSTANCES_SQL, (self.workspace_id,)).fetchall()
             instances = []
             for row in rows:
                 held = (row['stopped_at'] is None and
                         connection.execute(_HELD, (instance_lock_name(self.workspace_id, str(row['id'])), row['backend_pid'])).fetchone()['held'])
-                fresh = row['heartbeat_at'] >= now - timedelta(seconds=3 * row['interval_seconds'])
+                heartbeat = _instant(row['heartbeat_at'])
+                fresh = isinstance(heartbeat, datetime) and heartbeat >= now - timedelta(seconds=3 * row['interval_seconds'])
                 state = codes.STOPPED if row['stopped_at'] is not None else codes.RUNNING if held and fresh else codes.STALE
                 instances.append((row, state))
             running = [item for item in instances if item[1] == codes.RUNNING]
             others = [item for item in instances if item[1] != codes.RUNNING]
             selected = (running + others)[:max(INSTANCE_LIMIT, len(running))]
             projected = [self._instance(connection, row, state) for row, state in selected]
-            run = connection.execute('SELECT * FROM runtime_maintenance_runs WHERE workspace_id=%s ORDER BY finished_at DESC,id DESC LIMIT 1',
-                                     (self.workspace_id,)).fetchone()
-        dues = [item['next_due'] for item in projected if item['state'] == codes.RUNNING and item['next_due']]
+            run = connection.execute(_RUN_SQL, (self.workspace_id,)).fetchone()
+        dues = [item['next_due'] for item in projected if item['state'] == codes.RUNNING and isinstance(item['next_due'], str)]
         maintenance = None if run is None else {
-            'run_id': str(run['id']), 'instance_id': str(run['instance_id']), 'started_at': _iso(run['started_at']),
-            'finished_at': _iso(run['finished_at']), 'succeeded': run['succeeded'], 'expired': run['expired'],
+            'run_id': str(run['id']), 'instance_id': str(run['instance_id']), 'started_at': _shown(_instant(run['started_at'])),
+            'finished_at': _shown(_instant(run['finished_at'])), 'succeeded': run['succeeded'], 'expired': run['expired'],
             'removed_orphan_files': run['removed_orphan_files'], 'purged_interpretations': run['purged_interpretations'],
             'datasets_reconciled': run['datasets_reconciled'], 'remaining': run['remaining']}
         return {'instances': projected, 'maintenance': maintenance, 'next_due': min(dues) if dues else None}
 
+    def instance_count(self) -> int:
+        """The number of runtime instances of the workspace (0 without the runtime tables); writes nothing."""
+        with self.db.connect() as connection:
+            if not self.installed(connection):
+                return 0
+            return connection.execute('SELECT count(*) AS n FROM runtime_instances WHERE workspace_id=%s', (self.workspace_id,)).fetchone()['n']
+
     def _instance(self, connection, row, state):
         components = {}
-        stored = {r['component']: r for r in connection.execute('SELECT * FROM runtime_component_states WHERE instance_id=%s', (row['id'],)).fetchall()}
+        stored = {r['component']: r for r in connection.execute(_COMPONENTS_SQL, (row['id'],)).fetchall()}
         for name in codes.COMPONENTS:
             item = stored.get(name)
             if item is None:
@@ -130,11 +175,11 @@ class RuntimeStore:
                 continue
             recognized = item['state'] in codes.COMPONENT_STATES and (item['reason'] is None or item['reason'] in codes.STORED_REASONS)
             components[name] = {'enabled': item['enabled'], 'state': item['state'] if recognized else codes.UNRECOGNIZED,
-                                'last_attempt_at': _iso(item['last_attempt_at']), 'last_success_at': _iso(item['last_success_at']),
+                                'last_attempt_at': _shown(_instant(item['last_attempt_at'])), 'last_success_at': _shown(_instant(item['last_success_at'])),
                                 'reason': item['reason'] if recognized else codes.RUNTIME_REASON_UNRECOGNIZED,
-                                'next_due': _iso(item['next_due_at'])}
-        dues = [c['next_due'] for c in components.values() if c['enabled'] and c['next_due']]
+                                'next_due': _shown(_instant(item['next_due_at']))}
+        dues = [c['next_due'] for c in components.values() if c['enabled'] and isinstance(c['next_due'], str)]
         return {'instance_id': str(row['id']), 'automation_id': row['automation_id'], 'configuration_digest': row['configuration_digest'],
-                'state': state, 'started_at': _iso(row['started_at']), 'heartbeat_at': _iso(row['heartbeat_at']),
-                'last_tick_at': _iso(row['last_tick_at']), 'last_successful_tick_at': _iso(row['last_successful_tick_at']),
-                'stopped_at': _iso(row['stopped_at']), 'next_due': min(dues) if dues else None, 'components': components}
+                'state': state, 'started_at': _shown(_instant(row['started_at'])), 'heartbeat_at': _shown(_instant(row['heartbeat_at'])),
+                'last_tick_at': _shown(_instant(row['last_tick_at'])), 'last_successful_tick_at': _shown(_instant(row['last_successful_tick_at'])),
+                'stopped_at': _shown(_instant(row['stopped_at'])), 'next_due': min(dues) if dues else None, 'components': components}

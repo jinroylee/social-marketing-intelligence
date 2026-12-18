@@ -1,0 +1,110 @@
+"""Tolerant reads of stored schedule values (S16 AC14).
+
+A stored value that the reader cannot use (a wrong type, a time that Python cannot hold,
+a zone that ``ZoneInfo`` refuses, too deep nesting) reads as the unreadable value
+``{"state": "unreadable", "code": "schedule_value_unreadable"}``. A read never raises for it.
+Times are selected as text (``column::text``), so the database driver never decodes them.
+"""
+
+from datetime import UTC, date, datetime
+from typing import Any
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
+
+from smi_ingestion.stored_json import intact
+
+VALUE_UNREADABLE = 'schedule_value_unreadable'
+# The deepest stored JSON value that a read returns; a deeper value reads as unreadable.
+MAX_DEPTH = 32
+_ZONE_NAME_LIMIT = 200
+
+
+class _Unparsed:
+    """A stored time or date that is present but that Python cannot hold."""
+
+    def __repr__(self) -> str:
+        return 'UNPARSED'
+
+
+UNPARSED = _Unparsed()
+
+
+def unreadable() -> dict[str, str]:
+    """The unreadable value of the schedule owner (a new object each time)."""
+    return {'state': 'unreadable', 'code': VALUE_UNREADABLE}
+
+
+def is_unreadable(value: Any) -> bool:
+    """Whether ``value`` is the unreadable value."""
+    return value == unreadable()
+
+
+def parse_instant(text: str | None) -> datetime | None | _Unparsed:
+    """A stored time from its text form: the aware time, None for null, else ``UNPARSED`` (``infinity``, year 10000)."""
+    if text is None:
+        return None
+    try:
+        value = datetime.fromisoformat(text)
+    except (ValueError, OverflowError):
+        return UNPARSED
+    return value if value.tzinfo is not None else UNPARSED
+
+
+def instant(text: str | None) -> Any:
+    """A stored time as ISO 8601 text with its stored offset, None for null, else the unreadable value."""
+    value = parse_instant(text)
+    if value is UNPARSED:
+        return unreadable()
+    return value.isoformat() if isinstance(value, datetime) else None
+
+
+def utc_instant(text: str | None) -> Any:
+    """A stored time as ISO 8601 text in UTC, None for null, else the unreadable value."""
+    value = parse_instant(text)
+    if value is UNPARSED:
+        return unreadable()
+    try:
+        return value.astimezone(UTC).isoformat() if isinstance(value, datetime) else None
+    except OverflowError:
+        return unreadable()
+
+
+def parse_day(text: str | None) -> date | None | _Unparsed:
+    """A stored date from its text form, None for null, else ``UNPARSED``."""
+    if text is None:
+        return None
+    try:
+        return date.fromisoformat(text)
+    except ValueError:
+        return UNPARSED
+
+
+def day(text: str | None) -> Any:
+    """A stored date as ISO 8601 text, None for null, else the unreadable value."""
+    value = parse_day(text)
+    if value is UNPARSED:
+        return unreadable()
+    return value.isoformat() if isinstance(value, date) else None
+
+
+def readable_zone(name: Any) -> ZoneInfo | None:
+    """The zone of a stored or sent name, or None when the name is not text or ``ZoneInfo`` refuses it."""
+    if not isinstance(name, str) or not 0 < len(name) <= _ZONE_NAME_LIMIT:
+        return None
+    try:
+        return ZoneInfo(name)
+    except (ZoneInfoNotFoundError, ValueError, OSError):
+        return None
+
+
+def bounded(value: Any) -> bool:
+    """Whether a decoded stored JSON value is intact and at most ``MAX_DEPTH`` deep (an iterative walk)."""
+    if not intact(value):
+        return False
+    stack = [(value, 1)]
+    while stack:
+        item, depth = stack.pop()
+        if isinstance(item, (dict, list)):
+            if depth > MAX_DEPTH:
+                return False
+            stack.extend((child, depth + 1) for child in (item.values() if isinstance(item, dict) else item))
+    return True
