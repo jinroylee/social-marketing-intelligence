@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import json
 import uuid
+from typing import Any
 
 import pytest
 from hypothesis import strategies as st
@@ -67,7 +68,8 @@ class Refuse:
 
 
 def stub_router() -> ApiRouter:
-    routes = ScheduleReads(Refuse(), Refuse(), Refuse(), lambda: HUMAN, schedule_operator=True).routes()  # type: ignore[arg-type]
+    refuse: Any = Refuse()
+    routes = ScheduleReads(refuse, refuse, refuse, lambda: HUMAN, schedule_operator=True).routes()
     return ApiRouter(actor=HUMAN, csrf='t', routes=routes)
 
 
@@ -83,7 +85,8 @@ def stub_get(path: str) -> tuple[int, dict]:
 
 
 def test_e34_every_d1_route_registers_through_the_reply_path_with_the_closed_reasons():
-    routes = ScheduleReads(Refuse(), Refuse(), Refuse(), lambda: HUMAN, schedule_operator=True).routes()  # type: ignore[arg-type]
+    refuse: Any = Refuse()
+    routes = ScheduleReads(refuse, refuse, refuse, lambda: HUMAN, schedule_operator=True).routes()
     reads = {route.pattern for route in routes if route.method == 'GET'}
     commands = {route.pattern for route in routes if route.method == 'POST'}
     assert reads == {'/schedules', '/schedules/configurations/(?P<version>[^/]+)', '/runtime/health'}
