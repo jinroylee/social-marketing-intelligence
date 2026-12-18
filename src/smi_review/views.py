@@ -146,6 +146,19 @@ def tasks_shell() -> str:
             '<section data-tasks aria-live="polite"></section><section data-workspace-detail aria-live="polite"></section>')
 
 
+def discovery_shell(runtime_interval_seconds: int, revalidation_interval_seconds: int) -> str:
+    """Static mount points of the S16 discovery operations screen D1 (AC13); data comes from the DR1-DR3 reads.
+
+    ``discovery.mjs`` mounts on ``[data-discovery]`` and reads the two interval attributes (seconds) for the stale bound of the
+    runtime health panel: 3 x the runtime interval plus the revalidation interval. The workspace module mounts the inspector.
+    """
+    return ('<div class="heading"><div><p class="eyebrow" data-i18n="nav.discovery">Scheduled discovery</p>'
+            '<h1 data-i18n="discovery.title">Scheduled discovery</h1></div></div>'
+            f'<section data-discovery data-runtime-interval-seconds="{int(runtime_interval_seconds)}" '
+            f'data-revalidation-interval-seconds="{int(revalidation_interval_seconds)}" aria-live="polite"></section>'
+            '<section data-workspace-detail aria-live="polite"></section>')
+
+
 RESEARCH_ADDRESSES = ((re.compile(r'/proposals'), 'proposals', None),
                       (re.compile(r'/proposals/([^/]+)'), 'proposal', 'data-proposal-id'),
                       (re.compile(r'/knowledge/answers/([^/]+)/enrichment/new'), 'enrichment-new', 'data-answer-id'),

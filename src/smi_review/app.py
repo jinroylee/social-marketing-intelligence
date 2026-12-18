@@ -36,7 +36,7 @@ from smi_runtime import RuntimeStore
 from smi_tasks.schedules import ScheduledDiscovery
 from smi_tasks import AcquisitionTasks, TaskLineage, CampaignRecommendations, CompletionInbox, EnrichmentProposal, OfflineRoute, TaskAuthority, ProfileSupplement
 
-from . import context_views, semantic_views, alert_views, recent_views, cost_views, inbox_views, monitoring_views, planning_views, proposal_views, publication_views, query_views, schedule_views, task_views, views
+from . import context_views, semantic_views, alert_views, recent_views, cost_views, inbox_views, monitoring_views, planning_views, proposal_views, publication_views, query_views, task_views, views
 from .forms import identifier, one
 from .http import Response, BUNDLED_ASSETS, asset_response
 from .api import ApiRouter, PresentationSettings, is_api_target
@@ -57,7 +57,13 @@ class ReviewApp:
                  live_discovery_enabled: bool = False, schedule_operator: bool = False, schedule_clock: Callable[[], datetime] | None = None,
                  recent_x_route: OfflineXRoute | None = None, monitoring_operator: bool = False, monitoring_clock: Callable[[], datetime] | None = None, monitoring_threshold: VolumeThreshold | None = None, monitoring_controversy_threshold: ControversyThreshold | None = None,
                  model_route: ResponsesRoute | None = None, model_transport: ResponsesTransport | None = None, model_credential: str | None = None, default_catalog_id: str | None = None, topic_defaults: dict | None = None, semantic_model_enabled: bool = True,
-                 display_max_age_seconds: int = 30, revalidation_interval_seconds: int = 15, conversations: ConversationSettings | None = None):
+                 display_max_age_seconds: int = 30, revalidation_interval_seconds: int = 15, conversations: ConversationSettings | None = None,
+                 runtime_interval_seconds: int = 60):
+        # S16 AC9: the D1 shell gives the client the configured runtime tick interval (1 to 3,600 s, as `LocalRuntime`) and the
+        # revalidation interval, so the screen stale bound of the runtime health panel is 3 x runtime + revalidation.
+        if type(runtime_interval_seconds) is not int or not 1 <= runtime_interval_seconds <= 3600:
+            raise ValueError('invalid_runtime_interval_seconds')
+        self.runtime_interval_seconds, self.revalidation_interval_seconds = runtime_interval_seconds, revalidation_interval_seconds
         self.default_catalog_id = default_catalog_id
         self.topic_defaults = topic_defaults
         self.readiness_reader: Callable[[], Any] | None = None
@@ -197,10 +203,6 @@ class ReviewApp:
                     if match:
                         allowed = {'topic_key', 'settings', 'request_id', 'expected_version', 'window_end'}
                         return self._recent_topic_page(match[1], submitted={k: v for k, v in form.items() if k in allowed}, error=code, status=status)
-                    if path == "/schedules":
-                        allowed = {"expected_version", "timezone", "daily_at", "lookback_days", "daily_allowance", "keywords", "execution_mode"}
-                        return self.page("Keyword schedule", schedule_views.settings(self.schedules.read(self.actor), self.csrf,
-                            self.schedule_operator, {k: v for k, v in form.items() if k in allowed}, code), status)
                     if path == "/proposals":
                         return self.page("Supply enrichment proposal", proposal_views.supplied_form(self.csrf, self.tasks.route, form, code, live_enabled=self.tasks.live_discovery_enabled), status)
                     match = re.fullmatch(r"/campaigns/([^/]+)/tasks", path)
@@ -275,7 +277,9 @@ class ReviewApp:
         if match:
             return self.page('Recent X capture', recent_views.observation(self.recent.read_observation(identifier(match[1]), self.actor)))
         if path == "/schedules":
-            return self.page("Keyword schedule", schedule_views.settings(self.schedules.read(self.actor), self.csrf, self.schedule_operator))
+            # S16 AC13: the discovery operations screen D1; the retired settings page and its form POSTs are removed (404).
+            return self.page("Scheduled discovery", views.discovery_shell(self.runtime_interval_seconds, self.revalidation_interval_seconds),
+                             translated=True)
         if path == "/costs":
             return self.page("Usage and costs", cost_views.index(self.costs.list(self.actor)))
         match = re.fullmatch(r"/costs/([^/]+)", path)
@@ -404,22 +408,6 @@ class ReviewApp:
                 raise EvidenceError('invalid_monitoring_topic_key')
             self.recent.configure(key, json.loads(one(form, 'settings')), self.actor, expected_version=int(one(form, 'expected_version')), request_id=request_id)
             return Response(303, location='/monitoring/topics/' + key)
-        if path == "/schedules":
-            if not form.keys() <= {"csrf", "expected_version", "timezone", "daily_at", "lookback_days", "daily_allowance", "keywords", "execution_mode"}:
-                raise EvidenceError("invalid_form")
-            document = {'timezone': one(form, 'timezone'), 'daily_at': one(form, 'daily_at'),
-                        'lookback_days': int(one(form, 'lookback_days')), 'daily_allowance': int(one(form, 'daily_allowance')),
-                        'keywords': json.loads(one(form, 'keywords'))}
-            mode = one(form, 'execution_mode') or 'offline'
-            if mode not in {'offline', 'live'}:
-                raise EvidenceError('invalid_live_schedule_activation')
-            self.schedules.configure(document, self.actor, expected_version=int(one(form, 'expected_version')), live=mode == 'live')
-            return Response(303, location='/schedules')
-        if path == "/schedules/tick":
-            if not form.keys() <= {"csrf"}:
-                raise EvidenceError("invalid_form")
-            self.schedules.tick(self.actor)
-            return Response(303, location='/schedules')
         if path == "/proposals":
             if not form.keys() <= {"csrf", "request_id", "purpose", "intent", "subject_ids", "search_queries", "published_from", "published_before", "profile_url", "profile_native_id"}:
                 raise EvidenceError("invalid_form")
