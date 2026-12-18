@@ -313,7 +313,7 @@ def refused(client: Api, path: str, payload, head=None, request_id=None) -> tupl
     return status, body['error']['code'], body['error']['reason']
 
 
-def test_ac8_e01_unconfigured_dr1_shows_the_defaults_and_the_operator_actions(stack, tmp_path):
+def test_ac8_unconfigured_dr1_shows_the_defaults_and_the_operator_actions(stack, tmp_path):
     owner, tasks, _, _ = scheduled(stack, tmp_path)
     client = Api(app_for(tasks, Clock()))
     data, actions = ok(client, '/schedules')
@@ -363,7 +363,7 @@ def test_ac1_dc1_then_dr1_and_dr2_project_the_owner_read(stack, tmp_path):
     assert (status, body['error']['code'], body['error']['reason']) == (404, 'not_found', 'schedule_configuration_not_found')
 
 
-def test_ac1_twenty_one_versions_show_the_newest_twenty_with_the_count(stack, tmp_path):
+def test_ac1_e112_twenty_one_versions_show_the_newest_twenty_with_the_count(stack, tmp_path):
     owner, tasks, _, _ = scheduled(stack, tmp_path)
     client = Api(app_for(tasks, Clock()))
     for version in range(21):
@@ -465,7 +465,7 @@ def test_ac14_e87_a_damaged_mode_reads_unreadable_and_only_offline_activation_is
     assert receipt(client, '/schedules/activation', {'mode': 'offline', 'confirmed': True}, 2)['status'] == 'deactivated'
 
 
-def test_ac14_a_stored_document_above_the_bound_reads_unreadable_in_dr1_and_dr2(stack, tmp_path):
+def test_ac14_e24_a_stored_document_above_the_bound_reads_unreadable_in_dr1_and_dr2(stack, tmp_path):
     owner, tasks, _, _ = scheduled(stack, tmp_path)
     owner.save_settings(config(), HUMAN, expected_version=0, request_id=rid())
     sql(tasks.db, "UPDATE keyword_schedule_configurations SET document=jsonb_set(document,'{keywords,0,query}',to_jsonb(repeat('q', 270000)))")
@@ -474,7 +474,7 @@ def test_ac14_a_stored_document_above_the_bound_reads_unreadable_in_dr1_and_dr2(
     assert ok(client, '/schedules/configurations/1')[0]['document'] == UNREADABLE
 
 
-def test_ac14_damaged_schedule_values_read_200_through_loopback_http(stack, tmp_path):
+def test_ac14_e25_e26_e98_damaged_schedule_values_read_200_through_loopback_http(stack, tmp_path):
     owner, tasks, _, _ = scheduled(stack, tmp_path, clock=Clock('2026-10-04T01:00:00+00:00'))
     owner.save_settings(config(), HUMAN, expected_version=0, request_id=rid())
     owner.tick(WORKER)
@@ -491,7 +491,7 @@ def test_ac14_damaged_schedule_values_read_200_through_loopback_http(stack, tmp_
         assert actions == ['configure_schedule', 'change_activation', 'tick_schedule']
 
 
-def test_ac2_dr3_without_runtime_rows_and_with_instances(stack, tmp_path):
+def test_ac2_e28_dr3_without_runtime_rows_and_with_instances(stack, tmp_path):
     from runtime_support import Clock as RuntimeClock, Harness, settings
     owner, tasks, _, _ = scheduled(stack, tmp_path)
     data, actions = ok(Api(app_for(tasks, Clock())), '/runtime/health')

@@ -103,6 +103,25 @@ test('R2 and R3: one command at a time; an unknown result offers only the check 
   assert.deepEqual(effects.map(e => [e.requestId, e.body.payload.daily_allowance]), [['g', 9]]);
 });
 
+test('E74: after a failed check, a save of the same document resends its request; a later changed save gets a new ID', () => {
+  let {state, effects} = run(initialForm(read(1)), {type: 'edit', field: 'daily_allowance', value: '9'}, {type: 'save', requestId: 'a'},
+    {type: 'uncertain'}, {type: 'checkSaved'}, {type: 'readFailed', seq: 1});
+  const first = effects[0];
+  assert.equal(state.check, 'failed');
+  ({state, effects} = run(state, {type: 'save', requestId: 'b'}));
+  assert.deepEqual(effects, [{...first}]);
+  ({state, effects} = run(state, {type: 'duplicate', receipt: {status: 'duplicate', version: 2, mode: 'offline'}},
+    {type: 'edit', field: 'daily_allowance', value: '10'}, {type: 'save', requestId: 'c'}));
+  const commands = effects.filter(e => e.kind === 'command');
+  assert.deepEqual(commands.map(e => [e.requestId, e.body.request_id, e.body.payload.daily_allowance]), [['c', 'c', 10]]);
+});
+
+test('E77: while a save is in flight, activate, tick and a second save send nothing', () => {
+  const {effects} = run(initialForm(read(1)), {type: 'save', requestId: 'a'}, {type: 'activate', requestId: 'b'},
+    {type: 'tick', requestId: 'c'}, {type: 'save', requestId: 'd'});
+  assert.deepEqual(effects.filter(e => e.kind === 'command').map(e => e.requestId), ['a']);
+});
+
 test('R4 and R5: a save conflict keeps the edits; keep mine saves them at the version of its read with a new ID', () => {
   let {state} = run(initialForm(read(1)), {type: 'edit', field: 'daily_allowance', value: '9'}, {type: 'save', requestId: 'a'},
     {type: 'conflict', currentVersion: 2});
@@ -129,7 +148,7 @@ test('R4: load current takes the document of its read; another command offers on
   assert.deepEqual([state.conflict, state.edited.daily_allowance], [null, 8]);
 });
 
-test('R7: a receipt ends the command at its version and keeps an edit made during it', () => {
+test('E75, R7: a receipt ends the command at its version and keeps an edit made during it', () => {
   let {state, effects} = run(initialForm(read(1)), {type: 'edit', field: 'daily_allowance', value: '9'}, {type: 'save', requestId: 'a'},
     {type: 'edit', field: 'daily_allowance', value: '10'}, {type: 'accepted', receipt: {status: 'saved', version: 2, mode: 'offline'}});
   assert.deepEqual([state.in_flight, state.base_version, state.edited.daily_allowance], [null, 2, 10]);
@@ -154,7 +173,7 @@ test('R9: without configure_schedule a save and keep mine send nothing and show 
   assert.deepEqual(effects.at(-1).body.payload.daily_allowance, 9);
 });
 
-test('the checker finds no broken rule in every order of the default budget and sees each event', {timeout: 3_600_000}, () => {
+test('E79: the checker finds no broken rule in every order of the default budget and sees each event', {timeout: 3_600_000}, () => {
   assert.equal(BUDGET.depth, 8);
   const out = checkForm(form);
   console.log(`schedule-form-check: ${out.states} states`);
@@ -194,7 +213,7 @@ const MUTANTS = {
 };
 
 for (const [rule, mutant] of Object.entries(MUTANTS)) {
-  test(`the checker finds the mutation of ${rule}`, () => {
+  test(`E79: the checker finds the mutation of ${rule}`, () => {
     const out = checkForm({...form, reduceForm: mutant}, {depth: 6, firstOnly: true});
     assert.notDeepEqual(out.violations, {}, rule);
   });
