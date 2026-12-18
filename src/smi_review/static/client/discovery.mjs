@@ -40,8 +40,9 @@ export function commandEvent(response) {
   if (response.kind === 'command') return {type: response.data.status === 'duplicate' ? 'duplicate' : 'accepted', receipt: response.data};
   const error = response.error ?? {};
   if (error.retry_kind === RETRY.UNKNOWN_EXTERNAL_RESPONSE) return {type: 'uncertain'};
-  if (Number.isSafeInteger(error.current_head)) return {type: 'conflict', currentVersion: error.current_head};
-  return {type: 'refused', reason: typeof error.reason === 'string' ? error.reason : null};
+  const reason = typeof error.reason === 'string' ? error.reason : null;
+  if (Number.isSafeInteger(error.current_head)) return {type: 'conflict', currentVersion: error.current_head, reason};
+  return {type: 'refused', reason};
 }
 
 /** The screen stale bound in ms (AC9): 3 × the runtime interval plus the revalidation interval, both in seconds. */
@@ -65,6 +66,8 @@ export function mountDiscovery({document, api, translator, freshness, history = 
     for (const [name, value] of Object.entries(attributes)) node.setAttribute(name, value);
     return node;
   };
+  /** A fixed punctuation text between two values, as its own element so that each part keeps its place. */
+  const mark = text => { const node = make('span'); node.textContent = text; return node; };
   /** A panel: one element whose text functions run again on a locale change. `fill` rebuilds its children and drops their labels.
    * A slot is a panel inside another panel; making a slot of the same name again replaces the old one. */
   const panels = new Map();
@@ -79,7 +82,7 @@ export function mountDiscovery({document, api, translator, freshness, history = 
       /** A labelled D1 value: "label: value" with the value element marked by `data-discovery-value`. */
       field(name, kind, value, label = DISCOVERY_FIELD_TEXT[name], path = name) {
         const row = make('p', {'data-discovery-field': path});
-        row.append(self.text('span', label), ': ', self.value('span', kind, value, {'data-discovery-value': path}));
+        row.append(self.text('span', label), mark(': '), self.value('span', kind, value, {'data-discovery-value': path}));
         return row;
       },
       button(fn, action, onClick, attributes = {}) {
@@ -111,7 +114,7 @@ export function mountDiscovery({document, api, translator, freshness, history = 
   const handles = new Map();
   let health = {data: null, okAt: null, failed: false};
   let capability = {state: 'pending', data: null};
-  let detail = null;
+  let detail = null, conflictReason = null;
   const confirmations = {activate: false, deactivate: false};
 
   const at = (kind, value, ...path) => discoveryDisplayAt(kind, value, path);
@@ -138,6 +141,7 @@ export function mountDiscovery({document, api, translator, freshness, history = 
   function dispatch(event) {
     if (closed) return;
     const previous = form;
+    if (event.type === 'conflict') conflictReason = event.reason;
     const {state, effects} = reduceForm(form, event);
     form = state;
     for (const effect of effects) perform(effect);
@@ -217,6 +221,9 @@ export function mountDiscovery({document, api, translator, freshness, history = 
     }
     if (form.conflict) {
       const version = String(form.conflict.current_version ?? '');
+      if (conflictReason !== null && Object.hasOwn(DISCOVERY_REASON_TEXT, conflictReason)) {
+        nodes.push(p.value('p', D.error.fields.reason, conflictReason, {'data-discovery-conflict-reason': ''}));
+      }
       if (form.conflict.kind === 'save') {
         nodes.push(p.text('p', t => t.t('discovery.form.conflict', {version}), {'data-discovery-conflict': 'save'}),
           p.button(t => t.t('discovery.form.loadCurrent'), 'loadCurrent', () => dispatch({type: 'loadCurrent'})),
@@ -342,7 +349,7 @@ export function mountDiscovery({document, api, translator, freshness, history = 
     const mode = schedule.mode;
     if (mode === null) {
       const row = make('p', {'data-discovery-field': 'mode'});
-      row.append(p.text('span', t => t.t('discovery.activation.recordedMode')), ': ',
+      row.append(p.text('span', t => t.t('discovery.activation.recordedMode')), mark(': '),
         p.text('span', t => t.t('discovery.mode.none'), {'data-discovery-value': 'mode'}));
       nodes.push(row);
     } else nodes.push(p.field('mode', D.schedule.fields.mode, mode, t => t.t('discovery.activation.recordedMode')));
@@ -358,7 +365,7 @@ export function mountDiscovery({document, api, translator, freshness, history = 
     }
     // The activation facet of the live keyword route (AC3 slot).
     const facet = make('p', {'data-discovery-route-facet': ''});
-    facet.append(p.text('span', t => t.t('discovery.activation.routeFacet')), ': ');
+    facet.append(p.text('span', t => t.t('discovery.activation.routeFacet')), mark(': '));
     if (capability.state === 'unconfigured') facet.append(p.text('span', t => t.t('discovery.activation.facetUnavailable'), {'data-discovery-value': 'facet'}));
     else if (capability.state === 'read') {
       const route = (Array.isArray(capability.data?.routes) ? capability.data.routes : []).find(item => plain(item) && item.route_id === LIVE_ROUTE);
@@ -371,11 +378,11 @@ export function mountDiscovery({document, api, translator, freshness, history = 
     if (!instances.length) nodes.push(p.text('p', t => t.t('discovery.activation.noInstance'), {'data-discovery-switch': 'none'}));
     instances.forEach((instance, index) => {
       const row = make('p', {'data-discovery-switch': String(index)});
-      row.append(p.text('span', t => t.t('discovery.activation.runtimeSwitch')), ': ',
+      row.append(p.text('span', t => t.t('discovery.activation.runtimeSwitch')), mark(': '),
         p.value('span', D.health.fields.instances.item.fields.components.fields.schedule.fields.enabled,
-          discoveryPart(instance, 'components', 'schedule', 'enabled')), ' (',
-        p.value('span', D.health.fields.instances.item.fields.state, discoveryPart(instance, 'state')), ')');
-      if (!healthCurrent() || discoveryPart(instance, 'state') !== 'running') row.append(' ', lastRecorded(p, instance));
+          discoveryPart(instance, 'components', 'schedule', 'enabled')), mark(' ('),
+        p.value('span', D.health.fields.instances.item.fields.state, discoveryPart(instance, 'state')), mark(')'));
+      if (!healthCurrent() || discoveryPart(instance, 'state') !== 'running') row.append(mark(' '), lastRecorded(p, instance));
       nodes.push(row);
     });
     nodes.push(slot('activation.controls', 'span', {'data-discovery-activation-slot': ''}));

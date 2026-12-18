@@ -5,6 +5,7 @@ import {mountDecisions} from './decisions.mjs';
 import {mountTasks} from './tasks.mjs';
 import {mountResearch} from './research.mjs';
 import {mountConversations} from './conversations.mjs';
+import {mountDiscovery} from './discovery.mjs';
 
 const initialLocale = new URL(globalThis.location.href).searchParams.get('locale');
 startShell(document, {initialLocale}).then(shell => {
@@ -15,6 +16,7 @@ startShell(document, {initialLocale}).then(shell => {
   // addresses of S14) shows the scope review screen and the shared inspector instead. A page with the `[data-conversations]`
   // mount (`/knowledge/questions`, `/knowledge/conversations/{id}`, `/knowledge/answers/{id}`, S15) shows the conversation screen.
   // Its `close()` sends the leave-save of a changed composer text first, so it runs before the shell closes freshness.
+  // A page with the `[data-discovery]` mount (`/schedules`, S16) shows the discovery operations screen D1.
   // The screens read one URL, so a selection that one of them pushes routes the others too.
   const screens = [];
   const shared = {
@@ -25,7 +27,8 @@ startShell(document, {initialLocale}).then(shell => {
   const options = {document, api: shell.api, translator: shell.locale, freshness: shell.freshness, history: shared};
   const mountScreen = document.querySelector('[data-tasks]') ? mountTasks
     : document.querySelector('[data-research]') ? mountResearch
-      : document.querySelector('[data-conversations]') ? mountConversations : mountDecisions;
+      : document.querySelector('[data-conversations]') ? mountConversations
+        : document.querySelector('[data-discovery]') ? mountDiscovery : mountDecisions;
   screens.push(mountWorkspace(options), mountScreen(options));
   globalThis.addEventListener('pagehide', event => {
     if (event.persisted) shell.freshness?.suspend();
