@@ -21,7 +21,7 @@ from pathlib import Path
 BASE = '5967f3cb'
 HERE = Path(__file__).parent
 CSRF = 'csrf-token-fixture'
-TASK_ID = 'dd09daec-b1fe-402b-b5b6-9de10ec66d87'
+OCCURRENCE_TASK_ID = 'dd09daec-b1fe-402b-b5b6-9de10ec66d87'
 DOCUMENT = {'timezone': 'Asia/Seoul', 'daily_at': '09:00', 'lookback_days': 7, 'daily_allowance': 50,
             'keywords': [{'key': 'sunscreen', 'query': 'sunscreen review', 'subject_ids': ['product:sunscreen']}]}
 LIVE_AUTHORITY = {'route': 'brightdata-tiktok-keyword', 'route_version': 'brightdata-keyword-v1',
@@ -44,8 +44,8 @@ def _occurrences() -> list[dict]:
     initiator = {'actor_id': 'local-runtime', 'kind': 'automation'}
     return [{'occurrence_id': 'd2b0a343-233d-40ca-91a7-c3caefe30f5d', 'configuration_version': 2, 'keyword_key': 'sunscreen',
              'accounting_day': '2026-10-05', 'context': {}, 'status': 'submitted', 'reason': None, 'initiator': initiator,
-             'recorded_at': '2026-10-05T00:00:00+00:00', 'task_id': TASK_ID,
-             'task': {'task_id': TASK_ID, 'status': 'queued', 'outcome': None}},
+             'recorded_at': '2026-10-05T00:00:00+00:00', 'task_id': OCCURRENCE_TASK_ID,
+             'task': {'task_id': OCCURRENCE_TASK_ID, 'status': 'queued', 'outcome': None}},
             {'occurrence_id': 'a5b0a343-233d-40ca-91a7-c3caefe30f5e', 'configuration_version': 1, 'keyword_key': 'sunscreen',
              'accounting_day': '2026-10-04', 'context': {}, 'status': 'refused', 'reason': 'offline_task_route_unconfigured',
              'initiator': initiator, 'recorded_at': '2026-10-04T00:00:00+00:00', 'task_id': None, 'task': None}]

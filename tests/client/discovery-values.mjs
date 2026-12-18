@@ -16,7 +16,7 @@ const ROUTE_AUTHORITY = Object.freeze({route: 'brightdata-tiktok-keyword', limit
   manifest_hash: 'cea75f4adc9790b2089c495a908ada47c3f40c1e0412d6d79ba501c8babdedb2', manifest_path: '/srv/pilot/live-keyword/manifest.json',
   route_version: 'brightdata-keyword-v1',
   discovery_context: {provider_id: 'brightdata', format_version: 'tiktok-posts-2026-10-23', response_sha256: null}});
-export const TASK_ID = 'dd09daec-b1fe-402b-b5b6-9de10ec66d87';
+export const OCCURRENCE_TASK_ID = 'dd09daec-b1fe-402b-b5b6-9de10ec66d87';
 export const OCCURRENCE_ID = 'd2b0a343-233d-40ca-91a7-c3caefe30f5d';
 export const ZONES = Object.freeze(['Africa/Abidjan', 'America/New_York', 'Asia/Seoul', 'Factory', 'UTC']);
 
@@ -38,7 +38,7 @@ export function schedule({live = false, version = live ? 3 : 1, ...changes} = {}
       day_end: '2026-10-04T15:00:00+00:00', limit: 50, allowance_version: version, used: 1, remaining: 49, enforcement: 'atomic_unique_new_posts',
       counts: {new_posts: 1, known_refreshes: 0, deduplicated_posts: 0, limit_excluded_posts: 2, ineligible_posts: 0}} : null,
     occurrences: configured ? [{occurrence_id: OCCURRENCE_ID, configuration_version: 1, keyword_key: 'sunscreen', accounting_day: '2026-10-04',
-      status: 'submitted', reason: null, recorded_at: '2026-10-04T01:00:00+00:00', task: {task_id: TASK_ID, status: 'queued', outcome: null}}] : [],
+      status: 'submitted', reason: null, recorded_at: '2026-10-04T01:00:00+00:00', task: {task_id: OCCURRENCE_TASK_ID, status: 'queued', outcome: null}}] : [],
     occurrence_count: configured ? 1 : 0, occurrences_truncated: false,
     configurations: configured ? [{version, digest: 'bd18aea1efb3d139b6d8eec8e89808af81c3a2c6918da2542250fc04282ae63c', operator_id: 'task-marketer',
       recorded_at: '2026-10-04T02:00:00+00:00', mode: live ? 'live' : 'offline'}] : [],

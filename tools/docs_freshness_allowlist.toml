@@ -221,6 +221,13 @@ reason = "X API request parameter name."
 [[allow]]
 document = "docs/tasks.md"
 kind = "name"
+item = "TASK_ID"
+category = "example"
+reason = "Placeholder for the ID of a submitted task."
+
+[[allow]]
+document = "docs/tasks.md"
+kind = "name"
 item = "not_installed"
 category = "history"
 reason = "Historical allowance marker of older task authority, as the document states."

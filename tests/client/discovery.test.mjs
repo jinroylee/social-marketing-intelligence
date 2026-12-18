@@ -10,7 +10,7 @@ import {createFreshness} from '../../src/smi_review/static/client/freshness.mjs'
 import {createI18n} from '../../src/smi_review/static/client/i18n.mjs';
 import {NEXT_ACTION, RETRY} from '../../src/smi_review/static/client/registry.mjs';
 import {mountWorkspace} from '../../src/smi_review/static/client/workspace.mjs';
-import {capabilities, health, receipt, schedule, TASK_ID} from './discovery-values.mjs';
+import {capabilities, health, receipt, schedule, OCCURRENCE_TASK_ID} from './discovery-values.mjs';
 import {createDocument, inventory, location} from './dom.mjs';
 import {BASE, clock, deferred} from './fixtures.mjs';
 
@@ -80,7 +80,7 @@ function setup({server: changes = {}, locale = 'en', attributes = {}, path = '/s
       const version = route.match(/^\/schedules\/configurations\/(\d+)$/);
       if (version) return server.versions[version[1]] ? respond(200, readEnvelope(server.versions[version[1]]))
         : respond(404, errorEnvelope('not_found', {reason: 'schedule_configuration_not_found'}));
-      if (route.startsWith(`/tasks/${TASK_ID}/lineage`)) {
+      if (route.startsWith(`/tasks/${OCCURRENCE_TASK_ID}/lineage`)) {
         const next = server.lineage.length > 1 ? server.lineage.shift() : server.lineage[0];
         return respond(200, next);
       }
@@ -162,21 +162,21 @@ test('AC10, E81: without the operator role the screen says so and enables no for
 test('AC10, E57, E73, E113: an occurrence links its task and opens the lineage inspector; revocation clears only the inspector', async () => {
   const keyword = schedule();
   keyword.current.document.keywords[0].query = '<script>x</script>';
-  const lineage = {task_id: TASK_ID, authority: {origin: 'schedule', initiator: {actor_id: 'runtime', kind: 'automation'}, scope_version: 1},
+  const lineage = {task_id: OCCURRENCE_TASK_ID, authority: {origin: 'schedule', initiator: {actor_id: 'runtime', kind: 'automation'}, scope_version: 1},
     limits: {max_requests: 10}, stages: {queue: 'accepted', source: 'completed', ingestion: 'completed', publication: 'published',
       completion: 'usable_update'}, attempts: [], attempt_count: 0, attempts_truncated: false,
     publications: [], publication_count: 0, publications_truncated: false,
     support: [{observation_id: '<img src=x onerror=alert(1)>', derivation_id: null, run_id: null, state: 'usable'}], support_count: 1,
-    support_truncated: false, support_restricted: 0, costs_href: `/tasks/${TASK_ID}/costs`, include_synthetic: false};
+    support_truncated: false, support_restricted: 0, costs_href: `/tasks/${OCCURRENCE_TASK_ID}/costs`, include_synthetic: false};
   const s = setup({server: {schedule: keyword,
-    lineage: [governed(lineage), withheld({selection: {kind: 'task_lineage', task_id: TASK_ID}, reason: 'restricted'})]}});
+    lineage: [governed(lineage), withheld({selection: {kind: 'task_lineage', task_id: OCCURRENCE_TASK_ID}, reason: 'restricted'})]}});
   await s.settle();
-  assert.equal(s.one('[data-occurrence-task]').getAttribute('href'), `/tasks/${TASK_ID}`);
+  assert.equal(s.one('[data-occurrence-task]').getAttribute('href'), `/tasks/${OCCURRENCE_TASK_ID}`);
   assert.equal(s.one('[data-occurrence-task]').textContent, EN['discovery.occurrence.openTask']);
   assert.equal(s.one('[data-keyword-part="query"]').value, '<script>x</script>');
   s.click('[data-occurrence-lineage]');
   await s.settle();
-  assert.equal(new URL(s.place.href).searchParams.get('lineage'), TASK_ID);
+  assert.equal(new URL(s.place.href).searchParams.get('lineage'), OCCURRENCE_TASK_ID);
   assert.equal(new URL(s.place.href).pathname, '/schedules');
   assert.equal(s.inspector.getAttribute('data-inspector-kind'), 'task_lineage');
   assert.ok(s.inspector.textContent.includes('<img src=x onerror=alert(1)>'));
