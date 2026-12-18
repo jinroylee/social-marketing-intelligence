@@ -1,3 +1,11 @@
+NEXT (2026-12-18; written for a fresh session)
+- S15 CLOSED WITH KNOWN ISSUES (owner sign-off approval 2026-12-18; green record 4126c03aa444 label S15-final, exit 0, Python 6,601 passed, Node 246 passed; trust entry S15-signoff-2026-12-17, approval commit 3f4a4f91). Completed spec tickets: 15. Next owner checkpoint at 20. Known issues: reviews/S15-known-issues.md (11 review MINOR plus parity items P2 to P5; P4 is a product decision, left open).
+- Next: S16 plan phase, then S18, S20 (W02 acceptance at S20 plan), S21-S24, S26-S30. Skip and report U1, W01, W02 and live/human tickets. Do NOT start H6.
+- Carried: fold S11 known issues R2-C1/R2-C3 into the next ticket that changes src/smi_ingestion/runner.py (S14 and S15 did not).
+- Owner rule (2026-12-13): ask less. Take the recommended option or ask the Answerer; one sign-off question per ticket (memory ask-owner-less).
+- Readers: review gen aeee9dfd..., validator gen 8f524ad2... (refresh to the new head before the next review). Terminals: orchestrator t1c, implementor t5x, answerer t5y, validator t6n, review_lead t6j (roles.json agent codex). Review lead: Codex first each round; the Claude fallback `rf` when blocked (Codex stopped 3 of 4 S15 rounds).
+- Lessons of S15: (1) never dispatch a role right after `agents.py ensure`; the role brief arrives after the ticket and the role answers it and stops (twice, 8 h lost); wait for the brief reply or send 'continue'; the waiter must test the pane for 'done H:MM AM/PM'. (2) The parity check found a MAJOR at the end (answers without finding names); run the focused parity check BEFORE the last review round, not after it. (3) A client reducer with many events needs a state model and a checker over all event orders in the plan, not after round 2. (4) Keep the Mac on AC power.
+
 NEXT (2026-12-15; written for a fresh session)
 - S14 CLOSED WITH KNOWN ISSUES (owner sign-off approval 2026-12-15; green record 31425e9 label S14-final, exit 0, Python 6,439 passed, Node 161 passed; trust entry S14-signoff-2026-12-14). Completed spec tickets: 14. Next owner checkpoint at 20. Known issues: reviews/S14-known-issues.md.
 - Next: S15 plan phase (spec 15-conversations.md, depends S14, S10, S07, S02; wayfinder, size L), then S16, S18, S20 (W02 acceptance at S20 plan), S21-S24, S26-S30. Skip and report U1, W01, W02 and live/human tickets. Do NOT start H6.
