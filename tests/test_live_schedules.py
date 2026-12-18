@@ -66,33 +66,36 @@ def test_exhausted_shared_day_stops_new_paid_posts_until_explicit_cap_edit_witho
 
 
 def test_http_activation_is_explicit_operator_save_and_never_dispatches_on_configuration_or_tick(stack, tmp_path, monkeypatch):
-    import json
+    import uuid
     from smi_review import ReviewApp
-    from test_review import form, request, running
+    from a1_support import loopback
+    from test_review import running
 
     owner, tasks, _ = live_schedule(stack, tmp_path)
     requests = http_boundary(monkeypatch, [])
     with running(ReviewApp(tasks.db, actor_id=HUMAN.actor_id, offline_route=tasks.route,
                            schedule_operator=True, schedule_clock=Clock(), live_discovery_enabled=True)) as url:
-        page = request(url, path='/schedules')[2]
-        fields = form(page, '/schedules')
-        assert fields['execution_mode'] == ['offline']
-        fields.update(timezone=['Asia/Seoul'], daily_at=['09:00'], lookback_days=['7'], daily_allowance=['1'],
-                      keywords=[json.dumps(config()['keywords'])], execution_mode=['live'])
-        assert request(url, 'POST', '/schedules', {**fields, 'origin': ['schedule']})[0] == 422
+        client = loopback(url)
+        assert client.get('/schedules')[1]['data']['mode'] is None
+        save = {'request_id': str(uuid.uuid4()), 'expected_head': 0, 'payload': config(daily_allowance=1)}
+        status, body = client.post('/schedules/configuration', {**save, 'payload': {**save['payload'], 'origin': 'schedule'}})
+        assert (status, body['error']['reason']) == (400, 'invalid_schedule_request')
         assert owner.read(HUMAN)['version'] == 0
-        assert request(url, 'POST', '/schedules', fields)[0] == 303
-        page = request(url, path='/schedules')[2]
-        assert 'Recorded live activation' in page
-        assert 'brightdata-tiktok-keyword' in page
-        assert request(url, 'POST', '/schedules/tick', form(page, '/schedules/tick'))[0] == 303
+        assert client.post('/schedules/configuration', save)[0] == 200
+        activation = {'request_id': str(uuid.uuid4()), 'expected_head': 1, 'payload': {'mode': 'live', 'confirmed': True}}
+        assert client.post('/schedules/activation', activation)[0] == 200
+        schedule = client.get('/schedules')[1]['data']
+        assert schedule['mode'] == 'live'
+        assert schedule['current']['route_authority']['route'] == 'brightdata-tiktok-keyword'
+        assert client.post('/schedules/tick', {'request_id': str(uuid.uuid4()), 'payload': {}})[0] == 200
         assert len(tasks.list(HUMAN)) == 1
     assert requests == []
     app = ReviewApp(tasks.db, actor_id=HUMAN.actor_id, schedule_clock=Clock())
     with running(app) as url:
-        page = request(url, path='/schedules')[2]
-        assert 'Recorded live activation' in page
-        assert request(url, 'POST', '/schedules', {**fields, 'csrf': [app.csrf]})[0] == 422
+        client = loopback(url)
+        assert client.get('/schedules')[1]['data']['mode'] == 'live'
+        status, body = client.post('/schedules/configuration', {**save, 'request_id': str(uuid.uuid4()), 'expected_head': 2})
+        assert (status, body['error']['reason']) == (503, 'schedule_operator_authority_required')
 
 
 @pytest.mark.parametrize('change', ['version', 'limits', 'freshness', 'manifest'])

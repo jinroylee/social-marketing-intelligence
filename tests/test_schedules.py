@@ -102,43 +102,46 @@ def test_due_day_acknowledges_bounded_task_with_actual_authority_then_worker_pub
 
 
 def test_http_operator_configures_offline_schedule_then_acknowledges_tasks_without_origin_fields(stack, tmp_path):
-    import json
+    import uuid
     from smi_review import ReviewApp
+    from a1_support import loopback
     from task_page_support import task_page
-    from test_review import form, request, running
+    from test_review import running
 
     clock = Clock()
     owner, tasks, _, _ = scheduled(stack, tmp_path, clock=clock)
     with running(ReviewApp(tasks.db, actor_id=HUMAN.actor_id, offline_route=tasks.route,
                            schedule_operator=True, schedule_clock=clock)) as url:
-        status, _, page = request(url, path='/schedules')
+        client = loopback(url)
+        status, body = client.get('/schedules')
         assert status == 200
-        assert 'Offline registered keyword discovery' in page
-        assert 'Live activation is disabled' in page
-        assert 'admission allowance' in page
-        assert 'Atomic unique new-post admission is enforced' in page
-        supplied = form(page, '/schedules')
-        supplied.update(timezone=['Asia/Seoul'], daily_at=['09:00'], lookback_days=['7'], daily_allowance=['50'],
-                        keywords=[json.dumps(config()['keywords'])])
-        assert request(url, 'POST', '/schedules', {**supplied, 'origin': ['schedule']})[0] == 422
+        assert body['data']['mode'] is None
+        assert body['data']['defaults']['daily_allowance'] == 50
+        save = {'request_id': str(uuid.uuid4()), 'expected_head': 0, 'payload': config()}
+        status, body = client.post('/schedules/configuration', {**save, 'payload': {**config(), 'origin': 'schedule'}})
+        assert (status, body['error']['reason']) == (400, 'invalid_schedule_request')
         assert owner.read(HUMAN)['version'] == 0
-        assert request(url, 'POST', '/schedules', supplied)[0] == 303
-        page = request(url, path='/schedules')[2]
-        tick = form(page, '/schedules/tick')
-        assert request(url, 'POST', '/schedules/tick', {**tick, 'actor': ['operator']})[0] == 422
+        assert client.post('/schedules/configuration', save)[0] == 200
+        schedule = client.get('/schedules')[1]['data']
+        assert schedule['mode'] == 'offline'
+        assert schedule['allowance']['enforcement'] == 'atomic_unique_new_posts'
+        tick = {'request_id': str(uuid.uuid4()), 'payload': {}}
+        status, body = client.post('/schedules/tick', {**tick, 'actor': 'operator'})
+        assert (status, body['error']['code']) == (400, 'invalid_request')
         assert tasks.list(HUMAN) == []
-        assert request(url, 'POST', '/schedules/tick', tick)[0] == 303
+        assert client.post('/schedules/tick', tick)[0] == 200
         task = tasks.list(HUMAN)[0]
-        page = request(url, path='/schedules')[2]
-        assert f'/tasks/{task["task_id"]}' in page
-        assert 'queued' in page
+        occurrence = client.get('/schedules')[1]['data']['occurrences'][0]
+        assert occurrence['task']['task_id'] == task['task_id']
+        assert occurrence['task']['status'] == 'queued'
         assert 'schedule-offline-v1' in task_page(url, f'/tasks/{task["task_id"]}')[2]
     app = ReviewApp(tasks.db, actor_id=HUMAN.actor_id, schedule_clock=clock)
     with running(app) as url:
-        page = request(url, path='/schedules')[2]
-        assert 'operator role' in page
+        client = loopback(url)
+        assert client.get('/schedules')[1]['data']['schedule_operator'] is False
         # Fresh CSRF belongs to the restarted server; supplied origin grants no role.
-        assert request(url, 'POST', '/schedules/tick', {'csrf': [app.csrf]})[0] == 422
+        status, body = client.post('/schedules/tick', {'request_id': str(uuid.uuid4()), 'payload': {}})
+        assert (status, body['error']['reason']) == (503, 'schedule_tick_authority_required')
     assert len(tasks.list(HUMAN)) == 1
 
 

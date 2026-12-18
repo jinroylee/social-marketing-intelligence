@@ -117,8 +117,9 @@ function setup({server: changes = {}, locale = 'en', attributes = {}, path = '/s
 }
 
 /** Every element text of the screen. */
-const texts = s => [s.root, ...s.root.querySelectorAll('*')].map(node => node.ownText).filter(Boolean);
+const texts = s => [s.root, ...s.root.descendants()].map(node => node.ownText).filter(Boolean);
 const word = code => new RegExp(`(^|[^A-Za-z0-9_-])${code.replace(/[.*+?^${}()|[\]\\-]/g, '\\$&')}($|[^A-Za-z0-9_-])`);
+const CATALOG_TEXTS = new Set(Object.values(EN));
 const value = (s, path) => s.one(`[data-discovery-value="${path}"]`)?.textContent ?? null;
 
 test('E72, P24-P26, P29: an unconfigured schedule shows the defaults, no allowance, no occurrence and no tick', async () => {
@@ -221,9 +222,13 @@ test('E39: unknown codes show the fallback text and no code token in any element
   await s.settle();
   s.click('[data-action="tick"]');
   await s.settle();
-  const all = texts(s);
+  // A fixed catalog text may hold a code as an ordinary word ("future" in `discovery.form.emptyPauses`); every other text may not.
+  const all = texts(s).filter(item => !CATALOG_TEXTS.has(item));
   for (const code of ['future_status', 'future', 'paused', 'future_reason']) assert.ok(!all.some(item => word(code).test(item)), code);
   assert.equal(value(s, 'occurrence.status'), EN['discovery.value.unknown']);
+  assert.equal(value(s, 'live_authority'), EN['discovery.value.unknown']);
+  assert.equal(s.one('[data-capability-route="brightdata-tiktok-keyword"] [data-discovery-value="readiness.permission"]').textContent,
+    EN['discovery.value.unknown']);
   assert.equal(value(s, 'instance.state'), EN['discovery.value.unknown']);
   assert.equal(s.text('[data-discovery-no-occurrence]'), EN['discovery.value.unknown']);
   assert.ok(s.one('[data-runtime-component="tasks"]').textContent.includes(EN['discovery.value.unreadable']));
@@ -636,4 +641,17 @@ test('AC8: the selection basis shows the policy and the unknown trend; a null ba
   const empty = setup({server: {schedule: schedule({route_basis: null})}});
   await empty.settle();
   assert.equal(empty.text('[data-discovery-basis-empty]'), EN['discovery.basis.unconfigured']);
+});
+
+test('P10, P11: the allowance panel shows used, remaining, each disposition count and the fewer-records note', async () => {
+  const s = setup();
+  await s.settle();
+  const allowance = schedule().allowance;
+  const field = name => s.text(`[data-discovery-field="allowance.${name}"]`);
+  assert.equal(field('used'), `${EN['discovery.field.used']}: ${allowance.used}`);
+  assert.equal(field('remaining'), `${EN['discovery.field.remaining']}: ${allowance.remaining}`);
+  assert.ok(field('counts').includes(`${EN['discovery.disposition.limit_excluded_posts']}: ${allowance.counts.limit_excluded_posts}`));
+  for (const key of ['discovery.allowance.fewerRecords', 'discovery.allowance.independent']) {
+    assert.ok(texts(s).includes(EN[key]), key);
+  }
 });
