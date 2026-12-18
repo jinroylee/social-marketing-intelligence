@@ -66,4 +66,17 @@ These cases belong to S25/S35. They are not a build gate, and no agent executed 
 11. Restart the server without the `[conversations]` section. Open `/knowledge/questions` and confirm the text that asking needs conversation storage. Open `/knowledge/answers/ANSWER_ID` of a saved answer and confirm that it still opens.
 12. Run `uv run --locked smi-ingest --config pilot.toml expire-conversations --limit 10`. Confirm the one JSON line and that `git status` stays clean. Review all state texts, reason texts and composer messages in EN and KO with the intended user.
 
+## S16 discovery operations
+
+These cases belong to S25/S35. They are not a build gate, and no agent executed them in S16. Do each case one time in EN and one time in KO. Use the D1 screen ([scheduled discovery](local-review.md#scheduled-discovery-and-the-d1-screen)) on a server started with `--schedule-operator` and the offline keyword manifest. Scheduled discovery is the recurring keyword discovery that a schedule operator authorizes (see the [glossary](../GLOSSARY.md)).
+
+1. Open `/schedules` on an empty workspace. Confirm the form defaults (UTC, 09:00, 7 and 50), the empty allowance, occurrence and tick texts, and no raw code or JSON.
+2. Enter `1e1` as the lookback days. Confirm the integer text and that **Save successor configuration** (KO: **후속 설정 저장**) sends nothing. Enter valid values and two keyword rows, one with a Korean query. Save. Confirm the saved receipt, version 1 and the fixed time zone note.
+3. Select **Acknowledge due tasks** (KO: **예정 작업 확인**) after the daily time. Confirm the created count, one occurrence with **Open task** and **Inspect lineage**, and that the lineage opens in the inspector.
+4. Open the screen in two tabs. Change a value in tab A and save in tab B. Confirm in tab A the newer version text, the kept edits and, after a save, the conflict text with **Load the current version** and **Keep my edits and save again**.
+5. Stop the network after a save. Confirm only **Check if it was recorded** and **Send the same request again**. Restore the network and confirm the result.
+6. On a server with `--enable-live-discovery`, select the confirmation and **Activate live** (KO: **라이브 활성화**). Confirm the live mode, the live note, the route facet and that a settings save shows the live block. Deactivate and confirm the offline mode.
+7. Start `smi-runtime run`, then stop it. Confirm that the health panel shows the stopped state with "last recorded" values. Kill a running instance and wait more than three runtime intervals; confirm the stale state.
+8. Change a field and close the tab. Confirm the browser leave question. Review all texts of the screen in EN and KO with the intended user.
+
 Each S10/S12/S14/S15/S18/S20/S21/S26/S29 consumer adds its own cases for interaction and governed copies. A missing owner port for expiry or frontier is a blocker for that response with source data. It is not permission to invent a lease. [Shared contract](local-review.md#shared-client-foundation).

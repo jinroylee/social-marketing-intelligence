@@ -79,7 +79,7 @@ The server prints its URL and the configured reviewer. It uses a threaded HTTP s
 | PostgreSQL | `docker compose up -d --wait postgres` | `docker compose stop postgres`. The named volume keeps the database |
 | Browser server | `uv run --locked smi-review --actor local-marketer` | Ctrl-C. Run the same command again and reopen the saved URLs |
 | One offline task | `uv run --locked smi-ingest run-offline-task TASK_ID` | Exits after the bounded execution, wait or outcome of that task |
-| Keyword due check | `ScheduledDiscovery.tick(actor)` or **Acknowledge due tasks** | Returns task acknowledgments. It does not collect |
+| Keyword due check | `ScheduledDiscovery.tick(actor)` or **Acknowledge due tasks** on the D1 screen (`POST /api/v1/schedules/tick`) | Returns task acknowledgments. It does not collect |
 | Periodic recent-X work | `RecentPolling.run_due(automation)` | Handles at most one due interval for each invocation |
 | Continuous local runtime | `uv run --locked smi-runtime run --config pilot.toml` | SIGTERM or Ctrl-C. It finishes the tasks that execute, records a clean stop and exits 0. See [2.4](#24-continuous-local-runtime) |
 
@@ -707,7 +707,7 @@ Retries with the same request, actor and body recover the exact claims, the prop
 uv run --locked smi-review --actor local-marketer --schedule-operator --offline-manifest examples/synthetic/keyword-discovery-manifest.json --offline-route-version offline-keyword-v1
 ```
 
-Open `/schedules`. Save the timezone, the daily `HH:MM`, 1–30 lookback days, the shared daily allowance and the keywords JSON. Keep the stable keys when you edit. The initial form suggestions are UTC, 09:00, a seven-day lookback and **50 total** new posts across at most ten registrations. They become authority only when you save them.
+Open `/schedules` (the D1 screen). Enter the time zone, the daily `HH:MM`, 1–30 lookback days and the shared daily allowance. Add one row for each keyword: the key, the query and the subject IDs (one for each line). Select **Save successor configuration**. Keep the stable keys when you edit. To record live authority, select the confirmation and then **Activate live**. A settings save never changes the mode, and it is blocked while the schedule is live. The initial form suggestions are UTC, 09:00, a seven-day lookback and **50 total** new posts across at most ten registrations. They become authority only when you save them.
 
 To pause future registered occurrences, save an empty keyword list. This does not cancel acknowledged tasks. The trusted Python equivalent is:
 
@@ -729,7 +729,7 @@ print(schedules.tick(human))
 
 Use expected version 0 only for the first save. Later, use `schedules.read(human)["version"]`. Most writes are bound to a request, but schedule configuration is protected by `expected_version` and **has no `request_id` parameter**. A repeat of a successful save with its old version causes a conflict. Reopen first.
 
-**Observe/execute.** Save the configuration version and digest, the stable keyword keys, `accounting_day`, `occurrence_id`, the disposition and reason, and every returned `task_id`. **Acknowledge due tasks** (`POST /schedules/tick`) or `tick(human)` handles at most ten due occurrences of the current day. It does not collect. Execute each returned task with `run-offline-task`. The fixed example corpus has historical publication dates in October. Thus a current seven-day scope at a later time can correctly return no matches. A schedule does not rewrite the corpus or the window to make a yield.
+**Observe/execute.** Save the configuration version and digest, the stable keyword keys, `accounting_day`, `occurrence_id`, the disposition and reason, and every returned `task_id`. **Acknowledge due tasks** (`POST /api/v1/schedules/tick`) or `tick(human)` handles at most ten due occurrences of the current day. It does not collect. Execute each returned task with `run-offline-task`. The fixed example corpus has historical publication dates in October. Thus a current seven-day scope at a later time can correctly return no matches. A schedule does not rewrite the corpus or the window to make a yield.
 
 **Technical path/boundaries.** `ScheduledDiscovery` pins original configuration/initiator/local day → `AcquisitionTasks.submit_scheduled` acknowledgment → explicit worker → normalized identity/current-policy check → atomic shared `ScheduledPostAllowance` admission with canonical writes → publication/completion. The first configured accounting timezone is fixed. Day boundaries are at local midnight. Edits, removal, re-registration and restart do not reset an occurrence or its consumption. The system does not catch up missed earlier days.
 

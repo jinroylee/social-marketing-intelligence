@@ -91,6 +91,7 @@ def documented_curls() -> list[str]:
 
 def test_e35_documented_d1_reads_run_against_a_local_server(stack, tmp_path, monkeypatch):
     from smi_review.configuration import PilotConfig, compose
+    from smi_ingestion.cli import main as ingest_main
     from test_review import request, running
 
     targets = documented_curls()
@@ -100,6 +101,8 @@ def test_e35_documented_d1_reads_run_against_a_local_server(stack, tmp_path, mon
     monkeypatch.setenv('PILOT_TEST_DATABASE', db.dsn)
     app = compose(PilotConfig.from_document({'version': 1, 'database': {'url_env': 'PILOT_TEST_DATABASE', 'schema': db.schema}},
                                             base=tmp_path)).app
+    # The documented setup runs `smi-ingest migrate` before the server starts.
+    assert ingest_main(['--dsn', db.dsn, '--schema', db.schema, '--evidence-dir', str(tmp_path / 'evidence'), 'migrate']) == 0
     with running(app) as url:
         replies = [request(url, path=urlsplit(target).path) for target in targets]
     assert [status for status, _, _ in replies] == [200, 200]

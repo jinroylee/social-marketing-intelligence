@@ -124,7 +124,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--schema", default=os.environ.get("SMI_DATABASE_SCHEMA"))
     parser.add_argument("--offline-manifest", type=Path, help="Configure a fixture or explicitly enabled live keyword task route")
     parser.add_argument("--enable-live-discovery", action=argparse.BooleanOptionalAction, default=False, help="Enable review/admission for the configured live keyword route; execution needs separate source/operation/credential/cost gates")
-    parser.add_argument("--schedule-operator", action=argparse.BooleanOptionalAction, default=False, help="Grant the named local human keyword configuration and offline tick authority")
+    parser.add_argument("--schedule-operator", action=argparse.BooleanOptionalAction, default=False, help="Grant the named local human the schedule operator role for the D1 commands POST /api/v1/schedules/configuration, /api/v1/schedules/activation and /api/v1/schedules/tick")
     parser.add_argument('--recent-x-fixture', type=Path, help='Configure the bounded offline recent-X JSON route')
     parser.add_argument('--monitoring-volume-threshold', help='JSON object with minimum_baseline_posts, minimum_increase_posts and minimum_ratio; explicit sample signal thresholds')
     parser.add_argument('--monitoring-operator', action=argparse.BooleanOptionalAction, default=False, help='Grant the named human topic configuration and offline poll authority')

@@ -393,7 +393,7 @@ Schedule `read` exposes the current-day `daily_allowance`. This includes zero us
 
 The HTTP schedule views and task views render them together with independent hard limits and honest outcomes with fewer records. There is no promised fill, market completeness, per-keyword yield (the number of posts that one keyword finds) or measured throughput. Request, page, record and byte limits and monetary admission stay independent. A skipped result can still use a real simulated request, record or cost unit.
 
-Use `smi-review --schedule-operator --offline-manifest examples/synthetic/keyword-discovery-manifest.json --offline-route-version offline-keyword-v1` for the explicit local operator surface at `/schedules`. The default server is read-only for schedule configuration and ticks. POST settings and POST tick keep the Host, Origin and CSRF protections and reject forged authority fields.
+Use `smi-review --schedule-operator --offline-manifest examples/synthetic/keyword-discovery-manifest.json --offline-route-version offline-keyword-v1` for the explicit local operator surface: the D1 screen at `/schedules` and the D1 commands (see [the D1 screen](local-review.md#scheduled-discovery-and-the-d1-screen)). The default server is read-only for schedule configuration and ticks. The D1 commands keep the Host, Origin and CSRF protections and reject forged authority fields.
 
 GET never admits or executes. The default is visibly offline. The operator must explicitly select live execution and save its exact route authority, as a later section describes. The server does not tick the schedule. The separate [continuous runtime](#continuous-runtime-eligibility) can tick it under its configured automation.
 
@@ -600,7 +600,7 @@ Complete work that is empty or out of scope and unchanged support also give no u
 
 Normal capture-based avoidance stays active. Unknown provider capture times cannot establish fresh reuse, and the clocks of retrieval and publication never replace them. See [ADR 0015](adr/0015-recorded-live-schedule-authority.md).
 
-`/schedules` exposes the explicit selection of offline or live under the trusted schedule operator role. Live admission also needs the server flag `--enable-live-discovery` and a configured live manifest and version. Worker execution uses the existing live command, which has separate gates.
+The D1 screen records the activation with `POST /api/v1/schedules/activation` (DC2, `ScheduledDiscovery.change_activation`) under the trusted schedule operator role. A settings save (DC1, `save_settings`) never changes the mode and is refused while the schedule is live. Live admission also needs the server flag `--enable-live-discovery` and a configured live manifest and version. Worker execution uses the existing live command, which has separate gates.
 
 A read-only startup reopens the persisted history and reads no source manifests. Technical verification uses simulated HTTPS and real PostgreSQL. These items stay unmet runtime prerequisites: actual credentials, source-use permission, operation authorization, an enabled runtime, commercial limits and a separately authorized live receipt. This software does not establish live readiness or human quality.
 

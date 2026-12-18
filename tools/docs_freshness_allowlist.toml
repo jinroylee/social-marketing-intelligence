@@ -32,13 +32,6 @@ reason = "Shortcut label for a database UUID in the sample."
 [[allow]]
 document = "docs/data-model.md"
 kind = "name"
-item = "D1"
-category = "example"
-reason = "Shortcut label for a database UUID in the sample."
-
-[[allow]]
-document = "docs/data-model.md"
-kind = "name"
 item = "O1"
 category = "example"
 reason = "Shortcut label for a database UUID in the sample."
@@ -224,13 +217,6 @@ kind = "symbol"
 item = "tweet.fields"
 category = "external_name"
 reason = "X API request parameter name."
-
-[[allow]]
-document = "docs/tasks.md"
-kind = "name"
-item = "TASK_ID"
-category = "example"
-reason = "Placeholder for the ID of a submitted task."
 
 [[allow]]
 document = "docs/tasks.md"
