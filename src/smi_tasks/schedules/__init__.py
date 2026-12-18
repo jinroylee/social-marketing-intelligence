@@ -28,6 +28,8 @@ if TYPE_CHECKING:
 
 # The largest number of keywords of one configuration (S16-A01); the D1 adapter and the client read it.
 KEYWORD_LIMIT = 10
+# The D1 document bound (S16-Q4): the largest encoded document that a D1 command accepts and a read shows.
+DOCUMENT_BYTES = 262_144
 DOCUMENT_KEYS = ('timezone', 'daily_at', 'lookback_days', 'daily_allowance', 'keywords')
 # The closed reasons of a tick that creates no occurrence, in the order of the owner rule (S16-G6).
 NO_KEYWORDS, BEFORE_DAILY_AT, ALREADY_CREATED_TODAY = 'no_keywords', 'before_daily_at', 'already_created_today'
@@ -113,9 +115,15 @@ def field_valid(name: str, value: Any) -> bool:
     return keywords_valid(value)
 
 
+def document_bytes(document: Any) -> int:
+    """The encoded size of a document: UTF-8 JSON without spaces and without ASCII escapes (the D1 response encoding)."""
+    return len(json.dumps(document, ensure_ascii=False, separators=(',', ':')).encode())
+
+
 def document_view(document: Any) -> Any:
-    """A stored document for a read: each field that the owner rules refuse is the unreadable value (S16 AC14)."""
-    if not isinstance(document, dict) or set(document) != set(DOCUMENT_KEYS):
+    """A stored document for a read: each field that the owner rules refuse is the unreadable value, and a document
+    above ``DOCUMENT_BYTES`` is the unreadable value as a whole (S16 AC14, S16-Q4)."""
+    if not isinstance(document, dict) or set(document) != set(DOCUMENT_KEYS) or document_bytes(document) > DOCUMENT_BYTES:
         return unreadable()
     if document_readable(document):
         return document
@@ -420,7 +428,7 @@ class ScheduledDiscovery:
                 'recorded_at': instant(row['recorded_at']), 'task_id': task_id,
                 'task': self.tasks.read(task_id, actor) if task_id else None}
 
-    def tick(self, actor: ActorContext) -> dict[str, Any]:
+    def tick(self, actor: ActorContext, *, readable_mode: bool = False) -> dict[str, Any]:
         """Acknowledge at most ten current-day occurrences atomically, without collection.
 
         Earlier unticked days are never replayed. Refused occurrences keep their
@@ -429,6 +437,9 @@ class ScheduledDiscovery:
         recorded time) is ``schedule_state_unreadable`` before any write. When the tick
         creates no occurrence, ``no_occurrence_reason`` is ``no_keywords``,
         ``before_daily_at`` or ``already_created_today`` (in this order); else it is None.
+        With ``readable_mode`` (the D1 command DC3), a stored ``route_authority`` whose mode is
+        ``unreadable`` is also ``schedule_state_unreadable``; without it, such an authority keeps
+        the rule before S16 (a refused occurrence).
         """
         actor.require_workspace(self.workspace_id)
         self.tasks.authority.require_schedule_tick(actor)
@@ -446,7 +457,8 @@ class ScheduledDiscovery:
             document = marked_loads(configuration['document'])
             zone = readable_zone(schedule['accounting_timezone'])
             last_tick, recorded = parse_instant(schedule['last_tick_at']), parse_instant(configuration['recorded_at'])
-            if zone is None or last_tick is UNPARSED or not isinstance(recorded, datetime) or not document_readable(document):
+            if (zone is None or last_tick is UNPARSED or not isinstance(recorded, datetime) or not document_readable(document)
+                    or readable_mode and configuration_mode(configuration['route_authority']) == 'unreadable'):
                 raise EvidenceError(SCHEDULE_STATE_UNREADABLE)
             now = self._now()
             if now < recorded or (isinstance(last_tick, datetime) and now < last_tick):

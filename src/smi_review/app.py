@@ -32,6 +32,7 @@ from smi_monitoring.recent import OfflineXRoute, RecentMonitoring
 from smi_monitoring.polling import RecentPolling
 from smi_monitoring.alerts import QuantitativeAlerts, VolumeThreshold
 from smi_monitoring.semantic import ControversyThreshold, SemanticAlerts
+from smi_runtime import RuntimeStore
 from smi_tasks.schedules import ScheduledDiscovery
 from smi_tasks import AcquisitionTasks, TaskLineage, CampaignRecommendations, CompletionInbox, EnrichmentProposal, OfflineRoute, TaskAuthority, ProfileSupplement
 
@@ -41,6 +42,7 @@ from .http import Response, BUNDLED_ASSETS, asset_response
 from .api import ApiRouter, PresentationSettings, is_api_target
 from .decisions import DecisionWorkspace
 from .conversation_reads import ConversationReads
+from .schedule_reads import ScheduleReads
 from .research_reads import ResearchReads
 from .task_reads import TaskReads
 from .graph_routes import graph_page_routes
@@ -99,7 +101,9 @@ class ReviewApp:
             routes=(*self.workspace.routes(), *graph_page_routes(self.graph), *self.decisions.routes(),
                     *TaskReads(self.tasks, self.lineage, lambda: self.actor).routes(),
                     *ResearchReads(self.tasks, self.enrichment, lambda: self.actor).routes(),
-                    *ConversationReads(self.conversations, lambda: self.actor).routes()),
+                    *ConversationReads(self.conversations, lambda: self.actor).routes(),
+                    *ScheduleReads(self.schedules, self.tasks, RuntimeStore(db, workspace_id), lambda: self.actor,
+                                   schedule_operator=schedule_operator).routes()),
             preferences=self.preferences,
             capabilities=frozenset(name for name, enabled in (
                 ('schedule_operator', schedule_operator), ('monitoring_operator', monitoring_operator)) if enabled),
