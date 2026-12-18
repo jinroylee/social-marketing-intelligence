@@ -393,6 +393,7 @@ test('E62, P08, P27, E76: a save conflict keeps the edits and offers load curren
   await s.settle();
   assert.equal(s.commands[0].body.expected_head, 1);
   assert.equal(s.text('[data-discovery-conflict="save"]'), EN['discovery.form.conflict'].replace('{version}', '4'));
+  assert.equal(s.text('[data-discovery-conflict-reason]'), EN['discovery.reason.schedule_configuration_conflict']);
   assert.ok(s.one('[data-action="loadCurrent"]') && s.one('[data-action="keepMine"]'));
   assert.equal(s.one('[data-field="daily_allowance"]').value, '60');
   s.server.schedule = schedule({version: 4});
