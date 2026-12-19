@@ -181,6 +181,99 @@ test('E90: the checker finds no broken rule in every order of the keep-mine even
   for (const name of ['keepMine', 'bActivate', 'bDeactivate', 'timerRead', 'save', 'conflict', 'loaded']) assert.ok(out.seen.includes(name), name);
 });
 
+const ALL = ['configure_schedule', 'change_activation', 'tick_schedule'];
+const LIVE = ['change_activation', 'tick_schedule'];
+const CAP60 = {...D0, daily_allowance: 60};
+
+test('R1, R6, R9: an older recovery read never replaces the newest applied read', () => {
+  const start = (choice, requestId) => run(initialForm(read(1)), {type: 'edit', field: 'daily_allowance', value: '55'},
+    {type: 'save', requestId: 'r1'}, {type: 'conflict', currentVersion: 2}, {type: choice, requestId}, {type: 'readStarted'},
+    {type: 'loaded', seq: 2, read: read(3, CAP60, LIVE)}, {type: 'loaded', seq: 1, read: read(2, CAP60, ALL)});
+  const keep = start('keepMine', 'r2');
+  assert.deepEqual(keep.effects.filter(e => e.kind === 'command').map(e => e.requestId), ['r1']);
+  assert.deepEqual([keep.state.conflict?.kind, keep.state.notice, keep.state.edited.daily_allowance, keep.state.stored.version],
+    ['save', 'discovery.form.liveBlocksSave', 55, 3]);
+  assert.notEqual(keep.state.base_version, 2);
+  const load = start('loadCurrent');
+  assert.deepEqual([load.state.base_version, load.state.edited, load.state.stored.version, load.state.conflict], [3, CAP60, 3, null]);
+});
+
+/** Every recovery read against a newer timer read, in both orders. The recovery read is seq 1 at version 2 (cap 60, all actions); the
+ * timer read is seq 2 at version 3 (cap 60, the actions of the row). `expected` holds literal values: the save heads sent after the
+ * first command, the conflict kind, the edited cap, the base and the stored version. */
+const RECOVERY_ROWS = [
+  // [purpose, actions of the newer read, order, expected]
+  ['keepMine', ALL, 'timer first', {heads: [3], conflict: null, cap: 55, base: 3, stored: 3}],
+  ['keepMine', LIVE, 'timer first', {heads: [], conflict: 'save', cap: 55, base: 1, stored: 3}],
+  ['keepMine', ALL, 'recovery first', {heads: [2], conflict: null, cap: 55, base: 2, stored: 3}],
+  ['keepMine', LIVE, 'recovery first', {heads: [2], conflict: null, cap: 55, base: 2, stored: 3}],
+  ['loadCurrent', ALL, 'timer first', {heads: [], conflict: null, cap: 60, base: 3, stored: 3}],
+  ['loadCurrent', LIVE, 'timer first', {heads: [], conflict: null, cap: 60, base: 3, stored: 3}],
+  ['loadCurrent', ALL, 'recovery first', {heads: [], conflict: null, cap: 60, base: 3, stored: 3}],
+  ['loadCurrent', LIVE, 'recovery first', {heads: [], conflict: null, cap: 60, base: 3, stored: 3}],
+  ['reload', ALL, 'timer first', {heads: [], conflict: null, cap: 55, base: 1, stored: 3}],
+  ['reload', LIVE, 'timer first', {heads: [], conflict: null, cap: 55, base: 1, stored: 3}],
+  ['reload', ALL, 'recovery first', {heads: [], conflict: null, cap: 55, base: 1, stored: 3}],
+  ['reload', LIVE, 'recovery first', {heads: [], conflict: null, cap: 55, base: 1, stored: 3}],
+  ['checkSaved', ALL, 'timer first', {heads: [], conflict: null, cap: 55, base: 1, stored: 3}],
+  ['checkSaved', LIVE, 'timer first', {heads: [], conflict: null, cap: 55, base: 1, stored: 3}],
+  ['checkSaved', ALL, 'recovery first', {heads: [], conflict: null, cap: 55, base: 1, stored: 3}],
+  ['checkSaved', LIVE, 'recovery first', {heads: [], conflict: null, cap: 55, base: 1, stored: 3}],
+];
+
+for (const [purpose, actions, order, expected] of RECOVERY_ROWS) {
+  test(`S16-R1-C1: ${purpose}, a newer read with ${actions.length === 3 ? 'all actions' : 'live actions'}, ${order}`, () => {
+    const opening = purpose === 'reload' ? [{type: 'tick', requestId: 'r1'}, {type: 'conflict', currentVersion: 2}]
+      : purpose === 'checkSaved' ? [{type: 'save', requestId: 'r1'}, {type: 'uncertain'}] : [{type: 'save', requestId: 'r1'}, {type: 'conflict', currentVersion: 2}];
+    const {state} = run(initialForm(read(1)), {type: 'edit', field: 'daily_allowance', value: '55'}, ...opening,
+      {type: purpose, requestId: 'r2'}, {type: 'readStarted'});
+    const timer = {type: 'loaded', seq: 2, read: read(3, CAP60, actions)};
+    const recovery = document => ({type: 'loaded', seq: 1, read: read(document === CAP60 ? 2 : 0, document, document === CAP60 ? ALL : [])});
+    const deliver = document => (order === 'timer first' ? run(state, timer, recovery(document)) : run(state, recovery(document), timer));
+    const out = deliver(CAP60);
+    assert.deepEqual({heads: out.effects.filter(e => e.kind === 'command').map(e => e.body.expected_head), conflict: out.state.conflict?.kind ?? null,
+      cap: out.state.edited.daily_allowance, base: out.state.base_version, stored: out.state.stored.version}, expected);
+    if (order === 'timer first') {
+      // A rejected read: another older read (another document, version and actions) gives the same state and effects.
+      const twin = deliver({...D0, daily_allowance: 77_777});
+      assert.deepEqual([twin.state, twin.effects], [out.state, out.effects]);
+    }
+  });
+}
+
+/** The budget of the recovery rules: a conflict, one recovery, a change in tab B and one timer read, in every order to depth 8. */
+const C1_BUDGET = Object.freeze({depth: 8, editEqual: 0, editDifferent: 0, activate: 0, deactivate: 0, tick: 0, checkSaved: 0, resend: 0, reload: 0,
+  lostResponse: 0, lostRequest: 0, readFailed: 0, bDeactivate: 0, save: 1, keepMine: 1, loadCurrent: 1, timerRead: 1, firstOnly: true});
+
+/** The two recovery rules of S16-R1-C1, each with one mutation: the code before the fix took both values from the rejected read. */
+const RECOVERY_MUTANTS = {
+  'load current takes the rejected read': (state, event) => {
+    const out = reduceForm(state, event);
+    if (event.type !== 'loaded' || state.waiting?.purpose !== 'loadCurrent' || state.waiting.seq !== event.seq) return out;
+    return {...out, state: {...out.state, edited: event.read.current?.document ?? event.read.defaults, base_version: event.read.version}};
+  },
+  'keep mine saves at the rejected read': (state, event) => {
+    const out = reduceForm(state, event);
+    if (event.type !== 'loaded' || state.waiting?.purpose !== 'keepMine' || state.waiting.seq !== event.seq) return out;
+    const effects = out.effects.map(e => (e.kind === 'command' ? {...e, body: {...e.body, expected_head: event.read.version}} : e));
+    return {...out, effects};
+  },
+};
+
+for (const [rule, mutant] of Object.entries(RECOVERY_MUTANTS)) {
+  test(`S16-R1-C1: the checker finds the mutation: ${rule}`, () => {
+    const out = checkForm({...form, reduceForm: mutant}, C1_BUDGET);
+    assert.notDeepEqual(out.violations, {}, rule);
+    console.log(`${rule}: ${Object.keys(out.violations).join('; ')}`);
+  });
+}
+
+test('S16-R1-C1: the checker finds no broken rule in every order of the recovery events to depth 8', {timeout: 3_600_000}, () => {
+  const out = checkForm(form, {...C1_BUDGET, firstOnly: false});
+  console.log(`schedule-form-check S16-R1-C1: ${out.states} states`);
+  assert.deepEqual(out.violations, {});
+});
+
 test('R4: load current takes the document of its read; another command offers one reload', () => {
   let {state} = run(initialForm(read(1)), {type: 'edit', field: 'daily_allowance', value: '9'}, {type: 'save', requestId: 'a'},
     {type: 'conflict', currentVersion: 2}, {type: 'loadCurrent'}, {type: 'loaded', seq: 1, read: read(2, {...D0, daily_allowance: 3})});

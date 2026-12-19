@@ -12,6 +12,12 @@
  * save conflict until the newest applied DR1 read allows the save (R5); the base then moves to the version of that read, and the first
  * save after it carries that version as `expected_head`.
  *
+ * An older DR1 read (its sequence number is below the last applied read, or its version is below the stored version) is rejected by
+ * R1 and R6 for every purpose, recovery reads included (S16-R1-C1): its document, version and `allowed_actions` must not change the
+ * result. The checker sends the same event again with a different older read (another document, version and action list) and requires
+ * the same state and the same effects. A recovery then uses the newest applied read: load current takes its document and version, and
+ * keep mine saves at its version only when its actions hold `configure_schedule`.
+ *
  * A sequence holds at most `depth` events (default 8); the internal steps "the owner applies a command" and "the owner serves a read"
  * are not counted. With `firstOnly` the check stops at the first broken rule (the mutation tests use it). Run a larger budget by hand: `node tests/client/schedule-form-check.mjs [--depth N] [--form PATH]`.
  */
@@ -94,11 +100,26 @@ export function checkForm(form, changes = {}) {
     if (event.type === 'localeChanged' && !same(pick(before, FORM), pick(after, FORM))) fail('R8: a locale change changed a form field');
     if ((event.type === 'withheld' || event.type === 'navigated' || event.type === 'readFailed' && before.waiting?.seq !== event.seq)
       && !same(before, after)) fail(`R8: ${event.type} changed the form`);
+    const older = event.type === 'loaded' && (event.seq < before.last_read_seq || event.read.version < before.stored.version);
+    // The newest applied read after this event: the event read when it is applied, else the read that the form already holds.
+    const newest = event.type !== 'loaded' ? null : older ? {version: before.stored.version, allowed: before.allowed}
+      : {version: event.read.version, allowed: event.read.allowed_actions};
+    if (older) {
+      if (!same(pick(before, ['stored', 'allowed', 'last_read_seq']), pick(after, ['stored', 'allowed', 'last_read_seq']))) {
+        fail('R6: an older DR1 result replaced a newer one');
+      }
+      const version = event.read.version - 1;
+      const document = {...(event.read.current?.document ?? DEFAULTS), daily_allowance: 77_777};
+      const flipped = event.read.allowed_actions.includes('configure_schedule')
+        ? event.read.allowed_actions.filter(name => name !== 'configure_schedule') : [...event.read.allowed_actions, 'configure_schedule'];
+      const twin = reduceForm(before, clone({...event, read: {...event.read, version, defaults: document,
+        current: event.read.current === null ? null : {version, document}, allowed_actions: flipped}}));
+      if (!same(twin.state, state) || !same(twin.effects, effects)) fail('R1: a value of a rejected older DR1 read reached the form');
+    }
     if (event.type === 'loaded') {
       const resolving = before.waiting?.seq === event.seq ? before.waiting.purpose : null;
-      if (event.seq < before.last_read_seq && resolving !== 'loadCurrent' && resolving !== 'keepMine'
-        && !same(pick(before, ['stored', 'allowed', 'last_read_seq']), pick(after, ['stored', 'allowed', 'last_read_seq']))) {
-        fail('R6: an older DR1 result replaced a newer one');
+      if (resolving === 'loadCurrent' && !(same(after.edited, after.stored.document) && after.base_version === after.stored.version)) {
+        fail('R4: load current did not take the newest applied read');
       }
       if (after.stored.version < before.stored.version) fail('R6: the stored version went back');
       const dirtyBefore = !same(before.edited, before.stored.document) && !same(before.edited, event.read.current?.document ?? DEFAULTS);
@@ -149,20 +170,20 @@ export function checkForm(form, changes = {}) {
       }
       w.keep = null;
       if (command === 'save') {
-        const allowed = event.type === 'loaded' ? event.read.allowed_actions : before.allowed;
+        const allowed = event.type === 'loaded' ? newest.allowed : before.allowed;
         if (!allowed.includes('configure_schedule')) fail('R9: a save started without configure_schedule');
         if (!(requestId in w.used) && !same(body.payload, formDocument(before))) fail('a save sent a document that is not the form');
         if (before.uncertain !== null && !before.allowed.includes('configure_schedule')) fail('R9: a save resend started without configure_schedule');
       }
       if (event.type === 'loaded') {
         if (before.waiting?.purpose !== 'keepMine' || command !== 'save') fail('R5: a read started a command that is not keep mine');
-        else if (body.expected_head !== event.read.version || requestId in w.used) fail('R5: keep mine did not save at the read version with a new ID');
+        else if (body.expected_head !== newest.version || requestId in w.used) fail('R5: keep mine did not save at the newest read version with a new ID');
       }
       w.used[requestId] = clone(body);
       w.net.push({t: 'cmd', command, body: clone(body), applied: null});
     }
     if (event.type === 'loaded' && before.waiting?.purpose === 'keepMine' && before.waiting.seq === event.seq
-      && !event.read.allowed_actions.includes('configure_schedule')
+      && !newest.allowed.includes('configure_schedule')
       && (effects.some(e => e.kind === 'command') || after.notice !== 'discovery.form.liveBlocksSave')) {
       fail('R5: keep mine without configure_schedule did not show the live block');
     }
