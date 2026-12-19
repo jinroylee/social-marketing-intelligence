@@ -305,9 +305,10 @@ def test_e22_dc1_body_shapes():
 
 
 def test_e29_a_daily_time_with_trailing_spaces_is_refused_before_any_write():
-    # Contract conflict (reported): 300,000 spaces put the document above the bound, and the defined order checks the
-    # bound (step 4) before the field rules, as E94 also states; below the bound the field rule refuses the time.
-    for spaces, reason in ((300_000, 'schedule_document_too_large'), (200_000, 'invalid_keyword_schedule')):
+    # Decision S16-gatefix 4a: 300,000 spaces put the document above the bound, and the fixed order checks the bound before
+    # the field rules (as E94 also states); at 250,000 spaces the document is inside the bound and the field rule refuses the
+    # time. The stub owner fails on any call, so neither refusal reaches a write.
+    for spaces, reason in ((300_000, 'schedule_document_too_large'), (250_000, 'invalid_keyword_schedule')):
         status, error = stub_post('/schedules/configuration', {'request_id': rid(), 'expected_head': 0,
                                                                'payload': document(daily_at='09:00' + ' ' * spaces)})
         assert (status, error['reason']) == (400, reason)

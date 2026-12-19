@@ -241,22 +241,31 @@ test('E39: unknown codes show the fallback text and no code token in any element
 });
 
 test('AC3, E31, E69: each route facet is its own labelled value; a missing prerequisite code:name shows the text and the name', async () => {
+  // Decision S16-gatefix 4b: only the combinations that the S11 composition reaches. An enabled route reads activation `activated`.
   const caps = capabilities();
-  caps.routes[1].readiness = {installed: true, configuration: 'blocked', permission: 'denied', access: 'unknown', activation: 'not_activated',
+  caps.routes[1].readiness = {installed: true, configuration: 'blocked', permission: 'denied', access: 'unknown', activation: 'activated',
     manifest_check: 'not_applicable', missing_prerequisites: ['missing_secret:SMI_X_TOKEN', 'missing_secret', 'cost_scope_missing']};
   const s = setup({server: {caps}});
   await s.settle();
   const route = s.one('[data-capability-route="brightdata-tiktok-keyword"]');
-  const facet = name => route.querySelector(`[data-discovery-value="readiness.${name}"]`).textContent;
-  assert.equal(facet('configuration'), EN['discovery.configuration.blocked']);
-  assert.equal(facet('permission'), EN['discovery.permission.denied']);
-  assert.equal(facet('access'), EN['discovery.access.unknown']);
-  assert.equal(facet('activation'), EN['discovery.activationFacet.not_activated']);
-  assert.equal(facet('installed'), EN['discovery.value.yes']);
+  const facets = node => Object.fromEntries(['installed', 'configuration', 'permission', 'access', 'activation']
+    .map(name => [name, node.querySelectorAll(`[data-discovery-value="readiness.${name}"]`).map(value => value.textContent)]));
+  assert.deepEqual(facets(route), {installed: [EN['discovery.value.yes']], configuration: [EN['discovery.configuration.blocked']],
+    permission: [EN['discovery.permission.denied']], access: [EN['discovery.access.unknown']],
+    activation: [EN['discovery.activationFacet.activated']]});
   assert.deepEqual(route.querySelectorAll('[data-prerequisite]').map(node => node.textContent), [
     `${EN['discovery.prerequisite.missing_secret']}: SMI_X_TOKEN`, EN['discovery.prerequisite.missing_secret'],
     EN['discovery.prerequisite.cost_scope_missing']]);
-  assert.equal(s.one('[data-discovery-route-facet] [data-discovery-value="facet"]').textContent, EN['discovery.activationFacet.not_activated']);
+  assert.equal(s.one('[data-discovery-route-facet] [data-discovery-value="facet"]').textContent, EN['discovery.activationFacet.activated']);
+  // A route that is not enabled reads configuration `disabled` and activation `not_activated`; the four facets stay separate values.
+  const off = capabilities({activation: 'not_activated'});
+  off.routes[1].readiness = {...off.routes[1].readiness, configuration: 'disabled'};
+  const t = setup({server: {caps: off}});
+  await t.settle();
+  assert.deepEqual(facets(t.one('[data-capability-route="brightdata-tiktok-keyword"]')), {installed: [EN['discovery.value.yes']],
+    configuration: [EN['discovery.configuration.disabled']], permission: [EN['discovery.permission.recorded']],
+    access: [EN['discovery.access.unknown']], activation: [EN['discovery.activationFacet.not_activated']]});
+  assert.equal(t.one('[data-discovery-route-facet] [data-discovery-value="facet"]').textContent, EN['discovery.activationFacet.not_activated']);
 });
 
 test('E101: without the pilot composition the facet slot says so; without the live route it says the route is absent', async () => {
