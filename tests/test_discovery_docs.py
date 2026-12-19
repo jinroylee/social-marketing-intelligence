@@ -120,3 +120,11 @@ def test_d1_docs_dc3_receipt_is_acknowledged_only():
     assert 'DC1' in replay and 'DC2' in replay
     assert ('DC3 requires its `request_id` and does not store it. A retry is idempotent by day and keyword: it returns `acknowledged` '
             'with no new occurrence (`already_created_today` on the same day).') in text
+
+
+def test_runtime_owner_doc_names_instance_count_as_its_own_read():
+    """S16-R1-C7: `health` keeps its keys; the count is the separate read `RuntimeStore.instance_count()`."""
+    text = read('src/smi_runtime/AGENTS.md')
+    assert 'RuntimeStore.instance_count()' in text
+    assert ('`RuntimeStore.health` reads stored times as text, so a damaged value reads as unreadable instead of failing, and adds '
+            '`instance_count`') not in text
