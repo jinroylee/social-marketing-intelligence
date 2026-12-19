@@ -1,0 +1,256 @@
+"""S16 gate fix: damaged stored schedule values in every field, every read and every command (E24, E87, E98, AC14).
+
+Catalog C3.7 forms go into each stored jsonb field by SQL on real PostgreSQL: integers of 5,000 digits (both signs;
+control 4,300 digits), ``10**400`` and ``-10**400``, ``1e400`` and ``-1e400``, wrong types, nesting 10,000 (control
+5,000) and nesting one above the read bound ``stored.MAX_DEPTH``. Expected values are literals of the contract rows.
+The structural test reads the schedule package with ``ast`` and requires the damage-aware loader for every load of a
+stored jsonb column; it also runs on the code before this fix and finds the tick.
+"""
+
+from __future__ import annotations
+
+import ast
+import json
+import re
+import shutil
+import subprocess
+import uuid
+from pathlib import Path
+
+import pytest
+from psycopg import sql as psql
+
+from smi_ingestion.evidence import EvidenceError
+from smi_tasks.schedules import DOCUMENT_KEYS
+from smi_tasks.schedules.stored import MAX_DEPTH
+from decisions_support import Api, sql
+from test_discovery_api import app_for, ok, refused
+from test_discovery_owner import UNREADABLE, tables, tamper
+from test_schedules import Clock, config, scheduled
+from test_tasks import HUMAN, WORKER
+
+pytestmark = pytest.mark.clock_sensitive
+
+ROOT = Path(__file__).parents[1]
+PACKAGE = 'src/smi_tasks/schedules'
+REFUSED = 'schedule_state_unreadable'
+
+BIG = '5' + '0' * 4_999            # 5,000 digits: above the Python integer text limit
+CONTROL = '4' + '0' * 4_299        # 4,300 digits: the Python limit, decodes
+HUGE = '1' + '0' * 400             # 10**400
+NUMBERS = [BIG, '-' + BIG, CONTROL, '-' + CONTROL, HUGE, '-' + HUGE, '1e400', '-1e400']
+WRONG = {'timezone': ['5', '[]', '{}', 'true'], 'daily_at': ['900', '[]', '{}', 'true'],
+         'lookback_days': ['"7"', '[]', '{}', 'true', '7.5'], 'daily_allowance': ['"50"', '[]', '{}', 'false', '0.5'],
+         'keywords': ['"x"', '{}', '[42]', '5']}
+
+
+def rid() -> str:
+    return str(uuid.uuid4())
+
+
+def nested(depth: int) -> str:
+    return '[' * depth + ']' * depth
+
+
+def field_cases() -> list[tuple[str, str, str]]:
+    """(field, stored JSON, expected) for every field and form; expected ``field`` or ``whole`` (the document)."""
+    cases = [(name, value, 'field') for name in DOCUMENT_KEYS for value in NUMBERS + WRONG[name]]
+    cases += [(name, nested(5_000), 'field') for name in DOCUMENT_KEYS]      # decodes, deeper than the read bound
+    cases += [(name, nested(MAX_DEPTH + 1), 'field') for name in DOCUMENT_KEYS]
+    cases += [(name, nested(10_000), 'whole') for name in DOCUMENT_KEYS]     # the decoder refuses the whole value
+    return cases
+
+
+def set_field(db, name: str, value: str) -> None:
+    tamper(db, psql.SQL('UPDATE keyword_schedule_configurations SET document=jsonb_set(document,{},%s::jsonb)').format(
+        psql.Literal('{' + name + '}')), (value,))
+
+
+def restore(db) -> None:
+    tamper(db, 'UPDATE keyword_schedule_configurations SET document=%s::jsonb', (json.dumps(config()),))
+
+
+def commands_refuse(owner, db) -> None:
+    """DC1, DC2 offline and live, DC3 (``readable_mode``) and the runtime tick: 409 ``schedule_state_unreadable``, no row."""
+    before = tables(db)
+    calls = {'DC1': lambda: owner.save_settings(config(), HUMAN, expected_version=1, request_id=rid()),
+             'DC2 offline': lambda: owner.change_activation(HUMAN, expected_version=1, live=False, request_id=rid()),
+             'DC2 live': lambda: owner.change_activation(HUMAN, expected_version=1, live=True, request_id=rid()),
+             'DC3': lambda: owner.tick(WORKER, readable_mode=True), 'runtime tick': lambda: owner.tick(WORKER)}
+    for call in calls.values():
+        with pytest.raises(EvidenceError, match=REFUSED):
+            call()
+    assert tables(db) == before
+
+
+def test_e24_e98_every_document_field_and_every_damaged_form_reads_only_that_field_unreadable(stack, tmp_path):
+    """Defect 1: the byte measure ran before the damage check, so a damaged field gave 503 (DR1, DR2)."""
+    owner, tasks, _, _ = scheduled(stack, tmp_path)
+    owner.save_settings(config(), HUMAN, expected_version=0, request_id=rid())
+    cases = field_cases()
+    assert len(cases) == 77
+    failures = []
+    for name, value, expected in cases:
+        restore(tasks.db)
+        set_field(tasks.db, name, value)
+        try:
+            view, version = owner.read(HUMAN)['document'], owner.read_configuration(1, HUMAN)['document']
+            if expected == 'whole':
+                assert view == version == UNREADABLE
+            else:
+                assert view[name] == version[name] == UNREADABLE
+                assert {k: view[k] for k in DOCUMENT_KEYS if k != name} == {k: config()[k] for k in DOCUMENT_KEYS if k != name}
+                assert version == view
+            commands_refuse(owner, tasks.db)
+        except BaseException as error:  # collect every failing case, then fail once with the list
+            failures.append((name, value[:24], expected, type(error).__name__, str(error)[:120]))
+    assert failures == []
+
+
+def test_e24_the_controls_and_a_readable_document_above_the_bound_keep_their_rules(stack, tmp_path):
+    owner, tasks, _, _ = scheduled(stack, tmp_path)
+    owner.save_settings(config(), HUMAN, expected_version=0, request_id=rid())
+    set_field(tasks.db, 'daily_allowance', str(MAX_DEPTH))
+    assert owner.read(HUMAN)['document']['daily_allowance'] == MAX_DEPTH                    # a readable value reads
+    restore(tasks.db)
+    tamper(tasks.db, "UPDATE keyword_schedule_configurations SET document=jsonb_set(document,'{keywords,0,query}',to_jsonb(repeat('q', 270000)))")
+    assert owner.read(HUMAN)['document'] == owner.read_configuration(1, HUMAN)['document'] == UNREADABLE  # whole document
+    restore(tasks.db)
+    set_field(tasks.db, 'daily_allowance', BIG)
+    tamper(tasks.db, "UPDATE keyword_schedule_configurations SET document=jsonb_set(document,'{keywords,0,query}',to_jsonb(repeat('q', 270000)))")
+    assert owner.read(HUMAN)['document'] == UNREADABLE                                       # damage and size together
+
+
+def test_e24_dr1_and_dr2_answer_200_over_loopback_with_a_5000_digit_daily_allowance(stack, tmp_path):
+    """The named input of defect 1, through HTTP: only `daily_allowance` is unreadable; DC1, DC2 and DC3 are 409."""
+    owner, tasks, _, _ = scheduled(stack, tmp_path)
+    owner.save_settings(config(), HUMAN, expected_version=0, request_id=rid())
+    set_field(tasks.db, 'daily_allowance', BIG)
+    client = Api(app_for(tasks, Clock()))
+    current = ok(client, '/schedules')[0]['current']['document']
+    assert current['daily_allowance'] == UNREADABLE and current['keywords'] == config()['keywords']
+    assert ok(client, '/schedules/configurations/1')[0]['document'] == current
+    before = tables(tasks.db)
+    for path, payload, head in (('/schedules/configuration', config(), 1), ('/schedules/activation', {'mode': 'offline', 'confirmed': True}, 1),
+                                ('/schedules/tick', {}, None)):
+        assert refused(client, path, payload, head) == (409, 'conflict', REFUSED)
+    assert tables(tasks.db) == before
+
+
+AUTHORITY = '{"route": "brightdata-tiktok-keyword", "x": %s}'
+AUTHORITY_DAMAGE = [AUTHORITY % value for value in (BIG, '-' + BIG, '1e400', '-1e400', nested(MAX_DEPTH))] + [
+    nested(10_000), '{"route": "brightdata-tiktok-keyword", "x": ' + nested(5_000) + '}']
+AUTHORITY_CONTROLS = [AUTHORITY % value for value in (CONTROL, '-' + CONTROL, HUGE, nested(MAX_DEPTH - 1))]
+
+
+def test_e98_a_damaged_route_authority_reads_mode_unreadable_and_every_tick_refuses_before_any_write(stack, tmp_path):
+    """Defect 2: the tick read `route_authority` with the plain decoder; a damaged authority raised (503) or ticked."""
+    owner, tasks, _, _ = scheduled(stack, tmp_path, clock=Clock('2026-10-04T01:00:00+00:00'))
+    owner.save_settings(config(), HUMAN, expected_version=0, request_id=rid())
+    failures = []
+    for value in AUTHORITY_DAMAGE:
+        tamper(tasks.db, 'UPDATE keyword_schedule_configurations SET route_authority=%s::jsonb', (value,))
+        try:
+            view = owner.read(HUMAN)
+            version = view['configurations'][-1]
+            assert (version['mode'], version['route_authority'], view['live_activation']) == (UNREADABLE, UNREADABLE, False)
+            assert owner.read_configuration(1, HUMAN)['mode'] == UNREADABLE
+            before = tables(tasks.db)
+            for call in (lambda: owner.save_settings(config(), HUMAN, expected_version=1, request_id=rid()),
+                         lambda: owner.change_activation(HUMAN, expected_version=1, live=True, request_id=rid()),
+                         lambda: owner.tick(WORKER, readable_mode=True), lambda: owner.tick(WORKER)):
+                with pytest.raises(EvidenceError, match=REFUSED):
+                    call()
+            assert tables(tasks.db) == before
+        except BaseException as error:  # collect every failing case
+            failures.append((value[:40], type(error).__name__, str(error)[:120]))
+    assert failures == []
+    # DC2 offline stays accepted when only the mode is unreadable (AC4).
+    assert owner.change_activation(HUMAN, expected_version=1, live=False, request_id=rid()) == {
+        'status': 'deactivated', 'version': 2, 'mode': 'offline'}
+
+
+def test_e98_route_authority_controls_read_as_live(stack, tmp_path):
+    owner, tasks, _, _ = scheduled(stack, tmp_path)
+    owner.save_settings(config(), HUMAN, expected_version=0, request_id=rid())
+    for value in AUTHORITY_CONTROLS:
+        tamper(tasks.db, 'UPDATE keyword_schedule_configurations SET route_authority=%s::jsonb', (value,))
+        version = owner.read(HUMAN)['configurations'][-1]
+        assert version['mode'] == 'live' and version['route_authority'] == json.loads(value)
+
+
+def test_e98_dc3_over_loopback_is_409_for_a_route_authority_nested_10000_deep(stack, tmp_path):
+    owner, tasks, _, _ = scheduled(stack, tmp_path, clock=Clock('2026-10-04T01:00:00+00:00'))
+    owner.save_settings(config(), HUMAN, expected_version=0, request_id=rid())
+    tamper(tasks.db, 'UPDATE keyword_schedule_configurations SET route_authority=%s::jsonb', (nested(10_000),))
+    client = Api(app_for(tasks, Clock('2026-10-04T01:00:00+00:00')))
+    data, actions = ok(client, '/schedules')
+    assert (data['mode'], data['live_authority'], actions) == (UNREADABLE, {'state': 'unreadable', 'reason': None}, ['change_activation'])
+    before = tables(tasks.db)
+    assert refused(client, '/schedules/tick', {}) == (409, 'conflict', REFUSED)
+    assert tables(tasks.db) == before
+    assert sql(tasks.db, 'SELECT count(*) AS n FROM keyword_schedule_occurrences')[0]['n'] == 0
+
+
+# Structural test: every load of a stored jsonb column of the schedule tables is damage-aware.
+
+JSONB = {'document', 'route_authority', 'context'}
+TABLES = ('keyword_schedule_configurations', 'keyword_schedule_occurrences')
+# The plain loads that stay, each with its reason (plan notes 7.2).
+EXEMPT = {('allowance.py', 'admit'): 'worker canonical admission, outside the S16 contract (known limit)',
+          ('__init__.py', 'require_occurrence'): 'reads the occurrence that the same tick transaction wrote'}
+
+
+def raw_columns(statement: str) -> set[str]:
+    """The stored jsonb columns (or ``*``) that a SELECT of a schedule table decodes in the driver."""
+    found = set()
+    for columns, table in re.findall(r'SELECT\s+(.+?)\s+FROM\s+(\w+)', statement, flags=re.S):
+        if table in TABLES:
+            for column in (part.strip() for part in columns.split(',')):
+                if column == '*' or column in JSONB:
+                    found.add(column)
+    return found
+
+
+def plain_loads(source: str, name: str) -> list[tuple[str, int, set[str]]]:
+    """(function, line, columns) for each execute of a raw jsonb SELECT on a cursor without ``set_json_loads(marked_loads, …)``."""
+    tree = ast.parse(source)
+    constants = {target.id: node.value.value for node in tree.body if isinstance(node, ast.Assign)
+                 for target in node.targets if isinstance(target, ast.Name) and isinstance(node.value, ast.Constant)
+                 and isinstance(node.value.value, str)}
+    constants.update({target.id: ''.join(part.value for part in node.value.elts if isinstance(part, ast.Constant))
+                      for node in tree.body if isinstance(node, ast.Assign) and isinstance(node.value, ast.Tuple)
+                      for target in node.targets if isinstance(target, ast.Name)})
+    found = []
+    for function in (node for node in ast.walk(tree) if isinstance(node, ast.FunctionDef)):
+        marked = {call.args[1].id for call in ast.walk(function) if isinstance(call, ast.Call) and isinstance(call.func, ast.Name)
+                  and call.func.id == 'set_json_loads' and len(call.args) == 2 and isinstance(call.args[0], ast.Name)
+                  and call.args[0].id == 'marked_loads' and isinstance(call.args[1], ast.Name)}
+        for call in (node for node in ast.walk(function) if isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute)
+                     and node.func.attr == 'execute' and node.args):
+            first = call.args[0]
+            text = (first.value if isinstance(first, ast.Constant) and isinstance(first.value, str)
+                    else constants.get(first.id, '') if isinstance(first, ast.Name) else '')
+            receiver = call.func.value.id if isinstance(call.func.value, ast.Name) else None
+            columns = raw_columns(text)
+            if columns and receiver not in marked and (name, function.name) not in EXEMPT:
+                found.append((function.name, call.lineno, columns))
+    return found
+
+
+def test_every_stored_jsonb_load_of_the_schedule_owner_is_damage_aware():
+    files = sorted((ROOT / PACKAGE).glob('*.py'))
+    assert {path.name for path in files} >= {'__init__.py', 'allowance.py', 'stored.py'}
+    assert {path.name: plain_loads(path.read_text(), path.name) for path in files if plain_loads(path.read_text(), path.name)} == {}
+    # The exempt sites still exist, so the list holds no stale entry.
+    for file, function in EXEMPT:
+        assert re.search(rf'def {function}\(', (ROOT / PACKAGE / file).read_text())
+
+
+def test_the_structural_scan_finds_the_plain_tick_load_of_the_code_before_this_fix():
+    """The mutation that the scan catches: the tick at 3069f603 read `route_authority` with the plain decoder."""
+    before = subprocess.run([shutil.which('git') or 'git', 'show', f'3069f603:{PACKAGE}/__init__.py'], cwd=ROOT, capture_output=True, text=True, check=True).stdout
+    assert [(function, columns) for function, _, columns in plain_loads(before, '__init__.py')] == [('tick', {'route_authority'})]
+    assert raw_columns('SELECT version,document::text AS document,route_authority FROM keyword_schedule_configurations') == {'route_authority'}
+    assert raw_columns('SELECT version,document::text AS document FROM keyword_schedule_configurations') == set()
+    assert raw_columns('SELECT * FROM keyword_schedules') == set()        # near miss: a table without stored jsonb
