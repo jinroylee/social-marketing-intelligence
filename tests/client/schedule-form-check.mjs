@@ -7,6 +7,11 @@
  * IDs, with the D1 command rules of AC4. A request can be applied or not, and its response can arrive or be lost. A DR1 read is served
  * (its snapshot is taken) and later delivered or failed, in any order with other reads.
  *
+ * The model records the keep-mine choice of the user as a fact (`keep`, decision S16-gatefix 3, row E90): it starts when tab A chooses
+ * keep mine on a save conflict and ends at "load current", at a new conflict or at the next command. While it holds, the form keeps the
+ * save conflict until an applied DR1 read allows the save (R5); that read moves the base to its version, and the first save after it
+ * carries that version as `expected_head`.
+ *
  * A sequence holds at most `depth` events (default 8); the internal steps "the owner applies a command" and "the owner serves a read"
  * are not counted. With `firstOnly` the check stops at the first broken rule (the mutation tests use it). Run a larger budget by hand: `node tests/client/schedule-form-check.mjs [--depth N] [--form PATH]`.
  */
@@ -70,12 +75,14 @@ export function checkForm(form, changes = {}) {
   const seen = new Set();
   const start = () => {
     const server = {version: 1, mode: 'offline', doc: clone(D0), saved: {}};
-    return {st: clone(initialForm(dr1(server), 0)), server, net: [], ids: 0, used: {}, left: {...budget}, broken: null};
+    return {st: clone(initialForm(dr1(server), 0)), server, net: [], ids: 0, used: {}, left: {...budget}, broken: null, keep: null};
   };
 
   /** Dispatch one event to tab A, perform its effects and check the rules of the transition. */
   function dispatch(w, event) {
     const before = w.st;
+    const keep = w.keep;
+    const choosing = before.conflict?.kind === 'save' && before.conflict.read !== 'pending';
     const {state, effects} = reduceForm(before, clone(event));
     const after = clone(state);
     w.st = after;
@@ -96,7 +103,20 @@ export function checkForm(form, changes = {}) {
       if (after.stored.version < before.stored.version) fail('R6: the stored version went back');
       const dirtyBefore = !same(before.edited, before.stored.document) && !same(before.edited, event.read.current?.document ?? DEFAULTS);
       if (dirtyBefore && resolving !== 'loadCurrent' && !same(before.edited, after.edited)) fail('R1: a DR1 read replaced the edits of a dirty form');
-      if (dirtyBefore && resolving === null && after.base_version !== before.base_version) fail('R1: a DR1 read moved the base of a dirty form');
+      const releases = keep !== null && keep.head === null && resolving !== 'keepMine' && after.conflict === null
+        && event.seq >= before.last_read_seq && event.read.version >= before.stored.version
+        && event.read.allowed_actions.includes('configure_schedule');
+      if (releases) {
+        if (after.base_version !== event.read.version) fail('R5: the read that released keep mine did not move the base to its version');
+        w.keep = {head: event.read.version};
+      }
+      if (dirtyBefore && resolving === null && after.base_version !== before.base_version && !releases) {
+        fail('R1: a DR1 read moved the base of a dirty form');
+      }
+    }
+    if (keep !== null && keep.head === null && after.conflict?.kind !== 'save' && w.keep === keep
+      && !(event.type === 'conflict' && before.in_flight !== null) && !effects.some(e => e.kind === 'command')) {
+      fail('R5: the form dropped the conflict after keep mine before a read allowed the save');
     }
     if (event.type === 'conflict' && before.in_flight !== null) {
       if (!same(before.edited, after.edited)) fail('R4: a conflict changed the edits');
@@ -124,6 +144,11 @@ export function checkForm(form, changes = {}) {
       const given = event.type === 'loaded' ? before.waiting?.requestId : event.requestId;
       if (!(requestId in w.used) && requestId !== given) fail('a new command did not use the request ID of its event');
       if (body.request_id !== requestId) fail('the body names another request ID');
+      const resolvesKeepMine = event.type === 'loaded' && before.waiting?.purpose === 'keepMine' && before.waiting.seq === event.seq;
+      if (command === 'save' && w.keep !== null && !resolvesKeepMine && !(requestId in w.used) && body.expected_head !== w.keep.head) {
+        fail('R5: the first save after keep mine did not use the version of the read that allowed it');
+      }
+      w.keep = null;
       if (command === 'save') {
         const allowed = event.type === 'loaded' ? event.read.allowed_actions : before.allowed;
         if (!allowed.includes('configure_schedule')) fail('R9: a save started without configure_schedule');
@@ -142,7 +167,13 @@ export function checkForm(form, changes = {}) {
       && (effects.some(e => e.kind === 'command') || after.notice !== 'discovery.form.liveBlocksSave')) {
       fail('R5: keep mine without configure_schedule did not show the live block');
     }
+    if (event.type === 'loaded' && before.waiting?.purpose === 'keepMine' && before.waiting.seq === event.seq
+      && !effects.some(e => e.kind === 'command') && (after.conflict?.kind !== 'save' || after.conflict.read === 'pending')) {
+      fail('R5: keep mine that sent nothing did not keep the conflict and its actions');
+    }
     if ((after.in_flight !== null) !== w.net.some(item => item.t === 'cmd')) fail('R2: the command in flight is not the one on the network');
+    if (event.type === 'keepMine' && choosing) w.keep = {head: null};
+    if (event.type === 'loadCurrent' && choosing || event.type === 'conflict' && before.in_flight !== null) w.keep = null;
   }
 
   function moves(w) {
@@ -218,7 +249,7 @@ export function checkForm(form, changes = {}) {
     const abstract = {st: {...st, last_read_seq: rank(st.last_read_seq), next_seq: rank(st.next_seq),
       waiting: st.waiting === null ? null : {...st.waiting, seq: rank(st.waiting.seq)}},
       net: w.net.map(item => (item.t === 'read' ? {...item, seq: rank(item.seq)} : item)), server: {...w.server, saved}, used,
-      broken: w.broken};
+      broken: w.broken, keep: w.keep};
     void result; void notice; void texts; void touched; void locale;
     const names = new Map();
     return JSON.stringify(abstract).replace(/(?<=[":])r[0-9]+(?=")/g, name => {

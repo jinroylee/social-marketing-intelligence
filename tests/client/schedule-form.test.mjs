@@ -137,6 +137,50 @@ test('R4 and R5: a save conflict keeps the edits; keep mine saves them at the ve
   assert.equal(state.conflict, null);
 });
 
+test('E90, R5: keep mine while the schedule is live keeps the conflict and sends nothing; the deactivation read releases it', () => {
+  const LIVE = ['change_activation'];
+  // The literal row: a timer read at version 4 (live) blocks the save, and the edits stay.
+  let {state, effects} = run(initialForm(read(3)), {type: 'edit', field: 'daily_allowance', value: '9'}, {type: 'readStarted'},
+    {type: 'loaded', seq: 1, read: read(4, D0, LIVE)}, {type: 'save', requestId: 'a'});
+  assert.deepEqual([effects.filter(e => e.kind === 'command'), state.notice, state.edited.daily_allowance, state.base_version],
+    [[], 'discovery.form.liveBlocksSave', 9, 3]);
+  // The save was sent before tab A read version 4: its conflict, then keep mine while live.
+  ({state} = run(initialForm(read(3)), {type: 'edit', field: 'daily_allowance', value: '9'}, {type: 'save', requestId: 'a'},
+    {type: 'conflict', currentVersion: 4}));
+  for (const [requestId, seq] of [['b', 1], ['c', 2]]) {
+    ({state, effects} = run(state, {type: 'keepMine', requestId}, {type: 'loaded', seq, read: read(4, D0, LIVE)}));
+    assert.deepEqual(effects, [{kind: 'read', seq}]);
+    assert.deepEqual([state.conflict?.kind, state.conflict?.read, state.conflict?.current_version], ['save', 'idle', 4]);
+    assert.deepEqual([state.notice, state.edited.daily_allowance, state.base_version], ['discovery.form.liveBlocksSave', 9, 3]);
+  }
+  // Another tab deactivates (version 5); the timer read allows the save: the conflict ends and the base is the read version.
+  ({state, effects} = run(state, {type: 'readStarted'}, {type: 'loaded', seq: 3, read: read(5)}));
+  assert.deepEqual([state.conflict, state.base_version, state.edited.daily_allowance, state.notice], [null, 5, 9, null]);
+  assert.deepEqual(effects, [{kind: 'read', seq: 3}]);
+  ({effects} = run(state, {type: 'save', requestId: 'd'}));
+  assert.deepEqual(effects.at(-1).body, {request_id: 'd', expected_head: 5, payload: {...D0, daily_allowance: 9}});
+});
+
+test('E90: without a keep-mine choice a later read that allows the save keeps the conflict and the base', () => {
+  let {state} = run(initialForm(read(3)), {type: 'edit', field: 'daily_allowance', value: '9'}, {type: 'save', requestId: 'a'},
+    {type: 'conflict', currentVersion: 4}, {type: 'readStarted'}, {type: 'loaded', seq: 1, read: read(5)});
+  assert.deepEqual([state.conflict?.kind, state.base_version], ['save', 3]);
+  // An activation sent during the save conflict keeps the conflict: the edits are still not released.
+  ({state} = run(state, {type: 'activate', requestId: 'b'}));
+  assert.deepEqual([state.in_flight?.kind, state.conflict?.kind], ['activate', 'save']);
+});
+
+/** The budget of the E90 case: every order of these events, to the depth of the full row (keep mine, the deactivation read, the save). */
+export const E90_BUDGET = Object.freeze({depth: 10, editEqual: 0, activate: 0, deactivate: 0, tick: 0, loadCurrent: 0, checkSaved: 0, resend: 0,
+  reload: 0, lostResponse: 0, lostRequest: 0, bSave: 0, readFailed: 0, keepMine: 2, timerRead: 2, save: 2});
+
+test('E90: the checker finds no broken rule in every order of the keep-mine events to depth 10', {timeout: 3_600_000}, () => {
+  const out = checkForm(form, E90_BUDGET);
+  console.log(`schedule-form-check E90: ${out.states} states`);
+  assert.deepEqual(out.violations, {});
+  for (const name of ['keepMine', 'bActivate', 'bDeactivate', 'timerRead', 'save', 'conflict', 'loaded']) assert.ok(out.seen.includes(name), name);
+});
+
 test('R4: load current takes the document of its read; another command offers one reload', () => {
   let {state} = run(initialForm(read(1)), {type: 'edit', field: 'daily_allowance', value: '9'}, {type: 'save', requestId: 'a'},
     {type: 'conflict', currentVersion: 2}, {type: 'loadCurrent'}, {type: 'loaded', seq: 1, read: read(2, {...D0, daily_allowance: 3})});
@@ -216,5 +260,27 @@ for (const [rule, mutant] of Object.entries(MUTANTS)) {
   test(`E79: the checker finds the mutation of ${rule}`, () => {
     const out = checkForm({...form, reduceForm: mutant}, {depth: 6, firstOnly: true});
     assert.notDeepEqual(out.violations, {}, rule);
+  });
+}
+
+/** The two keep-mine rules of decision S16-gatefix 3, each with one mutation (the first is the defect before the fix). */
+const KEEP_MUTANTS = {
+  'keep mine drops the conflict when it sends nothing': (state, event) => {
+    const out = reduceForm(state, event);
+    const resolves = event.type === 'loaded' && state.waiting?.purpose === 'keepMine' && state.waiting.seq === event.seq;
+    return resolves && !out.effects.some(e => e.kind === 'command') ? {...out, state: {...out.state, conflict: null}} : out;
+  },
+  'the release keeps the old base': (state, event) => {
+    const out = reduceForm(state, event);
+    const released = event.type === 'loaded' && state.conflict !== null && out.state.conflict === null && state.waiting?.seq !== event.seq;
+    return released ? {...out, state: {...out.state, base_version: state.base_version}} : out;
+  },
+};
+
+for (const [rule, mutant] of Object.entries(KEEP_MUTANTS)) {
+  test(`E90: the checker finds the mutation: ${rule}`, () => {
+    const out = checkForm({...form, reduceForm: mutant}, {...E90_BUDGET, firstOnly: true});
+    assert.notDeepEqual(out.violations, {}, rule);
+    console.log(`${rule}: ${Object.keys(out.violations).join('; ')}`);
   });
 }
