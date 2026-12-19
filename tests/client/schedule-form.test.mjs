@@ -382,6 +382,7 @@ for (const [rule, mutant] of Object.entries(KEEP_MUTANTS)) {
 
 const commands = effects => effects.filter(e => e.kind === 'command');
 const readSeq = effects => effects.filter(e => e.kind === 'read').at(-1).seq;
+const CAP55 = {...D0, daily_allowance: 55};
 
 for (const [order, opening] of [
   ['the edit after the unknown result', [{type: 'save', requestId: 'r1'}, {type: 'uncertain'}, {type: 'edit', field: 'daily_allowance', value: '55'}]],
@@ -417,9 +418,63 @@ test('R9: the resend of an unknown save without configure_schedule sends nothing
   assert.deepEqual([state.notice, state.uncertain?.request_id, state.in_flight], ['discovery.form.liveBlocksSave', 'r1', null]);
 });
 
-/** The positive rule of S16-R2-C2 (R3), with one mutation that the checker must find at the default alphabet. */
+for (const status of ['accepted', 'duplicate']) {
+  test(`E75, R7: an edit back to the stored value during a save stays after the next DR1 read (${status})`, () => {
+    let {state, effects} = run(initialForm(read(1)), {type: 'edit', field: 'daily_allowance', value: '55'}, {type: 'save', requestId: 'r1'},
+      {type: 'edit', field: 'daily_allowance', value: '50'}, {type: status, receipt: {status: status === 'accepted' ? 'saved' : 'duplicate', version: 2}});
+    ({state} = run(state, {type: 'loaded', seq: readSeq(effects), read: read(2, CAP55)}));
+    assert.deepEqual([state.edited.daily_allowance, form.fieldText(state, 'daily_allowance'), isDirty(state), state.base_version], [50, '50', true, 2]);
+  });
+}
+
+test('E75, R7: an edit back to the stored value stays after a DR1 read while the save is in flight', () => {
+  const {state} = run(initialForm(read(1)), {type: 'edit', field: 'daily_allowance', value: '55'}, {type: 'save', requestId: 'r1'},
+    {type: 'edit', field: 'daily_allowance', value: '50'}, {type: 'readStarted'}, {type: 'loaded', seq: 1, read: read(2, CAP55)});
+  assert.deepEqual([state.edited.daily_allowance, form.fieldText(state, 'daily_allowance'), isDirty(state), state.base_version, state.in_flight?.request_id],
+    [50, '50', true, 1, 'r1']);
+});
+
+const K2 = {key: 'k2', query: 'q2', subject_ids: ['s2']};
+const EMPTY = {key: '', query: '', subject_ids: []};
+const keywordEdit = (part, value) => ({type: 'edit', field: 'keywords', index: 0, part, value});
+/** Each document field and row change: [name, stored document, the edit before the save, the edit back after the save]. */
+const REVERT_ROWS = [
+  ['timezone', D0, {type: 'edit', field: 'timezone', value: 'UTC'}, {type: 'edit', field: 'timezone', value: 'Asia/Seoul'}],
+  ['daily_at', D0, {type: 'edit', field: 'daily_at', value: '10:00'}, {type: 'edit', field: 'daily_at', value: '09:00'}],
+  ['lookback_days', D0, {type: 'edit', field: 'lookback_days', value: '8'}, {type: 'edit', field: 'lookback_days', value: '7'}],
+  ['daily_allowance', D0, {type: 'edit', field: 'daily_allowance', value: '55'}, {type: 'edit', field: 'daily_allowance', value: '50'}],
+  ['keyword key', D0, keywordEdit('key', 'b'), keywordEdit('key', 'sunscreen')],
+  ['keyword query', D0, keywordEdit('query', 'changed'), keywordEdit('query', 'sunscreen review')],
+  ['keyword subject_ids', D0, keywordEdit('subject_ids', 'brand:b'), keywordEdit('subject_ids', 'product:sunscreen')],
+  ['a removed row', D0, {type: 'addKeyword'}, {type: 'removeKeyword', index: 1}],
+  ['an added row', {...D0, keywords: [...D0.keywords, EMPTY]}, {type: 'removeKeyword', index: 1}, {type: 'addKeyword'}],
+];
+
+for (const [name, stored, change, back] of REVERT_ROWS) {
+  test(`S16-R2-C3: ${name} changed back during a save stays after the read of the saved version`, () => {
+    const {state: sent, effects: sentEffects} = run(initialForm(read(1, stored)), change, {type: 'save', requestId: 'r1'});
+    const saved = commands(sentEffects)[0].body.payload;
+    assert.notDeepEqual(saved, stored);
+    let {state, effects} = run(sent, back, {type: 'accepted', receipt: {status: 'saved', version: 2}});
+    assert.deepEqual(state.edited, stored);
+    ({state} = run(state, {type: 'loaded', seq: readSeq(effects), read: read(2, saved)}));
+    assert.deepEqual([state.edited, isDirty(state), state.base_version], [stored, true, 2]);
+  });
+}
+
+test('R7: an edit that equals the saved version is clean after its read, and a later read takes a newer version', () => {
+  let {state, effects} = run(initialForm(read(1)), {type: 'save', requestId: 'r1'}, {type: 'edit', field: 'daily_allowance', value: '55'},
+    {type: 'accepted', receipt: {status: 'saved', version: 2}});
+  ({state} = run(state, {type: 'loaded', seq: readSeq(effects), read: read(2, CAP55)}));
+  assert.deepEqual([isDirty(state), state.base_version], [false, 2]);
+  ({state} = run(state, {type: 'readStarted'}, {type: 'loaded', seq: 2, read: read(3, CAP60)}));
+  assert.deepEqual([state.edited.daily_allowance, isDirty(state)], [60, false]);
+});
+
+/** The positive rules of S16-R2-C2 (R3) and S16-R2-C3 (R7), each with one mutation that the checker must find at the default alphabet. */
 const ROUND2_MUTANTS = {
   'R3: the resend is inert': (state, event) => (event.type === 'resend' ? {state, effects: []} : reduceForm(state, event)),
+  'R7: a read forgets the edit made after the send': (state, event) => reduceForm(event.type === 'loaded' ? {...state, edited_since_send: null} : state, event),
 };
 
 for (const [rule, mutant] of Object.entries(ROUND2_MUTANTS)) {

@@ -18,7 +18,10 @@
  * the same state and the same effects. A recovery then uses the newest applied read: load current takes its document and version, and
  * keep mine saves at its version only when its actions hold `configure_schedule`.
  *
- * R3 (S16-R2-C2): a resend while a result is not known, with no command in flight, no pending
+ * The model also records the fact "the user edited the form after the send" (`phase`, S16-R2-C3) from the events, not from the
+ * reducer: it starts at the send of a new command, an exact resend keeps it, and it ends at a refusal, at a conflict and at the first
+ * DR1 read applied while no command is in flight or unknown. R7: while it holds an edit, an applied read keeps the edits unless they
+ * equal the document of that read. R3 (S16-R2-C2): a resend while a result is not known, with no command in flight, no pending
  * recovery read other than a check and (for a save) `configure_schedule`, sends exactly the retained command and keeps the edits.
  *
  * A sequence holds at most `depth` events (default 8); the internal steps "the owner applies a command" and "the owner serves a read"
@@ -84,13 +87,15 @@ export function checkForm(form, changes = {}) {
   const seen = new Set();
   const start = () => {
     const server = {version: 1, mode: 'offline', doc: clone(D0), saved: {}};
-    return {st: clone(initialForm(dr1(server), 0)), server, net: [], ids: 0, used: {}, left: {...budget}, broken: null, keep: null};
+    return {st: clone(initialForm(dr1(server), 0)), server, net: [], ids: 0, used: {}, left: {...budget}, broken: null, keep: null,
+      phase: null};
   };
 
   /** Dispatch one event to tab A, perform its effects and check the rules of the transition. */
   function dispatch(w, event) {
     const before = w.st;
     const keep = w.keep;
+    const phase = w.phase;
     const choosing = before.conflict?.kind === 'save' && before.conflict.read !== 'pending';
     const {state, effects} = reduceForm(before, clone(event));
     const after = clone(state);
@@ -121,6 +126,11 @@ export function checkForm(form, changes = {}) {
     }
     if (event.type === 'loaded') {
       const resolving = before.waiting?.seq === event.seq ? before.waiting.purpose : null;
+      const document = event.read.current?.document ?? DEFAULTS;
+      if (!older && phase?.edited && resolving !== 'loadCurrent' && !same(before.edited, document) && !same(before.edited, after.edited)) {
+        fail('R7: a DR1 read replaced an edit made after the send');
+      }
+      if (!older && after.in_flight === null && after.uncertain === null) w.phase = null;
       if (resolving === 'loadCurrent' && !(same(after.edited, after.stored.document) && after.base_version === after.stored.version)) {
         fail('R4: load current did not take the newest applied read');
       }
@@ -161,6 +171,8 @@ export function checkForm(form, changes = {}) {
       }
       if (!same(before.edited, after.edited)) fail('R3: the resend changed the edits');
     }
+    if (event.type === 'edit' && phase !== null) w.phase = {edited: true};
+    if ((event.type === 'refused' || event.type === 'conflict') && before.in_flight !== null) w.phase = null;
     for (const effect of effects) {
       if (effect.kind === 'read') {
         w.net.push({t: 'read', seq: effect.seq, snap: null});
@@ -191,6 +203,7 @@ export function checkForm(form, changes = {}) {
         if (before.waiting?.purpose !== 'keepMine' || command !== 'save') fail('R5: a read started a command that is not keep mine');
         else if (body.expected_head !== newest.version || requestId in w.used) fail('R5: keep mine did not save at the newest read version with a new ID');
       }
+      if (before.uncertain === null) w.phase = {edited: false};      // a new command; an exact resend keeps the fact
       w.used[requestId] = clone(body);
       w.net.push({t: 'cmd', command, body: clone(body), applied: null});
     }
@@ -281,7 +294,7 @@ export function checkForm(form, changes = {}) {
     const abstract = {st: {...st, last_read_seq: rank(st.last_read_seq), next_seq: rank(st.next_seq),
       waiting: st.waiting === null ? null : {...st.waiting, seq: rank(st.waiting.seq)}},
       net: w.net.map(item => (item.t === 'read' ? {...item, seq: rank(item.seq)} : item)), server: {...w.server, saved}, used,
-      broken: w.broken, keep: w.keep};
+      broken: w.broken, keep: w.keep, phase: w.phase};
     void result; void notice; void texts; void touched; void locale;
     const names = new Map();
     return JSON.stringify(abstract).replace(/(?<=[":])r[0-9]+(?=")/g, name => {
