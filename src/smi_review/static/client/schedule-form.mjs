@@ -235,13 +235,14 @@ function resolveRead(next, effects, event, ok) {
     return false;
   }
   const read = event.read;
+  // S16-R1-C1: a recovery resolves against the newest applied read. When `apply` rejects an older read, `next.stored` and
+  // `next.allowed` still hold the newer read, so no value of the rejected read reaches the form or a command.
   if (waiting.purpose === 'loadCurrent') {
     apply(next, event.seq, read);
-    const stored = storedOf(read);
-    next.edited = copy(stored.document);
+    next.edited = copy(next.stored.document);
     next.texts = {};
     next.fields_touched = [];
-    next.base_version = stored.version;
+    next.base_version = next.stored.version;
     next.conflict = null;
     return true;
   }
@@ -249,15 +250,14 @@ function resolveRead(next, effects, event, ok) {
     // Keep mine sends the edits that the conflict kept, also when they equal the document that the form had loaded. When it cannot
     // send, the choice stays a state fact: the conflict and its actions stay until a read allows the save (`release`).
     apply(next, event.seq, read, true);
-    const allowed = read.allowed_actions ?? [];
-    const blocked = !allowed.includes(ACTION.save) || next.in_flight !== null || next.uncertain !== null;
+    const blocked = !next.allowed.includes(ACTION.save) || next.in_flight !== null || next.uncertain !== null;
     if (blocked || formDocument(next) === null) {
-      next.conflict = {kind: 'save', current_version: read.version, read: 'idle', keep: true};
+      next.conflict = {kind: 'save', current_version: next.stored.version, read: 'idle', keep: true};
       next.notice = blocked ? 'discovery.form.liveBlocksSave' : 'discovery.form.fieldErrors';
       return true;
     }
     next.conflict = null;
-    next.base_version = read.version;
+    next.base_version = next.stored.version;
     send(next, effects, 'save', waiting.requestId, commandBody(next, 'save', waiting.requestId));
     return true;
   }
