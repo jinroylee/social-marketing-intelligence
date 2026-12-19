@@ -12,9 +12,8 @@ from smi_ingestion.db import Database
 from smi_ingestion.evidence_sets import ActorContext
 
 from smi_ingestion.evidence import EvidenceError
-from smi_ingestion.stored_json import marked_loads
 
-from .stored import allowance_valid, day as stored_day, instant, readable_zone, unreadable
+from .stored import allowance_valid, bounded_loads, day as stored_day, instant, readable_zone, unreadable
 
 
 class ScheduledPostAllowance:
@@ -125,7 +124,7 @@ class ScheduledPostAllowance:
                     start = datetime.combine(accounting_day, time(), zone).astimezone(timezone.utc)
                     end = datetime.combine(accounting_day + timedelta(days=1), time(), zone).astimezone(timezone.utc)
                     cursor = connection.cursor()
-                    set_json_loads(marked_loads, cursor)
+                    set_json_loads(bounded_loads, cursor)
                     configuration = cursor.execute('SELECT version,document FROM keyword_schedule_configurations WHERE workspace_id=%s AND recorded_at < %s '
                                                    'ORDER BY version DESC LIMIT 1', (self.workspace_id, end)).fetchone()
                     if configuration is None:

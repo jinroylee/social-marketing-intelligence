@@ -13,14 +13,13 @@ from zoneinfo import ZoneInfo
 from psycopg.types.json import Jsonb, set_json_loads
 
 from .allowance import ScheduledPostAllowance
-from .stored import UNPARSED, allowance_valid, bounded, day as stored_day, instant, parse_instant, readable_zone, unreadable
+from .stored import UNPARSED, allowance_valid, bounded, bounded_loads, day as stored_day, instant, parse_instant, readable_zone, unreadable
 from .timezones import ACCOUNTING_TIMEZONE_SET
 
 from smi_ingestion.adapters.tiktok_keyword import ROUTE as LIVE_ROUTE
 from smi_ingestion.db import Database
 from smi_ingestion.evidence import EvidenceError
 from smi_ingestion.evidence_sets import ActorContext
-from smi_ingestion.stored_json import marked_loads
 
 if TYPE_CHECKING:
     from smi_tasks import AcquisitionTasks
@@ -297,7 +296,7 @@ class ScheduledDiscovery:
         with self.db.connect() as connection:
             connection.execute('SELECT pg_advisory_xact_lock(hashtext(%s))', ('keyword-schedule:' + self.workspace_id,))
             cursor = connection.cursor()
-            set_json_loads(marked_loads, cursor)
+            set_json_loads(bounded_loads, cursor)
             saved = cursor.execute('SELECT version,request_digest,route_authority FROM keyword_schedule_configurations '
                                    'WHERE workspace_id=%s AND request_id=%s', (self.workspace_id, identity)).fetchone()
             if saved is not None:
@@ -376,7 +375,7 @@ class ScheduledDiscovery:
         with self.db.connect() as connection:
             connection.execute('SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY')
             cursor = connection.cursor()
-            set_json_loads(marked_loads, cursor)
+            set_json_loads(bounded_loads, cursor)
             schedule = cursor.execute('SELECT accounting_timezone,current_version,last_tick_at::text AS last_tick_at FROM keyword_schedules WHERE workspace_id=%s',
                                       (self.workspace_id,)).fetchone()
             configurations = cursor.execute(_VERSIONS_SQL, (self.workspace_id,)).fetchall()
@@ -406,7 +405,7 @@ class ScheduledDiscovery:
             raise EvidenceError('invalid_schedule_configuration_version')
         with self.db.connect() as connection:
             cursor = connection.cursor()
-            set_json_loads(marked_loads, cursor)
+            set_json_loads(bounded_loads, cursor)
             row = cursor.execute(_VERSION_SQL, (self.workspace_id, version)).fetchone()
         if row is None:
             raise EvidenceError('schedule_configuration_not_found')
@@ -424,7 +423,7 @@ class ScheduledDiscovery:
         occurrence_id = str(uuid.UUID(occurrence_id))
         with self.db.connect() as connection:
             cursor = connection.cursor()
-            set_json_loads(marked_loads, cursor)
+            set_json_loads(bounded_loads, cursor)
             row = cursor.execute(_OCCURRENCE_SQL, (occurrence_id, self.workspace_id)).fetchone()
         if row is None:
             raise EvidenceError('schedule_occurrence_not_found')
@@ -471,8 +470,8 @@ class ScheduledDiscovery:
                                                (self.workspace_id, schedule['current_version'])).fetchone()
             if configuration is None:  # S16-R1-C4: a head without its version row is unreadable state
                 raise EvidenceError(SCHEDULE_STATE_UNREADABLE)
-            document = marked_loads(configuration['document'])
-            authority = marked_loads(configuration['route_authority']) if configuration['route_authority'] is not None else None
+            document = bounded_loads(configuration['document'])
+            authority = bounded_loads(configuration['route_authority']) if configuration['route_authority'] is not None else None
             zone = readable_zone(schedule['accounting_timezone'])
             last_tick, recorded = parse_instant(schedule['last_tick_at']), parse_instant(configuration['recorded_at'])
             # An intact authority that is not live keeps the rule before S16 for the runtime tick (a refused occurrence).

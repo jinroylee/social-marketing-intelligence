@@ -15,6 +15,7 @@ import json
 import re
 import shutil
 import subprocess
+import time
 import uuid
 from pathlib import Path
 
@@ -22,8 +23,9 @@ import pytest
 from psycopg import sql as psql
 
 from smi_ingestion.evidence import EvidenceError
+from smi_ingestion.stored_json import DAMAGED, intact
 from smi_tasks.schedules import DOCUMENT_KEYS
-from smi_tasks.schedules.stored import MAX_DEPTH
+from smi_tasks.schedules.stored import DECODE_DEPTH, MAX_DEPTH, bounded, bounded_loads
 from decisions_support import Api, sql
 from test_discovery_api import app_for, ok, refused
 from test_discovery_owner import UNREADABLE, tables, tamper
@@ -221,8 +223,8 @@ def raw_columns(statement: str) -> set[str]:
     return found
 
 
-def plain_loads(source: str, name: str) -> list[tuple[str, int, set[str]]]:
-    """(function, line, columns) for each execute of a raw jsonb SELECT on a cursor without ``set_json_loads(marked_loads, …)``."""
+def plain_loads(source: str, name: str, loader: str = 'bounded_loads') -> list[tuple[str, int, set[str]]]:
+    """(function, line, columns) for each execute of a raw jsonb SELECT on a cursor without ``set_json_loads(<loader>, …)``."""
     tree = ast.parse(source)
     constants = {target.id: node.value.value for node in tree.body if isinstance(node, ast.Assign)
                  for target in node.targets if isinstance(target, ast.Name) and isinstance(node.value, ast.Constant)
@@ -234,7 +236,7 @@ def plain_loads(source: str, name: str) -> list[tuple[str, int, set[str]]]:
     for function in (node for node in ast.walk(tree) if isinstance(node, ast.FunctionDef)):
         marked = {call.args[1].id for call in ast.walk(function) if isinstance(call, ast.Call) and isinstance(call.func, ast.Name)
                   and call.func.id == 'set_json_loads' and len(call.args) == 2 and isinstance(call.args[0], ast.Name)
-                  and call.args[0].id == 'marked_loads' and isinstance(call.args[1], ast.Name)}
+                  and call.args[0].id == loader and isinstance(call.args[1], ast.Name)}
         for call in (node for node in ast.walk(function) if isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute)
                      and node.func.attr == 'execute' and node.args):
             first = call.args[0]
@@ -259,10 +261,49 @@ def test_every_stored_jsonb_load_of_the_schedule_owner_is_damage_aware():
 def test_the_structural_scan_finds_the_plain_tick_load_of_the_code_before_this_fix():
     """The mutation that the scan catches: the tick at 3069f603 read `route_authority` with the plain decoder."""
     before = subprocess.run([shutil.which('git') or 'git', 'show', f'3069f603:{PACKAGE}/__init__.py'], cwd=ROOT, capture_output=True, text=True, check=True).stdout
-    assert [(function, columns) for function, _, columns in plain_loads(before, '__init__.py')] == [('tick', {'route_authority'})]
+    assert [(function, columns) for function, _, columns in plain_loads(before, '__init__.py', 'marked_loads')] == [('tick', {'route_authority'})]
     assert raw_columns('SELECT version,document::text AS document,route_authority FROM keyword_schedule_configurations') == {'route_authority'}
     assert raw_columns('SELECT version,document::text AS document FROM keyword_schedule_configurations') == set()
     assert raw_columns('SELECT * FROM keyword_schedules') == set()        # near miss: a table without stored jsonb
+
+
+def test_s16_r2_c1_the_scan_finds_every_cursor_of_the_decoder_that_depends_on_the_recursion_limit():
+    """The mutation that the scan catches: at 59bab723 each cursor used `marked_loads`, whose result depends on the decoder limit."""
+    found = {}
+    for file in ('__init__.py', 'allowance.py'):
+        before = subprocess.run([shutil.which('git') or 'git', 'show', f'59bab723:{PACKAGE}/{file}'], cwd=ROOT, capture_output=True, text=True,
+                                check=True).stdout
+        found[file] = sorted(function for function, _, _ in plain_loads(before, file))
+    # One entry for each execute of a raw jsonb SELECT.
+    assert found == {'__init__.py': ['_command', '_command', 'read', 'read', 'read_configuration', 'read_occurrence'], 'allowance.py': ['read']}
+
+
+def test_s16_r2_c1_only_the_bounded_loader_of_the_schedule_owner_calls_marked_loads():
+    """`stored.bounded_loads` is the one decoder of stored schedule jsonb; no other module of the package names `marked_loads`."""
+    names = {path.name: sorted({node.id for node in ast.walk(ast.parse(path.read_text())) if isinstance(node, ast.Name) and node.id == 'marked_loads'}
+                               | {alias.name for node in ast.walk(ast.parse(path.read_text())) if isinstance(node, ast.ImportFrom)
+                                  for alias in node.names if alias.name == 'marked_loads'})
+             for path in sorted((ROOT / PACKAGE).glob('*.py'))}
+    assert {name: found for name, found in names.items() if found} == {'stored.py': ['marked_loads']}
+
+
+def test_s16_r2_c1_the_loader_damages_only_the_too_deep_container_on_every_interpreter():
+    """Pure: depths far above every decoder limit (3.14 refuses about 57,745) damage one field; the scan time grows linearly."""
+    for depth in (DECODE_DEPTH + 1, 10_000, 100_000, 400_000):
+        value = bounded_loads('{"a": ' + nested(depth) + ', "b": "x[{\\\\\\"]", "c": [1, {"d": "]}"}]}')
+        assert (value['b'], value['c'], bounded(value['a'])) == ('x[{\\"]', [1, {'d': ']}'}], False), depth
+        assert not intact(value['a'])
+    control = bounded_loads(nested(DECODE_DEPTH))                     # the deepest container that the decoder gets stays
+    assert intact(control)
+    assert bounded_loads(b'{"x": [1, "[[["]}') == {'x': [1, '[[[']}     # the driver gives bytes
+    assert bounded_loads('{"x": 1e400}')['x'] is DAMAGED                # the number rule of `marked_loads` stays
+    assert bounded_loads('[' * 100_000) is DAMAGED and bounded_loads(b'\xff') is DAMAGED
+    times = []
+    for depth in (200_000, 400_000):
+        started = time.perf_counter()
+        bounded_loads(nested(depth))
+        times.append(time.perf_counter() - started)
+    assert times[1] < 4 * times[0] + 0.05, times
 
 
 # S16 round 1 (S16-R1-C2, C3, C4, C6): the rules of the Answerer; expected values are literals of the rules.

@@ -6,15 +6,22 @@ a zone that ``ZoneInfo`` refuses, too deep nesting) reads as the unreadable valu
 Times are selected as text (``column::text``), so the database driver never decodes them.
 """
 
+import re
 from datetime import UTC, date, datetime
 from typing import Any
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
-from smi_ingestion.stored_json import intact
+from smi_ingestion.stored_json import intact, marked_loads
 
 VALUE_UNREADABLE = 'schedule_value_unreadable'
 # The deepest stored JSON value that a read returns; a deeper value reads as unreadable.
 MAX_DEPTH = 32
+# The deepest container that ``bounded_loads`` gives to the decoder. Each reader applies ``bounded`` to a stored value or to one
+# field of it, so a container below this depth is already unreadable; the C decoder limit (about 9,938 on 3.12 and 3.13, about
+# 57,745 on 3.14) is never reached.
+DECODE_DEPTH = 2 * MAX_DEPTH
+# A JSON string (with its escapes) or one bracket; text between them holds no bracket.
+_TOKENS = re.compile(r'"[^"\\]*(?:\\.[^"\\]*)*"|[\[\]{}]')
 _ZONE_NAME_LIMIT = 200
 
 
@@ -116,3 +123,37 @@ def bounded(value: Any) -> bool:
                 return False
             stack.extend((child, depth + 1) for child in (item.values() if isinstance(item, dict) else item))
     return True
+
+
+def bounded_loads(data: Any) -> Any:
+    """Decode one stored schedule jsonb value with ``marked_loads``, after each container that opens deeper than
+    ``DECODE_DEPTH`` becomes ``NaN`` (S16-R2-C1).
+
+    ``marked_loads`` decodes ``NaN`` as ``DAMAGED``, so a too deep container damages only the field that holds it, and the
+    result does not depend on the recursion limit of the interpreter. The scan is iterative. Text that is not UTF-8 or not
+    balanced goes to ``marked_loads`` unchanged (a refused decode is ``DAMAGED``).
+    """
+    if isinstance(data, (bytes, bytearray, memoryview)):
+        try:
+            text = bytes(data).decode()
+        except UnicodeDecodeError:
+            return marked_loads(bytes(data))
+    elif isinstance(data, str):
+        text = data
+    else:
+        return marked_loads(data)
+    parts, depth, start, last = [], 0, None, 0
+    for match in _TOKENS.finditer(text):
+        mark = match.group()
+        if mark in ('[', '{'):
+            depth += 1
+            if depth == DECODE_DEPTH + 1 and start is None:
+                start = match.start()
+        elif mark in (']', '}'):
+            if start is not None and depth == DECODE_DEPTH + 1:
+                parts += [text[last:start], 'NaN']
+                start, last = None, match.end()
+            depth -= 1
+    if start is not None or depth != 0:
+        return marked_loads(text)
+    return marked_loads(''.join(parts) + text[last:] if parts else text)
