@@ -62,9 +62,9 @@ class ScheduleConflict(EvidenceError):
 def configuration_mode(route_authority: Any) -> str:
     """The one mode predicate of a stored ``route_authority`` (S16 gap 3, S16-G1).
 
-    None is ``offline``; an intact object of bounded depth (``stored.bounded``, the rule of
-    ``authority_view``) whose ``route`` is a non-empty string is ``live``; every other value
-    (``{}``, ``[]``, a scalar, an object without ``route``, a damaged or too deep object) is ``unreadable``.
+    None is ``offline``; an intact object of bounded depth (``stored.bounded``) whose ``route`` is a
+    non-empty string is ``live``; every other value (``{}``, ``[]``, a scalar, an object without
+    ``route``, a damaged or too deep object) is ``unreadable``. ``authority_view`` shows only a ``live`` value.
     """
     if route_authority is None:
         return 'offline'
@@ -152,10 +152,11 @@ def document_readable(document: Any) -> bool:
 
 
 def authority_view(route_authority: Any) -> Any:
-    """A stored ``route_authority`` for a read: null, an intact object of bounded depth, else the unreadable value."""
+    """A stored ``route_authority`` for a read: null, a live authority (``configuration_mode`` ``live``) unchanged, else the
+    unreadable value (S16-R1-C3: also an empty object, an object without ``route`` and an empty route)."""
     if route_authority is None:
         return None
-    return route_authority if isinstance(route_authority, dict) and bounded(route_authority) else unreadable()
+    return route_authority if configuration_mode(route_authority) == 'live' else unreadable()
 
 
 def request_digest(body: dict[str, Any]) -> str:
