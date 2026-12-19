@@ -549,3 +549,29 @@ for (const [rule, [prefix, mutant]] of Object.entries(ROUND3_MUTANTS)) {
     console.log(`${rule}: ${Object.keys(out.violations).join('; ')}`);
   });
 }
+
+for (const recovery of ['keepMine', 'loadCurrent']) {
+  test(`R5, R6: a ${recovery} read below the version of a later receipt counts as a failed read (S16-R3-C1)`, () => {
+    // A save conflict (tab B saved v2), a tick while the conflict stays, the recovery read (v2), tab B activates (v3), the tick receipt v3.
+    let {state, effects} = run(initialForm(read(1)), editCap('55'), {type: 'save', requestId: 'r1'}, {type: 'conflict', currentVersion: 2},
+      {type: 'tick', requestId: 'r2'}, {type: recovery, requestId: 'r3'});
+    const seq = readSeq(effects);
+    ({state, effects} = run(state, {type: 'accepted', receipt: {status: 'acknowledged', version: 3}},
+      {type: 'loaded', seq, read: read(2, D0)}));
+    assert.deepEqual(commands(effects), []);
+    assert.deepEqual([state.conflict?.kind, state.conflict?.read, state.edited.daily_allowance, state.base_version, state.stored.version],
+      ['save', 'failed', 55, 3, 1]);
+  });
+}
+
+/** The recovery rule of S16-R3-C1 with one mutation, in a budget of the events of its path. */
+const RECOVERY_FLOOR_BUDGET = Object.freeze({depth: 8, editEqual: 0, editDifferent: 0, activate: 0, deactivate: 0, loadCurrent: 0, checkSaved: 0,
+  resend: 0, reload: 0, lostResponse: 0, lostRequest: 0, readFailed: 0, row: 0, timerRead: 0, bDeactivate: 0, save: 1, firstOnly: true});
+
+test('S16-R3-C1: the checker finds the mutation: a recovery read ignores the receipt version', () => {
+  const mutant = (state, event) => reduceForm(event.type === 'loaded' && state.waiting?.seq === event.seq ? {...state, receipt: null} : state, event);
+  const out = checkForm({...form, reduceForm: mutant}, RECOVERY_FLOOR_BUDGET);
+  assert.ok(Object.keys(out.violations).some(text => text.startsWith('R5, R6') || text.startsWith('R6')), JSON.stringify(out.violations));
+  console.log(`a recovery read ignores the receipt version: ${Object.keys(out.violations).join('; ')}`);
+  assert.deepEqual(checkForm(form, {...RECOVERY_FLOOR_BUDGET, firstOnly: false}).violations, {});
+});

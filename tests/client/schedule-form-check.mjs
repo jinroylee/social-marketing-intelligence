@@ -33,6 +33,7 @@
  */
 import {hash} from 'node:crypto';
 import {pathToFileURL} from 'node:url';
+import {deflateRawSync, inflateRawSync} from 'node:zlib';
 
 /** The default budget: the largest number of each event in one sequence. */
 export const BUDGET = Object.freeze({depth: 8, editEqual: 1, editDifferent: 1, save: 2, activate: 1, deactivate: 1, tick: 1, keepMine: 1,
@@ -130,8 +131,15 @@ export function checkForm(form, changes = {}) {
         current: event.read.current === null ? null : {version, document}, allowed_actions: flipped}}));
       if (!same(twin.state, state) || !same(twin.effects, effects)) fail('R1: a value of a rejected older DR1 read reached the form');
     }
+    // A recovery whose newest applied read is below the receipt version has no current read: it counts as a failed read (S16-R3-C1).
+    const recovering = event.type === 'loaded' && before.waiting?.seq === event.seq ? before.waiting.purpose : null;
+    const stale = (recovering === 'loadCurrent' || recovering === 'keepMine') && floor !== null && newest.version < floor;
+    if (stale && (after.conflict?.kind !== 'save' || after.conflict.read !== 'failed' || !same(before.edited, after.edited)
+      || effects.some(e => e.kind === 'command'))) {
+      fail('R5, R6: a recovery below the receipt version did not count as a failed read');
+    }
     if (event.type === 'loaded') {
-      const resolving = before.waiting?.seq === event.seq ? before.waiting.purpose : null;
+      const resolving = stale ? null : recovering;
       const document = event.read.current?.document ?? DEFAULTS;
       if (!older && phase?.edited && resolving !== 'loadCurrent' && !same(before.edited, document) && !same(before.edited, after.edited)) {
         fail('R7: a DR1 read replaced an edit made after the send');
@@ -184,7 +192,8 @@ export function checkForm(form, changes = {}) {
     if ((event.type === 'refused' || event.type === 'conflict') && before.in_flight !== null && w.phase?.receipt == null) w.phase = null;
     if ((event.type === 'accepted' || event.type === 'duplicate') && before.in_flight !== null && w.phase !== null) {
       const version = event.receipt.version;
-      w.phase = {...w.phase, receipt: {seq: effects.find(e => e.kind === 'read').seq, version: typeof version === 'number' ? version : null}};
+      const floor = Math.max(typeof version === 'number' ? version : 0, w.phase.receipt?.version ?? 0);
+      w.phase = {...w.phase, receipt: {seq: effects.find(e => e.kind === 'read').seq, version: floor}};
     }
     for (const effect of effects) {
       if (effect.kind === 'read') {
@@ -220,7 +229,7 @@ export function checkForm(form, changes = {}) {
       w.used[requestId] = clone(body);
       w.net.push({t: 'cmd', command, body: clone(body), applied: null});
     }
-    if (event.type === 'loaded' && before.waiting?.purpose === 'keepMine' && before.waiting.seq === event.seq
+    if (event.type === 'loaded' && before.waiting?.purpose === 'keepMine' && before.waiting.seq === event.seq && !stale
       && !newest.allowed.includes('configure_schedule')
       && (effects.some(e => e.kind === 'command') || after.notice !== 'discovery.form.liveBlocksSave')) {
       fail('R5: keep mine without configure_schedule did not show the live block');
@@ -293,9 +302,13 @@ export function checkForm(form, changes = {}) {
   // Subsumption: `visited` maps the key of a state without its remaining budget to the budgets with which it was explored. A state that
   // is reached again with no more budget in any event than one of them is not explored again: the explored copy can make every event
   // sequence that it can make, so it reaches each state and each broken rule that this copy reaches.
-  const visited = new Map(), queue = [], steps = [], violations = {}, ends = {};
+  // Memory: the queue holds each state as compressed bytes outside the JavaScript heap, a budget is a string with one character for
+  // each count, and the step of each state is two numbers (the state it came from and the index of the event name).
+  const visited = new Map(), queue = [], stepFrom = [], stepName = [], stepNames = [], violations = {}, ends = {};
   const names = Object.keys(budget).filter(name => name !== 'firstOnly');
-  const covers = (a, b) => names.every(name => a[name] >= b[name]);
+  const encode = left => String.fromCharCode(...names.map(name => 48 + left[name]));
+  const covers = (a, b) => { for (let i = 0; i < a.length; i++) if (a.charCodeAt(i) < b.charCodeAt(i)) return false; return true; };
+  const nameIndex = name => { let index = stepNames.indexOf(name); if (index < 0) index = stepNames.push(name) - 1; return index; };
   // The key of a state keeps only what a later transition reads: two worlds are the same state when they differ only in the names of
   // the request IDs (renamed in order of first use), in the read sequence numbers with the same order (renamed by rank), in values
   // that only the screen shows (`result`, `notice`, `texts`, `fields_touched`, `locale`), or in saved requests and bodies of IDs that
@@ -322,17 +335,20 @@ export function checkForm(form, changes = {}) {
     });
   };
   const visit = (w, from, name) => {
-    const key = JSON.stringify(w), digest = hash('sha1', normal(w), 'base64');
-    const budgets = visited.get(digest) ?? [];
-    if (budgets.some(left => covers(left, w.left))) return;
-    visited.set(digest, [...budgets.filter(left => !covers(w.left, left)), w.left]);
-    queue.push(key);
-    steps.push([from, name]);
+    const digest = hash('sha1', normal(w), 'base64'), left = encode(w.left);
+    const seen = visited.get(digest);
+    const budgets = seen === undefined ? [] : typeof seen === 'string' ? [seen] : seen;
+    if (budgets.some(other => covers(other, left))) return;
+    const kept = [...budgets.filter(other => !covers(left, other)), left];
+    visited.set(digest, kept.length === 1 ? kept[0] : kept);
+    queue.push(deflateRawSync(JSON.stringify(w), {level: 1}));
+    stepFrom.push(from);
+    stepName.push(name === null ? -1 : nameIndex(name));
   };
   visit(start(), -1, null);
   for (let index = 0; index < queue.length; index++) {
     if (budget.firstOnly && Object.keys(violations).length > 0) break;
-    const w = JSON.parse(queue[index]);
+    const w = JSON.parse(inflateRawSync(queue[index]).toString());
     queue[index] = null;
     if (w.broken) {
       violations[w.broken] = (violations[w.broken] ?? 0) + 1;
@@ -357,7 +373,7 @@ export function checkForm(form, changes = {}) {
   const paths = {};
   for (const [rule, end] of Object.entries(ends)) {
     paths[rule] = [];
-    for (let [from, name] = steps[end]; from >= 0; [from, name] = steps[from]) paths[rule].unshift(name);
+    for (let at = end; stepFrom[at] >= 0; at = stepFrom[at]) paths[rule].unshift(stepNames[stepName[at]]);
   }
   return {states: queue.length, violations, paths, seen: [...seen].filter(name => name !== 'apply' && name !== 'serve').sort()};
 }
