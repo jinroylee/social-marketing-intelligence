@@ -484,3 +484,68 @@ for (const [rule, mutant] of Object.entries(ROUND2_MUTANTS)) {
     console.log(`${rule}: ${Object.keys(out.violations).join('; ')}`);
   });
 }
+
+
+// S16-R3-C1: the end of the fact "edited since the send" and the base after a receipt (R1, R6, R7).
+
+const receipt = (status, version) => ({type: status, receipt: {status: status === 'accepted' ? 'saved' : 'duplicate', version}});
+const editCap = value => ({type: 'edit', field: 'daily_allowance', value});
+
+for (const kind of ['tick', 'activate', 'deactivate', 'save']) {
+  test(`R7, S16-R2-C3: an edit after the receipt stays when another command starts before the post-receipt read (${kind})`, () => {
+    let {state, effects} = run(initialForm(read(1)), editCap('55'), {type: 'save', requestId: 'r1'}, receipt('accepted', 2));
+    const seq = readSeq(effects);
+    ({state, effects} = run(state, editCap('50'), {type: kind, requestId: 'r2'}));
+    assert.deepEqual(commands(effects).map(e => e.requestId), ['r2']);
+    ({state} = run(state, {type: 'loaded', seq, read: read(2, CAP55)}));
+    assert.deepEqual([state.edited.daily_allowance, isDirty(state), state.base_version], [50, true, 2]);
+  });
+}
+
+for (const [name, outcome] of [['a conflict', {type: 'conflict', currentVersion: 3}], ['a refusal', {type: 'refused', reason: 'schedule_request_conflict'}]]) {
+  test(`R7, S16-R2-C3: ${name} of the second command does not end the edit fact of the first receipt`, () => {
+    let {state, effects} = run(initialForm(read(1)), editCap('55'), {type: 'save', requestId: 'r1'}, receipt('accepted', 2));
+    const seq = readSeq(effects);
+    ({state} = run(state, editCap('50'), {type: 'save', requestId: 'r2'}, outcome, {type: 'loaded', seq, read: read(2, CAP55)}));
+    assert.deepEqual([state.edited.daily_allowance, isDirty(state), state.base_version], [50, true, 2]);
+  });
+}
+
+test('R7, S16-R2-C3: after a failed post-receipt read, an edit stays through the next command, its receipt and its read', () => {
+  let {state, effects} = run(initialForm(read(1)), editCap('55'), {type: 'save', requestId: 'r1'}, receipt('accepted', 2));
+  ({state, effects} = run(state, {type: 'readFailed', seq: readSeq(effects)}, editCap('50'), {type: 'tick', requestId: 'r2'},
+    {type: 'accepted', receipt: {status: 'acknowledged', version: 2}}));
+  ({state} = run(state, {type: 'loaded', seq: readSeq(effects), read: read(2, CAP55)}));
+  assert.deepEqual([state.edited.daily_allowance, isDirty(state), state.base_version], [50, true, 2]);
+});
+
+for (const [name, opening] of [
+  ['accepted', [editCap('55'), {type: 'save', requestId: 'r1'}, {type: 'readStarted'}, editCap('50'), receipt('accepted', 2)]],
+  ['duplicate', [editCap('55'), {type: 'save', requestId: 'r1'}, {type: 'readStarted'}, editCap('50'), receipt('duplicate', 2)]],
+  ['exact resend after an unknown result', [editCap('55'), {type: 'save', requestId: 'r1'}, {type: 'readStarted'}, editCap('50'),
+    {type: 'uncertain'}, {type: 'resend'}, receipt('duplicate', 2)]],
+]) {
+  test(`R7, R6: a read that started before the receipt neither ends the edit fact nor lowers the base (${name})`, () => {
+    let {state, effects} = run(initialForm(read(1)), ...opening);
+    assert.deepEqual(effects.filter(e => e.kind === 'read').map(e => e.seq), [1, 2]);
+    ({state} = run(state, {type: 'loaded', seq: 1, read: read(1, D0)}));
+    assert.equal(state.base_version, 2);
+    ({state} = run(state, {type: 'loaded', seq: 2, read: read(2, CAP55)}));
+    assert.deepEqual([state.base_version, state.edited.daily_allowance, isDirty(state)], [2, 50, true]);
+  });
+}
+
+/** The two rules of S16-R3-C1, each with one mutation that the checker must find at the default alphabet. */
+const ROUND3_MUTANTS = {
+  'send resets the fact': ['R7', (state, event) => reduceForm(form.KINDS.includes(event.type) && state.edited_since_send === true
+    ? {...state, edited_since_send: false} : state, event)],
+  'a stale read ends the fact or lowers the base': ['R6', (state, event) => reduceForm(event.type === 'loaded' ? {...state, receipt: null} : state, event)],
+};
+
+for (const [rule, [prefix, mutant]] of Object.entries(ROUND3_MUTANTS)) {
+  test(`S16-R3-C1: the checker finds the mutation: ${rule}`, () => {
+    const out = checkForm({...form, reduceForm: mutant}, {depth: 6, firstOnly: true});
+    assert.ok(Object.keys(out.violations).some(text => text.startsWith(prefix)), JSON.stringify(out.violations));
+    console.log(`${rule}: ${Object.keys(out.violations).join('; ')}`);
+  });
+}

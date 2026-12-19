@@ -18,11 +18,15 @@
  * the same state and the same effects. A recovery then uses the newest applied read: load current takes its document and version, and
  * keep mine saves at its version only when its actions hold `configure_schedule`.
  *
- * The model also records the fact "the user edited the form after the send" (`phase`, S16-R2-C3) from the events, not from the
- * reducer: it starts at the send of a new command, an exact resend keeps it, and it ends at a refusal, at a conflict and at the first
- * DR1 read applied while no command is in flight or unknown. R7: while it holds an edit, an applied read keeps the edits unless they
- * equal the document of that read. R3 (S16-R2-C2): a resend while a result is not known, with no command in flight, no pending
- * recovery read other than a check and (for a save) `configure_schedule`, sends exactly the retained command and keeps the edits.
+ * The model also records the fact "the user edited the form after the send" (`phase`, S16-R2-C3, S16-R3-C1) from the events, not from
+ * the reducer, with the end points of the contract rule R7. It starts at the send of a command when no phase is open; another command
+ * and an exact resend keep it. An edit, an added row or a removed row sets `edited`. An `accepted` or `duplicate` receipt records the
+ * sequence number of its DR1 read and its version (`receipt`). The phase ends at a refusal or a conflict while no receipt read is open,
+ * and at the first DR1 read that is applied, that started at or after the receipt read, and that arrives while no command is in flight
+ * or unknown. R7: while it holds an edit, an applied read keeps the edits unless they equal the document of that read. R6: a read
+ * whose version is below the receipt version is older than the receipt, and no applied read sets `base_version` below it. R3
+ * (S16-R2-C2): a resend while a result is not known, with no command in flight, no pending recovery read other than a check and (for a
+ * save) `configure_schedule`, sends exactly the retained command and keeps the edits.
  *
  * A sequence holds at most `depth` events (default 8); the internal steps "the owner applies a command" and "the owner serves a read"
  * are not counted. With `firstOnly` the check stops at the first broken rule (the mutation tests use it). Run a larger budget by hand: `node tests/client/schedule-form-check.mjs [--depth N] [--form PATH]`.
@@ -33,8 +37,8 @@ import {pathToFileURL} from 'node:url';
 /** The default budget: the largest number of each event in one sequence. */
 export const BUDGET = Object.freeze({depth: 8, editEqual: 1, editDifferent: 1, save: 2, activate: 1, deactivate: 1, tick: 1, keepMine: 1,
   loadCurrent: 1, checkSaved: 1, resend: 1, reload: 1, lostResponse: 1, lostRequest: 1, bSave: 1, bActivate: 1, bDeactivate: 1, timerRead: 2,
-  readFailed: 1});
-export const ALPHABET = Object.freeze(['editEqual', 'editDifferent', 'save', 'activate', 'deactivate', 'tick', 'keepMine', 'loadCurrent',
+  readFailed: 1, row: 1});
+export const ALPHABET = Object.freeze(['editEqual', 'editDifferent', 'addKeyword', 'removeKeyword', 'save', 'activate', 'deactivate', 'tick', 'keepMine', 'loadCurrent',
   'checkSaved', 'resend', 'reload', 'accepted', 'duplicate', 'conflict', 'refused', 'uncertain', 'lostRequest', 'bSaveEqual',
   'bSaveDifferent', 'bActivate', 'bDeactivate', 'timerRead', 'loaded', 'readFailed', 'withheld', 'navigated', 'localeChanged']);
 
@@ -108,7 +112,9 @@ export function checkForm(form, changes = {}) {
     if (event.type === 'localeChanged' && !same(pick(before, FORM), pick(after, FORM))) fail('R8: a locale change changed a form field');
     if ((event.type === 'withheld' || event.type === 'navigated' || event.type === 'readFailed' && before.waiting?.seq !== event.seq)
       && !same(before, after)) fail(`R8: ${event.type} changed the form`);
-    const older = event.type === 'loaded' && (event.seq < before.last_read_seq || event.read.version < before.stored.version);
+    const floor = phase?.receipt?.version ?? null;
+    const older = event.type === 'loaded' && (event.seq < before.last_read_seq || event.read.version < before.stored.version
+      || floor !== null && event.read.version < floor);
     // The newest applied read after this event: the event read when it is applied, else the read that the form already holds.
     const newest = event.type !== 'loaded' ? null : older ? {version: before.stored.version, allowed: before.allowed}
       : {version: event.read.version, allowed: event.read.allowed_actions};
@@ -130,7 +136,9 @@ export function checkForm(form, changes = {}) {
       if (!older && phase?.edited && resolving !== 'loadCurrent' && !same(before.edited, document) && !same(before.edited, after.edited)) {
         fail('R7: a DR1 read replaced an edit made after the send');
       }
-      if (!older && after.in_flight === null && after.uncertain === null) w.phase = null;
+      if (floor !== null && after.base_version < floor) fail('R6, R7: a DR1 read set the base below the receipt version');
+      const afterReceipt = phase?.receipt == null || event.seq >= phase.receipt.seq;
+      if (!older && afterReceipt && after.in_flight === null && after.uncertain === null) w.phase = null;
       if (resolving === 'loadCurrent' && !(same(after.edited, after.stored.document) && after.base_version === after.stored.version)) {
         fail('R4: load current did not take the newest applied read');
       }
@@ -171,8 +179,13 @@ export function checkForm(form, changes = {}) {
       }
       if (!same(before.edited, after.edited)) fail('R3: the resend changed the edits');
     }
-    if (event.type === 'edit' && phase !== null) w.phase = {edited: true};
-    if ((event.type === 'refused' || event.type === 'conflict') && before.in_flight !== null) w.phase = null;
+    const changed = event.type === 'edit' || (event.type === 'addKeyword' || event.type === 'removeKeyword') && !same(before.edited, after.edited);
+    if (changed && w.phase !== null) w.phase = {...w.phase, edited: true};
+    if ((event.type === 'refused' || event.type === 'conflict') && before.in_flight !== null && w.phase?.receipt == null) w.phase = null;
+    if ((event.type === 'accepted' || event.type === 'duplicate') && before.in_flight !== null && w.phase !== null) {
+      const version = event.receipt.version;
+      w.phase = {...w.phase, receipt: {seq: effects.find(e => e.kind === 'read').seq, version: typeof version === 'number' ? version : null}};
+    }
     for (const effect of effects) {
       if (effect.kind === 'read') {
         w.net.push({t: 'read', seq: effect.seq, snap: null});
@@ -203,7 +216,7 @@ export function checkForm(form, changes = {}) {
         if (before.waiting?.purpose !== 'keepMine' || command !== 'save') fail('R5: a read started a command that is not keep mine');
         else if (body.expected_head !== newest.version || requestId in w.used) fail('R5: keep mine did not save at the newest read version with a new ID');
       }
-      if (before.uncertain === null) w.phase = {edited: false};      // a new command; an exact resend keeps the fact
+      w.phase ??= {edited: false, receipt: null};      // another command and an exact resend keep the fact
       w.used[requestId] = clone(body);
       w.net.push({t: 'cmd', command, body: clone(body), applied: null});
     }
@@ -240,6 +253,11 @@ export function checkForm(form, changes = {}) {
     user('keepMine', next => dispatch(next, {type: 'keepMine', requestId: id(next)}));
     for (const name of ['loadCurrent', 'checkSaved', 'resend', 'reload']) user(name, next => dispatch(next, {type: name}));
     user('timerRead', next => dispatch(next, {type: 'readStarted'}));
+    if (w.left.row > 0) {
+      for (const [name, event] of [['addKeyword', {type: 'addKeyword'}], ['removeKeyword', {type: 'removeKeyword', index: 0}]]) {
+        user(name, next => { next.left.row -= 1; dispatch(next, event); });
+      }
+    }
     // Tab B on the same owner.
     if (w.left.bSave > 0) {
       for (const [name, document] of [['bSaveEqual', stored], ['bSaveDifferent', {...D0, daily_allowance: 9}]]) {
@@ -288,13 +306,14 @@ export function checkForm(form, changes = {}) {
     const used = Object.fromEntries(Object.entries(w.used).filter(([name]) => named(name)));
     const saved = Object.fromEntries(Object.entries(w.server.saved).filter(([key]) => named(key.slice(key.indexOf(':') + 1))));
     const {result, notice, texts, fields_touched: touched, locale, ...st} = w.st;
-    const seqs = [...new Set([st.last_read_seq, st.next_seq, st.waiting?.seq, ...w.net.map(item => item.seq)].filter(Number.isInteger))]
-      .sort((a, b) => a - b);
+    const seqs = [...new Set([st.last_read_seq, st.next_seq, st.waiting?.seq, st.receipt?.seq, w.phase?.receipt?.seq,
+      ...w.net.map(item => item.seq)].filter(Number.isInteger))].sort((a, b) => a - b);
     const rank = value => seqs.indexOf(value);
+    const ranked = receipt => (receipt == null ? receipt : {...receipt, seq: rank(receipt.seq)});
     const abstract = {st: {...st, last_read_seq: rank(st.last_read_seq), next_seq: rank(st.next_seq),
-      waiting: st.waiting === null ? null : {...st.waiting, seq: rank(st.waiting.seq)}},
+      waiting: st.waiting === null ? null : {...st.waiting, seq: rank(st.waiting.seq)}, receipt: ranked(st.receipt)},
       net: w.net.map(item => (item.t === 'read' ? {...item, seq: rank(item.seq)} : item)), server: {...w.server, saved}, used,
-      broken: w.broken, keep: w.keep, phase: w.phase};
+      broken: w.broken, keep: w.keep, phase: w.phase === null ? null : {...w.phase, receipt: ranked(w.phase.receipt)}};
     void result; void notice; void texts; void touched; void locale;
     const names = new Map();
     return JSON.stringify(abstract).replace(/(?<=[":])r[0-9]+(?=")/g, name => {
