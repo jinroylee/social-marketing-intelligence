@@ -315,3 +315,23 @@ def test_e12_an_owner_valid_document_above_the_bound_refuses_every_command(stack
         for path, payload, head in (('/schedules/activation', {'mode': 'offline', 'confirmed': True}, 1), ('/schedules/tick', {}, None)):
             assert refused(client, path, payload, head) == (409, 'conflict', REFUSED)
         assert tables(tasks.db) == before
+
+
+# Every intact object whose mode is unreadable: an empty object, no `route` key, an empty route, a route that is not a string.
+MALFORMED_AUTHORITY = ['{}', '{"route": ""}', '{"other": 1}', '{"route": 5}']
+
+
+def test_e24_e87_a_route_authority_of_unreadable_mode_reads_unreadable_in_dr1_and_dr2(stack, tmp_path):
+    """S16-R1-C3: such an authority shows as the unreadable value in the authority field of every schedule read."""
+    owner, tasks, _, _ = scheduled(stack, tmp_path)
+    owner.save_settings(config(), HUMAN, expected_version=0, request_id=rid())
+    client = Api(app_for(tasks, Clock()))
+    failures = []
+    for value in MALFORMED_AUTHORITY:
+        tamper(tasks.db, 'UPDATE keyword_schedule_configurations SET route_authority=%s::jsonb', (value,))
+        reads = {'DR1': ok(client, '/schedules')[0]['current']['route_authority'],
+                 'DR2': ok(client, '/schedules/configurations/1')[0]['route_authority'],
+                 'owner read': owner.read(HUMAN)['configurations'][-1]['route_authority'],
+                 'owner DR2': owner.read_configuration(1, HUMAN)['route_authority']}
+        failures += [(value, name) for name, view in reads.items() if view != UNREADABLE]
+    assert failures == []
