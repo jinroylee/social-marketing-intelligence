@@ -1,0 +1,39 @@
+{
+ "schema_version": 1,
+ "role": "review",
+ "generation": "6f2fb8c7d60648e3adf4b76a3f678fac",
+ "dispatch_id": "S16-r1-cont",
+ "source": "/Users/makinarocks/smi-h2/sources/review/6f2fb8c7d60648e3adf4b76a3f678fac/tree",
+ "request": "/Users/makinarocks/smi-h2/outputs/review/6f2fb8c7d60648e3adf4b76a3f678fac/dispatches/S16-r1-cont/request.txt",
+ "result": "/Users/makinarocks/smi-h2/outputs/review/6f2fb8c7d60648e3adf4b76a3f678fac/dispatches/S16-r1-cont/result.md",
+ "terminal": {
+  "agent": "claude",
+  "handle": "t6s",
+  "where": "smi / Reviewer"
+ },
+ "database_label": "review",
+ "credential_env": "H2_REVIEW_DB",
+ "lease": "/Users/makinarocks/smi-h2/leases/review.active.json",
+ "inputs": {
+  "external": [],
+  "optional": [],
+  "required": [
+   ".scratch/pilot-roadmap/contracts/H2-contract.md",
+   ".scratch/pilot-roadmap/reviews/H2-constraints.md",
+   ".scratch/pilot-roadmap/reviews/H2-decided.md",
+   ".scratch/pilot-roadmap/reviews/H2-known-issues.md",
+   ".scratch/pilot-roadmap/reviews/H2-accept/accepted.md",
+   ".scratch/pilot-roadmap/reviews/H2-accept-r1-handoff.md",
+   ".scratch/pilot-roadmap/reviews/H2-accept-fix-summary.md"
+  ]
+ },
+ "profile": {
+  "config": "866983075cfa9dc18765664a5379bda0bb2de3fad96ffb9856eecbcdf79354ad",
+  "dependencies": "04bdb6c46712a47f1c4ece7602e053f0446e82e3d72b2cdc152b95a2252deb93",
+  "signature": "612fe479d29aaf6823d50726c64d88a306a043f9df05d2dceae58b0cb79a2259",
+  "uid": 501,
+  "version": 1
+ },
+ "activation_required": true,
+ "sha": "b3e11fbcb33f47eb1c1da55674abcfbdb09ac77d"
+}
