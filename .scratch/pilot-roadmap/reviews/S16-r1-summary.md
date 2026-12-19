@@ -26,3 +26,13 @@
 - E29: the row expects `invalid_keyword_schedule`, but its input is above the document bound, and the defined order checks the bound first. The code keeps the defined order; the test asserts both cases.
 - Existing-test edits are in `tests/test_schedules.py`, `tests/test_live_schedules.py`, `tests/test_schedule_allowance.py` and `tests/test_decisions_commands.py` under S16-Q10. The report lists their exact lines.
 - The runtime interval for the stale bound comes from shell attributes, because DR3 has no interval: stale bound = 3 × runtime interval + revalidation interval.
+
+## S16-gatefix
+
+- E24/AC14: a damaged document field (a 5,000-digit integer, a wrong type, deep nesting) now reads as only that field unreadable; DR1 and DR2 answer 200. Before: 503.
+- E24/E87/E98: the tick loads `route_authority` with the damage-aware decoder; a damaged or too deep authority is mode `unreadable`, and each tick refuses with `schedule_state_unreadable` before any write. Before: 503 at nesting 10,000.
+- E90/R5: keep mine while a read blocks the save keeps the conflict and both actions; the first applied read that allows the save ends it and moves the base to its version. Before: the conflict was cleared, and a later save carried the base of the earlier load.
+- Decisions 4a–4d applied (E29 two cases, E69 reachable combinations, the 4c Risk flag line, the gap-analysis planning snapshot).
+- Evidence: `tests/test_discovery_damage.py` 8 passed; focused managed runs 321 and 55 passed; Node stage 311 of 311 (default checker budget 1,573,488 states; E90 budget 81,880 states, no broken rule); ruff, mypy, 11 import contracts, docs and client catalog pass. The full suite was not run (by the ticket).
+- Report: `.scratch/pilot-roadmap/implementor/S16-gatefix-report.md`.
+

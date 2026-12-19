@@ -228,3 +228,21 @@ Exception kinds: `TypeError` (`json.dumps` of the `DAMAGED` marker), `RecursionE
 | DR3 `RuntimeStore.health` | DR3 | no schedule value | no | no change (E28 tests) |
 
 Structural test: `test_discovery_damage.py` reads the schedule package with `ast`. Each SQL text that selects `document`, `route_authority`, `context` or `*` from a schedule table must run on a cursor with `set_json_loads(marked_loads, …)` or select the column as text, except the two sites above that are named with their reason. The test runs on the code before this fix and finds `tick`.
+
+### 7.3 Step-back note: a reducer branch that clears a fact before the fact it protects is released (IMPLEM-011, IMPLEM-017)
+
+Premise: the save conflict protects one user choice, "keep my edits or load the current version". A branch may clear the conflict only when that choice is completed or replaced. The checker now models the keep-mine choice as a fact (`keep`). The keep-mine choice starts when the user chooses keep mine. The choice ends at load current, at a new conflict, or at the next command. Before the fix, the checker found 978 states that break this rule at depth 10.
+
+| Branch | Clears | Fact that it protects | Released there? | Change |
+|---|---|---|---|---|
+| `resolveRead` keepMine, save allowed | `conflict` | keep mine | yes: the save is sent | no change |
+| `resolveRead` keepMine, save blocked or field errors | `conflict` | keep mine | no | keep the conflict with `keep: true`; the notice shows why |
+| `loaded` (no waiting read) | none before | keep mine | yes, when the applied read allows the save | new `release`: end the conflict, base to the read version |
+| `resolveRead` loadCurrent | `conflict`, edits | the choice is completed: the read document replaces the edits | yes | no change |
+| `resolveRead` reload (conflict of another command) | `conflict` | nothing that is not in the read | yes | no change |
+| `command` | `conflict` (before: every command) | a save conflict protects the edits | only by a save | keep a save conflict for activate, deactivate and tick |
+| `command` | `recent`, `uncertain` (exact resend) | the unknown result | yes: the same request is sent | no change |
+| `apply` | edits, base (clean form only) | dirty edits | a clean form has no edits to protect | no change |
+| `dirty` | no stored flag; derived (`isDirty`) | — | — | the checker refuses a `dirty` field |
+
+A stale keep-mine read (an older version than a read that the form already applied) does not release the conflict. The next applied read releases it. The first depth-10 run found this order: a timer read at v3 was applied before the keep-mine read at v2 (live).
