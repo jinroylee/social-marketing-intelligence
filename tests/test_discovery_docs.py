@@ -116,7 +116,7 @@ def test_d1_docs_dc3_receipt_is_acknowledged_only():
     text = read('docs/local-review.md')
     [row] = [line for line in text.splitlines() if line.startswith('| `POST /api/v1/schedules/tick` (DC3)')]
     assert 'duplicate' not in row and '`acknowledged`' in row
-    [replay] = [sentence for sentence in re.split(r'(?<=\.) ', text) if 'An exact replay of a request ID returns `duplicate`' in sentence]
+    [replay] = [sentence for sentence in re.split(r'(?<=\.) ', text) if 'exact replay of a request ID returns `duplicate`' in sentence]
     assert 'DC1' in replay and 'DC2' in replay
     assert ('DC3 requires its `request_id` and does not store it. A retry is idempotent by day and keyword: it returns `acknowledged` '
             'with no new occurrence (`already_created_today` on the same day).') in text
