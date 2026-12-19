@@ -19,10 +19,14 @@
  * The form is dirty exactly when its canonical document differs from the stored document. An unconfigured schedule has the DR1
  * `defaults` as its stored document, so the untouched default form is not dirty.
  *
- * `edited_since_send` records a user action as a state fact (S16-R2-C3): null when no command is open; false at the send of a new
- * command; true after an edit, an added row or a removed row while the command is in flight, unknown, or between its receipt and the
- * first DR1 read applied after it. An exact resend keeps it; a refusal, a conflict and that first applied read end it. While it is
- * true, a DR1 read replaces the edits only when they equal the document of that read (R7).
+ * `edited_since_send` records a user action as a state fact (S16-R2-C3, S16-R3-C1): null when no command is open; false at the send
+ * of a command when it is null; true after an edit, an added row or a removed row while a command is in flight, unknown, or between
+ * its receipt and the first DR1 read applied after it. Another command and an exact resend keep it. `receipt` (`{seq, version}` or
+ * null) holds the read sequence number of the DR1 read that the last `accepted` or `duplicate` receipt started, and the receipt
+ * version. The fact and `receipt` end at the first applied DR1 read whose sequence number is at least `receipt.seq` and that arrives
+ * while no command is in flight or unknown; a refusal and a conflict end them only when no receipt read is open. While the fact is
+ * true, a DR1 read replaces the edits only when they equal the document of that read (R7). A DR1 read whose version is below
+ * `receipt.version` started before the receipt and is older (R6), so `base_version` never goes below the receipt version.
  */
 
 export const KINDS = Object.freeze(['save', 'activate', 'deactivate', 'tick']);
@@ -102,7 +106,7 @@ export function initialForm(read, seq = 0, locale = 'en') {
   const stored = storedOf(read);
   return deepFreeze({stored, base_version: stored.version, edited: copy(stored.document), texts: {}, fields_touched: [],
     allowed: [...(read.allowed_actions ?? [])], in_flight: null, uncertain: null, conflict: null, check: 'idle', last_read_seq: seq,
-    next_seq: seq, waiting: null, recent: null, notice: null, result: null, locale, edited_since_send: null});
+    next_seq: seq, waiting: null, recent: null, notice: null, result: null, locale, edited_since_send: null, receipt: null});
 }
 
 function emptyKeyword() {
@@ -122,26 +126,29 @@ function startRead(next, effects, purpose) {
   effects.push({kind: 'read', seq: next.next_seq});
 }
 
-/** Send one command; `resend` is the exact resend of the command whose result is not known, which keeps `edited_since_send`. */
-function send(next, effects, kind, requestId, body, resend = false) {
+/** Send one command. A command opens the fact `edited_since_send` and never ends it (R7). */
+function send(next, effects, kind, requestId, body) {
   next.in_flight = {kind, request_id: requestId, body};
-  if (!resend) next.edited_since_send = false;
+  next.edited_since_send ??= false;
   next.result = null;
   next.notice = null;
   effects.push({kind: 'command', command: kind, requestId, body: copy(body)});
 }
 
 /** Apply a DR1 read by R1: an older read changes nothing; a clean form takes the read; a dirty form keeps its edits and base.
- * A read is older when it started before the last applied read, or when its version is below the stored version: two reads can be
- * served in the other order, and the owner version only grows. After an edit since the send of a command, the form is clean only
- * when the edits equal the document of this read (R7, S16-R2-C3). */
+ * A read is older when it started before the last applied read, or when its version is below the stored version or the receipt
+ * version: two reads can be served in the other order, and the owner version only grows. After an edit since the send of a command,
+ * the form is clean only when the edits equal the document of this read (R7, S16-R2-C3). */
 function apply(next, seq, read, keepEdits = false) {
-  if (seq < next.last_read_seq || read.version < next.stored.version) return false;
+  if (seq < next.last_read_seq || read.version < next.stored.version || read.version < (next.receipt?.version ?? 0)) return false;
   const stored = storedOf(read);
   const equal = canonical(next.edited) === canonical(stored.document);
   const unchanged = next.edited_since_send !== true && canonical(next.edited) === canonical(next.stored.document);
   const clean = !keepEdits && (equal || unchanged);
-  if (next.in_flight === null && next.uncertain === null) next.edited_since_send = null;
+  if (next.in_flight === null && next.uncertain === null && (next.receipt === null || seq >= next.receipt.seq)) {
+    next.edited_since_send = null;
+    next.receipt = null;
+  }
   next.stored = stored;
   next.allowed = [...(read.allowed_actions ?? [])];
   next.last_read_seq = seq;
@@ -181,7 +188,7 @@ function command(next, effects, kind, requestId, resend = false) {
       next.uncertain = null;
       next.check = 'idle';
       if (next.waiting?.purpose === 'check') next.waiting = null;
-      send(next, effects, kind, id, body, true);
+      send(next, effects, kind, id, body);
     }
     return;
   }
@@ -256,8 +263,17 @@ function resolveRead(next, effects, event, ok) {
   const read = event.read;
   // S16-R1-C1: a recovery resolves against the newest applied read. When `apply` rejects an older read, `next.stored` and
   // `next.allowed` still hold the newer read, so no value of the rejected read reaches the form or a command.
+  // S16-R3-C1: when the newest applied read is still below the version of a receipt, the recovery has no current read: it counts as a
+  // failed read, so the conflict and its actions stay (R5) and the base never goes below the receipt version (R6, R7).
+  const floor = next.receipt?.version ?? 0;
+  if (waiting.purpose === 'loadCurrent' || waiting.purpose === 'keepMine') {
+    apply(next, event.seq, read, waiting.purpose === 'keepMine');
+    if (next.stored.version < floor) {
+      next.conflict = {...next.conflict, read: 'failed'};
+      return true;
+    }
+  }
   if (waiting.purpose === 'loadCurrent') {
-    apply(next, event.seq, read);
     next.edited = copy(next.stored.document);
     next.texts = {};
     next.fields_touched = [];
@@ -268,7 +284,6 @@ function resolveRead(next, effects, event, ok) {
   if (waiting.purpose === 'keepMine') {
     // Keep mine sends the edits that the conflict kept, also when they equal the document that the form had loaded. When it cannot
     // send, the choice stays a state fact: the conflict and its actions stay until a read allows the save (`release`).
-    apply(next, event.seq, read, true);
     const blocked = !next.allowed.includes(ACTION.save) || next.in_flight !== null || next.uncertain !== null;
     if (blocked || formDocument(next) === null) {
       next.conflict = {kind: 'save', current_version: next.stored.version, read: 'idle', keep: true};
@@ -331,23 +346,25 @@ export function reduceForm(state, event) {
       if (next.in_flight !== null) {
         next.result = {status: event.receipt.status, kind: next.in_flight.kind, receipt: copy(event.receipt)};
         next.in_flight = null;
-        if (typeof event.receipt.version === 'number') next.base_version = event.receipt.version;
+        const version = typeof event.receipt.version === 'number' ? event.receipt.version : null;
+        if (version !== null) next.base_version = version;
         // P31: one DR1 read after each receipt.
         startRead(next, effects, null);
+        next.receipt = {seq: next.next_seq, version: Math.max(version ?? 0, next.receipt?.version ?? 0)};
       }
       break;
     case 'conflict':
       if (next.in_flight !== null) {
         next.conflict = {kind: next.in_flight.kind, current_version: event.currentVersion ?? null, read: 'idle'};
         next.in_flight = null;
-        next.edited_since_send = null;
+        if (next.receipt === null) next.edited_since_send = null;
       }
       break;
     case 'refused':
       if (next.in_flight !== null) {
         next.result = {status: 'refused', kind: next.in_flight.kind, reason: event.reason ?? null};
         next.in_flight = null;
-        next.edited_since_send = null;
+        if (next.receipt === null) next.edited_since_send = null;
       }
       break;
     case 'uncertain':
