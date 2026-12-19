@@ -194,3 +194,37 @@ Counts after the merge: 16 ACs, 114 rows (E01–E114). Rows E85–E114 are new.
 ### 6.5 Questions
 
 None. Each gap has a constraint line or an expected output that the contract can state.
+
+## 7. Gate fix (S16-gatefix)
+
+### 7.1 Decisions
+
+- 4a. E29: `"09:00"` with 300,000 trailing spaces is above the document bound, so DC1 gives 400 `schedule_document_too_large` (the fixed error order of S16-G2). A second case inside the bound (250,000 trailing spaces) gives 400 `invalid_keyword_schedule`. The contract row and `test_e29_…` follow.
+- 4b. E69: the combination `blocked`/`denied`/`unknown`/`not_activated` cannot occur, because an enabled route reads `activated` and a route that is not enabled reads `disabled` (S11 composition, unchanged). The row now states the reachable combinations. The four facets still show as four separate labelled values.
+- 4c. `tests/test_schedule_allowance.py` line 337 (import only) is in the Risk flags.
+- 4d. The planning-snapshot record of the old `implementation-sequence.md` statement is a note in `implementation-roadmap/gap-analysis.md` (and its template), not a plan note. The generator sentence in `source/write_sequence.py` now gives the committed `implementation-sequence.md` text.
+
+### 7.2 Step-back note: damaged stored values (IMPLEM-011, second correction of the AC14 class)
+
+Two defect classes: (1) a measure or a size check that runs on a stored value before the damage check; (2) a load of a stored jsonb value of the schedule tables without `marked_loads`.
+
+Stored jsonb fields: `keyword_schedule_configurations.document` (`timezone`, `daily_at`, `lookback_days`, `daily_allowance`, `keywords`) and `route_authority`; `keyword_schedule_occurrences.context`. Damaged forms (catalog C3.7): integers of 5,000 digits (both signs; control 4,300), `10**400` and `-10**400`, `1e400`, wrong type (text for a number, a number for a text, `[]`, `{}`), nesting 10,000 (control 5,000), and nesting one above `stored.MAX_DEPTH` (32).
+
+Exception kinds: `TypeError` (`json.dumps` of the `DAMAGED` marker), `RecursionError` and `ValueError` (the plain psycopg jsonb decoder: nesting, integers above 4,300 digits).
+
+| Site | Layer | Load | Measure before damage check | Result |
+| --- | --- | --- | --- | --- |
+| `ScheduledDiscovery.read` → `_version` → `document_view` | DR1, owner read | `marked_loads` cursor | yes: `document_bytes` ran first (defect 1) | fixed: per-field view first, then the bound on the view |
+| `read_configuration` → `_version` | DR2 | `marked_loads` cursor | same | fixed by the same change |
+| `configuration_mode` | DR1, DR2, DC1, DC2, DC3, runtime tick, `_live_authority` | value from the caller | no | changed: an object that is not `bounded` (damaged or deeper than 32) is `unreadable`, as `authority_view` already reads it (one predicate, IMPLEM-023) |
+| `_command` (DC1, DC2) | command | `marked_loads` cursor | no (`document_readable` before `json.dumps`) | no change; tests added for every form |
+| `tick` (DC3 and runtime) | command | document `marked_loads`; `route_authority` plain (defect 2) | no | fixed: `route_authority` read as text and `marked_loads`; a damaged authority is `schedule_state_unreadable` for DC3 and the runtime tick before any write |
+| `_occurrence` | DR1, owner read | `marked_loads` cursor | no (`bounded` first) | no change |
+| `ScheduledPostAllowance.read` | DR1 allowance | `marked_loads` cursor | no | no change |
+| `require_occurrence` | `submit_scheduled` | plain `SELECT *` | no | no change: its only caller is `tick`, which reads the row that it wrote in the same transaction |
+| `ScheduledPostAllowance.admit` | worker canonical admission | plain `SELECT *` | no | not changed: a worker path outside the S16 contract (AC14 names DR1–DR3, DC1–DC3 and the runtime tick). A fix needs a new task failure code. Recorded as a known limit |
+| `configure` (trusted Python) | command | no jsonb read | no | no change |
+| DC1 parser `document_bytes(payload)` | HTTP request | the received body | the body is not stored | no change |
+| DR3 `RuntimeStore.health` | DR3 | no schedule value | no | no change (E28 tests) |
+
+Structural test: `test_discovery_damage.py` reads the schedule package with `ast`. Each SQL text that selects `document`, `route_authority`, `context` or `*` from a schedule table must run on a cursor with `set_json_loads(marked_loads, …)` or select the column as text, except the two sites above that are named with their reason. The test runs on the code before this fix and finds `tick`.
