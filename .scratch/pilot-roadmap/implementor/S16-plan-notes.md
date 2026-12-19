@@ -246,3 +246,19 @@ Premise: the save conflict protects one user choice, "keep my edits or load the 
 | `dirty` | no stored flag; derived (`isDirty`) | — | — | the checker refuses a `dirty` field |
 
 A stale keep-mine read (an older version than a read that the form already applied) does not release the conflict. The next applied read releases it. The first depth-10 run found this order: a timer read at v3 was applied before the keep-mine read at v2 (live).
+
+## 8. Correction round 1 (S16-r1fix)
+
+### 8.1 Step-back note: a recovery read that `apply` rejects (IMPLEM-011, second correction of the reducer class)
+
+Premise: a DR1 read that is older than the newest applied read (a lower sequence number or a lower version) carries no value that the form may use. This applies to every read purpose. The E90 fix kept the conflict, but it still took the version and the actions from the read that resolved keep mine. The checker exempted recovery reads from the older-read rule, so it could not find this.
+
+| Read purpose | Values of the read before the fix | After the fix |
+|---|---|---|
+| timer read (no purpose) | `apply` only | no change |
+| `loadCurrent` | document and version of the event read | document and version of `next.stored` (the newest applied read) |
+| `keepMine` | version and `allowed_actions` of the event read; `current_version` of the kept conflict | `next.stored.version` and `next.allowed` |
+| `reload` | none (it clears the conflict of another command) | no change: the newest applied read is at least as new |
+| `check` | none (it ends the unknown result) | no change |
+
+Checker: the exemption is removed. For each rejected read, the checker sends the same event again with a different older read (another document, version and action list). It requires the same state and the same effects. R5 and R9 compare with the newest applied read, and load current must take the newest applied read. A table test covers each of the four purposes against a newer read that allows or blocks the save, in both arrival orders (16 rows).
