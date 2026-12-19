@@ -45,6 +45,11 @@ WRONG = {'timezone': ['5', '[]', '{}', 'true'], 'daily_at': ['900', '[]', '{}', 
          'keywords': ['"x"', '{}', '[42]', '5']}
 
 
+# The failure kinds of one collected case: a failed assertion, a missing refusal (pytest `Failed`), an owner refusal and the
+# crashes seen before the gate fix (a damaged value in `json.dumps`, a decoder recursion).
+CASE_FAILURES = (AssertionError, pytest.fail.Exception, EvidenceError, TypeError, ValueError, RecursionError)
+
+
 def rid() -> str:
     return str(uuid.uuid4())
 
@@ -103,7 +108,7 @@ def test_e24_e98_every_document_field_and_every_damaged_form_reads_only_that_fie
                 assert {k: view[k] for k in DOCUMENT_KEYS if k != name} == {k: config()[k] for k in DOCUMENT_KEYS if k != name}
                 assert version == view
             commands_refuse(owner, tasks.db)
-        except BaseException as error:  # collect every failing case, then fail once with the list
+        except CASE_FAILURES as error:  # collect every failing case, then fail once with the list
             failures.append((name, value[:24], expected, type(error).__name__, str(error)[:120]))
     assert failures == []
 
@@ -166,7 +171,7 @@ def test_e98_a_damaged_route_authority_reads_mode_unreadable_and_every_tick_refu
                 with pytest.raises(EvidenceError, match=REFUSED):
                     call()
             assert tables(tasks.db) == before
-        except BaseException as error:  # collect every failing case
+        except CASE_FAILURES as error:  # collect every failing case
             failures.append((value[:40], type(error).__name__, str(error)[:120]))
     assert failures == []
     # DC2 offline stays accepted when only the mode is unreadable (AC4).
