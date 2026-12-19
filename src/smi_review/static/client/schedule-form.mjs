@@ -18,6 +18,11 @@
  * offers "load current" and "keep mine" for a save or one reload for the other commands; locale, withhold and navigation change no field.
  * The form is dirty exactly when its canonical document differs from the stored document. An unconfigured schedule has the DR1
  * `defaults` as its stored document, so the untouched default form is not dirty.
+ *
+ * `edited_since_send` records a user action as a state fact (S16-R2-C3): null when no command is open; false at the send of a new
+ * command; true after an edit, an added row or a removed row while the command is in flight, unknown, or between its receipt and the
+ * first DR1 read applied after it. An exact resend keeps it; a refusal, a conflict and that first applied read end it. While it is
+ * true, a DR1 read replaces the edits only when they equal the document of that read (R7).
  */
 
 export const KINDS = Object.freeze(['save', 'activate', 'deactivate', 'tick']);
@@ -97,7 +102,7 @@ export function initialForm(read, seq = 0, locale = 'en') {
   const stored = storedOf(read);
   return deepFreeze({stored, base_version: stored.version, edited: copy(stored.document), texts: {}, fields_touched: [],
     allowed: [...(read.allowed_actions ?? [])], in_flight: null, uncertain: null, conflict: null, check: 'idle', last_read_seq: seq,
-    next_seq: seq, waiting: null, recent: null, notice: null, result: null, locale});
+    next_seq: seq, waiting: null, recent: null, notice: null, result: null, locale, edited_since_send: null});
 }
 
 function emptyKeyword() {
@@ -117,8 +122,10 @@ function startRead(next, effects, purpose) {
   effects.push({kind: 'read', seq: next.next_seq});
 }
 
-function send(next, effects, kind, requestId, body) {
+/** Send one command; `resend` is the exact resend of the command whose result is not known, which keeps `edited_since_send`. */
+function send(next, effects, kind, requestId, body, resend = false) {
   next.in_flight = {kind, request_id: requestId, body};
+  if (!resend) next.edited_since_send = false;
   next.result = null;
   next.notice = null;
   effects.push({kind: 'command', command: kind, requestId, body: copy(body)});
@@ -126,11 +133,15 @@ function send(next, effects, kind, requestId, body) {
 
 /** Apply a DR1 read by R1: an older read changes nothing; a clean form takes the read; a dirty form keeps its edits and base.
  * A read is older when it started before the last applied read, or when its version is below the stored version: two reads can be
- * served in the other order, and the owner version only grows. */
+ * served in the other order, and the owner version only grows. After an edit since the send of a command, the form is clean only
+ * when the edits equal the document of this read (R7, S16-R2-C3). */
 function apply(next, seq, read, keepEdits = false) {
   if (seq < next.last_read_seq || read.version < next.stored.version) return false;
   const stored = storedOf(read);
-  const clean = !keepEdits && (canonical(next.edited) === canonical(next.stored.document) || canonical(next.edited) === canonical(stored.document));
+  const equal = canonical(next.edited) === canonical(stored.document);
+  const unchanged = next.edited_since_send !== true && canonical(next.edited) === canonical(next.stored.document);
+  const clean = !keepEdits && (equal || unchanged);
+  if (next.in_flight === null && next.uncertain === null) next.edited_since_send = null;
   next.stored = stored;
   next.allowed = [...(read.allowed_actions ?? [])];
   next.last_read_seq = seq;
@@ -170,7 +181,7 @@ function command(next, effects, kind, requestId, resend = false) {
       next.uncertain = null;
       next.check = 'idle';
       if (next.waiting?.purpose === 'check') next.waiting = null;
-      send(next, effects, kind, id, body);
+      send(next, effects, kind, id, body, true);
     }
     return;
   }
@@ -216,6 +227,12 @@ function edit(next, event) {
     return;
   }
   if (!next.fields_touched.includes(event.field)) next.fields_touched = [...next.fields_touched, event.field];
+  markEdited(next);
+}
+
+/** An edit while a command is open stays until a read shows the same document (R7). */
+function markEdited(next) {
+  if (next.edited_since_send !== null) next.edited_since_send = true;
 }
 
 function resolveRead(next, effects, event, ok) {
@@ -290,12 +307,14 @@ export function reduceForm(state, event) {
       if (Array.isArray(next.edited.keywords) && next.edited.keywords.length < 10) {
         next.edited.keywords = [...next.edited.keywords, emptyKeyword()];
         if (!next.fields_touched.includes('keywords')) next.fields_touched = [...next.fields_touched, 'keywords'];
+        markEdited(next);
       }
       break;
     case 'removeKeyword':
       if (Array.isArray(next.edited.keywords) && event.index >= 0 && event.index < next.edited.keywords.length) {
         next.edited.keywords = next.edited.keywords.filter((_, index) => index !== event.index);
         if (!next.fields_touched.includes('keywords')) next.fields_touched = [...next.fields_touched, 'keywords'];
+        markEdited(next);
       }
       break;
     case 'save':
@@ -321,12 +340,14 @@ export function reduceForm(state, event) {
       if (next.in_flight !== null) {
         next.conflict = {kind: next.in_flight.kind, current_version: event.currentVersion ?? null, read: 'idle'};
         next.in_flight = null;
+        next.edited_since_send = null;
       }
       break;
     case 'refused':
       if (next.in_flight !== null) {
         next.result = {status: 'refused', kind: next.in_flight.kind, reason: event.reason ?? null};
         next.in_flight = null;
+        next.edited_since_send = null;
       }
       break;
     case 'uncertain':
