@@ -2,8 +2,9 @@
  *
  * Argument: a JSON file `{zone, values: {root: [value, ...]}}` whose roots are DISCOVERY_DISPLAY roots. The script prints
  * `REPORT <json>`: `maps` (the codes of each discovery map, by catalog prefix), for each locale (`en`, `ko`) and root the text and
- * the codes of `discoveryDisplay` for each value in `zone`, the unreadable and unknown texts of the catalog, and `stubs`: the keys
- * of each client stub of `discovery-values.mjs` (the Python test compares them with the keys of the real bodies, row E67).
+ * the codes of `discoveryDisplay` for each value in `zone`, the unreadable and unknown texts of the catalog, `stubs`: the keys
+ * of each client stub of `discovery-values.mjs` (the Python test compares them with the keys of the real bodies, row E67), and
+ * `schema`: the key tree of the route authority schema of DR2 and of DR1 `current` (S16-R3-C6).
  */
 import {readFile} from 'node:fs/promises';
 import {catalogs, DISCOVERY_DISPLAY, DISCOVERY_MAP_PREFIXES, discoveryDisplay} from '../../src/smi_review/static/client/catalogs.mjs';
@@ -23,6 +24,11 @@ for (const locale of ['en', 'ko']) {
     unavailable: catalogs[locale]['error.unavailable']};
 }
 const keys = value => Object.keys(value).sort();
+// The key tree of a display schema: each record field with the tree of its value (null for a leaf), so the Python test can compare
+// the keys that the owner writes with the keys that the screen shows (S16-R3-C6).
+const tree = kind => (kind.kind === 'record' ? Object.fromEntries(Object.entries(kind.fields).map(([key, field]) => [key, tree(field)])) : null);
+report.schema = {route_authority: tree(DISCOVERY_DISPLAY.configuration.fields.route_authority),
+  current_route_authority: tree(DISCOVERY_DISPLAY.schedule.fields.current.fields.route_authority)};
 const live = schedule({live: true});
 report.stubs = {schedule: keys(live), current: keys(live.current), route_authority: keys(live.current.route_authority),
   allowance: keys(live.allowance), occurrence: keys(live.occurrences[0]), occurrence_task: keys(live.occurrences[0].task),

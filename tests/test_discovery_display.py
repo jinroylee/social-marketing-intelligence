@@ -15,6 +15,7 @@ import re
 import shutil
 import subprocess
 import uuid
+from dataclasses import asdict, replace
 from pathlib import Path
 
 import pytest
@@ -24,6 +25,8 @@ from smi_ingestion.adapters import capabilities, selection
 from smi_review import ReviewApp
 from smi_review.schedule_reads import D1_REASONS, RECEIPT_STATUSES
 from smi_runtime import codes as runtime_codes
+from smi_tasks.discovery import DiscoveryPolicy, SelectionPolicy
+from smi_tasks.supplementation.policy import SupplementationPolicy
 from smi_tasks.schedules import NO_OCCURRENCE_REASONS
 from smi_tasks.schedules.allowance import ScheduledPostAllowance
 from decisions_support import Api
@@ -226,6 +229,10 @@ def owner_sets() -> dict[str, set[str]]:
         'discovery.taskIntegration.': set(capabilities.TASK_INTEGRATIONS),
         'discovery.selection.': set(selection._CLOSED.values()),
         'discovery.trend.': {selection.TREND_UNKNOWN},
+        # S16-R3-C6: `SupplementationPolicy.validate` accepts only the field `nickname`; the supplementation owner serves only the
+        # profile route (`smi_tasks/supplementation/__init__.py`), and any other route name reads as an unavailable capability.
+        'discovery.supplementationField.': {'nickname'},
+        'discovery.supplementationRoute.': {'brightdata-tiktok-profile'},
     }
 
 
@@ -363,3 +370,72 @@ def test_e67_every_client_stub_has_the_keys_of_the_real_body(stack, tmp_path, mo
             'receipt': offline['receipts'][0]}
     for name, value in real.items():
         assert stubs[name] == sorted(value), name
+
+
+def _key_tree(value):
+    return {key: _key_tree(item) if isinstance(item, dict) else None for key, item in value.items()}
+
+
+def _missing(produced: dict, schema: dict, path: str = '') -> list[str]:
+    """Each key path of ``produced`` that the display schema lacks."""
+    out = []
+    for key, sub in produced.items():
+        if key not in schema:
+            out.append(path + key)
+        elif sub is not None:
+            out += _missing(sub, schema[key] or {}, f'{path}{key}.')
+    return out
+
+
+def test_s16_r3_c6_every_key_of_a_recorded_live_route_authority_shows_as_a_labelled_field(stack, tmp_path):
+    from test_source_selection_live import POLICY
+    owner, tasks, _ = live_schedule(stack, tmp_path)
+    owner.migrate()
+    # Every optional policy of the route: supplementation (the documented `[offline.supplementation]`), discovery and selection.
+    route = replace(tasks.route, supplementation=SupplementationPolicy(), discovery_policy=DiscoveryPolicy(max_capture_age_seconds=3600),
+                    selection=SelectionPolicy(**POLICY))
+    with pytest.raises(Exception, match='invalid_supplementation_policy'):
+        SupplementationPolicy(field='caption').validate()
+    client = Api(ReviewApp(tasks.db, actor_id=HUMAN.actor_id, offline_route=route, schedule_operator=True,
+                           schedule_clock=Clock('2026-10-04T02:00:00+00:00'), live_discovery_enabled=True))
+    command(client, '/schedules/configuration', config(), 0)
+    assert command(client, '/schedules/activation', {'mode': 'live', 'confirmed': True}, 1)['status'] == 'activated'
+    schedule, configuration = read(client, '/schedules'), read(client, '/schedules/configurations/2')
+    authority = configuration['route_authority']
+    produced = route.discovery_authority()
+    assert sorted(authority) == sorted(produced) == ['capability', 'discovery_context', 'discovery_policy', 'limits', 'manifest_hash',
+                                                     'manifest_path', 'route', 'route_version', 'selection_policy', 'supplementation_policy']
+    assert schedule['current']['route_authority'] == authority
+    assert authority['supplementation_policy'] == asdict(SupplementationPolicy())
+    assert authority['discovery_policy'] == {'max_capture_age_seconds': 3600, 'processing_revision': 'canonical-v1'}
+
+    report = _report(tmp_path, {'schedule': [schedule], 'configuration': [configuration]})
+    for name in ('route_authority', 'current_route_authority'):
+        schema = report['schema'][name]
+        assert _missing(_key_tree(produced), schema) == [], name
+        assert set(schema['supplementation_policy']) == set(asdict(SupplementationPolicy())), name
+        assert set(schema['discovery_policy']) == set(asdict(DiscoveryPolicy(max_capture_age_seconds=1))), name
+    # The selection policy has the label and a code text that start with the unknown text, so the check finds the unknown text only
+    # as a whole value: after ": " and before ";", ")" or the end.
+    for locale in ('en', 'ko'):
+        for root in ('schedule', 'configuration'):
+            shown = report[locale]['shown'][root][0]['text']
+            assert not re.search(': ' + re.escape(report[locale]['unknown']) + r'(?=;|\)|$)', shown), (locale, root)
+            for bad in (report[locale]['unreadable'], report[locale]['unavailable'], '{', 'undefined', '[object'):
+                assert bad not in shown, (locale, root, bad)
+    texts = {
+        'en': ['Supplementation policy: (Configuration version: missing-nickname-v1; Field: Display name of the account; '
+               'Route: Bright Data profile read for a missing display name; Maximum capture age (seconds): 86400; '
+               'Expected information value: 1; Minimum information value: 1)',
+               'Discovery policy: (Maximum capture age (seconds): 3600; Processing revision: canonical-v1)'],
+        'ko': ['보충 정책: (설정 버전: missing-nickname-v1; 필드: 계정 표시 이름; 경로: 누락된 표시 이름을 위한 Bright Data 프로필 읽기; '
+               '최대 수집 경과 시간(초): 86400; 예상 정보 가치: 1; 최소 정보 가치: 1)',
+               '발견 정책: (최대 수집 경과 시간(초): 3600; 처리 개정판: canonical-v1)'],
+    }
+    for locale, expected in texts.items():
+        for root in ('schedule', 'configuration'):
+            item = report[locale]['shown'][root][0]
+            for text in expected:
+                assert text in item['text'], (locale, root, text, item['text'][-1500:])
+            assert {'nickname', 'brightdata-tiktok-profile'} <= set(item['codes']), (locale, root)
+            assert 'brightdata-tiktok-profile' not in item['text'] and not re.search(r'(?<![-\w])nickname(?![-\w])', item['text'])
