@@ -45,9 +45,10 @@ WRONG = {'timezone': ['5', '[]', '{}', 'true'], 'daily_at': ['900', '[]', '{}', 
          'keywords': ['"x"', '{}', '[42]', '5']}
 
 
-# The failure kinds of one collected case: a failed assertion, a missing refusal (pytest `Failed`), an owner refusal and the
-# crashes seen before the gate fix (a damaged value in `json.dumps`, a decoder recursion).
-CASE_FAILURES = (AssertionError, pytest.fail.Exception, EvidenceError, TypeError, ValueError, RecursionError)
+# The failure kinds of one collected case: a failed assertion, a missing refusal (pytest `Failed`), an owner refusal, a field that
+# a whole-document unreadable value does not hold (`KeyError`) and the crashes seen before the gate fix (a damaged value in
+# `json.dumps`, a decoder recursion).
+CASE_FAILURES = (AssertionError, pytest.fail.Exception, EvidenceError, KeyError, TypeError, ValueError, RecursionError)
 
 
 def rid() -> str:
@@ -58,12 +59,14 @@ def nested(depth: int) -> str:
     return '[' * depth + ']' * depth
 
 
-def field_cases() -> list[tuple[str, str, str]]:
-    """(field, stored JSON, expected) for every field and form; expected ``field`` or ``whole`` (the document)."""
-    cases = [(name, value, 'field') for name in DOCUMENT_KEYS for value in NUMBERS + WRONG[name]]
-    cases += [(name, nested(5_000), 'field') for name in DOCUMENT_KEYS]      # decodes, deeper than the read bound
-    cases += [(name, nested(MAX_DEPTH + 1), 'field') for name in DOCUMENT_KEYS]
-    cases += [(name, nested(10_000), 'whole') for name in DOCUMENT_KEYS]     # the decoder refuses the whole value
+def field_cases() -> list[tuple[str, str]]:
+    """(field, stored JSON) for every field and form; each reads as only that field unreadable (S16-Q7)."""
+    cases = [(name, value) for name in DOCUMENT_KEYS for value in NUMBERS + WRONG[name]]
+    cases += [(name, nested(5_000)) for name in DOCUMENT_KEYS]      # deeper than the read bound
+    cases += [(name, nested(MAX_DEPTH + 1)) for name in DOCUMENT_KEYS]
+    # S16-R2-C1: deeper than the C decoder limit of 3.12 and 3.13 (about 9,938); the result is the same on each interpreter.
+    # 16,000 is near the deepest jsonb that PostgreSQL stores (about 16,371 at the default `max_stack_depth`).
+    cases += [(name, nested(depth)) for name in DOCUMENT_KEYS for depth in (10_000, 16_000)]
     return cases
 
 
@@ -94,22 +97,19 @@ def test_e24_e98_every_document_field_and_every_damaged_form_reads_only_that_fie
     owner, tasks, _, _ = scheduled(stack, tmp_path)
     owner.save_settings(config(), HUMAN, expected_version=0, request_id=rid())
     cases = field_cases()
-    assert len(cases) == 77
+    assert len(cases) == 82
     failures = []
-    for name, value, expected in cases:
+    for name, value in cases:
         restore(tasks.db)
         set_field(tasks.db, name, value)
         try:
             view, version = owner.read(HUMAN)['document'], owner.read_configuration(1, HUMAN)['document']
-            if expected == 'whole':
-                assert view == version == UNREADABLE
-            else:
-                assert view[name] == version[name] == UNREADABLE
-                assert {k: view[k] for k in DOCUMENT_KEYS if k != name} == {k: config()[k] for k in DOCUMENT_KEYS if k != name}
-                assert version == view
+            assert view[name] == version[name] == UNREADABLE
+            assert {k: view[k] for k in DOCUMENT_KEYS if k != name} == {k: config()[k] for k in DOCUMENT_KEYS if k != name}
+            assert version == view
             commands_refuse(owner, tasks.db)
         except CASE_FAILURES as error:  # collect every failing case, then fail once with the list
-            failures.append((name, value[:24], expected, type(error).__name__, str(error)[:120]))
+            failures.append((name, value[:24], len(value), type(error).__name__, str(error)[:120]))
     assert failures == []
 
 
