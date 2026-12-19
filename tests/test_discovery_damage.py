@@ -298,8 +298,7 @@ def test_e12_an_owner_valid_document_above_the_bound_refuses_every_command(stack
     assert encoded(owner_maximum()) == 929_856
     owner, tasks, _, _ = scheduled(stack, tmp_path, clock=Clock('2026-10-04T01:00:00+00:00'))
     for document, readable in ((owner_maximum(), False), (sized(262_145), False), (sized(262_144), True)):
-        for table in ('scheduled_post_days', 'keyword_schedules', 'keyword_schedule_configurations'):
-            tamper(tasks.db, f'DELETE FROM {table}')
+        tamper(tasks.db, 'TRUNCATE scheduled_post_days, keyword_schedule_configurations, keyword_schedules CASCADE')
         owner.configure(document, HUMAN, expected_version=0)
         client = Api(app_for(tasks, Clock('2026-10-04T01:00:00+00:00')))
         current = ok(client, '/schedules')[0]['current']['document']

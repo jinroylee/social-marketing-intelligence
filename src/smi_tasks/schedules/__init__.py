@@ -141,12 +141,14 @@ def document_view(document: Any) -> Any:
 
 
 def document_readable(document: Any) -> bool:
-    """Whether a stored document passes every owner rule (``_validate``)."""
+    """Whether a stored document is readable state: it passes every owner rule (``_validate``) and is at most
+    ``DOCUMENT_BYTES`` encoded bytes (S16-R1-C2). The measure runs after ``_validate``, so it encodes only an owner-valid
+    document, never a damaged value. The commands (``_command``, ``tick``) refuse a current document that is not readable."""
     try:
         ScheduledDiscovery._validate(document)
     except EvidenceError:
         return False
-    return True
+    return document_bytes(document) <= DOCUMENT_BYTES
 
 
 def authority_view(route_authority: Any) -> Any:
