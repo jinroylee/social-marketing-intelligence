@@ -97,11 +97,14 @@ WORKSPACE_ACCESS_DENIED = 'workspace_access_denied'
 KEYWORD_SCHEDULE_UNCONFIGURED = 'keyword_schedule_unconfigured'
 SCHEDULE_TICK_AUTHORITY_REQUIRED = 'schedule_tick_authority_required'
 SCHEDULE_CLOCK_REGRESSED = 'schedule_clock_regressed'
+SCHEDULE_STATE_UNREADABLE = 'schedule_state_unreadable'  # S16: the tick refuses a current state that it cannot read.
 VOLUME_THRESHOLD_UNCONFIGURED = 'volume_threshold_unconfigured'
 OWNER_REFUSAL_CODES = frozenset({
     WORKSPACE_ACCESS_DENIED, KEYWORD_SCHEDULE_UNCONFIGURED, SCHEDULE_TICK_AUTHORITY_REQUIRED, SCHEDULE_CLOCK_REGRESSED,
-    VOLUME_THRESHOLD_UNCONFIGURED,
+    SCHEDULE_STATE_UNREADABLE, VOLUME_THRESHOLD_UNCONFIGURED,
 })
+# S16 AC14: the value of a runtime record field that the health read cannot decode (a time Python cannot hold).
+RUNTIME_VALUE_UNREADABLE = 'runtime_value_unreadable'
 
 # QuantitativeAlerts.detect refusal codes (the alert owner has no registry module).
 DETECTION_REQUEST_CONFLICT = 'detection_request_conflict'

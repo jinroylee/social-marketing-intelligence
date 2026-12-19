@@ -225,6 +225,48 @@ class AcquisitionTasks:
                 'initiator': {'actor_id': row['initiator_id'], 'kind': row['initiator_kind']},
                 'recorded_at': row['recorded_at'].isoformat()}
 
+    def scheduled_live_authority(self, route_authority: Any) -> str | None:
+        """The state of a recorded live schedule authority now (S16-G7): None when the next tick admits it, else its refusal code.
+
+        This is the rule of ``submit_scheduled`` for a live occurrence (the route, the live
+        gate, the snapshot and the full compared authority). It reads the route manifest
+        file and writes nothing.
+        """
+        try:
+            self._scheduled_route(route_authority, True)
+        except EvidenceError as error:
+            return error.code
+        return None
+
+    def _scheduled_route(self, recorded: Any, live: bool) -> tuple[OfflineRoute, Path, str, dict[str, Any], dict[str, Any]]:
+        """The route snapshot and discovery configuration of a scheduled occurrence; a live one compares its recorded authority."""
+        route = self.route
+        if route is None:
+            raise EvidenceError('offline_task_route_unconfigured')
+        path, manifest_hash, manifest = route.snapshot()
+        configuration = route.discovery_configuration(manifest)
+        if live:
+            if self.live_discovery_enabled is not True:
+                raise EvidenceError('live_discovery_disabled')
+            if not isinstance(recorded, dict):
+                raise EvidenceError('live_schedule_route_configuration_changed')
+            compared = configuration
+            if 'capability' not in recorded:
+                # Activated before S11: no policy until a new activation, and the installed
+                # capability must still equal its version-1 baseline (S11-G10).
+                configuration.pop('selection_policy', None)
+                if configuration.get('capability', {}).get('entry_digest') != capabilities.BASELINE_DIGESTS.get(manifest['adapter']):
+                    raise EvidenceError('live_schedule_route_configuration_changed')
+                compared = {key: value for key, value in configuration.items() if key != 'capability'}
+            authority = {'route': manifest['adapter'], 'route_version': route.version,
+                         'manifest_hash': manifest_hash, 'manifest_path': str(path),
+                         'limits': asdict(route.limits), **compared}
+            if manifest['adapter'] != LIVE_ROUTE or authority != recorded:
+                raise EvidenceError('live_schedule_route_configuration_changed')
+        elif manifest['adapter'] != ROUTE:
+            raise EvidenceError('keyword_discovery_unavailable_supplied_reference_route')
+        return route, path, manifest_hash, manifest, configuration
+
     def submit_scheduled(self, occurrence_id: str, actor: ActorContext, *, connection=None) -> dict[str, Any]:
         """Admit only exact schedule-owner authority on its current occurrence transaction.
 
@@ -242,32 +284,8 @@ class AcquisitionTasks:
                                        (self.workspace_id, occurrence_id)).fetchone()
             if prior:
                 return {'status': 'duplicate', 'task_id': str(prior['id'])}
-            if self.route is None:
-                raise EvidenceError('offline_task_route_unconfigured')
-            path, manifest_hash, manifest = self.route.snapshot()
             live = context.get('route_authority') is not None
-            configuration = self.route.discovery_configuration(manifest)
-            if live:
-                if self.live_discovery_enabled is not True:
-                    raise EvidenceError('live_discovery_disabled')
-                recorded = context['route_authority']
-                if not isinstance(recorded, dict):
-                    raise EvidenceError('live_schedule_route_configuration_changed')
-                compared = configuration
-                if 'capability' not in recorded:
-                    # Activated before S11: no policy until a new activation, and the installed
-                    # capability must still equal its version-1 baseline (S11-G10).
-                    configuration.pop('selection_policy', None)
-                    if configuration.get('capability', {}).get('entry_digest') != capabilities.BASELINE_DIGESTS.get(manifest['adapter']):
-                        raise EvidenceError('live_schedule_route_configuration_changed')
-                    compared = {key: value for key, value in configuration.items() if key != 'capability'}
-                authority = {'route': manifest['adapter'], 'route_version': self.route.version,
-                             'manifest_hash': manifest_hash, 'manifest_path': str(path),
-                             'limits': asdict(self.route.limits), **compared}
-                if manifest['adapter'] != LIVE_ROUTE or authority != recorded:
-                    raise EvidenceError('live_schedule_route_configuration_changed')
-            elif manifest['adapter'] != ROUTE:
-                raise EvidenceError('keyword_discovery_unavailable_supplied_reference_route')
+            route, path, manifest_hash, manifest, configuration = self._scheduled_route(context.get('route_authority'), live)
             policy = manifest.get('policy')
             if not isinstance(policy, dict) or not all(policy.get(p) is True for p in ('can_process', 'can_retain')):
                 raise EvidenceError('source_policy_disallows_discovery')
@@ -276,10 +294,10 @@ class AcquisitionTasks:
                 tuple(keyword['subject_ids']), (keyword['query'],), context['published_from'], context['published_before'])
             proposal.validate()
             scope = {**proposal.document(), 'discovery': proposal.keyword_scope(), 'schedule': context,
-                     'route': manifest['adapter'], 'route_version': self.route.version, 'manifest_hash': manifest_hash, 'references': []}
+                     'route': manifest['adapter'], 'route_version': route.version, 'manifest_hash': manifest_hash, 'references': []}
             scope.update(configuration)
             scope = json.loads(json.dumps(scope))
-            limits = asdict(self.route.limits)
+            limits = asdict(route.limits)
             scope['execution_digest'] = execution_configuration_digest(scope, limits, str(path))
             digest = self._digest({'scope': scope, 'limits': limits, 'manifest_path': str(path), 'origin': 'schedule'})
             task_id = str(uuid.uuid4())

@@ -36,6 +36,7 @@ def test_shared_allowance_excludes_new_canonical_posts_before_writes_and_reports
 
 def test_http_schedule_and_task_expose_current_allowance_and_legitimate_fewer_records(stack, tmp_path):
     from smi_review import ReviewApp
+    from a1_support import loopback
     from task_page_support import task_page
     from test_review import request, running
 
@@ -43,7 +44,9 @@ def test_http_schedule_and_task_expose_current_allowance_and_legitimate_fewer_re
     occurrence = owner.tick(WORKER)['created_occurrences'][0]
     OfflineTaskWorker(tasks.db, evidence.root).run_one(occurrence['task_id'], WORKER)
     with running(ReviewApp(tasks.db, actor_id=HUMAN.actor_id, schedule_clock=Clock())) as url:
-        for path in ['/schedules', '/tasks/' + occurrence['task_id']]:
+        allowance = loopback(url).get('/schedules')[1]['data']['allowance']
+        assert (allowance['used'], allowance['remaining'], allowance['counts']['limit_excluded_posts']) == (1, 0, 1)
+        for path in ['/tasks/' + occurrence['task_id']]:
             status, _, page = request(url, path=path) if path == '/schedules' else task_page(url, path)
             assert status == 200
             assert 'Used: 1' in page
@@ -334,7 +337,8 @@ def test_session_loss_at_canonical_admission_rolls_back_debit_and_fences_old_wor
 def test_new_day_before_tick_shows_zero_used_and_applicable_remaining_without_admitting_work(stack, tmp_path):
     from datetime import datetime
     from smi_review import ReviewApp
-    from test_review import request, running
+    from a1_support import loopback
+    from test_review import running
     clock = Clock()
     owner, tasks, evidence, _ = allowance_setup(stack, tmp_path, [record('one')], clock=clock)
     original = owner.tick(WORKER)['created_occurrences'][0]
@@ -349,7 +353,7 @@ def test_new_day_before_tick_shows_zero_used_and_applicable_remaining_without_ad
     assert len(tasks.list(HUMAN)) == 1
     assert tasks.read(original['task_id'], HUMAN)['daily_allowance']['used'] == 1
     with running(ReviewApp(tasks.db, actor_id=HUMAN.actor_id, schedule_clock=clock)) as url:
-        status, _, page = request(url, path='/schedules')
+        status, body = loopback(url).get('/schedules')
         assert status == 200
-        assert 'Used: 0' in page
-        assert 'Remaining: 1' in page
+        assert body['data']['allowance']['used'] == 0
+        assert body['data']['allowance']['remaining'] == 1

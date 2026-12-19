@@ -5,11 +5,16 @@ from datetime import date, datetime, time, timedelta, timezone
 from typing import Any
 from zoneinfo import ZoneInfo
 
+from psycopg.types.json import set_json_loads
+
 from smi_ingestion.contracts import ExternalKey, NormalizedBatch
 from smi_ingestion.db import Database
 from smi_ingestion.evidence_sets import ActorContext
 
 from smi_ingestion.evidence import EvidenceError
+from smi_ingestion.stored_json import marked_loads
+
+from .stored import day as stored_day, instant, readable_zone, unreadable
 
 
 class ScheduledPostAllowance:
@@ -89,35 +94,54 @@ class ScheduledPostAllowance:
 
         With no day row, its admission foreign key guarantees zero usage. Read
         the applicable configuration and fixed bounds without creating a row.
+        A damaged stored value (a time or zone that cannot be read, a damaged cap of the
+        configuration) reads as the unreadable value of the schedule owner (S16 AC14).
         """
         actor.require_workspace(self.workspace_id)
         own_connection = connection is None
         with nullcontext(connection) if connection is not None else self.db.connect() as connection:
             if own_connection:
                 connection.execute('SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY')
-            row = connection.execute('SELECT * FROM scheduled_post_days WHERE workspace_id=%s AND accounting_day=%s', (self.workspace_id, day)).fetchone()
-            if row is None:
+            row = connection.execute('SELECT accounting_day::text AS accounting_day,accounting_timezone,day_start::text AS day_start,'
+                                     'day_end::text AS day_end,allowance_version,allowance_limit FROM scheduled_post_days '
+                                     'WHERE workspace_id=%s AND accounting_day=%s', (self.workspace_id, day)).fetchone()
+            if row is not None:
+                timezone_name = row['accounting_timezone']
+                bounds = {'accounting_day': stored_day(row['accounting_day']),
+                          'accounting_timezone': timezone_name if readable_zone(timezone_name) else unreadable(),
+                          'day_start': instant(row['day_start']), 'day_end': instant(row['day_end'])}
+                limit, version = row['allowance_limit'], row['allowance_version']
+            else:
                 schedule = connection.execute('SELECT accounting_timezone FROM keyword_schedules WHERE workspace_id=%s', (self.workspace_id,)).fetchone()
                 if schedule is None:
                     return None
                 accounting_day = date.fromisoformat(day) if isinstance(day, str) else day
-                zone = ZoneInfo(schedule['accounting_timezone'])
-                start = datetime.combine(accounting_day, time(), zone).astimezone(timezone.utc)
-                end = datetime.combine(accounting_day + timedelta(days=1), time(), zone).astimezone(timezone.utc)
-                configuration = connection.execute('SELECT version,document FROM keyword_schedule_configurations WHERE workspace_id=%s AND recorded_at < %s ORDER BY version DESC LIMIT 1',
-                                                   (self.workspace_id, end)).fetchone()
-                if configuration is None:
-                    return None
-                row = {'accounting_day': accounting_day, 'accounting_timezone': schedule['accounting_timezone'],
-                       'day_start': start, 'day_end': end, 'allowance_limit': configuration['document']['daily_allowance'],
-                       'allowance_version': configuration['version']}
+                zone = readable_zone(schedule['accounting_timezone'])
+                if zone is None:
+                    bounds = {'accounting_day': accounting_day.isoformat(), 'accounting_timezone': unreadable(),
+                              'day_start': unreadable(), 'day_end': unreadable()}
+                    limit, version = unreadable(), unreadable()
+                else:
+                    start = datetime.combine(accounting_day, time(), zone).astimezone(timezone.utc)
+                    end = datetime.combine(accounting_day + timedelta(days=1), time(), zone).astimezone(timezone.utc)
+                    cursor = connection.cursor()
+                    set_json_loads(marked_loads, cursor)
+                    configuration = cursor.execute('SELECT version,document FROM keyword_schedule_configurations WHERE workspace_id=%s AND recorded_at < %s '
+                                                   'ORDER BY version DESC LIMIT 1', (self.workspace_id, end)).fetchone()
+                    if configuration is None:
+                        return None
+                    document = configuration['document']
+                    stored = document.get('daily_allowance') if isinstance(document, dict) else None
+                    bounds = {'accounting_day': accounting_day.isoformat(), 'accounting_timezone': schedule['accounting_timezone'],
+                              'day_start': start.isoformat(), 'day_end': end.isoformat()}
+                    limit = stored if type(stored) is int and stored > 0 else unreadable()
+                    version = configuration['version']
             rows = connection.execute('SELECT disposition,count(*) AS n FROM scheduled_post_admissions WHERE workspace_id=%s AND accounting_day=%s GROUP BY disposition',
                                       (self.workspace_id, day)).fetchall()
             counts = {r['disposition']: r['n'] for r in rows}
-            result = {'accounting_day': row['accounting_day'].isoformat(), 'accounting_timezone': row['accounting_timezone'],
-                      'day_start': row['day_start'].isoformat(), 'day_end': row['day_end'].isoformat(),
-                      'limit': row['allowance_limit'], 'allowance_version': row['allowance_version'], 'used': counts.get('new_posts', 0),
-                      'remaining': max(0, row['allowance_limit'] - counts.get('new_posts', 0)), 'enforcement': 'atomic_unique_new_posts',
+            used = counts.get('new_posts', 0)
+            result = {**bounds, 'limit': limit, 'allowance_version': version, 'used': used,
+                      'remaining': max(0, limit - used) if type(limit) is int else unreadable(), 'enforcement': 'atomic_unique_new_posts',
                       'counts': {name: counts.get(name, 0) for name in self.dispositions}}
             if occurrence_id:
                 rows = connection.execute('SELECT disposition,count(*) AS n FROM scheduled_post_admissions WHERE occurrence_id=%s AND workspace_id=%s GROUP BY disposition',

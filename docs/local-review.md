@@ -387,19 +387,74 @@ An exact duplicate request returns the same outcome after a restart, also after 
 The server checks the publication and support policy again. It copies no source wording into notifications, action records or error responses. See [the operation contract](campaigns.md#explicit-regeneration-after-discovery).
 
 
-## Offline registered keyword schedule
+## Scheduled discovery and the D1 screen
 
-To give the named local human the schedule operator role, start with `smi-review --schedule-operator --offline-manifest examples/synthetic/keyword-discovery-manifest.json --offline-route-version offline-keyword-v1`. The default startup does not give this role. `/schedules` shows the default offline authority, the recorded activation, the immutable settings and history, and the current task links. This page stays independent of monitoring. The operator can save the timezone, the daily local time, the lookback and the allowance. The operator can also save up to ten keyword JSON objects with stable keys, literal queries and explicit subjects.
+S16 replaces the old `/schedules` settings page with the discovery operations screen D1. Scheduled discovery is the recurring keyword discovery that a schedule operator authorizes (see the [glossary](../GLOSSARY.md)). `GET /schedules` serves the shell (`views.discovery_shell`). The client module `discovery.mjs` mounts on `[data-discovery]`, and the settings form is the pure reducer of `schedule-form.mjs`. `smi_review.schedule_reads.ScheduleReads` serves three reads and three commands. It calls only the public owners `ScheduledDiscovery`, `AcquisitionTasks` and `RuntimeStore`, holds no SQL and registers each route through `decisions.reply` (the reply budget of 1,048,576 bytes and the admission check). See [the owner contract](tasks.md#registered-offline-keyword-schedule).
 
-A stale version keeps the escaped submitted edits. The server rejects authority, route, origin and clock fields. An explicit selection of the execution mode can activate the configured, verified live keyword route, but only with the trusted live mutation opt-in. Each save pins its exact route, version, manifest, limits and policy. See [recorded live activation](tasks.md#recorded-live-keyword-schedule-activation).
+To give the named local human the schedule operator role, start with `smi-review --schedule-operator --offline-manifest examples/synthetic/keyword-discovery-manifest.json --offline-route-version offline-keyword-v1`. The default startup does not give this role. Then the screen shows the operator-required text and no control. Scheduled keywords stay independent of monitoring topics.
 
-The initial UI suggestions are UTC, 09:00, seven calendar days and an allowance of 50. These values become authority only after an explicit save. The first save fixes the timezone.
+### D1 reads
 
-`POST /schedules/tick` acknowledges due tasks. It uses only the server clock, the configured human and the CSRF token. It never executes the worker. For each link, use the existing separate bounded task command. Repeated or concurrent ticks keep the task identity and status. The tick does not replay earlier missed dates, and refusals stay visible for that keyword and day.
+| Route | Data |
+| --- | --- |
+| `GET /api/v1/schedules` (DR1) | The schedule: `version`, `accounting_timezone`, `cadence`, `catch_up`, `last_tick_at`, `mode` (`offline`, `live`, or null before the first save), `live_authority` (`state` and `reason`), `current` (the document, digest, operator, time and route authority of the current version), `defaults`, `keyword_limit`, `accounting_timezones` (the closed list of 597 time zones), the shared day `allowance` (or null), the 100 occurrences of the newest days with the status and outcome of each task (`occurrence_count`, `occurrences_truncated`), the newest 20 versions (`configuration_count`, `configurations_truncated`), `route_basis` (route, version, limits, selection policy and `trend`) and `schedule_operator`. `allowed_actions` holds `configure_schedule`, `change_activation` and `tick_schedule` when the operator can use them |
+| `GET /api/v1/schedules/configurations/{version}` (DR2) | One version: the document, digest, operator, time, route authority and mode. `{version}` is a decimal integer from 1 |
+| `GET /api/v1/runtime/health` (DR3) | The newest 20 instances of `smi-runtime run` (the state `running`, `stale` or `stopped`, the times, the next due time and each component), `instance_count`, `instances_truncated`, the last maintenance run, `next_due` and `checked_at` |
 
-Scheduled canonical ingestion enforces the configurable daily new-post admission allowance atomically. The panels separate the used and remaining allowance, the known refreshes, the deduplicated identities and the exclusions from throughput, costs, request counts and yield for each keyword. The existing same-origin, Host and CSRF controls apply to both POSTs. The review server starts no daemon, provider activation or external cron. The separate `smi-runtime run` process can tick the schedule under its configured automation. See [the owning contract](tasks.md#registered-offline-keyword-schedule).
+Each D1 read and each receipt is source-free. A read writes no row. A stored value of a wrong type or out of range reads as `{state: "unreadable", code: "schedule_value_unreadable"}`, and the other fields read normally. After `uv run --locked smi-ingest migrate`, these reads run against a local server:
 
-The registered offline schedule panel and the task detail panels show the configured new-post limit for the shared day, the used and remaining allowance, the counts (deduplicated, known refresh, ineligible and limit-excluded) and the actual task limits. Overlap, source coverage, invalid or denied records, or independent caps can cause fewer records. A decrease of the cap keeps the earlier usage. The task authority stays immutable, and the separate allowance panel reopens the current enforcement. See [the schedule contract](tasks.md#registered-offline-keyword-schedule).
+```bash
+uv run --locked smi-review --config pilot.toml
+curl -s http://127.0.0.1:8765/api/v1/schedules
+curl -s http://127.0.0.1:8765/api/v1/runtime/health
+```
+
+### D1 commands
+
+Each command body has exactly `request_id` (a canonical lowercase UUID), `payload` and, for DC1 and DC2, `expected_head` (the version that the client read). The CSRF token (`X-CSRF-Token`, from `GET /api/v1/bootstrap`) and the Origin check apply.
+
+| Route | Payload | Receipt status |
+| --- | --- | --- |
+| `POST /api/v1/schedules/configuration` (DC1) | `timezone`, `daily_at` (`HH:MM`), `lookback_days` (1–30), `daily_allowance` (1–100,000) and `keywords` (at most 10 keywords, each with `key`, `query` and `subject_ids`; the document is at most 262,144 bytes) | `saved` or `duplicate` |
+| `POST /api/v1/schedules/activation` (DC2) | `mode` (`live` or `offline`) and `confirmed` (must be `true`) | `activated`, `deactivated` or `duplicate` |
+| `POST /api/v1/schedules/tick` (DC3) | `{}` | `acknowledged` or `duplicate` |
+
+A receipt has `status`, `version`, `mode`, `created_occurrence_ids`, `missed_days_not_replayed` and `no_occurrence_reason` (`no_keywords`, `before_daily_at`, `already_created_today` or null). DC1 saves only an offline version. While the schedule is live, DC1 answers 409 `schedule_live_activation_active`: deactivate first. Only DC2 `live` records live authority, and it needs the trusted live mutation gate (`--enable-live-discovery`). DC3 acknowledges at most ten due occurrences of the current day with the server clock. It never executes the worker; use the separate bounded task command or `smi-runtime run`. No D1 read, DC1 or DC2 creates an occurrence, a task, a proposal, an approval or a cost operation. No payload sets the actor, the workspace, the route, the route authority, the clock or the origin. An exact replay of a request ID returns `duplicate` with the saved version. The same request ID with another body is a request conflict.
+
+### D1 reasons
+
+The `error.reason` of a D1 route is one code of `D1_REASONS` (22 codes) or null.
+
+- 404 `not_found`: `schedule_configuration_not_found`.
+- 409 `conflict`, retry `new-human-request`: `schedule_configuration_conflict` (with `expected_head` and `current_head`), `schedule_request_conflict`, `schedule_accounting_timezone_fixed`, `schedule_live_activation_active`, `schedule_activation_unchanged`, `keyword_schedule_unconfigured`, `live_schedule_route_required`.
+- 409 `conflict`, retry `operator-reconciliation`: `schedule_clock_regressed`, `schedule_state_unreadable`.
+- 400 `invalid_request`: `invalid_schedule_request`, `invalid_schedule_head`, `invalid_keyword_schedule`, `invalid_keyword_schedule_timezone`, `schedule_keyword_limit_exceeded`, `schedule_document_too_large`, `schedule_activation_confirmation_required`, `invalid_schedule_configuration_version`.
+- 503 `configuration_required`: `schedule_operator_authority_required`, `schedule_tick_authority_required`, `live_discovery_disabled`, `offline_task_route_unconfigured`.
+
+Another owner code that ends in `not_found` is 404 with reason null, and another code that starts with `invalid_` is 400 with reason null. Every other failure is 503 `unavailable` with reason null.
+
+### D1 screen
+
+- The screen shows the settings form, the activation panel, the due tasks panel, the shared allowance, the occurrences, the version history, the route capability, the selection basis and the runtime health. Reads go through freshness: DR1 (key `schedule`), DR3 (key `runtime-health`) and the capability read (key `source-capabilities`). The screen reads each one again at each revalidation, and it has no other poll. A DR2 read starts when the operator opens a version.
+- Before the first save, the form starts from DR1 `defaults`: UTC, 09:00, 7 days and 50 new posts. These values become authority only after a save. The first save fixes the time zone. Keywords are rows with the key, the query and the subject IDs (one for each line). An integer field keeps the typed text and shows an error, and then the screen sends nothing.
+- The screen offers an action only when DR1 `allowed_actions` holds it. A live schedule shows that a settings save is blocked until deactivation. **Activate live** and **Deactivate** need the confirmation check box.
+- One command is in flight at a time. When the result of a command is not known, the screen offers only the check of the recorded state and the exact resend with the same request ID and body. A save conflict keeps the edits and offers **Load the current version** and **Keep my edits and save again**.
+- A form that differs from the stored document asks before the page leaves (`beforeunload`). The client keeps no browser storage.
+- Each time shows in the accounting time zone with the zone name. When the browser refuses the zone, the time shows in UTC with a note.
+- The runtime health panel is current when the last DR3 read succeeded within the screen stale bound: 3 × the runtime interval (`defaults.runtime_interval_seconds`) plus the revalidation interval. Otherwise the panel shows that it is not current, and each instance and component value shows as "last recorded". The shell gives both intervals in seconds as `data-runtime-interval-seconds` and `data-revalidation-interval-seconds`.
+- An occurrence with a task links to the task screen `/tasks/{task_id}`, and **Inspect lineage** opens the task lineage in the shared inspector (`?lineage=<task_id>`).
+
+Every visible text comes from the `discovery.*` keys of `catalogs.mjs` in EN and KO, through the one display schema `DISCOVERY_DISPLAY`. The `discovery` navigation destination keeps `/schedules`.
+
+### Routes retired by S16
+
+`POST /schedules` and `POST /schedules/tick` answer 404 and write no row. `GET /schedules` serves the D1 shell instead of the old settings page, and the old settings view module is removed. Its facts are in DR1, DR2 and the D1 screen (`tests/test_discovery_parity.py`, with the fixtures of `tests/fixtures/s16/`). The JSON blocks of the old page are dropped: each value shows as a labelled field. Versions older than the newest 20 are not reachable on the screen.
+
+### Allowance and task details
+
+Scheduled canonical ingestion enforces the configurable daily new-post admission allowance atomically. The D1 allowance panel separates the used and remaining allowance, the known refreshes, the deduplicated identities and the exclusions from throughput, costs, request counts and yield for each keyword. The review server starts no daemon, provider activation or external cron. The separate `smi-runtime run` process can tick the schedule under its configured automation. See [the owning contract](tasks.md#registered-offline-keyword-schedule).
+
+The D1 allowance panel and the task detail panels show the configured new-post limit for the shared day, the used and remaining allowance, the counts (deduplicated, known refresh, ineligible and limit-excluded) and the actual task limits. Overlap, source coverage, invalid or denied records, or independent caps can cause fewer records. A decrease of the cap keeps the earlier usage. The task authority stays immutable, and the separate allowance panel reopens the current enforcement. See [the schedule contract](tasks.md#registered-offline-keyword-schedule).
 
 Task details show the retrieval history of discovery, the freshness and policy at decision time, the exact query and processing context, and the governed identity and time metadata of captures. The page labels the navigation to earlier tasks and publications separately from the actual publication links of this task. A skip explicitly reports that it created no new publication. Current permissions can withhold its old basis. The policy and the processing revision are trusted Python configuration, and they are not in the submitted form fields. See [capture-based avoidance](tasks.md#capture-based-discovery-avoidance).
 

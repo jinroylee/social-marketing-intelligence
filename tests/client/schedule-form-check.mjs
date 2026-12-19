@@ -1,0 +1,278 @@
+/** Bounded check of the settings form reducer (contract AC11): every order of the events of a budget, against a model owner.
+ *
+ * `checkForm(module, budget)` explores each reached state one time and returns `{states, violations, paths, seen}`: `violations` maps
+ * the text of a broken rule to its number of states, `paths` maps it to a shortest list of events, and `seen` lists each event name
+ * that occurred in at least one sequence. The model has tab A (the reducer and its requests), tab B (a second writer: one save of an
+ * equal or a different document, one activation and one deactivation) and a stub owner with the version, the mode and the saved request
+ * IDs, with the D1 command rules of AC4. A request can be applied or not, and its response can arrive or be lost. A DR1 read is served
+ * (its snapshot is taken) and later delivered or failed, in any order with other reads.
+ *
+ * A sequence holds at most `depth` events (default 8); the internal steps "the owner applies a command" and "the owner serves a read"
+ * are not counted. With `firstOnly` the check stops at the first broken rule (the mutation tests use it). Run a larger budget by hand: `node tests/client/schedule-form-check.mjs [--depth N] [--form PATH]`.
+ */
+import {hash} from 'node:crypto';
+import {pathToFileURL} from 'node:url';
+
+/** The default budget: the largest number of each event in one sequence. */
+export const BUDGET = Object.freeze({depth: 8, editEqual: 1, editDifferent: 1, save: 2, activate: 1, deactivate: 1, tick: 1, keepMine: 1,
+  loadCurrent: 1, checkSaved: 1, resend: 1, reload: 1, lostResponse: 1, lostRequest: 1, bSave: 1, bActivate: 1, bDeactivate: 1, timerRead: 2,
+  readFailed: 1});
+export const ALPHABET = Object.freeze(['editEqual', 'editDifferent', 'save', 'activate', 'deactivate', 'tick', 'keepMine', 'loadCurrent',
+  'checkSaved', 'resend', 'reload', 'accepted', 'duplicate', 'conflict', 'refused', 'uncertain', 'lostRequest', 'bSaveEqual',
+  'bSaveDifferent', 'bActivate', 'bDeactivate', 'timerRead', 'loaded', 'readFailed', 'withheld', 'navigated', 'localeChanged']);
+
+const clone = value => JSON.parse(JSON.stringify(value));
+const DEFAULTS = {timezone: 'UTC', daily_at: '09:00', lookback_days: 7, daily_allowance: 50, keywords: []};
+const D0 = {timezone: 'Asia/Seoul', daily_at: '09:00', lookback_days: 7, daily_allowance: 50,
+  keywords: [{key: 'sunscreen', query: 'sunscreen review', subject_ids: ['product:sunscreen']}]};
+
+/** The DR1 data of the owner state (only the keys that the reducer reads). */
+function dr1(server) {
+  const allowed = [];
+  if (server.version === 0 || server.mode === 'offline') allowed.push('configure_schedule');
+  if (server.version >= 1) allowed.push('change_activation', 'tick_schedule');
+  return {version: server.version, mode: server.version === 0 ? null : server.mode, defaults: DEFAULTS,
+    current: server.version === 0 ? null : {version: server.version, document: clone(server.doc)}, allowed_actions: allowed};
+}
+
+/** The owner order of AC4 for one command: the saved request, the head, then the command rules. */
+function own(server, command, body, canonical) {
+  const id = `${command === 'save' ? 'configure' : command === 'tick' ? 'tick' : 'activation'}:${body.request_id}`;
+  if (command === 'tick') {
+    if (server.version === 0) return {type: 'refused', reason: 'keyword_schedule_unconfigured'};
+    return {type: 'accepted', receipt: {status: 'acknowledged', version: server.version, mode: server.mode}};
+  }
+  const digest = canonical(command === 'save' ? {command: 'configure', document: body.payload, expected_head: body.expected_head}
+    : {command: 'activation', expected_head: body.expected_head, mode: body.payload.mode});
+  const saved = server.saved[id];
+  if (saved !== undefined) {
+    return saved.digest === digest ? {type: 'duplicate', receipt: {status: 'duplicate', version: saved.version, mode: saved.mode}}
+      : {type: 'refused', reason: 'schedule_request_conflict'};
+  }
+  if (command !== 'save' && server.version === 0) return {type: 'refused', reason: 'keyword_schedule_unconfigured'};
+  if (body.expected_head !== server.version) return {type: 'conflict', currentVersion: server.version};
+  if (command === 'save' && server.mode === 'live') return {type: 'refused', reason: 'schedule_live_activation_active'};
+  const mode = command === 'save' ? 'offline' : body.payload.mode;
+  if (command !== 'save' && mode === server.mode) return {type: 'refused', reason: 'schedule_activation_unchanged'};
+  server.version += 1;
+  server.mode = mode;
+  if (command === 'save') server.doc = clone(body.payload);
+  server.saved[id] = {digest, version: server.version, mode};
+  return {type: 'accepted', receipt: {status: command === 'save' ? 'saved' : mode === 'live' ? 'activated' : 'deactivated', version: server.version,
+    mode}};
+}
+
+const PROBES = [() => ({type: 'withheld'}), () => ({type: 'navigated'}), w => ({type: 'localeChanged', locale: w.st.locale === 'en' ? 'ko' : 'en'})];
+
+export function checkForm(form, changes = {}) {
+  const budget = {...BUDGET, ...changes};
+  const {initialForm, reduceForm, formDocument, canonical} = form;
+  const seen = new Set();
+  const start = () => {
+    const server = {version: 1, mode: 'offline', doc: clone(D0), saved: {}};
+    return {st: clone(initialForm(dr1(server), 0)), server, net: [], ids: 0, used: {}, left: {...budget}, broken: null};
+  };
+
+  /** Dispatch one event to tab A, perform its effects and check the rules of the transition. */
+  function dispatch(w, event) {
+    const before = w.st;
+    const {state, effects} = reduceForm(before, clone(event));
+    const after = clone(state);
+    w.st = after;
+    const fail = text => { w.broken ??= text; };
+    const same = (a, b) => canonical(a) === canonical(b);
+    const pick = (value, keys) => Object.fromEntries(keys.map(key => [key, value[key]]));
+    const FORM = ['stored', 'base_version', 'edited', 'texts', 'allowed', 'in_flight', 'uncertain', 'conflict', 'check', 'last_read_seq'];
+    if ('dirty' in after) fail('the form keeps a dirty flag');
+    if (event.type === 'localeChanged' && !same(pick(before, FORM), pick(after, FORM))) fail('R8: a locale change changed a form field');
+    if ((event.type === 'withheld' || event.type === 'navigated' || event.type === 'readFailed' && before.waiting?.seq !== event.seq)
+      && !same(before, after)) fail(`R8: ${event.type} changed the form`);
+    if (event.type === 'loaded') {
+      const resolving = before.waiting?.seq === event.seq ? before.waiting.purpose : null;
+      if (event.seq < before.last_read_seq && resolving !== 'loadCurrent' && resolving !== 'keepMine'
+        && !same(pick(before, ['stored', 'allowed', 'last_read_seq']), pick(after, ['stored', 'allowed', 'last_read_seq']))) {
+        fail('R6: an older DR1 result replaced a newer one');
+      }
+      if (after.stored.version < before.stored.version) fail('R6: the stored version went back');
+      const dirtyBefore = !same(before.edited, before.stored.document) && !same(before.edited, event.read.current?.document ?? DEFAULTS);
+      if (dirtyBefore && resolving !== 'loadCurrent' && !same(before.edited, after.edited)) fail('R1: a DR1 read replaced the edits of a dirty form');
+      if (dirtyBefore && resolving === null && after.base_version !== before.base_version) fail('R1: a DR1 read moved the base of a dirty form');
+    }
+    if (event.type === 'conflict' && before.in_flight !== null) {
+      if (!same(before.edited, after.edited)) fail('R4: a conflict changed the edits');
+      if (after.conflict?.kind !== before.in_flight.kind) fail('R4: the conflict does not name its command');
+    }
+    if ((event.type === 'accepted' || event.type === 'duplicate') && before.in_flight !== null) {
+      if (after.in_flight !== null || after.base_version !== event.receipt.version) fail('R7: a receipt did not end the command at its version');
+      if (!same(before.edited, after.edited)) fail('R7: a receipt changed the edits');
+    }
+    if (event.type === 'uncertain' && before.in_flight !== null && !same(after.uncertain, before.in_flight)) {
+      fail('R3: an unknown result did not keep its command');
+    }
+    for (const effect of effects) {
+      if (effect.kind === 'read') {
+        w.net.push({t: 'read', seq: effect.seq, snap: null});
+        continue;
+      }
+      const {command, requestId, body} = effect;
+      if (w.net.some(item => item.t === 'cmd')) fail('R2: two commands are in flight');
+      if (before.in_flight !== null) fail('R2: a command started while another was in flight');
+      if (before.uncertain !== null && !(requestId === before.uncertain.request_id && same(body, before.uncertain.body))) {
+        fail('R3: a command other than the exact resend started while a result was not known');
+      }
+      if (requestId in w.used && !same(w.used[requestId], body)) fail('R3: one request ID has two bodies');
+      const given = event.type === 'loaded' ? before.waiting?.requestId : event.requestId;
+      if (!(requestId in w.used) && requestId !== given) fail('a new command did not use the request ID of its event');
+      if (body.request_id !== requestId) fail('the body names another request ID');
+      if (command === 'save') {
+        const allowed = event.type === 'loaded' ? event.read.allowed_actions : before.allowed;
+        if (!allowed.includes('configure_schedule')) fail('R9: a save started without configure_schedule');
+        if (!(requestId in w.used) && !same(body.payload, formDocument(before))) fail('a save sent a document that is not the form');
+        if (before.uncertain !== null && !before.allowed.includes('configure_schedule')) fail('R9: a save resend started without configure_schedule');
+      }
+      if (event.type === 'loaded') {
+        if (before.waiting?.purpose !== 'keepMine' || command !== 'save') fail('R5: a read started a command that is not keep mine');
+        else if (body.expected_head !== event.read.version || requestId in w.used) fail('R5: keep mine did not save at the read version with a new ID');
+      }
+      w.used[requestId] = clone(body);
+      w.net.push({t: 'cmd', command, body: clone(body), applied: null});
+    }
+    if (event.type === 'loaded' && before.waiting?.purpose === 'keepMine' && before.waiting.seq === event.seq
+      && !event.read.allowed_actions.includes('configure_schedule')
+      && (effects.some(e => e.kind === 'command') || after.notice !== 'discovery.form.liveBlocksSave')) {
+      fail('R5: keep mine without configure_schedule did not show the live block');
+    }
+    if ((after.in_flight !== null) !== w.net.some(item => item.t === 'cmd')) fail('R2: the command in flight is not the one on the network');
+  }
+
+  function moves(w) {
+    const out = [];
+    const user = (name, make) => {
+      const key = name in w.left ? name : null;
+      if (w.left.depth <= 0 || key !== null && w.left[key] <= 0) return;
+      out.push([name, next => {
+        next.left.depth -= 1;
+        if (key !== null) next.left[key] -= 1;
+        make(next);
+      }]);
+    };
+    const id = next => `r${++next.ids}`;
+    const stored = w.st.stored.document;
+    user('editEqual', next => dispatch(next, {type: 'edit', field: 'daily_allowance', value: String(stored?.daily_allowance ?? 50)}));
+    user('editDifferent', next => dispatch(next, {type: 'edit', field: 'daily_allowance', value: '7'}));
+    for (const kind of ['save', 'activate', 'deactivate', 'tick']) user(kind, next => dispatch(next, {type: kind, requestId: id(next)}));
+    user('keepMine', next => dispatch(next, {type: 'keepMine', requestId: id(next)}));
+    for (const name of ['loadCurrent', 'checkSaved', 'resend', 'reload']) user(name, next => dispatch(next, {type: name}));
+    user('timerRead', next => dispatch(next, {type: 'readStarted'}));
+    // Tab B on the same owner.
+    if (w.left.bSave > 0) {
+      for (const [name, document] of [['bSaveEqual', stored], ['bSaveDifferent', {...D0, daily_allowance: 9}]]) {
+        user(name, next => {
+          next.left.bSave -= 1;
+          own(next.server, 'save', {request_id: `b${name}`, expected_head: next.server.version, payload: clone(document ?? D0)}, canonical);
+        });
+      }
+    }
+    user('bActivate', next => own(next.server, 'activate', {request_id: 'bA', expected_head: next.server.version, payload: {mode: 'live', confirmed: true}}, canonical));
+    user('bDeactivate', next => own(next.server, 'deactivate', {request_id: 'bD', expected_head: next.server.version, payload: {mode: 'offline', confirmed: true}}, canonical));
+    w.net.forEach((item, index) => {
+      const take = next => next.net.splice(index, 1)[0];
+      if (item.t === 'read') {
+        if (item.snap === null) out.push(['serve', next => { next.net[index].snap = dr1(next.server); }]);
+        else {
+          user('loaded', next => { const read = take(next); dispatch(next, {type: 'loaded', seq: read.seq, read: read.snap}); });
+          user('readFailed', next => { const read = take(next); dispatch(next, {type: 'readFailed', seq: read.seq}); });
+        }
+        return;
+      }
+      if (item.applied === null) {
+        out.push(['apply', next => { next.net[index].applied = own(next.server, item.command, item.body, canonical); }]);
+        user('lostRequest', next => { take(next); dispatch(next, {type: 'uncertain'}); });
+      } else {
+        user(item.applied.type, next => { const done = take(next); dispatch(next, clone(done.applied)); });
+        user('lostResponse', next => { take(next); dispatch(next, {type: 'uncertain'}); });
+      }
+    });
+    return out;
+  }
+
+  // Subsumption: `visited` maps the key of a state without its remaining budget to the budgets with which it was explored. A state that
+  // is reached again with no more budget in any event than one of them is not explored again: the explored copy can make every event
+  // sequence that it can make, so it reaches each state and each broken rule that this copy reaches.
+  const visited = new Map(), queue = [], steps = [], violations = {}, ends = {};
+  const names = Object.keys(budget).filter(name => name !== 'firstOnly');
+  const covers = (a, b) => names.every(name => a[name] >= b[name]);
+  // The key of a state keeps only what a later transition reads: two worlds are the same state when they differ only in the names of
+  // the request IDs (renamed in order of first use), in the read sequence numbers with the same order (renamed by rank), in values
+  // that only the screen shows (`result`, `notice`, `texts`, `fields_touched`, `locale`), or in saved requests and bodies of IDs that
+  // the state no longer names.
+  const normal = w => {
+    const live = JSON.stringify([w.st, w.net]);
+    const named = name => live.includes(`"${name}"`);
+    const used = Object.fromEntries(Object.entries(w.used).filter(([name]) => named(name)));
+    const saved = Object.fromEntries(Object.entries(w.server.saved).filter(([key]) => named(key.slice(key.indexOf(':') + 1))));
+    const {result, notice, texts, fields_touched: touched, locale, ...st} = w.st;
+    const seqs = [...new Set([st.last_read_seq, st.next_seq, st.waiting?.seq, ...w.net.map(item => item.seq)].filter(Number.isInteger))]
+      .sort((a, b) => a - b);
+    const rank = value => seqs.indexOf(value);
+    const abstract = {st: {...st, last_read_seq: rank(st.last_read_seq), next_seq: rank(st.next_seq),
+      waiting: st.waiting === null ? null : {...st.waiting, seq: rank(st.waiting.seq)}},
+      net: w.net.map(item => (item.t === 'read' ? {...item, seq: rank(item.seq)} : item)), server: {...w.server, saved}, used,
+      broken: w.broken};
+    void result; void notice; void texts; void touched; void locale;
+    const names = new Map();
+    return JSON.stringify(abstract).replace(/(?<=[":])r[0-9]+(?=")/g, name => {
+      if (!names.has(name)) names.set(name, `q${names.size}`);
+      return names.get(name);
+    });
+  };
+  const visit = (w, from, name) => {
+    const key = JSON.stringify(w), digest = hash('sha1', normal(w), 'base64');
+    const budgets = visited.get(digest) ?? [];
+    if (budgets.some(left => covers(left, w.left))) return;
+    visited.set(digest, [...budgets.filter(left => !covers(w.left, left)), w.left]);
+    queue.push(key);
+    steps.push([from, name]);
+  };
+  visit(start(), -1, null);
+  for (let index = 0; index < queue.length; index++) {
+    if (budget.firstOnly && Object.keys(violations).length > 0) break;
+    const w = JSON.parse(queue[index]);
+    queue[index] = null;
+    if (w.broken) {
+      violations[w.broken] = (violations[w.broken] ?? 0) + 1;
+      ends[w.broken] ??= index;
+      continue;
+    }
+    // R8 probes: `withheld`, `navigated` and `localeChanged` change no field of the form, so the checker sends each of them in every
+    // reached state and checks the transition there, without a branch (a changed locale changes no later rule).
+    for (const probe of PROBES) {
+      const next = clone(w);
+      dispatch(next, probe(next));
+      seen.add(probe(next).type);
+      if (next.broken) { violations[next.broken] = (violations[next.broken] ?? 0) + 1; ends[next.broken] ??= index; }
+    }
+    for (const [name, step] of moves(w)) {
+      const next = clone(w);
+      step(next);
+      seen.add(name === 'lostResponse' ? 'uncertain' : name);
+      visit(next, index, name);
+    }
+  }
+  const paths = {};
+  for (const [rule, end] of Object.entries(ends)) {
+    paths[rule] = [];
+    for (let [from, name] = steps[end]; from >= 0; [from, name] = steps[from]) paths[rule].unshift(name);
+  }
+  return {states: queue.length, violations, paths, seen: [...seen].filter(name => name !== 'apply' && name !== 'serve').sort()};
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  const option = name => { const index = process.argv.indexOf(`--${name}`); return index < 0 ? undefined : process.argv[index + 1]; };
+  const path = option('form');
+  const form = await import(path ? pathToFileURL(path).href : '../../src/smi_review/static/client/schedule-form.mjs');
+  const changes = option('depth') === undefined ? {} : {depth: Number(option('depth'))};
+  const out = checkForm(form, changes);
+  console.log(JSON.stringify({budget: {...BUDGET, ...changes}, states: out.states, violations: out.violations}));
+  for (const [rule, steps] of Object.entries(out.paths)) console.log(`${rule}\n  ${steps.join(' > ')}`);
+}

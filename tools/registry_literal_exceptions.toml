@@ -11,3 +11,8 @@ reason = "Bright Data profile_result coverage outcome in the checkpoint, not a c
 file = "src/smi_review/static/client/freshness.mjs"
 literal = "unavailable"
 reason = "Client freshness withhold reason, not an API error code."
+
+[[exception]]
+file = "src/smi_review/static/client/schedule-form.mjs"
+literal = "conflict"
+reason = "S16 AC11 settings form event and state field named by the contract, not an API error code."

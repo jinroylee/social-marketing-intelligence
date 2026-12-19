@@ -1096,6 +1096,8 @@ erDiagram
         text digest
         text operator_id
         timestamptz recorded_at
+        text request_id
+        text request_digest
     }
     keyword_schedule_occurrences {
         uuid id PK
@@ -1557,6 +1559,7 @@ The physical ERD above does not change: S11 adds no new table or column. It adds
 
 - `acquisition_tasks.scope.capability` holds `registry_version`, `route` and `entry_digest` for each new discovery task. `acquisition_tasks.scope.selection_policy` holds the seven policy keys when the operator configured a policy. The execution digest covers both keys. A supplied-reference (`fixture-json`) row is read as `not_applicable`. A discovery row without `capability` is read as `legacy_unrecorded`.
 - `keyword_schedule_configurations.route_authority` holds the same two keys for a live schedule activated after this change.
+- S16 adds `keyword_schedule_configurations.request_id` and `request_digest`. Both are null for a version saved before S16 and for a version that the trusted Python `configure` saves. `request_id` holds the D1 request identity (`d1:configure:<id>` or `d1:activation:<id>`), and `request_digest` the digest of the received body. The partial unique index `keyword_schedule_configuration_request` on `(workspace_id, request_id)` (where `request_id` is not null) makes one request identity name one version: an exact replay returns the saved version, and another body is `schedule_request_conflict`.
 - `discovery_history.retrieval_context` holds `selection_policy` and `capability`. A row without them counts as no policy and the version-1 baseline pin.
 - `ingestion_runs.checkpoint.selection` holds `policy_digest`, `ranked` (source positions) and `omitted` (pairs of source position and omission reason). It holds no source text or metric value.
 - `source_observations.coverage.discovery` of a ranked observation holds `priority`, `selection_policy`, `selection_rank` and `rank_inputs`.

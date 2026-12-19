@@ -1,0 +1,51 @@
+<h1>Offline registered keyword discovery</h1><p>Live activation is disabled.</p><p>These keywords are independent of monitoring topics.</p><p>The configurable daily new-post admission allowance is initially 50 total across at most 10 registered keywords. It is not throughput, a per-keyword yield, a request count or a cost estimate. Atomic unique new-post admission is enforced at canonical ingestion. Fewer records can be returned because of overlap, ineligible records, source coverage or limits.</p><p>Daily local-time cadence; accounting days begin at local midnight. The accounting timezone is fixed after the first save. A due tick acknowledges bounded tasks; execute each through the separate existing worker. Earlier missed days are not replayed.</p><section class="panel"><h2>Shared daily new-post allowance</h2><p>Day: 2026-10-05 · Asia/Seoul · Limit: 50 · Used: 1 · Remaining: 49</p><p>Fewer records can be returned because of overlap, ineligible records, source coverage or limits. This allowance is independent of requests, record caps and costs.</p><pre>{&quot;accounting_day&quot;: &quot;2026-10-05&quot;, &quot;accounting_timezone&quot;: &quot;Asia/Seoul&quot;, &quot;day_start&quot;: &quot;2026-10-04T15:00:00+00:00&quot;, &quot;day_end&quot;: &quot;2026-10-05T15:00:00+00:00&quot;, &quot;limit&quot;: 50, &quot;allowance_version&quot;: 2, &quot;used&quot;: 1, &quot;remaining&quot;: 49, &quot;enforcement&quot;: &quot;atomic_unique_new_posts&quot;, &quot;counts&quot;: {&quot;new_posts&quot;: 1, &quot;known_refreshes&quot;: 0, &quot;deduplicated_posts&quot;: 0, &quot;limit_excluded_posts&quot;: 2, &quot;ineligible_posts&quot;: 0}}</pre></section><form action="/schedules" method="post"><input type="hidden" name="csrf" value="csrf-token-fixture"><input type="hidden" name="expected_version" value="2"><label>IANA accounting timezone<input name="timezone" required value="Asia/Seoul"></label><label>Daily local time (HH:MM)<input name="daily_at" required value="09:00"></label><label>Publication lookback days (1–30)<input name="lookback_days" required value="7"></label><label>Daily admission allowance<input name="daily_allowance" required value="50"></label><label>Execution mode<select name="execution_mode"><option value="offline" selected>Offline</option><option value="live">Explicitly activate configured live keyword route</option></select></label><p>A live save records this exact operator route and limits. It grants no runtime credentials or permission.</p><p>Keywords JSON: at most 10 objects, each with a stable key, one literal query and subject_ids. Preserve the key when editing; an empty list pauses future occurrences.</p><label>Registered keywords<textarea name="keywords" required>[
+  {
+    &quot;key&quot;: &quot;sunscreen&quot;,
+    &quot;query&quot;: &quot;sunscreen review&quot;,
+    &quot;subject_ids&quot;: [
+      &quot;product:sunscreen&quot;
+    ]
+  }
+]</textarea></label><button type="submit">Save successor configuration</button></form><form action="/schedules/tick" method="post"><input type="hidden" name="csrf" value="csrf-token-fixture"><button type="submit">Acknowledge due tasks</button></form><p>Configuration version: 2 · Last tick: 2026-10-05T00:00:00+00:00</p><p>2026-10-05 · sunscreen · configuration 2 · submitted ·  · <a href="/tasks/dd09daec-b1fe-402b-b5b6-9de10ec66d87">Task</a> · queued · Pending</p><p>2026-10-04 · sunscreen · configuration 1 · refused · offline_task_route_unconfigured</p><details><summary>Configuration history</summary><pre>{
+  &quot;version&quot;: 1,
+  &quot;document&quot;: {
+    &quot;timezone&quot;: &quot;Asia/Seoul&quot;,
+    &quot;daily_at&quot;: &quot;09:00&quot;,
+    &quot;lookback_days&quot;: 7,
+    &quot;daily_allowance&quot;: 50,
+    &quot;keywords&quot;: [
+      {
+        &quot;key&quot;: &quot;sunscreen&quot;,
+        &quot;query&quot;: &quot;sunscreen review&quot;,
+        &quot;subject_ids&quot;: [
+          &quot;product:sunscreen&quot;
+        ]
+      }
+    ]
+  },
+  &quot;digest&quot;: &quot;digest-1&quot;,
+  &quot;operator_id&quot;: &quot;task-marketer&quot;,
+  &quot;recorded_at&quot;: &quot;2026-10-01T00:00:00+00:00&quot;,
+  &quot;route_authority&quot;: null
+}</pre><pre>{
+  &quot;version&quot;: 2,
+  &quot;document&quot;: {
+    &quot;timezone&quot;: &quot;Asia/Seoul&quot;,
+    &quot;daily_at&quot;: &quot;09:00&quot;,
+    &quot;lookback_days&quot;: 7,
+    &quot;daily_allowance&quot;: 50,
+    &quot;keywords&quot;: [
+      {
+        &quot;key&quot;: &quot;sunscreen&quot;,
+        &quot;query&quot;: &quot;sunscreen review&quot;,
+        &quot;subject_ids&quot;: [
+          &quot;product:sunscreen&quot;
+        ]
+      }
+    ]
+  },
+  &quot;digest&quot;: &quot;digest-2&quot;,
+  &quot;operator_id&quot;: &quot;task-marketer&quot;,
+  &quot;recorded_at&quot;: &quot;2026-10-02T00:00:00+00:00&quot;,
+  &quot;route_authority&quot;: null
+}</pre></details>
