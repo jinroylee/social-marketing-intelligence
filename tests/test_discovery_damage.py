@@ -351,3 +351,19 @@ def test_ac4_dc3_and_the_runtime_tick_refuse_a_current_version_without_a_row(sta
         with pytest.raises(EvidenceError, match=REFUSED):
             owner.tick(WORKER, readable_mode=True)
         assert tables(tasks.db) == before
+
+
+def test_ac14_the_allowance_fallback_reads_an_out_of_range_configuration_cap_as_unreadable(stack, tmp_path):
+    """S16-R1-C6: with no day row, a stored cap outside 1 to 100,000 reads as unreadable (limit and remaining), and every
+    command treats it as unreadable state. The day-row path (E27) is not this rule."""
+    owner, tasks, _, _ = scheduled(stack, tmp_path)
+    owner.save_settings(config(), HUMAN, expected_version=0, request_id=rid())
+    client = Api(app_for(tasks, Clock()))
+    for value, limit in (('100001', UNREADABLE), (HUGE, UNREADABLE), ('0', UNREADABLE), ('100000', 100_000), ('1', 1)):
+        tamper(tasks.db, 'DELETE FROM scheduled_post_days')
+        set_field(tasks.db, 'daily_allowance', value)
+        allowance = ok(client, '/schedules')[0]['allowance']
+        assert (value, allowance['limit'], allowance['remaining']) == (value, limit, limit)
+        assert owner.read(HUMAN)['daily_allowance']['limit'] == limit
+        if limit == UNREADABLE:
+            commands_refuse(owner, tasks.db)
