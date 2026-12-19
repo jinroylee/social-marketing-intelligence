@@ -78,7 +78,8 @@ def test_ac5_configure_keeps_null_request_columns_and_its_rows_never_match_a_rep
 
 def test_ac5_the_partial_unique_index_is_installed(stack, tmp_path):
     owner, tasks, _, _ = scheduled(stack, tmp_path)
-    (index,) = sql(tasks.db, "SELECT indexdef FROM pg_indexes WHERE indexname='keyword_schedule_configuration_request'")
+    (index,) = sql(tasks.db, "SELECT indexdef FROM pg_indexes WHERE schemaname=current_schema() "
+                      "AND indexname='keyword_schedule_configuration_request'")
     assert 'UNIQUE' in index['indexdef'] and 'request_id IS NOT NULL' in index['indexdef']
 
 
