@@ -1775,6 +1775,15 @@ export const catalogs = Object.freeze({
     'discovery.field.capability': 'Capability pin',
     'discovery.field.selectionPolicy': 'Selection policy',
     'discovery.field.discoveryContext': 'Input identity',
+    'discovery.field.supplementationPolicy': 'Supplementation policy',
+    'discovery.field.discoveryPolicy': 'Discovery policy',
+    'discovery.field.field': 'Field',
+    'discovery.field.maxCaptureAgeSeconds': 'Maximum capture age (seconds)',
+    'discovery.field.expectedInformationValue': 'Expected information value',
+    'discovery.field.minimumInformationValue': 'Minimum information value',
+    'discovery.field.processingRevision': 'Processing revision',
+    'discovery.supplementationField.nickname': 'Display name of the account',
+    'discovery.supplementationRoute.brightdata-tiktok-profile': 'Bright Data profile read for a missing display name',
     'discovery.field.maxRequests': 'Maximum requests',
     'discovery.field.maxPages': 'Maximum pages',
     'discovery.field.maxRecords': 'Maximum records',
@@ -3723,6 +3732,15 @@ export const catalogs = Object.freeze({
     'discovery.field.capability': '기능 고정값',
     'discovery.field.selectionPolicy': '선택 정책',
     'discovery.field.discoveryContext': '입력 식별 정보',
+    'discovery.field.supplementationPolicy': '보충 정책',
+    'discovery.field.discoveryPolicy': '발견 정책',
+    'discovery.field.field': '필드',
+    'discovery.field.maxCaptureAgeSeconds': '최대 수집 경과 시간(초)',
+    'discovery.field.expectedInformationValue': '예상 정보 가치',
+    'discovery.field.minimumInformationValue': '최소 정보 가치',
+    'discovery.field.processingRevision': '처리 개정판',
+    'discovery.supplementationField.nickname': '계정 표시 이름',
+    'discovery.supplementationRoute.brightdata-tiktok-profile': '누락된 표시 이름을 위한 Bright Data 프로필 읽기',
     'discovery.field.maxRequests': '최대 요청 수',
     'discovery.field.maxPages': '최대 페이지 수',
     'discovery.field.maxRecords': '최대 레코드 수',
@@ -5616,6 +5634,13 @@ export const DISCOVERY_SELECTION_TEXT = Object.freeze({
 export const DISCOVERY_TREND_TEXT = Object.freeze({
   unknown_no_supported_baseline: tr => tr.t('discovery.trend.unknown_no_supported_baseline'),
 });
+/** The field and the route of a recorded supplementation policy (S16-R3-C6); another route name shows the unknown text. */
+export const DISCOVERY_SUPPLEMENTATION_FIELD_TEXT = Object.freeze({
+  nickname: tr => tr.t('discovery.supplementationField.nickname'),
+});
+export const DISCOVERY_SUPPLEMENTATION_ROUTE_TEXT = Object.freeze({
+  'brightdata-tiktok-profile': tr => tr.t('discovery.supplementationRoute.brightdata-tiktok-profile'),
+});
 export const DISCOVERY_RUNTIME_REASON_TEXT = Object.freeze({
   awaiting_final_measurement: tr => tr.t('discovery.runtimeReason.awaiting_final_measurement'),
   byte_limit_reached: tr => tr.t('discovery.runtimeReason.byte_limit_reached'),
@@ -5871,6 +5896,13 @@ export const DISCOVERY_FIELD_TEXT = Object.freeze({
   capability: tr => tr.t('discovery.field.capability'),
   selection_policy: tr => tr.t('discovery.field.selectionPolicy'),
   discovery_context: tr => tr.t('discovery.field.discoveryContext'),
+  supplementation_policy: tr => tr.t('discovery.field.supplementationPolicy'),
+  discovery_policy: tr => tr.t('discovery.field.discoveryPolicy'),
+  field: tr => tr.t('discovery.field.field'),
+  max_capture_age_seconds: tr => tr.t('discovery.field.maxCaptureAgeSeconds'),
+  expected_information_value: tr => tr.t('discovery.field.expectedInformationValue'),
+  minimum_information_value: tr => tr.t('discovery.field.minimumInformationValue'),
+  processing_revision: tr => tr.t('discovery.field.processingRevision'),
   max_requests: tr => tr.t('discovery.field.maxRequests'),
   max_pages: tr => tr.t('discovery.field.maxPages'),
   max_records: tr => tr.t('discovery.field.maxRecords'),
@@ -5972,6 +6004,8 @@ export const DISCOVERY_MAP_PREFIXES = Object.freeze([
   ['discovery.taskIntegration.', DISCOVERY_TASK_INTEGRATION_TEXT],
   ['discovery.selection.', DISCOVERY_SELECTION_TEXT],
   ['discovery.trend.', DISCOVERY_TREND_TEXT],
+  ['discovery.supplementationField.', DISCOVERY_SUPPLEMENTATION_FIELD_TEXT],
+  ['discovery.supplementationRoute.', DISCOVERY_SUPPLEMENTATION_ROUTE_TEXT],
   ['discovery.runtimeReason.', DISCOVERY_RUNTIME_REASON_TEXT],
   ['discovery.field.', DISCOVERY_FIELD_TEXT],
 ]);
@@ -6011,10 +6045,16 @@ const SELECTION_POLICY = record({version: DATA, method: SELECTION_VALUE, recency
 const SETTINGS = record({timezone: DATA, daily_at: DATA, lookback_days: COUNT, daily_allowance: COUNT,
   keywords: list(record({key: DATA, query: DATA, subject_ids: list(DATA)}))});
 const D_MODE = code(DISCOVERY_MODE_TEXT);
-/** The recorded route authority of a live version (`_scheduled_route`): the route, its manifest, limits and discovery pins. */
+/** The recorded route authority of a live version (`_scheduled_route`): the route, its manifest, limits and discovery pins. Each key
+ * of `OfflineRoute.discovery_authority()` has a field here (S16-R3-C6): the supplementation policy (`SupplementationPolicy`) and the
+ * discovery policy (`DiscoveryPolicy`) included. */
 const ROUTE_AUTHORITY = record({route: D_ROUTE, route_version: DATA, manifest_hash: DATA, manifest_path: DATA, limits: D_LIMITS,
   capability: record({registry_version: DATA, route: D_ROUTE, entry_digest: DATA}), selection_policy: SELECTION_POLICY,
-  discovery_context: record({response_sha256: DATA, provider_id: DATA, format_version: DATA})});
+  discovery_context: record({response_sha256: DATA, provider_id: DATA, format_version: DATA}),
+  supplementation_policy: record({version: DATA, field: code(DISCOVERY_SUPPLEMENTATION_FIELD_TEXT),
+    route: code(DISCOVERY_SUPPLEMENTATION_ROUTE_TEXT), max_capture_age_seconds: COUNT, expected_information_value: COUNT,
+    minimum_information_value: COUNT}),
+  discovery_policy: record({max_capture_age_seconds: COUNT, processing_revision: DATA})});
 const CONFIGURATION = record({version: COUNT, document: SETTINGS, digest: DATA, operator_id: DATA, recorded_at: TIME,
   route_authority: ROUTE_AUTHORITY, mode: D_MODE});
 const DISPOSITIONS = counts(DISCOVERY_DISPOSITION_TEXT);

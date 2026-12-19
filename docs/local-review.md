@@ -449,7 +449,7 @@ Every visible text comes from the `discovery.*` keys of `catalogs.mjs` in EN and
 
 ### Routes retired by S16
 
-`POST /schedules` and `POST /schedules/tick` answer 404 and write no row. `GET /schedules` serves the D1 shell instead of the old settings page, and the old settings view module is removed. Its facts are in DR1, DR2 and the D1 screen (`tests/test_discovery_parity.py`, with the fixtures of `tests/fixtures/s16/`). The JSON blocks of the old page are dropped: each value shows as a labelled field. Versions older than the newest 20 are not reachable on the screen.
+`POST /schedules` and `POST /schedules/tick` answer 404 and write no row. `GET /schedules` serves the D1 shell instead of the old settings page, and the old settings view module is removed. Its facts are in DR1, DR2 and the D1 screen (`tests/test_discovery_parity.py`, with the fixtures of `tests/fixtures/s16/`). The JSON blocks of the old page are dropped: each value shows as a labelled field. The route authority of a live version shows each key that the owner records, also the supplementation policy and the discovery policy (S16-R3-C6). Versions older than the newest 20 are not reachable on the screen.
 
 ### Allowance and task details
 
