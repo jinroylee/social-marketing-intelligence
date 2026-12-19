@@ -153,7 +153,9 @@ function release(next) {
   }
 }
 
-function command(next, effects, kind, requestId) {
+/** One command event. `resend` is the explicit resend of the command whose result is not known: it sends that exact command, whatever
+ * the form document is (S16-R2-C2); a `save` event while a result is not known resends only when the form holds the same document. */
+function command(next, effects, kind, requestId, resend = false) {
   if (next.waiting !== null && next.waiting.purpose !== 'check') return;
   if (kind === 'save' && !next.allowed.includes(ACTION.save)) {
     // R9: no save while the schedule is live, also not the resend of an unknown save.
@@ -161,8 +163,8 @@ function command(next, effects, kind, requestId) {
     return;
   }
   if (next.uncertain !== null) {
-    // R3: only the exact resend; for a save, the same document is the same command.
-    const same = next.uncertain.kind === kind && (kind !== 'save' || canonical(formDocument(next)) === canonical(next.uncertain.body.payload));
+    // R3: only the exact resend; for a save event, the same document is the same command.
+    const same = next.uncertain.kind === kind && (resend || kind !== 'save' || canonical(formDocument(next)) === canonical(next.uncertain.body.payload));
     if (same && next.in_flight === null) {
       const {request_id: id, body} = next.uncertain;
       next.uncertain = null;
@@ -303,7 +305,7 @@ export function reduceForm(state, event) {
       command(next, effects, event.type, event.requestId);
       break;
     case 'resend':
-      if (next.uncertain !== null && next.in_flight === null) command(next, effects, next.uncertain.kind, next.uncertain.request_id);
+      if (next.uncertain !== null && next.in_flight === null) command(next, effects, next.uncertain.kind, next.uncertain.request_id, true);
       break;
     case 'accepted':
     case 'duplicate':
