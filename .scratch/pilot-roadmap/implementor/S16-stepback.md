@@ -45,3 +45,29 @@ Inputs: `reviews/S16-r2/accepted.md` (C1 BLOCKER, C2 and C3 MAJOR). Lessons appl
 
 - 3.12 (3.12.12, the managed environment and CI) and 3.14 (3.14.9) through the managed wrapper with the full damage file.
 - 3.13 (3.13.9): the pure loader test and the depth table above, with no database.
+
+## Round 3
+
+### Why round 2 corrected C3 only in part
+
+- The fact `edited_since_send` ended at the wrong events. `send` wrote `false` at each new command, so a command sent after a receipt and before the read of the receipt deleted the edit fact. `apply()` ended the fact at the first applied read with no command open, also when that read started before the receipt. Such a read also moved `base_version` back below the receipt version.
+- The checker model copied these end points from the reducer, not from the contract rule R7. So the default budget passed with the defect in it. With only the model end points changed to the R7 text, the same budget finds the defect at depth 6 (a command after the receipt) and at depth 7 (a read that started before the receipt).
+- The class: a state fact has a start and an end, and both must come from the rule that the fact protects, in the reducer and in the model.
+
+### State facts and checker oracles added now
+
+- Reducer:
+  - `send` writes `false` only when the fact is not already `true`. A new command does not end the fact.
+  - New state `receipt` (`{seq, version}` or null): the read sequence number of the read effect of the last `accepted` or `duplicate` receipt, and the receipt version.
+  - `apply()` ends the fact (and clears `receipt`) only at an applied read whose sequence number is at least `receipt.seq` (or with no receipt) while no command is in flight or uncertain. `conflict` and `refused` end the fact only when no receipt read is open.
+  - R6: `apply()` rejects a read whose version is below `receipt.version`, as an older read. Such a read changes no field, so it cannot lower `base_version`.
+- Checker model (from the events, not from the reducer fields):
+  - `phase` starts at the send of a command when no phase is open. Another command keeps it.
+  - An edit, an added row or a removed row sets `phase.edited`.
+  - A receipt records the sequence number of its read and its version in `phase.receipt`.
+  - The phase ends at a conflict or a refusal with no receipt read open, and at an applied read with a sequence number at least the receipt read while no command is open.
+- Checker oracles:
+  - R7 as before, with the new end points.
+  - New R6 rule: after a receipt, an applied read never sets `base_version` below the receipt version. A read below the receipt version is an older read, so the R1 twin check (another older read gives the same result) also covers it.
+- Alphabet: `addKeyword` and `removeKeyword` are added (budget `row` 1), so each edit event that can follow a receipt is in the all-orders run. The default depth and counts stay.
+- Mutations: "send resets the fact" and "a stale read ends the fact or lowers the base". The checker must fail on each.
