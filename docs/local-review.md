@@ -401,7 +401,7 @@ To give the named local human the schedule operator role, start with `smi-review
 | `GET /api/v1/schedules/configurations/{version}` (DR2) | One version: the document, digest, operator, time, route authority and mode. `{version}` is a decimal integer from 1 |
 | `GET /api/v1/runtime/health` (DR3) | The newest 20 instances of `smi-runtime run` (the state `running`, `stale` or `stopped`, the times, the next due time and each component), `instance_count`, `instances_truncated`, the last maintenance run, `next_due` and `checked_at` |
 
-Each D1 read and each receipt is source-free. A read writes no row. A stored value of a wrong type or out of range reads as `{state: "unreadable", code: "schedule_value_unreadable"}`, and the other fields read normally. After `uv run --locked smi-ingest migrate`, these reads run against a local server:
+Each D1 read and each receipt is source-free. A read writes no row. A stored value of a wrong type or out of range, a damaged value (an integer of more than 4,300 digits) and a value nested deeper than 32 levels read as `{state: "unreadable", code: "schedule_value_unreadable"}`, and the other fields read normally. A stored document above the document bound reads as that value as a whole; a damaged field counts as that value in the measure. A damaged or too deep `route_authority` reads `mode` as that value; DC1, DC2 `live`, DC3 and the runtime tick then refuse with `schedule_state_unreadable` before any write. After `uv run --locked smi-ingest migrate`, these reads run against a local server:
 
 ```bash
 uv run --locked smi-review --config pilot.toml

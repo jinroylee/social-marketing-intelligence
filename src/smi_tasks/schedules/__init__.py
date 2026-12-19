@@ -62,12 +62,14 @@ class ScheduleConflict(EvidenceError):
 def configuration_mode(route_authority: Any) -> str:
     """The one mode predicate of a stored ``route_authority`` (S16 gap 3, S16-G1).
 
-    None is ``offline``; an object whose ``route`` is a non-empty string is ``live``; every
-    other value (``{}``, ``[]``, a scalar, an object without ``route``) is ``unreadable``.
+    None is ``offline``; an intact object of bounded depth (``stored.bounded``, the rule of
+    ``authority_view``) whose ``route`` is a non-empty string is ``live``; every other value
+    (``{}``, ``[]``, a scalar, an object without ``route``, a damaged or too deep object) is ``unreadable``.
     """
     if route_authority is None:
         return 'offline'
-    if isinstance(route_authority, dict) and isinstance(route_authority.get('route'), str) and route_authority['route']:
+    if (isinstance(route_authority, dict) and bounded(route_authority) and isinstance(route_authority.get('route'), str)
+            and route_authority['route']):
         return 'live'
     return 'unreadable'
 
@@ -122,12 +124,19 @@ def document_bytes(document: Any) -> int:
 
 def document_view(document: Any) -> Any:
     """A stored document for a read: each field that the owner rules refuse is the unreadable value, and a document
-    above ``DOCUMENT_BYTES`` is the unreadable value as a whole (S16 AC14, S16-Q4)."""
-    if not isinstance(document, dict) or set(document) != set(DOCUMENT_KEYS) or document_bytes(document) > DOCUMENT_BYTES:
+    above ``DOCUMENT_BYTES`` is the unreadable value as a whole (S16 AC14, S16-Q4).
+
+    The damage check comes before the byte measure: a field that is damaged or deeper than ``stored.MAX_DEPTH``
+    (``stored.bounded``) counts as the unreadable value, so the measure never encodes a damaged value.
+    """
+    if not isinstance(document, dict) or set(document) != set(DOCUMENT_KEYS):
         return unreadable()
-    if document_readable(document):
-        return document
-    return {name: document[name] if (readable_zone(document[name]) is not None if name == 'timezone' else field_valid(name, document[name]))
+    view = {name: document[name] if bounded(document[name]) else unreadable() for name in DOCUMENT_KEYS}
+    if document_bytes(view) > DOCUMENT_BYTES:
+        return unreadable()
+    if document_readable(view):
+        return view
+    return {name: view[name] if (readable_zone(view[name]) is not None if name == 'timezone' else field_valid(name, view[name]))
             else unreadable() for name in DOCUMENT_KEYS}
 
 
@@ -433,8 +442,9 @@ class ScheduledDiscovery:
 
         Earlier unticked days are never replayed. Refused occurrences keep their
         disposition for that day; edits and restarts cannot retry them as new work.
-        A current state that cannot be read (document, accounting timezone, last tick or
-        recorded time) is ``schedule_state_unreadable`` before any write. When the tick
+        A current state that cannot be read (document, accounting timezone, last tick,
+        recorded time, or a damaged or too deep ``route_authority``) is ``schedule_state_unreadable``
+        before any write. When the tick
         creates no occurrence, ``no_occurrence_reason`` is ``no_keywords``,
         ``before_daily_at`` or ``already_created_today`` (in this order); else it is None.
         With ``readable_mode`` (the D1 command DC3), a stored ``route_authority`` whose mode is
@@ -450,15 +460,19 @@ class ScheduledDiscovery:
                                           'FROM keyword_schedules WHERE workspace_id=%s FOR UPDATE', (self.workspace_id,)).fetchone()
             if schedule is None:
                 raise EvidenceError('keyword_schedule_unconfigured')
-            # The document is decoded by the tolerant loader; ``route_authority`` keeps the decoder of the rule before S16.
-            configuration = connection.execute('SELECT version,document::text AS document,digest,recorded_at::text AS recorded_at,route_authority '
-                                               'FROM keyword_schedule_configurations WHERE workspace_id=%s AND version=%s',
+            # Both stored jsonb values are read as text and decoded by the damage-aware loader.
+            configuration = connection.execute('SELECT version,document::text AS document,digest,recorded_at::text AS recorded_at,'
+                                               'route_authority::text AS route_authority FROM keyword_schedule_configurations '
+                                               'WHERE workspace_id=%s AND version=%s',
                                                (self.workspace_id, schedule['current_version'])).fetchone()
             document = marked_loads(configuration['document'])
+            authority = marked_loads(configuration['route_authority']) if configuration['route_authority'] is not None else None
             zone = readable_zone(schedule['accounting_timezone'])
             last_tick, recorded = parse_instant(schedule['last_tick_at']), parse_instant(configuration['recorded_at'])
+            # An intact authority that is not live keeps the rule before S16 for the runtime tick (a refused occurrence).
             if (zone is None or last_tick is UNPARSED or not isinstance(recorded, datetime) or not document_readable(document)
-                    or readable_mode and configuration_mode(configuration['route_authority']) == 'unreadable'):
+                    or authority is not None and not bounded(authority)
+                    or readable_mode and configuration_mode(authority) == 'unreadable'):
                 raise EvidenceError(SCHEDULE_STATE_UNREADABLE)
             now = self._now()
             if now < recorded or (isinstance(last_tick, datetime) and now < last_tick):
@@ -486,8 +500,8 @@ class ScheduledDiscovery:
                                'due_at': due.isoformat(), 'published_from': (due_local - timedelta(days=document['lookback_days'])).astimezone(timezone.utc).isoformat(),
                                'published_before': due.isoformat(), 'daily_allowance': document['daily_allowance'],
                                'allowance_version': configuration['version'], 'allowance_enforcement': 'atomic_unique_new_posts'}
-                    if configuration['route_authority'] is not None:
-                        context['route_authority'] = configuration['route_authority']
+                    if authority is not None:
+                        context['route_authority'] = authority
                     connection.execute('INSERT INTO keyword_schedule_occurrences(id,workspace_id,configuration_version,keyword_key,accounting_day,context,initiator_id,initiator_kind,status,recorded_at) VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)',
                                        (occurrence_id, self.workspace_id, configuration['version'], keyword['key'], day, Jsonb(context), actor.actor_id, actor.kind, 'pending', now))
                     status, reason, task_id = 'submitted', None, None
