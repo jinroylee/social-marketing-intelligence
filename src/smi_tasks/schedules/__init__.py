@@ -445,8 +445,9 @@ class ScheduledDiscovery:
 
         Earlier unticked days are never replayed. Refused occurrences keep their
         disposition for that day; edits and restarts cannot retry them as new work.
-        A current state that cannot be read (document, accounting timezone, last tick,
-        recorded time, or a damaged or too deep ``route_authority``) is ``schedule_state_unreadable``
+        A current state that cannot be read (a head without its version row, a document that
+        ``document_readable`` refuses, accounting timezone, last tick, recorded time, or a damaged
+        or too deep ``route_authority``) is ``schedule_state_unreadable``
         before any write. When the tick
         creates no occurrence, ``no_occurrence_reason`` is ``no_keywords``,
         ``before_daily_at`` or ``already_created_today`` (in this order); else it is None.
@@ -468,6 +469,8 @@ class ScheduledDiscovery:
                                                'route_authority::text AS route_authority FROM keyword_schedule_configurations '
                                                'WHERE workspace_id=%s AND version=%s',
                                                (self.workspace_id, schedule['current_version'])).fetchone()
+            if configuration is None:  # S16-R1-C4: a head without its version row is unreadable state
+                raise EvidenceError(SCHEDULE_STATE_UNREADABLE)
             document = marked_loads(configuration['document'])
             authority = marked_loads(configuration['route_authority']) if configuration['route_authority'] is not None else None
             zone = readable_zone(schedule['accounting_timezone'])
