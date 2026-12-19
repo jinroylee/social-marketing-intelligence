@@ -2,7 +2,8 @@
 
 Catalog C3.7 forms go into each stored jsonb field by SQL on real PostgreSQL: integers of 5,000 digits (both signs;
 control 4,300 digits), ``10**400`` and ``-10**400``, ``1e400`` and ``-1e400``, wrong types, nesting 10,000 (control
-5,000) and nesting one above the read bound ``stored.MAX_DEPTH``. Expected values are literals of the contract rows.
+5,000) and nesting one above the read bound ``stored.MAX_DEPTH``. PostgreSQL stores ``1e400`` as the exact integer
+``10**400``, so that form reads like ``10**400``. Expected values are literals of the contract rows.
 The structural test reads the schedule package with ``ast`` and requires the damage-aware loader for every load of a
 stored jsonb column; it also runs on the code before this fix and finds the tick.
 """
@@ -138,9 +139,12 @@ def test_e24_dr1_and_dr2_answer_200_over_loopback_with_a_5000_digit_daily_allowa
 
 
 AUTHORITY = '{"route": "brightdata-tiktok-keyword", "x": %s}'
-AUTHORITY_DAMAGE = [AUTHORITY % value for value in (BIG, '-' + BIG, '1e400', '-1e400', nested(MAX_DEPTH))] + [
+AUTHORITY_DAMAGE = [AUTHORITY % value for value in (BIG, '-' + BIG, nested(MAX_DEPTH))] + [
     nested(10_000), '{"route": "brightdata-tiktok-keyword", "x": ' + nested(5_000) + '}']
-AUTHORITY_CONTROLS = [AUTHORITY % value for value in (CONTROL, '-' + CONTROL, HUGE, nested(MAX_DEPTH - 1))]
+# (stored, expected x): PostgreSQL stores 1e400 as the exact integer 10**400, so it reads like HUGE.
+AUTHORITY_CONTROLS = [(AUTHORITY % value, expected) for value, expected in (
+    (CONTROL, int(CONTROL)), ('-' + CONTROL, -int(CONTROL)), (HUGE, 10 ** 400), ('1e400', 10 ** 400), ('-1e400', -10 ** 400),
+    (nested(MAX_DEPTH - 1), json.loads(nested(MAX_DEPTH - 1))))]
 
 
 def test_e98_a_damaged_route_authority_reads_mode_unreadable_and_every_tick_refuses_before_any_write(stack, tmp_path):
@@ -173,10 +177,10 @@ def test_e98_a_damaged_route_authority_reads_mode_unreadable_and_every_tick_refu
 def test_e98_route_authority_controls_read_as_live(stack, tmp_path):
     owner, tasks, _, _ = scheduled(stack, tmp_path)
     owner.save_settings(config(), HUMAN, expected_version=0, request_id=rid())
-    for value in AUTHORITY_CONTROLS:
+    for value, expected in AUTHORITY_CONTROLS:
         tamper(tasks.db, 'UPDATE keyword_schedule_configurations SET route_authority=%s::jsonb', (value,))
         version = owner.read(HUMAN)['configurations'][-1]
-        assert version['mode'] == 'live' and version['route_authority'] == json.loads(value)
+        assert version['mode'] == 'live' and version['route_authority'] == {'route': 'brightdata-tiktok-keyword', 'x': expected}
 
 
 def test_e98_dc3_over_loopback_is_409_for_a_route_authority_nested_10000_deep(stack, tmp_path):
