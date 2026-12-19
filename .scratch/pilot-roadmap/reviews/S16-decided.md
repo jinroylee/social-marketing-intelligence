@@ -26,3 +26,11 @@
 - Check record (staged, S16-r1): recorded at 1c073196, exit 1 at the guard, `valid` true. Product code changed after it only in the gatefix commits (7b91a852 is the code head under review).
 - Full suite (staged log): run 2 at f8f60279, 6,805 passed and 1 failed (a schema-less `pg_indexes` query in a test; fixed in 1c073196 and rerun alone: 70 passed). Node at the head: 311 passed.
 - Holdout gate 1 (101 failed, 22 errors) and gate 2 (6 failed) found 2 product defects (damaged-value reads, tick with a deep `route_authority`), one reducer defect (E90) and 5 contract points; all corrected in 7b91a852. Gate 3: all 959 independent tests pass.
+
+## Round 1 (reviews/S16-r1/)
+- All 7 findings (C1 to C7) were accepted and corrected (reviews/S16-r1/accepted.md). Answerer rules: S16-R1-C2 (a current document above 262,144 bytes is unreadable state for save, live activation and tick: refused with `schedule_state_unreadable`), S16-R1-C3 (a malformed authority object reads as unreadable in every schedule read), S16-R1-C4 (a tick with a head that has no version row refuses with `schedule_state_unreadable`), S16-R1-C6 (a stored allowance outside 1 to 100,000 reads as unreadable and commands treat it as unreadable state).
+- The committed state-model checker for the form lost its exemption for rejected recovery reads (C1).
+
+## Test evidence at the round 2 head (supersedes the list above)
+- Check record S16-r1fix (staged): recorded at d315d9f9 (one test-only commit after the full run), exit 1 at the guard, `valid` true. Diagnostics: 7 PROTECTED_CHANGE (the AGENTS.md paths and the two tools/*.toml entries), TEST_CHANGE and ASSERTION_CHANGE on the contract Risk flag lines.
+- Full suite (staged log): one managed run at 7ecf4df3, 6,820 passed, 0 failed. Node: 331 passed.
