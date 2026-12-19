@@ -377,3 +377,55 @@ for (const [rule, mutant] of Object.entries(KEEP_MUTANTS)) {
     console.log(`${rule}: ${Object.keys(out.violations).join('; ')}`);
   });
 }
+
+// S16-R2-C2 and C3: edits and resend while a save is in flight, uncertain or between its receipt and the next DR1 read.
+
+const commands = effects => effects.filter(e => e.kind === 'command');
+const readSeq = effects => effects.filter(e => e.kind === 'read').at(-1).seq;
+
+for (const [order, opening] of [
+  ['the edit after the unknown result', [{type: 'save', requestId: 'r1'}, {type: 'uncertain'}, {type: 'edit', field: 'daily_allowance', value: '55'}]],
+  ['the edit while the save is in flight', [{type: 'save', requestId: 'r1'}, {type: 'edit', field: 'daily_allowance', value: '55'}, {type: 'uncertain'}]],
+]) {
+  test(`R3, E108: an explicit resend after an edit sends the retained command and keeps the edit (${order})`, () => {
+    const first = run(initialForm(read(1)), opening[0]);
+    const r1 = commands(first.effects)[0];
+    assert.deepEqual(r1.body, {request_id: 'r1', expected_head: 1, payload: D0});
+    let {state, effects} = run(first.state, ...opening.slice(1), {type: 'resend'});
+    assert.deepEqual(commands(effects), [{kind: 'command', command: 'save', requestId: 'r1', body: r1.body}]);
+    assert.deepEqual([state.uncertain, state.in_flight?.request_id, state.edited.daily_allowance], [null, 'r1', 55]);
+    ({state, effects} = run(state, {type: 'accepted', receipt: {status: 'saved', version: 2}}));
+    ({state} = run(state, {type: 'loaded', seq: readSeq(effects), read: read(2, D0)}));
+    assert.deepEqual([isDirty(state), state.edited.daily_allowance, state.base_version], [true, 55, 2]);
+  });
+}
+
+test('R3: the resend of every command kind sends the retained command, whatever the form document is', () => {
+  for (const kind of ['save', 'activate', 'deactivate', 'tick']) {
+    const sent = run(initialForm(read(1)), {type: kind, requestId: 'r1'});
+    const retained = commands(sent.effects)[0];
+    const {state, effects} = run(sent.state, {type: 'uncertain'}, {type: 'edit', field: 'lookback_days', value: '9'}, {type: 'resend'});
+    assert.deepEqual(commands(effects), [retained], kind);
+    assert.deepEqual([state.in_flight?.request_id, state.edited.lookback_days], ['r1', 9], kind);
+  }
+});
+
+test('R9: the resend of an unknown save without configure_schedule sends nothing and shows the live block', () => {
+  const {state, effects} = run(initialForm(read(1)), {type: 'save', requestId: 'r1'}, {type: 'uncertain'},
+    {type: 'edit', field: 'daily_allowance', value: '55'}, {type: 'readStarted'}, {type: 'loaded', seq: 1, read: read(2, D0, LIVE)}, {type: 'resend'});
+  assert.deepEqual(commands(effects).map(e => e.requestId), ['r1']);
+  assert.deepEqual([state.notice, state.uncertain?.request_id, state.in_flight], ['discovery.form.liveBlocksSave', 'r1', null]);
+});
+
+/** The positive rule of S16-R2-C2 (R3), with one mutation that the checker must find at the default alphabet. */
+const ROUND2_MUTANTS = {
+  'R3: the resend is inert': (state, event) => (event.type === 'resend' ? {state, effects: []} : reduceForm(state, event)),
+};
+
+for (const [rule, mutant] of Object.entries(ROUND2_MUTANTS)) {
+  test(`S16-R2: the checker finds the mutation: ${rule}`, () => {
+    const out = checkForm({...form, reduceForm: mutant}, {depth: 6, firstOnly: true});
+    assert.ok(Object.keys(out.violations).some(text => text.startsWith(rule.slice(0, 3))), JSON.stringify(out.violations));
+    console.log(`${rule}: ${Object.keys(out.violations).join('; ')}`);
+  });
+}

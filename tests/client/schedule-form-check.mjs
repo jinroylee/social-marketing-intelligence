@@ -18,6 +18,9 @@
  * the same state and the same effects. A recovery then uses the newest applied read: load current takes its document and version, and
  * keep mine saves at its version only when its actions hold `configure_schedule`.
  *
+ * R3 (S16-R2-C2): a resend while a result is not known, with no command in flight, no pending
+ * recovery read other than a check and (for a save) `configure_schedule`, sends exactly the retained command and keeps the edits.
+ *
  * A sequence holds at most `depth` events (default 8); the internal steps "the owner applies a command" and "the owner serves a read"
  * are not counted. With `firstOnly` the check stops at the first broken rule (the mutation tests use it). Run a larger budget by hand: `node tests/client/schedule-form-check.mjs [--depth N] [--form PATH]`.
  */
@@ -148,6 +151,15 @@ export function checkForm(form, changes = {}) {
     }
     if (event.type === 'uncertain' && before.in_flight !== null && !same(after.uncertain, before.in_flight)) {
       fail('R3: an unknown result did not keep its command');
+    }
+    if (event.type === 'resend' && before.uncertain !== null && before.in_flight === null
+      && (before.waiting === null || before.waiting.purpose === 'check')
+      && (before.uncertain.kind !== 'save' || before.allowed.includes('configure_schedule'))) {
+      const sent = effects.filter(e => e.kind === 'command');
+      if (sent.length !== 1 || sent[0].requestId !== before.uncertain.request_id || !same(sent[0].body, before.uncertain.body)) {
+        fail('R3: the resend did not send the retained command');
+      }
+      if (!same(before.edited, after.edited)) fail('R3: the resend changed the edits');
     }
     for (const effect of effects) {
       if (effect.kind === 'read') {
