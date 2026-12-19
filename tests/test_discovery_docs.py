@@ -109,3 +109,14 @@ def test_e35_documented_d1_reads_run_against_a_local_server(stack, tmp_path, mon
     schedule, health = (json.loads(body)['data'] for _, _, body in replies)
     assert schedule['version'] == 0 and schedule['mode'] is None and schedule['defaults']['daily_allowance'] == 50
     assert {'instances', 'instance_count', 'checked_at'} <= set(health)
+
+
+def test_d1_docs_dc3_receipt_is_acknowledged_only():
+    """S16-R1-C5: DC3 returns only `acknowledged`; only DC1 and DC2 replay a saved request as `duplicate`."""
+    text = read('docs/local-review.md')
+    [row] = [line for line in text.splitlines() if line.startswith('| `POST /api/v1/schedules/tick` (DC3)')]
+    assert 'duplicate' not in row and '`acknowledged`' in row
+    [replay] = [sentence for sentence in re.split(r'(?<=\.) ', text) if 'An exact replay of a request ID returns `duplicate`' in sentence]
+    assert 'DC1' in replay and 'DC2' in replay
+    assert ('DC3 requires its `request_id` and does not store it. A retry is idempotent by day and keyword: it returns `acknowledged` '
+            'with no new occurrence (`already_created_today` on the same day).') in text
