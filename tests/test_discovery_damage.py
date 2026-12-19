@@ -258,3 +258,61 @@ def test_the_structural_scan_finds_the_plain_tick_load_of_the_code_before_this_f
     assert raw_columns('SELECT version,document::text AS document,route_authority FROM keyword_schedule_configurations') == {'route_authority'}
     assert raw_columns('SELECT version,document::text AS document FROM keyword_schedule_configurations') == set()
     assert raw_columns('SELECT * FROM keyword_schedules') == set()        # near miss: a table without stored jsonb
+
+
+# S16 round 1 (S16-R1-C2, C3, C4, C6): the rules of the Answerer; expected values are literals of the rules.
+
+def encoded(document) -> int:
+    """The D1 encoded size (UTF-8 JSON, no spaces, no ASCII escapes), restated from the contract definition."""
+    return len(json.dumps(document, ensure_ascii=False, separators=(',', ':')).encode())
+
+
+def owner_maximum() -> dict:
+    """The E12 document: 10 keywords, each query and each of 30 subjects 500 code points with U+0001 (929,856 bytes with `config`)."""
+    filler = '\x01' * 499
+    return config(keywords=[{'key': f'k{i}', 'query': filler + str(i), 'subject_ids': [filler + chr(0x41 + j) for j in range(30)]}
+                            for i in range(10)])
+
+
+def sized(target: int) -> dict:
+    """An owner-valid document of exactly ``target`` encoded bytes: U+0001 subjects, then ASCII subjects that fill the rest."""
+    document = config(keywords=[])
+    for i in range(10):
+        document['keywords'].append({'key': f'k{i}', 'query': f'q{i}', 'subject_ids': [f'{i}']})
+        subjects = document['keywords'][-1]['subject_ids']
+        while len(subjects) < 30:
+            gap = target - encoded(document)
+            if gap <= 0:
+                break
+            # A U+0001 subject of 500 code points adds 3,003 bytes; an ASCII subject of n code points adds n + 3 bytes.
+            text = chr(0x41 + len(subjects)) + ('\x01' * 499 if gap > 3_600 else 'a' * min(499, gap - 4))
+            subjects.append(text)
+        if encoded(document) >= target:
+            break
+    assert encoded(document) == target, encoded(document)
+    return document
+
+
+def test_e12_an_owner_valid_document_above_the_bound_refuses_every_command(stack, tmp_path):
+    """S16-R1-C2: a current document above 262,144 encoded bytes is unreadable state; every command refuses and writes nothing."""
+    assert encoded(owner_maximum()) == 929_856
+    owner, tasks, _, _ = scheduled(stack, tmp_path, clock=Clock('2026-10-04T01:00:00+00:00'))
+    for document, readable in ((owner_maximum(), False), (sized(262_145), False), (sized(262_144), True)):
+        for table in ('scheduled_post_days', 'keyword_schedules', 'keyword_schedule_configurations'):
+            tamper(tasks.db, f'DELETE FROM {table}')
+        owner.configure(document, HUMAN, expected_version=0)
+        client = Api(app_for(tasks, Clock('2026-10-04T01:00:00+00:00')))
+        current = ok(client, '/schedules')[0]['current']['document']
+        if readable:
+            assert current == document
+            before = tables(tasks.db)
+            with pytest.raises(EvidenceError, match='schedule_activation_unchanged'):        # readable state: the next rule
+                owner.change_activation(HUMAN, expected_version=1, live=False, request_id=rid())
+            assert tables(tasks.db) == before
+            continue
+        assert current == UNREADABLE
+        commands_refuse(owner, tasks.db)
+        before = tables(tasks.db)
+        for path, payload, head in (('/schedules/activation', {'mode': 'offline', 'confirmed': True}, 1), ('/schedules/tick', {}, None)):
+            assert refused(client, path, payload, head) == (409, 'conflict', REFUSED)
+        assert tables(tasks.db) == before
