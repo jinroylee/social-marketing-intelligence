@@ -34,3 +34,11 @@
 ## Test evidence at the round 2 head (supersedes the list above)
 - Check record S16-r1fix (staged): recorded at d315d9f9 (one test-only commit after the full run), exit 1 at the guard, `valid` true. Diagnostics: 7 PROTECTED_CHANGE (the AGENTS.md paths and the two tools/*.toml entries), TEST_CHANGE and ASSERTION_CHANGE on the contract Risk flag lines.
 - Full suite (staged log): one managed run at 7ecf4df3, 6,820 passed, 0 failed. Node: 331 passed.
+
+## Round 2 (reviews/S16-r2/)
+- Accepted and corrected in round 2: C1 (a damaged document field nested 10,000 deep reads as only that field unreadable on every supported Python; one decoder `stored.bounded_loads`), C2 (an explicit resend after an edit sends the retained command), C3 (an edit made after a save was sent is never replaced by a later read; the `edited_since_send` fact). The implementor step-back note is implementor/S16-stepback.md (the method changed: the checker proves R3 and R7 with oracles and mutations).
+- Known issues, not to be reported again: reviews/S16-known-issues.md (S16-R2-C4 to C8).
+
+## Test evidence at the round 3 head (supersedes the list above)
+- Check record S16-r2fix (staged): recorded at 4fc773fc, exit 1 at the guard, `valid` true. Diagnostics: 7 PROTECTED_CHANGE (5 AGENTS.md and 2 tools/*.toml), 5 TEST_CHANGE, ASSERTION_CHANGE on the contract Risk flag lines.
+- Full suite (staged log): one managed run at 4fc773fc, 6,823 passed, 0 failed. Node: 350 passed. Holdout gates 4 and 5: all 959 independent tests pass.
