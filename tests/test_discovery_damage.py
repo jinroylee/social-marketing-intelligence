@@ -335,3 +335,19 @@ def test_e24_e87_a_route_authority_of_unreadable_mode_reads_unreadable_in_dr1_an
                  'owner DR2': owner.read_configuration(1, HUMAN)['route_authority']}
         failures += [(value, name) for name, view in reads.items() if view != UNREADABLE]
     assert failures == []
+
+
+def test_ac4_dc3_and_the_runtime_tick_refuse_a_current_version_without_a_row(stack, tmp_path):
+    """S16-R1-C4: a head that points to a version with no row is unreadable state for the screen tick and the runtime tick."""
+    owner, tasks, _, _ = scheduled(stack, tmp_path, clock=Clock('2026-10-04T01:00:00+00:00'))
+    owner.save_settings(config(), HUMAN, expected_version=0, request_id=rid())
+    client = Api(app_for(tasks, Clock('2026-10-04T01:00:00+00:00')))
+    for head in (2, 123):
+        tamper(tasks.db, 'UPDATE keyword_schedules SET current_version=%s', (head,))
+        before = tables(tasks.db)
+        assert refused(client, '/schedules/tick', {}) == (409, 'conflict', REFUSED)
+        with pytest.raises(EvidenceError, match=REFUSED):
+            owner.tick(WORKER)
+        with pytest.raises(EvidenceError, match=REFUSED):
+            owner.tick(WORKER, readable_mode=True)
+        assert tables(tasks.db) == before
