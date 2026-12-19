@@ -341,7 +341,8 @@ export function checkForm(form, changes = {}) {
     if (budgets.some(other => covers(other, left))) return;
     const kept = [...budgets.filter(other => !covers(left, other)), left];
     visited.set(digest, kept.length === 1 ? kept[0] : kept);
-    queue.push(deflateRawSync(JSON.stringify(w), {level: 1}));
+    // A copy: the result of `deflateRawSync` is a view of a 16 KiB output chunk, which would stay in memory with each state.
+    queue.push(new Uint8Array(deflateRawSync(JSON.stringify(w), {level: 1})));
     stepFrom.push(from);
     stepName.push(name === null ? -1 : nameIndex(name));
   };
