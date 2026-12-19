@@ -9,8 +9,8 @@
  *
  * The model records the keep-mine choice of the user as a fact (`keep`, decision S16-gatefix 3, row E90): it starts when tab A chooses
  * keep mine on a save conflict and ends at "load current", at a new conflict or at the next command. While it holds, the form keeps the
- * save conflict until an applied DR1 read allows the save (R5); that read moves the base to its version, and the first save after it
- * carries that version as `expected_head`.
+ * save conflict until the newest applied DR1 read allows the save (R5); the base then moves to the version of that read, and the first
+ * save after it carries that version as `expected_head`.
  *
  * A sequence holds at most `depth` events (default 8); the internal steps "the owner applies a command" and "the owner serves a read"
  * are not counted. With `firstOnly` the check stops at the first broken rule (the mutation tests use it). Run a larger budget by hand: `node tests/client/schedule-form-check.mjs [--depth N] [--form PATH]`.
@@ -103,12 +103,11 @@ export function checkForm(form, changes = {}) {
       if (after.stored.version < before.stored.version) fail('R6: the stored version went back');
       const dirtyBefore = !same(before.edited, before.stored.document) && !same(before.edited, event.read.current?.document ?? DEFAULTS);
       if (dirtyBefore && resolving !== 'loadCurrent' && !same(before.edited, after.edited)) fail('R1: a DR1 read replaced the edits of a dirty form');
-      const releases = keep !== null && keep.head === null && resolving !== 'keepMine' && after.conflict === null
-        && event.seq >= before.last_read_seq && event.read.version >= before.stored.version
-        && event.read.allowed_actions.includes('configure_schedule');
+      const releases = keep !== null && keep.head === null && after.conflict === null && !effects.some(e => e.kind === 'command')
+        && after.allowed.includes('configure_schedule');
       if (releases) {
-        if (after.base_version !== event.read.version) fail('R5: the read that released keep mine did not move the base to its version');
-        w.keep = {head: event.read.version};
+        if (after.base_version !== after.stored.version) fail('R5: the read that released keep mine did not move the base to its version');
+        w.keep = {head: after.stored.version};
       }
       if (dirtyBefore && resolving === null && after.base_version !== before.base_version && !releases) {
         fail('R1: a DR1 read moved the base of a dirty form');
@@ -145,7 +144,7 @@ export function checkForm(form, changes = {}) {
       if (!(requestId in w.used) && requestId !== given) fail('a new command did not use the request ID of its event');
       if (body.request_id !== requestId) fail('the body names another request ID');
       const resolvesKeepMine = event.type === 'loaded' && before.waiting?.purpose === 'keepMine' && before.waiting.seq === event.seq;
-      if (command === 'save' && w.keep !== null && !resolvesKeepMine && !(requestId in w.used) && body.expected_head !== w.keep.head) {
+      if (command === 'save' && w.keep?.head != null && !resolvesKeepMine && !(requestId in w.used) && body.expected_head !== w.keep.head) {
         fail('R5: the first save after keep mine did not use the version of the read that allowed it');
       }
       w.keep = null;

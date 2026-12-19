@@ -128,7 +128,7 @@ function send(next, effects, kind, requestId, body) {
  * A read is older when it started before the last applied read, or when its version is below the stored version: two reads can be
  * served in the other order, and the owner version only grows. */
 function apply(next, seq, read, keepEdits = false) {
-  if (seq < next.last_read_seq || read.version < next.stored.version) return;
+  if (seq < next.last_read_seq || read.version < next.stored.version) return false;
   const stored = storedOf(read);
   const clean = !keepEdits && (canonical(next.edited) === canonical(next.stored.document) || canonical(next.edited) === canonical(stored.document));
   next.stored = stored;
@@ -141,6 +141,16 @@ function apply(next, seq, read, keepEdits = false) {
     next.base_version = stored.version;
   }
   if (next.notice === 'discovery.form.liveBlocksSave' && next.allowed.includes(ACTION.save)) next.notice = null;
+  return true;
+}
+
+/** Decision S16-gatefix 3 (E90): after keep mine sent nothing, the conflict stays until an applied read allows the save. That read ends
+ * the conflict and moves the base to its version, because the user chose to keep the edits over the newer head. */
+function release(next) {
+  if (next.conflict?.keep === true && next.allowed.includes(ACTION.save) && next.in_flight === null && next.uncertain === null) {
+    next.base_version = next.stored.version;
+    next.conflict = null;
+  }
 }
 
 function command(next, effects, kind, requestId) {
@@ -181,7 +191,8 @@ function command(next, effects, kind, requestId) {
     }
   }
   next.recent = null;
-  next.conflict = null;
+  // A save conflict protects the edits until load current, keep mine or a new save; another command keeps it.
+  if (kind === 'save' || next.conflict?.kind !== 'save') next.conflict = null;
   send(next, effects, kind, requestId, commandBody(next, kind, requestId));
 }
 
@@ -235,18 +246,17 @@ function resolveRead(next, effects, event, ok) {
     return true;
   }
   if (waiting.purpose === 'keepMine') {
-    // Keep mine sends the edits that the conflict kept, also when they equal the document that the form had loaded.
+    // Keep mine sends the edits that the conflict kept, also when they equal the document that the form had loaded. When it cannot
+    // send, the choice stays a state fact: the conflict and its actions stay until a read allows the save (`release`).
     apply(next, event.seq, read, true);
-    next.conflict = null;
     const allowed = read.allowed_actions ?? [];
-    if (!allowed.includes(ACTION.save) || next.in_flight !== null || next.uncertain !== null) {
-      next.notice = 'discovery.form.liveBlocksSave';
+    const blocked = !allowed.includes(ACTION.save) || next.in_flight !== null || next.uncertain !== null;
+    if (blocked || formDocument(next) === null) {
+      next.conflict = {kind: 'save', current_version: read.version, read: 'idle', keep: true};
+      next.notice = blocked ? 'discovery.form.liveBlocksSave' : 'discovery.form.fieldErrors';
       return true;
     }
-    if (formDocument(next) === null) {
-      next.notice = 'discovery.form.fieldErrors';
-      return true;
-    }
+    next.conflict = null;
     next.base_version = read.version;
     send(next, effects, 'save', waiting.requestId, commandBody(next, 'save', waiting.requestId));
     return true;
@@ -266,7 +276,7 @@ export function reduceForm(state, event) {
       startRead(next, effects, null);
       break;
     case 'loaded':
-      if (!resolveRead(next, effects, event, true)) apply(next, event.seq, event.read);
+      if (!resolveRead(next, effects, event, true) && apply(next, event.seq, event.read)) release(next);
       break;
     case 'readFailed':
       resolveRead(next, effects, event, false);
