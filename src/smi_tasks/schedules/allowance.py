@@ -14,7 +14,7 @@ from smi_ingestion.evidence_sets import ActorContext
 from smi_ingestion.evidence import EvidenceError
 from smi_ingestion.stored_json import marked_loads
 
-from .stored import day as stored_day, instant, readable_zone, unreadable
+from .stored import allowance_valid, day as stored_day, instant, readable_zone, unreadable
 
 
 class ScheduledPostAllowance:
@@ -134,7 +134,7 @@ class ScheduledPostAllowance:
                     stored = document.get('daily_allowance') if isinstance(document, dict) else None
                     bounds = {'accounting_day': accounting_day.isoformat(), 'accounting_timezone': schedule['accounting_timezone'],
                               'day_start': start.isoformat(), 'day_end': end.isoformat()}
-                    limit = stored if type(stored) is int and stored > 0 else unreadable()
+                    limit = stored if allowance_valid(stored) else unreadable()
                     version = configuration['version']
             rows = connection.execute('SELECT disposition,count(*) AS n FROM scheduled_post_admissions WHERE workspace_id=%s AND accounting_day=%s GROUP BY disposition',
                                       (self.workspace_id, day)).fetchall()

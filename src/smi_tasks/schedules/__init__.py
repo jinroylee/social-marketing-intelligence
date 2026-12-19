@@ -13,7 +13,7 @@ from zoneinfo import ZoneInfo
 from psycopg.types.json import Jsonb, set_json_loads
 
 from .allowance import ScheduledPostAllowance
-from .stored import UNPARSED, bounded, day as stored_day, instant, parse_instant, readable_zone, unreadable
+from .stored import UNPARSED, allowance_valid, bounded, day as stored_day, instant, parse_instant, readable_zone, unreadable
 from .timezones import ACCOUNTING_TIMEZONE_SET
 
 from smi_ingestion.adapters.tiktok_keyword import ROUTE as LIVE_ROUTE
@@ -113,7 +113,7 @@ def field_valid(name: str, value: Any) -> bool:
     if name == 'lookback_days':
         return _count(value, 1, 30)
     if name == 'daily_allowance':
-        return _count(value, 1, 100_000)
+        return allowance_valid(value)
     return keywords_valid(value)
 
 

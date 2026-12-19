@@ -33,6 +33,14 @@ def unreadable() -> dict[str, str]:
     return {'state': 'unreadable', 'code': VALUE_UNREADABLE}
 
 
+def allowance_valid(value: Any) -> bool:
+    """The owner rule of a configured daily allowance: an integer from 1 to 100,000 (S16-R1-C6).
+
+    The document rule (``field_valid``) and the allowance fallback of a day without a day row share it.
+    """
+    return type(value) is int and 1 <= value <= 100_000
+
+
 def is_unreadable(value: Any) -> bool:
     """Whether ``value`` is the unreadable value."""
     return value == unreadable()
