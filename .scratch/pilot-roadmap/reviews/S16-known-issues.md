@@ -17,3 +17,9 @@ Round 3 findings that are MINOR (evidence in reviews/S16-r3/candidates.md and va
 Parity check (reviews/S16-parity-check-vote.md), both MINOR:
 - S16-P1: with an unreadable mode (a hand-edited `route_authority`), the screen says both "Live activation is disabled." and "Settings cannot be saved while live activation is active" (EN and KO).
 - S16-P2: the `/schedules` case of the base enforcement-guard assertion in `tests/test_schedule_allowance.py` lines 46-53 was removed (listed Risk flag lines); coverage stays in `tests/test_schedules.py:127`.
+
+Round 4 findings that are MINOR (evidence in reviews/S16-r4/candidates.md and validator-vote.md):
+- S16-R4-C1: the query control hides stored line breaks.
+- S16-R4-C2: a retained legacy time zone name shows as blank in the settings form.
+- S16-R4-C3: a damaged field of a linked task, which the screen does not display, makes DR1 answer 503 (needs hand-edited stored data; partly pre-existing).
+- S16-R4-C5: the reason `timestamp_requires_timezone` from the route snapshot has no D1 catalog text.
