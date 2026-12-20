@@ -50,3 +50,7 @@
 ## Test evidence at the round 4 head (supersedes the list above)
 - Check record S16-r3fix (staged): recorded at 2e0c487b, exit 1 at the guard, `valid` true. Diagnostics: 7 PROTECTED_CHANGE (5 AGENTS.md and 2 tools/*.toml), 5 TEST_CHANGE, 24 ASSERTION_CHANGE on the contract Risk flag lines.
 - Full suite (staged log): one managed run at 2e0c487b, 6,822 passed, 2 failed and 1 error: `tests/test_decisions_regeneration.py::test_b3_r15_...` (HTTP 503 and a closed database connection) and `tests/test_discovery_rows.py::test_e70_...` (a tick timing race after SIGSTOP). Both pass alone (run implementor-20261220100203-94910); they use no file of the round 3 correction. Known flaky tests: do not report them. Node: 365 passed.
+
+## Round 4 (reviews/S16-r4/)
+- Accepted and corrected after round 4: C4 (while a command result is unknown, the screen offers only the check of the saved state and the resend; `loadCurrent`, `keepMine` and `reload` are not offered and the reducer ignores them; one rule `offers(state)` decides every control). Known issues, not to be reported again: S16-R4-C1, C2, C3, C5 in reviews/S16-known-issues.md.
+- Test evidence: check record S16-r4fix at the final code head bcad34a8; Node stage and checker as in the report. The last full serial run is the run of round 3 (2e0c487b); a final full run at the sign-off head follows.
