@@ -1,0 +1,23 @@
+# S16-r3fix summary
+
+- C1:
+  - The form fact `edited_since_send` is set to false only when it is null. Another command and an exact resend keep it.
+  - The new form state `receipt` holds the sequence number of the DR1 read that an `accepted` or `duplicate` receipt starts, and the highest receipt version.
+  - An applied read ends the fact and `receipt` only when its sequence number is at or after `receipt.seq` and no command is in flight or uncertain. A conflict or a refusal ends the fact only when `receipt` is null.
+  - A DR1 read below the receipt version counts as an older read and changes no field. A `loadCurrent` or `keepMine` recovery whose newest read is below the receipt version counts as a failed read.
+- C1 checker:
+  - The model fact `phase` has the same end points and records the receipt.
+  - New oracles: "R6, R7: a DR1 read set the base below the receipt version" and "R5, R6: a recovery below the receipt version did not count as a failed read".
+  - The alphabet adds `addKeyword` and `removeKeyword` under budget `row` 1. The default depth stays 8.
+  - The state store keeps each state as an exact copy of its compressed bytes.
+  - Three new mutations each fail the checker.
+- C6:
+  - The D1 route authority schema adds `supplementation_policy` (version, field, route, maximum capture age, expected and minimum information value) and `discovery_policy` (maximum capture age, processing revision), with EN and KO labels.
+  - Two new code maps, `discovery.supplementationField.` and `discovery.supplementationRoute.`, have EN and KO texts.
+  - A new test compares every key of the producer with the recorded authority and with the schema key tree for DR1 `current` and DR2.
+- Docs: `docs/local-review.md` and `src/smi_review/static/client/AGENTS.md` (a protected file).
+- Evidence:
+  - Full managed pytest at `2e0c487b`: 6,822 passed, 2 failed, 1 error. The failed tests are `test_b3_r15_…` (database connection closed by the server, HTTP 503) and `test_e70_dr3_…` (SIGSTOP tick timing). A managed run of only these two tests at the same head: 2 passed.
+  - Node: 365 passed.
+  - Record at `2e0c487b`: exit 1 at the guard with PROTECTED_CHANGE 7, ASSERTION_CHANGE 24 and TEST_CHANGE 5.
+- Report: `.scratch/pilot-roadmap/implementor/S16-r3fix-report.md`.
