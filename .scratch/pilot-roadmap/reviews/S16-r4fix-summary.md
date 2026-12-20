@@ -1,0 +1,24 @@
+# S16-r4fix summary
+
+- C4:
+  - New pure function `offers(state)` in `schedule-form.mjs` gives the controls that a form state offers: `checkSaved`, `resend`, `save`, `activate`, `deactivate`, `tick`, `loadCurrent`, `keepMine`, `reload`, `addKeyword` and `removeKeyword`.
+  - The screen enables each control of the form, the status panel, the activation and the tick only when `offers` gives it.
+  - While a command result is not known, only `checkSaved` and `resend` are offered. The conflict text stays, and `loadCurrent`, `keepMine` and `reload` are not rendered. The reducer ignores these three events in that state.
+  - A `loadCurrent` read that arrives after the result of the command in flight became unknown keeps the edits and the conflict. The actions show again after a successful check.
+  - The recovery controls are disabled while their own read is open. The add-keyword control is not rendered for an unreadable keyword list.
+  - A recovery while a command is in flight, the rule that a save conflict survives another command, the resend logic and the `edited_since_send` logic do not change.
+- C4 checker:
+  - In every reached state, `offers` is compared with an oracle written from the AC11 text (R2, R3, R4, R5, R9 and the keyword list).
+  - A control event that is not offered must start nothing and change no field of the form, except the exact resend of R3.
+  - A recovery read that resolves while a result is unknown must keep the conflict and send nothing.
+  - Eleven new mutations each fail the checker. The default budget does not change.
+  - The round 3 mutation "send resets the fact" now changes only a real send.
+- Tests:
+  - E108b for `activate`, `deactivate` and `tick`.
+  - A screen table of 12 states, a reducer table of 17 states, and the C4 and recovery-read reducer tests.
+- Docs: `docs/local-review.md` and `src/smi_review/static/client/AGENTS.md` (a protected file).
+- Evidence:
+  - Node: 415 passed at `b45aec50`. The default checker budget gives 5,850,736 states and no broken rule.
+  - Full serial pytest: not run in this round.
+  - Record at `b45aec50`: exit 1 at the guard with PROTECTED_CHANGE 7, ASSERTION_CHANGE 24 and TEST_CHANGE 5.
+- Report: `.scratch/pilot-roadmap/implementor/S16-r4fix-report.md`.
