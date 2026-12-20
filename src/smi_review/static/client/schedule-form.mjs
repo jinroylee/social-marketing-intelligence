@@ -27,6 +27,10 @@
  * while no command is in flight or unknown; a refusal and a conflict end them only when no receipt read is open. While the fact is
  * true, a DR1 read replaces the edits only when they equal the document of that read (R7). A DR1 read whose version is below
  * `receipt.version` started before the receipt and is older (R6), so `base_version` never goes below the receipt version.
+ *
+ * `offers(state)` gives the controls that a state offers (S16-R4-C4). The screen renders and enables each control from it, and the
+ * reducer ignores a recovery or a check that it does not offer. While a command result is not known, only the check and the resend are
+ * offered (R3); the save conflict stays, and its actions show again when the check read succeeds.
  */
 
 export const KINDS = Object.freeze(['save', 'activate', 'deactivate', 'tick']);
@@ -107,6 +111,26 @@ export function initialForm(read, seq = 0, locale = 'en') {
   return deepFreeze({stored, base_version: stored.version, edited: copy(stored.document), texts: {}, fields_touched: [],
     allowed: [...(read.allowed_actions ?? [])], in_flight: null, uncertain: null, conflict: null, check: 'idle', last_read_seq: seq,
     next_seq: seq, waiting: null, recent: null, notice: null, result: null, locale, edited_since_send: null, receipt: null});
+}
+
+/** The controls that a form state offers (AC11 R2-R5, R9, S16-G4). `true` means the screen shows the control enabled.
+ *   - `checkSaved` and `resend` only while a command result is not known; the check not while its read is open.
+ *   - `save`, `activate`, `deactivate` and `tick` only with their allowed action, while no command is in flight or unknown and no read of
+ *     the form is open. The screen shows one of `activate` and `deactivate`, from the DR1 mode.
+ *   - `loadCurrent` and `keepMine` for a save conflict, `reload` for a conflict of another command: not while a command result is not
+ *     known (R3) and not while the read of the recovery is open. A command in flight does not stop them (R4, R5).
+ *   - `addKeyword` while the list has fewer than ten rows, `removeKeyword` while it has a row; not for an unreadable list.
+ * The edit fields are not here: they are offered in every state, and the screen disables them for a reader without the operator role. */
+export function offers(state) {
+  const unknown = state.uncertain !== null;
+  const free = state.in_flight === null && !unknown && state.waiting === null;
+  const can = kind => free && state.allowed.includes(ACTION[kind]);
+  const choice = state.conflict !== null && !unknown && state.conflict.read !== 'pending' ? state.conflict.kind : null;
+  const rows = Array.isArray(state.edited.keywords) ? state.edited.keywords.length : null;
+  return Object.freeze({checkSaved: unknown && state.check !== 'pending', resend: unknown && state.in_flight === null,
+    save: can('save'), activate: can('activate'), deactivate: can('deactivate'), tick: can('tick'),
+    loadCurrent: choice === 'save', keepMine: choice === 'save', reload: choice !== null && choice !== 'save',
+    addKeyword: rows !== null && rows < 10, removeKeyword: rows !== null && rows > 0});
 }
 
 function emptyKeyword() {
@@ -273,6 +297,12 @@ function resolveRead(next, effects, event, ok) {
       return true;
     }
   }
+  // S16-R4-C4: load current chosen while a command was in flight does not resolve the conflict when that result became unknown (R3):
+  // the read applies by R1, the edits and the conflict stay, and the actions show again after the check.
+  if (waiting.purpose === 'loadCurrent' && next.uncertain !== null) {
+    next.conflict = {kind: next.conflict.kind, current_version: next.conflict.current_version, read: 'idle'};
+    return true;
+  }
   if (waiting.purpose === 'loadCurrent') {
     next.edited = copy(next.stored.document);
     next.texts = {};
@@ -319,7 +349,7 @@ export function reduceForm(state, event) {
       edit(next, event);
       break;
     case 'addKeyword':
-      if (Array.isArray(next.edited.keywords) && next.edited.keywords.length < 10) {
+      if (offers(state).addKeyword) {
         next.edited.keywords = [...next.edited.keywords, emptyKeyword()];
         if (!next.fields_touched.includes('keywords')) next.fields_touched = [...next.fields_touched, 'keywords'];
         markEdited(next);
@@ -375,26 +405,26 @@ export function reduceForm(state, event) {
       }
       break;
     case 'checkSaved':
-      if (next.uncertain !== null && next.check !== 'pending') {
+      if (offers(state).checkSaved) {
         next.check = 'pending';
         startRead(next, effects, 'check');
       }
       break;
     case 'loadCurrent':
-      if (next.conflict !== null && next.conflict.kind === 'save' && next.conflict.read !== 'pending') {
+      if (offers(state).loadCurrent) {
         next.conflict = {...next.conflict, read: 'pending'};
         startRead(next, effects, 'loadCurrent');
       }
       break;
     case 'keepMine':
-      if (next.conflict !== null && next.conflict.kind === 'save' && next.conflict.read !== 'pending') {
+      if (offers(state).keepMine) {
         next.conflict = {...next.conflict, read: 'pending'};
         startRead(next, effects, 'keepMine');
         next.waiting.requestId = event.requestId;
       }
       break;
     case 'reload':
-      if (next.conflict !== null && next.conflict.kind !== 'save' && next.conflict.read !== 'pending') {
+      if (offers(state).reload) {
         next.conflict = {...next.conflict, read: 'pending'};
         startRead(next, effects, 'reload');
       }

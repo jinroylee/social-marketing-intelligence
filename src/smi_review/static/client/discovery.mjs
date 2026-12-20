@@ -4,7 +4,8 @@
  * Reads go through freshness: DR1 (key `schedule`), DR3 (key `runtime-health`) and the capability read (key
  * `source-capabilities`); a DR2 version detail is one read on selection. The settings form is the pure reducer of
  * `schedule-form.mjs`; this module performs its effects and gives each command one transport handle, so an exact resend sends
- * the same request ID and body. The screen offers an action only when DR1 `allowed_actions` holds it.
+ * the same request ID and body. The screen offers an action only when DR1 `allowed_actions` holds it, and it enables each control of
+ * the form, the status panel, the activation and the tick only when `offers` of the form state gives it (S16-R4-C4).
  *
  * Every D1 value shows through `discoveryDisplay` with its DISCOVERY_DISPLAY entry; times show in the accounting zone of the
  * schedule with the zone name (UTC for an unconfigured schedule or a zone that `Intl` refuses). Elements hold text nodes only.
@@ -17,7 +18,7 @@
 import {ERROR, RETRY} from './registry.mjs';
 import {DISCOVERY_DISPLAY as D, DISCOVERY_FIELD_TEXT, DISCOVERY_REASON_TEXT, discoveryDisplay, discoveryDisplayAt,
   discoveryDisplayAttributes, discoveryZoneSupported, isUnreadable} from './catalogs.mjs';
-import {CONFLICT_EVENT, INTEGER_FIELDS, canonical, fieldErrors, fieldText, initialForm, isDirty, reduceForm} from './schedule-form.mjs';
+import {CONFLICT_EVENT, INTEGER_FIELDS, canonical, fieldErrors, fieldText, initialForm, isDirty, offers, reduceForm} from './schedule-form.mjs';
 
 const UUID = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
 /** The live keyword route: its `activation` facet is the route activation fact of the activation panel (AC8). */
@@ -119,6 +120,7 @@ export function mountDiscovery({document, api, translator, freshness, history = 
 
   const at = (kind, value, ...path) => discoveryDisplayAt(kind, value, path);
   const allowed = action => form.allowed.includes(action);
+  const enable = on => (on ? {} : {disabled: ''});
   const operator = () => schedule?.schedule_operator === true;
 
   function setZone() {
@@ -206,7 +208,7 @@ export function mountDiscovery({document, api, translator, freshness, history = 
   function renderStatus() {
     const p = P('status');
     if (schedule === null) { p.fill(); return; }
-    const nodes = [];
+    const nodes = [], offer = offers(form);
     if (form.notice && Object.hasOwn(NOTICE_TEXT, form.notice)) nodes.push(p.text('p', NOTICE_TEXT[form.notice], {'data-discovery-notice': form.notice}));
     if (isDirty(form) && form.stored.version !== form.base_version) {
       nodes.push(p.text('p', t => t.t('discovery.form.newerVersion', {version: String(form.stored.version)}), {'data-discovery-newer': ''}));
@@ -215,22 +217,25 @@ export function mountDiscovery({document, api, translator, freshness, history = 
     if (form.uncertain) {
       nodes.push(p.text('p', t => t.t('discovery.command.uncertain'), {'data-discovery-uncertain': form.uncertain.kind}));
       if (form.check === 'failed') nodes.push(p.text('p', t => t.t('discovery.command.checkFailed'), {'data-discovery-check-failed': ''}));
-      nodes.push(p.button(t => t.t('discovery.command.checkSaved'), 'checkSaved', () => dispatch({type: 'checkSaved'}),
-        form.check === 'pending' ? {disabled: ''} : {}));
-      nodes.push(p.button(t => t.t('discovery.command.resend'), 'resend', () => dispatch({type: 'resend'})));
+      nodes.push(p.button(t => t.t('discovery.command.checkSaved'), 'checkSaved', () => dispatch({type: 'checkSaved'}), enable(offer.checkSaved)));
+      nodes.push(p.button(t => t.t('discovery.command.resend'), 'resend', () => dispatch({type: 'resend'}), enable(offer.resend)));
     }
     if (form.conflict) {
       const version = String(form.conflict.current_version ?? '');
       if (conflictReason !== null && Object.hasOwn(DISCOVERY_REASON_TEXT, conflictReason)) {
         nodes.push(p.value('p', D.error.fields.reason, conflictReason, {'data-discovery-conflict-reason': ''}));
       }
+      // R3: while a command result is not known, the conflict text stays and its actions are not shown.
+      const actions = !form.uncertain;
       if (form.conflict.kind === 'save') {
-        nodes.push(p.text('p', t => t.t('discovery.form.conflict', {version}), {'data-discovery-conflict': 'save'}),
-          p.button(t => t.t('discovery.form.loadCurrent'), 'loadCurrent', () => dispatch({type: 'loadCurrent'})),
-          p.button(t => t.t('discovery.form.keepMine'), 'keepMine', () => dispatch({type: 'keepMine', requestId: newId()})));
+        nodes.push(p.text('p', t => t.t('discovery.form.conflict', {version}), {'data-discovery-conflict': 'save'}));
+        if (actions) {
+          nodes.push(p.button(t => t.t('discovery.form.loadCurrent'), 'loadCurrent', () => dispatch({type: 'loadCurrent'}), enable(offer.loadCurrent)),
+            p.button(t => t.t('discovery.form.keepMine'), 'keepMine', () => dispatch({type: 'keepMine', requestId: newId()}), enable(offer.keepMine)));
+        }
       } else {
-        nodes.push(p.text('p', t => t.t('discovery.command.conflict', {version}), {'data-discovery-conflict': form.conflict.kind}),
-          p.button(t => t.t('discovery.command.reload'), 'reload', () => dispatch({type: 'reload'})));
+        nodes.push(p.text('p', t => t.t('discovery.command.conflict', {version}), {'data-discovery-conflict': form.conflict.kind}));
+        if (actions) nodes.push(p.button(t => t.t('discovery.command.reload'), 'reload', () => dispatch({type: 'reload'}), enable(offer.reload)));
       }
       if (form.conflict.read === 'failed') nodes.push(p.text('p', t => t.t('discovery.error.read'), {'data-discovery-read-failed': ''}));
     }
@@ -264,6 +269,7 @@ export function mountDiscovery({document, api, translator, freshness, history = 
     const p = P('form');
     if (schedule === null) { p.fill(); return; }
     const disabled = !operator() ? {disabled: ''} : {};
+    const offer = offers(form);
     const nodes = [p.text('h3', t => t.t('discovery.settings.title')), p.text('p', t => t.t('discovery.settings.independentNote')),
       p.value('p', D.schedule.fields.cadence, schedule.cadence, {'data-discovery-value': 'cadence'}),
       p.text('p', t => t.t('discovery.settings.dayBoundary')), p.text('p', t => t.t('discovery.settings.timezoneFixed'))];
@@ -311,7 +317,7 @@ export function mountDiscovery({document, api, translator, freshness, history = 
       row.append(p.button(t => t.t('discovery.form.removeKeyword'), 'removeKeyword', () => dispatch({type: 'removeKeyword', index}), disabled));
       nodes.push(row);
     });
-    if (keywords.length < 10) nodes.push(p.button(t => t.t('discovery.form.addKeyword'), 'addKeyword', () => dispatch({type: 'addKeyword'}), disabled));
+    if (offer.addKeyword) nodes.push(p.button(t => t.t('discovery.form.addKeyword'), 'addKeyword', () => dispatch({type: 'addKeyword'}), disabled));
     nodes.push(slot('form.save', 'span', {'data-discovery-save-slot': ''}));
     p.fill(...nodes);
     renderFieldErrors();
@@ -326,20 +332,20 @@ export function mountDiscovery({document, api, translator, freshness, history = 
     }
   }
 
-  /** The command controls: each only when `allowed_actions` holds its action and no command is in flight or unknown. */
+  /** The command controls: each shows when `allowed_actions` holds its action, and it is enabled only when `offers` gives it. */
   function renderActions() {
     if (schedule === null || closed) return;
-    const busy = form.in_flight !== null || form.uncertain !== null || form.waiting !== null;
+    const offer = offers(form);
     const save = P('form.save');
     if (save) {
       if (allowed('configure_schedule')) {
-        save.fill(save.button(t => t.t('discovery.form.save'), 'save', () => dispatch({type: 'save', requestId: newId()}), busy ? {disabled: ''} : {}));
+        save.fill(save.button(t => t.t('discovery.form.save'), 'save', () => dispatch({type: 'save', requestId: newId()}), enable(offer.save)));
       } else if (operator() && schedule.version >= 1) {
         save.fill(save.text('p', t => t.t('discovery.form.liveBlocksSave'), {'data-discovery-live-blocks-save': ''}));
       } else save.fill();
     }
-    renderActivationControls(busy);
-    renderTickControls(busy);
+    renderActivationControls(offer);
+    renderTickControls(offer);
   }
 
   function renderActivation() {
@@ -390,7 +396,7 @@ export function mountDiscovery({document, api, translator, freshness, history = 
     renderActions();
   }
 
-  function renderActivationControls(busy) {
+  function renderActivationControls(offer) {
     const p = P('activation.controls');
     if (!p) return;
     p.fill();
@@ -404,10 +410,10 @@ export function mountDiscovery({document, api, translator, freshness, history = 
         if (!confirmations[kind]) return;
         confirmations[kind] = false;
         dispatch({type: kind, requestId: newId()});
-      }, busy || !confirmations[kind] ? {disabled: ''} : {});
+      }, enable(offer[kind] && confirmations[kind]));
     box.addEventListener('change', () => {
       confirmations[kind] = box.checked === true;
-      if (confirmations[kind] && !busy) action.removeAttribute('disabled');
+      if (confirmations[kind] && offer[kind]) action.removeAttribute('disabled');
       else action.setAttribute('disabled', '');
     });
     const label = p.text('label', t => t.t('discovery.activation.confirm'), {for: 'discovery-confirm'});
@@ -424,11 +430,11 @@ export function mountDiscovery({document, api, translator, freshness, history = 
     p.fill(...nodes);
   }
 
-  function renderTickControls(busy) {
+  function renderTickControls(offer) {
     const p = P('tick.controls');
     if (!p) return;
     p.fill(...(allowed('tick_schedule')
-      ? [p.button(t => t.t('discovery.tick.action'), 'tick', () => dispatch({type: 'tick', requestId: newId()}), busy ? {disabled: ''} : {})] : []));
+      ? [p.button(t => t.t('discovery.tick.action'), 'tick', () => dispatch({type: 'tick', requestId: newId()}), enable(offer.tick))] : []));
   }
 
   function renderAllowance() {
