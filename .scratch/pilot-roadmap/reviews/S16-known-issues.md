@@ -23,3 +23,10 @@ Round 4 findings that are MINOR (evidence in reviews/S16-r4/candidates.md and va
 - S16-R4-C2: a retained legacy time zone name shows as blank in the settings form.
 - S16-R4-C3: a damaged field of a linked task, which the screen does not display, makes DR1 answer 503 (needs hand-edited stored data; partly pre-existing).
 - S16-R4-C5: the reason `timestamp_requires_timezone` from the route snapshot has no D1 catalog text.
+
+Final check (reviews/S16-r4check, Validator): R4-C4 FIXED, no new candidate. One observation below the threshold: a keep-mine read that resolves while a command is in flight or unknown shows `discovery.form.liveBlocksSave` on an offline schedule (text only).
+
+Known limits and costs (not findings):
+- The model checker of the form reducer (`tests/client/schedule-form-check.mjs`) now explores about 5.85 million states at its default budget; the Node stage takes about 35 minutes and 4.7 GB of memory. CI time cost: reduce the budget or split the stage in a later ticket.
+- Two tests fail at random in the full serial run and pass alone: `tests/test_decisions_regeneration.py::test_b3_r15_lists_the_20_newest_interpretations_and_actions_with_counts` (closed database connection) and `tests/test_discovery_rows.py::test_e70_dr3_follows_a_graceful_stop_a_kill_a_sigstop_and_a_restart` (tick timing after SIGSTOP). Earlier flaky tests are in the backlog.
+- The failure traceback of a managed database test prints the database connection string of its role, including the password (psycopg `conninfo`). One such log was staged for review round 4. The staged copies were redacted. The role is a local test role on the loopback Postgres of this machine.
