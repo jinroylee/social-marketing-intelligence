@@ -42,3 +42,11 @@
 ## Test evidence at the round 3 head (supersedes the list above)
 - Check record S16-r2fix (staged): recorded at 4fc773fc, exit 1 at the guard, `valid` true. Diagnostics: 7 PROTECTED_CHANGE (5 AGENTS.md and 2 tools/*.toml), 5 TEST_CHANGE, ASSERTION_CHANGE on the contract Risk flag lines.
 - Full suite (staged log): one managed run at 4fc773fc, 6,823 passed, 0 failed. Node: 350 passed. Holdout gates 4 and 5: all 959 independent tests pass.
+
+## Round 3 (reviews/S16-r3/)
+- Accepted and corrected in round 3: C1 (the "edited since the send" fact ends only at the events of R7; a read that started before the receipt, a stale read and a new command after the receipt never replace an edit or lower the base version; the checker has the new oracles and mutations), C6 (the D1 display schema shows every recorded key of a live route authority, for example `supplementation_policy`, in EN and KO). Round 4 is an extra round: the step-back note changed the method (harness v2.1 4.4).
+- Known issues, not to be reported again: reviews/S16-known-issues.md (S16-R3-C2, C3, C4, C7, C8 and the parity findings S16-P1, S16-P2). Rejected in round 3: C5 and C9.
+
+## Test evidence at the round 4 head (supersedes the list above)
+- Check record S16-r3fix (staged): recorded at 2e0c487b, exit 1 at the guard, `valid` true. Diagnostics: 7 PROTECTED_CHANGE (5 AGENTS.md and 2 tools/*.toml), 5 TEST_CHANGE, 24 ASSERTION_CHANGE on the contract Risk flag lines.
+- Full suite (staged log): one managed run at 2e0c487b, 6,822 passed, 2 failed and 1 error: `tests/test_decisions_regeneration.py::test_b3_r15_...` (HTTP 503 and a closed database connection) and `tests/test_discovery_rows.py::test_e70_...` (a tick timing race after SIGSTOP). Both pass alone (run implementor-20261220100203-94910); they use no file of the round 3 correction. Known flaky tests: do not report them. Node: 365 passed.
