@@ -537,8 +537,10 @@ for (const [name, opening] of [
 
 /** The two rules of S16-R3-C1, each with one mutation that the checker must find at the default alphabet. */
 const ROUND3_MUTANTS = {
-  'send resets the fact': ['R7', (state, event) => reduceForm(form.KINDS.includes(event.type) && state.edited_since_send === true
-    ? {...state, edited_since_send: false} : state, event)],
+  'send resets the fact': ['R7', (state, event) => {
+    const out = reduceForm(state, event);
+    return out.effects.some(e => e.kind === 'command') && state.edited_since_send === true ? {...out, state: {...out.state, edited_since_send: false}} : out;
+  }],
   'a stale read ends the fact or lowers the base': ['R6', (state, event) => reduceForm(event.type === 'loaded' ? {...state, receipt: null} : state, event)],
 };
 
@@ -684,7 +686,7 @@ const unguarded = test_ => (state, event) => {
 const RECOVERY_UNKNOWN_BUDGET = Object.freeze({depth: 8, editEqual: 0, deactivate: 0, tick: 0, keepMine: 0, checkSaved: 0, resend: 0, reload: 0,
   lostRequest: 0, bActivate: 0, bDeactivate: 0, timerRead: 0, readFailed: 0, row: 0, save: 1, firstOnly: true});
 const ROUND4_MUTANTS = {
-  'load current is offered while a result is not known': ['R3: a control other than', offersWith(s => ({loadCurrent: s.conflict?.kind === 'save'}))],
+  'load current is offered while a result is not known': ['R3: a control other than', offersWith(s => ({loadCurrent: s.conflict?.kind === 'save' && s.conflict.read !== 'pending'}))],
   'the resend is not offered': ['R3: the check or the resend is not offered', offersWith(() => ({resend: false}))],
   'the check is offered while its read is open': ['R3: the check or the resend is offered with no', offersWith(s => ({checkSaved: s.uncertain !== null}))],
   'save is offered while a command is in flight': ['R2: a command is offered', offersWith(s => ({save: s.uncertain === null && s.allowed.includes('configure_schedule')}))],
