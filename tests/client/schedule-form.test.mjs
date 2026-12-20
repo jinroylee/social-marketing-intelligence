@@ -575,3 +575,140 @@ test('S16-R3-C1: the checker finds the mutation: a recovery read ignores the rec
   console.log(`a recovery read ignores the receipt version: ${Object.keys(out.violations).join('; ')}`);
   assert.deepEqual(checkForm(form, {...RECOVERY_FLOOR_BUDGET, firstOnly: false}).violations, {});
 });
+
+
+// S16-R4-C4: a control is offered and handled only in the states that R1-R9 allow (`offers`, AC11 R2-R5, R9, S16-G4).
+
+const CONTROLS = ['checkSaved', 'resend', 'save', 'activate', 'deactivate', 'tick', 'loadCurrent', 'keepMine', 'reload', 'addKeyword', 'removeKeyword'];
+const offered = state => CONTROLS.filter(name => form.offers(state)[name] === true);
+const UNREADABLE = {state: 'unreadable', code: 'schedule_value_unreadable'};
+const ROWS = count => Array.from({length: count}, (_, index) => ({key: `k${index}`, query: `q${index}`, subject_ids: []}));
+const COMMANDS = ['save', 'activate', 'deactivate', 'tick'];
+const EDITS = ['addKeyword', 'removeKeyword'];
+/** A save conflict with the edit 55 (tab B saved version 2), then `kind` in flight; `lost` makes its result unknown. */
+const conflictThen = (kind, lost) => run(initialForm(read(1)), editCap('55'), {type: 'save', requestId: 'r1'}, {type: 'conflict', currentVersion: 2},
+  ...(kind ? [{type: kind, requestId: 'r2'}] : []), ...(lost ? [{type: 'uncertain'}] : []));
+
+const OFFER_ROWS = [
+  ['no command open, every action allowed', () => initialForm(read(1)), [...COMMANDS, ...EDITS]],
+  ['a save in flight', () => run(initialForm(read(1)), {type: 'save', requestId: 'r1'}).state, EDITS],
+  ['a save result unknown', () => run(initialForm(read(1)), {type: 'save', requestId: 'r1'}, {type: 'uncertain'}).state, ['checkSaved', 'resend', ...EDITS]],
+  ['a check read open', () => run(initialForm(read(1)), {type: 'save', requestId: 'r1'}, {type: 'uncertain'}, {type: 'checkSaved'}).state,
+    ['resend', ...EDITS]],
+  ['a save conflict', () => conflictThen(null, false).state, [...COMMANDS, 'loadCurrent', 'keepMine', ...EDITS]],
+  ['a save conflict with its read open', () => run(conflictThen(null, false).state, {type: 'loadCurrent'}).state, EDITS],
+  ['a save conflict and an activation in flight (R4, R5 unchanged)', () => conflictThen('activate', false).state, ['loadCurrent', 'keepMine', ...EDITS]],
+  ['a save conflict and an unknown activation (C4)', () => conflictThen('activate', true).state, ['checkSaved', 'resend', ...EDITS]],
+  ['a save conflict and an unknown deactivation (C4)', () => conflictThen('deactivate', true).state, ['checkSaved', 'resend', ...EDITS]],
+  ['a save conflict and an unknown tick (C4)', () => conflictThen('tick', true).state, ['checkSaved', 'resend', ...EDITS]],
+  ['an activation conflict', () => run(initialForm(read(1)), {type: 'activate', requestId: 'r1'}, {type: 'conflict', currentVersion: 2}).state,
+    [...COMMANDS, 'reload', ...EDITS]],
+  ['live mode (no configure_schedule)', () => initialForm(read(3, D0, LIVE)), ['activate', 'deactivate', 'tick', ...EDITS]],
+  ['version 0', () => initialForm(read(0, D0, ['configure_schedule'])), ['save', 'addKeyword']],
+  ['no operator (no allowed action)', () => initialForm(read(1, D0, [])), EDITS],
+  ['unreadable mode (only change_activation)', () => initialForm(read(1, D0, ['change_activation'])), ['activate', 'deactivate', ...EDITS]],
+  ['an unreadable keyword list', () => initialForm(read(1, {...D0, keywords: UNREADABLE})), COMMANDS],
+  ['ten keywords', () => initialForm(read(1, {...D0, keywords: ROWS(10)})), [...COMMANDS, 'removeKeyword']],
+];
+
+for (const [name, make, expected] of OFFER_ROWS) {
+  test(`S16-R4-C4: offers in the state "${name}"`, () => {
+    assert.deepEqual(offered(make()), expected);
+  });
+}
+
+test('S16-R4-C4: in every state of the table, a control that is not offered starts nothing and changes no field', () => {
+  const event = (name, index) => (name === 'removeKeyword' ? {type: name, index} : {type: name, requestId: `x-${name}`});
+  for (const [name, make] of OFFER_ROWS) {
+    const state = make();
+    for (const control of CONTROLS.filter(item => !form.offers(state)[item])) {
+      for (const index of control === 'removeKeyword' ? [0, -1] : [0]) {
+        const out = reduceForm(state, event(control, index));
+        // R3: a save or command event with the retained command is the exact resend; that is the only send that is not offered.
+        const resend = state.uncertain !== null && commands(out.effects).every(e => e.requestId === state.uncertain.request_id);
+        if (resend && out.effects.length > 0) continue;
+        assert.deepEqual(out.effects, [], `${name}: ${control}`);
+        const {notice: _a, ...after} = out.state;
+        const {notice: _b, ...before} = state;
+        assert.equal(canonical(after), canonical(before), `${name}: ${control}`);
+      }
+    }
+  }
+});
+
+for (const kind of ['activate', 'deactivate', 'tick']) {
+  test(`S16-R4-C4: after a save conflict, an unknown ${kind} result ignores load current and keep mine; the check shows them again`, () => {
+    let {state, effects} = conflictThen(kind, true);
+    assert.deepEqual(commands(effects).map(e => e.requestId), ['r1', 'r2']);
+    for (const recovery of ['loadCurrent', 'keepMine']) {
+      const out = reduceForm(state, {type: recovery, requestId: 'r3'});
+      assert.deepEqual(out.effects, [], recovery);
+      assert.equal(canonical(out.state), canonical(state), recovery);
+    }
+    ({state, effects} = run(state, {type: 'checkSaved'}));
+    ({state} = run(state, {type: 'loaded', seq: readSeq(effects), read: read(2, D0)}));
+    assert.equal(state.uncertain, null);
+    assert.deepEqual([state.conflict?.kind, state.edited.daily_allowance], ['save', 55]);
+    assert.deepEqual(offered(state).filter(name => name === 'loadCurrent' || name === 'keepMine'), ['loadCurrent', 'keepMine']);
+  });
+}
+
+test('S16-R4-C4: an unknown result also ignores reload of a command conflict', () => {
+  const {state} = run(initialForm(read(1)), {type: 'tick', requestId: 'r1'}, {type: 'uncertain'});
+  const blocked = {...state, conflict: {kind: 'activate', current_version: 2, read: 'idle'}};
+  const out = reduceForm(blocked, {type: 'reload'});
+  assert.deepEqual(out.effects, []);
+  assert.equal(canonical(out.state), canonical(blocked));
+});
+
+for (const recovery of ['loadCurrent', 'keepMine']) {
+  test(`S16-R4-C4: a ${recovery} read that resolves after the command result became unknown keeps the edits and the conflict`, () => {
+    let {state, effects} = run(conflictThen('activate', false).state, {type: recovery, requestId: 'r3'});
+    const seq = readSeq(effects);
+    ({state, effects} = run(state, {type: 'uncertain'}, {type: 'loaded', seq, read: read(2, D0)}));
+    assert.deepEqual(commands(effects), []);
+    assert.deepEqual([state.uncertain?.kind, state.conflict?.kind, state.conflict?.read === 'pending', state.edited.daily_allowance],
+      ['activate', 'save', false, 55]);
+    assert.deepEqual(offered(state), ['checkSaved', 'resend', ...EDITS]);
+  });
+}
+
+/** One mutation for each new checker assertion of S16-R4-C4. A mutation of `offers` changes what the screen shows; the reducer guards stay. */
+const offersWith = change => ({...form, offers: state => ({...form.offers(state), ...change(state)})});
+/** The reducer without the C4 guard: `kinds` events while a result is not known act as if it were known; the unknown command stays. */
+const unguarded = test_ => (state, event) => {
+  if (state.uncertain === null || !test_(state, event)) return reduceForm(state, event);
+  const out = reduceForm({...state, uncertain: null}, event);
+  return {...out, state: {...out.state, uncertain: state.uncertain}};
+};
+const RECOVERY_UNKNOWN_BUDGET = Object.freeze({depth: 8, editEqual: 0, deactivate: 0, tick: 0, keepMine: 0, checkSaved: 0, resend: 0, reload: 0,
+  lostRequest: 0, bActivate: 0, bDeactivate: 0, timerRead: 0, readFailed: 0, row: 0, save: 1, firstOnly: true});
+const ROUND4_MUTANTS = {
+  'load current is offered while a result is not known': ['R3: a control other than', offersWith(s => ({loadCurrent: s.conflict?.kind === 'save'}))],
+  'the resend is not offered': ['R3: the check or the resend is not offered', offersWith(() => ({resend: false}))],
+  'the check is offered while its read is open': ['R3: the check or the resend is offered with no', offersWith(s => ({checkSaved: s.uncertain !== null}))],
+  'save is offered while a command is in flight': ['R2: a command is offered', offersWith(s => ({save: s.uncertain === null && s.allowed.includes('configure_schedule')}))],
+  'reload is offered for a save conflict': ['R4: a recovery is offered that does not match', offersWith(s => ({reload: s.conflict !== null && s.uncertain === null}))],
+  'keep mine is offered while its read is open': ['R4, R5: the recovery of a conflict', offersWith(s => ({keepMine: s.conflict?.kind === 'save' && s.uncertain === null}))],
+  'save is offered without configure_schedule': ['R9: a command is offered without', offersWith(s => ({save: s.in_flight === null && s.uncertain === null && s.waiting === null}))],
+  'tick is never offered': ['R2, R9: a command with its allowed action is not offered', offersWith(() => ({tick: false}))],
+  'remove is offered with no row': ['AC11: a row control does not match', offersWith(() => ({removeKeyword: true}))],
+  'the reducer acts on load current and keep mine while a result is not known': ['R2, R3: a control that is not offered',
+    {...form, reduceForm: unguarded((state, event) => event.type === 'loadCurrent' || event.type === 'keepMine')}],
+};
+
+for (const [rule, [prefix, module]] of Object.entries(ROUND4_MUTANTS)) {
+  test(`S16-R4-C4: the checker finds the mutation: ${rule}`, () => {
+    const out = checkForm(module, {depth: 6, firstOnly: true});
+    assert.ok(Object.keys(out.violations).some(text => text.startsWith(prefix)), JSON.stringify(out.violations));
+    console.log(`${rule}: ${Object.keys(out.violations).join('; ')}`);
+  });
+}
+
+test('S16-R4-C4: the checker finds the mutation: a load current read resolves the conflict while a result is not known', () => {
+  const mutant = unguarded((state, event) => event.type === 'loaded' && state.waiting?.seq === event.seq && state.waiting.purpose === 'loadCurrent');
+  const out = checkForm({...form, reduceForm: mutant}, RECOVERY_UNKNOWN_BUDGET);
+  assert.ok(Object.keys(out.violations).some(text => text.startsWith('R3: a recovery read resolved')), JSON.stringify(out.violations));
+  console.log(`a load current read resolves the conflict while a result is not known: ${Object.keys(out.violations).join('; ')}`);
+  assert.deepEqual(checkForm(form, {...RECOVERY_UNKNOWN_BUDGET, firstOnly: false}).violations, {});
+});

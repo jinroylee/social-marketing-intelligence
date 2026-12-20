@@ -8,6 +8,7 @@ import {catalogs} from '../../src/smi_review/static/client/catalogs.mjs';
 import {mountDiscovery, staleBoundMs} from '../../src/smi_review/static/client/discovery.mjs';
 import {createFreshness} from '../../src/smi_review/static/client/freshness.mjs';
 import {createI18n} from '../../src/smi_review/static/client/i18n.mjs';
+import * as scheduleForm from '../../src/smi_review/static/client/schedule-form.mjs';
 import {NEXT_ACTION, RETRY} from '../../src/smi_review/static/client/registry.mjs';
 import {mountWorkspace} from '../../src/smi_review/static/client/workspace.mjs';
 import {capabilities, health, receipt, schedule, OCCURRENCE_TASK_ID} from './discovery-values.mjs';
@@ -664,3 +665,106 @@ test('P10, P11: the allowance panel shows used, remaining, each disposition coun
     assert.ok(texts(s).includes(EN[key]), key);
   }
 });
+
+// S16-R4-C4: a control shows only in the states that R1-R9 allow; the screen takes each control from `offers` of the form state.
+
+const UNREADABLE = {state: 'unreadable', code: 'schedule_value_unreadable'};
+const recoveryShown = s => ['loadCurrent', 'keepMine', 'reload'].filter(action => s.one(`[data-action="${action}"]`) !== null);
+
+for (const kind of ['activate', 'deactivate', 'tick']) {
+  test(`E108b: after a save conflict, a lost command offers only the check and the resend (${kind})`, async () => {
+    const s = setup();
+    await s.settle();
+    s.type('[data-field="daily_allowance"]', '55');
+    s.server.command = (_, body) => refuse(body, 409, 'conflict', RETRY.NEW_HUMAN_REQUEST, 'schedule_configuration_conflict',
+      {expected_head: 1, current_head: 2});
+    s.click('[data-action="save"]');
+    await s.settle();
+    assert.deepEqual(recoveryShown(s), ['loadCurrent', 'keepMine']);
+    const stale = s.one('[data-action="loadCurrent"]');
+    if (kind === 'deactivate') {
+      // Another tab activated: the normal DR1 revalidation shows the live mode.
+      s.server.schedule = schedule({live: true});
+      s.server.allowed = ['change_activation', 'tick_schedule'];
+      await s.revalidate();
+    }
+    if (kind !== 'tick') s.confirm();
+    s.server.command = () => LOST;
+    s.click(`[data-action="${kind}"]`);
+    await s.settle();
+    assert.ok(s.one(`[data-discovery-uncertain="${kind}"]`));
+    assert.ok(s.one('[data-action="checkSaved"]') && s.one('[data-action="resend"]'));
+    assert.deepEqual(recoveryShown(s), []);
+    assert.ok(s.one('[data-discovery-conflict="save"]'), 'the conflict text stays');
+    // A load current that reaches the screen (a control rendered before the result became unknown) starts no DR1 read.
+    const reads = s.calls.filter(call => call === 'GET /schedules').length;
+    stale.dispatchEvent(new Event('click'));
+    await s.settle();
+    assert.equal(s.calls.filter(call => call === 'GET /schedules').length, reads);
+    assert.equal(s.discovery.form.conflict?.kind, 'save');
+    s.click('[data-action="checkSaved"]');
+    await s.settle();
+    assert.equal(s.discovery.form.uncertain, null);
+    assert.deepEqual(recoveryShown(s), ['loadCurrent', 'keepMine']);
+    assert.equal(s.one('[data-field="daily_allowance"]').value, '55');
+  });
+}
+
+const SCREEN_CONTROLS = ['checkSaved', 'resend', 'save', 'activate', 'deactivate', 'tick', 'loadCurrent', 'keepMine', 'reload', 'addKeyword', 'removeKeyword'];
+const conflictOn = async s => {
+  s.type('[data-field="daily_allowance"]', '55');
+  s.server.command = (_, body) => refuse(body, 409, 'conflict', RETRY.NEW_HUMAN_REQUEST, 'schedule_configuration_conflict',
+    {expected_head: 1, current_head: 2});
+  s.click('[data-action="save"]');
+  await s.settle();
+};
+const SCREEN_ROWS = [
+  ['version 0', {schedule: schedule({version: 0}), allowed: ['configure_schedule']}, async () => {}],
+  ['no operator', {schedule: schedule({schedule_operator: false}), allowed: []}, async () => {}],
+  ['unreadable mode', {schedule: {...schedule(), mode: UNREADABLE}, allowed: ['change_activation']}, async () => {}],
+  ['live mode', {schedule: schedule({live: true}), allowed: ['change_activation', 'tick_schedule']}, async () => {}],
+  ['an unreadable keyword list', {schedule: (data => ({...data, current: {...data.current, document: {...data.current.document, keywords: UNREADABLE}}}))(schedule())},
+    async () => {}],
+  ['a save in flight', {}, async s => { s.server.hold['/schedules/configuration'] = deferred(); s.click('[data-action="save"]'); await s.settle(); }],
+  ['a lost save', {}, async s => { s.server.command = () => LOST; s.click('[data-action="save"]'); await s.settle(); }],
+  ['a save conflict', {}, conflictOn],
+  ['a save conflict with its read open', {}, async s => {
+    await conflictOn(s);
+    s.server.hold['/schedules'] = deferred();
+    s.click('[data-action="loadCurrent"]');
+    await s.settle();
+  }],
+  ['a save conflict and a tick in flight', {}, async s => {
+    await conflictOn(s);
+    s.server.hold['/schedules/tick'] = deferred();
+    s.click('[data-action="tick"]');
+    await s.settle();
+  }],
+  ['a save conflict and a lost tick', {}, async s => { await conflictOn(s); s.server.command = () => LOST; s.click('[data-action="tick"]'); await s.settle(); }],
+  ['an activation conflict', {}, async s => {
+    s.server.command = (_, body) => refuse(body, 409, 'conflict', RETRY.NEW_HUMAN_REQUEST, 'schedule_configuration_conflict', {current_head: 2});
+    s.confirm();
+    s.click('[data-action="activate"]');
+    await s.settle();
+  }],
+];
+
+for (const [name, server, act] of SCREEN_ROWS) {
+  test(`S16-R4-C4: in the state "${name}", each control is enabled only when the form offers it, and each offer shows`, async () => {
+    const s = setup({server});
+    await s.settle();
+    await act(s);
+    if (s.one('[data-field="confirm"]')) s.confirm();
+    const offer = scheduleForm.offers(s.discovery.form);
+    const operator = s.server.schedule.schedule_operator !== false;
+    const mode = s.server.schedule.mode;
+    const enabled = action => { const node = s.one(`[data-action="${action}"]`); return node !== null && !node.hasAttribute('disabled'); };
+    for (const action of SCREEN_CONTROLS) {
+      if (enabled(action)) assert.ok(offer[action], `${name}: ${action} is enabled but not offered`);
+    }
+    const shown = {...offer, activate: offer.activate && mode === 'offline', deactivate: offer.deactivate && mode !== 'offline' && mode !== null};
+    for (const action of SCREEN_CONTROLS) {
+      if (shown[action] && operator) assert.ok(enabled(action), `${name}: ${action} is offered but not enabled`);
+    }
+  });
+}

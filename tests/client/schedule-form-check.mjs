@@ -28,6 +28,12 @@
  * (S16-R2-C2): a resend while a result is not known, with no command in flight, no pending recovery read other than a check and (for a
  * save) `configure_schedule`, sends exactly the retained command and keeps the edits.
  *
+ * Offers (S16-R4-C4): the screen renders and enables each control from `offers(state)` of the form module. In every reached state the
+ * checker compares these offers with the contract text (`offerRule`: R2, R3, R4, R5, R9 and the keyword list), and for every control
+ * event that is not offered it requires that the event starts no read or command and changes no field of the form, except the exact
+ * resend of R3. A recovery read (load current, keep mine, reload) that resolves while a command result is not known keeps the conflict
+ * and the edits and starts no command (R3).
+ *
  * A sequence holds at most `depth` events (default 8); the internal steps "the owner applies a command" and "the owner serves a read"
  * are not counted. With `firstOnly` the check stops at the first broken rule (the mutation tests use it). Run a larger budget by hand: `node tests/client/schedule-form-check.mjs [--depth N] [--form PATH]`.
  */
@@ -84,11 +90,52 @@ function own(server, command, body, canonical) {
     mode}};
 }
 
+/** The controls of the form and the status panel; each is an event of the same name. */
+export const CONTROLS = Object.freeze(['checkSaved', 'resend', 'save', 'activate', 'deactivate', 'tick', 'loadCurrent', 'keepMine', 'reload',
+  'addKeyword', 'removeKeyword']);
+const COMMANDS = ['save', 'activate', 'deactivate', 'tick'];
+const RECOVERY = ['loadCurrent', 'keepMine', 'reload'];
+const ACTION = {save: 'configure_schedule', activate: 'change_activation', deactivate: 'change_activation', tick: 'tick_schedule'};
+
+/** The offers of a form state against the contract text (AC11 R2-R5, R9, S16-G4, the keyword limit): the first broken rule, or null. */
+export function offerRule(st, offer) {
+  const on = names => names.filter(name => offer[name] === true);
+  const open = st.in_flight !== null || st.waiting !== null;
+  if (st.uncertain !== null) {
+    if (on([...COMMANDS, ...RECOVERY]).length > 0) return 'R3: a control other than the check and the resend is offered while a result is not known';
+    if (offer.resend !== true || st.check !== 'pending' && offer.checkSaved !== true) {
+      return 'R3: the check or the resend is not offered while a result is not known';
+    }
+  }
+  if (offer.checkSaved === true && (st.uncertain === null || st.check === 'pending') || offer.resend === true && st.uncertain === null) {
+    return 'R3: the check or the resend is offered with no unknown result, or the check while its read is open';
+  }
+  if (open && on(COMMANDS).length > 0) return 'R2: a command is offered while a command or a read of the form is open';
+  const kind = st.conflict?.kind ?? null;
+  if ((offer.loadCurrent === true || offer.keepMine === true) && kind !== 'save' || offer.reload === true && (kind === null || kind === 'save')) {
+    return 'R4: a recovery is offered that does not match the conflict';
+  }
+  const choosing = kind !== null && st.uncertain === null && st.conflict.read !== 'pending';
+  const wanted = kind === 'save' ? ['loadCurrent', 'keepMine'] : kind === null ? [] : ['reload'];
+  if (!choosing && on(RECOVERY).length > 0 || choosing && on(wanted).length !== wanted.length) {
+    return 'R4, R5: the recovery of a conflict is not offered, or is offered while its read is open';
+  }
+  if (on(COMMANDS).some(name => !st.allowed.includes(ACTION[name]))) return 'R9: a command is offered without its allowed action';
+  if (st.uncertain === null && !open && COMMANDS.some(name => offer[name] !== true && st.allowed.includes(ACTION[name]))) {
+    return 'R2, R9: a command with its allowed action is not offered while no command or form read is open';
+  }
+  const rows = Array.isArray(st.edited?.keywords) ? st.edited.keywords.length : null;
+  if (offer.addKeyword !== (rows !== null && rows < 10) || offer.removeKeyword !== (rows !== null && rows > 0)) {
+    return 'AC11: a row control does not match the keyword list';
+  }
+  return null;
+}
+
 const PROBES = [() => ({type: 'withheld'}), () => ({type: 'navigated'}), w => ({type: 'localeChanged', locale: w.st.locale === 'en' ? 'ko' : 'en'})];
 
 export function checkForm(form, changes = {}) {
   const budget = {...BUDGET, ...changes};
-  const {initialForm, reduceForm, formDocument, canonical} = form;
+  const {initialForm, reduceForm, formDocument, canonical, offers} = form;
   const seen = new Set();
   const start = () => {
     const server = {version: 1, mode: 'offline', doc: clone(D0), saved: {}};
@@ -101,7 +148,9 @@ export function checkForm(form, changes = {}) {
     const before = w.st;
     const keep = w.keep;
     const phase = w.phase;
-    const choosing = before.conflict?.kind === 'save' && before.conflict.read !== 'pending';
+    // S16-R4-C4: a recovery is a choice only while no command result is unknown.
+    const choosing = before.conflict?.kind === 'save' && before.conflict.read !== 'pending' && before.uncertain === null;
+    const offer = offers(before);
     const {state, effects} = reduceForm(before, clone(event));
     const after = clone(state);
     w.st = after;
@@ -110,6 +159,14 @@ export function checkForm(form, changes = {}) {
     const pick = (value, keys) => Object.fromEntries(keys.map(key => [key, value[key]]));
     const FORM = ['stored', 'base_version', 'edited', 'texts', 'allowed', 'in_flight', 'uncertain', 'conflict', 'check', 'last_read_seq'];
     if ('dirty' in after) fail('the form keeps a dirty flag');
+    if (CONTROLS.includes(event.type) && offer[event.type] !== true) {
+      const sent = effects.filter(e => e.kind === 'command');
+      const exact = before.uncertain !== null && effects.length === 1 && sent.length === 1 && sent[0].requestId === before.uncertain.request_id
+        && same(sent[0].body, before.uncertain.body);
+      if (!exact && (effects.length > 0 || !same({...before, notice: null}, {...after, notice: null}))) {
+        fail('R2, R3: a control that is not offered started a read or a command, or changed the form');
+      }
+    }
     if (event.type === 'localeChanged' && !same(pick(before, FORM), pick(after, FORM))) fail('R8: a locale change changed a form field');
     if ((event.type === 'withheld' || event.type === 'navigated' || event.type === 'readFailed' && before.waiting?.seq !== event.seq)
       && !same(before, after)) fail(`R8: ${event.type} changed the form`);
@@ -138,8 +195,13 @@ export function checkForm(form, changes = {}) {
       || effects.some(e => e.kind === 'command'))) {
       fail('R5, R6: a recovery below the receipt version did not count as a failed read');
     }
+    const unknown = recovering !== null && recovering !== 'check' && before.uncertain !== null;
+    if (unknown && (after.conflict?.kind !== before.conflict?.kind || after.conflict.read === 'pending' || effects.some(e => e.kind === 'command'))) {
+      fail('R3: a recovery read resolved the conflict while a result was not known');
+    }
     if (event.type === 'loaded') {
-      const resolving = stale ? null : recovering;
+      // S16-R4-C4: a recovery read that resolves while a command result is not known is no recovery: R1 applies to it as to any read.
+      const resolving = stale || unknown ? null : recovering;
       const document = event.read.current?.document ?? DEFAULTS;
       if (!older && phase?.edited && resolving !== 'loadCurrent' && !same(before.edited, document) && !same(before.edited, after.edited)) {
         fail('R7: a DR1 read replaced an edit made after the send');
@@ -356,6 +418,9 @@ export function checkForm(form, changes = {}) {
       ends[w.broken] ??= index;
       continue;
     }
+    // S16-R4-C4: the offers of each reached state against the contract text.
+    const offered = offerRule(w.st, offers(w.st));
+    if (offered !== null) { violations[offered] = (violations[offered] ?? 0) + 1; ends[offered] ??= index; }
     // R8 probes: `withheld`, `navigated` and `localeChanged` change no field of the form, so the checker sends each of them in every
     // reached state and checks the transition there, without a branch (a changed locale changes no later rule).
     for (const probe of PROBES) {
