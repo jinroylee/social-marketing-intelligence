@@ -1,0 +1,30 @@
+synthetic git-common-dir: <scratchpad>/s16sp/synth/.git
+== case 1: synthetic context absent (no S16 approval)
+ls: <scratchpad>/s16sp/synth/.git/h1-trust: No such file or directory
+comparison base=b1220cd785d158629ebc7ef236ce2ce43a1cfae5 head=6ae04fc7d86b72dc17950848e80fb9cbfa996219
+diagnostics: 36
+  24 ASSERTION_CHANGE
+   7 PROTECTED_CHANGE
+   5 TEST_CHANGE
+exit=1
+== case 2: synthetic context with the S16 approval
+{"schema_version": 1, "approvals": [{"approval_commit": "90ad5583a869fa3761502ca64ab54a8271e25ff5", "manifest_sha256": "6cb095916a3d8d0129847711323ba84cc7f221a8ac9512d8da188ff2cf4668a0", "decision_id": "S16-signoff-2026-12-20"}], "revoked": []}
+comparison base=b1220cd785d158629ebc7ef236ce2ce43a1cfae5 head=6ae04fc7d86b72dc17950848e80fb9cbfa996219
+diagnostics: 0
+exit=0
+== case 3: synthetic context with the S16 decision_id revoked
+{"schema_version": 1, "approvals": [{"approval_commit": "90ad5583a869fa3761502ca64ab54a8271e25ff5", "manifest_sha256": "6cb095916a3d8d0129847711323ba84cc7f221a8ac9512d8da188ff2cf4668a0", "decision_id": "S16-signoff-2026-12-20"}], "revoked": ["S16-signoff-2026-12-20"]}
+comparison base=b1220cd785d158629ebc7ef236ce2ce43a1cfae5 head=6ae04fc7d86b72dc17950848e80fb9cbfa996219
+diagnostics: 36
+  24 ASSERTION_CHANGE
+   7 PROTECTED_CHANGE
+   5 TEST_CHANGE
+exit=1
+case 3 PROTECTED_CHANGE paths:
+src/smi_review/AGENTS.md
+src/smi_review/api/AGENTS.md
+src/smi_review/static/client/AGENTS.md
+src/smi_runtime/AGENTS.md
+src/smi_tasks/schedules/AGENTS.md
+tools/docs_freshness_allowlist.toml
+tools/registry_literal_exceptions.toml
