@@ -520,3 +520,69 @@ def test_ac15_d1_reads_write_nothing_and_commands_create_no_task_except_the_tick
     receipt(client, '/schedules/tick', {})
     (task,) = tasks.list(HUMAN)
     assert task['status'] == 'queued'
+
+
+# S16 sign-off: the facts of base assertions that the S16-Q10 edits of existing tests no longer check. Each test carries one group of
+# them on the real server with the base values of the edited test. Expected values are literals.
+
+def _first_save(client) -> int:
+    return client.post('/schedules/configuration', {'request_id': str(uuid.uuid4()), 'expected_head': 0, 'payload': config(daily_allowance=1)})[0]
+
+
+def test_s16_q10_lost_check_dr1_shows_the_installed_atomic_enforcement_with_the_base_allowance_values(stack, tmp_path):
+    """Base ``tests/test_schedule_allowance.py`` lines 46-53, case ``/schedules``: status 200, "Used: 1", "Remaining: 0", "Fewer
+    records can be returned", "limit_excluded_posts" and no "Atomic new-post allowance enforcement is not installed". With the base
+    values (records ``one`` and ``two``, allowance 1, one tick, one worker run), DR1 answers 200 and shows the installed enforcement."""
+    from a1_support import loopback
+    from smi_tasks import OfflineTaskWorker
+    from test_keyword_discovery import record
+    from test_review import running
+    from test_schedule_allowance import allowance_setup
+
+    owner, tasks, evidence, _ = allowance_setup(stack, tmp_path, [record('one'), record('two')])
+    occurrence = owner.tick(WORKER)['created_occurrences'][0]
+    OfflineTaskWorker(tasks.db, evidence.root).run_one(occurrence['task_id'], WORKER)
+    with running(ReviewApp(tasks.db, actor_id=HUMAN.actor_id, schedule_clock=Clock())) as url:
+        status, body = loopback(url).get('/schedules')
+    assert status == 200
+    allowance = body['data']['allowance']
+    assert allowance['enforcement'] == 'atomic_unique_new_posts'
+    assert (allowance['limit'], allowance['used'], allowance['remaining']) == (1, 1, 0)
+    assert allowance['counts'] == {'new_posts': 1, 'known_refreshes': 0, 'deduplicated_posts': 0, 'limit_excluded_posts': 1, 'ineligible_posts': 0}
+
+
+def test_s16_q10_lost_check_dr1_is_not_live_before_and_after_the_first_save_with_the_initial_allowance(stack, tmp_path):
+    """Base ``tests/test_schedules.py``: "Offline registered keyword discovery", "Live activation is disabled" and "admission
+    allowance" on the page before the first save (the page said "initially 50 total across at most 10 registered keywords")."""
+    from a1_support import loopback
+    from test_review import running
+
+    clock = Clock()
+    _, tasks, _, _ = scheduled(stack, tmp_path, clock=clock)
+    with running(ReviewApp(tasks.db, actor_id=HUMAN.actor_id, offline_route=tasks.route, schedule_operator=True, schedule_clock=clock)) as url:
+        client = loopback(url)
+        data = client.get('/schedules')[1]['data']
+        assert (data['mode'], data['live_authority']) == (None, {'state': 'not_live', 'reason': None})
+        assert (data['defaults']['daily_allowance'], data['keyword_limit']) == (50, 10)
+        assert _first_save(client) == 200
+        data = client.get('/schedules')[1]['data']
+        assert (data['mode'], data['live_authority']) == ('offline', {'state': 'not_live', 'reason': None})
+
+
+def test_s16_q10_lost_check_the_first_save_on_a_live_enabled_server_is_offline_and_dispatches_nothing(stack, tmp_path, monkeypatch):
+    """Base ``tests/test_live_schedules.py``: the settings form of a live-enabled server showed ``execution_mode`` ``offline`` by
+    default. D1 has no mode field in the form: the first save records an offline version, and only DC2 activates live."""
+    from a1_support import loopback
+    from test_live_discovery import http_boundary
+    from test_review import running
+
+    owner, tasks, _ = live_schedule(stack, tmp_path)
+    requests = http_boundary(monkeypatch, [])
+    with running(ReviewApp(tasks.db, actor_id=HUMAN.actor_id, offline_route=tasks.route, schedule_operator=True, schedule_clock=Clock(),
+                           live_discovery_enabled=True)) as url:
+        client = loopback(url)
+        assert _first_save(client) == 200
+        data = client.get('/schedules')[1]['data']
+        assert (data['version'], data['mode'], data['live_authority']['state'], data['current']['route_authority']) == (1, 'offline', 'not_live', None)
+    assert owner.read(HUMAN)['live_activation'] is False
+    assert requests == []
