@@ -71,3 +71,19 @@ Inputs: `reviews/S16-r2/accepted.md` (C1 BLOCKER, C2 and C3 MAJOR). Lessons appl
   - New R6 rule: after a receipt, an applied read never sets `base_version` below the receipt version. A read below the receipt version is an older read, so the R1 twin check (another older read gives the same result) also covers it.
 - Alphabet: `addKeyword` and `removeKeyword` are added (budget `row` 1), so each edit event that can follow a receipt is in the all-orders run. The default depth and counts stay.
 - Mutations: "send resets the fact" and "a stale read ends the fact or lowers the base". The checker must fail on each.
+
+## Round 4
+
+### Why the screen state failed in the same two files in four rounds
+
+- Each round checked the transitions of the reducer (`schedule-form.mjs`), but no check covered which controls the screen (`discovery.mjs`) offers in each state. The screen decided on its own when to show and enable a control, and the reducer decided on its own when to act on its event. The two rules were in two files and were not compared.
+- The checker sends every event in every reached state, but it asserted only the result of an event. It did not assert that a control which the contract does not offer in a state does nothing there, and it did not assert which controls are offered.
+- So a control that the contract forbids in one state stayed visible and active in that state (C4: load current and keep mine while a command result is unknown). Each earlier round fixed a transition and left this gap open.
+
+### The rule that applies now to every control
+
+- A control is rendered and handled only in the states that the contract rules R1 to R9 allow.
+- One pure function `offers(state)` in `schedule-form.mjs` gives the offered controls of a form state. The screen renders and enables each control from it, and the reducer uses it as the guard of the recovery and check events.
+- The checker asserts, in every reached state, that `offers(state)` agrees with the R2, R3, R4, R5 and R9 text (an oracle written from the contract). For every event that is not offered, it asserts that the event starts no read or command and changes no field of the form. The only exception is the exact resend of R3.
+- Each new assertion has one mutation that the checker must fail on.
+- States that the checker model cannot reach (version 0, no operator, unreadable mode, unreadable keyword list) are covered by a table test of the screen.
