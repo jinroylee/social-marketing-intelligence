@@ -768,3 +768,18 @@ for (const [name, server, act] of SCREEN_ROWS) {
     }
   });
 }
+
+test('S16-Q10 lost checks: an offline or unconfigured schedule says live activation is disabled; the allowance panel shows the atomic enforcement', async () => {
+  // Base tests/test_schedules.py and tests/test_schedule_allowance.py checked these texts on the retired page.
+  for (const [data, allowed] of [[schedule(), OPERATOR], [schedule({version: 0}), ['configure_schedule']]]) {
+    const s = setup({server: {schedule: data, allowed}});
+    await s.settle();
+    const shown = texts(s);
+    assert.ok(shown.includes(EN['discovery.activation.offlineNote']), `version ${data.version}`);
+    assert.ok(!shown.includes(EN['discovery.activation.liveNote']), `version ${data.version}`);
+    assert.ok(shown.includes(EN['discovery.allowance.atomicNote']), `version ${data.version}`);
+  }
+  const s = setup();
+  await s.settle();
+  assert.equal(value(s, 'allowance.enforcement'), EN['discovery.enforcement.atomic_unique_new_posts']);
+});
