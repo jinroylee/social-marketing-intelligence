@@ -164,3 +164,9 @@ The holdout gate decisions S18-GF1 to S18-GF13 (`reviews/S18-constraints.md`) wi
 - S18-GF4: the new fact F11 (values shown), F9, R8, R9, the AC15 table, E37, E47, E111, E112, P72.
 - S18-GF5: E31, E32. S18-GF6: E124. S18-GF8: AC3 and AC6, E134. S18-GF9: AC3 order. S18-GF10: AC2, E120. S18-GF12: AC3, E100, E114.
 - S18-GF7: AC5 R13. S18-GF11: AC5 R6. S18-GF13: AC2 History; the checker alphabet holds a `popstate` with no search.
+
+## S18 gatefix2
+
+- S18-GF15: F4 table of AC15 (end event), AC5 R8 and R10, the controls table (two rows), the AC15 checker bullet, E75.
+- S18-GF14: AC9 (the sentence after "existing unpinned positions stay until `relayout`"), E65, E127.
+- Reading of S18-GF15: an ok replay ends F4 of every target that it read. A policy page in an ok replay also ends F4; the target keeps F3 and its `reload`. Reason: the F4 cursor is older than the policy page, so a `retry` with it cannot give a current page.
