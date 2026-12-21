@@ -13,7 +13,7 @@ import uuid
 import pytest
 
 from smi_review import ReviewApp
-from decisions_support import HttpApi, snapshot
+from decisions_support import Api, HttpApi, snapshot
 from test_client_foundation import exchange
 from test_graph_owner_s18 import EMPTY_SCOPE, FORTY_ONE, HEADER_KEYS, TAMPERED_SCOPES, UNREADABLE_KEYS, tamper, tamper_scope
 from test_graph_pages import F1, Builder, rows
@@ -79,10 +79,10 @@ def test_ac3_omitted_payload_keys_take_their_defaults(served):
                                'member_limit': 1, 'entity_limit': 100, 'neighbor_limit': 50}
 
 
-@pytest.mark.parametrize('value', [10 ** 4300, -1, 0, 101, True, '5', 5.0, None, [5]])
+@pytest.mark.parametrize('value', ['1' + '0' * 4300, '-1', '0', '101', 'true', '"5"', '5.0', 'null', '[5]', '1e2'])
 def test_e23_gc1_refuses_a_bad_member_limit_with_reason_null(served, value):
     f1, client, _ = served
-    raw = json.dumps(command({'member_limit': 0})).replace('"member_limit": 0', f'"member_limit": {json.dumps(value)}').encode()
+    raw = json.dumps(command({'member_limit': 0})).replace('"member_limit": 0', f'"member_limit": {value}').encode()
     refused(client.post(SEARCHES, raw=raw))
     assert search_rows(f1.db) == 0
 
@@ -130,8 +130,9 @@ def test_e26_gc1_body_over_one_mebibyte_is_413_before_the_router(served):
     body = json.dumps(command({'text': ''})).encode()
     body = body[:-2] + b' ' * (1_048_577 - len(body)) + body[-2:]
     assert len(body) == 1_048_577
-    status, document = client.post(SEARCHES, raw=body)
-    assert status == 413 and document['error']['reason'] is None
+    # The in-process transport of `decisions_support.Api` runs the server length check (the loopback peer closes the socket early).
+    status, document = Api(client.app).post(SEARCHES, raw=body)
+    assert status == 413 and document['error']['code'] == 'invalid_request' and document['error']['reason'] is None
     assert search_rows(f1.db) == 0
 
 
@@ -347,10 +348,12 @@ def test_e102_gr1_synthetic_flag_and_synthetic_page_reads(stack):
 
 def test_e57_gr1_and_gc1_replay_create_no_directory(served, tmp_path, monkeypatch):
     f1, client, _ = served
-    monkeypatch.chdir(tmp_path)
+    work = tmp_path / 'work'
+    work.mkdir()
+    monkeypatch.chdir(work)
     first = command({})
     search_id = client.post(SEARCHES, first)[1]['data']['search_id']
     before = snapshot(f1.db)
     client.get(f'{SEARCHES}/{search_id}')
     client.post(SEARCHES, first)
-    assert snapshot(f1.db) == before and list(tmp_path.iterdir()) == []
+    assert snapshot(f1.db) == before and list(work.iterdir()) == []
