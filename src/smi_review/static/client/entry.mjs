@@ -6,6 +6,7 @@ import {mountTasks} from './tasks.mjs';
 import {mountResearch} from './research.mjs';
 import {mountConversations} from './conversations.mjs';
 import {mountDiscovery} from './discovery.mjs';
+import {mountGraph} from './graph.mjs';
 
 const initialLocale = new URL(globalThis.location.href).searchParams.get('locale');
 startShell(document, {initialLocale}).then(shell => {
@@ -17,6 +18,8 @@ startShell(document, {initialLocale}).then(shell => {
   // mount (`/knowledge/questions`, `/knowledge/conversations/{id}`, `/knowledge/answers/{id}`, S15) shows the conversation screen.
   // Its `close()` sends the leave-save of a changed composer text first, so it runs before the shell closes freshness.
   // A page with the `[data-discovery]` mount (`/schedules`, S16) shows the discovery operations screen D1.
+  // A page with the `[data-graph-screen]` mount (`/knowledge/graph`, S18) shows the graph screen; it shows its selections in the
+  // shared inspector through `inspect` of the mounted workspace.
   // The screens read one URL, so a selection that one of them pushes routes the others too.
   const screens = [];
   const shared = {
@@ -28,8 +31,10 @@ startShell(document, {initialLocale}).then(shell => {
   const mountScreen = document.querySelector('[data-tasks]') ? mountTasks
     : document.querySelector('[data-research]') ? mountResearch
       : document.querySelector('[data-conversations]') ? mountConversations
-        : document.querySelector('[data-discovery]') ? mountDiscovery : mountDecisions;
-  screens.push(mountWorkspace(options), mountScreen(options));
+        : document.querySelector('[data-discovery]') ? mountDiscovery
+          : document.querySelector('[data-graph-screen]') ? mountGraph : mountDecisions;
+  const workspace = mountWorkspace(options);
+  screens.push(workspace, mountScreen({...options, inspector: workspace}));
   globalThis.addEventListener('pagehide', event => {
     if (event.persisted) shell.freshness?.suspend();
     else { for (const screen of screens) screen.close(); shell.close?.(); }

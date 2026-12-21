@@ -11,6 +11,8 @@
  * scope review of a proposal (`scope`, S14 AR5, freshness key `scope-review:<proposal_id>`) and the
  * sources of a conversation turn (`turn`, S15 CR3, freshness key `conversation-turn:<turn_id>`).
  * When the query has more than one, the order is: lineage, scope, turn, candidate.
+ * A screen module adds its own kinds with `registerInspectorKind` (S18: `graph_entity`, `graph_relationship`) and shows them through
+ * `inspect(kind, payload)` of the mounted workspace, only while no query key above selects a kind.
  * A page without the campaign index (for example `/tasks`) mounts the inspector only.
  */
 import {ERROR} from './registry.mjs';
@@ -255,6 +257,20 @@ export function renderSources(part, data) {
   else answer.append(...renderAnswer(part, SOURCES.fields.answer, data.answer));
   nodes.push(answer);
   return nodes;
+}
+
+// ----- S18: registered inspector kinds. A screen module registers the renderer of its own selection kinds here, so workspace.mjs imports
+// no screen module. The screen shows a selection through `inspect(kind, payload)` of the mounted workspace. -----
+const INSPECTOR_KINDS = new Map();
+const KIND_NAME = /^[a-z][a-z_]{0,39}$/;
+
+/** Register `renderer(payload, part)` for the inspector selection kind `kind`. `part` has `make(tag, attributes)`,
+ * `text(tag, fn, attributes)` (a label that runs again on a locale change) and `add(...nodes)`. A kind has one renderer; a second
+ * registration of the same kind with another renderer throws `inspector_kind_registered`. */
+export function registerInspectorKind(kind, renderer) {
+  if (typeof kind !== 'string' || !KIND_NAME.test(kind) || typeof renderer !== 'function') throw new Error('invalid_inspector_kind');
+  if (INSPECTOR_KINDS.has(kind) && INSPECTOR_KINDS.get(kind) !== renderer) throw new Error('inspector_kind_registered');
+  INSPECTOR_KINDS.set(kind, renderer);
 }
 
 export function mountWorkspace({document, api, translator, freshness, location = globalThis.location, history = globalThis.history,
@@ -674,8 +690,26 @@ export function mountWorkspace({document, api, translator, freshness, location =
   events?.addEventListener('popstate', popstate);
   if (index.mount) loadIndex();
   route();
+  /** Show `payload` with the renderer of the registered `kind`, or the empty inspector for a null kind. A URL selection of a kind of
+   * this module (`lineage`, `scope`, `turn`, `candidate`) owns the inspector: then nothing changes and the result is false. */
+  function inspect(kind, payload) {
+    if (closed || !inspector.mount || inspected !== null) return false;
+    if (kind !== null && !INSPECTOR_KINDS.has(kind)) throw new Error('invalid_inspector_kind');
+    inspector.clear();
+    inspector.mount.removeAttribute('data-view-state');
+    if (kind === null) {
+      inspector.mount.removeAttribute('data-inspector-kind');
+      placeholder?.removeAttribute('hidden');
+      return true;
+    }
+    placeholder?.setAttribute('hidden', '');
+    inspector.mount.setAttribute('data-inspector-kind', kind);
+    INSPECTOR_KINDS.get(kind)(payload, Object.freeze({make: inspector.make, text: inspector.text, add: inspector.add}));
+    return true;
+  }
   return Object.freeze({
     route,
+    inspect,
     get view() { return view; },
     close() { closed = true; unsubscribe(); events?.removeEventListener('popstate', popstate); view?.close(); view = null; },
   });

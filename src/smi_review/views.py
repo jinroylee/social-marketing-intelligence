@@ -159,6 +159,18 @@ def discovery_shell(runtime_interval_seconds: int, revalidation_interval_seconds
             '<section data-workspace-detail aria-live="polite"></section>')
 
 
+def graph_shell() -> str:
+    """Static mount points of the S18 graph screen (AC2); data comes from the GC1, GR1 and PR reads.
+
+    ``graph.mjs`` mounts on ``[data-graph-screen]`` and builds the search form, the canvas, the list and the live region. The
+    workspace module mounts the shared inspector, which shows the graph selections.
+    """
+    return ('<div class="heading"><div><p class="eyebrow" data-i18n="nav.graph">Knowledge graph</p>'
+            '<h1 data-i18n="nav.graph">Knowledge graph</h1></div></div>'
+            '<section data-graph-screen class="graph-screen"></section>'
+            '<section data-workspace-detail aria-live="polite"></section>')
+
+
 RESEARCH_ADDRESSES = ((re.compile(r'/proposals'), 'proposals', None),
                       (re.compile(r'/proposals/([^/]+)'), 'proposal', 'data-proposal-id'),
                       (re.compile(r'/knowledge/answers/([^/]+)/enrichment/new'), 'enrichment-new', 'data-answer-id'),
