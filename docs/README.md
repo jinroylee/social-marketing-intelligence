@@ -47,6 +47,7 @@ Start with the [complete user and operator guide](user-guide.md). It gives the s
 - uncertainty of source responses
 - explicit enrichment scope
 - inheritance of the monitoring lifecycle
+- [graph layout and client state](adr/0025-graph-layout-and-client-state.md)
 
 For a specific decision, follow the links from the related feature contract.
 
