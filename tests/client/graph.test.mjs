@@ -1,0 +1,713 @@
+/** S18 graph screen (`graph.mjs`) through the harness of `graph-screen.mjs`. */
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import test from 'node:test';
+
+import {catalogs} from '../../src/smi_review/static/client/catalogs.mjs';
+import {RETRY} from '../../src/smi_review/static/client/registry.mjs';
+import {entityName, entityShape, graphUrl, pageQuery, parseFilterForm, parseSearchForm, readGraphUrl, relationshipLine,
+  relationshipName, sourceHref} from '../../src/smi_review/static/client/graph.mjs';
+import {ID, REL, SEARCH, serve} from './graph-state-check.mjs';
+import {event} from './graph-dom.mjs';
+import {HEADER, ORIGIN, OTHER, T, en, errorEnvelope, field, hex, setup, sourceFree, submit} from './graph-screen.mjs';
+
+// AC2 URL ----------------------------------------------------------------------------------------------------------------------
+
+test('AC2 E22 E25 E29 E30 E39 E118 the URL keys search and select; each invalid or repeated key is dropped', () => {
+  const entity = `e:${hex(1)}`;
+  assert.deepEqual(readGraphUrl(`?search=${SEARCH}&select=${entity}`), {search: SEARCH, select: {kind: 'entity', id: hex(1)}});
+  // E22: a select of 70 hex is dropped; the search opens.
+  assert.deepEqual(readGraphUrl(`?search=${SEARCH}&select=e:${'a'.repeat(70)}`), {search: SEARCH, select: null});
+  // E25: search twice; select with an x: prefix; another key is ignored.
+  assert.deepEqual(readGraphUrl(`?search=${SEARCH}&search=${SEARCH}`), {search: null, select: null});
+  assert.deepEqual(readGraphUrl(`?search=${SEARCH}&select=x:${hex(1)}`), {search: SEARCH, select: null});
+  assert.deepEqual(readGraphUrl(`?search=${SEARCH}&utm=1`), {search: SEARCH, select: null});
+  // E29: upper-case hex; E30: 32 hex without hyphens; E39: a path in the search key.
+  assert.deepEqual(readGraphUrl(`?search=${SEARCH}&select=e:${hex(1).toUpperCase().replace(/^0/, 'A')}`), {search: SEARCH, select: null});
+  assert.deepEqual(readGraphUrl(`?search=${SEARCH.replaceAll('-', '')}`), {search: null, select: null});
+  assert.deepEqual(readGraphUrl('?search=../../api/v1/graph/searches'), {search: null, select: null});
+  // E118: locale and search; select without search; select twice.
+  assert.deepEqual(readGraphUrl(`?search=${SEARCH}&locale=ko`), {search: SEARCH, select: null});
+  assert.deepEqual(readGraphUrl(`?select=${entity}`), {search: null, select: null});
+  assert.deepEqual(readGraphUrl(`?search=${SEARCH}&select=${entity}&select=e:${hex(2)}`), {search: SEARCH, select: null});
+  // An author assertion relationship ID is an owner UUID; an upper-case UUID is not.
+  assert.deepEqual(readGraphUrl(`?search=${SEARCH}&select=r:${OTHER}`).select, {kind: 'relationship', id: OTHER});
+  assert.equal(readGraphUrl(`?search=${SEARCH}&select=r:${'abcdef01-2222-4333-8444-555555555555'.toUpperCase()}`).select, null);
+  assert.equal(graphUrl('/knowledge/graph', {search: SEARCH, select: entity, locale: 'ko'}), `/knowledge/graph?search=${SEARCH}&select=${encodeURIComponent(entity)}&locale=ko`);
+});
+
+test('E39 E30 an invalid search key opens no search and sends no read; E118 the locale key stays', async () => {
+  for (const path of ['/knowledge/graph?search=../../api/v1/graph/searches', `/knowledge/graph?search=${SEARCH.replaceAll('-', '')}`]) {
+    const s = setup({path});
+    await s.settle();
+    assert.deepEqual(s.calls, []);
+    assert.equal(s.screen.state.search, null);
+    assert.equal(s.canvas().hasAttribute('hidden'), true);
+  }
+  const s = setup({path: `/knowledge/graph?search=${SEARCH}&locale=ko&utm=1`, locale: 'ko'});
+  await s.settle();
+  assert.equal(s.screen.state.search.id, SEARCH);
+  s.click(s.row(`e:${ID.A}`).querySelectorAll('button')[0]);
+  assert.equal(s.place.href, `${ORIGIN}/knowledge/graph?search=${SEARCH}&select=e%3A${ID.A}&locale=ko`);
+});
+
+// Open, header and seed ---------------------------------------------------------------------------------------------------------
+
+test('AC4 AC7 opening a search reads GR1, then the freshness replay reads seed page 1; the header shows GR1 values', async () => {
+  const s = setup();
+  await s.settle();
+  assert.deepEqual(s.calls, [`GET /graph/searches/${SEARCH}`, `GET /graph/searches/${SEARCH}/pages?generation=1`]);
+  assert.deepEqual(s.nodes().sort(), [ID.A, ID.B].sort());
+  assert.deepEqual(s.rows(), [`e:${ID.A}`, `e:${ID.B}`].sort((a, b) => (a < b ? -1 : 1)));
+  const header = s.q('[data-graph-header]').textContent;
+  assert.ok(header.includes('local-marketer'), header);
+  assert.ok(header.includes(catalogs.en['graph.producer.human']));
+  assert.ok(header.includes(T('graph.note.identity')));
+  assert.equal(s.q('[data-graph-original]').getAttribute('href'), '/knowledge/results/22222222-3333-4444-8555-666666666666');
+  // Near miss: the seed has a cursor, so Load more is offered for the seed in the list.
+  assert.ok(s.control(s.q('[data-graph-list]'), 'loadMore'));
+  assert.equal(s.place.href, `${ORIGIN}/knowledge/graph?search=${SEARCH}`);
+});
+
+test('AC4 E102 a GR1 include_synthetic true sends synthetic=true on every PR read and shows the synthetic note', async () => {
+  const s = setup({server: {header: HEADER({include_synthetic: true})}});
+  await s.settle();
+  assert.deepEqual(s.pageReads(), [`GET /graph/searches/${SEARCH}/pages?generation=1&synthetic=true`]);
+  assert.ok(s.q('[data-graph-synthetic]'));
+  assert.equal(s.q('[data-graph-original]').getAttribute('href'), '/knowledge/results/22222222-3333-4444-8555-666666666666?include_synthetic=yes');
+});
+
+// GC1 form (AC3) ---------------------------------------------------------------------------------------------------------------
+
+test('E101 the search form converts fields as the base form and refuses out-of-range values before a send', () => {
+  const base = {text: '🙂'.repeat(300), platforms: 'tiktok, ,x', namespaces: '', kinds: ['brand'], captured_from: '', captured_to: '',
+    member_limit: '', entity_limit: '', neighbor_limit: '', include_synthetic: false};
+  assert.deepEqual(parseSearchForm(base).payload, {text: '🙂'.repeat(300), platforms: ['tiktok', 'x'], namespaces: [], kinds: ['brand'],
+    captured_from: null, captured_to: null, member_limit: 100, entity_limit: 50, neighbor_limit: 20, include_synthetic: false});
+  assert.deepEqual(parseSearchForm({...base, platforms: Array.from({length: 11}, (_, i) => `p${i}`).join(',')}).errors, ['platforms']);
+  assert.deepEqual(parseSearchForm({...base, namespaces: 'n'.repeat(101)}).errors, ['namespaces']);
+  assert.deepEqual(parseSearchForm({...base, namespaces: 'n'.repeat(100)}).payload.namespaces, ['n'.repeat(100)]);
+  assert.deepEqual(parseSearchForm({...base, text: '🙂'.repeat(501)}).errors, ['text']);
+  assert.deepEqual(parseSearchForm({...base, captured_from: '2'.repeat(41)}).errors, ['captured_from']);
+  for (const value of ['0', '101', '05', '1e2', '-1', 'x']) assert.deepEqual(parseSearchForm({...base, member_limit: value}).errors, ['member_limit'], value);
+  assert.deepEqual(parseSearchForm({...base, neighbor_limit: '51'}).errors, ['neighbor_limit']);
+  assert.equal(parseSearchForm({...base, neighbor_limit: '50'}).payload.neighbor_limit, 50);
+});
+
+test('E100 AC3 a lost GC1 response keeps the request ID for the same payload; an edit makes a new one; a double click sends one', async () => {
+  const deferred = () => { let resolve; const promise = new Promise(yes => { resolve = yes; }); return {promise, resolve}; };
+  const s = setup({path: '/knowledge/graph', server: {command: body => (body.payload.text === 'lose' ? 'lost'
+    : [200, {...sourceFree({status: s.commands.length > 2 ? 'saved' : 'duplicate', search_id: SEARCH}, 'command'), request_id: body.request_id}])}});
+  await s.settle();
+  field(s, '[data-graph-search]', 'text').value = 'lose';
+  submit(s, '[data-graph-search]');
+  await s.settle();
+  assert.ok(s.q('[data-graph-search-status]').textContent.includes(T('graph.search.uncertain')));
+  s.click(s.control(s.q('[data-graph-search]'), 'resend'));
+  await s.settle();
+  assert.equal(s.commands.length, 2);
+  assert.equal(s.commands[0].request_id, s.commands[1].request_id);
+  assert.deepEqual(Object.keys(s.commands[0]).sort(), ['payload', 'request_id']);
+  // An edited text gets a new request ID; a double click sends one request.
+  field(s, '[data-graph-search]', 'text').value = 'aster';
+  const held = deferred();
+  s.server.hold['/graph/searches'] = held;
+  submit(s, '[data-graph-search]');
+  submit(s, '[data-graph-search]');
+  held.resolve();
+  await s.settle();
+  assert.equal(s.commands.length, 3);
+  assert.notEqual(s.commands[2].request_id, s.commands[1].request_id);
+  assert.equal(s.screen.state.search.id, SEARCH);
+  assert.equal(s.place.href, `${ORIGIN}/knowledge/graph?search=${SEARCH}`);
+  // After a 200 result the same payload gets a new request ID.
+  s.screen.close();
+});
+
+test('P03 AC3 a 400 with a GC1 reason keeps the inputs and shows the reason text with graph.search.retry', async () => {
+  const s = setup({path: '/knowledge/graph', server: {command: body => [400, {...errorEnvelope('invalid_request', RETRY.NEW_HUMAN_REQUEST, 'invalid_graph_scope', 'command'), request_id: body.request_id}]}});
+  await s.settle();
+  field(s, '[data-graph-search]', 'captured_from').value = 'yesterday';
+  submit(s, '[data-graph-search]');
+  await s.settle();
+  const shown = s.q('[data-graph-search-status]').textContent;
+  assert.equal(shown, `${T('graph.reason.invalid_graph_scope')} ${T('graph.search.retry')}`);
+  assert.equal(field(s, '[data-graph-search]', 'captured_from').value, 'yesterday');
+  assert.equal(s.screen.state.search, null);
+});
+
+test('E101 a form value out of range shows graph.search.range on its field and sends nothing', async () => {
+  const s = setup({path: '/knowledge/graph'});
+  await s.settle();
+  field(s, '[data-graph-search]', 'platforms').value = Array.from({length: 11}, (_, i) => `p${i}`).join(',');
+  submit(s, '[data-graph-search]');
+  await s.settle();
+  assert.deepEqual(s.commands, []);
+  const errors = s.q('[data-graph-search]').querySelectorAll('[data-graph-field-error]').filter(node => node.textContent);
+  assert.deepEqual(errors.map(node => node.getAttribute('data-graph-field-error')), ['platforms']);
+  assert.equal(errors[0].textContent, T('graph.search.range'));
+});
+
+// Expand, collapse, Load more and the list (AC6, AC10) ------------------------------------------------------------------------
+
+test('E14 E129 list-only traversal: Expand A sends root A; the root row has Collapse; c on a non-root says notRoot and changes nothing', async () => {
+  const s = setup();
+  await s.settle();
+  assert.ok(!s.pageReads().some(call => call.includes('root=')), 'the seed read has no root');
+  s.click(s.control(s.row(`e:${ID.A}`), 'expand'));
+  await s.settle();
+  const branchRead = s.reads.at(-1);
+  assert.equal(branchRead.query.root, ID.A);
+  assert.equal(branchRead.query.relationship_limit, '20');
+  assert.equal(branchRead.query.node_limit, '21');
+  assert.ok(s.nodes().includes(ID.n) && s.nodes().includes(ID.m));
+  assert.ok(s.control(s.row(`e:${ID.A}`), 'collapse'), 'the root row has Collapse');
+  assert.ok(s.control(s.row(`e:${ID.A}`), 'loadMore'), 'the root row has Load more of its branch');
+  // Load more of A from its row; the cursor of page 1 goes with the read.
+  s.click(s.control(s.row(`e:${ID.A}`), 'loadMore'));
+  await s.settle();
+  assert.equal(s.reads.at(-1).query.cursor, 'A:1:before');
+  assert.ok(s.nodes().includes(ID.k));
+  // Select n (a member of A, not a root) and press c on its row.
+  s.click(s.control(s.row(`e:${ID.n}`), 'select'));
+  const before = s.screen.state;
+  s.key(s.row(`e:${ID.n}`), 'c');
+  assert.equal(s.screen.state, before);
+  assert.equal(s.live(), T('graph.notice.notRoot'));
+  // Select A (the root) and press c: the branch collapses.
+  s.click(s.control(s.row(`e:${ID.A}`), 'select'));
+  s.key(s.row(`e:${ID.A}`), 'c');
+  await s.settle();
+  assert.equal(s.screen.state.order.length, 0);
+  assert.ok(s.live().includes(T('graph.announce.collapsed')));
+  assert.deepEqual(s.nodes().sort(), [ID.A, ID.B].sort());
+  // Pin and unpin from the row.
+  s.click(s.control(s.row(`e:${ID.B}`), 'pin'));
+  assert.equal(s.screen.state.geometry[ID.B].pinned, true);
+  assert.ok(s.control(s.row(`e:${ID.B}`), 'unpin'));
+  s.click(s.control(s.row(`e:${ID.B}`), 'unpin'));
+  assert.equal(s.screen.state.geometry[ID.B].pinned, false);
+});
+
+test('E129 Retry after a failed branch read is on the root row; it sends the same query and the announcement says retried', async () => {
+  let fail = true;
+  const s = setup({server: {page: read => (read.query.root && fail ? (fail = false, 'lost') : serve(s.world, read))}});
+  await s.settle();
+  s.click(s.control(s.row(`e:${ID.A}`), 'expand'));
+  await s.settle();
+  assert.ok(s.live().includes(T('graph.announce.failed')));
+  const target = s.q('[data-graph-targets]').querySelectorAll('[data-graph-notice]').find(node => node.getAttribute('data-graph-notice') === 'failed');
+  assert.ok(target.textContent.startsWith(T('graph.branch.failed')));
+  assert.equal(s.control(s.row(`e:${ID.A}`), 'reload'), undefined);
+  s.click(s.control(s.row(`e:${ID.A}`), 'retry'));
+  await s.settle();
+  const [first, second] = s.reads.filter(read => read.query.root === ID.A);
+  assert.deepEqual(second.query, first.query);
+  assert.ok(s.live().includes(T('graph.announce.retried')), s.live());
+});
+
+test('E84 E131 the list shows 50 rows a page, entities in keyboard order then relationships by ID, and clamps the page', async () => {
+  const seed = Array.from({length: 80}, (_, i) => hex(i + 1));
+  const links = seed.slice(1, 41).map((id, i) => ({relationship_id: hex(1000 + i), source: seed[0], target: id, predicate: 'author_account', basis: 'observed'}));
+  const removed = new Set();
+  const node = id => ({entity_id: id, label: `item-${id.slice(-3)}`, basis: 'observed', identity: {platform: 'test', namespace: 'public', kind: 'account', native_id: id.slice(-6)}});
+  const governed = (read, data) => ({kind: 'read', content_state: 'governed', checked_at: '2026-10-01T00:00:00+00:00', display_valid_until: '2026-10-01T00:10:00+00:00',
+    frontier: {knowledge: removed.size ? 'after' : 'before'}, data: {search_id: read.search, root_id: read.query.root ?? null, generation: Number(read.query.generation),
+      branch_id: read.query.root ? 'branch-0' : null, unavailable_ids: {entity_ids: [], relationship_ids: []}, memberships: {}, cursor: null, status: 'ok', nodes: [], relationships: [], ...data}});
+  const s = setup({server: {page: read => (read.query.root
+    ? governed(read, {nodes: [], relationships: links, memberships: {'branch-0': {entity_ids: [seed[0], ...links.map(link => link.target)], relationship_ids: links.map(link => link.relationship_id)}}})
+    : governed(read, {nodes: seed.filter(id => !removed.has(id)).map(node)}))}});
+  await s.settle();
+  s.node(seed[0]).focus();
+  s.key(s.node(seed[0]), 'e');
+  await s.settle();
+  const all = [];
+  const pages = [];
+  for (let page = 0; page < 3; page++) {
+    pages.push(s.rows().length);
+    all.push(...s.rows());
+    const next = s.q('[data-graph-list-nav]').querySelectorAll('button').find(button => button.getAttribute('data-graph-list') === 'next');
+    if (page < 2) s.click(next); else assert.equal(next.disabled, true, 'Next is not offered on page 3');
+  }
+  assert.deepEqual(pages, [50, 50, 20]);
+  assert.ok(s.q('[data-graph-list-nav]').textContent.includes('3'));
+  assert.ok(all.slice(0, 80).every(row => row.startsWith('e:')) && all.slice(80).every(row => row.startsWith('r:')));
+  assert.deepEqual(all.slice(80), [...all.slice(80)].sort());
+  // Withdrawal of 30 seed entities while on page 3: the replay removes them and the page index is clamped to the last page.
+  for (const id of seed.slice(45, 75)) removed.add(id);
+  s.events.dispatchEvent(new Event('focus'));
+  await s.settle();
+  assert.equal(s.screen.state.listPage, 1);
+  assert.equal(s.rows().length, 40);
+});
+
+test('E02 E03 E06 E122 labels show exactly; names and rows of equal labels differ by identity text', async () => {
+  const labels = ['aster', 'asterisk', 'Café', 'Cafe\u0301', '新', '新는', 'Aster', 'Aster'];
+  const kinds = ['account', 'account', 'account', 'account', 'account', 'account', 'account', 'brand'];
+  const seed = labels.map((_, i) => hex(i + 1));
+  const s = setup({server: {page: read => ({kind: 'read', content_state: 'governed', checked_at: '2026-10-01T00:00:00+00:00',
+    display_valid_until: '2026-10-01T00:10:00+00:00', frontier: {knowledge: 'f'}, data: {search_id: read.search, root_id: null,
+      generation: Number(read.query.generation), branch_id: null, status: 'ok', unavailable_ids: {entity_ids: [], relationship_ids: []}, memberships: {},
+      cursor: null, relationships: [], nodes: seed.map((id, i) => ({entity_id: id, label: labels[i], basis: 'observed',
+        identity: kinds[i] === 'brand' ? {kind: 'brand', reference_id: 'brand-aster'} : {platform: 'test', namespace: 'public', kind: 'account', native_id: `n${i}`}}))}})}});
+  await s.settle();
+  const shown = seed.map(id => s.node(id).querySelector('[data-graph-node-label]').textContent);
+  assert.deepEqual(shown, labels);
+  assert.notEqual(shown[2], shown[3]);
+  const names = seed.map(id => s.node(id).getAttribute('aria-label'));
+  assert.equal(new Set(names).size, names.length);
+  assert.ok(names[7].includes('brand-aster') && names[7].includes(T('graph.kind.brand')));
+  assert.equal(new Set(s.rows().map(row => s.row(row).querySelector('[data-graph-name]').textContent)).size, seed.length);
+  // E02 E06: keyboard order is by layout y, then x, then entity ID (one layer: y is ±45 steps, so equal y never happens here).
+  const where = s.screen.state.geometry;
+  const order = s.rows().map(row => row.slice(2));
+  const sorted = [...order].sort((a, b) => where[a].y - where[b].y || where[a].x - where[b].x || (a < b ? -1 : 1));
+  assert.deepEqual(order, sorted);
+});
+
+// Freshness, withdrawal and withheld (AC7, R9) --------------------------------------------------------------------------------
+
+const withheldPage = () => ({kind: 'read', content_state: 'withheld', data: {}, checked_at: '2026-10-01T00:00:00+00:00', frontier: null,
+  display_valid_until: null});
+/** Every text of the canvas, the list and the inspector (the governed parts of the screen). */
+const governedText = s => [s.canvas(), s.q('[data-graph-list]'), s.q('[data-graph-targets]'), s.inspector()].map(node => node.textContent).join('|');
+
+test('E63 E116 a withheld replay clears every label, edge, shape and name at once; one status text; camera controls only', async () => {
+  let withheld = false;
+  const s = setup({server: {page: read => (withheld ? withheldPage() : serve(s.world, read))}});
+  await s.settle();
+  s.click(s.control(s.row(`e:${ID.A}`), 'expand'));
+  await s.settle();
+  s.click(s.control(s.row(`e:${ID.n}`), 'select'));
+  assert.ok(governedText(s).includes('n@A'), 'a control: the label shows before the withhold');
+  const geometry = s.screen.state.geometry;
+  withheld = true;
+  s.events.dispatchEvent(new Event('focus'));
+  await s.settle();
+  assert.equal(s.screen.state.withheld, 'withheld');
+  assert.deepEqual([s.nodes(), s.edges(), s.rows()], [[], [], []]);
+  assert.equal(s.canvas().querySelectorAll('[data-graph-shape]').length, 0);
+  assert.ok(!governedText(s).includes('@'), governedText(s));
+  assert.equal(s.q('[data-graph-status]').textContent, T('graph.withheld.withheld'));
+  assert.ok(s.live().includes(T('graph.announce.withheld')));
+  // IDs and geometry stay; the inspector keeps the selection and shows the placeholder.
+  assert.deepEqual(Object.keys(s.screen.state.geometry).sort(), Object.keys(geometry).sort());
+  assert.equal(s.screen.state.selection.id, ID.n);
+  assert.equal(s.inspector().querySelector('[data-graph-inspector]').getAttribute('data-graph-inspector'), 'unavailable');
+  // Camera controls only: the search form, the filters and the list are hidden; the other controls are not offered.
+  for (const name of ['zoomIn', 'zoomOut', 'fit', 'reset', 'panLeft']) assert.equal(s.camera(name).disabled, false, name);
+  for (const name of ['relayout', 'resetPositions']) assert.equal(s.camera(name).disabled, true, name);
+  for (const selector of ['[data-graph-search]', '[data-graph-filters]', '[data-graph-list]', '[data-graph-header]']) {
+    assert.equal(s.q(selector).hasAttribute('hidden'), true, selector);
+  }
+  // E116: filters while withheld are not applied.
+  field(s, '[data-graph-filters]', 'basis').value = 'observed';
+  submit(s, '[data-graph-filters]');
+  await s.settle();
+  assert.deepEqual(s.screen.state.filters, {});
+  // A replay that succeeds ends F9.
+  withheld = false;
+  s.events.dispatchEvent(new Event('focus'));
+  await s.settle();
+  assert.equal(s.screen.state.withheld, null);
+  assert.ok(s.nodes().includes(ID.n));
+});
+
+test('E61 E117 a withdrawal: one replay on focus removes n, its edges and its inspector values; the focus moves to the canvas', async () => {
+  const s = setup();
+  await s.settle();
+  s.click(s.control(s.row(`e:${ID.A}`), 'expand'));
+  await s.settle();
+  s.click(s.control(s.row(`e:${ID.n}`), 'select'));
+  assert.equal(s.inspector().querySelector('[data-graph-inspector]').getAttribute('data-graph-inspector'), 'entity');
+  s.node(ID.n).focus();
+  const reads = s.pageReads().length;
+  s.world.withdrawn = true;
+  s.events.dispatchEvent(new Event('focus'));
+  await s.settle();
+  assert.equal(s.pageReads().length, reads + 2, 'one replay: the seed and branch A');
+  assert.ok(!s.nodes().includes(ID.n));
+  assert.ok(!s.edges().includes(REL.An) && !s.edges().includes(REL.r));
+  assert.equal(s.inspector().querySelector('[data-graph-inspector]').getAttribute('data-graph-inspector'), 'unavailable');
+  assert.ok(!s.inspector().textContent.includes('n@'));
+  assert.equal(s.document.activeElement, s.canvas());
+  // n, An and r leave the visible set (net 0 added, 3 removed); the selection n is not shown now.
+  assert.equal(s.live(), `${en.t('graph.announce.replay', {added: 0, removed: 3})} ${T('graph.announce.unavailable')}`);
+  // E117: the placeholder makes no claim that the item was withdrawn.
+  assert.ok(!/withdr/i.test(s.inspector().textContent));
+});
+
+test('E117 collapse of the branch of the focused node moves the focus to the canvas; a deep link to an unshown item shows the placeholder', async () => {
+  const s = setup();
+  await s.settle();
+  s.click(s.control(s.row(`e:${ID.A}`), 'expand'));
+  await s.settle();
+  s.node(ID.m).focus();
+  s.click(s.control(s.row(`e:${ID.A}`), 'collapse'));
+  await s.settle();
+  assert.equal(s.document.activeElement, s.canvas());
+  assert.ok(s.live().includes(T('graph.announce.collapsed')));
+  const deep = setup({path: `/knowledge/graph?search=${SEARCH}&select=e:${ID.m}`});
+  await deep.settle();
+  assert.deepEqual(deep.screen.state.selection, {kind: 'entity', id: ID.m});
+  assert.equal(deep.inspector().querySelector('[data-graph-inspector]').getAttribute('data-graph-inspector'), 'unavailable');
+  assert.equal(deep.inspector().querySelector('[data-graph-inspector]').textContent, T('graph.inspector.unavailable'));
+});
+
+test('E119 Back and Forward apply the select value with no push; Back while withheld changes the selection and shows the placeholder', async () => {
+  let withheld = false;
+  const s = setup({server: {page: read => (withheld ? withheldPage() : serve(s.world, read))}});
+  await s.settle();
+  s.click(s.control(s.row(`e:${ID.A}`), 'select'));
+  s.click(s.control(s.row(`e:${ID.B}`), 'select'));
+  const entries = s.place.history.entries.length;
+  s.place.history.back(s.events);
+  assert.deepEqual(s.screen.state.selection, {kind: 'entity', id: ID.A});
+  assert.equal(s.place.history.entries.length, entries - 1, 'no push');
+  withheld = true;
+  s.events.dispatchEvent(new Event('focus'));
+  await s.settle();
+  s.place.history.back(s.events);
+  assert.equal(s.screen.state.selection, null);
+  assert.equal(s.inspector().querySelector('[data-graph-inspector]').getAttribute('data-graph-inspector'), 'none');
+});
+
+// Inspector (AC8) ----------------------------------------------------------------------------------------------------------------
+
+test('E123 only an absolute http or https URL with a host and no user information is a source link', () => {
+  for (const value of ['javascript:alert(1)', 'https://u:p@host/', 'ftp://x', '//host', '', 7, null, 'https://', 'http:/x']) {
+    assert.equal(sourceHref(value), null, String(value));
+  }
+  assert.equal(sourceHref('https://example.test/p'), 'https://example.test/p');
+  assert.equal(sourceHref('http://example.test/p'), 'http://example.test/p');
+});
+
+test('AC8 E123 E90 the entity and relationship inspectors show labelled values, conflicts, support dates and the safe source link', async () => {
+  const S1 = hex(1), S2 = hex(2), R1 = OTHER;
+  const support = reference => ({publication_id: 'p1', observation_id: 'o1', derivation_id: null, source_reference: reference,
+    captured_at: '2026-09-01T00:00:00+00:00', source_as_of: null, ingested_at: '2026-09-02T00:00:00+00:00', source_published_at: null,
+    source_subject_id: 's1', synthetic: false, method: {derived_at: '2026-09-03T00:00:00+00:00', mapper_key: 'm', policy_version: 'p'},
+    coverage: {unavailable_fields: ['biography']}, publication_context: {publication_method: 'pub-v1', publication_producer: {actor_id: 'worker', kind: 'automation'},
+      publication_time: '2026-09-04T00:00:00+00:00'}});
+  const entity = (id, label, reference) => ({entity_id: id, label, basis: 'observed', identity: {platform: 'test', namespace: 'public', kind: 'account', native_id: label},
+    attributes: [{assertion_id: 'a1', subject_id: 's1', field: 'display_name', state: 'observed', value: 'Aster A', locator: '$.n', reason: null},
+      {assertion_id: 'a2', subject_id: 's1', field: 'display_name', state: 'observed', value: 'Aster B', locator: '$.n', reason: null}],
+    metrics: [], unknowns: ['display_name:not_returned'], support: [support(reference)], aliases: [], catalogs: []});
+  const s = setup({server: {page: read => ({kind: 'read', content_state: 'governed', checked_at: '2026-10-01T00:00:00+00:00',
+    display_valid_until: '2026-10-01T00:10:00+00:00', frontier: {knowledge: 'f'}, data: {search_id: read.search, root_id: read.query.root ?? null,
+      generation: Number(read.query.generation), branch_id: read.query.root ? 'b' : null, status: 'ok', unavailable_ids: {entity_ids: [], relationship_ids: []},
+      cursor: null, nodes: read.query.root ? [entity(S2, 'beta', 'https://u:p@host/')] : [entity(S1, 'alpha', 'https://example.test/p')],
+      relationships: read.query.root ? [{relationship_id: R1, source: S2, target: S1, predicate: 'author_account', basis: 'observed', assertion_id: R1,
+        support: support('javascript:alert(1)')}] : [],
+      memberships: read.query.root ? {b: {entity_ids: [S1, S2], relationship_ids: [R1]}} : {}}})}});
+  await s.settle();
+  s.click(s.control(s.row(`e:${S1}`), 'select'));
+  const panel = () => s.inspector().querySelector('[data-graph-inspector]');
+  assert.equal(panel().getAttribute('data-graph-inspector'), 'entity');
+  const text = panel().textContent;
+  for (const part of [T('graph.inspector.identity'), T('graph.kind.account'), 'alpha', T('graph.labelBasis.observed'),
+    catalogs.en['graph.label.captured_at'], catalogs.en['graph.label.ingested_at'], catalogs.en['graph.label.publication_time'],
+    T('graph.producer.automation')]) assert.ok(text.includes(part), part);
+  assert.ok(panel().querySelector('[data-graph-conflict]').textContent.includes('Aster A | Aster B'));
+  const link = panel().querySelector('[data-graph-source]');
+  assert.deepEqual([link.tagName, link.getAttribute('href'), link.getAttribute('target'), link.getAttribute('rel')],
+    ['A', 'https://example.test/p', '_blank', 'noopener noreferrer']);
+  assert.ok(!text.includes('display_name:not_returned'), 'an unknown shows as catalog text');
+  // Expand alpha: beta comes with a relationship whose ID is an author assertion UUID.
+  s.click(s.control(s.row(`e:${S1}`), 'expand'));
+  await s.settle();
+  s.click(s.control(s.row(`e:${S2}`), 'select'));
+  assert.equal(panel().querySelector('[data-graph-source]').textContent, T('graph.inspector.sourceUnavailable'));
+  s.click(s.control(s.row(`r:${R1}`), 'select'));
+  assert.equal(panel().getAttribute('data-graph-inspector'), 'relationship');
+  assert.equal(s.place.href, `${ORIGIN}/knowledge/graph?search=${SEARCH}&select=r%3A${R1}`);
+  assert.ok(panel().textContent.includes(T('graph.predicate.author_account')));
+  assert.equal(panel().querySelector('[data-graph-source]').textContent, T('graph.inspector.sourceUnavailable'));
+  // Traverse from a relationship: an endpoint link selects that entity.
+  s.click(panel().querySelectorAll('[data-graph-select]').find(node => node.getAttribute('data-graph-select') === `e:${S2}`));
+  assert.deepEqual(s.screen.state.selection, {kind: 'entity', id: S2});
+});
+
+// Names, shapes and lines (AC10, AC11) --------------------------------------------------------------------------------------------
+
+test('E133 a pinned, expanded node name has its label, identity text and state words; a derived relationship name has its parts', async () => {
+  const s = setup();
+  await s.settle();
+  s.click(s.control(s.row(`e:${ID.A}`), 'pin'));
+  s.click(s.control(s.row(`e:${ID.A}`), 'expand'));
+  await s.settle();
+  const name = s.node(ID.A).getAttribute('aria-label');
+  for (const part of ['A@seed', T('graph.kind.account'), T('graph.state.pinned'), T('graph.state.expanded')]) assert.ok(name.includes(part), part);
+  assert.ok(!name.includes(T('graph.state.selected')), 'near miss: not selected');
+  const source = {label: 'alpha', identity: {platform: 'test', namespace: 'public', kind: 'account', native_id: 'a'}};
+  const target = {label: 'beta', identity: {kind: 'brand', reference_id: 'brand-b'}};
+  assert.equal(relationshipName(en, {predicate: 'brand_mention', basis: 'derived'}, source, target),
+    `alpha, ${catalogs.en['graph.label.platform']}: test; ${catalogs.en['graph.label.namespace']}: public; ${catalogs.en['graph.label.kind']}: ${T('graph.kind.account')}; `
+    + `${catalogs.en['graph.label.native_id']}: a, ${T('graph.predicate.brand_mention')}, ${T('graph.basis.derived')}, beta, `
+    + `${catalogs.en['graph.label.kind']}: ${T('graph.kind.brand')}; ${catalogs.en['graph.label.reference_id']}: brand-b`);
+  assert.equal(entityName(en, source, ['selected']).endsWith(`, ${T('graph.state.selected')}`), true);
+});
+
+test('AC11 E33 E34 shapes by kind and lines by basis; an unknown or unreadable value has its code text and the plain line', async () => {
+  const kinds = {account: 'circle', content: 'rectangle', brand: 'diamond', product: 'diamond', robot: 'unknown'};
+  for (const [kind, shape] of Object.entries(kinds)) assert.equal(entityShape({identity: {kind}}), shape, kind);
+  for (const kind of [[], {}]) assert.equal(entityShape({identity: {kind}}), 'unknown');
+  assert.deepEqual(['observed', 'derived', 'human', null, 7, 'later'].map(basis => relationshipLine({basis})), ['solid', 'dashed', 'dotted', 'plain', 'plain', 'plain']);
+  const ids = [hex(1), hex(2), hex(3)];
+  const s = setup({server: {page: read => ({kind: 'read', content_state: 'governed', checked_at: '2026-10-01T00:00:00+00:00',
+    display_valid_until: '2026-10-01T00:10:00+00:00', frontier: {knowledge: 'f'}, data: {search_id: read.search, root_id: read.query.root ?? null,
+      generation: Number(read.query.generation), branch_id: read.query.root ? 'b' : null, status: 'ok', unavailable_ids: {entity_ids: [], relationship_ids: []},
+      cursor: null, nodes: [[], 'robot', 'brand'].map((kind, i) => ({entity_id: ids[i], label: `x${i}`, basis: 'observed',
+        identity: {platform: 'test', namespace: 'public', kind, native_id: `n${i}`}})),
+      relationships: read.query.root ? [{relationship_id: hex(9), source: ids[0], target: ids[1], predicate: 'author_account', basis: 7},
+        {relationship_id: hex(8), source: ids[0], target: ids[2], predicate: 'likes', basis: 'human'}] : [],
+      memberships: read.query.root ? {b: {entity_ids: ids, relationship_ids: [hex(9), hex(8)]}} : {}}})}});
+  await s.settle();
+  assert.deepEqual(ids.map(id => s.node(id).getAttribute('data-shape')), ['unknown', 'unknown', 'diamond']);
+  assert.equal(s.node(ids[0]).querySelector('[data-graph-kind]').textContent, T('graph.code.unreadable'));
+  assert.equal(s.node(ids[1]).querySelector('[data-graph-kind]').textContent, T('graph.code.unknown'));
+  assert.equal(s.node(ids[2]).querySelector('[data-graph-kind]'), null);
+  s.click(s.control(s.row(`e:${ids[0]}`), 'expand'));
+  await s.settle();
+  const edge = id => s.all('[data-graph-edge]').find(node => node.getAttribute('data-graph-edge') === id);
+  assert.equal(edge(hex(9)).getAttribute('data-line'), 'plain');
+  assert.equal(edge(hex(9)).querySelector('[data-graph-edge-label]').textContent, `${T('graph.predicate.author_account')}, ${T('graph.code.unreadable')}`);
+  assert.equal(edge(hex(8)).getAttribute('data-line'), 'dotted');
+  assert.equal(edge(hex(8)).querySelector('[data-graph-edge-label]').textContent, T('graph.code.unknown'));
+});
+
+// Filters (AC6) ------------------------------------------------------------------------------------------------------------------
+
+test('E13 E134 the filter panel checks each field before a read; a blank panel sends the saved neighbor limit as the base default', async () => {
+  const values = {max_hops: '', node_limit: '', relationship_limit: '', work_limit: '', direction: '', kind: '', platform: '', namespace: '',
+    predicate: '', basis: '', observation: ''};
+  for (const [name, value] of [['observation', 'not-a-uuid'], ['platform', Array.from({length: 11}, (_, i) => `p${i}`).join(',')],
+    ['predicate', 'likes'], ['kind', 'robot'], ['max_hops', '05'], ['max_hops', '1e3'], ['max_hops', '4'], ['node_limit', '101'], ['work_limit', '-1'],
+    ['direction', 'sideways']]) {
+    assert.deepEqual(parseFilterForm({...values, [name]: value}).errors, [name], `${name}=${value}`);
+  }
+  assert.deepEqual(parseFilterForm(values).filters, {});
+  assert.deepEqual(parseFilterForm({...values, max_hops: '3', kind: 'brand, account', observation: OTHER, direction: 'incoming'}).filters,
+    {max_hops: '3', direction: 'incoming', kind: ['brand', 'account'], observation: [OTHER]});
+  assert.equal(pageQuery({root: 'r', kind: ['brand', 'account'], generation: '2'}), 'generation=2&kind=brand&kind=account&root=r');
+  const s = setup({server: {header: HEADER({scope: {...HEADER().scope, neighbor_limit: 5}})}});
+  await s.settle();
+  field(s, '[data-graph-filters]', 'max_hops').value = '4';
+  field(s, '[data-graph-filters]', 'node_limit').value = '101';
+  submit(s, '[data-graph-filters]');
+  await s.settle();
+  assert.equal(s.q('[data-graph-filter-status]').textContent, T('graph.filters.range'));
+  assert.deepEqual(s.screen.state.filters, {});
+  field(s, '[data-graph-filters]', 'max_hops').value = '';
+  field(s, '[data-graph-filters]', 'node_limit').value = '';
+  s.click(s.control(s.row(`e:${ID.A}`), 'expand'));
+  await s.settle();
+  const branch = s.reads.at(-1).query;
+  assert.deepEqual([branch.relationship_limit, branch.node_limit, branch.max_hops], ['5', '6', undefined]);
+  // A filter change reads page 1 of each open branch with its new generation; the seed read stays.
+  field(s, '[data-graph-filters]', 'basis').value = 'observed';
+  submit(s, '[data-graph-filters]');
+  await s.settle();
+  assert.deepEqual(s.reads.at(-1).query, {root: ID.A, generation: '1', basis: ['observed'], node_limit: '6', relationship_limit: '5'});
+  assert.ok(!s.nodes().includes(ID.m), 'the filtered branch drops m');
+});
+
+// Camera and pointer (AC9) -----------------------------------------------------------------------------------------------------
+
+test('E80 E81 E126 E82 wheel and pinch zoom keep the anchor; Fit with reduced motion is one step and no animation frame', async () => {
+  const s = setup({motion: true});
+  await s.settle();
+  s.click(s.camera('reset'));
+  const canvas = s.canvas();
+  const anchor = camera => [(300 - camera.x) / camera.scale, (200 - camera.y) / camera.scale];
+  const start = s.screen.state.camera;
+  canvas.dispatchEvent(event('wheel', {deltaY: -100, deltaMode: 0, clientX: 300, clientY: 200}));
+  const zoomed = s.screen.state.camera;
+  assert.ok(Math.abs(zoomed.scale - start.scale * 1.1) < 1e-9);
+  anchor(zoomed).forEach((value, i) => assert.ok(Math.abs(value - anchor(start)[i]) < 1e-9));
+  canvas.dispatchEvent(event('wheel', {deltaY: 100, deltaMode: 0, clientX: 300, clientY: 200}));
+  assert.ok(Math.abs(s.screen.state.camera.scale - start.scale) < 1e-9);
+  // E126: an infinite wheel factor is ignored.
+  const before = s.screen.state.camera;
+  canvas.dispatchEvent(event('wheel', {deltaY: -1e6, deltaMode: 0, clientX: 300, clientY: 200}));
+  assert.equal(s.screen.state.camera, before);
+  // E81: pinch from distance 100 to 200 at midpoint (50, 50); a third pointer is ignored.
+  s.click(s.camera('reset'));
+  canvas.dispatchEvent(event('pointerdown', {pointerId: 1, clientX: 0, clientY: 50}));
+  canvas.dispatchEvent(event('pointerdown', {pointerId: 2, clientX: 100, clientY: 50}));
+  canvas.dispatchEvent(event('pointerdown', {pointerId: 3, clientX: 400, clientY: 400}));
+  canvas.dispatchEvent(event('pointermove', {pointerId: 1, clientX: -50, clientY: 50}));
+  canvas.dispatchEvent(event('pointermove', {pointerId: 2, clientX: 150, clientY: 50}));
+  const pinched = s.screen.state.camera;
+  assert.ok(Math.abs(pinched.scale - 2) < 1e-9, String(pinched.scale));
+  canvas.dispatchEvent(event('pointerup', {pointerId: 1, clientX: -50, clientY: 50}));
+  canvas.dispatchEvent(event('pointerup', {pointerId: 2, clientX: 150, clientY: 50}));
+  // E82: reduced motion: Fit changes the camera in one step and asks for no animation frame.
+  s.click(s.camera('fit'));
+  assert.equal(s.frames.length, 0);
+  assert.equal(s.q('[data-graph-world]').getAttribute('transform'),
+    `translate(${s.screen.state.camera.x} ${s.screen.state.camera.y}) scale(${s.screen.state.camera.scale})`);
+  // Near miss: without reduced motion, Fit animates through frames and ends on the camera.
+  const moving = setup({motion: false});
+  await moving.settle();
+  moving.click(moving.camera('zoomIn'));
+  const asked = moving.frames.length;
+  moving.click(moving.camera('fit'));
+  assert.equal(moving.frames.length, asked + 1);
+  await moving.time.tick(400);
+  moving.frames.at(-1)();
+  const camera = moving.screen.state.camera;
+  assert.equal(moving.q('[data-graph-world]').getAttribute('transform'), `translate(${camera.x} ${camera.y}) scale(${camera.scale})`);
+});
+
+test('E126 E128 drag moves a node; pointercancel puts it back; a drag of a pinned node keeps the pin at the new place; pan moves the camera', async () => {
+  const s = setup();
+  await s.settle();
+  const canvas = s.canvas();
+  const start = s.screen.state.geometry[ID.A];
+  const scale = s.screen.state.camera.scale;
+  const shape = s.node(ID.A).querySelector('[data-graph-shape]');
+  shape.dispatchEvent(event('pointerdown', {pointerId: 1, clientX: 10, clientY: 10}));
+  canvas.dispatchEvent(event('pointermove', {pointerId: 1, clientX: 110, clientY: 60}));
+  canvas.dispatchEvent(event('pointercancel', {pointerId: 1, clientX: 110, clientY: 60}));
+  assert.deepEqual(s.screen.state.geometry[ID.A], start);
+  s.click(s.control(s.row(`e:${ID.A}`), 'pin'));
+  s.node(ID.A).querySelector('[data-graph-shape]').dispatchEvent(event('pointerdown', {pointerId: 2, clientX: 10, clientY: 10}));
+  canvas.dispatchEvent(event('pointermove', {pointerId: 2, clientX: 110, clientY: 60}));
+  canvas.dispatchEvent(event('pointerup', {pointerId: 2, clientX: 110, clientY: 60}));
+  assert.deepEqual(s.screen.state.geometry[ID.A], {id: ID.A, x: start.x + 100 / scale, y: start.y + 50 / scale, pinned: true});
+  // A click without a move selects the node.
+  s.node(ID.B).querySelector('[data-graph-shape]').dispatchEvent(event('pointerdown', {pointerId: 3, clientX: 5, clientY: 5}));
+  canvas.dispatchEvent(event('pointerup', {pointerId: 3, clientX: 5, clientY: 5}));
+  assert.deepEqual(s.screen.state.selection, {kind: 'entity', id: ID.B});
+  // Pan on the empty canvas and the 40 px pan buttons.
+  const camera = s.screen.state.camera;
+  canvas.dispatchEvent(event('pointerdown', {pointerId: 4, clientX: 0, clientY: 0}));
+  canvas.dispatchEvent(event('pointermove', {pointerId: 4, clientX: 30, clientY: -20}));
+  canvas.dispatchEvent(event('pointerup', {pointerId: 4, clientX: 30, clientY: -20}));
+  assert.deepEqual([s.screen.state.camera.x, s.screen.state.camera.y], [camera.x + 30, camera.y - 20]);
+  s.click(s.camera('panLeft'));
+  assert.equal(s.screen.state.camera.x, camera.x + 70);
+});
+
+// Keyboard (AC10) ----------------------------------------------------------------------------------------------------------------
+
+test('E130 E83 arrows move the focus within 45 degrees; keys in a field or with Ctrl never act; Enter selects and p pins', async () => {
+  const s = setup();
+  await s.settle();
+  // Seed A and B share one layer: one is above the other, so ArrowRight from either has no candidate.
+  const [first, second] = s.rows().map(row => row.slice(2));
+  s.node(first).focus();
+  const announced = s.live();
+  s.key(s.node(first), 'ArrowRight');
+  assert.equal(s.document.activeElement, s.node(first), 'no candidate: the focus stays');
+  assert.equal(s.live(), announced, 'and nothing is announced');
+  s.key(s.node(first), 'ArrowDown');
+  assert.equal(s.document.activeElement, s.node(second));
+  s.key(s.node(second), 'Enter');
+  assert.deepEqual(s.screen.state.selection, {kind: 'entity', id: second});
+  s.key(s.node(second), 'p');
+  assert.equal(s.screen.state.geometry[second].pinned, true);
+  // Ctrl+C on a node does nothing; `e` typed in a filter text field does not expand.
+  const state = s.screen.state;
+  s.key(s.node(second), 'c', {ctrlKey: true});
+  s.key(field(s, '[data-graph-filters]', 'platform'), 'e');
+  s.node(second).focus();
+  s.key(field(s, '[data-graph-filters]', 'platform'), 'e');
+  assert.equal(s.screen.state, state);
+  s.key(s.node(second), 'e');
+  assert.equal(s.screen.state.order.length, 1, 'near miss: e on the node expands');
+});
+
+// Announcements (AC10, S18-G37) --------------------------------------------------------------------------------------------------
+
+test('E132 a failure and a withhold are announced; unchanged replays say nothing; a replay with changes says its net counts', async () => {
+  let mode = 'ok', loseBranch = true;
+  const pages = {seed: [ID.A, ID.B]};
+  const governed = (read, nodes) => ({kind: 'read', content_state: 'governed', checked_at: new Date(s.time.wall() - 1000).toISOString(),
+    display_valid_until: new Date(s.time.wall() + 600_000).toISOString(), frontier: {knowledge: 'f'}, data: {search_id: read.search, root_id: null,
+      generation: Number(read.query.generation), branch_id: null, status: 'ok', unavailable_ids: {entity_ids: [], relationship_ids: []}, memberships: {},
+      cursor: null, relationships: [], nodes: nodes.map(id => ({entity_id: id, label: id.slice(0, 4), basis: 'observed',
+        identity: {platform: 'test', namespace: 'public', kind: 'account', native_id: id.slice(0, 6)}}))}});
+  const s = setup({server: {page: read => (read.query.root ? (loseBranch ? 'lost' : serve(s.world, read))
+    : mode === 'withheld' ? withheldPage() : governed(read, pages.seed))}});
+  await s.settle();
+  s.click(s.control(s.row(`e:${ID.A}`), 'expand'));
+  await s.settle();
+  assert.equal(s.live(), T('graph.announce.failed'));
+  s.click(s.control(s.row(`e:${ID.A}`), 'collapse'));
+  mode = 'withheld';
+  s.events.dispatchEvent(new Event('focus'));
+  await s.settle();
+  assert.equal(s.live(), T('graph.announce.withheld'));
+  mode = 'ok';
+  s.events.dispatchEvent(new Event('focus'));
+  await s.settle();
+  assert.equal(s.screen.state.withheld, null);
+  for (let i = 0; i < 3; i++) {
+    s.q('[data-graph-live]').textContent = '';
+    const reads = s.pageReads().length;
+    await s.time.tick(15_000);
+    assert.equal(s.pageReads().length, reads + 1, `replay ${i} ran`);
+    assert.equal(s.live(), '', `unchanged replay ${i}`);
+  }
+  pages.seed = [ID.B, ID.n, ID.m];
+  await s.time.tick(15_000);
+  assert.equal(s.live(), en.t('graph.announce.replay', {added: 2, removed: 1}));
+});
+
+// Modules (AC1, AC8, AC11) -------------------------------------------------------------------------------------------------------
+
+const CLIENT = new URL('../../src/smi_review/static/client/', import.meta.url);
+const GRAPH_MODULES = ['graph.mjs', 'graph-state.mjs', 'graph-layout.mjs', 'graph-display.mjs'];
+
+test('E96 each graph module imports only ./<name>.mjs of a bundled module; workspace.mjs imports no graph module', () => {
+  const bundled = readFileSync(new URL('../../src/smi_review/http.py', import.meta.url), 'utf8');
+  for (const name of GRAPH_MODULES) {
+    const source = readFileSync(new URL(name, CLIENT), 'utf8');
+    const specifiers = [...source.matchAll(/^\s*(?:import|export)\b[^;]*?\bfrom\s+'([^']+)'/gms)].map(match => match[1]);
+    assert.ok(specifiers.length > 0 || name === 'graph-layout.mjs', name);
+    for (const specifier of specifiers) {
+      assert.match(specifier, /^\.\/[a-z0-9-]+\.mjs$/, `${name}: ${specifier}`);
+      assert.ok(!/https?:|\/\//.test(specifier));
+      assert.ok(bundled.includes(`'${specifier.slice(2)}'`), `${specifier} is a bundled asset`);
+    }
+    assert.ok(!/\bimport\s*\(/.test(source), `${name} has no dynamic import`);
+  }
+  const workspace = readFileSync(new URL('workspace.mjs', CLIENT), 'utf8');
+  assert.ok(![...workspace.matchAll(/from\s+'([^']+)'/g)].some(match => match[1].includes('graph')));
+});
+
+test('E136 colours in the graph modules and the graph rules of review.css are only the four brand values', () => {
+  const allowed = new Set(['#e6002a', '#f4abaf', '#3e3a39', '#ffffff']);
+  const named = /\b(?:red|blue|green|black|white|gray|grey|orange|yellow|purple|pink|navy|teal|silver|maroon|olive|lime|aqua|fuchsia|transparent|currentcolor)\b/i;
+  for (const name of GRAPH_MODULES) {
+    const source = readFileSync(new URL(name, CLIENT), 'utf8');
+    assert.deepEqual(source.match(/#[0-9a-f]{3,8}\b|rgba?\(|hsla?\(/gi) ?? [], [], name);
+  }
+  const css = readFileSync(new URL('../review.css', CLIENT), 'utf8');
+  const rules = [...css.matchAll(/([^{}]*\[data-graph[^{}]*)\{([^}]*)\}/g)];
+  assert.ok(rules.length > 0, 'review.css has graph rules');
+  for (const [, selector, body] of rules) {
+    for (const colour of body.match(/#[0-9a-f]{3,8}\b/gi) ?? []) assert.ok(allowed.has(colour.toLowerCase()), `${selector}: ${colour}`);
+    assert.deepEqual([body.match(/rgba?\(|hsla?\(/gi) ?? [], body.match(named) ?? []].flat(), [], selector);
+  }
+});
+
+test('AC8 registerInspectorKind: a kind has one renderer; the workspace shows it only while no URL key of its own selects a kind', async () => {
+  const {registerInspectorKind} = await import('../../src/smi_review/static/client/workspace.mjs');
+  const renderer = () => {};
+  registerInspectorKind('graph_test_kind', renderer);
+  registerInspectorKind('graph_test_kind', renderer);
+  assert.throws(() => registerInspectorKind('graph_test_kind', () => {}), /inspector_kind_registered/);
+  for (const kind of ['', 'Graph', 'graph-entity', 7]) assert.throws(() => registerInspectorKind(kind, renderer), /invalid_inspector_kind/);
+  // A candidate selection in the URL owns the inspector: the graph selection does not replace it.
+  const s = setup({path: `/knowledge/graph?search=${SEARCH}&candidate=${OTHER}`});
+  await s.settle();
+  assert.equal(s.workspace.inspect('graph_entity', {state: 'none'}), false);
+  const plainSetup = setup();
+  await plainSetup.settle();
+  assert.equal(plainSetup.inspector().getAttribute('data-inspector-kind'), 'graph_entity');
+  assert.equal(plainSetup.q('[data-inspector-empty]').hasAttribute('hidden'), true);
+  assert.equal(plainSetup.inspector().textContent, T('graph.inspector.none'));
+});
