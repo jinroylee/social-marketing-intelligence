@@ -1040,3 +1040,30 @@ test('S18-GF15 a good replay ends the F4 of a branch: its items show again and i
   assert.ok(s.control(s.row(`e:${ID.A}`), 'retry'));
   s.screen.close();
 });
+
+// S18 round 1 (reviews/S18-r1/accepted.md) ----------------------------------------------------------------------------------
+
+test('C1 R10 a collapse of a branch while its replay page is held ends the replay; the next focus reads again and Expand comes back', async () => {
+  let release = null;
+  const s = setup({server: {holdPage: read => (release === null && read.query.root === ID.A && s.screen.state.replay !== null
+    ? new Promise(resolve => { release = resolve; }) : null)}});
+  await s.settle();
+  s.click(s.control(s.row(`e:${ID.A}`), 'expand'));
+  await s.settle();
+  s.events.dispatchEvent(new Event('focus'));
+  await s.settle();
+  assert.ok(release, 'the replay page of A is held');
+  assert.notEqual(s.screen.state.replay, null);
+  s.click(s.control(s.row(`e:${ID.A}`), 'collapse'));
+  await s.settle();
+  release('lost');
+  await s.settle();
+  assert.equal(s.screen.state.replay, null, 'the replay ended with the seed');
+  assert.equal(s.screen.state.replayResult.ok, true);
+  assert.ok(s.control(s.row(`e:${ID.A}`), 'expand'), 'Expand is offered again');
+  const before = s.pageReads().length;
+  s.events.dispatchEvent(new Event('focus'));
+  await s.settle();
+  assert.ok(s.pageReads().length > before, 'the next focus reads the seed again');
+  s.screen.close();
+});

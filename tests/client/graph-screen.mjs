@@ -32,7 +32,7 @@ export const HEADER = (changes = {}) => ({search_id: SEARCH, workspace_id: 'loca
     neighbor_limit: 20}, ...changes});
 
 /** Mount the workspace inspector and the graph screen at `path`. `server.page(read)` answers a PR read (default: the model world),
- * `server.header` is the GR1 data, `server.command(body)` answers GC1 as [status, envelope]; `hold[route]` delays one response. */
+ * `server.header` is the GR1 data, `server.command(body)` answers GC1 as [status, envelope]; `hold[route]` delays one response and `holdPage(read)` one PR read. */
 export function setup({path = `/knowledge/graph?search=${SEARCH}`, server: changes = {}, locale = 'en', motion = false} = {}) {
   const document = createGraphDocument();
   const time = clockAt(START), events = new EventTarget(), place = location(`${ORIGIN}${path}`);
@@ -64,6 +64,9 @@ export function setup({path = `/knowledge/graph?search=${SEARCH}`, server: chang
         'relationship_limit', 'work_limit'].includes(key) ? params.get(key) : params.getAll(key);
       const read = {search: page[1], query};
       reads.push(read);
+      // `holdPage(read)`: a promise that delays this one PR read (`'lost'` loses it), or null.
+      const waiting = server.holdPage?.(read);
+      if (waiting && await waiting === 'lost') throw new TypeError('network');
       const answer = server.page(read);
       if (answer === 'lost') throw new TypeError('network');
       // `{raw}`: the exact body text, for transport bounds that JSON.stringify cannot make (a number of 5,000 digits).

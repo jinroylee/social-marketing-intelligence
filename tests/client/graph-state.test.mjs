@@ -12,7 +12,7 @@ import {pathToFileURL} from 'node:url';
 
 import {BOUNDS, CONTROLS, SEED, clientBoundNotices, geometryRecord, initialState, offered, offers, reduce, visible} from '../../src/smi_review/static/client/graph-state.mjs';
 import {check} from './graph-state-check.mjs';
-import {GATE2_MUTATIONS, GATE_MUTATIONS, MUTATIONS} from './graph-state-mutations.mjs';
+import {GATE2_MUTATIONS, GATE_MUTATIONS, MUTATIONS, R1FIX_MUTATIONS} from './graph-state-mutations.mjs';
 import {ID, REL, SEARCH, Session, errorEnvelope, page, serve} from './graph-session.mjs';
 
 const CLIENT = new URL('../../src/smi_review/static/client/', import.meta.url);
@@ -1027,4 +1027,129 @@ test('S18 gatefix2: the mutation of S18-GF15 makes the checker fail with R10', {
     const result = await check({module: pathToFileURL(join(dir, 'graph-state.mjs')).href, firstOnly: true, depth});
     assert.ok(Object.keys(result.violations).some(text => text.startsWith(`${rule} `)), `${gate}: ${JSON.stringify(result.violations)}`);
   }
+});
+
+// S18 round 1 (reviews/S18-r1/accepted.md) ----------------------------------------------------------------------------------
+
+/** Answer every read in flight from the world, oldest first, until no read is left (at most 20 answers). */
+function drain(session) {
+  for (let count = 0; count < 20 && session.inflight.length; count += 1) {
+    const read = session.inflight[0];
+    session.inflight = session.inflight.slice(1);
+    session.send({type: read.kind === 'header' ? 'header' : 'response', token: read.token, envelope: read.kind === 'page' ? serve(session.world, read) : null});
+  }
+  assert.equal(session.inflight.length, 0, 'every read is answered');
+}
+
+test('C1 R10 a collapse during a replay ends the replay entry of that branch', () => {
+  const session = new Session().start().expand('A');
+  session.send({type: 'revalidate'});
+  session.send({type: 'collapse', target: session.key('A') ?? session.state.order[0]});
+  session.answer('seed');
+  assert.equal(session.state.replay, null);
+  assert.equal(session.state.replayResult.ok, true);
+  assert.equal(session.send({type: 'revalidate'}).effects.filter(effect => effect.type === 'read').length, 1, 'the next trigger reads the seed');
+  // Near-miss control: without the collapse, the replay stays pending until A answers.
+  const control = new Session().start().expand('A');
+  control.send({type: 'revalidate'});
+  control.answer('seed');
+  assert.notEqual(control.state.replay, null);
+  control.answer('A');
+  assert.equal(control.state.replay, null);
+  assert.equal(control.state.replayResult.ok, true);
+});
+
+test('C1 R10 R15 a filter change during a replay ends the replay entries of the replaced branch keys', () => {
+  const session = new Session().start().expand('A');
+  session.send({type: 'revalidate'});
+  session.send({type: 'filters', filters: {basis: ['observed']}});
+  // R15: the new first-page read of A is an ordinary branch read; it does not join the replay.
+  assert.deepEqual(session.inflight.filter(read => read.target !== SEED).map(read => session.state.targets[read.target].pending.mode), ['first']);
+  drain(session);
+  assert.equal(session.state.replay, null);
+  assert.equal(session.state.replayResult.ok, true);
+  const next = session.send({type: 'revalidate'}).effects.filter(effect => effect.type === 'read');
+  assert.deepEqual(next.map(read => read.target), [SEED, session.state.order[0]]);
+});
+
+/** A session whose replay entry of the branch `root` is in the state `entry` (C1 table). */
+function replayEntry(entry) {
+  const session = new Session().start().expand('A');
+  if (entry === 'later page pending') { session.send({type: 'loadMore', target: session.key('A')}); session.answer('A'); }
+  if (entry === 'done by a policy page') session.expand('m');
+  session.send({type: 'revalidate'});
+  if (entry === 'later page pending') session.answer('A');
+  if (entry === 'done with its pages') session.answer('A');
+  if (entry === 'done failed') session.lose('A');
+  if (entry === 'done by a policy page') { session.world.withdrawn = true; session.answer('m'); }
+  return session;
+}
+
+const C1_ENTRIES = ['page 1 pending', 'later page pending', 'done with its pages', 'done failed', 'done by a policy page'];
+const C1_EVENTS = {
+  collapse: (session, key) => session.send({type: 'collapse', target: key}),
+  filters: session => session.send({type: 'filters', filters: {basis: ['observed']}}),
+  'popstate with no search': session => session.send({type: 'popstate', search: null, selection: null}),
+  'open of another search': session => session.send({type: 'open', search: '99999999-2222-4333-8444-555555555555'}),
+  close: session => session.send({type: 'close'}),
+};
+
+test('C1 R10 every event that removes or replaces a target, in every replay entry state: the replay ends when the remaining entries end', () => {
+  let rows = 0;
+  for (const entry of C1_ENTRIES) {
+    for (const [name, fire] of Object.entries(C1_EVENTS)) {
+      const session = replayEntry(entry);
+      const root = entry === 'done by a policy page' ? 'm' : 'A';
+      const key = session.key(root);
+      assert.ok(session.state.replay?.targets[key], `${entry} ${name}: the entry is in the replay`);
+      assert.equal(session.state.replay.targets[key].done, entry.startsWith('done'), `${entry} ${name}`);
+      fire(session, key);
+      // The entry has left the replay at once; a running replay always has an entry with a pending replay read.
+      if (session.state.replay !== null) {
+        assert.ok(!(key in session.state.replay.targets), `${entry} ${name}: the entry left`);
+        assert.ok(Object.entries(session.state.replay.targets).some(([other, item]) => !item.done
+          && session.state.targets[other]?.pending?.mode === 'replay'), `${entry} ${name}: a pending replay read`);
+      }
+      drain(session);
+      assert.equal(session.state.replay, null, `${entry} ${name}: the replay ended`);
+      if (['collapse', 'filters'].includes(name)) {
+        // The failure of an entry that left is not a failure of the replay (no failure, no F4 effect).
+        assert.equal(session.state.replayResult.ok, true, `${entry} ${name}: the remaining entries read with no failure`);
+        assert.equal(session.state.withheld, null);
+        assert.ok(Object.values(session.state.targets).every(item => !item.failed), `${entry} ${name}: no F4`);
+        assert.ok(Object.keys(session.state.targets).length > 0);
+        const next = session.send({type: 'revalidate'}).effects.filter(effect => effect.type === 'read');
+        assert.equal(next.length, 1 + session.state.order.length, `${entry} ${name}: the next trigger reads each target`);
+      } else assert.equal(session.state.search === null || session.state.search.id !== SEARCH, true, `${entry} ${name}`);
+      rows += 1;
+    }
+  }
+  assert.equal(rows, C1_ENTRIES.length * Object.keys(C1_EVENTS).length);
+});
+
+test('C1 S18-G37 the replay announcement after a collapse counts only the changes of the replay', () => {
+  const session = new Session().start().expand('A');
+  session.send({type: 'revalidate'});
+  session.send({type: 'collapse', target: session.key('A')});
+  const result = session.answer('seed');
+  assert.deepEqual(announced(result.effects, 'graph.announce.replay'), [], 'the seed replay changed nothing');
+  // Control: a replay that removes an item says its count.
+  const control = new Session().start().expand('A');
+  control.world.withdrawn = true;
+  control.send({type: 'revalidate'});
+  control.answer('seed');
+  const changed = control.answer('A');
+  assert.equal(announced(changed.effects, 'graph.announce.replay').length, 1);
+});
+
+test('S18 round 1: the mutation of C1 makes the checker fail with R10', {timeout: 600_000}, async () => {
+  const source = readFileSync(new URL('graph-state.mjs', CLIENT), 'utf8');
+  const [[finding, rule, depth, old, replacement]] = R1FIX_MUTATIONS.filter(([name]) => name === 'S18-R1-C1');
+  assert.equal(finding, 'S18-R1-C1');
+  assert.equal(source.split(old).length, 2, `${finding}: the mutated text is in the module once`);
+  const dir = mkdtempSync(join(tmpdir(), 'graph-mutation-'));
+  for (const name of ['graph-layout.mjs', 'registry.mjs']) copyFileSync(new URL(name, CLIENT), join(dir, name));
+  writeFileSync(join(dir, 'graph-state.mjs'), source.replace(old, replacement));
+  const result = await check({module: pathToFileURL(join(dir, 'graph-state.mjs')).href, firstOnly: true, depth});
+  assert.ok(Object.keys(result.violations).some(text => text.startsWith(`${rule} `)), `${finding}: ${JSON.stringify(result.violations)}`);
 });

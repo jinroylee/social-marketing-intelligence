@@ -36,3 +36,9 @@ export const GATE_MUTATIONS = Object.freeze([
 export const GATE2_MUTATIONS = Object.freeze([
   ['S18-GF15', 'R10', 6, "  for (const key of Object.keys(replay.targets)) if (draft.targets[key]?.failed) draft.targets[key] = {...draft.targets[key], failed: null};\n", ''],
 ]);
+
+/** One mutation of each S18 round 1 reducer fix (S18-R1-C1, S18-R1-C2): `[finding, rule, depth, old text, new text]`. The checker
+ * must report the named rule. */
+export const R1FIX_MUTATIONS = Object.freeze([
+  ['S18-R1-C1', 'R10', 6, '    leaveReplay(draft, [event.target], shown, effects);\n', ''],
+]);

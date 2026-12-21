@@ -424,6 +424,10 @@ export const ORACLES = {
     return null;
   },
   R10(before, event, after, effects) {
+    // S18-R1-C1 (F10 end events): a running replay has an entry that has not ended with a pending replay read; an entry of a target
+    // that `collapse` removes or `filters` replaces has ended.
+    if (after.state.replay !== null && !Object.entries(after.state.replay.targets).some(([key, entry]) => !entry.done
+        && after.state.targets[key]?.pending?.mode === 'replay')) return 'R10 a running replay has no pending replay read';
     if (event.type === 'revalidate') {
       if (before.state.replay !== null) return reads(effects).length ? 'R10 a trigger during a replay read' : null;
       const need = Object.values(before.state.targets).reduce((sum, item) => sum + 1, 0);
@@ -448,7 +452,9 @@ export const ORACLES = {
         }
         // S18-GF15: a replay with no failed page ends the F4 of each target that it read; the target offers no Retry or Reload for it.
         if (Object.keys(before.state.replay.targets).some(key => after.state.targets[key]?.failed)) return 'R10 a successful replay kept the F4 of a target';
-        if (envelope.content_state === 'governed' && Object.keys(envelope.frontier).length !== before.state.replay.metas.length + (event.type === 'response' && event.envelope?.content_state === 'governed' && !['restart_required', 'root_unavailable'].includes(event.envelope.data.status) ? 1 : 0)) {
+        // The frontier has one entry for each applied page of a target that is still open (S18-R1-C1: a removed target leaves).
+        const metas = before.state.replay.metas.filter(meta => Object.hasOwn(after.state.targets, meta.key.slice(0, meta.key.lastIndexOf(':'))));
+        if (envelope.content_state === 'governed' && Object.keys(envelope.frontier).length !== metas.length + (event.type === 'response' && event.envelope?.content_state === 'governed' && !['restart_required', 'root_unavailable'].includes(event.envelope.data.status) ? 1 : 0)) {
           return 'R10 the replay frontier does not have one entry for each applied page';
         }
       } else {
