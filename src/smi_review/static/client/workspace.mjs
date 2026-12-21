@@ -14,6 +14,8 @@
  * A screen module adds its own kinds with `registerInspectorKind` (S18: `graph_entity`, `graph_relationship`) and shows them through
  * `inspect(kind, payload)` of the mounted workspace, only while no query key above selects a kind.
  * A page without the campaign index (for example `/tasks`) mounts the inspector only.
+ * With `urlSelection: false` (the graph shell, S18 AC2) the query keys above select nothing and start no read: the inspector shows only
+ * what `inspect` gives it.
  */
 import {ERROR} from './registry.mjs';
 import {errorText} from './i18n.mjs';
@@ -274,7 +276,7 @@ export function registerInspectorKind(kind, renderer) {
 }
 
 export function mountWorkspace({document, api, translator, freshness, location = globalThis.location, history = globalThis.history,
-  events = globalThis.window}) {
+  events = globalThis.window, urlSelection = true}) {
   const index = region(document, document.querySelector('[data-workspace-index]'), translator);
   const detail = region(document, document.querySelector('[data-workspace-detail]'), translator);
   const inspector = region(document, document.querySelector('[data-evidence-inspector]'), translator);
@@ -679,7 +681,7 @@ export function mountWorkspace({document, api, translator, freshness, location =
     if (index.mount && next.campaign !== selection.campaign) loadDetail(next.campaign);
     // A lineage selection takes the inspector, then a scope review selection, then a conversation turn; without any of them,
     // the candidate selection keeps it.
-    const target = lineage.task !== null ? (lineage.task === 'invalid' ? 'invalid' : {kind: 'task_lineage', id: lineage.task})
+    const target = !urlSelection ? null : lineage.task !== null ? (lineage.task === 'invalid' ? 'invalid' : {kind: 'task_lineage', id: lineage.task})
       : scope !== null ? (scope === 'invalid' ? 'invalid' : {kind: 'scope_review', id: scope})
         : turn !== null ? (turn === 'invalid' ? 'invalid' : {kind: 'conversation_turn', id: turn})
         : next.candidate === null || next.candidate === 'invalid' ? next.candidate : {kind: 'candidate', id: next.candidate};

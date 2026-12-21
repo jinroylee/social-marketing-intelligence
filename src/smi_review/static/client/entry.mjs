@@ -33,7 +33,8 @@ startShell(document, {initialLocale}).then(shell => {
       : document.querySelector('[data-conversations]') ? mountConversations
         : document.querySelector('[data-discovery]') ? mountDiscovery
           : document.querySelector('[data-graph-screen]') ? mountGraph : mountDecisions;
-  const workspace = mountWorkspace(options);
+  // The graph screen reads only `search`, `select` and `locale`: the URL keys of the workspace select nothing there (S18 AC2).
+  const workspace = mountWorkspace({...options, urlSelection: mountScreen !== mountGraph});
   screens.push(workspace, mountScreen({...options, inspector: workspace}));
   globalThis.addEventListener('pagehide', event => {
     if (event.persisted) shell.freshness?.suspend();
