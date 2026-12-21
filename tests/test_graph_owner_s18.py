@@ -7,6 +7,7 @@ the real owners (E89). Tampered rows change one stored column with SQL after a r
 from __future__ import annotations
 
 import threading
+from concurrent.futures import ThreadPoolExecutor
 import uuid
 
 import pytest
@@ -114,21 +115,16 @@ def test_e55_a_replay_reads_no_stored_scope(f1, text):
 
 
 def test_e60_two_saves_with_one_request_id_behind_a_barrier_give_one_row(f1):
-    barrier, results, errors = threading.Barrier(2), [], []
+    barrier = threading.Barrier(2)
 
     def save():
         barrier.wait()
-        try:
-            results.append(KnowledgeGraph(f1.db).save(GraphScope(), HUMAN, request_id='s18-race'))
-        except Exception as error:  # pragma: no cover - the assertion below reports it
-            errors.append(error)
+        return KnowledgeGraph(f1.db).save(GraphScope(), HUMAN, request_id='s18-race')
 
-    threads = [threading.Thread(target=save) for _ in range(2)]
-    for thread in threads:
-        thread.start()
-    for thread in threads:
-        thread.join()
-    assert errors == []
+    # `result()` raises the error of a save, so a failed save fails the test.
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        futures = [pool.submit(save) for _ in range(2)]
+        results = [future.result(timeout=60) for future in futures]
     assert sorted(r['replayed'] for r in results) == [False, True]
     assert len({r['search_id'] for r in results}) == 1 and search_rows(f1.db) == 1
 
@@ -192,7 +188,7 @@ def test_e137_header_refusals(f1):
     foreign = KnowledgeGraph(f1.db, 'other')
     assert code_of(lambda: foreign.header(saved['search_id'], ActorContext('other', 'local-marketer', 'human'))) == 'graph_search_not_found'
     for malformed in ('abc', saved['search_id'].upper(), saved['search_id'].replace('-', ''), '', None, 7):
-        assert code_of(lambda: f1.graph.header(malformed, HUMAN)) == 'invalid_graph_selection', malformed
+        assert code_of(lambda malformed=malformed: f1.graph.header(malformed, HUMAN)) == 'invalid_graph_selection', malformed
     assert code_of(lambda: f1.graph.header(saved['search_id'], ActorContext('other', 'x', 'human'))) == 'workspace_access_denied'
     assert snapshot(f1.db) == before
 

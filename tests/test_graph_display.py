@@ -109,7 +109,7 @@ def real_values(stack, monkeypatch):
 def paths(value, path=(), empty=None):
     """The leaf key paths of a JSON value; a list item adds `[]` and a membership key `*`. An empty list or object adds its path
     to `empty` (a set), because its items have no leaf."""
-    if isinstance(value, dict) or isinstance(value, list):
+    if isinstance(value, (dict, list)):
         if not value and empty is not None:
             empty.add('.'.join(path))
         items = value.items() if isinstance(value, dict) else (('[]', item) for item in value)
@@ -151,7 +151,7 @@ def test_e48_every_visible_leaf_of_real_pr_gr1_and_gc1_values_is_a_schema_leaf_a
     codes = {code for locale in ('en', 'ko') for root in report[locale] for item in report[locale][root] for code in item['codes']}
     for locale in ('en', 'ko'):
         for root, items in report[locale].items():
-            for value, item in zip(values[root], items, strict=True):
+            for _value, item in zip(values[root], items, strict=True):
                 text = item['text']
                 assert '{' not in text and '"' not in text, (locale, root, text[:200])
                 for code in item['codes']:
