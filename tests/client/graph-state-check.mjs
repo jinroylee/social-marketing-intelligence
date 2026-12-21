@@ -8,7 +8,7 @@
  * the relationship r (A–n, n–m and B–n, n–m), a root X = m on the hop-2 entity m of A, one Load more each (A page 2: k), a filter
  * change (`basis=observed`: the branches lose m and r), a withdrawal of n and of the root m (first pages then omit n, m and their
  * relationships; a read of the branch of m gives `root_unavailable`; a read with a cursor issued before it gives `restart_required` with
- * `unavailable_ids` [n, m]), lost and late responses (each answer can arrive in any order, or be lost; a superseded page read is not
+ * `unavailable_ids` [n, m]; a read sent before the withdrawal can also get the page of the world before it, S18-R1-C2), lost and late responses (each answer can arrive in any order, or be lost; a superseded page read is not
  * aborted, S18-GF11), a revalidation, a withhold, a popstate with and without a search, and a language change. The server echoes the request generation; a
  * generation is compared relative to the current value of its target, and request tokens are renumbered, so the state set is finite.
  *
@@ -89,6 +89,42 @@ export function serve(world, read) {
     memberships: {[base.branch_id]: {entity_ids: kept.map(name => ID[name]), relationship_ids: keptLinks.map(name => REL[name])}}});
 }
 
+const OLD_WORLD = Object.freeze({withdrawn: false});
+
+/** S18-R1-C2: the entity IDs that a response removes by the rule text of R9 (an applied or late `restart_required` page of this
+ * search, or an applied `root_unavailable` page), independent of the reducer. */
+function removalOf(before, event) {
+  const data = event.envelope?.data;
+  if (event.type !== 'response' || event.envelope?.kind === 'error' || !data || data.search_id !== before.state.search?.id) return [];
+  if (data.status === 'restart_required') return data.unavailable_ids.entity_ids;
+  const key = Object.keys(before.state.targets).find(name => before.state.targets[name].pending?.token === event.token);
+  if (data.status === 'root_unavailable' && key !== undefined && data.generation === before.state.targets[key].generation
+      && data.root_id === before.state.targets[key].root) return [data.root_id];
+  return [];
+}
+
+/** The entity IDs that an `ok` or `empty` page carries (its nodes and its membership). */
+function carried(event) {
+  const data = event.envelope?.data;
+  if (event.type !== 'response' || !data || !['ok', 'empty'].includes(data.status)) return [];
+  return [...data.nodes.map(item => item.entity_id), ...(data.branch_id ? data.memberships[data.branch_id]?.entity_ids ?? [] : [])];
+}
+
+/** The barriers of the model after an event: each ID that an applied policy page removed (`barred`) and, on each read in flight at
+ * that time, the IDs removed after it was sent (`pre`). A page whose read was sent after the removal and that carries the ID ends
+ * its barrier. A search that closes ends every barrier. */
+function barriers(before, event, after) {
+  if (after.state.search?.id !== before.state.search?.id) return {...after, barred: []};
+  const removed = removalOf(before, event);
+  const read = before.inflight.find(item => item.token === event.token);
+  const fresh = new Set(carried(event).filter(id => !(read?.pre ?? []).includes(id)));
+  const barred = [...new Set([...before.barred.filter(id => !fresh.has(id)), ...removed])].sort();
+  const earlier = new Set(before.inflight.map(item => item.token));
+  const reads = removed.length ? after.inflight.map(item => (earlier.has(item.token) ? {...item, pre: [...new Set([...(item.pre ?? []), ...removed])].sort()} : item))
+    : after.inflight;
+  return {...after, barred, inflight: reads};
+}
+
 const HEADER = token => ({type: 'header', token, envelope: {kind: 'read', content_state: 'source_free', data: {search_id: SEARCH, workspace_id: 'local',
   status: 'ok', include_synthetic: false, scope: {neighbor_limit: 20}}}});
 
@@ -101,7 +137,7 @@ function start(module) {
   const read = opened.effects.find(effect => effect.type === 'read');
   state = module.reduce(state, HEADER(read.token)).state;
   const revalidated = module.reduce(state, {type: 'revalidate'});
-  return {state: revalidated.state, world: {withdrawn: false}, inflight: inflight([], revalidated.effects), used: {}, shown: false};
+  return {state: revalidated.state, world: {withdrawn: false}, inflight: inflight([], revalidated.effects), used: {}, shown: false, barred: []};
 }
 
 function inflight(list, effects) {
@@ -220,11 +256,14 @@ function steps(model, module, profile) {
   for (const read of model.inflight) {
     const label = `${read.target === 'seed' ? 'seed' : NAME[read.query.root]}@${read.query.cursor ? 'more' : 'first'}`;
     result.push([`answer(${label})`, () => ({model, event: {type: 'response', token: read.token, envelope: serve(model.world, read)}})]);
+    // S18-R1-C2: a read sent before the withdrawal can still get the page that the server computed before it.
+    if (read.old && model.world.withdrawn) result.push([`answer(${label}@old)`, () => ({model, event: {type: 'response', token: read.token, envelope: serve(OLD_WORLD, read)}})]);
     if (allowed('lost')) result.push([`lost(${label})`, () => ({model: spend('lost'), event: {type: 'lost', token: read.token}})]);
   }
   if (allowed('revalidate')) result.push(['revalidate', () => ({model: spend('revalidate'), event: {type: 'revalidate'}})]);
   if (allowed('withhold')) result.push(['withhold', () => ({model: spend('withhold'), event: {type: 'withhold', reason: 'expired'}})]);
-  if (allowed('withdraw')) result.push(['withdraw(n)', () => ({model: spend('withdraw', {world: {withdrawn: true}}), event: null})]);
+  if (allowed('withdraw')) result.push(['withdraw(n)', () => ({model: spend('withdraw', {world: {withdrawn: true},
+    inflight: model.inflight.map(read => ({...read, old: true}))}), event: null})]);
   if (allowed('selection')) result.push(['popstate(e:n)', () => ({model: spend('selection'), event: {type: 'popstate', search: SEARCH, selection: {kind: 'entity', id: ID.n}}})]);
   // S18-GF13: Back to a URL with no search closes the open search.
   if (allowed('selection') && model.state.search) result.push(['popstate()', () => ({model: spend('selection'), event: {type: 'popstate', search: null, selection: null}})]);
@@ -257,8 +296,8 @@ function canonical(model) {
     return value;
   };
   const inflightKey = model.inflight.map(read => [tokenName(read.token), read.target, read.query.cursor ?? null, read.query.basis ?? null,
-    Number(read.query.generation) - (generations[read.target] ?? Number(read.query.generation) + 99)]).sort();
-  return createHash('sha1').update(JSON.stringify([model.state, inflightKey, model.world, model.shown], replacer)).digest('base64');
+    Number(read.query.generation) - (generations[read.target] ?? Number(read.query.generation) + 99), read.old ?? false, (read.pre ?? []).join()]).sort();
+  return createHash('sha1').update(JSON.stringify([model.state, inflightKey, model.world, model.shown, model.barred], replacer)).digest('base64');
 }
 
 const USED = Object.keys(BUDGET);
@@ -396,6 +435,14 @@ export const ORACLES = {
     return null;
   },
   R9(before, event, after) {
+    // S18-R1-C2: an ID that an applied policy page removed becomes visible again only through a page whose read was sent after the
+    // removal (that page ends the barrier in the model).
+    const read = before.inflight.find(item => item.token === event.token);
+    const was = modelVisible(before.state), now = modelVisible(after.state);
+    for (const id of before.barred) {
+      const fresh = carried(event).includes(id) && !(read?.pre ?? []).includes(id);
+      if (!was.entities.has(id) && now.entities.has(id) && !fresh) return 'R9 a page answered before a policy removal added a removed ID';
+    }
     if (event.type === 'withhold' && before.state.search) {
       if (modelVisible(after.state).entities.size) return 'R9 withhold left a visible item';
       // S18-GF4: F9 only after a lease held values (F11); before that the failed first seed read keeps the error state F4.
@@ -586,7 +633,7 @@ export async function check({module: path = new URL('../../src/smi_review/static
           // F11 (S18-GF4): a lease held values from the end of a replay with no failed page until the search closes.
           const ended = stepped.state.replay !== null && after.state.replay === null && after.state.replayResult?.ok === true;
           const closes = ['open', 'close'].includes(event.type) || (event.type === 'popstate' && after.state.search?.id !== stepped.state.search?.id);
-          after = {...after, shown: closes ? ended : stepped.shown || ended};
+          after = barriers(stepped, event, {...after, shown: closes ? ended : stepped.shown || ended});
           const extra = dropped(stepped, event, after, effects);
           for (const [rule, oracle] of Object.entries(ORACLES)) {
             const broken = oracle(stepped, event, after, effects, module, extra);
@@ -600,7 +647,8 @@ export async function check({module: path = new URL('../../src/smi_review/static
           const live = new Set(Object.values(after.state.targets).map(item => item.pending?.token).filter(Boolean));
           const dead = after.inflight.filter(read => !live.has(read.token) && !read.query.cursor);
           for (const read of dead) {
-            for (const late of [{type: 'response', token: read.token, envelope: serve(after.world, read)}, {type: 'lost', token: read.token}]) {
+            for (const late of [{type: 'response', token: read.token, envelope: serve(after.world, read)}, {type: 'lost', token: read.token},
+              ...(read.old ? [{type: 'response', token: read.token, envelope: serve(OLD_WORLD, read)}] : [])]) {
               const result = module.reduce(after.state, late);
               if (result.state !== after.state || result.effects.length) report(`R6 a late ${late.type} of a superseded read changed the state`, [...path, label, late.type]);
             }

@@ -1152,3 +1152,152 @@ test('S18 round 1: the mutation of C1 makes the checker fail with R10', {timeout
   const result = await check({module: pathToFileURL(join(dir, 'graph-state.mjs')).href, firstOnly: true, depth});
   assert.ok(Object.keys(result.violations).some(text => text.startsWith(`${rule} `)), `${finding}: ${JSON.stringify(result.violations)}`);
 });
+
+const OLD = {withdrawn: false}, NEW = {withdrawn: true};
+const isShown = (session, name) => visible(session.state).entities.has(ID[name]);
+
+test('C2 R9 a sibling page sent before a policy removal adds no removed ID', () => {
+  const session = new Session().start().expand('A');
+  session.send({type: 'loadMore', target: session.key('A')});
+  session.send({type: 'expand', id: ID.B});
+  session.answer('A', read => serve(NEW, read));
+  assert.ok(!isShown(session, 'n') && !isShown(session, 'm'));
+  const generation = session.state.targets[session.key('B')].generation;
+  session.answer('B', read => serve(OLD, read));
+  assert.ok(!isShown(session, 'n') && !isShown(session, 'm'), 'the old B page adds no removed ID');
+  assert.ok(isShown(session, 'B'), 'the B root stays visible');
+  assert.equal(session.state.targets[session.key('B')].generation, generation, 'S18-G9: the removal changed no other generation');
+  assert.ok(session.state.targets[session.key('A')].restart && offered(session.state, 'reload', session.key('A')));
+  // Near-miss control: a B page whose read is sent after the removal applies with all its items.
+  const control = new Session().start().expand('A');
+  control.send({type: 'loadMore', target: control.key('A')});
+  control.answer('A', read => serve(NEW, read));
+  control.send({type: 'expand', id: ID.B});
+  control.answer('B', read => serve(OLD, read));
+  assert.ok(isShown(control, 'n') && isShown(control, 'm') && isShown(control, 'B'));
+});
+
+test('C2 R10 S18-GF1 buffered replay pages add no root that a sibling root_unavailable removed', () => {
+  const session = new Session().start().expand('A');
+  session.send({type: 'loadMore', target: session.key('A')});
+  session.answer('A');
+  session.expand('m');
+  session.send({type: 'revalidate'});
+  session.answer('seed');
+  session.answer('A');
+  // A page 2 is answered from the world before the withdrawal; the read of m is answered after it and arrives first.
+  const second = session.take('A');
+  const late = serve(OLD, second);
+  session.answer('m', read => serve(NEW, read));
+  assert.ok(!isShown(session, 'm'));
+  session.send({type: 'response', token: second.token, envelope: late});
+  assert.equal(session.state.replay, null, 'the replay ends');
+  assert.ok(!isShown(session, 'm'), 'the buffered A pages add no m');
+  assert.ok(isShown(session, 'n') && isShown(session, 'k'), 'the other items of the A pages apply');
+  // Near-miss control: with no withdrawal the replay commit shows m.
+  const control = new Session().start().expand('A');
+  control.send({type: 'loadMore', target: control.key('A')});
+  control.answer('A');
+  control.expand('m');
+  control.send({type: 'revalidate'});
+  drain(control);
+  assert.ok(isShown(control, 'm'));
+});
+
+/** C2 table: a page of the world before the withdrawal, whose read is sent before (or, for the control, after) a policy removal,
+ * through each admission path. `removal`: an applied `restart_required` (A Load more), an applied `root_unavailable` (the branch of
+ * m), or a late superseded `restart_required` (A Load more after its collapse). */
+const C2_REMOVALS = {
+  restart_required: {ids: ['n', 'm'], prepare: s => s.send({type: 'loadMore', target: s.key('A')}), apply: s => s.answer('A', read => serve(NEW, read))},
+  root_unavailable: {ids: ['m'], prepare: s => s.expand('m', {answer: false}), apply: s => s.answer('m', read => serve(NEW, read))},
+  'late restart_required': {ids: ['n', 'm'], prepare: s => s.send({type: 'loadMore', target: s.key('A')}),
+    apply: s => { s.send({type: 'collapse', target: s.key('A')}); s.answer('A', read => serve(NEW, read)); }},
+};
+const oldNode = name => ({entity_id: ID[name], kind: 'content', label: `${name}@old`, identity: {platform: 'test', namespace: 'public', kind: 'account', native_id: name}});
+const C2_PATHS = {
+  first: {setup: () => {}, send: s => s.send({type: 'expand', id: ID.B}), target: 'B', page: read => serve(OLD, read)},
+  more: {setup: () => {}, send: s => s.send({type: 'loadMore', target: SEED}), target: 'seed',
+    page: read => page(read, {nodes: ['S', 'n', 'm'].map(oldNode)})},
+  retry: {setup: s => s.expand('B', {answer: false}).lose('B'), send: s => s.send({type: 'retry', target: s.key('B')}), target: 'B', page: read => serve(OLD, read)},
+  reload: {setup: s => s.expand('B', {answer: false}).answer('B', errorEnvelope('invalid_request', 'new-human-request')),
+    send: s => s.send({type: 'reload', target: s.key('B')}), target: 'B', page: read => serve(OLD, read)},
+};
+
+test('C2 R9 every admission path and every removal: a page whose read was sent before the removal adds no removed ID', () => {
+  let rows = 0;
+  for (const [removalName, removal] of Object.entries(C2_REMOVALS)) {
+    for (const [pathName, path] of Object.entries(C2_PATHS)) {
+      for (const after of [false, true]) {
+        const label = `${removalName} ${pathName} ${after ? 'sent after' : 'sent before'}`;
+        const session = new Session().start().expand('A');
+        path.setup(session);
+        removal.prepare(session);
+        if (!after) path.send(session);
+        const others = Object.fromEntries(Object.entries(session.state.targets).map(([key, item]) => [key, item.generation]));
+        removal.apply(session);
+        for (const name of removal.ids) assert.ok(!isShown(session, name), `${label}: the removal applied`);
+        if (after) path.send(session);
+        session.answer(path.target, path.page);
+        const shownIds = removal.ids.filter(name => isShown(session, name));
+        if (after) assert.deepEqual(shownIds, removal.ids, `${label}: a read sent after the removal brings the IDs back`);
+        else assert.deepEqual(shownIds, [], `${label}: no removed ID comes back`);
+        // The other items of the page still apply.
+        assert.ok(isShown(session, path.target === 'seed' ? 'S' : 'B'), `${label}: the other items apply`);
+        // S18-G9: only the generation of the policy target changed.
+        if (!after) {
+          const policy = removalName === 'root_unavailable' ? session.key('m') : Object.keys(others).find(key => others[key] !== undefined
+            && session.state.targets[key]?.root === ID.A);
+          for (const [key, generation] of Object.entries(others)) {
+            if (key !== policy && session.state.targets[key]) assert.equal(session.state.targets[key].generation, generation, `${label}: ${key}`);
+          }
+        }
+        rows += 1;
+      }
+    }
+  }
+  assert.equal(rows, Object.keys(C2_REMOVALS).length * Object.keys(C2_PATHS).length * 2);
+});
+
+test('C2 R9 R10 a replay page answered before a sibling policy page adds no removed ID, for each policy status', () => {
+  for (const status of ['restart_required', 'root_unavailable']) {
+    const session = new Session().start().expand('A');
+    if (status === 'restart_required') { session.send({type: 'loadMore', target: session.key('A')}); session.answer('A'); }
+    session.expand('B');
+    if (status === 'root_unavailable') session.expand('m');
+    session.send({type: 'revalidate'});
+    session.answer('seed');
+    const bRead = session.take('B');
+    const oldB = serve(OLD, bRead);
+    // The policy page: A page 2 with a cursor of the old world (restart_required [n, m]), or the branch of m (root_unavailable).
+    if (status === 'restart_required') { session.answer('A', read => serve(OLD, read)); session.answer('A', read => serve(NEW, read)); }
+    else session.answer('m', read => serve(NEW, read));
+    const removed = status === 'restart_required' ? ['n', 'm'] : ['m'];
+    session.send({type: 'response', token: bRead.token, envelope: oldB});
+    drain(session);
+    assert.equal(session.state.replay, null, status);
+    assert.deepEqual(removed.filter(name => isShown(session, name)), [], `${status}: the old B replay page adds no removed ID`);
+    assert.ok(isShown(session, 'B'), status);
+  }
+});
+
+test('C2 R9 open, close and popstate with no search end the barriers', () => {
+  for (const end of [{type: 'close'}, {type: 'popstate', search: null, selection: null}]) {
+    const session = new Session().start().expand('A');
+    session.send({type: 'loadMore', target: session.key('A')});
+    session.answer('A', read => serve(NEW, read));
+    session.send(end);
+    assert.equal(session.state.search, null);
+    assert.deepEqual(session.state, {...initialState(), next: session.state.next}, `${end.type}: the state is the initial state`);
+  }
+});
+
+test('S18 round 1: the mutation of C2 makes the checker fail with R9', {timeout: 600_000}, async () => {
+  const source = readFileSync(new URL('graph-state.mjs', CLIENT), 'utf8');
+  const [[finding, rule, depth, old, replacement]] = R1FIX_MUTATIONS.filter(([name]) => name === 'S18-R1-C2');
+  assert.equal(source.split(old).length, 2, `${finding}: the mutated text is in the module once`);
+  const dir = mkdtempSync(join(tmpdir(), 'graph-mutation-'));
+  for (const name of ['graph-layout.mjs', 'registry.mjs']) copyFileSync(new URL(name, CLIENT), join(dir, name));
+  writeFileSync(join(dir, 'graph-state.mjs'), source.replace(old, replacement));
+  const result = await check({module: pathToFileURL(join(dir, 'graph-state.mjs')).href, firstOnly: true, depth});
+  assert.ok(Object.keys(result.violations).some(text => text.startsWith(`${rule} `)), `${finding}: ${JSON.stringify(result.violations)}`);
+});

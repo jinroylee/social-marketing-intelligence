@@ -41,4 +41,5 @@ export const GATE2_MUTATIONS = Object.freeze([
  * must report the named rule. */
 export const R1FIX_MUTATIONS = Object.freeze([
   ['S18-R1-C1', 'R10', 5, '    leaveReplay(draft, [event.target], shown, effects);\n', ''],
+  ['S18-R1-C2', 'R9', 6, 'function withoutBarred(draft, parts, sent) {\n', 'function withoutBarred(draft, parts, sent) {\n  return parts;\n'],
 ]);
