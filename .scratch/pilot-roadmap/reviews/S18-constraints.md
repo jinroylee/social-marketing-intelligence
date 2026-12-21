@@ -37,3 +37,16 @@
 - S18-G37: Announce failure, withheld, retry result and collapse; announce a replay only with its net added and removed counts when it changes items; make no announcement for a result that changes nothing.
 - S18-G41: An unreadable relationship uses a #3E3A39 line with the text label graph.code.unreadable and the unchanged shape rule, and only the four palette values are used.
 - S18-Q10: The S18-Q9 rule also covers line 289 of tests/test_graph.py: change only its route call to the GR1 read in the foreign workspace, and keep the 404 assertion.
+- S18-GF1 (gate decision): When a replay gives the status `root_unavailable` for a branch, the screen removes every entity and relationship that no replayed membership holds, not only the root of that branch.
+- S18-GF2: When 24 branches are open, the screen shows the text of `graph.notice.clientBound` and offers no Expand for another entity.
+- S18-GF3: A relationship whose basis is null shows the text of `graph.code.unreadable` as its label and never the text "None".
+- S18-GF4: When the first seed read fails and no governed value was ever shown, the screen shows the error state F4 (`graph.error.title`, the code text, `retry` for same-read errors, `reload` for the others). The state F9 (camera controls only) stays for the loss of a lease that held values.
+- S18-GF5: The shared transport (`api.mjs`) keeps failing a whole read for JSON nested deeper than 32 levels, a non-finite number or a body above 1,048,576 bytes: the read is lost, no exception escapes, the held members stay and `retry` is offered. E31 and E32 say this; the leaf rule of AC13 holds for values that pass the transport.
+- S18-GF6: The E124 example state is `display_name:not_returned`; `unknown` is not an attribute state.
+- S18-GF7: A reducer event that names a control without a target changes nothing.
+- S18-GF8: A number field is trimmed first, then it must be decimal digits with no leading zero in its range; the form and the filter panel use the same rule (" 7" is accepted, "007" gives the range text).
+- S18-GF9: The shared router order stays: envelope keys and `request_id` first. AC3 names the order inside `payload`: writer rule, then payload keys and types.
+- S18-GF10: `POST /knowledge/graph` answers 404 for a request with a valid CSRF token and a non-empty body; the shared CSRF and length checks run first.
+- S18-GF11: A superseded page read is not aborted: it finishes and applies only removals (a late `restart_required` page). The `abort` effect stays for header, command and replay reads.
+- S18-GF12: A second GC1 cannot start while the first has no answer; it is possible only after Back or a lost answer.
+- S18-GF13: Back to a URL with no `search` closes the open search, aborts a pending header read and shows the empty form.
