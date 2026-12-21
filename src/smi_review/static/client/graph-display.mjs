@@ -3,7 +3,7 @@
  * `graphDisplay(kind, value)` and `graphDisplayAt(kind, value, path)` are the one total render function over the shared engine
  * `createDisplay` of `catalogs.mjs`: null gives `graph.value.none`, the unreadable value and a value of a wrong JSON type give
  * `graph.code.unreadable`, and a code outside its map gives `graph.code.unknown`. A coded field that the owner always writes is
- * `required`: null or a missing value gives `graph.code.unreadable` (S18-GF3). The result is `{text, codes}`; the screen shows
+ * `required`: null or a missing value gives `graph.code.unreadable`, also for a missing key inside a record (S18-GF3, S18-R1-C8). The result is `{text, codes}`; the screen shows
  * `text(tr)` and puts the codes in `data-value` (`graphDisplayAttributes`). No branch shows a raw code or JSON text.
  *
  * Each `GRAPH_*_TEXT` map is a finite code-to-text map of one owner code set; an import-time check makes each map equal its catalog
@@ -13,8 +13,9 @@ import {DISPLAY_KINDS, catalogs, createDisplay} from './catalogs.mjs';
 import {UNAVAILABLE} from './freshness.mjs';
 
 const {DATA, COUNT, FLAG, TIME, code: optionalCode, record, list, exact, entries} = DISPLAY_KINDS;
-// A coded field that the owner always writes: null or a missing value is unreadable (S18-GF3). Only the attribute reason
-// (`field_assertions.reason` is nullable) and the GC1 error reason (null for a body refusal) use `optionalCode`.
+// A coded field that the owner writes in every shape of its record: null or a missing value is unreadable, also as a missing key of
+// a record (S18-GF3, S18-R1-C8). The attribute reason (`field_assertions.reason` is nullable), the GC1 error reason (null for a body
+// refusal) and `specificity` (only a product has it, smi_knowledge/catalog.py and extraction.py) use `optionalCode`.
 const code = (...maps) => Object.freeze({...optionalCode(...maps), required: true});
 
 export const GRAPH_STATUS_TEXT = Object.freeze({
@@ -384,7 +385,7 @@ const METRIC = record({metric_id: DATA, subject_id: DATA, definition: DATA, nati
   precision: code(GRAPH_PRECISION_TEXT), unit: DATA, measured_at: TIME, locator: DATA, platform: DATA, namespace: DATA, kind: KIND,
   native_id: DATA});
 const CATALOG_RECORD = record({catalog_id: DATA, digest: DATA, recorded_by: DATA, recorded_at: TIME});
-const SPECIFICITY = code(GRAPH_SPECIFICITY_TEXT);
+const SPECIFICITY = optionalCode(GRAPH_SPECIFICITY_TEXT);
 const ATTRIBUTION = record({...CATALOG_RECORD.fields, reference: record({id: DATA, name: DATA, brand_id: DATA, specificity: SPECIFICITY,
   aliases: IDS})});
 const ENTITY = record({entity_id: DATA, identity: IDENTITY, label: DATA, label_assertion_id: DATA, basis: code(GRAPH_LABEL_BASIS_TEXT),

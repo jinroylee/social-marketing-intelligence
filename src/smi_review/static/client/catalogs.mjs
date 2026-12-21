@@ -5419,7 +5419,8 @@ export function createDisplay({fields, none, unreadable, unknown, yes, no, unkno
       }
       case 'record': {
         if (!plain(value)) return WRONG;
-        const parts = Object.entries(kind.fields).filter(([key]) => Object.hasOwn(value, key))
+        // A missing optional field is omitted; a missing `required` field (S18 graph codes) shows its label and the unreadable text.
+        const parts = Object.entries(kind.fields).filter(([key, field]) => Object.hasOwn(value, key) || field.required)
           .map(([key, field]) => [fields[key], display(field, value[key])]);
         return composite(parts, '; ');
       }

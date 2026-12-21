@@ -121,24 +121,28 @@ function codeLeaves(kind, path = []) {
 // The coded fields that the owner may write as null (a literal list; tests/test_graph_display.py checks it against real owner output):
 // the reason of an attribute assertion (`field_assertions.reason` is nullable) and the GC1 error reason (null for a body refusal).
 const NULLABLE_CODES = new Set(['attributes.[].reason', 'nodes.[].attributes.[].reason', 'reason']);
+// The coded fields that only some shapes of their record hold (C8, E90): `specificity` of a product, absent for a brand.
+const OPTIONAL_CODES = new Set(['catalogs.[].reference.specificity', 'nodes.[].catalogs.[].reference.specificity', 'interpretation.value.specificity',
+  'relationships.[].interpretation.value.specificity']);
 
 test('S18-GF3 E34 a null coded field that the owner always writes shows graph.code.unreadable, not graph.value.none', () => {
   let required = 0, nullable = 0;
   for (const [root, kind] of Object.entries(GRAPH_DISPLAY)) {
     const leaves = root === 'withheld' ? [['', kind]] : codeLeaves(kind);
     for (const [path, leaf] of leaves) {
-      const expected = NULLABLE_CODES.has(path) ? catalogs.en['graph.value.none'] : catalogs.en['graph.code.unreadable'];
-      if (NULLABLE_CODES.has(path)) nullable += 1; else required += 1;
+      const optional = NULLABLE_CODES.has(path) || OPTIONAL_CODES.has(path);
+      const expected = optional ? catalogs.en['graph.value.none'] : catalogs.en['graph.code.unreadable'];
+      if (optional) nullable += 1; else required += 1;
       for (const value of [null, undefined]) assert.equal(text(leaf, value), expected, `${root} ${path} ${value}`);
     }
   }
-  assert.ok(required > 20 && nullable === 3, `${required} ${nullable}`);
+  assert.ok(required > 20 && nullable === 3 + 4, `${required} ${nullable}`);
   // The relationship basis through the record and the path read.
   assert.equal(graphDisplayAt(GRAPH_DISPLAY.relationship, {basis: null}, ['basis']).text(tr(en)), 'This value cannot be read.');
   assert.equal(graphDisplayAt(GRAPH_DISPLAY.relationship, {basis: null}, ['basis']).text(tr(ko)), catalogs.ko['graph.code.unreadable']);
   assert.ok(text(GRAPH_DISPLAY.relationship, {relationship_id: 'r', basis: null}).includes('This value cannot be read.'));
-  // Control: an absent optional record field stays out of the record text.
-  assert.ok(!text(GRAPH_DISPLAY.relationship, {relationship_id: 'r'}).includes('This value cannot be read.'));
+  // Control: an absent optional record field stays out of the record text (the required predicate and basis are there, C8).
+  assert.ok(!text(GRAPH_DISPLAY.relationship, {relationship_id: 'r', predicate: 'author_account', basis: 'observed'}).includes('This value cannot be read.'));
 });
 
 // S18 round 1: C8 (a missing required code inside a record) -------------------------------------------------------------------
@@ -154,9 +158,11 @@ test('C8 AC13 a missing required code in a record shows the unreadable text', ()
   const basis = text(GRAPH_DISPLAY.entity, {entity_id: 'e', label: 'x'});
   assert.ok(basis.includes(`Basis: ${UNREADABLE}`), basis);
   // Near-miss controls: a missing optional reason stays omitted; a brand reference has no specificity and shows no unreadable text.
-  const withState = text(GRAPH_DISPLAY.entity, {entity_id: 'e', label: 'x', basis: 'observed', attributes: [{...caption, state: 'observed'}]});
+  // The owner writes each attribute with its state and the identity keys of its subject (smi_knowledge/graph/store.py).
+  const owned = {...caption, state: 'observed', platform: 'test', namespace: 'public', kind: 'content', native_id: 'post-1'};
+  const withState = text(GRAPH_DISPLAY.entity, {entity_id: 'e', label: 'x', basis: 'observed', attributes: [owned]});
   assert.ok(!withState.includes(UNREADABLE), withState);
-  const { reason: _reason, ...noReason } = {...caption, state: 'observed'};
+  const { reason: _reason, ...noReason } = owned;
   const omitted = text(GRAPH_DISPLAY.entity, {entity_id: 'e', label: 'x', basis: 'observed', attributes: [noReason]});
   assert.ok(!omitted.includes(UNREADABLE) && !omitted.includes('Reason'), omitted);
   const brand = text(GRAPH_DISPLAY.entity, {...entity, catalogs: [{catalog_id: 'c', digest: 'd', recorded_by: 'h', recorded_at: '2026-10-01T00:00:00+00:00',
