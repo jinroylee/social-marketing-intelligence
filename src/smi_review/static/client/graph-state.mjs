@@ -8,7 +8,8 @@
  * Facts (the F1–F10 table of AC5) and where they live:
  * - F1 pending read of a target: `targets[key].pending` `{token, cursor, mode}` (`mode` first, more, retry, reload or replay).
  * - F2 branch membership and the seed membership: the `members` of each applied page of `targets[key].pages`.
- * - F3 removed IDs of a target: `targets[key].restart` (the removed IDs); F4 failed target: `targets[key].failed`.
+ * - F3 removed IDs of a target: `targets[key].restart` (the removed IDs); F4 failed target: `targets[key].failed`, ended by an applied
+ *   `retry` or `reload` page and by a replay with no failed page (S18-GF15).
  * - F5 selection: `selection` `{kind, id}`; F6 pin and F7 dragged position: `geometry` (records `{id, x, y, pinned}`) and `dragged`.
  * - F8 camera: `camera`; F9 withheld screen: `withheld` (the reason); F10 revalidation replay: `replay`.
  * - F11 values shown: `shown`, true from the end of a replay with no failed page until the search closes. Before it a failed first
@@ -429,8 +430,6 @@ function replayStep(draft, key, request, envelope, effects) {
     replaceWithReplay(draft, key, pages, effects);
     const last = pages[pages.length - 1];
     draft.targets[key] = {...draft.targets[key], pending: null, cursor: last.info.cursor, status: last.info.data.status, info: last.info};
-    // R8 (S18-GF4): before F11 the replay that applies the seed ends the F4 of the failed first seed read.
-    if (!draft.shown) draft.targets[key] = {...draft.targets[key], failed: null};
     draft.replay = {...replay, metas, targets: {...replay.targets, [key]: {...entry, pages, done: true}}};
   } else {
     // A policy page ended the target (R9, S18-GF1): its membership is the pages that this replay applied for it before the policy
@@ -450,6 +449,9 @@ function finishReplay(draft, effects) {
   draft.replay = null;
   draft.replayResult = {ok: replay.failed === null, envelope};
   if (replay.failed !== null) return;
+  // R8, R10 (S18-GF15): a replay with no failed page ends the F4 of each target that it read (also the F4 of the failed first seed
+  // read, S18-GF4); a target that a policy page ended keeps F3. A failed replay ends no F4.
+  for (const key of Object.keys(replay.targets)) if (draft.targets[key]?.failed) draft.targets[key] = {...draft.targets[key], failed: null};
   draft.withheld = null;
   draft.shown = true;
   // A withhold cleared each branch root value; the replay reads the root again from the targets that hold it (R1).
