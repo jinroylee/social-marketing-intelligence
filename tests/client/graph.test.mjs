@@ -813,3 +813,198 @@ test('E91 each every-item assertion of the graph tests also asserts that its set
   }
   assert.ok(count > 0);
 });
+
+// S18 gatefix through the screen (S18-GF1 to GF5, GF8, GF12, GF13) ---------------------------------------------------------------
+
+test('S18-GF1 E61 a replay where the branch of m gives root_unavailable removes q and mq from the canvas and the list', async () => {
+  const s = setup();
+  await s.settle();
+  s.click(s.control(s.row(`e:${ID.A}`), 'expand'));
+  await s.settle();
+  s.click(s.control(s.row(`e:${ID.m}`), 'expand'));
+  await s.settle();
+  assert.ok(s.nodes().includes(ID.q) && s.edges().includes(REL.mq), 'control: q and mq show before the withdrawal');
+  s.world.withdrawn = true;
+  s.events.dispatchEvent(new Event('focus'));
+  await s.settle();
+  assert.equal(s.screen.state.withheld, null);
+  for (const id of [ID.m, ID.q, ID.n]) assert.ok(!s.nodes().includes(id) && !s.rows().includes(`e:${id}`), id);
+  assert.ok(!s.edges().includes(REL.mq) && !s.rows().includes(`r:${REL.mq}`));
+  assert.ok(notices(s).some(([kind, text]) => kind === 'root_unavailable' && text === T('graph.branch.rootUnavailable')), JSON.stringify(notices(s)));
+});
+
+test('S18-GF2 E20 at 24 open branches the screen shows graph.notice.clientBound and no Expand; at 8 pages no Load more and the notice', async () => {
+  const many = Array.from({length: 26}, (_, index) => hex(index + 1));
+  const s = setup({server: {page: read => (read.query.root
+    ? governedPage(read, {memberships: {b: {entity_ids: [read.query.root], relationship_ids: []}}})
+    : governedPage(read, {nodes: many.map((id, index) => ({entity_id: id, label: `e${index}`, basis: 'observed',
+      identity: {platform: 'test', namespace: 'public', kind: 'account', native_id: `e${index}`}}))}))}});
+  await s.settle();
+  const expands = () => s.all('[data-graph-control]').filter(node => node.getAttribute('data-graph-control') === 'expand');
+  for (const id of many.slice(0, 23)) { s.click(s.control(s.row(`e:${id}`), 'expand')); await s.settle(); }
+  assert.equal(s.screen.state.order.length, 23);
+  assert.ok(!notices(s).some(([kind]) => kind === 'client_bound'), 'control: 23 branches have no notice');
+  assert.equal(expands().length, 3);
+  s.click(s.control(s.row(`e:${many[23]}`), 'expand'));
+  await s.settle();
+  assert.equal(s.screen.state.order.length, 24);
+  assert.deepEqual(expands(), []);
+  assert.deepEqual(notices(s).filter(([kind]) => kind === 'client_bound'), [['client_bound', T('graph.notice.clientBound')]]);
+  // Eight seed pages with a cursor: no Load more, and the seed section has the notice.
+  const pages = setup({server: {page: read => governedPage(read, {nodes: [{entity_id: hex(700 + Number(read.query.cursor?.slice(1) ?? 0)), label: 'p',
+    basis: 'observed', identity: {platform: 'test', namespace: 'public', kind: 'account', native_id: 'p'}}], cursor: `c${Number(read.query.cursor?.slice(1) ?? 0) + 1}`})}});
+  await pages.settle();
+  for (let index = 1; index < 8; index++) {
+    assert.ok(!pages.q('[data-graph-target="seed"]').querySelectorAll('[data-graph-notice]').some(node => node.getAttribute('data-graph-notice') === 'client_bound'));
+    pages.click(pages.control(pages.q('[data-graph-list]'), 'loadMore'));
+    await pages.settle();
+  }
+  assert.equal(pages.screen.state.targets.seed.pages.length, 8);
+  assert.equal(pages.control(pages.q('[data-graph-list]'), 'loadMore'), undefined);
+  assert.ok(pages.q('[data-graph-target="seed"]').querySelectorAll('[data-graph-notice]').some(node => node.getAttribute('data-graph-notice') === 'client_bound'
+    && node.textContent === T('graph.notice.clientBound')));
+});
+
+test('S18-GF3 E34 a relationship whose basis is null shows graph.code.unreadable on the line, the name and the inspector, never None', async () => {
+  const ids = [hex(1), hex(2)];
+  const s = setup({server: {page: read => governedPage(read, {
+    nodes: ids.map((id, i) => ({entity_id: id, label: `x${i}`, basis: 'observed', identity: {platform: 'test', namespace: 'public', kind: 'account', native_id: `n${i}`}})),
+    relationships: read.query.root ? [{relationship_id: hex(9), source: ids[0], target: ids[1], predicate: 'author_account', basis: null}] : [],
+    memberships: read.query.root ? {b: {entity_ids: ids, relationship_ids: [hex(9)]}} : {}})}});
+  await s.settle();
+  s.click(s.control(s.row(`e:${ids[0]}`), 'expand'));
+  await s.settle();
+  const edge = s.all('[data-graph-edge]').find(node => node.getAttribute('data-graph-edge') === hex(9));
+  assert.equal(edge.getAttribute('data-line'), 'plain');
+  assert.equal(edge.querySelector('[data-graph-edge-label]').textContent, `${T('graph.predicate.author_account')}, ${T('graph.code.unreadable')}`);
+  assert.ok(s.row(`r:${hex(9)}`).textContent.includes(T('graph.code.unreadable')));
+  s.click(s.control(s.row(`r:${hex(9)}`), 'select'));
+  const basisLine = s.inspector().querySelectorAll('p').find(node => node.querySelector('[data-graph-label]')?.textContent === T('graph.label.basis'));
+  assert.ok(basisLine, 'the inspector has the basis line');
+  assert.ok(basisLine.textContent.endsWith(T('graph.code.unreadable')), basisLine.textContent);
+  for (const node of [edge, s.row(`r:${hex(9)}`), basisLine]) assert.ok(!node.textContent.includes(T('graph.value.none')), node.textContent);
+});
+
+test('S18-GF4 P72 E111 a failed first seed read shows the error state F4, not F9; Retry runs the replay and shows the seed', async () => {
+  let fail = errorEnvelope('unavailable', RETRY.SAME_READ);
+  const s = setup({server: {page: read => (fail ?? serve(s.world, read))}});
+  await s.settle();
+  assert.equal(s.screen.state.withheld, null);
+  assert.equal(s.q('[data-graph-error-title]').hasAttribute('hidden'), false);
+  assert.equal(s.q('[data-graph-error-title]').textContent, T('graph.error.title'));
+  assert.ok(s.q('[data-graph-status]').textContent.includes(T('error.unavailable')), s.q('[data-graph-status]').textContent);
+  assert.equal(s.q('[data-graph-status]').querySelectorAll('[data-graph-withheld]').length, 0);
+  const retry = s.control(s.q('[data-graph-status]'), 'retry');
+  assert.ok(retry && !s.control(s.q('[data-graph-status]'), 'reload'));
+  fail = null;
+  const before = s.pageReads().length;
+  s.click(retry);
+  await s.settle();
+  assert.equal(s.pageReads().length, before + 1);
+  assert.equal(s.q('[data-graph-error-title]').hasAttribute('hidden'), true);
+  assert.deepEqual(s.nodes().sort(), [ID.A, ID.B].sort());
+  assert.equal(s.control(s.q('[data-graph-status]'), 'retry'), undefined);
+  // A 404 of the first seed read offers Reload; stored_state_unreadable shows its status text with Retry.
+  const missing = setup({server: {page: () => errorEnvelope('not_found', RETRY.NEW_HUMAN_REQUEST)}});
+  await missing.settle();
+  assert.equal(missing.q('[data-graph-error-title]').hasAttribute('hidden'), false);
+  assert.ok(missing.control(missing.q('[data-graph-status]'), 'reload') && !missing.control(missing.q('[data-graph-status]'), 'retry'));
+  const unreadable = setup({server: {page: read => governedPage(read, {status: 'stored_state_unreadable'})}});
+  await unreadable.settle();
+  assert.ok(unreadable.q('[data-graph-status]').textContent.includes(T('graph.status.stored_state_unreadable')));
+  assert.ok(unreadable.control(unreadable.q('[data-graph-status]'), 'retry'));
+  // E47: an unknown page status fails the first seed read with the unreadable page text.
+  const later = setup({server: {page: read => governedPage(read, {status: 'later'})}});
+  await later.settle();
+  assert.ok(later.q('[data-graph-status]').textContent.includes(T('graph.branch.unreadable')), later.q('[data-graph-status]').textContent);
+  assert.ok(!later.q('[data-graph-status]').textContent.includes('later'));
+  for (const screen of [s, missing, unreadable, later]) screen.screen.close();
+});
+
+test('S18-GF4 after values were shown, the loss of the lease is F9 (the withheld status), not the error state', async () => {
+  const s = setup({server: {page: read => (s.fail ? withheldPage() : serve(s.world, read))}});
+  await s.settle();
+  s.fail = true;
+  s.events.dispatchEvent(new Event('focus'));
+  await s.settle();
+  assert.equal(s.screen.state.withheld, 'withheld');
+  assert.equal(s.q('[data-graph-error-title]').hasAttribute('hidden'), true);
+  assert.equal(s.q('[data-graph-status]').textContent, T('graph.withheld.withheld'));
+});
+
+test('S18-GF5 E31 E32 a body that the transport refuses fails the whole read: members stay, Retry shows, nothing throws', async () => {
+  const deep = `${'['.repeat(40)}${']'.repeat(40)}`;
+  const bodies = {deep: `{"api_version":1,"kind":"read","content_state":"governed","data":${deep}}`,
+    digits: `{"api_version":1,"kind":"read","content_state":"governed","data":{"value":${'9'.repeat(5000)}}}`,
+    large: `{"api_version":1,"kind":"read","content_state":"governed","data":{"text":"${'a'.repeat(1_048_577)}"}}`};
+  for (const [name, raw] of Object.entries(bodies)) {
+    const s = setup({server: {page: read => (read.query.root && read.query.cursor ? {raw} : serve(s.world, read))}});
+    await s.settle();
+    s.click(s.control(s.row(`e:${ID.A}`), 'expand'));
+    await s.settle();
+    const key = s.screen.state.order[0];
+    s.click(s.control(s.row(`e:${ID.A}`), 'loadMore'));
+    await s.settle();
+    assert.deepEqual(s.screen.state.targets[key].failed, {retry: 'retry', code: 'unavailable', cursor: 'A:1:before'}, name);
+    assert.ok(s.nodes().includes(ID.n) && s.nodes().includes(ID.m), `${name}: page 1 members stay`);
+    assert.ok(s.control(s.row(`e:${ID.A}`), 'retry'), name);
+    s.screen.close();
+  }
+});
+
+test('S18-GF8 E134 a number field is trimmed first, then digits with no leading zero, in the form and in the filter panel', () => {
+  const base = {text: 'a', platforms: '', namespaces: '', kinds: [], captured_from: '', captured_to: '', member_limit: '', entity_limit: '',
+    neighbor_limit: '', include_synthetic: false};
+  assert.equal(parseSearchForm({...base, member_limit: ' 7 '}).payload.member_limit, 7);
+  assert.deepEqual(parseSearchForm({...base, member_limit: '007'}).errors, ['member_limit']);
+  assert.deepEqual(parseSearchForm({...base, member_limit: ' 07'}).errors, ['member_limit']);
+  const values = {max_hops: '', node_limit: '', relationship_limit: '', work_limit: '', direction: '', kind: '', platform: '', namespace: '',
+    predicate: '', basis: '', observation: ''};
+  assert.deepEqual(parseFilterForm({...values, max_hops: ' 2 '}).filters, {max_hops: '2'});
+  assert.deepEqual(parseFilterForm({...values, node_limit: '007'}).errors, ['node_limit']);
+  assert.deepEqual(parseFilterForm({...values, work_limit: ' 07'}).errors, ['work_limit']);
+});
+
+test('S18-GF12 E100 E114 Search is disabled and a second submit sends nothing while the first GC1 has no answer', async () => {
+  const deferred = () => { let resolve; const promise = new Promise(yes => { resolve = yes; }); return {promise, resolve}; };
+  const s = setup({path: '/knowledge/graph'});
+  await s.settle();
+  field(s, '[data-graph-search]', 'text').value = 'aster';
+  const held = deferred();
+  s.server.hold['/graph/searches'] = held;
+  submit(s, '[data-graph-search]');
+  assert.equal(s.q('[data-graph-search]').querySelectorAll('button').find(node => node.getAttribute('type') === 'submit').disabled, true);
+  field(s, '[data-graph-search]', 'text').value = 'other';
+  submit(s, '[data-graph-search]');
+  held.resolve();
+  await s.settle();
+  assert.equal(s.commands.length, 1);
+  assert.equal(s.commands[0].payload.text, 'aster');
+});
+
+test('S18-GF13 Back to a URL with no search closes the search, aborts the pending GR1 read and shows the empty form', async () => {
+  const deferred = () => { let resolve; const promise = new Promise(yes => { resolve = yes; }); return {promise, resolve}; };
+  const s = setup({path: '/knowledge/graph'});
+  await s.settle();
+  field(s, '[data-graph-search]', 'text').value = 'aster';
+  const held = deferred();
+  s.server.hold[`/graph/searches/${SEARCH}`] = held;
+  submit(s, '[data-graph-search]');
+  await s.settle();
+  assert.equal(s.place.href, `${ORIGIN}/knowledge/graph?search=${SEARCH}`);
+  assert.notEqual(s.screen.state.search.headerToken, null, 'GR1 is pending');
+  s.place.history.back(s.events);
+  assert.equal(s.screen.state.search, null);
+  assert.equal(s.q('[data-graph-search]').hasAttribute('hidden'), false);
+  assert.equal(s.canvas().hasAttribute('hidden'), true);
+  held.resolve();
+  await s.settle();
+  assert.equal(s.screen.state.search, null, 'the late GR1 answer opens nothing');
+  assert.equal(s.pageReads().length, 0);
+  // Control: Back from a selection to the same search keeps the search open.
+  const same = setup();
+  await same.settle();
+  same.click(same.control(same.row(`e:${ID.A}`), 'select'));
+  same.place.history.back(same.events);
+  assert.equal(same.screen.state.search.id, SEARCH);
+});

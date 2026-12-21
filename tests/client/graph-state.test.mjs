@@ -10,9 +10,9 @@ import {join} from 'node:path';
 import test from 'node:test';
 import {pathToFileURL} from 'node:url';
 
-import {BOUNDS, SEED, geometryRecord, initialState, offered, offers, reduce, visible} from '../../src/smi_review/static/client/graph-state.mjs';
+import {BOUNDS, CONTROLS, SEED, clientBoundNotices, geometryRecord, initialState, offered, offers, reduce, visible} from '../../src/smi_review/static/client/graph-state.mjs';
 import {check} from './graph-state-check.mjs';
-import {MUTATIONS} from './graph-state-mutations.mjs';
+import {GATE_MUTATIONS, MUTATIONS} from './graph-state-mutations.mjs';
 import {ID, REL, SEARCH, Session, errorEnvelope, page, serve} from './graph-session.mjs';
 
 const CLIENT = new URL('../../src/smi_review/static/client/', import.meta.url);
@@ -350,11 +350,12 @@ test('E36 a page whose generation echo is a string or missing is ignored as stal
   }
 });
 
-test('E62 a revalidation while a branch page is pending aborts it; the old page is ignored', () => {
+test('E62 S18-GF11 a revalidation while a branch page is pending supersedes it without an abort; the old page is ignored', () => {
   const session = new Session().start().expand('A', {answer: false});
-  const old = session.read('A');
+  const old = session.take('A');
   session.send({type: 'revalidate'});
-  assert.ok(session.last.some(effect => effect.type === 'abort' && effect.token === old.token));
+  assert.ok(!session.last.some(effect => effect.type === 'abort' && effect.token === old.token));
+  assert.equal(session.state.targets[session.key('A')].pending.mode, 'replay');
   session.answer('seed');
   session.answer('A');
   assert.equal(session.state.replay, null);
@@ -712,4 +713,228 @@ test('E8 a relationship with a UUID ID (an author assertion) is held, shown and 
   // Near miss: an upper-case UUID is not an owner ID.
   session.send({type: 'popstate', search: SEARCH, selection: {kind: 'relationship', id: assertion.toUpperCase()}});
   assert.equal(session.state.selection, null);
+});
+
+// S18 gatefix (S18-GF1, GF2, GF4, GF7, GF11, GF12, GF13) ------------------------------------------------------------------------
+
+test('S18-GF1 E61 a replay where the branch of m gives root_unavailable removes every item that only that branch held', () => {
+  const run = withdrawn => {
+    const session = new Session().start().expand('A').expand('m');
+    assert.ok(shown(session.state).includes(ID.q) && visible(session.state).relationships.has(REL.mq));
+    session.world.withdrawn = withdrawn;
+    session.send({type: 'revalidate'});
+    while (session.inflight.length) session.answer(session.inflight[0].target);
+    assert.equal(session.state.replayResult.ok, true);
+    return session;
+  };
+  const after = run(true);
+  assert.equal(after.state.targets[after.key('m')].status, 'root_unavailable');
+  for (const id of [ID.m, ID.q, ID.n]) assert.ok(!shown(after.state).includes(id), NAME_OF[id]);
+  assert.ok(!visible(after.state).relationships.has(REL.mq));
+  assert.deepEqual(after.state.targets[after.key('m')].pages, []);
+  assert.ok(shown(after.state).includes(ID.A));
+  // Control: with no withdrawal the replay keeps q and mq.
+  const control = run(false);
+  assert.ok(shown(control.state).includes(ID.q) && visible(control.state).relationships.has(REL.mq));
+});
+
+test('S18-GF1 a restart page 2 inside a replay keeps only the replayed page 1 of its target; k leaves', () => {
+  const session = new Session().start().expand('A');
+  const key = session.key('A');
+  session.send({type: 'loadMore', target: key});
+  session.answer('A');
+  assert.ok(shown(session.state).includes(ID.k));
+  session.send({type: 'revalidate'});
+  session.answer('seed');
+  session.answer('A');
+  session.answer('A', read => page(read, {status: 'restart_required', root_id: ID.A, branch_id: 'branch-A'}));
+  assert.equal(session.state.replayResult.ok, true);
+  assert.ok(!shown(session.state).includes(ID.k));
+  assert.ok(shown(session.state).includes(ID.n) && shown(session.state).includes(ID.m));
+  assert.equal(session.state.targets[key].pages.length, 1);
+  assert.ok(session.state.targets[key].restart);
+});
+
+const NAME_OF = Object.fromEntries(Object.entries(ID).map(([name, id]) => [id, name]));
+
+test('S18-GF2 E20 24 open branches and 8 pages with a cursor are client bounds that stop an offer and have a notice', () => {
+  const session = new Session().start({answer: false});
+  const many = Array.from({length: 26}, (_, index) => hex(index + 1));
+  session.answer('seed', read => page(read, {nodes: many.map(id => entity(id)), cursor: 'c1'}));
+  const empty = read => page(read, {branch_id: 'x', memberships: {x: {entity_ids: [read.query.root], relationship_ids: []}}});
+  for (const root of many.slice(0, 23)) { session.send({type: 'expand', id: root}); session.answer(session.state.order.at(-1), empty); }
+  assert.deepEqual(clientBoundNotices(session.state), {branches: false, targets: []}, 'control: 23 branches and 1 seed page');
+  assert.ok(offered(session.state, 'expand', many[23]));
+  session.send({type: 'expand', id: many[23]});
+  session.answer(session.state.order.at(-1), empty);
+  assert.equal(session.state.order.length, BOUNDS.branches);
+  assert.ok(!offered(session.state, 'expand', many[24]));
+  assert.deepEqual(clientBoundNotices(session.state), {branches: true, targets: []});
+  for (let index = 1; index < 7; index++) {
+    session.send({type: 'loadMore', target: SEED});
+    session.answer('seed', read => page(read, {nodes: [entity(hex(500 + index))], cursor: `c${index + 1}`}));
+  }
+  assert.equal(session.state.targets.seed.pages.length, 7);
+  assert.deepEqual(clientBoundNotices(session.state).targets, [], 'control: 7 pages');
+  session.send({type: 'loadMore', target: SEED});
+  session.answer('seed', read => page(read, {nodes: [entity(hex(600))], cursor: 'c9'}));
+  assert.equal(session.state.targets.seed.pages.length, BOUNDS.pages);
+  assert.ok(session.state.targets.seed.cursor && !offered(session.state, 'loadMore', SEED));
+  assert.deepEqual(clientBoundNotices(session.state), {branches: true, targets: [SEED]});
+});
+
+test('S18-GF2 a cut of a held set (bound_reached) is a client bound notice of its target', () => {
+  const {session} = heldSession(1989, 0);
+  const key = session.key('A');
+  assert.deepEqual(clientBoundNotices(session.state).targets, [], 'control: below the entity bound');
+  const extra = Array.from({length: 50}, (_, index) => hex(90_000 + index));
+  session.send({type: 'loadMore', target: key});
+  session.answer('A', read => page(read, {nodes: extra.map(id => entity(id)), branch_id: 'x', memberships: {x: {entity_ids: extra, relationship_ids: []}}}));
+  assert.deepEqual(clientBoundNotices(session.state).targets, [key]);
+});
+
+test('S18-GF4 a failed first seed read keeps the error state F4 under withhold; retry runs the replay; F9 starts only after values were shown', () => {
+  const session = new Session().start({answer: false});
+  session.lose('seed');
+  assert.equal(session.state.replayResult.ok, false);
+  assert.deepEqual(session.state.targets.seed.failed, {retry: 'retry', code: null, cursor: null});
+  session.send({type: 'withhold', reason: 'unavailable'});
+  assert.equal(session.state.withheld, null);
+  assert.equal(session.state.shown, false);
+  assert.ok(offered(session.state, 'retry', SEED) && offered(session.state, 'newSearch'));
+  const seedGeneration = session.state.targets.seed.generation;
+  session.send({type: 'retry', target: SEED});
+  assert.notEqual(session.state.replay, null);
+  assert.equal(session.read('seed').query.generation, String(seedGeneration + 1));
+  session.answer('seed');
+  assert.equal(session.state.replayResult.ok, true);
+  assert.equal(session.state.targets.seed.failed, null);
+  assert.equal(session.state.shown, true);
+  assert.deepEqual(shown(session.state).sort(), [ID.A, ID.B].sort());
+  // After F11 the loss of the lease is F9.
+  session.send({type: 'withhold', reason: 'expired'});
+  assert.equal(session.state.withheld, 'expired');
+  assert.deepEqual(shown(session.state), []);
+});
+
+test('S18-GF4 E111 E37 the first seed read: 404 offers reload, stored_state_unreadable offers retry; a withhold before F11 keeps F4', () => {
+  for (const [envelope, control, code] of [[errorEnvelope('not_found', 'new-human-request'), 'reload', 'not_found'],
+    [errorEnvelope('invalid_request', 'new-human-request'), 'reload', 'invalid_request'], [errorEnvelope('unavailable', 'same-read'), 'retry', 'unavailable']]) {
+    const session = new Session().start({answer: false});
+    session.answer('seed', envelope);
+    session.send({type: 'withhold', reason: 'unavailable'});
+    assert.equal(session.state.withheld, null, code);
+    assert.deepEqual([session.state.targets.seed.failed.retry, session.state.targets.seed.failed.code], [control, code]);
+    assert.ok(offered(session.state, control, SEED), code);
+  }
+  const unreadable = new Session().start({answer: false});
+  unreadable.answer('seed', read => page(read, {status: 'stored_state_unreadable'}));
+  unreadable.send({type: 'withhold', reason: 'unavailable'});
+  assert.equal(unreadable.state.withheld, null);
+  assert.equal(unreadable.state.targets.seed.failed.code, 'stored_state_unreadable');
+  // A withhold while the first replay is still pending: the seed becomes F4, not F9.
+  const pending = new Session().start({answer: false});
+  pending.send({type: 'withhold', reason: 'expired'});
+  assert.equal(pending.state.withheld, null);
+  assert.equal(pending.state.targets.seed.failed.retry, 'retry');
+  assert.ok(offered(pending.state, 'retry', SEED));
+});
+
+test('S18-GF7 each control event without its target changes nothing and throws nothing, in each state class', () => {
+  const states = [initialState(), new Session().start({answer: false}).state, new Session().start().expand('A').state];
+  const withheld = new Session().start().expand('A');
+  withheld.send({type: 'withhold', reason: 'withheld'});
+  states.push(withheld.state);
+  for (const state of states) {
+    for (const control of CONTROLS) {
+      for (const event of [{type: control}, {type: control, target: null, id: null}, {type: control, target: undefined, id: undefined}]) {
+        if (!['expand', 'collapse', 'loadMore', 'retry', 'reload', 'select', 'pin', 'unpin', 'drag'].includes(control)) continue;
+        const result = reduce(state, event);
+        assert.equal(result.state, state, JSON.stringify(event));
+        assert.deepEqual(result.effects, []);
+      }
+    }
+  }
+  // A response or a header event with no envelope throws nothing.
+  const session = new Session().start({answer: false});
+  const read = session.read('seed');
+  assert.doesNotThrow(() => reduce(session.state, {type: 'response', token: read.token}));
+  assert.doesNotThrow(() => reduce(session.state, {type: 'response', token: read.token, envelope: 7}));
+});
+
+test('S18-GF11 a superseded page read is not aborted: filters and collapse supersede it, its late page only removes', () => {
+  const session = new Session().start().expand('A');
+  const key = session.key('A');
+  session.send({type: 'loadMore', target: key});
+  const old = session.read('A');
+  session.send({type: 'filters', filters: {basis: ['observed']}});
+  assert.ok(!session.last.some(effect => effect.type === 'abort'), 'filters aborts no page read');
+  session.answer('A');
+  const before = session.state;
+  session.send({type: 'response', token: old.token, envelope: serve(session.world, old)});
+  assert.equal(session.state, before, 'a late ok page of the superseded read changes nothing');
+  session.send({type: 'response', token: old.token, envelope: page(old, {status: 'restart_required', nodes: [entity(ID.q)],
+    unavailable_ids: {entity_ids: [ID.n], relationship_ids: []}})});
+  assert.ok(!shown(session.state).includes(ID.n) && !shown(session.state).includes(ID.q));
+  // Collapse supersedes a pending page read without an abort; a replay read and a GR1 read keep their abort.
+  const other = new Session().start().expand('B', {answer: false});
+  const branch = other.read('B');
+  other.send({type: 'collapse', target: other.key('B')});
+  assert.ok(!other.last.some(effect => effect.type === 'abort' && effect.token === branch.token));
+  const replay = new Session().start().expand('A');
+  replay.send({type: 'revalidate'});
+  const seedReplay = replay.read('seed');
+  replay.send({type: 'withhold', reason: 'expired'});
+  assert.ok(replay.last.some(effect => effect.type === 'abort' && effect.token === seedReplay.token));
+});
+
+test('S18-GF12 a second GC1 cannot start while the first has no answer; after a lost answer it can', () => {
+  const session = new Session();
+  session.send({type: 'newSearch', payload: {text: 'a'}});
+  const first = session.read('command');
+  const before = session.state;
+  const second = session.send({type: 'newSearch', payload: {text: 'b'}});
+  assert.equal(second.state, before);
+  assert.deepEqual(second.effects, []);
+  assert.ok(!offered(session.state, 'newSearch') || session.state.command !== null);
+  session.send({type: 'lost', token: first.token});
+  assert.equal(session.state.command, null);
+  session.send({type: 'newSearch', payload: {text: 'b'}});
+  assert.equal(session.inflight.filter(read => read.kind === 'command').length, 2);
+});
+
+test('S18-GF13 Back to a URL with no search closes the search, aborts the pending GR1 read and shows the empty form', () => {
+  const session = new Session();
+  session.send({type: 'open', search: SEARCH});
+  const header = session.read('header');
+  session.send({type: 'popstate', search: null, selection: null});
+  assert.ok(session.last.some(effect => effect.type === 'abort' && effect.token === header.token));
+  assert.equal(session.state.search, null);
+  assert.deepEqual(offers(session.state).map(item => item.control), ['newSearch']);
+  // With a shown search and a pending branch read: every read of the search is aborted, nothing stays visible.
+  const open = new Session().start().expand('A', {answer: false});
+  const branch = open.read('A');
+  open.send({type: 'select', kind: 'entity', id: ID.A});
+  open.send({type: 'popstate', search: null, selection: null});
+  assert.ok(open.last.some(effect => effect.type === 'abort' && effect.token === branch.token));
+  assert.equal(open.state.search, null);
+  assert.equal(open.state.selection, null);
+  assert.deepEqual(shown(open.state), []);
+  // Control: Back to the same search keeps it open.
+  const same = new Session().start();
+  same.send({type: 'popstate', search: SEARCH, selection: null});
+  assert.equal(same.state.search.id, SEARCH);
+});
+
+test('S18 gatefix: one mutation of each gate fix makes the checker fail with the rule that holds it', {timeout: 600_000}, async () => {
+  const source = readFileSync(new URL('graph-state.mjs', CLIENT), 'utf8');
+  assert.ok(GATE_MUTATIONS.length === 5);
+  for (const [gate, rule, depth, old, replacement] of GATE_MUTATIONS) {
+    assert.equal(source.split(old).length, 2, `${gate}: the mutated text is in the module once`);
+    const dir = mkdtempSync(join(tmpdir(), 'graph-gate-mutation-'));
+    for (const name of ['graph-layout.mjs', 'registry.mjs']) copyFileSync(new URL(name, CLIENT), join(dir, name));
+    writeFileSync(join(dir, 'graph-state.mjs'), source.replace(old, replacement));
+    const result = await check({module: pathToFileURL(join(dir, 'graph-state.mjs')).href, firstOnly: true, depth});
+    assert.ok(Object.keys(result.violations).some(text => text.startsWith(`${rule} `)), `${gate}: ${JSON.stringify(result.violations)}`);
+  }
 });

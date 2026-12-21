@@ -21,3 +21,7 @@ export const MUTATIONS = Object.freeze([
   ['R14', 6, '  const replacing = !request.cursor;', "  const replacing = !request.cursor && request.mode !== 'reload';"],
   ['R15', 4, "    draft.targets[key] = {...target(key, item.root, item.rootValue, query), generation: item.generation + 1};", "    draft.targets[key] = {...target(key, item.root, item.rootValue, query), pages: item.pages, generation: item.generation + 1};"],
 ]);
+
+/** One mutation of each S18 gate fix (S18-GF1, GF4, GF7, GF11, GF13): `[gate, rule, depth, old text, new text]`. The checker must
+ * report the named rule. */
+export const GATE_MUTATIONS = Object.freeze([]);

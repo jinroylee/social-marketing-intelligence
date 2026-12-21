@@ -102,3 +102,40 @@ test('AC12 an attribute field metric:<name> shows the metric text; another field
   assert.equal(text(field, 'robot'), 'Another source field');
   assert.equal(text(field, 3), 'This value cannot be read.');
 });
+
+/** Every leaf path of a schema kind whose kind is `code`: a record field adds its key, a list item adds `[]`, an exact shape adds its
+ * fields; `[path, kind]` pairs. */
+function codeLeaves(kind, path = []) {
+  switch (kind.kind) {
+    case 'record': return Object.entries(kind.fields).flatMap(([key, field]) => codeLeaves(field, [...path, key]));
+    case 'list': return codeLeaves(kind.item, [...path, '[]']);
+    case 'entries': return codeLeaves(kind.item, [...path, '*']);
+    case 'exact': return kind.shapes.flatMap(shape => codeLeaves(shape, path));
+    case 'value': return kind.object ? codeLeaves(kind.object, path) : [];
+    case 'code': return [[path.join('.'), kind]];
+    default: return [];
+  }
+}
+
+// The coded fields that the owner may write as null (a literal list; tests/test_graph_display.py checks it against real owner output):
+// the reason of an attribute assertion (`field_assertions.reason` is nullable) and the GC1 error reason (null for a body refusal).
+const NULLABLE_CODES = new Set(['attributes.[].reason', 'nodes.[].attributes.[].reason', 'reason']);
+
+test('S18-GF3 E34 a null coded field that the owner always writes shows graph.code.unreadable, not graph.value.none', () => {
+  let required = 0, nullable = 0;
+  for (const [root, kind] of Object.entries(GRAPH_DISPLAY)) {
+    const leaves = root === 'withheld' ? [['', kind]] : codeLeaves(kind);
+    for (const [path, leaf] of leaves) {
+      const expected = NULLABLE_CODES.has(path) ? catalogs.en['graph.value.none'] : catalogs.en['graph.code.unreadable'];
+      if (NULLABLE_CODES.has(path)) nullable += 1; else required += 1;
+      for (const value of [null, undefined]) assert.equal(text(leaf, value), expected, `${root} ${path} ${value}`);
+    }
+  }
+  assert.ok(required > 20 && nullable === 3, `${required} ${nullable}`);
+  // The relationship basis through the record and the path read.
+  assert.equal(graphDisplayAt(GRAPH_DISPLAY.relationship, {basis: null}, ['basis']).text(tr(en)), 'This value cannot be read');
+  assert.equal(graphDisplayAt(GRAPH_DISPLAY.relationship, {basis: null}, ['basis']).text(tr(ko)), catalogs.ko['graph.code.unreadable']);
+  assert.ok(text(GRAPH_DISPLAY.relationship, {relationship_id: 'r', basis: null}).includes('This value cannot be read'));
+  // Control: an absent optional record field stays out of the record text.
+  assert.ok(!text(GRAPH_DISPLAY.relationship, {relationship_id: 'r'}).includes('This value cannot be read'));
+});

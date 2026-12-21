@@ -66,6 +66,8 @@ export function setup({path = `/knowledge/graph?search=${SEARCH}`, server: chang
       reads.push(read);
       const answer = server.page(read);
       if (answer === 'lost') throw new TypeError('network');
+      // `{raw}`: the exact body text, for transport bounds that JSON.stringify cannot make (a number of 5,000 digits).
+      if (typeof answer.raw === 'string') return new Response(answer.raw, {status: 200, headers: {'content-type': 'application/json'}});
       return respond(answer.kind === 'error' ? 503 : 200, {api_version: 1, correlation_id: CID, allowed_actions: [], ...answer});
     }
     if (/^\/graph\/searches\/[^/]+$/.test(route)) {

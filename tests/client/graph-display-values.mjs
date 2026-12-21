@@ -2,7 +2,8 @@
  *
  * Argument: a JSON file `{values: {root: [value, ...]}}` whose roots are GRAPH_DISPLAY roots. The script prints `REPORT <json>`:
  * `maps` (the codes of each graph code map, by catalog prefix), `schema` (every leaf path of each root, `[]` for a list item),
- * `visited` (the leaf paths that the values hold, with `codes` the code leaves that hold a string), and for each locale (`en`, `ko`)
+ * `visited` (the leaf paths that the values hold, with `codes` the code leaves that hold a string and `nulls` the code leaves that hold
+ * null), and for each locale (`en`, `ko`)
  * and root the text and the codes of `graphDisplay` for each value.
  */
 import {readFile} from 'node:fs/promises';
@@ -49,15 +50,16 @@ function visit(kind, value, path, found) {
     default:
       found.leaves.add(path.join('.'));
       if (['code', 'field', 'missing'].includes(kind.kind) && typeof value === 'string') found.codes.add(path.join('.'));
+      if (kind.kind === 'code' && value === null) found.nulls.add(path.join('.'));
   }
 }
 
 const report = {maps: Object.fromEntries(Object.entries(GRAPH_CODE_MAPS).map(([prefix, map]) => [prefix, Object.keys(map)]))};
 report.schema = Object.fromEntries(Object.entries(GRAPH_DISPLAY).map(([root, kind]) => [root, leaves(kind)]));
 report.visited = Object.fromEntries(Object.entries(values).map(([root, items]) => {
-  const found = {leaves: new Set(), codes: new Set()};
+  const found = {leaves: new Set(), codes: new Set(), nulls: new Set()};
   for (const value of items) visit(GRAPH_DISPLAY[root], value, [], found);
-  return [root, {leaves: [...found.leaves].sort(), codes: [...found.codes].sort()}];
+  return [root, {leaves: [...found.leaves].sort(), codes: [...found.codes].sort(), nulls: [...found.nulls].sort()}];
 }));
 for (const locale of ['en', 'ko']) {
   const i18n = createI18n(undefined, locale);

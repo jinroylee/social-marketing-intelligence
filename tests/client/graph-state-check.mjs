@@ -6,13 +6,15 @@
  *
  * The world: a seed with one cursor (page 1: the entities A and B; page 2: S), two roots A and B whose branches share the entity n and
  * the relationship r (A–n, n–m and B–n, n–m), a root X = m on the hop-2 entity m of A, one Load more each (A page 2: k), a filter
- * change (`basis=observed`: the branches lose m and r), a withdrawal of n (first pages then omit n and its relationships; a read with a
- * cursor issued before it gives `restart_required` with `unavailable_ids` [n]), lost and late responses (each answer can arrive in any
- * order, or be lost), a revalidation, a withhold, a popstate and a language change. The server echoes the request generation; a
+ * change (`basis=observed`: the branches lose m and r), a withdrawal of n and of the root m (first pages then omit n, m and their
+ * relationships; a read of the branch of m gives `root_unavailable`; a read with a cursor issued before it gives `restart_required` with
+ * `unavailable_ids` [n, m]), lost and late responses (each answer can arrive in any order, or be lost; a superseded page read is not
+ * aborted, S18-GF11), a revalidation, a withhold, a popstate with and without a search, and a language change. The server echoes the request generation; a
  * generation is compared relative to the current value of its target, and request tokens are renumbered, so the state set is finite.
  *
  * In every reached state the checker compares `offers(state)` with `offerRule` (written from the AC5 text, R13) and fires each control
- * pair that is not offered: the state must not change and no effect may come. Each transition is checked against the positive oracle of
+ * pair that is not offered, and each control event without its target (S18-GF7): the state must not change, no effect may come and no
+ * exception may escape. Each transition is checked against the positive oracle of
  * each rule R1–R15 (see `ORACLES`). Run a profile by hand: `node tests/client/graph-state-check.mjs [--profile deep] [--state PATH]`.
  */
 import {createHash} from 'node:crypto';
@@ -66,8 +68,9 @@ export function serve(world, read) {
   const governed = data => ({kind: 'read', content_state: 'governed', data, checked_at: TIMES[world.withdrawn ? 1 : 0],
     display_valid_until: '2026-10-01T00:10:00+00:00', frontier: {knowledge: world.withdrawn ? 'after' : 'before'}});
   if (query.cursor && world.withdrawn && query.cursor.endsWith(':before')) {
-    return governed({...base, status: 'restart_required', unavailable_ids: {entity_ids: [ID.n], relationship_ids: []}});
+    return governed({...base, status: 'restart_required', unavailable_ids: {entity_ids: [ID.n, ID.m], relationship_ids: []}});
   }
+  if (world.withdrawn && rootName === 'm') return governed({...base, status: 'root_unavailable'});
   const index = query.cursor ? Number(query.cursor.split(':')[1]) : 0;
   const cursorFor = next => `${rootName ?? 'seed'}:${next}:${world.withdrawn ? 'after' : 'before'}`;
   if (!rootName) {
@@ -77,8 +80,9 @@ export function serve(world, read) {
   const filtered = query.basis !== undefined;
   const pages = branchPages(rootName, filtered);
   const [members, links, more] = pages[Math.min(index, pages.length - 1)];
-  const kept = members.filter(name => !(world.withdrawn && name === 'n'));
-  const keptLinks = links.filter(name => !(world.withdrawn && ENDS[name].includes('n')));
+  const gone = name => world.withdrawn && (name === 'n' || name === 'm');
+  const kept = members.filter(name => !gone(name));
+  const keptLinks = links.filter(name => !ENDS[name].some(gone));
   const items = kept.filter(name => name !== rootName);
   return governed({...base, status: items.length || keptLinks.length ? 'ok' : 'empty', nodes: items.map(name => node(name, rootName)),
     relationships: keptLinks.map(edge), cursor: more ? cursorFor(index + 1) : null,
@@ -97,7 +101,7 @@ function start(module) {
   const read = opened.effects.find(effect => effect.type === 'read');
   state = module.reduce(state, HEADER(read.token)).state;
   const revalidated = module.reduce(state, {type: 'revalidate'});
-  return {state: revalidated.state, world: {withdrawn: false}, inflight: inflight([], revalidated.effects), used: {}};
+  return {state: revalidated.state, world: {withdrawn: false}, inflight: inflight([], revalidated.effects), used: {}, shown: false};
 }
 
 function inflight(list, effects) {
@@ -134,6 +138,8 @@ function computeVisible(state) {
 }
 
 const CAMERA = ['pan', 'zoom', 'fit', 'resetCamera'];
+// The controls whose event names a target (an item ID, a selection target or a target key).
+const TARGET_CONTROLS = ['expand', 'collapse', 'loadMore', 'retry', 'reload', 'select', 'pin', 'unpin', 'drag'];
 
 /** The offer rule of the contract text (R13 with R4, R7, R8, R9, R10, R14 and the controls table of AC15). */
 export function offerRule(state, {control, target}) {
@@ -220,6 +226,8 @@ function steps(model, module, profile) {
   if (allowed('withhold')) result.push(['withhold', () => ({model: spend('withhold'), event: {type: 'withhold', reason: 'expired'}})]);
   if (allowed('withdraw')) result.push(['withdraw(n)', () => ({model: spend('withdraw', {world: {withdrawn: true}}), event: null})]);
   if (allowed('selection')) result.push(['popstate(e:n)', () => ({model: spend('selection'), event: {type: 'popstate', search: SEARCH, selection: {kind: 'entity', id: ID.n}}})]);
+  // S18-GF13: Back to a URL with no search closes the open search.
+  if (allowed('selection') && model.state.search) result.push(['popstate()', () => ({model: spend('selection'), event: {type: 'popstate', search: null, selection: null}})]);
   if (allowed('language')) result.push(['language', () => ({model: spend('language'), event: {type: 'language'}})]);
   if (allowed('geometry') && model.state.drag) result.push(['dragCancel', () => ({model: spend('geometry'), event: {type: 'dragCancel'}})]);
   return result;
@@ -250,7 +258,7 @@ function canonical(model) {
   };
   const inflightKey = model.inflight.map(read => [tokenName(read.token), read.target, read.query.cursor ?? null, read.query.basis ?? null,
     Number(read.query.generation) - (generations[read.target] ?? Number(read.query.generation) + 99)]).sort();
-  return createHash('sha1').update(JSON.stringify([model.state, inflightKey, model.world], replacer)).digest('base64');
+  return createHash('sha1').update(JSON.stringify([model.state, inflightKey, model.world, model.shown], replacer)).digest('base64');
 }
 
 const USED = Object.keys(BUDGET);
@@ -294,6 +302,11 @@ export const ORACLES = {
   R2(before, event, after) {
     const changes = ['select', 'clearSelection', 'popstate', 'open', 'searchResult', 'close'];
     if (!changes.includes(event.type) && !same(before.state.selection, after.state.selection)) return 'R2 selection changed by another event';
+    // AC2 History (S18-GF13): Back to a URL with no search closes the open search; its aborts are checked by R6.
+    if (event.type === 'popstate' && event.search === null && before.state.search) {
+      if (after.state.search !== null || after.state.selection !== null) return 'R2 popstate with no search did not close the search';
+      if (Object.values(after.state.targets).some(item => item.pending) || modelVisible(after.state).entities.size) return 'R2 popstate with no search kept a read or an item';
+    }
     return null;
   },
   R3(before, event, after) {
@@ -315,7 +328,10 @@ export const ORACLES = {
   },
   R5(before, event, after, effects) {
     const was = before.state.targets, now = after.state.targets;
-    if (event.type === 'revalidate' && before.state.replay === null) {
+    // R8 (S18-GF4): before F11, retry(seed) or reload(seed) after a failed first seed read starts the replay of R10.
+    const firstLoad = ['retry', 'reload'].includes(event.type) && event.target === 'seed' && !before.shown && Boolean(before.state.search?.header);
+    if (firstLoad && after.state.replay === null) return 'R5 retry of the failed first seed read did not start the replay';
+    if ((event.type === 'revalidate' || firstLoad) && before.state.replay === null) {
       for (const key of Object.keys(was)) if (now[key].generation !== was[key].generation + 1) return 'R5 revalidate did not add 1 to each generation';
       return null;
     }
@@ -336,7 +352,7 @@ export const ORACLES = {
       const read = reads(effects)[0];
       if (!read || read.query.cursor !== was[event.target].cursor || read.query.generation !== String(was[event.target].generation)) return 'R5 loadMore did not send the target cursor and generation';
     }
-    if (event.type === 'retry') {
+    if (event.type === 'retry' && !firstLoad) {
       const read = reads(effects)[0];
       if (!read || (read.query.cursor ?? null) !== was[event.target].failed.cursor || read.query.generation !== String(was[event.target].generation)) {
         return 'R5 retry did not send the same cursor with the current generation';
@@ -345,7 +361,10 @@ export const ORACLES = {
     return null;
   },
   R6(before, event, after, effects, module, extra) {
-    if (extra.superseded.length) return `R6 a superseded read got no abort effect (${extra.superseded.join(',')})`;
+    for (const read of extra.dropped) {
+      if (read.abort && !extra.aborted.has(read.token)) return `R6 a superseded ${read.kind} read got no abort effect`;
+      if (!read.abort && extra.aborted.has(read.token)) return `R6 a superseded ${read.kind} read was aborted`;
+    }
     if (event.type !== 'response') return null;
     const pending = Object.values(before.state.targets).some(item => item.pending?.token === event.token);
     const data = event.envelope?.data;
@@ -379,6 +398,10 @@ export const ORACLES = {
   R9(before, event, after) {
     if (event.type === 'withhold' && before.state.search) {
       if (modelVisible(after.state).entities.size) return 'R9 withhold left a visible item';
+      // S18-GF4: F9 only after a lease held values (F11); before that the failed first seed read keeps the error state F4.
+      if (before.shown && after.state.withheld === null) return 'R9 withhold after F11 did not start F9';
+      if (!before.shown && after.state.withheld !== null) return 'R9 withhold before F11 started F9';
+      if (!before.shown && !after.state.targets.seed?.failed) return 'R9 withhold before F11 did not keep the seed failed (F4)';
       if (!same(before.state.geometry, after.state.geometry)) return 'R9 withhold changed the geometry';
       for (const key of Object.keys(after.state.targets)) {
         if (!same([...membersOf(before.state.targets[key]).entities].sort(), [...membersOf(after.state.targets[key]).entities].sort())) return 'R9 withhold changed a membership';
@@ -410,6 +433,19 @@ export const ORACLES = {
       const envelope = after.state.replayResult.envelope;
       if (after.state.replayResult.ok) {
         if (after.state.withheld !== null) return 'R10 a successful replay did not end F9';
+        // S18-GF1: an ID that no replayed membership holds is removed, also when a policy page ended its target.
+        const held = {entities: new Set(), relationships: new Set()};
+        const hold = members => { members.entities.forEach(id => held.entities.add(id)); members.relationships.forEach(id => held.relationships.add(id)); };
+        for (const entry of Object.values(before.state.replay.targets)) for (const page of entry.pages) hold(page.members);
+        const data = event.type === 'response' ? event.envelope?.data : null;
+        if (data && ['ok', 'empty'].includes(data.status)) {
+          if (data.root_id === null) hold({entities: data.nodes.map(item => item.entity_id), relationships: []});
+          else hold({entities: data.memberships[data.branch_id].entity_ids, relationships: data.memberships[data.branch_id].relationship_ids});
+        }
+        const view = modelVisible(after.state);
+        if ([...view.entities.keys()].some(id => !held.entities.has(id)) || [...view.relationships.keys()].some(id => !held.relationships.has(id))) {
+          return 'R10 an item that no replayed membership holds stays visible';
+        }
         if (envelope.content_state === 'governed' && Object.keys(envelope.frontier).length !== before.state.replay.metas.length + (event.type === 'response' && event.envelope?.content_state === 'governed' && !['restart_required', 'root_unavailable'].includes(event.envelope.data.status) ? 1 : 0)) {
           return 'R10 the replay frontier does not have one entry for each applied page';
         }
@@ -457,10 +493,25 @@ export const ORACLES = {
   },
 };
 
-function superseded(before, after, effects) {
+/** The reads that an event ends without an answer (R6 with S18-GF11): each `{token, kind, abort}` where `abort` is whether the
+ * contract requires an `abort` effect. A header, command or replay read gets one; so does every read of a search that `open` of
+ * another search, `popstate` with no search or `close` ends. A superseded PR page read gets none: it finishes and applies only
+ * removals. `aborted` holds the tokens of the abort effects. */
+function dropped(before, event, after, effects) {
   const aborted = new Set(effects.filter(effect => effect.type === 'abort').map(effect => effect.token));
+  const ends = ['open', 'close'].includes(event.type) || (event.type === 'popstate' && after.state.search?.id !== before.state.search?.id);
   const still = new Set(Object.values(after.state.targets).map(item => item.pending?.token).filter(Boolean));
-  return Object.values(before.state.targets).map(item => item.pending?.token).filter(token => token && !still.has(token) && !aborted.has(token));
+  const result = [];
+  for (const item of Object.values(before.state.targets)) {
+    const token = item.pending?.token;
+    if (!token || still.has(token) || token === event.token) continue;
+    result.push({token, kind: `page ${item.pending.mode}`, abort: ends || item.pending.mode === 'replay'});
+  }
+  const header = before.state.search?.headerToken;
+  if (header && after.state.search?.headerToken !== header && event.token !== header) result.push({token: header, kind: 'header', abort: true});
+  const command = before.state.command?.token;
+  if (command && after.state.command?.token !== command && event.token !== command) result.push({token: command, kind: 'command', abort: true});
+  return {dropped: result, aborted};
 }
 
 // Exploration -----------------------------------------------------------------------------------------------------------------
@@ -479,6 +530,12 @@ export async function check({module: path = new URL('../../src/smi_review/static
   covered(visited, canonical(first), usage(first));
   let frontier = [{model: first, path: []}], transitions = 0, depth = 0, exhausted = false;
   const checkState = (model, path) => {
+    // S18-GF7: a control event without its target changes nothing and throws nothing.
+    for (const control of TARGET_CONTROLS) {
+      let fired;
+      try { fired = module.reduce(model.state, {type: control}); } catch (error) { report(`R13 ${control} without a target threw`, [...path, control]); continue; }
+      if (fired.state !== model.state || fired.effects.length) report(`R13 ${control} without a target changed the state`, [...path, control]);
+    }
     const offered = module.offers(model.state);
     for (const pair of candidates(model.state)) {
       const rule = offerRule(model.state, pair), actual = offered.some(item => item.control === pair.control && item.target === pair.target);
@@ -506,7 +563,11 @@ export async function check({module: path = new URL('../../src/smi_review/static
           const answered = event.type === 'response' || event.type === 'lost';
           after = {...stepped, state: result.state,
             inflight: inflight(answered ? stepped.inflight.filter(read => read.token !== event.token) : stepped.inflight, effects)};
-          const extra = {superseded: superseded(stepped, after, effects).filter(token => token !== event.token)};
+          // F11 (S18-GF4): a lease held values from the end of a replay with no failed page until the search closes.
+          const ended = stepped.state.replay !== null && after.state.replay === null && after.state.replayResult?.ok === true;
+          const closes = ['open', 'close'].includes(event.type) || (event.type === 'popstate' && after.state.search?.id !== stepped.state.search?.id);
+          after = {...after, shown: closes ? ended : stepped.shown || ended};
+          const extra = dropped(stepped, event, after, effects);
           for (const [rule, oracle] of Object.entries(ORACLES)) {
             const broken = oracle(stepped, event, after, effects, module, extra);
             if (broken) report(broken, [...path, label]);

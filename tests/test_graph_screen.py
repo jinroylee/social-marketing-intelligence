@@ -472,3 +472,37 @@ def test_ac1_csp_header_is_the_base_text(served):
     assert status == 200
     assert headers['Content-Security-Policy'] == ("default-src 'none'; style-src 'self'; script-src 'self'; form-action 'self'; "
                                                   "frame-ancestors 'none'; base-uri 'none'; connect-src 'self'")
+
+
+# S18 gatefix: router order (S18-GF9) and the retired form POST (S18-GF10) ----------------------------------------------------
+
+@pytest.mark.parametrize(('raw', 'reason'), [
+    # The envelope keys and `request_id` of the shared router come first: reason null, also when the payload breaks the writer rule.
+    ('{"request_id": "NOT-A-UUID", "payload": {"text": "a\\u0000b"}}', None),
+    ('{"request_id": "%s", "payload": {"text": "a\\u0000b"}, "extra": 1}', None),
+    ('{"payload": {"text": "a\\u0000b"}}', None),
+    # Inside `payload` the writer rule comes before the payload keys and types.
+    ('{"request_id": "%s", "payload": {"text": "a\\u0000b", "extra": 1}}', 'invalid_graph_scope'),
+    ('{"request_id": "%s", "payload": {"text": "a\\u0000b", "member_limit": true}}', 'invalid_graph_scope'),
+    # Control: keys and types alone give reason null.
+    ('{"request_id": "%s", "payload": {"text": "ab", "extra": 1}}', None),
+])
+def test_gf9_gc1_checks_the_envelope_then_the_writer_rule_then_payload_keys(served, raw, reason):
+    f1, client, _ = served
+    body = raw.replace('%s', str(uuid.uuid4())).encode()
+    refused(client.post(SEARCHES, raw=body), reason=reason)
+    assert search_rows(f1.db) == 0
+
+
+def test_gf10_post_knowledge_graph_is_404_with_a_valid_token_and_a_body_after_the_shared_checks(served, no_owner_call):
+    f1, client, url = served
+    before = search_rows(f1.db)
+    # A valid CSRF token with a non-empty form body and with a JSON body: 404, no Location, no row, no owner call.
+    status, headers, _ = request(url, 'POST', '/knowledge/graph', {'csrf': client.app.csrf, 'text': 'Aster'})
+    assert status == 404 and 'Location' not in headers
+    status, _, _ = exchange(url, 'POST', '/knowledge/graph', {'text': 'Aster'}, headers={'X-CSRF-Token': client.app.csrf})
+    assert status == 404
+    # The shared checks run first: a wrong token is the shared CSRF refusal, not 404.
+    status, _, _ = request(url, 'POST', '/knowledge/graph', {'csrf': 'wrong', 'text': 'Aster'})
+    assert status == 422
+    assert search_rows(f1.db) == before and no_owner_call == []

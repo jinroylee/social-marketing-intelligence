@@ -169,6 +169,25 @@ ORDINARY_WORDS = {'biography', 'profile', 'followers', 'fees', 'availability', '
                   'likes', 'comments', 'shares', 'saves', 'handle', 'nickname', 'following'}
 
 
+# The coded fields that the owner may write as null (S18-GF3): the reason of an attribute assertion (`field_assertions.reason` is
+# nullable) and the GC1 error reason. `NULLABLE_CODES` of tests/client/graph-display.test.mjs has the same paths.
+NULLABLE_CODES = {'page': {'nodes.[].attributes.[].reason'}, 'entity': {'attributes.[].reason'}, 'relationship': set(), 'header': set(),
+                  'command': set()}
+
+
+def test_gf3_real_owner_output_holds_null_only_in_the_nullable_coded_fields(stack, monkeypatch, tmp_path):
+    _, values = real_values(stack, monkeypatch)
+    values = json.loads(json.dumps(values, default=str))
+    report = _show(tmp_path, values)
+    nulls = {root: set(report['visited'][root]['nulls']) for root in NULLABLE_CODES}
+    for root, allowed in NULLABLE_CODES.items():
+        assert nulls[root] <= allowed, (root, sorted(nulls[root] - allowed))
+    # The real output holds a null attribute reason, so the nullable list is not empty for a wrong reason.
+    assert nulls['entity'] == {'attributes.[].reason'}
+    # Each coded field that holds a string in the real output and is not nullable shows its text, never graph.value.none.
+    assert report['visited']['relationship']['codes'] and 'basis' in report['visited']['relationship']['codes']
+
+
 def test_e124_catalog_entity_non_observed_attribute_automation_producer_and_incoming_direction(stack, monkeypatch, tmp_path):
     _, values = real_values(stack, monkeypatch)
     catalog = next(node for node in values['entity'] if 'reference_id' in node['identity'])
