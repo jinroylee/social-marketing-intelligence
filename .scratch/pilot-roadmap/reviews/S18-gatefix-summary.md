@@ -48,3 +48,17 @@ Commits on `integration/pilot-roadmap` after 37a3e62e:
 - check_client, check_docs, ruff, lint-imports and the client literal scan: pass.
 - Focused pytest (test_graph_screen.py, test_graph_display.py, test_graph_parity.py): 133 passed after one correction of a new GF10 assertion.
 - No full pytest run.
+
+## Gatefix2 (S18-GF14, S18-GF15)
+
+Commits: `a99ff413` (contract), `577715cb` (tests, failing), `958ed493` (code and docs), `4e3af7d8` (two tests require a non-empty set).
+
+| Item | Code change | Where |
+|---|---|---|
+| S18-GF15 | At the end of a replay with no failed page, F4 of each target that the replay read is cleared. A failed replay clears no F4. A target that a policy page ended keeps F3 and `reload`. | `graph-state.mjs` `finishReplay` |
+| S18-GF14 | None (contract and tests). | AC9, E65, E127; `graph-layout.test.mjs` |
+
+- Checker: R10 has two new checks (a good replay leaves no F4; a failed replay ends no F4). `GATE2_MUTATIONS` has one entry (R10, depth 6).
+- Default profile: 417,924 states in 164 s, no violation.
+- Node (four graph files): 128 of 128 passed. Recorder: the S18 set (4, 5, 42).
+- Existing test lines changed: none.
