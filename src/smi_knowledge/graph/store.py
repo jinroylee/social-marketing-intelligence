@@ -387,8 +387,8 @@ class KnowledgeGraph:
         traversal_method_version, selection_method_version, query_result_id, include_synthetic, scope}``. ``scope`` is the
         stored document. ``include_synthetic`` is true when the pinned query result holds synthetic members: the public
         ``KnowledgeQueries.support_references`` probe with no observation refuses such a result. A stored value that fails
-        the checks of ``_stored_header`` gives only ``{search_id, workspace_id, status: "stored_state_unreadable",
-        checked_at}``. A malformed ID raises ``invalid_graph_selection``; an unknown or foreign ID ``graph_search_not_found``.
+        the checks of ``_stored_header``, or a ``created_at`` that the driver cannot decode, gives only ``{search_id, workspace_id,
+        status: "stored_state_unreadable", checked_at}``. A malformed ID raises ``invalid_graph_selection``; an unknown or foreign ID ``graph_search_not_found``.
         """
         actor.require_workspace(self.workspace_id)
         try:
@@ -398,13 +398,17 @@ class KnowledgeGraph:
             raise EvidenceError('invalid_graph_selection') from error
         with self.db.connect() as connection:
             now = connection.execute('SELECT now() AS now').fetchone()['now']
-            row = connection.execute('SELECT id,query_result_id,scope::text AS scope,producer_id,producer_kind,method_version,created_at '
+            # created_at is NULL when the driver cannot decode it (S18-R1-C5): the text loader of psycopg decodes a finite
+            # timestamptz whose year in the session time zone is 1 to 9999; any other value would raise and give a 503.
+            row = connection.execute('SELECT id,query_result_id,scope::text AS scope,producer_id,producer_kind,method_version,'
+                                     "CASE WHEN isfinite(created_at) AND created_at AT TIME ZONE current_setting('TimeZone') >= '0001-01-01' "
+                                     "AND created_at AT TIME ZONE current_setting('TimeZone') < '10000-01-01' THEN created_at END AS created_at "
                                      'FROM knowledge_graph_searches WHERE id=%s AND workspace_id=%s',
                                      (search_id, self.workspace_id)).fetchone()
             if row is None:
                 raise EvidenceError('graph_search_not_found')
             scope = _stored_scope(row['scope'])
-            if (scope is None or not isinstance(row['producer_id'], str) or not row['producer_id']
+            if (scope is None or row['created_at'] is None or not isinstance(row['producer_id'], str) or not row['producer_id']
                     or row['producer_kind'] not in {'human', 'automation'} or not isinstance(row['method_version'], str) or not row['method_version']):
                 return _unreadable_header(search_id, self.workspace_id, now)
             try:
