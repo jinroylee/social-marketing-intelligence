@@ -122,8 +122,8 @@ SCOPE_CODES = frozenset({INVALID_GRAPH_SCOPE, 'invalid_knowledge_query_scope'})
 GRAPH_VALUE_UNREADABLE = 'graph_value_unreadable'
 GR1_SHAPE = reply.ReplyShape(GRAPH_VALUE_UNREADABLE)
 # Each GC1 payload key and its default; an omitted key takes its default.
-PAYLOAD_DEFAULTS = {'text': '', 'platforms': [], 'namespaces': [], 'kinds': [], 'captured_from': None, 'captured_to': None,
-                    'member_limit': 100, 'entity_limit': 50, 'neighbor_limit': 20, 'include_synthetic': False}
+PAYLOAD_DEFAULTS: dict[str, Any] = {'text': '', 'platforms': [], 'namespaces': [], 'kinds': [], 'captured_from': None, 'captured_to': None,
+                                    'member_limit': 100, 'entity_limit': 50, 'neighbor_limit': 20, 'include_synthetic': False}
 LIMIT_RANGES = {'member_limit': 100, 'entity_limit': 100, 'neighbor_limit': 50}
 KINDS = frozenset({'account', 'content', 'brand', 'product'})
 MAX_TIME_LENGTH = 40
