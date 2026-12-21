@@ -50,3 +50,5 @@
 - S18-GF11: A superseded page read is not aborted: it finishes and applies only removals (a late `restart_required` page). The `abort` effect stays for header, command and replay reads.
 - S18-GF12: A second GC1 cannot start while the first has no answer; it is possible only after Back or a lost answer.
 - S18-GF13: Back to a URL with no `search` closes the open search, aborts a pending header read and shows the empty form.
+- S18-GF14: Equal coordinates for the same visible set hold after `relayout`; before it, existing unpinned positions stay (AC9). E65 and E127 say this.
+- S18-GF15: A replay that applies every page of a target ends the F4 error state of that target (the F4 table has this end event), and the screen shows its items again; a failed replay does not end it.
