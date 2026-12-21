@@ -24,12 +24,13 @@ export const PROFILES = Object.freeze({
 });
 // The largest number of each world or user event in one sequence; answers of reads are not counted against the budget, only the depth.
 // Groups share one budget: `camera` (pan, zoom, fit, reset camera), `layout` (relayout, reset positions, layout mode), `geometry` (pin,
-// unpin, drag, drag cancel) and `selection` (select, clear selection, popstate). The deep profile doubles each group budget.
+// drag, drag cancel) and `selection` (select, popstate). Clear selection and unpin have budgets of their own (`clear`, `unpinning`),
+// because each needs a select or a pin first: inside a group of budget 1 they could never run. The deep profile doubles each group budget.
 export const BUDGET = Object.freeze({expand: 3, collapse: 1, loadMore: 2, retry: 1, reload: 1, filters: 1, revalidate: 1, withhold: 1,
-  withdraw: 1, selection: 1, geometry: 1, camera: 1, layout: 1, language: 1, lost: 1});
+  withdraw: 1, selection: 1, clear: 1, geometry: 1, unpinning: 1, camera: 1, layout: 1, language: 1, lost: 1});
 const GROUP = {pan: 'camera', zoom: 'camera', fit: 'camera', resetCamera: 'camera', relayout: 'layout', resetPositions: 'layout',
-  layoutMode: 'layout', pin: 'geometry', unpin: 'geometry', drag: 'geometry', dragCancel: 'geometry', select: 'selection',
-  clearSelection: 'selection', popstate: 'selection'};
+  layoutMode: 'layout', pin: 'geometry', unpin: 'unpinning', drag: 'geometry', dragCancel: 'geometry', select: 'selection',
+  clearSelection: 'clear', popstate: 'selection'};
 const DEEP = new Set(['selection', 'geometry', 'camera', 'layout', 'lost']);
 
 const hex = name => createHash('sha256').update(`s18-check:${name}`).digest('hex');
