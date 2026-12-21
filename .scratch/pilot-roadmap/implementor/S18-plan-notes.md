@@ -85,3 +85,67 @@ Goal: write the S18 contract for the production graph client. The contract is `c
 - Layouts: the relationship layout places layer k at y = 120·k, with entities in a layer at x = 160·i in entity-ID order, centred. The compact layout is a grid with ⌈√n⌉ columns at 120 px spacing. Both are pure functions of the visible ID set, the root order and the pins (E79).
 - The S25 checklist is a document; AC16 proves each expected outcome with the real modules. The optional 30-minute human look is not a gate.
 - Lane: full (public API change, legacy route retirement, protected AGENTS.md, size L).
+
+## Gap merge
+
+Task: merge the plan-gate decisions S18-Q1 to S18-Q9 and the gap decisions S18-G1 to S18-G41 into the contract. Base `1c5aa8cf` (fast-forward from `c1f56ea0`; product code equal to `5f295a21`).
+
+### Inputs read
+
+- Control checkout (read-only): `reviews/S18-contract-gaps.md` (41 gaps, 6 untestable ACs, 26 cards), `reviews/S18-constraints.md`, the DECISION and RULE lines of `answers/S18-ans-gate-decisions.md` and `answers/S18-g1-ans-decisions.md`, the 23 Implementor lessons (20 active) and the edge-case catalog.
+- Constraints copy: `.scratch/pilot-roadmap/reviews/S18-constraints.md` arrived in this tree with the fast-forward (commit `1c5aa8cf`). It is byte-identical to the control copy (`diff -q`). No second copy was made.
+- Code at the head: `smi_knowledge/graph/store.py` (`search`, `read`, `saved_scope`, `_projection`), `graph/pages.py` (`_decode`, `_result`, stored-value rules), `smi_knowledge/queries/store.py` (`read`, `support_references`, the `synthetic` flag), `queries/scope.py` (time rules), `smi_review/app.py` graph branches, `graph_views.py` (every base text), `graph_routes.py` (PR parser), `decisions/reply.py`, `views.source_link`, `workspace.source_link`, `freshness.mjs` (`refresh` while a read is pending), `api.mjs` retry kinds.
+
+### Lessons applied
+
+- IMPLEM-011: the state model keeps one start event and every end event per fact; new facts and events (popstate, dragCancel, per-target generations, R14 Reload, R15 Filters) come from the constraint text; `offers` gives pairs per target.
+- IMPLEM-017: each new rule (R14, R15) has a positive oracle and a mutation; the checker has stated depth and state bounds (AC15).
+- IMPLEM-014 and catalog C4.7: git grep of `tests/` for each name, route and text that G1, G7, G25 and the retirement reach. New hits: `tests/test_graph.py:289`, the gf3 anchors at lines 1418–1419, the docs tests at `tests/test_graph_pages.py:1248-1267` and `:1472-1476`, and the owner tests that call `search`.
+- IMPLEM-001: `save` is a new step inside a shared owner; every caller of `search` and `read` is listed with its result before and after (Risk flags, E138).
+- IMPLEM-004: GR1 scans the bracket depth of the stored scope text before it decodes it, so E51 gives the same result on Python 3.12 and 3.14.
+- IMPLEM-015 and IMPLEM-020: each client value read back has a bound with a row one above it (E115, E126, E135); the replay has a read count (200).
+- IMPLEM-021 and IMPLEM-023: the source link rule reuses the base rule; GR1 and GC1 use the owner values; the 40-character rule is the one adapter rule beside the owner (E49).
+- IMPLEM-022 and catalog C8.5: rows whose oracle changed under a decision were amended (E24, E25, E33, E34, E37, E54, E55, E63, E75, E86).
+
+### Contract changes
+
+1. Definitions: graph owner gains `save` and `header`; identity text; read target; branch root value; visible item includes an open branch root (G10); value precedence (G11); generation per read target (G9); held relationship rule (gap 20); retry kind of a lost read.
+2. AC1 (untestable process facts): the ADR has labelled items that a test reads; commit order goes in the report; a CSP equality test.
+3. AC2 (Q7, G23, G25): URL keys with `locale`; popstate rule; 303 route matrix with no lookup; 404 for other IDs and for POST.
+4. AC3 (G1, G3, G4, G5, gap 6): exact body keys; full check order with body checks first; `save` reports a replay; 409 for any changed field; 3 reasons with `invalid_knowledge_query_scope` mapped to `invalid_graph_scope`; form conversion and request-ID rules.
+5. AC4 (G7, G8): `header` owner method; `include_synthetic` from the pinned result; producer key `actor_id` (owner key); depth scan; 40-character stored rule; no cut echo.
+6. AC5: event alphabet; F1–F10 end events updated; R1 (G10), R3 (G33, dragCancel), R5 (G9), R6 (G12, G19), R7, R8 (G16), R9 (G21), R10 (G14, G15, gap 40), R12 (gap 20), R13 (pairs per target, gaps 17 and 18), new R14 (G13), new R15 (filters).
+7. AC6 (untestable as written): the cursor rule names the three reads that send a cursor; filter panel checks and base default (gap 39); read count per trigger (gap 40).
+8. AC7: the replay envelope; `locale` in the URL.
+9. AC8 (gaps 22, 27, 28, 29): identity shapes, source link rule, placeholder wording, focus target.
+10. AC9 (untestable as written; G30, G32, G33, gap 31): clamped factor, degenerate input, Fit for 0 and 1 entity, layer rule from the seed and every open root, drag of a pinned entity.
+11. AC10 (G34 to G37, gaps 27 and 38): key scope and arrow cone; `c` rule; no keyboard menu; list order and clamp; row controls; accessible names; announcement list.
+12. AC11 (untestable as written; G41): unreadable line colour and a colour scan.
+13. AC12 (gap 29): added code sets and identity leaves.
+14. AC13 (untestable as written; G1, G8): exact outcomes for GR1 tamper rows and the GC1 replay.
+15. AC14 (G26, Q9): parity rows P01–P72 from every element of the base `search_form`, `detail` and error page; P39–P72 added; P14, P19, P26, P28, P35, P36, P38 split or completed.
+16. AC15 (untestable as written): depth and state bounds, relative generations, seed rows and per-target rows in the controls table, withheld row per G21.
+17. AC17: `save`, `search` on `save`, `header`; proof by the existing owner tests and new literal tests.
+18. AC18: graph AGENTS.md added; the API AGENTS.md sentence; the gf3 anchors kept.
+19. Rows: E24, E25, E33, E34, E37, E50, E51, E52, E54 (replaced by the 5,000-character `producer_id` row, G8), E55, E56, E60, E63, E65, E75, E85, E86, E89 amended; E97–E138 added (one or more for each of the 41 gaps that had no row: gaps 1, 3–39, 41 via E34 and E136; gap 2 via E55).
+20. Risk flags: owner change flag; S18-Q9 rule text in place (no open marker); test_gf3 needs no edit; `tests/test_graph.py` ends at line 630; line 289 flagged; owner and docs tests that must pass unchanged.
+
+The task text says "7 acceptance criteria that cannot be tested as written"; the gap file lists 6 (AC1, AC6, AC9, AC11, AC13, AC15). The seventh fixed here is AC2, which Q7 made false (404 against 303). AC3 also changed (gap 3, G3).
+
+### Engineering choices made in the merge (no product choice)
+
+- E1. `header` gets `include_synthetic` through the public `KnowledgeQueries.support_references(result_id, (), actor, include_synthetic=False)`: `()` gives false, `synthetic_evidence_excluded` gives true. This keeps the "no SQL on query tables" rule of the graph owner and changes no query owner. Other option: a new `KnowledgeQueries` method that returns the flag (a second owner change and a second protected AGENTS.md).
+- E2. A `stored_state_unreadable` page inside a replay fails the replay like an error (G14 names error and withheld pages; an unreadable page has no lease fields).
+- E3. `filters` reads page 1 of each open branch under its new branch key (G9 keeps branches through a filter change; R14 uses page 1 too).
+- E4. `dragCancel` puts the entity back at its start position; wheel `deltaMode` 1 is 16 px per line and 2 is one viewport height per page.
+- E5. "Normalized UUID" of G25 is each spelling that Python `uuid.UUID` accepts (upper case, no hyphens, braces, `urn:uuid:`).
+- E6. Focus after removal goes to `[data-graph-canvas]`.
+- E7. A body check failure gives reason `null` except the writer rule (`invalid_graph_scope`) and `GraphScope` refusals (`invalid_graph_scope`), so a 101-character platform gives reason `null` (E98).
+
+### Questions
+
+**S18-Q10 — `tests/test_graph.py:289` (existing test line outside the S18-Q9 list).** The journey test that S18-Q9 approves (lines 230–288) ends at line 289: `assert request(url, path=selection)[0] == 404` in a foreign workspace. Under S18-G25 the old detail path answers 303 with no lookup, so this line fails.
+- (a) Change only the route call to GR1 `GET /api/v1/graph/searches/{search_id}` in the foreign workspace; the 404 assertion stays (same rule as S18-Q9).
+- (b) Change the expected value to 303 with the canonical `Location` (the foreign-workspace check then lives only in the new GR1 tests).
+- (c) Delete the line.
+- Recommendation: (a). It keeps the foreign-workspace 404 assertion and weakens nothing.
