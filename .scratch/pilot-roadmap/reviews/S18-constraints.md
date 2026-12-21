@@ -8,7 +8,7 @@
 - S18-Q6: Register the two graph kinds into the shared `workspace.mjs` inspector through `registerInspectorKind`, and keep `workspace.mjs` free of graph imports.
 - S18-Q7: After parity, `POST /knowledge/graph` returns 404, `GET /knowledge/graph` serves the new screen, and `GET /knowledge/graph/{id}` redirects (303) to `/knowledge/graph?search={id}` and serves no legacy view.
 - S18-Q8: GC1 refuses `captured_from` and `captured_to` longer than 40 characters before the owner call.
-- S18-Q9: For the listed test lines (`tests/test_decisions_commands.py:416-417`, `tests/test_graph_pages.py:1202-1218` and `:1416`, `tests/test_graph.py:230-288`, `:483-545`, `:599-650`), change only route calls, the text source and stated counts, keep owner assertions, weaken no assertion, and add one parity test for each retired page that compares every label, heading, field, control and empty state. Any other existing test line needs a new decision.
+- S18-Q9: For the listed test lines (`tests/test_decisions_commands.py:416-417`, `tests/test_graph_pages.py:1202-1218` and `:1416`, `tests/test_graph.py:230-289`, `:483-545`, `:599-650`), change only route calls, the text source and stated counts, keep owner assertions, weaken no assertion, and add one parity test for each retired page that compares every label, heading, field, control and empty state. Any other existing test line needs a new decision.
 
 - S18-G1: The owner decides saved or duplicate and reports a replay, and a replay reads no stored scope.
 - S18-G3: GC1 answers invalid_knowledge_query_scope with 400 invalid_request and reason invalid_graph_scope, the same reason as every other scope refusal at construction.
@@ -36,3 +36,4 @@
 - S18-G36: The list shows entities in keyboard order, then relationships by relationship ID, and the page index clamps to the last page.
 - S18-G37: Announce failure, withheld, retry result and collapse; announce a replay only with its net added and removed counts when it changes items; make no announcement for a result that changes nothing.
 - S18-G41: An unreadable relationship uses a #3E3A39 line with the text label graph.code.unreadable and the unchanged shape rule, and only the four palette values are used.
+- S18-Q10: The S18-Q9 rule also covers line 289 of tests/test_graph.py: change only its route call to the GR1 read in the foreign workspace, and keep the 404 assertion.
