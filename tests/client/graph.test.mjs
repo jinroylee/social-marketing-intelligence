@@ -1067,3 +1067,41 @@ test('C1 R10 a collapse of a branch while its replay page is held ends the repla
   assert.ok(s.pageReads().length > before, 'the next focus reads the seed again');
   s.screen.close();
 });
+
+test('C3 E130 arrows act with focus on an entity list row; a relationship row has no arrow target', async () => {
+  const s = setup();
+  await s.settle();
+  // Literal IDs: the seed rows in keyboard order are B (above) and A (below) (E130, E83).
+  const [first, second] = s.rows().map(row => row.slice(2));
+  assert.deepEqual([first, second], [ID.B, ID.A]);
+  s.row(`e:${first}`).focus();
+  const announced = s.live();
+  // Near miss: ArrowRight from the row has no candidate within 45 degrees; the focus and the live region stay.
+  s.key(s.row(`e:${first}`), 'ArrowRight');
+  assert.equal(s.document.activeElement, s.row(`e:${first}`));
+  assert.equal(s.live(), announced);
+  // Ctrl, Meta or Alt with an arrow changes nothing.
+  for (const modifier of ['ctrlKey', 'metaKey', 'altKey']) {
+    s.key(s.row(`e:${first}`), 'ArrowDown', {[modifier]: true});
+    assert.equal(s.document.activeElement, s.row(`e:${first}`), modifier);
+  }
+  s.key(s.row(`e:${first}`), 'ArrowDown');
+  assert.notEqual(s.document.activeElement, s.row(`e:${first}`));
+  assert.equal(s.document.activeElement, s.row(`e:${second}`), 'the focus goes to the row of A');
+  s.key(s.row(`e:${second}`), 'ArrowUp');
+  assert.equal(s.document.activeElement, s.row(`e:${first}`), 'and back to the row of B');
+  // A relationship row: no arrow moves the focus.
+  s.click(s.control(s.row(`e:${ID.A}`), 'expand'));
+  await s.settle();
+  const relationship = s.rows().find(row => row.startsWith('r:'));
+  assert.ok(relationship);
+  s.row(relationship).focus();
+  for (const key of ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight']) {
+    const state = s.screen.state;
+    s.key(s.row(relationship), key);
+    assert.equal(s.document.activeElement, s.row(relationship), key);
+    assert.equal(s.screen.state, state, key);
+  }
+  s.screen.close();
+});
+
