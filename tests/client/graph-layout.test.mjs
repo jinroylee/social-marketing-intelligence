@@ -203,7 +203,11 @@ test('AC10 keyboard order: by layout y, then x, then entity ID', () => {
 
 // S18-GF14 (E65, E127, AC9): equal coordinates for the same visible set hold after `relayout`; before it, existing unpinned positions
 // stay.
-const stayed = (before, after) => Object.entries(before).filter(([id]) => id in after).every(([id, xy]) => xy[0] === after[id][0] && xy[1] === after[id][1]);
+// The positions of `before` that are still in `after`; a check over no position is false (E91).
+const stayed = (before, after) => {
+  const kept = Object.entries(before).filter(([id]) => id in after);
+  return kept.length > 0 && kept.every(([id, xy]) => xy[0] === after[id][0] && xy[1] === after[id][1]);
+};
 
 test('S18-GF14 E127 expand A then B and B then A: existing unpinned positions stay before relayout; equal coordinates after relayout', () => {
   const run = order => {

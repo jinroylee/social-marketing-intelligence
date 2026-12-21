@@ -985,7 +985,7 @@ test('S18-GF15 a replay with no failed page ends the F4 of each target that it r
       assert.equal(session.state.targets[key].failed, null, label);
       assert.ok(!offered(session.state, 'retry', key) && !offered(session.state, 'reload', key), label);
       const members = session.state.targets[key].pages.flatMap(item => item.members.entities);
-      assert.ok(members.length && members.every(id => visible(session.state).entities.has(id)), `${label}: the items show again`);
+      assert.ok(members.length > 0 && members.every(id => visible(session.state).entities.has(id)), `${label}: the items show again`);
     }
   }
 });
