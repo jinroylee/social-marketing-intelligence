@@ -1,0 +1,20 @@
+# S18 decided points, known limits and the expected guard result (do not report these again without new evidence)
+
+## Decided
+- S18-Q1 to Q10 and S18-G1 to G41 lines, and S18-GF1 to GF15: reviews/S18-constraints.md (binding). The contract gaps 1 to 41 and the 6 criteria (plus AC2) that could not be tested as written: reviews/S18-contract-gaps.md, merged into the contract.
+- S18-Q1: hand-built SVG layout and camera; no library, no network, no CDN.
+- S18-Q2/Q3 and S18-G1/G7: GC1 and GR1 are new public routes; the knowledge graph owner gets small public additions (`save`, `header`; `search` is save then read with the same result). The owner tests prove that the old behaviour is unchanged.
+- S18-Q7: `GET /knowledge/graph/{id}` answers 303 to `/knowledge/graph?search={id}`; `POST /knowledge/graph` answers 404 for a request that passes the shared CSRF and length checks (S18-GF10).
+- S18-Q9 and Q10: the existing-test lines of the contract Risk flags may change (route calls, text source, stated counts; tests/test_graph.py also line 289). The owner decides them at sign-off. No other existing test line changed.
+- Holdout gate decisions S18-GF1 to GF15 (replay of `root_unavailable`, bound text, null basis text, first-load seed failure shows F4, transport fails a whole oversized or too deep read, `not_returned` example, trimmed number fields, router order, no abort of a superseded page read, Back to a URL without `search` closes the search, a good replay ends the F4 of its targets, equal coordinates after `relayout`).
+- Client bounds (S18-Q5): 24 open branches, 8 pages for each branch and for the seed, 2,000 held entity IDs, 2,000 held relationship IDs, list page 50, camera scale 0.1 to 4. Geometry lives in screen memory only.
+
+## Evidence at the review head
+- Full serial pytest run implementor-20261221135612-89313 at 3eae85f9: 7,007 passed, 0 failed (log: inputs/S18-full-suite.log). After it, the correction commits changed only these tests: tests/test_graph_display.py and tests/test_graph_screen.py (focused run: 133 passed) and client files.
+- Node stage after the last correction (touched files): 128 of 128; the full Node run at f5a7b4a5: 537 of 537. The checker default profile at depth 10: about 418,000 states, 164 s, no violation.
+- Check record S18-gatefix2 at 4e3af7d8 (inputs/S18-check-record.json): guard stop only: 4 PROTECTED_CHANGE (4 AGENTS.md files), 5 TEST_CHANGE, 42 ASSERTION_CHANGE; no other diagnostic. This is expected until the owner approves at sign-off.
+- Holdout tests (written by a separate author, not shown to the Implementor): 797 collected, 795 passed and 2 skipped by design (no equal-distance tie pair; seed page with a cursor) at 4e3af7d8; the Node holdout test 8 of 8.
+
+## Known limits
+- No real browser was run; the screen is tested with a DOM shim and the real routes. The human checklist (S25) stays open.
+- The `tests/test_h1_round6.py` ready-file race and two intermittent database tests of S16 (see reviews/S16-known-issues.md) can fail at random in full runs and pass alone. They are not S18.
