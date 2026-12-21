@@ -140,3 +140,78 @@ test('S18-GF3 E34 a null coded field that the owner always writes shows graph.co
   // Control: an absent optional record field stays out of the record text.
   assert.ok(!text(GRAPH_DISPLAY.relationship, {relationship_id: 'r'}).includes('This value cannot be read.'));
 });
+
+// S18 round 1: C8 (a missing required code inside a record) -------------------------------------------------------------------
+
+const UNREADABLE = 'This value cannot be read.';
+const caption = {assertion_id: 'a', subject_id: 's', field: 'caption', value: 'example caption', locator: '$.caption', reason: null};
+
+test('C8 AC13 a missing required code in a record shows the unreadable text', () => {
+  const attribute = text(GRAPH_DISPLAY.entity, {entity_id: 'e', label: 'x', basis: 'observed', attributes: [caption]});
+  assert.ok(attribute.includes(`State: ${UNREADABLE}`), attribute);
+  const korean = text(GRAPH_DISPLAY.entity, {entity_id: 'e', label: 'x', basis: 'observed', attributes: [caption]}, ko);
+  assert.ok(korean.includes(`${catalogs.ko['graph.label.state']}: ${catalogs.ko['graph.code.unreadable']}`), korean);
+  const basis = text(GRAPH_DISPLAY.entity, {entity_id: 'e', label: 'x'});
+  assert.ok(basis.includes(`Basis: ${UNREADABLE}`), basis);
+  // Near-miss controls: a missing optional reason stays omitted; a brand reference has no specificity and shows no unreadable text.
+  const withState = text(GRAPH_DISPLAY.entity, {entity_id: 'e', label: 'x', basis: 'observed', attributes: [{...caption, state: 'observed'}]});
+  assert.ok(!withState.includes(UNREADABLE), withState);
+  const { reason: _reason, ...noReason } = {...caption, state: 'observed'};
+  const omitted = text(GRAPH_DISPLAY.entity, {entity_id: 'e', label: 'x', basis: 'observed', attributes: [noReason]});
+  assert.ok(!omitted.includes(UNREADABLE) && !omitted.includes('Reason'), omitted);
+  const brand = text(GRAPH_DISPLAY.entity, {...entity, catalogs: [{catalog_id: 'c', digest: 'd', recorded_by: 'h', recorded_at: '2026-10-01T00:00:00+00:00',
+    reference: {id: 'b1', name: 'Aster', aliases: ['aster']}}]});
+  assert.ok(!brand.includes(UNREADABLE), brand);
+  const brandMention = text(GRAPH_DISPLAY.relationship, {relationship_id: 'r', source: 's', target: 't', predicate: 'brand_mention', basis: 'derived',
+    interpretation: {basis: 'derived', state: 'supported', review_status: 'unreviewed', predicate: 'brand_mention',
+      value: {brand_id: 'b1', interpretation: 'literal_catalog_alias', stance: 'not_assessed'}}});
+  assert.ok(!brandMention.includes(UNREADABLE), brandMention);
+});
+
+// Every code that the owner writes in every shape of its record (E90): a missing key is unreadable. `specificity` exists only for a
+// product (smi_knowledge/catalog.py, extraction.py), so it is optional.
+const REQUIRED_CODES = ['page.status', 'page.nodes.[].identity.kind', 'page.nodes.[].basis', 'page.nodes.[].attributes.[].state',
+  'page.nodes.[].attributes.[].value.kind', 'page.nodes.[].attributes.[].kind', 'page.nodes.[].metrics.[].precision', 'page.nodes.[].metrics.[].kind',
+  'page.nodes.[].support.[].publication_context.publication_producer.kind', 'page.relationships.[].predicate', 'page.relationships.[].basis',
+  'page.relationships.[].interpretation.basis', 'page.relationships.[].interpretation.state', 'page.relationships.[].interpretation.review_status',
+  'page.relationships.[].interpretation.predicate', 'page.relationships.[].interpretation.value.interpretation',
+  'page.relationships.[].interpretation.value.stance', 'page.relationships.[].support.publication_context.publication_producer.kind',
+  'page.traversal.direction', 'page.result_statement.decision', 'page.result_statement.market_coverage',
+  'page.result_statement.source_coverage.scope', 'entity.identity.kind', 'entity.basis', 'entity.attributes.[].state',
+  'entity.attributes.[].value.kind', 'entity.attributes.[].kind', 'entity.metrics.[].precision', 'entity.metrics.[].kind',
+  'entity.support.[].publication_context.publication_producer.kind', 'relationship.predicate', 'relationship.basis',
+  'relationship.interpretation.basis', 'relationship.interpretation.state', 'relationship.interpretation.review_status',
+  'relationship.interpretation.predicate', 'relationship.interpretation.value.interpretation', 'relationship.interpretation.value.stance',
+  'relationship.support.publication_context.publication_producer.kind', 'header.status', 'header.producer.kind', 'command.status'];
+
+/** Every record of the schema below `kind`: `[path, record]`. */
+function records(kind, path) {
+  switch (kind.kind) {
+    case 'record': return [[path, kind], ...Object.entries(kind.fields).flatMap(([key, field]) => records(field, [...path, key]))];
+    case 'list': return records(kind.item, [...path, '[]']);
+    case 'entries': return records(kind.item, [...path, '*']);
+    case 'exact': return kind.shapes.flatMap(shape => records(shape, path));
+    case 'value': return kind.object ? records(kind.object, path) : [];
+    default: return [];
+  }
+}
+
+test('C8 AC13 every record and field list: a missing required code shows its label and the unreadable text, a missing optional field is omitted', () => {
+  const required = new Set();
+  let checked = 0;
+  for (const [root, kind] of Object.entries(GRAPH_DISPLAY)) {
+    for (const [path, record] of records(kind, [root])) {
+      const fields = Object.entries(record.fields);
+      const expected = fields.filter(([, field]) => field.required).map(([key]) => key);
+      expected.forEach(key => required.add([...path, key].join('.')));
+      for (const i18n of [en, ko]) {
+        const shown = graphDisplay(record, {}).text(tr(i18n));
+        const parts = expected.map(key => `${i18n.t(`graph.label.${key}`)}: ${i18n.t('graph.code.unreadable')}`);
+        assert.equal(shown, parts.length ? parts.join('; ') : i18n.t('graph.value.none'), `${path.join('.')} ${i18n.locale}`);
+      }
+      checked += 1;
+    }
+  }
+  assert.ok(checked > 30, `${checked}`);
+  assert.deepEqual([...required].sort(), [...REQUIRED_CODES].sort());
+});

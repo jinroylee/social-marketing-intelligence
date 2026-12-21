@@ -1185,3 +1185,21 @@ test('C6 S18-GF13 a history jump from a selection to no search clears the graph 
   s.screen.close();
   assert.equal(s.inspector().getAttribute('data-inspector-kind'), null, 'close clears the graph inspector');
 });
+
+test('C8 AC13 the inspector shows a missing required attribute state as unreadable text with its label', async () => {
+  const caption = {assertion_id: 'a', subject_id: 's', field: 'caption', value: 'example caption', locator: '$.caption', reason: null};
+  for (const [locale, expected] of [['en', `${T('graph.label.state')}: ${T('graph.code.unreadable')}`],
+    ['ko', `${catalogs.ko['graph.label.state']}: ${catalogs.ko['graph.code.unreadable']}`]]) {
+    const s = setup({locale, server: {page: read => {
+      const envelope = serve(s.world, read);
+      if (!read.query.root) envelope.data.nodes = envelope.data.nodes.map(node => (node.entity_id === ID.A ? {...node, attributes: [caption]} : node));
+      return envelope;
+    }}});
+    await s.settle();
+    s.click(s.control(s.row(`e:${ID.A}`), 'select'));
+    await s.settle();
+    assert.equal(s.inspector().getAttribute('data-inspector-kind'), 'graph_entity');
+    assert.ok(s.inspector().textContent.includes(expected), `${locale}: ${s.inspector().textContent}`);
+    s.screen.close();
+  }
+});

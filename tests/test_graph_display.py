@@ -228,3 +228,27 @@ def test_e46_each_graph_code_map_equals_its_owner_set(tmp_path):
     query = store[store.index("unknowns = ['not_complete_market_coverage'"):]
     query = query[:query.index('connection.execute(')]
     assert set(report['maps']['graph.uncertainty.']) == set(re.findall(r"'([a-z_]+)'", query)) - {'index_limited_members'}
+
+
+# The unreadable text in EN and KO (the literal catalog values of `graph.code.unreadable`).
+UNREADABLE_TEXT = {'en': 'This value cannot be read.', 'ko': '이 값을 읽을 수 없습니다.'}
+
+
+def test_c8_real_owner_values_show_no_unreadable_text_also_for_a_brand_reference_without_specificity(stack, monkeypatch, tmp_path):
+    """C8 (E90): a code is `required` only when the owner writes it in every shape of its record, so a readable owner value never
+    shows the unreadable text. A brand catalog reference has no `specificity` (only a product has one)."""
+    _, values = real_values(stack, monkeypatch)
+    values = json.loads(json.dumps(values, default=str))
+    brands = [item for node in values['entity'] if node['identity'].get('kind') == 'brand' for item in node.get('catalogs', [])]
+    products = [item for node in values['entity'] if node['identity'].get('kind') == 'product' for item in node.get('catalogs', [])]
+    assert brands and all('specificity' not in item['reference'] for item in brands)
+    assert products and all('specificity' in item['reference'] for item in products)
+    # The third header is the damaged one of E48 (`stored_state_unreadable`); it has its own state text.
+    report = _show(tmp_path, {**values, 'header': values['header'][:2]})
+    shown = 0
+    for locale, unreadable in UNREADABLE_TEXT.items():
+        for root, items in report[locale].items():
+            for item in items:
+                shown += 1
+                assert unreadable not in item['text'], (locale, root, item['text'][:400])
+    assert shown > 20
