@@ -31,3 +31,8 @@ export const GATE_MUTATIONS = Object.freeze([
   ['S18-GF11', 'R6', 3, "  if (end || item.pending.mode === 'replay') effects.push(", "  effects.push("],
   ['S18-GF13', 'R2', 1, "      if (draft.search) {\n        abortAll(draft, effects, {end: true});\n        Object.assign(draft, initialState(), {next: draft.next});\n      }\n", ''],
 ]);
+
+/** One mutation of the S18 gate 2 fix (S18-GF15): `[gate, rule, depth, old text, new text]`. The checker must report the named rule. */
+export const GATE2_MUTATIONS = Object.freeze([
+  ['S18-GF15', 'R10', 6, "  for (const key of Object.keys(replay.targets)) if (draft.targets[key]?.failed) draft.targets[key] = {...draft.targets[key], failed: null};\n", ''],
+]);

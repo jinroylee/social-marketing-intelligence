@@ -12,7 +12,7 @@ import {pathToFileURL} from 'node:url';
 
 import {BOUNDS, CONTROLS, SEED, clientBoundNotices, geometryRecord, initialState, offered, offers, reduce, visible} from '../../src/smi_review/static/client/graph-state.mjs';
 import {check} from './graph-state-check.mjs';
-import {GATE_MUTATIONS, MUTATIONS} from './graph-state-mutations.mjs';
+import {GATE2_MUTATIONS, GATE_MUTATIONS, MUTATIONS} from './graph-state-mutations.mjs';
 import {ID, REL, SEARCH, Session, errorEnvelope, page, serve} from './graph-session.mjs';
 
 const CLIENT = new URL('../../src/smi_review/static/client/', import.meta.url);
@@ -935,6 +935,93 @@ test('S18 gatefix: one mutation of each gate fix makes the checker fail with the
   for (const [gate, rule, depth, old, replacement] of GATE_MUTATIONS) {
     assert.equal(source.split(old).length, 2, `${gate}: the mutated text is in the module once`);
     const dir = mkdtempSync(join(tmpdir(), 'graph-gate-mutation-'));
+    for (const name of ['graph-layout.mjs', 'registry.mjs']) copyFileSync(new URL(name, CLIENT), join(dir, name));
+    writeFileSync(join(dir, 'graph-state.mjs'), source.replace(old, replacement));
+    const result = await check({module: pathToFileURL(join(dir, 'graph-state.mjs')).href, firstOnly: true, depth});
+    assert.ok(Object.keys(result.violations).some(text => text.startsWith(`${rule} `)), `${gate}: ${JSON.stringify(result.violations)}`);
+  }
+});
+
+// S18-GF15: each F4 kind of a target (withheld, failed, unreadable, expired cursor), for the seed and for a branch. A replay that
+// ends with no failed page ends the F4 of each target that it read, so the target offers no Retry or Reload for the old failure; a
+// failed replay keeps each F4.
+const F4_KINDS = [
+  ['withheld', () => ({kind: 'read', content_state: 'withheld', data: {search_id: SEARCH, status: 'ok'}}), 'retry'],
+  ['failed', () => errorEnvelope('unavailable', 'same-read'), 'retry'],
+  ['lost', null, 'retry'],
+  ['stored_state_unreadable', () => ({kind: 'read', content_state: 'source_free', data: {search_id: SEARCH, status: 'stored_state_unreadable'}}), 'retry'],
+  ['page_unreadable', read => page(read, {status: 'not_a_status'}), 'retry'],
+  ['expired cursor', () => errorEnvelope('invalid_request', 'new-human-request'), 'reload'],
+];
+
+/** A session where the target of `rootName` (null: the seed) has the F4 of `kind`, set by a failed read after F11. */
+function failedTarget(rootName, [name, envelope, control]) {
+  const session = new Session().start();
+  if (rootName) session.expand(rootName);
+  const key = rootName ? session.key(rootName) : SEED;
+  if (name === 'expired cursor' && rootName) {
+    session.send({type: 'loadMore', target: key});
+  } else {
+    // A failed replay sets the F4 of the target (the state that the gate decision names).
+    session.send({type: 'revalidate'});
+    for (const other of [SEED, ...session.state.order].filter(item => item !== key)) session.answer(other === SEED ? 'seed' : other);
+  }
+  const target = key === SEED ? 'seed' : key;
+  if (envelope === null) session.lose(target);
+  else session.answer(target, envelope);
+  assert.equal(session.state.targets[key].failed?.retry, control, `${name}: F4 is set with its control`);
+  assert.ok(offered(session.state, session.state.targets[key].failed.retry, key), `${name}: F4 offers its control`);
+  return {session, key};
+}
+
+test('S18-GF15 a replay with no failed page ends the F4 of each target that it read, for each F4 kind, the seed and a branch', () => {
+  for (const kind of F4_KINDS) {
+    for (const rootName of [null, 'A']) {
+      const label = `${kind[0]} ${rootName ?? 'seed'}`;
+      const {session, key} = failedTarget(rootName, kind);
+      session.send({type: 'revalidate'});
+      for (const target of [SEED, ...session.state.order]) session.answer(target === SEED ? 'seed' : target);
+      assert.equal(session.state.replayResult.ok, true, label);
+      assert.equal(session.state.targets[key].failed, null, label);
+      assert.ok(!offered(session.state, 'retry', key) && !offered(session.state, 'reload', key), label);
+      const members = session.state.targets[key].pages.flatMap(item => item.members.entities);
+      assert.ok(members.length && members.every(id => visible(session.state).entities.has(id)), `${label}: the items show again`);
+    }
+  }
+});
+
+test('S18-GF15 a failed replay keeps the F4 of each target, also of a target whose pages it applied', () => {
+  for (const kind of F4_KINDS) {
+    const {session, key} = failedTarget('A', kind);
+    const failed = session.state.targets[key].failed;
+    session.send({type: 'revalidate'});
+    session.answer(key);
+    session.answer('seed', errorEnvelope('unavailable', 'same-read'));
+    assert.equal(session.state.replayResult.ok, false, kind[0]);
+    assert.deepEqual(session.state.targets[key].failed, failed, kind[0]);
+    // The next good replay ends it.
+    session.send({type: 'revalidate'});
+    for (const target of [SEED, ...session.state.order]) session.answer(target === SEED ? 'seed' : target);
+    assert.equal(session.state.targets[key].failed, null, kind[0]);
+  }
+});
+
+test('S18-GF15 a withhold before F11 sets F4 of the seed; the replay that ends with no failed page ends it', () => {
+  const session = new Session().start({answer: false});
+  session.send({type: 'withhold', reason: 'withheld'});
+  assert.deepEqual(session.state.targets.seed.failed, {retry: 'retry', code: 'withheld', cursor: null});
+  session.send({type: 'retry', target: SEED});
+  session.answer('seed');
+  assert.equal(session.state.targets.seed.failed, null);
+  assert.ok(!offered(session.state, 'retry', SEED));
+});
+
+test('S18 gatefix2: the mutation of S18-GF15 makes the checker fail with R10', {timeout: 600_000}, async () => {
+  const source = readFileSync(new URL('graph-state.mjs', CLIENT), 'utf8');
+  assert.equal(GATE2_MUTATIONS.length, 1);
+  for (const [gate, rule, depth, old, replacement] of GATE2_MUTATIONS) {
+    assert.equal(source.split(old).length, 2, `${gate}: the mutated text is in the module once`);
+    const dir = mkdtempSync(join(tmpdir(), 'graph-gate2-mutation-'));
     for (const name of ['graph-layout.mjs', 'registry.mjs']) copyFileSync(new URL(name, CLIENT), join(dir, name));
     writeFileSync(join(dir, 'graph-state.mjs'), source.replace(old, replacement));
     const result = await check({module: pathToFileURL(join(dir, 'graph-state.mjs')).href, firstOnly: true, depth});

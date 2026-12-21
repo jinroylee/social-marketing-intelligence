@@ -446,10 +446,18 @@ export const ORACLES = {
         if ([...view.entities.keys()].some(id => !held.entities.has(id)) || [...view.relationships.keys()].some(id => !held.relationships.has(id))) {
           return 'R10 an item that no replayed membership holds stays visible';
         }
+        // S18-GF15: a replay with no failed page ends the F4 of each target that it read; the target offers no Retry or Reload for it.
+        if (Object.keys(before.state.replay.targets).some(key => after.state.targets[key]?.failed)) return 'R10 a successful replay kept the F4 of a target';
         if (envelope.content_state === 'governed' && Object.keys(envelope.frontier).length !== before.state.replay.metas.length + (event.type === 'response' && event.envelope?.content_state === 'governed' && !['restart_required', 'root_unavailable'].includes(event.envelope.data.status) ? 1 : 0)) {
           return 'R10 the replay frontier does not have one entry for each applied page';
         }
-      } else if (before.state.withheld !== null && after.state.withheld === null) return 'R10 a failed replay ended F9';
+      } else {
+        if (before.state.withheld !== null && after.state.withheld === null) return 'R10 a failed replay ended F9';
+        // S18-GF15: a failed replay ends no F4.
+        if (Object.keys(before.state.targets).some(key => before.state.targets[key].failed && after.state.targets[key] && !after.state.targets[key].failed)) {
+          return 'R10 a failed replay ended the F4 of a target';
+        }
+      }
     }
     return null;
   },

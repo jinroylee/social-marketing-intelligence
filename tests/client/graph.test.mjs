@@ -1010,3 +1010,33 @@ test('S18-GF13 Back to a URL with no search closes the search, aborts the pendin
   same.place.history.back(same.events);
   assert.equal(same.screen.state.search.id, SEARCH);
 });
+
+test('S18-GF15 a good replay ends the F4 of a branch: its items show again and its Retry goes away', async () => {
+  let fail = true;
+  const s = setup({server: {page: read => (fail && read.query.root === ID.A ? errorEnvelope('unavailable', RETRY.SAME_READ) : serve(s.world, read))}});
+  await s.settle();
+  s.click(s.control(s.row(`e:${ID.A}`), 'expand'));
+  await s.settle();
+  const key = s.screen.state.order[0];
+  assert.ok(s.screen.state.targets[key].failed);
+  assert.ok(s.control(s.row(`e:${ID.A}`), 'retry'));
+  assert.ok(!s.nodes().includes(ID.n));
+  fail = false;
+  s.events.dispatchEvent(new Event('focus'));
+  await s.settle();
+  assert.equal(s.screen.state.replayResult.ok, true);
+  assert.equal(s.screen.state.targets[key].failed, null);
+  assert.equal(s.control(s.row(`e:${ID.A}`), 'retry'), undefined);
+  assert.ok(s.nodes().includes(ID.n), 'the items of the branch show again');
+  // A failed replay keeps the F4 and its Retry.
+  fail = true;
+  s.click(s.control(s.row(`e:${ID.A}`), 'collapse'));
+  await s.settle();
+  s.click(s.control(s.row(`e:${ID.A}`), 'expand'));
+  await s.settle();
+  s.events.dispatchEvent(new Event('focus'));
+  await s.settle();
+  assert.equal(s.screen.state.replayResult.ok, false);
+  assert.ok(s.control(s.row(`e:${ID.A}`), 'retry'));
+  s.screen.close();
+});

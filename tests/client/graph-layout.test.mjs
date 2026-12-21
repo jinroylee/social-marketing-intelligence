@@ -200,3 +200,55 @@ test('E130 arrow down with a candidate at dx 100, dy 1 does not move; no candida
 test('AC10 keyboard order: by layout y, then x, then entity ID', () => {
   assert.deepEqual(keyboardOrder({c: {x: 0, y: 10}, b: {x: 5, y: 0}, a: {x: 5, y: 0}, d: {x: 0, y: 0}}), ['d', 'a', 'b', 'c']);
 });
+
+// S18-GF14 (E65, E127, AC9): equal coordinates for the same visible set hold after `relayout`; before it, existing unpinned positions
+// stay.
+const stayed = (before, after) => Object.entries(before).filter(([id]) => id in after).every(([id, xy]) => xy[0] === after[id][0] && xy[1] === after[id][1]);
+
+test('S18-GF14 E127 expand A then B and B then A: existing unpinned positions stay before relayout; equal coordinates after relayout', () => {
+  const run = order => {
+    const session = new Session().start();
+    const seed = coordinates(session.state);
+    session.expand(order[0]);
+    const first = coordinates(session.state);
+    assert.ok(Object.keys(first).length > Object.keys(seed).length, `${order}: the first branch adds items`);
+    assert.ok(stayed(seed, first), `${order}: a seed position moved before relayout`);
+    session.expand(order[1]);
+    const second = coordinates(session.state);
+    assert.ok(stayed(first, second), `${order}: an existing unpinned position moved before relayout`);
+    session.send({type: 'relayout'});
+    return {session, before: second, after: coordinates(session.state)};
+  };
+  const ab = run(['A', 'B']), ba = run(['B', 'A']);
+  assert.deepEqual(Object.keys(ab.after), Object.keys(ba.after));
+  assert.deepEqual(ab.after, ba.after);
+  // Near miss: before relayout the two orders need not agree; relayout is the event that makes them equal.
+  assert.deepEqual(coordinates(ab.session.state), ab.after);
+  // Collapse A: the positions that stay visible do not move before relayout.
+  const kept = coordinates(ab.session.state);
+  ab.session.send({type: 'collapse', target: ab.session.key('A')});
+  assert.ok(stayed(kept, coordinates(ab.session.state)));
+});
+
+test('S18-GF14 E65 collapse in the reverse order: n keeps its position before relayout; after relayout n has the E64 coordinates', () => {
+  const run = order => {
+    const session = new Session().start();
+    for (const name of order) session.expand(name);
+    const before = coordinates(session.state);
+    session.send({type: 'collapse', target: session.key(order[0])});
+    assert.ok(visible(session.state).entities.has(ID.n), String(order));
+    assert.deepEqual(coordinates(session.state)[ID.n], before[ID.n], `${order}: n moved before relayout`);
+    session.send({type: 'relayout'});
+    return coordinates(session.state)[ID.n];
+  };
+  // E64: expand A, B, collapse A; E65: expand B, A, collapse B. The visible sets differ (the remaining root), so each order is compared
+  // with the same visible set built in the other order.
+  const e64 = run(['A', 'B']), e65 = run(['B', 'A']);
+  const same = order => {
+    const session = new Session().start().expand(order[0]);
+    session.send({type: 'relayout'});
+    return coordinates(session.state)[ID.n];
+  };
+  assert.deepEqual(e64, same(['B']));
+  assert.deepEqual(e65, same(['A']));
+});
