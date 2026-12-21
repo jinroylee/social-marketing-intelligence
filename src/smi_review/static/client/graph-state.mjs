@@ -22,7 +22,7 @@
  * visible items; the screen, the list and the inspector read only it.
  */
 import {DEFAULT_CAMERA, fitCamera, layout, panCamera, zoomCamera} from './graph-layout.mjs';
-import {ERROR, RETRY} from './registry.mjs';
+import {RETRY} from './registry.mjs';
 
 export const BOUNDS = Object.freeze({branches: 24, pages: 8, entities: 2000, relationships: 2000, listPage: 50});
 export const SEED = 'seed';
@@ -342,8 +342,8 @@ function admit(draft, key, parts, replacing) {
     members: {entities, relationships}, info: parts.info}};
 }
 
-// R8: Retry only for the retry kind `same-read`, else Reload; a missing search or root does not come back by the same read (E111).
-const errorRetry = envelope => (envelope?.error?.retry_kind === RETRY.SAME_READ && envelope.error.code !== ERROR.NOT_FOUND ? 'retry' : 'reload');
+// R8 (S18-G16, S18-R1-C7): Retry for the retry kind `same-read`, else Reload; the code does not change it, also not `not_found` (E111).
+const errorRetry = envelope => (envelope?.error?.retry_kind === RETRY.SAME_READ ? 'retry' : 'reload');
 
 /** F4 (R8): the target keeps every member; `retry` later sends the same cursor (null replaces the membership, a cursor appends). */
 function fail(draft, key, request, failure, effects) {
