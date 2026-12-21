@@ -1043,9 +1043,9 @@ A two-second schema-wide cooldown and bounded rate metadata and 429 delays coord
 
 ### 20.1 Governed entity graph
 
-**Action/prerequisites.** Publish permitted source and interpretation support. Open **Graph**, `/knowledge/graph`. Choose the literal entity and source filters, the bounds and the explicit synthetic mode. Then search. Record `search_id`, the exact knowledge query and the opaque token of the selected entity. The saved `/knowledge/graph/SEARCH_ID?entity=OPAQUE_TOKEN` reopens after a restart.
+**Action/prerequisites.** Publish permitted source and interpretation support. Open **Graph**, `/knowledge/graph`. Fill in the search form: the literal entity text, the source filters, the bounds and the explicit synthetic mode. Then select **Search entities**. The screen URL becomes `/knowledge/graph?search=SEARCH_ID`. Selecting an item adds `&select=e:ENTITY_ID` (or `r:` for a relationship), and the browser back action goes to the previous selection. Record `search_id`. The URL reopens the same search after a restart. An old bookmark `/knowledge/graph/SEARCH_ID?...` opens the screen with the same search and no selection.
 
-Click nodes to see the immediate directed adjacency. Use the traversal controls for these options:
+The seed matches show on the canvas and in the list view. Select an entity to see its evidence in the inspector. Select **Expand** to open a branch from it, and **Load more** for the next page of a seed or a branch. Drag a node to move it, pin it to keep it in place, and use the camera buttons (zoom, Fit, pan, reset) or the keyboard (arrow keys, Enter, `e`, `c`, `p` on the canvas or a list row). Use the filter panel for these options:
 
 - 1–3 hops
 - incoming, outgoing or both
@@ -1055,7 +1055,7 @@ Click nodes to see the immediate directed adjacency. Use the traversal controls 
 
 The public equivalents are `KnowledgeGraph(db).search(GraphScope(...), human, request_id=...)` and `read(search_id, human, entity_id=token, traversal=GraphTraversal(...))`. For one-hop behavior, omit `traversal`. The search bounds are 1–100 support members, entity matches (default 50, maximum 100) and immediate relationships (default 20, maximum 50). The explicit traversal bounds are 1–3 hops, 1–100 nodes including the root, 1–50 relationships and 1–5,000 inspected edges. Every truncation and every empty subset is visible.
 
-Observation filters narrow labels and facts as well as edges. Neighbor filters cannot bridge through excluded nodes. Links keep the traversal controls and the synthetic context. The browser back action and the previous selection do not save copied labels.
+Observation filters narrow labels and facts as well as edges. Neighbor filters cannot bridge through excluded nodes. The screen URL holds only the search and the selection. The camera, the positions and the pins stay in the open page only, and the screen saves no copied label.
 
 **Path/boundary.** `KnowledgeGraph` pins a public manifest of the query and filters. Then at each read, it projects the current permitted support and catalog context. It stores no source values, labels or edges. These items keep different bases: native accounts and content, provisional published Brand and Product mentions, and catalog-brand relations that a human configures. They also keep exact spans, methods, dates and native namespaces.
 

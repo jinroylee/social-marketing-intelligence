@@ -148,7 +148,7 @@ The **knowledge graph explorer** lets a user search, filter and traverse permitt
 
 The **pipeline and data-lineage view** shows acquisition tasks and jobs, status and failures, source provenance, transformations and the update history of the KB. It connects tasks to runs, observations, derivations and publications. Source restrictions apply to displayed payloads and excerpts. Secrets and unrestricted provider responses are not UI content.
 
-Bounded search for graph entities, multi-hop traversal that is safe against cycles, filters and exact governed evidence details are installed through [the graph](knowledge.md#governed-entity-graph). A bounded read-only lineage view from task to publication and cost is installed through [the task contract](tasks.md#read-only-task-pipeline-lineage). Broader exploration of operations stays target behavior.
+Bounded search for graph entities, multi-hop traversal that is safe against cycles, filters and exact governed evidence details are installed through [the graph](knowledge.md#governed-entity-graph). The interactive graph screen (S18) shows the seed and the branches on a canvas with a camera, pins, a list view and keyboard actions ([the local graph surface](local-review.md#knowledge-graph)); its named human browser check belongs to S25. A bounded read-only lineage view from task to publication and cost is installed through [the task contract](tasks.md#read-only-task-pipeline-lineage). Broader exploration of operations stays target behavior.
 
 ## Evaluation and delivery boundaries
 
