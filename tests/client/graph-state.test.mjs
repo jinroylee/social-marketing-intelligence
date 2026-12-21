@@ -695,3 +695,21 @@ test('E131 the list page index clamps to the last page after a withdrawal', () =
   assert.equal(visible(session.state).entities.size + visible(session.state).relationships.size < 101, true);
   assert.equal(session.state.listPage, 1);
 });
+
+// Owner relationship IDs (pages.py `_RELATIONSHIP`): assertion and interpretation UUIDs, or 64-hex digests ----------------------
+
+test('E8 a relationship with a UUID ID (an author assertion) is held, shown and kept by popstate', () => {
+  const assertion = '0f8fad5b-d9cb-469f-a165-70867728950e';
+  const session = new Session().start().expand('A', {answer: false});
+  session.answer('A', read => page(read, {nodes: [entity(ID.n)], relationships: [link(assertion, ID.n, ID.A)], branch_id: 'x',
+    memberships: {x: {entity_ids: [ID.A, ID.n], relationship_ids: [assertion]}}}));
+  assert.ok(visible(session.state).relationships.has(assertion));
+  session.send({type: 'select', kind: 'relationship', id: assertion});
+  assert.deepEqual(session.last.filter(effect => effect.type === 'history').map(effect => effect.select), [`r:${assertion}`]);
+  session.send({type: 'clearSelection'});
+  session.send({type: 'popstate', search: SEARCH, selection: {kind: 'relationship', id: assertion}});
+  assert.deepEqual(session.state.selection, {kind: 'relationship', id: assertion});
+  // Near miss: an upper-case UUID is not an owner ID.
+  session.send({type: 'popstate', search: SEARCH, selection: {kind: 'relationship', id: assertion.toUpperCase()}});
+  assert.equal(session.state.selection, null);
+});
