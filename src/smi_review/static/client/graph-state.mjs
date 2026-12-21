@@ -31,6 +31,9 @@ export const LAYOUT_MODES = Object.freeze(['relationship', 'compact']);
 export const PAGE_STATUSES = Object.freeze(['ok', 'empty', 'root_unavailable', 'restart_required', 'stored_state_unreadable']);
 // Item IDs are 64 lower-case hex; a page item with another ID is not an item.
 const ITEM_ID = /^[a-f0-9]{64}$/;
+/** A relationship ID of the owner (`pages.py` `_RELATIONSHIP`): an assertion or interpretation UUID, or a 64-hex digest. */
+export const RELATIONSHIP_ID = /^(?:[a-f0-9]{64}|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/;
+export const ENTITY_ID = ITEM_ID;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const plain = value => value !== null && typeof value === 'object' && !Array.isArray(value);
 const freezeDeep = value => { if (value && typeof value === 'object' && !Object.isFrozen(value)) { Object.freeze(value); Object.values(value).forEach(freezeDeep); } return value; };
@@ -241,7 +244,7 @@ function removeIds(draft, entityIds, relationshipIds) {
   }
 }
 
-const idList = value => (Array.isArray(value) ? value.filter(id => typeof id === 'string' && ITEM_ID.test(id)) : []);
+const idList = (value, pattern = ITEM_ID) => (Array.isArray(value) ? value.filter(id => typeof id === 'string' && pattern.test(id)) : []);
 
 /** The page parts that the reducer applies, or null when the page cannot be read (E35). */
 function pageParts(data, item) {
@@ -249,14 +252,14 @@ function pageParts(data, item) {
   const entities = {}, relationships = {};
   for (const node of data.nodes) if (plain(node) && typeof node.entity_id === 'string' && ITEM_ID.test(node.entity_id)) entities[node.entity_id] = node;
   for (const edge of data.relationships) {
-    if (plain(edge) && typeof edge.relationship_id === 'string' && ITEM_ID.test(edge.relationship_id)) relationships[edge.relationship_id] = edge;
+    if (plain(edge) && typeof edge.relationship_id === 'string' && RELATIONSHIP_ID.test(edge.relationship_id)) relationships[edge.relationship_id] = edge;
   }
   let members;
   if (item.root === null) members = {entities: Object.keys(entities), relationships: []};
   else {
     const membership = plain(data.memberships) && typeof data.branch_id === 'string' ? data.memberships[data.branch_id] : undefined;
     if (!plain(membership) || !Array.isArray(membership.entity_ids) || !Array.isArray(membership.relationship_ids)) return null;
-    members = {entities: idList(membership.entity_ids), relationships: idList(membership.relationship_ids)};
+    members = {entities: idList(membership.entity_ids), relationships: idList(membership.relationship_ids, RELATIONSHIP_ID)};
   }
   const info = {cursor: typeof data.cursor === 'string' ? data.cursor : null, data};
   return {entities, relationships, members, info};
@@ -330,7 +333,7 @@ function applyPage(draft, key, request, envelope, effects) {
   if (data.status === 'restart_required' || data.status === 'root_unavailable') {
     const unavailable = plain(data.unavailable_ids) ? data.unavailable_ids : {};
     const entities = data.status === 'root_unavailable' ? [item.root] : idList(unavailable.entity_ids);
-    const relationships = data.status === 'root_unavailable' ? [] : idList(unavailable.relationship_ids);
+    const relationships = data.status === 'root_unavailable' ? [] : idList(unavailable.relationship_ids, RELATIONSHIP_ID);
     removeIds(draft, entities, relationships);
     const current = draft.targets[key];
     draft.targets[key] = {...current, pending: null, generation: current.generation + 1, restart: {entities, relationships}, cursor: null,
@@ -503,7 +506,7 @@ const HANDLERS = {
       // R6: a superseded or mismatched page never merges; a late `restart_required` page of this search only removes (S18-G12).
       if (envelope?.kind !== 'error' && plain(data) && data.status === 'restart_required' && data.search_id === draft.search?.id
           && plain(data.unavailable_ids)) {
-        const entities = idList(data.unavailable_ids.entity_ids), relationships = idList(data.unavailable_ids.relationship_ids);
+        const entities = idList(data.unavailable_ids.entity_ids), relationships = idList(data.unavailable_ids.relationship_ids, RELATIONSHIP_ID);
         removeIds(draft, entities, relationships);
         if (entities.length || relationships.length) effects.push({type: 'announce', key: 'graph.announce.removed', count: entities.length + relationships.length},
           {type: 'focus', to: 'canvas'});
@@ -589,7 +592,8 @@ const HANDLERS = {
     if (typeof event.search === 'string' && UUID.test(event.search) && draft.search?.id !== event.search) openSearch(draft, event.search, effects);
     if (!draft.search) return;
     const selection = event.selection;
-    draft.selection = plain(selection) && ['entity', 'relationship'].includes(selection.kind) && ITEM_ID.test(selection.id ?? '')
+    draft.selection = plain(selection) && ((selection.kind === 'entity' && ITEM_ID.test(selection.id ?? ''))
+      || (selection.kind === 'relationship' && RELATIONSHIP_ID.test(selection.id ?? '')))
       ? {kind: selection.kind, id: selection.id} : null;
   },
   pin(draft, event) {
