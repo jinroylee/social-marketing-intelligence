@@ -1135,3 +1135,53 @@ test('C4 AC8 the workspace of a non-graph shell keeps its URL selection: ?candid
   const entry = readFileSync(new URL('../../src/smi_review/static/client/entry.mjs', import.meta.url), 'utf8');
   assert.ok(entry.includes('mountWorkspace({...options, urlSelection: mountScreen !== mountGraph})'));
 });
+
+test('C6 S18-GF13 a history jump from a selection to no search clears the graph inspector', async () => {
+  for (const kind of ['entity', 'relationship']) {
+    const s = setup({path: '/knowledge/graph'});
+    await s.settle();
+    field(s, '[data-graph-search]', 'text').value = 'aster';
+    submit(s, '[data-graph-search]');
+    await s.settle();
+    await s.settle();
+    let text = 'A@seed';
+    if (kind === 'entity') s.click(s.control(s.row(`e:${ID.A}`), 'select'));
+    else {
+      s.click(s.control(s.row(`e:${ID.A}`), 'expand'));
+      await s.settle();
+      s.click(s.control(s.row(`r:${REL.An}`), 'select'));
+      text = 'n@A';
+    }
+    await s.settle();
+    assert.equal(s.inspector().getAttribute('data-inspector-kind'), `graph_${kind}`, kind);
+    assert.ok(s.inspector().textContent.includes(text), `${kind}: the value shows before the jump`);
+    // A 2-entry jump: from the selection to /knowledge/graph with no search.
+    s.place.history.entries.pop();
+    s.place.history.back(s.events);
+    assert.equal(s.screen.state.search, null);
+    assert.equal(s.inspector().getAttribute('data-inspector-kind'), null, `${kind}: the inspector holds no graph kind`);
+    assert.ok(!s.inspector().textContent.includes(text), `${kind}: the governed value is gone`);
+    s.events.dispatchEvent(new Event('focus'));
+    s.time.tick(20 * 60 * 1000);
+    await s.settle();
+    assert.ok(!s.inspector().textContent.includes(text), `${kind}: still gone after focus and expiry`);
+    s.screen.close();
+  }
+  // Near-miss control: a single Back to ?search=<S> keeps the search and shows the none inspector state.
+  const s = setup({path: '/knowledge/graph'});
+  await s.settle();
+  field(s, '[data-graph-search]', 'text').value = 'aster';
+  submit(s, '[data-graph-search]');
+  await s.settle();
+  await s.settle();
+  s.click(s.control(s.row(`e:${ID.A}`), 'select'));
+  s.place.history.back(s.events);
+  await s.settle();
+  assert.equal(s.screen.state.search.id, SEARCH);
+  assert.equal(s.inspector().getAttribute('data-inspector-kind'), 'graph_entity');
+  assert.equal(s.inspector().textContent, T('graph.inspector.none'));
+  // close() clears it too.
+  s.click(s.control(s.row(`e:${ID.A}`), 'select'));
+  s.screen.close();
+  assert.equal(s.inspector().getAttribute('data-inspector-kind'), null, 'close clears the graph inspector');
+});
