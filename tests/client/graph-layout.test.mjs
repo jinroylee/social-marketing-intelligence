@@ -173,7 +173,7 @@ test('E126 camera values stay finite for every event through the reducer', () =>
   for (const event of [{type: 'zoom', factor: Infinity, px: 1, py: 1}, {type: 'zoom', factor: 0, px: 1, py: 1}, {type: 'pan', dx: Infinity, dy: 0},
     {type: 'pan', dx: NaN, dy: 1}, {type: 'zoom', factor: 1.25, px: Infinity, py: 0}]) {
     session.send(event);
-    assert.ok(Object.values(session.state.camera).every(Number.isFinite), JSON.stringify(event));
+    assert.ok(Object.values(session.state.camera).length === 3 && Object.values(session.state.camera).every(Number.isFinite), JSON.stringify(event));
   }
   assert.deepEqual(session.state.camera, {x: 0, y: 0, scale: 1}, 'an event with a value that is not finite is ignored');
   session.send({type: 'pan', dx: 0, dy: 1});

@@ -422,7 +422,7 @@ test('E69 E107 restart removes n at once; a late older page with n is ignored; a
   other.send({type: 'response', token: old.token, envelope: page(old, {status: 'restart_required', nodes: [entity(ID.q)],
     unavailable_ids: {entity_ids: [ID.n], relationship_ids: []}})});
   assert.ok(!shown(other.state).includes(ID.n) && !shown(other.state).includes(ID.q));
-  assert.ok(other.state.targets.seed.pages.every(item => !item.members.entities.includes(ID.n)));
+  assert.ok(other.state.targets.seed.pages.length > 0 && other.state.targets.seed.pages.every(item => !item.members.entities.includes(ID.n)));
 });
 
 test('E104 generations are per target', () => {
@@ -511,7 +511,7 @@ test('E63 E74 E116 withhold clears every value and keeps IDs, memberships and ge
   assert.equal(visible(session.state).relationships.size, 0);
   assert.deepEqual(session.state.geometry, geometry);
   assert.deepEqual(session.state.targets[session.key('A')].pages[0].members, members);
-  assert.ok(session.state.targets[session.key('A')].pages.every(item => !Object.keys(item.entities).length));
+  assert.ok(session.state.targets[session.key('A')].pages.length > 0 && session.state.targets[session.key('A')].pages.every(item => !Object.keys(item.entities).length));
   assert.ok(session.last.some(effect => effect.type === 'abort' && effect.token === pending.token));
   const before = session.state;
   session.send({type: 'response', token: pending.token, envelope: serve(session.world, pending)});
@@ -611,7 +611,7 @@ test('E135 one trigger reads at most 200 pages; a trigger during the replay read
   }
   assert.equal(session.state.order.length, 24);
   assert.ok(!offered(session.state, 'expand', many[24]), 'E20 a 25th expand is not offered');
-  assert.ok(Object.values(session.state.targets).every(item => item.pages.length === 8));
+  assert.ok(Object.values(session.state.targets).length > 0 && Object.values(session.state.targets).every(item => item.pages.length === 8));
   const start = session.effects.length;
   session.send({type: 'revalidate'});
   let reads = session.last.filter(effect => effect.type === 'read').length;
@@ -670,10 +670,10 @@ test('E115 relationships are held only with both endpoints held, up to 2,000', (
   const admitted = session.state.targets[key].pages[1].members;
   assert.deepEqual(admitted.entities, kept);
   assert.equal(admitted.relationships.length, 40);
-  assert.ok(admitted.relationships.every(id => Number.parseInt(id, 16) < 80_000));
+  assert.ok(admitted.relationships.length > 0 && admitted.relationships.every(id => Number.parseInt(id, 16) < 80_000));
   assert.equal(session.state.targets[key].bound, true);
   const view = visible(session.state);
-  assert.ok([...view.relationships.values()].every(item => view.entities.has(item.source) && view.entities.has(item.target)));
+  assert.ok(view.relationships.size > 0 && [...view.relationships.values()].every(item => view.entities.has(item.source) && view.entities.has(item.target)));
   assert.ok(view.held.relationships.size <= BOUNDS.relationships);
 });
 

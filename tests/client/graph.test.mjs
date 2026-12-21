@@ -231,7 +231,7 @@ test('E84 E131 the list shows 50 rows a page, entities in keyboard order then re
   }
   assert.deepEqual(pages, [50, 50, 20]);
   assert.ok(s.q('[data-graph-list-nav]').textContent.includes('3'));
-  assert.ok(all.slice(0, 80).every(row => row.startsWith('e:')) && all.slice(80).every(row => row.startsWith('r:')));
+  assert.ok(all.length === 120 && all.slice(0, 80).every(row => row.startsWith('e:')) && all.slice(80).every(row => row.startsWith('r:')));
   assert.deepEqual(all.slice(80), [...all.slice(80)].sort());
   // Withdrawal of 30 seed entities while on page 3: the replay removes them and the page index is clamped to the last page.
   for (const id of seed.slice(45, 75)) removed.add(id);
@@ -710,4 +710,106 @@ test('AC8 registerInspectorKind: a kind has one renderer; the workspace shows it
   assert.equal(plainSetup.inspector().getAttribute('data-inspector-kind'), 'graph_entity');
   assert.equal(plainSetup.q('[data-inspector-empty]').hasAttribute('hidden'), true);
   assert.equal(plainSetup.inspector().textContent, T('graph.inspector.none'));
+});
+
+// Rows E72, E73, E87, E88 and E91 ----------------------------------------------------------------------------------------
+
+const governedPage = (read, data) => ({kind: 'read', content_state: 'governed', checked_at: '2026-10-01T00:00:00+00:00',
+  display_valid_until: '2026-10-01T00:10:00+00:00', frontier: {knowledge: 'f'}, data: {search_id: read.search, root_id: read.query.root ?? null,
+    generation: Number(read.query.generation), branch_id: read.query.root ? 'b' : null, unavailable_ids: {entity_ids: [], relationship_ids: []},
+    memberships: {}, cursor: null, status: 'ok', nodes: [], relationships: [], ...data}});
+const notices = s => s.q('[data-graph-targets]').querySelectorAll('[data-graph-notice]').map(node => [node.getAttribute('data-graph-notice'), node.textContent]);
+
+test('E72 two tabs of one search: a pin in tab 1 leaves tab 2 unchanged; no graph module uses browser storage', async () => {
+  const one = setup(), two = setup();
+  await one.settle(); await two.settle();
+  const before = two.screen.state.geometry;
+  assert.ok(Object.keys(before).length > 0);
+  one.click(one.control(one.row(`e:${ID.A}`), 'select'));
+  one.click(one.control(one.row(`e:${ID.A}`), 'pin'));
+  assert.equal(one.screen.state.geometry[ID.A].pinned, true);
+  assert.equal(two.screen.state.geometry, before);
+  assert.equal(two.screen.state.geometry[ID.A].pinned, false);
+  for (const name of ['graph.mjs', 'graph-state.mjs', 'graph-layout.mjs', 'graph-display.mjs']) {
+    const source = readFileSync(new URL(`../../src/smi_review/static/client/${name}`, import.meta.url), 'utf8');
+    assert.ok(!/localStorage|sessionStorage|indexedDB|document\.cookie/.test(source), name);
+  }
+});
+
+test('E73 two tabs with equal or different filters: each tab reads with its own generations; a filter change in one tab sends nothing in the other', async () => {
+  const one = setup(), two = setup();
+  await one.settle(); await two.settle();
+  one.click(one.control(one.row(`e:${ID.A}`), 'expand'));
+  two.click(two.control(two.row(`e:${ID.A}`), 'expand'));
+  await one.settle(); await two.settle();
+  const reads = two.reads.length;
+  const field = name => one.q('[data-graph-filters]').querySelectorAll('input').find(node => node.getAttribute('name') === name);
+  field('max_hops').value = '2';
+  one.q('[data-graph-filters]').dispatchEvent(event('submit'));
+  await one.settle();
+  const branch = one.reads.filter(read => read.query.root === ID.A);
+  assert.ok(branch.length >= 2);
+  assert.ok(Number(branch.at(-1).query.generation) > Number(branch[0].query.generation), 'tab 1 starts a new generation');
+  assert.equal(branch.at(-1).query.max_hops, '2');
+  assert.equal(two.reads.length, reads, 'tab 2 sends nothing');
+  const other = two.reads.filter(read => read.query.root === ID.A);
+  assert.ok(other.length > 0 && other.every(read => read.query.generation === '0' && read.query.max_hops === undefined));
+});
+
+test('E87 each PR status through the screen has one display state with its catalog text', async () => {
+  const statuses = {
+    ok: {seed: read => governedPage(read, {nodes: [{entity_id: ID.A, label: 'alpha', basis: 'observed', identity: {platform: 'test', namespace: 'public', kind: 'account', native_id: 'a'}}]})},
+    empty: {seed: read => governedPage(read, {status: 'empty'})},
+    // A seed replay that fails keeps F9 (E109), so this status goes through a branch read, as row E37 states for a target.
+    stored_state_unreadable: {branch: read => ({kind: 'read', content_state: 'source_free', checked_at: '2026-10-01T00:00:00+00:00',
+      display_valid_until: null, frontier: null, data: {search_id: read.search, workspace_id: 'local', status: 'stored_state_unreadable',
+        checked_at: '2026-10-01T00:00:00+00:00'}})},
+    root_unavailable: {branch: read => governedPage(read, {status: 'root_unavailable'})},
+    restart_required: {branch: read => governedPage(read, {status: 'restart_required'})},
+  };
+  const seen = {};
+  for (const [status, spec] of Object.entries(statuses)) {
+    const s = setup({server: {page: read => (read.query.root ? (spec.branch ?? (r => serve(s.world, r)))(read) : (spec.seed ?? (r => serve(s.world, r)))(read))}});
+    await s.settle();
+    if (spec.branch) { s.click(s.control(s.row(`e:${ID.A}`), 'expand')); await s.settle(); }
+    seen[status] = {status: s.all('[data-graph-page-status]').map(node => [node.getAttribute('data-value'), node.textContent]), notices: notices(s)};
+    s.screen.close();
+  }
+  assert.deepEqual(seen.ok.status, [['ok', T('graph.status.ok')]]);
+  assert.deepEqual(seen.empty.status, [['empty', T('graph.status.empty')]]);
+  assert.deepEqual(seen.empty.notices, [['seed_empty', T('graph.seed.empty')]]);
+  assert.ok(seen.stored_state_unreadable.notices.some(([kind, text]) => kind === 'failed' && text.includes(T('graph.status.stored_state_unreadable'))),
+    JSON.stringify(seen.stored_state_unreadable));
+  assert.ok(seen.root_unavailable.notices.some(([kind, text]) => kind === 'root_unavailable' && text === T('graph.branch.rootUnavailable')),
+    JSON.stringify(seen.root_unavailable));
+  assert.ok(seen.restart_required.notices.some(([kind, text]) => kind === 'restart_required' && text === T('graph.branch.restart')),
+    JSON.stringify(seen.restart_required));
+  // No display state shows a status code as its text.
+  for (const status of Object.keys(statuses)) assert.ok(!seen[status].notices.some(([, text]) => text.includes(status)), status);
+});
+
+test('E88 a first branch page with no item and a cursor shows graph.branch.noItemsMore and Load more', async () => {
+  const s = setup({server: {page: read => (read.query.root
+    ? governedPage(read, {cursor: 'A:1', memberships: {b: {entity_ids: [ID.A], relationship_ids: []}}})
+    : serve(s.world, read))}});
+  await s.settle();
+  s.click(s.control(s.row(`e:${ID.A}`), 'expand'));
+  await s.settle();
+  assert.ok(notices(s).some(([kind, text]) => kind === 'no_items_more' && text === T('graph.branch.noItemsMore')), JSON.stringify(notices(s)));
+  assert.ok(s.control(s.row(`e:${ID.A}`), 'loadMore'), 'the root row offers Load more');
+});
+
+test('E91 each every-item assertion of the graph tests also asserts that its set is not empty', () => {
+  const files = ['graph.test.mjs', 'graph-state.test.mjs', 'graph-layout.test.mjs', 'graph-display.test.mjs'];
+  let count = 0;
+  for (const name of files) {
+    const lines = readFileSync(new URL(name, import.meta.url), 'utf8').split('\n');
+    for (const [index, line] of lines.entries()) {
+      if (!/assert\.ok\(.*\.every\(/.test(line) || line.includes("'assert\\.ok")) continue;
+      count += 1;
+      const head = line.slice(0, line.indexOf('.every('));
+      assert.ok(/\.length (?:>|===) \d|\.size > 0|length > 0/.test(head), `${name}:${index + 1}`);
+    }
+  }
+  assert.ok(count > 0);
 });
