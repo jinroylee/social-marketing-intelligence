@@ -19,7 +19,8 @@ import pytest
 from smi_review import ReviewApp
 from decisions_support import Api, HttpApi, snapshot
 from test_client_foundation import exchange
-from test_graph_owner_s18 import EMPTY_SCOPE, FORTY_ONE, HEADER_KEYS, TAMPERED_SCOPES, UNREADABLE_KEYS, tamper, tamper_scope
+from test_graph_owner_s18 import (EMPTY_SCOPE, FORTY_ONE, HEADER_KEYS, TAMPERED_SCOPES, UNDECODABLE_TIMES, UNREADABLE_KEYS, tamper,
+                                  tamper_created_at, tamper_scope)
 from test_graph_pages import F1, Builder, rows
 from test_review import request, running
 
@@ -286,6 +287,18 @@ def test_e50_e51_e52_e103_gr1_damaged_scope_is_200_unreadable(served, name):
     status, document = client.get(f'{SEARCHES}/{search_id}')
     assert status == 200 and set(document['data']) == UNREADABLE_KEYS
     assert document['data']['status'] == 'stored_state_unreadable' and document['content_state'] == 'source_free'
+
+
+@pytest.mark.parametrize('value', UNDECODABLE_TIMES)
+def test_c5_gr1_undecodable_created_at_is_200_unreadable(served, value):
+    f1, client, _ = served
+    search_id = saved(client)
+    tamper_created_at(f1.db, search_id, value)
+    before = snapshot(f1.db)
+    status, document = client.get(f'{SEARCHES}/{search_id}')
+    assert status == 200 and set(document['data']) == UNREADABLE_KEYS
+    assert document['data']['status'] == 'stored_state_unreadable' and document['content_state'] == 'source_free'
+    assert snapshot(f1.db) == before
 
 
 def test_e53_gr1_echoes_a_far_future_time_as_stored(served):

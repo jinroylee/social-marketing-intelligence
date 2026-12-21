@@ -297,3 +297,48 @@ def test_e137_another_probe_refusal_reaches_the_caller(f1, monkeypatch):
 
     monkeypatch.setattr(f1.graph.queries, 'support_references', denied)
     assert code_of(lambda: f1.graph.header(saved['search_id'], HUMAN)) == 'workspace_access_denied'
+
+
+# S18 round 1, C5: a stored created_at that the driver cannot decode -----------------------------------------------------
+
+# Each value is outside the years 1 to 9999 in every session zone, or not finite.
+UNDECODABLE_TIMES = ['infinity', '-infinity', '10000-01-01 00:00:00+00', '0001-01-01 00:00:00+14']
+# The last and the first instant that the driver decodes in the session zone, and one microsecond outside each (literal SQL).
+SESSION_EDGES = {
+    'last': ("UPDATE knowledge_graph_searches SET created_at='9999-12-31 23:59:59.999999'::timestamp AT TIME ZONE current_setting('TimeZone') "
+             'WHERE id=%s',
+             "UPDATE knowledge_graph_searches SET created_at=('9999-12-31 23:59:59.999999'::timestamp AT TIME ZONE current_setting('TimeZone')) "
+             "+ interval '1 microsecond' WHERE id=%s"),
+    'first': ("UPDATE knowledge_graph_searches SET created_at='0001-01-01 00:00:00'::timestamp AT TIME ZONE current_setting('TimeZone') "
+              'WHERE id=%s',
+              "UPDATE knowledge_graph_searches SET created_at=('0001-01-01 00:00:00'::timestamp AT TIME ZONE current_setting('TimeZone')) "
+              "- interval '1 microsecond' WHERE id=%s"),
+}
+
+
+def tamper_created_at(db, search_id, value):
+    execute(db, 'UPDATE knowledge_graph_searches SET created_at=%s::timestamptz WHERE id=%s', (value, search_id))
+
+
+@pytest.mark.parametrize('value', UNDECODABLE_TIMES)
+def test_c5_header_of_an_undecodable_created_at_is_unreadable(f1, value):
+    saved = f1.graph.save(GraphScope(), HUMAN, request_id='h-time')
+    tamper_created_at(f1.db, saved['search_id'], value)
+    before = snapshot(f1.db)
+    header = f1.graph.header(saved['search_id'], HUMAN)
+    assert set(header) == UNREADABLE_KEYS
+    assert header['status'] == 'stored_state_unreadable' and header['search_id'] == saved['search_id'] and header['workspace_id'] == 'local'
+    assert snapshot(f1.db) == before
+
+
+@pytest.mark.parametrize('edge', sorted(SESSION_EDGES))
+def test_c5_controls_a_created_at_at_the_edge_of_the_session_zone_is_echoed(f1, edge):
+    saved = f1.graph.save(GraphScope(), HUMAN, request_id='h-edge')
+    inside, outside = SESSION_EDGES[edge]
+    execute(f1.db, inside, (saved['search_id'],))
+    stored = rows(f1.db, 'SELECT created_at FROM knowledge_graph_searches WHERE id=%s', (saved['search_id'],))[0]['created_at']
+    header = f1.graph.header(saved['search_id'], HUMAN)
+    assert header['status'] == 'ok' and header['created_at'] == stored.isoformat()
+    # One microsecond outside the edge does not decode: the header is unreadable.
+    execute(f1.db, outside, (saved['search_id'],))
+    assert f1.graph.header(saved['search_id'], HUMAN)['status'] == 'stored_state_unreadable'
