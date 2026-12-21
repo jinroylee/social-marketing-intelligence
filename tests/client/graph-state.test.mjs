@@ -1116,8 +1116,7 @@ test('C1 R10 every event that removes or replaces a target, in every replay entr
         // The failure of an entry that left is not a failure of the replay (no failure, no F4 effect).
         assert.equal(session.state.replayResult.ok, true, `${entry} ${name}: the remaining entries read with no failure`);
         assert.equal(session.state.withheld, null);
-        assert.ok(Object.values(session.state.targets).every(item => !item.failed), `${entry} ${name}: no F4`);
-        assert.ok(Object.keys(session.state.targets).length > 0);
+        assert.ok(Object.keys(session.state.targets).length > 0 && Object.values(session.state.targets).every(item => !item.failed), `${entry} ${name}: no F4`);
         const next = session.send({type: 'revalidate'}).effects.filter(effect => effect.type === 'read');
         assert.equal(next.length, 1 + session.state.order.length, `${entry} ${name}: the next trigger reads each target`);
       } else assert.equal(session.state.search === null || session.state.search.id !== SEARCH, true, `${entry} ${name}`);

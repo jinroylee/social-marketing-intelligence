@@ -441,6 +441,12 @@ export const ORACLES = {
         const held = {entities: new Set(), relationships: new Set()};
         const hold = members => { members.entities.forEach(id => held.entities.add(id)); members.relationships.forEach(id => held.relationships.add(id)); };
         for (const entry of Object.values(before.state.replay.targets)) for (const page of entry.pages) hold(page.members);
+        // R15 (S18-R1-C1): a target that is not in the replay (a new branch key of `filters`) keeps its own membership and root.
+        for (const [key, item] of Object.entries(after.state.targets)) {
+          if (Object.hasOwn(before.state.replay.targets, key)) continue;
+          hold(membersOf(item));
+          if (item.root) held.entities.add(item.root);
+        }
         const data = event.type === 'response' ? event.envelope?.data : null;
         if (data && ['ok', 'empty'].includes(data.status)) {
           if (data.root_id === null) hold({entities: data.nodes.map(item => item.entity_id), relationships: []});

@@ -11,7 +11,8 @@
  * - F3 removed IDs of a target: `targets[key].restart` (the removed IDs); F4 failed target: `targets[key].failed`, ended by an applied
  *   `retry` or `reload` page and by a replay with no failed page (S18-GF15).
  * - F5 selection: `selection` `{kind, id}`; F6 pin and F7 dragged position: `geometry` (records `{id, x, y, pinned}`) and `dragged`.
- * - F8 camera: `camera`; F9 withheld screen: `withheld` (the reason); F10 revalidation replay: `replay`.
+ * - F8 camera: `camera`; F9 withheld screen: `withheld` (the reason); F10 revalidation replay: `replay` (its entries, metas and
+ *   failures). A `collapse` or `filters` that removes or replaces a target ends its replay entry (S18-R1-C1).
  * - F11 values shown: `shown`, true from the end of a replay with no failed page until the search closes. Before it a failed first
  *   seed read is the error state F4 of the screen and a withhold keeps it; after it a withhold starts F9 (S18-GF4).
  *
@@ -390,7 +391,7 @@ function applyPage(draft, key, request, envelope, effects) {
 /** The governed envelope of an ended replay (R10): the earliest `checked_at` and `display_valid_until` and one frontier entry for each
  * applied page; a failed replay gives the failing envelope (an error or `withheld`), or a synthesized error for a lost read. */
 function replayEnvelope(replay) {
-  if (replay.failed !== null) return replay.failed.envelope ?? {kind: 'error', error: {code: null, retry_kind: RETRY.SAME_READ}};
+  if (replay.failures.length) return replay.failures[0].envelope ?? {kind: 'error', error: {code: null, retry_kind: RETRY.SAME_READ}};
   const metas = replay.metas;
   if (!metas.length) return {kind: 'read', content_state: 'source_free', data: {}, frontier: null, checked_at: null, display_valid_until: null};
   const earliest = field => metas.map(meta => meta[field]).sort((a, b) => Date.parse(a) - Date.parse(b))[0];
@@ -417,10 +418,10 @@ function replayStep(draft, key, request, envelope, effects) {
   const entry = replay.targets[key];
   const outcome = applyPage(draft, key, request, envelope, effects);
   if (outcome.failed !== undefined) {
-    draft.replay = {...replay, failed: replay.failed ?? {envelope: outcome.failed}, targets: {...replay.targets, [key]: {...entry, done: true}}};
+    draft.replay = {...replay, failures: [...replay.failures, {target: key, envelope: outcome.failed}], targets: {...replay.targets, [key]: {...entry, done: true}}};
   } else if (outcome.page) {
     const pages = [...entry.pages, outcome.page];
-    const metas = [...replay.metas, {key: `${key}:${pages.length - 1}`, checked_at: envelope.checked_at, display_valid_until: envelope.display_valid_until,
+    const metas = [...replay.metas, {key: `${key}:${pages.length - 1}`, target: key, checked_at: envelope.checked_at, display_valid_until: envelope.display_valid_until,
       frontier: envelope.frontier}];
     if (pages.length < entry.need && outcome.page.info.cursor) {
       draft.replay = {...replay, metas, targets: {...replay.targets, [key]: {...entry, pages}}};
@@ -442,13 +443,29 @@ function replayStep(draft, key, request, envelope, effects) {
   finishReplay(draft, effects);
 }
 
+/** R10 (S18-R1-C1): the replay entries of the targets `keys`, which `collapse` removed or `filters` replaced, leave the replay with no
+ * pages, no failure and no F4 effect, and the replay ends when every remaining entry has ended. `shown` is the visible set before the
+ * event: the IDs that the event removed leave the replay's own `before` set, so the replay announcement counts only replay changes. */
+function leaveReplay(draft, keys, shown, effects) {
+  const replay = draft.replay;
+  if (!replay || !keys.some(key => replay.targets[key])) return;
+  const gone = new Set(keys);
+  const now = visible(draft);
+  const kept = (ids, map, was) => ids.filter(id => map.has(id) || !was.has(id));
+  draft.replay = {...replay, targets: Object.fromEntries(Object.entries(replay.targets).filter(([key]) => !gone.has(key))),
+    metas: replay.metas.filter(meta => !gone.has(meta.target)), failures: replay.failures.filter(failure => !gone.has(failure.target)),
+    before: {entities: kept(replay.before.entities, now.entities, shown.entities),
+      relationships: kept(replay.before.relationships, now.relationships, shown.relationships)}};
+  finishReplay(draft, effects);
+}
+
 function finishReplay(draft, effects) {
   const replay = draft.replay;
   if (!replay || Object.values(replay.targets).some(entry => !entry.done)) return;
   const envelope = replayEnvelope(replay);
   draft.replay = null;
-  draft.replayResult = {ok: replay.failed === null, envelope};
-  if (replay.failed !== null) return;
+  draft.replayResult = {ok: !replay.failures.length, envelope};
+  if (replay.failures.length) return;
   // R8, R10 (S18-GF15): a replay with no failed page ends the F4 of each target that it read (also the F4 of the failed first seed
   // read, S18-GF4); a target that a policy page ended keeps F3. A failed replay ends no F4.
   for (const key of Object.keys(replay.targets)) if (draft.targets[key]?.failed) draft.targets[key] = {...draft.targets[key], failed: null};
@@ -520,9 +537,11 @@ const HANDLERS = {
     pageRead(draft, key, 'first', null, effects);
   },
   collapse(draft, event, effects) {
+    const shown = visible(draft);
     abortTarget(draft, event.target, effects);
     draft.targets = without(draft.targets, event.target);
     draft.order = draft.order.filter(key => key !== event.target);
+    leaveReplay(draft, [event.target], shown, effects);
     effects.push({type: 'announce', key: 'graph.announce.collapsed', target: event.target}, {type: 'focus', to: 'canvas'});
   },
   loadMore(draft, event, effects) {
@@ -569,6 +588,7 @@ const HANDLERS = {
   },
   filters(draft, event, effects) {
     if (!plain(event.filters)) return;
+    const shown = visible(draft);
     draft.filters = event.filters;
     const query = traversalQuery(draft.filters, draft.search.header);
     const order = [];
@@ -580,13 +600,16 @@ const HANDLERS = {
       draft.targets[key] = {...target(key, item.root, item.rootValue, query), generation: item.generation + 1};
       order.push(key);
     }
+    const replaced = draft.order;
     draft.order = order;
     for (const key of order) pageRead(draft, key, 'first', null, effects);
+    // R15: the new first-page reads are ordinary branch reads; the replay entries of the old keys leave the replay (S18-R1-C1).
+    leaveReplay(draft, replaced, shown, effects);
   },
   revalidate(draft, event, effects) {
     if (!draft.search?.header || draft.replay !== null) return;
     const shown = visible(draft);
-    const replay = {targets: {}, metas: [], failed: null, before: {entities: [...shown.entities.keys()], relationships: [...shown.relationships.keys()]}};
+    const replay = {targets: {}, metas: [], failures: [], before: {entities: [...shown.entities.keys()], relationships: [...shown.relationships.keys()]}};
     for (const key of [SEED, ...draft.order]) {
       abortTarget(draft, key, effects);
       const item = draft.targets[key];
@@ -604,7 +627,7 @@ const HANDLERS = {
       for (const key of Object.keys(draft.replay.targets)) {
         if (!draft.replay.targets[key].done) {
           abortTarget(draft, key, effects);
-          draft.replay = {...draft.replay, failed: draft.replay.failed ?? {envelope: {kind: 'read', content_state: 'withheld', data: {}}},
+          draft.replay = {...draft.replay, failures: [...draft.replay.failures, {target: key, envelope: {kind: 'read', content_state: 'withheld', data: {}}}],
             targets: {...draft.replay.targets, [key]: {...draft.replay.targets[key], done: true}}};
         }
       }
