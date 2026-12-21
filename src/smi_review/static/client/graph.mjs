@@ -838,13 +838,21 @@ export function mountGraph({document, api, translator, freshness, history = glob
   }
 
   // Inspector (AC8) ------------------------------------------------------------------------------------------------------------
+  // C6 (S18-GF13, AC7): a graph value in the shared inspector exists only while a search is open. With no search, a graph kind that
+  // this screen showed is cleared to the empty inspector; a URL selection of the workspace stays (`inspect` refuses it).
+  let graphInspected = false;
+  const show = (kind, payload) => { if (inspector.inspect(kind, payload)) graphInspected = true; };
   function renderInspector(shown) {
-    if (!inspector || !state.search) return;
+    if (!inspector) return;
+    if (!state.search) {
+      if (graphInspected && inspector.inspect(null, null)) graphInspected = false;
+      return;
+    }
     const selection = state.selection;
-    if (!selection) { inspector.inspect('graph_entity', {state: 'none'}); return; }
+    if (!selection) { show('graph_entity', {state: 'none'}); return; }
     if (selection.kind === 'entity') {
       const value = shown.entities.get(selection.id);
-      if (!value) { inspector.inspect('graph_entity', {state: UNAVAILABLE}); return; }
+      if (!value) { show('graph_entity', {state: UNAVAILABLE}); return; }
       const id = selection.id;
       const controls = [['expand', id], ['pin', id], ['unpin', id]].filter(([control]) => has(control, id))
         .map(([control]) => [control, () => dispatch({type: control, id})]);
@@ -854,16 +862,16 @@ export function mountGraph({document, api, translator, freshness, history = glob
         name: t => relationshipName(t, item, shown.entities.get(item.source), shown.entities.get(item.target)),
         select: () => dispatch({type: 'select', kind: 'relationship', id: rid})}));
       const hops = plain(state.filters) && typeof state.filters.max_hops === 'string' ? state.filters.max_hops : '1';
-      inspector.inspect('graph_entity', {state: 'shown', value, states: statesOf(id), controls, related, hops});
+      show('graph_entity', {state: 'shown', value, states: statesOf(id), controls, related, hops});
       return;
     }
     const value = shown.relationships.get(selection.id);
-    if (!value) { inspector.inspect('graph_relationship', {state: UNAVAILABLE}); return; }
+    if (!value) { show('graph_relationship', {state: UNAVAILABLE}); return; }
     const end = id => {
       const entity = shown.entities.get(id);
       return entity ? {id, name: t => entityTitle(t, entity), select: () => dispatch({type: 'select', kind: 'entity', id})} : {id, name: null, select: null};
     };
-    inspector.inspect('graph_relationship', {state: 'shown', value,
+    show('graph_relationship', {state: 'shown', value,
       name: t => relationshipName(t, value, shown.entities.get(value.source), shown.entities.get(value.target)),
       ends: [end(value.source), end(value.target)]});
   }
