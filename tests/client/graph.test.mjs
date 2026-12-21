@@ -703,9 +703,10 @@ test('AC8 registerInspectorKind: a kind has one renderer; the workspace shows it
   registerInspectorKind('graph_test_kind', renderer);
   assert.throws(() => registerInspectorKind('graph_test_kind', () => {}), /inspector_kind_registered/);
   for (const kind of ['', 'Graph', 'graph-entity', 7]) assert.throws(() => registerInspectorKind(kind, renderer), /invalid_inspector_kind/);
-  // A candidate selection in the URL owns the inspector: the graph selection does not replace it.
-  const s = setup({path: `/knowledge/graph?search=${SEARCH}&candidate=${OTHER}`});
+  // On the shell of another screen a candidate selection in the URL owns the inspector: a graph kind does not replace it (C4).
+  const s = setup({path: `/knowledge/graph?search=${SEARCH}&candidate=${OTHER}`, graph: false});
   await s.settle();
+  assert.equal(s.inspector().getAttribute('data-inspector-kind'), 'candidate');
   assert.equal(s.workspace.inspect('graph_entity', {state: 'none'}), false);
   const plainSetup = setup();
   await plainSetup.settle();
@@ -1105,3 +1106,32 @@ test('C3 E130 arrows act with focus on an entity list row; a relationship row ha
   s.screen.close();
 });
 
+test('C4 AC2 S18-G23 workspace URL keys on a graph URL leave the graph inspector', async () => {
+  const rows = [];
+  for (const [key, value] of [['candidate', OTHER], ['lineage', OTHER], ['scope', OTHER], ['turn', OTHER], ['candidate', 'x'], ['lineage', 'x'],
+    ['scope', 'x'], ['turn', 'x'], ['utm', '1']]) {
+    const s = setup({path: `/knowledge/graph?search=${SEARCH}&select=e:${ID.A}&${key}=${value}`});
+    await s.settle();
+    const label = `${key}=${value}`;
+    assert.equal(s.inspector().getAttribute('data-inspector-kind'), 'graph_entity', label);
+    assert.deepEqual(s.calls.filter(call => !call.startsWith('GET /graph/')), [], `${label}: no read outside the graph routes`);
+    assert.ok(s.inspector().textContent.includes('A@seed'), `${label}: the label of A shows`);
+    assert.deepEqual(s.screen.state.selection, {kind: 'entity', id: ID.A}, label);
+    s.screen.close();
+    rows.push(label);
+  }
+  assert.equal(rows.length, 9);
+});
+
+test('C4 AC8 the workspace of a non-graph shell keeps its URL selection: ?candidate opens the candidate inspector', async () => {
+  for (const key of ['candidate', 'lineage', 'scope', 'turn']) {
+    const s = setup({path: `/?${key}=${OTHER}`, graph: false});
+    await s.settle();
+    assert.equal(s.inspector().getAttribute('data-inspector-kind'), {candidate: 'candidate', lineage: 'task_lineage', scope: 'scope_review',
+      turn: 'conversation_turn'}[key], key);
+    assert.equal(s.calls.filter(call => call.includes(OTHER)).length, 1, `${key}: one read of the selection`);
+  }
+  // entry.mjs mounts the workspace of the graph shell with no URL selection, and of each other shell with it.
+  const entry = readFileSync(new URL('../../src/smi_review/static/client/entry.mjs', import.meta.url), 'utf8');
+  assert.ok(entry.includes('mountWorkspace({...options, urlSelection: mountScreen !== mountGraph})'));
+});

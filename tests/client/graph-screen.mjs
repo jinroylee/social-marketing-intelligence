@@ -32,8 +32,8 @@ export const HEADER = (changes = {}) => ({search_id: SEARCH, workspace_id: 'loca
     neighbor_limit: 20}, ...changes});
 
 /** Mount the workspace inspector and the graph screen at `path`. `server.page(read)` answers a PR read (default: the model world),
- * `server.header` is the GR1 data, `server.command(body)` answers GC1 as [status, envelope]; `hold[route]` delays one response and `holdPage(read)` one PR read. */
-export function setup({path = `/knowledge/graph?search=${SEARCH}`, server: changes = {}, locale = 'en', motion = false} = {}) {
+ * `graph: false` mounts only the workspace, as the shell of another screen. `server.header` is the GR1 data, `server.command(body)` answers GC1 as [status, envelope]; `hold[route]` delays one response and `holdPage(read)` one PR read. */
+export function setup({path = `/knowledge/graph?search=${SEARCH}`, server: changes = {}, locale = 'en', motion = false, graph = true} = {}) {
   const document = createGraphDocument();
   const time = clockAt(START), events = new EventTarget(), place = location(`${ORIGIN}${path}`);
   const translator = createI18n(undefined, locale);
@@ -82,9 +82,10 @@ export function setup({path = `/knowledge/graph?search=${SEARCH}`, server: chang
   const api = createApi({origin: ORIGIN, fetch, csrf: () => 'csrf-token',
     uuid: () => `aaaaaaaa-bbbb-4ccc-8ddd-${String(++uuidCount).padStart(12, '0')}`});
   const freshness = createFreshness({clock: time, timers: time, events});
-  const workspace = mountWorkspace({document, api, translator, freshness, location: place, history: place.history, events});
+  // As `entry.mjs`: the graph shell mounts the workspace with no URL selection (C4); `graph: false` mounts a shell of another screen.
+  const workspace = mountWorkspace({document, api, translator, freshness, location: place, history: place.history, events, urlSelection: !graph});
   const frames = [];
-  const screen = mountGraph({document, api, translator, freshness, history: place.history, location: place, events, inspector: workspace,
+  const screen = !graph ? null : mountGraph({document, api, translator, freshness, history: place.history, location: place, events, inspector: workspace,
     motion: () => motion, frame: callback => { frames.push(callback); return frames.length; }, now: () => time.mono()});
   const q = selector => document.querySelector(selector);
   const all = selector => document.querySelectorAll(selector);
