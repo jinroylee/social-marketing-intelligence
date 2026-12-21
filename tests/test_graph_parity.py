@@ -487,13 +487,18 @@ def rendered():
     return json.loads(process.stdout)
 
 
-@pytest.fixture(scope='module')
-def catalog():
+def catalog_texts() -> dict[str, dict[str, str]]:
+    """The EN and KO texts of `catalogs.mjs`, read by Node from the bundled module: `{locale: {key: text}}`."""
     script = "import('./src/smi_review/static/client/catalogs.mjs').then(m => process.stdout.write(JSON.stringify(m.catalogs)))"
     process = subprocess.run([NODE, '--input-type=module', '-e', script], capture_output=True, text=True, timeout=120,
                              stdin=subprocess.DEVNULL, cwd=ROOT)
     assert process.returncode == 0, process.stderr[-4000:]
     return json.loads(process.stdout)
+
+
+@pytest.fixture(scope='module')
+def catalog():
+    return catalog_texts()
 
 
 def _fragments(text: str) -> list[str]:

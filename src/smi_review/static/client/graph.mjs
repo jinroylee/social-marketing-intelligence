@@ -171,7 +171,7 @@ export function entityName(tr, value, states = []) {
 }
 /** The accessible name of a relationship (AC10): the source name, the predicate text, the basis text and the target name. */
 export function relationshipName(tr, value, source, target) {
-  const end = entity => (entity === undefined ? tr.t('graph.inspector.unavailable') : entityTitle(tr, entity));
+  const end = entity => (entity === undefined ? tr.t('graph.inspector.notShown') : entityTitle(tr, entity));
   return [end(source), at(RELATIONSHIP, value, 'predicate').text(tr), at(RELATIONSHIP, value, 'basis').text(tr), end(target)].join(', ');
 }
 
@@ -319,7 +319,7 @@ function renderRelationshipInspector(payload, part) {
   const ends = part.make('p', {'data-graph-endpoints': ''});
   for (const end of payload.ends) {
     ends.append(end.select ? button(part, tr => end.name(tr), end.select, {'data-graph-select': `e:${end.id}`})
-      : part.text('span', tr => tr.t('graph.inspector.unavailable')));
+      : part.text('span', tr => tr.t('graph.inspector.notShown')));
   }
   section.append(ends,
     line(part, GRAPH_LABEL_TEXT.predicate, at(RELATIONSHIP, value, 'predicate')),
@@ -713,7 +713,7 @@ export function mountGraph({document, api, translator, freshness, history = glob
       const section = make('section', {'data-graph-target': key});
       const rootValue = key === SEED ? null : shown.entities.get(item.root);
       section.append(key === SEED ? text('h2', tr => tr.t('graph.seed.title'))
-        : text('h2', tr => tr.t('graph.branch.title', {label: rootValue ? at(ENTITY, rootValue, 'label').text(tr) : tr.t('graph.inspector.unavailable')})));
+        : text('h2', tr => tr.t('graph.branch.title', {label: rootValue ? at(ENTITY, rootValue, 'label').text(tr) : tr.t('graph.inspector.notShown')})));
       const data = item.info?.data;
       const notice = (fn, name) => section.append(text('p', fn, {'data-graph-notice': name}));
       if (item.pending) notice(tr => tr.t('graph.announce.loading'), 'loading');
