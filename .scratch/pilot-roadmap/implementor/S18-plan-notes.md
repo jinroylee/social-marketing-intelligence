@@ -149,3 +149,7 @@ The task text says "7 acceptance criteria that cannot be tested as written"; the
 - (b) Change the expected value to 303 with the canonical `Location` (the foreign-workspace check then lives only in the new GR1 tests).
 - (c) Delete the line.
 - Recommendation: (a). It keeps the foreign-workspace 404 assertion and weakens nothing.
+
+### S18-Q10 decided
+
+Decision (coordinator, under the owner's delegation): option (a). The S18-Q9 rule also covers `tests/test_graph.py:289`: only the route call changes, to GR1 `GET /api/v1/graph/searches/{search_id}` in the foreign workspace, and the 404 assertion stays. Contract changes: the S18-Q9 text in Risk flags names lines 230–289 and S18-Q10; the journey-test bullet names lines 230–289 and the line-289 edit; the separate open line-289 bullet is removed; the Status line names S18-Q1 to S18-Q10. The question S18-Q10 above is closed.
