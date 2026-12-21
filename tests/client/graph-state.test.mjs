@@ -116,8 +116,8 @@ test('AC15 table: selected entity, branch states, selection unavailable, relatio
   assert.deepEqual(pairs(session.state), ['pan()', 'zoom()', 'fit()', 'resetCamera()']);
 });
 
-test('E111 400 and 404 offer reload; 503 and a lost read offer retry', () => {
-  for (const [envelope, control] of [[errorEnvelope('invalid_request', 'new-human-request'), 'reload'], [errorEnvelope('not_found', 'same-read'), 'reload'],
+test('E111 C7 400 offers reload; 404 not_found (same-read), 503 and a lost read offer retry', () => {
+  for (const [envelope, control] of [[errorEnvelope('invalid_request', 'new-human-request'), 'reload'], [errorEnvelope('not_found', 'same-read'), 'retry'],
     [errorEnvelope('unavailable', 'same-read'), 'retry'], [null, 'retry']]) {
     const session = new Session().start().expand('A', {answer: false});
     if (envelope) session.answer('A', envelope); else session.lose('A');
@@ -1303,3 +1303,29 @@ test('S18 round 1: the mutation of C2 makes the checker fail with R9', {timeout:
   assert.ok(Object.keys(result.violations).some(text => text.startsWith(`${rule} `)), `${finding}: ${JSON.stringify(result.violations)}`);
 });
 
+test('C7 R8 a not_found same-read error offers retry', () => {
+  // S18-R1-C7: a `not_found` answer with the retry kind `same-read` shows `retry`, like every other `same-read` code.
+  const session = new Session().start().expand('A');
+  const key = session.key('A');
+  session.send({type: 'loadMore', target: key});
+  session.answer('A', errorEnvelope('not_found', 'same-read'));
+  assert.deepEqual([session.state.targets[key].failed.retry, session.state.targets[key].failed.code], ['retry', 'not_found']);
+  assert.ok(offered(session.state, 'retry', key) && !offered(session.state, 'reload', key));
+  // The GR1 header read of the seed.
+  const header = new Session();
+  header.send({type: 'open', search: SEARCH});
+  header.send({type: 'header', token: header.take('header').token, envelope: errorEnvelope('not_found', 'same-read')});
+  assert.deepEqual([header.state.targets.seed.failed.retry, header.state.search.headerFailed.retry], ['retry', 'retry']);
+  assert.ok(offered(header.state, 'retry', SEED) && !offered(header.state, 'reload', SEED));
+  // Retry of the seed reads the header again.
+  assert.deepEqual(header.send({type: 'retry', target: SEED}).effects.filter(effect => effect.type === 'read').map(effect => effect.kind), ['header']);
+  // Control: a retry kind other than same-read gives reload.
+  const control = new Session().start().expand('A');
+  control.send({type: 'loadMore', target: control.key('A')});
+  control.answer('A', errorEnvelope('invalid_request', 'new-human-request'));
+  assert.ok(offered(control.state, 'reload', control.key('A')) && !offered(control.state, 'retry', control.key('A')));
+  const refused = new Session();
+  refused.send({type: 'open', search: SEARCH});
+  refused.send({type: 'header', token: refused.take('header').token, envelope: errorEnvelope('not_found', 'new-human-request')});
+  assert.ok(offered(refused.state, 'reload', SEED) && !offered(refused.state, 'retry', SEED));
+});
