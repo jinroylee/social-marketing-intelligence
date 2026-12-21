@@ -1001,10 +1001,12 @@ export function mountGraph({document, api, translator, freshness, history = glob
     const rowId = row?.getAttribute('data-graph-row') ?? null;
     const entity = rowId ? (rowId.startsWith('e:') ? rowId.slice(2) : null) : focusedEntity;
     if (Object.hasOwn({ArrowRight: 1, ArrowLeft: 1, ArrowUp: 1, ArrowDown: 1}, event.key)) {
-      if (row) return;
+      // S18-G35: a relationship is selected in the inspector or the list, not by an arrow; an entity row moves like its node and the
+      // focus goes to the row of the target when it is on this list page (C3).
+      if (rowId?.startsWith('r:')) return;
       const where = positions(state);
       const next = entity ? arrowTarget(where, entity, event.key) : keyboardOrder(where)[0] ?? null;
-      if (next) { event.preventDefault?.(); focusNode(next); }
+      if (next) { event.preventDefault?.(); if (row) focusRow(next); else focusNode(next); }
       return;
     }
     if (event.key === 'Enter') {
@@ -1022,6 +1024,10 @@ export function mountGraph({document, api, translator, freshness, history = glob
     } else return;
     event.preventDefault?.();
   });
+  function focusRow(id) {
+    const target = [...list.querySelectorAll('[data-graph-row]')].find(item => item.getAttribute('data-graph-row') === `e:${id}`);
+    if (target) { focusedEntity = id; target.focus?.(); } else focusNode(id);
+  }
   function focusNode(id) {
     focusedEntity = id;
     [...world.querySelectorAll('[data-graph-node]')].find(item => item.getAttribute('data-graph-node') === id)?.focus?.();
