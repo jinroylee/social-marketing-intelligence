@@ -228,65 +228,77 @@ def test_graph_workspace_synthetic_retry_and_restart_keep_exact_pinned_selection
 
 
 def test_local_graph_journey_escapes_filters_neighbors_restarts_and_withholds_denied_support(stack):
-    import re
+    import json
+    import uuid
 
     from smi_knowledge.graph import KnowledgeGraph
     from smi_review import ReviewApp
+    from test_client_foundation import exchange
+    from test_graph_parity import catalog_texts
     from test_review import request, running
 
     db, evidence, _, _ = stack
     observation = publish_post(stack, handle='<script>graph-handle</script>')
     KnowledgeGraph(db).migrate()
+    texts = catalog_texts()['en']
     with running(ReviewApp(db, actor_id='named-graph-marketer')) as url:
         status, _, page = request(url, path='/knowledge/graph')
         assert status == 200
-        assert '5,000 combined metadata and candidate inspections' in page
-        assert 'inspected window' in page and 'continuation coverage' in page
-        assert '100 recent publications' not in page
-        csrf = re.search(r'name="csrf" value="([^"]+)"', page)[1]
-        status, headers, _ = request(url, 'POST', '/knowledge/graph', {
-            'csrf': csrf, 'request_id': 'http-graph', 'text': 'graph-handle', 'kinds': 'account', 'neighbor_limit': '1',
-        })
-        assert status == 303
-        path = headers['Location']
-        status, _, page = request(url, path=path)
+        assert '5,000 combined metadata and candidate inspections' in texts['graph.search.budgetNote']
+        assert 'inspected window' in texts['graph.search.rankingNote'] and 'continuation coverage' in texts['graph.search.workNote']
+        assert not any('100 recent publications' in text for text in texts.values())
+        csrf = json.loads(request(url, path='/api/v1/bootstrap')[2])['data']['csrf_token']
+        status, headers, raw = exchange(url, 'POST', '/api/v1/graph/searches', {'request_id': str(uuid.uuid4()), 'payload': {
+            'text': 'graph-handle', 'kinds': ['account'], 'neighbor_limit': 1,
+        }}, headers={'X-CSRF-Token': csrf})
         assert status == 200
-        assert '&lt;script&gt;graph-handle&lt;/script&gt;' in page
-        assert '<script>graph-handle</script>' not in page
-        assert 'named-graph-marketer' in page
-        selection = re.search(r'href="([^"]+entity=[a-f0-9]{64}[^"]*)"', page)[1].replace('&amp;', '&')
+        search_id = json.loads(raw)['data']['search_id']
+        path = f'/api/v1/graph/searches/{search_id}/pages'
+        status, headers, page = request(url, path=path)
+        assert status == 200
+        assert headers['Content-Type'] == 'application/json; charset=utf-8' and headers['X-Content-Type-Options'] == 'nosniff'
+        assert json.dumps('<script>graph-handle</script>') in page
+        assert [node['label'] for node in json.loads(page)['data']['nodes']] == ['<script>graph-handle</script>']
+        assert json.loads(request(url, path=f'/api/v1/graph/searches/{search_id}')[2])['data']['producer']['actor_id'] == 'named-graph-marketer'
+        selection = f"{path}?root={json.loads(page)['data']['nodes'][0]['entity_id']}"
         status, _, detail = request(url, path=selection)
         assert status == 200
-        assert 'Immediate relationships' in detail
+        assert json.loads(detail)['data']['traversal']['max_hops'] == 1 and '{hops}' in texts['graph.inspector.relationships']
+        assert [(edge['predicate'], edge['basis']) for edge in json.loads(detail)['data']['relationships']] == [('author_account', 'observed')]
         assert 'author_account' in detail
         assert 'observed' in detail
         assert observation.id in detail
-        assert '&lt;script&gt;visible caption&lt;/script&gt;' in detail
+        assert json.dumps('<script>visible caption</script>') in detail
         assert 'graph-fixture:v1' in detail
         assert '2026-10-01T00:00:00+00:00' in detail
-        status, _, forged = request(url, 'POST', '/knowledge/graph', {
-            'csrf': csrf, 'request_id': 'forged', 'actor_id': 'forged-actor', 'text': '<img src=x>',
-        })
-        assert status == 422
-        assert 'forged-actor' not in forged
-        assert '&lt;img src=x&gt;' in forged
-        status, _, _ = request(url, 'POST', '/knowledge/graph', {'csrf': 'wrong', 'request_id': 'bad-csrf'})
-        assert status == 422
-        status, _, _ = request(url, 'POST', '/knowledge/graph', {'csrf': csrf, 'request_id': 'foreign-origin'}, {'Origin': 'https://evil.test'})
+        status, _, forged = exchange(url, 'POST', '/api/v1/graph/searches', {'request_id': str(uuid.uuid4()), 'payload': {
+            'actor_id': 'forged-actor', 'text': '<img src=x>',
+        }}, headers={'X-CSRF-Token': csrf})
+        assert status == 400 and json.loads(forged)['error']['code'] == 'invalid_request'
+        assert b'forged-actor' not in forged
+        assert b'<img' not in forged
+        status, _, refused = exchange(url, 'POST', '/api/v1/graph/searches', {'request_id': str(uuid.uuid4()), 'payload': {}},
+                                      headers={'X-CSRF-Token': 'wrong'})
+        assert status == 403 and json.loads(refused)['error']['code'] == 'csrf_required'
+        status, _, _ = exchange(url, 'POST', '/api/v1/graph/searches', {'request_id': str(uuid.uuid4()), 'payload': {}},
+                                headers={'X-CSRF-Token': csrf, 'Origin': 'https://evil.test'})
         assert status == 403
-        status, headers, _ = request(url, 'POST', '/knowledge/graph', {'csrf': csrf, 'request_id': 'empty-http', 'text': 'no-such-entity'})
-        assert status == 303
-        assert 'No matching permitted entities' in request(url, path=headers['Location'])[2]
+        status, _, raw = exchange(url, 'POST', '/api/v1/graph/searches', {'request_id': str(uuid.uuid4()), 'payload': {'text': 'no-such-entity'}},
+                                  headers={'X-CSRF-Token': csrf})
+        assert status == 200
+        assert 'No matching permitted entities' in texts['graph.seed.empty']
+        assert json.loads(request(url, path=f"/api/v1/graph/searches/{json.loads(raw)['data']['search_id']}/pages")[2])['data']['status'] == 'empty'
     evidence.revoke(observation.id)
     with running(ReviewApp(db)) as url:
         status, _, detail = request(url, path=selection)
         assert status == 200
-        assert 'Selected entity unavailable' in detail
+        assert 'Selected entity unavailable' in texts['graph.inspector.unavailable']
+        assert json.loads(detail)['data']['status'] == 'root_unavailable'
         assert 'visible caption' not in detail
         assert 'example.test' not in detail
         assert 'graph-handle' not in detail
     with running(ReviewApp(db, workspace_id='foreign')) as url:
-        assert request(url, path=selection)[0] == 404
+        assert request(url, path=f'/api/v1/graph/searches/{search_id}')[0] == 404
 
 
 def test_graph_republished_interpretation_links_only_publication_that_contains_its_claim(stack):
@@ -481,68 +493,76 @@ def test_traversal_filters_direction_source_context_and_input_bounds(stack):
 
 
 def test_http_multi_hop_filters_back_reopen_errors_and_exact_source_detail(stack):
-    import re
+    import json
+    import uuid
+    from pathlib import Path
     from urllib.parse import urlencode
 
     from smi_knowledge.graph import KnowledgeGraph
     from smi_review import ReviewApp
+    from test_client_foundation import exchange
+    from test_graph_parity import catalog_texts
     from test_review import request, running
 
     db, evidence, _, _ = stack
     first = publish_post(stack, native_id='first-source', handle='FIRST-SOURCE-LABEL')
     second = publish_post(stack, native_id='second-source', handle='SECOND-SOURCE-LABEL')
     KnowledgeGraph(db).migrate()
+    texts = catalog_texts()['en']
     with running(ReviewApp(db)) as url:
-        csrf = re.search(r'name="csrf" value="([^"]+)"', request(url, path='/knowledge/graph')[2])[1]
-        status, headers, _ = request(url, 'POST', '/knowledge/graph', {'csrf': csrf, 'request_id': 'http-traversal', 'kinds': 'account'})
-        assert status == 303
-        base = headers['Location']
+        csrf = json.loads(request(url, path='/api/v1/bootstrap')[2])['data']['csrf_token']
+        status, _, raw = exchange(url, 'POST', '/api/v1/graph/searches', {'request_id': str(uuid.uuid4()), 'payload': {'kinds': ['account']}},
+                                  headers={'X-CSRF-Token': csrf})
+        assert status == 200
+        base = f"/api/v1/graph/searches/{json.loads(raw)['data']['search_id']}/pages"
         match_page = request(url, path=base)[2]
-        root = re.search(r'entity=([a-f0-9]{64})', match_page)[1]
-        query = {'entity': root, 'max_hops': '2', 'direction': 'incoming', 'observation_ids': first.id,
-                 'predicates': 'author_account', 'bases': 'observed', 'relationship_limit': '2', 'work_limit': '10'}
+        root = json.loads(match_page)['data']['nodes'][0]['entity_id']
+        query = {'root': root, 'max_hops': '2', 'direction': 'incoming', 'observation': first.id,
+                 'predicate': 'author_account', 'basis': 'observed', 'relationship_limit': '2', 'work_limit': '10'}
         selected_path = base + '?' + urlencode(query)
         status, _, page = request(url, path=selected_path)
         assert status == 200
-        assert 'FIRST-SOURCE-LABEL' in page
+        neighbor_id = next(node['entity_id'] for node in json.loads(page)['data']['nodes'] if node['entity_id'] != root)
+        labelled = request(url, path=base + '?' + urlencode({**query, 'root': neighbor_id, 'direction': 'outgoing'}))[2]
+        assert root in labelled and 'FIRST-SOURCE-LABEL' in labelled
         assert 'SECOND-SOURCE-LABEL' not in page
         assert first.id in page
-        assert 'Bounded traversal' in page
-        assert 'current exploration' in page
-        assert 'name="max_hops" value="2"' in page
-        neighbor_path = next(p.replace('&amp;', '&') for p in re.findall(r'href="([^"]+)"', page)
-                             if 'entity=' in p and f'entity={root}' not in p and 'previous=' in p)
+        assert 'Bounded traversal' in texts['graph.filters.title']
+        assert 'current exploration' in texts['graph.filters.intro']
+        assert json.loads(page)['data']['traversal']['max_hops'] == 2
+        neighbor_path = base + '?' + urlencode({**query, 'root': neighbor_id})
         status, _, neighbor = request(url, path=neighbor_path)
         assert status == 200
-        assert 'Back to previous selection' in neighbor
-        back_path = re.search(r'href="([^"]+)">Back to previous selection', neighbor)[1].replace('&amp;', '&')
-        back = request(url, path=back_path)[2]
-        assert 'FIRST-SOURCE-LABEL' in back
-        assert 'name="max_hops" value="2"' in back
-        assert 'name="direction" value="incoming"' in back
+        # P22 (Back to previous selection) is browser Back over the select entries of the screen URL.
+        assert "test('E119 Back and Forward apply the select value with no push" in (Path(__file__).parent / 'client/graph.test.mjs').read_text(
+            encoding='utf-8')
+        back = request(url, path=selected_path)[2]
+        assert first.id in back
+        assert json.loads(back)['data']['traversal']['max_hops'] == 2
+        assert json.loads(back)['data']['traversal']['direction'] == 'incoming'
         assert first.id in neighbor
         assert 'SECOND-SOURCE-LABEL' not in neighbor
         bad_path = base + '?' + urlencode({**query, 'max_hops': '99'})
         status, _, error = request(url, path=bad_path)
-        assert status == 422
-        assert 'invalid_graph_traversal' in error
-        assert 'name="max_hops" value="99"' in error
-        assert 'FIRST-SOURCE-LABEL' in error
+        assert status == 400
+        assert json.loads(error)['error']['code'] == 'invalid_request'
+        assert '99' not in json.dumps(json.loads(error)['error'])
+        assert 'FIRST-SOURCE-LABEL' not in error
         assert 'SECOND-SOURCE-LABEL' not in error
-        assert request(url, path=selected_path + '&actor_id=forged')[0] == 422
+        assert request(url, path=selected_path + '&actor_id=forged')[0] == 400
     with running(ReviewApp(db)) as url:
-        assert 'FIRST-SOURCE-LABEL' in request(url, path=selected_path)[2]
+        assert first.id in request(url, path=selected_path)[2]
         evidence.revoke(first.id)
         status, _, hidden = request(url, path=selected_path)
         assert status == 200
-        assert 'Selected entity unavailable' in hidden
+        assert json.loads(hidden)['data']['status'] == 'root_unavailable'
         assert 'FIRST-SOURCE-LABEL' not in hidden
         assert 'SECOND-SOURCE-LABEL' not in hidden
         assert 'visible caption' not in hidden
         error = request(url, path=bad_path)[2]
         assert 'FIRST-SOURCE-LABEL' not in error
         assert 'SECOND-SOURCE-LABEL' not in error
-        assert 'Selected entity unavailable' in error
+        assert json.loads(error)['error']['code'] == 'invalid_request'
     assert second.id != first.id
 
 
@@ -597,34 +617,40 @@ def test_exact_source_filter_narrows_shared_entity_details_and_policy_counts_on_
 
 
 def test_http_explicit_multi_hop_relationship_basis_and_truncation_survive_navigation(stack):
-    import re
+    import json
+    import uuid
 
     from smi_knowledge.graph import KnowledgeGraph
     from smi_review import ReviewApp
+    from test_client_foundation import exchange
+    from test_graph_parity import catalog_texts
     from test_review import request, running
 
     db, evidence, _, _ = stack
     claim = publish_product_mention(stack)
     KnowledgeGraph(db).migrate()
+    texts = catalog_texts()['en']
     with running(ReviewApp(db)) as url:
-        csrf = re.search(r'name="csrf" value="([^"]+)"', request(url, path='/knowledge/graph')[2])[1]
-        _, headers, _ = request(url, 'POST', '/knowledge/graph', {'csrf': csrf, 'request_id': 'http-product-traversal', 'kinds': 'brand'})
-        base = headers['Location']
-        root = re.search(r'entity=([a-f0-9]{64})', request(url, path=base)[2])[1]
-        path = base + f'?entity={root}&max_hops=2&relationship_limit=2&direction=incoming'
+        csrf = json.loads(request(url, path='/api/v1/bootstrap')[2])['data']['csrf_token']
+        _, _, raw = exchange(url, 'POST', '/api/v1/graph/searches', {'request_id': str(uuid.uuid4()), 'payload': {'kinds': ['brand']}},
+                             headers={'X-CSRF-Token': csrf})
+        base = f"/api/v1/graph/searches/{json.loads(raw)['data']['search_id']}/pages"
+        root = json.loads(request(url, path=base)[2])['data']['nodes'][0]['entity_id']
+        path = base + f'?root={root}&max_hops=2&relationship_limit=2&direction=incoming'
         status, _, page = request(url, path=path)
         assert status == 200
-        assert 'Traversed relationships' in page
+        assert json.loads(page)['data']['traversal_coverage']['depth_reached'] == 2 and '{hops}' in texts['graph.inspector.relationships']
         assert 'product_mention' in page and 'catalog_brand' in page
-        assert 'basis derived' in page and 'basis human' in page
+        assert {edge['basis'] for edge in json.loads(page)['data']['relationships']} == {'derived', 'human'}
         assert claim['id'] in page
         assert 'caption-literal-rules-v1' in page
         truncated = request(url, path=path.replace('relationship_limit=2', 'relationship_limit=1'))[2]
-        assert 'Traversal truncated' in truncated
-        empty = request(url, path=path + '&bases=observed')[2]
-        assert 'No permitted relationships match these traversal filters' in empty
+        assert json.loads(truncated)['data']['traversal_coverage']['truncated'] is True and texts['graph.branch.more']
+        empty = request(url, path=path + '&basis=observed')[2]
+        assert json.loads(empty)['data']['status'] == 'empty' and json.loads(empty)['data']['relationships'] == []
+        assert 'No permitted relationships match these traversal filters' in texts['graph.branch.empty']
         evidence.revoke(claim['observation_id'])
         denied = request(url, path=path)[2]
-        assert 'Selected entity unavailable' in denied
+        assert json.loads(denied)['data']['status'] == 'root_unavailable' and 'Selected entity unavailable' in texts['graph.inspector.unavailable']
         assert claim['span']['text'] not in denied
         assert claim['source_reference'] not in denied

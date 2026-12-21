@@ -7,8 +7,12 @@ real owners (E89); requests go through the loopback server, so Host, Origin, len
 from __future__ import annotations
 
 import json
+import re
+import shutil
+import subprocess
 import threading
 import uuid
+from pathlib import Path
 
 import pytest
 
@@ -17,7 +21,7 @@ from decisions_support import Api, HttpApi, snapshot
 from test_client_foundation import exchange
 from test_graph_owner_s18 import EMPTY_SCOPE, FORTY_ONE, HEADER_KEYS, TAMPERED_SCOPES, UNREADABLE_KEYS, tamper, tamper_scope
 from test_graph_pages import F1, Builder, rows
-from test_review import running
+from test_review import request, running
 
 ACTOR = 'local-marketer'
 SEARCHES = '/graph/searches'
@@ -357,3 +361,114 @@ def test_e57_gr1_and_gc1_replay_create_no_directory(served, tmp_path, monkeypatc
     client.get(f'{SEARCHES}/{search_id}')
     client.post(SEARCHES, first)
     assert snapshot(f1.db) == before and list(work.iterdir()) == []
+
+
+# AC2 retirement (after the AC14 parity tests of `tests/test_graph_parity.py`) ----------------------------------------
+
+ROOT = Path(__file__).resolve().parents[1]
+CANONICAL = 'abcdef01-2345-4678-89ab-cdef01234567'
+
+
+@pytest.fixture
+def no_owner_call(monkeypatch):
+    """Record each `KnowledgeGraph` call: a retired route must call none."""
+    from smi_knowledge.graph import KnowledgeGraph
+
+    calls = []
+    for name in ('save', 'search', 'read', 'page', 'header'):
+        monkeypatch.setattr(KnowledgeGraph, name, lambda *args, _name=name, **kwargs: calls.append(_name))
+    return calls
+
+
+@pytest.mark.parametrize('spelling', [CANONICAL.upper(), CANONICAL.replace('-', ''), '{' + CANONICAL + '}', 'urn:uuid:' + CANONICAL, CANONICAL])
+def test_e120_old_detail_url_in_each_uuid_spelling_is_303_to_the_screen(served, no_owner_call, spelling):
+    f1, _, url = served
+    before = search_rows(f1.db)
+    status, headers, body = request(url, path=f'/knowledge/graph/{spelling}')
+    assert status == 303 and headers['Location'] == f'/knowledge/graph?search={CANONICAL}' and body == ''
+    assert search_rows(f1.db) == before and no_owner_call == []
+
+
+def test_e120_unknown_and_foreign_searches_are_303_without_a_lookup(served, stack):
+    f1, client, _ = served
+    search_id = saved(client, {'text': 'Aster'})
+    with running(ReviewApp(stack[0], actor_id=ACTOR, workspace_id='foreign')) as foreign:
+        for target in (search_id, str(uuid.uuid4())):
+            status, headers, _ = request(foreign, path=f'/knowledge/graph/{target}')
+            assert status == 303 and headers['Location'] == f'/knowledge/graph?search={target}'
+
+
+@pytest.mark.parametrize(('method', 'path'), [
+    ('GET', '/knowledge/graph/abc'), ('GET', f'/knowledge/graph/{CANONICAL}/'), ('GET', f'/knowledge/graph/{CANONICAL}/x'),
+    ('GET', f'/knowledge/graph/{CANONICAL[:-1]}'), ('GET', f'/knowledge/graph/{CANONICAL}0'),
+    ('POST', f'/knowledge/graph/{CANONICAL}'), ('POST', '/knowledge/graph'),
+])
+def test_e120_other_paths_and_both_posts_are_404_with_no_row(served, no_owner_call, method, path):
+    f1, client, url = served
+    before = search_rows(f1.db)
+    fields = {'csrf': client.app.csrf, 'request_id': 'retired', 'text': 'Aster', 'kinds': 'account'} if method == 'POST' else None
+    status, headers, _ = request(url, method, path, fields)
+    assert status == 404 and 'Location' not in headers
+    assert search_rows(f1.db) == before and no_owner_call == []
+
+
+def test_e86_old_bookmark_with_navigation_keys_drops_every_key(served, no_owner_call):
+    _, _, url = served
+    query = f'entity={"a" * 64}&include_synthetic=yes&previous={"b" * 64}&max_hops=2'
+    status, headers, _ = request(url, path=f'/knowledge/graph/{CANONICAL}?{query}')
+    assert status == 303 and headers['Location'] == f'/knowledge/graph?search={CANONICAL}'
+    assert no_owner_call == []
+
+
+def test_ac2_graph_get_serves_the_translated_shell_and_no_legacy_view(served, no_owner_call):
+    _, _, url = served
+    for path in ('/knowledge/graph', f'/knowledge/graph?search={CANONICAL}&select=e:{"a" * 64}'):
+        status, headers, page = request(url, path=path)
+        assert status == 200 and headers['Content-Type'].startswith('text/html')
+        assert '<section data-graph-screen class="graph-screen"></section>' in page and 'data-workspace-detail' in page
+        assert '<form' not in page and 'Search entities' not in page and 'name="csrf"' not in page
+    assert no_owner_call == []
+    assert not (ROOT / 'src/smi_review/graph_views.py').exists()
+    source = (ROOT / 'src/smi_review/app.py').read_text(encoding='utf-8')
+    assert 'graph_views' not in source
+
+
+# AC1: file set, ADR and CSP -------------------------------------------------------------------------------------------
+
+STATIC_FILES = {
+    'review.css', 'client/AGENTS.md', 'client/CLAUDE.md', 'client/api.mjs', 'client/catalogs.mjs', 'client/composer.mjs',
+    'client/conversations.mjs', 'client/decision-briefs.mjs', 'client/decision-results.mjs', 'client/decision-text.mjs',
+    'client/decision-ui.mjs', 'client/decisions.mjs', 'client/discovery.mjs', 'client/entry.mjs', 'client/freshness.mjs',
+    'client/i18n.mjs', 'client/navigation.json', 'client/registry.mjs', 'client/research.mjs', 'client/schedule-form.mjs',
+    'client/shell.mjs', 'client/tasks.mjs', 'client/workspace.mjs',
+    'client/graph.mjs', 'client/graph-state.mjs', 'client/graph-layout.mjs', 'client/graph-display.mjs',
+}
+
+
+def test_e95_static_file_set_is_the_base_set_plus_the_four_graph_modules():
+    listed = subprocess.run([shutil.which('git') or 'git', 'ls-files', 'src/smi_review/static/'], cwd=ROOT, capture_output=True, text=True, check=True,
+                            timeout=60, stdin=subprocess.DEVNULL).stdout.split()
+    assert {path.removeprefix('src/smi_review/static/') for path in listed} == STATIC_FILES
+    from smi_review.http import BUNDLED_ASSETS
+
+    assert {f'/static/client/{name}' for name in ('graph.mjs', 'graph-state.mjs', 'graph-layout.mjs', 'graph-display.mjs')} <= set(BUNDLED_ASSETS)
+
+
+def test_ac1_adr_0025_has_each_labelled_item_and_the_rule():
+    text = (ROOT / 'docs/adr/0025-graph-layout-and-client-state.md').read_text(encoding='utf-8')
+    assert re.search(r'^Decision: the graph screen uses a hand-built SVG layout and camera in repository modules\. Each node is one DOM element '
+                     r'with one accessible name\.', text, re.M)
+    assert re.search(r'^Spike input: S17 fixture pages: one seed page .* and two branches .* that share one entity', text, re.M)
+    assert re.search(r'^Spike result: \S', text, re.M)
+    used = re.search(r'^Time used: (\d+(?:\.\d+)?) working days?\.$', text, re.M)
+    assert used and 0 <= float(used[1]) <= 3
+    assert re.search(r'^Library: none\. Version: the repository commit\. Licence: the repository licence\. Third-party SHA-256: none\.$', text, re.M)
+    assert 'No third-party layout code is in the repository. The screen fetches no library and loads nothing from the network.' in text
+
+
+def test_ac1_csp_header_is_the_base_text(served):
+    _, _, url = served
+    status, headers, _ = request(url, path='/knowledge/graph')
+    assert status == 200
+    assert headers['Content-Security-Policy'] == ("default-src 'none'; style-src 'self'; script-src 'self'; form-action 'self'; "
+                                                  "frame-ancestors 'none'; base-uri 'none'; connect-src 'self'")

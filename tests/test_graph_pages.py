@@ -1208,14 +1208,17 @@ def test_e39_no_api_command_route_and_the_form_post_is_unchanged(served):
     app, url, f1 = served
     before = rows(f1.db, 'SELECT count(*) AS n FROM knowledge_graph_searches')[0]['n']
     command = {'request_id': str(uuid.uuid4()), 'expected_head': None, 'payload': {}}
-    for path in ('/api/v1/graph/searches', pages_path(f1)):
+    status, _, raw = exchange(url, 'POST', '/api/v1/graph/searches', command, headers={'X-CSRF-Token': app.csrf})
+    assert status == 400 and json.loads(raw)['error']['code'] == 'invalid_request'
+    for path in (pages_path(f1),):
         status, _, raw = exchange(url, 'POST', path, command, headers={'X-CSRF-Token': app.csrf})
         assert status == 404 and json.loads(raw)['error']['code'] == 'not_found'
     assert rows(f1.db, 'SELECT count(*) AS n FROM knowledge_graph_searches')[0]['n'] == before
     status, _, page = request(url, path='/knowledge/graph')
-    csrf = re.search(r'name="csrf" value="([^"]+)"', page)[1]
-    status, headers, _ = request(url, 'POST', '/knowledge/graph', {'csrf': csrf, 'request_id': 'e39-form', 'kinds': 'account'})
-    assert status == 303 and re.fullmatch(r'/knowledge/graph/[0-9a-f-]{36}', headers['Location'])
+    assert status == 200 and re.search(r'<section data-graph-screen[ >]', page)
+    status, headers, _ = request(url, 'POST', '/knowledge/graph', {'csrf': app.csrf, 'request_id': 'e39-form', 'kinds': 'account'})
+    assert status == 404 and 'Location' not in headers
+    assert rows(f1.db, 'SELECT count(*) AS n FROM knowledge_graph_searches')[0]['n'] == before
 
 
 def test_e51_oversize_item_is_listed_by_id_and_the_response_fits(served):
