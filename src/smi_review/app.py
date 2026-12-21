@@ -8,6 +8,7 @@ from collections.abc import Callable
 from typing import Any
 from datetime import datetime
 import secrets
+import uuid
 from urllib.parse import parse_qs, urlsplit
 
 import psycopg
@@ -24,7 +25,6 @@ from smi_ingestion.evidence import EvidenceError, EvidenceStore
 from smi_ingestion.evidence_sets import ActorContext, EvidenceSetReader
 from smi_knowledge import KnowledgePublications, KnowledgeQueries, KnowledgeStore
 from smi_knowledge.graph import KnowledgeGraph
-from . import graph_views
 from smi_monitoring import MonitoringStore
 from smi_monitoring.context import AlertInvestigations
 from smi_monitoring.promotion import MonitoringPromotion
@@ -208,8 +208,6 @@ class ReviewApp:
                     match = re.fullmatch(r"/campaigns/([^/]+)/tasks", path)
                     if match:
                         return self._task_page(identifier(match[1]), form, code, status)
-                    if path == "/knowledge/graph":
-                        return self.page("Knowledge graph", graph_views.search_form(self.csrf, {k: v for k, v in form.items() if k in graph_views.FIELDS}, code), status)
                     if path == "/knowledge/search":
                         return self.page("Search current knowledge", query_views.search_form(self.csrf, form, code), status)
                     match = re.fullmatch(r"/campaigns/([^/]+)/comparisons", path)
@@ -223,15 +221,6 @@ class ReviewApp:
                     match = re.fullmatch(r"/campaigns/([^/]+)/(plans|notes)", path)
                     if match:
                         return self._planning_page(identifier(match[1]), form, "plan" if match[2] == "plans" else "note", code, status)
-                except (EvidenceError, ValueError, psycopg.Error):
-                    pass
-            match = re.fullmatch(r"/knowledge/graph/([^/]+)", path)
-            if method == 'GET' and match and not isinstance(error, psycopg.Error):
-                try:
-                    controls, previous, submitted = graph_views.error_navigation(query)
-                    graph = self.graph.read(identifier(match[1]), self.actor, **controls)
-                    return self.page("Knowledge graph", graph_views.detail(graph,
-                        include_synthetic=controls['include_synthetic'], previous=previous, submitted=submitted, error=code), status)
                 except (EvidenceError, ValueError, psycopg.Error):
                     pass
             return self.page("Action needs attention", views.error_message(code), status)
@@ -315,13 +304,17 @@ class ReviewApp:
         if match:
             return self._task_page(identifier(match[1]))
         if path == "/knowledge/graph":
-            return self.page("Knowledge graph", graph_views.search_form(self.csrf))
+            # S18 AC2: the client shell of the graph screen; the screen reads GC1, GR1 and PR.
+            return self.page("Knowledge graph", views.graph_shell(), translated=True)
         match = re.fullmatch(r"/knowledge/graph/([^/]+)", path)
         if match:
-            controls, previous = graph_views.navigation_from_query(query)
-            graph = self.graph.read(identifier(match[1]), self.actor, **controls)
-            return self.page("Knowledge graph", graph_views.detail(graph,
-                include_synthetic=controls['include_synthetic'], previous=previous))
+            # S18 AC2: an old saved-search URL opens the screen. Each spelling that `uuid.UUID` accepts gives its canonical form; every
+            # old query key is dropped and no search lookup runs, so an unknown or foreign ID also gets 303.
+            try:
+                search_id = uuid.UUID(match[1])
+            except ValueError:
+                raise EvidenceError("record_not_found") from None
+            return Response(303, location=f"/knowledge/graph?search={search_id}")
         if path == "/knowledge/search":
             return self.page("Search current knowledge", query_views.search_form(self.csrf))
         match = re.fullmatch(r"/knowledge/results/([^/]+)", path)
@@ -426,11 +419,6 @@ class ReviewApp:
             submitted = self.tasks.submit_campaign(identifier(match[1]), self.actor, brief_id=identifier(one(form, "brief_id")),
                                                     purpose=one(form, "purpose"), request_id=request_id)
             return Response(303, location=f"/tasks/{submitted['task_id']}")
-        if path == "/knowledge/graph":
-            synthetic = one(form, 'include_synthetic') == 'yes'
-            result = self.graph.search(graph_views.scope_from_form(form), self.actor, request_id=request_id, include_synthetic=synthetic)
-            suffix = '?include_synthetic=yes' if synthetic else ''
-            return Response(303, location=f"/knowledge/graph/{result['search_id']}{suffix}")
         if path == "/knowledge/search":
             include_synthetic = one(form, "include_synthetic") == "yes"
             result = self.queries.search(query_views.scope_from_form(form), self.actor, request_id=request_id, include_synthetic=include_synthetic)
