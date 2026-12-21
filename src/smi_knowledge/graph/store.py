@@ -146,6 +146,63 @@ def saved_scope(document):
     return GraphScope(**{**document, **{k: tuple(document[k]) for k in ('platforms', 'namespaces', 'kinds')}})
 
 
+TRAVERSAL_METHOD_VERSION = 'bounded-breadth-first-v1'
+# A saved scope is one object of lists of strings: a stored text deeper than this is damaged and is never decoded.
+MAX_STORED_SCOPE_DEPTH = 16
+MAX_STORED_TIME_LENGTH = 40
+SCOPE_FIELDS = frozenset(GraphScope.__dataclass_fields__)
+
+
+def _depth(text: str) -> int:
+    """The largest bracket depth of a JSON text, counted outside strings, without decoding it."""
+    depth = deepest = 0
+    in_string = escaped = False
+    for character in text:
+        if in_string:
+            if escaped:
+                escaped = False
+            elif character == '\\':
+                escaped = True
+            elif character == '"':
+                in_string = False
+        elif character == '"':
+            in_string = True
+        elif character in '[{':
+            depth += 1
+            deepest = max(deepest, depth)
+        elif character in ']}':
+            depth -= 1
+    return deepest
+
+
+def _stored_scope(text: Any) -> dict[str, Any] | None:
+    """The stored scope document when ``saved_scope`` accepts it exactly, else None (a damaged value).
+
+    The checks run in this order: the depth scan before decoding (so Python versions agree), the decode, the exact 9 keys,
+    the list types, the 40-character time rule, then ``GraphScope`` construction.
+    """
+    if not isinstance(text, str) or _depth(text) > MAX_STORED_SCOPE_DEPTH:
+        return None
+    try:
+        document = json.loads(text)
+    except (ValueError, RecursionError):
+        return None
+    if (not isinstance(document, dict) or set(document) != SCOPE_FIELDS
+            or any(not isinstance(document[key], list) for key in ('platforms', 'namespaces', 'kinds'))
+            or any(value is not None and (not isinstance(value, str) or len(value) > MAX_STORED_TIME_LENGTH)
+                   for value in (document['captured_from'], document['captured_to']))):
+        return None
+    try:
+        saved_scope(document)
+    except (EvidenceError, TypeError, ValueError):
+        return None
+    return document
+
+
+def _unreadable_header(search_id: str, workspace_id: str, checked_at) -> dict[str, Any]:
+    return {'search_id': search_id, 'workspace_id': workspace_id, 'status': 'stored_state_unreadable', 'checked_at': checked_at.isoformat()}
+
+
 def _identity(key):
     return hashlib.sha256(json.dumps(key, sort_keys=True).encode()).hexdigest()
 
@@ -282,7 +339,19 @@ class KnowledgeGraph:
 
     def search(self, scope: GraphScope, actor: ActorContext, *, request_id: str,
                include_synthetic: bool = False) -> dict[str, Any]:
-        """Save exact support and entity filters; changed producer/request payloads conflict."""
+        """Save exact support and entity filters, then reopen them: ``save`` followed by ``read``."""
+        saved = self.save(scope, actor, request_id=request_id, include_synthetic=include_synthetic)
+        return self.read(saved['search_id'], actor, include_synthetic=include_synthetic)
+
+    def save(self, scope: GraphScope, actor: ActorContext, *, request_id: str,
+             include_synthetic: bool = False) -> dict[str, Any]:
+        """Save exact support and entity filters once for each request ID; return ``{search_id, replayed}``.
+
+        The advisory lock ``knowledge-graph:{workspace}:{request_id}`` holds the lookup, the digest check and the
+        insert. A saved request ID with the same digest gives ``replayed`` true and reads only ``id`` and
+        ``request_digest`` of its row, so a damaged stored scope cannot break an exact retry. A changed scope,
+        producer or synthetic choice raises ``graph_request_conflict``.
+        """
         actor.require_workspace(self.workspace_id)
         if not isinstance(scope, GraphScope) or not isinstance(request_id, str) or not request_id.strip() or len(request_id) > 200 or type(include_synthetic) is not bool:
             raise EvidenceError('invalid_graph_request')
@@ -294,23 +363,63 @@ class KnowledgeGraph:
             if row:
                 if row['request_digest'] != digest:
                     raise EvidenceError('graph_request_conflict')
-                search_id = str(row['id'])
-            else:
-                search_id = str(uuid.uuid4())
-                from smi_knowledge.queries import derive_scope
+                return {'search_id': str(row['id']), 'replayed': True}
+            search_id = str(uuid.uuid4())
+            from smi_knowledge.queries import derive_scope
 
-                knowledge = KnowledgeStore(self.db, self.workspace_id)
-                contexts = tuple(knowledge.catalog_context(c['catalog_id'], actor, connection=connection)
-                                 for c in knowledge.list_catalogs(actor, connection=connection)) if scope.text else ()
-                compiled = derive_scope(question=scope.text, catalog_contexts=contexts,
-                    controls=QueryScope(platforms=scope.platforms, captured_from=scope.captured_from,
-                                        captured_to=scope.captured_to, limit=scope.member_limit)) if scope.text else QueryScope(
-                    platforms=scope.platforms, captured_from=scope.captured_from, captured_to=scope.captured_to, limit=scope.member_limit)
-                result = self.queries.search(compiled, actor, request_id=f'graph:{search_id}',
-                    include_synthetic=include_synthetic, connection=connection)
-                connection.execute('INSERT INTO knowledge_graph_searches(id,workspace_id,request_id,request_digest,query_result_id,scope,producer_id,producer_kind,method_version) VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s)',
-                    (search_id, self.workspace_id, request_id, digest, result['result_id'], Jsonb(asdict(scope)), actor.actor_id, actor.kind, self.method_version))
-        return self.read(search_id, actor, include_synthetic=include_synthetic)
+            knowledge = KnowledgeStore(self.db, self.workspace_id)
+            contexts = tuple(knowledge.catalog_context(c['catalog_id'], actor, connection=connection)
+                             for c in knowledge.list_catalogs(actor, connection=connection)) if scope.text else ()
+            compiled = derive_scope(question=scope.text, catalog_contexts=contexts,
+                controls=QueryScope(platforms=scope.platforms, captured_from=scope.captured_from,
+                                    captured_to=scope.captured_to, limit=scope.member_limit)) if scope.text else QueryScope(
+                platforms=scope.platforms, captured_from=scope.captured_from, captured_to=scope.captured_to, limit=scope.member_limit)
+            result = self.queries.search(compiled, actor, request_id=f'graph:{search_id}',
+                include_synthetic=include_synthetic, connection=connection)
+            connection.execute('INSERT INTO knowledge_graph_searches(id,workspace_id,request_id,request_digest,query_result_id,scope,producer_id,producer_kind,method_version) VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s)',
+                (search_id, self.workspace_id, request_id, digest, result['result_id'], Jsonb(asdict(scope)), actor.actor_id, actor.kind, self.method_version))
+        return {'search_id': search_id, 'replayed': False}
+
+    def header(self, search_id: str, actor: ActorContext) -> dict[str, Any]:
+        """Return the source-free header of one saved search; write no row and evaluate no source policy.
+
+        The result is ``{search_id, workspace_id, status: "ok", created_at, producer {actor_id, kind}, method_version,
+        traversal_method_version, selection_method_version, query_result_id, include_synthetic, scope}``. ``scope`` is the
+        stored document. ``include_synthetic`` is true when the pinned query result holds synthetic members: the public
+        ``KnowledgeQueries.support_references`` probe with no observation refuses such a result. A stored value that fails
+        the checks of ``_stored_header`` gives only ``{search_id, workspace_id, status: "stored_state_unreadable",
+        checked_at}``. A malformed ID raises ``invalid_graph_selection``; an unknown or foreign ID ``graph_search_not_found``.
+        """
+        actor.require_workspace(self.workspace_id)
+        try:
+            if str(uuid.UUID(search_id)) != search_id:
+                raise ValueError
+        except (ValueError, TypeError, AttributeError) as error:
+            raise EvidenceError('invalid_graph_selection') from error
+        with self.db.connect() as connection:
+            now = connection.execute('SELECT now() AS now').fetchone()['now']
+            row = connection.execute('SELECT id,query_result_id,scope::text AS scope,producer_id,producer_kind,method_version,created_at '
+                                     'FROM knowledge_graph_searches WHERE id=%s AND workspace_id=%s',
+                                     (search_id, self.workspace_id)).fetchone()
+            if row is None:
+                raise EvidenceError('graph_search_not_found')
+            scope = _stored_scope(row['scope'])
+            if (scope is None or not isinstance(row['producer_id'], str) or not row['producer_id']
+                    or row['producer_kind'] not in {'human', 'automation'} or not isinstance(row['method_version'], str) or not row['method_version']):
+                return _unreadable_header(search_id, self.workspace_id, now)
+            try:
+                self.queries.support_references(str(row['query_result_id']), (), actor, include_synthetic=False, connection=connection)
+                synthetic = False
+            except EvidenceError as error:
+                if error.code == 'knowledge_query_result_not_found':
+                    return _unreadable_header(search_id, self.workspace_id, now)
+                if error.code != 'synthetic_evidence_excluded':
+                    raise
+                synthetic = True
+        return {'search_id': search_id, 'workspace_id': self.workspace_id, 'status': 'ok', 'created_at': row['created_at'].isoformat(),
+                'producer': {'actor_id': row['producer_id'], 'kind': row['producer_kind']}, 'method_version': self.method_version,
+                'traversal_method_version': TRAVERSAL_METHOD_VERSION, 'selection_method_version': row['method_version'],
+                'query_result_id': str(row['query_result_id']), 'include_synthetic': synthetic, 'scope': scope}
 
     def _usable_support(self, result_id, actor, *, include_synthetic, connection, display=None):
         """Reopen one pinned query result under current process AND display rights.
