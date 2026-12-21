@@ -45,7 +45,7 @@ from .conversation_reads import ConversationReads
 from .schedule_reads import ScheduleReads
 from .research_reads import ResearchReads
 from .task_reads import TaskReads
-from .graph_routes import graph_page_routes
+from .graph_routes import graph_page_routes, graph_search_routes
 from .preferences import LocalePreferences
 from .workspace import ReviewWorkspace
 
@@ -104,7 +104,7 @@ class ReviewApp:
         self.decisions = DecisionWorkspace(self.campaigns, self.tasks, self.recommendations, self.inbox, self.knowledge,
                                            reviewer=lambda: self.actor, automation=self.worker, default_catalog_id=default_catalog_id)
         self.api = ApiRouter(actor=self.actor, csrf=self.csrf,
-            routes=(*self.workspace.routes(), *graph_page_routes(self.graph), *self.decisions.routes(),
+            routes=(*self.workspace.routes(), *graph_page_routes(self.graph), *graph_search_routes(self.graph), *self.decisions.routes(),
                     *TaskReads(self.tasks, self.lineage, lambda: self.actor).routes(),
                     *ResearchReads(self.tasks, self.enrichment, lambda: self.actor).routes(),
                     *ConversationReads(self.conversations, lambda: self.actor).routes(),
