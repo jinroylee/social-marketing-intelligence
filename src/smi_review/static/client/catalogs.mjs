@@ -5382,7 +5382,8 @@ export function createDisplay({fields, none, unreadable, unknown, yes, no, unkno
       codes: parts.flatMap(([, shown, code]) => code === undefined ? shown.codes : [code, ...shown.codes])};
   }
   function display(kind, value) {
-    if (value === null || value === undefined) return NONE;
+    // A kind marked `required` (an owner value that is always written, S18-GF3) is unreadable when it is missing, never "none".
+    if (value === null || value === undefined) return kind.required ? WRONG : NONE;
     if (isUnreadable(value)) return WRONG;
     switch (kind.kind) {
       case 'data':

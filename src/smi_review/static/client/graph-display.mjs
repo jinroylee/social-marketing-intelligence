@@ -2,7 +2,8 @@
  *
  * `graphDisplay(kind, value)` and `graphDisplayAt(kind, value, path)` are the one total render function over the shared engine
  * `createDisplay` of `catalogs.mjs`: null gives `graph.value.none`, the unreadable value and a value of a wrong JSON type give
- * `graph.code.unreadable`, and a code outside its map gives `graph.code.unknown`. The result is `{text, codes}`; the screen shows
+ * `graph.code.unreadable`, and a code outside its map gives `graph.code.unknown`. A coded field that the owner always writes is
+ * `required`: null or a missing value gives `graph.code.unreadable` (S18-GF3). The result is `{text, codes}`; the screen shows
  * `text(tr)` and puts the codes in `data-value` (`graphDisplayAttributes`). No branch shows a raw code or JSON text.
  *
  * Each `GRAPH_*_TEXT` map is a finite code-to-text map of one owner code set; an import-time check makes each map equal its catalog
@@ -11,7 +12,10 @@
 import {DISPLAY_KINDS, catalogs, createDisplay} from './catalogs.mjs';
 import {UNAVAILABLE} from './freshness.mjs';
 
-const {DATA, COUNT, FLAG, TIME, code, record, list, exact, entries} = DISPLAY_KINDS;
+const {DATA, COUNT, FLAG, TIME, code: optionalCode, record, list, exact, entries} = DISPLAY_KINDS;
+// A coded field that the owner always writes: null or a missing value is unreadable (S18-GF3). Only the attribute reason
+// (`field_assertions.reason` is nullable) and the GC1 error reason (null for a body refusal) use `optionalCode`.
+const code = (...maps) => Object.freeze({...optionalCode(...maps), required: true});
 
 export const GRAPH_STATUS_TEXT = Object.freeze({
   ok: tr => tr.t('graph.status.ok'),
@@ -374,7 +378,7 @@ const SUPPORT = record({publication_id: DATA, observation_id: DATA, derivation_i
   coverage: record({unavailable_fields: list(FIELD_NAME)}),
   publication_context: record({publication_method: DATA, publication_producer: PRODUCER, publication_time: TIME})});
 const ATTRIBUTE = record({assertion_id: DATA, subject_id: DATA, field: FIELD_NAME, state: code(GRAPH_ATTRIBUTE_STATE_TEXT),
-  value: Object.freeze({kind: 'value', object: SOURCE_IDENTITY}), locator: DATA, reason: code(GRAPH_ATTRIBUTE_REASON_TEXT),
+  value: Object.freeze({kind: 'value', object: SOURCE_IDENTITY}), locator: DATA, reason: optionalCode(GRAPH_ATTRIBUTE_REASON_TEXT),
   platform: DATA, namespace: DATA, kind: KIND, native_id: DATA});
 const METRIC = record({metric_id: DATA, subject_id: DATA, definition: DATA, native_name: DATA, value: DATA, raw_display: DATA,
   precision: code(GRAPH_PRECISION_TEXT), unit: DATA, measured_at: TIME, locator: DATA, platform: DATA, namespace: DATA, kind: KIND,
@@ -435,7 +439,7 @@ export const GRAPH_DISPLAY = Object.freeze({
     method_version: DATA, traversal_method_version: DATA, selection_method_version: DATA, query_result_id: DATA, include_synthetic: FLAG,
     scope: SCOPE, checked_at: TIME}),
   command: record({status: code(GRAPH_COMMAND_STATUS_TEXT), search_id: DATA}),
-  error: record({reason: code(GRAPH_REASON_TEXT)}),
+  error: record({reason: optionalCode(GRAPH_REASON_TEXT)}),
   withheld: code(GRAPH_WITHHELD_TEXT),
 });
 

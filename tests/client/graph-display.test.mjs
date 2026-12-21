@@ -53,7 +53,8 @@ test('E33 an entity kind [] or {} is unreadable and "robot" is unknown; no TypeE
 
 test('E34 a relationship basis null or 7 shows a text, never the value', () => {
   const basis = GRAPH_DISPLAY.relationship.fields.basis;
-  assert.equal(text(basis, null), 'None');
+  // S18-GF3: the owner always writes a basis, so null is unreadable, never "None".
+  assert.equal(text(basis, null), 'This value cannot be read.');
   assert.equal(text(basis, 7), 'This value cannot be read.');
   assert.equal(text(basis, 'derived'), 'Derived');
 });
@@ -133,9 +134,9 @@ test('S18-GF3 E34 a null coded field that the owner always writes shows graph.co
   }
   assert.ok(required > 20 && nullable === 3, `${required} ${nullable}`);
   // The relationship basis through the record and the path read.
-  assert.equal(graphDisplayAt(GRAPH_DISPLAY.relationship, {basis: null}, ['basis']).text(tr(en)), 'This value cannot be read');
+  assert.equal(graphDisplayAt(GRAPH_DISPLAY.relationship, {basis: null}, ['basis']).text(tr(en)), 'This value cannot be read.');
   assert.equal(graphDisplayAt(GRAPH_DISPLAY.relationship, {basis: null}, ['basis']).text(tr(ko)), catalogs.ko['graph.code.unreadable']);
-  assert.ok(text(GRAPH_DISPLAY.relationship, {relationship_id: 'r', basis: null}).includes('This value cannot be read'));
+  assert.ok(text(GRAPH_DISPLAY.relationship, {relationship_id: 'r', basis: null}).includes('This value cannot be read.'));
   // Control: an absent optional record field stays out of the record text.
-  assert.ok(!text(GRAPH_DISPLAY.relationship, {relationship_id: 'r'}).includes('This value cannot be read'));
+  assert.ok(!text(GRAPH_DISPLAY.relationship, {relationship_id: 'r'}).includes('This value cannot be read.'));
 });

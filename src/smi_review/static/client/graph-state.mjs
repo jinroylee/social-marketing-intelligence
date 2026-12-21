@@ -11,6 +11,8 @@
  * - F3 removed IDs of a target: `targets[key].restart` (the removed IDs); F4 failed target: `targets[key].failed`.
  * - F5 selection: `selection` `{kind, id}`; F6 pin and F7 dragged position: `geometry` (records `{id, x, y, pinned}`) and `dragged`.
  * - F8 camera: `camera`; F9 withheld screen: `withheld` (the reason); F10 revalidation replay: `replay`.
+ * - F11 values shown: `shown`, true from the end of a replay with no failed page until the search closes. Before it a failed first
+ *   seed read is the error state F4 of the screen and a withhold keeps it; after it a withhold starts F9 (S18-GF4).
  *
  * Value precedence (S18-G11): for one item ID the value of the seed wins, then the open branches in expansion order (`order`), then the
  * page order inside a branch, then the branch root value. Arrival order never decides. `visible(state)` is the one computation of the
@@ -67,7 +69,7 @@ export const branchKey = (root, digest) => `b:${root}:${digest}`;
 export function initialState() {
   return freezeDeep({search: null, next: 1, command: null, commandError: null, filters: {}, targets: {}, order: [], selection: null,
     geometry: {}, dragged: {}, drag: null, camera: DEFAULT_CAMERA, layout: 'relationship', withheld: null, replay: null, replayResult: null,
-    listPage: 0});
+    listPage: 0, shown: false});
 }
 
 function target(key, root, rootValue, query) {
@@ -142,24 +144,38 @@ export function offers(state) {
     if (replaying || item.pending) continue;
     if (item.failed) result.push(pair(item.failed.retry, key));
     else if (item.restart) result.push(pair('reload', key));
-    else if (item.cursor && !item.bound && item.pages.length < BOUNDS.pages) result.push(pair('loadMore', key));
+    else if (item.cursor && !pageBound(item)) result.push(pair('loadMore', key));
   }
   return Object.freeze(result);
+}
+
+/** A target whose next page the client bounds stop (R12): a cut of a held set, or a cursor at the page bound. */
+const pageBound = item => item.bound || (item.cursor !== null && item.pages.length >= BOUNDS.pages);
+
+/** The client bounds that stop an offer now (R12, S18-GF2): `branches` when the open branches are at their bound (no `expand`), and
+ * `targets`, the keys of the targets whose next page is stopped (no `loadMore`). The screen shows `graph.notice.clientBound` for each.
+ * The list page bound stops no offer. */
+export function clientBoundNotices(state) {
+  return {branches: state.order.length >= BOUNDS.branches,
+    targets: [SEED, ...state.order].filter(key => state.targets[key] && pageBound(state.targets[key]))};
 }
 
 export function offered(state, control, targetKey = null) {
   return offers(state).some(item => item.control === control && item.target === targetKey);
 }
 
-// The control target of a reducer event, or undefined for an event that is not a control.
+const NOT_A_CONTROL = Symbol('not a control');
+
+// The control target of a reducer event, or NOT_A_CONTROL. A control event without its target gives undefined, which no offered pair
+// holds, so the event changes nothing (S18-GF7).
 function controlTarget(event) {
   switch (event.type) {
     case 'expand': case 'pin': case 'unpin': case 'drag': return event.id;
     case 'collapse': case 'loadMore': case 'retry': case 'reload': return event.target;
-    case 'select': return event.kind && event.id ? `${event.kind === 'relationship' ? 'r' : 'e'}:${event.id}` : '';
+    case 'select': return event.kind && event.id ? `${event.kind === 'relationship' ? 'r' : 'e'}:${event.id}` : undefined;
     case 'newSearch': case 'clearSelection': case 'pan': case 'zoom': case 'fit': case 'resetCamera': case 'relayout':
     case 'resetPositions': case 'layoutMode': case 'filters': case 'listPage': return null;
-    default: return undefined;
+    default: return NOT_A_CONTROL;
   }
 }
 
@@ -169,7 +185,9 @@ function controlTarget(event) {
 export function reduce(state, event) {
   if (!plain(event) || typeof event.type !== 'string' || !EVENTS.includes(event.type)) return {state, effects: []};
   const pairTarget = controlTarget(event);
-  if (pairTarget !== undefined && !offered(state, event.type, pairTarget)) return {state, effects: []};
+  // No offered pair has an undefined target, so a control event without its target changes nothing (S18-GF7).
+  if (pairTarget === undefined) return {state, effects: []};
+  if (pairTarget !== NOT_A_CONTROL && !offers(state).some(item => item.control === event.type && item.target === pairTarget)) return {state, effects: []};
   const draft = {...state, targets: {...state.targets}};
   const effects = [];
   const before = visible(state);
@@ -194,13 +212,18 @@ function unchanged(state, draft) {
 
 function token(draft) { const value = draft.next; draft.next += 1; return value; }
 
-function abortTarget(draft, key, effects) {
+/** End the pending read of a target (R6, S18-GF11). A superseded page read is not aborted: it finishes, and its answer applies only
+ * removals. A replay read, and every read of a search that ends (`end`: `open` of another search, `popstate` with no search,
+ * `close`), gets an `abort` effect. */
+function abortTarget(draft, key, effects, {end = false} = {}) {
   const item = draft.targets[key];
-  if (item?.pending) { effects.push({type: 'abort', token: item.pending.token}); draft.targets[key] = {...item, pending: null}; }
+  if (!item?.pending) return;
+  if (end || item.pending.mode === 'replay') effects.push({type: 'abort', token: item.pending.token});
+  draft.targets[key] = {...item, pending: null};
 }
 
-function abortAll(draft, effects, {header = true} = {}) {
-  for (const key of Object.keys(draft.targets)) abortTarget(draft, key, effects);
+function abortAll(draft, effects, {header = true, end = false} = {}) {
+  for (const key of Object.keys(draft.targets)) abortTarget(draft, key, effects, {end});
   if (header && draft.search?.headerToken) { effects.push({type: 'abort', token: draft.search.headerToken}); draft.search = {...draft.search, headerToken: null}; }
 }
 
@@ -222,11 +245,11 @@ function headerRead(draft, effects) {
 }
 
 function openSearch(draft, id, effects) {
-  abortAll(draft, effects);
+  abortAll(draft, effects, {end: true});
   if (draft.command) { effects.push({type: 'abort', token: draft.command.token}); draft.command = null; }
   Object.assign(draft, {search: {id, header: null, headerToken: null, headerFailed: null, headerUnreadable: false}, targets: {[SEED]: target(SEED, null, null, {})},
     order: [], selection: null, geometry: {}, dragged: {}, drag: null, camera: DEFAULT_CAMERA, withheld: null, replay: null,
-    replayResult: null, listPage: 0, commandError: null});
+    replayResult: null, listPage: 0, commandError: null, shown: false});
   headerRead(draft, effects);
 }
 
@@ -310,6 +333,7 @@ function fail(draft, key, request, failure, effects) {
 /** A withheld page or a `stored_state_unreadable` page of this search: it has no echo, and it can only fail its target, so the token
  * of the pending read is sufficient (R6 compares the echo only of a page that can add an item). */
 function failureOnly(draft, envelope) {
+  if (!plain(envelope)) return false;
   if (envelope.content_state === 'withheld') return true;
   return plain(envelope.data) && envelope.data.status === 'stored_state_unreadable' && envelope.data.search_id === draft.search?.id;
 }
@@ -373,6 +397,20 @@ function replayEnvelope(replay) {
     frontier: Object.fromEntries(metas.map(meta => [meta.key, meta.frontier]))};
 }
 
+/** Replace the membership of a target with the pages that the replay read for it, admitted under the client bounds (R10, R12). */
+function replaceWithReplay(draft, key, pages, effects) {
+  let admittedPages = [], cut = false;
+  draft.targets[key] = {...draft.targets[key], pages: []};
+  for (const page of pages) {
+    const admitted = admit(draft, key, page, false);
+    admittedPages = [...admittedPages, admitted.page];
+    draft.targets[key] = {...draft.targets[key], pages: admittedPages};
+    cut = cut || admitted.cut;
+  }
+  draft.targets[key] = {...draft.targets[key], bound: cut};
+  if (cut) effects.push({type: 'announce', key: 'graph.notice.clientBound', target: key});
+}
+
 function replayStep(draft, key, request, envelope, effects) {
   const replay = draft.replay;
   const entry = replay.targets[key];
@@ -388,21 +426,18 @@ function replayStep(draft, key, request, envelope, effects) {
       pageRead(draft, key, 'replay', outcome.page.info.cursor, effects, {announce: false});
       return;
     }
-    const item = draft.targets[key];
-    let admittedPages = [], cut = false;
-    draft.targets[key] = {...item, pages: []};
-    for (const page of pages) {
-      const admitted = admit(draft, key, page, false);
-      admittedPages = [...admittedPages, admitted.page];
-      draft.targets[key] = {...draft.targets[key], pages: admittedPages};
-      cut = cut || admitted.cut;
-    }
+    replaceWithReplay(draft, key, pages, effects);
     const last = pages[pages.length - 1];
-    draft.targets[key] = {...draft.targets[key], pending: null, cursor: last.info.cursor, status: last.info.data.status, info: last.info,
-      bound: cut};
-    if (cut) effects.push({type: 'announce', key: 'graph.notice.clientBound', target: key});
+    draft.targets[key] = {...draft.targets[key], pending: null, cursor: last.info.cursor, status: last.info.data.status, info: last.info};
+    // R8 (S18-GF4): before F11 the replay that applies the seed ends the F4 of the failed first seed read.
+    if (!draft.shown) draft.targets[key] = {...draft.targets[key], failed: null};
     draft.replay = {...replay, metas, targets: {...replay.targets, [key]: {...entry, pages, done: true}}};
   } else {
+    // A policy page ended the target (R9, S18-GF1): its membership is the pages that this replay applied for it before the policy
+    // page, then the removals of R9 apply again, so an item that no replayed membership holds leaves the screen.
+    const removed = draft.targets[key].restart;
+    replaceWithReplay(draft, key, entry.pages, effects);
+    removeIds(draft, removed.entities, removed.relationships);
     draft.replay = {...replay, targets: {...replay.targets, [key]: {...entry, done: true}}};
   }
   finishReplay(draft, effects);
@@ -416,6 +451,7 @@ function finishReplay(draft, effects) {
   draft.replayResult = {ok: replay.failed === null, envelope};
   if (replay.failed !== null) return;
   draft.withheld = null;
+  draft.shown = true;
   // A withhold cleared each branch root value; the replay reads the root again from the targets that hold it (R1).
   const values = visible(draft).entities;
   for (const key of draft.order) {
@@ -492,10 +528,13 @@ const HANDLERS = {
   },
   retry(draft, event, effects) {
     if (event.target === SEED && !draft.search.header) { headerRead(draft, effects); return; }
+    // R8 (S18-GF4): before F11 the seed comes back only through the replay, so the freshness view gets its lease.
+    if (event.target === SEED && !draft.shown) { HANDLERS.revalidate(draft, event, effects); return; }
     pageRead(draft, event.target, 'retry', draft.targets[event.target].failed.cursor, effects);
   },
   reload(draft, event, effects) {
     if (event.target === SEED && !draft.search.header) { headerRead(draft, effects); return; }
+    if (event.target === SEED && !draft.shown) { HANDLERS.revalidate(draft, event, effects); return; }
     pageRead(draft, event.target, 'reload', null, effects);
   },
   response(draft, event, effects) {
@@ -573,6 +612,15 @@ const HANDLERS = {
     for (const [key, item] of Object.entries(draft.targets)) {
       draft.targets[key] = {...item, rootValue: null, info: null, pages: item.pages.map(page => ({...page, entities: {}, relationships: {}, info: {cursor: page.info.cursor, data: null}}))};
     }
+    // R8, R9 (S18-GF4): before F11 no lease held values; the failed first seed read stays the error state F4, and F9 does not start.
+    if (!draft.shown) {
+      const seed = draft.targets[SEED];
+      if (seed && !seed.failed) {
+        draft.targets[SEED] = {...seed, failed: {retry: 'retry', code: reason === 'withheld' ? 'withheld' : null, cursor: null}};
+        effects.push({type: 'announce', key: 'graph.announce.failed', target: SEED});
+      }
+      return;
+    }
     const announce = draft.withheld === null;
     draft.withheld = reason;
     if (announce) effects.push({type: 'announce', key: 'graph.announce.withheld', reason}, {type: 'focus', to: 'canvas'});
@@ -589,7 +637,15 @@ const HANDLERS = {
   },
   popstate(draft, event, effects) {
     if (draft.command) { effects.push({type: 'abort', token: draft.command.token}); draft.command = null; }
-    if (typeof event.search === 'string' && UUID.test(event.search) && draft.search?.id !== event.search) openSearch(draft, event.search, effects);
+    if (typeof event.search !== 'string' || !UUID.test(event.search)) {
+      // AC2 History (S18-GF13): Back to a URL with no search closes the open search and its reads; the screen shows the empty form.
+      if (draft.search) {
+        abortAll(draft, effects, {end: true});
+        Object.assign(draft, initialState(), {next: draft.next});
+      }
+      return;
+    }
+    if (draft.search?.id !== event.search) openSearch(draft, event.search, effects);
     if (!draft.search) return;
     const selection = event.selection;
     draft.selection = plain(selection) && ((selection.kind === 'entity' && ITEM_ID.test(selection.id ?? ''))
@@ -637,7 +693,7 @@ const HANDLERS = {
   listPage(draft, event) { if (Number.isSafeInteger(event.page) && event.page >= 0) draft.listPage = event.page; },
   language() {},
   close(draft, event, effects) {
-    abortAll(draft, effects);
+    abortAll(draft, effects, {end: true});
     if (draft.command) effects.push({type: 'abort', token: draft.command.token});
     Object.assign(draft, initialState(), {next: draft.next});
   },

@@ -573,6 +573,20 @@ export async function check({module: path = new URL('../../src/smi_review/static
             if (broken) report(broken, [...path, label]);
           }
         }
+        // S18-GF11: a superseded page read without a cursor stays in flight, but its answer can only be ignored (R6: a late page
+        // applies only the removals of `restart_required`, and only a read with a cursor gets one). Its answer and its loss are
+        // checked here once, then it leaves the model, so it does not multiply the states.
+        if (after.inflight.length) {
+          const live = new Set(Object.values(after.state.targets).map(item => item.pending?.token).filter(Boolean));
+          const dead = after.inflight.filter(read => !live.has(read.token) && !read.query.cursor);
+          for (const read of dead) {
+            for (const late of [{type: 'response', token: read.token, envelope: serve(after.world, read)}, {type: 'lost', token: read.token}]) {
+              const result = module.reduce(after.state, late);
+              if (result.state !== after.state || result.effects.length) report(`R6 a late ${late.type} of a superseded read changed the state`, [...path, label, late.type]);
+            }
+          }
+          if (dead.length) after = {...after, inflight: after.inflight.filter(read => !dead.includes(read))};
+        }
         transitions += 1;
         if (firstOnly && Object.keys(violations).length) break;
         if (covered(visited, canonical(after), usage(after))) continue;

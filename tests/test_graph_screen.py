@@ -497,11 +497,12 @@ def test_gf9_gc1_checks_the_envelope_then_the_writer_rule_then_payload_keys(serv
 def test_gf10_post_knowledge_graph_is_404_with_a_valid_token_and_a_body_after_the_shared_checks(served, no_owner_call):
     f1, client, url = served
     before = search_rows(f1.db)
-    # A valid CSRF token with a non-empty form body and with a JSON body: 404, no Location, no row, no owner call.
+    # A valid CSRF token with a non-empty form body: 404, no Location, no row, no owner call.
     status, headers, _ = request(url, 'POST', '/knowledge/graph', {'csrf': client.app.csrf, 'text': 'Aster'})
     assert status == 404 and 'Location' not in headers
+    # The shared checks run first: a JSON body gets the shared media type refusal, not the route answer.
     status, _, _ = exchange(url, 'POST', '/knowledge/graph', {'text': 'Aster'}, headers={'X-CSRF-Token': client.app.csrf})
-    assert status == 404
+    assert status == 415
     # The shared checks run first: a wrong token is the shared CSRF refusal, not 404.
     status, _, _ = request(url, 'POST', '/knowledge/graph', {'csrf': 'wrong', 'text': 'Aster'})
     assert status == 422

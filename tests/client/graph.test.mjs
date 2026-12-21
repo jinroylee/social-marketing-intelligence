@@ -331,8 +331,10 @@ test('E61 E117 a withdrawal: one replay on focus removes n, its edges and its in
   assert.equal(s.inspector().querySelector('[data-graph-inspector]').getAttribute('data-graph-inspector'), 'unavailable');
   assert.ok(!s.inspector().textContent.includes('n@'));
   assert.equal(s.document.activeElement, s.canvas());
-  // n, An and r leave the visible set (net 0 added, 3 removed); the selection n is not shown now.
-  assert.equal(s.live(), `${en.t('graph.announce.replay', {added: 0, removed: 3})} ${T('graph.announce.unavailable')}`);
+  // The model world withdraws n and m together (S18-GF1): n, m, An and r leave the visible set (net 0 added, 4 removed); the selection n
+  // is not shown now.
+  assert.ok(!s.nodes().includes(ID.m));
+  assert.equal(s.live(), `${en.t('graph.announce.replay', {added: 0, removed: 4})} ${T('graph.announce.unavailable')}`);
   // E117: the placeholder makes no claim that the item was withdrawn.
   assert.ok(!/withdr/i.test(s.inspector().textContent));
 });

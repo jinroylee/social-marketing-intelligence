@@ -366,9 +366,10 @@ test('E62 S18-GF11 a revalidation while a branch page is pending supersedes it w
 
 test('E66 a late page 1 of A after a filter change is ignored', () => {
   const session = new Session().start().expand('A', {answer: false});
-  const old = session.read('A');
+  const old = session.take('A');
   session.send({type: 'filters', filters: {basis: ['observed']}});
-  assert.ok(session.last.some(effect => effect.type === 'abort' && effect.token === old.token));
+  // S18-GF11: the filter change supersedes the page read without an abort.
+  assert.ok(!session.last.some(effect => effect.type === 'abort' && effect.token === old.token));
   const before = session.state;
   session.send({type: 'response', token: old.token, envelope: serve(session.world, old)});
   assert.equal(session.state, before);
@@ -513,7 +514,9 @@ test('E63 E74 E116 withhold clears every value and keeps IDs, memberships and ge
   assert.deepEqual(session.state.geometry, geometry);
   assert.deepEqual(session.state.targets[session.key('A')].pages[0].members, members);
   assert.ok(session.state.targets[session.key('A')].pages.length > 0 && session.state.targets[session.key('A')].pages.every(item => !Object.keys(item.entities).length));
-  assert.ok(session.last.some(effect => effect.type === 'abort' && effect.token === pending.token));
+  // S18-GF11: the withhold ends the pending page read without an abort; its late answer changes nothing.
+  assert.ok(!session.last.some(effect => effect.type === 'abort' && effect.token === pending.token));
+  assert.equal(session.state.targets[session.key('A')].pending, null);
   const before = session.state;
   session.send({type: 'response', token: pending.token, envelope: serve(session.world, pending)});
   assert.equal(session.state, before);

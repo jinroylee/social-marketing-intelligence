@@ -10,11 +10,11 @@ export const MUTATIONS = Object.freeze([
   ['R3', 5, 'if (record && (record.pinned || !all || (keepDragged && draft.dragged[id]))) continue;', 'if (record && (!all || (keepDragged && draft.dragged[id]))) continue;'],
   ['R4', 1, '  resetCamera(draft) { draft.camera = DEFAULT_CAMERA; },', '  resetCamera(draft) { draft.camera = DEFAULT_CAMERA; draft.targets.seed = {...draft.targets.seed, generation: draft.targets.seed.generation + 1}; },'],
   ['R5', 3, "draft.targets[key] = {...target(key, item.root, item.rootValue, query), generation: item.generation + 1};", "draft.targets[key] = {...target(key, item.root, item.rootValue, query), generation: item.generation};"],
-  ['R6', 1, "  if (item?.pending) { effects.push({type: 'abort', token: item.pending.token}); draft.targets[key] = {...item, pending: null}; }", "  if (item?.pending) { draft.targets[key] = {...item, pending: null}; }"],
+  ['R6', 1, "  if (end || item.pending.mode === 'replay') effects.push(", "  if (end) effects.push("],
   ['R7', 3, "  if (request.mode === 'retry') effects.push({type: 'announce', key: 'graph.announce.retried', target: key});", "  if (request.mode === 'retry') effects.push({type: 'announce', key: 'graph.announce.retried', target: key});\n  if (parts.info.cursor && request.mode === 'first' && key !== SEED) pageRead(draft, key, 'more', parts.info.cursor, effects);"],
   ['R8', 3, "  draft.targets[key] = {...item, pending: null, failed: {retry: failure.retry,", "  draft.targets[key] = {...item, pages: [], pending: null, failed: {retry: failure.retry,"],
   ['R9', 6, "    removeIds(draft, entities, relationships);\n    const current = draft.targets[key];", "    const current = draft.targets[key];"],
-  ['R10', 3, "  draft.withheld = null;\n  // A withhold cleared", "  // A withhold cleared"],
+  ['R10', 6, "  draft.withheld = null;\n  draft.shown = true;\n", "  draft.shown = true;\n"],
   ['R11', 1, '  language() {},', "  language(draft) { draft.layout = 'compact'; },"],
   ['R12', 3, "bound: item.bound || admitted.cut};", "bound: true};"],
   ['R13', 2, '    if (replaying || item.pending) continue;', '    if (replaying) continue;'],
@@ -24,4 +24,10 @@ export const MUTATIONS = Object.freeze([
 
 /** One mutation of each S18 gate fix (S18-GF1, GF4, GF7, GF11, GF13): `[gate, rule, depth, old text, new text]`. The checker must
  * report the named rule. */
-export const GATE_MUTATIONS = Object.freeze([]);
+export const GATE_MUTATIONS = Object.freeze([
+  ['S18-GF1', 'R10', 10, "    replaceWithReplay(draft, key, entry.pages, effects);\n    removeIds(draft, removed.entities, removed.relationships);\n", ''],
+  ['S18-GF4', 'R9', 1, "    if (!draft.shown) {\n      const seed = draft.targets[SEED];", "    if (false) {\n      const seed = draft.targets[SEED];"],
+  ['S18-GF7', 'R13', 1, "  if (pairTarget === undefined) return {state, effects: []};\n  if (pairTarget !== NOT_A_CONTROL &&", "  if (pairTarget !== NOT_A_CONTROL && pairTarget !== undefined &&"],
+  ['S18-GF11', 'R6', 3, "  if (end || item.pending.mode === 'replay') effects.push(", "  effects.push("],
+  ['S18-GF13', 'R2', 1, "      if (draft.search) {\n        abortAll(draft, effects, {end: true});\n        Object.assign(draft, initialState(), {next: draft.next});\n      }\n", ''],
+]);

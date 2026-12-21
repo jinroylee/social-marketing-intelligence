@@ -17,7 +17,7 @@ import {ERROR, RETRY} from './registry.mjs';
 import {errorText} from './i18n.mjs';
 import {UNAVAILABLE} from './freshness.mjs';
 import {registerInspectorKind} from './workspace.mjs';
-import {BOUNDS, ENTITY_ID, RELATIONSHIP_ID, SEED, initialState, offers, positions, reduce, visible} from './graph-state.mjs';
+import {BOUNDS, ENTITY_ID, RELATIONSHIP_ID, SEED, clientBoundNotices, initialState, offers, positions, reduce, visible} from './graph-state.mjs';
 import {PAN_STEP, ZOOM_IN, ZOOM_OUT, arrowTarget, keyboardOrder, pinchFactor, wheelFactor} from './graph-layout.mjs';
 import {GRAPH_BASIS_TEXT, GRAPH_DIRECTION_TEXT, GRAPH_DISPLAY, GRAPH_KIND_TEXT, GRAPH_LABEL_TEXT, GRAPH_PREDICATE_TEXT,
   graphDisplay, graphDisplayAt, graphDisplayAttributes} from './graph-display.mjs';
@@ -590,9 +590,16 @@ export function mountGraph({document, api, translator, freshness, history = glob
     if (withheld) { status.append(text('span', tr => graphDisplay(GRAPH_DISPLAY.withheld, state.withheld).text(tr), {'data-graph-withheld': state.withheld})); return; }
     const search = state.search;
     if (!search) return;
+    const seed = state.targets[SEED];
     if (search.headerToken !== null && !search.header) status.append(text('span', tr => tr.t('graph.header.loading')));
     else if (search.headerUnreadable) status.append(text('span', tr => tr.t('graph.header.unreadable'), {'data-graph-header-state': 'unreadable'}));
-    else if (search.headerFailed) {
+    else if (search.header && !state.shown && seed?.failed) {
+      // R8 (S18-GF4, P72): the failed first seed read is the error state F4 of the screen: the title, the code text and the control.
+      toggle(errorTitle, true);
+      const code = seed.failed.code;
+      status.append(text('span', tr => failureText(tr, code), {'data-graph-seed-state': 'failed'}));
+      for (const control of ['retry', 'reload']) if (has(control, SEED)) status.append(controlButton(control, SEED));
+    } else if (search.headerFailed) {
       toggle(errorTitle, true);
       const code = search.headerFailed.code;
       status.append(text('span', tr => (code === ERROR.NOT_FOUND ? tr.t('graph.header.notFound') : errorText({code}, tr)), {'data-graph-header-state': 'failed'}));
@@ -700,13 +707,25 @@ export function mountGraph({document, api, translator, freshness, history = glob
   // Targets (AC6, AC12): status, notices and the page parts of the seed and of each branch. -----------------------------------
   function controlButton(control, target) {
     const node = text('button', CONTROL_TEXT[control], {type: 'button', 'data-graph-control': control, 'data-graph-target': target});
-    node.addEventListener('click', () => dispatch({type: control, target}));
+    node.addEventListener('click', () => act(control, target));
     return node;
+  }
+  /** Perform an offered control. Before F11 a retry or reload of the seed is a read of the freshness view, so the replay that it runs
+   * gives the view its lease (R8, S18-GF4); the reducer then starts the same replay. */
+  function act(control, target) {
+    if (target === SEED && ['retry', 'reload'].includes(control) && !state.shown && state.search?.header && view && has(control, SEED)) {
+      view.refresh('explicit');
+      return;
+    }
+    dispatch({type: control, target});
   }
 
   function renderTargets(shown) {
     targetsPanel.replaceChildren();
     if (!state.search || state.withheld !== null) return;
+    // R12 (S18-GF2): each client bound that stops an offer has the notice: the branch bound here, a page bound in its target.
+    const bounds = clientBoundNotices(state);
+    if (bounds.branches) targetsPanel.append(text('p', tr => tr.t('graph.notice.clientBound'), {'data-graph-notice': 'client_bound'}));
     for (const key of [SEED, ...state.order]) {
       const item = state.targets[key];
       if (!item) continue;
@@ -751,7 +770,7 @@ export function mountGraph({document, api, translator, freshness, history = glob
           section.append(row);
         }
       }
-      if (item.bound) notice(tr => tr.t('graph.notice.clientBound'), 'client_bound');
+      if (bounds.targets.includes(key)) notice(tr => tr.t('graph.notice.clientBound'), 'client_bound');
       const controls = make('p', {'data-graph-controls': ''});
       for (const control of ['loadMore', 'retry', 'reload', 'collapse']) if (has(control, key)) controls.append(controlButton(control, key));
       section.append(controls);
