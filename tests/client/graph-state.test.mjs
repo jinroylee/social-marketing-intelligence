@@ -1241,8 +1241,9 @@ test('C2 R9 every admission path and every removal: a page whose read was sent b
         const shownIds = removal.ids.filter(name => isShown(session, name));
         if (after) assert.deepEqual(shownIds, removal.ids, `${label}: a read sent after the removal brings the IDs back`);
         else assert.deepEqual(shownIds, [], `${label}: no removed ID comes back`);
-        // The other items of the page still apply.
+        // The other items of the page still apply, and a relationship with a barred end is no client bound cut (R12).
         assert.ok(isShown(session, path.target === 'seed' ? 'S' : 'B'), `${label}: the other items apply`);
+        assert.equal(Object.values(session.state.targets).filter(item => item.bound).length, 0, `${label}: no bound_reached`);
         // S18-G9: only the generation of the policy target changed.
         if (!after) {
           const policy = removalName === 'root_unavailable' ? session.key('m') : Object.keys(others).find(key => others[key] !== undefined
@@ -1301,3 +1302,4 @@ test('S18 round 1: the mutation of C2 makes the checker fail with R9', {timeout:
   const result = await check({module: pathToFileURL(join(dir, 'graph-state.mjs')).href, firstOnly: true, depth});
   assert.ok(Object.keys(result.violations).some(text => text.startsWith(`${rule} `)), `${finding}: ${JSON.stringify(result.violations)}`);
 });
+

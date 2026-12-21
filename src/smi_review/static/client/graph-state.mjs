@@ -8,7 +8,8 @@
  * Facts (the F1–F10 table of AC5) and where they live:
  * - F1 pending read of a target: `targets[key].pending` `{token, cursor, mode}` (`mode` first, more, retry, reload or replay).
  * - F2 branch membership and the seed membership: the `members` of each applied page of `targets[key].pages`.
- * - F3 removed IDs of a target: `targets[key].restart` (the removed IDs); F4 failed target: `targets[key].failed`, ended by an applied
+ * - F3 removed IDs of a target: `targets[key].restart` (the removed IDs); each removed ID also gets a barrier in `barred` (the request
+ *   counter at the removal), so a page whose read was sent before the removal never adds it back (R9, S18-R1-C2); F4 failed target: `targets[key].failed`, ended by an applied
  *   `retry` or `reload` page and by a replay with no failed page (S18-GF15).
  * - F5 selection: `selection` `{kind, id}`; F6 pin and F7 dragged position: `geometry` (records `{id, x, y, pinned}`) and `dragged`.
  * - F8 camera: `camera`; F9 withheld screen: `withheld` (the reason); F10 revalidation replay: `replay` (its entries, metas and
@@ -71,7 +72,7 @@ export const branchKey = (root, digest) => `b:${root}:${digest}`;
 export function initialState() {
   return freezeDeep({search: null, next: 1, command: null, commandError: null, filters: {}, targets: {}, order: [], selection: null,
     geometry: {}, dragged: {}, drag: null, camera: DEFAULT_CAMERA, layout: 'relationship', withheld: null, replay: null, replayResult: null,
-    listPage: 0, shown: false});
+    listPage: 0, shown: false, barred: {entities: {}, relationships: {}}});
 }
 
 function target(key, root, rootValue, query) {
@@ -251,7 +252,7 @@ function openSearch(draft, id, effects) {
   if (draft.command) { effects.push({type: 'abort', token: draft.command.token}); draft.command = null; }
   Object.assign(draft, {search: {id, header: null, headerToken: null, headerFailed: null, headerUnreadable: false}, targets: {[SEED]: target(SEED, null, null, {})},
     order: [], selection: null, geometry: {}, dragged: {}, drag: null, camera: DEFAULT_CAMERA, withheld: null, replay: null,
-    replayResult: null, listPage: 0, commandError: null, shown: false});
+    replayResult: null, listPage: 0, commandError: null, shown: false, barred: {entities: {}, relationships: {}}});
   headerRead(draft, effects);
 }
 
@@ -267,6 +268,25 @@ function removeIds(draft, entityIds, relationshipIds) {
       members: {entities: page.members.entities.filter(id => !entities.has(id)),
         relationships: page.members.relationships.filter(id => !relationships.has(id))}}))};
   }
+}
+
+/** R9 (S18-R1-C2): the barrier of a policy removal. Each removed ID maps to the request counter at the removal, so each read with a
+ * lower token was sent before it. */
+function bar(draft, entityIds, relationshipIds) {
+  const at = ids => Object.fromEntries(ids.map(id => [id, draft.next]));
+  draft.barred = {entities: {...draft.barred.entities, ...at(entityIds)}, relationships: {...draft.barred.relationships, ...at(relationshipIds)}};
+}
+
+/** The page parts without each ID that a policy removal barred after the read `sent` of the page was sent (R9, S18-R1-C2): such a
+ * page was answered before the removal, so it cannot add a removed ID to any target. A relationship of the page with a barred end
+ * leaves with it. Its other items apply. */
+function withoutBarred(draft, parts, sent) {
+  const entity = id => (draft.barred.entities[id] ?? 0) > sent;
+  const ends = id => [parts.relationships[id]?.source, parts.relationships[id]?.target].some(end => typeof end === 'string' && entity(end));
+  const relationship = id => (draft.barred.relationships[id] ?? 0) > sent || ends(id);
+  const keep = (map, test) => Object.fromEntries(Object.entries(map).filter(([id]) => !test(id)));
+  return {...parts, entities: keep(parts.entities, entity), relationships: keep(parts.relationships, relationship),
+    members: {entities: parts.members.entities.filter(id => !entity(id)), relationships: parts.members.relationships.filter(id => !relationship(id))}};
 }
 
 const idList = (value, pattern = ITEM_ID) => (Array.isArray(value) ? value.filter(id => typeof id === 'string' && pattern.test(id)) : []);
@@ -361,6 +381,7 @@ function applyPage(draft, key, request, envelope, effects) {
     const entities = data.status === 'root_unavailable' ? [item.root] : idList(unavailable.entity_ids);
     const relationships = data.status === 'root_unavailable' ? [] : idList(unavailable.relationship_ids, RELATIONSHIP_ID);
     removeIds(draft, entities, relationships);
+    bar(draft, entities, relationships);
     const current = draft.targets[key];
     draft.targets[key] = {...current, pending: null, generation: current.generation + 1, restart: {entities, relationships}, cursor: null,
       status: data.status, info: {cursor: null, data}};
@@ -368,12 +389,14 @@ function applyPage(draft, key, request, envelope, effects) {
     effects.push({type: 'focus', to: 'canvas'});
     return {ended: true};
   }
-  const parts = pageParts(data, item);
-  if (!parts) {
+  const read = pageParts(data, item);
+  if (!read) {
     fail(draft, key, request, {retry: 'retry', code: 'branch_unreadable'}, effects);
     return {failed: envelope};
   }
-  if (request.mode === 'replay') return {page: parts};
+  // A replay page keeps the token of its read; the barriers apply when the replay commits it (`replaceWithReplay`).
+  if (request.mode === 'replay') return {page: {...read, token: request.token}};
+  const parts = withoutBarred(draft, read, request.token);
   const replacing = !request.cursor;
   const admitted = admit(draft, key, parts, replacing);
   const pages = replacing ? [admitted.page] : [...item.pages, admitted.page];
@@ -404,7 +427,7 @@ function replaceWithReplay(draft, key, pages, effects) {
   let admittedPages = [], cut = false;
   draft.targets[key] = {...draft.targets[key], pages: []};
   for (const page of pages) {
-    const admitted = admit(draft, key, page, false);
+    const admitted = admit(draft, key, withoutBarred(draft, page, page.token), false);
     admittedPages = [...admittedPages, admitted.page];
     draft.targets[key] = {...draft.targets[key], pages: admittedPages};
     cut = cut || admitted.cut;
@@ -568,6 +591,7 @@ const HANDLERS = {
           && plain(data.unavailable_ids)) {
         const entities = idList(data.unavailable_ids.entity_ids), relationships = idList(data.unavailable_ids.relationship_ids, RELATIONSHIP_ID);
         removeIds(draft, entities, relationships);
+        bar(draft, entities, relationships);
         if (entities.length || relationships.length) effects.push({type: 'announce', key: 'graph.announce.removed', count: entities.length + relationships.length},
           {type: 'focus', to: 'canvas'});
       }
