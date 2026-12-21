@@ -170,3 +170,49 @@ The holdout gate decisions S18-GF1 to S18-GF13 (`reviews/S18-constraints.md`) wi
 - S18-GF15: F4 table of AC15 (end event), AC5 R8 and R10, the controls table (two rows), the AC15 checker bullet, E75.
 - S18-GF14: AC9 (the sentence after "existing unpinned positions stay until `relayout`"), E65, E127.
 - Reading of S18-GF15: an ok replay ends F4 of every target that it read. A policy page in an ok replay also ends F4; the target keeps F3 and its `reload`. Reason: the F4 cursor is older than the policy page, so a `retry` with it cannot give a current page.
+
+## S18 r1fix (step-back note, IMPLEM-011)
+
+Inputs: reviews/S18-r1/accepted.md (C1 to C8), the Answerer rule S18-R1-C7. Order: contract first, then for each finding a failing
+test commit and a fix commit.
+
+C1 class (an event removes or replaces a target while a replay or a page read is open):
+- Events that remove or replace a target: `collapse` (removes), `filters` (replaces each branch key), `open`, `close`, `popstate`
+  with no search and `popstate` of another search (reset the whole state, the replay included).
+- Replay entry states at the event: page 1 pending, a later page pending, done with buffered pages, done failed, done by a policy
+  page. Other targets: pending or done.
+- Fix: `leaveReplay` deletes the entry, its metas and its failure; `finishReplay` runs at the end of `collapse` and `filters`. The
+  failures are a list with their target (`replay.failures`), so a failure leaves with its entry. The IDs that the event removes
+  leave `replay.before`, so the replay announcement counts only replay changes (S18-G37).
+- An ordinary pending page read of a removed target: `abortTarget` drops it with no abort (S18-GF11); its answer applies only
+  removals (R6). No change.
+
+C2 class (pages answered before a policy removal):
+- Removal sites: an applied `restart_required` or `root_unavailable` page (`applyPage`, also inside a replay), and the late
+  superseded `restart_required` page (`HANDLERS.response`).
+- Admission paths: `applyPage` (first, more, retry, reload) through `admit`; `replaceWithReplay` (replay commit of an ok target and
+  the GF1 commit of a policy target). Each page keeps the token of its read.
+- Fix: `state.barred` `{entities, relationships}` maps a removed ID to the token counter at its removal. Both admission paths drop
+  a barred ID from a page whose read token is lower. `open`, `close` and `popstate` with no search clear it (initialState).
+- Governed values outside the pages: `rootValue` (removed by `removeIds`; `expand` takes it from `visible`), `info.data` (the
+  screen reads only status, cursor, coverage and truncation from it, no item value).
+
+C3 class (key handlers on list rows): Enter, e, c and p already act on rows; the arrows returned early. Rows `e:` move the focus
+through `arrowTarget`; rows `r:` have no arrow target (S18-G35).
+
+C4 class (URL keys of the shared workspace on the graph URL): `candidate`, `lineage`, `scope`, `turn`. Fix: the option
+`urlSelection: false` of `mountWorkspace` (no graph import); `route()` then opens no URL selection.
+
+C5 class (stored values that GR1 and the graph reads decode): GR1 reads `created_at` (timestamp), `scope` (JSON, checked),
+`producer_*`, `query_result_id` (UUID), `include_synthetic`. The page reads decode JSON through `_decode` and give
+`stored_state_unreadable`. Fix: `header` selects `created_at` with a finite range guard in SQL.
+
+C6 class (the shared inspector after the search closes): `popstate` with no search and `close`. Fix: `renderInspector` clears a
+graph kind that the graph screen showed.
+
+C7: `errorRetry` uses only `retry_kind` (S18-R1-C7).
+
+C8 class (missing keys of `required` codes in records): one engine branch in `createDisplay` `record`. Owner shapes (E90):
+`specificity` exists only for products (catalog reference and `interpretation.value`), so it becomes `optionalCode`. Every other
+`required` code is written in every shape that the graph shows (only `supported` claims become edges; producers, statuses,
+directions and result statement codes are always written).
