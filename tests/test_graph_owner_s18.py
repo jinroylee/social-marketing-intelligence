@@ -9,6 +9,7 @@ from __future__ import annotations
 import threading
 from concurrent.futures import ThreadPoolExecutor
 import uuid
+from typing import Any
 
 import pytest
 from psycopg import sql as psql
@@ -27,7 +28,7 @@ UNREADABLE_KEYS = {'search_id', 'workspace_id', 'status', 'checked_at'}
 SEARCH_KEYS = {'search_id', 'workspace_id', 'query_result_id', 'method_version', 'selection_method_version', 'created_at', 'producer',
                'scope', 'entities', 'selected', 'requested_entity_id', 'selection_status', 'neighbors', 'relationships', 'traversal',
                'traversal_method_version', 'traversal_coverage', 'manifest', 'coverage', 'current_coverage', 'limitations'}
-EMPTY_SCOPE = {'text': '', 'platforms': [], 'namespaces': [], 'kinds': [], 'captured_from': None, 'captured_to': None,
+EMPTY_SCOPE: dict[str, Any] = {'text': '', 'platforms': [], 'namespaces': [], 'kinds': [], 'captured_from': None, 'captured_to': None,
                'member_limit': 100, 'entity_limit': 50, 'neighbor_limit': 20}
 
 
