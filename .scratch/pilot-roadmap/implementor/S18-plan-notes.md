@@ -153,3 +153,14 @@ The task text says "7 acceptance criteria that cannot be tested as written"; the
 ### S18-Q10 decided
 
 Decision (coordinator, under the owner's delegation): option (a). The S18-Q9 rule also covers `tests/test_graph.py:289`: only the route call changes, to GR1 `GET /api/v1/graph/searches/{search_id}` in the foreign workspace, and the 404 assertion stays. Contract changes: the S18-Q9 text in Risk flags names lines 230–289 and S18-Q10; the journey-test bullet names lines 230–289 and the line-289 edit; the separate open line-289 bullet is removed; the Status line names S18-Q1 to S18-Q10. The question S18-Q10 above is closed.
+
+## S18 gatefix
+
+The holdout gate decisions S18-GF1 to S18-GF13 (`reviews/S18-constraints.md`) win over the contract. The contract now holds each of them; this list gives the place.
+
+- S18-GF1: AC5 R10 (a policy page inside a replay replaces the membership of its target with the pages that the replay applied before it), E61. The checker world withdraws n and the root m together, so the branch of m gives `root_unavailable` in a replay.
+- S18-GF2: AC5 R12 (each bound that stops an offer shows `graph.notice.clientBound`), the AC15 table row "24 open branches", E20.
+- S18-GF3: E34 (a coded field that the owner always writes shows `graph.code.unreadable` for null).
+- S18-GF4: the new fact F11 (values shown), F9, R8, R9, the AC15 table, E37, E47, E111, E112, P72.
+- S18-GF5: E31, E32. S18-GF6: E124. S18-GF8: AC3 and AC6, E134. S18-GF9: AC3 order. S18-GF10: AC2, E120. S18-GF12: AC3, E100, E114.
+- S18-GF7: AC5 R13. S18-GF11: AC5 R6. S18-GF13: AC2 History; the checker alphabet holds a `popstate` with no search.
