@@ -455,6 +455,9 @@ export function mountGraph({document, api, translator, freshness, history = glob
     // One live text for each event: the announcements of its effects in order.
     if (said.length) announce(said);
     if (changed || result.effects.length) { syncView(); settle(); render(event); }
+    // AC7 (S18-R2-C1): an applied ordinary page bounds the lease of the view after this event is on the screen; the view can then
+    // withhold at once (an earlier deadline that passed, invalid metadata or a withheld page, E63), which dispatches `withhold`.
+    for (const effect of result.effects) if (effect.type === 'lease' && viewSearch === state.search?.id) view?.shorten(effect.envelope);
   }
 
   function perform(effect) {

@@ -127,7 +127,8 @@ test('locale changes do not renew a display allowance or lose safe selection/dra
 // S18-R2-C1: `shorten(envelope)` lets the metadata of an applied page only shorten the lease ---------------------------------------
 
 test('shorten: an earlier deadline of an applied page ends the lease then; a later one never makes it longer', async () => {
-  const s = setup(() => governed(BASE, BASE + 30_000), {intervalMs: 30_000});
+  // The poll runs at 60 s, so no read renews the lease in this test.
+  const s = setup(() => governed(BASE, BASE + 30_000), {intervalMs: 60_000, maxAgeMs: 60_000});
   await s.view.refresh();
   s.view.shorten(governed(BASE, BASE + 60_000));
   await s.time.tick(29_999); assert.ok(s.shown, 'a later deadline does not shorten');
@@ -177,7 +178,7 @@ test('shorten during a pending read: the lease that read sets ends no later than
   await s.time.tick(1); assert.equal(s.shown, null, 'the read that was pending did not remove the earlier deadline');
   s.factory.close();
   // Near miss: a read that starts after the bound covers it (the replay read that page again), so its lease is its own.
-  const after = setup(() => governed(BASE + after.time.wall() - BASE, after.time.wall() + 30_000), {intervalMs: 30_000});
+  const after = setup(() => governed(after.time.wall(), after.time.wall() + 30_000), {intervalMs: 60_000, maxAgeMs: 60_000});
   await after.view.refresh();
   after.view.shorten(governed(BASE, BASE + 5000));
   await after.time.tick(1000);

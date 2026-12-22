@@ -1388,10 +1388,10 @@ test('C2 controls: a root_unavailable replay page removes the hidden root for go
   assert.equal(visible(failed.state).entities.size, 0);
 });
 
-test('S18 round 2: each mutation of C2 makes the checker fail with its rule', {timeout: 900_000}, async () => {
+test('S18 round 2: each mutation of C1 and C2 makes the checker fail with its rule', {timeout: 900_000}, async () => {
   const source = readFileSync(new URL('graph-state.mjs', CLIENT), 'utf8');
-  const mutations = R2FIX_MUTATIONS.filter(([name]) => name.startsWith('S18-R2-C2'));
-  assert.equal(mutations.length, 2);
+  const mutations = R2FIX_MUTATIONS;
+  assert.deepEqual(mutations.map(([name]) => name), ['S18-R2-C1', 'S18-R2-C2 hidden', 'S18-R2-C2 removed']);
   for (const [finding, rule, depth, old, replacement] of mutations) {
     assert.equal(source.split(old).length, 2, `${finding}: the mutated text is in the module once`);
     const dir = mkdtempSync(join(tmpdir(), 'graph-mutation-'));
@@ -1430,10 +1430,13 @@ test('C1 AC7 an applied ordinary page gives one lease effect with its envelope; 
   session.send({type: 'retry', target: session.key('m')});
   assert.deepEqual(leases(session.lose('m').effects), [], 'lost');
   session.send({type: 'retry', target: session.key('m')});
-  assert.deepEqual(leases(session.answer('m', read => ({...serve(session.world, read), data: {...serve(session.world, read).data, generation: 99}})).effects), [], 'stale');
+  const pending = session.read('m');
+  const stale = serve(session.world, pending);
+  assert.deepEqual(leases(session.send({type: 'response', token: pending.token, envelope: {...stale, data: {...stale.data, generation: 99}}}).effects), [], 'stale');
   // The read of m is still pending; `filters` supersedes it, and its late page applies nothing.
   session.send({type: 'filters', filters: {basis: ['observed']}});
-  const late = session.answer('m');
-  assert.equal(late.state, session.state, 'the late page changes nothing');
+  const before = session.state;
+  const late = session.send({type: 'response', token: pending.token, envelope: serve(session.world, pending)});
+  assert.equal(late.state, before, 'the late page changes nothing');
   assert.deepEqual(leases(late.effects), [], 'late page of a superseded read');
 });

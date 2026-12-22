@@ -25,6 +25,8 @@ export function createFreshness({clock = systemClock, timers = systemTimers,
     if (disposed || !validKey(initialKey) || ![read, show, withhold].every(value => typeof value === 'function')) throw new Error('invalid_view');
     views.get(initialKey)?.close();
     let key = initialKey, generation = 0, closed = false, sourceFree = false, lease = null, deadlineTimer = null, pollTimer = null, queued = false;
+    // The earliest deadline that `shorten` gave while the read of generation `token` was pending: `{token, wall, mono}` or null.
+    let cap = null;
     const pending = new Set();
     const clearDeadline = () => { if (deadlineTimer !== null) timers.clear(deadlineTimer); deadlineTimer = null; };
     const validClock = () => Number.isFinite(clock.wall()) && Number.isFinite(clock.mono());
@@ -32,10 +34,22 @@ export function createFreshness({clock = systemClock, timers = systemTimers,
     function clear(reason, extra = {}) {
       generation++;
       lease = null;
+      cap = null;
       sourceFree = false;
       clearDeadline();
       for (const entry of pending) entry.controller.abort();
       withhold({key, reason, ...extra});
+    }
+    /** The wall deadline of governed metadata (the earlier of `display_valid_until` and `checked_at` plus the maximum age), or null
+     * when the metadata is missing or inconsistent at the wall time `now`. */
+    function metadataDeadline(response, now) {
+      const checked = instant(response?.checked_at) ? Date.parse(response.checked_at) : NaN;
+      const until = instant(response?.display_valid_until) ? Date.parse(response.display_valid_until) : NaN;
+      const frontier = response?.frontier;
+      if (response?.content_state !== 'governed' || !Number.isFinite(checked) || checked > now
+          || !Number.isFinite(until) || until <= checked || !frontier || typeof frontier !== 'object'
+          || Array.isArray(frontier) || !Object.keys(frontier).length) return null;
+      return {checked, deadline: Math.min(until, checked + maxAgeMs)};
     }
     function remaining() {
       if (!lease || !validClock()) return 0;
@@ -86,14 +100,13 @@ export function createFreshness({clock = systemClock, timers = systemTimers,
         }
         if (response?.content_state === 'withheld') { clear('withheld', {metadata: response.data}); return; }
         if (!validClock() || now < wallStart || elapsed < 0) { clear('invalid_metadata'); return; }
-        const checked = instant(response?.checked_at) ? Date.parse(response.checked_at) : NaN;
-        const until = instant(response?.display_valid_until) ? Date.parse(response.display_valid_until) : NaN;
-        const frontier = response?.frontier;
-        if (response?.content_state !== 'governed' || !Number.isFinite(checked) || checked > now
-            || !Number.isFinite(until) || until <= checked || !frontier || typeof frontier !== 'object'
-            || Array.isArray(frontier) || !Object.keys(frontier).length) { clear('invalid_metadata'); return; }
-        const deadline = Math.min(until, checked + maxAgeMs);
-        const budget = Math.min(deadline - now, deadline - checked - elapsed, maxAgeMs - elapsed);
+        const metadata = metadataDeadline(response, now);
+        if (!metadata) { clear('invalid_metadata'); return; }
+        const {checked, deadline} = metadata;
+        let budget = Math.min(deadline - now, deadline - checked - elapsed, maxAgeMs - elapsed);
+        // A deadline that `shorten` gave while this read was pending still holds: this read did not cover that page (S18-R2-C1).
+        if (cap?.token === token) budget = Math.min(budget, cap.wall - now, cap.mono - monoNow);
+        cap = null;
         if (budget <= 0) { clear('expired'); return; }
         clearDeadline();
         sourceFree = false;
@@ -109,8 +122,30 @@ export function createFreshness({clock = systemClock, timers = systemTimers,
       });
       return job.promise;
     }
+    /** Bound the lease with the envelope of a page that the caller applied outside `read` (S18-R2-C1). Governed metadata can only make
+     * the lease shorter, never longer; a pending read then sets a lease that ends no later than this deadline. A `withheld` envelope
+     * clears with `withheld`, missing or inconsistent metadata with `invalid_metadata`, and a deadline that has passed with `expired`.
+     * With no lease and no pending read, governed metadata changes nothing. */
+    function shorten(response) {
+      if (closed) return;
+      if (response?.content_state === 'withheld') { clear('withheld', {metadata: response.data}); return; }
+      if (!lease && !pending.size) return;
+      const now = clock.wall(), monoNow = clock.mono();
+      const metadata = validClock() ? metadataDeadline(response, now) : null;
+      if (!metadata) { clear('invalid_metadata'); return; }
+      const budget = metadata.deadline - now;
+      if (budget <= 0) { clear('expired'); return; }
+      const wall = metadata.deadline, mono = monoNow + budget;
+      if (pending.size) cap = cap?.token === generation ? {token: generation, wall: Math.min(cap.wall, wall), mono: Math.min(cap.mono, mono)}
+        : {token: generation, wall, mono};
+      if (!lease || (wall >= lease.wallDeadline && mono >= lease.monoDeadline)) return;
+      lease = {...lease, wallDeadline: Math.min(lease.wallDeadline, wall), monoDeadline: Math.min(lease.monoDeadline, mono)};
+      clearDeadline();
+      deadlineTimer = timers.set(expire, remaining());
+    }
     const view = Object.freeze({
       refresh,
+      shorten,
       invalidate() { if (!closed) {
         queued = false; clear('invalidated');
         if (suspended && pollTimer !== null) { timers.clear(pollTimer); pollTimer = null; }

@@ -48,6 +48,8 @@ export const R1FIX_MUTATIONS = Object.freeze([
 /** One mutation of each S18 round 2 reducer rule (S18-R2-C1, S18-R2-C2): `[finding, rule, depth, old text, new text]`. The checker must
  * report the named rule. */
 export const R2FIX_MUTATIONS = Object.freeze([
+  ['S18-R2-C1', 'R10', 3, "  if (admitted.cut) effects.push({type: 'announce', key: 'graph.notice.clientBound', target: key});\n  lease(key, request, envelope, effects);\n",
+    "  if (admitted.cut) effects.push({type: 'announce', key: 'graph.notice.clientBound', target: key});\n"],
   ['S18-R2-C2 hidden', 'R10', 10, '      draft.targets[key] = {...item, info: null, pages: item.pages.map(page => ({...page, entities: {}',
     '      draft.targets[key] = {...item, rootValue: null, info: null, pages: item.pages.map(page => ({...page, entities: {}'],
   ['S18-R2-C2 removed', 'R9', 6, 'rootValue: entities.has(item.root) ? null : item.rootValue, pages:', 'rootValue: item.rootValue, pages:'],

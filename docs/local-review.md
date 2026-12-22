@@ -1033,6 +1033,8 @@ Unsupported dynamic references fail the check and do not bypass discovery. Consu
 
 `createFreshness({clock, timers, maxAgeMs, intervalMs, events})` opens one controller for each semantic view key. Its read, show and withhold callbacks connect future governed consumers. It keeps only the key, the generation and the metadata, and it limits pending work to two reads. Refreshes for the same key coalesce, and invalidation or key changes fence old completions. Focus, navigation, explicit reads and bounded timers cause a revalidation. Close disposes timers and listeners and ignores late results.
 
+A view also has `shorten(envelope)` for a governed page that the consumer applied outside the view's own read. Its metadata can only make the lease shorter: the lease ends no later than the earlier of `display_valid_until` and `checked_at` plus the maximum age. A read that was pending at that time sets a lease that ends no later than that deadline. Missing or inconsistent metadata clears with `invalid_metadata`, and a withheld envelope clears with `withheld`. The graph screen uses it for each ordinary PR page that applies (S18-R2-C1).
+
 A persisted page suspension clears dependent copies. A restoration causes a revalidation.
 
 The validated configuration uses `[review].display_max_age_seconds = 30` and `revalidation_interval_seconds = 15`. Both are strict integers in 1..300. The interval cannot be greater than the maximum age. These are engineering defaults, not product freshness thresholds or source-retention policy. They are part of the effective configuration digest and the safe bootstrap.

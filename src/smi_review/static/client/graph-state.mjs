@@ -1,7 +1,8 @@
 /** The pure state model of the graph screen (S18 AC5): `initialState()`, `reduce(state, event) → {state, effects}` and `offers(state)`.
  *
  * The reducer holds no DOM, timer or network object and makes no random value: a request token is the next value of the counter
- * `state.next`. Effects: `read` (kind `page`, `header` or `command`, with its token), `abort`, `announce`, `history` and `focus`. The
+ * `state.next`. Effects: `read` (kind `page`, `header` or `command`, with its token), `abort`, `announce`, `history`, `focus` and
+ * `lease` (the envelope of an applied ordinary page, which the screen gives to its freshness view, S18-R2-C1). The
  * screen performs each effect and sends each answer back as an event with the token of its read (`response`, `header`,
  * `searchResult`, `lost`).
  *
@@ -362,6 +363,12 @@ function failureOnly(draft, envelope) {
   return plain(envelope.data) && envelope.data.status === 'stored_state_unreadable' && envelope.data.search_id === draft.search?.id;
 }
 
+/** AC7 (S18-R2-C1): an ordinary page (not a replay page) that applies gives its envelope to the freshness view of the screen, which can
+ * only make the lease shorter; a `withheld` envelope there starts F9 (E63). A replay page goes to the replay envelope (R10). */
+function lease(key, request, envelope, effects) {
+  if (request.mode !== 'replay') effects.push({type: 'lease', target: key, envelope});
+}
+
 /** A response for the pending read of `key` that `responseFor` matched; returns the outcome for the replay. */
 function applyPage(draft, key, request, envelope, effects) {
   if (!envelope || envelope.kind === 'error') {
@@ -370,6 +377,7 @@ function applyPage(draft, key, request, envelope, effects) {
   }
   if (envelope.content_state === 'withheld') {
     fail(draft, key, request, {retry: 'retry', code: 'withheld'}, effects);
+    lease(key, request, envelope, effects);
     return {failed: envelope};
   }
   const data = envelope.data;
@@ -389,6 +397,7 @@ function applyPage(draft, key, request, envelope, effects) {
       status: data.status, info: {cursor: null, data}};
     effects.push({type: 'announce', key: 'graph.announce.removed', target: key, count: entities.length + relationships.length});
     effects.push({type: 'focus', to: 'canvas'});
+    lease(key, request, envelope, effects);
     return {ended: true};
   }
   const read = pageParts(data, item);
@@ -410,6 +419,7 @@ function applyPage(draft, key, request, envelope, effects) {
   if (request.mode === 'retry') effects.push({type: 'announce', key: 'graph.announce.retried', target: key});
   if (parts.info.cursor) effects.push({type: 'announce', key: 'graph.announce.truncated', target: key});
   if (admitted.cut) effects.push({type: 'announce', key: 'graph.notice.clientBound', target: key});
+  lease(key, request, envelope, effects);
   return {ended: true};
 }
 
