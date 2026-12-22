@@ -1203,3 +1203,71 @@ test('C8 AC13 the inspector shows a missing required attribute state as unreadab
     s.screen.close();
   }
 });
+
+// S18-R2-C3: a button inside a list row keeps its own key activation ------------------------------------------------------------
+
+/** Press `key` on `node` as a browser does: a cancelable keydown, then the native activation (a click) only when the keydown was not
+ * prevented. The DOM shim has no native activation. Returns `defaultPrevented` of the keydown. */
+async function press(s, node, key) {
+  const down = event('keydown', {key});
+  node.dispatchEvent(down);
+  if (!down.defaultPrevented) node.dispatchEvent(event('click'));
+  await s.settle();
+  return down.defaultPrevented;
+}
+
+// Each list row button of the entity row of A: the server, the steps that make the control show, and its effect.
+const ROW_BUTTONS = [
+  ['expand', {}, async () => {}, s => s.screen.state.order.length === 1],
+  ['pin', {}, async () => {}, s => s.screen.state.geometry[ID.A].pinned === true],
+  ['unpin', {}, async s => { s.click(s.control(s.row(`e:${ID.A}`), 'pin')); await s.settle(); }, s => s.screen.state.geometry[ID.A].pinned === false],
+  ['collapse', {}, async s => { s.click(s.control(s.row(`e:${ID.A}`), 'expand')); await s.settle(); }, s => s.screen.state.order.length === 0],
+  ['loadMore', {}, async s => { s.click(s.control(s.row(`e:${ID.A}`), 'expand')); await s.settle(); },
+    s => s.reads.at(-1).query.cursor === 'A:1:before' && s.nodes().includes(ID.k)],
+  ['retry', {failFirst: 'lost'}, async s => { s.click(s.control(s.row(`e:${ID.A}`), 'expand')); await s.settle(); },
+    s => s.reads.filter(read => read.query.root === ID.A).length === 2 && !s.screen.state.targets[s.screen.state.order[0]].failed],
+  ['reload', {failFirst: errorEnvelope('unavailable', RETRY.NEW_HUMAN_REQUEST)}, async s => { s.click(s.control(s.row(`e:${ID.A}`), 'expand')); await s.settle(); },
+    s => s.reads.filter(read => read.query.root === ID.A).length === 2 && !s.screen.state.targets[s.screen.state.order[0]].failed],
+];
+
+test('C3 AC10 AC16 Enter on a list row button runs that button', async () => {
+  for (const key of ['Enter', ' ']) {
+    for (const [control, {failFirst}, prepare, effect] of ROW_BUTTONS) {
+      let failed = false;
+      const s = setup({server: {page: read => (failFirst && read.query.root === ID.A && !failed ? (failed = true, failFirst) : serve(s.world, read))}});
+      await s.settle();
+      await prepare(s);
+      const button = s.control(s.row(`e:${ID.A}`), control);
+      assert.ok(button, `${control} shows on the row of A`);
+      button.focus();
+      const prevented = await press(s, button, key);
+      assert.equal(prevented, false, `${JSON.stringify(key)} on ${control}: the keydown is left to the button`);
+      assert.ok(effect(s), `${JSON.stringify(key)} on ${control}: the control acted`);
+      assert.equal(s.screen.state.selection, null, `${JSON.stringify(key)} on ${control}: no selection`);
+      s.screen.close();
+    }
+  }
+});
+
+test('C3 controls: Enter on an entity row or a relationship row selects its item; Enter on a node still selects', async () => {
+  const s = setup();
+  await s.settle();
+  s.row(`e:${ID.A}`).focus();
+  assert.equal(await press(s, s.row(`e:${ID.A}`), 'Enter'), true);
+  assert.deepEqual(s.screen.state.selection, {kind: 'entity', id: ID.A});
+  s.click(s.control(s.row(`e:${ID.A}`), 'expand'));
+  await s.settle();
+  const relationship = s.rows().find(row => row.startsWith('r:'));
+  assert.ok(relationship);
+  s.row(relationship).focus();
+  assert.equal(await press(s, s.row(relationship), 'Enter'), true);
+  assert.deepEqual(s.screen.state.selection, {kind: 'relationship', id: relationship.slice(2)});
+  s.node(ID.B).focus();
+  assert.equal(await press(s, s.node(ID.B), 'Enter'), true);
+  assert.deepEqual(s.screen.state.selection, {kind: 'entity', id: ID.B});
+  // Near miss: the select button inside the row selects through its own click, not through the row handler.
+  s.control(s.row(`e:${ID.A}`), 'select').focus();
+  assert.equal(await press(s, s.control(s.row(`e:${ID.A}`), 'select'), 'Enter'), false);
+  assert.deepEqual(s.screen.state.selection, {kind: 'entity', id: ID.A});
+  s.screen.close();
+});
