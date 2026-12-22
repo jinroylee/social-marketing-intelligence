@@ -1265,10 +1265,16 @@ test('C3 controls: Enter on an entity row or a relationship row selects its item
   s.node(ID.B).focus();
   assert.equal(await press(s, s.node(ID.B), 'Enter'), true);
   assert.deepEqual(s.screen.state.selection, {kind: 'entity', id: ID.B});
-  // Near miss: the select button inside the row selects through its own click, not through the row handler.
+  // Near miss: the select button inside the row selects through its own click, not through the row handler; also on a relationship row.
   s.control(s.row(`e:${ID.A}`), 'select').focus();
   assert.equal(await press(s, s.control(s.row(`e:${ID.A}`), 'select'), 'Enter'), false);
   assert.deepEqual(s.screen.state.selection, {kind: 'entity', id: ID.A});
+  for (const key of ['Enter', ' ']) {
+    s.click(s.control(s.row(`e:${ID.A}`), 'select'));
+    s.control(s.row(relationship), 'select').focus();
+    assert.equal(await press(s, s.control(s.row(relationship), 'select'), key), false, JSON.stringify(key));
+    assert.deepEqual(s.screen.state.selection, {kind: 'relationship', id: relationship.slice(2)}, JSON.stringify(key));
+  }
   s.screen.close();
 });
 
