@@ -12,7 +12,7 @@ import {pathToFileURL} from 'node:url';
 
 import {BOUNDS, CONTROLS, SEED, clientBoundNotices, geometryRecord, initialState, offered, offers, reduce, visible} from '../../src/smi_review/static/client/graph-state.mjs';
 import {check} from './graph-state-check.mjs';
-import {GATE2_MUTATIONS, GATE_MUTATIONS, MUTATIONS, R1FIX_MUTATIONS, R2FIX_MUTATIONS} from './graph-state-mutations.mjs';
+import {GATE2_MUTATIONS, GATE_MUTATIONS, MUTATIONS, R1FIX_MUTATIONS, R2FIX_MUTATIONS, R3FIX_MUTATIONS} from './graph-state-mutations.mjs';
 import {ID, REL, SEARCH, Session, errorEnvelope, page, serve} from './graph-session.mjs';
 
 const CLIENT = new URL('../../src/smi_review/static/client/', import.meta.url);
@@ -1486,4 +1486,17 @@ test('S18-R3-C1 control: a target that leaves the replay after its policy page t
   assert.equal(envelope.checked_at, '2026-10-01T00:00:05+00:00');
   assert.equal(envelope.display_valid_until, '2026-10-01T00:00:35+00:00');
   assert.deepEqual(envelope.frontier, {[`${SEED}:0`]: {knowledge: 'seed'}});
+});
+
+test('S18 round 3: the mutation of C1 makes the checker fail with R10', {timeout: 600_000}, async () => {
+  const source = readFileSync(new URL('graph-state.mjs', CLIENT), 'utf8');
+  assert.deepEqual(R3FIX_MUTATIONS.map(([name]) => name), ['S18-R3-C1']);
+  for (const [finding, rule, depth, old, replacement] of R3FIX_MUTATIONS) {
+    assert.equal(source.split(old).length, 2, `${finding}: the mutated text is in the module once`);
+    const dir = mkdtempSync(join(tmpdir(), 'graph-mutation-'));
+    for (const name of ['graph-layout.mjs', 'registry.mjs']) copyFileSync(new URL(name, CLIENT), join(dir, name));
+    writeFileSync(join(dir, 'graph-state.mjs'), source.replace(old, replacement));
+    const result = await check({module: pathToFileURL(join(dir, 'graph-state.mjs')).href, firstOnly: true, depth});
+    assert.ok(Object.keys(result.violations).some(text => text.startsWith(`${rule} `)), `${finding}: ${JSON.stringify(result.violations)}`);
+  }
 });

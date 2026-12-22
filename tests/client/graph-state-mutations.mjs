@@ -54,3 +54,9 @@ export const R2FIX_MUTATIONS = Object.freeze([
     '      draft.targets[key] = {...item, rootValue: null, info: null, pages: item.pages.map(page => ({...page, entities: {}'],
   ['S18-R2-C2 removed', 'R9', 6, 'rootValue: entities.has(item.root) ? null : item.rootValue, pages:', 'rootValue: item.rootValue, pages:'],
 ]);
+
+/** S18 round 3: the mutation of C1 drops the metadata of a replay policy page from the replay envelope and must fail with R10. */
+export const R3FIX_MUTATIONS = Object.freeze([
+  ['S18-R3-C1', 'R10', 7, 'draft.replay = {...replay, metas: [...replay.metas, replayMeta(key, entry.pages.length, envelope)], targets:',
+    'draft.replay = {...replay, targets:'],
+]);

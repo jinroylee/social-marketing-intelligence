@@ -448,6 +448,12 @@ function replaceWithReplay(draft, key, pages, effects) {
   if (cut) effects.push({type: 'announce', key: 'graph.notice.clientBound', target: key});
 }
 
+/** The replay envelope entry of an applied page (R10): the key is `<target>:<page index>`, and the index is the number of pages that the
+ * replay applied for that target before the page. */
+function replayMeta(key, index, envelope) {
+  return {key: `${key}:${index}`, target: key, checked_at: envelope.checked_at, display_valid_until: envelope.display_valid_until, frontier: envelope.frontier};
+}
+
 function replayStep(draft, key, request, envelope, effects) {
   const replay = draft.replay;
   const entry = replay.targets[key];
@@ -456,8 +462,7 @@ function replayStep(draft, key, request, envelope, effects) {
     draft.replay = {...replay, failures: [...replay.failures, {target: key, envelope: outcome.failed}], targets: {...replay.targets, [key]: {...entry, done: true}}};
   } else if (outcome.page) {
     const pages = [...entry.pages, outcome.page];
-    const metas = [...replay.metas, {key: `${key}:${pages.length - 1}`, target: key, checked_at: envelope.checked_at, display_valid_until: envelope.display_valid_until,
-      frontier: envelope.frontier}];
+    const metas = [...replay.metas, replayMeta(key, pages.length - 1, envelope)];
     if (pages.length < entry.need && outcome.page.info.cursor) {
       draft.replay = {...replay, metas, targets: {...replay.targets, [key]: {...entry, pages}}};
       pageRead(draft, key, 'replay', outcome.page.info.cursor, effects, {announce: false});
@@ -470,10 +475,11 @@ function replayStep(draft, key, request, envelope, effects) {
   } else {
     // A policy page ended the target (R9, S18-GF1): its membership is the pages that this replay applied for it before the policy
     // page, then the removals of R9 apply again, so an item that no replayed membership holds leaves the screen.
+    // Its metadata is in the replay envelope like the metadata of each other applied page (S18-G14, S18-R3-C1).
     const removed = draft.targets[key].restart;
     replaceWithReplay(draft, key, entry.pages, effects);
     removeIds(draft, removed.entities, removed.relationships);
-    draft.replay = {...replay, targets: {...replay.targets, [key]: {...entry, done: true}}};
+    draft.replay = {...replay, metas: [...replay.metas, replayMeta(key, entry.pages.length, envelope)], targets: {...replay.targets, [key]: {...entry, done: true}}};
   }
   finishReplay(draft, effects);
 }
