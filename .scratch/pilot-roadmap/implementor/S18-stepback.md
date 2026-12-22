@@ -38,3 +38,10 @@ Code head at the start: e389df91 (the S18-r1fix code). Findings: reviews/S18-r2/
   - Select, pin and drag fire only for n and r; expand only for A, B and m; `newSearch` and `listPage` are not fired as steps.
   - The withhold reason is only `expired` (the reducer does not branch on the reason after F11).
 - Layers that the checker does not model: `graph.mjs` (DOM, key and pointer handlers, notices, list rows, inspector), `freshness.mjs` (lease, clock, timers), the transport and the server. Node screen tests through `graph-screen.mjs` (real freshness, real transport, fake clock) cover these layers.
+
+## After round 3
+
+Two method changes apply:
+
+1. An oracle must not copy an exemption from the reducer. The R10 frontier count left out the two policy statuses, because the reducer left them out; the binding text (S18-G14) has no such exemption. Each exemption of an oracle must name the binding line that permits it (C1).
+2. The list of render sites must include the references that stay in screen memory: label functions, listeners and closures. "Cleared from the screen" is not "cleared from memory". For each governed value, the test keeps a reference to its element, makes the element leave the screen and then checks that no later event writes into it (C6).
