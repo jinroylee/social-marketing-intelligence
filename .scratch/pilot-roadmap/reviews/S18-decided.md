@@ -18,3 +18,7 @@
 ## Known limits
 - No real browser was run; the screen is tested with a DOM shim and the real routes. The human checklist (S25) stays open.
 - The `tests/test_h1_round6.py` ready-file race and two intermittent database tests of S16 (see reviews/S16-known-issues.md) can fail at random in full runs and pass alone. They are not S18.
+
+## Round 1 (reviews/S18-r1/) outcome
+- Accepted and corrected in S18-r1fix (code head e389df91): C1 (replay entries of a collapsed or filter-replaced target), C2 (barred-ID barrier for older sibling and buffered replay pages), C3 (arrow keys on list rows), C4 (URL selection keys), C5 (unreadable header created_at; the owner read `KnowledgeGraph.read` decodes created_at too: an open instance, not changed because the S18 scope does not change `search`, `read` or page), C6 (Back to no search and close clear the inspector), C7 (not_found with same-read shows retry; Answerer S18-R1-C7), C8 (record renderer with a missing required code shows the unreadable text).
+- Evidence at e389df91: full serial pytest 7,026 passed, 0 failed (log: inputs/S18-full-suite.log); Node 564 of 564; checker default profile 460,162 states, no violation; check record S18-r1fix: guard stop only (4 PROTECTED_CHANGE, 5 TEST_CHANGE, 42 ASSERTION_CHANGE).
