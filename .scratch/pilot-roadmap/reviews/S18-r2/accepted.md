@@ -13,6 +13,11 @@ Tally: `python3 tools/tally.py reviews/S18-r2` (2 Claude-voter votes and 1 Valid
 
 C1: the tally severity is MAJOR (two Claude voters) and the Validator votes MINOR (one level); the tally severity binds.
 
+Answerer RULE line (binding; it settles the mechanism that the C2 instruction names):
+- S18-R2-C2: The screen keeps the value of each open branch root in memory only, hidden (not cleared) while governed values are hidden, shows it again after a revalidation with no failed page when that branch page is `ok` or `empty`, removes it when that branch page is `root_unavailable`, and never stores it outside the screen memory.
+
+The C2 instruction below is consistent with this rule (mechanism option (a)); options (b), (c) and (d) are superseded by the decision.
+
 ## Validator correction instructions (accepted MAJOR findings)
 
 ### C1 — Ordinary page reads bypass their governed display deadlines: tally MAJOR, Validator MINOR

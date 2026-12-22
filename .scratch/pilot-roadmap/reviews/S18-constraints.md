@@ -52,3 +52,4 @@
 - S18-GF13: Back to a URL with no `search` closes the open search, aborts a pending header read and shows the empty form.
 - S18-GF14: Equal coordinates for the same visible set hold after `relayout`; before it, existing unpinned positions stay (AC9). E65 and E127 say this.
 - S18-GF15: A replay that applies every page of a target ends the F4 error state of that target (the F4 table has this end event), and the screen shows its items again; a failed replay does not end it.
+- S18-R2-C2 (Answerer): The screen keeps the value of each open branch root in memory only, hidden (not cleared) while governed values are hidden, shows it again after a revalidation with no failed page when that branch page is `ok` or `empty`, removes it when that branch page is `root_unavailable`, and never stores it outside the screen memory.
