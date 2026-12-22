@@ -359,38 +359,41 @@ export function mountGraph({document, api, translator, freshness, history = glob
     for (const [name, value] of Object.entries(attributes)) node.setAttribute(name, value);
     return node;
   };
-  // Static labels run again on a locale change; dynamic regions are built again by `render`.
+  // R9 (S18-R3-C6): only the static elements that the mount builds once keep a label function (`staticText`), and a locale change runs
+  // them again. A dynamic region is built again by `render`, also on a locale change, so its elements (`text`) keep no label function:
+  // no element that left the screen keeps a closure over a governed value.
   const labels = [];
-  const text = (tag, fn, attributes = {}, namespace = null) => { const node = make(tag, attributes, namespace); node.textContent = fn(tr); labels.push([node, fn]); return node; };
+  const text = (tag, fn, attributes = {}, namespace = null) => { const node = make(tag, attributes, namespace); node.textContent = fn(tr); return node; };
+  const staticText = (tag, fn, attributes = {}, namespace = null) => { const node = text(tag, fn, attributes, namespace); labels.push([node, fn]); return node; };
   const part = (name, tag = 'section') => make(tag, {[`data-graph-${name}`]: ''});
 
   // Search form (AC3) ---------------------------------------------------------------------------------------------------------
   const form = part('search', 'form');
   form.setAttribute('novalidate', '');
   const inputs = {};
-  form.append(text('p', tr => tr.t('graph.search.intro')), text('p', tr => tr.t('graph.search.creatorNote')));
+  form.append(staticText('p', tr => tr.t('graph.search.intro')), staticText('p', tr => tr.t('graph.search.creatorNote')));
   for (const [name, labelFn, type] of SEARCH_FIELDS) {
     const label = make('label');
     inputs[name] = make('input', {name, type: 'text', ...(type === 'number' ? {inputmode: 'numeric'} : {})});
     inputs[name].value = SEARCH_DEFAULT[name] ?? '';
-    label.append(text('span', labelFn), inputs[name], make('span', {'data-graph-field-error': name}));
+    label.append(staticText('span', labelFn), inputs[name], make('span', {'data-graph-field-error': name}));
     form.append(label);
   }
   const kinds = make('fieldset');
-  kinds.append(text('legend', tr => tr.t('graph.search.kinds')));
+  kinds.append(staticText('legend', tr => tr.t('graph.search.kinds')));
   const kindBoxes = {};
   for (const kind of KINDS) {
     const label = make('label');
     kindBoxes[kind] = make('input', {type: 'checkbox', name: 'kinds', value: kind});
-    label.append(kindBoxes[kind], text('span', GRAPH_KIND_TEXT[kind]));
+    label.append(kindBoxes[kind], staticText('span', GRAPH_KIND_TEXT[kind]));
     kinds.append(label);
   }
   const synthetic = make('input', {type: 'checkbox', name: 'include_synthetic'});
   const syntheticLabel = make('label');
-  syntheticLabel.append(synthetic, text('span', tr => tr.t('graph.search.synthetic')));
+  syntheticLabel.append(synthetic, staticText('span', tr => tr.t('graph.search.synthetic')));
   form.append(kinds, syntheticLabel);
-  for (const note of SEARCH_NOTES) form.append(text('p', note, {'data-graph-note': ''}));
-  const submit = text('button', tr => tr.t('graph.search.submit'), {type: 'submit', 'data-graph-control': 'newSearch'});
+  for (const note of SEARCH_NOTES) form.append(staticText('p', note, {'data-graph-note': ''}));
+  const submit = staticText('button', tr => tr.t('graph.search.submit'), {type: 'submit', 'data-graph-control': 'newSearch'});
   const formStatus = make('div', {'data-graph-search-status': '', role: 'status'});
   form.append(submit, formStatus);
 
@@ -400,35 +403,35 @@ export function mountGraph({document, api, translator, freshness, history = glob
   const filters = part('filters', 'form');
   filters.setAttribute('novalidate', '');
   const filterInputs = {};
-  filters.append(text('h2', tr => tr.t('graph.filters.title')), text('p', tr => tr.t('graph.filters.intro')));
+  filters.append(staticText('h2', tr => tr.t('graph.filters.title')), staticText('p', tr => tr.t('graph.filters.intro')));
   for (const [name, labelFn] of FILTER_FIELDS) {
     const label = make('label');
     filterInputs[name] = make('input', {name, type: 'text'});
-    label.append(text('span', labelFn), filterInputs[name], make('span', {'data-graph-field-error': name}));
+    label.append(staticText('span', labelFn), filterInputs[name], make('span', {'data-graph-field-error': name}));
     filters.append(label);
   }
   const directionLabel = make('label');
   filterInputs.direction = make('select', {name: 'direction'});
-  const anyDirection = text('option', tr => tr.t('graph.filters.directionAny'), {value: ''});
+  const anyDirection = staticText('option', tr => tr.t('graph.filters.directionAny'), {value: ''});
   filterInputs.direction.append(anyDirection);
-  for (const direction of Object.keys(GRAPH_DIRECTION_TEXT)) filterInputs.direction.append(text('option', GRAPH_DIRECTION_TEXT[direction], {value: direction}));
+  for (const direction of Object.keys(GRAPH_DIRECTION_TEXT)) filterInputs.direction.append(staticText('option', GRAPH_DIRECTION_TEXT[direction], {value: direction}));
   filterInputs.direction.value = '';
-  directionLabel.append(text('span', tr => tr.t('graph.filters.direction')), filterInputs.direction);
-  const applyFilters = text('button', tr => tr.t('graph.filters.apply'), {type: 'submit', 'data-graph-control': 'filters'});
+  directionLabel.append(staticText('span', tr => tr.t('graph.filters.direction')), filterInputs.direction);
+  const applyFilters = staticText('button', tr => tr.t('graph.filters.apply'), {type: 'submit', 'data-graph-control': 'filters'});
   const filterStatus = make('p', {'data-graph-filter-status': '', role: 'status'});
-  filters.append(directionLabel, text('p', tr => tr.t('graph.filters.note')), applyFilters, filterStatus);
+  filters.append(directionLabel, staticText('p', tr => tr.t('graph.filters.note')), applyFilters, filterStatus);
 
   const camera = part('camera');
-  camera.append(text('h2', tr => tr.t('graph.camera.title')));
+  camera.append(staticText('h2', tr => tr.t('graph.camera.title')));
   const cameraButtons = {};
   for (const [name, labelFn] of CAMERA_BUTTONS) {
-    cameraButtons[name] = text('button', labelFn, {type: 'button', 'data-graph-camera-control': name});
+    cameraButtons[name] = staticText('button', labelFn, {type: 'button', 'data-graph-camera-control': name});
     camera.append(cameraButtons[name]);
   }
   const layoutSelect = make('select', {'data-graph-layout': ''});
-  for (const mode of Object.keys(LAYOUT_TEXT)) layoutSelect.append(text('option', LAYOUT_TEXT[mode], {value: mode}));
+  for (const mode of Object.keys(LAYOUT_TEXT)) layoutSelect.append(staticText('option', LAYOUT_TEXT[mode], {value: mode}));
   const layoutLabel = make('label');
-  layoutLabel.append(text('span', tr => tr.t('graph.camera.layout')), layoutSelect);
+  layoutLabel.append(staticText('span', tr => tr.t('graph.camera.layout')), layoutSelect);
   camera.append(layoutLabel);
 
   const canvas = make('svg', {'data-graph-canvas': '', tabindex: '0', role: 'group'}, SVG);
@@ -439,9 +442,9 @@ export function mountGraph({document, api, translator, freshness, history = glob
   const targetsPanel = part('targets');
   const list = part('list');
   const live = make('p', {'data-graph-live': '', 'aria-live': 'polite', role: 'status'});
-  const errorTitle = text('h2', tr => tr.t('graph.error.title'), {'data-graph-error-title': '', hidden: ''});
+  const errorTitle = staticText('h2', tr => tr.t('graph.error.title'), {'data-graph-error-title': '', hidden: ''});
   // P16: a new entity search starts from the empty screen (a page load without the search key).
-  const newSearch = text('a', tr => tr.t('graph.search.new'), {href: location.pathname, 'data-graph-new-search': '', hidden: ''});
+  const newSearch = staticText('a', tr => tr.t('graph.search.new'), {href: location.pathname, 'data-graph-new-search': '', hidden: ''});
   mount.append(newSearch, form, errorTitle, status, header, filters, camera, canvas, targetsPanel, list, live);
 
   // Dispatch and effects -------------------------------------------------------------------------------------------------------

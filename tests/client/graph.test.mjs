@@ -1530,7 +1530,11 @@ test('C6 R9 after a policy removal, a collapse and the close of a search no labe
     await s.settle();
     s.click(s.control(s.row(`e:${ID.A}`), 'expand'));
     await s.settle();
-    const kept = governedElements(s);
+    // The inspector name of n is in the class too: the workspace region drops its labels at each `inspect`.
+    s.click(s.control(s.row(`e:${ID.n}`), 'select'));
+    const inspected = s.inspector().querySelector('[data-graph-name]');
+    assert.ok(inspected.textContent.includes('n@A'), inspected.textContent);
+    const kept = [...governedElements(s), inspected];
     s.click(s.control(s.row(`e:${ID.A}`), 'collapse'));
     await s.settle();
     const gone = kept.filter(node => !(node.isConnected ?? false));
