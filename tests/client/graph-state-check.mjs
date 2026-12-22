@@ -444,6 +444,9 @@ export const ORACLES = {
       const fresh = carried(event).includes(id) && !(read?.pre ?? []).includes(id);
       if (!was.entities.has(id) && now.entities.has(id) && !fresh) return 'R9 a page answered before a policy removal added a removed ID';
     }
+    // S18-R2-C2: an ID that an applied or late policy page removes is not visible after it, also as a branch root (removed for good;
+    // only a page whose read was sent after the removal brings it back, see above).
+    for (const id of removalOf(before, event)) if (now.entities.has(id)) return 'R9 an ID that a policy page removed stays visible';
     if (event.type === 'withhold' && before.state.search) {
       if (modelVisible(after.state).entities.size) return 'R9 withhold left a visible item';
       // S18-GF4: F9 only after a lease held values (F11); before that the failed first seed read keeps the error state F4.
@@ -503,6 +506,14 @@ export const ORACLES = {
         const view = modelVisible(after.state);
         if ([...view.entities.keys()].some(id => !held.entities.has(id)) || [...view.relationships.keys()].some(id => !held.relationships.has(id))) {
           return 'R10 an item that no replayed membership holds stays visible';
+        }
+        // S18-R2-C2 (Answerer): the screen keeps the value of each open branch root hidden while F9 holds; a replay with no failed page
+        // shows the root of each open branch without F3 again. A root that a policy page removed stays away (R9, the model barrier).
+        for (const key of after.state.order) {
+          const item = after.state.targets[key];
+          if (!item.restart && !after.barred.includes(item.root) && !view.entities.has(item.root)) {
+            return 'R10 a replay with no failed page left the root of an open branch hidden';
+          }
         }
         // S18-GF15: a replay with no failed page ends the F4 of each target that it read; the target offers no Retry or Reload for it.
         if (Object.keys(before.state.replay.targets).some(key => after.state.targets[key]?.failed)) return 'R10 a successful replay kept the F4 of a target';

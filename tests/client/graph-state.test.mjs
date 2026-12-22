@@ -1329,3 +1329,61 @@ test('C7 R8 a not_found same-read error offers retry', () => {
   refused.send({type: 'header', token: refused.take('header').token, envelope: errorEnvelope('not_found', 'new-human-request')});
   assert.ok(offered(refused.state, 'reload', SEED) && !offered(refused.state, 'retry', SEED));
 });
+
+// S18-R2-C2 (Answerer S18-R2-C2): the hidden root value of a detached open branch ------------------------------------------------
+
+/** Answer every page read in flight, in order, from the world of the session. */
+function answerAll(session) {
+  for (let read = session.inflight.find(item => item.kind === 'page'); read; read = session.inflight.find(item => item.kind === 'page')) {
+    session.answer(read.target);
+  }
+}
+
+const WITHHOLD_REASONS = ['withheld', 'expired', 'invalid_metadata', 'unavailable'];
+
+test('C2 E105 R10 the root of a detached open branch is visible after F9 ends', () => {
+  for (const reason of WITHHOLD_REASONS) {
+    const session = new Session().start().expand('A').expand('m');
+    session.send({type: 'collapse', target: session.key('A')});
+    assert.ok(isShown(session, 'm'), `${reason}: control, m shows before the withhold`);
+    session.send({type: 'withhold', reason});
+    assert.equal(session.state.withheld, reason);
+    // Control: while F9 holds no value shows (R9, S18-G21).
+    assert.equal(visible(session.state).entities.size, 0, reason);
+    assert.equal(visible(session.state).relationships.size, 0, reason);
+    session.send({type: 'revalidate'});
+    answerAll(session);
+    assert.equal(session.state.withheld, null, reason);
+    const view = visible(session.state);
+    assert.equal(view.entities.get(ID.m)?.label, 'm@A', `${reason}: the root m shows with its branch root value`);
+    assert.ok(view.entities.has(ID.q) && view.relationships.has(REL.mq), `${reason}: q and m-q show`);
+  }
+});
+
+test('C2 controls: a root_unavailable replay page removes the hidden root for good', () => {
+  const session = new Session().start().expand('A').expand('m');
+  session.send({type: 'collapse', target: session.key('A')});
+  session.send({type: 'withhold', reason: 'expired'});
+  session.world.withdrawn = true;
+  session.send({type: 'revalidate'});
+  answerAll(session);
+  assert.equal(session.state.withheld, null);
+  assert.ok(!isShown(session, 'm'), 'the root m whose branch page is root_unavailable does not come back');
+  assert.ok(session.key('m'), 'its branch stays open with F3');
+  // For good: the world gives m again, and one more withhold and good replay do not show the removed root value.
+  session.world.withdrawn = false;
+  session.send({type: 'withhold', reason: 'expired'});
+  session.send({type: 'revalidate'});
+  answerAll(session);
+  assert.equal(session.state.withheld, null);
+  assert.ok(!isShown(session, 'm'), 'no page holds a value of m, so m stays away');
+  // Near miss: a failed replay keeps F9, so the root stays hidden.
+  const failed = new Session().start().expand('A').expand('m');
+  failed.send({type: 'collapse', target: failed.key('A')});
+  failed.send({type: 'withhold', reason: 'expired'});
+  failed.send({type: 'revalidate'});
+  failed.lose('m');
+  answerAll(failed);
+  assert.equal(failed.state.withheld, 'expired');
+  assert.equal(visible(failed.state).entities.size, 0);
+});

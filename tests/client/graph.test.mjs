@@ -1328,3 +1328,33 @@ test('C4 controls: an empty membership shows branch_empty with no cursor and no_
     }
   }
 });
+
+// S18-R2-C2: the hidden root value of a detached open branch comes back after F9 -------------------------------------------------
+
+test('C2 E105 AC7 after 45 s with no network, a good replay shows the detached root m, q and their edge again', async () => {
+  let lost = false;
+  const fresh = read => ({...serve(s.world, read), checked_at: new Date(s.time.wall()).toISOString(), display_valid_until: new Date(s.time.wall() + 600_000).toISOString()});
+  const s = setup({server: {page: read => (lost ? 'lost' : fresh(read))}});
+  await s.settle();
+  s.click(s.control(s.row(`e:${ID.A}`), 'expand'));
+  await s.settle();
+  s.click(s.control(s.row(`e:${ID.m}`), 'expand'));
+  await s.settle();
+  s.click(s.control(s.row(`e:${ID.A}`), 'collapse'));
+  await s.settle();
+  assert.ok(s.nodes().includes(ID.m) && s.nodes().includes(ID.q), 'control: m and q show after the collapse of A');
+  lost = true;
+  await s.time.tick(45_000);
+  assert.notEqual(s.screen.state.withheld, null, 'the lease ended while the network was lost');
+  assert.deepEqual(s.nodes(), []);
+  lost = false;
+  s.events.dispatchEvent(new Event('focus'));
+  await s.settle();
+  assert.equal(s.screen.state.withheld, null);
+  assert.ok(s.nodes().includes(ID.m) && s.nodes().includes(ID.q), JSON.stringify(s.nodes()));
+  assert.deepEqual(s.edges(), [REL.mq]);
+  const title = s.q('[data-graph-targets]').querySelectorAll('[data-graph-target]')
+    .find(node => node.getAttribute('data-graph-target') === s.screen.state.order[0]).querySelector('h2').textContent;
+  assert.equal(title, T('graph.branch.title').replace('{label}', 'm@A'));
+  s.screen.close();
+});
