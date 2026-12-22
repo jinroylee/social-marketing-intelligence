@@ -1401,3 +1401,39 @@ test('S18 round 2: each mutation of C2 makes the checker fail with its rule', {t
     assert.ok(Object.keys(result.violations).some(text => text.startsWith(`${rule} `)), `${finding}: ${JSON.stringify(result.violations)}`);
   }
 });
+
+// S18-R2-C1 (AC7): each applied ordinary page gives the effect `lease` with its envelope -------------------------------------------
+
+const leases = effects => effects.filter(effect => effect.type === 'lease');
+
+test('C1 AC7 an applied ordinary page gives one lease effect with its envelope; a replay, stale, failed or late page gives none', () => {
+  const session = new Session().start({answer: false});
+  // The first seed page is a replay page: its metadata goes to the replay envelope (R10), not to a lease effect.
+  assert.deepEqual(leases(session.answer('seed').effects), []);
+  session.expand('A', {answer: false});
+  const first = serve(session.world, session.read('A'));
+  assert.deepEqual(leases(session.answer('A', first).effects), [{type: 'lease', target: session.key('A'), envelope: first}], 'first page');
+  session.send({type: 'loadMore', target: session.key('A')});
+  const more = serve(session.world, session.read('A'));
+  assert.deepEqual(leases(session.answer('A', more).effects), [{type: 'lease', target: session.key('A'), envelope: more}], 'Load more page');
+  // A withheld ordinary page fails its target and gives its envelope, so the freshness view starts F9 (E63).
+  session.expand('B', {answer: false});
+  const withheld = {kind: 'read', content_state: 'withheld', data: {}};
+  assert.deepEqual(leases(session.answer('B', withheld).effects), [{type: 'lease', target: session.key('B'), envelope: withheld}], 'withheld page');
+  // An applied root_unavailable page is a policy page that applies.
+  session.send({type: 'retry', target: session.key('B')});
+  const policy = page(session.read('B'), {status: 'root_unavailable', branch_id: null});
+  assert.equal(leases(session.answer('B', policy).effects).length, 1, 'policy page');
+  // Near misses: an error, a lost read, a stale generation and the late page of a superseded read give no lease effect.
+  session.expand('m', {answer: false});
+  assert.deepEqual(leases(session.answer('m', errorEnvelope('unavailable', 'same-read')).effects), [], 'error');
+  session.send({type: 'retry', target: session.key('m')});
+  assert.deepEqual(leases(session.lose('m').effects), [], 'lost');
+  session.send({type: 'retry', target: session.key('m')});
+  assert.deepEqual(leases(session.answer('m', read => ({...serve(session.world, read), data: {...serve(session.world, read).data, generation: 99}})).effects), [], 'stale');
+  // The read of m is still pending; `filters` supersedes it, and its late page applies nothing.
+  session.send({type: 'filters', filters: {basis: ['observed']}});
+  const late = session.answer('m');
+  assert.equal(late.state, session.state, 'the late page changes nothing');
+  assert.deepEqual(leases(late.effects), [], 'late page of a superseded read');
+});

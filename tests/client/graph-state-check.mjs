@@ -475,6 +475,17 @@ export const ORACLES = {
     return null;
   },
   R10(before, event, after, effects) {
+    // S18-R2-C1 (AC7): a response that applies to the pending ordinary read of its target (first, more, retry, reload; matched echo,
+    // a page status, or a withheld envelope) gives one `lease` effect with its envelope; every other event gives none.
+    const leases = effects.filter(effect => effect.type === 'lease');
+    const key = event.type === 'response' ? Object.keys(before.state.targets).find(name => before.state.targets[name].pending?.token === event.token) : undefined;
+    const request = key === undefined ? null : before.state.targets[key].pending;
+    const data = event.envelope?.data;
+    const applies = request !== null && request.mode !== 'replay' && (event.envelope?.content_state === 'withheld'
+      || (event.envelope?.kind !== 'error' && data?.search_id === before.state.search?.id && (data.root_id ?? null) === before.state.targets[key].root
+        && data.generation === before.state.targets[key].generation && ['ok', 'empty', 'restart_required', 'root_unavailable'].includes(data.status)));
+    if (applies && (leases.length !== 1 || leases[0].envelope !== event.envelope)) return 'R10 an applied ordinary page gave no lease effect with its envelope';
+    if (!applies && leases.length) return 'R10 an event that applies no ordinary page gave a lease effect';
     // S18-R1-C1 (F10 end events): a running replay has an entry that has not ended with a pending replay read; an entry of a target
     // that `collapse` removes or `filters` replaces has ended.
     if (after.state.replay !== null && !Object.entries(after.state.replay.targets).some(([key, entry]) => !entry.done

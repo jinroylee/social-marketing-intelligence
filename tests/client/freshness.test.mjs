@@ -123,3 +123,66 @@ test('locale changes do not renew a display allowance or lose safe selection/dra
   await time.tick(100); assert.equal(display.caption, ''); assert.equal(display.status, i18n.t('status.withheld'));
   assert.deepEqual(form, {draft: 'Original 원문', recordId: 'record-a'}); manager.close();
 });
+
+// S18-R2-C1: `shorten(envelope)` lets the metadata of an applied page only shorten the lease ---------------------------------------
+
+test('shorten: an earlier deadline of an applied page ends the lease then; a later one never makes it longer', async () => {
+  const s = setup(() => governed(BASE, BASE + 30_000), {intervalMs: 30_000});
+  await s.view.refresh();
+  s.view.shorten(governed(BASE, BASE + 60_000));
+  await s.time.tick(29_999); assert.ok(s.shown, 'a later deadline does not shorten');
+  await s.time.tick(1); assert.equal(s.shown, null, 'and does not extend: the lease ends at 30 s');
+  assert.deepEqual(s.reasons.slice(1), ['expired']);
+  s.factory.close();
+  const early = setup(() => governed(BASE, BASE + 30_000), {intervalMs: 30_000});
+  await early.view.refresh();
+  early.view.shorten(governed(BASE, BASE + 5000));
+  await early.time.tick(4999); assert.ok(early.shown);
+  await early.time.tick(1); assert.equal(early.shown, null);
+  assert.deepEqual(early.reasons.slice(1), ['expired']);
+  assert.equal(early.view.state.pending, 0, 'the deadline starts no read');
+  early.factory.close();
+});
+
+test('shorten: withheld clears with its metadata; invalid metadata and a past deadline clear at once', async () => {
+  for (const [page, reason] of [[envelope({content_state: 'withheld', data: {}}), 'withheld'],
+    [governed(BASE, BASE), 'invalid_metadata'], [envelope({content_state: 'governed', data: {}}), 'invalid_metadata'],
+    [governed(BASE - 40_000, BASE - 10_000), 'expired']]) {
+    const s = setup(() => governed(BASE, BASE + 30_000), {intervalMs: 30_000});
+    await s.view.refresh();
+    s.view.shorten(page);
+    assert.equal(s.shown, null, reason);
+    assert.deepEqual(s.reasons.slice(1), [reason], reason);
+    s.factory.close();
+  }
+  // Near miss: with no lease (no read applied yet) a governed page changes nothing; a source-free view ignores it.
+  const none = setup(() => governed());
+  none.view.shorten(governed(BASE, BASE + 1000));
+  assert.deepEqual(none.reasons, ['unavailable']);
+  none.factory.close();
+});
+
+test('shorten during a pending read: the lease that read sets ends no later than the bounded deadline', async () => {
+  const response = deferred();
+  let calls = 0;
+  const s = setup(() => (++calls === 1 ? governed(BASE, BASE + 30_000) : response.promise), {intervalMs: 30_000});
+  await s.view.refresh();
+  await s.time.tick(10_000);
+  const read = s.view.refresh(); await flush();
+  s.view.shorten(governed(BASE + 10_000, BASE + 13_000));
+  await s.time.tick(1000);
+  response.resolve(governed(BASE + 11_000, BASE + 41_000)); await read;
+  assert.ok(s.shown);
+  await s.time.tick(1999); assert.ok(s.shown, '1 ms before the bounded deadline');
+  await s.time.tick(1); assert.equal(s.shown, null, 'the read that was pending did not remove the earlier deadline');
+  s.factory.close();
+  // Near miss: a read that starts after the bound covers it (the replay read that page again), so its lease is its own.
+  const after = setup(() => governed(BASE + after.time.wall() - BASE, after.time.wall() + 30_000), {intervalMs: 30_000});
+  await after.view.refresh();
+  after.view.shorten(governed(BASE, BASE + 5000));
+  await after.time.tick(1000);
+  await after.view.refresh();
+  await after.time.tick(29_000); assert.ok(after.shown, 'the new lease ends at 31 s');
+  await after.time.tick(1000); assert.equal(after.shown, null);
+  after.factory.close();
+});

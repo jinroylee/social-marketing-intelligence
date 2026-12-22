@@ -9,7 +9,7 @@ import {entityName, entityShape, graphUrl, pageQuery, parseFilterForm, parseSear
   relationshipName, sourceHref} from '../../src/smi_review/static/client/graph.mjs';
 import {ID, REL, SEARCH, serve} from './graph-state-check.mjs';
 import {event} from './graph-dom.mjs';
-import {HEADER, ORIGIN, OTHER, T, en, errorEnvelope, field, hex, setup, sourceFree, submit} from './graph-screen.mjs';
+import {HEADER, ORIGIN, OTHER, START, T, en, errorEnvelope, field, hex, setup, sourceFree, submit} from './graph-screen.mjs';
 
 // AC2 URL ----------------------------------------------------------------------------------------------------------------------
 
@@ -1357,4 +1357,107 @@ test('C2 E105 AC7 after 45 s with no network, a good replay shows the detached r
     .find(node => node.getAttribute('data-graph-target') === s.screen.state.order[0]).querySelector('h2').textContent;
   assert.equal(title, T('graph.branch.title').replace('{label}', 'm@A'));
   s.screen.close();
+});
+
+// S18-R2-C1: an applied ordinary page bounds the display lease (AC7, R9) ------------------------------------------------------------
+
+const iso = ms => new Date(ms).toISOString();
+/** The world page with fresh metadata: checked now, valid until `until` (default 30 s after now). */
+const timed = (s, read, until = null) => ({...serve(s.world, read), checked_at: iso(s.time.wall()), display_valid_until: iso(until ?? s.time.wall() + 30_000)});
+
+test('C1 AC7 an ordinary branch page with an earlier deadline ends the lease at that deadline', async () => {
+  for (const mode of ['first', 'more']) {
+    // The seed lease is 30 s; the first page of A (or its Load more page) is valid until 5 s after START.
+    const short = read => read.query.root === ID.A && (mode === 'first' ? !read.query.cursor : Boolean(read.query.cursor));
+    const s = setup({server: {page: read => timed(s, read, short(read) ? START + 5000 : null)}});
+    await s.settle();
+    s.click(s.control(s.row(`e:${ID.A}`), 'expand'));
+    await s.settle();
+    if (mode === 'more') { s.click(s.control(s.row(`e:${ID.A}`), 'loadMore')); await s.settle(); }
+    const value = mode === 'first' ? ID.n : ID.k;
+    s.click(s.control(s.row(`e:${value}`), 'select'));
+    await s.settle();
+    assert.ok(s.nodes().includes(value), `${mode}: control, the page value shows before its deadline`);
+    assert.ok(governedText(s).includes('@A'), mode);
+    const reads = s.pageReads().length;
+    await s.time.tick(4999);
+    assert.equal(s.screen.state.withheld, null, `${mode}: 1 ms before the deadline the values show`);
+    await s.time.tick(1);
+    assert.equal(s.screen.state.withheld, 'expired', mode);
+    assert.deepEqual([s.nodes(), s.edges(), s.rows()], [[], [], []], mode);
+    assert.ok(!governedText(s).includes('@'), `${mode}: ${governedText(s)}`);
+    assert.equal(s.inspector().querySelector('[data-graph-inspector]').getAttribute('data-graph-inspector'), 'unavailable', mode);
+    assert.equal(s.pageReads().length, reads, `${mode}: the deadline starts no PR read (R7)`);
+    s.screen.close();
+  }
+});
+
+test('C1 control: an ordinary page with a later deadline does not make the lease longer', async () => {
+  let lost = false;
+  const s = setup({server: {page: read => (lost ? 'lost' : timed(s, read, read.query.root === ID.A ? START + 60_000 : null))}});
+  await s.settle();
+  s.click(s.control(s.row(`e:${ID.A}`), 'expand'));
+  await s.settle();
+  assert.ok(s.nodes().includes(ID.n));
+  lost = true;
+  await s.time.tick(29_999);
+  assert.equal(s.screen.state.withheld, null, 'the seed lease holds until 30 s');
+  assert.ok(s.nodes().includes(ID.n));
+  await s.time.tick(1);
+  assert.notEqual(s.screen.state.withheld, null, 'the seed lease ends at 30 s; the later branch deadline does not extend it');
+  assert.deepEqual(s.nodes(), []);
+  s.screen.close();
+});
+
+test('C1 R15 filters during a held replay: the new first page with the earlier deadline still ends the lease after the replay', async () => {
+  const held = [];
+  let holding = false;
+  const s = setup({server: {
+    page: read => timed(s, read, read.query.root === ID.A && read.query.basis ? START + 13_000 : null),
+    holdPage: read => (holding && !read.query.basis ? new Promise(resolve => held.push(resolve)) : null)}});
+  await s.settle();
+  s.click(s.control(s.row(`e:${ID.A}`), 'expand'));
+  await s.settle();
+  await s.time.tick(10_000);
+  holding = true;
+  s.events.dispatchEvent(new Event('focus'));
+  await s.settle();
+  assert.notEqual(s.screen.state.replay, null, 'the replay is held');
+  field(s, '[data-graph-filters]', 'basis').value = 'observed';
+  submit(s, '[data-graph-filters]');
+  await s.settle();
+  assert.deepEqual(s.screen.state.filters, {basis: ['observed']});
+  assert.ok(s.reads.some(read => read.query.root === ID.A && read.query.basis), 'the new first page of A was read');
+  await s.time.tick(1000);
+  holding = false;
+  for (const resolve of held.splice(0)) resolve(null);
+  await s.settle();
+  assert.equal(s.screen.state.replay, null, 'the replay ended');
+  assert.equal(s.screen.state.withheld, null);
+  assert.ok(s.nodes().length > 0);
+  await s.time.tick(1999);
+  assert.equal(s.screen.state.withheld, null, '1 ms before the deadline of the filters page the values show');
+  await s.time.tick(1);
+  assert.equal(s.screen.state.withheld, 'expired', 'the end of the replay did not remove the earlier deadline');
+  assert.deepEqual(s.nodes(), []);
+  s.screen.close();
+});
+
+test('C1 E63 an ordinary page with content_state withheld clears every governed value through the freshness view (F9)', async () => {
+  for (const locale of ['en', 'ko']) {
+    const s = setup({locale, server: {page: read => (read.query.root === ID.A ? withheldPage() : timed(s, read))}});
+    await s.settle();
+    s.click(s.control(s.row(`e:${ID.B}`), 'select'));
+    await s.settle();
+    assert.ok(governedText(s).includes('B@seed'), `${locale}: control, the seed label shows`);
+    const reads = s.pageReads().length;
+    s.click(s.control(s.row(`e:${ID.A}`), 'expand'));
+    await s.settle();
+    assert.equal(s.screen.state.withheld, 'withheld', locale);
+    assert.deepEqual([s.nodes(), s.edges(), s.rows()], [[], [], []], locale);
+    assert.ok(!governedText(s).includes('@'), `${locale}: ${governedText(s)}`);
+    assert.equal(s.q('[data-graph-status]').textContent, catalogs[locale]['graph.withheld.withheld'], locale);
+    assert.equal(s.pageReads().length, reads + 1, `${locale}: only the branch read`);
+    s.screen.close();
+  }
 });
