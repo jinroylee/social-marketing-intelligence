@@ -1006,6 +1006,9 @@ export function mountGraph({document, api, translator, freshness, history = glob
     if (!target || FIELD_TAGS.has(String(target.tagName).toUpperCase())) return;
     const row = (() => { for (let item = target; item && item !== mount; item = item.parentNode) if (item.getAttribute?.('data-graph-row')) return item; return null; })();
     if (!row && !contains(canvas, target)) return;
+    // AC10, AC16 (S18-R2-C3): Enter and Space on a button inside a list row belong to that button (its native activation), not to
+    // the row: no select and no preventDefault.
+    if (row && row !== target && String(target.tagName).toUpperCase() === 'BUTTON' && (event.key === 'Enter' || event.key === ' ')) return;
     const rowId = row?.getAttribute('data-graph-row') ?? null;
     const entity = rowId ? (rowId.startsWith('e:') ? rowId.slice(2) : null) : focusedEntity;
     if (Object.hasOwn({ArrowRight: 1, ArrowLeft: 1, ArrowUp: 1, ArrowDown: 1}, event.key)) {
