@@ -296,7 +296,8 @@ def test_local_graph_journey_escapes_filters_neighbors_restarts_and_withholds_de
         assert json.loads(detail)['data']['status'] == 'root_unavailable'
         assert 'visible caption' not in detail
         assert 'example.test' not in detail
-        assert 'graph-handle' not in detail
+        # P6: the seed page held the handle before the revocation (the json.dumps check of the same path above).
+        assert 'graph-handle' not in request(url, path=path)[2]
     with running(ReviewApp(db, workspace_id='foreign')) as url:
         assert request(url, path=f'/api/v1/graph/searches/{search_id}')[0] == 404
 
@@ -504,6 +505,16 @@ def test_http_multi_hop_filters_back_reopen_errors_and_exact_source_detail(stack
     from test_graph_parity import catalog_texts
     from test_review import request, running
 
+    def supports(body):
+        # P6: the observation IDs of the support of each item, not the request echo in `traversal`.
+        data = json.loads(body)['data']
+        found = set()
+        for item in data['nodes']:
+            found |= {entry['observation_id'] for entry in item['support']}
+        for item in data['relationships']:
+            found.add(item['support']['observation_id'])
+        return found
+
     db, evidence, _, _ = stack
     first = publish_post(stack, native_id='first-source', handle='FIRST-SOURCE-LABEL')
     second = publish_post(stack, native_id='second-source', handle='SECOND-SOURCE-LABEL')
@@ -523,9 +534,13 @@ def test_http_multi_hop_filters_back_reopen_errors_and_exact_source_detail(stack
         status, _, page = request(url, path=selected_path)
         assert status == 200
         neighbor_id = next(node['entity_id'] for node in json.loads(page)['data']['nodes'] if node['entity_id'] != root)
-        labelled = request(url, path=base + '?' + urlencode({**query, 'root': neighbor_id, 'direction': 'outgoing'}))[2]
+        labelled_path = base + '?' + urlencode({**query, 'root': neighbor_id, 'direction': 'outgoing'})
+        labelled = request(url, path=labelled_path)[2]
+        unfiltered = {key: value for key, value in query.items() if key != 'observation'}
         assert root in labelled and 'FIRST-SOURCE-LABEL' in labelled
-        assert 'SECOND-SOURCE-LABEL' not in page
+        # P6: the same path with no observation filter holds the second label (a positive control).
+        assert 'SECOND-SOURCE-LABEL' in request(url, path=base + '?' + urlencode({**unfiltered, 'root': neighbor_id, 'direction': 'outgoing'}))[2]
+        assert 'SECOND-SOURCE-LABEL' not in labelled
         assert first.id in page
         assert 'Bounded traversal' in texts['graph.filters.title']
         assert 'current exploration' in texts['graph.filters.intro']
@@ -537,25 +552,32 @@ def test_http_multi_hop_filters_back_reopen_errors_and_exact_source_detail(stack
         assert "test('E119 Back and Forward apply the select value with no push" in (Path(__file__).parent / 'client/graph.test.mjs').read_text(
             encoding='utf-8')
         back = request(url, path=selected_path)[2]
-        assert first.id in back
+        assert first.id in supports(back)
         assert json.loads(back)['data']['traversal']['max_hops'] == 2
         assert json.loads(back)['data']['traversal']['direction'] == 'incoming'
-        assert first.id in neighbor
-        assert 'SECOND-SOURCE-LABEL' not in neighbor
+        # P6: the branch of the neighbor in both directions holds the account and its label (the incoming page is empty).
+        both = request(url, path=base + '?' + urlencode({**query, 'root': neighbor_id, 'direction': 'both'}))[2]
+        assert first.id in supports(both)
+        assert 'SECOND-SOURCE-LABEL' in request(url, path=base + '?' + urlencode({**unfiltered, 'root': neighbor_id, 'direction': 'both'}))[2]
+        assert 'SECOND-SOURCE-LABEL' not in both
         bad_path = base + '?' + urlencode({**query, 'max_hops': '99'})
         status, _, error = request(url, path=bad_path)
         assert status == 400
         assert json.loads(error)['error']['code'] == 'invalid_request'
         assert '99' not in json.dumps(json.loads(error)['error'])
-        assert 'FIRST-SOURCE-LABEL' not in error
+        # P6: the 400 body echoes no submitted value: the request holds the observation ID, the body does not.
+        assert first.id in bad_path and first.id not in error
         assert 'SECOND-SOURCE-LABEL' not in error
         assert request(url, path=selected_path + '&actor_id=forged')[0] == 400
     with running(ReviewApp(db)) as url:
-        assert first.id in request(url, path=selected_path)[2]
+        assert first.id in supports(request(url, path=selected_path)[2])
+        # P6: the labelled path holds the first label before the revocation and no label after it.
+        assert 'FIRST-SOURCE-LABEL' in request(url, path=labelled_path)[2]
         evidence.revoke(first.id)
         status, _, hidden = request(url, path=selected_path)
         assert status == 200
         assert json.loads(hidden)['data']['status'] == 'root_unavailable'
+        hidden = request(url, path=labelled_path)[2]
         assert 'FIRST-SOURCE-LABEL' not in hidden
         assert 'SECOND-SOURCE-LABEL' not in hidden
         assert 'visible caption' not in hidden
