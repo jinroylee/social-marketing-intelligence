@@ -793,7 +793,7 @@ test('E87 each PR status through the screen has one display state with its catal
 
 test('E88 a first branch page with no item and a cursor shows graph.branch.noItemsMore and Load more', async () => {
   const s = setup({server: {page: read => (read.query.root
-    ? governedPage(read, {cursor: 'A:1', memberships: {b: {entity_ids: [ID.A], relationship_ids: []}}})
+    ? governedPage(read, {cursor: 'A:1', memberships: {b: {entity_ids: [], relationship_ids: []}}})
     : serve(s.world, read))}});
   await s.settle();
   s.click(s.control(s.row(`e:${ID.A}`), 'expand'));

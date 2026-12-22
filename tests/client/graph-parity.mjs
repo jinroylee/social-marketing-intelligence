@@ -47,11 +47,11 @@ function rich(read, {seedEmpty = false} = {}) {
     frontier: {knowledge: 'f'}, data: {search_id: read.search, root_id: root, generation: Number(read.query.generation), branch_id: root ? 'b' : null,
       unavailable_ids: {entity_ids: [], relationship_ids: []}, memberships: {}, cursor: null, relationships: [], nodes: [], ...PAGE_PARTS, ...data}});
   if (!root) return governed(seedEmpty ? {status: 'empty'} : {status: 'ok', nodes: [NODES[A], NODES[B]], seed_truncation: {omitted_matching_entities: 3, truncated: true}});
-  if (root === B) return governed({status: 'empty', memberships: {b: {entity_ids: [B], relationship_ids: []}}});
+  if (root === B) return governed({status: 'empty', memberships: {b: {entity_ids: [], relationship_ids: []}}});
   return governed({status: 'ok', nodes: [NODES[N]], relationships: [RELATIONSHIP], cursor: 'A:1',
     traversal_coverage: {depth_reached: 1, inspected_relationships: 2, hop_limit_reached: false, node_limit_reached: true,
       relationship_limit_reached: false, work_limit_reached: false, truncated: true},
-    memberships: {b: {entity_ids: [A, N], relationship_ids: [R]}}});
+    memberships: {b: {entity_ids: [N], relationship_ids: [R]}}});
 }
 
 const STATES = {

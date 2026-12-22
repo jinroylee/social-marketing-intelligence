@@ -70,7 +70,7 @@ test('E79 pages of A in the order 1, 2 give the coordinates of one page with the
   const ids = [ID.n, ID.m, ID.k];
   const twoPages = new Session().start().expand('A', {answer: false});
   const branch = (members, cursor) => read => page(read, {nodes: members.map(entity), branch_id: 'x', cursor,
-    memberships: {x: {entity_ids: [ID.A, ...members], relationship_ids: []}}});
+    memberships: {x: {entity_ids: members, relationship_ids: []}}});
   twoPages.answer('A', branch(ids.slice(0, 2), 'c1'));
   twoPages.send({type: 'loadMore', target: twoPages.key('A')});
   twoPages.answer('A', branch(ids.slice(2), null));

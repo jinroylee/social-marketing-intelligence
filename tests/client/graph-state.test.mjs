@@ -172,7 +172,7 @@ test('E105 the root of an open branch stays visible with its branch root value a
 test('E106 E09 E05 value precedence: the seed value wins in each arrival order; items merge by ID only', () => {
   const seedPage = (read, extra = []) => page(read, {nodes: [entity(ID.A, 'A'), entity(ID.B, 'A'), ...extra], cursor: read.query.cursor ? null : 'c1'});
   const branchPage = read => page(read, {nodes: [entity(ID.n, 'n branch value')], branch_id: 'x',
-    memberships: {x: {entity_ids: [ID.A, ID.n], relationship_ids: []}}});
+    memberships: {x: {entity_ids: [ID.n], relationship_ids: []}}});
   const early = new Session().start({answer: false});
   early.answer('seed', read => seedPage(read, [entity(ID.n, 'n seed value')]));
   early.send({type: 'expand', id: ID.A});
@@ -690,7 +690,7 @@ test('E131 the list page index clamps to the last page after a withdrawal', () =
   session.expand('A', {answer: false});
   const links = Array.from({length: 40}, (_, index) => link(hex(60_000 + index), ids[index], ids[index + 1]));
   session.answer('A', read => page(read, {nodes: ids.slice(0, 79).map(id => entity(id)), relationships: links, branch_id: 'x', cursor: 'c1',
-    memberships: {x: {entity_ids: [ID.A, ...ids.slice(0, 79)], relationship_ids: links.map(item => item.relationship_id)}}}));
+    memberships: {x: {entity_ids: ids.slice(0, 79), relationship_ids: links.map(item => item.relationship_id)}}}));
   assert.equal(visible(session.state).entities.size + visible(session.state).relationships.size, 120);
   session.send({type: 'listPage', page: 2});
   assert.equal(session.state.listPage, 2);
@@ -706,7 +706,7 @@ test('E8 a relationship with a UUID ID (an author assertion) is held, shown and 
   const assertion = '0f8fad5b-d9cb-469f-a165-70867728950e';
   const session = new Session().start().expand('A', {answer: false});
   session.answer('A', read => page(read, {nodes: [entity(ID.n)], relationships: [link(assertion, ID.n, ID.A)], branch_id: 'x',
-    memberships: {x: {entity_ids: [ID.A, ID.n], relationship_ids: [assertion]}}}));
+    memberships: {x: {entity_ids: [ID.n], relationship_ids: [assertion]}}}));
   assert.ok(visible(session.state).relationships.has(assertion));
   session.send({type: 'select', kind: 'relationship', id: assertion});
   assert.deepEqual(session.last.filter(effect => effect.type === 'history').map(effect => effect.select), [`r:${assertion}`]);
@@ -764,7 +764,7 @@ test('S18-GF2 E20 24 open branches and 8 pages with a cursor are client bounds t
   const session = new Session().start({answer: false});
   const many = Array.from({length: 26}, (_, index) => hex(index + 1));
   session.answer('seed', read => page(read, {nodes: many.map(id => entity(id)), cursor: 'c1'}));
-  const empty = read => page(read, {branch_id: 'x', memberships: {x: {entity_ids: [read.query.root], relationship_ids: []}}});
+  const empty = read => page(read, {branch_id: 'x', memberships: {x: {entity_ids: [], relationship_ids: []}}});
   for (const root of many.slice(0, 23)) { session.send({type: 'expand', id: root}); session.answer(session.state.order.at(-1), empty); }
   assert.deepEqual(clientBoundNotices(session.state), {branches: false, targets: []}, 'control: 23 branches and 1 seed page');
   assert.ok(offered(session.state, 'expand', many[23]));

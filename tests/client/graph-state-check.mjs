@@ -86,7 +86,8 @@ export function serve(world, read) {
   const items = kept.filter(name => name !== rootName);
   return governed({...base, status: items.length || keptLinks.length ? 'ok' : 'empty', nodes: items.map(name => node(name, rootName)),
     relationships: keptLinks.map(edge), cursor: more ? cursorFor(index + 1) : null,
-    memberships: {[base.branch_id]: {entity_ids: kept.map(name => ID[name]), relationship_ids: keptLinks.map(name => REL[name])}}});
+    // E89 (S18-R2-C4): a PR membership holds the items of the page, never the root (`pages.py`).
+    memberships: {[base.branch_id]: {entity_ids: items.map(name => ID[name]), relationship_ids: keptLinks.map(name => REL[name])}}});
 }
 
 const OLD_WORLD = Object.freeze({withdrawn: false});
@@ -488,11 +489,11 @@ export const ORACLES = {
         const held = {entities: new Set(), relationships: new Set()};
         const hold = members => { members.entities.forEach(id => held.entities.add(id)); members.relationships.forEach(id => held.relationships.add(id)); };
         for (const entry of Object.values(before.state.replay.targets)) for (const page of entry.pages) hold(page.members);
-        // R15 (S18-R1-C1): a target that is not in the replay (a new branch key of `filters`) keeps its own membership and root.
+        // R15 (S18-R1-C1): a target that is not in the replay (a new branch key of `filters`) keeps its own membership. R1: the root
+        // of each open branch stays visible; a PR membership never holds the root (E89, S18-R2-C4).
         for (const [key, item] of Object.entries(after.state.targets)) {
-          if (Object.hasOwn(before.state.replay.targets, key)) continue;
-          hold(membersOf(item));
           if (item.root) held.entities.add(item.root);
+          if (!Object.hasOwn(before.state.replay.targets, key)) hold(membersOf(item));
         }
         const data = event.type === 'response' ? event.envelope?.data : null;
         if (data && ['ok', 'empty'].includes(data.status)) {

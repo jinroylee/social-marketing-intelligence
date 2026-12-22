@@ -742,12 +742,16 @@ export function mountGraph({document, api, translator, freshness, history = glob
       else if (item.restart && data?.status === 'root_unavailable') notice(tr => tr.t('graph.branch.rootUnavailable'), 'root_unavailable');
       else if (item.restart) notice(tr => tr.t('graph.branch.restart'), 'restart_required');
       const members = item.pages.reduce((sum, page) => sum + page.members.entities.length, 0);
+      // P37, E88 (S18-R2-C4): the items of a branch are its member entities other than the root and its member relationships; a PR
+      // membership holds no root, but this count is also correct with it. A page whose items the client bound cut has the client
+      // bound notice, not the empty notice.
+      const items = item.pages.reduce((sum, page) => sum + page.members.entities.filter(id => id !== item.root).length + page.members.relationships.length, 0);
       if (plain(data) && !item.failed && !item.restart) {
         const status = graphDisplay(GRAPH_DISPLAY.page.fields.status, data.status);
         section.append(text('p', tr => status.text(tr), {'data-graph-page-status': '', ...graphDisplayAttributes(status)}));
         if (key === SEED && (data.status === 'empty' || members === 0) && !item.cursor) notice(tr => tr.t('graph.seed.empty'), 'seed_empty');
-        if (key !== SEED && members <= 1 && !item.cursor) notice(tr => tr.t('graph.branch.empty'), 'branch_empty');
-        if (key !== SEED && item.pages.length === 1 && members <= 1 && item.cursor) notice(tr => tr.t('graph.branch.noItemsMore'), 'no_items_more');
+        if (key !== SEED && items === 0 && !item.cursor && !item.bound) notice(tr => tr.t('graph.branch.empty'), 'branch_empty');
+        if (key !== SEED && item.pages.length === 1 && items === 0 && item.cursor) notice(tr => tr.t('graph.branch.noItemsMore'), 'no_items_more');
         if (key === SEED && plain(data.seed_truncation) && data.seed_truncation.truncated === true) {
           const count = at(GRAPH_DISPLAY.page, data, 'seed_truncation', 'omitted_matching_entities');
           notice(tr => tr.t('graph.seed.truncated', {count: count.text(tr)}), 'seed_truncated');
