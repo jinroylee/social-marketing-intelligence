@@ -1467,3 +1467,94 @@ test('C1 E63 an ordinary page with content_state withheld clears every governed 
     s.screen.close();
   }
 });
+
+// S18-R3-C6 (R9): no label function of the screen holds a governed value after the element left the screen -----------------------
+
+/** The elements of the screen that hold a governed text: the name of each list row and the title of each branch. */
+const governedElements = s => [...s.all('[data-graph-row]').map(row => row.querySelector('[data-graph-name]')),
+  ...s.q('[data-graph-targets]').querySelectorAll('[data-graph-target]').map(item => item.querySelector('h2'))].filter(Boolean);
+/** Empty each kept element, switch the locale and give each text that a label function wrote into a kept element. */
+const relabelled = (s, kept, locale) => {
+  for (const node of kept) node.textContent = '';
+  s.translator.set(locale);
+  return kept.map(node => node.textContent).filter(Boolean);
+};
+
+test('R9 a withheld screen keeps no label function of a governed row', async () => {
+  let withheld = false;
+  const s = setup({server: {page: read => (withheld ? withheldPage() : serve(s.world, read))}});
+  await s.settle();
+  s.click(s.control(s.row(`e:${ID.A}`), 'expand'));
+  await s.settle();
+  const name = () => s.row(`e:${ID.n}`).querySelector('[data-graph-name]');
+  const english = name().textContent;
+  assert.ok(english.includes('n@A'), english);
+  s.translator.set('ko');
+  assert.ok(name().textContent.includes('n@A') && name().textContent !== english, `control: the shown row is in KO: ${name().textContent}`);
+  s.translator.set('en');
+  const kept = name();
+  withheld = true;
+  s.events.dispatchEvent(new Event('focus'));
+  await s.settle();
+  assert.equal(s.screen.state.withheld, 'withheld');
+  assert.equal(kept.isConnected ?? false, false);
+  kept.textContent = '';
+  s.translator.set('ko');
+  assert.equal(kept.textContent, '');
+  s.screen.close();
+});
+
+test('C6 R9 after a policy removal, a collapse and the close of a search no label function writes a governed value', async () => {
+  // A policy removal: the replay page of the branch of m gives root_unavailable (S18-GF1); m, q and their row and title leave.
+  {
+    const s = setup();
+    await s.settle();
+    s.click(s.control(s.row(`e:${ID.A}`), 'expand'));
+    await s.settle();
+    s.click(s.control(s.row(`e:${ID.m}`), 'expand'));
+    await s.settle();
+    const kept = governedElements(s);
+    assert.ok(kept.length >= 6, `${kept.length}`);
+    s.world.withdrawn = true;
+    s.events.dispatchEvent(new Event('focus'));
+    await s.settle();
+    assert.ok(!s.nodes().includes(ID.m) && !s.nodes().includes(ID.q), JSON.stringify(s.nodes()));
+    const gone = kept.filter(node => !(node.isConnected ?? false));
+    assert.ok(gone.length >= 3, `${gone.length}`);
+    assert.deepEqual(relabelled(s, gone, 'ko'), [], 'policy removal');
+    s.screen.close();
+  }
+  // A collapse: the rows of n and m and the title of the branch of A leave.
+  {
+    const s = setup();
+    await s.settle();
+    s.click(s.control(s.row(`e:${ID.A}`), 'expand'));
+    await s.settle();
+    const kept = governedElements(s);
+    s.click(s.control(s.row(`e:${ID.A}`), 'collapse'));
+    await s.settle();
+    const gone = kept.filter(node => !(node.isConnected ?? false));
+    assert.ok(gone.length >= 3, `${gone.length}`);
+    assert.deepEqual(relabelled(s, gone, 'ko'), [], 'collapse');
+    // Control: the rows that stay on the screen follow the locale.
+    assert.ok(s.row(`e:${ID.A}`).querySelector('[data-graph-name]').textContent.length > 0);
+    s.screen.close();
+  }
+  // The close of a search: Back to a URL with no search (S18-GF13).
+  {
+    const s = setup({path: '/knowledge/graph'});
+    await s.settle();
+    s.place.history.pushState(null, '', `/knowledge/graph?search=${SEARCH}`);
+    s.events.dispatchEvent(new Event('popstate'));
+    await s.settle();
+    s.click(s.control(s.row(`e:${ID.A}`), 'expand'));
+    await s.settle();
+    const kept = governedElements(s);
+    assert.ok(kept.length >= 4, `${kept.length}`);
+    s.place.history.back(s.events);
+    await s.settle();
+    assert.equal(s.screen.state.search, null);
+    assert.deepEqual(relabelled(s, kept, 'ko'), [], 'close of the search');
+    s.screen.close();
+  }
+});
