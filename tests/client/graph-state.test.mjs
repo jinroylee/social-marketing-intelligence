@@ -1440,3 +1440,50 @@ test('C1 AC7 an applied ordinary page gives one lease effect with its envelope; 
   assert.equal(late.state, before, 'the late page changes nothing');
   assert.deepEqual(leases(late.effects), [], 'late page of a superseded read');
 });
+
+// S18-R3-C1 (R10, S18-G14, S18-G15): an applied policy page of a replay is in the replay envelope --------------------------------
+
+const timed = (envelope, checked, until, frontier) => ({...envelope, checked_at: `2026-10-01T00:00:${checked}+00:00`,
+  display_valid_until: `2026-10-01T00:00:${until}+00:00`, frontier: {knowledge: frontier}});
+const policyPage = (status, read) => page(read, status === 'root_unavailable' ? {status} : {status, unavailable_ids: {entity_ids: [ID.n], relationship_ids: []}});
+
+test('S18-R3-C1 E109 E110 a policy page in a replay is in the replay envelope', () => {
+  for (const status of ['root_unavailable', 'restart_required']) {
+    const session = new Session().start().expand('A');
+    session.send({type: 'revalidate'});
+    session.answer('A', read => timed(policyPage(status, read), '00', '30', 'policy'));
+    session.answer('seed', read => timed(serve(session.world, read), '05', '35', 'seed'));
+    const {ok, envelope} = session.state.replayResult;
+    assert.equal(ok, true, status);
+    assert.equal(envelope.checked_at, '2026-10-01T00:00:00+00:00', status);
+    assert.equal(envelope.display_valid_until, '2026-10-01T00:00:30+00:00', status);
+    assert.deepEqual(envelope.frontier, {[`${session.key('A')}:0`]: {knowledge: 'policy'}, [`${SEED}:0`]: {knowledge: 'seed'}}, status);
+  }
+  // A policy page 2 of a replay: its key has the index 1, after the applied page 1 of the same target.
+  const session = new Session().start().expand('A');
+  session.send({type: 'loadMore', target: session.key('A')});
+  session.answer('A');
+  session.send({type: 'revalidate'});
+  session.answer('A', read => timed(serve(session.world, read), '10', '40', 'A1'));
+  session.answer('A', read => timed(policyPage('restart_required', read), '00', '30', 'policy'));
+  session.answer('seed', read => timed(serve(session.world, read), '05', '35', 'seed'));
+  const {ok, envelope} = session.state.replayResult;
+  assert.equal(ok, true);
+  assert.equal(envelope.checked_at, '2026-10-01T00:00:00+00:00');
+  assert.equal(envelope.display_valid_until, '2026-10-01T00:00:30+00:00');
+  assert.deepEqual(envelope.frontier, {[`${session.key('A')}:0`]: {knowledge: 'A1'}, [`${session.key('A')}:1`]: {knowledge: 'policy'},
+    [`${SEED}:0`]: {knowledge: 'seed'}});
+});
+
+test('S18-R3-C1 control: a target that leaves the replay after its policy page takes its entry with it', () => {
+  const session = new Session().start().expand('A');
+  session.send({type: 'revalidate'});
+  session.answer('A', read => timed(policyPage('root_unavailable', read), '00', '30', 'policy'));
+  session.send({type: 'collapse', target: session.key('A')});
+  session.answer('seed', read => timed(serve(session.world, read), '05', '35', 'seed'));
+  const {ok, envelope} = session.state.replayResult;
+  assert.equal(ok, true);
+  assert.equal(envelope.checked_at, '2026-10-01T00:00:05+00:00');
+  assert.equal(envelope.display_valid_until, '2026-10-01T00:00:35+00:00');
+  assert.deepEqual(envelope.frontier, {[`${SEED}:0`]: {knowledge: 'seed'}});
+});

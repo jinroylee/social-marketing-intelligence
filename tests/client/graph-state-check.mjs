@@ -528,9 +528,10 @@ export const ORACLES = {
         }
         // S18-GF15: a replay with no failed page ends the F4 of each target that it read; the target offers no Retry or Reload for it.
         if (Object.keys(before.state.replay.targets).some(key => after.state.targets[key]?.failed)) return 'R10 a successful replay kept the F4 of a target';
-        // The frontier has one entry for each applied page of a target that is still open (S18-R1-C1: a removed target leaves).
+        // The frontier has one entry for each applied page of a target that is still open (S18-R1-C1: a removed target leaves), the
+        // policy pages included (S18-G14, S18-R3-C1).
         const metas = before.state.replay.metas.filter(meta => Object.hasOwn(after.state.targets, meta.key.slice(0, meta.key.lastIndexOf(':'))));
-        if (envelope.content_state === 'governed' && Object.keys(envelope.frontier).length !== metas.length + (event.type === 'response' && event.envelope?.content_state === 'governed' && !['restart_required', 'root_unavailable'].includes(event.envelope.data.status) ? 1 : 0)) {
+        if (envelope.content_state === 'governed' && Object.keys(envelope.frontier).length !== metas.length + (event.type === 'response' && event.envelope?.content_state === 'governed' ? 1 : 0)) {
           return 'R10 the replay frontier does not have one entry for each applied page';
         }
       } else {
