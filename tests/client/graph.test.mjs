@@ -1271,3 +1271,60 @@ test('C3 controls: Enter on an entity row or a relationship row selects its item
   assert.deepEqual(s.screen.state.selection, {kind: 'entity', id: ID.A});
   s.screen.close();
 });
+
+// S18-R2-C4: one-neighbour branches (real PR memberships hold no root, E89) ------------------------------------------------------
+
+/** A branch page of A as the real PR route gives it: the nodes and relationships `names`, a membership without the root, `cursor`. */
+function branchOfA(read, {entities, relationships, cursor = null}) {
+  const world = serve({withdrawn: false}, read).data;
+  return governedPage(read, {status: entities.length || relationships.length ? 'ok' : 'empty', cursor,
+    nodes: world.nodes.filter(node => entities.includes(node.entity_id)),
+    relationships: world.relationships.filter(edge => relationships.includes(edge.relationship_id)),
+    memberships: {b: {entity_ids: entities, relationship_ids: relationships}}});
+}
+
+const BRANCH_NOTICES = ['branch_empty', 'no_items_more'];
+
+test('C4 P37 a branch with one neighbour shows no empty notice', async () => {
+  for (const locale of ['en', 'ko']) {
+    const s = setup({locale, server: {page: read => (read.query.root ? branchOfA(read, {entities: [ID.n], relationships: [REL.An]}) : serve(s.world, read))}});
+    await s.settle();
+    s.click(s.control(s.row(`e:${ID.A}`), 'expand'));
+    await s.settle();
+    assert.deepEqual(s.edges(), [REL.An], locale);
+    const kinds = notices(s).map(([kind]) => kind);
+    assert.ok(kinds.length > 0, `${locale}: the branch has notices`);
+    assert.deepEqual(kinds.filter(kind => BRANCH_NOTICES.includes(kind)), [], `${locale}: ${JSON.stringify(notices(s))}`);
+    s.screen.close();
+  }
+});
+
+test('C4 E88 a first page with one neighbour and a cursor shows no noItemsMore notice', async () => {
+  for (const locale of ['en', 'ko']) {
+    const s = setup({locale, server: {page: read => (read.query.root ? branchOfA(read, {entities: [ID.n], relationships: [REL.An], cursor: 'A:1'})
+      : serve(s.world, read))}});
+    await s.settle();
+    s.click(s.control(s.row(`e:${ID.A}`), 'expand'));
+    await s.settle();
+    assert.deepEqual(s.edges(), [REL.An], locale);
+    const kinds = notices(s).map(([kind]) => kind);
+    assert.deepEqual(kinds.filter(kind => BRANCH_NOTICES.includes(kind)), [], `${locale}: ${JSON.stringify(notices(s))}`);
+    assert.ok(kinds.includes('more'), `${locale}: the more notice shows`);
+    assert.ok(s.control(s.row(`e:${ID.A}`), 'loadMore'), `${locale}: Load more shows`);
+    s.screen.close();
+  }
+});
+
+test('C4 controls: an empty membership shows branch_empty with no cursor and no_items_more with a cursor, in EN and KO', async () => {
+  for (const locale of ['en', 'ko']) {
+    for (const [cursor, kind, key] of [[null, 'branch_empty', 'graph.branch.empty'], ['A:1', 'no_items_more', 'graph.branch.noItemsMore']]) {
+      const s = setup({locale, server: {page: read => (read.query.root ? branchOfA(read, {entities: [], relationships: [], cursor}) : serve(s.world, read))}});
+      await s.settle();
+      s.click(s.control(s.row(`e:${ID.A}`), 'expand'));
+      await s.settle();
+      assert.deepEqual(s.edges(), [], `${locale} ${kind}`);
+      assert.ok(notices(s).some(([name, text]) => name === kind && text === catalogs[locale][key]), `${locale} ${kind}: ${JSON.stringify(notices(s))}`);
+      s.screen.close();
+    }
+  }
+});
