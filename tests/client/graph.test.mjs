@@ -1562,3 +1562,26 @@ test('C6 R9 after a policy removal, a collapse and the close of a search no labe
     s.screen.close();
   }
 });
+
+// S18-R3-C7 (P31, P71, AC10): only the seed members are called entity matches ---------------------------------------------------
+
+test('P31 P71 a reached entity is not listed as an entity match', async () => {
+  for (const locale of ['en', 'ko']) {
+    const match = catalogs[locale]['graph.list.seed'];
+    const s = setup({locale});
+    await s.settle();
+    s.click(s.control(s.row(`e:${ID.A}`), 'expand'));
+    await s.settle();
+    const list = s.q('[data-graph-list]');
+    const order = s.rows();
+    assert.ok(order.includes(`e:${ID.n}`) && order.includes(`r:${REL.An}`), `${locale}: ${JSON.stringify(order)}`);
+    // No heading of the list calls every row a match.
+    const headings = [...list.querySelectorAll('h2'), ...list.querySelectorAll('h3')].map(node => node.textContent);
+    assert.ok(headings.length >= 2, `${locale}: ${JSON.stringify(headings)}`);
+    assert.deepEqual(headings.filter(text => text === match), [], locale);
+    // The seed members A and B are matches; the reached entities n and m and each relationship are not.
+    for (const id of [ID.A, ID.B]) assert.ok(s.row(`e:${id}`).textContent.includes(match), `${locale}: the seed member ${id}`);
+    for (const row of [`e:${ID.n}`, `e:${ID.m}`, `r:${REL.An}`, `r:${REL.r}`]) assert.ok(!s.row(row).textContent.includes(match), `${locale}: ${row}`);
+    s.screen.close();
+  }
+});
