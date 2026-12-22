@@ -11,6 +11,8 @@
  * - F3 removed IDs of a target: `targets[key].restart` (the removed IDs); each removed ID also gets a barrier in `barred` (the request
  *   counter at the removal), so a page whose read was sent before the removal never adds it back (R9, S18-R1-C2); F4 failed target: `targets[key].failed`, ended by an applied
  *   `retry` or `reload` page and by a replay with no failed page (S18-GF15).
+ * - Branch root value: `targets[key].rootValue`, set by `expand`, in screen memory only. A `withhold` hides it (F9 shows nothing) and
+ *   does not clear it; a replay with no failed page shows it again; a policy page that removes the root ID removes it (S18-R2-C2).
  * - F5 selection: `selection` `{kind, id}`; F6 pin and F7 dragged position: `geometry` (records `{id, x, y, pinned}`) and `dragged`.
  * - F8 camera: `camera`; F9 withheld screen: `withheld` (the reason); F10 revalidation replay: `replay` (its entries, metas and
  *   failures). A `collapse` or `filters` that removes or replaces a target ends its replay entry (S18-R1-C1).
@@ -494,7 +496,7 @@ function finishReplay(draft, effects) {
   for (const key of Object.keys(replay.targets)) if (draft.targets[key]?.failed) draft.targets[key] = {...draft.targets[key], failed: null};
   draft.withheld = null;
   draft.shown = true;
-  // A withhold cleared each branch root value; the replay reads the root again from the targets that hold it (R1).
+  // A policy removal cleared the value of a root; a page read after the removal that holds the root gives it again (R1, R9).
   const values = visible(draft).entities;
   for (const key of draft.order) {
     const branch = draft.targets[key];
@@ -659,7 +661,9 @@ const HANDLERS = {
     }
     abortAll(draft, effects, {header: false});
     for (const [key, item] of Object.entries(draft.targets)) {
-      draft.targets[key] = {...item, rootValue: null, info: null, pages: item.pages.map(page => ({...page, entities: {}, relationships: {}, info: {cursor: page.info.cursor, data: null}}))};
+      // S18-R2-C2 (Answerer): the branch root value stays in screen memory, hidden while F9 holds (`visible` shows nothing); a replay with
+      // no failed page shows it again, and a policy page that removes the root ID removes it (`removeIds`).
+      draft.targets[key] = {...item, info: null, pages: item.pages.map(page => ({...page, entities: {}, relationships: {}, info: {cursor: page.info.cursor, data: null}}))};
     }
     // R8, R9 (S18-GF4): before F11 no lease held values; the failed first seed read stays the error state F4, and F9 does not start.
     if (!draft.shown) {

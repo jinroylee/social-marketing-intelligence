@@ -12,7 +12,7 @@ import {pathToFileURL} from 'node:url';
 
 import {BOUNDS, CONTROLS, SEED, clientBoundNotices, geometryRecord, initialState, offered, offers, reduce, visible} from '../../src/smi_review/static/client/graph-state.mjs';
 import {check} from './graph-state-check.mjs';
-import {GATE2_MUTATIONS, GATE_MUTATIONS, MUTATIONS, R1FIX_MUTATIONS} from './graph-state-mutations.mjs';
+import {GATE2_MUTATIONS, GATE_MUTATIONS, MUTATIONS, R1FIX_MUTATIONS, R2FIX_MUTATIONS} from './graph-state-mutations.mjs';
 import {ID, REL, SEARCH, Session, errorEnvelope, page, serve} from './graph-session.mjs';
 
 const CLIENT = new URL('../../src/smi_review/static/client/', import.meta.url);
@@ -1386,4 +1386,18 @@ test('C2 controls: a root_unavailable replay page removes the hidden root for go
   answerAll(failed);
   assert.equal(failed.state.withheld, 'expired');
   assert.equal(visible(failed.state).entities.size, 0);
+});
+
+test('S18 round 2: each mutation of C2 makes the checker fail with its rule', {timeout: 900_000}, async () => {
+  const source = readFileSync(new URL('graph-state.mjs', CLIENT), 'utf8');
+  const mutations = R2FIX_MUTATIONS.filter(([name]) => name.startsWith('S18-R2-C2'));
+  assert.equal(mutations.length, 2);
+  for (const [finding, rule, depth, old, replacement] of mutations) {
+    assert.equal(source.split(old).length, 2, `${finding}: the mutated text is in the module once`);
+    const dir = mkdtempSync(join(tmpdir(), 'graph-mutation-'));
+    for (const name of ['graph-layout.mjs', 'registry.mjs']) copyFileSync(new URL(name, CLIENT), join(dir, name));
+    writeFileSync(join(dir, 'graph-state.mjs'), source.replace(old, replacement));
+    const result = await check({module: pathToFileURL(join(dir, 'graph-state.mjs')).href, firstOnly: true, depth});
+    assert.ok(Object.keys(result.violations).some(text => text.startsWith(`${rule} `)), `${finding}: ${JSON.stringify(result.violations)}`);
+  }
 });
