@@ -22,3 +22,9 @@
 ## Round 1 (reviews/S18-r1/) outcome
 - Accepted and corrected in S18-r1fix (code head e389df91): C1 (replay entries of a collapsed or filter-replaced target), C2 (barred-ID barrier for older sibling and buffered replay pages), C3 (arrow keys on list rows), C4 (URL selection keys), C5 (unreadable header created_at; the owner read `KnowledgeGraph.read` decodes created_at too: an open instance, not changed because the S18 scope does not change `search`, `read` or page), C6 (Back to no search and close clear the inspector), C7 (not_found with same-read shows retry; Answerer S18-R1-C7), C8 (record renderer with a missing required code shows the unreadable text).
 - Evidence at e389df91: full serial pytest 7,026 passed, 0 failed (log: inputs/S18-full-suite.log); Node 564 of 564; checker default profile 460,162 states, no violation; check record S18-r1fix: guard stop only (4 PROTECTED_CHANGE, 5 TEST_CHANGE, 42 ASSERTION_CHANGE).
+
+## Round 2 (reviews/S18-r2/) outcome
+- Accepted MAJOR and corrected in S18-r2fix (code head 3ee52161): C1 (every ordinary page read applies its governed display deadline: one `lease` effect in `applyPage`, `freshness.shorten`), C2 (hidden root value of an open branch; Answerer rule S18-R2-C2), C3 (Enter and keys on list action buttons do not select the row), C4 (one-neighbor and empty branch texts). An ordinary page with `content_state` `withheld` uses F9 (R8 unchanged).
+- Known issue (MINOR, not corrected): C6 (reviews/S18-known-issues.md). C5 was rejected (2 of 3 NOT REAL; PRE-EXISTING S17 owner read on a damaged stored timestamp).
+- Evidence at 3ee52161: full serial pytest 7,026 passed, 0 failed; Node 581 of 581; checker default profile 464,931 states, no violation, mutations fail with their rules; check record S18-r2fix guard stop only (4 PROTECTED_CHANGE, 5 TEST_CHANGE, 42 ASSERTION_CHANGE).
+- A step-back note exists (implementor/S18-stepback.md; not a review input).
