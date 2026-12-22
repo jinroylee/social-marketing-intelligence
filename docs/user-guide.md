@@ -1045,7 +1045,7 @@ A two-second schema-wide cooldown and bounded rate metadata and 429 delays coord
 
 **Action/prerequisites.** Publish permitted source and interpretation support. Open **Graph**, `/knowledge/graph`. Fill in the search form: the literal entity text, the source filters, the bounds and the explicit synthetic mode. Then select **Search entities**. The screen URL becomes `/knowledge/graph?search=SEARCH_ID`. Selecting an item adds `&select=e:ENTITY_ID` (or `r:` for a relationship), and the browser back action goes to the previous selection. Record `search_id`. The URL reopens the same search after a restart. An old bookmark `/knowledge/graph/SEARCH_ID?...` opens the screen with the same search and no selection.
 
-The seed matches show on the canvas and in the list view. Select an entity to see its evidence in the inspector. Select **Expand** to open a branch from it, and **Load more** for the next page of a seed or a branch. Drag a node to move it, pin it to keep it in place, and use the camera buttons (zoom, Fit, pan, reset) or the keyboard (arrow keys, Enter, `e`, `c`, `p` on the canvas or a list row). Use the filter panel for these options:
+The seed matches show on the canvas and in the list view. In the list, the row of each seed match has the word "Entity match"; an entity that a branch reached does not. Select an entity to see its evidence in the inspector. Select **Expand** to open a branch from it, and **Load more** for the next page of a seed or a branch. Drag a node to move it, pin it to keep it in place, and use the camera buttons (zoom, Fit, pan, reset) or the keyboard (arrow keys, Enter, `e`, `c`, `p` on the canvas or a list row). Use the filter panel for these options:
 
 - 1–3 hops
 - incoming, outgoing or both

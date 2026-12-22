@@ -806,7 +806,8 @@ export function mountGraph({document, api, translator, freshness, history = glob
     const all = rows(shown);
     const pages = Math.max(1, Math.ceil(all.length / BOUNDS.listPage));
     const page = Math.min(state.listPage, pages - 1);
-    list.append(text('h3', tr => tr.t('graph.list.seed')));
+    // P31, P71 (S18-R3-C7): one neutral heading keeps the AC10 order; only a row of a seed member names it an entity match.
+    list.append(text('h3', tr => tr.t('graph.list.items')));
     const items = make('ul', {'data-graph-rows': ''});
     for (const row of all.slice(page * BOUNDS.listPage, (page + 1) * BOUNDS.listPage)) items.append(row.kind === 'entity' ? entityRow(shown, row.id) : relationshipRow(shown, row.id));
     const nav = make('p', {'data-graph-list-nav': ''});
@@ -824,6 +825,7 @@ export function mountGraph({document, api, translator, freshness, history = glob
     const value = shown.entities.get(id);
     const row = make('li', {'data-graph-row': `e:${id}`, tabindex: '0'});
     row.append(text('span', tr => entityName(tr, value, statesOf(id)), {'data-graph-name': ''}));
+    if (state.targets[SEED]?.pages.some(page => page.members.entities.includes(id))) row.append(text('span', tr => tr.t('graph.list.seed'), {'data-graph-match': ''}));
     for (const [control, target] of [['select', `e:${id}`], ['expand', id], ['pin', id], ['unpin', id]]) {
       if (!has(control, target)) continue;
       const node = text('button', CONTROL_TEXT[control], {type: 'button', 'data-graph-control': control});
