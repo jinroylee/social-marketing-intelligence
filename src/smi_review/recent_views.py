@@ -1,36 +1,9 @@
-"""Escaped topic configuration and policy-aware recent X window/timeline panels."""
+"""Escaped window, capture and promotion pages of recent X evidence. The topic and capture screens are in M1 (`monitoring.mjs`)."""
 
 import json
 import uuid
 
 from .views import e, hidden, value, error_message
-
-
-DEFAULT_SETTINGS = {'query': 'cushion', 'cadence_minutes': 60, 'window_minutes': 120, 'max_records': 50,
-                    'retention_hours': 24, 'source_policy_id': 'offline-x'}
-
-
-def configuration(csrf, topic=None, submitted=None, defaults=None):
-    key = topic['topic_key'] if topic else ''
-    settings = topic['revisions'][-1]['document'] if topic else {**DEFAULT_SETTINGS, **(defaults or {})}
-    action = '/monitoring/topics/' + key if topic else '/monitoring/topics'
-    return f'''<form method="post" action="{e(action)}">{hidden('csrf', csrf)}
-{hidden('request_id', value(submitted, 'request_id', str(uuid.uuid4())))}
-{hidden('expected_version', value(submitted, 'expected_version', topic['version'] if topic else 0))}
-<label>Stable topic key<input name="topic_key" value="{e(value(submitted, 'topic_key', key))}" required></label>
-<label>Topic settings JSON<textarea name="settings" rows="10" required>{e(value(submitted, 'settings', json.dumps(settings, indent=2)))}</textarea></label>
-<p>The source policy must already be configured by a trusted operator. Cadence is an explicit UTC epoch boundary; collection is manually invoked.</p>
-<button type="submit">Save topic revision</button></form>'''
-
-
-def index(topics, csrf, operator, submitted=None, error=None, defaults=None):
-    content = '<h1>Recent X monitoring topics</h1><p>Bounded offline fixture evidence, independent of scheduled KB keywords and frozen snapshot investigations.</p>'
-    if error:
-        content += error_message(error)
-    content += ''.join(f'<p><a href="/monitoring/topics/{e(t["topic_key"])}">{e(t["topic_key"])}</a> · revision {t["version"]}</p>' for t in topics)
-    if operator:
-        content += '<section class="panel"><h2>Configure a topic</h2>' + configuration(csrf, submitted=submitted, defaults=defaults) + '</section>'
-    return content
 
 
 def observation(record):
@@ -42,36 +15,6 @@ def observation(record):
     content += '<dl>' + ''.join(f'<dt>{e(k)}</dt><dd>{e(record[k] if record[k] is not None else "Unknown")}</dd>' for k in ('captured_at', 'published_at', 'metric_measured_at', 'imported_at', 'retain_until')) + '</dl>'
     content += f'<p>Missing fields: {e(", ".join(record["missing_fields"]) or "None reported")}</p><p>Original capture: {e(record["capture_id"])} · policy: {e(record["policy_context_id"])}</p>'
     content += '<details><summary>Acquisition and metric meanings</summary><pre>' + e(json.dumps(record['acquisition'], indent=2)) + '</pre><ul>' + ''.join(f'<li>{e(k)}: {e(v)}</li>' for k, v in record['metric_definitions'].items()) + '</ul></details></section>'
-    return content
-
-
-def topic(topic, timeline, csrf, operator, submitted=None, error=None):
-    key = topic['topic_key']
-    content = f'<p><a href="/monitoring/topics">← Topics</a></p><h1>{e(key)}</h1><p>Topic revision {topic["version"]}. Current source policy: {e(json.dumps(topic["source_policy"], sort_keys=True))}</p>'
-    if error:
-        content += error_message(error)
-    if operator:
-        content += '<details class="panel"><summary>Revise settings</summary>' + configuration(csrf, topic, submitted) + '</details>'
-        content += f'<form method="post" action="/monitoring/topics/{e(key)}/poll">{hidden("csrf", csrf)}<label>Window end (explicit UTC cadence boundary)<input name="window_end" value="{e(value(submitted, "window_end"))}" placeholder="2026-10-28T12:00:00+00:00" required></label><button type="submit">Collect bounded offline window</button></form>'
-    content += '<p><a href="/monitoring/assessments">Assess volume / retained assessment history</a> · <a href="/monitoring/semantic-assessments">Assess possible controversy / semantic history</a></p>'
-    polling = topic.get('periodic_polling', {})
-    content += '<h2>Periodic X polling</h2><p>Explicit trusted operator activation and a separately authorized worker are required. Runtime defaults disable live calls. Final charges remain unknown until reconciled.</p>'
-    for activation in polling.get('activations', []):
-        content += f'<p>Topic revision {e(activation["topic_version"])} · enabled: {e(activation["enabled"])} · next window: {e(activation["next_window_end"])} · activated by {e(activation["activated_by"])}</p>'
-    for occurrence in polling.get('occurrences', []):
-        content += f'<p>{e(occurrence["window_end"])} · {e(occurrence["state"])} · {e(occurrence["reason"] or "No failure recorded")}'
-        if occurrence['window_id']:
-            content += f' · <a href="/monitoring/windows/{e(occurrence["window_id"])}">Original window</a>'
-        if occurrence['operation_id']:
-            content += f' · <a href="/costs/{e(occurrence["operation_id"])}">Cost / unresolved commitment</a>'
-        content += '</p><details><summary>Bounded attempt receipt</summary><pre>' + e(json.dumps(occurrence['acquisition'], indent=2)) + '</pre></details>'
-    content += '<h2>Original collection windows</h2><p>Latest 100 windows. Empty or partial coverage does not establish market absence.</p>'
-    content += ''.join(f'<p><a href="/monitoring/windows/{e(w["id"])}">{e(w["window_start"])} → {e(w["window_end"])}</a></p>' for w in topic['windows'])
-    content += '<h2>Retained capture timeline</h2><p>Distinct captures; repeated windows do not refresh source or import times. This is not a trend or alert.</p>'
-    content += ''.join(observation(o) for o in timeline['observations']) or '<p>No captures retained.</p>'
-    if timeline['has_more']:
-        content += f'<p><a href="/monitoring/topics/{e(key)}?offset={timeline["offset"] + timeline["limit"]}">Next captures</a></p>'
-    content += '<details><summary>Configuration history</summary><pre>' + e(json.dumps(topic['revisions'], indent=2)) + '</pre></details>'
     return content
 
 

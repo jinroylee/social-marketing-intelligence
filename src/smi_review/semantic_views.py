@@ -1,28 +1,9 @@
 """Escaped provisional semantic findings and exact current-policy recent support."""
 
 import json
-import uuid
-from dataclasses import asdict
 
 from . import recent_views
-from .views import e, error_message, hidden, value
-
-
-def index(records, csrf, operator, threshold, submitted=None, error=None):
-    """Expose explicit window selection independently of quantitative measurements."""
-    content = '<h1>Semantic X assessments</h1><p>One provisional automated product-quality controversy method. Mixed model positions are not independently verified controversy, sentiment, statistical significance or change over time.</p>'
-    if error:
-        content += error_message(error)
-    if operator and threshold:
-        content += '<p>Configured distinct-post thresholds: ' + e(json.dumps(asdict(threshold), sort_keys=True)) + '</p>'
-        content += f'<form method="post" action="/monitoring/semantic-assessments">{hidden("csrf", csrf)}{hidden("request_id", value(submitted, "request_id", str(uuid.uuid4())))}'
-        content += f'<label>Exact recent window ID<input name="window_id" value="{e(value(submitted, "window_id"))}" required></label><button type="submit">Assess possible quality controversy</button></form>'
-    else:
-        content += '<p>New assessments require a trusted monitoring operator, explicit controversy thresholds and model configuration. Saved assessments reopen without model access.</p>'
-    content += '<h2>Latest 100 assessments</h2>'
-    for record in records:
-        content += f'<p><a href="/monitoring/semantic-assessments/{e(record["assessment_id"])}">{e(record["recorded_at"])}</a> · status {e(record["status"])} · historical outcome {e(record["outcome"])} · current support {e(record["current_support"])}</p>'
-    return content
+from .views import e
 
 
 def detail(record):

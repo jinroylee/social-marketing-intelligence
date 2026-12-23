@@ -491,16 +491,17 @@ def test_r69_review_application_constructs_v1_owners_and_rejects_method_version_
 
 
 def test_r86_installed_views_render_a_live_page_assessment(stack, tmp_path):
-    from test_review import request, running
+    from decisions_support import served
+    from test_review import request
     recent, slots = live_store(stack, tmp_path), Slots()
     lower = assess(alerts(recent, LIVE), *reversed(live_pair(recent, slots, 2, 10, d_saturated=True)), 'r86')
     app = review_app(stack, recent)
-    with running(app) as url:
-        status, _, page = request(url, path='/monitoring/assessments/' + lower['assessment_id'])
+    with served(app) as client:
+        status, read = client.get('/monitoring/assessments/volume/' + lower['assessment_id'])
         assert status == 200
-        assert 'Limitations: collection_saturated' in page
-        assert '&quot;version&quot;: &quot;distinct-post-volume-live-page-v1&quot;' in page
-        status, _, page = request(url, path='/inbox')
+        assert read['data']['limitations'] == ['collection_saturated']
+        assert read['data']['method_document']['version'] == 'distinct-post-volume-live-page-v1'
+        status, _, page = request(client.url, path='/inbox')
         assert status == 200
         assert ('X recent-search sample volume threshold crossed: 2 → at least 10 distinct X posts '
                 '(lower bound; more provider results were not collected). Market coverage is unknown.') in page

@@ -648,25 +648,20 @@ def test_owner_agents_files_name_the_registry(directory, needle):
 @pytest.mark.parametrize('reason', ['future_code', '<script>live_x_unavailable</script>', 'z' * 5000])
 def test_recent_view_shows_an_unknown_occurrence_reason_as_escaped_text(reason):
     """R55: the polling-codes consumer renders the stored text escaped; the operator gives the generic fallback."""
-    import html
-    from smi_review import recent_views
+    from s20_support import shown_reasons
     from smi_review.configuration.operator import safe_reason
-    topic = {'topic_key': 'k', 'version': 1, 'source_policy': {}, 'windows': [], 'revisions': [],
-             'periodic_polling': {'activations': [], 'occurrences': [
-                 {'window_end': 'w', 'state': 'waiting', 'reason': reason, 'window_id': None, 'operation_id': None, 'acquisition': {}}]}}
-    page = recent_views.topic(topic, {'observations': [], 'has_more': False}, 'csrf', False)
-    assert html.escape(reason) in page and '<script>' not in page
+    [shown] = shown_reasons([reason])
+    assert shown == {'text': 'Unrecognized value', 'code': reason}
     assert safe_reason(reason) == 'operator_command_failed'
 
 
 def test_recent_view_shows_each_polling_code_unchanged():
+    from s20_support import shown_reasons
     from smi_monitoring.polling import codes
-    from smi_review import recent_views
-    for reason in sorted(codes.POLLING_CODES):
-        topic = {'topic_key': 'k', 'version': 1, 'source_policy': {}, 'windows': [], 'revisions': [],
-                 'periodic_polling': {'activations': [], 'occurrences': [
-                     {'window_end': 'w', 'state': 'uncertain', 'reason': reason, 'window_id': None, 'operation_id': None, 'acquisition': {}}]}}
-        assert f'· {reason}' in recent_views.topic(topic, {'observations': [], 'has_more': False}, 'csrf', False)
+    reasons = sorted(codes.POLLING_CODES)
+    shown = shown_reasons(reasons)
+    assert [entry['code'] for entry in shown] == reasons and len(reasons) > 0
+    assert all(entry['text'].strip() and entry['text'] != 'Unrecognized value' for entry in shown)
 
 
 # R148: the four topic-setting codes that the baseline built by concatenation -----------------------------

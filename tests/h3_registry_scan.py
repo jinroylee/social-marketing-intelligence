@@ -77,7 +77,7 @@ CONSUMERS = {
              'src/smi_campaigns/responses/__init__.py', 'src/smi_tasks/supplementation/__init__.py',
              'src/smi_assistant/store.py', 'src/smi_campaigns/store.py', 'src/smi_monitoring/semantic/store.py'),
     'recent': ('src/smi_review/configuration/operator.py',),
-    'polling': ('src/smi_review/configuration/operator.py', 'src/smi_review/recent_views.py'),
+    'polling': ('src/smi_review/configuration/operator.py', 'src/smi_review/monitoring_reads.py'),
 }
 # The polling owner emits the recent codes that both owners share.
 EXTRA_EMITTERS = {'recent': ('polling',)}

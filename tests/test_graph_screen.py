@@ -472,6 +472,7 @@ STATIC_FILES = {
     'client/i18n.mjs', 'client/navigation.json', 'client/registry.mjs', 'client/research.mjs', 'client/schedule-form.mjs',
     'client/shell.mjs', 'client/tasks.mjs', 'client/workspace.mjs',
     'client/graph.mjs', 'client/graph-state.mjs', 'client/graph-layout.mjs', 'client/graph-display.mjs',
+    'client/monitoring.mjs', 'client/monitoring-form.mjs', 'client/monitoring-display.mjs',
 }
 
 

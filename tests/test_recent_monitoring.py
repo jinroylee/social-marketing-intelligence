@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 import socket
+import uuid
 from datetime import datetime, timezone
 
 import pytest
@@ -217,42 +218,51 @@ def test_source_time_and_file_bounds_fail_without_claiming_a_window(stack, tmp_p
 
 def test_http_topic_poll_restart_and_current_policy_detail(stack, tmp_path):
     from smi_review import ReviewApp
-    from test_review import form, request, running
+    from decisions_support import served
+    from test_review import request
     store = configured(stack, tmp_path)
     app = ReviewApp(stack[0], OPERATOR.actor_id, recent_x_route=store.route, monitoring_operator=True, monitoring_clock=lambda: NOW)
-    with running(app) as url:
-        status, _, html = request(url, path='/monitoring/topics')
-        assert status == 200 and 'Recent X' in html
-        fields = form(html, '/monitoring/topics')
-        fields.update(topic_key=['beauty'], settings=[json.dumps(SETTINGS)])
-        status, headers, html = request(url, 'POST', '/monitoring/topics', fields)
-        assert status == 303, html
-        topic_path = headers['Location']
-        _, _, html = request(url, path=topic_path)
-        action = topic_path + '/poll'
-        fields = form(html, action)
-        fields['window_end'] = [END]
-        status, headers, html = request(url, 'POST', action, fields)
-        assert status == 303, html
-        window_path = headers['Location']
-        _, _, html = request(url, path=window_path)
+    with served(app) as client:
+        status, _, html = request(client.url, path='/monitoring/topics')
+        assert status == 200 and 'Market monitoring' in html
+        status, read = client.get('/monitoring/topics')
+        assert status == 200 and [topic['topic_key'] for topic in read['data']['topics']] == ['cushion']
+        topic_path = '/monitoring/topics/beauty'
+        status, saved = client.post(topic_path + '/revisions', {'request_id': str(uuid.UUID(int=2)), 'expected_head': None, 'payload': SETTINGS})
+        assert status == 200, saved
+        assert client.get(topic_path)[0] == 200
+        action = topic_path + '/collections'
+        command = {'request_id': str(uuid.UUID(int=1)), 'expected_head': 1, 'payload': {'window_end': END}}
+        status, collected = client.post(action, command)
+        assert status == 200, collected
+        window_id = collected['receipt']['window_id']
+        window_path = '/monitoring/windows/' + window_id
+        status, read = client.get(window_path)
+        assert status == 200 and read['data']['members'][0]['body']['text'] == 'A cushion <sample>'
+        assert read['data']['coverage']['market_coverage'] == 'unknown'
+        _, _, html = request(client.url, path=window_path)
         assert 'A cushion &lt;sample&gt;' in html and 'Market coverage: unknown' in html
-        window_id = window_path.rsplit('/', 1)[1]
         observation_id = store.read_window(window_id, READER)['observations'][0]['observation_id']
         observation_path = '/monitoring/observations/' + observation_id
+        capture_path = '/monitoring/captures/' + observation_id
         store.set_policy({**POLICY, 'can_retain': False}, OPERATOR, expected_version=1)
-        _, _, html = request(url, path=observation_path)
-        assert 'A cushion' not in html and 'source_retention_unavailable' in html
-        fields['actor_id'] = ['forged']
-        assert request(url, 'POST', action, fields)[0] == 422
-        assert request(url, 'POST', action, {**fields, 'csrf': ['invalid']})[0] == 422
-        assert request(url, 'POST', action, fields, headers={'Origin': 'https://example.invalid'})[0] == 403
+        status, _, html = request(client.url, path=observation_path)
+        assert status == 200 and 'A cushion' not in html
+        status, read = client.get(capture_path)
+        assert status == 200 and 'A cushion' not in json.dumps(read)
+        assert read['data']['state'] == 'source_retention_unavailable'
+        forged = {**command, 'payload': {**command['payload'], 'actor_id': 'forged'}}
+        assert client.post(action, forged)[0] == 400
+        assert client.post(action, command, csrf=False)[0] == 403
+        assert client.post(action, command, headers={'X-CSRF-Token': 'invalid'}, csrf=False)[0] == 403
+        assert client.post(action, command, headers={'Origin': 'https://example.invalid'})[0] == 403
     restarted = ReviewApp(stack[0], OPERATOR.actor_id)
-    with running(restarted) as url:
-        status, _, html = request(url, path=window_path)
+    with served(restarted) as client:
+        status, _, html = request(client.url, path=window_path)
         assert status == 200 and 'A cushion' not in html and 'source_retention_unavailable' in html
-        status, _, html = request(url, path=topic_path)
-        assert status == 200 and window_path in html
+        status, read = client.get(topic_path + '/windows')
+        assert status == 200 and [window['window_id'] for window in read['data']['windows']] == [window_id]
+        assert client.get(topic_path)[1]['data']['last_collection']['window_id'] == window_id
 
 
 def test_retention_purge_cannot_be_reconstructed_with_an_alias_capture_label(stack, tmp_path):

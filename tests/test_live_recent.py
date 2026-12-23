@@ -276,7 +276,8 @@ def test_historical_offline_window_retries_before_current_age_and_configuration(
 
 def test_periodic_status_and_window_reopen_over_http_without_live_credentials(stack, tmp_path, monkeypatch):
     from smi_review import ReviewApp
-    from test_review import request, running
+    from decisions_support import served
+    from test_review import request
     recent, poller, costs = setup_polling(stack, tmp_path, config=enabled())
     original_open = OpenerDirector.open
     boundary(monkeypatch, [(200, response())])
@@ -284,14 +285,15 @@ def test_periodic_status_and_window_reopen_over_http_without_live_credentials(st
     # Restore the real loopback HTTP boundary after the simulated provider call.
     monkeypatch.setattr(OpenerDirector, 'open', original_open)
     app = ReviewApp(stack[0], monitoring_clock=lambda: NOW + timedelta(minutes=1))
-    with running(app) as url:
-        status, _, html = request(url, path='/monitoring/topics/cushion')
+    with served(app) as client:
+        assert request(client.url, path='/monitoring/topics/cushion')[0] == 200
+        status, read = client.get('/monitoring/topics/cushion')
         assert status == 200
-        assert 'Periodic X polling' in html
-        assert '/monitoring/windows/' + collected['window_id'] in html
-        assert '/costs/' + collected['operation_id'] in html
-        assert 'dummy-secret' not in html
-        status, _, html = request(url, path='/monitoring/windows/' + collected['window_id'])
+        assert len(read['data']['activations']) == 1 and read['data']['activations'][0]['enabled'] is True
+        attempts = read['data']['attempts']
+        assert [(attempt['window_id'], attempt['operation_id']) for attempt in attempts] == [(collected['window_id'], collected['operation_id'])]
+        assert 'dummy-secret' not in json.dumps(read)
+        status, _, html = request(client.url, path='/monitoring/windows/' + collected['window_id'])
         assert status == 200 and 'A cushion sample' in html
 
 

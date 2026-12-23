@@ -27,15 +27,19 @@ from smi_ingestion.evidence_sets import ActorContext
 from smi_ingestion.stored_json import DAMAGED, bounded
 from smi_monitoring import MonitoringStore
 from smi_monitoring.alerts import QuantitativeAlerts, VolumeThreshold
+from smi_monitoring.alerts import codes as volume_codes
 from smi_monitoring.alerts import store as volume_method
 from smi_monitoring.polling import RecentPolling
+from smi_monitoring.polling import codes as polling_codes
 from smi_monitoring.polling.store import ActivationNotFound, IntervalAttempted
 from smi_monitoring.recent import RecentMonitoring, live_page_sample
+from smi_monitoring.recent import codes as recent_codes
 from smi_monitoring.recent.documents import LIVE_PAGE_LIMITS, OFFLINE_LIMITS, iso
 from smi_monitoring.recent.route import METRICS, instant
 from smi_monitoring.recent.rules import MAX_OBSERVATIONS, StateUnreadable, TopicVersionConflict, policy_readable
 from smi_monitoring.recent.sample import receipt_projection
 from smi_monitoring.semantic import ControversyThreshold, SemanticAlerts
+from smi_monitoring.semantic import codes as controversy_codes
 from smi_monitoring.semantic import method as controversy_method
 
 from .api import codes as api_codes
@@ -47,29 +51,35 @@ from .workspace import source_link
 
 VALUE_UNREADABLE = 'monitoring_value_unreadable'
 STATE_UNREADABLE = 'monitoring_state_unreadable'
-FIXTURE_UNAVAILABLE = 'recent_x_fixture_unavailable'
+FIXTURE_UNAVAILABLE = recent_codes.RECENT_X_FIXTURE_UNAVAILABLE
 
-NOT_FOUND_REASONS = ('monitoring_topic_not_found', 'monitoring_window_not_found', 'recent_x_observation_not_found',
-                     'monitoring_assessment_not_found', 'monitoring_semantic_assessment_not_found', 'monitoring_poll_activation_not_found')
-CONFLICT_REASONS = ('monitoring_topic_version_conflict', 'monitoring_topic_request_conflict', 'monitoring_poll_activation_conflict',
-                    'monitoring_poll_already_active', 'monitoring_poll_interval_attempted', 'detection_request_conflict',
-                    'semantic_request_conflict', 'recent_x_capture_conflict', 'recent_x_collection_not_permitted', 'monitoring_topic_limit',
-                    'monitoring_topic_revision_limit', 'monitoring_poll_activation_limit', 'monitoring_poll_occurrence_limit',
-                    'recent_x_window_limit', 'recent_x_observation_limit', 'monitoring_assessment_limit',
-                    'monitoring_detection_request_limit', 'monitoring_semantic_assessment_limit', 'monitoring_semantic_request_limit')
+NOT_FOUND_REASONS = (recent_codes.MONITORING_TOPIC_NOT_FOUND, recent_codes.MONITORING_WINDOW_NOT_FOUND, recent_codes.RECENT_X_OBSERVATION_NOT_FOUND,
+                     volume_codes.MONITORING_ASSESSMENT_NOT_FOUND, controversy_codes.MONITORING_SEMANTIC_ASSESSMENT_NOT_FOUND,
+                     'monitoring_poll_activation_not_found')
+CONFLICT_REASONS = (recent_codes.MONITORING_TOPIC_VERSION_CONFLICT, recent_codes.MONITORING_TOPIC_REQUEST_CONFLICT,
+                    polling_codes.MONITORING_POLL_ACTIVATION_CONFLICT, polling_codes.MONITORING_POLL_ALREADY_ACTIVE,
+                    'monitoring_poll_interval_attempted', volume_codes.DETECTION_REQUEST_CONFLICT, controversy_codes.SEMANTIC_REQUEST_CONFLICT,
+                    recent_codes.RECENT_X_CAPTURE_CONFLICT, recent_codes.RECENT_X_COLLECTION_NOT_PERMITTED, recent_codes.MONITORING_TOPIC_LIMIT,
+                    recent_codes.MONITORING_TOPIC_REVISION_LIMIT, polling_codes.MONITORING_POLL_ACTIVATION_LIMIT,
+                    polling_codes.MONITORING_POLL_OCCURRENCE_LIMIT, recent_codes.RECENT_X_WINDOW_LIMIT, recent_codes.RECENT_X_OBSERVATION_LIMIT,
+                    volume_codes.MONITORING_ASSESSMENT_LIMIT, volume_codes.MONITORING_DETECTION_REQUEST_LIMIT,
+                    controversy_codes.MONITORING_SEMANTIC_ASSESSMENT_LIMIT, controversy_codes.MONITORING_SEMANTIC_REQUEST_LIMIT)
 RECONCILIATION_REASONS = (STATE_UNREADABLE,)
-INVALID_REASONS = ('invalid_monitoring_request', 'invalid_monitoring_head', 'invalid_monitoring_topic_key', 'invalid_monitoring_topic',
-                   'invalid_monitoring_topic_query', 'invalid_monitoring_topic_cadence_minutes', 'invalid_monitoring_topic_window_minutes',
-                   'invalid_monitoring_topic_max_records', 'invalid_monitoring_topic_retention_hours', 'invalid_recent_x_policy',
-                   'monitoring_source_policy_not_found', 'invalid_recent_x_window', 'invalid_recent_x_time', 'recent_x_timezone_required',
-                   'monitoring_activation_confirmation_required', 'live_x_literal_query_required', 'live_x_recent_time_limit',
-                   'live_x_request_byte_limit', 'invalid_monitoring_window_id', 'invalid_monitoring_cursor')
-CONFIGURATION_REASONS = ('monitoring_operator_required', FIXTURE_UNAVAILABLE, 'volume_threshold_unconfigured',
-                         'controversy_threshold_unconfigured', 'model_route_unavailable', 'model_credential_unavailable',
-                         'model_transport_classification_mismatch', 'model_live_disabled')
+INVALID_REASONS = ('invalid_monitoring_request', 'invalid_monitoring_head', recent_codes.INVALID_MONITORING_TOPIC_KEY,
+                   recent_codes.INVALID_MONITORING_TOPIC, recent_codes.INVALID_MONITORING_TOPIC_QUERY,
+                   recent_codes.INVALID_MONITORING_TOPIC_CADENCE_MINUTES, recent_codes.INVALID_MONITORING_TOPIC_WINDOW_MINUTES,
+                   recent_codes.INVALID_MONITORING_TOPIC_MAX_RECORDS, recent_codes.INVALID_MONITORING_TOPIC_RETENTION_HOURS,
+                   recent_codes.INVALID_RECENT_X_POLICY, recent_codes.MONITORING_SOURCE_POLICY_NOT_FOUND, recent_codes.INVALID_RECENT_X_WINDOW,
+                   recent_codes.INVALID_RECENT_X_TIME, recent_codes.RECENT_X_TIMEZONE_REQUIRED, 'monitoring_activation_confirmation_required',
+                   polling_codes.LIVE_X_LITERAL_QUERY_REQUIRED, polling_codes.LIVE_X_RECENT_TIME_LIMIT, polling_codes.LIVE_X_REQUEST_BYTE_LIMIT,
+                   volume_codes.INVALID_MONITORING_WINDOW_ID, 'invalid_monitoring_cursor')
+CONFIGURATION_REASONS = (recent_codes.MONITORING_OPERATOR_REQUIRED, FIXTURE_UNAVAILABLE, volume_codes.VOLUME_THRESHOLD_UNCONFIGURED,
+                         controversy_codes.CONTROVERSY_THRESHOLD_UNCONFIGURED, controversy_codes.MODEL_ROUTE_UNAVAILABLE,
+                         controversy_codes.MODEL_CREDENTIAL_UNAVAILABLE, controversy_codes.MODEL_TRANSPORT_CLASSIFICATION_MISMATCH,
+                         controversy_codes.MODEL_LIVE_DISABLED)
 # The closed reason list of every M1 error, in contract order; the client map has one entry for each.
 M1_REASONS = (*NOT_FOUND_REASONS, *CONFLICT_REASONS, *RECONCILIATION_REASONS, *INVALID_REASONS, *CONFIGURATION_REASONS)
-RECEIPT_STATUSES = ('configured', 'activated', 'paused', 'collected', 'assessed', 'duplicate')
+RECEIPT_STATUSES = ('configured', polling_codes.ACTIVATED, 'paused', polling_codes.COLLECTED, 'assessed', polling_codes.DUPLICATE)
 RECEIPT_KEYS = ('status', 'topic_key', 'version', 'activation_id', 'window_id', 'assessment_id', 'alert_id', 'outcome')
 POLLING_STATES = ('not_activated', 'paused', 'reactivation_required', 'interval_blocked', 'stalled', 'active')
 METHODS = ('volume', 'controversy')
@@ -914,7 +924,7 @@ class MonitoringReads:
     def pause(self, context, command: dict) -> ApiRead:
         """MC3: disable the named activation; a later activation stays enabled."""
         found = command_call(self.polling.deactivate, command['topic_key'], self.reviewer(), activation_id=command['activation_id'])
-        return receipt('duplicate' if found['status'] == 'duplicate' else 'paused', topic_key=command['topic_key'], activation_id=command['activation_id'])
+        return receipt(polling_codes.DUPLICATE if found['status'] == polling_codes.DUPLICATE else 'paused', topic_key=command['topic_key'], activation_id=command['activation_id'])
 
     def collect(self, context, command: dict) -> ApiRead:
         """MC4: collect one offline window; every refusal of the local file is ``recent_x_fixture_unavailable``."""

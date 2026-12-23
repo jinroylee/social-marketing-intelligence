@@ -355,8 +355,9 @@ def test_catalog_default_change_preserves_older_brief_and_new_form_defaults(stac
         action = '/api/v1/campaigns/' + campaign['campaign_id'] + '/interpretations'
         assert exchange(url, 'POST', action, api_body(target=campaign['brief_id'], expected_head=1), headers=csrf)[0] == 200
         assert store.read_campaign(campaign['campaign_id'], HUMAN)['briefs'][0]['document']['catalog_id'] == BRIEF.catalog_id
-        _, _, page = request(url, path='/monitoring/topics')
-        settings = json.loads(form(page, '/monitoring/topics')['settings'][0])
+        status, _, topics = exchange(url, 'GET', '/api/v1/monitoring/topics')
+        assert status == 200
+        settings = json.loads(topics)['data']['defaults']
         assert settings['cadence_minutes'] == 17 and settings['retention_hours'] == 72
 
 

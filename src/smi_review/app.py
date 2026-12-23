@@ -52,6 +52,10 @@ from .preferences import LocalePreferences
 from .workspace import ReviewWorkspace
 
 
+# One key or ID segment is not empty; the client shows the not-found text for a key or ID that is not valid.
+MONITORING_ADDRESS = re.compile(r'/monitoring/(?:topics|assessments|semantic-assessments)(?:/[^/]+)?|/monitoring/observations/[^/]+')
+
+
 class ReviewApp:
     """One trusted local marketer's browser application; all saves go through domain stores."""
 
@@ -161,12 +165,6 @@ class ReviewApp:
             brief = next((b for b in campaign['briefs'] if b['id'] == one(submitted, 'brief_id')), brief)
         return self.page("Submit offline acquisition", task_views.submit_form(campaign, brief, self.csrf, self.tasks.route, submitted, error), status)
 
-    def _recent_topic_page(self, key, query=None, submitted=None, error=None, status=200):
-        topic = self.recent.read_topic(key, self.actor)
-        topic['periodic_polling'] = self.recent_polling.read(key, self.actor)
-        timeline = self.recent.timeline(key, self.actor, offset=int(one(query or {}, 'offset', '0')))
-        return self.page('Recent X topic', recent_views.topic(topic, timeline, self.csrf, self.monitoring_operator, submitted, error), status)
-
     def handle(self, method: str, target: str, form: dict[str, list[str]] | None = None) -> Response:
         """Route validated requests; surface sanitized errors and preserve recoverable edits."""
         if is_api_target(target):
@@ -194,19 +192,6 @@ class ReviewApp:
                         allowed = {'request_id', 'selected'}
                         window = self.recent.read_window(identifier(match[1]), self.actor)
                         return self.page('Recent X window', recent_views.window(window, self.csrf, self.monitoring_operator, {k: v for k, v in form.items() if k in allowed}, code), status)
-                    if path == '/monitoring/semantic-assessments':
-                        allowed = {'request_id', 'window_id'}
-                        return self.page('Semantic X assessments', semantic_views.index(self.semantic_alerts.history(self.actor), self.csrf, self.monitoring_operator, self.semantic_alerts.threshold, {k: v for k, v in form.items() if k in allowed}, code), status)
-                    if path == '/monitoring/assessments':
-                        allowed = {'request_id', 'detection_window_id', 'baseline_window_id'}
-                        return self.page('Quantitative X assessments', alert_views.index(self.alerts.history(self.actor), self.csrf, self.monitoring_operator, self.alerts.threshold, {k: v for k, v in form.items() if k in allowed}, code), status)
-                    if path == '/monitoring/topics':
-                        allowed = {'topic_key', 'settings', 'request_id', 'expected_version'}
-                        return self.page('Recent X topics', recent_views.index(self.recent.list_topics(self.actor), self.csrf, self.monitoring_operator, {k: v for k, v in form.items() if k in allowed}, code, defaults=self.topic_defaults), status)
-                    match = re.fullmatch(r'/monitoring/topics/([a-z0-9_-]+)(/poll)?', path)
-                    if match:
-                        allowed = {'topic_key', 'settings', 'request_id', 'expected_version', 'window_end'}
-                        return self._recent_topic_page(match[1], submitted={k: v for k, v in form.items() if k in allowed}, error=code, status=status)
                     if path == "/proposals":
                         return self.page("Supply enrichment proposal", proposal_views.supplied_form(self.csrf, self.tasks.route, form, code, live_enabled=self.tasks.live_discovery_enabled), status)
                     match = re.fullmatch(r"/campaigns/([^/]+)/tasks", path)
@@ -237,38 +222,24 @@ class ReviewApp:
             synthetic = one(query, 'include_synthetic') == 'yes'
             record = self.alert_investigations.read(identifier(match[1]), self.actor, include_synthetic=synthetic)
             return self.page('Saved alert investigation', context_views.detail(record, include_synthetic=synthetic))
-        if path == '/monitoring/semantic-assessments':
-            return self.page('Semantic X assessments', semantic_views.index(self.semantic_alerts.history(self.actor), self.csrf, self.monitoring_operator, self.semantic_alerts.threshold))
-        match = re.fullmatch(r'/monitoring/(semantic-assessments|semantic-alerts)/([^/]+)', path)
+        if MONITORING_ADDRESS.fullmatch(path):
+            # S20 AC11: the monitoring workspace M1. The client validates the key or ID and reads MR1-MR9.
+            return self.page('Market monitoring', views.monitoring_shell(self.runtime_interval_seconds, self.revalidation_interval_seconds),
+                             translated=True)
+        match = re.fullmatch(r'/monitoring/semantic-alerts/([^/]+)', path)
         if match:
-            record = self.semantic_alerts.read_alert(identifier(match[2]), self.actor) if match[1] == 'semantic-alerts' else self.semantic_alerts.read_assessment(identifier(match[2]), self.actor)
-            content = semantic_views.detail(record)
-            if record['alert_id']:
-                content += context_views.form('semantic', record['alert_id'], self.csrf)
-            return self.page('Semantic X assessment', content)
-        if path == '/monitoring/assessments':
-            return self.page('Quantitative X assessments', alert_views.index(self.alerts.history(self.actor), self.csrf, self.monitoring_operator, self.alerts.threshold))
-        match = re.fullmatch(r'/monitoring/(assessments|alerts)/([^/]+)', path)
+            record = self.semantic_alerts.read_alert(identifier(match[1]), self.actor)
+            return self.page('Semantic X assessment', semantic_views.detail(record) + context_views.form('semantic', record['alert_id'], self.csrf))
+        match = re.fullmatch(r'/monitoring/alerts/([^/]+)', path)
         if match:
-            record = self.alerts.read_alert(identifier(match[2]), self.actor) if match[1] == 'alerts' else self.alerts.read_assessment(identifier(match[2]), self.actor)
-            content = alert_views.detail(record)
-            if record['alert_id']:
-                content += context_views.form('quantitative', record['alert_id'], self.csrf)
-            return self.page('Quantitative X assessment', content)
-        if path == '/monitoring/topics':
-            return self.page('Recent X topics', recent_views.index(self.recent.list_topics(self.actor), self.csrf, self.monitoring_operator, defaults=self.topic_defaults))
-        match = re.fullmatch(r'/monitoring/topics/([a-z0-9_-]+)', path)
-        if match:
-            return self._recent_topic_page(match[1], query)
+            record = self.alerts.read_alert(identifier(match[1]), self.actor)
+            return self.page('Quantitative X assessment', alert_views.detail(record) + context_views.form('quantitative', record['alert_id'], self.csrf))
         match = re.fullmatch(r'/monitoring/windows/([^/]+)', path)
         if match:
             return self.page('Recent X window', recent_views.window(self.recent.read_window(identifier(match[1]), self.actor), self.csrf, self.monitoring_operator))
         match = re.fullmatch(r'/monitoring/promotions/([^/]+)', path)
         if match:
             return self.page('Monitoring promotion result', recent_views.promotion_result(self.promotions.read(identifier(match[1]), self.actor)))
-        match = re.fullmatch(r'/monitoring/observations/([^/]+)', path)
-        if match:
-            return self.page('Recent X capture', recent_views.observation(self.recent.read_observation(identifier(match[1]), self.actor)))
         if path == "/schedules":
             # S16 AC13: the discovery operations screen D1; the retired settings page and its form POSTs are removed (404).
             return self.page("Scheduled discovery", views.discovery_shell(self.runtime_interval_seconds, self.revalidation_interval_seconds),
@@ -374,37 +345,12 @@ class ReviewApp:
             synthetic = one(form, 'include_synthetic') == 'yes'
             record = self.alert_investigations.investigate('quantitative' if match[1] == 'alerts' else 'semantic', identifier(match[2]), self.actor, request_id=request_id, include_synthetic=synthetic)
             return Response(303, location='/monitoring/alert-investigations/' + record['investigation_id'] + ('?include_synthetic=yes' if synthetic else ''))
-        if path == '/monitoring/semantic-assessments':
-            if not form.keys() <= {'csrf', 'request_id', 'window_id'}:
-                raise EvidenceError('invalid_form')
-            record = self.semantic_alerts.detect(identifier(one(form, 'window_id')), self.actor, request_id=request_id)
-            return Response(303, location='/monitoring/semantic-assessments/' + record['assessment_id'])
-        if path == '/monitoring/assessments':
-            if not form.keys() <= {'csrf', 'request_id', 'detection_window_id', 'baseline_window_id'}:
-                raise EvidenceError('invalid_form')
-            record = self.alerts.detect(identifier(one(form, 'detection_window_id')), identifier(one(form, 'baseline_window_id')) if one(form, 'baseline_window_id') else None, self.actor, request_id=request_id)
-            return Response(303, location='/monitoring/assessments/' + record['assessment_id'])
         match = re.fullmatch(r'/monitoring/windows/([^/]+)/promote', path)
         if match:
             if not form.keys() <= {'csrf', 'request_id', 'selected'}:
                 raise EvidenceError('invalid_form')
             record = self.promotions.promote(identifier(match[1]), tuple(form.get('selected', [])), self.actor, request_id=request_id)
             return Response(303, location='/monitoring/promotions/' + record['promotion_id'])
-        match = re.fullmatch(r'/monitoring/topics/([a-z0-9_-]+)/poll', path)
-        if match:
-            if not form.keys() <= {'csrf', 'window_end'}:
-                raise EvidenceError('invalid_form')
-            result = self.recent.poll(match[1], one(form, 'window_end'), self.actor)
-            return Response(303, location='/monitoring/windows/' + result['window_id'])
-        match = re.fullmatch(r'/monitoring/topics/([a-z0-9_-]+)', path)
-        if path == '/monitoring/topics' or match:
-            if not form.keys() <= {'csrf', 'topic_key', 'settings', 'request_id', 'expected_version'}:
-                raise EvidenceError('invalid_form')
-            key = one(form, 'topic_key')
-            if match and key != match[1]:
-                raise EvidenceError('invalid_monitoring_topic_key')
-            self.recent.configure(key, json.loads(one(form, 'settings')), self.actor, expected_version=int(one(form, 'expected_version')), request_id=request_id)
-            return Response(303, location='/monitoring/topics/' + key)
         if path == "/proposals":
             if not form.keys() <= {"csrf", "request_id", "purpose", "intent", "subject_ids", "search_queries", "published_from", "published_before", "profile_url", "profile_native_id"}:
                 raise EvidenceError("invalid_form")

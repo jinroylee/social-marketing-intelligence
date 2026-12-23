@@ -1,6 +1,7 @@
 """Provisional semantic alerts through public recent, model, cost and inbox boundaries."""
 
 import json
+import uuid
 
 import pytest
 
@@ -279,7 +280,8 @@ def test_http_semantic_journey_inbox_restart_and_current_policy_are_distinct_fro
     from smi_review import ReviewApp
     from smi_campaigns import CampaignStore
     from smi_tasks import AcquisitionTasks
-    from test_review import form, request, running
+    from decisions_support import served
+    from test_review import request
     # Existing browser owners are installed through their public migrations.
     from smi_monitoring import MonitoringStore
     from smi_knowledge import KnowledgeStore
@@ -292,37 +294,50 @@ def test_http_semantic_journey_inbox_restart_and_current_policy_are_distinct_fro
     app = ReviewApp(stack[0], OPERATOR.actor_id, monitoring_operator=True, monitoring_clock=recent.clock,
         monitoring_controversy_threshold=owner.threshold, model_route=owner.model_route,
         model_transport=model, model_credential=owner.model_credential)
-    with running(app) as url:
-        action = '/monitoring/semantic-assessments'
-        status, _, page = request(url, path=action)
-        assert status == 200 and 'provisional' in page.lower()
-        fields = form(page, action)
-        fields.update(window_id=[window], request_id=['browser-semantic'])
+    with served(app) as client:
+        assert request(client.url, path='/monitoring/semantic-assessments')[0] == 200
+        status, read = client.get('/monitoring/assessments?method=controversy')
+        assert status == 200 and read['data']['assessments'] == []
+        action, payload = '/monitoring/assessments/controversy', {'window_id': window}
+        request_id = str(uuid.UUID(int=1))
         for authority in ('actor_id', 'model', 'threshold', 'search_query', 'campaign_id', 'topic_query'):
-            status, _, page = request(url, 'POST', action, {**fields, authority: ['forged']})
-            assert status == 422 and 'invalid_form' in page
-            assert window in page and 'browser-semantic' in page
-        status, headers, page = request(url, 'POST', action, fields)
-        assert status == 303, page
-        path = headers['Location']
-        _, _, page = request(url, path=path)
-        assert 'Semantic X assessment' in page and 'not_assessed' in page
-        assert 'cushion quality failed &lt;sample&gt;' in page
-        assert 'quality_concern' in page and 'synthetic-model-revision-v1' in page
+            status, refused = client.post(action, {'request_id': request_id, 'payload': {**payload, authority: 'forged'}})
+            # The shared request parser refuses an actor field before it reads the request identity.
+            shared = authority == 'actor_id'
+            assert status == 400 and refused['error']['code'] == 'invalid_request'
+            assert refused['error']['reason'] == (None if shared else 'invalid_monitoring_request')
+            assert refused.get('request_id') == (None if shared else request_id)
+        status, saved = client.post(action, {'request_id': request_id, 'payload': payload})
+        assert status == 200, saved
+        assessment_id = saved['receipt']['assessment_id']
+        path = '/monitoring/semantic-assessments/' + assessment_id
+        status, read = client.get('/monitoring/assessments/controversy/' + assessment_id)
+        assert status == 200 and read['data']['comparison']['change_status'] == 'not_assessed'
+        assert read['data']['judgments'][0]['excerpt'] == 'cushion quality failed <sample>'
+        assert read['data']['judgments'][0]['position'] == 'quality_concern'
+        assert 'synthetic-model-revision-v1' in json.dumps(read['data'])
         operation_id = owner.history(READER)[0]['operation_id']
-        assert f'/costs/{operation_id}' in page
-        status, _, costs_page = request(url, path='/costs/' + operation_id)
+        assert read['data']['operation_id'] == operation_id
+        status, _, costs_page = request(client.url, path='/costs/' + operation_id)
         assert status == 200 and '0.175' in costs_page
-        _, _, page = request(url, path='/inbox')
+        _, _, page = request(client.url, path='/inbox')
         assert 'Semantic X alert' in page and 'Provisional automated' in page
         assert 'cushion quality' not in page
     recent.withdraw('13', OPERATOR)
     restarted = ReviewApp(stack[0], OPERATOR.actor_id, monitoring_clock=recent.clock)
-    with running(restarted) as url:
-        for route in (path, '/inbox', '/monitoring/semantic-alerts/' + owner.notifications(READER)[0]['alert_id']):
-            status, _, page = request(url, path=route)
+    with served(restarted) as client:
+        for route in ('/inbox', '/monitoring/semantic-alerts/' + owner.notifications(READER)[0]['alert_id']):
+            status, _, page = request(client.url, path=route)
             assert status == 200 and 'unavailable' in page.lower()
             assert 'quality_concern' not in page
+        status, _, page = request(client.url, path=path)
+        assert status == 200 and 'quality_concern' not in page
+        status, read = client.get('/monitoring/assessments/controversy/' + assessment_id)
+        assert status == 200 and read['data']['current_support'] == 'unavailable'
+        # The result statement names each position; without support no position has a count.
+        statement = read['data'].pop('result_statement')
+        assert statement['evidence']['data'] == {'quality_concern': None, 'quality_counterposition': None, 'unresolved': None}
+        assert 'quality_concern' not in json.dumps(read)
     assert CampaignStore(stack[0]).list_campaigns(READER) == []
     assert AcquisitionTasks(stack[0]).list(READER) == []
     assert len(model.calls) == 1

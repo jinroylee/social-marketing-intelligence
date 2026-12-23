@@ -21,3 +21,8 @@ reason = "S16 AC11 settings form event and state field named by the contract, no
 file = "src/smi_review/static/client/monitoring-form.mjs"
 literal = "conflict"
 reason = "S20 AC14 monitoring form event and state field named by the contract, not an API error code."
+
+[[exception]]
+file = "src/smi_review/static/client/monitoring.mjs"
+literal = "unavailable"
+reason = "S20 AC11 form state and M1 baseline and capture state, not an API error code."

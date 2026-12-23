@@ -165,6 +165,10 @@ class RecentPolling:
             connection.execute('UPDATE monitoring_poll_activations SET enabled=false WHERE workspace_id=%s AND topic_key=%s AND enabled', (self.workspace_id, key))
         return {'topic_key': key, 'status': polling_codes.DEACTIVATED}
 
+    def _installed(self, connection):
+        """Report whether the polling schema exists; without it a topic read shows no activation and no attempt, as `read` does."""
+        return connection.execute("SELECT to_regclass('monitoring_poll_activations') AS table_name").fetchone()['table_name'] is not None
+
     def topic_state(self, moment, topic):
         """Return `{polling_state, stalled_reason}` of one topic at the moment of a recent snapshot."""
         state, reason = self._state(moment, topic)
@@ -172,6 +176,8 @@ class RecentPolling:
 
     def _state(self, moment, topic):
         key, connection = topic['topic_key'], moment.connection
+        if not self._installed(connection):
+            return 'not_activated', None
         activation = self._enabled(connection, key)
         if activation is None:
             return ('paused' if self._count(connection, 'monitoring_poll_activations', key) else 'not_activated'), None
@@ -187,6 +193,9 @@ class RecentPolling:
     def topic_view(self, moment, topic):
         """Return the polling part of one topic: state, activations, attempts, the next boundary and its blockers."""
         key, connection = topic['topic_key'], moment.connection
+        if not self._installed(connection):
+            return {**self.topic_state(moment, topic), 'activations': [], 'activation_count': 0, 'attempts': [], 'attempt_count': 0,
+                    'suggested_first_window_end': None, 'activation_blockers': None}
         cursor = marked_cursor(connection)
         activations = cursor.execute('SELECT id,topic_version,request_id,next_window_end,activated_by,activated_at,enabled,checked_at FROM monitoring_poll_activations '
                                      'WHERE workspace_id=%s AND topic_key=%s ORDER BY activated_at DESC,id LIMIT 100', (self.workspace_id, key)).fetchall()
@@ -229,6 +238,8 @@ class RecentPolling:
         cadence earlier, by the settings that the window itself pins.
         """
         key, lineage = topic['topic_key'], []
+        if not self._installed(moment.connection):
+            return [{'activation_id': None, 'baseline_state': 'not_periodic', 'baseline_window_id': None} for _ in windows]
         for window in windows:
             own = moment.connection.execute("SELECT activation_id FROM monitoring_poll_occurrences WHERE workspace_id=%s AND topic_key=%s "
                                             "AND state='collected' AND window_id=%s", (self.workspace_id, key, window['id'])).fetchone()

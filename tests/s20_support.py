@@ -5,8 +5,11 @@ so its shape is the installed one. Nothing here makes a network, provider or mod
 """
 
 import json
+import shutil
+import subprocess
 import uuid
 from datetime import timedelta
+from pathlib import Path
 from urllib.parse import urlencode
 
 from psycopg import sql
@@ -99,6 +102,14 @@ def next_end(recent, hours=1):
 
 UNREADABLE = {'state': 'unreadable', 'code': 'monitoring_value_unreadable'}
 NEUTRAL = {'query': 'cushion', 'cadence_minutes': 60, 'window_minutes': 120, 'max_records': 50, 'retention_hours': 24, 'source_policy_id': 'offline-x'}
+
+
+def shown_reasons(reasons):
+    """Return the English text and the `data-value` that the M1 display function gives for each stored attempt reason."""
+    process = subprocess.run([shutil.which('node') or 'node', 'tests/client/monitoring-reasons.mjs'], cwd=Path(__file__).parents[1], input=json.dumps(reasons),
+                             capture_output=True, text=True, timeout=60)
+    assert process.returncode == 0, process.stdout + process.stderr
+    return json.loads(process.stdout)
 
 
 class M1:

@@ -126,7 +126,7 @@ def test_stored_polling_occurrence_reasons_read_back_escaped_and_operator_fallba
     from test_h3_registry_golden import OPERATOR_REASONS
     from test_live_recent import setup_polling
     from test_recent_monitoring import NOW, READER
-    from test_review import request, running
+    from decisions_support import served
 
     recent, poller, _ = setup_polling(stack, tmp_path)
     db = stack[0]
@@ -143,12 +143,11 @@ def test_stored_polling_occurrence_reasons_read_back_escaped_and_operator_fallba
     stored = {o['reason'] for o in poller.read('cushion', READER)['occurrences']}
     assert stored == {reason for _, reason in reasons}
     app = ReviewApp(db, monitoring_clock=lambda: NOW + timedelta(minutes=1))
-    with running(app) as url:
-        status, _, page = request(url, path='/monitoring/topics/cushion')
+    with served(app) as client:
+        status, read = client.get('/monitoring/topics/cushion')
     assert status == 200
-    for _, reason in reasons:
-        assert f'· {html.escape(reason)}' in page
-    assert '<script>live_x_unavailable</script>' not in page
+    attempts = read['data']['attempts']
+    assert len(attempts) == len(reasons) and {attempt['reason'] for attempt in attempts} == {reason for _, reason in reasons}
     for occurrence in poller.read('cushion', READER)['occurrences']:
         result = {'status': occurrence['state'], 'reason': occurrence['reason']}
         composed = SimpleNamespace(app=SimpleNamespace(recent_polling=SimpleNamespace(run_due=lambda worker, r=result: r), worker=None))

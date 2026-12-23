@@ -1,5 +1,7 @@
 """Quantitative alerts through public collection, assessment, history and inbox seams."""
 
+import json
+import uuid
 from datetime import datetime, timezone
 
 from smi_monitoring.recent import RecentMonitoring
@@ -100,8 +102,9 @@ def test_empty_window_denied_policy_cannot_be_claimed_as_zero_activity(stack, tm
 
 def test_process_denial_withholds_nested_alert_evidence_and_http_but_preserves_standalone_display(stack, tmp_path, campaigns):
     from smi_review import ReviewApp
+    from decisions_support import served
     from test_recent_monitoring import POLICY
-    from test_review import request, running
+    from test_review import request
 
     recent, baseline, detection = collect_pair(stack, tmp_path)
     owner = alerts(recent)
@@ -117,45 +120,62 @@ def test_process_denial_withholds_nested_alert_evidence_and_http_but_preserves_s
         assert all(not w['support_permitted'] for w in reopened['windows'].values())
     assert owner.notifications(READER)[0]['current_support'] == 'unavailable'
     assert recent.read_window(detection, READER)['observations'][0]['body']['text'] == 'A cushion <sample>'
-    with running(ReviewApp(stack[0], READER.actor_id, monitoring_clock=recent.clock)) as url:
+    with served(ReviewApp(stack[0], READER.actor_id, monitoring_clock=recent.clock)) as client:
+        status, read = client.get('/monitoring/assessments/volume/' + saved['assessment_id'])
+        assert status == 200 and read['data']['current_support'] == 'unavailable'
+        assert read['data']['comparison'] is None and 'A cushion' not in json.dumps(read)
         for path in ('/monitoring/assessments/' + saved['assessment_id'], '/monitoring/alerts/' + saved['alert_id']):
-            status, _, page = request(url, path=path)
-            assert status == 200 and 'unavailable' in page.lower()
+            status, _, page = request(client.url, path=path)
+            assert status == 200
             assert 'A cushion' not in page and '1 → 4' not in page
-        assert 'A cushion &lt;sample&gt;' in request(url, path='/monitoring/windows/' + detection)[2]
+        assert 'unavailable' in page.lower()
+        assert 'A cushion &lt;sample&gt;' in request(client.url, path='/monitoring/windows/' + detection)[2]
+        capture = recent.read_window(detection, READER)['observations'][0]['observation_id']
+        status, read = client.get('/monitoring/captures/' + capture)
+        assert status == 200 and read['data']['body']['text'] == 'A cushion <sample>'
 
 
 def test_http_detection_inbox_restart_and_withdrawal_keep_current_evidence_governed(stack, tmp_path, campaigns):
     from smi_review import ReviewApp
-    from test_review import form, request, running
+    from decisions_support import served
+    from test_review import request
     recent, baseline, detection = collect_pair(stack, tmp_path)
     owner = alerts(recent)
     app = ReviewApp(stack[0], OPERATOR.actor_id, monitoring_operator=True,
         monitoring_clock=recent.clock, monitoring_threshold=owner.threshold)
-    with running(app) as url:
-        status, _, page = request(url, path='/monitoring/assessments')
+    with served(app) as client:
+        assert request(client.url, path='/monitoring/assessments')[0] == 200
+        status, read = client.get('/monitoring/assessments?method=volume')
+        assert status == 200 and read['data']['assessments'] == []
+        status, saved = client.post('/monitoring/assessments/volume', {'request_id': str(uuid.UUID(int=1)),
+            'payload': {'detection_window_id': detection, 'baseline_window_id': baseline}})
+        assert status == 200, saved
+        assessment_id = saved['receipt']['assessment_id']
+        assessment_path = '/monitoring/assessments/' + assessment_id
+        status, read = client.get('/monitoring/assessments/volume/' + assessment_id)
         assert status == 200
-        action = '/monitoring/assessments'
-        fields = form(page, action)
-        fields.update(baseline_window_id=[baseline], detection_window_id=[detection], request_id=['browser-volume'])
-        status, headers, page = request(url, 'POST', action, fields)
-        assert status == 303, page
-        assessment_path = headers['Location']
-        status, _, page = request(url, path=assessment_path)
-        assert status == 200 and '1 → 4' in page
-        assert 'A cushion &lt;sample&gt;' in page
-        _, _, page = request(url, path='/inbox')
+        assert (read['data']['comparison']['baseline_posts'], read['data']['comparison']['detection_posts']) == (1, 4)
+        status, window = client.get('/monitoring/windows/' + detection)
+        assert status == 200 and window['data']['members'][0]['body']['text'] == 'A cushion <sample>'
+        _, _, page = request(client.url, path='/inbox')
         assert '1 → 4 distinct X posts' in page
         assert 'A cushion' not in page
     alert_id = owner.notifications(READER)[0]['alert_id']
     recent.withdraw('10', OPERATOR)
     restarted = ReviewApp(stack[0], OPERATOR.actor_id, monitoring_clock=recent.clock)
-    with running(restarted) as url:
-        for path in ('/inbox', assessment_path, '/monitoring/alerts/' + alert_id):
-            status, _, page = request(url, path=path)
+    with served(restarted) as client:
+        for path in ('/inbox', '/monitoring/alerts/' + alert_id):
+            status, _, page = request(client.url, path=path)
             assert status == 200
             assert '1 → 4' not in page
             assert 'unavailable' in page.lower()
+        status, _, page = request(client.url, path=assessment_path)
+        assert status == 200 and '1 → 4' not in page
+        status, read = client.get('/monitoring/assessments/volume/' + assessment_id)
+        assert status == 200 and read['data']['comparison'] is None
+        assert read['data']['current_support'] == 'unavailable'
+        status, read = client.get('/monitoring/assessments?method=volume')
+        assert status == 200 and [(row['assessment_id'], row['current_support']) for row in read['data']['assessments']] == [(assessment_id, 'unavailable')]
     assert owner.read_alert(alert_id, READER)['comparison'] is None
     assert len(owner.notifications(READER)) == 1
 
@@ -323,28 +343,31 @@ def test_policy_mutation_waits_until_atomic_alert_commit_then_hides_the_claim(st
 
 def test_protected_http_detection_preserves_retry_and_rejects_scope_or_actor_authority(stack, tmp_path, campaigns):
     from smi_review import ReviewApp
-    from test_review import form, request, running
+    from decisions_support import served
     from smi_tasks import AcquisitionTasks
     recent, baseline, detection = collect_pair(stack, tmp_path)
     owner = alerts(recent)
     app = ReviewApp(stack[0], OPERATOR.actor_id, monitoring_operator=True,
         monitoring_clock=recent.clock, monitoring_threshold=owner.threshold)
-    with running(app) as url:
-        _, _, page = request(url, path='/monitoring/assessments')
-        fields = form(page, '/monitoring/assessments')
-        fields.update(baseline_window_id=[baseline], detection_window_id=[detection], request_id=['protected-volume'])
+    with served(app) as client:
+        action = '/monitoring/assessments/volume'
+        payload = {'baseline_window_id': baseline, 'detection_window_id': detection}
+        command = {'request_id': str(uuid.UUID(int=2)), 'payload': payload}
         for authority in ('actor_id', 'query', 'campaign_id', 'source_policy', 'threshold', 'search_query'):
-            status, _, page = request(url, 'POST', '/monitoring/assessments', {**fields, authority: ['forged']})
-            assert status == 422 and 'invalid_form' in page
-            assert baseline in page and detection in page and 'protected-volume' in page
+            status, refused = client.post(action, {**command, 'payload': {**payload, authority: 'forged'}})
+            # The shared request parser refuses an actor field before it reads the request identity.
+            shared = authority == 'actor_id'
+            assert status == 400 and refused['error']['code'] == 'invalid_request'
+            assert refused['error']['reason'] == (None if shared else 'invalid_monitoring_request')
+            assert refused.get('request_id') == (None if shared else command['request_id'])
         assert owner.history(READER) == []
-        status, headers, _ = request(url, 'POST', '/monitoring/assessments', fields)
-        assert status == 303
-        status, retry_headers, _ = request(url, 'POST', '/monitoring/assessments', fields)
-        assert status == 303 and retry_headers['Location'] == headers['Location']
-        status, _, page = request(url, 'POST', '/monitoring/assessments', {**fields, 'baseline_window_id': ['']})
-        assert status == 409 and 'detection_request_conflict' in page
-        assert 'protected-volume' in page
+        status, saved = client.post(action, command)
+        assert status == 200
+        status, retried = client.post(action, command)
+        assert status == 200 and retried['receipt']['assessment_id'] == saved['receipt']['assessment_id']
+        status, refused = client.post(action, {**command, 'payload': {**payload, 'baseline_window_id': None}})
+        assert status == 409 and refused['error']['reason'] == 'detection_request_conflict'
+        assert refused['request_id'] == command['request_id']
     assert campaigns[0].list_campaigns(READER) == []
     assert AcquisitionTasks(stack[0]).list(READER) == []
 
