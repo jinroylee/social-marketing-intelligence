@@ -78,17 +78,29 @@ class XRecentRoute:
     def __init__(self, config, *, monotonic=time.monotonic):
         self.config, self.monotonic = config, monotonic
 
+    def refusals(self, prepared, now, *, activation=False):
+        """Yield each code of an unsupported query or time bound, in the order of `validate`."""
+        query = prepared['settings']['query'].strip()
+        if not all(c.isalnum() or c in ' _-' for c in query):
+            yield polling_codes.LIVE_X_LITERAL_QUERY_REQUIRED
+        if instant(prepared['window_start']) < now - timedelta(days=7):
+            yield polling_codes.LIVE_X_RECENT_TIME_LIMIT
+        if not activation and instant(prepared['window_end']) > now - timedelta(seconds=30):
+            yield polling_codes.LIVE_X_INDEXING_DELAY
+        if len(self._url(prepared).encode()) > 2048:
+            yield polling_codes.LIVE_X_REQUEST_BYTE_LIMIT
+
     def validate(self, prepared, now, *, activation=False):
         """Reject unsupported query/time bounds before any chargeable dispatch."""
-        query = prepared['settings']['query'].strip()
-        require(all(c.isalnum() or c in ' _-' for c in query), polling_codes.LIVE_X_LITERAL_QUERY_REQUIRED)
-        require(instant(prepared['window_start']) >= now - timedelta(days=7), polling_codes.LIVE_X_RECENT_TIME_LIMIT)
-        require(activation or instant(prepared['window_end']) <= now - timedelta(seconds=30), polling_codes.LIVE_X_INDEXING_DELAY)
-        params = {'query': '"' + query + '"', 'start_time': prepared['window_start'], 'end_time': prepared['window_end'],
+        refusal = next(self.refusals(prepared, now, activation=activation), None)
+        if refusal is not None:
+            raise EvidenceError(refusal)
+        return self._url(prepared)
+
+    def _url(self, prepared):
+        params = {'query': '"' + prepared['settings']['query'].strip() + '"', 'start_time': prepared['window_start'], 'end_time': prepared['window_end'],
                   'max_results': MAX_RECORDS, 'sort_order': 'recency', 'post.fields': 'created_at,public_metrics'}
-        url = 'https://api.x.com/2/tweets/search/recent?' + urlencode(params)
-        require(len(url.encode()) <= 2048, polling_codes.LIVE_X_REQUEST_BYTE_LIMIT)
-        return url
+        return 'https://api.x.com/2/tweets/search/recent?' + urlencode(params)
 
     def collect(self, prepared, response_id, now):
         """Return validated captures and source-free receipt; unsuccessful calls stay uncertain."""

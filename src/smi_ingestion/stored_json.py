@@ -2,9 +2,22 @@
 
 import json
 import math
+import re
 from typing import Any
 
+from psycopg import DataError
+from psycopg.types.datetime import TimestamptzLoader
+from psycopg.types.json import set_json_loads
+
 UNREADABLE = '<unreadable stored json>'
+# The deepest stored JSON value that a read returns; a deeper value reads as unreadable.
+MAX_DEPTH = 32
+# The deepest container that ``cut_deep`` leaves for the decoder. Each reader applies ``bounded`` to a stored value or to one
+# field of it, so a container below this depth is already unreadable; the C decoder limit (about 9,938 on 3.12 and 3.13, about
+# 57,745 on 3.14) is never reached.
+DECODE_DEPTH = 2 * MAX_DEPTH
+# A JSON string (with its escapes) or one bracket; text between them holds no bracket.
+_TOKENS = re.compile(r'"[^"\\]*(?:\\.[^"\\]*)*"|[\[\]{}]')
 
 
 def _int_or_digits(digits: str) -> int | str:
@@ -76,3 +89,76 @@ def intact(value: Any) -> bool:
         elif isinstance(item, list):
             stack.extend(item)
     return True
+
+
+def bounded(value: Any) -> bool:
+    """Whether a decoded stored JSON value is intact and at most ``MAX_DEPTH`` deep (an iterative walk)."""
+    if not intact(value):
+        return False
+    stack = [(value, 1)]
+    while stack:
+        item, depth = stack.pop()
+        if isinstance(item, (dict, list)):
+            if depth > MAX_DEPTH:
+                return False
+            stack.extend((child, depth + 1) for child in (item.values() if isinstance(item, dict) else item))
+    return True
+
+
+def cut_deep(data: Any) -> Any:
+    """Replace each container that opens deeper than ``DECODE_DEPTH`` in one JSON text by ``NaN``.
+
+    ``marked_loads`` decodes ``NaN`` as ``DAMAGED``, so a too deep container damages only the field that holds it, and the
+    result does not depend on the recursion limit of the interpreter. The scan is iterative. Text that is not UTF-8 or not
+    balanced returns unchanged, and ``marked_loads`` refuses it.
+    """
+    if isinstance(data, (bytes, bytearray, memoryview)):
+        try:
+            text = bytes(data).decode()
+        except UnicodeDecodeError:
+            return bytes(data)
+    elif isinstance(data, str):
+        text = data
+    else:
+        return data
+    parts, depth, start, last = [], 0, None, 0
+    for match in _TOKENS.finditer(text):
+        mark = match.group()
+        if mark in ('[', '{'):
+            depth += 1
+            if depth == DECODE_DEPTH + 1 and start is None:
+                start = match.start()
+        elif mark in (']', '}'):
+            if start is not None and depth == DECODE_DEPTH + 1:
+                parts += [text[last:start], 'NaN']
+                start, last = None, match.end()
+            depth -= 1
+    if start is not None or depth != 0:
+        return text
+    return ''.join(parts) + text[last:] if parts else text
+
+
+def _shallow_loads(data: Any) -> Any:
+    return marked_loads(cut_deep(data))
+
+
+class _MarkedTimestamptzLoader(TimestamptzLoader):
+    """A stored time that Python cannot hold (``infinity``, year 10000) loads as ``DAMAGED``, never as a driver error."""
+
+    def load(self, data: Any) -> Any:
+        try:
+            return super().load(data)
+        except DataError:
+            return DAMAGED
+
+
+def marked_cursor(connection: Any) -> Any:
+    """A cursor of ``connection`` whose reads never raise for one damaged stored value.
+
+    JSON decodes with ``marked_loads`` after ``cut_deep``, and a time that Python cannot hold is ``DAMAGED``. The adapters of the
+    connection and of its other cursors do not change.
+    """
+    cursor = connection.cursor()
+    set_json_loads(_shallow_loads, cursor)
+    cursor.adapters.register_loader('timestamptz', _MarkedTimestamptzLoader)
+    return cursor

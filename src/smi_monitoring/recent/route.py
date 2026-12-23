@@ -22,12 +22,12 @@ METRICS = {
 
 
 def instant(value):
-    """Normalize an explicit timezone-aware timestamp to UTC."""
+    """Normalize an explicit timezone-aware timestamp to UTC; a time outside the range of the reader is invalid."""
     try:
         result = datetime.fromisoformat(value.replace('Z', '+00:00'))
         require(result.utcoffset() is not None, recent_codes.RECENT_X_TIMEZONE_REQUIRED)
         return result.astimezone(timezone.utc)
-    except (ValueError, AttributeError, TypeError) as error:
+    except (ValueError, AttributeError, TypeError, OverflowError) as error:
         raise EvidenceError(recent_codes.INVALID_RECENT_X_TIME) from error
 
 

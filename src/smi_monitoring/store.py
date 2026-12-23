@@ -4,15 +4,18 @@ import hashlib
 import json
 import uuid
 from pathlib import Path
+from typing import Literal
 
 from psycopg.types.json import Jsonb
 
 from smi_ingestion.db import Database
 from smi_ingestion.evidence_sets import ActorContext, EvidenceSetReader
+from smi_ingestion.stored_json import DAMAGED, marked_cursor
 from smi_knowledge import KnowledgeStore
 
 from .contracts import InvestigationScope, require, text
 from .recent import RecentMonitoring
+from .recent.documents import iso
 from .polling import RecentPolling
 from .alerts import QuantitativeAlerts
 from .semantic import SemanticAlerts
@@ -117,6 +120,23 @@ class MonitoringStore:
         return [{"investigation_id": str(row["id"]), "question": row["document"]["question"], "market_context": row["document"]["market_context"],
                  "scope_version": row["scope_version"], "insight_version": row["insight_version"], "owner_id": row["owner_id"]} for row in rows]
 
+    def newest_investigations(self, actor: ActorContext):
+        """Return the newest 50 questions with `created_at`, and the count of all; no source-derived finding text.
+
+        A stored value that cannot be read is `DAMAGED`; the read never raises for it.
+        """
+        actor.require_workspace(self.workspace_id)
+        with self.db.connect() as connection:
+            cursor = marked_cursor(connection)
+            rows = cursor.execute("SELECT i.id,i.owner_id,i.scope_version,i.insight_version,i.created_at,s.document FROM monitoring_investigations i "
+                                  "LEFT JOIN investigation_scopes s ON s.investigation_id=i.id AND s.version=i.scope_version WHERE i.workspace_id=%s "
+                                  "ORDER BY i.created_at DESC,i.id LIMIT 50", (self.workspace_id,)).fetchall()
+            count = cursor.execute("SELECT count(*) AS n FROM monitoring_investigations WHERE workspace_id=%s", (self.workspace_id,)).fetchone()["n"]
+        return [{"investigation_id": str(row["id"]), **{key: row["document"].get(key, DAMAGED) if isinstance(row["document"], dict) else DAMAGED
+                                                      for key in ("question", "market_context")},
+                 "scope_version": row["scope_version"], "insight_version": row["insight_version"], "owner_id": row["owner_id"],
+                 "created_at": iso(row["created_at"])} for row in rows], count
+
     def read_investigation(self, investigation_id, actor: ActorContext):
         """Reopen exact scope/answer history with attribution and current head versions."""
         actor.require_workspace(self.workspace_id)
@@ -179,7 +199,7 @@ class MonitoringStore:
             connection.execute("UPDATE monitoring_investigations SET insight_version=%s WHERE id=%s", (version, investigation_id))
         return {"status": "prepared", "insight_id": insight_id, "version": version, "coverage": coverage}
 
-    def read_insight(self, insight_id, actor: ActorContext, *, purpose: str = "display", include_synthetic: bool = False):
+    def read_insight(self, insight_id, actor: ActorContext, *, purpose: Literal["display", "process"] = "display", include_synthetic: bool = False):
         """Return immutable findings or policy/review tombstones, never substitute evidence."""
         actor.require_workspace(self.workspace_id)
         require(purpose in {"display", "process"}, "invalid_evidence_purpose")

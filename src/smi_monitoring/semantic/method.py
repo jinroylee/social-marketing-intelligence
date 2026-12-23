@@ -5,18 +5,18 @@ from dataclasses import asdict, dataclass
 
 from smi_campaigns.responses import generated_document
 from smi_ingestion.evidence import EvidenceError
+from smi_ingestion.stored_json import DAMAGED
 from smi_monitoring.contracts import require
 from smi_monitoring.recent import live_page_sample
+
+from . import codes
 
 METHOD_VERSION = 'bounded-quality-controversy-v1'
 LIVE_PAGE_VERSION = 'bounded-quality-controversy-live-page-v1'
 METHOD_VERSIONS = (METHOD_VERSION, LIVE_PAGE_VERSION)
 SCHEMA_VERSION = 'exact-post-quality-position-v1'
 POSITIONS = ('quality_concern', 'quality_counterposition', 'unresolved')
-LIMITS = ['provisional_automated_interpretation', 'semantic_entailment_not_verified',
-          'no_baseline_no_change_claim', 'not_complete_market_coverage',
-          'source_claims_not_independent_verification', 'no_external_search_or_scope_authority',
-          'positions_need_not_address_same_proposition', 'language_and_usefulness_not_human_validated']
+LIMITS = list(codes.METHOD_LIMITATIONS)
 
 
 @dataclass(frozen=True)
@@ -28,7 +28,7 @@ class ControversyThreshold:
 
     def __post_init__(self):
         require(all(type(v) is int and 1 <= v <= 20 for v in asdict(self).values())
-                and sum(asdict(self).values()) <= 20, 'invalid_controversy_threshold')
+                and sum(asdict(self).values()) <= 20, codes.INVALID_CONTROVERSY_THRESHOLD)
 
 
 def method_document(threshold, version=METHOD_VERSION):
@@ -63,14 +63,14 @@ def eligible(window, version=METHOD_VERSION):
     """
     limits = []
     if not all(window['current_permissions'].values()) or any(o['body'] is None for o in window['observations']):
-        limits.append('source_support_unavailable')
+        limits.append(codes.SOURCE_SUPPORT_UNAVAILABLE)
     sample = live_page_sample(window) if version == LIVE_PAGE_VERSION else 'not_live'
     if sample == 'incomplete' or (sample == 'not_live' and window['coverage']['collection_status'] != 'complete'):
-        limits.append('collection_incomplete')
+        limits.append(codes.COLLECTION_INCOMPLETE)
     if not window['observations']:
-        limits.append('no_recent_text')
+        limits.append(codes.NO_RECENT_TEXT)
     if len(window['observations']) > 20:
-        limits.append('model_input_capture_limit_exceeded')
+        limits.append(codes.MODEL_INPUT_CAPTURE_LIMIT_EXCEEDED)
     return limits
 
 
@@ -80,7 +80,7 @@ def saturation(window, version=METHOD_VERSION):
     It is stored with the claim, whatever the later status; position counts on such
     a window are lower bounds, so only a threshold crossing is a supported finding.
     """
-    return ['collection_saturated'] if version == LIVE_PAGE_VERSION and live_page_sample(window) == 'saturated_sample' else []
+    return [codes.COLLECTION_SATURATED] if version == LIVE_PAGE_VERSION and live_page_sample(window) == 'saturated_sample' else []
 
 
 def request_document(route, inputs):
@@ -112,7 +112,7 @@ def validate(response, inputs):
     """
     try:
         if response.get('status') != 'completed':
-            return {'status': 'incomplete', 'reason': 'model_response_incomplete'}
+            return {'status': codes.INCOMPLETE, 'reason': codes.MODEL_RESPONSE_INCOMPLETE}
         output = generated_document(response)
         require(isinstance(output, dict) and set(output) == {'judgments'}, 'invalid_semantic_output')
         judgments = output['judgments']
@@ -133,13 +133,34 @@ def validate(response, inputs):
             previous = native_positions.setdefault(post['native_id'], j['position'])
             require(previous == j['position'], 'conflicting_native_positions')
         by_id = {j['observation_id']: j for j in judgments}
-        return {'status': 'succeeded', 'reason': None, 'judgments': [by_id[o['observation_id']] for o in inputs['observations']]}
+        return {'status': codes.SUCCEEDED, 'reason': None, 'judgments': [by_id[o['observation_id']] for o in inputs['observations']]}
     except (KeyError, ValueError, TypeError, EvidenceError):
-        return {'status': 'invalid', 'reason': 'model_output_invalid_or_unsupported'}
+        return {'status': codes.INVALID, 'reason': codes.MODEL_OUTPUT_INVALID_OR_UNSUPPORTED}
+
+
+def position_counts(judgments):
+    """Count the distinct native posts of each position over read judgments (each has `native_id`)."""
+    return {position: len({j['native_id'] for j in judgments if j['position'] == position}) for position in POSITIONS}
 
 
 def significant(judgments, inputs, configuration):
     """Count distinct native identities, never repeated captures or model confidence."""
     native = {o['observation_id']: o['native_id'] for o in inputs['observations']}
-    return (len({native[j['observation_id']] for j in judgments if j['position'] == 'quality_concern'}) >= configuration['minimum_concern_posts']
-        and len({native[j['observation_id']] for j in judgments if j['position'] == 'quality_counterposition'}) >= configuration['minimum_counterposition_posts'])
+    counts = position_counts([{**j, 'native_id': native[j['observation_id']]} for j in judgments])
+    return (counts['quality_concern'] >= configuration['minimum_concern_posts']
+        and counts['quality_counterposition'] >= configuration['minimum_counterposition_posts'])
+
+
+def read_judgment(judgment, observations):
+    """Return a stored judgment with its native ID and exact excerpt, or `DAMAGED` when it does not fit the inputs."""
+    if not isinstance(judgment, dict) or set(judgment) != {'observation_id', 'position', 'start', 'end'}:
+        return DAMAGED
+    post = observations.get(judgment['observation_id']) if isinstance(judgment['observation_id'], str) else None
+    start, end = judgment['start'], judgment['end']
+    if post is None or judgment['position'] not in POSITIONS:
+        return DAMAGED
+    if start is None and end is None:
+        return {**judgment, 'native_id': post['native_id'], 'excerpt': None}
+    if type(start) is not int or type(end) is not int or not 0 <= start < end <= len(post['text']):
+        return DAMAGED
+    return {**judgment, 'native_id': post['native_id'], 'excerpt': post['text'][start:end]}

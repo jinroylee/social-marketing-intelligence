@@ -6,15 +6,26 @@ from dataclasses import asdict, dataclass
 from datetime import datetime, timezone
 from pathlib import Path
 
+from psycopg import sql
 from psycopg.types.json import Jsonb
 
+from smi_ingestion.evidence import EvidenceError
+from smi_ingestion.stored_json import DAMAGED, bounded, marked_cursor
 from smi_monitoring.contracts import require
 from smi_monitoring.recent import RecentMonitoring, live_page_sample
+from smi_monitoring.recent.documents import iso, recorded_window, window_readable
 from smi_monitoring.recent.route import fingerprint, instant
+from smi_monitoring.recent.rules import StateUnreadable
+
+from . import codes
 
 V1 = 'distinct-post-volume-v1'
 LIVE_PAGE = 'distinct-post-volume-live-page-v1'
 METHOD_VERSIONS = (V1, LIVE_PAGE)
+# The version that both product compositions pass; the omitted argument stays version 1.
+PRODUCT_METHOD_VERSION = V1
+MAX_ASSESSMENTS = 5000
+MAX_REQUESTS = 20000
 _UNCERTAINTY = {V1: 'Synthetic fixture sample only; not independent statistical proof or complete market coverage.',
                 LIVE_PAGE: 'Sample only: one recent-search page or a synthetic fixture; not independent statistical proof or complete market coverage.'}
 _OMITTED = object()
@@ -30,8 +41,8 @@ class VolumeThreshold:
 
     def __post_init__(self):
         for value in asdict(self).values():
-            require(type(value) is int and 1 <= value <= 100, 'invalid_volume_threshold')
-        require(self.minimum_ratio >= 2, 'invalid_volume_threshold')
+            require(type(value) is int and 1 <= value <= 100, codes.INVALID_VOLUME_THRESHOLD)
+        require(self.minimum_ratio >= 2, codes.INVALID_VOLUME_THRESHOLD)
 
 
 def method_document(version, threshold):
@@ -45,24 +56,24 @@ def method_document(version, threshold):
 def _comparability(baseline, detection):
     limitations = []
     if baseline is None:
-        limitations.append('baseline_missing')
+        limitations.append(codes.BASELINE_MISSING)
     else:
         if {o['native_id'] for o in baseline['observations']} & {o['native_id'] for o in detection['observations']}:
-            limitations.append('native_publication_incomparable')
+            limitations.append(codes.NATIVE_PUBLICATION_INCOMPARABLE)
         if baseline['topic_key'] != detection['topic_key']:
-            limitations.append('topic_incomparable')
+            limitations.append(codes.TOPIC_INCOMPARABLE)
         bs, be = instant(baseline['window_start']), instant(baseline['window_end'])
         ds, de = instant(detection['window_start']), instant(detection['window_end'])
         if be - bs != de - ds or be > ds:
-            limitations.append('windows_incomparable')
-        for field in ('query', 'cadence_minutes', 'max_records', 'source_policy_id'):
+            limitations.append(codes.WINDOWS_INCOMPARABLE)
+        for field, code in codes.CONFIGURATION_INCOMPARABLE.items():
             if baseline['configuration'][field] != detection['configuration'][field]:
-                limitations.append(field + '_incomparable')
-        for field in ('route', 'version', 'synthetic', 'sampling', 'max_records'):
+                limitations.append(code)
+        for field, code in codes.ACQUISITION_INCOMPARABLE.items():
             if field not in baseline['acquisition'] or field not in detection['acquisition']:
-                limitations.append(field + '_unrecorded')
+                limitations.append(codes.ACQUISITION_UNRECORDED[field])
             elif baseline['acquisition'][field] != detection['acquisition'][field]:
-                limitations.append(field + '_incomparable')
+                limitations.append(code)
     return limitations
 
 
@@ -77,20 +88,20 @@ def _evaluate(baseline, detection, configuration):
         if window is None:
             continue
         if window['coverage']['collection_status'] != 'complete':
-            limitations.append('collection_incomplete')
+            limitations.append(codes.COLLECTION_INCOMPLETE)
         if not window['support_permitted'] or any(o['body'] is None for o in window['observations']):
-            limitations.append('source_support_unavailable')
+            limitations.append(codes.SOURCE_SUPPORT_UNAVAILABLE)
     if limitations:
-        return 'not_assessable', sorted(set(limitations)), None
+        return codes.NOT_ASSESSABLE, sorted(set(limitations)), None
     before = len({o['native_id'] for o in baseline['observations']})
     after = len({o['native_id'] for o in detection['observations']})
     if before < configuration['minimum_baseline_posts']:
-        return 'not_assessable', ['baseline_below_minimum'], None
+        return codes.NOT_ASSESSABLE, [codes.BASELINE_BELOW_MINIMUM], None
     comparison = {'baseline_posts': before, 'detection_posts': after,
                   'increase_posts': after - before, 'ratio': after / before}
     significant = (after - before >= configuration['minimum_increase_posts']
                    and after >= before * configuration['minimum_ratio'])
-    return 'significant_change' if significant else 'no_change', [], comparison
+    return codes.SIGNIFICANT_CHANGE if significant else codes.NO_CHANGE, [], comparison
 
 
 def _evaluate_live_page(baseline, detection, configuration):
@@ -111,32 +122,46 @@ def _evaluate_live_page(baseline, detection, configuration):
         if sample == 'saturated_sample':
             saturated.add(name)
         elif sample == 'incomplete' or (sample == 'not_live' and window['coverage']['collection_status'] != 'complete'):
-            limitations.append('collection_incomplete')
+            limitations.append(codes.COLLECTION_INCOMPLETE)
         if not _supported(window):
-            limitations.append('source_support_unavailable')
-    marks = ['collection_saturated'] if saturated else []
+            limitations.append(codes.SOURCE_SUPPORT_UNAVAILABLE)
+    marks = [codes.COLLECTION_SATURATED] if saturated else []
     if limitations or 'baseline' in saturated:
-        return 'not_assessable', sorted(set(limitations + marks)), None
+        return codes.NOT_ASSESSABLE, sorted(set(limitations + marks)), None
     before = len({o['native_id'] for o in baseline['observations']})
     after = len({o['native_id'] for o in detection['observations']})
     if before < configuration['minimum_baseline_posts']:
-        return 'not_assessable', sorted({'baseline_below_minimum', *marks}), None
+        return codes.NOT_ASSESSABLE, sorted({codes.BASELINE_BELOW_MINIMUM, *marks}), None
     comparison = {'baseline_posts': before, 'detection_posts': after, 'increase_posts': after - before,
                   'ratio': after / before, 'detection_count_bound': 'lower_bound' if saturated else 'exact'}
     significant = (after - before >= configuration['minimum_increase_posts']
                    and after >= before * configuration['minimum_ratio'])
     if significant:
-        return 'significant_change', marks, comparison
+        return codes.SIGNIFICANT_CHANGE, marks, comparison
     if saturated:
-        return 'not_assessable', marks, None
-    return 'no_change', [], comparison
+        return codes.NOT_ASSESSABLE, marks, None
+    return codes.NO_CHANGE, [], comparison
 
 
 _EVALUATORS = {V1: _evaluate, LIVE_PAGE: _evaluate_live_page}
 
 
+def _configuration(method):
+    """Return the threshold of a stored method document, or None when it cannot be read."""
+    configuration = method.get('configuration')
+    try:
+        return asdict(VolumeThreshold(**configuration))
+    except (TypeError, EvidenceError):
+        return None
+
+
+def _limitations(stored, computed):
+    readable = isinstance(stored, list) and all(isinstance(code, str) for code in stored)
+    return sorted({*stored, *computed}) if readable else DAMAGED
+
+
 def _stored_version(method):
-    version = method.get('version') if isinstance(method, dict) else None
+    version = method.get('version') if isinstance(method, dict) and bounded(method) else None
     return version if isinstance(version, str) and version in _EVALUATORS else None
 
 
@@ -171,7 +196,7 @@ class QuantitativeAlerts:
         """
         if method_version is _OMITTED:
             method_version = V1
-        require(type(method_version) is str and method_version in METHOD_VERSIONS, 'unsupported_volume_method_version')
+        require(type(method_version) is str and method_version in METHOD_VERSIONS, codes.UNSUPPORTED_VOLUME_METHOD_VERSION)
         self.method_version = method_version
         self.recent, self.db, self.workspace_id = recent, recent.db, recent.workspace_id
         self.threshold = threshold
@@ -185,56 +210,74 @@ class QuantitativeAlerts:
         with self.db.connect() as connection:
             connection.execute(Path(__file__).with_name('schema.sql').read_text())
 
-    def _windows(self, connection, row, actor, purpose):
-        return {name: self.recent.read_window_in_transaction(connection, row[name + '_window_id'], actor, purpose=purpose)
-                if row[name + '_window_id'] else None for name in ('baseline', 'detection')}
+    def _windows(self, moment, row, purpose):
+        return {name: moment.window(row[name + '_window_id'], purpose) if row[name + '_window_id'] else None for name in ('baseline', 'detection')}
+
+    def _count(self, connection, table):
+        return connection.execute(sql.SQL('SELECT count(*) AS n FROM {} WHERE workspace_id=%s').format(sql.Identifier(table)), (self.workspace_id,)).fetchone()['n']
+
+    def _assessment_available(self, connection):
+        return self._count(connection, 'monitoring_volume_assessments') < MAX_ASSESSMENTS
+
+    def _request_available(self, connection):
+        return self._count(connection, 'monitoring_detection_requests') < MAX_REQUESTS
+
+    def accepts_assessment(self, moment):
+        """Return whether `detect` can save a new assessment now: a threshold is configured and both row limits allow it."""
+        return self.threshold is not None and self._assessment_available(moment.connection) and self._request_available(moment.connection)
 
     def detect(self, detection_window_id, baseline_window_id, actor, *, request_id):
         """Save a configured comparison; identical requests and pairs reopen history.
 
         Missing baseline is a durable limitation. Changed inputs/configuration or
         actor under the same request conflict. New requests for a saved pair retain
-        its first decision, including any original limitation.
+        its first decision, including any original limitation. A new assessment of a
+        window whose stored documents cannot be read raises `StateUnreadable` and writes nothing.
         """
+        return self.detect_with_disposition(detection_window_id, baseline_window_id, actor, request_id=request_id)['assessment']
+
+    def detect_with_disposition(self, detection_window_id, baseline_window_id, actor, *, request_id):
+        """Return `{'status': 'assessed' | 'duplicate', 'assessment': <the detect result>}`; see `detect`."""
         if actor.kind == 'automation' and actor.actor_id in self.automations:
             actor.require_workspace(self.workspace_id)
         else:
             self.recent.require_operator(actor)
-        require(self.threshold is not None, 'volume_threshold_unconfigured')
-        require(isinstance(request_id, str) and 1 <= len(request_id) <= 200, 'invalid_detection_request')
+        require(self.threshold is not None, codes.VOLUME_THRESHOLD_UNCONFIGURED)
+        require(isinstance(request_id, str) and 1 <= len(request_id) <= 200, codes.INVALID_DETECTION_REQUEST)
         try:
             detection_window_id = str(uuid.UUID(detection_window_id))
             baseline_window_id = str(uuid.UUID(baseline_window_id)) if baseline_window_id is not None else None
         except (ValueError, TypeError, AttributeError):
-            require(False, 'invalid_monitoring_window_id')
+            require(False, codes.INVALID_MONITORING_WINDOW_ID)
         method = method_document(self.method_version, self.threshold)
         pair = fingerprint({'detection': detection_window_id, 'baseline': baseline_window_id, 'method': method})
         request_digest = fingerprint({'pair': pair, 'actor': actor.actor_id, 'kind': actor.kind})
         with self.db.connect() as connection:
-            # The public window read acquires the recent owner's workspace policy lock.
-            windows = self._windows(connection, {'detection_window_id': detection_window_id,
-                'baseline_window_id': baseline_window_id}, actor, 'process')
+            # The snapshot acquires the recent owner's workspace policy lock until this commit.
+            moment = self.recent.snapshot(connection)
+            windows = self._windows(moment, {'detection_window_id': detection_window_id, 'baseline_window_id': baseline_window_id}, 'process')
             previous = connection.execute('SELECT * FROM monitoring_detection_requests WHERE workspace_id=%s AND request_id=%s', (self.workspace_id, request_id)).fetchone()
             if previous:
-                require(previous['request_digest'] == request_digest, 'detection_request_conflict')
-                return self._read(connection, previous['assessment_id'], actor)
+                require(previous['request_digest'] == request_digest, codes.DETECTION_REQUEST_CONFLICT)
+                return {'status': 'duplicate', 'assessment': self._read(moment, previous['assessment_id'])}
             row = connection.execute('SELECT id FROM monitoring_volume_assessments WHERE workspace_id=%s AND pair_digest=%s', (self.workspace_id, pair)).fetchone()
             if row:
                 assessment_id = row['id']
             else:
-                count = connection.execute('SELECT count(*) AS n FROM monitoring_volume_assessments WHERE workspace_id=%s', (self.workspace_id,)).fetchone()['n']
-                require(count < 5000, 'monitoring_assessment_limit')
+                require(self._assessment_available(connection), codes.MONITORING_ASSESSMENT_LIMIT)
+                recorded = {name: window and recorded_window(window) for name, window in windows.items()}
+                if not all(window is None or window_readable(window) for window in recorded.values()):
+                    raise StateUnreadable
                 assessment_id = uuid.uuid4()
-                outcome, limitations, _ = _EVALUATORS[self.method_version](windows['baseline'], windows['detection'], method['configuration'])
+                outcome, limitations, _ = _EVALUATORS[self.method_version](recorded['baseline'], recorded['detection'], method['configuration'])
                 now = instant(self.clock().isoformat())
                 connection.execute('INSERT INTO monitoring_volume_assessments(id,workspace_id,detection_window_id,baseline_window_id,pair_digest,method,outcome,limitations,recorded_by,actor_kind,recorded_at) VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)',
                     (assessment_id, self.workspace_id, detection_window_id, baseline_window_id, pair, Jsonb(method), outcome, Jsonb(limitations), actor.actor_id, actor.kind, now))
-                if outcome == 'significant_change':
+                if outcome == codes.SIGNIFICANT_CHANGE:
                     connection.execute('INSERT INTO monitoring_alerts(id,assessment_id,notification_id,created_at) VALUES (%s,%s,%s,%s)', (uuid.uuid4(), assessment_id, uuid.uuid4(), now))
-            count = connection.execute('SELECT count(*) AS n FROM monitoring_detection_requests WHERE workspace_id=%s', (self.workspace_id,)).fetchone()['n']
-            require(count < 20000, 'monitoring_detection_request_limit')
+            require(self._request_available(connection), codes.MONITORING_DETECTION_REQUEST_LIMIT)
             connection.execute('INSERT INTO monitoring_detection_requests(workspace_id,request_id,request_digest,assessment_id) VALUES (%s,%s,%s,%s)', (self.workspace_id, request_id, request_digest, assessment_id))
-            return self._read(connection, assessment_id, actor)
+            return {'status': 'duplicate' if row else 'assessed', 'assessment': self._read(moment, assessment_id)}
 
     def requested(self, request_ids, actor):
         """Return the subset of exact detection request IDs that already have an assessment."""
@@ -249,22 +292,27 @@ class QuantitativeAlerts:
                                       (self.workspace_id, ids)).fetchall()
         return frozenset(r['request_id'] for r in rows)
 
-    def _read(self, connection, assessment_id, actor):
-        row = connection.execute('SELECT a.*,l.id AS alert_id,l.notification_id FROM monitoring_volume_assessments a LEFT JOIN monitoring_alerts l ON l.assessment_id=a.id WHERE a.id=%s AND a.workspace_id=%s', (assessment_id, self.workspace_id)).fetchone()
-        require(row is not None, 'monitoring_assessment_not_found')
-        windows = self._windows(connection, row, actor, 'display')
-        processing = self._windows(connection, row, actor, 'process')
+    def _read(self, moment, assessment_id):
+        row = marked_cursor(moment.connection).execute('SELECT a.*,l.id AS alert_id,l.notification_id FROM monitoring_volume_assessments a LEFT JOIN monitoring_alerts l ON l.assessment_id=a.id WHERE a.id=%s AND a.workspace_id=%s', (assessment_id, self.workspace_id)).fetchone()
+        require(row is not None, codes.MONITORING_ASSESSMENT_NOT_FOUND)
+        windows, processing = self._windows(moment, row, 'display'), self._windows(moment, row, 'process')
         version = _stored_version(row['method'])
+        configuration = _configuration(row['method']) if version else None
+        both = [window for window in (*windows.values(), *processing.values()) if window is not None]
+        comparison = None
         if version is None:
             # An unregistered stored version is reported, never re-evaluated or rewritten.
-            limitations, process_limits, comparison = ['method_version_unsupported'], [], None
-            unavailable = True
+            limitations, unavailable = [codes.METHOD_VERSION_UNSUPPORTED], True
+        elif configuration is None or not all(window_readable(window) for window in both):
+            # A damaged document supports no comparison, and it is not evidence for a new limitation.
+            unavailable = not all(_supported(window) for window in both)
+            limitations = [codes.SOURCE_SUPPORT_UNAVAILABLE] if unavailable else []
         else:
             evaluate = _EVALUATORS[version]
-            _, limitations, comparison = evaluate(windows['baseline'], windows['detection'], row['method']['configuration'])
-            _, process_limits, _ = evaluate(processing['baseline'], processing['detection'], row['method']['configuration'])
-            unavailable = 'source_support_unavailable' in limitations or 'source_support_unavailable' in process_limits
-        if unavailable or row['outcome'] == 'not_assessable':
+            _, limitations, comparison = evaluate(windows['baseline'], windows['detection'], configuration)
+            limitations = limitations + evaluate(processing['baseline'], processing['detection'], configuration)[1]
+            unavailable = codes.SOURCE_SUPPORT_UNAVAILABLE in limitations
+        if unavailable or row['outcome'] == codes.NOT_ASSESSABLE:
             comparison = None
         # Alert evidence requires both purposes. Independent recent display reads
         # retain their own narrower permission contract.
@@ -285,30 +333,52 @@ class QuantitativeAlerts:
         return {'assessment_id': str(row['id']), 'alert_id': str(row['alert_id']) if row['alert_id'] else None,
                 'notification_id': str(row['notification_id']) if row['notification_id'] else None,
                 'outcome': row['outcome'], 'current_support': 'unavailable' if unavailable else 'available',
-                'limitations': sorted(set(row['limitations'] + limitations + process_limits)), 'comparison': comparison,
+                'limitations': _limitations(row['limitations'], limitations), 'comparison': comparison,
                 'method': row['method'], 'windows': windows, 'recorded_by': row['recorded_by'],
-                'actor_kind': row['actor_kind'], 'recorded_at': row['recorded_at'].isoformat()}
+                'actor_kind': row['actor_kind'], 'recorded_at': iso(row['recorded_at'])}
 
     def read_assessment(self, assessment_id, actor):
         """Reopen exact original assessment and current permitted window evidence."""
         actor.require_workspace(self.workspace_id)
         with self.db.connect() as connection:
-            return self._read(connection, assessment_id, actor)
+            return self._read(self.recent.snapshot(connection), assessment_id)
+
+    def assessment(self, moment, assessment_id):
+        """Return the `read_assessment` document at the moment of a recent snapshot; `moment.validity()` then covers it."""
+        return self._read(moment, assessment_id)
+
+    def page(self, moment, *, topic=None, before=None, limit=25):
+        """Return one page of the full history, newest first, and the count of the rows that the filter keeps.
+
+        `topic` keeps the assessments whose detection window belongs to that topic ID.
+        `before` is `(position, assessment_id)` of the last row of the page before; each
+        row carries its own as `position`.
+        """
+        values = {'workspace': self.workspace_id, 'topic': topic, 'position': before and before[0], 'id': before and before[1], 'limit': limit}
+        cursor = marked_cursor(moment.connection)
+        rows = cursor.execute('SELECT a.id,trunc(extract(epoch FROM a.recorded_at)*1000000)::text AS position FROM monitoring_volume_assessments a '
+                              'JOIN monitoring_windows w ON w.id=a.detection_window_id WHERE a.workspace_id=%(workspace)s AND (%(topic)s::uuid IS NULL OR w.topic_id=%(topic)s::uuid) '
+                              'AND (%(position)s::text IS NULL OR (trunc(extract(epoch FROM a.recorded_at)*1000000),a.id)<(%(position)s::numeric,%(id)s::uuid)) '
+                              'ORDER BY a.recorded_at DESC,a.id DESC LIMIT %(limit)s', values).fetchall()
+        count = cursor.execute('SELECT count(*) AS n FROM monitoring_volume_assessments a JOIN monitoring_windows w ON w.id=a.detection_window_id '
+                               'WHERE a.workspace_id=%(workspace)s AND (%(topic)s::uuid IS NULL OR w.topic_id=%(topic)s::uuid)', values).fetchone()['n']
+        return [{**self._read(moment, row['id']), 'position': row['position']} for row in rows], count
 
     def read_alert(self, alert_id, actor, *, connection=None):
         """Reopen exact support; caller transactions retain policy locks through commit."""
         actor.require_workspace(self.workspace_id)
         with nullcontext(connection) if connection is not None else self.db.connect() as connection:
             row = connection.execute('SELECT a.id FROM monitoring_volume_assessments a JOIN monitoring_alerts l ON l.assessment_id=a.id WHERE l.id=%s AND a.workspace_id=%s', (alert_id, self.workspace_id)).fetchone()
-            require(row is not None, 'monitoring_alert_not_found')
-            return self._read(connection, row['id'], actor)
+            require(row is not None, codes.MONITORING_ALERT_NOT_FOUND)
+            return self._read(self.recent.snapshot(connection), row['id'])
 
     def history(self, actor):
         """List latest 100 assessments including explicit non-alert limitations."""
         actor.require_workspace(self.workspace_id)
         with self.db.connect() as connection:
             rows = connection.execute('SELECT id FROM monitoring_volume_assessments WHERE workspace_id=%s ORDER BY recorded_at DESC,id DESC LIMIT 100', (self.workspace_id,)).fetchall()
-            return [self._read(connection, r['id'], actor) for r in rows]
+            moment = self.recent.snapshot(connection)
+            return [self._read(moment, r['id']) for r in rows]
 
     def notifications(self, actor):
         """Read latest 100 local notifications; an uninstalled optional owner is empty."""
@@ -317,9 +387,9 @@ class QuantitativeAlerts:
             if connection.execute("SELECT to_regclass('monitoring_alerts') AS relation").fetchone()['relation'] is None:
                 return []
             rows = connection.execute('SELECT a.id FROM monitoring_volume_assessments a JOIN monitoring_alerts l ON l.assessment_id=a.id WHERE a.workspace_id=%s ORDER BY l.created_at DESC,l.id DESC LIMIT 100', (self.workspace_id,)).fetchall()
-            result = []
+            result, moment = [], self.recent.snapshot(connection)
             for row in rows:
-                assessment = self._read(connection, row['id'], actor)
+                assessment = self._read(moment, row['id'])
                 message = _message(assessment)
                 result.append({'notification_id': assessment['notification_id'], 'alert_id': assessment['alert_id'],
                     'created_at': assessment['recorded_at'], 'href': '/monitoring/alerts/' + assessment['alert_id'],
