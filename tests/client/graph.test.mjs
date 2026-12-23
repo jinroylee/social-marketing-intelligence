@@ -1585,3 +1585,52 @@ test('P31 P71 a reached entity is not listed as an entity match', async () => {
     s.screen.close();
   }
 });
+
+// S18 sign-off: lost checks of the edited tests/test_graph.py, carried on the screen -------------------------------------------
+
+test('S18-SO1 P35 a label with markup is its exact text in the row and the inspector, and makes no element', async () => {
+  // Base journey test: the HTML page held '&lt;script&gt;graph-handle&lt;/script&gt;' and not '<script>graph-handle</script>'. The
+  // JSON page now holds the raw label; the screen writes it as text.
+  const MARKUP = '<script>graph-handle</script>';
+  const relabel = envelope => ({...envelope, data: {...envelope.data,
+    nodes: envelope.data.nodes.map(node => (node.entity_id === ID.A ? {...node, label: MARKUP} : node))}});
+  const s = setup({server: {page: read => relabel(serve({withdrawn: false}, read))}});
+  await s.settle();
+  const name = s.row(`e:${ID.A}`).querySelectorAll('[data-graph-name]')[0].textContent;
+  assert.ok(name.startsWith(`${MARKUP}, `), name);
+  assert.ok(!s.row(`e:${ID.B}`).textContent.includes(MARKUP), 'control: another row keeps its own label');
+  s.click(s.control(s.row(`e:${ID.A}`), 'select'));
+  await s.settle();
+  assert.ok(s.inspector().querySelectorAll('[data-graph-name]').some(node => node.textContent.startsWith(MARKUP)));
+  assert.ok(!s.document.elements().some(node => node.tagName === 'SCRIPT'));
+  s.screen.close();
+});
+
+test('S18-SO2 P17 a refused filter keeps the typed values and the shown rows; a refused branch read names the bounds and filters', async () => {
+  // Base multi-hop test: the 422 page kept `max_hops` 99 in its form and still showed the selected entity label.
+  const s = setup({server: {page: read => (read.query.root ? errorEnvelope('invalid_request', RETRY.NEW_HUMAN_REQUEST) : serve({withdrawn: false}, read))}});
+  await s.settle();
+  const rows = s.rows();
+  const nameA = s.row(`e:${ID.A}`).querySelectorAll('[data-graph-name]')[0].textContent;
+  assert.ok(rows.includes(`e:${ID.A}`) && nameA);
+  field(s, '[data-graph-filters]', 'max_hops').value = '99';
+  submit(s, '[data-graph-filters]');
+  await s.settle();
+  assert.equal(s.q('[data-graph-filter-status]').textContent, T('graph.filters.range'));
+  assert.equal(field(s, '[data-graph-filters]', 'max_hops').value, '99');
+  assert.deepEqual(s.rows(), rows);
+  assert.ok(!s.pageReads().some(call => call.includes('max_hops')), 'nothing was sent');
+  field(s, '[data-graph-filters]', 'max_hops').value = '';
+  field(s, '[data-graph-filters]', 'observation').value = OTHER;
+  submit(s, '[data-graph-filters]');
+  await s.settle();
+  s.click(s.control(s.row(`e:${ID.A}`), 'expand'));
+  await s.settle();
+  assert.deepEqual(s.reads.at(-1).query.observation, [OTHER]);
+  const failed = s.document.elements().filter(node => node.getAttribute?.('data-graph-notice') === 'failed').map(node => node.textContent);
+  assert.equal(failed.length, 1);
+  assert.ok(failed[0].endsWith(` ${T('graph.filters.retry')}`), failed[0]);
+  assert.equal(field(s, '[data-graph-filters]', 'observation').value, OTHER);
+  assert.ok(s.row(`e:${ID.A}`).querySelectorAll('[data-graph-name]')[0].textContent.startsWith(nameA.split(', ')[0]));
+  s.screen.close();
+});

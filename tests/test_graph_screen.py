@@ -333,6 +333,23 @@ def test_ac4_gr1_unknown_and_foreign_search_is_404(served, stack):
         refused(HttpApi(client.app, url).get(f'{SEARCHES}/{search_id}'), 404, 'not_found')
 
 
+def test_s18_signoff_pr_branch_read_of_a_foreign_workspace_is_404(served, stack):
+    """Sign-off lost check of the base journey test (``request(url, path=selection)[0] == 404`` in a foreign workspace): the
+    edited line reads GR1; this reads the PR branch page of the same root, which the own workspace serves (a positive control)."""
+    f1, client, _ = served
+    path = f'{SEARCHES}/{saved(client)}/pages'
+    status, seed = client.get(path)
+    assert status == 200, seed
+    root = seed['data']['nodes'][0]['entity_id']
+    status, branch = client.get(f'{path}?root={root}')
+    assert status == 200 and branch['data']['status'] in {'ok', 'empty'}, branch
+    with running(ReviewApp(stack[0], workspace_id='foreign')) as url:
+        status, document = HttpApi(client.app, url).get(f'{path}?root={root}')
+    # The PR error shape of S17 (``test_graph_pages.py``): the code, no data, no echo of the root.
+    assert status == 404 and document['kind'] == 'error' and document['error']['code'] == 'not_found', document
+    assert document['data'] == {} and root not in json.dumps(document)
+
+
 def test_ac4_gr1_an_unlisted_owner_code_is_503(served, monkeypatch):
     from smi_ingestion.evidence import EvidenceError
     from smi_knowledge.graph import KnowledgeGraph
