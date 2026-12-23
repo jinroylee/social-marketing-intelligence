@@ -11,6 +11,7 @@ Round 3 findings that are MINOR (evidence in reviews/S18-r3/):
 - S18-R3-P4 (parity check V4): the relationship heading of the inspector names more hops than the list holds (P36).
 - S18-R3-P5 (parity check V5): the predicate filter needs codes that the screen does not show (P50, P51).
   (P3 to P5 had one Validator report and no blind votes; they stay known issues because they are MINOR. The parity finding V6, assertions that cannot fail in tests/test_graph.py, is corrected by the coordinator decision in S18-r3fix: it touches an owner check.)
+- S18-R3CHK-V2 (focused check after round 3): the R10 frontier count of the model checker uses the reducer's own replay metadata, so a narrow mutation (drop a policy page's metadata only while another target is pending) survives depth 10; the unit test catches it, the product is correct.
 
 Known limits (not findings):
 - A damaged stored `queried_at` or `created_at` in the knowledge graph owner read (`KnowledgeGraph.read`, the page route) still gives a 503 for that read. This is S17 behaviour before S18 (PRE-EXISTING); S18 fixed the GR1 header. Round 2 candidate C5 was rejected by 2 of 3 votes for this reason.
