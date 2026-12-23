@@ -573,14 +573,16 @@ def test_http_multi_hop_filters_back_reopen_errors_and_exact_source_detail(stack
         assert first.id in supports(request(url, path=selected_path)[2])
         # P6: the labelled path holds the first label before the revocation and no label after it.
         assert 'FIRST-SOURCE-LABEL' in request(url, path=labelled_path)[2]
+        # R3CHK-V1: the selected path holds the caption before the revocation (a positive control).
+        assert 'visible caption' in request(url, path=selected_path)[2]
         evidence.revoke(first.id)
         status, _, hidden = request(url, path=selected_path)
         assert status == 200
         assert json.loads(hidden)['data']['status'] == 'root_unavailable'
-        hidden = request(url, path=labelled_path)[2]
-        assert 'FIRST-SOURCE-LABEL' not in hidden
-        assert 'SECOND-SOURCE-LABEL' not in hidden
         assert 'visible caption' not in hidden
+        hidden_labelled = request(url, path=labelled_path)[2]
+        assert 'FIRST-SOURCE-LABEL' not in hidden_labelled
+        assert 'SECOND-SOURCE-LABEL' not in hidden_labelled
         error = request(url, path=bad_path)[2]
         assert 'FIRST-SOURCE-LABEL' not in error
         assert 'SECOND-SOURCE-LABEL' not in error
