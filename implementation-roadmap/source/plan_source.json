@@ -2693,8 +2693,8 @@
   "built_foundations": {
     "FR-B08": "Installed bounded submission and explicit worker. The optional smi-runtime run process (S09) executes admitted tasks continuously under one configured automation.",
     "FR-C01": "Partial target. Gated official polling software installed. The optional smi-runtime run process (S09) polls activated topics continuously. S19 adds saturation and receipt-time projections. Live use stays unverified.",
-    "FR-C02": "Partial target. Configured comparable-window sampled volume installed. S19 adds a live-page volume method version that is not enabled while W02 is open. Engagement method future.",
-    "FR-C03": "Partial target. Provisional sample product-quality positions installed, with no baseline/change claim. S19 adds a live-page controversy method version that is not enabled while W02 is open. Sentiment/semantic shift future.",
+    "FR-C02": "Partial target. Configured comparable-window sampled volume installed. S19 added a live-page volume method version. The product uses it from S20, under the W02 acceptance of 2026-12-02. Engagement method future.",
+    "FR-C03": "Partial target. Provisional sample product-quality positions installed, with no baseline/change claim. S19 added a live-page controversy method version. The product uses it from S20, under the W02 acceptance of 2026-12-02. Sentiment/semantic shift future.",
     "FR-L01": "Installed bounded read-only one-task lineage, not a full orchestration console. S09 adds a source-free runtime health read (per-component state, last attempt, last success and next due).",
     "FR-P01": "Installed bounded schedule registrations/authority. The optional smi-runtime run process (S09) advances due schedule ticks.",
     "FR-P03": "Installed bounded (S11): an optional operator selection policy orders the candidates of one pinned sample by recency bucket and engagement. Without the policy, source response order. The live route requests one record. Trend is deferred beyond the pilot. Decision S11-Q2 stands: trend stays unknown.",

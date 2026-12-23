@@ -436,8 +436,13 @@ def test_r69_no_source_construction_passes_method_version():
         for node in ast.walk(ast.parse(path.read_text())):
             if isinstance(node, ast.Call) and getattr(node.func, 'id', getattr(node.func, 'attr', None)) in OWNERS:
                 calls.append(str(path.relative_to(root)))
-                assert all(k.arg != 'method_version' and k.arg is not None for k in node.keywords), path
+                versions = [ast.unparse(k.value) for k in node.keywords if k.arg == 'method_version']
+                product = str(path.relative_to(root)) in {'smi_review/app.py', 'smi_review/configuration/composition.py'}
+                assert len(versions) == (1 if product else 0), path
+                assert all(value.rsplit('.', 1)[-1] == 'PRODUCT_METHOD_VERSION' for value in versions), path
+                assert all(k.arg is not None for k in node.keywords), path
                 assert len(node.args) <= 1, path
+    assert calls.count('smi_review/app.py') == 2 and calls.count('smi_review/configuration/composition.py') == 1
     assert {'smi_review/app.py', 'smi_monitoring/context/store.py', 'smi_monitoring/store.py', 'smi_review/quality/store.py'} <= set(calls)
     for path in root.rglob('*.py'):
         text = path.read_text()
@@ -458,32 +463,31 @@ def review_app(stack, recent, **kwargs):
 
 
 def test_r69_review_application_constructs_v1_owners_and_rejects_method_version_fields(stack, tmp_path):
-    from test_review import form, request, running
+    import uuid
+    from decisions_support import served
     recent, slots = live_store(stack, tmp_path), Slots()
     baseline, detection = live_pair(recent, slots, 2, 5)
     app = review_app(stack, recent, monitoring_operator=True, monitoring_threshold=THRESHOLD)
-    assert app.alerts.method_version == V1 and app.semantic_alerts.method_version == 'bounded-quality-controversy-v1'
+    assert app.alerts.method_version == LIVE and app.semantic_alerts.method_version == 'bounded-quality-controversy-live-page-v1'
     for owner in (app.monitoring, app.alert_investigations, app.promotions):
         for value in vars(owner).values():
             if isinstance(value, QuantitativeAlerts):
                 assert value.method_version == V1
-    with running(app) as url:
-        action = '/monitoring/assessments'
-        _, _, page = request(url, path=action)
-        fields = form(page, action)
-        fields.update(detection_window_id=[detection], baseline_window_id=[baseline], request_id=['forged-version'])
+    with served(app) as client:
+        action = '/monitoring/assessments/volume'
+        command = {'request_id': str(uuid.UUID(int=1)), 'payload': {'detection_window_id': detection, 'baseline_window_id': baseline}}
         for value in (LIVE, V1):
-            status, _, page = request(url, 'POST', action, {**fields, 'method_version': [value]})
-            assert status == 422 and 'invalid_form' in page
+            status, refused = client.post(action, {**command, 'payload': {**command['payload'], 'method_version': value}})
+            assert status == 400 and refused['error']['reason'] == 'invalid_monitoring_request'
         with recent.db.connect() as connection:
             assert connection.execute('SELECT count(*) AS n FROM monitoring_volume_assessments').fetchone()['n'] == 0
             assert connection.execute('SELECT count(*) AS n FROM monitoring_detection_requests').fetchone()['n'] == 0
-        status, _, _ = request(url, 'POST', action + '?method_version=' + LIVE, fields)
-        assert status in {303, 404, 422}
-        status, _, _ = request(url, 'POST', action, {**fields, 'request_id': ['plain']})
-        assert status == 303
-    versions = {r['method']['version'] for r in alerts(recent).history(READER)}
-    assert versions == {V1}
+        status, _ = client.post(action + '?method_version=' + V1, command)
+        assert status == 400
+        status, _ = client.post(action, {**command, 'request_id': str(uuid.UUID(int=2))})
+        assert status == 200
+    versions = [r['method']['version'] for r in alerts(recent).history(READER)]
+    assert versions == [LIVE]
 
 
 def test_r86_installed_views_render_a_live_page_assessment(stack, tmp_path):

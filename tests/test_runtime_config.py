@@ -195,7 +195,7 @@ def test_ac3_composed_runtime_grants_only_its_automation(tmp_path):
     assert runtime.tasks.authority.schedule_operators == frozenset()
     assert runtime.polling.workers == frozenset({composed.app.worker.actor_id, 'local-runtime'})
     assert runtime.alerts.automations == frozenset({'local-runtime'})
-    assert runtime.alerts.method_version == 'distinct-post-volume-v1'
+    assert runtime.alerts.method_version == 'distinct-post-volume-live-page-v1'
     assert composed.app.tasks.authority.runtime_automations == frozenset()
     assert composed.app.tasks.authority.schedule_automations == frozenset()
     assert runtime.instance_id is None

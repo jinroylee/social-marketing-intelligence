@@ -30,6 +30,7 @@ from smi_monitoring.context import AlertInvestigations
 from smi_monitoring.promotion import MonitoringPromotion
 from smi_monitoring.recent import OfflineXRoute, RecentMonitoring
 from smi_monitoring.polling import RecentPolling
+from smi_monitoring import alerts, semantic
 from smi_monitoring.alerts import QuantitativeAlerts, VolumeThreshold
 from smi_monitoring.semantic import ControversyThreshold, SemanticAlerts
 from smi_runtime import RuntimeStore
@@ -81,9 +82,9 @@ class ReviewApp:
         self.monitoring = MonitoringStore(db, workspace_id)
         self.recent = RecentMonitoring(db, workspace_id, route=recent_x_route, operators=frozenset({actor_id}) if monitoring_operator else frozenset(), clock=monitoring_clock)
         self.recent_polling = RecentPolling(self.recent)
-        self.alerts = QuantitativeAlerts(self.recent, threshold=monitoring_threshold, clock=monitoring_clock)
+        self.alerts = QuantitativeAlerts(self.recent, threshold=monitoring_threshold, clock=monitoring_clock, method_version=alerts.PRODUCT_METHOD_VERSION)
         self.semantic_alerts = SemanticAlerts(self.recent, threshold=monitoring_controversy_threshold, model_route=model_route if semantic_model_enabled else None,
-            model_transport=model_transport, model_credential=model_credential, clock=monitoring_clock)
+            model_transport=model_transport, model_credential=model_credential, clock=monitoring_clock, method_version=semantic.PRODUCT_METHOD_VERSION)
         self.alert_investigations = AlertInvestigations(self.recent)
         self.promotions = MonitoringPromotion(self.recent, EvidenceStore(db, None))
         self.monitoring_operator = monitoring_operator

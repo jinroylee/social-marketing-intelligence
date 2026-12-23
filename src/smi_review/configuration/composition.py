@@ -18,7 +18,7 @@ from smi_monitoring.polling import LiveXConfig, RecentPolling
 from smi_monitoring.recent import OfflineXRoute
 from smi_ingestion.evidence_sets import EvidenceSetReader
 from smi_knowledge import KnowledgeStore
-from smi_monitoring.alerts import QuantitativeAlerts
+from smi_monitoring.alerts import PRODUCT_METHOD_VERSION, QuantitativeAlerts
 from smi_monitoring.recent import RecentMonitoring
 from smi_runtime import LocalRuntime
 from smi_runtime import codes as runtime_codes
@@ -84,7 +84,8 @@ class PilotComposition:
         x = config.route('x_recent')
         polling = RecentPolling(recent, config=LiveXConfig(x.enabled and x.mode == 'provider', x.operation_authorized,
             x.source_use_authorized, self._environment.get(x.credential_env)), workers=frozenset({self.app.worker.actor_id, automation}))
-        alerts = QuantitativeAlerts(recent, threshold=config.volume_threshold, clock=clock, automations=frozenset({automation}))
+        alerts = QuantitativeAlerts(recent, threshold=config.volume_threshold, clock=clock, automations=frozenset({automation}),
+                                    method_version=PRODUCT_METHOD_VERSION)
         components = settings.components
         maintenance = runtime_codes.MAINTENANCE in components
         return LocalRuntime(db, workspace, settings, interval_seconds=config.runtime_interval_seconds,

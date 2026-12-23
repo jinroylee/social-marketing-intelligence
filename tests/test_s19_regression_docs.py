@@ -20,8 +20,8 @@ no_external_io = recent_no_external_io
 ROOT = Path(__file__).parents[1]
 MONITORING = ROOT / 'docs' / 'monitoring.md'
 DECISION = ROOT / 'implementation-roadmap' / 'decisions' / '002-x-metric-measurement-time.md'
-ADRS = {'docs/adr/0019-source-free-quantitative-alert-history.md': '94cdbcb9e21da8b7dccf54272f5cfc8a221d5e44e30ac56914808f3d7bb519c5',
-        'docs/adr/0023-bounded-recent-x-poll-authority.md': '8c002e7346a2629539fe93307744491351611ad6a496160901f9ad4a91eab16f'}
+ADRS = {'docs/adr/0019-source-free-quantitative-alert-history.md': 'dfc3a767b9e7fff2ee53df4b8ab92486abb13aa49ae9899a31e38c9709b686b7',
+        'docs/adr/0023-bounded-recent-x-poll-authority.md': 'f006cc1eeeb7eafa52ff1962dba0c44623205e231dfde9fb7127a558be9764e0'}
 MONITORING_HEADINGS = ['# Independent monitoring', '## Scope and preparation', '## Revisions and policy', '## Browser workflow',
     '## Bounded offline recent X evidence', '### Topic and policy operations', '### Poll identity, source times and coverage',
     '### Reopen and lifecycle', '## Configured quantitative volume assessments', '## Bounded provisional quality-controversy assessments',
@@ -79,6 +79,12 @@ def test_r15_r19_no_cli_flag_or_path_input_selects_a_method_version():
     for path in ('src/smi_ingestion/cli.py', 'src/smi_review/server.py', 'src/smi_review/configuration/settings.py',
                  'src/smi_review/configuration/entrypoints.py', 'src/smi_review/configuration/operator.py', 'src/smi_review/app.py'):
         text = (ROOT / path).read_text()
+        # The review application passes the owner constant; no input of it selects a version.
+        if path == 'src/smi_review/app.py':
+            assert text.count('method_version') == 2
+            for owner in ('alerts', 'semantic'):
+                assert text.count(f'method_version={owner}.PRODUCT_METHOD_VERSION') == 1
+            text = text.replace('method_version', '')
         for token in ('method_version', 'method-version', 'live-page', 'live_page'):
             assert token not in text, (path, token)
 
@@ -110,7 +116,7 @@ def test_r30_decision_file_holds_the_draft_and_keeps_its_status():
     text = DECISION.read_text()
     headings = [line for line in text.splitlines() if line.startswith('#')]
     assert [h for h in headings if h in DECISION_HEADINGS] == DECISION_HEADINGS
-    assert 'Status: open, actual human direction pending. Ask at plan start.' in text
+    assert re.search(r'^Status: resolved\. The product owner accepted the three rules on 2026-12-02 \(decision D8\)\.', text, re.M)
     assert 'not accepted' in text.lower()
     for fact in ('ADR 0019', 'ADR 0023', 'docs/monitoring.md', 'distinct-post-volume-live-page-v1',
                  'bounded-quality-controversy-live-page-v1', 'upper bound'):

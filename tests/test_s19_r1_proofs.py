@@ -36,27 +36,26 @@ def semantic_rows(recent):
 # --- R69: semantic form field and query parameter ----------------------------------------------------
 
 def test_r69_semantic_form_and_query_method_version_are_rejected(stack, tmp_path):
-    from test_review import form, request, running
+    import uuid
+    from decisions_support import served
     recent = live_store(stack, tmp_path)
     window_id = window(recent, 4, saturated=True)
     owner, _, model = semantic(recent)
     app = review_app(stack, recent, monitoring_operator=True, monitoring_controversy_threshold=CONTROVERSY,
                      model_route=owner.model_route, model_transport=model, model_credential=owner.model_credential)
-    assert app.semantic_alerts.method_version == V1_CONTROVERSY
-    with running(app) as url:
-        action = '/monitoring/semantic-assessments'
-        status, _, page = request(url, path=action)
-        assert status == 200
-        fields = form(page, action)
-        fields.update(window_id=[window_id], request_id=['semantic-forged-version'])
+    assert app.semantic_alerts.method_version == LIVE_CONTROVERSY
+    with served(app) as client:
+        action = '/monitoring/assessments/controversy'
+        command = {'request_id': str(uuid.UUID(int=1)), 'payload': {'window_id': window_id}}
         for value in (LIVE_CONTROVERSY, V1_CONTROVERSY):
-            status, _, page = request(url, 'POST', action, {**fields, 'method_version': [value]})
-            assert status == 422 and 'invalid_form' in page
+            status, refused = client.post(action, {**command, 'payload': {**command['payload'], 'method_version': value}})
+            assert status == 400 and refused['error']['reason'] == 'invalid_monitoring_request'
             assert semantic_rows(recent) == (0, 0)
-        request(url, 'POST', action + '?method_version=' + LIVE_CONTROVERSY, {**fields, 'request_id': ['semantic-query']})
+        status, _ = client.post(action + '?method_version=' + V1_CONTROVERSY, {**command, 'request_id': str(uuid.UUID(int=2))})
+        assert status == 400 and semantic_rows(recent) == (0, 0)
     history = owner.history(READER)
-    assert all(record['method']['version'] == V1_CONTROVERSY for record in history)
-    assert LIVE_CONTROVERSY not in json.dumps(history)
+    assert all(record['method']['version'] == LIVE_CONTROVERSY for record in history)
+    assert V1_CONTROVERSY not in json.dumps(history)
     assert model.calls == []
 
 

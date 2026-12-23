@@ -12,7 +12,7 @@ Read [the implementation sequence](implementation-sequence.md). It lists all 45 
 | --- | --- |
 | [`implementation-sequence.md`](implementation-sequence.md) | Entry point: the order, blockers, milestones, critical path, parallel waves and user decisions |
 | [`specs/`](specs/01-stable-verification-clock.md) | 45 specs. The header of each spec gives the size, execution mode, owners and direct blockers |
-| [`decisions/`](decisions/000-product-map.md) | The decision map, the open decisions W01 (richer agent, blocks S39) and W02 (live X windows, blocks no spec), and the record of the owner compliance decisions of 2026-12-02 (003) |
+| [`decisions/`](decisions/000-product-map.md) | The decision map, the open decision W01 (richer agent, blocks S39), the accepted decision W02 (live X windows, 2026-12-02), and the record of the owner compliance decisions of 2026-12-02 (003) |
 | [`gap-analysis.md`](gap-analysis.md) | A comparison of the installed foundations with the approved target |
 | [`architecture-target.md`](architecture-target.md) | The proposed module ownership and shared contracts |
 | [`traceability.md`](traceability.md) | Maps each of the 99 requirement IDs and three r2 UI IDs to its specs and acceptance checks |

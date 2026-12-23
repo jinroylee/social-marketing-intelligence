@@ -22,12 +22,12 @@ from smi_monitoring.recent.route import fingerprint, instant
 from smi_monitoring.recent.rules import StateUnreadable
 
 from . import codes
-from .method import (ControversyThreshold, LIMITS, METHOD_VERSION, METHOD_VERSIONS, context, eligible, method_document,
+from .method import (ControversyThreshold, LIMITS, LIVE_PAGE_VERSION, METHOD_VERSION, METHOD_VERSIONS, context, eligible, method_document,
                      read_judgment, request_document, saturation, significant, validate)
 from smi_costs import codes as cost_codes
 
-# The version that the product composition passes; the omitted argument stays version 1.
-PRODUCT_METHOD_VERSION = METHOD_VERSION
+# The version that the product composition passes (W02, accepted 2026-12-02); the omitted argument stays version 1.
+PRODUCT_METHOD_VERSION = LIVE_PAGE_VERSION
 MAX_ASSESSMENTS = 5000
 MAX_REQUESTS = 20000
 _OMITTED = object()
@@ -48,7 +48,7 @@ class SemanticAlerts:
         """`method_version` selects `bounded-quality-controversy-v1` (default when omitted)
         or `bounded-quality-controversy-live-page-v1`; any other value, including
         `None`, raises `unsupported_controversy_method_version` before any database
-        use. Product composition omits it while W02 is open.
+        use. The product composition passes `PRODUCT_METHOD_VERSION` (W02 is accepted).
         """
         if method_version is _OMITTED:
             method_version = METHOD_VERSION

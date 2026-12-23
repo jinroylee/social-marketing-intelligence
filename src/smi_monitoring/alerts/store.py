@@ -22,8 +22,8 @@ from . import codes
 V1 = 'distinct-post-volume-v1'
 LIVE_PAGE = 'distinct-post-volume-live-page-v1'
 METHOD_VERSIONS = (V1, LIVE_PAGE)
-# The version that both product compositions pass; the omitted argument stays version 1.
-PRODUCT_METHOD_VERSION = V1
+# The version that the product compositions pass (W02, accepted 2026-12-02); the omitted argument stays version 1.
+PRODUCT_METHOD_VERSION = LIVE_PAGE
 MAX_ASSESSMENTS = 5000
 MAX_REQUESTS = 20000
 _UNCERTAINTY = {V1: 'Synthetic fixture sample only; not independent statistical proof or complete market coverage.',
@@ -191,8 +191,8 @@ class QuantitativeAlerts:
                  automations=frozenset()):
         """`method_version` selects `distinct-post-volume-v1` (default when omitted) or
         `distinct-post-volume-live-page-v1`; any other value, including `None`, raises
-        `unsupported_volume_method_version` before any database use. Product
-        composition omits it while W02 is open.
+        `unsupported_volume_method_version` before any database use. The product
+        compositions pass `PRODUCT_METHOD_VERSION` (W02 is accepted).
         """
         if method_version is _OMITTED:
             method_version = V1
