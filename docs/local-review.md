@@ -536,7 +536,7 @@ S20 replaces the topic, capture and assessment pages with the monitoring workspa
 
 A read makes no source request, no model call and no KB query. MR1, MR2, MR3, MR7 and MR9 are source-free. The four governed reads give `content_state` `governed` with the times and the frontier of the recent owner. Each list with a limit gives its count, and MR3, MR4, MR5 and MR7 give `next_cursor`, so each saved record stays reachable through the pages. Each reply fits 1,048,576 bytes.
 
-A stored value that the reader cannot read is `{state: "unreadable", code: "monitoring_value_unreadable"}`. The other fields keep their values. A policy that cannot be read permits no use. A topic whose settings cannot be read offers no activation and no collection.
+A stored value that the reader cannot read is `{state: "unreadable", code: "monitoring_value_unreadable"}`. The other fields keep their values. A policy that cannot be read permits no use. A topic whose settings or enabled activation cannot be read offers no activation and no collection; MC2 and MC4 then answer 409 `monitoring_state_unreadable`. A new revision (MC1) or a pause (MC3) repairs the topic.
 
 A sentence that a producer stored does not go into a reply. The reply has a code, for example `uncertainty_volume_live_page`, and the client shows the catalog text of the code.
 

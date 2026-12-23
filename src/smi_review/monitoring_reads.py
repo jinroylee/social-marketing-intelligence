@@ -788,7 +788,8 @@ class MonitoringReads:
             return ()
         offered = {'configure_topic': moment.accepts_revision(topic), 'activate_topic': data['activation_blockers'] == [],
                    'pause_topic': data['polling_state'] not in ('not_activated', 'paused'),
-                   'collect_offline': self.recent.route is not None and moment.accepts_collection(topic, moment.settings(topic)),
+                   'collect_offline': (self.recent.route is not None and moment.accepts_collection(topic, moment.settings(topic))
+                                       and self.polling.activation_readable(moment.connection, topic['topic_key'])),
                    'assess_volume': self.volume.accepts_assessment(moment), 'assess_controversy': self.controversy.accepts_assessment(moment)}
         return tuple(name for name, offer in offered.items() if offer)
 
@@ -929,7 +930,8 @@ class MonitoringReads:
     def collect(self, context, command: dict) -> ApiRead:
         """MC4: collect one offline window; every refusal of the local file is ``recent_x_fixture_unavailable``."""
         try:
-            found = self.recent.poll(command['topic_key'], command['window_end'], self.reviewer(), expected_version=command['expected_head'])
+            found = self.recent.poll(command['topic_key'], command['window_end'], self.reviewer(), expected_version=command['expected_head'],
+                                     readable=self.polling.activation_readable)
         except OWNER_REFUSALS as error:
             code = getattr(error, 'code', None)
             if code in _FIXTURE_CODES or code in _FIXTURE_TIME and not is_unreadable(time(command['window_end'])):

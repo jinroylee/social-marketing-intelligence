@@ -13,7 +13,7 @@ from psycopg.types.json import Jsonb
 from smi_costs import UsageAccounting, DeferredProviderOperationAdapter, DeferredProviderResult
 from smi_ingestion.evidence import EvidenceError
 from smi_ingestion.evidence_sets import ActorContext
-from smi_ingestion.stored_json import DAMAGED, marked_cursor
+from smi_ingestion.stored_json import DAMAGED, bounded, marked_cursor
 from smi_monitoring.contracts import require
 from smi_monitoring.recent.documents import iso
 from smi_monitoring.recent.route import fingerprint, instant
@@ -71,7 +71,8 @@ class RecentPolling:
 
         `require_runnable=True` also refuses an activation whose first window `run_due` could
         not collect: the run-time checks apply at the first instant at which that window is
-        due, and an attempted interval raises `IntervalAttempted`.
+        due, and an attempted interval raises `IntervalAttempted`. An enabled activation that
+        cannot be read raises `StateUnreadable`.
         """
         self.recent.require_operator(actor)
         require(type(expected_topic_version) is int and expected_topic_version > 0, recent_codes.INVALID_RECENT_X_VERSION)
@@ -83,6 +84,8 @@ class RecentPolling:
             if previous:
                 require(previous['request_digest'] == hashed, polling_codes.MONITORING_POLL_ACTIVATION_CONFLICT)
                 return {'activation_id': str(previous['id']), 'status': polling_codes.DUPLICATE}
+            if require_runnable and not self.activation_readable(connection, key):
+                raise StateUnreadable
             prepared = self.recent.prepare_collection_in_transaction(connection, key, first_window_end, actor, for_activation=True,
                                                                         max_new_records=NEW_RECORDS if require_runnable else 0)
             previous = connection.execute('SELECT * FROM monitoring_poll_activations WHERE workspace_id=%s AND request_id=%s', (self.workspace_id, request_id)).fetchone()
@@ -136,6 +139,11 @@ class RecentPolling:
 
     def _enabled(self, connection, key):
         return marked_cursor(connection).execute('SELECT * FROM monitoring_poll_activations WHERE workspace_id=%s AND topic_key=%s AND enabled', (self.workspace_id, key)).fetchone()
+
+    def activation_readable(self, connection, key):
+        """Report whether the topic has no enabled activation, or one whose stored configuration can be read."""
+        activation = self._enabled(connection, key) if self._installed(connection) else None
+        return activation is None or isinstance(activation['configuration'], dict) and bounded(activation['configuration'])
 
     def _attempt_state(self, connection, key, end):
         row = connection.execute('SELECT state FROM monitoring_poll_occurrences WHERE workspace_id=%s AND topic_key=%s AND window_end=%s', (self.workspace_id, key, end)).fetchone()
@@ -191,7 +199,10 @@ class RecentPolling:
         return ('stalled' if reason else 'active'), reason
 
     def topic_view(self, moment, topic):
-        """Return the polling part of one topic: state, activations, attempts, the next boundary and its blockers."""
+        """Return the polling part of one topic: state, activations, attempts, the next boundary and its blockers.
+
+        The blockers are `None` when the current settings or the enabled activation cannot be read.
+        """
         key, connection = topic['topic_key'], moment.connection
         if not self._installed(connection):
             return {**self.topic_state(moment, topic), 'activations': [], 'activation_count': 0, 'attempts': [], 'attempt_count': 0,
@@ -211,7 +222,7 @@ class RecentPolling:
                 'attempts': [_attempt(row) for row in attempts],
                 'attempt_count': self._count(connection, 'monitoring_poll_occurrences', key),
                 'suggested_first_window_end': iso(boundary),
-                'activation_blockers': None if settings is None else self._blockers(moment, topic, settings, boundary)}
+                'activation_blockers': None if settings is None or not self.activation_readable(connection, key) else self._blockers(moment, topic, settings, boundary)}
 
     def _next_boundary(self, moment, key, cadence):
         """Return the first cadence boundary after the read that has no attempt of the topic."""

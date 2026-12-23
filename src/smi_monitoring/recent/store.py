@@ -274,13 +274,15 @@ class RecentMonitoring:
         """Count every retained capture record of the workspace, tombstones included."""
         return connection.execute('SELECT count(*) AS n FROM recent_x_observations WHERE workspace_id=%s', (self.workspace_id,)).fetchone()['n']
 
-    def poll(self, key, window_end, actor, *, expected_version=None):
+    def poll(self, key, window_end, actor, *, expected_version=None, readable=None):
         """Collect one bounded local fixture; retries reopen the original logical window.
 
         An existing window for the topic and end reopens before any document read and
         before `expected_version`, so it reopens after an edit and outside the end rules.
         With `expected_version` another current topic version raises `TopicVersionConflict`
         and a settings document that cannot be read raises `StateUnreadable`; both write nothing.
+        `readable(connection, key)` is the same check for state that another owner keeps
+        about the topic; it runs in this transaction, and a false result raises `StateUnreadable`.
         """
         self.require_operator(actor)
         end = instant(window_end)
@@ -290,6 +292,8 @@ class RecentMonitoring:
             existing = connection.execute('SELECT id FROM monitoring_windows WHERE topic_id=%s AND window_end=%s', (self._topic(connection, key)['id'], end)).fetchone()
             if existing:
                 return {'status': 'duplicate', 'window_id': str(existing['id'])}
+            if readable is not None and not readable(connection, key):
+                raise StateUnreadable
             prepared = self.prepare_collection_in_transaction(connection, key, window_end, actor)
             if expected_version is not None and prepared['version'] != expected_version:
                 raise TopicVersionConflict(recent_codes.MONITORING_TOPIC_VERSION_CONFLICT, expected_version, prepared['version'])
