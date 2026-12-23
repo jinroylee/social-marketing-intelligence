@@ -1,0 +1,178 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Semantic X assessment · Social Marketing Intelligence</title><link rel="stylesheet" href="/static/review.css"><script type="module" src="/static/client/entry.mjs"></script></head>
+<body><a class="skip" href="#main" data-i18n="shell.skip">Skip to content</a>
+<header class="workspace-header"><a class="wordmark" href="/">SMI<span>Social Marketing Intelligence</span></a>
+<div class="workspace-context"><span data-i18n="shell.workspace">Local workspace</span>: local<br><span data-i18n="shell.reviewer">Reviewer:</span> <strong>monitoring-operator</strong></div>
+<div class="language-switch" role="group" aria-label="Interface language" data-i18n-label="shell.language"><button type="button" data-locale="en" lang="en">EN</button><button type="button" data-locale="ko" lang="ko">한국어</button></div>
+<a href="/inbox" data-i18n="nav.inbox">Inbox</a></header>
+<div class="app-shell"><aside class="workspace-nav" aria-label="Workspace destinations" data-i18n-label="shell.navigation"><section><h2 data-i18n="shell.primary">Workspace</h2><nav><a href="/" data-destination="campaigns" data-i18n="nav.campaigns">Campaigns</a><a href="/knowledge/questions" data-destination="assistant" data-i18n="nav.assistant">Knowledge assistant</a><a href="/monitoring/topics" data-destination="monitoring" data-i18n="nav.monitoring">Market monitoring</a><a href="/knowledge/graph" data-destination="graph" data-i18n="nav.graph">Knowledge graph</a></nav></section><section><h2 data-i18n="shell.operations">Operations</h2><nav><a href="/tasks" data-destination="pipeline" data-i18n="nav.pipeline">Pipeline &amp; lineage</a><a href="/schedules" data-destination="discovery" data-i18n="nav.discovery">Scheduled discovery</a><a href="/costs" data-destination="spending" data-i18n="nav.spending">Spending</a><a href="/inbox" data-destination="inbox" data-i18n="nav.inbox">Inbox</a><a href="/" data-destination="learning" data-i18n="nav.learning" data-i18n-title="shell.learningHelp" title="Open a campaign to review measurement and learning.">Measurement &amp; learning</a></nav></section><section><h2 data-i18n="shell.tools">More tools</h2><nav><a href="/investigations" data-destination="investigations" data-i18n="nav.investigations">Investigations</a><a href="/knowledge/search" data-destination="search" data-i18n="nav.search">Knowledge search</a><a href="/knowledge/publications" data-destination="publications" data-i18n="nav.publications">Knowledge publications</a><a href="/proposals" data-destination="proposals" data-i18n="nav.proposals">Proposals</a></nav></section></aside>
+<main id="main"><p class="legacy-notice" data-i18n="shell.legacyNote">This workflow is currently in English. Your original inputs and source text stay unchanged.</p><p data-client-status role="status" data-i18n="shell.loading">Loading interface</p><p data-locale-status role="status"></p><div class="legacy-content" lang="en"><p><a href="/monitoring/semantic-assessments">← Semantic assessment history</a> · <a href="/inbox">Inbox</a></p><h1>Semantic X assessment</h1><p>Provisional automated interpretation. Position labels and exact quotations do not verify semantic entailment, sentiment, controversy, language accuracy or marketer usefulness. This is distinct from a quantitative measurement.</p><p>Status: succeeded · historical outcome: no_signal · current support: available · usable finding: True · reason: None</p><p>Comparison: {&quot;baseline_window_id&quot;: null, &quot;change_status&quot;: &quot;not_assessed&quot;}</p><section class="panel"><p>Provisional position: quality_concern · <a href="/monitoring/observations/89c7a145-c61e-4f3c-8c0a-c459c6b374a7">Exact source capture 1</a></p><blockquote>cushion sample 1</blockquote><p>Exact source span [0, 16); source claim remains unverified.</p></section><section class="panel"><p>Provisional position: unresolved · <a href="/monitoring/observations/eeef974e-35fb-49c2-acb4-88bd718d8216">Exact source capture 2</a></p></section><p>Limitations: language_and_usefulness_not_human_validated, no_baseline_no_change_claim, no_external_search_or_scope_authority, not_complete_market_coverage, positions_need_not_address_same_proposition, provisional_automated_interpretation, semantic_entailment_not_verified, source_claims_not_independent_verification</p><h2>Pinned method and model</h2><pre>{
+  &quot;method&quot;: {
+    &quot;name&quot;: &quot;possible_quality_controversy&quot;,
+    &quot;version&quot;: &quot;bounded-quality-controversy-live-page-v1&quot;,
+    &quot;input_limit&quot;: 20,
+    &quot;uncertainty&quot;: &quot;Provisional model positions, not verified sentiment, controversy, statistical significance or market change.&quot;,
+    &quot;significance&quot;: &quot;configured_mixed_position_sample_signal&quot;,
+    &quot;configuration&quot;: {
+      &quot;minimum_concern_posts&quot;: 2,
+      &quot;minimum_counterposition_posts&quot;: 2
+    },
+    &quot;schema_version&quot;: &quot;exact-post-quality-position-v1&quot;,
+    &quot;context_byte_limit&quot;: 131072
+  },
+  &quot;configuration&quot;: {
+    &quot;model&quot;: &quot;synthetic-responses-model-v1&quot;,
+    &quot;provider&quot;: &quot;openai-responses&quot;,
+    &quot;scope_id&quot;: &quot;semantic-model&quot;,
+    &quot;execution&quot;: &quot;simulated_only&quot;,
+    &quot;input_weight&quot;: &quot;1&quot;,
+    &quot;rate_version&quot;: &quot;synthetic-rates-v1&quot;,
+    &quot;cached_weight&quot;: &quot;0.5&quot;,
+    &quot;model_version&quot;: &quot;synthetic-model-revision-v1&quot;,
+    &quot;output_weight&quot;: &quot;2&quot;,
+    &quot;execution_mode&quot;: &quot;simulated&quot;,
+    &quot;timeout_seconds&quot;: 2,
+    &quot;max_input_tokens&quot;: 4000,
+    &quot;max_output_tokens&quot;: 500,
+    &quot;max_request_bytes&quot;: 100000,
+    &quot;cache_write_weight&quot;: &quot;1.5&quot;,
+    &quot;max_response_bytes&quot;: 20000,
+    &quot;measurement_policy&quot;: &quot;synthetic-transport-input-bound-v1&quot;,
+    &quot;model_contract_version&quot;: null
+  }
+}</pre><p>Requested by monitoring-operator (human) at 2026-10-28T12:01:00+00:00. Generated by monitoring-quality-model (automation).</p><p>Full prepared model-input capture IDs: 89c7a145-c61e-4f3c-8c0a-c459c6b374a7, eeef974e-35fb-49c2-acb4-88bd718d8216; exact input digest: 984c5299022ee8482c954fa5da8829615acd1df8eea531606bd575534f5c292f</p><p><a href="/costs/92850dca-d58a-4fcd-898e-afe4a8151220">Attributable model cost</a></p><pre>{
+  &quot;input_tokens&quot;: 100,
+  &quot;total_tokens&quot;: 140,
+  &quot;cached_tokens&quot;: 20,
+  &quot;output_tokens&quot;: 40,
+  &quot;reasoning_tokens&quot;: 12,
+  &quot;cache_write_tokens&quot;: 10
+}</pre><h2>Original collection window and current support</h2><p><a href="/monitoring/topics/cushion">← Topic</a></p><h1>Recent X collection window</h1><p>Window ID: 876ec9f4-b58b-4527-9008-db05328f3233 · <a href="/monitoring/assessments">Assess volume</a></p><p>2026-10-28T06:00:00+00:00 → 2026-10-28T08:00:00+00:00</p><p>Market coverage: unknown</p><pre>{
+  &quot;coverage&quot;: {
+    &quot;query&quot;: &quot;cushion&quot;,
+    &quot;limits&quot;: &quot;One bounded recent-search page; pagination is not followed. Market coverage is unknown.&quot;,
+    &quot;baseline&quot;: null,
+    &quot;field_coverage&quot;: &quot;partial&quot;,
+    &quot;market_coverage&quot;: &quot;unknown&quot;,
+    &quot;scanned_records&quot;: 2,
+    &quot;publication_from&quot;: &quot;2026-10-28T06:00:00+00:00&quot;,
+    &quot;selected_records&quot;: 2,
+    &quot;collection_status&quot;: &quot;partial&quot;,
+    &quot;duplicate_records&quot;: 0,
+    &quot;withdrawn_records&quot;: 0,
+    &quot;publication_before&quot;: &quot;2026-10-28T08:00:00+00:00&quot;,
+    &quot;record_limit_reached&quot;: false,
+    &quot;unassessable_records&quot;: 0
+  },
+  &quot;acquisition&quot;: {
+    &quot;route&quot;: &quot;x-recent-search&quot;,
+    &quot;bounds&quot;: {
+      &quot;max_records&quot;: 10,
+      &quot;max_requests&quot;: 1,
+      &quot;max_request_bytes&quot;: 2048,
+      &quot;max_response_bytes&quot;: 65536,
+      &quot;max_elapsed_seconds&quot;: 20,
+      &quot;socket_timeout_seconds&quot;: 15,
+      &quot;minimum_interval_seconds&quot;: 2
+    },
+    &quot;version&quot;: &quot;x-recent-search-v1&quot;,
+    &quot;requests&quot;: 1,
+    &quot;sampling&quot;: {
+      &quot;method&quot;: &quot;literal-query-recent-page-v1&quot;,
+      &quot;max_seconds&quot;: 20,
+      &quot;record_schema&quot;: &quot;x-api-v2-recent-v1&quot;,
+      &quot;file_byte_limit&quot;: 65536,
+      &quot;file_record_limit&quot;: 10
+    },
+    &quot;synthetic&quot;: false,
+    &quot;bytes_read&quot;: 345,
+    &quot;max_records&quot;: 10,
+    &quot;response_id&quot;: &quot;36c37b40-15c9-49e6-b6e9-588082f936fd&quot;,
+    &quot;retrieved_at&quot;: &quot;2026-10-28T10:01:00+00:00&quot;,
+    &quot;request_bytes&quot;: 222,
+    &quot;policy_version&quot;: 1,
+    &quot;elapsed_seconds&quot;: 0.25,
+    &quot;response_sha256&quot;: &quot;229c34f206df47f5b3b81b55e8d8e9c05223190ea67ca552ce1bd9672a4ab9e5&quot;,
+    &quot;response_status&quot;: 200,
+    &quot;cooldown_seconds&quot;: 0,
+    &quot;returned_records&quot;: 2,
+    &quot;declared_coverage&quot;: &quot;partial&quot;,
+    &quot;policy_context_id&quot;: &quot;offline-x&quot;,
+    &quot;pagination_remaining&quot;: false
+  },
+  &quot;topic_revision_id&quot;: &quot;d189571c-c2e8-4ccc-ab92-bea5124613d4&quot;,
+  &quot;collected_by&quot;: &quot;monitoring-operator&quot;,
+  &quot;imported_at&quot;: &quot;2026-10-28T10:01:00+00:00&quot;
+}</pre><section class="panel"><h2>X post 1</h2><p><a href="/monitoring/observations/89c7a145-c61e-4f3c-8c0a-c459c6b374a7">Capture detail</a> · <a href="https://x.com/i/status/1" rel="noreferrer">Source reference</a></p><p class="lede">cushion sample 1</p><p>Source metrics: {&quot;like_count&quot;: 1, &quot;reply_count&quot;: 0, &quot;repost_count&quot;: 0}</p><dl><dt>captured_at</dt><dd>Unknown</dd><dt>published_at</dt><dd>2026-10-28T07:30:00+00:00</dd><dt>metric_measured_at</dt><dd>Unknown</dd><dt>imported_at</dt><dd>2026-10-28T10:01:00+00:00</dd><dt>retain_until</dt><dd>2026-10-29T10:01:00+00:00</dd></dl><p>Missing fields: captured_at, metric_measured_at, view_count</p><p>Original capture: 36c37b40-15c9-49e6-b6e9-588082f936fd:1 · policy: offline-x</p><details><summary>Acquisition and metric meanings</summary><pre>{
+  &quot;route&quot;: &quot;x-recent-search&quot;,
+  &quot;bounds&quot;: {
+    &quot;max_records&quot;: 10,
+    &quot;max_requests&quot;: 1,
+    &quot;max_request_bytes&quot;: 2048,
+    &quot;max_response_bytes&quot;: 65536,
+    &quot;max_elapsed_seconds&quot;: 20,
+    &quot;socket_timeout_seconds&quot;: 15,
+    &quot;minimum_interval_seconds&quot;: 2
+  },
+  &quot;version&quot;: &quot;x-recent-search-v1&quot;,
+  &quot;requests&quot;: 1,
+  &quot;sampling&quot;: {
+    &quot;method&quot;: &quot;literal-query-recent-page-v1&quot;,
+    &quot;max_seconds&quot;: 20,
+    &quot;record_schema&quot;: &quot;x-api-v2-recent-v1&quot;,
+    &quot;file_byte_limit&quot;: 65536,
+    &quot;file_record_limit&quot;: 10
+  },
+  &quot;synthetic&quot;: false,
+  &quot;bytes_read&quot;: 345,
+  &quot;max_records&quot;: 10,
+  &quot;response_id&quot;: &quot;36c37b40-15c9-49e6-b6e9-588082f936fd&quot;,
+  &quot;retrieved_at&quot;: &quot;2026-10-28T10:01:00+00:00&quot;,
+  &quot;request_bytes&quot;: 222,
+  &quot;policy_version&quot;: 1,
+  &quot;elapsed_seconds&quot;: 0.25,
+  &quot;response_sha256&quot;: &quot;229c34f206df47f5b3b81b55e8d8e9c05223190ea67ca552ce1bd9672a4ab9e5&quot;,
+  &quot;response_status&quot;: 200,
+  &quot;cooldown_seconds&quot;: 0,
+  &quot;returned_records&quot;: 2,
+  &quot;declared_coverage&quot;: &quot;partial&quot;,
+  &quot;policy_context_id&quot;: &quot;offline-x&quot;,
+  &quot;pagination_remaining&quot;: false
+}</pre><ul><li>like_count: X public likes at metric_measured_at; missing is unknown, not zero.</li><li>repost_count: X public reposts at metric_measured_at; excludes any assumed unique audience.</li><li>reply_count: X public replies at metric_measured_at; not sentiment or controversy.</li><li>view_count: X reported views at metric_measured_at; not unique viewers or impressions on another source.</li></ul></details></section><section class="panel"><h2>X post 2</h2><p><a href="/monitoring/observations/eeef974e-35fb-49c2-acb4-88bd718d8216">Capture detail</a> · <a href="https://x.com/i/status/2" rel="noreferrer">Source reference</a></p><p class="lede">cushion sample 2</p><p>Source metrics: {&quot;like_count&quot;: 1, &quot;reply_count&quot;: 0, &quot;repost_count&quot;: 0}</p><dl><dt>captured_at</dt><dd>Unknown</dd><dt>published_at</dt><dd>2026-10-28T07:30:00+00:00</dd><dt>metric_measured_at</dt><dd>Unknown</dd><dt>imported_at</dt><dd>2026-10-28T10:01:00+00:00</dd><dt>retain_until</dt><dd>2026-10-29T10:01:00+00:00</dd></dl><p>Missing fields: captured_at, metric_measured_at, view_count</p><p>Original capture: 36c37b40-15c9-49e6-b6e9-588082f936fd:2 · policy: offline-x</p><details><summary>Acquisition and metric meanings</summary><pre>{
+  &quot;route&quot;: &quot;x-recent-search&quot;,
+  &quot;bounds&quot;: {
+    &quot;max_records&quot;: 10,
+    &quot;max_requests&quot;: 1,
+    &quot;max_request_bytes&quot;: 2048,
+    &quot;max_response_bytes&quot;: 65536,
+    &quot;max_elapsed_seconds&quot;: 20,
+    &quot;socket_timeout_seconds&quot;: 15,
+    &quot;minimum_interval_seconds&quot;: 2
+  },
+  &quot;version&quot;: &quot;x-recent-search-v1&quot;,
+  &quot;requests&quot;: 1,
+  &quot;sampling&quot;: {
+    &quot;method&quot;: &quot;literal-query-recent-page-v1&quot;,
+    &quot;max_seconds&quot;: 20,
+    &quot;record_schema&quot;: &quot;x-api-v2-recent-v1&quot;,
+    &quot;file_byte_limit&quot;: 65536,
+    &quot;file_record_limit&quot;: 10
+  },
+  &quot;synthetic&quot;: false,
+  &quot;bytes_read&quot;: 345,
+  &quot;max_records&quot;: 10,
+  &quot;response_id&quot;: &quot;36c37b40-15c9-49e6-b6e9-588082f936fd&quot;,
+  &quot;retrieved_at&quot;: &quot;2026-10-28T10:01:00+00:00&quot;,
+  &quot;request_bytes&quot;: 222,
+  &quot;policy_version&quot;: 1,
+  &quot;elapsed_seconds&quot;: 0.25,
+  &quot;response_sha256&quot;: &quot;229c34f206df47f5b3b81b55e8d8e9c05223190ea67ca552ce1bd9672a4ab9e5&quot;,
+  &quot;response_status&quot;: 200,
+  &quot;cooldown_seconds&quot;: 0,
+  &quot;returned_records&quot;: 2,
+  &quot;declared_coverage&quot;: &quot;partial&quot;,
+  &quot;policy_context_id&quot;: &quot;offline-x&quot;,
+  &quot;pagination_remaining&quot;: false
+}</pre><ul><li>like_count: X public likes at metric_measured_at; missing is unknown, not zero.</li><li>repost_count: X public reposts at metric_measured_at; excludes any assumed unique audience.</li><li>reply_count: X public replies at metric_measured_at; not sentiment or controversy.</li><li>view_count: X reported views at metric_measured_at; not unique viewers or impressions on another source.</li></ul></details></section></div></main>
+<aside class="evidence-inspector" aria-label="Evidence" data-i18n-label="shell.inspector"><h2 data-i18n="shell.inspector">Evidence</h2><div data-evidence-inspector aria-live="polite"></div><p data-i18n="shell.emptyInspector" data-inspector-empty>Select a result to inspect its evidence when the workspace supports it.</p></aside></div>
+<footer data-i18n="shell.footer">Evidence supports internal planning. Source language and interpretations remain provisional.</footer></body></html>

@@ -122,10 +122,11 @@ export function createApi({origin = globalThis.location?.origin, fetch: send = g
     if (url.origin !== base.origin || url.username || url.password || url.hash || !url.pathname.startsWith('/api/v1/')) fail();
     return url;
   };
+  /** Prepare one immutable command. `requestId` is the UUID of a caller that proves the effect of its command in a later read (S20). */
   function command(path, values) {
     const url = destination(path);
-    if (url.search || !plain(values) || Object.keys(values).some(key => !['target', 'expectedHead', 'payload'].includes(key))) fail();
-    const body = {request_id: newId(), target: values.target, expected_head: values.expectedHead, payload: values.payload};
+    if (url.search || !plain(values) || Object.keys(values).some(key => !['target', 'expectedHead', 'payload', 'requestId'].includes(key))) fail();
+    const body = {request_id: values.requestId ?? newId(), target: values.target, expected_head: values.expectedHead, payload: values.payload};
     if (!uuid(body.request_id)) fail();
     const text = JSON.stringify(body);
     if (new TextEncoder().encode(text).byteLength > MAX_BYTES) fail();

@@ -120,4 +120,4 @@ def test_e57_the_reader_sees_one_removed_code(client_maps):
 
 def test_e58_each_reason_that_an_attempt_can_store_has_a_text(client_maps):
     stored = set(client_maps['maps']['storedReason'])
-    assert RECENT_X_CODES <= stored and POLLING_CODES <= stored and cost_codes.COST_CODES <= stored
+    assert stored >= RECENT_X_CODES and stored >= POLLING_CODES and stored >= cost_codes.COST_CODES

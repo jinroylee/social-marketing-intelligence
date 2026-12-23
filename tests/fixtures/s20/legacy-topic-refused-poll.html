@@ -1,0 +1,619 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Recent X topic · Social Marketing Intelligence</title><link rel="stylesheet" href="/static/review.css"><script type="module" src="/static/client/entry.mjs"></script></head>
+<body><a class="skip" href="#main" data-i18n="shell.skip">Skip to content</a>
+<header class="workspace-header"><a class="wordmark" href="/">SMI<span>Social Marketing Intelligence</span></a>
+<div class="workspace-context"><span data-i18n="shell.workspace">Local workspace</span>: local<br><span data-i18n="shell.reviewer">Reviewer:</span> <strong>monitoring-operator</strong></div>
+<div class="language-switch" role="group" aria-label="Interface language" data-i18n-label="shell.language"><button type="button" data-locale="en" lang="en">EN</button><button type="button" data-locale="ko" lang="ko">한국어</button></div>
+<a href="/inbox" data-i18n="nav.inbox">Inbox</a></header>
+<div class="app-shell"><aside class="workspace-nav" aria-label="Workspace destinations" data-i18n-label="shell.navigation"><section><h2 data-i18n="shell.primary">Workspace</h2><nav><a href="/" data-destination="campaigns" data-i18n="nav.campaigns">Campaigns</a><a href="/knowledge/questions" data-destination="assistant" data-i18n="nav.assistant">Knowledge assistant</a><a href="/monitoring/topics" data-destination="monitoring" data-i18n="nav.monitoring">Market monitoring</a><a href="/knowledge/graph" data-destination="graph" data-i18n="nav.graph">Knowledge graph</a></nav></section><section><h2 data-i18n="shell.operations">Operations</h2><nav><a href="/tasks" data-destination="pipeline" data-i18n="nav.pipeline">Pipeline &amp; lineage</a><a href="/schedules" data-destination="discovery" data-i18n="nav.discovery">Scheduled discovery</a><a href="/costs" data-destination="spending" data-i18n="nav.spending">Spending</a><a href="/inbox" data-destination="inbox" data-i18n="nav.inbox">Inbox</a><a href="/" data-destination="learning" data-i18n="nav.learning" data-i18n-title="shell.learningHelp" title="Open a campaign to review measurement and learning.">Measurement &amp; learning</a></nav></section><section><h2 data-i18n="shell.tools">More tools</h2><nav><a href="/investigations" data-destination="investigations" data-i18n="nav.investigations">Investigations</a><a href="/knowledge/search" data-destination="search" data-i18n="nav.search">Knowledge search</a><a href="/knowledge/publications" data-destination="publications" data-i18n="nav.publications">Knowledge publications</a><a href="/proposals" data-destination="proposals" data-i18n="nav.proposals">Proposals</a></nav></section></aside>
+<main id="main"><p class="legacy-notice" data-i18n="shell.legacyNote">This workflow is currently in English. Your original inputs and source text stay unchanged.</p><p data-client-status role="status" data-i18n="shell.loading">Loading interface</p><p data-locale-status role="status"></p><div class="legacy-content" lang="en"><p><a href="/monitoring/topics">← Topics</a></p><h1>cushion</h1><p>Topic revision 1. Current source policy: {&quot;can_display&quot;: true, &quot;can_process&quot;: true, &quot;can_retain&quot;: true, &quot;context_id&quot;: &quot;offline-x&quot;, &quot;expires_at&quot;: null, &quot;revoked&quot;: false}</p><div class="notice error" role="alert"><strong>Action needs attention</strong><p>The action could not be completed. Review the current inputs and try again.</p><small>invalid_recent_x_window</small></div><p><a href="/">Open campaign workspace</a></p><details class="panel"><summary>Revise settings</summary><form method="post" action="/monitoring/topics/cushion"><input type="hidden" name="csrf" value="CSRF">
+<input type="hidden" name="request_id" value="fc431510-7c4e-4717-9f6d-1cbb80f89f2a">
+<input type="hidden" name="expected_version" value="1">
+<label>Stable topic key<input name="topic_key" value="cushion" required></label>
+<label>Topic settings JSON<textarea name="settings" rows="10" required>{
+  &quot;query&quot;: &quot;cushion&quot;,
+  &quot;max_records&quot;: 10,
+  &quot;window_minutes&quot;: 120,
+  &quot;cadence_minutes&quot;: 60,
+  &quot;retention_hours&quot;: 24,
+  &quot;source_policy_id&quot;: &quot;offline-x&quot;
+}</textarea></label>
+<p>The source policy must already be configured by a trusted operator. Cadence is an explicit UTC epoch boundary; collection is manually invoked.</p>
+<button type="submit">Save topic revision</button></form></details><form method="post" action="/monitoring/topics/cushion/poll"><input type="hidden" name="csrf" value="CSRF"><label>Window end (explicit UTC cadence boundary)<input name="window_end" value="2026-10-28T09:07:00Z" placeholder="2026-10-28T12:00:00+00:00" required></label><button type="submit">Collect bounded offline window</button></form><p><a href="/monitoring/assessments">Assess volume / retained assessment history</a> · <a href="/monitoring/semantic-assessments">Assess possible controversy / semantic history</a></p><h2>Periodic X polling</h2><p>Explicit trusted operator activation and a separately authorized worker are required. Runtime defaults disable live calls. Final charges remain unknown until reconciled.</p><p>Topic revision 1 · enabled: True · next window: 2026-10-28T12:00:00+00:00 · activated by monitoring-operator</p><p>2026-10-28T12:00:00+00:00 · uncertain · live_x_pending_or_http_uncertain · <a href="/costs/2e307fa7-8a85-493c-a59c-f0817918e2e5">Cost / unresolved commitment</a></p><details><summary>Bounded attempt receipt</summary><pre>{
+  &quot;route&quot;: &quot;x-recent-search&quot;,
+  &quot;bounds&quot;: {
+    &quot;max_records&quot;: 10,
+    &quot;max_requests&quot;: 1,
+    &quot;max_request_bytes&quot;: 2048,
+    &quot;max_response_bytes&quot;: 65536,
+    &quot;max_elapsed_seconds&quot;: 20,
+    &quot;socket_timeout_seconds&quot;: 15,
+    &quot;minimum_interval_seconds&quot;: 2
+  },
+  &quot;requests&quot;: 1,
+  &quot;bytes_read&quot;: 2,
+  &quot;request_bytes&quot;: 222,
+  &quot;elapsed_seconds&quot;: 0.0036358750076033175,
+  &quot;response_status&quot;: 500,
+  &quot;cooldown_seconds&quot;: 0
+}</pre></details><p>2026-10-28T11:00:00+00:00 · collected · No failure recorded · <a href="/monitoring/windows/e8b47bff-8d9a-4ac0-9a43-db32f453e66a">Original window</a> · <a href="/costs/8c6cb7c2-4765-4648-a259-8504d3db3d8a">Cost / unresolved commitment</a></p><details><summary>Bounded attempt receipt</summary><pre>{
+  &quot;route&quot;: &quot;x-recent-search&quot;,
+  &quot;bounds&quot;: {
+    &quot;max_records&quot;: 10,
+    &quot;max_requests&quot;: 1,
+    &quot;max_request_bytes&quot;: 2048,
+    &quot;max_response_bytes&quot;: 65536,
+    &quot;max_elapsed_seconds&quot;: 20,
+    &quot;socket_timeout_seconds&quot;: 15,
+    &quot;minimum_interval_seconds&quot;: 2
+  },
+  &quot;version&quot;: &quot;x-recent-search-v1&quot;,
+  &quot;requests&quot;: 1,
+  &quot;sampling&quot;: {
+    &quot;method&quot;: &quot;literal-query-recent-page-v1&quot;,
+    &quot;max_seconds&quot;: 20,
+    &quot;record_schema&quot;: &quot;x-api-v2-recent-v1&quot;,
+    &quot;file_byte_limit&quot;: 65536,
+    &quot;file_record_limit&quot;: 10
+  },
+  &quot;synthetic&quot;: false,
+  &quot;bytes_read&quot;: 510,
+  &quot;response_id&quot;: &quot;26a444dc-6cfb-49e7-acf7-e8fb79caf961&quot;,
+  &quot;retrieved_at&quot;: &quot;2026-10-28T11:01:00+00:00&quot;,
+  &quot;request_bytes&quot;: 222,
+  &quot;elapsed_seconds&quot;: 0.006988708977587521,
+  &quot;response_sha256&quot;: &quot;c0237d904b376089d2f81383842e9d8cdd219824dff7023fe7966490ec668a24&quot;,
+  &quot;response_status&quot;: 200,
+  &quot;cooldown_seconds&quot;: 0,
+  &quot;returned_records&quot;: 3,
+  &quot;declared_coverage&quot;: &quot;partial&quot;,
+  &quot;pagination_remaining&quot;: false
+}</pre></details><h2>Original collection windows</h2><p>Latest 100 windows. Empty or partial coverage does not establish market absence.</p><p><a href="/monitoring/windows/e8b47bff-8d9a-4ac0-9a43-db32f453e66a">2026-10-28T09:00:00+00:00 → 2026-10-28T11:00:00+00:00</a></p><p><a href="/monitoring/windows/b42d490b-b976-48cc-815e-b7963cb2915b">2026-10-28T08:00:00+00:00 → 2026-10-28T10:00:00+00:00</a></p><p><a href="/monitoring/windows/876ec9f4-b58b-4527-9008-db05328f3233">2026-10-28T06:00:00+00:00 → 2026-10-28T08:00:00+00:00</a></p><h2>Retained capture timeline</h2><p>Distinct captures; repeated windows do not refresh source or import times. This is not a trend or alert.</p><section class="panel"><h2>X post 108</h2><p><a href="/monitoring/observations/08b4f54b-035e-4283-a85f-3396c4b9c1f7">Capture detail</a> · <a href="https://x.com/i/status/108" rel="noreferrer">Source reference</a></p><p class="lede">cushion sample 108</p><p>Source metrics: {&quot;like_count&quot;: 1, &quot;reply_count&quot;: 0, &quot;repost_count&quot;: 0}</p><dl><dt>captured_at</dt><dd>Unknown</dd><dt>published_at</dt><dd>2026-10-28T09:30:00+00:00</dd><dt>metric_measured_at</dt><dd>Unknown</dd><dt>imported_at</dt><dd>2026-10-28T10:01:00+00:00</dd><dt>retain_until</dt><dd>2026-10-29T10:01:00+00:00</dd></dl><p>Missing fields: captured_at, metric_measured_at, view_count</p><p>Original capture: 1655e40e-105d-411e-928a-a2cb7e296a29:108 · policy: offline-x</p><details><summary>Acquisition and metric meanings</summary><pre>{
+  &quot;route&quot;: &quot;x-recent-search&quot;,
+  &quot;bounds&quot;: {
+    &quot;max_records&quot;: 10,
+    &quot;max_requests&quot;: 1,
+    &quot;max_request_bytes&quot;: 2048,
+    &quot;max_response_bytes&quot;: 65536,
+    &quot;max_elapsed_seconds&quot;: 20,
+    &quot;socket_timeout_seconds&quot;: 15,
+    &quot;minimum_interval_seconds&quot;: 2
+  },
+  &quot;version&quot;: &quot;x-recent-search-v1&quot;,
+  &quot;requests&quot;: 1,
+  &quot;sampling&quot;: {
+    &quot;method&quot;: &quot;literal-query-recent-page-v1&quot;,
+    &quot;max_seconds&quot;: 20,
+    &quot;record_schema&quot;: &quot;x-api-v2-recent-v1&quot;,
+    &quot;file_byte_limit&quot;: 65536,
+    &quot;file_record_limit&quot;: 10
+  },
+  &quot;synthetic&quot;: false,
+  &quot;bytes_read&quot;: 1610,
+  &quot;max_records&quot;: 10,
+  &quot;response_id&quot;: &quot;1655e40e-105d-411e-928a-a2cb7e296a29&quot;,
+  &quot;retrieved_at&quot;: &quot;2026-10-28T10:01:00+00:00&quot;,
+  &quot;request_bytes&quot;: 222,
+  &quot;policy_version&quot;: 1,
+  &quot;elapsed_seconds&quot;: 0.25,
+  &quot;response_sha256&quot;: &quot;e885ea445a3446e37bc4a0972ac4b72dbf6976607e19d1a1594dc55ce2a4062c&quot;,
+  &quot;response_status&quot;: 200,
+  &quot;cooldown_seconds&quot;: 0,
+  &quot;returned_records&quot;: 10,
+  &quot;declared_coverage&quot;: &quot;partial&quot;,
+  &quot;policy_context_id&quot;: &quot;offline-x&quot;,
+  &quot;pagination_remaining&quot;: false
+}</pre><ul><li>like_count: X public likes at metric_measured_at; missing is unknown, not zero.</li><li>repost_count: X public reposts at metric_measured_at; excludes any assumed unique audience.</li><li>reply_count: X public replies at metric_measured_at; not sentiment or controversy.</li><li>view_count: X reported views at metric_measured_at; not unique viewers or impressions on another source.</li></ul></details></section><section class="panel"><h2>X post 100</h2><p><a href="/monitoring/observations/1bd1fcd9-b8c7-438d-99f8-42370cb96785">Capture detail</a> · <a href="https://x.com/i/status/100" rel="noreferrer">Source reference</a></p><p class="lede">cushion sample 100</p><p>Source metrics: {&quot;like_count&quot;: 1, &quot;reply_count&quot;: 0, &quot;repost_count&quot;: 0}</p><dl><dt>captured_at</dt><dd>Unknown</dd><dt>published_at</dt><dd>2026-10-28T09:30:00+00:00</dd><dt>metric_measured_at</dt><dd>Unknown</dd><dt>imported_at</dt><dd>2026-10-28T10:01:00+00:00</dd><dt>retain_until</dt><dd>2026-10-29T10:01:00+00:00</dd></dl><p>Missing fields: captured_at, metric_measured_at, view_count</p><p>Original capture: 1655e40e-105d-411e-928a-a2cb7e296a29:100 · policy: offline-x</p><details><summary>Acquisition and metric meanings</summary><pre>{
+  &quot;route&quot;: &quot;x-recent-search&quot;,
+  &quot;bounds&quot;: {
+    &quot;max_records&quot;: 10,
+    &quot;max_requests&quot;: 1,
+    &quot;max_request_bytes&quot;: 2048,
+    &quot;max_response_bytes&quot;: 65536,
+    &quot;max_elapsed_seconds&quot;: 20,
+    &quot;socket_timeout_seconds&quot;: 15,
+    &quot;minimum_interval_seconds&quot;: 2
+  },
+  &quot;version&quot;: &quot;x-recent-search-v1&quot;,
+  &quot;requests&quot;: 1,
+  &quot;sampling&quot;: {
+    &quot;method&quot;: &quot;literal-query-recent-page-v1&quot;,
+    &quot;max_seconds&quot;: 20,
+    &quot;record_schema&quot;: &quot;x-api-v2-recent-v1&quot;,
+    &quot;file_byte_limit&quot;: 65536,
+    &quot;file_record_limit&quot;: 10
+  },
+  &quot;synthetic&quot;: false,
+  &quot;bytes_read&quot;: 1610,
+  &quot;max_records&quot;: 10,
+  &quot;response_id&quot;: &quot;1655e40e-105d-411e-928a-a2cb7e296a29&quot;,
+  &quot;retrieved_at&quot;: &quot;2026-10-28T10:01:00+00:00&quot;,
+  &quot;request_bytes&quot;: 222,
+  &quot;policy_version&quot;: 1,
+  &quot;elapsed_seconds&quot;: 0.25,
+  &quot;response_sha256&quot;: &quot;e885ea445a3446e37bc4a0972ac4b72dbf6976607e19d1a1594dc55ce2a4062c&quot;,
+  &quot;response_status&quot;: 200,
+  &quot;cooldown_seconds&quot;: 0,
+  &quot;returned_records&quot;: 10,
+  &quot;declared_coverage&quot;: &quot;partial&quot;,
+  &quot;policy_context_id&quot;: &quot;offline-x&quot;,
+  &quot;pagination_remaining&quot;: false
+}</pre><ul><li>like_count: X public likes at metric_measured_at; missing is unknown, not zero.</li><li>repost_count: X public reposts at metric_measured_at; excludes any assumed unique audience.</li><li>reply_count: X public replies at metric_measured_at; not sentiment or controversy.</li><li>view_count: X reported views at metric_measured_at; not unique viewers or impressions on another source.</li></ul></details></section><section class="panel"><h2>X post 105</h2><p><a href="/monitoring/observations/3ff5bd32-c66e-4a94-b325-ccc5c243f923">Capture detail</a> · <a href="https://x.com/i/status/105" rel="noreferrer">Source reference</a></p><p class="lede">cushion sample 105</p><p>Source metrics: {&quot;like_count&quot;: 1, &quot;reply_count&quot;: 0, &quot;repost_count&quot;: 0}</p><dl><dt>captured_at</dt><dd>Unknown</dd><dt>published_at</dt><dd>2026-10-28T09:30:00+00:00</dd><dt>metric_measured_at</dt><dd>Unknown</dd><dt>imported_at</dt><dd>2026-10-28T10:01:00+00:00</dd><dt>retain_until</dt><dd>2026-10-29T10:01:00+00:00</dd></dl><p>Missing fields: captured_at, metric_measured_at, view_count</p><p>Original capture: 1655e40e-105d-411e-928a-a2cb7e296a29:105 · policy: offline-x</p><details><summary>Acquisition and metric meanings</summary><pre>{
+  &quot;route&quot;: &quot;x-recent-search&quot;,
+  &quot;bounds&quot;: {
+    &quot;max_records&quot;: 10,
+    &quot;max_requests&quot;: 1,
+    &quot;max_request_bytes&quot;: 2048,
+    &quot;max_response_bytes&quot;: 65536,
+    &quot;max_elapsed_seconds&quot;: 20,
+    &quot;socket_timeout_seconds&quot;: 15,
+    &quot;minimum_interval_seconds&quot;: 2
+  },
+  &quot;version&quot;: &quot;x-recent-search-v1&quot;,
+  &quot;requests&quot;: 1,
+  &quot;sampling&quot;: {
+    &quot;method&quot;: &quot;literal-query-recent-page-v1&quot;,
+    &quot;max_seconds&quot;: 20,
+    &quot;record_schema&quot;: &quot;x-api-v2-recent-v1&quot;,
+    &quot;file_byte_limit&quot;: 65536,
+    &quot;file_record_limit&quot;: 10
+  },
+  &quot;synthetic&quot;: false,
+  &quot;bytes_read&quot;: 1610,
+  &quot;max_records&quot;: 10,
+  &quot;response_id&quot;: &quot;1655e40e-105d-411e-928a-a2cb7e296a29&quot;,
+  &quot;retrieved_at&quot;: &quot;2026-10-28T10:01:00+00:00&quot;,
+  &quot;request_bytes&quot;: 222,
+  &quot;policy_version&quot;: 1,
+  &quot;elapsed_seconds&quot;: 0.25,
+  &quot;response_sha256&quot;: &quot;e885ea445a3446e37bc4a0972ac4b72dbf6976607e19d1a1594dc55ce2a4062c&quot;,
+  &quot;response_status&quot;: 200,
+  &quot;cooldown_seconds&quot;: 0,
+  &quot;returned_records&quot;: 10,
+  &quot;declared_coverage&quot;: &quot;partial&quot;,
+  &quot;policy_context_id&quot;: &quot;offline-x&quot;,
+  &quot;pagination_remaining&quot;: false
+}</pre><ul><li>like_count: X public likes at metric_measured_at; missing is unknown, not zero.</li><li>repost_count: X public reposts at metric_measured_at; excludes any assumed unique audience.</li><li>reply_count: X public replies at metric_measured_at; not sentiment or controversy.</li><li>view_count: X reported views at metric_measured_at; not unique viewers or impressions on another source.</li></ul></details></section><section class="panel"><h2>X post 109</h2><p><a href="/monitoring/observations/48e51266-de0b-4640-b5bb-96aedf571c85">Capture detail</a> · <a href="https://x.com/i/status/109" rel="noreferrer">Source reference</a></p><p class="lede">cushion sample 109</p><p>Source metrics: {&quot;like_count&quot;: 1, &quot;reply_count&quot;: 0, &quot;repost_count&quot;: 0}</p><dl><dt>captured_at</dt><dd>Unknown</dd><dt>published_at</dt><dd>2026-10-28T09:30:00+00:00</dd><dt>metric_measured_at</dt><dd>Unknown</dd><dt>imported_at</dt><dd>2026-10-28T10:01:00+00:00</dd><dt>retain_until</dt><dd>2026-10-29T10:01:00+00:00</dd></dl><p>Missing fields: captured_at, metric_measured_at, view_count</p><p>Original capture: 1655e40e-105d-411e-928a-a2cb7e296a29:109 · policy: offline-x</p><details><summary>Acquisition and metric meanings</summary><pre>{
+  &quot;route&quot;: &quot;x-recent-search&quot;,
+  &quot;bounds&quot;: {
+    &quot;max_records&quot;: 10,
+    &quot;max_requests&quot;: 1,
+    &quot;max_request_bytes&quot;: 2048,
+    &quot;max_response_bytes&quot;: 65536,
+    &quot;max_elapsed_seconds&quot;: 20,
+    &quot;socket_timeout_seconds&quot;: 15,
+    &quot;minimum_interval_seconds&quot;: 2
+  },
+  &quot;version&quot;: &quot;x-recent-search-v1&quot;,
+  &quot;requests&quot;: 1,
+  &quot;sampling&quot;: {
+    &quot;method&quot;: &quot;literal-query-recent-page-v1&quot;,
+    &quot;max_seconds&quot;: 20,
+    &quot;record_schema&quot;: &quot;x-api-v2-recent-v1&quot;,
+    &quot;file_byte_limit&quot;: 65536,
+    &quot;file_record_limit&quot;: 10
+  },
+  &quot;synthetic&quot;: false,
+  &quot;bytes_read&quot;: 1610,
+  &quot;max_records&quot;: 10,
+  &quot;response_id&quot;: &quot;1655e40e-105d-411e-928a-a2cb7e296a29&quot;,
+  &quot;retrieved_at&quot;: &quot;2026-10-28T10:01:00+00:00&quot;,
+  &quot;request_bytes&quot;: 222,
+  &quot;policy_version&quot;: 1,
+  &quot;elapsed_seconds&quot;: 0.25,
+  &quot;response_sha256&quot;: &quot;e885ea445a3446e37bc4a0972ac4b72dbf6976607e19d1a1594dc55ce2a4062c&quot;,
+  &quot;response_status&quot;: 200,
+  &quot;cooldown_seconds&quot;: 0,
+  &quot;returned_records&quot;: 10,
+  &quot;declared_coverage&quot;: &quot;partial&quot;,
+  &quot;policy_context_id&quot;: &quot;offline-x&quot;,
+  &quot;pagination_remaining&quot;: false
+}</pre><ul><li>like_count: X public likes at metric_measured_at; missing is unknown, not zero.</li><li>repost_count: X public reposts at metric_measured_at; excludes any assumed unique audience.</li><li>reply_count: X public replies at metric_measured_at; not sentiment or controversy.</li><li>view_count: X reported views at metric_measured_at; not unique viewers or impressions on another source.</li></ul></details></section><section class="panel"><h2>X post 103</h2><p><a href="/monitoring/observations/56bf3288-29a5-4a44-b10e-7f2831397cf9">Capture detail</a> · <a href="https://x.com/i/status/103" rel="noreferrer">Source reference</a></p><p class="lede">cushion sample 103</p><p>Source metrics: {&quot;like_count&quot;: 1, &quot;reply_count&quot;: 0, &quot;repost_count&quot;: 0}</p><dl><dt>captured_at</dt><dd>Unknown</dd><dt>published_at</dt><dd>2026-10-28T09:30:00+00:00</dd><dt>metric_measured_at</dt><dd>Unknown</dd><dt>imported_at</dt><dd>2026-10-28T10:01:00+00:00</dd><dt>retain_until</dt><dd>2026-10-29T10:01:00+00:00</dd></dl><p>Missing fields: captured_at, metric_measured_at, view_count</p><p>Original capture: 1655e40e-105d-411e-928a-a2cb7e296a29:103 · policy: offline-x</p><details><summary>Acquisition and metric meanings</summary><pre>{
+  &quot;route&quot;: &quot;x-recent-search&quot;,
+  &quot;bounds&quot;: {
+    &quot;max_records&quot;: 10,
+    &quot;max_requests&quot;: 1,
+    &quot;max_request_bytes&quot;: 2048,
+    &quot;max_response_bytes&quot;: 65536,
+    &quot;max_elapsed_seconds&quot;: 20,
+    &quot;socket_timeout_seconds&quot;: 15,
+    &quot;minimum_interval_seconds&quot;: 2
+  },
+  &quot;version&quot;: &quot;x-recent-search-v1&quot;,
+  &quot;requests&quot;: 1,
+  &quot;sampling&quot;: {
+    &quot;method&quot;: &quot;literal-query-recent-page-v1&quot;,
+    &quot;max_seconds&quot;: 20,
+    &quot;record_schema&quot;: &quot;x-api-v2-recent-v1&quot;,
+    &quot;file_byte_limit&quot;: 65536,
+    &quot;file_record_limit&quot;: 10
+  },
+  &quot;synthetic&quot;: false,
+  &quot;bytes_read&quot;: 1610,
+  &quot;max_records&quot;: 10,
+  &quot;response_id&quot;: &quot;1655e40e-105d-411e-928a-a2cb7e296a29&quot;,
+  &quot;retrieved_at&quot;: &quot;2026-10-28T10:01:00+00:00&quot;,
+  &quot;request_bytes&quot;: 222,
+  &quot;policy_version&quot;: 1,
+  &quot;elapsed_seconds&quot;: 0.25,
+  &quot;response_sha256&quot;: &quot;e885ea445a3446e37bc4a0972ac4b72dbf6976607e19d1a1594dc55ce2a4062c&quot;,
+  &quot;response_status&quot;: 200,
+  &quot;cooldown_seconds&quot;: 0,
+  &quot;returned_records&quot;: 10,
+  &quot;declared_coverage&quot;: &quot;partial&quot;,
+  &quot;policy_context_id&quot;: &quot;offline-x&quot;,
+  &quot;pagination_remaining&quot;: false
+}</pre><ul><li>like_count: X public likes at metric_measured_at; missing is unknown, not zero.</li><li>repost_count: X public reposts at metric_measured_at; excludes any assumed unique audience.</li><li>reply_count: X public replies at metric_measured_at; not sentiment or controversy.</li><li>view_count: X reported views at metric_measured_at; not unique viewers or impressions on another source.</li></ul></details></section><section class="panel"><h2>X post 104</h2><p><a href="/monitoring/observations/5dc9cd75-da47-4582-ac2a-10bce1a5e99e">Capture detail</a> · <a href="https://x.com/i/status/104" rel="noreferrer">Source reference</a></p><p class="lede">cushion sample 104</p><p>Source metrics: {&quot;like_count&quot;: 1, &quot;reply_count&quot;: 0, &quot;repost_count&quot;: 0}</p><dl><dt>captured_at</dt><dd>Unknown</dd><dt>published_at</dt><dd>2026-10-28T09:30:00+00:00</dd><dt>metric_measured_at</dt><dd>Unknown</dd><dt>imported_at</dt><dd>2026-10-28T10:01:00+00:00</dd><dt>retain_until</dt><dd>2026-10-29T10:01:00+00:00</dd></dl><p>Missing fields: captured_at, metric_measured_at, view_count</p><p>Original capture: 1655e40e-105d-411e-928a-a2cb7e296a29:104 · policy: offline-x</p><details><summary>Acquisition and metric meanings</summary><pre>{
+  &quot;route&quot;: &quot;x-recent-search&quot;,
+  &quot;bounds&quot;: {
+    &quot;max_records&quot;: 10,
+    &quot;max_requests&quot;: 1,
+    &quot;max_request_bytes&quot;: 2048,
+    &quot;max_response_bytes&quot;: 65536,
+    &quot;max_elapsed_seconds&quot;: 20,
+    &quot;socket_timeout_seconds&quot;: 15,
+    &quot;minimum_interval_seconds&quot;: 2
+  },
+  &quot;version&quot;: &quot;x-recent-search-v1&quot;,
+  &quot;requests&quot;: 1,
+  &quot;sampling&quot;: {
+    &quot;method&quot;: &quot;literal-query-recent-page-v1&quot;,
+    &quot;max_seconds&quot;: 20,
+    &quot;record_schema&quot;: &quot;x-api-v2-recent-v1&quot;,
+    &quot;file_byte_limit&quot;: 65536,
+    &quot;file_record_limit&quot;: 10
+  },
+  &quot;synthetic&quot;: false,
+  &quot;bytes_read&quot;: 1610,
+  &quot;max_records&quot;: 10,
+  &quot;response_id&quot;: &quot;1655e40e-105d-411e-928a-a2cb7e296a29&quot;,
+  &quot;retrieved_at&quot;: &quot;2026-10-28T10:01:00+00:00&quot;,
+  &quot;request_bytes&quot;: 222,
+  &quot;policy_version&quot;: 1,
+  &quot;elapsed_seconds&quot;: 0.25,
+  &quot;response_sha256&quot;: &quot;e885ea445a3446e37bc4a0972ac4b72dbf6976607e19d1a1594dc55ce2a4062c&quot;,
+  &quot;response_status&quot;: 200,
+  &quot;cooldown_seconds&quot;: 0,
+  &quot;returned_records&quot;: 10,
+  &quot;declared_coverage&quot;: &quot;partial&quot;,
+  &quot;policy_context_id&quot;: &quot;offline-x&quot;,
+  &quot;pagination_remaining&quot;: false
+}</pre><ul><li>like_count: X public likes at metric_measured_at; missing is unknown, not zero.</li><li>repost_count: X public reposts at metric_measured_at; excludes any assumed unique audience.</li><li>reply_count: X public replies at metric_measured_at; not sentiment or controversy.</li><li>view_count: X reported views at metric_measured_at; not unique viewers or impressions on another source.</li></ul></details></section><section class="panel"><h2>X post 107</h2><p><a href="/monitoring/observations/5f948d36-308b-4d52-be08-29fceea10467">Capture detail</a> · <a href="https://x.com/i/status/107" rel="noreferrer">Source reference</a></p><p class="lede">cushion sample 107</p><p>Source metrics: {&quot;like_count&quot;: 1, &quot;reply_count&quot;: 0, &quot;repost_count&quot;: 0}</p><dl><dt>captured_at</dt><dd>Unknown</dd><dt>published_at</dt><dd>2026-10-28T09:30:00+00:00</dd><dt>metric_measured_at</dt><dd>Unknown</dd><dt>imported_at</dt><dd>2026-10-28T10:01:00+00:00</dd><dt>retain_until</dt><dd>2026-10-29T10:01:00+00:00</dd></dl><p>Missing fields: captured_at, metric_measured_at, view_count</p><p>Original capture: 1655e40e-105d-411e-928a-a2cb7e296a29:107 · policy: offline-x</p><details><summary>Acquisition and metric meanings</summary><pre>{
+  &quot;route&quot;: &quot;x-recent-search&quot;,
+  &quot;bounds&quot;: {
+    &quot;max_records&quot;: 10,
+    &quot;max_requests&quot;: 1,
+    &quot;max_request_bytes&quot;: 2048,
+    &quot;max_response_bytes&quot;: 65536,
+    &quot;max_elapsed_seconds&quot;: 20,
+    &quot;socket_timeout_seconds&quot;: 15,
+    &quot;minimum_interval_seconds&quot;: 2
+  },
+  &quot;version&quot;: &quot;x-recent-search-v1&quot;,
+  &quot;requests&quot;: 1,
+  &quot;sampling&quot;: {
+    &quot;method&quot;: &quot;literal-query-recent-page-v1&quot;,
+    &quot;max_seconds&quot;: 20,
+    &quot;record_schema&quot;: &quot;x-api-v2-recent-v1&quot;,
+    &quot;file_byte_limit&quot;: 65536,
+    &quot;file_record_limit&quot;: 10
+  },
+  &quot;synthetic&quot;: false,
+  &quot;bytes_read&quot;: 1610,
+  &quot;max_records&quot;: 10,
+  &quot;response_id&quot;: &quot;1655e40e-105d-411e-928a-a2cb7e296a29&quot;,
+  &quot;retrieved_at&quot;: &quot;2026-10-28T10:01:00+00:00&quot;,
+  &quot;request_bytes&quot;: 222,
+  &quot;policy_version&quot;: 1,
+  &quot;elapsed_seconds&quot;: 0.25,
+  &quot;response_sha256&quot;: &quot;e885ea445a3446e37bc4a0972ac4b72dbf6976607e19d1a1594dc55ce2a4062c&quot;,
+  &quot;response_status&quot;: 200,
+  &quot;cooldown_seconds&quot;: 0,
+  &quot;returned_records&quot;: 10,
+  &quot;declared_coverage&quot;: &quot;partial&quot;,
+  &quot;policy_context_id&quot;: &quot;offline-x&quot;,
+  &quot;pagination_remaining&quot;: false
+}</pre><ul><li>like_count: X public likes at metric_measured_at; missing is unknown, not zero.</li><li>repost_count: X public reposts at metric_measured_at; excludes any assumed unique audience.</li><li>reply_count: X public replies at metric_measured_at; not sentiment or controversy.</li><li>view_count: X reported views at metric_measured_at; not unique viewers or impressions on another source.</li></ul></details></section><section class="panel"><h2>X post 302</h2><p><a href="/monitoring/observations/754b80ad-ef9f-4a93-b5e4-bdb3cc92492a">Capture detail</a> · <a href="https://x.com/i/status/302" rel="noreferrer">Source reference</a></p><p class="lede">cushion sample 302</p><p>Source metrics: {&quot;like_count&quot;: 1, &quot;reply_count&quot;: 0, &quot;repost_count&quot;: 0}</p><dl><dt>captured_at</dt><dd>Unknown</dd><dt>published_at</dt><dd>2026-10-28T10:30:00+00:00</dd><dt>metric_measured_at</dt><dd>Unknown</dd><dt>imported_at</dt><dd>2026-10-28T11:01:00+00:00</dd><dt>retain_until</dt><dd>2026-10-29T11:01:00+00:00</dd></dl><p>Missing fields: captured_at, metric_measured_at, view_count</p><p>Original capture: 26a444dc-6cfb-49e7-acf7-e8fb79caf961:302 · policy: offline-x</p><details><summary>Acquisition and metric meanings</summary><pre>{
+  &quot;route&quot;: &quot;x-recent-search&quot;,
+  &quot;bounds&quot;: {
+    &quot;max_records&quot;: 10,
+    &quot;max_requests&quot;: 1,
+    &quot;max_request_bytes&quot;: 2048,
+    &quot;max_response_bytes&quot;: 65536,
+    &quot;max_elapsed_seconds&quot;: 20,
+    &quot;socket_timeout_seconds&quot;: 15,
+    &quot;minimum_interval_seconds&quot;: 2
+  },
+  &quot;version&quot;: &quot;x-recent-search-v1&quot;,
+  &quot;requests&quot;: 1,
+  &quot;sampling&quot;: {
+    &quot;method&quot;: &quot;literal-query-recent-page-v1&quot;,
+    &quot;max_seconds&quot;: 20,
+    &quot;record_schema&quot;: &quot;x-api-v2-recent-v1&quot;,
+    &quot;file_byte_limit&quot;: 65536,
+    &quot;file_record_limit&quot;: 10
+  },
+  &quot;synthetic&quot;: false,
+  &quot;bytes_read&quot;: 510,
+  &quot;max_records&quot;: 10,
+  &quot;response_id&quot;: &quot;26a444dc-6cfb-49e7-acf7-e8fb79caf961&quot;,
+  &quot;operation_id&quot;: &quot;8c6cb7c2-4765-4648-a259-8504d3db3d8a&quot;,
+  &quot;retrieved_at&quot;: &quot;2026-10-28T11:01:00+00:00&quot;,
+  &quot;request_bytes&quot;: 222,
+  &quot;policy_version&quot;: 1,
+  &quot;elapsed_seconds&quot;: 0.006988708977587521,
+  &quot;response_sha256&quot;: &quot;c0237d904b376089d2f81383842e9d8cdd219824dff7023fe7966490ec668a24&quot;,
+  &quot;response_status&quot;: 200,
+  &quot;cooldown_seconds&quot;: 0,
+  &quot;returned_records&quot;: 3,
+  &quot;declared_coverage&quot;: &quot;partial&quot;,
+  &quot;policy_context_id&quot;: &quot;offline-x&quot;,
+  &quot;pagination_remaining&quot;: false
+}</pre><ul><li>like_count: X public likes at metric_measured_at; missing is unknown, not zero.</li><li>repost_count: X public reposts at metric_measured_at; excludes any assumed unique audience.</li><li>reply_count: X public replies at metric_measured_at; not sentiment or controversy.</li><li>view_count: X reported views at metric_measured_at; not unique viewers or impressions on another source.</li></ul></details></section><section class="panel"><h2>X post 1</h2><p><a href="/monitoring/observations/89c7a145-c61e-4f3c-8c0a-c459c6b374a7">Capture detail</a> · <a href="https://x.com/i/status/1" rel="noreferrer">Source reference</a></p><p class="lede">cushion sample 1</p><p>Source metrics: {&quot;like_count&quot;: 1, &quot;reply_count&quot;: 0, &quot;repost_count&quot;: 0}</p><dl><dt>captured_at</dt><dd>Unknown</dd><dt>published_at</dt><dd>2026-10-28T07:30:00+00:00</dd><dt>metric_measured_at</dt><dd>Unknown</dd><dt>imported_at</dt><dd>2026-10-28T10:01:00+00:00</dd><dt>retain_until</dt><dd>2026-10-29T10:01:00+00:00</dd></dl><p>Missing fields: captured_at, metric_measured_at, view_count</p><p>Original capture: 36c37b40-15c9-49e6-b6e9-588082f936fd:1 · policy: offline-x</p><details><summary>Acquisition and metric meanings</summary><pre>{
+  &quot;route&quot;: &quot;x-recent-search&quot;,
+  &quot;bounds&quot;: {
+    &quot;max_records&quot;: 10,
+    &quot;max_requests&quot;: 1,
+    &quot;max_request_bytes&quot;: 2048,
+    &quot;max_response_bytes&quot;: 65536,
+    &quot;max_elapsed_seconds&quot;: 20,
+    &quot;socket_timeout_seconds&quot;: 15,
+    &quot;minimum_interval_seconds&quot;: 2
+  },
+  &quot;version&quot;: &quot;x-recent-search-v1&quot;,
+  &quot;requests&quot;: 1,
+  &quot;sampling&quot;: {
+    &quot;method&quot;: &quot;literal-query-recent-page-v1&quot;,
+    &quot;max_seconds&quot;: 20,
+    &quot;record_schema&quot;: &quot;x-api-v2-recent-v1&quot;,
+    &quot;file_byte_limit&quot;: 65536,
+    &quot;file_record_limit&quot;: 10
+  },
+  &quot;synthetic&quot;: false,
+  &quot;bytes_read&quot;: 345,
+  &quot;max_records&quot;: 10,
+  &quot;response_id&quot;: &quot;36c37b40-15c9-49e6-b6e9-588082f936fd&quot;,
+  &quot;retrieved_at&quot;: &quot;2026-10-28T10:01:00+00:00&quot;,
+  &quot;request_bytes&quot;: 222,
+  &quot;policy_version&quot;: 1,
+  &quot;elapsed_seconds&quot;: 0.25,
+  &quot;response_sha256&quot;: &quot;229c34f206df47f5b3b81b55e8d8e9c05223190ea67ca552ce1bd9672a4ab9e5&quot;,
+  &quot;response_status&quot;: 200,
+  &quot;cooldown_seconds&quot;: 0,
+  &quot;returned_records&quot;: 2,
+  &quot;declared_coverage&quot;: &quot;partial&quot;,
+  &quot;policy_context_id&quot;: &quot;offline-x&quot;,
+  &quot;pagination_remaining&quot;: false
+}</pre><ul><li>like_count: X public likes at metric_measured_at; missing is unknown, not zero.</li><li>repost_count: X public reposts at metric_measured_at; excludes any assumed unique audience.</li><li>reply_count: X public replies at metric_measured_at; not sentiment or controversy.</li><li>view_count: X reported views at metric_measured_at; not unique viewers or impressions on another source.</li></ul></details></section><section class="panel"><h2>X post 106</h2><p><a href="/monitoring/observations/8a9da106-f6e9-4a61-b65a-0516827bc5f3">Capture detail</a> · <a href="https://x.com/i/status/106" rel="noreferrer">Source reference</a></p><p class="lede">cushion sample 106</p><p>Source metrics: {&quot;like_count&quot;: 1, &quot;reply_count&quot;: 0, &quot;repost_count&quot;: 0}</p><dl><dt>captured_at</dt><dd>Unknown</dd><dt>published_at</dt><dd>2026-10-28T09:30:00+00:00</dd><dt>metric_measured_at</dt><dd>Unknown</dd><dt>imported_at</dt><dd>2026-10-28T10:01:00+00:00</dd><dt>retain_until</dt><dd>2026-10-29T10:01:00+00:00</dd></dl><p>Missing fields: captured_at, metric_measured_at, view_count</p><p>Original capture: 1655e40e-105d-411e-928a-a2cb7e296a29:106 · policy: offline-x</p><details><summary>Acquisition and metric meanings</summary><pre>{
+  &quot;route&quot;: &quot;x-recent-search&quot;,
+  &quot;bounds&quot;: {
+    &quot;max_records&quot;: 10,
+    &quot;max_requests&quot;: 1,
+    &quot;max_request_bytes&quot;: 2048,
+    &quot;max_response_bytes&quot;: 65536,
+    &quot;max_elapsed_seconds&quot;: 20,
+    &quot;socket_timeout_seconds&quot;: 15,
+    &quot;minimum_interval_seconds&quot;: 2
+  },
+  &quot;version&quot;: &quot;x-recent-search-v1&quot;,
+  &quot;requests&quot;: 1,
+  &quot;sampling&quot;: {
+    &quot;method&quot;: &quot;literal-query-recent-page-v1&quot;,
+    &quot;max_seconds&quot;: 20,
+    &quot;record_schema&quot;: &quot;x-api-v2-recent-v1&quot;,
+    &quot;file_byte_limit&quot;: 65536,
+    &quot;file_record_limit&quot;: 10
+  },
+  &quot;synthetic&quot;: false,
+  &quot;bytes_read&quot;: 1610,
+  &quot;max_records&quot;: 10,
+  &quot;response_id&quot;: &quot;1655e40e-105d-411e-928a-a2cb7e296a29&quot;,
+  &quot;retrieved_at&quot;: &quot;2026-10-28T10:01:00+00:00&quot;,
+  &quot;request_bytes&quot;: 222,
+  &quot;policy_version&quot;: 1,
+  &quot;elapsed_seconds&quot;: 0.25,
+  &quot;response_sha256&quot;: &quot;e885ea445a3446e37bc4a0972ac4b72dbf6976607e19d1a1594dc55ce2a4062c&quot;,
+  &quot;response_status&quot;: 200,
+  &quot;cooldown_seconds&quot;: 0,
+  &quot;returned_records&quot;: 10,
+  &quot;declared_coverage&quot;: &quot;partial&quot;,
+  &quot;policy_context_id&quot;: &quot;offline-x&quot;,
+  &quot;pagination_remaining&quot;: false
+}</pre><ul><li>like_count: X public likes at metric_measured_at; missing is unknown, not zero.</li><li>repost_count: X public reposts at metric_measured_at; excludes any assumed unique audience.</li><li>reply_count: X public replies at metric_measured_at; not sentiment or controversy.</li><li>view_count: X reported views at metric_measured_at; not unique viewers or impressions on another source.</li></ul></details></section><section class="panel"><h2>X post 301</h2><p><a href="/monitoring/observations/b1606739-9e6d-4a74-a3fd-28865b7ca0f3">Capture detail</a> · <a href="https://x.com/i/status/301" rel="noreferrer">Source reference</a></p><p class="lede">cushion sample 301</p><p>Source metrics: {&quot;like_count&quot;: 1, &quot;reply_count&quot;: 0, &quot;repost_count&quot;: 0}</p><dl><dt>captured_at</dt><dd>Unknown</dd><dt>published_at</dt><dd>2026-10-28T10:30:00+00:00</dd><dt>metric_measured_at</dt><dd>Unknown</dd><dt>imported_at</dt><dd>2026-10-28T11:01:00+00:00</dd><dt>retain_until</dt><dd>2026-10-29T11:01:00+00:00</dd></dl><p>Missing fields: captured_at, metric_measured_at, view_count</p><p>Original capture: 26a444dc-6cfb-49e7-acf7-e8fb79caf961:301 · policy: offline-x</p><details><summary>Acquisition and metric meanings</summary><pre>{
+  &quot;route&quot;: &quot;x-recent-search&quot;,
+  &quot;bounds&quot;: {
+    &quot;max_records&quot;: 10,
+    &quot;max_requests&quot;: 1,
+    &quot;max_request_bytes&quot;: 2048,
+    &quot;max_response_bytes&quot;: 65536,
+    &quot;max_elapsed_seconds&quot;: 20,
+    &quot;socket_timeout_seconds&quot;: 15,
+    &quot;minimum_interval_seconds&quot;: 2
+  },
+  &quot;version&quot;: &quot;x-recent-search-v1&quot;,
+  &quot;requests&quot;: 1,
+  &quot;sampling&quot;: {
+    &quot;method&quot;: &quot;literal-query-recent-page-v1&quot;,
+    &quot;max_seconds&quot;: 20,
+    &quot;record_schema&quot;: &quot;x-api-v2-recent-v1&quot;,
+    &quot;file_byte_limit&quot;: 65536,
+    &quot;file_record_limit&quot;: 10
+  },
+  &quot;synthetic&quot;: false,
+  &quot;bytes_read&quot;: 510,
+  &quot;max_records&quot;: 10,
+  &quot;response_id&quot;: &quot;26a444dc-6cfb-49e7-acf7-e8fb79caf961&quot;,
+  &quot;operation_id&quot;: &quot;8c6cb7c2-4765-4648-a259-8504d3db3d8a&quot;,
+  &quot;retrieved_at&quot;: &quot;2026-10-28T11:01:00+00:00&quot;,
+  &quot;request_bytes&quot;: 222,
+  &quot;policy_version&quot;: 1,
+  &quot;elapsed_seconds&quot;: 0.006988708977587521,
+  &quot;response_sha256&quot;: &quot;c0237d904b376089d2f81383842e9d8cdd219824dff7023fe7966490ec668a24&quot;,
+  &quot;response_status&quot;: 200,
+  &quot;cooldown_seconds&quot;: 0,
+  &quot;returned_records&quot;: 3,
+  &quot;declared_coverage&quot;: &quot;partial&quot;,
+  &quot;policy_context_id&quot;: &quot;offline-x&quot;,
+  &quot;pagination_remaining&quot;: false
+}</pre><ul><li>like_count: X public likes at metric_measured_at; missing is unknown, not zero.</li><li>repost_count: X public reposts at metric_measured_at; excludes any assumed unique audience.</li><li>reply_count: X public replies at metric_measured_at; not sentiment or controversy.</li><li>view_count: X reported views at metric_measured_at; not unique viewers or impressions on another source.</li></ul></details></section><section class="panel"><h2>X post 102</h2><p><a href="/monitoring/observations/c10fb12c-c68b-45a8-9d36-dd07c9f1c282">Capture detail</a> · <a href="https://x.com/i/status/102" rel="noreferrer">Source reference</a></p><p class="lede">cushion sample 102</p><p>Source metrics: {&quot;like_count&quot;: 1, &quot;reply_count&quot;: 0, &quot;repost_count&quot;: 0}</p><dl><dt>captured_at</dt><dd>Unknown</dd><dt>published_at</dt><dd>2026-10-28T09:30:00+00:00</dd><dt>metric_measured_at</dt><dd>Unknown</dd><dt>imported_at</dt><dd>2026-10-28T10:01:00+00:00</dd><dt>retain_until</dt><dd>2026-10-29T10:01:00+00:00</dd></dl><p>Missing fields: captured_at, metric_measured_at, view_count</p><p>Original capture: 1655e40e-105d-411e-928a-a2cb7e296a29:102 · policy: offline-x</p><details><summary>Acquisition and metric meanings</summary><pre>{
+  &quot;route&quot;: &quot;x-recent-search&quot;,
+  &quot;bounds&quot;: {
+    &quot;max_records&quot;: 10,
+    &quot;max_requests&quot;: 1,
+    &quot;max_request_bytes&quot;: 2048,
+    &quot;max_response_bytes&quot;: 65536,
+    &quot;max_elapsed_seconds&quot;: 20,
+    &quot;socket_timeout_seconds&quot;: 15,
+    &quot;minimum_interval_seconds&quot;: 2
+  },
+  &quot;version&quot;: &quot;x-recent-search-v1&quot;,
+  &quot;requests&quot;: 1,
+  &quot;sampling&quot;: {
+    &quot;method&quot;: &quot;literal-query-recent-page-v1&quot;,
+    &quot;max_seconds&quot;: 20,
+    &quot;record_schema&quot;: &quot;x-api-v2-recent-v1&quot;,
+    &quot;file_byte_limit&quot;: 65536,
+    &quot;file_record_limit&quot;: 10
+  },
+  &quot;synthetic&quot;: false,
+  &quot;bytes_read&quot;: 1610,
+  &quot;max_records&quot;: 10,
+  &quot;response_id&quot;: &quot;1655e40e-105d-411e-928a-a2cb7e296a29&quot;,
+  &quot;retrieved_at&quot;: &quot;2026-10-28T10:01:00+00:00&quot;,
+  &quot;request_bytes&quot;: 222,
+  &quot;policy_version&quot;: 1,
+  &quot;elapsed_seconds&quot;: 0.25,
+  &quot;response_sha256&quot;: &quot;e885ea445a3446e37bc4a0972ac4b72dbf6976607e19d1a1594dc55ce2a4062c&quot;,
+  &quot;response_status&quot;: 200,
+  &quot;cooldown_seconds&quot;: 0,
+  &quot;returned_records&quot;: 10,
+  &quot;declared_coverage&quot;: &quot;partial&quot;,
+  &quot;policy_context_id&quot;: &quot;offline-x&quot;,
+  &quot;pagination_remaining&quot;: false
+}</pre><ul><li>like_count: X public likes at metric_measured_at; missing is unknown, not zero.</li><li>repost_count: X public reposts at metric_measured_at; excludes any assumed unique audience.</li><li>reply_count: X public replies at metric_measured_at; not sentiment or controversy.</li><li>view_count: X reported views at metric_measured_at; not unique viewers or impressions on another source.</li></ul></details></section><section class="panel"><h2>X post 300</h2><p><a href="/monitoring/observations/cde0d2d8-53a9-40fd-b4a2-9775679dcf61">Capture detail</a> · <a href="https://x.com/i/status/300" rel="noreferrer">Source reference</a></p><p class="lede">cushion sample 300</p><p>Source metrics: {&quot;like_count&quot;: 1, &quot;reply_count&quot;: 0, &quot;repost_count&quot;: 0}</p><dl><dt>captured_at</dt><dd>Unknown</dd><dt>published_at</dt><dd>2026-10-28T10:30:00+00:00</dd><dt>metric_measured_at</dt><dd>Unknown</dd><dt>imported_at</dt><dd>2026-10-28T11:01:00+00:00</dd><dt>retain_until</dt><dd>2026-10-29T11:01:00+00:00</dd></dl><p>Missing fields: captured_at, metric_measured_at, view_count</p><p>Original capture: 26a444dc-6cfb-49e7-acf7-e8fb79caf961:300 · policy: offline-x</p><details><summary>Acquisition and metric meanings</summary><pre>{
+  &quot;route&quot;: &quot;x-recent-search&quot;,
+  &quot;bounds&quot;: {
+    &quot;max_records&quot;: 10,
+    &quot;max_requests&quot;: 1,
+    &quot;max_request_bytes&quot;: 2048,
+    &quot;max_response_bytes&quot;: 65536,
+    &quot;max_elapsed_seconds&quot;: 20,
+    &quot;socket_timeout_seconds&quot;: 15,
+    &quot;minimum_interval_seconds&quot;: 2
+  },
+  &quot;version&quot;: &quot;x-recent-search-v1&quot;,
+  &quot;requests&quot;: 1,
+  &quot;sampling&quot;: {
+    &quot;method&quot;: &quot;literal-query-recent-page-v1&quot;,
+    &quot;max_seconds&quot;: 20,
+    &quot;record_schema&quot;: &quot;x-api-v2-recent-v1&quot;,
+    &quot;file_byte_limit&quot;: 65536,
+    &quot;file_record_limit&quot;: 10
+  },
+  &quot;synthetic&quot;: false,
+  &quot;bytes_read&quot;: 510,
+  &quot;max_records&quot;: 10,
+  &quot;response_id&quot;: &quot;26a444dc-6cfb-49e7-acf7-e8fb79caf961&quot;,
+  &quot;operation_id&quot;: &quot;8c6cb7c2-4765-4648-a259-8504d3db3d8a&quot;,
+  &quot;retrieved_at&quot;: &quot;2026-10-28T11:01:00+00:00&quot;,
+  &quot;request_bytes&quot;: 222,
+  &quot;policy_version&quot;: 1,
+  &quot;elapsed_seconds&quot;: 0.006988708977587521,
+  &quot;response_sha256&quot;: &quot;c0237d904b376089d2f81383842e9d8cdd219824dff7023fe7966490ec668a24&quot;,
+  &quot;response_status&quot;: 200,
+  &quot;cooldown_seconds&quot;: 0,
+  &quot;returned_records&quot;: 3,
+  &quot;declared_coverage&quot;: &quot;partial&quot;,
+  &quot;policy_context_id&quot;: &quot;offline-x&quot;,
+  &quot;pagination_remaining&quot;: false
+}</pre><ul><li>like_count: X public likes at metric_measured_at; missing is unknown, not zero.</li><li>repost_count: X public reposts at metric_measured_at; excludes any assumed unique audience.</li><li>reply_count: X public replies at metric_measured_at; not sentiment or controversy.</li><li>view_count: X reported views at metric_measured_at; not unique viewers or impressions on another source.</li></ul></details></section><section class="panel"><h2>X post 101</h2><p><a href="/monitoring/observations/ea9b848f-1237-4fb1-b41e-e495be45b9a6">Capture detail</a> · <a href="https://x.com/i/status/101" rel="noreferrer">Source reference</a></p><p class="lede">cushion sample 101</p><p>Source metrics: {&quot;like_count&quot;: 1, &quot;reply_count&quot;: 0, &quot;repost_count&quot;: 0}</p><dl><dt>captured_at</dt><dd>Unknown</dd><dt>published_at</dt><dd>2026-10-28T09:30:00+00:00</dd><dt>metric_measured_at</dt><dd>Unknown</dd><dt>imported_at</dt><dd>2026-10-28T10:01:00+00:00</dd><dt>retain_until</dt><dd>2026-10-29T10:01:00+00:00</dd></dl><p>Missing fields: captured_at, metric_measured_at, view_count</p><p>Original capture: 1655e40e-105d-411e-928a-a2cb7e296a29:101 · policy: offline-x</p><details><summary>Acquisition and metric meanings</summary><pre>{
+  &quot;route&quot;: &quot;x-recent-search&quot;,
+  &quot;bounds&quot;: {
+    &quot;max_records&quot;: 10,
+    &quot;max_requests&quot;: 1,
+    &quot;max_request_bytes&quot;: 2048,
+    &quot;max_response_bytes&quot;: 65536,
+    &quot;max_elapsed_seconds&quot;: 20,
+    &quot;socket_timeout_seconds&quot;: 15,
+    &quot;minimum_interval_seconds&quot;: 2
+  },
+  &quot;version&quot;: &quot;x-recent-search-v1&quot;,
+  &quot;requests&quot;: 1,
+  &quot;sampling&quot;: {
+    &quot;method&quot;: &quot;literal-query-recent-page-v1&quot;,
+    &quot;max_seconds&quot;: 20,
+    &quot;record_schema&quot;: &quot;x-api-v2-recent-v1&quot;,
+    &quot;file_byte_limit&quot;: 65536,
+    &quot;file_record_limit&quot;: 10
+  },
+  &quot;synthetic&quot;: false,
+  &quot;bytes_read&quot;: 1610,
+  &quot;max_records&quot;: 10,
+  &quot;response_id&quot;: &quot;1655e40e-105d-411e-928a-a2cb7e296a29&quot;,
+  &quot;retrieved_at&quot;: &quot;2026-10-28T10:01:00+00:00&quot;,
+  &quot;request_bytes&quot;: 222,
+  &quot;policy_version&quot;: 1,
+  &quot;elapsed_seconds&quot;: 0.25,
+  &quot;response_sha256&quot;: &quot;e885ea445a3446e37bc4a0972ac4b72dbf6976607e19d1a1594dc55ce2a4062c&quot;,
+  &quot;response_status&quot;: 200,
+  &quot;cooldown_seconds&quot;: 0,
+  &quot;returned_records&quot;: 10,
+  &quot;declared_coverage&quot;: &quot;partial&quot;,
+  &quot;policy_context_id&quot;: &quot;offline-x&quot;,
+  &quot;pagination_remaining&quot;: false
+}</pre><ul><li>like_count: X public likes at metric_measured_at; missing is unknown, not zero.</li><li>repost_count: X public reposts at metric_measured_at; excludes any assumed unique audience.</li><li>reply_count: X public replies at metric_measured_at; not sentiment or controversy.</li><li>view_count: X reported views at metric_measured_at; not unique viewers or impressions on another source.</li></ul></details></section><section class="panel"><h2>X post 2</h2><p><a href="/monitoring/observations/eeef974e-35fb-49c2-acb4-88bd718d8216">Capture detail</a> · <a href="https://x.com/i/status/2" rel="noreferrer">Source reference</a></p><p class="lede">cushion sample 2</p><p>Source metrics: {&quot;like_count&quot;: 1, &quot;reply_count&quot;: 0, &quot;repost_count&quot;: 0}</p><dl><dt>captured_at</dt><dd>Unknown</dd><dt>published_at</dt><dd>2026-10-28T07:30:00+00:00</dd><dt>metric_measured_at</dt><dd>Unknown</dd><dt>imported_at</dt><dd>2026-10-28T10:01:00+00:00</dd><dt>retain_until</dt><dd>2026-10-29T10:01:00+00:00</dd></dl><p>Missing fields: captured_at, metric_measured_at, view_count</p><p>Original capture: 36c37b40-15c9-49e6-b6e9-588082f936fd:2 · policy: offline-x</p><details><summary>Acquisition and metric meanings</summary><pre>{
+  &quot;route&quot;: &quot;x-recent-search&quot;,
+  &quot;bounds&quot;: {
+    &quot;max_records&quot;: 10,
+    &quot;max_requests&quot;: 1,
+    &quot;max_request_bytes&quot;: 2048,
+    &quot;max_response_bytes&quot;: 65536,
+    &quot;max_elapsed_seconds&quot;: 20,
+    &quot;socket_timeout_seconds&quot;: 15,
+    &quot;minimum_interval_seconds&quot;: 2
+  },
+  &quot;version&quot;: &quot;x-recent-search-v1&quot;,
+  &quot;requests&quot;: 1,
+  &quot;sampling&quot;: {
+    &quot;method&quot;: &quot;literal-query-recent-page-v1&quot;,
+    &quot;max_seconds&quot;: 20,
+    &quot;record_schema&quot;: &quot;x-api-v2-recent-v1&quot;,
+    &quot;file_byte_limit&quot;: 65536,
+    &quot;file_record_limit&quot;: 10
+  },
+  &quot;synthetic&quot;: false,
+  &quot;bytes_read&quot;: 345,
+  &quot;max_records&quot;: 10,
+  &quot;response_id&quot;: &quot;36c37b40-15c9-49e6-b6e9-588082f936fd&quot;,
+  &quot;retrieved_at&quot;: &quot;2026-10-28T10:01:00+00:00&quot;,
+  &quot;request_bytes&quot;: 222,
+  &quot;policy_version&quot;: 1,
+  &quot;elapsed_seconds&quot;: 0.25,
+  &quot;response_sha256&quot;: &quot;229c34f206df47f5b3b81b55e8d8e9c05223190ea67ca552ce1bd9672a4ab9e5&quot;,
+  &quot;response_status&quot;: 200,
+  &quot;cooldown_seconds&quot;: 0,
+  &quot;returned_records&quot;: 2,
+  &quot;declared_coverage&quot;: &quot;partial&quot;,
+  &quot;policy_context_id&quot;: &quot;offline-x&quot;,
+  &quot;pagination_remaining&quot;: false
+}</pre><ul><li>like_count: X public likes at metric_measured_at; missing is unknown, not zero.</li><li>repost_count: X public reposts at metric_measured_at; excludes any assumed unique audience.</li><li>reply_count: X public replies at metric_measured_at; not sentiment or controversy.</li><li>view_count: X reported views at metric_measured_at; not unique viewers or impressions on another source.</li></ul></details></section><details><summary>Configuration history</summary><pre>[
+  {
+    &quot;id&quot;: &quot;d189571c-c2e8-4ccc-ab92-bea5124613d4&quot;,
+    &quot;topic_id&quot;: &quot;89041ec4-749c-4719-9f8a-fe10e3993f2a&quot;,
+    &quot;version&quot;: 1,
+    &quot;document&quot;: {
+      &quot;query&quot;: &quot;cushion&quot;,
+      &quot;max_records&quot;: 10,
+      &quot;window_minutes&quot;: 120,
+      &quot;cadence_minutes&quot;: 60,
+      &quot;retention_hours&quot;: 24,
+      &quot;source_policy_id&quot;: &quot;offline-x&quot;
+    },
+    &quot;request_id&quot;: &quot;topic-1&quot;,
+    &quot;request_digest&quot;: &quot;6ae46a8fd0415873e908c9cd70edef01a2a5d4dbc65e4aa381011f4c134edb42&quot;,
+    &quot;recorded_by&quot;: &quot;monitoring-operator&quot;,
+    &quot;recorded_at&quot;: &quot;2026-10-28T12:00:00+00:00&quot;
+  }
+]</pre></details></div></main>
+<aside class="evidence-inspector" aria-label="Evidence" data-i18n-label="shell.inspector"><h2 data-i18n="shell.inspector">Evidence</h2><div data-evidence-inspector aria-live="polite"></div><p data-i18n="shell.emptyInspector" data-inspector-empty>Select a result to inspect its evidence when the workspace supports it.</p></aside></div>
+<footer data-i18n="shell.footer">Evidence supports internal planning. Source language and interpretations remain provisional.</footer></body></html>

@@ -7,6 +7,7 @@ import {mountResearch} from './research.mjs';
 import {mountConversations} from './conversations.mjs';
 import {mountDiscovery} from './discovery.mjs';
 import {mountGraph} from './graph.mjs';
+import {mountMonitoring} from './monitoring.mjs';
 
 const initialLocale = new URL(globalThis.location.href).searchParams.get('locale');
 startShell(document, {initialLocale}).then(shell => {
@@ -20,6 +21,8 @@ startShell(document, {initialLocale}).then(shell => {
   // A page with the `[data-discovery]` mount (`/schedules`, S16) shows the discovery operations screen D1.
   // A page with the `[data-graph-screen]` mount (`/knowledge/graph`, S18) shows the graph screen; it shows its selections in the
   // shared inspector through `inspect` of the mounted workspace.
+  // A page with the `[data-monitoring]` mount (the monitoring addresses, S20) shows the monitoring workspace M1, which shows its
+  // window and assessment selections in the same inspector.
   // The screens read one URL, so a selection that one of them pushes routes the others too.
   const screens = [];
   const shared = {
@@ -32,7 +35,8 @@ startShell(document, {initialLocale}).then(shell => {
     : document.querySelector('[data-research]') ? mountResearch
       : document.querySelector('[data-conversations]') ? mountConversations
         : document.querySelector('[data-discovery]') ? mountDiscovery
-          : document.querySelector('[data-graph-screen]') ? mountGraph : mountDecisions;
+          : document.querySelector('[data-graph-screen]') ? mountGraph
+            : document.querySelector('[data-monitoring]') ? mountMonitoring : mountDecisions;
   // The graph screen reads only `search`, `select` and `locale`: the URL keys of the workspace select nothing there (S18 AC2).
   const workspace = mountWorkspace({...options, urlSelection: mountScreen !== mountGraph});
   screens.push(workspace, mountScreen({...options, inspector: workspace}));

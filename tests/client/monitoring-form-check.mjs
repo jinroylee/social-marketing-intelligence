@@ -37,10 +37,12 @@ export const ALPHABET = Object.freeze(['editDifferent', 'editEqual', 'editInvali
   'accepted', 'duplicate', 'refused', 'conflict', 'lostRequest', 'lostResponse', 'loaded', 'loadedOlder', 'loadedMissing', 'readFailed', 'timerRead',
   'openTopic', 'leaveTopic', 'localeChanged', 'writerRevision', 'writerActivation', 'writerPause', 'writerCreate']);
 
-/** The event budget of the deep profile (depth 12): a sequence holds each of these events at most this number of times. */
-export const DEEP = Object.freeze({openTopic: 1, leaveTopic: 1, timerRead: 1, editDifferent: 1, editEqual: 1, editInvalid: 0, editInput: 0, editKey: 1,
-  collect: 0, assessVolume: 0, assessControversy: 1, refused: 1, readFailed: 1, lostRequest: 1, lostResponse: 1, writerRevision: 2, writerActivation: 1,
-  writerPause: 1, writerCreate: 1, loadedOlder: 1, cancelActivation: 1, resend: 1, reload: 1});
+/** The event budget of the deep profile (depth 12): a sequence holds each of these events at most this number of times. An event with 0
+ * occurs in the default profile only; it changes no fact that the other events of a long sequence need. */
+export const DEEP = Object.freeze({openTopic: 1, leaveTopic: 1, timerRead: 1, editDifferent: 1, editEqual: 0, editInvalid: 0, editInput: 0, editKey: 1,
+  collect: 0, assessVolume: 0, assessControversy: 0, refused: 1, readFailed: 1, lostRequest: 1, lostResponse: 1, writerRevision: 1, writerActivation: 1,
+  writerPause: 1, writerCreate: 1, loadedOlder: 1, cancelActivation: 0, resend: 1, reload: 1, save: 2, openActivation: 1, confirmActivation: 1, pause: 1,
+  checkSaved: 1, loadCurrent: 1, keepMine: 1, discardUncertain: 1, openExisting: 1});
 
 // The model owner.
 
@@ -467,7 +469,7 @@ export function checkMonitoring(form, {depth = 8, limit = 2_000_000, firstOnly =
   /** The start: `a`, `b` and the new-topic form have their first read, and the inputs of the two assessment forms are selected. */
   function start(active) {
     const row = {version: 1, cadence: 60, activations: active ? [{id: 'w0', request: null, enabled: true, version: 1}] : [], revisions: [], done: []};
-    const w = {st: freeze(initialMonitoring()), server: {a: row, b: {...row, activations: []}}, net: [], ids: 0, facts: {open: null, number: 0, topics: {}}, broken: null, from: null, name: null, used: {}};
+    const w = {st: freeze(initialMonitoring()), server: {a: row, b: {...row, activations: []}}, net: [], ids: 0, facts: {open: null, number: 0, topics: {}}, broken: null, trail: null, used: {}};
     for (const topic of ['a', 'b', NEW]) {
       dispatch(w, {type: 'readStarted', topic}, 'timerRead');
       dispatch(w, {type: 'loaded', topic, seq: w.st.next_seq, read: ownerRead(w.server, topic)}, 'loaded');
@@ -485,7 +487,7 @@ export function checkMonitoring(form, {depth = 8, limit = 2_000_000, firstOnly =
     violations[text] = (violations[text] ?? 0) + 1;
     if (text in paths) return;
     const path = [name];
-    for (let at = w; at?.name; at = at.from) path.unshift(at.name);
+    for (let at = w?.trail ?? null; at !== null; at = at.from) path.unshift(at.name);
     paths[text] = path;
   };
   const enter = w => {
@@ -506,10 +508,13 @@ export function checkMonitoring(form, {depth = 8, limit = 2_000_000, firstOnly =
   }
   for (let level = 1; level <= depth; level += 1) {
     const following = [];
-    for (const w of frontier) {
+    for (let index = 0; index < frontier.length; index += 1) {
+      const w = frontier[index];
+      // A world is not needed after its moves: only its event names stay, for the report.
+      frontier[index] = null;
       for (const [name, make] of moves(w)) {
         if (name in most && (w.used[name] ?? 0) >= most[name]) continue;
-        const next = {...w, used: name in most ? {...w.used, [name]: (w.used[name] ?? 0) + 1} : w.used, broken: null, from: w.name === null && w.from === null ? null : w, name};
+        const next = {...w, used: name in most ? {...w.used, [name]: (w.used[name] ?? 0) + 1} : w.used, broken: null, trail: {name, from: w.trail}};
         make(next);
         transitions += 1;
         if (next.broken) {

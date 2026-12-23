@@ -318,7 +318,7 @@ const CONTROL_EVENTS = {
     step.set(topic, {confirming: null});
     send(step, topic, 'activate', requestId, {first_window_end: end, confirmed: true}, version);
   },
-  pause(step, {topic, requestId}) { 
+  pause(step, {topic, requestId}) {
     const {activation} = step.get(topic);
     send(step, topic, 'pause', requestId, {activation_id: activation.id}, undefined, activation);
   },

@@ -171,6 +171,19 @@ def graph_shell() -> str:
             '<section data-workspace-detail aria-live="polite"></section>')
 
 
+def monitoring_shell(runtime_interval_seconds: int, revalidation_interval_seconds: int) -> str:
+    """Static mount points of the S20 monitoring workspace M1 (AC11); data comes from the MR1-MR9 reads.
+
+    ``monitoring.mjs`` mounts on ``[data-monitoring]``, selects its view from the page address and reads the two interval
+    attributes (seconds) for the stale bound of the runtime health panel. The workspace module mounts the shared inspector.
+    """
+    return ('<div class="heading"><div><p class="eyebrow" data-i18n="nav.monitoring">Market monitoring</p>'
+            '<h1 data-i18n="nav.monitoring">Market monitoring</h1></div></div>'
+            f'<section data-monitoring data-runtime-interval-seconds="{int(runtime_interval_seconds)}" '
+            f'data-revalidation-interval-seconds="{int(revalidation_interval_seconds)}"></section>'
+            '<section data-workspace-detail aria-live="polite"></section>')
+
+
 RESEARCH_ADDRESSES = ((re.compile(r'/proposals'), 'proposals', None),
                       (re.compile(r'/proposals/([^/]+)'), 'proposal', 'data-proposal-id'),
                       (re.compile(r'/knowledge/answers/([^/]+)/enrichment/new'), 'enrichment-new', 'data-answer-id'),
