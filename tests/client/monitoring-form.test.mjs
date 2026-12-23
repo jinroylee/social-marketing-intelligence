@@ -8,7 +8,7 @@ import * as form from '../../src/smi_review/static/client/monitoring-form.mjs';
 const SOURCE = readFileSync(new URL('../../src/smi_review/static/client/monitoring-form.mjs', import.meta.url), 'utf8');
 const {NEW_TOPIC, reduceMonitoring, initialMonitoring, offers, fieldErrors, isDirty, newerVersion, settingValue, topicRead, newTopicRead} = form;
 
-test('AC15: the default profile explores each order of events to depth 8 with no broken rule', () => {
+test('AC15, E87: the default profile explores each order of events to depth 8 with no broken rule', () => {
   const report = checkMonitoring(form);
   assert.deepEqual(report.violations, {});
   assert.deepEqual(ALPHABET.filter(name => !report.seen.includes(name)), []);

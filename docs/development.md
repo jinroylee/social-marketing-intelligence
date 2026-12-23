@@ -507,6 +507,8 @@ Each covered set of reason codes and failure codes has one registry module in th
 | Cost codes | `src/smi_costs/codes.py` | `COST_CODES`, `REFUSAL_REASONS`, `PAUSED_REASONS`, `METER_FAILURE_REASONS`, `INVALID_COST_FIELDS` |
 | Recent X codes | `src/smi_monitoring/recent/codes.py` | `RECENT_X_CODES` |
 | Polling codes and statuses | `src/smi_monitoring/polling/codes.py` | `POLLING_CODES`, `POLLING_STATUSES` |
+| Volume assessment codes | `src/smi_monitoring/alerts/codes.py` | `VOLUME_OUTCOMES`, `VOLUME_LIMITATIONS`, `VOLUME_CODES` |
+| Controversy assessment codes | `src/smi_monitoring/semantic/codes.py` | `CONTROVERSY_STATUSES`, `CONTROVERSY_OUTCOMES`, `CONTROVERSY_REASONS`, `CONTROVERSY_LIMITATIONS`, `CONTROVERSY_CODES` |
 
 A code that the recent owner and the polling owner both emit is in the recent registry only. The polling owner imports it. `INVALID_COST_FIELDS` maps each field of the cost `text(value, field)` helper to its `invalid_cost_<field>` code. The helper takes the code from this mapping. An unmapped field raises `KeyError`. `operator.py` builds `REASONS` and `STATUSES` from individually named registry constants. A new registry code does not enter `REASONS` automatically.
 

@@ -71,7 +71,6 @@ class ReviewApp:
             raise ValueError('invalid_runtime_interval_seconds')
         self.runtime_interval_seconds, self.revalidation_interval_seconds = runtime_interval_seconds, revalidation_interval_seconds
         self.default_catalog_id = default_catalog_id
-        self.topic_defaults = topic_defaults
         self.readiness_reader: Callable[[], Any] | None = None
         self.actor = ActorContext(workspace_id, actor_id, "human")
         self.actor.require_workspace(workspace_id)

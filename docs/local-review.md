@@ -516,48 +516,148 @@ The journey view shows the queued task after the submission, with the queued, ru
 The later-question link (`/knowledge/questions`) opens the conversation screen, where the human starts an explicit new KB question. Raw fetches and fetches that are pending and unpublished never answer it. A source withdrawal withholds dependent findings and current publication links. It does not invent another event and does not replace historical support. This local journey adds no external notification, no source or model provider and no autonomous tool loop. See [the contract](tasks.md#assistant-knowledge-gap-enrichment).
 
 
-## Bounded offline recent X topics
+## Monitoring workspace and the M1 screen
 
-**Recent X** opens `/monitoring/topics`. This page is independent of campaigns, scheduled keywords and frozen snapshot investigations. Run the migrations with the existing `smi-ingest migrate`. Its monitoring migration installs the separate recent schema as an addition. Configure the current source policy through the trusted Python `RecentMonitoring.set_policy`, with the exact fields in [the monitoring contract](monitoring.md#topic-and-policy-operations). The default suggestion for the source policy is `offline-x`, and it gives no policy until an operator explicitly creates it.
+S20 replaces the topic, capture and assessment pages with the monitoring workspace M1. In M1, a marketer configures a topic, starts and pauses its periodic collection, and examines its windows, captures and assessments. M1 needs no campaign and no populated KB. The server serves the shell (`views.monitoring_shell`), and the client module `monitoring.mjs` mounts on `[data-monitoring]`. The form and command state is the pure reducer of `monitoring-form.mjs`, and `monitoring-display.mjs` renders each value in EN and KO. `smi_review.monitoring_reads.MonitoringReads` serves the 15 routes below. It calls only the public monitoring owners and holds no SQL.
 
-To give the named human the topic configuration and the explicit bounded offline poll authority, start `smi-review --monitoring-operator --recent-x-fixture examples/monitoring/recent-x.json`. The default startup permits reads of saved data and gives no monitoring operator role. The route path, actor, clock and permission mutations are server or operator configuration. Forms cannot select them.
+### M1 reads
 
-The fixture contains fixed synthetic source dates. Thus, update the deliberate local test input and window settings as necessary. A later import of the fixture never makes it recent source evidence. No provider or model request and no daemon is enabled.
+| Route | Data |
+| --- | --- |
+| `GET /api/v1/monitoring/topics` (MR1) | At most 50 topics with the version, query, polling state and last collection of each topic. At most 50 source policies, the suggested settings, the two method versions with their thresholds, `model_ready`, `monitoring_operator`, `offline_route` and `campaign_required` (always `false`) |
+| `GET /api/v1/monitoring/topics/{topic_key}` (MR2) | One topic: the current settings, the revisions (at most 100), the current policy, the methods, the polling state, the newest 100 activations, the newest 100 attempts, the last collection, the suggested end of the first interval and the activation blockers. `allowed_actions` holds each action that the operator can start now |
+| `GET /api/v1/monitoring/topics/{topic_key}/windows` (MR3) | One page of windows, newest end first, with the sample kind, the saturation, the receipt times and the baseline state. Query keys `cursor` and `limit` (1–100, default 25) |
+| `GET /api/v1/monitoring/topics/{topic_key}/captures` (MR4) | One page of retained captures. Query keys `cursor` and `limit` (1–100, default 25). Governed |
+| `GET /api/v1/monitoring/windows/{window_id}` (MR5) | One window and one page of its members. Query keys `cursor` and `limit` (1–100, default 25). Governed |
+| `GET /api/v1/monitoring/captures/{observation_id}` (MR6) | One capture. Governed |
+| `GET /api/v1/monitoring/assessments` (MR7) | One page of the history of one method. Query keys `method` (`volume` or `controversy`, required), `topic`, `cursor` and `limit` (1–50, default 25) |
+| `GET /api/v1/monitoring/assessments/{method}/{assessment_id}` (MR8) | One assessment with its windows, its numbers or positions, and the ten items of `result_statement`. Governed |
+| `GET /api/v1/monitoring/snapshots` (MR9) | The newest 50 snapshot investigations. The question and the market context are cut at 500 characters, and `truncated_fields` names each cut field |
 
-The topic form saves these values as explicit JSON, with the request identity and the expected revision: the stable key, the literal query, the cadence and window, the record cap, the retention and the existing policy context. The initial form suggestions are the query `cushion` (a cosmetic product type), a 60-minute cadence, a 120-minute window, 50 records and a 24-hour retention. They become configuration only when the operator saves them. A poll needs an exact timezone-aware window end that aligns with the saved UTC cadence. The same topic and end reopen the same historical window after edits, retries or a restart.
+A read makes no source request, no model call and no KB query. MR1, MR2, MR3, MR7 and MR9 are source-free. The four governed reads give `content_state` `governed` with the times and the frontier of the recent owner. Each list with a limit gives its count, and MR3, MR4, MR5 and MR7 give `next_cursor`, so each saved record stays reachable through the pages. Each reply fits 1,048,576 bytes.
 
-A recoverable error keeps the escaped settings, the expected version and request, and the window end. Forged actor, policy-write, route or clock fields fail. The Host, same-origin and CSRF protections stay unchanged.
+A stored value that the reader cannot read is `{state: "unreadable", code: "monitoring_value_unreadable"}`. The other fields keep their values. A policy that cannot be read permits no use. A topic whose settings cannot be read offers no activation and no collection.
+
+A sentence that a producer stored does not go into a reply. The reply has a code, for example `uncertainty_volume_live_page`, and the client shows the catalog text of the code.
+
+This local check needs a migrated database ([run the application](#run-the-application)) and no operator role:
+
+```bash
+uv run --locked smi-review --config pilot.toml
+curl -s http://127.0.0.1:8765/api/v1/monitoring/topics
+curl -s "http://127.0.0.1:8765/api/v1/monitoring/assessments?method=volume"
+curl -s http://127.0.0.1:8765/api/v1/monitoring/snapshots
+```
+
+### M1 commands
+
+Each command body has exactly `request_id` (a canonical lowercase UUID), `payload` and, for MC1, MC2 and MC4, `expected_head` (the topic version that the client read). MC1 with `expected_head` null creates a topic. The CSRF token (`X-CSRF-Token`, from `GET /api/v1/bootstrap`) and the Origin check apply. Each command needs the monitoring operator role (`--monitoring-operator`).
+
+| Route | Payload | Receipt status |
+| --- | --- | --- |
+| `POST /api/v1/monitoring/topics/{topic_key}/revisions` (MC1) | The six settings: `query`, `cadence_minutes`, `window_minutes`, `max_records`, `retention_hours` and `source_policy_id` | `configured` or `duplicate` |
+| `POST /api/v1/monitoring/topics/{topic_key}/activation` (MC2) | `first_window_end` and `confirmed` (must be `true`) | `activated` or `duplicate` |
+| `POST /api/v1/monitoring/topics/{topic_key}/pause` (MC3) | `activation_id` | `paused` or `duplicate` |
+| `POST /api/v1/monitoring/topics/{topic_key}/collections` (MC4) | `window_end` | `collected` or `duplicate` |
+| `POST /api/v1/monitoring/assessments/volume` (MC5) | `detection_window_id` and `baseline_window_id` (or null) | `assessed` or `duplicate` |
+| `POST /api/v1/monitoring/assessments/controversy` (MC6) | `window_id` | `assessed` or `duplicate` |
+
+A receipt has exactly `status`, `topic_key`, `version`, `activation_id`, `window_id`, `assessment_id`, `alert_id` and `outcome`. It holds no query text and no source value.
+
+- MC1 saves only settings. It changes no activation. A changed topic needs a pause and a new activation before the worker collects its next interval.
+- MC2 records an activation by the named operator. The activation gives no permission to spend and does not start a collection. The runtime gates of `routes.x_recent`, the credential, the cost scope and the worker stay separate. MC2 refuses an activation whose first interval the worker cannot run, and an end that already has an attempt in state `dispatched`, `uncertain`, `discarded` or `collected`.
+- MC3 stops later dispatches of the named activation. It cannot cancel a sent request or settle its cost. MC3 of an activation that is already paused gives `duplicate` and changes nothing. No command pauses and activates in one step.
+- MC4 reads the configured offline sample one time (`--recent-x-fixture`). It makes no live request. The same topic and window end always give the same saved window.
+- MC5 compares two saved windows and makes no source or model call. The [volume contract](monitoring.md#configured-quantitative-volume-assessments) gives the rules.
+- MC6 makes at most one model call for one window, method and configuration. When the model is not ready, MC6 writes no row.
+
+A payload never sets a clock, an actor, a source route, a policy, a method version, a threshold or a model. A refused command writes no row. No M1 command creates a task, a proposal, a campaign or a KB record.
+
+MC1, MC2, MC5 and MC6 keep their request ID. An exact replay gives `duplicate` with the saved values. MC3 is idempotent by `activation_id`, and MC4 by topic and window end; the server does not store their request ID.
+
+### M1 reasons
+
+The `error.reason` of an M1 route is one code of `M1_REASONS` (54 codes) or null.
+
+- 404 `not_found`: `monitoring_topic_not_found`, `monitoring_window_not_found`, `recent_x_observation_not_found`, `monitoring_assessment_not_found`, `monitoring_semantic_assessment_not_found`, `monitoring_poll_activation_not_found`.
+- 409 `conflict`, retry `new-human-request`: `monitoring_topic_version_conflict` (with `expected_head` and `current_head`), `monitoring_topic_request_conflict`, `monitoring_poll_activation_conflict`, `monitoring_poll_already_active`, `monitoring_poll_interval_attempted`, `detection_request_conflict`, `semantic_request_conflict`, `recent_x_capture_conflict`, `recent_x_collection_not_permitted`, `monitoring_topic_limit`, `monitoring_topic_revision_limit`, `monitoring_poll_activation_limit`, `monitoring_poll_occurrence_limit`, `recent_x_window_limit`, `recent_x_observation_limit`, `monitoring_assessment_limit`, `monitoring_detection_request_limit`, `monitoring_semantic_assessment_limit`, `monitoring_semantic_request_limit`.
+- 409 `conflict`, retry `operator-reconciliation`: `monitoring_state_unreadable`.
+- 400 `invalid_request`: `invalid_monitoring_request`, `invalid_monitoring_head`, `invalid_monitoring_topic_key`, `invalid_monitoring_topic`, `invalid_monitoring_topic_query`, `invalid_monitoring_topic_cadence_minutes`, `invalid_monitoring_topic_window_minutes`, `invalid_monitoring_topic_max_records`, `invalid_monitoring_topic_retention_hours`, `invalid_recent_x_policy`, `monitoring_source_policy_not_found`, `invalid_recent_x_window`, `invalid_recent_x_time`, `recent_x_timezone_required`, `monitoring_activation_confirmation_required`, `live_x_literal_query_required`, `live_x_recent_time_limit`, `live_x_request_byte_limit`, `invalid_monitoring_window_id`, `invalid_monitoring_cursor`.
+- 503 `configuration_required`: `monitoring_operator_required`, `recent_x_fixture_unavailable`, `volume_threshold_unconfigured`, `controversy_threshold_unconfigured`, `model_route_unavailable`, `model_credential_unavailable`, `model_transport_classification_mismatch`, `model_live_disabled`.
+
+Another owner code that ends in `not_found` is 404 with reason null, and another code that starts with `invalid_` is 400 with reason null. Every other failure is 503 `unavailable` with reason null.
+
+### M1 screen
+
+| Address | View |
+| --- | --- |
+| `GET /monitoring/topics` | The topics, the form for a new topic and the snapshot investigations |
+| `GET /monitoring/topics/{key}` | One topic: the settings form, the periodic collection, the runtime health, the route facts, the windows, the captures and the forms for collection and assessment |
+| `GET /monitoring/observations/{id}` | One capture |
+| `GET /monitoring/assessments`, `GET /monitoring/semantic-assessments` | The history of one method. The query key `topic` filters it |
+| `GET /monitoring/assessments/{id}`, `GET /monitoring/semantic-assessments/{id}` | One assessment |
+
+The seven addresses serve the shell for each ID. An unknown or malformed ID shows the not-found text, and a malformed ID starts no request. On these addresses, the query keys `window=<window_id>` and `assessment=<method>:<assessment_id>` select a value in the inspector.
+
+- **Sample text.** Each window shows its sample kind (synthetic sample or live page), its saturation, its receipt time as "not later than", its declared coverage and that market coverage is unknown. A count of a saturated window shows as "at least N", also the increase, the ratio and each position count.
+- **Periodic collection.** The panel shows one state: not activated, paused, reactivation required, interval blocked, stalled or active. For each state it shows the steps that the operator can do. It shows at most the newest 100 attempts; the saved identity of an older attempt still stops a second dispatch of its topic and end.
+- **Confirmation.** An activation needs a second step that shows the topic version and the end of the first interval. Escape closes it and sends nothing.
+- **Unknown result.** When a response is lost, the screen keeps the request and offers to check the result or to send the same request again. It never sends a command again by itself.
+- **Conflict.** A save conflict keeps the text of the marketer and offers the current version or a new save of the kept text.
+- **Removal.** When a governed read is withdrawn, expires or fails, the screen removes its text, metrics, counts and excerpts at once, also from the inspector.
+
+The screen has no poll of its own. Each open read goes through the shared [freshness controller](#shared-client-foundation), and each accepted command starts one read of its topic. The screen keeps no browser storage.
+
+### Monitoring pages that stay in English
+
+These server pages stay, and M1 links to the first three:
 
 | Route | Behavior |
 | --- | --- |
-| `GET /monitoring/topics`, `POST /monitoring/topics` | List bounded independent topics. The operator saves the first revision |
-| `GET /monitoring/topics/{key}`, `POST /monitoring/topics/{key}` | Reopen the timeline, the latest 100 windows and the configuration history. The operator saves a successor |
-| `POST /monitoring/topics/{key}/poll` | Collect or reopen one explicit bounded offline logical window |
-| `GET /monitoring/windows/{id}` | Original configuration, acquisition and coverage, and the currently available member copies |
-| `GET /monitoring/observations/{id}` | Original native capture and detail, with the current process, display and retention overlay |
+| `GET /monitoring/windows/{id}`, `POST /monitoring/windows/{id}/promote` | The window with the selection for [promotion](#selected-monitoring-promotion) |
+| `GET /monitoring/alerts/{id}`, `POST /monitoring/alerts/{id}/investigations` | A retained volume alert. A count of a saturated window shows with "at least" |
+| `GET /monitoring/semantic-alerts/{id}`, `POST /monitoring/semantic-alerts/{id}/investigations` | A retained controversy alert |
+| `GET /monitoring/alert-investigations/{id}` | A saved [alert investigation](#existing-kb-alert-investigations) |
+| `GET /monitoring/promotions/{id}` | A saved promotion result |
+| `/investigations`, `/investigations/{id}`, `/insights/{id}` | The snapshot investigations |
 
-By default, timeline pages show up to 50 captures, with bounded navigation to the next page. The page labels these items separately: the original capture, publication, measurement, import and deadline times, the unknown fields, the metric meanings and the synthetic acquisition context. Partial or missing fixture coverage and unknown market coverage stay visible. Empty results do not show an absence or a trend. A current retention loss, expiry or native withdrawal permanently withholds text and metric copies in topic, window and detail views, also after a restart. Source-free lineage stays.
+### Monitoring routes retired by S20
+
+`POST /monitoring/topics`, `POST /monitoring/topics/{key}`, `POST /monitoring/topics/{key}/poll`, `POST /monitoring/assessments` and `POST /monitoring/semantic-assessments` answer 404 after the shared Host, Origin and CSRF checks. They write no row.
+
+
+## Bounded offline recent X topics
+
+**Recent X** opens `/monitoring/topics`, the [M1 screen](#monitoring-workspace-and-the-m1-screen). It is independent of campaigns, scheduled keywords and frozen snapshot investigations. Run the migrations with the existing `smi-ingest migrate`. Its monitoring migration installs the separate recent schema as an addition. Configure the current source policy through the trusted Python `RecentMonitoring.set_policy`, with the exact fields in [the monitoring contract](monitoring.md#topic-and-policy-operations). The default suggestion for the source policy is `offline-x`, and it gives no policy until an operator explicitly creates it. With no stored policy, the screen shows that a policy is necessary and offers no topic form.
+
+To give the named human the topic configuration and the explicit bounded offline poll authority, start `smi-review --monitoring-operator --recent-x-fixture examples/monitoring/recent-x.json`. The default startup permits reads of saved data and gives no monitoring operator role. The route path, actor, clock and permission mutations are server or operator configuration. No command body can select them.
+
+The fixture contains fixed synthetic source dates. Thus, update the deliberate local test input and window settings as necessary. A later import of the fixture never makes it recent source evidence. No provider or model request and no daemon is enabled.
+
+The topic form saves six settings with MC1. The initial suggestions are the query `cushion` (a cosmetic product type), a 60-minute cadence, a 120-minute window, 50 records and a 24-hour retention. They become configuration only when the operator saves them. An offline collection (MC4) needs an exact timezone-aware window end that aligns with the saved UTC cadence. The same topic and end reopen the same historical window after edits, retries or a restart.
+
+The capture list shows one page of 25 captures, and **Next** opens the next page. The screen labels these items separately: the original capture, publication, measurement, import and deadline times, the unknown fields, the metric meanings and the acquisition context. Partial or missing coverage and unknown market coverage stay visible. Empty results do not show an absence or a trend. A current retention loss, expiry or native withdrawal permanently withholds text and metric copies in topic, window and detail views, also after a restart. Source-free lineage stays.
 
 Policy mutation and native withdrawal stay explicit trusted Python operations. See [the owner contract](monitoring.md#reopen-and-lifecycle) for all finite limits and cleanup behavior. Live X readiness, language quality and marketer usefulness are not established. The section below describes the separate configured quantitative alert path.
 
 
 ## Quantitative X assessments and alert inbox
 
-The **Recent X** topic and window pages link to `/monitoring/assessments`. Migrations install the independent alert schema together with recent evidence. Existing inboxes that have only tasks still work before the optional monitoring migration. A read-only startup reopens the assessment and alert history and `/inbox`, without a fixture route or a detection configuration. The inbox composes the latest 100 task completions and the latest 100 notifications for each monitoring method. It reads each list separately through its owning public reader.
+The topic view of M1 and the window page link to `/monitoring/assessments`. Migrations install the independent alert schema together with recent evidence. Existing inboxes that have only tasks still work before the optional monitoring migration. A read-only startup reopens the assessment and alert history and `/inbox`, without a fixture route or a detection configuration. The inbox composes the latest 100 task completions and the latest 100 notifications for each monitoring method. It reads each list separately through its owning public reader.
 
 Detection needs the trusted `--monitoring-operator` opt-in and an explicit configuration, for example `--monitoring-volume-threshold '{"minimum_baseline_posts":1,"minimum_increase_posts":3,"minimum_ratio":3}'`. These example values are local sample choices for a signal (a sign that the interest or the behavior of buyers changes). They are not statistically calibrated thresholds or production recommendations. The constructor equivalent is `monitoring_threshold=VolumeThreshold(...)`.
 
-The form shows that server configuration. It accepts only the exact detection and baseline window IDs, the request identity and CSRF. An empty baseline records its absence. Window pages show their stable IDs and their original times and coverage. A GET never detects or collects. The protected POST saves a comparison or a limitation and redirects to its durable assessment.
+The volume form is in the topic view. It shows that server configuration. The marketer selects the detection window, and the screen selects its available baseline. The marketer can select another baseline or no baseline; no baseline records its absence. MC5 sends only the two window IDs and the request identity. A read never detects or collects.
 
 | Route | Behavior |
 | --- | --- |
-| `GET /monitoring/assessments` | Latest 100 assessments, including no-change results and limitations. The form is gated by the operator role and the configuration |
-| `POST /monitoring/assessments` | Assess an exact frozen window pair with the configured distinct-post volume method |
-| `GET /monitoring/assessments/{id}` | Exact saved method, configuration and outcome, and the current original support |
+| `GET /monitoring/assessments` | M1 history of the volume method, in pages of 25, including no-change results and limitations |
+| `POST /api/v1/monitoring/assessments/volume` (MC5) | Assess an exact frozen window pair with the configured distinct-post volume method |
+| `GET /monitoring/assessments/{id}` | M1 view of one assessment: the exact saved method, configuration and outcome, and the current original support |
 | `GET /monitoring/alerts/{id}` | Exact retained alert and local notification identity, also outside the newest-100 lists |
 | `GET /inbox` | Short governed monitoring messages next to independent task completions |
 
-When a supported value crosses the threshold, the system creates one alert and one local notification atomically. An exact retry reopens the saved assessment. A new request for the same pair, method and configuration keeps its first result and notification. Changed inputs, configuration or actor under one request cause a conflict. A recoverable error keeps the original request and window IDs. Forms reject threshold, actor, query and scope, policy, search and campaign authority.
+When a supported value crosses the threshold, the system creates one alert and one local notification atomically. An exact retry reopens the saved assessment. A new request for the same pair, method and configuration keeps its first result and notification. Changed inputs, configuration or actor under one request cause a conflict. A refusal, a conflict or a lost response keeps the selected window IDs. A command body cannot carry a threshold, method version, actor, query, scope, policy, search or campaign authority.
 
 No detection action submits tasks, creates campaigns or acquires source or model evidence.
 
@@ -567,17 +667,17 @@ A withdrawal, an expiry or a current process, display or retention denial withho
 
 ## Provisional semantic X assessments and alerts
 
-**Recent X** links to `/monitoring/semantic-assessments`, independently of volume measurements. Trusted Python construction selects `monitoring_operator=True`, `monitoring_controversy_threshold=ControversyThreshold(...)` and the existing explicit shared `model_route`, `model_transport`, `model_credential` configuration. The default startup has no model route and no semantic thresholds, and it enables no paid call. Migrations install the semantic history with the shared cost prerequisites. Reads after a restart need no model access and no fixture access. The CLI can configure volume thresholds, but semantic model execution uses the trusted constructor.
+The topic view of M1 links to `/monitoring/semantic-assessments`, independently of volume measurements. Trusted Python construction selects `monitoring_operator=True`, `monitoring_controversy_threshold=ControversyThreshold(...)` and the existing explicit shared `model_route`, `model_transport`, `model_credential` configuration. The default startup has no model route and no semantic thresholds, and it enables no paid call. Migrations install the semantic history with the shared cost prerequisites. Reads after a restart need no model access and no fixture access. The CLI can configure volume thresholds, but semantic model execution uses the trusted constructor.
 
 | Route | Behavior |
 | --- | --- |
-| `GET /monitoring/semantic-assessments` | Latest 100 claims, and an exact-window form that is gated by the operator role and the threshold |
-| `POST /monitoring/semantic-assessments` | One bounded provisional quality-controversy assessment, or a saved no-call or failure outcome |
-| `GET /monitoring/semantic-assessments/{id}` | Original method, model and bounds, all prepared input IDs and the digest, exact governed excerpts, source timing and coverage, and attributable cost |
+| `GET /monitoring/semantic-assessments` | M1 history of the claims, in pages of 25 |
+| `POST /api/v1/monitoring/assessments/controversy` (MC6) | One bounded provisional quality-controversy assessment, or a saved no-call or failure outcome |
+| `GET /monitoring/semantic-assessments/{id}` | M1 view of one assessment: the original method, model and bounds, all prepared input IDs and the digest, exact governed excerpts, source timing and coverage, and attributable cost |
 | `GET /monitoring/semantic-alerts/{id}` | Exact retained semantic alert. The unavailable history stays preserved |
 | `GET /inbox` | Distinct semantic and volume messages next to task completions, up to 100 notifications for each method |
 
-The POST accepts only `window_id`, `request_id` and CSRF. The current server actor, topic, threshold, model and rates, policy, tools and research authority cannot come from forms. Validation and conflict pages keep only the permitted escaped retry and window fields. A GET reopens the policy-aware history and makes no model or collection request. Identical retries and new requests for the same configured window never cause a reissue. This is also true after a lost response or a failed final alert commit.
+The payload of MC6 is only `window_id`. The current server actor, topic, threshold, model and rates, policy, tools and research authority cannot come from a command body. When the threshold or the model is not configured, the screen shows a configuration text in place of the form. A read reopens the policy-aware history and makes no model or collection request. Identical retries and new requests for the same configured window never cause a reissue. This is also true after a lost response or a failed final alert commit.
 
 The page labels all positions as **provisional automated interpretations**. It shows exact source spans with the original governed excerpts. Without a baseline, it records `change_status=not_assessed`. It separates a possible controversy from a quantitative measurement and from an independently verified sentiment (the positive or negative opinion in a text). Labels and quotations do not show semantic entailment, and they do not show Japanese-original or human usefulness.
 
@@ -614,9 +714,9 @@ Historical outcomes do not show current permission. For current support, open an
 
 ## Periodic recent-X collection status
 
-Recent topic pages now reopen **Periodic X polling** through `RecentPolling.read`. This view includes the exact activated topic revision, the operator, the enabled state, the next interval and the newest 100 source-free attempt states and receipts. Successful attempts link to the original governed window. All admitted attempts link to `/costs/OPERATION_ID` for unresolved commitments and final reconciliation. Reads after a restart need no live configuration or credential. If the optional polling tables are missing, the page shows no activated history, and older local databases stay preserved.
+The topic view of M1 shows **Periodic X polling** from MR2. This panel includes the exact activated topic revision, the operator, the enabled state, the next interval and the newest 100 source-free attempt states and receipts. Successful attempts link to the original governed window. All admitted attempts link to `/costs/OPERATION_ID` for unresolved commitments and final reconciliation. Reads after a restart need no live configuration or credential. If the optional polling tables are missing, the panel shows no activated history, and older local databases stay preserved.
 
-Activation, deactivation and periodic worker invocation are trusted Python operations that [the collection contract](monitoring.md#gated-periodic-live-recent-x) describes. Browser forms keep the existing offline manual-poll action and give no live authority. The default runtime startup makes no source request. The original window and observation readers still apply the current display, retention and withdrawal rules to source text. The source-free attempt history stays.
+The named monitoring operator activates and pauses a topic in M1 (MC2 and MC3) or with the trusted commands and Python operations that [the collection contract](monitoring.md#gated-periodic-live-recent-x) describes. An activation records only the decision of the operator for one topic revision. It opens no runtime gate, gives no credential and no spending authority, and starts no worker. Only the separately authorized worker (`run-x-due` or `smi-runtime run`) makes a source request, and only when each `routes.x_recent` gate is open. The default runtime startup makes no source request. The original window and observation readers still apply the current display, retention and withdrawal rules to source text. The source-free attempt history stays.
 
 
 ## Knowledge graph

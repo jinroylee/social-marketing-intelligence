@@ -94,4 +94,19 @@ These cases belong to S25/S35. They are not a build gate, and no agent executed 
 9. Select two entities one after the other, then use the browser Back and Forward actions. Expected: the selection follows the URL, and no new history entry appears. Open an old bookmark `/knowledge/graph/SEARCH_ID?entity=...`. Expected: the screen opens the same search with no selection. Proof: `E119 Back and Forward apply the select value with no push`.
 10. Keep the screen open, withdraw the display policy of one shown entity, and wait for the next revalidation. Expected: its label, edges, name and inspector values go away, and the focus moves to the canvas. Stop the server and wait for the deadline. Expected: every governed value clears and only the camera controls stay. Proof: `E61 E117 a withdrawal`, `E63 E116 a withheld replay clears every label`.
 
+## S20 monitoring workspace (M1)
+
+State: not run. These cases belong to S25/S35. They are not a build gate, and no agent executed them in S20. Do each case one time in EN and one time in KO. Use the M1 screen ([monitoring workspace](local-review.md#monitoring-workspace-and-the-m1-screen)) on a server started with `--monitoring-operator`, `--recent-x-fixture` and `--monitoring-volume-threshold`, with a stored source policy. Each step names its expected outcome and the Node test of `tests/client/monitoring.test.mjs` that proves the outcome without a browser.
+
+1. Open `/monitoring/topics` and save a new topic with a Korean query. Expected: the topic view opens, the query shows unchanged and the panel says that the topic is not activated. Proof: `AC14: a new topic opens its topic view`.
+2. Change a setting in tab A and save another value in tab B. Save in tab A. Expected: tab A shows the conflict, keeps your text and offers the two choices. Proof: `E90: the second of two tabs`.
+3. Select **Activate periodic collection** (KO: **정기 수집 활성화**). Expected: a second step shows the topic version and the end of the first interval, and Escape closes it with nothing sent. Proof: `E109: Escape closes the open confirmation`.
+4. Confirm the activation, then select **Pause periodic collection** (KO: **정기 수집 일시 중지**). Expected: each result shows one time and the focus is on the panel heading. Proof: `E154: after each activation or pause result`.
+5. Stop the network after a save. Expected: the screen keeps the request, offers a check and the same request again, and sends nothing by itself. Proof: `E88: an unknown save of topic A`.
+6. Compare a saturated live window, a complete live window and a synthetic window. Expected: the saturated count shows as "at least", the synthetic sample has its own text, and market coverage is unknown in each. Proof: `AC10: a saturated window, a synthetic window`.
+7. Select a detection window with an available baseline. Expected: the screen selects the baseline and you can remove it. Proof: `AC11: a detection window pre-selects its available baseline`.
+8. Open an assessment in the inspector and use Back and Forward. Expected: the inspector follows the address. Proof: `E112: each selection pushes one entry`.
+9. Keep a window open, withdraw its display policy and wait for the next revalidation. Expected: the texts, metrics and counts go away, and a language switch does not show them again. Proof: `E107, E108: a revocation removes every governed value`.
+10. Review all texts of the screen in EN and KO with the intended user, the limitation, blocker and reason texts included. Expected: the user can say what each text permits and what it does not prove. Proof: `AC10, AC16: each view shows no failure text`.
+
 Each S10/S12/S14/S15/S18/S20/S21/S26/S29 consumer adds its own cases for interaction and governed copies. A missing owner port for expiry or frontier is a blocker for that response with source data. It is not permission to invent a lease. [Shared contract](local-review.md#shared-client-foundation).

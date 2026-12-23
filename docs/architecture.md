@@ -177,6 +177,8 @@ The answer owner accepts free-form questions, but one bounded model selects exac
 
 Measurement plans describe the intended outcomes, the sources, the assumptions for matching and attribution, and the gaps. Outcomes are the commercial results that a campaign must get. Attribution is a set of rules that assign a result to a cause, for example to one creator. Decision notes record human learning. Neither stores actual commercial results or causal lift (an increase in results that the campaign caused). See [campaigns](campaigns.md), [knowledge](knowledge.md) and [planning](planning.md).
 
+S20 adds the M1 reads MR1 to MR9 and commands MC1 to MC6 (`smi_review.monitoring_reads`, registered through `decisions.reply`) and the monitoring screen (`monitoring.mjs`, `monitoring-form.mjs`, `monitoring-display.mjs`). They replace the old topic, capture and assessment pages and their five form POSTs. `MonitoringReads` calls only the recent, polling, volume, controversy and snapshot owners. MR4, MR5, MR6 and MR8 are governed reads over the policies and the captures that they show. An activation in M1 records the decision of the named operator; the runtime gates and the worker of `run_due` stay separate. See [the M1 screen](local-review.md#monitoring-workspace-and-the-m1-screen).
+
 ## Independent monitoring
 
 ```mermaid

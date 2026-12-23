@@ -785,13 +785,13 @@ topic = recent.configure("cushion", {
 print(topic)
 ```
 
-For successors, use the exact current versions of the policy and topic. The word `offline-x` alone gives no permission. The example topic `cushion` refers to a cushion compact, which is a foundation makeup product. Then make the browser topic configuration and the manual poll available:
+For successors, use the exact current versions of the policy and topic. The word `offline-x` alone gives no permission. The example topic `cushion` refers to a cushion compact, which is a foundation makeup product. Then make the topic form and the offline collection of the M1 screen available:
 
 ```bash
 uv run --locked smi-review --actor local-marketer --monitoring-operator --recent-x-fixture examples/monitoring/recent-x.json
 ```
 
-Open **Recent X**, `/monitoring/topics` or `/monitoring/topics/cushion`. New topics use expected version 0. Later edits append immutable revisions. The topic settings need these values:
+Open **Recent X**, `/monitoring/topics` or `/monitoring/topics/cushion` (the [M1 screen](local-review.md#monitoring-workspace-and-the-m1-screen)). Enter the settings and select **Save topic revision**. Each save appends an immutable revision and changes no activation. The topic settings need these values:
 
 - a literal query of 1–200 characters
 - a cadence of 1–1,440 minutes
@@ -800,11 +800,11 @@ Open **Recent X**, `/monitoring/topics` or `/monitoring/topics/cushion`. New top
 - a retention of 1–720 hours
 - an existing policy ID
 
-Forms cannot set the clock, the actor, the source route or the policy. With the default startup, these mutations are not available (read-only).
+The screen cannot set the clock, the actor or the source route, and it cannot write a policy. With the default startup, the screen shows the saved history and no enabled form (read-only).
 
 ### 16.2 Window and deliberate historical demonstration
 
-A manual poll accepts an explicit timezone-aware `window_end` aligned to the saved UTC-epoch cadence. A **new** window must end within the preceding seven days and not later than the trusted clock. `recent.poll("cushion", WINDOW_END, human)` or the protected browser poll creates or reopens one logical `(topic, normalized end)`. Record `window_id`, the topic revision and the monitoring observation UUIDs. The original configuration and membership stay after edits and retries. `read_window`, `read_observation`, `timeline(key, human, limit=50, offset=0)` and topic pages reopen them without the fixture route.
+A manual poll accepts an explicit timezone-aware `window_end` aligned to the saved UTC-epoch cadence. A **new** window must end within the preceding seven days and not later than the trusted clock. `recent.poll("cushion", WINDOW_END, human)` or **Collect bounded offline window** in the topic view creates or reopens one logical `(topic, normalized end)`. Record `window_id`, the topic revision and the monitoring observation UUIDs. The original configuration and membership stay after edits and retries. `read_window`, `read_observation`, `timeline(key, human, limit=50, offset=0)` and the topic view reopen them without the fixture route.
 
 The bundled fixture has one **synthetic** post, published `2026-10-28T10:30:00Z` and captured and measured `2026-10-28T11:00:00Z`, with declared **partial** coverage. It is historical input. With a real later clock, a current window can exclude it. If you select its old window, the window can be too old to admit. Its 24-hour capture-based body deadline is already expired. Import time cannot change these facts.
 
@@ -895,7 +895,7 @@ Policy denial, revocation, expiry or local expiry permanently clears the text an
 uv run --locked smi-review --actor local-marketer --monitoring-operator --monitoring-volume-threshold '{"minimum_baseline_posts":1,"minimum_increase_posts":3,"minimum_ratio":3}'
 ```
 
-These values are sample signal choices. They are not statistical recommendations. You can assess windows that exist without a collection route. Open `/monitoring/assessments`. Select the exact detection and baseline IDs. Then save. The Python equivalent is:
+These values are sample signal choices. They are not statistical recommendations. You can assess windows that exist without a collection route. Open the topic view, `/monitoring/topics/cushion`. Select the detection window. The screen selects its baseline when one is available; you can select another window or **No baseline**. Then select **Assess volume**. The Python equivalent is:
 
 ```python
 from smi_monitoring.alerts import QuantitativeAlerts, VolumeThreshold
@@ -931,7 +931,7 @@ assessment = semantic.detect("WINDOW_ID", human, request_id="guide-semantic-1")
 print(assessment)
 ```
 
-Alternatively, configure `ReviewApp(..., monitoring_operator=True, monitoring_controversy_threshold=ControversyThreshold(1, 1), model_route=route, model_transport=transport, model_credential=credential)` and use `/monitoring/semantic-assessments`. Record the assessment, alert, notification and cost IDs, all prepared input IDs and the digest, the model, method and bounds, and the limitations.
+Alternatively, configure `ReviewApp(..., monitoring_operator=True, monitoring_controversy_threshold=ControversyThreshold(1, 1), model_route=route, model_transport=transport, model_credential=credential)` and select **Assess possible quality controversy** in the topic view. `/monitoring/semantic-assessments` shows the saved history. Record the assessment, alert, notification and cost IDs, all prepared input IDs and the digest, the model, method and bounds, and the limitations.
 
 **Path/boundaries.** `SemanticAlerts` saves a claim. After cost contention, it checks **all** actual input again. It sends one bounded Responses request. It validates one exact span and position for each input: quality concern, counterposition or unresolved. If distinct native posts meet both configured position thresholds, the method can create `possible_controversy` and a local notification.
 
@@ -983,7 +983,7 @@ Valid selected items can publish next to items that are unavailable or not in th
 
 ## 19. Configure separate periodic live X authority
 
-The shipped bounded controls are `activate-x-topic`, `run-x-due --once` and `deactivate-x-topic`. First, migrate. Prepare a topic and a current source policy through the [topic operations](monitoring.md#topic-and-policy-operations) that exist. Apply its real X scope, binding and ceiling from [section 22](#221-explicit-scope-rates-binding-and-allowance). Set `review.monitoring_operator = true` for the configured human.
+The shipped bounded controls are `activate-x-topic`, `run-x-due --once` and `deactivate-x-topic`. The topic view of M1 has the same activation and pause as **Activate periodic collection** and **Pause periodic collection**; it has no control for the worker or the gates. First, migrate. Prepare a topic and a current source policy through the [topic operations](monitoring.md#topic-and-policy-operations) that exist. Apply its real X scope, binding and ceiling from [section 22](#221-explicit-scope-rates-binding-and-allowance). Set `review.monitoring_operator = true` for the configured human.
 
 If live operation has independently been authorized, configure the three independent `routes.x_recent` gates, the provider mode and the exact credential reference. These commands alone give none of that authority.
 
@@ -1020,7 +1020,7 @@ poller = RecentPolling(recent, config=LiveXConfig(),
 
 When the operation is independently authorized and configured, the public operations are `activate(topic_key, human, expected_topic_version=..., first_window_end=..., request_id=...)`, `run_due(ActorContext("local", "local-x-poll-worker", "automation"))`, `deactivate(topic_key, human)` and `read(topic_key, human)`. The enabled runtime construction is `LiveXConfig(enabled=True, operation_authorized=True, source_use_authorized=True, bearer_token=credential_from_trusted_operator)`. When you supply those booleans, you state real authority. They are not instructions to bypass missing prerequisites.
 
-Activation validates the exact source and topic bounds. It records the original operator, revision and route. A due dispatch checks the runtime gates and the accounting separately. Record the activation, attempt, window and cost IDs, and the state and reason, from the returned or read history. Topic browser pages show the **Periodic X polling** history as read-only.
+Activation validates the exact source and topic bounds. It records the original operator, revision and route. A due dispatch checks the runtime gates and the accounting separately. Record the activation, attempt, window and cost IDs, and the state and reason, from the returned or read history. The topic view of M1 shows them under **Periodic X polling**, at most the newest 100 activations and the newest 100 attempts.
 
 **Execution/observable result.** An explicit invocation handles at most one interval that ended at least 30 seconds ago. It considers at most 50 due topics, in a fair order. A success saves an ordinary governed recent window and advances the pinned cadence. Topic edits need a successor activation. Deactivation stops future admissions, but it cannot cancel or settle a request that was sent. The invocation cannot get posts outside the last-seven-days range of the provider.
 
