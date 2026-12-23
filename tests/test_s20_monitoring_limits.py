@@ -1,7 +1,6 @@
 """S20 M1 reads at their limits, across topics and through the composed application (AC1-AC5, AC7-AC9)."""
 
 import json
-
 from typing import Any
 
 import pytest
