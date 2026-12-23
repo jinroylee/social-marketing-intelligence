@@ -42,6 +42,7 @@ from .http import Response, BUNDLED_ASSETS, asset_response
 from .api import ApiRouter, PresentationSettings, is_api_target
 from .decisions import DecisionWorkspace
 from .conversation_reads import ConversationReads
+from .monitoring_reads import MonitoringReads
 from .schedule_reads import ScheduleReads
 from .research_reads import ResearchReads
 from .task_reads import TaskReads
@@ -109,7 +110,9 @@ class ReviewApp:
                     *ResearchReads(self.tasks, self.enrichment, lambda: self.actor).routes(),
                     *ConversationReads(self.conversations, lambda: self.actor).routes(),
                     *ScheduleReads(self.schedules, self.tasks, RuntimeStore(db, workspace_id), lambda: self.actor,
-                                   schedule_operator=schedule_operator).routes()),
+                                   schedule_operator=schedule_operator).routes(),
+                    *MonitoringReads(self.recent, self.recent_polling, self.alerts, self.semantic_alerts, self.monitoring, lambda: self.actor,
+                                     monitoring_operator=monitoring_operator, topic_defaults=topic_defaults).routes()),
             preferences=self.preferences,
             capabilities=frozenset(name for name, enabled in (
                 ('schedule_operator', schedule_operator), ('monitoring_operator', monitoring_operator)) if enabled),
