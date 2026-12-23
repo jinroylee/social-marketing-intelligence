@@ -88,3 +88,61 @@ Goal: write the S20 contract for the M1 monitoring workspace. The contract is `c
 - (b) Refuse it for all callers. This changes a pinned test.
 - (c) Allow it. The topic can stay blocked with no collection.
 - Recommendation: (a).
+
+## Gap merge
+
+Inputs: `reviews/S20-constraints.md`, `reviews/S20-contract-gaps.md`, the DECISION and RULE lines of `answers/S20-ans-gate-decisions.md` and `answers/S20-g1-ans-decisions.md`. Checked by reading at `494c827e`; the product code is equal to `f42c03f8`. I ran no test. A script checked the row numbers, the column counts, the AC coverage, the gap coverage and the reason count.
+
+The questions S20-Q1 to S20-Q10 above are answered. The constraints file has the answers.
+
+### Changes in the contract
+
+1. Header: the marks name binding decisions. W02 is accepted.
+2. Definitions: GET parser rules (G17); head rule (G4); request digest (G7); receipt table (G8); `stalled` and the run-time checks (G3); blocker order and codes (G1, G2); action predicates (G11 to G14); 54 reasons in place of 49; text codes and result statement (G24); owner exceptions.
+3. AC1 to AC3: `request_id` on revisions (G18), order ties, MR7 topic rule (G16), MR8 `windows`, the comparison keys, the MR9 keys.
+4. AC4 and AC5: owner orders of MC2, MC4 and MC6 (G3, G5, G6, G14); replay with unchanged configuration (G15); pause with no document read (G10).
+5. AC7: `instant()` (G25). AC9 and AC17: the accepted W02, the enablement commit and the owner record file (Q1, Q8).
+6. AC11, AC13, AC14, AC16: shell paths (G29), forms (G23), read after a receipt (G19), `openExisting` (G20), read-only confirmation (G21), already paused (G9), focus (G28). New rules R13 and R14.
+7. AC15: depth and state bounds in place of a time.
+8. Rows: E12 to E115 keep their numbers. Changed: E15, E22, E33, E34, E50, E52, E59, E75, E76, E78, E96, E105, E109, E110, E115. New: E116 to E159. Each of G1 to G29 has a row.
+9. Parity: P01 to P81 keep their numbers. Changed: P01, P05, P25, P44 to P48, P58, P65 to P67. New: P82 to P114 (browser titles, hidden fields, required marks, empty states, the embedded window, the five form routes with their success and recovery steps).
+10. Interfaces and Risk flags: each owner change with its AC and its rows; the complete list of tests that S20 reaches and does not change.
+
+### Items that could not be tested
+
+| Item | Now |
+|---|---|
+| Order ties | AC1 to AC3 state each direction; E156 |
+| MR9 keys | AC3; E157 |
+| MR8 `windows` | `{baseline, detection}` and `{window}`; AC3 |
+| `result_statement` | ten keys with closed codes and data keys; E150 |
+| AC15 cost | depth 8, 2,000,000 states |
+| AC9 bullet 2 and E115 | a check of the enablement commit and its parent |
+| Blocker order | the MC2 order; E59, E117 |
+| E34 | API in E34, shell in E155 |
+| E22 | the five M1 keys and the owner keys of each version; AC3 |
+
+### Statements that did not match the code
+
+- The contract added two codes to the polling registry. `tests/test_h3_registry_golden.py` pins the exact sets, and it is not in the 21 entries of S20-Q8. The owners now raise exceptions with no code, and the M1 adapter gives the reasons. The registries do not change (E158).
+- The contract said that `tools/` does not change. The client scan refuses the literals `conflict` and `unavailable` in a new client module without an exception entry, as in S16. The contract now names the entries.
+- E50 rewrote sentences that `test_r92` pins. E50 now lists the files that change and the sentences that stay. The rows OFR-C01 and R2-STREAM do not state that the versions are disabled, so they stay. The plan generator sets each decision to `open` in code, so its generated decision entries stay a planning snapshot.
+- `docs/monitoring.md` has a pinned heading list (`test_r26`). S20 adds no heading there.
+- The MC4 order was not the owner order (observation limit before the route, end rules before the existing window).
+
+### Interpretations to confirm at the gate
+
+- **G4 and topic creation.** The rule makes 0 invalid on each command that carries `expected_head`. MC1 used 0 to create a topic. MC1 now uses `null` for "no topic", as the locale preference command does. A conflict body then reports `expected_head` 0, because the client accepts only integers there.
+- **G3 evaluation instant.** At the present clock the run-time validator refuses each future end (`invalid_recent_x_window`, `live_x_indexing_delay`). The contract evaluates at the later of the read clock and the end plus 30 seconds. As a result, `window_minutes` 10,080 cannot be activated in M1, and 10,079 can.
+- **G3 validator order.** MC2 runs only the validator with `activation=False`. The CLI and Python calls do not change, so they can still activate a topic that is then `stalled`.
+- **G12.** `collect_offline` hides at 20,000 observations. MC4 can still succeed there for a file with only known captures (E126).
+- **G11 to G13.** The constraints file has no line for these three gaps. The contract follows the RULE line of the decisions file.
+
+### Lessons applied
+
+- IMPLEM-011, 017: each new fact has its start and end events; R13 and R14 have a mutation each.
+- IMPLEM-014: no test entry is added to the 21. The registry conflict is solved in the design.
+- IMPLEM-010: each count check and its insert hold one lock. IMPLEM-023: the actions and blockers use the validators of the commands.
+- IMPLEM-019: the saved request comes before the current-state checks. IMPLEM-021: one owner clock value for each read.
+- IMPLEM-004: the time range error has one result for each caller. IMPLEM-015, 020: MR9 has a cut, a count and a flag.
+- IMPLEM-016: each document change names its file. IMPLEM-022: the receipts and reads come from real rows.
