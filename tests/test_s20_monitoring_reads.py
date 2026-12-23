@@ -407,8 +407,10 @@ def test_e38_controls_the_deepest_and_longest_readable_values(m1, pair):
 @pytest.mark.parametrize('stored', ['"false"', '0', 'null', None])
 def test_e42_a_sample_kind_needs_a_boolean(m1, pair, stored):
     with m1.db.connect() as connection:
-        change = "acquisition-'synthetic'" if stored is None else "jsonb_set(acquisition,'{synthetic}',%s::jsonb)"
-        connection.execute('UPDATE monitoring_windows SET acquisition=' + change + ' WHERE id=%s', (*([] if stored is None else [stored]), pair[1]))  # noqa: S608
+        if stored is None:
+            connection.execute("UPDATE monitoring_windows SET acquisition=acquisition-'synthetic' WHERE id=%s", (pair[1],))
+        else:
+            connection.execute("UPDATE monitoring_windows SET acquisition=jsonb_set(acquisition,'{synthetic}',%s::jsonb) WHERE id=%s", (stored, pair[1]))
     assert m1.data('/windows/' + pair[1])['sample_kind'] == UNREADABLE
 
 

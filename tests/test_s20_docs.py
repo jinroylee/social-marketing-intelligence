@@ -9,6 +9,7 @@ import subprocess
 import sys
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
+from typing import Any
 
 import pytest
 
@@ -122,8 +123,8 @@ def test_ac17_the_m1_checklist_is_not_run_and_each_step_names_one_existing_node_
 
 def test_e52_each_number_in_the_changed_docs_equals_the_code():
     text = section(REVIEW, M1_HEADING)
-    stub = object()
-    routes = MonitoringReads(stub, stub, stub, stub, stub, lambda: OPERATOR, monitoring_operator=False).routes()  # type: ignore[arg-type]
+    stub: Any = object()
+    routes = MonitoringReads(stub, stub, stub, stub, stub, lambda: OPERATOR, monitoring_operator=False).routes()
     assert f'serves the {len(routes)} routes below' in text and len(routes) == 15
     assert f'`M1_REASONS` ({len(M1_REASONS)} codes)' in text and len(M1_REASONS) == 54
     listed = re.findall(r'`([a-z_0-9]+)`', '\n'.join(line for line in subsection('M1 reasons').splitlines() if line.startswith('- ')))

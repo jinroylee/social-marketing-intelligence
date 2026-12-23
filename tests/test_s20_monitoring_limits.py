@@ -2,6 +2,8 @@
 
 import json
 
+from typing import Any
+
 import pytest
 
 from smi_ingestion.evidence import EvidenceError
@@ -158,8 +160,8 @@ def test_e157_the_newest_fifty_snapshot_questions(monitoring):
 
 def snapshots(store):
     from smi_review.api.router import ApiRouter
-    unused = object()
-    routes = MonitoringReads(unused, unused, unused, unused, store, lambda: OPERATOR, monitoring_operator=False).routes()      # type: ignore[arg-type]
+    unused: Any = object()
+    routes = MonitoringReads(unused, unused, unused, unused, store, lambda: OPERATOR, monitoring_operator=False).routes()
     response = ApiRouter(actor=OPERATOR, csrf='t', routes=routes).handle('GET', '/api/v1/monitoring/snapshots')
     assert response.status == 200 and len(response.body) <= 1_048_576
     return json.loads(response.body)
@@ -190,7 +192,8 @@ def test_e64_the_application_starts_with_no_connection():
 
         def connect(self):
             raise AssertionError('a connection at start')
-    app = ReviewApp(Unused(), OPERATOR.actor_id, monitoring_operator=True)      # type: ignore[arg-type]
+    database: Any = Unused()
+    app = ReviewApp(database, OPERATOR.actor_id, monitoring_operator=True)
     assert sum(route.pattern.startswith('/monitoring/') for route in app.api.routes) == 15
 
 
