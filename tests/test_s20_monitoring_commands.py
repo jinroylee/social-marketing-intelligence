@@ -392,3 +392,38 @@ def test_each_command_needs_the_operator_and_no_action_shows_without_the_role(m1
 def test_e128_each_receipt_has_exactly_the_eight_keys(m1):
     assert tuple(m1.configure(head=1)[1]['data']) == KEYS
     assert str(uuid.UUID(R)) == R and READER.kind == 'human'
+
+
+# --- AC7: an enabled activation whose stored configuration cannot be read --------------------
+
+@pytest.mark.parametrize('damage', ['[]', 'null', '"x"', '1' + '0' * 4999, '[' * 5000 + ']' * 5000, '{"bounds":' + '[' * 32 + ']' * 32 + '}'],
+                         ids=['list', 'null', 'string', 'digits', 'deep', 'depth_33'])
+def test_ac7_an_unreadable_activation_refuses_a_new_activation_and_a_collection_until_its_pause(m1, tmp_path, damage):
+    m1.recent.route = fixture_route(tmp_path, [])
+    old = m1.receipt('/topics/cushion/collections', {'window_end': '2026-10-28T09:00:00Z'}, head=1)
+    activation = activate(m1)['activation_id']
+    assert 'collect_offline' in m1.get('/topics/cushion')['allowed_actions']
+    set_stored(m1.db, 'monitoring_poll_activations', 'configuration', damage, {'id': activation})
+    body = m1.get('/topics/cushion')
+    assert (body['data']['polling_state'], body['data']['activation_blockers']) == ('reactivation_required', ['monitoring_state_unreadable'])
+    assert body['data']['current']['settings']['query'] == 'cushion' and body['data']['suggested_first_window_end'] == ELEVEN
+    assert not {'activate_topic', 'collect_offline'} & set(body['allowed_actions']) and {'configure_topic', 'pause_topic'} <= set(body['allowed_actions'])
+    for path, payload in (('activation', {'first_window_end': ELEVEN, 'confirmed': True}), ('collections', {'window_end': '2026-10-28T08:00:00Z'})):
+        assert m1.refusal('/topics/cushion/' + path, payload, head=1) == (409, 'monitoring_state_unreadable')
+    again = m1.receipt('/topics/cushion/collections', {'window_end': '2026-10-28T09:00:00Z'}, head=1)
+    assert (again['status'], again['window_id']) == ('duplicate', old['window_id'])
+    m1.receipt('/topics/cushion/pause', {'activation_id': activation})
+    assert {'activate_topic', 'collect_offline'} <= set(m1.get('/topics/cushion')['allowed_actions'])
+    assert m1.receipt('/topics/cushion/collections', {'window_end': '2026-10-28T08:00:00Z'}, head=1)['status'] == 'collected'
+    assert activate(m1)['status'] == 'activated'
+
+
+def test_ac7_control_another_readable_configuration_keeps_the_installed_answers(m1, tmp_path):
+    m1.recent.route = fixture_route(tmp_path, [])
+    activation = activate(m1)['activation_id']
+    set_stored(m1.db, 'monitoring_poll_activations', 'configuration', '{"route":"older"}', {'id': activation})
+    body = m1.get('/topics/cushion')
+    assert (body['data']['polling_state'], body['data']['activation_blockers']) == ('reactivation_required', ['monitoring_poll_already_active'])
+    assert 'collect_offline' in body['allowed_actions']
+    assert m1.refusal('/topics/cushion/activation', {'first_window_end': ELEVEN, 'confirmed': True}, head=1) == (409, 'monitoring_poll_already_active')
+    assert m1.receipt('/topics/cushion/collections', {'window_end': '2026-10-28T08:00:00Z'}, head=1)['status'] == 'collected'
