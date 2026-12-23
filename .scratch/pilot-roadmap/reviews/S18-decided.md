@@ -28,3 +28,9 @@
 - Known issue (MINOR, not corrected): C6 (reviews/S18-known-issues.md). C5 was rejected (2 of 3 NOT REAL; PRE-EXISTING S17 owner read on a damaged stored timestamp).
 - Evidence at 3ee52161: full serial pytest 7,026 passed, 0 failed; Node 581 of 581; checker default profile 464,931 states, no violation, mutations fail with their rules; check record S18-r2fix guard stop only (4 PROTECTED_CHANGE, 5 TEST_CHANGE, 42 ASSERTION_CHANGE).
 - A step-back note exists (implementor/S18-stepback.md; not a review input).
+
+## Round 3 (reviews/S18-r3/) outcome
+- Accepted MAJOR and corrected in S18-r3fix (code head 2b38fe70): C1 (replay policy pages are in the replay envelope: checked_at, display_valid_until, frontier), C6 (no label function of `graph.mjs` outlives its element; a withhold leaves no governed value reachable except the branch root value of S18-R2-C2), C7 (the list names only seed members entity matches). Parity finding P6 (assertions of tests/test_graph.py that could not fail) corrected by coordinator decision: only the listed S18-Q9 lines, stronger checks.
+- Known issues (MINOR, not corrected): C2, C3, C4, C5 and the parity findings P3, P4, P5 (reviews/S18-known-issues.md).
+- Evidence at 2b38fe70 (scratch commits after it): full serial pytest 7,026 passed, 0 failed; Node 587 of 587; checker default profile 466,587 states, no violation, the C1 mutation fails with R10; check record S18-r3fix: guard stop only, 4 PROTECTED_CHANGE, 5 TEST_CHANGE, 46 ASSERTION_CHANGE (42 before; 4 more lines of tests/test_graph.py hold stronger checks, so the guard counts them now).
+- No review round 4. A focused Validator check of the round 3 corrections runs before the sign-off pack (reviews/S18-r3-check-vote.md).
