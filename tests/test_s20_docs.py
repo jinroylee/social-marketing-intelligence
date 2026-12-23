@@ -7,7 +7,7 @@ import shlex
 import shutil
 import subprocess
 import sys
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, timedelta
 from pathlib import Path
 from typing import Any
 
@@ -228,13 +228,13 @@ def run_control(path, arguments, capsys):
     return code, json.loads(capsys.readouterr().out)
 
 
-def test_e51_the_documented_controls_activate_run_and_deactivate(pilot, stack, capsys):
+def test_e51_the_documented_controls_activate_run_and_deactivate(pilot, stack, capsys, verification_clock):
     path, _ = pilot
     lines = [line for line in bash_lines(section(GUIDE, '## 19. Configure separate periodic live X authority')) if '-x-' in line]
     activate, due, deactivate = [product_arguments(line, 'smi-ingest')[2:] for line in lines]
     assert (activate[0], due, deactivate[0]) == ('activate-x-topic', ['run-x-due', '--once'], 'deactivate-x-topic')
-    # The documented instant is an example; the installed clock needs the next cadence boundary.
-    end = datetime.now(UTC).replace(minute=0, second=0, microsecond=0) + timedelta(hours=1)
+    # The documented instant is an example; the owner clock of the session needs the next cadence boundary.
+    end = verification_clock().astimezone(UTC).replace(minute=0, second=0, microsecond=0) + timedelta(hours=1)
     activate[activate.index('--first-window-end') + 1] = end.isoformat()
     code, first = run_control(path, activate, capsys)
     assert (code, first['status']) == (0, 'activated')
