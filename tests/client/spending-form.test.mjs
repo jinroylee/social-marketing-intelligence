@@ -5,7 +5,10 @@ import {test} from 'node:test';
 import {ALPHABET, checkSpending} from './spending-form-check.mjs';
 import * as form from '../../src/smi_review/static/client/spending-form.mjs';
 
-const SOURCE = readFileSync(new URL('../../src/smi_review/static/client/spending-form.mjs', import.meta.url), 'utf8');
+// A mutant loads from a `data:` URL, so its one relative import names the registry module by its file URL.
+const REGISTRY = new URL('../../src/smi_review/static/client/registry.mjs', import.meta.url).href;
+const SOURCE = readFileSync(new URL('../../src/smi_review/static/client/spending-form.mjs', import.meta.url), 'utf8')
+  .replace("from './registry.mjs'", `from '${REGISTRY}'`);
 const {reduceSpending, initialSpending, offers, controlRow, spendingRead, definitionGone, CHANGED_READ} = form;
 
 test('AC17, E86, E92: the default profile explores each order of events to depth 8 with no broken rule', () => {

@@ -227,7 +227,8 @@ def test_e76_old_digest_after_a_file_change_is_a_definition_change_with_the_curr
     s1 = S1(db, definitions=(('MODEL', changed),))
     status, envelope = s1.post(body('MODEL', digest(MODEL)))
     assert (status, envelope['error']['retry_kind'], reason(envelope)) == (409, 'new-human-request', 'cost_definition_changed')
-    assert envelope['error']['current_digest'] == digest(changed) != digest(MODEL)
+    assert envelope['data']['current_digest'] == digest(changed) != digest(MODEL)
+    assert 'current_digest' not in envelope['error']
     assert state(db) == {'cost_scope_requests': [], 'cost_scopes': []}
 
 
