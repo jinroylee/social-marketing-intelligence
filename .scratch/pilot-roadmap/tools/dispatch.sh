@@ -9,7 +9,7 @@ ROLE="$1"; TICKET="$2"; PHASE="${3:?phase required}"; shift 3
 REPO=/Users/makinarocks/workspace/personal/social-marketing-intelligence
 HC="$REPO/.scratch/pilot-roadmap/tools/hc.sh"
 if ! python3 "$REPO/.scratch/pilot-roadmap/tools/preflight.py" --role "$ROLE" --phase "$PHASE" --ticket "$TICKET" "$@"; then echo "PREFLIGHT HOLD: not dispatched"; exit 1; fi
-T=$(python3 -c "import json;print(json.load(open('$REPO/.scratch/pilot-roadmap/harness/roles.json'))['$ROLE']['handle'])")
+T=$(python3 "$REPO/.scratch/pilot-roadmap/tools/second_writer.py" "$ROLE")  # roles.json, or roles-writer2.json for implementor2
 NAME=$(basename "$TICKET" .txt)
 RESULT="$REPO/.scratch/pilot-roadmap/dispatch/$NAME.result.md"; REQUEST="$REPO/$TICKET"
 ROUTE="$REPO/.scratch/pilot-roadmap/tools/tickets/$NAME.route.json"

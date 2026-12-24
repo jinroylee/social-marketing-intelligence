@@ -1,8 +1,10 @@
 #!/usr/bin/env python3
 """Render a harness template to a ticket file.
-Usage: python3 .scratch/pilot-roadmap/tools/render.py [--route ROLESKEY:DISPATCH_ID] <template-name|--body=FILE> <out-name> KEY=VALUE ...
+Usage: python3 .scratch/pilot-roadmap/tools/render.py [--route ROLESKEY:DISPATCH_ID | --writer2] <template-name|--body=FILE> <out-name> KEY=VALUE ...
 Writes tools/tickets/<out-name>.txt; appends the secrets rule and the herdr completion protocol; fails on an unfilled {PLACEHOLDER}.
 Legacy (no --route): result file dispatch/<out-name>.result.md.
+Second writer (--writer2, X1; not with --route): a legacy ticket for `implementor2`. The result path is absolute, because this
+writer works in its own worktree, and the ticket ends with a fixed note on its worktree, branch, database and limits.
 H2 managed (--route, activated 2026-11-18): the ticket is also written to the route's exact request.txt, the
 completion points at the route's result.md and must carry role/generation/dispatch_id identity lines, effective
 source/input/output overrides are appended, and tools/tickets/<out-name>.route.json records the route for
@@ -13,8 +15,11 @@ R = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 SECRETS = ("Secrets rule: never open, cat, grep or otherwise print .env, .env.* or any other untracked secret/credential "
            "file; search with `git grep` or with explicit tracked paths only, and never print environment variable values.")
-args = sys.argv[1:]
+args = [a for a in sys.argv[1:] if a != "--writer2"]
+writer2 = "--writer2" in sys.argv[1:]
 route = None
+if writer2 and "--route" in args:
+    sys.exit("--writer2 and --route exclude each other: the second writer has no managed route")
 if args and args[0] == "--route":
     from route import route as resolve
     key, _, dispatch_id = args[1].partition(":")
@@ -33,6 +38,8 @@ left = re.findall(r"\{[A-Z]+\}", out)
 if left: sys.exit(f"unfilled placeholders: {sorted(set(left))}")
 dest = R / "tools/tickets" / f"{args[1]}.txt"
 result = route["result"] if route else f".scratch/pilot-roadmap/dispatch/{args[1]}.result.md"
+if writer2:
+    result = f"{R}/dispatch/{args[1]}.result.md"
 completion = (R / "harness/templates/COMPLETION.md").read_text().strip().replace("{RESULT}", result)
 body = out.rstrip() + "\n" + SECRETS + "\n" + completion + "\n"
 if route:
@@ -64,4 +71,16 @@ if route:
     Path(route["request"]).parent.mkdir(parents=True, exist_ok=False)
     Path(route["request"]).write_text(body)
     (R / "tools/tickets" / f"{args[1]}.route.json").write_text(json.dumps(route, indent=1) + "\n")
+if writer2:
+    import second_writer
+    body += (
+        "Second writer (supersedes any repository, branch, database wrapper or result path above): you are `implementor2`. "
+        f"Your worktree is {second_writer.TREE}, on the branch `{second_writer.BRANCH}`; it is your terminal's cwd. It is not a managed worktree. "
+        "Start: git status must be clean, then git merge --ff-only coord/pilot-roadmap. If one of them fails, return QUESTION. "
+        "Run each database command only through "
+        f"`.scratch/pilot-roadmap/tools/dbtest_lock.sh --env-db {second_writer.DATABASE} -- COMMAND`. Never print or use database variable values. "
+        f"Write your result only to {result}, in the control checkout. Its first line is DONE, QUESTION, BLOCKED or SPEC CONFLICT: <ID>. "
+        "The coordinator merges your branch into coord. Do not push and do not merge it yourself. "
+        "Another writer works at the same time: you must NOT touch files that the other writer's ticket names. "
+        "If you need one of them, return QUESTION.\n")
 dest.write_text(body); print(dest)

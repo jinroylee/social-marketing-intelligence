@@ -238,5 +238,87 @@ class MainCorrectionPhase(unittest.TestCase):
             self.assertIn(opt, out)
 
 
+class SecondWriter(unittest.TestCase):
+    """main() for implementor2: every generic check, its own worktree, and no managed-source check."""
+
+    ENTRY = {"implementor2": {"handle": "t9z", "where": "smi / Implementor 2", "agent": "claude"}}
+
+    def run_main(self, role="implementor2", entry=ENTRY, branch="integration/pilot-roadmap-b", dirty="", missing=False, changes=None):
+        self.commands = []
+        base = MainCorrectionPhase()
+
+        def fake_run(*cmd, timeout=30):
+            self.commands.append(cmd)
+            for prefix, answer in (changes or {}).items():
+                if cmd[:len(prefix)] == prefix:
+                    return subprocess.CompletedProcess(cmd, 0, answer, "")
+            if cmd[:3] == ("git", "-C", "/Users/makinarocks/smi-b"):
+                if missing:
+                    return subprocess.CompletedProcess(cmd, 128, "", "fatal")
+                return subprocess.CompletedProcess(cmd, 0, branch + "\n" if cmd[3] == "rev-parse" else dirty, "")
+            return base.fake_run(*cmd, timeout=timeout)
+
+        def record():
+            if isinstance(entry, Exception):
+                raise entry
+            return entry
+        import route
+        out = io.StringIO()
+        with mock.patch.object(preflight, "run", fake_run), mock.patch.object(preflight.second_writer, "record", record), \
+                mock.patch.dict(preflight.ROLES), mock.patch.object(preflight, "CODEX_ROLES", []), \
+                mock.patch.object(route, "status", side_effect=lambda key: {"ready": False}) as managed, \
+                mock.patch.object(route, "LAYOUT", self.layout()), \
+                mock.patch.object(sys, "argv", ["preflight.py", "--role", role, "--phase", "plan"]), contextlib.redirect_stdout(out):
+            preflight.ROLES.pop("implementor2", None)
+            preflight.results.clear()
+            code = preflight.main()
+        self.managed = managed.call_count
+        lines = [line.split(None, 2) for line in out.getvalue().splitlines()[:-1]]
+        return code, {line[1]: line[0] for line in lines}, out.getvalue()
+
+    def layout(self):
+        root = Path(tempfile.mkdtemp())
+        (root / "layout.json").write_text("{}")
+        return root
+
+    def test_a_ready_second_writer_passes_with_each_generic_check(self):
+        code, checks, out = self.run_main()
+        self.assertEqual(set(checks.values()), {"PASS"}, out)
+        self.assertEqual(code, 0)
+        for name in ("postgres", "claude-login", "handle:implementor2", "handle:implementor", "idle:implementor2", "worktree:implementor2", "clean-worktree"):
+            self.assertIn(name, checks)
+        self.assertEqual(self.managed, 0)
+        self.assertFalse([name for name in checks if name.startswith("h2-source")])
+        self.assertIn(("git", "-C", "/Users/makinarocks/smi-b", "status", "--porcelain", "--untracked-files=no"), self.commands)
+
+    def test_a_missing_worktree_a_wrong_branch_and_a_dirty_tree_hold(self):
+        for case, text in (({"missing": True}, "not a git worktree"), ({"branch": "integration/pilot-roadmap"}, "must be integration/pilot-roadmap-b"),
+                           ({"branch": "HEAD"}, "must be integration/pilot-roadmap-b"), ({"dirty": " M src/a.py\n"}, "tracked changes: 1")):
+            code, checks, out = self.run_main(**case)
+            self.assertEqual((code, {name for name, state in checks.items() if state == "FAIL"}), (1, {"worktree:implementor2"}), case)
+            self.assertIn(text, out)
+
+    def test_a_missing_or_damaged_record_holds(self):
+        for entry, failed in (({}, {"record:implementor2"}), (ValueError("damaged"), {"record:implementor2", "roles-writer2"})):
+            code, checks, _ = self.run_main(entry=entry)
+            self.assertEqual((code, {name for name, state in checks.items() if state == "FAIL"}), (1, failed))
+
+    def test_each_generic_check_still_holds(self):
+        gone = json.dumps({"terminals": [{"address": v["handle"], "where": v["where"], "status": "idle"} for v in preflight.ROLES.values()
+                                         if isinstance(v, dict) and "handle" in v and v["where"] != "smi / Implementor 2"]})
+        python = str(preflight.REPO / ".venv/bin/python")
+        for prefix, answer, failed in ((("docker",), "starting", "postgres"), (("claude",), "{}", "claude-login"), ((preflight.HC, "ls"), gone, "handle:implementor2"),
+                                       ((preflight.HC, "read", "t9z"), json.dumps({"text": "Working (3s)"}), "idle:implementor2"),
+                                       ((python,), "/other/src/smi_ingestion/__init__.py", "control-venv"),
+                                       (("git", "status", "--porcelain", "--untracked-files=no"), " M x", "clean-worktree")):
+            code, checks, out = self.run_main(changes={prefix: answer})
+            self.assertEqual((code, checks.get(failed)), (1, "FAIL"), out)
+
+    def test_the_other_roles_keep_the_managed_check_and_do_not_read_the_second_writer(self):
+        code, checks, _ = self.run_main(role="implementor", entry=ValueError("damaged"), missing=True)
+        self.assertEqual((code, {name for name, state in checks.items() if state == "FAIL"}, self.managed), (1, {"h2-source:implementor"}, 1))
+        self.assertFalse([name for name in checks if "implementor2" in name or "writer2" in name])
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -14,6 +14,9 @@ Checks:
   5. Terminal handles in harness/roles.json exist in herdr with the recorded "where" label; the target is idle
      (herdr status idle, no busy marker, no "open in another app" lock).
   6. Clean worktree: no tracked changes; no untracked files outside the allowed scratch paths.
+     Role implementor2 (second writer, not managed; terminal in harness/roles-writer2.json): also its own worktree must
+     exist, be on its branch and have no tracked changes. Only the managed-source check does not run for it. The other
+     roles do not read its file, so a second writer that is down holds no other dispatch.
   7. Phase correction only: the ticket (--ticket; dispatch.sh passes it) names reviews/<round>/accepted.md. That file
      quotes the RULE line of each Answerer decision of the round word for word, and each line of a Validator
      correction instruction for a decided finding contains "superseded" or "consistent". There is no bypass.
@@ -34,6 +37,9 @@ import time
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE))
+import second_writer  # noqa: E402
+
 REPO = HERE.parents[2]
 ROLES = json.loads((HERE.parent / "harness" / "roles.json").read_text())
 CODEX_ROLES = [r for r, v in ROLES.items() if isinstance(v, dict) and v.get("agent") == "codex"]
@@ -189,9 +195,22 @@ def accepted_rules_problems(ticket_text: str, pilot: Path) -> list[str]:
     return problems
 
 
+def second_tree_problem() -> str | None:
+    """Why the worktree of the second writer cannot take a ticket, or None."""
+    branch = run("git", "-C", second_writer.TREE, "rev-parse", "--abbrev-ref", "HEAD")
+    if branch.returncode != 0:
+        return f"{second_writer.TREE} is not a git worktree"
+    if branch.stdout.strip() != second_writer.BRANCH:
+        return f"branch {branch.stdout.strip() or 'unknown'}, must be {second_writer.BRANCH}"
+    tracked = run("git", "-C", second_writer.TREE, "status", "--porcelain", "--untracked-files=no")
+    if tracked.returncode != 0:
+        return "git status failed"
+    return f"tracked changes: {len(tracked.stdout.splitlines())}" if tracked.stdout.strip() else None
+
+
 def main() -> int:
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    p.add_argument("--role", required=True, choices=[*[r for r, v in ROLES.items() if isinstance(v, dict) and "handle" in v and r != "orchestrator"], "claude-only"])
+    p.add_argument("--role", required=True, choices=[*[r for r, v in ROLES.items() if isinstance(v, dict) and "handle" in v and r != "orchestrator"], second_writer.ROLE, "claude-only"])
     p.add_argument("--phase", required=True, choices=sorted(COST))
     p.add_argument("--cost5h", type=int)
     p.add_argument("--costweek", type=int)
@@ -199,6 +218,14 @@ def main() -> int:
     p.add_argument("--no-status", action="store_true", help="skip typing /status (quota/permission unchecked = HOLD for Codex roles)")
     p.add_argument("--ticket", help="ticket file (repository-relative or absolute); dispatch.sh passes it; required for --phase correction")
     a = p.parse_args()
+    if a.role == second_writer.ROLE:
+        try:
+            ROLES.update(second_writer.record())
+        except (OSError, ValueError) as exc:
+            check(False, "roles-writer2", str(exc)[:120])
+        check(a.role in ROLES, f"record:{a.role}", "in roles-writer2.json" if a.role in ROLES else "no valid entry in harness/roles-writer2.json")
+        problem = second_tree_problem()
+        check(problem is None, f"worktree:{a.role}", problem or f"clean on {second_writer.BRANCH}")
     cost5h, costweek = COST[a.phase]
     cost5h = a.cost5h if a.cost5h is not None else cost5h
     costweek = a.costweek if a.costweek is not None else costweek
@@ -230,7 +257,6 @@ def main() -> int:
         check(target in screens and idle(target, screens[target]), f"idle:{target}", "target tab idle" if target in screens and idle(target, screens[target]) else "target tab busy or unreadable")
 
     # H2 managed routing (activated 2026-11-18): the target's terminal must sit in its ready managed source.
-    sys.path.insert(0, str(HERE))
     from route import LAYOUT, MANAGED, status as h2_status
     if target in MANAGED and (LAYOUT / "layout.json").exists():
         st = h2_status(target)
