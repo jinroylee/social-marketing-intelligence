@@ -2,7 +2,7 @@
 
 Lane: full — public /api/v1 change, additive DDL, protected files.
 
-Status: gap merge, refreshed against the final S20 code. Checked against the **S20 final head** `fe4e1f94d8b8c570a54328fad08f84791480286f` (S18, S19 and S20 installed; its `src`, `tests`, `docs` and `tools` are those of `bb0b95d26110`). Each row that names the S20 final head means this commit. Source spec: `implementation-roadmap/specs/21-monitoring-history.md`, cited as "S21 §<section>" (§Scope is "Scope and non-goals", §Owners is "Owners, interfaces and data shapes", §Data is "Data migration and documentation", §UI is "UI reads, commands and agent integration", §Invariants is "Invariants and authorization", §Failure is "Failure and recovery", §Acceptance holds S21-A01 to S21-A06). Shared contract: `implementation-roadmap/architecture-target.md#shared-contract`, cited as "AT §Shared contract". Design: `.scratch/product-design-2026-11/task3/r2/design-spec.md`, R2-STREAM, cited as "R2-STREAM". The marks S21-Q1 to S21-Q6, S21-Q5b, S21-D1, S21-D2 and S21-G1 to S21-G32 name the binding decisions of `reviews/S21-constraints.md`. A mark S21-G with no line in that file names the expected output of the same gap in `reviews/S21-contract-gaps.md`.
+Status: gap merge, refreshed against the final S20 code. Checked against the **S20 final head** `fe4e1f94d8b8c570a54328fad08f84791480286f` (S18, S19 and S20 installed; its `src`, `tests`, `docs` and `tools` are those of `bb0b95d26110`). Each row that names the S20 final head means this commit. Source spec: `implementation-roadmap/specs/21-monitoring-history.md`, cited as "S21 §<section>" (§Scope is "Scope and non-goals", §Owners is "Owners, interfaces and data shapes", §Data is "Data migration and documentation", §UI is "UI reads, commands and agent integration", §Invariants is "Invariants and authorization", §Failure is "Failure and recovery", §Acceptance holds S21-A01 to S21-A06). Shared contract: `implementation-roadmap/architecture-target.md#shared-contract`, cited as "AT §Shared contract". Design: `.scratch/product-design-2026-11/task3/r2/design-spec.md`, R2-STREAM, cited as "R2-STREAM". The marks S21-Q1 to S21-Q6, S21-Q5b to S21-Q5d, S21-D1, S21-D2 and S21-G1 to S21-G32 name the binding decisions of `reviews/S21-constraints.md`. A mark S21-G with no line in that file names the expected output of the same gap in `reviews/S21-contract-gaps.md`.
 
 ## Objective
 
@@ -422,7 +422,7 @@ C8.5 applies when an answer or a constraint changes a row.
 - **Migration/DDL**: yes. One nullable column, the last one, on `monitoring_poll_activations`. The installed-table count stays 97.
 - **Auth, secrets, credentials, live provider**: no.
 - **Public `/api/v1` change**: yes. One new governed read.
-- **`tools/check.py`, CI, agent configuration, protected file**: `tools/`, CI and agent configuration no. `tools/registry_literal_exceptions.toml` gets no entry: the new client modules have no string literal that equals a code of the API registry (E169). An entry is a new owner question. Protected: the seven `AGENTS.md` files above and the existing tests below (S21-Q5, S21-Q5b).
+- **`tools/check.py`, CI, agent configuration, protected file**: `tools/`, CI and agent configuration no. `tools/registry_literal_exceptions.toml` gets no entry: the new client modules have no string literal that equals a code of the API registry (E169). An entry is a new owner question. Protected: the seven `AGENTS.md` files above and the nine entries of existing tests below (S21-Q5, S21-Q5b, S21-Q5c, S21-Q5d).
 - **Owner behavior for other callers**: `deactivate` writes one more column. Its results and the keys of `RecentPolling.read` do not change (E33, E69, E137). `INDEXING_DELAY`, `run_due`, `window_lineage`, `validity`, `nav` and the assessment documents do not change. The new owner methods are read by the history owner only.
 - **Spec deviation**: S21 replaces no legacy form route (AC17, S21-G30). The registration signature is that of S21-Q3 and not that of the spec.
 - **Expected product diff size**: about 1,900 added lines in `src/`, about 3,400 lines of tests and fixtures, about 250 lines of docs. These numbers are estimates.
@@ -438,15 +438,10 @@ C8.5 applies when an answer or a constraint changes a row.
 | `tests/client/monitoring.test.mjs:55-64` | add the MR10 read to the exact list of reads; add `stream` after `attempts` in the exact list of panels |
 | `tests/client/monitoring.test.mjs:469` | read count 8 → 9 |
 | `tests/client/monitoring.test.mjs:571-572`, test `R13: an accepted or duplicate new-topic save makes exactly one MR2 read of the new key` (`:557-587`) | add the one MR10 read of `lip-tint` to the exact list of calls (S21-Q5b) |
+| `tests/client/monitoring.test.mjs:141`, test `AC11: a control shows only with its action; without the operator role no form control is enabled` (`:137-149`) | keep the rule that each `input` and `select` is disabled for a reader without the operator role, except exactly the metric selector and the size selector of S21; add the assertion that a change of these two selectors sends no command and does not change the state of the topic form (S21-Q5c) |
+| `tests/client/monitoring.test.mjs:354-380`, test `E107, E108: a revocation removes every governed value, and no language switch, page or late answer brings one back` | the revocation also changes the MR10 answer to the revoked one, with the real shape of MR10; the assertion that "at least 10" is in no element stays (S21-Q5d) |
 
 No assertion becomes weaker.
-
-Two more existing tests fail with the panel of AC10 and have no entry yet. Each needs an owner decision before the implementation:
-
-| Test | Cause |
-|---|---|
-| `tests/client/monitoring.test.mjs:141`, test `AC11: a control shows only with its action; without the operator role no form control is enabled` | it requires that each shown `select` is disabled; the metric and size selectors are enabled for each reader (AC13, E118) |
-| `tests/client/monitoring.test.mjs:354-380`, test `E107, E108: a revocation removes every governed value, …` | it requires that "at least 10" is in no element after the revocation; it changes the answers of MR4 and MR5 only, so the stub of MR10 still gives H1 row 6 |
 
 Expected without change (read at the S20 final head):
 

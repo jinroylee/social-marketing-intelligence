@@ -111,7 +111,7 @@ Inputs: `reviews/S21-constraints.md`, `reviews/S21-contract-gaps.md`, and the DE
 | Decision | Change in the contract |
 |---|---|
 | Q1 to Q4, Q6 | the stated options are binding; no change of their text |
-| Q5 | the six test entries and the seven `AGENTS.md` files stay the full list (S21-Q5b later added a seventh test entry) |
+| Q5 | the six test entries and the seven `AGENTS.md` files stay the full list (S21-Q5b, S21-Q5c and S21-Q5d later added three test entries, so the list has nine) |
 | G1 | `prepared` is `attempt_waiting`; new reason `attempt_state_unreadable`; E39, E124 |
 | G2 | due bound is the read time minus `INDEXING_DELAY`; E29 and E30 have new times; E125 |
 | G3 | E126; one docs sentence in AC17 and E104 |
@@ -202,6 +202,7 @@ I put a small mock of the panel in a copy of the client outside the repository: 
 - Both tests were the same at `c21ee710`. The first plan missed them; S20 did not cause this.
 - When the retry of the panel has `data-action="retry"`, the test at `:589` also fails, because the panel is before the panel with the MR2 retry. AC10 now excludes this attribute value.
 - In the copy, these edits made the two tests pass: at `:141`, assert that exactly the two selectors are enabled and that each other field is disabled; at `:354-380`, also give the MR10 answer after the revocation. Neither edit makes an assertion weaker.
+- The coordinator approved both as S21-Q5c and S21-Q5d. In S21-Q5c, "change no state" means the state of the topic form and the stored state: a selector does change the metric or the size of the panel (HF1, HF2) and starts one MR10 read.
 
 ### Note for the implementation
 
