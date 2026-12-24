@@ -9,6 +9,7 @@ import {createI18n} from '../../src/smi_review/static/client/i18n.mjs';
 import {readAddress, readMonitoringSelection} from '../../src/smi_review/static/client/monitoring.mjs';
 import {health} from './discovery-values.mjs';
 import {event} from './graph-dom.mjs';
+import {HISTORY} from './monitoring-history-values.mjs';
 import {IDS, LOST, copy, failure, readOf, recorded, setup} from './monitoring-harness.mjs';
 
 const EN = createI18n(undefined, 'en'), KO = createI18n(undefined, 'ko');
@@ -55,10 +56,10 @@ test('E155: a malformed address shows the not-found text and sends no request', 
 test('AC11, AC13: the topic view opens exactly one read for each of its keys', async () => {
   const m = await mounted();
   assert.deepEqual([...m.calls].sort(), ['GET /monitoring/assessments?method=controversy&topic=cushion', 'GET /monitoring/assessments?method=volume&topic=cushion',
-    'GET /monitoring/topics', 'GET /monitoring/topics/cushion', 'GET /monitoring/topics/cushion/captures', 'GET /monitoring/topics/cushion/windows',
-    'GET /runtime/health', 'GET /source-capabilities/x-recent-search']);
+    'GET /monitoring/topics', 'GET /monitoring/topics/cushion', 'GET /monitoring/topics/cushion/captures',
+    'GET /monitoring/topics/cushion/history?metric=posts&limit=12', 'GET /monitoring/topics/cushion/windows', 'GET /runtime/health', 'GET /source-capabilities/x-recent-search']);
   const panels = m.all('[data-monitoring-panel]').map(node => node.getAttribute('data-monitoring-panel')).filter(name => !name.startsWith('status-') && !/-(denied|facts|policies)$/.test(name));
-  assert.deepEqual(panels, ['header', 'message', 'settings', 'polling', 'polling-state', 'attempts', 'last-collection', 'collect', 'volume', 'controversy', 'windows',
+  assert.deepEqual(panels, ['header', 'message', 'settings', 'polling', 'polling-state', 'attempts', 'stream', 'last-collection', 'collect', 'volume', 'controversy', 'windows',
     'captures', 'history-volume', 'history-controversy', 'policy', 'health', 'capability', 'revisions']);
   assert.equal(m.visible().includes(EN.t('monitoring.value.unreadable')), false);
   assert.equal(m.visible().includes(EN.t('monitoring.view.loading')), false);
@@ -138,7 +139,15 @@ test('AC11: a control shows only with its action; without the operator role no f
   const m = await mounted({server: {'/monitoring/topics': recorded('topics', (data, envelope) => { data.monitoring_operator = false; envelope.allowed_actions = []; }),
     [TOPIC]: recorded('topic', (_, envelope) => { envelope.allowed_actions = []; })}});
   assert.equal(m.all('[data-monitoring-note="operator"]').length, 4);
-  for (const node of [...m.all('input'), ...m.all('select')]) assert.equal(node.disabled, true, node.getAttribute('name'));
+  // The two selectors of the interval history read only (S21): each other field is disabled, and these two change no form and send no command.
+  const history = ['history_metric', 'history_size'];
+  assert.deepEqual([...m.all('input'), ...m.all('select')].filter(node => !node.disabled).map(node => node.getAttribute('name')), history);
+  const form = JSON.stringify(m.screen.state.topics.cushion);
+  m.type('[data-history-metric]', 'controversy_inputs');
+  m.type('[data-history-size]', '24');
+  await m.settle();
+  assert.equal(count(m, 'GET /monitoring/topics/cushion/history?metric=controversy_inputs&limit=24'), 1);
+  assert.deepEqual([m.commands, JSON.stringify(m.screen.state.topics.cushion)], [[], form]);
   for (const action of ['save', 'collect', 'assessVolume', 'assessControversy', 'openActivation', 'pause']) {
     const node = m.one(`[data-action="${action}"]`);
     assert.ok(node === null || node.disabled, action);
@@ -363,6 +372,7 @@ test('E107, E108: a revocation removes every governed value, and no language swi
     const late = path.startsWith(TOPIC) ? m.hold(WINDOW) : null;
     if (late) await m.time.tick(15_000);
     for (const [route, name] of Object.entries(changes)) m.server.routes[route] = strip(name ? recorded(name) : recorded('captures'));
+    if (path.startsWith(TOPIC)) m.server.routes[`${TOPIC}/history?metric=posts&limit=12`] = copy(HISTORY.revoked);
     await m.revalidate();
     const clean = when => { const now = text(); for (const value of [...governed, ...words.slice(3)]) assert.equal(now.includes(value), false, `${path} ${when}: ${value}`); };
     clean('after the timer');
@@ -466,7 +476,7 @@ test('E113: an invalid or repeated key selects nothing and sends no request; ass
     `?assessment=volume:abc&window=${IDS.window}`]) {
     assert.equal(readMonitoringSelection(query), null, query);
     const m = await mounted({path: TOPIC + query});
-    assert.equal(m.calls.length, 8, query);
+    assert.equal(m.calls.length, 9, query);
     assert.equal(m.inspector.children.length, 0, query);
   }
   assert.deepEqual(readMonitoringSelection(`?assessment=volume:${IDS.volume}&window=${IDS.window}`), {kind: 'assessment', method: 'volume', id: IDS.volume});
@@ -569,7 +579,7 @@ test('R13: an accepted or duplicate new-topic save makes exactly one MR2 read of
     await m.click('[data-action="save"]');
     assert.equal(count(m, `GET ${LIP}`), 1, status);
     assert.deepEqual(m.calls.slice(before).sort(), [`GET /monitoring/assessments?method=controversy&topic=lip-tint`, `GET /monitoring/assessments?method=volume&topic=lip-tint`,
-      `GET ${LIP}`, `GET ${LIP}/captures`, `GET ${LIP}/windows`, 'GET /runtime/health', 'GET /source-capabilities/x-recent-search', `POST ${LIP}/revisions`], status);
+      `GET ${LIP}`, `GET ${LIP}/captures`, `GET ${LIP}/history?metric=posts&limit=12`, `GET ${LIP}/windows`, 'GET /runtime/health', 'GET /source-capabilities/x-recent-search', `POST ${LIP}/revisions`], status);
     assert.equal(m.place.pathname, LIP);
     assert.equal(m.place.history.entries.length, 2);
     // The read of the receipt gave the settings, and the next revalidation is a new read.
