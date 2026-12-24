@@ -463,8 +463,12 @@ def _either(*values: Any) -> Any:
 
 
 def operation_figures(operation_id: str, scope: Mapping[str, Any], admission: Mapping[str, Any] | None, entries: list[Mapping[str, Any]],
-                      reconciliations: list[Mapping[str, Any]], recoveries: list[Mapping[str, Any]], enforced: Any) -> dict[str, Any]:
+                      reconciliations: list[Mapping[str, Any]], recoveries: list[Mapping[str, Any]], enforced: Any, *,
+                      meter_reasons: frozenset[str]) -> dict[str, Any]:
     """The status figures of one operation: unresolved IDs, totals, coverage, bound, billing state, meter health.
+
+    ``meter_reasons`` are the stored reasons that mark a meter failure. The store gives the registry subset
+    ``cost_codes.METER_FAILURE_REASONS`` (one classification site, H3 R68).
 
     ``entries`` hold ``measurement_id``, ``kind``, ``amount``, ``units`` and ``reason``; ``reconciliations`` hold
     ``measurement_id``, ``settle_admission``, ``commitment_ids``, ``uncertainty_ids`` and, from the tolerant reads,
@@ -487,7 +491,7 @@ def operation_figures(operation_id: str, scope: Mapping[str, Any], admission: Ma
     final_id: Any = (UNREADABLE if settles and settles[0]['settle_admission'] is UNREADABLE
                      else settles[0]['measurement_id'] if settles else f'admission:{operation_id}')
     reasons = [e['reason'] for e in entries if e['reason'] is not None]
-    meter_reason = _either(*(UNREADABLE if r is UNREADABLE else r in cost_codes.METER_FAILURE_REASONS for r in reasons))
+    meter_reason = _either(*(UNREADABLE if r is UNREADABLE else r in meter_reasons for r in reasons))
     if not admission:
         bound_status: Any = 'not_recorded'
     elif final_id is UNREADABLE:

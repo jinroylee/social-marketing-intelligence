@@ -5,6 +5,7 @@ from contextlib import contextmanager
 from datetime import UTC
 from decimal import Context, Decimal, localcontext
 from pathlib import Path
+from typing import Any
 import json
 import re
 import uuid
@@ -441,7 +442,7 @@ class UsageAccounting:
                                  'state': ledger.closed(ledger.ADMISSION_STATES)(_column(admission['state'])),
                                  'reason': None if admission['reason'] is None else ledger.text(_column(admission['reason']))}
         scope_terms = {**terms, 'measurement_basis': scope_display.get('measurement_basis', 'synthetic')}
-        figures = ledger.operation_figures(operation_id, scope_terms, decoded_admission, figure_entries, figure_reconciliations,
+        figures = _operation_figures(operation_id, scope_terms, decoded_admission, figure_entries, figure_reconciliations,
                                            [{'failure_ids': view['failure_ids']} for view in recovery_views], allowance['enforced_monetary_control'])
         provider_reported = figures['provider_reported']
         view = {'operation_id': operation_id, 'workspace_id': self.workspace_id, 'request_id': ledger.text(_column(row['request_id'])),
@@ -683,7 +684,7 @@ class UsageAccounting:
             reconciliations = connection.execute('SELECT * FROM cost_reconciliations WHERE workspace_id=%s AND operation_id=%s ORDER BY recorded_at,reconciliation_id', (self.workspace_id, operation_id)).fetchall()
             recoveries = connection.execute('SELECT * FROM cost_meter_recoveries WHERE workspace_id=%s AND operation_id=%s ORDER BY recorded_at,recovery_id', (self.workspace_id, operation_id)).fetchall()
         terms = ledger.STRICT.terms(_python_fields(scope, ledger.SCOPE_SCALARS))
-        figures = ledger.operation_figures(
+        figures = _operation_figures(
             operation_id, terms, _strict_admission(admission), [_strict_entry(e, terms['currency']) for e in entries],
             [{'measurement_id': r['measurement_id'],
               'settle_admission': ledger.STRICT.read(ledger.boolean, ledger.from_python(r['body'].get('settle_admission'), 'settle_admission' in r['body'])),
@@ -731,6 +732,11 @@ def _python_fields(document, scalars):
                 break
         fields[path] = ledger.from_python(value, present)
     return fields
+
+
+def _operation_figures(*args: Any) -> dict[str, Any]:
+    """``ledger.operation_figures`` with the registry subset of meter failure reasons; the strict and tolerant reads use it."""
+    return ledger.operation_figures(*args, meter_reasons=cost_codes.METER_FAILURE_REASONS)
 
 
 def _strict_entry(row, scope_currency):
