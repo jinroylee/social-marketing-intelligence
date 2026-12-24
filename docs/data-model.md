@@ -24,7 +24,7 @@ These modules own the physical schemas:
 
 A campaign is a marketing effort in which a brand asks creators to promote a product. In this system, a campaign is an internal planning record that a marketer (the end user) creates. A creator is a person, group or organization that publishes content on social platforms. Monitoring (market monitoring) is the continuous observation of public social media evidence about a market. Monitoring is independent of campaigns. The [glossary](../GLOSSARY.md) gives the full definitions of these terms.
 
-The diagrams cover all 97 installed tables. They show primary keys, important foreign keys and ownership fields. The SQL is the authority for complete columns and constraints. The [reading guide](#reading-the-records) follows a real sample, and the [dictionary](#table-dictionary) explains every table. The linked schemas below also own graph manifests, periodic polling and operational review.
+The diagrams cover all 98 installed tables. They show primary keys, important foreign keys and ownership fields. The SQL is the authority for complete columns and constraints. The [reading guide](#reading-the-records) follows a real sample, and the [dictionary](#table-dictionary) explains every table. The linked schemas below also own graph manifests, periodic polling and operational review.
 
 ```mermaid
 erDiagram
@@ -1321,6 +1321,18 @@ erDiagram
     cost_operations ||--o{ cost_reconciliations : reconciles
     cost_entries ||--o| cost_reconciliations : final_measurement
     cost_operations ||--o{ cost_meter_recoveries : recovers
+    cost_scopes ||--o{ cost_scope_requests : selects
+    cost_scope_requests {
+        text workspace_id PK
+        text request_id PK
+        text scope_id
+        text definition
+        text definition_digest
+        text request_digest
+        text outcome
+        text operator_id
+        timestamptz recorded_at
+    }
     cost_reconciliations {
         text workspace_id PK, FK
         text reconciliation_id PK
@@ -1409,6 +1421,8 @@ Default synthetic documents keep their historical shape. The table keeps the hum
 Repeated identities reconcile one time. A reuse with changes causes a conflict and does not overwrite history. Totals stay separate for each operation, currency and period, and missing categories stay unknown. Declared commitments stay outstanding until an explicit final reconciliation names them. Independent usage does not retire them.
 
 `cost_ceilings` holds the current trusted amount and pause control for that exact immutable scope of currency and period. `cost_route_controls` permanently binds one route to one scope and to its declared bound for one attempt. The route is either of the two installed synthetic offline routes or the single live keyword route. Live source scopes need an explicit provider basis, and they keep admissions that have no final usage.
+
+`cost_scope_requests` (S26) has one row for each request ID of the S1 scope selection (SC1). The row keeps the definition name, the definition digest, the request digest, the outcome (`configured` or `unchanged`), the operator and the time. `configure_scope_request` writes it in the same transaction as the scope. The same request ID with another request digest is a conflict, and the row is never changed after its outcome. The table has no foreign key to `cost_scopes` (the scope ID is logical) and no row limit: one trusted local operator writes rows of less than 1 KB. The readers check each column, so the table has no CHECK constraint.
 
 `cost_admissions` has one row for each operation. The row has a bounded reservation, a dispatched, settled or refused state, a reason and the actual dispatcher. The scope row serializes ledger writes, decisions and settlement across connections. No transaction stays open during external I/O.
 
@@ -1933,7 +1947,7 @@ Owner: [`smi_tasks`](../src/smi_tasks/schema.sql). See the [public task contract
 | `task_completion_events` | One source-free event identity, task and time that commits with a terminal outcome. Each task has one unique event. | Reopen a usable, partial, no-update or failure result in **Inbox** after restart, with historical coverage and current permitted publication links. |
 | `task_progress_events` | One source-free progress event of a task: the `sequence` (PK with the task), the unique effect identity, the phase, the stored status and outcome, the attempt and execution, a closed code, a publication ID and the transaction time. A task keeps its newest 1,000 events. | T1 polls TR3 from its last cursor and shows `accepted`, `collecting`, `evidence_committed` and `publication_committed`. A legacy task shows one `snapshot` event. |
 
-### Cost accounting — 8 tables
+### Cost accounting — 9 tables
 
 Owner: [`smi_costs`](../src/smi_costs/schema.sql). See the [public accounting contract](costs.md).
 
@@ -1944,6 +1958,7 @@ Owner: [`smi_costs`](../src/smi_costs/schema.sql). See the [public accounting co
 | `cost_entries` | A measurement identity that is unique in the workspace, the operation and a distinct kind: usage, forecast, declared commitment, unknown or meter failure. It also has exact decimal inputs, and the provenance, time and recorder. Provider usage adds source-free counts of tokens, cache and reasoning. | Three synthetic units at 0.125 derive 0.375. Forecasts and unresolved declared commitments stay separate. |
 | `cost_ceilings` | The current trusted amount of the scope, the pause state, and the human who configured it, with the time. The scope sets the currency and period. | A synthetic allowance of 0.125 admits one bounded request that costs 0.125. |
 | `cost_route_controls` | An immutable route binding for the workspace, the exact cost scope and the declared dispatch bound (one fixture/Bright Data unit or ten X-post units). | Every campaign or approved-assistant worker reopens the configured guard after restart. |
+| `cost_scope_requests` | One request ID of the S1 scope selection: the definition name and digest, the request digest, the outcome, the operator and the time (S26). | The spending operator selected the definition `MODEL` with request R; a replay of R gives `duplicate`. |
 | `cost_admissions` | One bounded dispatch for each operation, with the reserved amount, the dispatched, settled or refused state, the reason and the actual dispatcher. | A lost response keeps its commitment. Final reconciliation keeps the operation settled and does not permit another call. |
 | `cost_reconciliations` | An immutable workspace and event identity, the exact operation and final measurement, and the named liability targets. It also has the final outcome, the operator, the report evidence and provenance, and the time. | A final report of 0.125 replaces a named reservation of 0.25. Its bill cannot release another portion. |
 | `cost_meter_recoveries` | An immutable workspace and health-check identity, the exact operation and the IDs of failures that are already reconciled. It also has the operator, the health evidence and provenance, and the time. | Late usage settles the accounting, but the scope stays blocked until an explicit recovery of meter health. |

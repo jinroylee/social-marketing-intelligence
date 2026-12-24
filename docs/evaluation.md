@@ -91,6 +91,8 @@ For a conversation turn answer, obey these rules:
 
 The usefulness of follow-up questions, the composer behavior with Korean and Japanese input methods and the EN/KO screen text need actual human review in the [S15 checklist](client-review-checklist.md#s15-conversations). The technical tests of S15 do not establish them.
 
+The S1 spending screen shows recorded accounting metadata, not commercial charges. A configured scope is the selection of a trusted definition by the spending operator; it is not evidence that a rate is correct or that a bill is complete. The EN/KO screen text, the layout and the focus behaviour of S1 need actual human review in the [S26 checklist](client-review-checklist.md#s26-spending). The technical tests of S26 do not establish them.
+
 The [shared acceptance scenarios](implementation-spec.md#acceptance-scenarios) cover authority, eligibility, publication, recovery, costs and policy independently. The technical verification and the four quality dimensions below stay separate.
 
 ## Operational result-review packets

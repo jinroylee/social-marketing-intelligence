@@ -13,4 +13,6 @@ Invariants:
 
 Dependencies: public owner operations only, plus `smi_review.research_reads.scope_review` for `proposal.read` and `smi_review.api.contracts.encoded` for the budget. Keep the adapter free of SQL and of stored tool results.
 
+S26 adds `cost.allowance` (`{scope_id}`, 1–200 characters): the S1 allowance view of one stored scope through `UsageAccounting.allowance_view`, the optional keyword argument `costs` of the adapter. An owner sentinel becomes the S1 marker of `spending_reads.marked` in a success result. Without `costs` the tool gives `unavailable`. It records no usage, evidence or setting; an unknown scope maps by `tool_error` like any owner code.
+
 Antipatterns: a tool that approves or regenerates, a tool name in `HUMAN_ONLY` that is also in `TOOLS`, an actor, origin, route, model or synthetic argument in a schema, normalization of the human scope before comparison, an owner call before argument checks, an exception that leaves `call`, a second byte measure, an HTTP route for a tool.
