@@ -23,6 +23,9 @@ from .route import LiveXConfig, XRecentRoute, ROUTE, BOUNDS, XCollectionError
 from smi_monitoring.polling import codes as polling_codes
 from smi_monitoring.recent import codes as recent_codes
 
+_ATTEMPTS = ('SELECT o.id,o.activation_id,o.window_end,a.topic_version,o.state,o.reason,o.operation_id,o.window_id,o.acquisition,o.recorded_at '
+             'FROM monitoring_poll_occurrences o JOIN monitoring_poll_activations a ON a.id=o.activation_id '
+             'WHERE o.workspace_id=%s AND o.topic_key=%s ')
 CONFIGURATION = {'route': ROUTE, 'version': 'x-recent-search-v1', 'bounds': BOUNDS, 'query_mode': 'literal-phrase'}
 MAX_ACTIVATIONS = 100
 MAX_OCCURRENCES = 1000
@@ -201,26 +204,31 @@ class RecentPolling:
     def topic_view(self, moment, topic):
         """Return the polling part of one topic: state, activations, attempts, the next boundary and its blockers.
 
+        `attempts` holds the newest 100. `blocking_attempt` is the attempt that gives the state
+        `interval_blocked`, also when it is older than these, and `None` in each other state.
         The blockers are `None` when the current settings or the enabled activation cannot be read.
         """
         key, connection = topic['topic_key'], moment.connection
         if not self._installed(connection):
             return {**self.topic_state(moment, topic), 'activations': [], 'activation_count': 0, 'attempts': [], 'attempt_count': 0,
-                    'suggested_first_window_end': None, 'activation_blockers': None}
+                    'blocking_attempt': None, 'suggested_first_window_end': None, 'activation_blockers': None}
         cursor = marked_cursor(connection)
         activations = cursor.execute('SELECT id,topic_version,request_id,next_window_end,activated_by,activated_at,enabled,checked_at FROM monitoring_poll_activations '
                                      'WHERE workspace_id=%s AND topic_key=%s ORDER BY activated_at DESC,id LIMIT 100', (self.workspace_id, key)).fetchall()
-        attempts = cursor.execute('SELECT o.id,o.activation_id,o.window_end,a.topic_version,o.state,o.reason,o.operation_id,o.window_id,o.acquisition,o.recorded_at '
-                                  'FROM monitoring_poll_occurrences o JOIN monitoring_poll_activations a ON a.id=o.activation_id '
-                                  'WHERE o.workspace_id=%s AND o.topic_key=%s ORDER BY o.window_end DESC LIMIT 100', (self.workspace_id, key)).fetchall()
+        attempts = cursor.execute(_ATTEMPTS + 'ORDER BY o.window_end DESC LIMIT 100', (self.workspace_id, key)).fetchall()
+        state, blocking = self.topic_state(moment, topic), None
+        if state['polling_state'] == 'interval_blocked':
+            blocking = cursor.execute(_ATTEMPTS + 'AND o.window_end=(SELECT next_window_end FROM monitoring_poll_activations WHERE workspace_id=%s AND topic_key=%s AND enabled)',
+                                      (self.workspace_id, key, self.workspace_id, key)).fetchone()
         settings = moment.settings(topic)
         boundary = None if settings is None else self._next_boundary(moment, key, settings['cadence_minutes'])
-        return {**self.topic_state(moment, topic),
+        return {**state,
                 'activations': [{'activation_id': str(row['id']), **{name: row[name] for name in ('topic_version', 'request_id', 'activated_by', 'enabled')},
                                  **{name: iso(row[name]) for name in ('next_window_end', 'activated_at', 'checked_at')}} for row in activations],
                 'activation_count': self._count(connection, 'monitoring_poll_activations', key),
                 'attempts': [_attempt(row) for row in attempts],
                 'attempt_count': self._count(connection, 'monitoring_poll_occurrences', key),
+                'blocking_attempt': blocking and _attempt(blocking),
                 'suggested_first_window_end': iso(boundary),
                 'activation_blockers': None if settings is None or not self.activation_readable(connection, key) else self._blockers(moment, topic, settings, boundary)}
 

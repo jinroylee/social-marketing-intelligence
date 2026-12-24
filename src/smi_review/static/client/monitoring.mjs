@@ -815,10 +815,8 @@ export function mountMonitoring({document, api, translator, freshness, inspector
     const nodes = [k.field('polling_state', kind, data)];
     if (state === 'stalled') nodes.push(k.value('p', kind.fields.stalled_reason, data.stalled_reason, {'data-stalled-reason': ''}));
     if (Object.hasOwn(STATE_STEPS, String(state))) nodes.push(k.note(STATE_STEPS[state], 'steps'));
-    if (state === 'interval_blocked') {
-      const open = items(data.activations).find(row => row.enabled === true), attempt = items(data.attempts).find(row => row.window_end === open?.next_window_end);
-      if (attempt) nodes.push(k.field('state', kind.fields.attempts.item, attempt), ...costLink(k, attempt));
-    }
+    const blocking = data.blocking_attempt;
+    if (blocking) nodes.push(k.field('state', kind.fields.blocking_attempt, blocking), ...costLink(k, blocking));
     nodes.push(k.field('suggested_first_window_end', kind, data));
     if (items(data.activation_blockers).length) {
       const list = k.make('ul', {'data-activation-blockers': ''});
