@@ -179,6 +179,14 @@ def test_local_review_states_the_mc4_fixture_mapping():
     assert mapping in reasons and reasons.index(mapping) < reasons.index('another code that starts with `invalid_`')
 
 
+def test_local_review_does_not_claim_a_count_for_mr4():
+    text = section(REVIEW, M1_HEADING)
+    assert 'Each list with a limit gives its count' not in text
+    [counts] = [line for line in text.splitlines() if 'MR4 gives no count' in line]
+    for phrase in ('MR3 `window_count`', 'MR5 `member_count`', 'MR7 `assessment_count`', 'MR3, MR4, MR5 and MR7 give `next_cursor`'):
+        assert phrase in counts, phrase
+
+
 def test_e54_no_changed_section_makes_a_claim_without_its_bound():
     text = section(REVIEW, M1_HEADING) + section(REVIEW, '## Periodic recent-X collection status')
     for claim in ('never dispatches twice', 'every window', 'all assessments', 'every assessment', 'all windows', 'all attempts', 'every attempt'):
