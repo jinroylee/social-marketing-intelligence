@@ -191,7 +191,8 @@ def test_final_report_racing_original_response_never_records_a_second_charge(sta
 def test_confirmed_uncharged_failure_releases_exact_bound_but_cannot_restart_same_task_call(stack, tmp_path):
     from smi_tasks import OfflineTaskWorker, TaskExecutionLost
     from smi_review import ReviewApp
-    from test_review import running, request
+    from s26_support import api_get, render
+    from test_review import running
     from test_tasks import submit
 
     tasks, campaign, evidence, _ = setup_task(stack, tmp_path)
@@ -223,16 +224,19 @@ def test_confirmed_uncharged_failure_releases_exact_bound_but_cannot_restart_sam
     assert resumed['progress']['reason'] == 'cost_operation_already_executed'
     assert calls == ['attempted']
     with running(ReviewApp(tasks.db)) as url:
-        for path in (f'/costs/{oid}', f'/tasks/{task_id}/costs'):
-            status, _, page = request(url, path=path)
+        status_detail, detail = api_get(url, f'/spending/operations/{oid}')
+        status_task, attributed = api_get(url, f'/spending/tasks/{task_id}')
+        (summary,) = [row for row in attributed['data']['operations'] if row['operation_id'] == oid]
+        for status, limits, currency in ((status_detail, detail['data']['limits'], detail['data']['scope']['currency']), (status_task, summary, summary['currency'])):
             assert status == 200
-            assert 'final_measurement_recorded' in page
-            assert 'Known charge bound: 0.125 USD' in page
-            assert 'Billing lag bound: Unknown. Unresolved charges have no automatic expiry.' in page
-            assert 'No zero-overshoot guarantee for delayed or unbounded charges.' in page
-        page = request(url, path=f'/costs/{oid}')[2]
-        assert 'simulated-confirmed-not-billed' in page
-        assert 'Synthetic measured amount: 0 USD' in page
+            assert limits['billing_state'] == 'final_measurement_recorded'
+            assert (limits['known_charge_bound'], currency) == ('0.125', 'USD')
+        assert detail['data']['limits']['billing_lag_bound'] is None and detail['data']['limits']['zero_overshoot_guaranteed'] is False
+        for view, identifier, body in (('operation', oid, detail), ('task', task_id, attributed)):
+            notes = render(view, identifier, {f'/spending/{"operations" if view == "operation" else "tasks"}/{identifier}': body})['notes']
+            assert {'billingLag', 'noZeroOvershoot'} <= set(notes)
+        assert 'simulated-confirmed-not-billed' in [item['evidence_id'] for item in detail['data']['reconciliations']]
+        assert (detail['data']['actuals']['amount'], detail['data']['actuals']['synthetic']) == ('0', True)
 
 
 def test_concurrent_reconciliation_and_admission_use_one_authoritative_scope_frontier(stack, tmp_path):

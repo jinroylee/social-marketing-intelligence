@@ -499,6 +499,6 @@ def test_concrete_responses_http_adapter_is_guarded_and_accounts_provider_usage_
     from smi_review import ReviewApp
     from test_review import running, request
     with running(ReviewApp(store.db, HUMAN.actor_id)) as url:
-        status, _, html = request(url, path=f"/costs/{result['operation_id']}")
-        assert status == 200 and 'Provider-reported usage valued at explicit configured rates' in html
-        assert 'Synthetic measured amount' not in html and 'No commercial charge.' not in html
+        status, _, html = request(url, path=f"/api/v1/spending/operations/{result['operation_id']}")
+        assert status == 200 and json.loads(html)['data']['scope']['measurement_basis'] == 'provider_reported'
+        assert json.loads(html)['data']['actuals']['synthetic'] is False

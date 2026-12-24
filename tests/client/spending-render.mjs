@@ -1,8 +1,9 @@
 /** Render one S1 view from real response bodies through the real screen module (S26 AC20 parity, `tests/test_s26_parity.py`).
  *
  * Input on stdin: `{view, id, locale, routes: {"<path after /api/v1>": <envelope>}}`. Output on stdout: the title, the text of
- * each element, the `data-spending-note` names, the `data-spending-field` keys and the links `[href, text]` of the page. The
- * clock and the element tree are the test stubs of `graph-dom.mjs`; the API client and the freshness controller are real. */
+ * each element, the `data-spending-note` names, the `data-spending-field` keys, the value rows `[key, text]` and the links
+ * `[href, text]` of the page. The clock and the element tree are the test stubs of `graph-dom.mjs`; the API client and the
+ * freshness controller are real. */
 import {createApi} from '../../src/smi_review/static/client/api.mjs';
 import {createFreshness} from '../../src/smi_review/static/client/freshness.mjs';
 import {createI18n} from '../../src/smi_review/static/client/i18n.mjs';
@@ -42,6 +43,7 @@ process.stdout.write(JSON.stringify({
   text: nodes.map(node => node.ownText).filter(Boolean),
   notes: attribute('data-spending-note'),
   fields: attribute('data-spending-field'),
+  rows: nodes.filter(node => node.tagName === 'DIV' && node.hasAttribute('data-spending-field')).map(node => [node.getAttribute('data-spending-field'), node.children.at(-1)?.textContent ?? null]),
   links: nodes.filter(node => node.tagName?.toLowerCase() === 'a').map(node => [node.getAttribute('href'), node.textContent]),
   reads,
 }));

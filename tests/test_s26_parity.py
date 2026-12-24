@@ -12,19 +12,17 @@ import html
 import json
 import re
 import shutil
-import subprocess
 import uuid
 from pathlib import Path
 
 import pytest
 
 from s26_ledger import build
-from s26_support import S1
+from s26_support import S1, render
 from test_tasks import HUMAN, WORKER
 
 ROOT = Path(__file__).parents[1]
 FIXTURES = ROOT / 'tests' / 'fixtures' / 's26'
-NODE = shutil.which('node') or 'node'
 
 
 def legacy(name: str) -> str:
@@ -43,13 +41,6 @@ def manifest_failures(directory: Path) -> list[str]:
     wrong = [name for name, value in listed.items() if hashlib.sha256((directory / name).read_bytes()).hexdigest() != value]
     present = {path.name for path in directory.glob('legacy-*')}
     return sorted(wrong + sorted(present - set(listed)))
-
-
-def render(view: str, identifier: str | None, routes: dict, locale: str = 'en') -> dict:
-    process = subprocess.run([NODE, 'tests/client/spending-render.mjs'], cwd=ROOT, capture_output=True, text=True, timeout=60,
-                             input=json.dumps({'view': view, 'id': identifier, 'locale': locale, 'routes': routes}))
-    assert process.returncode == 0, process.stderr[-2000:]
-    return json.loads(process.stdout)
 
 
 def read(s1: S1, path: str, status: int = 200) -> dict:
@@ -240,9 +231,9 @@ def test_ac1_e147_the_shell_addresses_titles_spellings_and_base_statuses(ledger)
         assert page.status == 200 and f'data-operation-id="{operation}"' in page.body.decode()
     item('P60', 'detail-synthetic', 'Cost detail', True)
     unknown = app.handle('GET', f'/costs/{uuid.uuid4()}')
-    malformed = app.handle('GET', '/costs/<b>x</b>')
+    malformed = app.handle('GET', '/costs/<b>x')
     assert unknown.status == 200 and malformed.status == 200
-    assert 'data-operation-id="&lt;b&gt;x&lt;/b&gt;"' in malformed.body.decode()
+    assert 'data-operation-id="&lt;b&gt;x"' in malformed.body.decode() and '<b>x' not in malformed.body.decode()
     assert app.handle('GET', f'/tasks/{uuid.uuid4()}/costs').status == 200
     item('P59', 'task-unknown', 'acquisition_task_not_found', True)
     statuses = json.loads((FIXTURES / 'legacy-statuses.json').read_text(encoding='utf-8'))

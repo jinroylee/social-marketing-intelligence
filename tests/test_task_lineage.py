@@ -127,6 +127,7 @@ def test_http_lineage_reopens_real_cost_attribution_and_governed_support_without
     from smi_review import ReviewApp
     from task_page_support import task_page
     from test_costs import accounting, START, END, MEASURED
+    from s26_support import api_get
     from test_review import request, running
 
     tasks, campaign, evidence, manifest = setup_task(stack, tmp_path)
@@ -172,15 +173,21 @@ def test_http_lineage_reopens_real_cost_attribution_and_governed_support_without
         assert 'synthetic_evidence_excluded' in hidden
         status, _, page = task_page(url, path + '&synthetic=true')
         assert status == 200
-        status, _, cost_page = request(url, path=f'/tasks/{task_id}/costs')
+        status, attributed = api_get(url, f'/spending/tasks/{task_id}')
         assert status == 200
+        details = [api_get(url, f'/spending/operations/{row["operation_id"]}') for row in attributed['data']['operations']]
+        assert [status for status, _ in details] == [200, 200]
+        cost_page = json.dumps([attributed, *details])
         for text in ('Queue acceptance: Accepted', 'Source collection: Completed', 'Ingestion: Completed',
                      'Publication: Published', 'Historical completion: Usable update', task_id, attempt_id,
                      completed['attempts'][0]['run_id'], completed['publication_ids'][0]):
             assert text in page
-        for text in (oid, '0.125', '2.5', '1000', 'pending-report-v1', 'missing-report-v1', 'No enforced monetary ceiling',
-                     'No zero-overshoot guarantee', 'Billing lag bound: Unknown'):
+        for text in (oid, '0.125', '2.5', '1000', 'pending-report-v1', 'missing-report-v1'):
             assert text in cost_page
+        (unenforced,) = [body['data'] for _, body in details if body['data']['operation_id'] == forecast['operation_id']]
+        assert unenforced['enforced_monetary_control'] is False and unenforced['limits']['enforcement_basis'] == 'no_enforced_monetary_ceiling'
+        assert all(body['data']['limits']['zero_overshoot_guaranteed'] is False and body['data']['limits']['billing_lag_bound'] is None
+                   for _, body in details)
         for shown in (page, cost_page):
             assert 'test-account' not in shown
             assert str(tmp_path) not in shown

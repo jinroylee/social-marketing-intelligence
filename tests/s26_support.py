@@ -9,7 +9,10 @@ from __future__ import annotations
 
 import hashlib
 import json
+import shutil
+import subprocess
 import uuid
+from pathlib import Path
 
 from psycopg import sql
 
@@ -69,3 +72,27 @@ def rows(db, table: str) -> list[dict]:
 
 def reason(envelope: dict):
     return envelope['error'].get('reason', 'absent')
+
+
+ROOT = Path(__file__).parents[1]
+NODE = shutil.which('node') or 'node'
+
+
+def render(view: str, identifier: str | None, routes: dict, locale: str = 'en') -> dict:
+    """One S1 view rendered by the real client module from real response bodies (``tests/client/spending-render.mjs``).
+
+    ``routes`` maps each path after ``/api/v1`` to its envelope. The result has ``title``, ``text`` (each element text),
+    ``notes``, ``fields``, ``rows`` (``[key, value text]``), ``links`` (``[href, text]``) and ``reads``.
+    """
+    process = subprocess.run([NODE, 'tests/client/spending-render.mjs'], cwd=ROOT, capture_output=True, text=True, timeout=60,
+                             input=json.dumps({'view': view, 'id': identifier, 'locale': locale, 'routes': routes}))
+    assert process.returncode == 0, process.stderr[-2000:]
+    return json.loads(process.stdout)
+
+
+def api_get(url: str, path: str) -> tuple[int, dict]:
+    """One S1 read over the real HTTP server: the status and the decoded envelope."""
+    from test_review import request
+
+    status, _, text = request(url, path='/api/v1' + path)
+    return status, json.loads(text)
