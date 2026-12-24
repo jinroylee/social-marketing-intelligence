@@ -2,13 +2,14 @@
 
 from collections.abc import Callable
 from contextlib import contextmanager
-from datetime import timezone
+from datetime import UTC
 from decimal import Context, Decimal, localcontext
 from pathlib import Path
 import json
 import re
 import uuid
 
+from psycopg import sql
 from psycopg.types.json import Jsonb
 
 from smi_ingestion.db import Database
@@ -147,21 +148,23 @@ class UsageAccounting:
     # selects each known JSON field as its type and text, so no stored document is decoded in Python; a value that its
     # producer does not write is ``ledger.UNREADABLE`` in its own field.
 
-    def stored_scopes(self, actor: ActorContext, definitions: tuple[tuple[str, dict], ...] = (), *, limit: int = 50) -> dict:
+    def stored_scopes(self, actor: ActorContext, definitions: tuple[tuple[str, dict], ...] = (), *, excluded: tuple[str, ...] = (),
+                      limit: int = 50) -> dict:
         """Read the stored state of each trusted definition and the stored scopes that no definition names.
 
         ``definitions`` holds ``(scope_id, document)`` pairs. ``state`` is ``configured`` when the stored configuration equals
         the document (SQL jsonb ``=``), ``not_configured`` without a stored scope, UNREADABLE when the stored configuration
         is not an object or a known field fails its reader, else ``differs``. ``others`` holds at most ``limit`` stored
-        scopes by ``scope_id`` in code point order, each with its configuration and allowance view.
+        scopes by ``scope_id`` in code point order that neither ``definitions`` nor ``excluded`` names, each with its
+        configuration and allowance view.
         """
         actor.require_workspace(self.workspace_id)
         with self._snapshot() as (connection, checked):
             views: dict[str, dict] = {}
             states = []
             for scope_id, document in definitions:
-                row = connection.execute(f'SELECT configuration = %s::jsonb AS same, {_json_select("configuration", "c", ledger.SCOPE_SCALARS)} '
-                                         'FROM cost_scopes WHERE workspace_id=%s AND scope_id=%s',
+                row = connection.execute(sql.SQL('SELECT configuration = %s::jsonb AS same, {} FROM cost_scopes WHERE workspace_id=%s AND scope_id=%s')
+                                         .format(_json_select('configuration', 'c', ledger.SCOPE_SCALARS)),
                                          (json.dumps(document), self.workspace_id, scope_id)).fetchone()
                 if row is None:
                     states.append({'state': 'not_configured', 'allowance': None})
@@ -173,7 +176,7 @@ class UsageAccounting:
                     decoded = ledger.TOLERANT.scope(kind, fields)
                     state = ledger.UNREADABLE if any(v is ledger.UNREADABLE for v in decoded.values()) else 'differs'
                 states.append({'state': state, 'allowance': self._scope_view(connection, scope_id, checked, views)})
-            named = [scope_id for scope_id, _ in definitions]
+            named = sorted({scope_id for scope_id, _ in definitions} | set(excluded))
             total = connection.execute('SELECT count(*) AS n FROM cost_scopes WHERE workspace_id=%s AND NOT (scope_id = ANY(%s))',
                                        (self.workspace_id, named)).fetchone()['n']
             rows = connection.execute('SELECT scope_id FROM cost_scopes WHERE workspace_id=%s AND NOT (scope_id = ANY(%s)) '
@@ -216,17 +219,18 @@ class UsageAccounting:
             if scope_id is not None and connection.execute('SELECT 1 FROM cost_scopes WHERE workspace_id=%s AND scope_id=%s',
                                                            (self.workspace_id, scope_id)).fetchone() is None:
                 raise EvidenceError(cost_codes.COST_SCOPE_NOT_FOUND)
-            filtered = 'workspace_id=%s AND (%s::text IS NULL OR scope_id=%s)'
+            filtered = sql.SQL('workspace_id=%s AND (%s::text IS NULL OR scope_id=%s)')
             arguments = (self.workspace_id, scope_id, scope_id)
             if after is not None:
-                found = connection.execute(f'SELECT 1 FROM cost_operations WHERE {filtered} AND id=%s AND {_ORDER_RANK}=%s AND {_ORDER_MICROS}=%s',
+                found = connection.execute(sql.SQL('SELECT 1 FROM cost_operations WHERE {f} AND id=%s AND {r}=%s AND {m}=%s')
+                                           .format(f=filtered, r=_ORDER_RANK, m=_ORDER_MICROS),
                                            (*arguments, after[2], after[0], after[1])).fetchone()
                 if found is None:
                     return None
-            total = connection.execute(f'SELECT count(*) AS n FROM cost_operations WHERE {filtered}', arguments).fetchone()['n']
-            condition = f' AND ({_ORDER_RANK}, {_ORDER_MICROS}, id) < (%s, %s, %s::uuid)' if after is not None else ''
-            rows = connection.execute(f'SELECT id, {_ORDER_RANK} AS rank, {_ORDER_MICROS} AS micros FROM cost_operations WHERE {filtered}{condition} '
-                                      f'ORDER BY rank DESC, micros DESC, id DESC LIMIT %s',
+            total = connection.execute(sql.SQL('SELECT count(*) AS n FROM cost_operations WHERE {}').format(filtered), arguments).fetchone()['n']
+            condition = sql.SQL(' AND ({r}, {m}, id) < (%s, %s, %s::uuid)').format(r=_ORDER_RANK, m=_ORDER_MICROS) if after is not None else sql.SQL('')
+            rows = connection.execute(sql.SQL('SELECT id, {r} AS rank, {m} AS micros FROM cost_operations WHERE {f}{c} '
+                                              'ORDER BY rank DESC, micros DESC, id DESC LIMIT %s').format(r=_ORDER_RANK, m=_ORDER_MICROS, f=filtered, c=condition),
                                       (*arguments, *(after if after is not None else ()), limit + 1)).fetchall()
             views: dict[str, dict] = {}
             operations = [self._operation_view(connection, str(row['id']), checked, views) for row in rows[:limit]]
@@ -306,31 +310,37 @@ class UsageAccounting:
     def _snapshot(self):
         with self.db.connect() as connection:
             connection.execute('SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY')
-            checked = connection.execute('SELECT transaction_timestamp() AS t').fetchone()['t'].astimezone(timezone.utc)
+            checked = connection.execute('SELECT transaction_timestamp() AS t').fetchone()['t'].astimezone(UTC)
             yield connection, checked
 
     def _scope_view(self, connection, scope_id, checked, views):
         """The allowance view of one scope in this snapshot; ``views`` caches it by scope ID (and its decoded scope)."""
         if scope_id in views:
             return views[scope_id]
-        row = connection.execute(f'SELECT {_json_select("configuration", "c", ledger.SCOPE_SCALARS)}, operator_id, {_time("created_at")} '
-                                 'FROM cost_scopes WHERE workspace_id=%s AND scope_id=%s', (self.workspace_id, scope_id)).fetchone()
+        row = connection.execute(sql.SQL('SELECT {}, operator_id, {} FROM cost_scopes WHERE workspace_id=%s AND scope_id=%s')
+                                 .format(_json_select('configuration', 'c', ledger.SCOPE_SCALARS), _time('created_at')),
+                                 (self.workspace_id, scope_id)).fetchone()
         if row is None:
             raise EvidenceError(cost_codes.COST_SCOPE_NOT_FOUND)
         kind, fields = _json_fields(row, 'c', ledger.SCOPE_SCALARS)
         scope = ledger.TOLERANT.scope(kind, fields)
-        control = connection.execute(f'SELECT amount::text AS amount, paused, operator_id, {_time("updated_at")} FROM cost_ceilings '
-                                     'WHERE workspace_id=%s AND scope_id=%s', (self.workspace_id, scope_id)).fetchone()
+        control = connection.execute(sql.SQL('SELECT amount::text AS amount, paused, operator_id, {} FROM cost_ceilings '
+                                             'WHERE workspace_id=%s AND scope_id=%s').format(_time('updated_at')),
+                                     (self.workspace_id, scope_id)).fetchone()
         figure_fields = ('amount', 'units', 'currency', 'reason')
-        entries = connection.execute(f'SELECT e.measurement_id, e.kind, {_json_select("e.body", "b", figure_fields)} FROM cost_entries e '
-                                     'JOIN cost_operations o ON o.workspace_id=e.workspace_id AND o.id=e.operation_id '
-                                     'WHERE o.workspace_id=%s AND o.scope_id=%s', (self.workspace_id, scope_id)).fetchall()
-        reconciliations = connection.execute(f'SELECT {_json_select("r.body", "b", (), ledger.RECONCILIATION_LISTS)} FROM cost_reconciliations r '
-                                             'JOIN cost_operations o ON o.workspace_id=r.workspace_id AND o.id=r.operation_id '
-                                             'WHERE o.workspace_id=%s AND o.scope_id=%s', (self.workspace_id, scope_id)).fetchall()
-        recoveries = connection.execute(f'SELECT {_json_select("r.body", "b", (), ledger.RECOVERY_LISTS)} FROM cost_meter_recoveries r '
-                                        'JOIN cost_operations o ON o.workspace_id=r.workspace_id AND o.id=r.operation_id '
-                                        'WHERE o.workspace_id=%s AND o.scope_id=%s', (self.workspace_id, scope_id)).fetchall()
+        entries = connection.execute(sql.SQL('SELECT e.measurement_id, e.kind, {} FROM cost_entries e '
+                                             'JOIN cost_operations o ON o.workspace_id=e.workspace_id AND o.id=e.operation_id '
+                                             'WHERE o.workspace_id=%s AND o.scope_id=%s').format(_json_select('e.body', 'b', figure_fields)),
+                                     (self.workspace_id, scope_id)).fetchall()
+        reconciliations = connection.execute(sql.SQL('SELECT {} FROM cost_reconciliations r '
+                                                     'JOIN cost_operations o ON o.workspace_id=r.workspace_id AND o.id=r.operation_id '
+                                                     'WHERE o.workspace_id=%s AND o.scope_id=%s')
+                                             .format(_json_select('r.body', 'b', (), ledger.RECONCILIATION_LISTS)),
+                                             (self.workspace_id, scope_id)).fetchall()
+        recoveries = connection.execute(sql.SQL('SELECT {} FROM cost_meter_recoveries r '
+                                                'JOIN cost_operations o ON o.workspace_id=r.workspace_id AND o.id=r.operation_id '
+                                                'WHERE o.workspace_id=%s AND o.scope_id=%s').format(_json_select('r.body', 'b', (), ledger.RECOVERY_LISTS)),
+                                        (self.workspace_id, scope_id)).fetchall()
         pending = connection.execute("SELECT a.reserved_amount::text AS reserved FROM cost_admissions a JOIN cost_operations o "
                                      "ON o.workspace_id=a.workspace_id AND o.id=a.operation_id "
                                      "WHERE o.workspace_id=%s AND o.scope_id=%s AND a.state='dispatched'", (self.workspace_id, scope_id)).fetchall()
@@ -375,8 +385,9 @@ class UsageAccounting:
         return view
 
     def _operation_view(self, connection, operation_id, checked, views):
-        row = connection.execute(f'SELECT id, request_id, scope_id, actor_id, actor_kind, method, task_id, attempt_id, {_time("created_at")} '
-                                 'FROM cost_operations WHERE workspace_id=%s AND id=%s', (self.workspace_id, operation_id)).fetchone()
+        row = connection.execute(sql.SQL('SELECT id, request_id, scope_id, actor_id, actor_kind, method, task_id, attempt_id, {} '
+                                         'FROM cost_operations WHERE workspace_id=%s AND id=%s').format(_time('created_at')),
+                                 (self.workspace_id, operation_id)).fetchone()
         if row is None:
             return None
         allowance = self._scope_view(connection, row['scope_id'], checked, views)
@@ -386,16 +397,18 @@ class UsageAccounting:
         admission = connection.execute('SELECT max_units::text AS max_units, reserved_amount::text AS reserved_amount, state, reason '
                                        'FROM cost_admissions WHERE workspace_id=%s AND operation_id=%s', (self.workspace_id, operation_id)).fetchone()
         entry_fields = (*ledger.ENTRY_SCALARS,)
-        entries = connection.execute(f'SELECT measurement_id, kind, {_json_select("body", "b", entry_fields, (), ledger.ENTRY_ACTORS)}, {_time("recorded_at")} '
-                                     'FROM cost_entries WHERE workspace_id=%s AND operation_id=%s ORDER BY recorded_at, measurement_id',
+        entries = connection.execute(sql.SQL('SELECT measurement_id, kind, {}, {} FROM cost_entries WHERE workspace_id=%s AND operation_id=%s '
+                                             'ORDER BY recorded_at, measurement_id')
+                                     .format(_json_select('body', 'b', entry_fields, (), ledger.ENTRY_ACTORS), _time('recorded_at')),
                                      (self.workspace_id, operation_id)).fetchall()
         reconciliations = connection.execute(
-            f'SELECT reconciliation_id, measurement_id, {_json_select("body", "b", ledger.RECONCILIATION_SCALARS, ledger.RECONCILIATION_LISTS, ledger.OPERATOR_ACTORS)}, '
-            f'{_time("recorded_at")} FROM cost_reconciliations WHERE workspace_id=%s AND operation_id=%s ORDER BY recorded_at, reconciliation_id',
+            sql.SQL('SELECT reconciliation_id, measurement_id, {}, {} FROM cost_reconciliations WHERE workspace_id=%s AND operation_id=%s '
+                    'ORDER BY recorded_at, reconciliation_id')
+            .format(_json_select('body', 'b', ledger.RECONCILIATION_SCALARS, ledger.RECONCILIATION_LISTS, ledger.OPERATOR_ACTORS), _time('recorded_at')),
             (self.workspace_id, operation_id)).fetchall()
         recoveries = connection.execute(
-            f'SELECT recovery_id, {_json_select("body", "b", ledger.RECOVERY_SCALARS, ledger.RECOVERY_LISTS, ledger.OPERATOR_ACTORS)}, '
-            f'{_time("recorded_at")} FROM cost_meter_recoveries WHERE workspace_id=%s AND operation_id=%s ORDER BY recorded_at, recovery_id',
+            sql.SQL('SELECT recovery_id, {}, {} FROM cost_meter_recoveries WHERE workspace_id=%s AND operation_id=%s ORDER BY recorded_at, recovery_id')
+            .format(_json_select('body', 'b', ledger.RECOVERY_SCALARS, ledger.RECOVERY_LISTS, ledger.OPERATOR_ACTORS), _time('recorded_at')),
             (self.workspace_id, operation_id)).fetchall()
         decoder = ledger.TOLERANT
         entry_views, figure_entries = [], []
@@ -461,7 +474,8 @@ class UsageAccounting:
         text(method, 'method')
         if (task_id is None) != (attempt_id is None):
             raise EvidenceError(cost_codes.COST_TASK_ATTEMPT_REQUIRED)
-        if task_id is not None:
+        # The check above makes attempt_id a string whenever task_id is one; the second test states it for the type checker.
+        if task_id is not None and attempt_id is not None:
             if self.task_attribution is None:
                 raise EvidenceError(cost_codes.COST_TASK_RESOLVER_UNCONFIGURED)
             attribution = self.task_attribution(task_id, attempt_id, actor)
@@ -752,35 +766,48 @@ def _strict_admission(admission):
 # its type, its two fields and its key count. Field paths are fixed names of this module, never request input.
 
 _DIGEST = re.compile(r'[0-9a-f]{64}')
-_ORDER_RANK = "(CASE WHEN created_at = 'infinity' THEN 1 WHEN created_at = '-infinity' THEN -1 ELSE 0 END)"
-_ORDER_MICROS = "(CASE WHEN isfinite(created_at) THEN trunc(EXTRACT(EPOCH FROM created_at) * 1000000) ELSE 0 END)"
+_ORDER_RANK = sql.SQL("(CASE WHEN created_at = 'infinity' THEN 1 WHEN created_at = '-infinity' THEN -1 ELSE 0 END)")
+_ORDER_MICROS = sql.SQL('(CASE WHEN isfinite(created_at) THEN trunc(EXTRACT(EPOCH FROM created_at) * 1000000) ELSE 0 END)')
+_ELEMENTS = sql.SQL("jsonb_array_elements(CASE WHEN jsonb_typeof({v}) = 'array' THEN {v} ELSE '[]'::jsonb END) WITH ORDINALITY AS a(v, i)")
 
 
 def _path(path):
     keys = path if isinstance(path, tuple) else (path,)
-    return "'{" + ','.join(keys) + "}'"
+    return sql.Literal('{' + ','.join(keys) + '}')
 
 
 def _json_select(column, alias, scalars=(), lists=(), actors=()):
-    parts = [f'jsonb_typeof({column}) AS {alias}__kind']
+    """The select list of the tolerant fetch rule (AC6) for one JSON column; ``column`` is a fixed expression of this module.
+
+    Each output name starts with ``alias``; ``_json_fields`` reads them back. No item selects the whole column.
+    """
+    document = sql.SQL(column)
+
+    def name(suffix):
+        return sql.Identifier(alias + suffix)
+    parts = [sql.SQL('jsonb_typeof({}) AS {}').format(document, name('__kind'))]
     for index, path in enumerate(scalars):
-        parts.append(f'jsonb_typeof({column} #> {_path(path)}) AS {alias}_s{index}_t')
-        parts.append(f'{column} #>> {_path(path)} AS {alias}_s{index}_v')
-    for index, name in enumerate(lists):
-        value = f"({column} -> '{name}')"
-        source = f"jsonb_array_elements(CASE WHEN jsonb_typeof({value}) = 'array' THEN {value} ELSE '[]'::jsonb END) WITH ORDINALITY AS a(v, i)"
-        parts.append(f'jsonb_typeof({value}) AS {alias}_l{index}_t')
-        parts.append(f"CASE WHEN jsonb_typeof({value}) = 'array' THEN jsonb_array_length({value}) END AS {alias}_l{index}_n")
-        parts.append(f'(SELECT array_agg(jsonb_typeof(v) ORDER BY i) FROM {source} WHERE i <= {ledger.FETCHED_IDS}) AS {alias}_l{index}_k')
-        parts.append(f"(SELECT array_agg(v #>> '{{}}' ORDER BY i) FROM {source} WHERE i <= {ledger.FETCHED_IDS}) AS {alias}_l{index}_e")
-    for index, name in enumerate(actors):
-        value = f"({column} -> '{name}')"
-        parts.append(f'jsonb_typeof({value}) AS {alias}_a{index}_t')
-        for key in ('actor_id', 'kind'):
-            parts.append(f"jsonb_typeof({value} -> '{key}') AS {alias}_a{index}_{key}_t")
-            parts.append(f"{value} ->> '{key}' AS {alias}_a{index}_{key}_v")
-        parts.append(f"CASE WHEN jsonb_typeof({value}) = 'object' THEN (SELECT count(*) FROM jsonb_object_keys({value})) END AS {alias}_a{index}_n")
-    return ', '.join(parts)
+        parts.append(sql.SQL('jsonb_typeof({} #> {}) AS {}').format(document, _path(path), name(f'_s{index}_t')))
+        parts.append(sql.SQL('{} #>> {} AS {}').format(document, _path(path), name(f'_s{index}_v')))
+    fetched = sql.Literal(ledger.FETCHED_IDS)
+    for index, key in enumerate(lists):
+        value = sql.SQL('({} -> {})').format(document, sql.Literal(key))
+        source = _ELEMENTS.format(v=value)
+        parts.append(sql.SQL('jsonb_typeof({}) AS {}').format(value, name(f'_l{index}_t')))
+        parts.append(sql.SQL("CASE WHEN jsonb_typeof({v}) = 'array' THEN jsonb_array_length({v}) END AS {n}").format(v=value, n=name(f'_l{index}_n')))
+        parts.append(sql.SQL('(SELECT array_agg(jsonb_typeof(v) ORDER BY i) FROM {s} WHERE i <= {m}) AS {n}')
+                     .format(s=source, m=fetched, n=name(f'_l{index}_k')))
+        parts.append(sql.SQL("(SELECT array_agg(v #>> '{{}}' ORDER BY i) FROM {s} WHERE i <= {m}) AS {n}")
+                     .format(s=source, m=fetched, n=name(f'_l{index}_e')))
+    for index, key in enumerate(actors):
+        value = sql.SQL('({} -> {})').format(document, sql.Literal(key))
+        parts.append(sql.SQL('jsonb_typeof({}) AS {}').format(value, name(f'_a{index}_t')))
+        for part in ('actor_id', 'kind'):
+            parts.append(sql.SQL('jsonb_typeof({} -> {}) AS {}').format(value, sql.Literal(part), name(f'_a{index}_{part}_t')))
+            parts.append(sql.SQL('{} ->> {} AS {}').format(value, sql.Literal(part), name(f'_a{index}_{part}_v')))
+        parts.append(sql.SQL("CASE WHEN jsonb_typeof({v}) = 'object' THEN (SELECT count(*) FROM jsonb_object_keys({v})) END AS {n}")
+                     .format(v=value, n=name(f'_a{index}_n')))
+    return sql.SQL(', ').join(parts)
 
 
 def _json_fields(row, alias, scalars=(), lists=(), actors=()):
@@ -791,7 +818,7 @@ def _json_fields(row, alias, scalars=(), lists=(), actors=()):
     for index, name in enumerate(lists):
         length = row[f'{alias}_l{index}_n']
         kinds, elements = row[f'{alias}_l{index}_k'] or [], row[f'{alias}_l{index}_e'] or []
-        fields[name] = (row[f'{alias}_l{index}_t'], length, list(zip(kinds, elements)) if length is not None else None)
+        fields[name] = (row[f'{alias}_l{index}_t'], length, list(zip(kinds, elements, strict=True)) if length is not None else None)
     for index, name in enumerate(actors):
         keys = row[f'{alias}_a{index}_n']
         fields[name] = ((row[f'{alias}_a{index}_t'], None), (row[f'{alias}_a{index}_actor_id_t'], row[f'{alias}_a{index}_actor_id_v']),
@@ -800,7 +827,9 @@ def _json_fields(row, alias, scalars=(), lists=(), actors=()):
 
 
 def _time(column):
-    return f'CASE WHEN isfinite({column}) THEN {column} END AS {column}, isfinite({column}) AS {column}_finite'
+    """A time column as itself when finite (else NULL) and its ``<column>_finite`` flag: an infinite time never reaches the driver."""
+    return sql.SQL('CASE WHEN isfinite({c}) THEN {c} END AS {c}, isfinite({c}) AS {f}').format(c=sql.Identifier(column),
+                                                                                            f=sql.Identifier(column + '_finite'))
 
 
 def _time_value(row, column):

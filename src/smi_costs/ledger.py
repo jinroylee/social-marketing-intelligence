@@ -516,7 +516,7 @@ def operation_figures(operation_id: str, scope: Mapping[str, Any], admission: Ma
     else:
         status = 'unmeasured'
     total = _sum(usage) if usage else None
-    estimates = {}
+    estimates: dict[str, Any] = {}
     for kind in ('forecast', 'commitment'):
         if kind not in kinds:
             estimates[kind + 's'] = None

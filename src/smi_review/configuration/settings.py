@@ -219,6 +219,7 @@ class PilotConfig:
     _database_identity: tuple[tuple[str, str], ...] = ()
     runtime: RuntimeSettings | None = None
     conversations: ConversationSettings | None = None
+    spending_operator: bool = False
 
     def __repr__(self):
         return f'PilotConfig(digest={self.digest!r})'
@@ -259,7 +260,7 @@ class PilotConfig:
         database = table(doc.get('database', {}), ('url_env', 'schema'), 'database')
         env = reference(database.get('url_env'), 'database.url_env')
         schema = text(database.get('schema'), 'database.schema', optional=True)
-        review = table(doc.get('review', {}), ('port', 'schedule_operator', 'monitoring_operator', 'display_max_age_seconds', 'revalidation_interval_seconds'), 'review')
+        review = table(doc.get('review', {}), ('port', 'schedule_operator', 'monitoring_operator', 'spending_operator', 'display_max_age_seconds', 'revalidation_interval_seconds'), 'review')
         port = integer(review.get('port', 8765), 'review.port', 0, 65535)
         display_age = integer(review.get('display_max_age_seconds', 30), 'review.display_max_age_seconds', 1, 300)
         revalidation = integer(review.get('revalidation_interval_seconds', 15), 'review.revalidation_interval_seconds', 1, 300)
@@ -267,6 +268,7 @@ class PilotConfig:
             raise ConfigurationError('invalid_freshness_bounds', 'review')
         schedule = boolean(review.get('schedule_operator', False), 'review.schedule_operator')
         monitoring = boolean(review.get('monitoring_operator', False), 'review.monitoring_operator')
+        spending = boolean(review.get('spending_operator', False), 'review.spending_operator')
         routes = table(doc.get('routes', {}), ('model', 'x_recent', 'brightdata_keyword', 'brightdata_profile', 'email'), 'routes')
         parsed = []
         model_route: Any = None
@@ -371,10 +373,13 @@ class PilotConfig:
             effective['sources'] = {'capability_registry': registry}
         if conversations is not None:
             effective['conversations'] = conversations.document()
+        if spending:
+            # S26 AC8: the key joins the digest only when true, so a file without it keeps its digest.
+            effective['spending_operator'] = True
         digest = hashlib.sha256(json.dumps(effective, sort_keys=True, default=str, separators=(',', ':')).encode()).hexdigest()
         return cls(digest, actor, workspace, env, schema, (base / evidence).resolve(), port, display_age, revalidation, schedule, monitoring, catalog,
                    tuple(parsed), tuple(scopes), model_route, criteria, offline_route, limits, volume, controversy, topic, interval, canonical, base,
-                   runtime=runtime, conversations=conversations)
+                   runtime=runtime, conversations=conversations, spending_operator=spending)
 
     def override(self, updates: dict[str, dict], *, database_identity=()) -> PilotConfig:
         """Apply explicit CLI fields through the same validator and refresh the effective digest."""

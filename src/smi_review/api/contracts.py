@@ -19,14 +19,16 @@ MAX_DISPLAY_AGE_SECONDS = 300
 
 
 # The only extra error keys a fault can carry; a route's own parser or fault map supplies their values.
-DETAIL_KEYS = frozenset({'reason', 'expected_head', 'current_head'})
+# S26 adds `current_digest`: the current definition digest of an S1 `cost_definition_changed` refusal.
+DETAIL_KEYS = frozenset({'reason', 'expected_head', 'current_head', 'current_digest'})
 
 
 class ApiFault(Exception):
     """A fixed boundary outcome; arbitrary exception text never enters the envelope.
 
     ``detail`` is ``None`` or a dict with keys from ``DETAIL_KEYS`` only: a closed
-    reason code and, for a head conflict, the two integer heads.
+    reason code and, for a head conflict, the two integer heads, or for an S1 definition change the
+    current digest.
     """
 
     def __init__(self, code=api_codes.INVALID_REQUEST, status=400, retry_kind=api_codes.RETRY_NEW_HUMAN_REQUEST, detail=None):

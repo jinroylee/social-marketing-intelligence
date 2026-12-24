@@ -16,7 +16,7 @@ import psycopg
 from smi_assistant import KnowledgeAssistant
 from smi_assistant.conversations import ConversationSettings, Conversations
 from smi_tasks.assistant import AssistantEnrichment
-from smi_costs import UsageAccounting
+from smi_costs import CostScope, UsageAccounting
 from smi_campaigns import CampaignStore
 from smi_campaigns.interpretation import ResponsesRoute, ResponsesTransport
 from smi_campaigns.planning import CampaignPlanning, DecisionNote, MeasurementPlan
@@ -44,6 +44,7 @@ from .api import ApiRouter, PresentationSettings, is_api_target
 from .decisions import DecisionWorkspace
 from .conversation_reads import ConversationReads
 from .monitoring_reads import MonitoringReads
+from .spending_reads import SpendingReads
 from .schedule_reads import ScheduleReads
 from .research_reads import ResearchReads
 from .task_reads import TaskReads
@@ -64,7 +65,7 @@ class ReviewApp:
                  recent_x_route: OfflineXRoute | None = None, monitoring_operator: bool = False, monitoring_clock: Callable[[], datetime] | None = None, monitoring_threshold: VolumeThreshold | None = None, monitoring_controversy_threshold: ControversyThreshold | None = None,
                  model_route: ResponsesRoute | None = None, model_transport: ResponsesTransport | None = None, model_credential: str | None = None, default_catalog_id: str | None = None, topic_defaults: dict | None = None, semantic_model_enabled: bool = True,
                  display_max_age_seconds: int = 30, revalidation_interval_seconds: int = 15, conversations: ConversationSettings | None = None,
-                 runtime_interval_seconds: int = 60):
+                 runtime_interval_seconds: int = 60, spending_operator: bool = False, cost_scopes: tuple[tuple[str, CostScope], ...] = ()):
         # S16 AC9: the D1 shell gives the client the configured runtime tick interval (1 to 3,600 s, as `LocalRuntime`) and the
         # revalidation interval, so the screen stale bound of the runtime health panel is 3 x runtime + revalidation.
         if type(runtime_interval_seconds) is not int or not 1 <= runtime_interval_seconds <= 3600:
@@ -116,10 +117,13 @@ class ReviewApp:
                     *ScheduleReads(self.schedules, self.tasks, RuntimeStore(db, workspace_id), lambda: self.actor,
                                    schedule_operator=schedule_operator).routes(),
                     *MonitoringReads(self.recent, self.recent_polling, self.alerts, self.semantic_alerts, self.monitoring, lambda: self.actor,
-                                     monitoring_operator=monitoring_operator, topic_defaults=topic_defaults).routes()),
+                                     monitoring_operator=monitoring_operator, topic_defaults=topic_defaults).routes(),
+                    *SpendingReads(self.costs, self.tasks, lambda: self.actor, cost_scopes=cost_scopes,
+                                   spending_operator=spending_operator).routes()),
             preferences=self.preferences,
             capabilities=frozenset(name for name, enabled in (
-                ('schedule_operator', schedule_operator), ('monitoring_operator', monitoring_operator)) if enabled),
+                ('schedule_operator', schedule_operator), ('monitoring_operator', monitoring_operator),
+                ('spending_operator', spending_operator)) if enabled),
             presentation=PresentationSettings(display_max_age_seconds, revalidation_interval_seconds))
 
     def page(self, title: str, content: str, status: int = 200, *, translated: bool = False) -> Response:

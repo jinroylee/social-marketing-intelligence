@@ -12,6 +12,9 @@ from .entrypoints import PilotArgumentParser, effective_config
 from .settings import ConfigurationError
 from .composition import PilotComposition, compose
 from smi_costs import codes as cost_codes
+# The shared scope selection lives outside this package, so `ReviewApp` reaches it without the parser (contract I10);
+# this module names it for the CLI.
+from ..spending_scopes import CostDefinitionRefusal, apply_cost_definition
 from smi_monitoring.polling import codes as polling_codes
 from smi_monitoring.recent import codes as recent_codes
 
@@ -125,11 +128,10 @@ class OperatorCommands:
         """Execute one parsed control and return an allowlisted source-free projection."""
         app = self.composed.app
         if args.command == 'configure-cost-scope':
-            scope = dict(self.composed.config.cost_scopes).get(args.section)
-            if scope is None:
-                raise ConfigurationError('cost_definition_not_found')
-            app.costs.configure_scope(scope, app.actor)
-            return {'status': 'configured'}
+            try:
+                return apply_cost_definition(self.composed.config, app.costs, app.actor, args.section)
+            except CostDefinitionRefusal as refusal:
+                raise ConfigurationError(refusal.reason) from None
         if args.command == 'bind-cost-route':
             result = app.costs.configure_route(args.adapter, args.scope_id, app.actor, max_units=args.max_units)
             return {'status': 'bound', 'max_units': result['max_units']}

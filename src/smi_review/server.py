@@ -128,6 +128,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument('--recent-x-fixture', type=Path, help='Configure the bounded offline recent-X JSON route')
     parser.add_argument('--monitoring-volume-threshold', help='JSON object with minimum_baseline_posts, minimum_increase_posts and minimum_ratio; explicit sample signal thresholds')
     parser.add_argument('--monitoring-operator', action=argparse.BooleanOptionalAction, default=False, help='Grant the named human topic configuration and offline poll authority')
+    parser.add_argument('--spending-operator', action=argparse.BooleanOptionalAction, default=False, help='Grant the named human the S1 scope selection POST /api/v1/spending/scopes')
     parser.add_argument("--offline-route-version", default="offline-fixture-v1")
     args = parser.parse_args(argv)
     try:
