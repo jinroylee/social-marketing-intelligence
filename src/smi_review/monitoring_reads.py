@@ -69,7 +69,7 @@ INVALID_REASONS = ('invalid_monitoring_request', 'invalid_monitoring_head', rece
                    recent_codes.INVALID_MONITORING_TOPIC, recent_codes.INVALID_MONITORING_TOPIC_QUERY,
                    recent_codes.INVALID_MONITORING_TOPIC_CADENCE_MINUTES, recent_codes.INVALID_MONITORING_TOPIC_WINDOW_MINUTES,
                    recent_codes.INVALID_MONITORING_TOPIC_MAX_RECORDS, recent_codes.INVALID_MONITORING_TOPIC_RETENTION_HOURS,
-                   recent_codes.INVALID_RECENT_X_POLICY, recent_codes.MONITORING_SOURCE_POLICY_NOT_FOUND, recent_codes.INVALID_RECENT_X_WINDOW,
+                   recent_codes.MONITORING_SOURCE_POLICY_NOT_FOUND, recent_codes.INVALID_RECENT_X_WINDOW,
                    recent_codes.INVALID_RECENT_X_TIME, recent_codes.RECENT_X_TIMEZONE_REQUIRED, 'monitoring_activation_confirmation_required',
                    polling_codes.LIVE_X_LITERAL_QUERY_REQUIRED, polling_codes.LIVE_X_RECENT_TIME_LIMIT, polling_codes.LIVE_X_REQUEST_BYTE_LIMIT,
                    volume_codes.INVALID_MONITORING_WINDOW_ID, 'invalid_monitoring_cursor')
@@ -301,6 +301,14 @@ def revision_data(row: dict | None) -> Any:
         return unreadable()
     return {'version': version(row['version']), 'settings': settings_data(row['document']), 'request_id': text(row['request_id']),
             'recorded_by': text(row['recorded_by']), 'recorded_at': time(iso(row['recorded_at']))}
+
+
+def attempt_data(row: dict) -> dict[str, Any]:
+    """One polling attempt with the counts of its stored receipt."""
+    return {**{name: row[name] for name in ('occurrence_id', 'activation_id', 'operation_id', 'window_id')},
+            'window_end': time(row['window_end']), 'topic_version': version(row['topic_version']), 'state': text(row['state']),
+            'reason': _or_null(text)(row['reason']), 'recorded_at': time(row['recorded_at']),
+            **{name: _or_null(count)(row[name]) for name in ('requests', 'bytes_read', 'response_status', 'cooldown_seconds')}}
 
 
 def sample_kind(acquisition: Any) -> Any:
@@ -763,11 +771,7 @@ class MonitoringReads:
                             'next_window_end': time(row['next_window_end']), 'activated_by': text(row['activated_by']),
                             'activated_at': time(row['activated_at']), 'enabled': flag(row['enabled']),
                             'checked_at': _or_null(time)(row['checked_at'])} for row in view['activations']]
-            attempts = [{**{name: row[name] for name in ('occurrence_id', 'activation_id', 'operation_id', 'window_id')},
-                         'window_end': time(row['window_end']), 'topic_version': version(row['topic_version']), 'state': text(row['state']),
-                         'reason': _or_null(text)(row['reason']), 'recorded_at': time(row['recorded_at']),
-                         **{name: _or_null(count)(row[name]) for name in ('requests', 'bytes_read', 'response_status', 'cooldown_seconds')}}
-                        for row in view['attempts']]
+            attempts = [attempt_data(row) for row in view['attempts']]
             data = {'topic_key': topic['topic_key'], 'version': version(topic['version']), 'current': current,
                     'revisions': [revision_data(row) for row in revisions], 'revision_count': revision_count,
                     'revisions_truncated': revision_count > len(revisions),
@@ -776,6 +780,7 @@ class MonitoringReads:
                     'activations': activations, 'activation_count': view['activation_count'],
                     'activations_truncated': view['activation_count'] > len(activations),
                     'attempts': attempts, 'attempt_count': view['attempt_count'], 'attempts_truncated': view['attempt_count'] > len(attempts),
+                    'blocking_attempt': _or_null(attempt_data)(view['blocking_attempt']),
                     'last_collection': last_collection(moment.last_window(topic)),
                     'suggested_first_window_end': view['suggested_first_window_end'],
                     'activation_blockers': [STATE_UNREADABLE] if blockers is None else blockers, 'window_count': moment.window_count(topic)}

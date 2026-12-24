@@ -534,6 +534,86 @@ test('AC14: a new topic opens its topic view with one history entry', async () =
   assert.equal(m.one('[name="topic_key"]').value, '');
 });
 
+test('R13: an accepted or duplicate new-topic save makes exactly one MR2 read of the new key', async () => {
+  const LIP = '/monitoring/topics/lip-tint', stored = query => recorded('topicNew', data => {
+    data.topic_key = 'lip-tint';
+    data.current = {...data.current, settings: {...data.current.settings, query}};
+    data.revisions = [copy(data.current)];
+  });
+  for (const status of ['configured', 'duplicate']) {
+    const m = await mounted({path: '/monitoring/topics', server: {[LIP]: stored('lip tint')},
+      command: result('configured', data => Object.assign(data, {topic_key: 'lip-tint', status, version: 1}))});
+    m.type('[name="topic_key"]', 'lip-tint');
+    m.type('[name="query"]', 'lip tint');
+    const before = m.calls.length;
+    await m.click('[data-action="save"]');
+    assert.equal(count(m, `GET ${LIP}`), 1, status);
+    assert.deepEqual(m.calls.slice(before).sort(), [`GET /monitoring/assessments?method=controversy&topic=lip-tint`, `GET /monitoring/assessments?method=volume&topic=lip-tint`,
+      `GET ${LIP}`, `GET ${LIP}/captures`, `GET ${LIP}/windows`, 'GET /runtime/health', 'GET /source-capabilities/x-recent-search', `POST ${LIP}/revisions`], status);
+    assert.equal(m.place.pathname, LIP);
+    assert.equal(m.place.history.entries.length, 2);
+    // The read of the receipt gave the settings, and the next revalidation is a new read.
+    assert.deepEqual([m.one('[name="query"]').value, m.screen.state.topics['lip-tint'].known], ['lip tint', null]);
+    m.server.routes[LIP] = stored('lip tint two');
+    await m.revalidate();
+    assert.equal(count(m, `GET ${LIP}`), 2, status);
+    assert.equal(m.one('[name="query"]').value, 'lip tint two');
+    // A save of the saved topic: one read of the receipt.
+    m.type('[name="query"]', 'lip tint three');
+    await m.click('[data-action="save"]');
+    assert.equal(m.commands.length, 2);
+    assert.equal(count(m, `GET ${LIP}`), 3, status);
+  }
+});
+
+test('R13: the one read of a new key is lost: the topic view shows the failure, and Retry reads again', async () => {
+  const LIP = '/monitoring/topics/lip-tint', m = await mounted({path: '/monitoring/topics', server: {[LIP]: failure()},
+    command: result('configured', data => { data.topic_key = 'lip-tint'; })});
+  m.type('[name="topic_key"]', 'lip-tint');
+  m.type('[name="query"]', 'lip tint');
+  await m.click('[data-action="save"]');
+  assert.equal(count(m, `GET ${LIP}`), 1);
+  assert.equal(m.text('[data-monitoring-state="unavailable"]'), EN.t('monitoring.view.unavailable'));
+  m.server.routes[LIP] = recorded('topicNew', data => { data.topic_key = 'lip-tint'; });
+  await m.click('[data-action="retry"]');
+  assert.equal(count(m, `GET ${LIP}`), 2);
+  assert.notEqual(m.panel('polling-state').children.length, 0);
+});
+
+test('E20: interval_blocked shows the state and the cost link of a blocking attempt older than the newest 100', async () => {
+  const blocking = recorded('topicActive').data.attempts[0], cost = `/costs/${blocking.operation_id}`;
+  assert.equal(blocking.operation_id.slice(0, 8), 'f6a2be5d');
+  const later = Array.from({length: 100}, (_, index) => ({...copy(blocking), occurrence_id: `00000000-0000-4000-9000-${String(index).padStart(12, '0')}`,
+    operation_id: null, state: 'discarded', window_end: new Date(Date.parse('2026-10-29T00:00:00Z') + (100 - index) * 3_600_000).toISOString().replace('.000Z', '+00:00')}));
+  const cases = {newest: {}, older: {attempts: later, attempt_count: 105, attempts_truncated: true}};
+  for (const [name, change] of Object.entries(cases)) {
+    const m = await mounted({server: {[TOPIC]: recorded('topicActive', data => Object.assign(data, {blocking_attempt: blocking}, change))}});
+    const panel = m.panel('polling-state'), states = m.within(panel, '[data-monitoring-value="state"]'), links = m.within(panel, `[href="${cost}"]`);
+    assert.deepEqual([states.length, links.length], [1, 1], name);
+    assert.equal(states[0].getAttribute('data-value'), 'uncertain', name);
+    assert.equal(links[0].textContent, EN.t('monitoring.attempt.costLink'), name);
+  }
+  const clear = await mounted({server: {[TOPIC]: recorded('topicActive', data => Object.assign(data, {polling_state: 'active', blocking_attempt: null}))}});
+  assert.equal(clear.within(clear.panel('polling-state'), '[data-monitoring-value="state"]').length, 0);
+});
+
+test('AC16: the KO topic view shows no English capability label', async () => {
+  const label = recorded('capability').data.label, route = '/source-capabilities/x-recent-search';
+  assert.equal(label, 'Official X recent search for monitoring topics');
+  for (const [locale, tr] of [['ko', KO], ['en', EN]]) {
+    const m = await mounted({locale});
+    assert.ok(!m.visible().includes(label), locale);
+    const shown = m.within(m.panel('capability'), '[data-monitoring-value="label"]');
+    assert.deepEqual(shown.map(node => node.textContent), [tr.t('monitoring.route.x-recent-search')], locale);
+    assert.equal(shown[0].getAttribute('data-value'), 'x-recent-search');
+    for (const id of ['future-route', 'constructor', null]) {
+      const other = await mounted({locale, server: {[route]: recorded('capability', data => { data.route_id = id; })}});
+      assert.deepEqual(other.within(other.panel('capability'), '[data-monitoring-value="label"]').map(node => node.textContent),
+        [tr.t('monitoring.value.unreadable')], `${locale} ${id}`);
+    }
+  }
+});
+
 test('E146: the confirmation shows the version and the first interval as text and sends exactly them', async () => {
   const m = await mounted({command: result('activated')});
   await m.click('[data-action="openActivation"]');

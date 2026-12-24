@@ -11,15 +11,17 @@ def observation(record):
     if record['body'] is None:
         content += f'<p>Evidence unavailable: {e(record["state"])}</p>'
     else:
-        content += f'<p class="lede">{e(record["body"]["text"])}</p><p>Source metrics: {e(json.dumps(record["body"]["metrics"], sort_keys=True))}</p>'
+        body = record['body'] if isinstance(record['body'], dict) else {}
+        content += f'<p class="lede">{e(body.get("text", "Unknown"))}</p><p>Source metrics: {e(json.dumps(body.get("metrics", "Unknown"), sort_keys=True))}</p>'
     content += '<dl>' + ''.join(f'<dt>{e(k)}</dt><dd>{e(record[k] if record[k] is not None else "Unknown")}</dd>' for k in ('captured_at', 'published_at', 'metric_measured_at', 'imported_at', 'retain_until')) + '</dl>'
-    content += f'<p>Missing fields: {e(", ".join(record["missing_fields"]) or "None reported")}</p><p>Original capture: {e(record["capture_id"])} · policy: {e(record["policy_context_id"])}</p>'
+    missing = record['missing_fields'] if isinstance(record['missing_fields'], list) else ['Unknown']
+    content += f'<p>Missing fields: {e(", ".join(map(str, missing)) or "None reported")}</p><p>Original capture: {e(record["capture_id"])} · policy: {e(record["policy_context_id"])}</p>'
     content += '<details><summary>Acquisition and metric meanings</summary><pre>' + e(json.dumps(record['acquisition'], indent=2)) + '</pre><ul>' + ''.join(f'<li>{e(k)}: {e(v)}</li>' for k, v in record['metric_definitions'].items()) + '</ul></details></section>'
     return content
 
 
 def window(record, csrf=None, operator=False, submitted=None, error=None):
-    content = f'<p><a href="/monitoring/topics/{e(record["topic_key"])}">← Topic</a></p><h1>Recent X collection window</h1><p>Window ID: {e(record["window_id"])} · <a href="/monitoring/assessments">Assess volume</a></p><p>{e(record["window_start"])} → {e(record["window_end"])}</p><p>Market coverage: {e(record["coverage"]["market_coverage"])}</p>'
+    content = f'<p><a href="/monitoring/topics/{e(record["topic_key"])}">← Topic</a></p><h1>Recent X collection window</h1><p>Window ID: {e(record["window_id"])} · <a href="/monitoring/topics/{e(record["topic_key"])}">Assess volume</a></p><p>{e(record["window_start"])} → {e(record["window_end"])}</p><p>Market coverage: {e(record["coverage"]["market_coverage"])}</p>'
     content += '<pre>' + e(json.dumps({'coverage': record['coverage'], 'acquisition': record['acquisition'], 'topic_revision_id': record['topic_revision_id'], 'collected_by': record['collected_by'], 'imported_at': record['imported_at']}, indent=2)) + '</pre>'
     if error:
         content += error_message(error)

@@ -7,11 +7,14 @@ import pytest
 
 from decisions_support import served
 from live_x_support import BASELINE_END, DETECTION_END, posts_in, save_live_window
-from s20_support import digest, live_topic
+from s20_support import M1, digest, live_topic
+from smi_ingestion.evidence import EvidenceError
 from smi_monitoring.alerts import QuantitativeAlerts, VolumeThreshold
 from test_recent_monitoring import OPERATOR, SETTINGS, no_external_io as recent_no_external_io
+from test_monitoring_promotion import prepared
 from test_review import request
 from test_s19_live_volume import offline_window, review_app
+from test_s19_r2_fixes import tamper_sql
 
 no_external_io = recent_no_external_io
 MISSING = '00000000-0000-4000-8000-000000000007'
@@ -95,3 +98,60 @@ def test_ac18_the_kept_window_page_still_opens(served_app):
     window = save_live_window(recent, OPERATOR, DETECTION_END, posts_in(DETECTION_END, 2))
     status, _, page = request(client.url, path='/monitoring/windows/' + window)
     assert status == 200 and page.count('Capture detail') == 2 and 'Promote selected observations' in page
+
+
+@pytest.fixture
+def alerts(served_app):
+    """The two kept alert pages of one saturated live page: `(m1, paths, detection window ID)`."""
+    recent, _, _ = served_app
+    m1 = M1(recent)
+    first = save_live_window(recent, OPERATOR, BASELINE_END, posts_in(BASELINE_END, 2, first=1000))
+    second = save_live_window(recent, OPERATOR, DETECTION_END, posts_in(DETECTION_END, 10, first=2000), pagination_remaining=True)
+    return m1, {'volume': '/monitoring/alerts/' + m1.assess(second, first)['alert_id'],
+                'controversy': '/monitoring/semantic-alerts/' + m1.judge(second)['alert_id']}, second
+
+
+def test_s20_r1_c3_the_assess_volume_link_of_each_kept_page_opens_the_topic_view(served_app, alerts):
+    _, app, client = served_app
+    _, paths, window = alerts
+    investigation = app.alert_investigations.investigate('quantitative', paths['volume'].rsplit('/', 1)[1], OPERATOR, request_id='c3')['investigation_id']
+    # The volume pages embed the baseline and the detection window, each other page one window.
+    for path, windows in (('/monitoring/windows/' + window, 1), (paths['volume'], 2), (paths['controversy'], 1), ('/monitoring/alert-investigations/' + investigation, 2)):
+        status, _, page = request(client.url, path=path)
+        assert status == 200
+        assert re.findall(r'<a href="([^"]*)">Assess volume</a>', page) == ['/monitoring/topics/cushion'] * windows, path
+
+
+def test_s20_r1_c4_the_kept_alert_pages_render_damaged_values(served_app, alerts):
+    recent, app, client = served_app
+    _, paths, window = alerts
+    investigation = app.alert_investigations.investigate('quantitative', paths['volume'].rsplit('/', 1)[1], OPERATOR, request_id='c4')['investigation_id']
+    pages = [*paths.values(), '/monitoring/alert-investigations/' + investigation, '/inbox']
+    tamper_sql(recent, window, "repeat('9',5000)")
+    for path in pages:
+        status, _, page = request(client.url, path=path)
+        assert status == 200 and ('9' * 5000 in page) is (path != '/inbox'), path
+    with recent.db.connect() as connection:
+        # The rows are made by `save_live_window` and the two owners; the test writes values that the readers refuse.
+        connection.execute("UPDATE recent_x_observations SET captured_at='infinity'")
+        connection.execute("UPDATE monitoring_volume_assessments SET recorded_at='infinity',limitations='7'")
+        connection.execute("UPDATE monitoring_semantic_assessments SET recorded_at='infinity',limitations='7',judgments='7'")
+    for path in pages:
+        status, _, page = request(client.url, path=path)
+        assert status == 200 and 'DAMAGED' not in page, path
+        assert ('infinity' if path != '/inbox' else '&lt;unreadable stored json&gt;') in page, path
+
+
+@pytest.mark.clock_sensitive
+def test_s20_r1_c4_a_promotion_keeps_the_digits_and_refuses_an_unreadable_time(stack, tmp_path):
+    recent, promotion, window = prepared(stack, tmp_path)
+    first, second = [row['observation_id'] for row in window['observations']]
+    with recent.db.connect() as connection:
+        # The rows are made by `RecentMonitoring.poll`; the test writes values that the readers refuse.
+        connection.execute("UPDATE recent_x_observations SET acquisition=jsonb_set(acquisition,'{bytes_read}',repeat('9',5000)::jsonb) WHERE id=%s", (first,))
+        connection.execute("UPDATE recent_x_observations SET captured_at='infinity' WHERE id=%s", (second,))
+    assert promotion.promote(window['window_id'], (first,), OPERATOR, request_id='digits')['status'] == 'published'
+    before = digest(recent.db)
+    with pytest.raises(EvidenceError) as refused:
+        promotion.promote(window['window_id'], (second,), OPERATOR, request_id='time')
+    assert str(refused.value) == 'invalid_recent_x_time' and digest(recent.db) == before

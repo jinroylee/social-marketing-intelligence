@@ -162,3 +162,41 @@ def marked_cursor(connection: Any) -> Any:
     set_json_loads(_shallow_loads, cursor)
     cursor.adapters.register_loader('timestamptz', _MarkedTimestamptzLoader)
     return cursor
+
+
+def _text_loads(data: Any) -> Any:
+    try:
+        return json.loads(cut_deep(data), parse_int=_int_or_digits, parse_constant=lambda _: UNREADABLE)
+    except (RecursionError, ValueError):
+        return UNREADABLE
+
+
+class _TextTimestamptzLoader(TimestamptzLoader):
+    """A stored time that Python cannot hold loads as its stored text."""
+
+    def load(self, data: Any) -> Any:
+        try:
+            return super().load(data)
+        except DataError:
+            return bytes(data).decode()
+
+
+def text_cursor(connection: Any) -> Any:
+    """A cursor like ``marked_cursor`` for a reader that writes its values as text: it gives text in place of ``DAMAGED``.
+
+    An oversized integer gives its digits, a time that Python cannot hold gives its stored text, and a container that is too
+    deep gives ``UNREADABLE``. Do not use it for a decision: a damaged number is then not different from a stored string.
+    """
+    cursor = connection.cursor()
+    set_json_loads(_text_loads, cursor)
+    cursor.adapters.register_loader('timestamptz', _TextTimestamptzLoader)
+    return cursor
+
+
+def as_text(value: Any) -> Any:
+    """Return a copy of a decoded value with ``UNREADABLE`` in place of each ``DAMAGED``."""
+    if value is DAMAGED:
+        return UNREADABLE
+    if isinstance(value, dict):
+        return {key: as_text(item) for key, item in value.items()}
+    return [as_text(item) for item in value] if isinstance(value, list) else value

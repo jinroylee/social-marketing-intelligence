@@ -1,8 +1,8 @@
 """S19 live-page controversy method, version pinning and v1 preservation (real PostgreSQL).
 
 Model I/O is the counted local simulation from the semantic suite; source I/O is
-simulated HTTPS. W02 is open: only trusted test construction selects the
-live-page version.
+simulated HTTPS. W02 is accepted (S20): `ReviewApp` selects the live-page version.
+The owners in this file are trusted test construction.
 """
 
 import json

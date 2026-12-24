@@ -382,7 +382,7 @@ class RecentMonitoring:
         actor.require_workspace(self.workspace_id)
         require(purpose in {'display', 'process'}, recent_codes.INVALID_EVIDENCE_PURPOSE)
         with self.db.connect() as connection:
-            return self.snapshot(connection).capture(observation_id, purpose)
+            return self.snapshot(connection).capture(observation_id, purpose, as_text=True)
 
     def read_window(self, window_id, actor, *, purpose='display'):
         """Read original membership under current policy, never replacement evidence."""
@@ -394,7 +394,9 @@ class RecentMonitoring:
 
         The result also projects the stored live receipt as `collection_saturated`,
         `metrics_retrieved_at` and `retrieval_bound_seconds` (`None` = unrecorded,
-        always `None` for offline windows); see `sample.receipt_projection`.
+        always `None` for offline windows); see `sample.receipt_projection`. A stored
+        value that Python cannot hold is its text, for example the digits of a very
+        long integer.
 
         The caller supplies a connection from this database and owns commit/rollback.
         The workspace lock and reconciliation remain owned here. Perform no external
@@ -402,7 +404,7 @@ class RecentMonitoring:
         """
         actor.require_workspace(self.workspace_id)
         require(purpose in {'display', 'process'}, recent_codes.INVALID_EVIDENCE_PURPOSE)
-        return self.snapshot(connection).window(window_id, purpose)
+        return self.snapshot(connection).window(window_id, purpose, as_text=True)
 
     def timeline(self, key, actor, *, limit=50, offset=0, purpose='display'):
         """Return bounded distinct source captures; repeated membership is not new freshness."""
@@ -411,5 +413,5 @@ class RecentMonitoring:
         require(purpose in {'display', 'process'}, recent_codes.INVALID_EVIDENCE_PURPOSE)
         with self.db.connect() as connection:
             moment = self.snapshot(connection)
-            rows = moment.captures(moment.topic(key), offset=offset, limit=limit + 1, purpose=purpose)
+            rows = moment.captures(moment.topic(key), offset=offset, limit=limit + 1, purpose=purpose, as_text=True)
         return {'topic_key': key, 'observations': rows[:limit], 'has_more': len(rows) > limit, 'limit': limit, 'offset': offset}

@@ -14,7 +14,7 @@ from smi_campaigns.responses import ResponsesRoute, ResponsesTransport, execute_
 from smi_costs import UsageAccounting
 from smi_ingestion.evidence import EvidenceError
 from smi_ingestion.evidence_sets import ActorContext
-from smi_ingestion.stored_json import DAMAGED, bounded, marked_cursor
+from smi_ingestion.stored_json import DAMAGED, as_text, bounded, marked_cursor
 from smi_monitoring.contracts import require
 from smi_monitoring.recent import RecentMonitoring
 from smi_monitoring.recent.documents import iso, recorded_window, window_readable
@@ -144,7 +144,7 @@ class SemanticAlerts:
             prior = connection.execute('SELECT * FROM monitoring_semantic_requests WHERE workspace_id=%s AND request_id=%s', (self.workspace_id, request_id)).fetchone()
             if prior:
                 require(prior['request_digest'] == request_digest, codes.SEMANTIC_REQUEST_CONFLICT)
-                return {'status': 'duplicate', 'assessment': self._read(moment, prior['assessment_id'])}
+                return {'status': 'duplicate', 'assessment': self._text(moment, prior['assessment_id'])}
             row = connection.execute('SELECT id FROM monitoring_semantic_assessments WHERE workspace_id=%s AND assessment_digest=%s', (self.workspace_id, key)).fetchone()
             fresh = row is None
             assessment_id = uuid.uuid4() if fresh else row['id']
@@ -165,7 +165,7 @@ class SemanticAlerts:
             connection.execute('INSERT INTO monitoring_semantic_requests(workspace_id,request_id,request_digest,assessment_id) VALUES (%s,%s,%s,%s)',
                 (self.workspace_id, request_id, request_digest, assessment_id))
             if not fresh:
-                return {'status': 'duplicate', 'assessment': self._read(moment, assessment_id)}
+                return {'status': 'duplicate', 'assessment': self._text(moment, assessment_id)}
         limitations = eligible(window, self.method_version)
         saturated = bool(saturation(window, self.method_version))
         outcome = {'status': codes.NOT_ASSESSABLE, 'reason': limitations[0] if limitations else None}
@@ -209,7 +209,18 @@ class SemanticAlerts:
                     (uuid.uuid4(), assessment_id, uuid.uuid4(), instant(self.clock().isoformat())))
         return {'status': 'assessed', 'assessment': self.read_assessment(str(assessment_id), actor)}
 
-    def _read(self, moment, assessment_id):
+    def _text(self, moment, assessment_id):
+        """Return the document of `_read` for the older reads and the English pages: text in place of each damaged value.
+
+        A finding with a judgment that cannot be read is not usable there.
+        """
+        document = self._read(moment, assessment_id, text_window=True)
+        if document['judgments'] is DAMAGED or DAMAGED in document['judgments']:
+            document.update(usable=False, judgments=[])
+        limitations = document['limitations']
+        return as_text({**document, 'limitations': [limitations] if limitations is DAMAGED else limitations})
+
+    def _read(self, moment, assessment_id, *, text_window=False):
         query = ('SELECT a.*,l.id AS alert_id,l.notification_id FROM monitoring_semantic_assessments a LEFT JOIN monitoring_semantic_alerts l ON l.assessment_id=a.id '
                  'WHERE a.id=%s AND a.workspace_id=%s FOR UPDATE OF a')
         row = marked_cursor(moment.connection).execute(query, (assessment_id, self.workspace_id)).fetchone()
@@ -231,6 +242,8 @@ class SemanticAlerts:
         if usable:
             posts = {o['observation_id']: o for o in inputs['observations']}
             judgments = [read_judgment(j, posts) for j in row['judgments']] if isinstance(row['judgments'], list) and bounded(row['judgments']) else DAMAGED
+        if text_window:
+            window = moment.window(str(row['window_id']), as_text=True)
         # A display grant cannot reveal source values when processing is denied.
         if not all(window['current_permissions'].values()):
             window = {**window, 'observations': [{**o, 'body': None} for o in window['observations']]}
@@ -252,7 +265,7 @@ class SemanticAlerts:
         """Reopen exact historical inputs; any lost input permanently purges judgments."""
         actor.require_workspace(self.workspace_id)
         with self.db.connect() as connection:
-            return self._read(self.recent.snapshot(connection), assessment_id)
+            return self._text(self.recent.snapshot(connection), assessment_id)
 
     def assessment(self, moment, assessment_id: str) -> dict:
         """Return the `read_assessment` document at the moment of a recent snapshot; `moment.validity()` then covers it."""
@@ -281,7 +294,7 @@ class SemanticAlerts:
         with nullcontext(connection) if connection is not None else self.db.connect() as connection:
             row = connection.execute('SELECT a.id FROM monitoring_semantic_assessments a JOIN monitoring_semantic_alerts l ON l.assessment_id=a.id WHERE l.id=%s AND a.workspace_id=%s', (alert_id, self.workspace_id)).fetchone()
             require(row is not None, codes.MONITORING_SEMANTIC_ALERT_NOT_FOUND)
-            return self._read(self.recent.snapshot(connection), row['id'])
+            return self._text(self.recent.snapshot(connection), row['id'])
 
     def history(self, actor: ActorContext) -> list[dict]:
         """List latest 100 exact claims including no-call, invalid and uncertain outcomes."""
@@ -289,7 +302,7 @@ class SemanticAlerts:
         with self.db.connect() as connection:
             rows = connection.execute('SELECT id FROM monitoring_semantic_assessments WHERE workspace_id=%s ORDER BY recorded_at DESC,id DESC LIMIT 100', (self.workspace_id,)).fetchall()
             moment = self.recent.snapshot(connection)
-            return [self._read(moment, row['id']) for row in rows]
+            return [self._text(moment, row['id']) for row in rows]
 
     def notifications(self, actor: ActorContext) -> list[dict]:
         """Compose latest 100 local semantic notifications without copied source wording."""
@@ -300,7 +313,7 @@ class SemanticAlerts:
             rows = connection.execute('SELECT a.id FROM monitoring_semantic_assessments a JOIN monitoring_semantic_alerts l ON l.assessment_id=a.id WHERE a.workspace_id=%s ORDER BY l.created_at DESC,l.id DESC LIMIT 100', (self.workspace_id,)).fetchall()
             result, moment = [], self.recent.snapshot(connection)
             for row in rows:
-                assessment = self._read(moment, row['id'])
+                assessment = self._text(moment, row['id'])
                 result.append({'notification_id': assessment['notification_id'], 'alert_id': assessment['alert_id'],
                     'kind': 'semantic', 'created_at': assessment['recorded_at'], 'href': '/monitoring/semantic-alerts/' + assessment['alert_id'],
                     'message': ('Provisional automated possible quality-controversy signal in the supplied X sample. No verified controversy or change-over-time claim.'

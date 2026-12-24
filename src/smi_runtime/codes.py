@@ -7,6 +7,7 @@ Constants are plain ``str`` values; sets are ``frozenset``s or ordered tuples.
 
 from smi_costs import codes as cost_codes
 from smi_ingestion import codes as wait_codes
+from smi_monitoring.alerts import codes as volume_codes
 from smi_monitoring.polling import codes as polling_codes
 from smi_monitoring.recent import codes as recent_codes
 from smi_tasks import runnable as eligibility
@@ -98,24 +99,18 @@ KEYWORD_SCHEDULE_UNCONFIGURED = 'keyword_schedule_unconfigured'
 SCHEDULE_TICK_AUTHORITY_REQUIRED = 'schedule_tick_authority_required'
 SCHEDULE_CLOCK_REGRESSED = 'schedule_clock_regressed'
 SCHEDULE_STATE_UNREADABLE = 'schedule_state_unreadable'  # S16: the tick refuses a current state that it cannot read.
-VOLUME_THRESHOLD_UNCONFIGURED = 'volume_threshold_unconfigured'
 OWNER_REFUSAL_CODES = frozenset({
     WORKSPACE_ACCESS_DENIED, KEYWORD_SCHEDULE_UNCONFIGURED, SCHEDULE_TICK_AUTHORITY_REQUIRED, SCHEDULE_CLOCK_REGRESSED,
-    SCHEDULE_STATE_UNREADABLE, VOLUME_THRESHOLD_UNCONFIGURED,
+    SCHEDULE_STATE_UNREADABLE, volume_codes.VOLUME_THRESHOLD_UNCONFIGURED,
 })
 # S16 AC14: the value of a runtime record field that the health read cannot decode (a time Python cannot hold).
 RUNTIME_VALUE_UNREADABLE = 'runtime_value_unreadable'
 
-# QuantitativeAlerts.detect refusal codes (the alert owner has no registry module).
-DETECTION_REQUEST_CONFLICT = 'detection_request_conflict'
-MONITORING_ASSESSMENT_LIMIT = 'monitoring_assessment_limit'
-MONITORING_DETECTION_REQUEST_LIMIT = 'monitoring_detection_request_limit'
-INVALID_DETECTION_REQUEST = 'invalid_detection_request'
-INVALID_MONITORING_WINDOW_ID = 'invalid_monitoring_window_id'
-MONITORING_ASSESSMENT_NOT_FOUND = 'monitoring_assessment_not_found'
+# QuantitativeAlerts.detect refusal codes, from the registry of the alert owner.
 ALERT_DETECT_REFUSAL_CODES = frozenset({
-    DETECTION_REQUEST_CONFLICT, MONITORING_ASSESSMENT_LIMIT, MONITORING_DETECTION_REQUEST_LIMIT, INVALID_DETECTION_REQUEST,
-    INVALID_MONITORING_WINDOW_ID, MONITORING_ASSESSMENT_NOT_FOUND, VOLUME_THRESHOLD_UNCONFIGURED,
+    volume_codes.DETECTION_REQUEST_CONFLICT, volume_codes.MONITORING_ASSESSMENT_LIMIT, volume_codes.MONITORING_DETECTION_REQUEST_LIMIT,
+    volume_codes.INVALID_DETECTION_REQUEST, volume_codes.INVALID_MONITORING_WINDOW_ID, volume_codes.MONITORING_ASSESSMENT_NOT_FOUND,
+    volume_codes.VOLUME_THRESHOLD_UNCONFIGURED,
 })
 
 # Every string a stored component reason may hold; anything else reads as UNRECOGNIZED.

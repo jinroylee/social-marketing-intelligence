@@ -145,6 +145,7 @@ export const RECORDED = {
    "attempts": [],
    "attempt_count": 0,
    "attempts_truncated": false,
+   "blocking_attempt": null,
    "last_collection": null,
    "suggested_first_window_end": "2026-10-28T11:00:00+00:00",
    "activation_blockers": [],
@@ -376,6 +377,21 @@ export const RECORDED = {
    ],
    "attempt_count": 3,
    "attempts_truncated": false,
+   "blocking_attempt": {
+    "occurrence_id": "7be1358c-820b-4230-b7da-ee5e16576e26",
+    "activation_id": "675e4856-edc4-4c52-8dfa-d6b21d71a832",
+    "operation_id": "f6a2be5d-31cb-444a-be08-c100bdca3cdf",
+    "window_id": null,
+    "window_end": "2026-10-28T13:00:00+00:00",
+    "topic_version": 1,
+    "state": "uncertain",
+    "reason": "live_x_pending_or_http_uncertain",
+    "recorded_at": "2026-10-28T13:01:00+00:00",
+    "requests": 1,
+    "bytes_read": 2,
+    "response_status": 500,
+    "cooldown_seconds": 0
+   },
    "last_collection": {
     "window_id": "35a6558d-23ab-4e50-ab9c-942e2c15d2aa",
     "window_end": "2026-10-28T12:00:00+00:00",
@@ -819,6 +835,7 @@ export const RECORDED = {
    ],
    "attempt_count": 3,
    "attempts_truncated": false,
+   "blocking_attempt": null,
    "last_collection": {
     "window_id": "e7d0dc72-7edb-4a5b-91d0-b38437460632",
     "window_end": "2026-10-28T09:00:00+00:00",

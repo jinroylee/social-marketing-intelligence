@@ -1,5 +1,6 @@
 """S20 AC17: the documents state the installed M1 behavior, and their commands run (rows E32, E46, E47, E51, E52, E54, E65, E95, E106)."""
 
+import ast
 import json
 import os
 import re
@@ -18,7 +19,7 @@ from smi_monitoring.recent import RecentMonitoring
 from smi_monitoring.recent.rules import MAX_POLICIES, MAX_TOPIC_REVISIONS, MAX_TOPICS
 from smi_review.api.contracts import MAX_BYTES
 from smi_review.configuration import ConfigurationError, PilotConfig
-from smi_review.monitoring_reads import M1_REASONS, MonitoringReads
+from smi_review.monitoring_reads import M1_REASONS, MonitoringReads, _limited
 from smi_review.server import main as review_main
 from live_x_support import BASELINE_END, DETECTION_END, posts_in, save_live_window
 from s20_support import M1, TABLES, digest, live_topic
@@ -126,7 +127,7 @@ def test_e52_each_number_in_the_changed_docs_equals_the_code():
     stub: Any = object()
     routes = MonitoringReads(stub, stub, stub, stub, stub, lambda: OPERATOR, monitoring_operator=False).routes()
     assert f'serves the {len(routes)} routes below' in text and len(routes) == 15
-    assert f'`M1_REASONS` ({len(M1_REASONS)} codes)' in text and len(M1_REASONS) == 54
+    assert f'`M1_REASONS` ({len(M1_REASONS)} codes)' in text and len(M1_REASONS) == 53
     listed = re.findall(r'`([a-z_0-9]+)`', '\n'.join(line for line in subsection('M1 reasons').splitlines() if line.startswith('- ')))
     kinds = {'not_found', 'conflict', 'invalid_request', 'configuration_required', 'expected_head', 'current_head'}
     assert [code for code in listed if code not in kinds] == list(M1_REASONS)
@@ -137,6 +138,60 @@ def test_e52_each_number_in_the_changed_docs_equals_the_code():
     installed = {name.lower() for path in (ROOT / 'src').rglob('*.sql')
                  for name in re.findall(r'CREATE TABLE(?: IF NOT EXISTS)?\s+(\w+)', path.read_text(encoding='utf-8'), re.I)}
     assert len(installed) == 97 and f'all {len(installed)} installed tables' in read('docs/data-model.md')
+
+
+# --- Review round 1 (S20-R1) -----------------------------------------------------------------
+
+def test_user_guide_states_m1_pages_not_retired_pages():
+    guide = read(GUIDE)
+    for retired in ('Topic pages show the latest 100 windows', 'timeline default is 50', 'timeline pages', 'Window, detail and timeline'):
+        assert retired not in guide, retired
+    [paragraph] = [text for text in guide.split('\n\n') if 'The window list and the capture list' in text]
+    for phrase in ('one page of 25 by default', '1–100', '**Next**', '**First page**', '`next_cursor`', 'separately'):
+        assert phrase in paragraph, phrase
+    assert _limited({}, 100) == 25
+
+
+def test_composition_interface_named_as_snapshot():
+    alerts, semantic, recent = (read(f'src/smi_monitoring/{name}/AGENTS.md') for name in ('alerts', 'semantic', 'recent'))
+    monitoring = read('docs/monitoring.md')
+    for text in (alerts, semantic):
+        assert 'RecentMonitoring.snapshot(connection)' in text and 'read_window_in_transaction' not in text
+    assert '`read_window_in_transaction` stays for `../promotion/`' in recent and 'alert and semantic owners compose `snapshot(connection)`' in recent
+    [interface] = [text for text in monitoring.split('\n\n') if 'local composition interface' in text]
+    assert interface.startswith('`RecentMonitoring.snapshot(connection)`') and '`read_window_in_transaction` stays for the promotion owner' in interface
+    # The code agrees: only the promotion owner calls the older read.
+    callers = [path.relative_to(ROOT / 'src').as_posix() for path in (ROOT / 'src').rglob('*.py') if 'recent.read_window_in_transaction(' in path.read_text(encoding='utf-8')]
+    assert callers == ['smi_monitoring/promotion/store.py']
+
+
+def test_user_guide_names_the_navigation_label():
+    [label] = re.findall(r"'nav\.monitoring': '([A-Za-z ]+)'", read('src/smi_review/static/client/catalogs.mjs'))
+    assert label == 'Market monitoring'
+    for path in (GUIDE, REVIEW):
+        text = read(path)
+        assert f'**{label}**' in text and '**Recent X**' not in text, path
+
+
+def test_local_review_states_the_mc4_fixture_mapping():
+    reasons = subsection('M1 reasons')
+    mapping = ('The listed codes map first. MC4 maps `recent_x_route_unavailable`, `invalid_recent_x_source_time` and each code that the offline file read raises '
+               'to 503 `recent_x_fixture_unavailable`.')
+    assert mapping in reasons and reasons.index(mapping) < reasons.index('another code that starts with `invalid_`')
+
+
+def test_no_test_module_says_that_w02_is_open():
+    stale = [path.name for path in sorted((ROOT / 'tests').glob('test_*.py'))
+             if 'W02 is open' in ' '.join((ast.get_docstring(ast.parse(path.read_text(encoding='utf-8'))) or '').split())]
+    assert stale == []
+
+
+def test_local_review_does_not_claim_a_count_for_mr4():
+    text = section(REVIEW, M1_HEADING)
+    assert 'Each list with a limit gives its count' not in text
+    [counts] = [line for line in text.splitlines() if 'MR4 gives no count' in line]
+    for phrase in ('MR3 `window_count`', 'MR5 `member_count`', 'MR7 `assessment_count`', 'MR3, MR4, MR5 and MR7 give `next_cursor`'):
+        assert phrase in counts, phrase
 
 
 def test_e54_no_changed_section_makes_a_claim_without_its_bound():

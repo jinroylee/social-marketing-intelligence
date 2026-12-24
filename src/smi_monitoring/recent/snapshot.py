@@ -7,7 +7,7 @@ import json
 from datetime import datetime
 from typing import TYPE_CHECKING, Any
 
-from smi_ingestion.stored_json import DAMAGED, marked_cursor
+from smi_ingestion.stored_json import DAMAGED, marked_cursor, text_cursor
 from smi_monitoring.contracts import require
 from smi_monitoring.recent import codes as recent_codes
 
@@ -38,6 +38,8 @@ class RecentSnapshot:
     permission and expiry in this read. A damaged stored value is `DAMAGED` in the returned
     rows; no read raises for it. `validity` covers each policy and capture that `window`,
     `members`, `captures` and `capture` returned. Do no external I/O while it is open.
+    With `as_text` a capture or window document holds text in place of `DAMAGED`; the older
+    reads and the English pages use it, and `validity` does not cover it.
     """
 
     def __init__(self, owner: RecentMonitoring, connection: Any, *, reconcile: bool = True):
@@ -46,14 +48,14 @@ class RecentSnapshot:
         self.now: datetime = owner._now()
         if reconcile:
             owner._reconcile(connection, self.now)
-        self._cursor = marked_cursor(connection)
+        self._cursor, self._text = marked_cursor(connection), text_cursor(connection)
         self._policies: dict[str, dict | None] = {}
         self._used: dict[str, set[str]] = {}
         self._members: dict[str, tuple] = {}
         self._available: set[str] = set()
 
-    def _rows(self, query: str, *values: Any) -> list[dict]:
-        return self._cursor.execute(query, values).fetchall()
+    def _rows(self, query: str, *values: Any, as_text: bool = False) -> list[dict]:
+        return (self._text if as_text else self._cursor).execute(query, values).fetchall()
 
     def _count(self, query: str, *values: Any) -> int:
         return self._rows(query, *values)[0]['n']
@@ -154,17 +156,18 @@ class RecentSnapshot:
         rows = self._rows(_WINDOW + 'AND w.topic_id=%s ORDER BY w.imported_at DESC,w.window_end DESC LIMIT 1', self.workspace_id, topic['id'])
         return rows[0] if rows else None
 
-    def window(self, window_id: str, purpose: str = 'display', *, offset: int = 0, limit: int | None = None) -> dict:
+    def window(self, window_id: str, purpose: str = 'display', *, offset: int = 0, limit: int | None = None, as_text: bool = False) -> dict:
         """Return the `read_window` document; `observations` is the page of members from `offset`, or every member."""
-        rows = self._rows(_WINDOW + 'AND w.id=%s', self.workspace_id, window_id)
+        rows = self._rows(_WINDOW + 'AND w.id=%s', self.workspace_id, window_id, as_text=as_text)
         require(bool(rows), recent_codes.MONITORING_WINDOW_NOT_FOUND)
         row = rows[0]
         members = self._rows('SELECT o.* FROM recent_x_observations o JOIN monitoring_window_members m ON m.observation_id=o.id WHERE m.window_id=%s '
-                             'ORDER BY o.native_id,o.capture_id LIMIT %s OFFSET %s', window_id, limit, offset)
+                             'ORDER BY o.native_id,o.capture_id LIMIT %s OFFSET %s', window_id, limit, offset, as_text=as_text)
         context = _context(row)
-        self._use(context, purpose)
+        if not as_text:
+            self._use(context, purpose)
         permissions = {use: self.allows(context, use) for use in PURPOSES}
-        return window_document(row, [self._observation(member, purpose) for member in members], permissions, purpose)
+        return window_document(row, [self._observation(member, purpose, as_text) for member in members], permissions, purpose)
 
     def window_facts(self, window_id: str) -> dict:
         """Return `{topic_version, member_count, policy_readable}` of one window of the workspace."""
@@ -180,23 +183,25 @@ class RecentSnapshot:
         return self._rows('SELECT count(DISTINCT m.observation_id) AS n FROM monitoring_window_members m JOIN monitoring_windows w ON w.id=m.window_id '
                           'WHERE w.topic_id=%s', topic['id'])[0]['n']
 
-    def captures(self, topic: dict, *, offset: int, limit: int, purpose: str = 'display') -> list[dict]:
+    def captures(self, topic: dict, *, offset: int, limit: int, purpose: str = 'display', as_text: bool = False) -> list[dict]:
         """Return distinct captures of the topic: `captured_at` descending with null last, then the ID."""
         rows = self._rows('SELECT o.* FROM recent_x_observations o WHERE o.workspace_id=%s AND EXISTS (SELECT 1 FROM monitoring_window_members m '
                           'JOIN monitoring_windows w ON w.id=m.window_id WHERE m.observation_id=o.id AND w.topic_id=%s) '
-                          'ORDER BY o.captured_at DESC NULLS LAST,o.id LIMIT %s OFFSET %s', self.workspace_id, topic['id'], limit, offset)
-        return [self._observation(row, purpose) for row in rows]
+                          'ORDER BY o.captured_at DESC NULLS LAST,o.id LIMIT %s OFFSET %s', self.workspace_id, topic['id'], limit, offset, as_text=as_text)
+        return [self._observation(row, purpose, as_text) for row in rows]
 
-    def capture(self, observation_id: str, purpose: str = 'display') -> dict:
+    def capture(self, observation_id: str, purpose: str = 'display', *, as_text: bool = False) -> dict:
         """Return one capture, or raise `recent_x_observation_not_found`."""
-        rows = self._rows('SELECT * FROM recent_x_observations WHERE id=%s AND workspace_id=%s', observation_id, self.workspace_id)
+        rows = self._rows('SELECT * FROM recent_x_observations WHERE id=%s AND workspace_id=%s', observation_id, self.workspace_id, as_text=as_text)
         require(bool(rows), recent_codes.RECENT_X_OBSERVATION_NOT_FOUND)
-        return self._observation(rows[0], purpose)
+        return self._observation(rows[0], purpose, as_text)
 
-    def _observation(self, row: dict, purpose: str) -> dict:
+    def _observation(self, row: dict, purpose: str, as_text: bool) -> dict:
         context = row['policy_context_id']
-        self._use(context, purpose)
         permitted = self.allows(context, purpose) and self.allows(context, 'retain')
+        if as_text:
+            return observation_document(row, permitted)
+        self._use(context, purpose)
         self._members[str(row['id'])] = (row['body'] is not None, row['purged_reason'], row['retain_until'])
         if permitted and row['body'] is not None:
             self._available.add(str(row['id']))

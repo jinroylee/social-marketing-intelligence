@@ -14,7 +14,7 @@ import {ERROR, RETRY} from './registry.mjs';
 import {UNAVAILABLE} from './freshness.mjs';
 import {staleBoundMs} from './discovery.mjs';
 import {registerInspectorKind} from './workspace.mjs';
-import {METRIC_MEANING, MONITORING_DISPLAY as M, MONITORING_FIELD_TEXT as LABEL, STATEMENT_ITEMS, countDisplay, monitoringDisplay, monitoringDisplayAt,
+import {METRIC_MEANING, MONITORING_DISPLAY as M, MONITORING_FIELD_TEXT as LABEL, MONITORING_MAPS, STATEMENT_ITEMS, countDisplay, monitoringDisplay, monitoringDisplayAt,
   monitoringDisplayAttributes} from './monitoring-display.mjs';
 import {CONFLICT_EVENT, INTEGER_SETTINGS, NEW_TOPIC, SETTINGS, fieldErrors, initialMonitoring, isDirty, newTopicRead, newerVersion, offers,
   reduceMonitoring, topicRead} from './monitoring-form.mjs';
@@ -416,6 +416,8 @@ export function mountMonitoring({document, api, translator, freshness, inspector
   const bound = staleBoundMs(positive(mount.getAttribute('data-runtime-interval-seconds'), 60),
     positive(mount.getAttribute('data-revalidation-interval-seconds'), 15));
   let form = initialMonitoring(), address = {view: null}, selection = null, filter = null, closed = false, depth = 0, lastReceipt = null, focusNext = null;
+  // `receiptRead` is a receipt read that an opening view can take; `openedSeq` is the last one that a view took.
+  let receiptRead = null, openedSeq = null;
   const resources = new Map(), cursors = new Map(), topicData = new Map(), results = new Map(), handles = new Map(), acted = new Map();
   let health = {data: null, okAt: null, failed: false};
 
@@ -541,11 +543,14 @@ export function mountMonitoring({document, api, translator, freshness, inspector
   function openRead(key, path) {
     const entry = {view: null, state: 'loading', data: undefined}, topic = topicOf(key);
     resources.set(key, entry);
+    let receipt = null;
+    if (topic !== null && receiptRead?.topic === topic) { receipt = receiptRead.seq; receiptRead = null; }
     const current = () => !closed && resources.get(key) === entry;
     entry.view = freshness.open({key,
       async read({signal}) {
-        let seq = null;
-        if (topic !== null) { dispatch({type: 'readStarted', topic}); seq = form.next_seq; }
+        let seq = receipt;
+        receipt = null;
+        if (topic !== null && seq === null) { dispatch({type: 'readStarted', topic}); seq = form.next_seq; }
         const response = await api.read(path, {signal});
         if (closed) return response;
         if (seq !== null) answerRead(topic, seq, response);
@@ -579,7 +584,7 @@ export function mountMonitoring({document, api, translator, freshness, inspector
     if (step.state === form && !step.effects.length) return;
     form = step.state;
     depth += 1;
-    for (const effect of step.effects) EFFECTS[effect.kind](effect);
+    for (const effect of step.effects) EFFECTS[effect.kind](effect, step.effects);
     depth -= 1;
     if (depth === 0) render();
   }
@@ -601,8 +606,15 @@ export function mountMonitoring({document, api, translator, freshness, inspector
         lastReceipt = null;
       });
     },
-    read({topic, seq}) { readTopic(topic, seq); },
-    open({topic}) { go(`/monitoring/topics/${topic}`, {focus: true}); },
+    read({topic, seq}) { if (seq !== openedSeq) readTopic(topic, seq); },
+    /** Open the topic view. After the receipt of a new topic, the first read of the opened key is the read of the receipt (R13). */
+    open({topic}, effects) {
+      const read = effects.find(effect => effect.kind === 'read' && effect.topic === topic) ?? null;
+      receiptRead = read;
+      go(`/monitoring/topics/${topic}`, {focus: true});
+      if (read !== null && receiptRead === null) openedSeq = read.seq;
+      receiptRead = null;
+    },
     result({topic, result}) {
       const shown = {...result, receipt: lastReceipt};
       results.set(`${topic}|${result.kind}`, shown);
@@ -815,10 +827,8 @@ export function mountMonitoring({document, api, translator, freshness, inspector
     const nodes = [k.field('polling_state', kind, data)];
     if (state === 'stalled') nodes.push(k.value('p', kind.fields.stalled_reason, data.stalled_reason, {'data-stalled-reason': ''}));
     if (Object.hasOwn(STATE_STEPS, String(state))) nodes.push(k.note(STATE_STEPS[state], 'steps'));
-    if (state === 'interval_blocked') {
-      const open = items(data.activations).find(row => row.enabled === true), attempt = items(data.attempts).find(row => row.window_end === open?.next_window_end);
-      if (attempt) nodes.push(k.field('state', kind.fields.attempts.item, attempt), ...costLink(k, attempt));
-    }
+    const blocking = data.blocking_attempt;
+    if (blocking) nodes.push(k.field('state', kind.fields.blocking_attempt, blocking), ...costLink(k, blocking));
     nodes.push(k.field('suggested_first_window_end', kind, data));
     if (items(data.activation_blockers).length) {
       const list = k.make('ul', {'data-activation-blockers': ''});
@@ -1003,7 +1013,9 @@ export function mountMonitoring({document, api, translator, freshness, inspector
   function capabilityNodes(k, entry) {
     const nodes = [k.text('h2', tr => tr.t('monitoring.capability.title'))], kind = M.capability;
     if (entry.state !== 'shown') return [...nodes, ...stateNodes(k, entry.state, retry('source-capability:x-recent-search'))];
-    return [...nodes, ...k.fields(kind, entry.data, 'route_id', 'label', 'operations', 'task_integration'),
+    // The registry label is an English sentence, so the label is the catalog text of the route (AC16).
+    const route = entry.data.route_id, label = Object.hasOwn(MONITORING_MAPS.route, String(route)) ? route : null;
+    return [...nodes, ...k.fields(kind, {...entry.data, label}, 'route_id', 'label', 'operations', 'task_integration'),
       ...k.fields(kind.fields.readiness, entry.data.readiness, 'installed', 'configuration', 'permission', 'access', 'activation', 'manifest_check', 'missing_prerequisites')];
   }
   function revisionNodes(k, data) {
