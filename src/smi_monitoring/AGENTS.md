@@ -10,4 +10,6 @@ The distinct `recent/` owner implements bounded offline X topics/windows and pol
 
 The distinct `polling/` owner implements explicitly activated bounded official recent-X polling; read its [guidance](polling/AGENTS.md) before changing recurring authority or response uncertainty. Recent retains evidence lifecycle ownership, accounting retains spending/reconciliation, and polling retains source-free attempts.
 
+The distinct `history/` owner composes the recent, polling, volume and controversy owners into the interval history of one topic (S21). It has no SQL and no table; read its [guidance](history/AGENTS.md) before you change an interval rule, a point or a registered series.
+
 Update `docs/monitoring.md`, architecture and physical ERD with interface/schema changes. Test independence, reference/span resolution, count deduplication, empty/unassessable scopes, conflicts, policy changes and restart behavior. Human usefulness and Japanese-original accuracy require actual review rather than automated test success.

@@ -879,6 +879,8 @@ Missing or invalid eligibility, an unknown capture, a withdrawal or a truncation
 
 The M1 screen and the kept window page label the publication, capture, measurement, import and deadline times separately. They keep the original meanings of the source metrics. Counts that the fixture does not have are unknown, not zero. The window list and the capture list of a topic each show one page of 25 by default (`limit` 1–100). **Next** and **First page** replace the page. Each saved window and capture stays reachable through `next_cursor`.
 
+**See the stream over time.** The panel **Stream over time** of the topic view shows the intervals of the topic as a chart and a table. Select a metric and the number of intervals on one page. **Older intervals** and **Newest intervals** change the page. Select a point to open its evidence. A missing interval shows its reason and is not a zero. An empty interval between two activations shows that no collection was scheduled. The chart shows only samples that are retained and permitted, so an old interval can lose its value. It does not measure the market. [Interval history](monitoring.md#interval-history).
+
 The audit caps include 50 topics, 100 revisions for each topic, 1,000 windows for each topic and 20,000 observations for each workspace. If an operation goes above a cap, it fails. It does not silently erase history.
 
 **Lifecycle.** Public operations check the current purpose permission and retention again. If the capture time is known, the body deadline is `min(original_capture, first_import) + retention_duration`. If the capture time is unknown, the deadline is `first_import + retention_duration`. Capture reuse can make the deadline shorter but never longer. `recent.withdraw("NATIVE_X_ID", human)` permanently removes every copied body for that post. It also blocks future captures.
@@ -997,7 +999,7 @@ Choose a timezone-aware first end that aligns to the topic cadence and is inside
 
 Each new due invocation can select another eligible interval. It obeys the indexing delay, the cooldown and the remaining commitments. Unknown or dispatched intervals never dispatch again, also after a restart or a final accounting reconciliation. A repeated deactivation leaves the activation disabled. To confirm, inspect `/monitoring/topics/TOPIC_KEY` or `RecentPolling.read`.
 
-The system creates no separate receipt for the deactivator or the timestamp. Deactivation stops future dispatch. It cannot cancel an in-flight request, and it releases no liability.
+The activation keeps the time of its deactivation (`disabled_at`). The system does not record the deactivator. Deactivation stops future dispatch. It cannot cancel an in-flight request, and it releases no liability.
 
 **Status.** The software is installed and disabled by default. Live readiness and the current acceptance of the account, the use rights and the commercial terms are not verified. This is separate from the offline manual poll, the registered keyword schedules and the acquisition task authority. There is no `smi-review --live-x` flag. Live X polling runs continuously only through the optional `smi-runtime run` process of [section 2.4](#24-continuous-local-runtime), and its default gates stay closed.
 

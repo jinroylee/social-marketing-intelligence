@@ -411,6 +411,62 @@ Semantic shift, broader semantic methods and free-form causal explanation remain
 
 The installed anomaly investigation uses only existing KB context, as the sections above describe. Any future richer explanation must keep the same source-policy and dependency limits. Selected promotion uses normal ingestion and publication with lineage, and unselected evidence stays in the recent path. The installed topic, window and timeline path grants none of those future actions.
 
+## Interval history
+
+`MonitoringHistory` in [`smi_monitoring.history`](../src/smi_monitoring/history/__init__.py) reads one topic as a list of intervals with one metric. An interval is the time that one collection covers. `MonitoringHistory.read(topic_key, actor, metric_key=..., from_time=..., to_time=..., cursor=..., limit=...)` returns one page, newest interval first, and the validity of the recent owner. The review application serves it as [MR10](local-review.md#monitoring-interval-history-mr10). The history owner holds no SQL and stores nothing. It calls the recent, polling, volume and controversy owners, and each read uses one moment of the recent owner: one clock value and one workspace lock. A read makes no source request and no model call.
+
+A value needs captures that are retained and that the source policy permits now. A withdrawal, an expiry or a revoked permission removes the value at the next read, and the interval stays with its reason. A chart is not a census of the market. It shows the bounded samples that the system collected, and the market coverage stays unknown.
+
+### Interval rows
+
+The read gives one row for each of these items:
+
+- a stored window
+- an attempt that has no window
+- one unbroken run of due ends that have no window and no attempt; `interval_count` gives their number
+- a gap between two known rows that no activation covers.
+
+A window and an attempt with the same end are one row, and the window has priority. The start of a window is its stored start. The start of an attempt or of a due end is its end minus the window length of the pinned topic version. A row whose start cannot be calculated has `interval_start` null.
+
+A due end is a time at which polling was due. It does not show that the source had a post. The first due end is the next end of the activation, and the later ones follow at its cadence. An end becomes due 30 seconds after its time, which is the indexing delay of the polling owner. An attempt that blocks an activation stops each later end of that activation until a new activation. Those later ends show as due and not attempted.
+
+The column `disabled_at` keeps the time at which an activation stops. A stop before S21 has no recorded time. Such an activation gives no due end, and the gap after it has the reason `stop_time_not_recorded`. The system calculates no stop time.
+
+| `status` | Reasons |
+| --- | --- |
+| `collected` | None. The window is a complete or a saturated sample |
+| `partial` | `partial_collection`: the window is not complete |
+| `missing` | `collection_missing`: the window has no collection. `attempt_waiting`, `attempt_dispatched`, `attempt_uncertain`, `attempt_discarded` or `attempt_state_unreadable`: the attempt has no window. `due_not_attempted`: a run of due ends |
+| `not_scheduled` | `no_active_schedule` or `stop_time_not_recorded`: a gap |
+| `unavailable` | `support_unavailable`: a capture has no stored body, or the source policy does not permit process, display and retain. `window_unreadable`: the window, its settings or a source policy document cannot be read. Lost support has priority |
+
+`joins_previous` is true only when the next older row is also a window and the two windows are comparable neighbors. They have the same topic version, their ends are exactly one cadence apart, and their sample kind and acquisition route are equal. The chart draws a line only then.
+
+### Metrics and points
+
+| Metric | Definition | Version | Unit |
+| --- | --- | --- | --- |
+| Posts (`posts`) | The number of distinct X posts in the captures of one window. The denominator is the number of captures | `window-distinct-posts-v1` | `posts` |
+| Controversy inputs (`controversy_inputs`) | The number of distinct posts that the model read for the newest usable [controversy assessment](#bounded-provisional-quality-controversy-assessments) of the window. It is an input and not a finding of controversy | `controversy-input-posts-v1` | `posts` |
+| Matched-age likes (`matched_age_likes`) | Declared. No method is installed | None | `likes` |
+| Coded negative share (`coded_negative_share`) | Declared. No method is installed | None | `percent` |
+
+A metric with no method has the state `unavailable` and the reason `method_not_installed`, and its points are null.
+
+A point has `value`, `unit`, `bound`, `numerator`, `denominator`, `support_ids`, `measurement_age_seconds`, `reason`, `assessment_id`, `method_version` and `comparison`. The bound is `exact` for a complete sample and `lower_bound` for each other sample. A point names at most 200 support IDs, and each one is a capture of its window. A zero is a measured value: the sample has no post that matches. A null value always has one of these reasons: `support_unavailable`, `window_unreadable`, `collection_missing`, `not_assessed`, `assessment_not_usable`, `method_version_unsupported` or `point_unreadable`.
+
+`comparison` gives the state of the saved assessment of the window that belongs to the metric: `not_assessed`, `available`, `not_assessable` or `withheld`. The history makes no comparison of its own.
+
+### Registration of a series
+
+`register(method_key, version, read_points, unit=...)` adds one series when the application starts. The unit is `posts`, `likes` or `percent`, and a declared metric keeps its declared unit. A bad argument, or a key that already has a method, raises `ValueError` and changes nothing.
+
+The function `read_points(moment, topic, window_ids)` gets only the window IDs of the page. It returns `{window_id: point}` and does no external I/O. The history owner checks each point. A point of another shape becomes null with `point_unreadable`, and a window with no point becomes `not_assessed`. The call runs in a savepoint, so a failed function writes nothing. No configuration key, query key or form field registers a series.
+
+### Page position
+
+The cursor holds the position, the read time and a digest of the scope and of the history frontier. A new window or a new, unrelated policy does not change it. The read refuses a cursor of another topic, metric or range. It also refuses a cursor when the source policy of an older window changed or a capture body of an older window is gone. The reason is `invalid_monitoring_cursor`, and the caller starts again at the newest interval.
+
 ## Gated periodic live recent X
 
 The shipped CLI exposes these owners through three commands:
@@ -425,7 +481,7 @@ The facade records activation and deactivation through the configured human. It 
 
 One invocation is one selection pass, never a loop.
 
-Activation request retries keep the identity and the original authority, with `duplicate`. A changed payload causes a conflict. Due invocations can advance to another eligible interval. However, they cannot redispatch an unknown or dispatched interval, even after reconstruction or accounting reconciliation. Deactivation persists the disabled activation that already exists. It does not append a deactivator or timestamp receipt, cancel an in-flight request or release accounting liability.
+Activation request retries keep the identity and the original authority, with `duplicate`. A changed payload causes a conflict. Due invocations can advance to another eligible interval. However, they cannot redispatch an unknown or dispatched interval, even after reconstruction or accounting reconciliation. Deactivation persists the disabled activation that already exists and records its time in `disabled_at`. It does not record the deactivator, cancel an in-flight request or release accounting liability.
 
 A repeated deactivation leaves the activation disabled. Use the public polling read or the topic view of M1 to inspect that state.
 
