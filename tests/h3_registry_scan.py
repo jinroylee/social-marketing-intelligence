@@ -73,7 +73,7 @@ CONSUMERS = {
     'api': (),
     'wait': ('src/smi_tasks/worker.py', 'src/smi_tasks/store.py'),
     'cost': ('src/smi_review/configuration/operator.py', 'src/smi_monitoring/polling/store.py',
-             'src/smi_review/cost_views.py', 'src/smi_tasks/worker.py', 'src/smi_tasks/store.py',
+             'src/smi_review/spending_reads.py', 'src/smi_tasks/worker.py', 'src/smi_tasks/store.py',
              'src/smi_campaigns/responses/__init__.py', 'src/smi_tasks/supplementation/__init__.py',
              'src/smi_assistant/store.py', 'src/smi_campaigns/store.py', 'src/smi_monitoring/semantic/store.py'),
     'recent': ('src/smi_review/configuration/operator.py',),

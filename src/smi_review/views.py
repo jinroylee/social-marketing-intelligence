@@ -184,6 +184,44 @@ def monitoring_shell(runtime_interval_seconds: int, revalidation_interval_second
             '<section data-workspace-detail aria-live="polite"></section>')
 
 
+SPENDING_ADDRESSES = ((re.compile(r'/costs'), 'overview', None, 'Usage and costs'),
+                      (re.compile(r'/costs/([^/]+)'), 'operation', 'data-operation-id', 'Cost detail'),
+                      (re.compile(r'/tasks/([^/]+)/costs'), 'task', 'data-task-id', 'Task costs'))
+
+
+def spending_mount(path: str) -> tuple[str, str, str | None, str | None] | None:
+    """The S1 view of a spending shell address (S26 AC1) as ``(page title, view, attribute, ID)``, or None for another path.
+
+    A path segment that ``uuid.UUID`` reads (lowercase, uppercase, braced, 32 hex digits, ``urn:uuid:``) gives the canonical
+    lowercase UUID, as the retired ``identifier()`` did; another segment stays as it is, and the client shows the not-found
+    text without a read (S26-G37). The shell does not look up the operation or the task.
+    """
+    for pattern, view, attribute, title in SPENDING_ADDRESSES:
+        match = pattern.fullmatch(path)
+        if match is None:
+            continue
+        if attribute is None:
+            return title, view, None, None
+        try:
+            identifier = str(uuid.UUID(match[1]))
+        except ValueError:
+            identifier = match[1]
+        return title, view, attribute, identifier
+    return None
+
+
+def spending_shell(view: str, attribute: str | None, identifier: str | None) -> str:
+    """Static mount points of the S26 spending screen S1 (AC1); data comes from the SR1-SR4 reads and SC1.
+
+    ``spending.mjs`` mounts on ``[data-spending]`` and reads ``data-spending-view`` and, for ``operation`` and ``task``, the ID
+    attribute. The shell holds no cost value. The workspace module mounts the shared inspector (the ``task_lineage`` link).
+    """
+    target = f' {attribute}="{e(identifier)}"' if attribute else ''
+    return ('<div class="heading"><div><p class="eyebrow" data-i18n="nav.spending">Spending</p></div></div>'
+            f'<section data-spending data-spending-view="{e(view)}"{target} aria-live="polite"></section>'
+            '<section data-workspace-detail aria-live="polite"></section>')
+
+
 RESEARCH_ADDRESSES = ((re.compile(r'/proposals'), 'proposals', None),
                       (re.compile(r'/proposals/([^/]+)'), 'proposal', 'data-proposal-id'),
                       (re.compile(r'/knowledge/answers/([^/]+)/enrichment/new'), 'enrichment-new', 'data-answer-id'),

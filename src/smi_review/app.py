@@ -37,7 +37,7 @@ from smi_runtime import RuntimeStore
 from smi_tasks.schedules import ScheduledDiscovery
 from smi_tasks import AcquisitionTasks, TaskLineage, CampaignRecommendations, CompletionInbox, EnrichmentProposal, OfflineRoute, TaskAuthority, ProfileSupplement
 
-from . import context_views, semantic_views, alert_views, recent_views, cost_views, inbox_views, monitoring_views, planning_views, proposal_views, publication_views, query_views, task_views, views
+from . import context_views, semantic_views, alert_views, recent_views, inbox_views, monitoring_views, planning_views, proposal_views, publication_views, query_views, task_views, views
 from .forms import identifier, one
 from .http import Response, BUNDLED_ASSETS, asset_response
 from .api import ApiRouter, PresentationSettings, is_api_target
@@ -247,19 +247,14 @@ class ReviewApp:
             # S16 AC13: the discovery operations screen D1; the retired settings page and its form POSTs are removed (404).
             return self.page("Scheduled discovery", views.discovery_shell(self.runtime_interval_seconds, self.revalidation_interval_seconds),
                              translated=True)
-        if path == "/costs":
-            return self.page("Usage and costs", cost_views.index(self.costs.list(self.actor)))
-        match = re.fullmatch(r"/costs/([^/]+)", path)
-        if match:
-            return self.page("Cost detail", cost_views.detail(self.costs.read(identifier(match[1]), self.actor)))
+        spending = views.spending_mount(path)
+        if spending is not None:
+            # S26 AC1: the spending screen S1; an unknown, foreign or malformed ID also gets the shell (the screen shows not found).
+            title, *mount = spending
+            return self.page(title, views.spending_shell(*mount), translated=True)
         if re.fullmatch(r"/tasks/[^/]+/lineage", path):
             # S13 AC12: the legacy lineage page is retired; TR4 and the shared inspector show the task lineage.
             raise EvidenceError("record_not_found")
-        match = re.fullmatch(r"/tasks/([^/]+)/costs", path)
-        if match:
-            task = self.tasks.read(identifier(match[1]), self.actor)
-            return self.page("Task costs", cost_views.index(self.costs.list(self.actor, task_id=task['task_id']))
-                             + cost_views.task_operations(self.costs.task_operations(task['task_id'], self.actor)))
         if path == "/inbox":
             return self.page("Completion inbox", inbox_views.index(self.inbox.list(self.actor), self.alerts.notifications(self.actor) + self.semantic_alerts.notifications(self.actor)))
         match = re.fullmatch(r"/inbox/([^/]+)", path)
