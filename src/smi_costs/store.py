@@ -427,7 +427,8 @@ class UsageAccounting:
             reconciliation_views.append({'reconciliation_id': r['reconciliation_id'], 'measurement_id': r['measurement_id'], **body,
                                          'recorded_at': _time_value(r, 'recorded_at')})
             figure_reconciliations.append({'measurement_id': r['measurement_id'], 'settle_admission': body['settle_admission'],
-                                           'commitment_ids': body['commitment_ids'], 'uncertainty_ids': body['uncertainty_ids']})
+                                           'commitment_ids': body['commitment_ids'], 'uncertainty_ids': body['uncertainty_ids'],
+                                           'outcome': body['outcome']})
         recovery_views = []
         for r in recoveries:
             kind, fields = _json_fields(r, 'b', ledger.RECOVERY_SCALARS, ledger.RECOVERY_LISTS, ledger.OPERATOR_ACTORS)

@@ -424,6 +424,9 @@ def allowance_figures(classification: Any, control: Mapping[str, Any] | None, en
         reason = UNREADABLE
     elif control and paused:
         reason = cost_codes.COST_SCOPE_PAUSED
+    elif metered and ceiling is UNREADABLE:
+        # A damaged ceiling leaves admission unknown, so no block state is shown as open (E117).
+        reason = UNREADABLE
     elif metered and uncovered is UNREADABLE:
         reason = UNREADABLE
     else:
@@ -464,7 +467,8 @@ def operation_figures(operation_id: str, scope: Mapping[str, Any], admission: Ma
     """The status figures of one operation: unresolved IDs, totals, coverage, bound, billing state, meter health.
 
     ``entries`` hold ``measurement_id``, ``kind``, ``amount``, ``units`` and ``reason``; ``reconciliations`` hold
-    ``measurement_id``, ``settle_admission``, ``commitment_ids`` and ``uncertainty_ids``; ``recoveries`` hold
+    ``measurement_id``, ``settle_admission``, ``commitment_ids``, ``uncertainty_ids`` and, from the tolerant reads,
+    ``outcome`` (an unreadable settlement or outcome makes ``billing_state`` unreadable, E34); ``recoveries`` hold
     ``failure_ids``; ``admission`` holds ``max_units``, ``reserved_amount`` and ``state`` or is None.
     """
     resolved = resolved_ids(ids for r in reconciliations for ids in (r['commitment_ids'], r['uncertainty_ids']))
@@ -534,6 +538,8 @@ def operation_figures(operation_id: str, scope: Mapping[str, Any], admission: Ma
         billing = UNREADABLE
     elif pending_cost:
         billing = cost_codes.AWAITING_FINAL_MEASUREMENT
+    elif any(UNREADABLE in (r['settle_admission'], r.get('outcome')) for r in reconciliations):
+        billing = UNREADABLE
     elif reconciliations or state == 'settled':
         billing = 'final_measurement_recorded'
     else:
