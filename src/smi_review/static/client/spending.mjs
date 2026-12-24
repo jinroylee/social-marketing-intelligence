@@ -24,11 +24,27 @@ const ROW_TEXT = Object.freeze({C1: tr => tr.t('spending.form.sending'), C2: tr 
   C4: tr => tr.t('spending.operatorRequired'), C9: tr => tr.t('spending.form.nothingToConfigure')});
 const CONTROL_TEXT = Object.freeze({clearSelection: tr => tr.t('spending.form.clear'), acceptCurrent: tr => tr.t('spending.form.acceptCurrent'),
   submit: tr => tr.t('spending.form.submit'), resend: tr => tr.t('spending.form.resend'), discardUncertain: tr => tr.t('spending.form.discard')});
-const TITLE_TEXT = Object.freeze({overview: tr => tr.t('spending.title.overview'), operation: tr => tr.t('spending.title.operation'),
-  task: tr => tr.t('spending.title.task')});
-const LINK_TEXT = Object.freeze({operation: tr => tr.t('spending.link.operation'), task: tr => tr.t('spending.link.task'),
+const TITLE_TEXT = Object.freeze({overview: tr => tr.t('nav.spending'), operation: tr => tr.t('spending.operation.title'),
+  task: tr => tr.t('spending.task.title')});
+const LINK_TEXT = Object.freeze({operation: tr => tr.t('spending.link.operation'), task: tr => tr.t('spending.operation.task'),
   taskCosts: tr => tr.t('spending.link.taskCosts')});
 const NOT_FOUND_TEXT = Object.freeze({operation: tr => tr.t('spending.notFound'), task: tr => tr.t('spending.task.notFound')});
+const EMPTY_TEXT = Object.freeze({operations: tr => tr.t('spending.operations.empty'), task: tr => tr.t('spending.task.empty'),
+  other: tr => tr.t('spending.list.empty')});
+/** The fixed texts of the retired cost pages (the parity map P13–P17, P33, P34, P41): each shows only when its condition holds. */
+const NOTE_TEXT = Object.freeze({
+  basisSynthetic: tr => tr.t('spending.basis.synthetic'), basisProvider: tr => tr.t('spending.basis.providerReported'),
+  ceilingSynthetic: tr => tr.t('spending.enforcement.syntheticCeiling'), ceilingProvider: tr => tr.t('spending.enforcement.providerCeiling'),
+  ceilingNone: tr => tr.t('spending.enforcement.none'), billingLag: tr => tr.t('spending.limits.billingLag'),
+  noZeroOvershoot: tr => tr.t('spending.limits.noZeroOvershoot'), commitments: tr => tr.t('spending.caveat.commitments'),
+  forecastOnly: tr => tr.t('spending.forecastOnly.unenforced'), overCeiling: tr => tr.t('spending.allowance.overCeiling'),
+  trustedFile: tr => tr.t('spending.side.trustedFile'), taskNote: tr => tr.t('spending.task.note'),
+  taskTruncated: tr => tr.t('spending.task.truncated'),
+});
+const SUMMARY_FIELDS = SPENDING_DISPLAY.operations.fields.operations.item.fields;
+const ACTUAL_TEXT = Object.freeze({synthetic: tr => tr.t('spending.actual.synthetic'), provider: tr => tr.t('spending.actual.providerReported')});
+/** True for a decimal amount string above zero; any other value (null, the unreadable marker) is false. */
+const aboveZero = value => typeof value === 'string' && /^\d+(\.\d+)?$/.test(value) && /[1-9]/.test(value);
 /** A list of records shows one item for each record; its truncation note uses the sibling count and flag keys. */
 const LIST_KEYS = Object.freeze({definitions: ['definition_count', 'definitions_truncated'], other_scopes: ['other_scope_count', 'other_scopes_truncated'],
   entries: ['entry_count', 'entries_truncated'], reconciliations: ['reconciliation_count', 'reconciliations_truncated'],
@@ -89,11 +105,15 @@ export function mountSpending({document, api, translator, freshness, history, ne
       node.append(valueNode(kind, value));
       return node;
     }
+    // A definition that differs from its stored scope (G35): the trusted-file fields first, the stored allowance under its own heading.
+    const differs = value.state === 'differs' && Object.hasOwn(value, 'definition_digest');
+    if (differs) node.append(note('trustedFile'));
     for (const [key, field] of Object.entries(kind.fields)) {
       if (!Object.hasOwn(value, key)) continue;
       if (nested(field) && value[key] !== null && typeof value[key] === 'object' && value[key].state !== 'unreadable') {
         const section = make('section', {'data-spending-field': key});
-        section.append(make('h3', {}, label(key)));
+        section.append(make('h3', differs && key === 'allowance' ? {'data-spending-side': 'stored'} : {},
+          differs && key === 'allowance' ? tr.t('spending.side.stored') : label(key)));
         if (field.kind === 'record') section.append(recordNode(field, value[key], extra));
         else section.append(listNode(key, field, value[key], value, extra));
         node.append(section);
@@ -109,7 +129,7 @@ export function mountSpending({document, api, translator, freshness, history, ne
   function listNode(key, kind, items, holder, extra) {
     const node = make('ul', {'data-spending-list': key});
     if (!Array.isArray(items)) return valueNode(kind, items);
-    if (!items.length) node.append(make('li', {}, key === 'operations' ? tr.t('spending.operations.empty') : tr.t('spending.list.empty')));
+    if (!items.length) node.append(make('li', {}, EMPTY_TEXT[key !== 'operations' ? 'other' : view === 'task' ? 'task' : 'operations'](tr)));
     for (const item of items) {
       const li = make('li');
       li.append(recordNode(kind.item, item, extra));
@@ -122,11 +142,42 @@ export function mountSpending({document, api, translator, freshness, history, ne
     return node;
   }
   const link = (href, text) => make('a', {href}, text(tr));
+  const note = name => make('p', {'data-spending-note': name}, NOTE_TEXT[name](tr));
+  /** The notes after a record: the links of an operation and, for an allowance view, the forecast-only and over-ceiling notes. */
+  function after(value) {
+    const out = Object.hasOwn(value, 'operation_id') ? links(value) : [];
+    if (Object.hasOwn(value, 'over_ceiling_amount')) {
+      if (value.classification === 'forecast_only') out.push(note('forecastOnly'));
+      if (aboveZero(value.over_ceiling_amount)) out.push(note('overCeiling'));
+    }
+    return out;
+  }
+  /** The fixed notes of an operation (SR3): the measurement basis, the enforcement, the actual amount and the limits. */
+  function operationNotes(data) {
+    const out = [];
+    const synthetic = data.actuals?.synthetic;
+    if (synthetic === true || synthetic === false) {
+      out.push(note(synthetic ? 'basisSynthetic' : 'basisProvider'));
+      const control = data.enforced_monetary_control === true;
+      out.push(note(!control ? 'ceilingNone' : synthetic ? 'ceilingSynthetic' : 'ceilingProvider'));
+      const row = make('div', {'data-spending-actual': ''});
+      row.append(make('span', {}, ACTUAL_TEXT[synthetic ? 'synthetic' : 'provider'](tr)), make('span', {}, ': '),
+        valueNode(SPENDING_DISPLAY.operation.fields.actuals.fields.amount, data.actuals.amount));
+      out.push(row);
+    }
+    out.push(note('billingLag'), note('noZeroOvershoot'), note('commitments'));
+    return out;
+  }
   /** The links of an operation summary and of an operation: the cost detail, the task and the task costs. */
   function links(value) {
     const out = [];
     if (typeof value.operation_id === 'string' && UUID.test(value.operation_id) && view !== 'operation') {
-      out.push(link(`/costs/${value.operation_id}`, LINK_TEXT.operation));
+      const href = `/costs/${value.operation_id}`;
+      // An operation summary links with its service as the text (P04, E146); the task view adds the operation ID link (P58).
+      if (Object.hasOwn(value, 'service')) {
+        out.push(make('a', {href, 'data-spending-link': 'service'}, spendingDisplay(SUMMARY_FIELDS.service, value.service).text(tr)));
+        if (view === 'task') out.push(make('a', {href, 'data-spending-link': 'operation'}, value.operation_id));
+      } else out.push(link(href, LINK_TEXT.operation));
     }
     if (typeof value.task_id === 'string' && UUID.test(value.task_id) && Object.hasOwn(value, 'operation_id')) {
       out.push(link(`/tasks/${value.task_id}`, LINK_TEXT.task));
@@ -151,7 +202,7 @@ export function mountSpending({document, api, translator, freshness, history, ne
     if (view === 'operation') {
       if (data.task_wait !== null && typeof data.task_wait === 'object') content.append(make('p', {'data-spending-wait': ''}, tr.t('spending.wait.note')));
       content.append(make('p', {'data-spending-trusted': ''}, tr.t('spending.trusted.note')));
-      content.append(...links(data));
+      content.append(...links(data), ...operationNotes(data));
     }
     if (view === 'task' && typeof data.task_id === 'string' && UUID.test(data.task_id)) {
       const lineage = make('a', {href: `?lineage=${data.task_id}`, 'data-spending-lineage': ''}, tr.t('spending.link.lineage'));
@@ -161,15 +212,20 @@ export function mountSpending({document, api, translator, freshness, history, ne
       });
       content.append(lineage);
     }
-    content.append(recordNode(root, data, value => (Object.hasOwn(value, 'operation_id') ? links(value) : [])));
+    if (view === 'task') {
+      content.append(make('h2', {}, tr.t('spending.task.attributable')), note('taskNote'));
+      if (data.truncated === true) content.append(note('taskTruncated'));
+      content.append(note('billingLag'), note('noZeroOvershoot'));
+    }
+    content.append(recordNode(root, data, after));
   }
   function renderPages() {
     pagesRegion.replaceChildren();
     if (view !== 'overview') return;
-    pagesRegion.append(make('h2', {}, tr.t('spending.section.operations')));
+    pagesRegion.append(make('h2', {}, tr.t('spending.section.operations')), make('p', {'data-spending-note': 'operations'}, tr.t('spending.operations.note')));
     for (const page of pages) {
       if (page.state !== 'shown') { pagesRegion.append(make('p', {'data-spending-state': page.state}, stateText(page, NOT_FOUND_TEXT.operation))); continue; }
-      pagesRegion.append(listNode('operations', SPENDING_DISPLAY.operations.fields.operations, page.data.operations, {}, value => links(value)));
+      pagesRegion.append(listNode('operations', SPENDING_DISPLAY.operations.fields.operations, page.data.operations, {}, after));
     }
     const last = pages.at(-1);
     if (last?.state === 'shown' && typeof last.data.next_cursor === 'string') {
@@ -179,6 +235,8 @@ export function mountSpending({document, api, translator, freshness, history, ne
     }
   }
 
+  /** The text of an S1 reason; a reason that the screen does not know shows `spending.reason.unknown` (E55). */
+  const reasonText = reason => (Object.hasOwn(SPENDING_MAPS.reason, reason) ? SPENDING_MAPS.reason[reason](tr) : tr.t('spending.reason.unknown'));
   function statusText() {
     const row = controlRow(form);
     if (row === 'C3') return form.failed ? tr.t('spending.readFailed') : tr.t('spending.loading');
@@ -188,11 +246,10 @@ export function mountSpending({document, api, translator, freshness, history, ne
       return ROW_TEXT[row](tr) + changed;
     }
     if (form.conflict !== null) {
-      return form.conflict.reason === CHANGED_READ ? tr.t('spending.form.digestChanged')
-        : spendingDisplay(SPENDING_DISPLAY.error.fields.reason, form.conflict.reason).text(tr);
+      return form.conflict.reason === CHANGED_READ ? tr.t('spending.form.digestChanged') : reasonText(form.conflict.reason);
     }
     if (form.refusal !== null) {
-      if (form.refusal.reason !== null && Object.hasOwn(SPENDING_MAPS.reason, form.refusal.reason)) return SPENDING_MAPS.reason[form.refusal.reason](tr);
+      if (form.refusal.reason !== null) return reasonText(form.refusal.reason);
       return form.refusal.code === ERROR.CSRF_REQUIRED ? tr.t('spending.form.reloadRequired') : tr.t('spending.form.requestRefused');
     }
     if (definitionGone(form)) return tr.t('spending.form.definitionGone');

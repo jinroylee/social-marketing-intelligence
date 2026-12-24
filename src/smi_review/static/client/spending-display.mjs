@@ -17,7 +17,9 @@ const NAMES = ['reason', 'classification', 'measurementBasis', 'entryKind', 'adm
   'meterHealth', 'enforcementBasis', 'definitionState', 'receipt', 'decision', 'trustedOperation', 'actorKind', 'outcome', 'reportBasis',
   'taskCoverage', 'coverageScope', 'costCode', 'guardReason'];
 /** The code maps of S1 by namespace name. */
-export const SPENDING_MAPS = Object.freeze(Object.fromEntries(NAMES.map(name => [name, catalogMap(`spending.${name}.`)])));
+// `spending.reason.unknown` is the text of a reason that the screen does not know, not a code of S1_REASONS.
+const withoutUnknown = (name, map) => (name === 'reason' ? Object.fromEntries(Object.entries(map).filter(([code]) => code !== 'unknown')) : map);
+export const SPENDING_MAPS = Object.freeze(Object.fromEntries(NAMES.map(name => [name, Object.freeze(withoutUnknown(name, catalogMap(`spending.${name}.`)))])));
 /** The field labels: one `spending.field.<key>` text for each record key of the schema. */
 export const SPENDING_FIELDS = catalogMap('spending.field.');
 
@@ -28,7 +30,8 @@ const VALUE_TEXT = Object.freeze({
   unknown: tr => tr.t('spending.value.unknown'),
   yes: tr => tr.t('spending.value.yes'),
   no: tr => tr.t('spending.value.no'),
-  noCeiling: tr => tr.t('spending.value.noCeiling'),
+  noCeiling: tr => tr.t('spending.allowance.noCeiling'),
+  noAdmission: tr => tr.t('spending.admission.none'),
   notMeasured: tr => tr.t('spending.value.notMeasured'),
   notApplicable: tr => tr.t('spending.value.notApplicable'),
   notBlocked: tr => tr.t('spending.value.notBlocked'),
@@ -93,7 +96,7 @@ const SUMMARY = rec({
   commitment_amount: AMOUNT, coverage_status: required('coverageStatus'), unknown_cost: YES_NO,
   admission_state: none(codes('admissionState'), 'notRecorded'), admission_reason: codeOrText('costCode', 'guardReason'),
   bound_status: required('boundStatus'), billing_state: required('billingState'), meter_health: required('meterHealth'),
-  known_charge_bound: none(AMOUNT, 'notBounded'), enforcement_basis: required('enforcementBasis')});
+  known_charge_bound: none(AMOUNT, 'unknown'), enforcement_basis: required('enforcementBasis')});
 const ENTRY = rec({
   measurement_id: ID, kind: required('entryKind'), units: AMOUNT, unit: TEXT, unit_rate: AMOUNT, rate_version: TEXT, amount: AMOUNT,
   currency: TEXT, measured_at: WHEN, provenance: TEXT, synthetic: YES_NO, measurement_basis: codes('measurementBasis'),
@@ -121,11 +124,11 @@ export const SPENDING_DISPLAY = Object.freeze({
     reconciliation_count: N, reconciliations_truncated: YES_NO, meter_recoveries: many(RECOVERY), meter_recovery_count: N,
     meter_recoveries_truncated: YES_NO,
     admission: none(rec({max_units: AMOUNT, reserved_amount: AMOUNT, state: required('admissionState'),
-      reason: codeOrText('costCode', 'guardReason')}), 'notRecorded'),
-    actuals: rec({amount: none(AMOUNT, 'notMeasured'), synthetic: YES_NO, commercial_charge: none(AMOUNT, 'notVerified')}),
-    forecasts: rec({amount: AMOUNT}), commitments: rec({amount: AMOUNT}),
+      reason: codeOrText('costCode', 'guardReason')}), 'noAdmission'),
+    actuals: rec({amount: none(AMOUNT, 'unknown'), synthetic: YES_NO, commercial_charge: none(AMOUNT, 'notVerified')}),
+    forecasts: rec({amount: none(AMOUNT, 'unknown')}), commitments: rec({amount: none(AMOUNT, 'unknown')}),
     coverage: rec({status: required('coverageStatus'), unknown_cost: YES_NO}),
-    limits: rec({known_unit_bound: none(AMOUNT, 'notBounded'), known_charge_bound: none(AMOUNT, 'notBounded'), bound_status: required('boundStatus'),
+    limits: rec({known_unit_bound: none(AMOUNT, 'notBounded'), known_charge_bound: none(AMOUNT, 'unknown'), bound_status: required('boundStatus'),
       billing_lag_bound: none(TEXT, 'notBounded'), billing_state: required('billingState'), meter_health: required('meterHealth'),
       enforcement_basis: required('enforcementBasis'), zero_overshoot_guaranteed: YES_NO}),
     unresolved: UNRESOLVED(IDS), unresolved_counts: UNRESOLVED(N), unresolved_truncated: UNRESOLVED(YES_NO),
