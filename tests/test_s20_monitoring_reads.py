@@ -60,12 +60,14 @@ def test_ac1_one_topic_before_and_after_an_activation(m1):
     revision = {'version': 1, 'settings': body['data']['current']['settings'], 'request_id': 'topic-1', 'recorded_by': OPERATOR.actor_id,
                 'recorded_at': '2026-10-28T12:00:00+00:00'}
     data = body['data']
+    assert len(data['revisions']) == 1
     assert {**revision, 'request_id': data['current']['request_id']} == data['current'] == data['revisions'][0]
     assert {key: value for key, value in data.items() if key not in ('current', 'revisions', 'policy', 'methods')} == {
         'topic_key': 'cushion', 'version': 1, 'revision_count': 1, 'revisions_truncated': False, 'polling_state': 'not_activated', 'stalled_reason': None,
         'activations': [], 'activation_count': 0, 'activations_truncated': False, 'attempts': [], 'attempt_count': 0, 'attempts_truncated': False,
         'last_collection': None, 'suggested_first_window_end': ELEVEN, 'activation_blockers': [], 'window_count': 0}
-    assert data['policy'] == m1.data('/topics')['policies'][0] and data['methods'] == m1.data('/topics')['methods']
+    listed = m1.data('/topics')
+    assert len(listed['policies']) == 1 and data['policy'] == listed['policies'][0] and data['methods'] == listed['methods']
     assert body['allowed_actions'] == ['configure_topic', 'activate_topic', 'collect_offline', 'assess_volume', 'assess_controversy']
     first = m1.receipt('/topics/cushion/activation', {'first_window_end': ELEVEN, 'confirmed': True}, head=1, request_id='11111111-2222-4333-8444-555555555555')
     after = m1.get('/topics/cushion')
@@ -108,7 +110,7 @@ def test_ac2_the_window_list_and_the_window(m1, pair):
            'collection_saturated': True, 'metrics_retrieved_at': '2026-10-28T10:01:00+00:00', 'retrieval_bound_seconds': 0.25, 'activation_id': None,
            'baseline_state': 'not_periodic', 'baseline_window_id': None}
     assert data['windows'][0] == row and data == {'topic_key': 'cushion', 'windows': data['windows'], 'window_count': 2, 'next_cursor': None}
-    assert [item['window_id'] for item in data['windows']] == [pair[1], pair[0]]
+    assert len(data['windows']) == 2 and [item['window_id'] for item in data['windows']] == [pair[1], pair[0]]
     body = m1.get('/windows/' + pair[1])
     window = body['data']
     assert body['content_state'] == 'governed' and set(body['frontier']) == {'recent_x'}
@@ -123,11 +125,12 @@ def test_ac2_the_window_list_and_the_window(m1, pair):
 
 def test_ac2_e97_the_documents_equal_the_owner_values(m1, pair, tmp_path):
     offline = offline_window(m1.recent, tmp_path, '2026-10-28T09:00:00Z', 2, 900)
-    for window_id in (*pair, offline):
+    for window_id, count in zip((*pair, offline), (2, 10, 2), strict=True):
         stored = m1.recent.read_window(window_id, OPERATOR)
         data = m1.data('/windows/' + window_id)
         assert {**data['coverage'], 'limits': None} == {**stored['coverage'], 'limits': None}
         assert data['acquisition'] == stored['acquisition'] and data['configuration'] == stored['configuration']
+        assert len(data['members']) == count
         assert [row['observation_id'] for row in data['members']] == [row['observation_id'] for row in stored['observations']]
         for member, record in zip(data['members'], stored['observations'], strict=True):
             assert member == {**{key: record[key] for key in member}, 'metric_definitions': METRICS} and len(member) == 15
@@ -178,8 +181,11 @@ def test_e17_the_lease_ends_at_the_first_expiry(stack, tmp_path, age, expected):
     m1 = M1(live_topic(stack, tmp_path), max_age=10)
     window = save_live_window(m1.recent, OPERATOR, BASELINE_END, posts_in(BASELINE_END, 1))
     with m1.db.connect() as connection:
+        # The producer of the capture is `save_live_window`; the retention end is made by the test.
         connection.execute('UPDATE recent_x_observations SET retain_until=%s', (m1.recent.clock() + timedelta(seconds=age),))
-    observation = m1.data('/windows/' + window)['members'][0]['observation_id']
+    members = m1.data('/windows/' + window)['members']
+    assert len(members) == 1
+    observation = members[0]['observation_id']
     for path in ('/windows/' + window, '/captures/' + observation, '/topics/cushion/captures'):
         body = m1.get(path)
         assert (body['checked_at'], body['display_valid_until'], body['content_state']) == ('2026-10-28T10:01:00+00:00', expected, 'governed')
@@ -188,8 +194,10 @@ def test_e17_the_lease_ends_at_the_first_expiry(stack, tmp_path, age, expected):
 def test_e73_a_retention_end_at_the_read_removes_the_body_and_stays_governed(m1):
     window = save_live_window(m1.recent, OPERATOR, BASELINE_END, posts_in(BASELINE_END, 1))
     with m1.db.connect() as connection:
+        # The producer of the capture is `save_live_window`; the retention end is made by the test.
         connection.execute('UPDATE recent_x_observations SET retain_until=%s', (m1.recent.clock(),))
     body = m1.get('/windows/' + window)
+    assert len(body['data']['members']) == 1
     assert body['content_state'] == 'governed' and (body['data']['members'][0]['state'], body['data']['members'][0]['body']) == ('retention_expired', None)
 
 
@@ -199,15 +207,19 @@ def test_e72_the_owner_clock_decides_and_not_the_database_clock(m1, pair, second
     now = datetime.now(UTC) + timedelta(seconds=seconds)
     m1.recent.clock = lambda: now
     with m1.db.connect() as connection:
+        # The producers are `save_live_window` (`pair`) and `set_policy`; the two ends are made by the test.
         connection.execute('UPDATE recent_x_observations SET retain_until=%s', (now + timedelta(days=1),))
         connection.execute("UPDATE monitoring_source_policies SET document=jsonb_set(document,'{expires_at}','null')")
     body = m1.get('/windows/' + pair[0])
+    assert len(body['data']['members']) == 2
     assert body['content_state'] == 'governed' and body['checked_at'] == now.isoformat() and body['data']['members'][0]['body']['text'] == 'cushion sample 1'
 
 
 def test_e63_no_read_changes_a_row(m1, pair):
     saved, judged = m1.assess(pair[1], pair[0]), m1.judge(pair[1])
-    capture = m1.data('/windows/' + pair[0])['members'][0]['observation_id']
+    members = m1.data('/windows/' + pair[0])['members']
+    assert len(members) == 2
+    capture = members[0]['observation_id']
     paths = ['/topics', '/topics/cushion', '/topics/cushion/windows', '/topics/cushion/captures', '/windows/' + pair[1], '/captures/' + capture,
              '/assessments?method=volume', '/assessments?method=controversy', '/assessments/volume/' + saved['assessment_id'],
              '/assessments/controversy/' + judged['assessment_id']]
@@ -277,10 +289,10 @@ def test_e102_e103_e150_lower_bounds_and_saturated_baselines(m1, pair):
                                        'significance': 'configured_threshold_signal', 'uncertainty': 'uncertainty_volume_live_page',
                                        'configuration': {'minimum_baseline_posts': 1, 'minimum_increase_posts': 3, 'minimum_ratio': 3}}
     later = save_live_window(m1.recent, OPERATOR, '2026-10-28T06:00:00Z', posts_in('2026-10-28T06:00:00Z', 3, first=500), pagination_remaining=True)
-    for detection, baseline in ((pair[0], later), (later, None)):
+    for detection, baseline, limitations in ((pair[0], later, ['collection_saturated']), (later, None, ['baseline_missing', 'collection_saturated'])):
         data, found = statement(m1, 'volume', m1.assess(detection, baseline)['assessment_id'])
         assert (data['outcome'], data['comparison'], found['evidence']) == ('not_assessable', None, 'counts_unavailable')
-        assert 'collection_saturated' in data['limitations'] and set(data['result_statement']['evidence']['data'].values()) == {None}
+        assert data['limitations'] == limitations and set(data['result_statement']['evidence']['data'].values()) == {None}
     assert found['time_window'] == 'detection_only' and data['windows']['baseline'] is None
 
 
@@ -311,8 +323,9 @@ def test_e68_e69_both_versions_stay_and_an_unknown_version_is_reported(m1, pair)
     assert (first['outcome'], before['limitations']) == ('not_assessable', ['collection_incomplete'])
     second = m1.assess(pair[1], pair[0])
     assert second['status'] == 'assessed' and m1.data('/assessments/volume/' + first['assessment_id']) == before
-    versions = {row['assessment_id']: row['method_version'] for row in m1.data('/assessments?method=volume')['assessments']}
-    assert versions == {first['assessment_id']: 'distinct-post-volume-v1', second['assessment_id']: 'distinct-post-volume-live-page-v1'}
+    assessments = m1.data('/assessments?method=volume')['assessments']
+    assert len(assessments) == 2
+    assert {row['assessment_id']: row['method_version'] for row in assessments} == {first['assessment_id']: 'distinct-post-volume-v1', second['assessment_id']: 'distinct-post-volume-live-page-v1'}
     method = {**json.loads(TEXT_V1), 'version': 'distinct-post-volume-v99'}
     set_stored(m1.db, 'monitoring_volume_assessments', 'method', json.dumps(method), {'id': second['assessment_id']})
     data, found = statement(m1, 'volume', second['assessment_id'])
@@ -343,7 +356,9 @@ def test_e38_a_damaged_window_document(m1, pair, column, damage):
     derived = ('sample_class',) if column == 'coverage' else (
         'sample_kind', 'collection_saturated', 'metrics_retrieved_at', 'retrieval_bound_seconds', 'sample_class', 'coverage')
     assert only(before, m1.data('/windows/' + pair[1]), column, *derived)[0] == UNREADABLE
-    listed = next(row for row in m1.data('/topics/cushion/windows')['windows'] if row['window_id'] == pair[1])
+    windows = m1.data('/topics/cushion/windows')['windows']
+    assert len(windows) == 2
+    listed = next(row for row in windows if row['window_id'] == pair[1])
     assert listed['collection_status' if column == 'coverage' else 'sample_kind'] == UNREADABLE
     data = m1.data('/assessments/volume/' + saved['assessment_id'])
     assert data['windows']['detection'][column] == UNREADABLE and data['comparison'] is None and data['outcome'] == 'significant_change'
@@ -354,12 +369,15 @@ def test_e38_a_damaged_window_document(m1, pair, column, damage):
 @pytest.mark.parametrize('damage', DAMAGE.values(), ids=DAMAGE)
 @pytest.mark.parametrize('column', ['body', 'acquisition', 'missing_fields'])
 def test_e38_a_damaged_capture(m1, pair, column, damage):
-    capture = m1.data('/windows/' + pair[0])['members'][0]
+    members = m1.data('/windows/' + pair[0])['members']
+    assert len(members) == 2
+    capture = members[0]
     if (column, damage) in (('missing_fields', '[]'), ('body', 'null')):
         return                                  # `[]` is a valid list, and null is the stored value of a removed body
     set_stored(m1.db, 'recent_x_observations', column, damage, {'id': capture['observation_id']})
     assert only(capture, m1.data('/captures/' + capture['observation_id']), column) == [UNREADABLE]
-    assert only(capture, m1.data('/windows/' + pair[0])['members'][0], column) == [UNREADABLE]
+    members = m1.data('/windows/' + pair[0])['members']
+    assert len(members) == 2 and only(capture, members[0], column) == [UNREADABLE]
     assert len(m1.data('/topics/cushion/captures')['captures']) == 12
 
 
@@ -369,14 +387,17 @@ def test_e38_e40_a_damaged_policy_and_settings(m1, pair, damage):
     before = digest(m1.db)
     [policy] = m1.data('/topics')['policies']
     assert policy == {'context_id': 'offline-x', 'version': 1, **dict.fromkeys(('can_process', 'can_display', 'can_retain', 'revoked', 'expires_at'), UNREADABLE)}
-    member = m1.data('/windows/' + pair[0])['members'][0]
+    members = m1.data('/windows/' + pair[0])['members']
+    assert len(members) == 2
+    member = members[0]
     assert (member['state'], member['body']) == ('permission_denied', None) and digest(m1.db) == before
     with m1.db.connect() as connection:
         topic = connection.execute('SELECT id FROM monitoring_topics').fetchone()['id']
     set_stored(m1.db, 'monitoring_topic_revisions', 'document', damage, {'topic_id': topic})
     data = m1.data('/topics/cushion')
     assert data['current']['settings'] == data['policy'] == UNREADABLE and data['current']['version'] == 1
-    assert data['activation_blockers'] == ['monitoring_state_unreadable'] and m1.data('/topics')['topics'][0]['query'] == UNREADABLE
+    topics = m1.data('/topics')['topics']
+    assert data['activation_blockers'] == ['monitoring_state_unreadable'] and len(topics) == 1 and topics[0]['query'] == UNREADABLE
     assert m1.data('/windows/' + pair[0])['configuration'] == UNREADABLE
 
 
@@ -398,6 +419,7 @@ def test_e38_a_damaged_controversy_document(m1, pair, column, field, damage):
 
 def test_e38_controls_the_deepest_and_longest_readable_values(m1, pair):
     with m1.db.connect() as connection:
+        # The producer of the window is `save_live_window` (`pair`); the two extra keys are made by the test.
         connection.execute("UPDATE monitoring_windows SET coverage=coverage||jsonb_build_object('extra',%s::jsonb) WHERE id=%s", ('[' * 31 + ']' * 31, pair[1]))
         connection.execute("UPDATE monitoring_windows SET acquisition=acquisition||jsonb_build_object('extra',%s::jsonb) WHERE id=%s", (TAMPER_VALUES['digits_4300'], pair[1]))
     data = m1.data('/windows/' + pair[1])
@@ -408,6 +430,7 @@ def test_e38_controls_the_deepest_and_longest_readable_values(m1, pair):
 def test_e42_a_sample_kind_needs_a_boolean(m1, pair, stored):
     with m1.db.connect() as connection:
         if stored is None:
+            # The producer of the window is `save_live_window` (`pair`); the changed flag is made by the test.
             connection.execute("UPDATE monitoring_windows SET acquisition=acquisition-'synthetic' WHERE id=%s", (pair[1],))
         else:
             connection.execute("UPDATE monitoring_windows SET acquisition=jsonb_set(acquisition,'{synthetic}',%s::jsonb) WHERE id=%s", (stored, pair[1]))
@@ -420,10 +443,12 @@ def test_e44_a_version_that_names_no_revision(m1, value):
     with m1.db.connect() as connection:
         connection.execute('ALTER TABLE monitoring_topics DROP CONSTRAINT IF EXISTS monitoring_topics_version_check')
         connection.execute('ALTER TABLE monitoring_poll_activations DROP CONSTRAINT IF EXISTS monitoring_poll_activations_topic_version_check')
+        # The producers are `RecentMonitoring.configure` and `RecentPolling.activate`; the version is made by the test.
         connection.execute('UPDATE monitoring_topics SET version=%s', (value,))
         connection.execute('UPDATE monitoring_poll_activations SET topic_version=%s', (value,))
     body = m1.get('/topics/cushion')
     shown = UNREADABLE if value < 1 else value
+    assert len(body['data']['activations']) == 1
     assert body['data']['version'] == body['data']['activations'][0]['topic_version'] == shown and body['data']['current'] == UNREADABLE
     assert 'activate_topic' not in body['allowed_actions']
 
@@ -450,6 +475,7 @@ def test_e24_the_largest_window_page_fits_and_the_pages_give_each_member(stack, 
     window = save_live_window(m1.recent, OPERATOR, BASELINE_END, reply=live_reply([x_post(1, '2026-10-28T07:30:00Z')]))
     copy_rows(m1.db, 'recent_x_observations', 99, "jsonb_build_object('id',gen_random_uuid(),'capture_key',gen_random_uuid()::text,'capture_id','c'||n,'native_id',(1000+n)::text)")
     with m1.db.connect() as connection:
+        # The producer of the copied capture and of its member row is `save_live_window`; the longest text and the member rows of the copies are made by the test.
         connection.execute("UPDATE recent_x_observations SET body=jsonb_set(body,'{text}',to_jsonb(repeat(chr(1),4096)))")
         connection.execute('INSERT INTO monitoring_window_members SELECT %s,id FROM recent_x_observations ON CONFLICT DO NOTHING', (window,))
     items, sizes = m1.follow('/windows/' + window, 'members', limit=limit)
@@ -461,9 +487,10 @@ def test_e25_the_largest_revisions_keep_their_versions(m1):
     for head in range(1, 100):
         assert m1.configure(head=head)[0] == 200
     with m1.db.connect() as connection:
+        # The producer of the revisions is `RecentMonitoring.configure`; the longest values are made by the test.
         connection.execute("UPDATE monitoring_topic_revisions SET document=document||jsonb_build_object('query',repeat(chr(1),200),'source_policy_id',repeat(chr(1),100000))")
     data = m1.data('/topics/cushion')
-    assert data['revision_count'] == 100 and [row['version'] for row in data['revisions']] == list(range(100, 0, -1))
+    assert data['revision_count'] == len(data['revisions']) == 100 and [row['version'] for row in data['revisions']] == list(range(100, 0, -1))
 
 
 def test_e26_twenty_longest_excerpts_fit(stack, tmp_path):

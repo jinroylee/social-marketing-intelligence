@@ -67,6 +67,7 @@ def test_e21_an_edit_keeps_the_enabled_activation(m1):
     assert m1.configure(head=1, query='two')[1]['data']['status'] == 'configured'
     assert digest(m1.db)['monitoring_poll_activations'] == before and len(before) == 1
     data = m1.data('/topics/cushion')
+    assert len(data['activations']) == 1
     assert data['polling_state'] == 'reactivation_required' and data['activations'][0]['activation_id'] == activation and data['activations'][0]['enabled'] is True
 
 
@@ -86,26 +87,30 @@ def test_e22_offline_windows_give_the_same_values_in_both_versions(m1, tmp_path)
 @pytest.mark.parametrize('damage', ['[]', '[' * 33 + ']' * 33])
 def test_e28_a_damaged_cursor_row_does_not_stop_the_pages(m1, pair, damage):
     first, second = m1.assess(pair[1], pair[0]), m1.assess(pair[1])
-    capture = m1.data('/windows/' + pair[1])['members'][0]['observation_id']
+    members = m1.data('/windows/' + pair[1])['members']
+    assert len(members) == 10
+    capture = members[0]['observation_id']
     set_stored(m1.db, 'monitoring_windows', 'coverage', damage, {'id': pair[1]})
     set_stored(m1.db, 'recent_x_observations', 'body', damage, {'id': capture})
     for row in (first, second):
         set_stored(m1.db, 'monitoring_volume_assessments', 'method', damage, {'id': row['assessment_id']})
     windows, sizes = m1.follow('/topics/cushion/windows', 'windows', limit=1)
-    assert [row['window_id'] for row in windows] == [pair[1], pair[0]] and sizes == [1, 1] and windows[0]['collection_status'] == UNREADABLE
+    assert len(windows) == 2 and [row['window_id'] for row in windows] == [pair[1], pair[0]] and sizes == [1, 1] and windows[0]['collection_status'] == UNREADABLE
     members, sizes = m1.follow('/windows/' + pair[1], 'members', limit=1)
-    assert len({row['observation_id'] for row in members}) == 10 and sizes == [1] * 10 and members[0]['body'] == UNREADABLE
+    assert len(members) == len({row['observation_id'] for row in members}) == 10 and sizes == [1] * 10 and members[0]['body'] == UNREADABLE
     captures, sizes = m1.follow('/topics/cushion/captures', 'captures', limit=1)
-    assert len({row['observation_id'] for row in captures}) == 12 and sizes == [1] * 12
+    assert len(captures) == len({row['observation_id'] for row in captures}) == 12 and sizes == [1] * 12
     rows, sizes = m1.follow('/assessments', 'assessments', method='volume', limit=1)
-    assert {row['assessment_id'] for row in rows} == {first['assessment_id'], second['assessment_id']} and sizes == [1, 1]
+    assert len(rows) == 2 and {row['assessment_id'] for row in rows} == {first['assessment_id'], second['assessment_id']} and sizes == [1, 1]
     assert [row['method_version'] for row in rows] == [UNREADABLE, UNREADABLE]
 
 
 def test_e30_a_capture_that_arrives_between_two_pages_hides_no_older_capture(m1, tmp_path):
     offline_window(m1.recent, tmp_path, BASELINE_END, 4, 1)
-    known = {row['observation_id'] for row in m1.data('/topics/cushion/captures')['captures']}
+    captures = m1.data('/topics/cushion/captures')['captures']
+    known = {row['observation_id'] for row in captures}
     page = m1.data('/topics/cushion/captures?limit=2')
+    assert len(captures) == 4 and len(page['captures']) == 2
     offline_window(m1.recent, tmp_path, DETECTION_END, 1, 900)
     seen, cursor = {row['observation_id'] for row in page['captures']}, page['next_cursor']
     while cursor is not None:
@@ -120,6 +125,7 @@ def test_e27_fifty_topics_and_policies_at_their_longest_values_fit(m1):
     copy_rows(m1.db, 'monitoring_source_policies', 49, "jsonb_build_object('context_id','p'||n||repeat(chr(1),2000),'document',"
                                                       "a.document||jsonb_build_object('context_id','p'||n||repeat(chr(1),2000)))")
     with m1.db.connect() as connection:
+        # The producer of the copied revision is `RecentMonitoring.configure`; the copies and the longest query are made by the test.
         connection.execute("INSERT INTO monitoring_topic_revisions SELECT (jsonb_populate_record(NULL::monitoring_topic_revisions,to_jsonb(r)||"
                            "jsonb_build_object('id',gen_random_uuid(),'topic_id',t.id,'request_id','bulk-'||t.topic_key))).* "
                            'FROM monitoring_topic_revisions r,monitoring_topics t WHERE t.id<>r.topic_id')
@@ -138,6 +144,7 @@ def test_e157_the_newest_fifty_snapshot_questions(monitoring):
     created = store.start(SCOPE, actor, request_id='first')['investigation_id']
     copy_rows(store.db, 'monitoring_investigations', 50, "jsonb_build_object('id',gen_random_uuid(),'request_id','bulk-'||n,'created_at',a.created_at-n*interval '1 minute')")
     with store.db.connect() as connection:
+        # The producer of the copied scope is `MonitoringStore.start`; the copies and the changed documents are made by the test.
         connection.execute("INSERT INTO investigation_scopes SELECT (jsonb_populate_record(NULL::investigation_scopes,to_jsonb(s)||"
                            "jsonb_build_object('id',gen_random_uuid(),'investigation_id',i.id))).* FROM investigation_scopes s,monitoring_investigations i WHERE i.id<>s.investigation_id")
         ids = [str(row['id']) for row in connection.execute('SELECT id FROM monitoring_investigations ORDER BY created_at DESC,id').fetchall()]

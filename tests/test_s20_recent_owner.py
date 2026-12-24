@@ -117,6 +117,7 @@ def test_e81_poll_reads_the_version_under_the_lock_that_the_save_holds(stack, tm
         started.wait(10)
         thread.join(0.3)
         assert thread.is_alive()                       # the collection waits for the lock of the open edit
+        # The producer of a revision is `RecentMonitoring.configure`; this open save of a second writer is made by the test.
         connection.execute('INSERT INTO monitoring_topic_revisions(id,topic_id,version,document,request_id,request_digest,recorded_by,recorded_at) '
                            'SELECT gen_random_uuid(),topic_id,2,document,%s,%s,recorded_by,recorded_at FROM monitoring_topic_revisions', ('held', 'held'))
         connection.execute('UPDATE monitoring_topics SET version=2')

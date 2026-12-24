@@ -57,7 +57,7 @@ def digest(db, *, without=()):
 
 
 def set_stored(db, table, column, json_text, where):
-    """Write one JSON text into one stored column (test-only SQL); `where` is `{column: value}`."""
+    """Write one JSON text into one stored column; `where` is `{column: value}`. The product owner is the producer of the row; the value is made by the test."""
     condition = sql.SQL(' AND ').join(sql.SQL('{}=%s').format(sql.Identifier(name)) for name in where)
     with db.connect() as connection:
         changed = connection.execute(sql.SQL('UPDATE {} SET {}=%s::jsonb WHERE ').format(sql.Identifier(table), sql.Identifier(column)) + condition,
@@ -66,7 +66,9 @@ def set_stored(db, table, column, json_text, where):
 
 
 def copy_rows(db, table, count, changes, *, where='true'):
-    """Copy one stored row `count` times; `changes` is the SQL object of the new column values, with `n` from 1 to `count`."""
+    """Copy one stored row `count` times; `changes` is the SQL object of the new column values, with `n` from 1 to `count`.
+
+    The product owner is the producer of the copied row; the copies are made by this statement."""
     with db.connect() as connection:
         connection.execute(sql.SQL('INSERT INTO {0} SELECT (jsonb_populate_record(NULL::{0},to_jsonb(a)||{1})).* '
                                    'FROM (SELECT * FROM {0} WHERE {2} LIMIT 1) a, generate_series(1,%s) n')
@@ -74,19 +76,21 @@ def copy_rows(db, table, count, changes, *, where='true'):
 
 
 def fill_windows(db, count, *, before='2026-01-01T00:00:00Z'):
-    """Copy a stored window `count` times; the copies end 1 to `count` hours before `before`."""
+    """Copy a stored window `count` times; the copies end 1 to `count` hours before `before`. The producer of the copied row is `RecentMonitoring.poll`."""
     copy_rows(db, 'monitoring_windows', count, "jsonb_build_object('id',gen_random_uuid(),'window_end',timestamptz '" + before + "'-make_interval(hours=>n),"
               "'window_start',timestamptz '" + before + "'-make_interval(hours=>2+n))")
 
 
 def fill_observations(db, count, *, prefix='9000'):
-    """Copy a stored capture `count` times as retained tombstones that no window holds."""
+    """Copy a stored capture `count` times as retained tombstones that no window holds. The producer of the copied row is `RecentMonitoring.poll`."""
     copy_rows(db, 'recent_x_observations', count, "jsonb_build_object('id',gen_random_uuid(),'capture_id','" + prefix + "-'||n,"
               "'capture_key',gen_random_uuid()::text,'native_id','" + prefix + "'||n,'body',NULL,'purged_reason','retention_expired')")
 
 
 def fill_attempts(db, count, *, state='uncertain'):
-    """Add `count` attempts of the newest activation, one for each hour before 2026-01-01."""
+    """Add `count` attempts of the newest activation, one for each hour before 2026-01-01.
+
+    The producer of such a row is the claim of `run_due`; these rows are made by this statement from the activation that the owner wrote."""
     with db.connect() as connection:
         connection.execute("INSERT INTO monitoring_poll_occurrences(id,activation_id,workspace_id,topic_key,window_end,topic_revision_id,state,acquisition,"
                            "initiated_by,actor_kind,recorded_at) SELECT gen_random_uuid(),a.id,a.workspace_id,a.topic_key,"

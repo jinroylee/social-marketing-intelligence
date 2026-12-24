@@ -53,7 +53,7 @@ def test_e01_to_e08_a_query_stays_the_literal_text(m1):
         found = m1.data('/topics/cushion')
         assert found['current']['settings']['query'] == query and found['version'] == number
         assert ('live_x_literal_query_required' in found['activation_blockers']) == (query in BLOCKED)
-    assert len(QUERIES) == 15 and found['revision_count'] == 16
+    assert len(QUERIES) == 15 and found['revision_count'] == len(found['revisions']) == 16
     assert [row['settings']['query'] for row in found['revisions']] == [*reversed(QUERIES), 'cushion']
 
 
@@ -94,7 +94,8 @@ def test_e74_a_replay_returns_the_saved_version_and_a_changed_body_conflicts(m1)
     status, body = m1.configure('serum', request_id=R, query='one')
     assert (status, body['error']['reason']) == (409, 'monitoring_topic_request_conflict') and digest(m1.db) == before
     assert activate(m1, head=3, request_id=R)['status'] == 'activated'
-    assert m1.data('/topics/cushion')['revisions'][1]['request_id'] == 'm1:configure:' + R
+    revisions = m1.data('/topics/cushion')['revisions']
+    assert len(revisions) == 3 and revisions[1]['request_id'] == 'm1:configure:' + R
 
 
 def test_e131_e132_the_topic_and_revision_limits_and_the_policy(m1):
@@ -106,6 +107,7 @@ def test_e131_e132_the_topic_and_revision_limits_and_the_policy(m1):
     assert m1.refusal('/topics/one-more/revisions', NEUTRAL, send_head=True) == (409, 'monitoring_topic_limit')
     copy_rows(m1.db, 'monitoring_topic_revisions', 99, "jsonb_build_object('id',gen_random_uuid(),'version',n+1,'request_id','bulk-'||n)")
     with m1.db.connect() as connection:
+        # The producer of the topic is `RecentMonitoring.configure`; the head of the 100 copied revisions is made by the test.
         key = connection.execute('UPDATE monitoring_topics t SET version=100 FROM (SELECT topic_id FROM monitoring_topic_revisions GROUP BY 1 HAVING count(*)=100) r '
                                  'WHERE t.id=r.topic_id RETURNING topic_key').fetchone()['topic_key']
     body = m1.get('/topics/' + key)
@@ -128,8 +130,9 @@ def test_e75_e76_the_receipts_and_replays_of_an_activation_and_a_pause(m1):
     m1.recent.set_policy({**POLICY, 'revoked': True}, OPERATOR, expected_version=1)
     m1.recent.clock.advance(days=8)
     assert activate(m1, request_id=R) == {**first, 'status': 'duplicate'}
-    shown = {row['activation_id']: row['enabled'] for row in m1.data('/topics/cushion')['activations']}
-    assert shown == {first['activation_id']: False, second['activation_id']: True}
+    activations = m1.data('/topics/cushion')['activations']
+    assert len(activations) == 2
+    assert {row['activation_id']: row['enabled'] for row in activations} == {first['activation_id']: False, second['activation_id']: True}
     assert m1.refusal('/topics/cushion/activation', {'first_window_end': '2026-10-28T12:00:00Z', 'confirmed': True}, head=1, request_id=R) \
         == (409, 'monitoring_poll_activation_conflict')
 
@@ -166,10 +169,11 @@ def test_e99_e100_e101_the_s20_a02_journey(m1, monkeypatch):
     offline = m1.receipt('/topics/cushion/collections', {'window_end': twelve}, head=2)
     assert activate(m1, twelve, head=2)['version'] == 2
     found = m1.data('/topics/cushion')
-    assert found['polling_state'] == 'active' and found['activations'][0]['topic_version'] == 2
+    assert found['polling_state'] == 'active' and len(found['activations']) == 2 and found['activations'][0]['topic_version'] == 2
     assert m1.polling.run_due(WORKER)['status'] == 'duplicate' and sent == []
-    assert m1.data('/topics/cushion')['activations'][0]['next_window_end'] == '2026-10-28T13:00:00+00:00'
-    assert m1.data('/topics/cushion/windows')['windows'][0]['window_id'] == offline['window_id']
+    activations, windows = m1.data('/topics/cushion')['activations'], m1.data('/topics/cushion/windows')['windows']
+    assert len(activations) == 2 and activations[0]['next_window_end'] == '2026-10-28T13:00:00+00:00'
+    assert len(windows) == 2 and windows[0]['window_id'] == offline['window_id']
 
 
 def test_e82_a_pause_while_the_worker_waits_discards_the_response(m1, monkeypatch):
@@ -186,7 +190,9 @@ def test_e82_a_pause_while_the_worker_waits_discards_the_response(m1, monkeypatc
     from smi_monitoring.polling import route
     monkeypatch.setattr(route, 'open_no_redirect', respond)
     assert m1.polling.run_due(WORKER)['status'] == 'discarded' and paused == ['paused']
-    attempt = m1.data('/topics/cushion')['attempts'][0]
+    attempts = m1.data('/topics/cushion')['attempts']
+    assert len(attempts) == 1
+    attempt = attempts[0]
     assert (attempt['state'], attempt['reason'], attempt['window_id']) == ('discarded', 'monitoring_poll_authority_changed', None)
     assert attempt['operation_id'] and len(digest(m1.db)['cost_operations']) == 1
 
@@ -234,6 +240,7 @@ def test_e81_a_collection_waits_for_a_save_and_then_conflicts(m1, tmp_path):
             thread.start()
             thread.join(0.5)
             assert thread.is_alive()
+            # The producer of a revision is `RecentMonitoring.configure`; this open save of a second writer is made by the test.
             connection.execute("INSERT INTO monitoring_topic_revisions SELECT (jsonb_populate_record(r,jsonb_build_object('id',gen_random_uuid(),'version',2,'request_id','w'))).* "
                                'FROM monitoring_topic_revisions r'.replace('(r,', '(NULL::monitoring_topic_revisions,to_jsonb(r)||'))
             connection.execute('UPDATE monitoring_topics SET version=2')

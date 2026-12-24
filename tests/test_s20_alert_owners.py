@@ -199,9 +199,9 @@ def test_e138_the_topic_filter_reads_the_topic_of_the_detection_window(recent, p
     crossed = owner.detect(pair[1], serum, OPERATOR, request_id='a')
     same = owner.detect(pair[1], pair[1], OPERATOR, request_id='b')
     later = owner.detect(pair[0], pair[1], OPERATOR, request_id='c')
-    assert 'topic_incomparable' in crossed['limitations']
-    assert {'native_publication_incomparable', 'windows_incomparable'} <= set(same['limitations'])
-    assert 'windows_incomparable' in later['limitations']
+    assert crossed['limitations'] == ['collection_saturated', 'topic_incomparable']
+    assert same['limitations'] == ['collection_saturated', 'native_publication_incomparable', 'windows_incomparable']
+    assert later['limitations'] == ['collection_saturated', 'windows_incomparable']
     assert [row['outcome'] for row in (crossed, same, later)] == ['not_assessable'] * 3
     ids, _, counts = follow(owner, topic='cushion', limit=2)
     assert set(ids) == {row['assessment_id'] for row in (crossed, same, later)} and len(ids) == 3 and counts == {3}
@@ -239,6 +239,7 @@ def test_e38_a_damaged_volume_method_is_an_unsupported_version(recent, pair, dam
 def test_e38_damaged_volume_limitations_damage_only_their_field(recent, pair, damage):
     owner = volume(recent)
     saved = owner.detect(pair[1], pair[0], OPERATOR, request_id='one')
+    assert saved['limitations'] == ['collection_saturated']
     set_stored(recent.db, 'monitoring_volume_assessments', 'limitations', damage, {'id': saved['assessment_id']})
     row, _ = reopen(owner, saved['assessment_id'])
     assert row['limitations'] is DAMAGED
@@ -347,6 +348,7 @@ def test_ac16_the_registries_hold_the_installed_strings():
 @pytest.mark.parametrize('name, number', [('elapsed_seconds', TAMPER_VALUES['digits_5000']), ('elapsed_seconds', '1e400'), ('returned_records', TAMPER_VALUES['digits_5000'])])
 def test_ac5_one_damaged_receipt_number_is_unrecorded_and_does_not_stop_an_assessment(recent, pair, name, number):
     with recent.db.connect() as connection:
+        # The producer of the window is `save_live_window` (`pair`); the damaged number is made by the test.
         connection.execute('UPDATE monitoring_windows SET acquisition=jsonb_set(acquisition,%s,%s::jsonb) WHERE id=%s', ([name], number, pair[1]))
     saved = volume(recent).detect(pair[1], pair[0], OPERATOR, request_id='one')
     assert (saved['outcome'], saved['limitations'], saved['comparison']) == ('not_assessable', ['collection_incomplete'], None)
@@ -362,6 +364,7 @@ def test_ac7_a_receipt_number_damaged_after_a_finding_purges_no_judgment(recent,
     saved = owner.detect(pair[1], OPERATOR, request_id='one')
     receipt = json.dumps(recent.read_window(pair[1], READER)['acquisition'])
     with recent.db.connect() as connection:
+        # The producer of the window is `save_live_window` (`pair`); the damaged number is made by the test.
         connection.execute("UPDATE monitoring_windows SET acquisition=jsonb_set(acquisition,'{elapsed_seconds}',%s::jsonb) WHERE id=%s", (TAMPER_VALUES['digits_5000'], pair[1]))
     found = owner.read_assessment(saved['assessment_id'], READER)
     assert (found['usable'], found['judgments'], found['support_purged']) == (False, [], False)

@@ -83,6 +83,7 @@ def test_e20_the_state_reads_the_attempt_of_the_next_end_and_not_only_the_newest
     simulate(monkeypatch, [(500, b'{}', {})])
     poller.run_due(WORKER)
     with poller.db.connect() as connection:
+        # The producer of the copied attempt is `run_due`; the 104 later attempts are made by the test.
         connection.execute("INSERT INTO monitoring_poll_occurrences(id,activation_id,workspace_id,topic_key,window_end,topic_revision_id,state,acquisition,"
                            "initiated_by,actor_kind,recorded_at) SELECT gen_random_uuid(),activation_id,workspace_id,topic_key,window_end+make_interval(hours=>n),"
                            "topic_revision_id,'uncertain','{}',initiated_by,actor_kind,recorded_at FROM monitoring_poll_occurrences, generate_series(1,104) n")
@@ -249,7 +250,8 @@ def test_e80_two_activations_at_one_time_leave_one_enabled_row(poller):
     [thread.start() for thread in threads]
     [thread.join(30) for thread in threads]
     assert sorted(results) == ['activated', 'monitoring_poll_already_active']
-    assert [row['enabled'] for row in view(poller)['activations']] == [True]
+    activations = view(poller)['activations']
+    assert len(activations) == 1 and activations[0]['enabled'] is True
 
 
 # --- The pause by activation -----------------------------------------------------------------
@@ -261,7 +263,8 @@ def test_e76_a_late_pause_of_an_old_activation_leaves_the_new_one_enabled(poller
     before = digest(poller.db)
     assert poller.deactivate('cushion', OPERATOR, activation_id=first) == {'topic_key': 'cushion', 'status': 'duplicate'}
     assert digest(poller.db) == before
-    assert {row['activation_id']: row['enabled'] for row in view(poller)['activations']} == {first: False, second: True}
+    activations = view(poller)['activations']
+    assert len(activations) == 2 and {row['activation_id']: row['enabled'] for row in activations} == {first: False, second: True}
 
 
 def test_ac4_a_pause_for_an_activation_of_another_topic_is_not_found(poller):
@@ -313,6 +316,7 @@ def test_e38_a_damaged_document_stops_the_worker_without_a_request(poller, monke
 def test_e44_a_next_end_that_python_cannot_hold_needs_a_new_activation(poller, monkeypatch):
     activation = activate(poller)['activation_id']
     with poller.db.connect() as connection:
+        # The producer of the activation is `RecentPolling.activate`; the damaged end is made by the test.
         connection.execute("UPDATE monitoring_poll_activations SET next_window_end='-infinity' WHERE id=%s", (activation,))
     sent = simulate(monkeypatch, [])
     assert poller.run_due(WORKER)['reason'] == 'monitoring_poll_reactivation_required' and sent == []
@@ -342,7 +346,7 @@ def test_e23_the_baseline_is_the_window_of_the_same_activation_one_cadence_earli
         topic = moment.topic('cushion')
         windows = moment.windows(topic, before=None, limit=25)
         lineage = poller.window_lineage(moment, topic, windows)
-    assert [str(row['id']) for row in windows] == [offline, *reversed(collected)]
+    assert len(windows) == 4 and [str(row['id']) for row in windows] == [offline, *reversed(collected)]
     assert lineage == [
         {'activation_id': None, 'baseline_state': 'not_periodic', 'baseline_window_id': None},
         {'activation_id': second, 'baseline_state': 'unavailable', 'baseline_window_id': None},
@@ -355,4 +359,5 @@ def test_e156_activations_with_one_equal_time_are_in_id_order(poller):
     for name in ('a', 'b', 'c'):
         ids.append(activate(poller, request_id=name)['activation_id'])
         poller.deactivate('cushion', OPERATOR, activation_id=ids[-1])
-    assert [row['activation_id'] for row in view(poller)['activations']] == sorted(ids)
+    activations = view(poller)['activations']
+    assert len(activations) == 3 and [row['activation_id'] for row in activations] == sorted(ids)

@@ -205,7 +205,7 @@ def test_e51_the_documented_m1_reads_run_as_written(pilot):
     replies = serve(['--config', str(path)], environment, [words[2].removeprefix('http://127.0.0.1:8765') for words in targets])
     assert [status for status, _ in replies] == [200, 200, 200]
     topics, history, snapshots = (json.loads(body)['data'] for _, body in replies)
-    assert [topic['topic_key'] for topic in topics['topics']] == ['cushion'] and topics['campaign_required'] is False
+    assert len(topics['topics']) == 1 and [topic['topic_key'] for topic in topics['topics']] == ['cushion'] and topics['campaign_required'] is False
     assert (history['method'], history['assessment_count'], snapshots['investigation_count']) == ('volume', 0, 0)
     assert worktree_status() == before
 
@@ -283,6 +283,7 @@ def test_e95_one_stored_boolean_decides_the_count_bound_and_the_sample_kind(stac
     assert (exact['comparison']['count_bound'], exact['result_statement']['evidence']['code'], exact['windows']['detection']['sample_kind']) == (
         'exact', 'counts_exact', 'live_page_sample')
     with m1.db.connect() as connection:
+        # The producer of both windows is `save_live_window`; the two changed values are made by the test.
         connection.execute("UPDATE monitoring_windows SET acquisition=jsonb_set(acquisition,'{pagination_remaining}','true') WHERE id=%s", (detection,))
         connection.execute("UPDATE monitoring_windows SET acquisition=jsonb_set(acquisition,'{synthetic}','true') WHERE id=%s", (baseline,))
     assert m1.data('/windows/' + detection)['sample_class'] == 'saturated_sample'
