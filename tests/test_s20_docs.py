@@ -18,7 +18,7 @@ from smi_monitoring.recent import RecentMonitoring
 from smi_monitoring.recent.rules import MAX_POLICIES, MAX_TOPIC_REVISIONS, MAX_TOPICS
 from smi_review.api.contracts import MAX_BYTES
 from smi_review.configuration import ConfigurationError, PilotConfig
-from smi_review.monitoring_reads import M1_REASONS, MonitoringReads
+from smi_review.monitoring_reads import M1_REASONS, MonitoringReads, _limited
 from smi_review.server import main as review_main
 from live_x_support import BASELINE_END, DETECTION_END, posts_in, save_live_window
 from s20_support import M1, TABLES, digest, live_topic
@@ -137,6 +137,18 @@ def test_e52_each_number_in_the_changed_docs_equals_the_code():
     installed = {name.lower() for path in (ROOT / 'src').rglob('*.sql')
                  for name in re.findall(r'CREATE TABLE(?: IF NOT EXISTS)?\s+(\w+)', path.read_text(encoding='utf-8'), re.I)}
     assert len(installed) == 97 and f'all {len(installed)} installed tables' in read('docs/data-model.md')
+
+
+# --- Review round 1 (S20-R1) -----------------------------------------------------------------
+
+def test_user_guide_states_m1_pages_not_retired_pages():
+    guide = read(GUIDE)
+    for retired in ('Topic pages show the latest 100 windows', 'timeline default is 50', 'timeline pages', 'Window, detail and timeline'):
+        assert retired not in guide, retired
+    [paragraph] = [text for text in guide.split('\n\n') if 'The window list and the capture list' in text]
+    for phrase in ('one page of 25 by default', '1–100', '**Next**', '**First page**', '`next_cursor`', 'separately'):
+        assert phrase in paragraph, phrase
+    assert _limited({}, 100) == 25
 
 
 def test_e54_no_changed_section_makes_a_claim_without_its_bound():
