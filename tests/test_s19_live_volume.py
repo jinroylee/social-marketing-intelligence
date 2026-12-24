@@ -1,7 +1,7 @@
 """S19 live-page volume method, version pinning and v1 preservation (real PostgreSQL).
 
-Simulated HTTPS only. W02 is open: only trusted test construction selects the
-live-page version; no product path does.
+Simulated HTTPS only. W02 is accepted (S20): `ReviewApp` selects the live-page
+version. The other owners in this file are trusted test construction.
 """
 
 import ast

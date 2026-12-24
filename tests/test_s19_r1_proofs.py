@@ -1,8 +1,8 @@
 """S19 round-1 proof tests (R1-C4 rows R69 and R33; R1-C3 row R92) on the current code.
 
-Real PostgreSQL, simulated HTTPS and simulated model I/O only. W02 is open: the
-review application constructs v1 owners; live-page owners are trusted test
-construction only.
+Real PostgreSQL, simulated HTTPS and simulated model I/O only. W02 is accepted (S20):
+the review application constructs live-page owners; the other owners in this file
+are trusted test construction.
 """
 
 import json

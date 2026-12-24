@@ -1,7 +1,7 @@
 """S20 AC17: the documents state the installed M1 behavior, and their commands run (rows E32, E46, E47, E51, E52, E54, E65, E95, E106)."""
 
-import json
 import ast
+import json
 import os
 import re
 import shlex
