@@ -14,6 +14,7 @@ No test here makes a provider or network request; each adapter call is a counted
 
 from __future__ import annotations
 
+from contextlib import suppress
 from dataclasses import dataclass, field
 from datetime import timedelta
 
@@ -87,10 +88,8 @@ def build(stack, tmp_path) -> Ledger:
     synthetic = SyntheticOperationAdapter(costs, 'fixture-oct', max_units='1')
     done = synthetic.execute(WORKER, request_id='settled', method='fixture-read-v1', call=fake('1'), task_id=task_id, attempt_id=attempt_id)
     ledger.operations['settled'] = done['operation_id']
-    try:
+    with suppress(EvidenceError):
         synthetic.execute(WORKER, request_id='violated', method='fixture-read-v1', call=fake('3'))
-    except EvidenceError:
-        pass
     violated = costs.list(HUMAN)[0]['operation_id']
     ledger.operations['violated'] = violated
     failure = f'admission-meter:{violated}'

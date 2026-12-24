@@ -7,17 +7,12 @@ and never healthy; the strict reads raise before any adapter call.
 
 from __future__ import annotations
 
-from decimal import Decimal
-
-import psycopg
 import pytest
-from psycopg import sql
 
-from smi_costs import SyntheticOperationAdapter, SyntheticResult, UsageAccounting
 from smi_costs.ledger import UNREADABLE
 
 from s26_ledger import SCOPES, build
-from test_tasks import HUMAN, WORKER
+from test_tasks import HUMAN
 
 pytestmark = pytest.mark.clock_sensitive
 
