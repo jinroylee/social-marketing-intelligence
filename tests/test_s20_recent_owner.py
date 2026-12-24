@@ -6,14 +6,20 @@ from datetime import datetime, timedelta, UTC
 
 import pytest
 
+from decisions_support import served
 from edge_cases.hostile import TAMPER_VALUES
+from psycopg import sql
 from smi_ingestion.evidence import EvidenceError
 from smi_monitoring.recent.route import instant
 from smi_monitoring.recent.rules import StateUnreadable, TopicVersionConflict
+from smi_review import recent_views
 from live_x_support import DETECTION_END, posts_in, save_live_window
 from s20_support import digest, fill_observations, fill_windows, live_topic, set_stored
 from test_recent_monitoring import (END, NOW, OPERATOR, POLICY, READER, RECORD, SETTINGS, configured, fixture_route,
                                     no_external_io as recent_no_external_io)
+from test_review import request
+from test_s19_live_volume import review_app
+from test_s19_r2_fixes import tamper_sql
 
 no_external_io = recent_no_external_io
 DEEP = '[' * 33 + ']' * 33
@@ -307,3 +313,47 @@ def test_e63_the_snapshot_reads_change_no_row(stack, tmp_path):
         moment.topics(), moment.policies(), moment.revisions(topic), moment.windows(topic, before=None, limit=25)
         moment.last_window(topic), moment.captures(topic, offset=0, limit=25), moment.window(window), moment.validity()
     assert digest(recent.db) == before
+
+
+# --- S20-R1-C4: the older reads give text and never the damaged marker ------------------------
+
+def test_kept_window_page_renders_an_over_limit_integer(stack, tmp_path):
+    recent = live_topic(stack, tmp_path)
+    window_id = save_live_window(recent, OPERATOR, DETECTION_END, posts_in(DETECTION_END, 2))
+    tamper_sql(recent, window_id, "repeat('9',5000)")
+    window = recent.read_window(window_id, READER)
+    assert window['acquisition']['elapsed_seconds'] == '9' * 5000 and window['retrieval_bound_seconds'] is None
+    assert '9' * 5000 in recent_views.window(window)
+    with recent.db.connect() as connection:
+        assert recent.read_window_in_transaction(connection, window_id, READER) == window
+    with served(review_app(stack, recent, monitoring_operator=True)) as client:
+        status, _, page = request(client.url, path='/monitoring/windows/' + window_id)
+    assert status == 200 and '9' * 5000 in page
+
+
+@pytest.mark.parametrize('column', ['captured_at', 'published_at', 'metric_measured_at', 'imported_at', 'retain_until'])
+def test_the_older_reads_give_the_text_of_a_time_that_python_cannot_hold(stack, tmp_path, column):
+    recent = live_topic(stack, tmp_path)
+    window_id = save_live_window(recent, OPERATOR, DETECTION_END, posts_in(DETECTION_END, 2))
+    with recent.db.connect() as connection:
+        # The rows are made by `save_live_window`; the test writes the time that Python cannot hold.
+        connection.execute(sql.SQL("UPDATE recent_x_observations SET {}='infinity'").format(sql.Identifier(column)))
+        connection.execute("UPDATE monitoring_windows SET imported_at='infinity' WHERE id=%s", (window_id,))
+    window = recent.read_window(window_id, READER)
+    assert window['imported_at'] == 'infinity' and [row[column] for row in window['observations']] == ['infinity'] * 2
+    assert recent.read_observation(window['observations'][0]['observation_id'], READER)[column] == 'infinity'
+    timeline = recent.timeline('cushion', READER)['observations']
+    assert [row[column] for row in timeline] == ['infinity'] * 2
+    json.dumps([window, timeline])
+    assert recent_views.window(window).count('<dd>infinity</dd>') == 2
+
+
+@pytest.mark.parametrize('damage', DAMAGES, ids=['list', 'null', 'string', 'number', 'depth_33', 'digits_5000', 'depth_5000', 'digits_401'])
+@pytest.mark.parametrize('column', ['body', 'acquisition', 'missing_fields'])
+def test_the_kept_window_page_renders_each_damaged_capture_document(stack, tmp_path, column, damage):
+    recent = live_topic(stack, tmp_path)
+    window_id = save_live_window(recent, OPERATOR, DETECTION_END, posts_in(DETECTION_END, 2))
+    [first, _] = recent.read_window(window_id, READER)['observations']
+    set_stored(recent.db, 'recent_x_observations', column, damage, {'id': first['observation_id']})
+    page = recent_views.window(recent.read_window(window_id, READER), 'token', True)
+    assert page.count('Capture detail') == 2 and 'DAMAGED' not in page

@@ -4,11 +4,12 @@ import json
 from datetime import timedelta
 
 import pytest
+from psycopg import sql
 
 from edge_cases.hostile import TAMPER_VALUES
 from live_x_support import BASELINE_END, DETECTION_END, live_reply, posts_in, save_live_window, x_post
 from s20_support import M1, NEUTRAL, UNREADABLE, copy_rows, digest, live_topic, set_stored
-from test_recent_monitoring import OPERATOR, POLICY, no_external_io as recent_no_external_io
+from test_recent_monitoring import OPERATOR, POLICY, READER, no_external_io as recent_no_external_io
 from test_s19_live_volume import offline_window
 from test_s19_live_windows import WORKER, simulate
 
@@ -379,6 +380,30 @@ def test_e38_a_damaged_capture(m1, pair, column, damage):
     members = m1.data('/windows/' + pair[0])['members']
     assert len(members) == 2 and only(capture, members[0], column) == [UNREADABLE]
     assert len(m1.data('/topics/cushion/captures')['captures']) == 12
+
+
+@pytest.mark.parametrize('stored', ['infinity', '-infinity'])
+@pytest.mark.parametrize('column', ['captured_at', 'published_at', 'imported_at'])
+def test_e38_an_unconvertible_member_time_keeps_the_controversy_reads_200(m1, pair, column, stored):
+    saved, volume = m1.judge(pair[1]), m1.assess(pair[1], pair[0])
+    before = m1.data('/assessments/controversy/' + saved['assessment_id'])
+    assert before['usable'] and before['judgment_count'] == 10 and len(before['judgments']) == 10
+    member = before['judgments'][0]['observation_id']
+    with m1.db.connect() as connection:
+        # The row is made by `save_live_window`; the test writes the time that Python cannot hold.
+        connection.execute(sql.SQL('UPDATE recent_x_observations SET {}=%s::timestamptz WHERE id=%s').format(sql.Identifier(column)), (stored, member))
+    data = m1.data('/assessments/controversy/' + saved['assessment_id'])
+    assert (data['usable'], data['current_support'], data['support_purged'], data['judgments']) == (False, 'unavailable', False, [])
+    page = m1.data('/assessments?method=controversy')
+    assert page['assessment_count'] == 1 and len(page['assessments']) == 1 and page['assessments'][0]['assessment_id'] == saved['assessment_id']
+    assert m1.data('/assessments/volume/' + volume['assessment_id'])['outcome'] == 'significant_change'
+    assert m1.data('/assessments?method=volume')['assessment_count'] == 1
+    # The Python history and the inbox notifications read the same row.
+    assert [row['usable'] for row in m1.controversy.history(READER)] == [False]
+    assert [len(owner.notifications(READER)) for owner in (m1.controversy, m1.volume)] == [1, 1]
+    with m1.db.connect() as connection:
+        row = connection.execute('SELECT jsonb_array_length(judgments) AS n,support_purged FROM monitoring_semantic_assessments').fetchone()
+    assert (row['n'], row['support_purged']) == (10, False)
 
 
 @pytest.mark.parametrize('damage', DAMAGE.values(), ids=DAMAGE)
