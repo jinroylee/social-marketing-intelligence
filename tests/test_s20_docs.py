@@ -172,6 +172,13 @@ def test_user_guide_names_the_navigation_label():
         assert f'**{label}**' in text and '**Recent X**' not in text, path
 
 
+def test_local_review_states_the_mc4_fixture_mapping():
+    reasons = subsection('M1 reasons')
+    mapping = ('The listed codes map first. MC4 maps `recent_x_route_unavailable`, `invalid_recent_x_source_time` and each code that the offline file read raises '
+               'to 503 `recent_x_fixture_unavailable`.')
+    assert mapping in reasons and reasons.index(mapping) < reasons.index('another code that starts with `invalid_`')
+
+
 def test_e54_no_changed_section_makes_a_claim_without_its_bound():
     text = section(REVIEW, M1_HEADING) + section(REVIEW, '## Periodic recent-X collection status')
     for claim in ('never dispatches twice', 'every window', 'all assessments', 'every assessment', 'all windows', 'all attempts', 'every attempt'):
