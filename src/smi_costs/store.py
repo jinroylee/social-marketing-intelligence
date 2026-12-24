@@ -1,8 +1,12 @@
 """PostgreSQL accounting owner; external meters supply explicit synthetic inputs."""
 
 from collections.abc import Callable
+from contextlib import contextmanager
+from datetime import timezone
 from decimal import Context, Decimal, localcontext
 from pathlib import Path
+import json
+import re
 import uuid
 
 from psycopg.types.json import Jsonb
@@ -11,8 +15,9 @@ from smi_ingestion.db import Database
 from smi_ingestion.evidence import EvidenceError
 from smi_ingestion.evidence_sets import ActorContext
 
+from . import ledger
 from .contracts import CostScope, amount, decimal, text, timestamp
-from .reconciliation import reconcile_usage, recover_meter, resolved_entries, recovered_failures
+from .reconciliation import reconcile_usage, recover_meter
 from smi_costs import codes as cost_codes
 
 
@@ -112,38 +117,340 @@ class UsageAccounting:
 
     def _allowance(self, connection, scope_id):
         scope = self._scope(connection, scope_id)
+        terms = ledger.STRICT.terms(_python_fields(scope, ledger.SCOPE_SCALARS))
         control = connection.execute('SELECT * FROM cost_ceilings WHERE workspace_id=%s AND scope_id=%s',
                                      (self.workspace_id, scope_id)).fetchone()
         entries = connection.execute('SELECT e.measurement_id,e.kind,e.body FROM cost_entries e JOIN cost_operations o ON o.id=e.operation_id '
                                      'WHERE o.workspace_id=%s AND o.scope_id=%s', (self.workspace_id, scope_id)).fetchall()
         reconciliations = connection.execute('SELECT r.body FROM cost_reconciliations r JOIN cost_operations o ON o.id=r.operation_id '
                                             'WHERE o.workspace_id=%s AND o.scope_id=%s', (self.workspace_id, scope_id)).fetchall()
-        resolved = resolved_entries(reconciliations)
         recoveries = connection.execute('SELECT r.body FROM cost_meter_recoveries r JOIN cost_operations o ON o.id=r.operation_id '
                                        'WHERE o.workspace_id=%s AND o.scope_id=%s', (self.workspace_id, scope_id)).fetchall()
-        recovered = recovered_failures(recoveries)
         pending = connection.execute("SELECT a.reserved_amount FROM cost_admissions a JOIN cost_operations o ON o.id=a.operation_id "
                                      "WHERE o.workspace_id=%s AND o.scope_id=%s AND a.state='dispatched'", (self.workspace_id, scope_id)).fetchall()
-        with localcontext(Context(prec=80)):
-            actual = sum((Decimal(e['body']['amount']) for e in entries if e['kind'] == 'usage'), Decimal(0))
-            declared = sum((Decimal(e['body']['amount']) for e in entries if e['kind'] == 'commitment' and e['measurement_id'] not in resolved), Decimal(0))
-            outstanding = declared + sum((Decimal(p['reserved_amount']) for p in pending if p['reserved_amount'] is not None), Decimal(0))
-            available = max(Decimal(0), control['amount'] - actual - outstanding) if control else None
-            over = max(Decimal(0), actual - control['amount']) if control else None
-        metered = scope['classification'] == 'metered'
-        reason = (cost_codes.COST_CONTROL_MISSING if metered and not control else cost_codes.COST_SCOPE_PAUSED if control and control['paused']
-                  else cost_codes.COST_COVERAGE_UNAVAILABLE if metered and any(
-                      (e['kind'] == 'meter_failure' and e['measurement_id'] not in recovered)
-                      or (e['kind'] in {'unknown', 'meter_failure'} and e['measurement_id'] not in resolved) for e in entries) else None)
+        figures = ledger.allowance_figures(
+            terms['classification'], _strict_control(control), [_strict_entry(e, terms['currency']) for e in entries],
+            ledger.resolved_ids(_strict_ids(r['body'], key) for r in reconciliations for key in ('commitment_ids', 'uncertainty_ids')),
+            ledger.resolved_ids(_strict_ids(r['body'], 'failure_ids') for r in recoveries),
+            [None if p['reserved_amount'] is None else _strict_numeric(p['reserved_amount']) for p in pending])
         return {'scope_id': scope_id, 'currency': scope['currency'], 'period_start': scope['period_start'], 'period_end': scope['period_end'],
                 'classification': scope['classification'], 'ceiling_amount': amount(control['amount']) if control else None,
                 'paused': control['paused'] if control else False,
                 'operator_id': control['operator_id'] if control else None,
                 'updated_at': control['updated_at'].isoformat() if control else None,
-                'actual_amount': amount(actual), 'outstanding_amount': amount(outstanding), 'declared_commitment_amount': amount(declared),
-                'available_amount': amount(available) if available is not None else None,
-                'over_ceiling_amount': amount(over) if over is not None else None,
-                'enforced_monetary_control': metered and control is not None, 'blocked_reason': reason}
+                'actual_amount': amount(figures['actual']), 'outstanding_amount': amount(figures['outstanding']),
+                'declared_commitment_amount': amount(figures['declared']),
+                'available_amount': ledger.shown(figures['available']), 'over_ceiling_amount': ledger.shown(figures['over']),
+                'enforced_monetary_control': figures['enforced'], 'blocked_reason': figures['blocked_reason']}
+
+    # Tolerant S1 reads (S26 AC6). Each runs in one REPEATABLE READ, READ ONLY snapshot and takes no row lock. The SQL
+    # selects each known JSON field as its type and text, so no stored document is decoded in Python; a value that its
+    # producer does not write is ``ledger.UNREADABLE`` in its own field.
+
+    def stored_scopes(self, actor: ActorContext, definitions: tuple[tuple[str, dict], ...] = (), *, limit: int = 50) -> dict:
+        """Read the stored state of each trusted definition and the stored scopes that no definition names.
+
+        ``definitions`` holds ``(scope_id, document)`` pairs. ``state`` is ``configured`` when the stored configuration equals
+        the document (SQL jsonb ``=``), ``not_configured`` without a stored scope, UNREADABLE when the stored configuration
+        is not an object or a known field fails its reader, else ``differs``. ``others`` holds at most ``limit`` stored
+        scopes by ``scope_id`` in code point order, each with its configuration and allowance view.
+        """
+        actor.require_workspace(self.workspace_id)
+        with self._snapshot() as (connection, checked):
+            views: dict[str, dict] = {}
+            states = []
+            for scope_id, document in definitions:
+                row = connection.execute(f'SELECT configuration = %s::jsonb AS same, {_json_select("configuration", "c", ledger.SCOPE_SCALARS)} '
+                                         'FROM cost_scopes WHERE workspace_id=%s AND scope_id=%s',
+                                         (json.dumps(document), self.workspace_id, scope_id)).fetchone()
+                if row is None:
+                    states.append({'state': 'not_configured', 'allowance': None})
+                    continue
+                if row['same']:
+                    state = 'configured'
+                else:
+                    kind, fields = _json_fields(row, 'c', ledger.SCOPE_SCALARS)
+                    decoded = ledger.TOLERANT.scope(kind, fields)
+                    state = ledger.UNREADABLE if any(v is ledger.UNREADABLE for v in decoded.values()) else 'differs'
+                states.append({'state': state, 'allowance': self._scope_view(connection, scope_id, checked, views)})
+            named = [scope_id for scope_id, _ in definitions]
+            total = connection.execute('SELECT count(*) AS n FROM cost_scopes WHERE workspace_id=%s AND NOT (scope_id = ANY(%s))',
+                                       (self.workspace_id, named)).fetchone()['n']
+            rows = connection.execute('SELECT scope_id FROM cost_scopes WHERE workspace_id=%s AND NOT (scope_id = ANY(%s)) '
+                                      'ORDER BY scope_id COLLATE "C" LIMIT %s', (self.workspace_id, named, limit)).fetchall()
+            others = []
+            for row in rows:
+                view = self._scope_view(connection, row['scope_id'], checked, views)
+                others.append({'scope_id': row['scope_id'], 'configuration': views[row['scope_id'] + '\x00scope'], 'allowance': view})
+        return {'definitions': states, 'others': others, 'other_count': total, 'checked_at': checked.isoformat()}
+
+    def allowance_view(self, scope_id: str, actor: ActorContext) -> dict:
+        """The tolerant allowance view of one stored scope (S26 AC12); an unknown scope raises ``cost_scope_not_found``."""
+        actor.require_workspace(self.workspace_id)
+        with self._snapshot() as (connection, checked):
+            return self._scope_view(connection, scope_id, checked, {})
+
+    def operation_view(self, operation_id: str, actor: ActorContext) -> dict:
+        """The tolerant view of one operation: each key of ``read``, its scope's allowance view and its result statement."""
+        actor.require_workspace(self.workspace_id)
+        try:
+            operation_id = str(uuid.UUID(operation_id))
+        except (ValueError, TypeError, AttributeError):
+            raise EvidenceError(cost_codes.COST_OPERATION_NOT_FOUND) from None
+        with self._snapshot() as (connection, checked):
+            view = self._operation_view(connection, operation_id, checked, {})
+        if view is None:
+            raise EvidenceError(cost_codes.COST_OPERATION_NOT_FOUND)
+        return view
+
+    def operation_page(self, actor: ActorContext, *, scope_id: str | None = None, after: tuple[int, int, str] | None = None,
+                       limit: int = 25) -> dict | None:
+        """One page of operation views, newest ``created_at`` first, then ``operation_id`` descending.
+
+        ``after`` is ``(rank, microseconds, operation_id)`` of the last row of the previous page (rank 1 for ``infinity``,
+        -1 for ``-infinity``, else 0). The result is None when ``after`` names no stored operation that the scope filter
+        keeps. An unknown ``scope_id`` raises ``cost_scope_not_found``. ``positions`` holds the order key of each row.
+        """
+        actor.require_workspace(self.workspace_id)
+        with self._snapshot() as (connection, checked):
+            if scope_id is not None and connection.execute('SELECT 1 FROM cost_scopes WHERE workspace_id=%s AND scope_id=%s',
+                                                           (self.workspace_id, scope_id)).fetchone() is None:
+                raise EvidenceError(cost_codes.COST_SCOPE_NOT_FOUND)
+            filtered = 'workspace_id=%s AND (%s::text IS NULL OR scope_id=%s)'
+            arguments = (self.workspace_id, scope_id, scope_id)
+            if after is not None:
+                found = connection.execute(f'SELECT 1 FROM cost_operations WHERE {filtered} AND id=%s AND {_ORDER_RANK}=%s AND {_ORDER_MICROS}=%s',
+                                           (*arguments, after[2], after[0], after[1])).fetchone()
+                if found is None:
+                    return None
+            total = connection.execute(f'SELECT count(*) AS n FROM cost_operations WHERE {filtered}', arguments).fetchone()['n']
+            condition = f' AND ({_ORDER_RANK}, {_ORDER_MICROS}, id) < (%s, %s, %s::uuid)' if after is not None else ''
+            rows = connection.execute(f'SELECT id, {_ORDER_RANK} AS rank, {_ORDER_MICROS} AS micros FROM cost_operations WHERE {filtered}{condition} '
+                                      f'ORDER BY rank DESC, micros DESC, id DESC LIMIT %s',
+                                      (*arguments, *(after if after is not None else ()), limit + 1)).fetchall()
+            views: dict[str, dict] = {}
+            operations = [self._operation_view(connection, str(row['id']), checked, views) for row in rows[:limit]]
+        return {'operations': operations, 'operation_count': total, 'more': len(rows) > limit,
+                'positions': [(row['rank'], int(row['micros']), str(row['id'])) for row in rows[:limit]], 'checked_at': checked.isoformat()}
+
+    def task_operation_views(self, task_id: str, actor: ActorContext) -> dict:
+        """The newest 100 operation views of one exact task, the allowance view of each scope that they name and the coverage."""
+        actor.require_workspace(self.workspace_id)
+        try:
+            task_id = str(uuid.UUID(task_id))
+        except (ValueError, TypeError, AttributeError):
+            raise EvidenceError(cost_codes.COST_TASK_ATTRIBUTION_NOT_FOUND) from None
+        with self._snapshot() as (connection, checked):
+            rows = connection.execute('SELECT id, scope_id FROM cost_operations WHERE workspace_id=%s AND task_id=%s '
+                                      'ORDER BY created_at DESC,id DESC LIMIT 101', (self.workspace_id, task_id)).fetchall()
+            views: dict[str, dict] = {}
+            operations = [self._operation_view(connection, str(row['id']), checked, views) for row in rows[:100]]
+            scopes = sorted({row['scope_id'] for row in rows[:100]})
+            allowances = [self._scope_view(connection, scope_id, checked, views) for scope_id in scopes]
+        return {'operations': operations, 'allowances': allowances, 'truncated': len(rows) > 100, 'limit': 100,
+                'coverage': 'recorded_attribution_only' if rows else 'unknown', 'checked_at': checked.isoformat()}
+
+    def scope_request(self, request_id: str, actor: ActorContext) -> dict | None:
+        """The saved claim of one operator form request ID, ``ledger.UNREADABLE`` when a column fails its reader, or None."""
+        actor.require_workspace(self.workspace_id)
+        with self.db.connect() as connection:
+            return self._claim(connection, request_id)
+
+    def configure_scope_request(self, scope: CostScope, actor: ActorContext, *, request_id: str, request_digest: str,
+                                definition: str, definition_digest: str) -> dict:
+        """Claim one operator form request ID and persist the scope in one transaction (S26 AC7).
+
+        A held request ID returns ``{outcome: 'held', claim}`` with the saved claim (or UNREADABLE) and writes nothing.
+        Otherwise the scope is inserted like ``configure_scope``: ``configured`` for a new scope, ``unchanged`` when the
+        stored configuration equals the document by the SQL jsonb ``=`` (a damaged stored document is a difference and is
+        not decoded). A different stored document raises ``cost_scope_conflict`` and the transaction keeps no claim.
+        """
+        actor.require_workspace(self.workspace_id, importing=True)
+        document = scope.document()
+        with self.db.connect() as connection:
+            claimed = connection.execute('INSERT INTO cost_scope_requests(workspace_id,request_id,scope_id,definition,definition_digest,'
+                                         "request_digest,outcome,operator_id) VALUES (%s,%s,%s,%s,%s,%s,'configured',%s) "
+                                         'ON CONFLICT DO NOTHING RETURNING request_id',
+                                         (self.workspace_id, request_id, scope.scope_id, definition, definition_digest, request_digest,
+                                          actor.actor_id)).fetchone()
+            if claimed is None:
+                return {'outcome': 'held', 'claim': self._claim(connection, request_id)}
+            inserted = connection.execute('INSERT INTO cost_scopes(workspace_id,scope_id,configuration,operator_id) VALUES (%s,%s,%s,%s) '
+                                          'ON CONFLICT DO NOTHING RETURNING scope_id',
+                                          (self.workspace_id, scope.scope_id, Jsonb(document), actor.actor_id)).fetchone()
+            if inserted is None:
+                same = connection.execute('SELECT configuration = %s::jsonb AS same FROM cost_scopes WHERE workspace_id=%s AND scope_id=%s',
+                                          (json.dumps(document), self.workspace_id, scope.scope_id)).fetchone()
+                if not same['same']:
+                    raise EvidenceError(cost_codes.COST_SCOPE_CONFLICT)
+                connection.execute("UPDATE cost_scope_requests SET outcome='unchanged' WHERE workspace_id=%s AND request_id=%s",
+                                   (self.workspace_id, request_id))
+            claim = self._claim(connection, request_id)
+        return {'outcome': 'configured' if inserted is not None else 'unchanged', 'claim': claim}
+
+    def _claim(self, connection, request_id):
+        row = connection.execute('SELECT request_id, scope_id, definition, definition_digest, request_digest, outcome, operator_id, '
+                                 'CASE WHEN isfinite(recorded_at) THEN recorded_at END AS recorded_at, isfinite(recorded_at) AS recorded_finite '
+                                 'FROM cost_scope_requests WHERE workspace_id=%s AND request_id=%s', (self.workspace_id, request_id)).fetchone()
+        if row is None:
+            return None
+        values = {name: ledger.text(('string', row[name])) for name in ('scope_id', 'definition', 'operator_id')}
+        values.update({name: row[name] if _DIGEST.fullmatch(row[name]) else ledger.UNREADABLE for name in ('definition_digest', 'request_digest')})
+        values['outcome'] = ledger.closed(frozenset({'configured', 'unchanged'}))(('string', row['outcome']))
+        values['recorded_at'] = row['recorded_at'].isoformat() if row['recorded_finite'] else ledger.UNREADABLE
+        if any(value is ledger.UNREADABLE for value in values.values()):
+            return ledger.UNREADABLE
+        return {'request_id': row['request_id'], **values}
+
+    @contextmanager
+    def _snapshot(self):
+        with self.db.connect() as connection:
+            connection.execute('SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY')
+            checked = connection.execute('SELECT transaction_timestamp() AS t').fetchone()['t'].astimezone(timezone.utc)
+            yield connection, checked
+
+    def _scope_view(self, connection, scope_id, checked, views):
+        """The allowance view of one scope in this snapshot; ``views`` caches it by scope ID (and its decoded scope)."""
+        if scope_id in views:
+            return views[scope_id]
+        row = connection.execute(f'SELECT {_json_select("configuration", "c", ledger.SCOPE_SCALARS)}, operator_id, {_time("created_at")} '
+                                 'FROM cost_scopes WHERE workspace_id=%s AND scope_id=%s', (self.workspace_id, scope_id)).fetchone()
+        if row is None:
+            raise EvidenceError(cost_codes.COST_SCOPE_NOT_FOUND)
+        kind, fields = _json_fields(row, 'c', ledger.SCOPE_SCALARS)
+        scope = ledger.TOLERANT.scope(kind, fields)
+        control = connection.execute(f'SELECT amount::text AS amount, paused, operator_id, {_time("updated_at")} FROM cost_ceilings '
+                                     'WHERE workspace_id=%s AND scope_id=%s', (self.workspace_id, scope_id)).fetchone()
+        figure_fields = ('amount', 'units', 'currency', 'reason')
+        entries = connection.execute(f'SELECT e.measurement_id, e.kind, {_json_select("e.body", "b", figure_fields)} FROM cost_entries e '
+                                     'JOIN cost_operations o ON o.workspace_id=e.workspace_id AND o.id=e.operation_id '
+                                     'WHERE o.workspace_id=%s AND o.scope_id=%s', (self.workspace_id, scope_id)).fetchall()
+        reconciliations = connection.execute(f'SELECT {_json_select("r.body", "b", (), ledger.RECONCILIATION_LISTS)} FROM cost_reconciliations r '
+                                             'JOIN cost_operations o ON o.workspace_id=r.workspace_id AND o.id=r.operation_id '
+                                             'WHERE o.workspace_id=%s AND o.scope_id=%s', (self.workspace_id, scope_id)).fetchall()
+        recoveries = connection.execute(f'SELECT {_json_select("r.body", "b", (), ledger.RECOVERY_LISTS)} FROM cost_meter_recoveries r '
+                                        'JOIN cost_operations o ON o.workspace_id=r.workspace_id AND o.id=r.operation_id '
+                                        'WHERE o.workspace_id=%s AND o.scope_id=%s', (self.workspace_id, scope_id)).fetchall()
+        pending = connection.execute("SELECT a.reserved_amount::text AS reserved FROM cost_admissions a JOIN cost_operations o "
+                                     "ON o.workspace_id=a.workspace_id AND o.id=a.operation_id "
+                                     "WHERE o.workspace_id=%s AND o.scope_id=%s AND a.state='dispatched'", (self.workspace_id, scope_id)).fetchall()
+        operations = connection.execute('SELECT count(*) AS n FROM cost_operations WHERE workspace_id=%s AND scope_id=%s',
+                                        (self.workspace_id, scope_id)).fetchone()['n']
+        decoded = [ledger.TOLERANT.figure_entry(e['kind'], e['measurement_id'], *_json_fields(e, 'b', figure_fields), scope['currency'])
+                   for e in entries]
+        lists = [_json_fields(r, 'b', (), ledger.RECONCILIATION_LISTS)[1] for r in reconciliations]
+        resolved = ledger.resolved_ids(ledger.id_list(*fields[name]) for fields in lists for name in ledger.RECONCILIATION_LISTS)
+        recovered = ledger.resolved_ids(ledger.id_list(*_json_fields(r, 'b', (), ledger.RECOVERY_LISTS)[1]['failure_ids']) for r in recoveries)
+        figures = ledger.allowance_figures(
+            scope['classification'],
+            {'amount': ledger.numeric(_column(control['amount'])), 'paused': control['paused']} if control else None,
+            decoded, resolved, recovered, [None if p['reserved'] is None else ledger.numeric(_column(p['reserved'])) for p in pending])
+
+        def size(values):
+            return ledger.UNREADABLE if values is ledger.UNREADABLE else len(values)
+        unknown = ledger.UNREADABLE if ledger.UNREADABLE in (figures['open_uncertainty'], figures['open_commitments']) else bool(
+            figures['open_uncertainty'] or figures['open_commitments'])
+        view = {'scope_id': scope_id, 'currency': scope['currency'], 'period_start': scope['period_start'], 'period_end': scope['period_end'],
+                'classification': scope['classification'],
+                'ceiling_amount': ledger.shown(ledger.numeric(_column(control['amount']))) if control else None,
+                'paused': control['paused'] if control else False,
+                'operator_id': ledger.text(_column(control['operator_id'])) if control else None,
+                'updated_at': _time_value(control, 'updated_at') if control else None,
+                'actual_amount': ledger.shown(figures['actual']), 'outstanding_amount': ledger.shown(figures['outstanding']),
+                'declared_commitment_amount': ledger.shown(figures['declared']),
+                'available_amount': ledger.shown(figures['available']), 'over_ceiling_amount': ledger.shown(figures['over']),
+                'enforced_monetary_control': figures['enforced'], 'blocked_reason': figures['blocked_reason'],
+                'rate_version': scope['rate_version'], 'measurement_basis': scope['measurement_basis'],
+                'enforcement_basis': ledger.enforcement_basis(scope, figures['enforced']),
+                'operation_count': operations, 'entry_count': len(entries), 'reconciliation_count': len(reconciliations),
+                'meter_recovery_count': len(recoveries), 'unresolved_commitment_count': size(figures['open_commitments']),
+                'unresolved_uncertainty_count': size(figures['open_uncertainty']),
+                'unrecovered_meter_failure_count': size(figures['open_failures']), 'unknown_cost': unknown,
+                'checked_at': checked.isoformat()}
+        view['result_statement'] = ledger.scope_statement(view, ledger.decision(view, scope, checked))
+        views[scope_id] = view
+        shown_scope = {name: ledger.shown(value) for name, value in scope.items() if name != 'measurement_basis' or fields['measurement_basis'] != ledger.MISSING}
+        views[scope_id + '\x00scope'] = {**shown_scope, 'operator_id': ledger.text(_column(row['operator_id'])),
+                                         'configured_at': _time_value(row, 'created_at')}
+        return view
+
+    def _operation_view(self, connection, operation_id, checked, views):
+        row = connection.execute(f'SELECT id, request_id, scope_id, actor_id, actor_kind, method, task_id, attempt_id, {_time("created_at")} '
+                                 'FROM cost_operations WHERE workspace_id=%s AND id=%s', (self.workspace_id, operation_id)).fetchone()
+        if row is None:
+            return None
+        allowance = self._scope_view(connection, row['scope_id'], checked, views)
+        scope_display = views[row['scope_id'] + '\x00scope']
+        terms = {name: scope_display.get(name, 'synthetic') for name in ('classification', 'currency', 'service', 'provider', 'measurement_basis')}
+        terms.update(period_start=scope_display['period_start'], period_end=scope_display['period_end'], rate_version=scope_display['rate_version'])
+        admission = connection.execute('SELECT max_units::text AS max_units, reserved_amount::text AS reserved_amount, state, reason '
+                                       'FROM cost_admissions WHERE workspace_id=%s AND operation_id=%s', (self.workspace_id, operation_id)).fetchone()
+        entry_fields = (*ledger.ENTRY_SCALARS,)
+        entries = connection.execute(f'SELECT measurement_id, kind, {_json_select("body", "b", entry_fields, (), ledger.ENTRY_ACTORS)}, {_time("recorded_at")} '
+                                     'FROM cost_entries WHERE workspace_id=%s AND operation_id=%s ORDER BY recorded_at, measurement_id',
+                                     (self.workspace_id, operation_id)).fetchall()
+        reconciliations = connection.execute(
+            f'SELECT reconciliation_id, measurement_id, {_json_select("body", "b", ledger.RECONCILIATION_SCALARS, ledger.RECONCILIATION_LISTS, ledger.OPERATOR_ACTORS)}, '
+            f'{_time("recorded_at")} FROM cost_reconciliations WHERE workspace_id=%s AND operation_id=%s ORDER BY recorded_at, reconciliation_id',
+            (self.workspace_id, operation_id)).fetchall()
+        recoveries = connection.execute(
+            f'SELECT recovery_id, {_json_select("body", "b", ledger.RECOVERY_SCALARS, ledger.RECOVERY_LISTS, ledger.OPERATOR_ACTORS)}, '
+            f'{_time("recorded_at")} FROM cost_meter_recoveries WHERE workspace_id=%s AND operation_id=%s ORDER BY recorded_at, recovery_id',
+            (self.workspace_id, operation_id)).fetchall()
+        decoder = ledger.TOLERANT
+        entry_views, figure_entries = [], []
+        for e in entries:
+            kind, fields = _json_fields(e, 'b', entry_fields, (), ledger.ENTRY_ACTORS)
+            body = decoder.body(kind, fields, ledger.ENTRY_REQUIRED[e['kind']], ledger.ENTRY_OPTIONAL.get(e['kind'], ()), ledger.ENTRY_READERS)
+            if e['kind'] in ('forecast', 'commitment') and kind == 'object' and not ledger.currency_matches(fields['currency'], terms['currency']):
+                body = {name: ledger.UNREADABLE for name in body}
+            entry_views.append({'measurement_id': e['measurement_id'], 'kind': e['kind'], **{k: ledger.shown(v) for k, v in body.items()},
+                                'recorded_at': _time_value(e, 'recorded_at')})
+            figure_entries.append(decoder.figure_entry(e['kind'], e['measurement_id'], kind, fields, terms['currency']))
+        reconciliation_views, figure_reconciliations = [], []
+        for r in reconciliations:
+            kind, fields = _json_fields(r, 'b', ledger.RECONCILIATION_SCALARS, ledger.RECONCILIATION_LISTS, ledger.OPERATOR_ACTORS)
+            body = decoder.body(kind, fields, ledger.RECONCILIATION_REQUIRED, ledger.RECONCILIATION_OPTIONAL, ledger.RECONCILIATION_READERS)
+            reconciliation_views.append({'reconciliation_id': r['reconciliation_id'], 'measurement_id': r['measurement_id'], **body,
+                                         'recorded_at': _time_value(r, 'recorded_at')})
+            figure_reconciliations.append({'measurement_id': r['measurement_id'], 'settle_admission': body['settle_admission'],
+                                           'commitment_ids': body['commitment_ids'], 'uncertainty_ids': body['uncertainty_ids']})
+        recovery_views = []
+        for r in recoveries:
+            kind, fields = _json_fields(r, 'b', ledger.RECOVERY_SCALARS, ledger.RECOVERY_LISTS, ledger.OPERATOR_ACTORS)
+            body = decoder.body(kind, fields, ledger.RECOVERY_REQUIRED, ledger.RECOVERY_OPTIONAL, ledger.RECOVERY_READERS)
+            recovery_views.append({'recovery_id': r['recovery_id'], **body, 'recorded_at': _time_value(r, 'recorded_at')})
+        decoded_admission = None
+        if admission is not None:
+            decoded_admission = {'max_units': ledger.numeric(_column(admission['max_units'])),
+                                 'reserved_amount': None if admission['reserved_amount'] is None else ledger.numeric(_column(admission['reserved_amount'])),
+                                 'state': ledger.closed(ledger.ADMISSION_STATES)(_column(admission['state'])),
+                                 'reason': None if admission['reason'] is None else ledger.text(_column(admission['reason']))}
+        scope_terms = {**terms, 'measurement_basis': scope_display.get('measurement_basis', 'synthetic')}
+        figures = ledger.operation_figures(operation_id, scope_terms, decoded_admission, figure_entries, figure_reconciliations,
+                                           [{'failure_ids': view['failure_ids']} for view in recovery_views], allowance['enforced_monetary_control'])
+        provider_reported = figures['provider_reported']
+        view = {'operation_id': operation_id, 'workspace_id': self.workspace_id, 'request_id': ledger.text(_column(row['request_id'])),
+                'scope': scope_display, 'actor': {'actor_id': ledger.text(_column(row['actor_id'])),
+                                                  'kind': ledger.closed(ledger.ACTOR_KINDS)(_column(row['actor_kind']))},
+                'method': ledger.text(_column(row['method'])),
+                'task_id': str(row['task_id']) if row['task_id'] else None, 'attempt_id': str(row['attempt_id']) if row['attempt_id'] else None,
+                'created_at': _time_value(row, 'created_at'), 'entries': entry_views, 'reconciliations': reconciliation_views,
+                'unresolved': figures['unresolved'], 'meter_recoveries': recovery_views,
+                'limits': {'known_unit_bound': ledger.shown(decoded_admission['max_units']) if decoded_admission else None,
+                           'known_charge_bound': ledger.shown(decoded_admission['reserved_amount']) if decoded_admission else None,
+                           'bound_status': figures['bound_status'], 'billing_lag_bound': None, 'billing_state': figures['billing_state'],
+                           'meter_health': figures['meter_health'], 'enforcement_basis': figures['enforcement_basis'],
+                           'zero_overshoot_guaranteed': False},
+                'actuals': {'amount': ledger.shown(figures['total']),
+                            'synthetic': ledger.UNREADABLE if provider_reported is ledger.UNREADABLE else not provider_reported,
+                            'commercial_charge': ledger.UNREADABLE if provider_reported is ledger.UNREADABLE else None if provider_reported else False},
+                'forecasts': {'amount': ledger.shown(figures['forecasts'])}, 'commitments': {'amount': ledger.shown(figures['commitments'])},
+                'coverage': {'status': figures['status'], 'unknown_cost': figures['unknown_cost']},
+                'admission': {k: ledger.shown(v) for k, v in decoded_admission.items()} if decoded_admission else None,
+                'allowance': allowance, 'enforced_monetary_control': allowance['enforced_monetary_control']}
+        view['result_statement'] = ledger.operation_statement(view)
+        return view
 
     def begin_operation(self, scope_id: str, actor: ActorContext, *, request_id: str, method: str,
                         task_id: str | None = None, attempt_id: str | None = None) -> dict:
@@ -360,51 +667,146 @@ class UsageAccounting:
             entries = connection.execute('SELECT * FROM cost_entries WHERE workspace_id=%s AND operation_id=%s ORDER BY recorded_at,measurement_id', (self.workspace_id, operation_id)).fetchall()
             reconciliations = connection.execute('SELECT * FROM cost_reconciliations WHERE workspace_id=%s AND operation_id=%s ORDER BY recorded_at,reconciliation_id', (self.workspace_id, operation_id)).fetchall()
             recoveries = connection.execute('SELECT * FROM cost_meter_recoveries WHERE workspace_id=%s AND operation_id=%s ORDER BY recorded_at,recovery_id', (self.workspace_id, operation_id)).fetchall()
+        terms = ledger.STRICT.terms(_python_fields(scope, ledger.SCOPE_SCALARS))
+        figures = ledger.operation_figures(
+            operation_id, terms, _strict_admission(admission), [_strict_entry(e, terms['currency']) for e in entries],
+            [{'measurement_id': r['measurement_id'],
+              'settle_admission': ledger.STRICT.read(ledger.boolean, ledger.from_python(r['body'].get('settle_admission'), 'settle_admission' in r['body'])),
+              'commitment_ids': _strict_ids(r['body'], 'commitment_ids'), 'uncertainty_ids': _strict_ids(r['body'], 'uncertainty_ids')}
+             for r in reconciliations],
+            [{'failure_ids': _strict_ids(r['body'], 'failure_ids')} for r in recoveries], allowance['enforced_monetary_control'])
         entries = [{'measurement_id': e['measurement_id'], 'kind': e['kind'], **e['body'], 'recorded_at': e['recorded_at'].isoformat()} for e in entries]
-        actual = [Decimal(e['amount']) for e in entries if e['kind'] == 'usage']
-        resolved = resolved_entries(reconciliations)
-        unresolved = {kind + '_ids': sorted(e['measurement_id'] for e in entries if e['kind'] in kinds and e['measurement_id'] not in resolved)
-                      for kind, kinds in (('commitment', {'commitment'}), ('uncertainty', {'unknown', 'meter_failure'}))}
-        recovered = recovered_failures(recoveries)
-        unresolved['meter_failure_ids'] = sorted(e['measurement_id'] for e in entries if e['kind'] == 'meter_failure' and e['measurement_id'] not in recovered)
-        kinds = {e['kind'] for e in entries}
-        pending_cost = bool(unresolved['commitment_ids'] or unresolved['uncertainty_ids'] or admission and admission['state'] == 'dispatched')
-        final_id = next((r['measurement_id'] for r in reconciliations if r['body']['settle_admission']), f'admission:{operation_id}')
-        bounded_usage = next((e for e in entries if e['measurement_id'] == final_id and e['kind'] == 'usage'), None)
-        bound_status = ('not_recorded' if not admission else 'violated'
-                        if bounded_usage and Decimal(bounded_usage['units']) > admission['max_units'] else 'within_bound'
-                        if bounded_usage else 'unverified' if any(e.get('reason') in cost_codes.METER_FAILURE_REASONS for e in entries)
-                        else 'declared')
-        provider_reported = scope.get('measurement_basis') == 'provider_reported'
-        status = ('meter_failure' if unresolved['meter_failure_ids'] else 'unknown'
-                  if unresolved['uncertainty_ids'] or scope['classification'] == 'metered' and pending_cost
-                  else 'forecast_only' if scope['classification'] == 'forecast_only'
-                  else ('provider_reported' if provider_reported else 'synthetic_measured') if actual else 'unmeasured')
-        with localcontext(Context(prec=80)):
-            total = amount(sum(actual, Decimal(0))) if actual else None
-            estimates = {kind + 's': {'amount': amount(sum((Decimal(e['amount']) for e in entries if e['kind'] == kind and e['measurement_id'] not in resolved), Decimal(0)))
-                         if kind in kinds else None} for kind in ('forecast', 'commitment')}
+        provider_reported = figures['provider_reported']
         return {'operation_id': operation_id, 'workspace_id': self.workspace_id, 'request_id': row['request_id'],
                 'scope': scope, 'actor': {'actor_id': row['actor_id'], 'kind': row['actor_kind']}, 'method': row['method'],
                 'task_id': str(row['task_id']) if row['task_id'] else None, 'attempt_id': str(row['attempt_id']) if row['attempt_id'] else None,
                 'created_at': row['created_at'].isoformat(), 'entries': entries,
                 'reconciliations': [{'reconciliation_id': r['reconciliation_id'], 'measurement_id': r['measurement_id'],
                                      **r['body'], 'recorded_at': r['recorded_at'].isoformat()} for r in reconciliations],
-                'unresolved': unresolved,
+                'unresolved': figures['unresolved'],
                 'meter_recoveries': [{'recovery_id': r['recovery_id'], **r['body'],
                                      'recorded_at': r['recorded_at'].isoformat()} for r in recoveries],
                 'limits': {'known_unit_bound': amount(admission['max_units']) if admission else None,
                            'known_charge_bound': amount(admission['reserved_amount']) if admission and admission['reserved_amount'] is not None else None,
-                           'bound_status': bound_status,
-                           'billing_lag_bound': None,
-                           'billing_state': 'forecast_only' if scope['classification'] == 'forecast_only'
-                           else cost_codes.AWAITING_FINAL_MEASUREMENT if pending_cost
-                           else 'final_measurement_recorded' if reconciliations or admission and admission['state'] == 'settled'
-                           else 'no_final_report_recorded',
-                           'meter_health': 'failed' if unresolved['meter_failure_ids'] else 'recovered' if recoveries else 'no_failure_recorded',
-                           'enforcement_basis': ('declared_source_commitment_only' if (scope['service'], scope['provider']) in {('tiktok-keyword', 'brightdata'), ('recent-search', 'x')} and provider_reported else 'declared_bounded_provider_contract' if provider_reported else 'bounded_synthetic_service_contract_only') if allowance['enforced_monetary_control'] else 'no_enforced_monetary_ceiling',
+                           'bound_status': figures['bound_status'], 'billing_lag_bound': None, 'billing_state': figures['billing_state'],
+                           'meter_health': figures['meter_health'], 'enforcement_basis': figures['enforcement_basis'],
                            'zero_overshoot_guaranteed': False},
-                'actuals': {'amount': total, 'synthetic': not provider_reported, 'commercial_charge': None if provider_reported else False},
-                **estimates, 'coverage': {'status': status, 'unknown_cost': status not in {'synthetic_measured', 'provider_reported'}},
+                'actuals': {'amount': ledger.shown(figures['total']), 'synthetic': not provider_reported,
+                            'commercial_charge': None if provider_reported else False},
+                'forecasts': {'amount': ledger.shown(figures['forecasts'])}, 'commitments': {'amount': ledger.shown(figures['commitments'])},
+                'coverage': {'status': figures['status'], 'unknown_cost': figures['unknown_cost']},
                 'admission': {k: amount(v) if isinstance(v, Decimal) else v for k, v in admission.items()} if admission else None,
                 'allowance': allowance, 'enforced_monetary_control': allowance['enforced_monetary_control']}
+
+
+# Strict decoding: the decoded row of a strict read becomes the inputs of the ledger figures; a value that its
+# producer does not write raises ``ledger.DamagedValue`` before any caller acts on it.
+
+def _python_fields(document, scalars):
+    holder = document if isinstance(document, dict) else {}
+    fields = {}
+    for path in scalars:
+        keys = path if isinstance(path, tuple) else (path,)
+        value, present = holder, True
+        for key in keys:
+            if isinstance(value, dict) and key in value:
+                value = value[key]
+            else:
+                value, present = None, False
+                break
+        fields[path] = ledger.from_python(value, present)
+    return fields
+
+
+def _strict_entry(row, scope_currency):
+    body = row['body']
+    return ledger.STRICT.figure_entry(row['kind'], row['measurement_id'], ledger.from_python(body)[0],
+                                      _python_fields(body, ledger.ENTRY_SCALARS), scope_currency)
+
+
+def _strict_ids(body, key):
+    holder = body if isinstance(body, dict) else {}
+    return ledger.STRICT.check(ledger.id_list(*ledger.python_ids(holder.get(key), key in holder)))
+
+
+def _strict_numeric(value):
+    return ledger.STRICT.read(ledger.numeric, ('string', str(value)) if isinstance(value, Decimal) else ledger.from_python(value))
+
+
+def _strict_control(control):
+    if control is None:
+        return None
+    return {'amount': _strict_numeric(control['amount']), 'paused': control['paused']}
+
+
+def _strict_admission(admission):
+    if admission is None:
+        return None
+    return {'max_units': _strict_numeric(admission['max_units']),
+            'reserved_amount': None if admission['reserved_amount'] is None else _strict_numeric(admission['reserved_amount']),
+            'state': ledger.STRICT.read(ledger.closed(ledger.ADMISSION_STATES), ledger.from_python(admission['state']))}
+
+
+# Tolerant fetch (S26 AC6): SQL that selects each known field of a JSON column as its ``jsonb_typeof`` and its ``#>>``
+# text, each ID list as its type, its length and the type and text of its first 202 elements, and each actor record as
+# its type, its two fields and its key count. Field paths are fixed names of this module, never request input.
+
+_DIGEST = re.compile(r'[0-9a-f]{64}')
+_ORDER_RANK = "(CASE WHEN created_at = 'infinity' THEN 1 WHEN created_at = '-infinity' THEN -1 ELSE 0 END)"
+_ORDER_MICROS = "(CASE WHEN isfinite(created_at) THEN trunc(EXTRACT(EPOCH FROM created_at) * 1000000) ELSE 0 END)"
+
+
+def _path(path):
+    keys = path if isinstance(path, tuple) else (path,)
+    return "'{" + ','.join(keys) + "}'"
+
+
+def _json_select(column, alias, scalars=(), lists=(), actors=()):
+    parts = [f'jsonb_typeof({column}) AS {alias}__kind']
+    for index, path in enumerate(scalars):
+        parts.append(f'jsonb_typeof({column} #> {_path(path)}) AS {alias}_s{index}_t')
+        parts.append(f'{column} #>> {_path(path)} AS {alias}_s{index}_v')
+    for index, name in enumerate(lists):
+        value = f"({column} -> '{name}')"
+        source = f"jsonb_array_elements(CASE WHEN jsonb_typeof({value}) = 'array' THEN {value} ELSE '[]'::jsonb END) WITH ORDINALITY AS a(v, i)"
+        parts.append(f'jsonb_typeof({value}) AS {alias}_l{index}_t')
+        parts.append(f"CASE WHEN jsonb_typeof({value}) = 'array' THEN jsonb_array_length({value}) END AS {alias}_l{index}_n")
+        parts.append(f'(SELECT array_agg(jsonb_typeof(v) ORDER BY i) FROM {source} WHERE i <= {ledger.FETCHED_IDS}) AS {alias}_l{index}_k')
+        parts.append(f"(SELECT array_agg(v #>> '{{}}' ORDER BY i) FROM {source} WHERE i <= {ledger.FETCHED_IDS}) AS {alias}_l{index}_e")
+    for index, name in enumerate(actors):
+        value = f"({column} -> '{name}')"
+        parts.append(f'jsonb_typeof({value}) AS {alias}_a{index}_t')
+        for key in ('actor_id', 'kind'):
+            parts.append(f"jsonb_typeof({value} -> '{key}') AS {alias}_a{index}_{key}_t")
+            parts.append(f"{value} ->> '{key}' AS {alias}_a{index}_{key}_v")
+        parts.append(f"CASE WHEN jsonb_typeof({value}) = 'object' THEN (SELECT count(*) FROM jsonb_object_keys({value})) END AS {alias}_a{index}_n")
+    return ', '.join(parts)
+
+
+def _json_fields(row, alias, scalars=(), lists=(), actors=()):
+    """The document type and the field map that ``_json_select`` selected for one row."""
+    fields = {}
+    for index, path in enumerate(scalars):
+        fields[path] = (row[f'{alias}_s{index}_t'], row[f'{alias}_s{index}_v'])
+    for index, name in enumerate(lists):
+        length = row[f'{alias}_l{index}_n']
+        kinds, elements = row[f'{alias}_l{index}_k'] or [], row[f'{alias}_l{index}_e'] or []
+        fields[name] = (row[f'{alias}_l{index}_t'], length, list(zip(kinds, elements)) if length is not None else None)
+    for index, name in enumerate(actors):
+        keys = row[f'{alias}_a{index}_n']
+        fields[name] = ((row[f'{alias}_a{index}_t'], None), (row[f'{alias}_a{index}_actor_id_t'], row[f'{alias}_a{index}_actor_id_v']),
+                        (row[f'{alias}_a{index}_kind_t'], row[f'{alias}_a{index}_kind_v']), None if keys is None else int(keys))
+    return row[f'{alias}__kind'], fields
+
+
+def _time(column):
+    return f'CASE WHEN isfinite({column}) THEN {column} END AS {column}, isfinite({column}) AS {column}_finite'
+
+
+def _time_value(row, column):
+    return row[column].isoformat() if row[f'{column}_finite'] else ledger.UNREADABLE
+
+
+def _column(value):
+    """A text, numeric or boolean column value as a JSON value for the readers."""
+    return ('null', None) if value is None else ('string', value) if isinstance(value, str) else ledger.from_python(value)
