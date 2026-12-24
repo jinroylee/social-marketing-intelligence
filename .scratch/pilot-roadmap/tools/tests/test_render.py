@@ -16,7 +16,7 @@ class Writer2(unittest.TestCase):
         self.addCleanup(shutil.rmtree, self.root)
         (self.root / "tools/tickets").mkdir(parents=True)
         (self.root / "harness/templates").mkdir(parents=True)
-        for name in ("tools/render.py", "tools/route.py", "harness/templates/COMPLETION.md"):
+        for name in ("tools/render.py", "tools/route.py", "tools/second_writer.py", "harness/templates/COMPLETION.md"):
             shutil.copy(PILOT / name, self.root / name)
         self.body = self.root / "body.txt"
         self.body.write_text("Build {T}.\n")
