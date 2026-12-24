@@ -141,3 +141,10 @@ Inputs: `reviews/S26-contract-gaps.md` (G1–G45, 12 items that cannot be tested
 - Status line: the S26-Q and S26-G marks are binding (they were "binding after the answer").
 - AC1: legacy spellings, statuses and page titles. AC5: the task owner read. AC7: owner returns `held`; no new owner code; check order names the server checks. AC9: forbidden list and AST rule. AC14: modules take API codes from `registry.mjs`. Interfaces: `codes.py` no longer changes; `cost_scopes` argument; `CostDefinitionRefusal`. Risk flags: driver-level damage, TR4 limit, registry scan, table count rows; size estimate raised.
 - Counts: 22 ACs; 161 edge rows (E01–E161); 60 parity rows (P01–P60).
+
+## Gate fix 1 (S26-GF1)
+
+- An independent acceptance check found that an F5 of row C6 (`cost_scope_conflict`, `cost_scope_request_conflict`) stayed when a later applied read changed the stored digest of the selected definition. The human then had no `acceptCurrent`, but the server fact was newer than the conflict.
+- The Answerer decided option (a) (`answers/S26-gf1-decisions.md`, `reviews/S26-constraints.md` S26-GF1): such a read replaces F5 with the changed-read F5, the row becomes C5, and the draft F2 stays. A scope that still conflicts is refused again on submit.
+- Contract changes: AC16 F5 end event e16, rows C5 and C6; AC17 world with three file versions, the S26-GF1 oracle, M26 and the `rules` result; edge row E162.
+- Counts after the fix: 22 ACs; 162 edge rows (E01–E162); 60 parity rows (P01–P60); 26 mutations.

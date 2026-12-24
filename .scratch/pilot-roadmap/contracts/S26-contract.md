@@ -161,7 +161,7 @@ An authorized operator sees actuals, commitments, forecasts and meter health and
       | F2 `selected` `{definition, definition_digest}` | `select` | (e1) `select` of another definition; (e2) `clearSelection`; (e3) `acceptCurrent` replaces its digest |
       | F3 `in_flight` `{request_id, body}` | `submit`; `resend` | (e4) `accepted`, (e5) `unchanged`, (e6) `duplicate`, (e7) `refused`, (e8) `conflict`, (e9) `uncertain`, each for that `request_id` |
       | F4 `uncertain` `{request_id, body}` | `uncertain` | (e10) a result of the `resend` other than `uncertain`; (e11) `discardUncertain` |
-      | F5 `conflict` `{reason, current_digest}` | `conflict` (`cost_definition_changed`, `cost_scope_conflict`, `cost_scope_request_conflict`); an applied `loaded` where the digest of the selected definition differs from F2 | (e12) `select`; (e13) `clearSelection`; (e14) `acceptCurrent` |
+      | F5 `conflict` `{reason, current_digest}` | `conflict` (`cost_definition_changed`, `cost_scope_conflict`, `cost_scope_request_conflict`); an applied `loaded` where the digest of the selected definition differs from F2 (no F5 before) | (e12) `select`; (e13) `clearSelection`; (e14) `acceptCurrent`; (e16) an applied `loaded` that changes the stored digest of the selected definition while F5 has the reason `cost_scope_conflict` or `cost_scope_request_conflict`: F5 becomes the changed-read F5 (reason `CHANGED_READ`, the new digest), and F2 stays (S26-GF1) |
       | F6 `receipt` `{status, read_floor}` | `accepted`, `unchanged`, `duplicate` | (e15) the first applied `loaded` with a read number not below `read_floor` |
       | F7 `last_read` | the first `loaded` | never |
 
@@ -185,8 +185,8 @@ An authorized operator sees actuals, commitments, forecasts and meter health and
       | C2 | F4 set (F5 set or not) | `resend`, `discardUncertain`; a changed digest shows as text (S26-G38) |
       | C3 | no F1 (before the first `loaded`, or `readFailed` with no F1) | none; the screen shows `spending.loading` or `spending.readFailed` |
       | C4 | F1 `allowed` false (not the spending operator) | none; the screen shows `spending.operatorRequired` |
-      | C5 | F5 set with `cost_definition_changed` or a changed read digest | `select`, `clearSelection`, `acceptCurrent` |
-      | C6 | F5 set with another reason | `select`, `clearSelection` |
+      | C5 | F5 set with `cost_definition_changed` or a changed read digest (also after e16 replaced an F5 of row C6, S26-GF1); the screen shows the "digest changed" notice | `select`, `clearSelection`, `acceptCurrent` |
+      | C6 | F5 set with another reason (`cost_scope_conflict`, `cost_scope_request_conflict`), until e16 | `select`, `clearSelection` |
       | C7 | F2 set, the definition `can_configure` | `select`, `clearSelection`, `submit` |
       | C8 | F2 set, the definition not in F1 or not `can_configure` | `select`, `clearSelection` |
       | C9 | no definition of F1 has `can_configure` | none; the screen shows `spending.form.nothingToConfigure` |
@@ -194,12 +194,12 @@ An authorized operator sees actuals, commitments, forecasts and meter health and
 
     - An event that the state does not offer changes nothing and has no effect.
 17. **AC17 — Model checker.** (S26 §UI; catalog C6.13; IMPLEM-011, IMPLEM-017)
-    - `tests/client/spending-form-check.mjs` explores each order of events up to the profile depth against a model world with two definitions (`alpha`, `beta`), a trusted file with two versions, a second tab that configures a definition, a lost response, a late result, an older read after a newer read and a language change.
+    - `tests/client/spending-form-check.mjs` explores each order of events up to the profile depth against a model world with two definitions (`alpha`, `beta`), a trusted file with three versions (two changes, so that a read can change the digest after a `cost_scope_conflict`), a second tab that configures a definition, a lost response, a late result, an older read after a newer read and a language change.
     - Event alphabet (fixed, 21 labels): `loaded(newer)`, `loaded(older)`, `readFailed`, `select(alpha)`, `select(beta)`, `clearSelection`, `acceptCurrent`, `submit`, `resend`, `discardUncertain`, `accepted`, `unchanged`, `duplicate`, `refused`, `conflict(cost_definition_changed)`, `conflict(cost_scope_conflict)`, `uncertain`, `lateResult`, `fileChanged`, `otherTabConfigures`, `localeChanged`. `focus` and `timer` map to `loaded` reads of the world.
     - The model computes each expected fact from the events and the rule text of AC16, not from the reducer state. An exemption cites a rule ID of AC16.
-    - The checker asserts R1–R10 with a positive oracle each, a no-stuck oracle (R9 with its exempt rows), a never-returns oracle (R8), the F1–F7 start and end events, and the control row in each reached state. Each event of the alphabet occurs in at least one path.
-    - `tests/client/spending-form.test.mjs` runs the default profile and 25 mutations: one for each of R1–R10 (M01–M10) and one for each fact end e1–e15 (M11–M25). Each mutation fails the checker.
-    - Default profile: depth 8, at most 2,000,000 states. `exhausted` is true when each state below depth 8 had each event of the alphabet applied. Deep profile: depth 12. The checker returns `{states, transitions, depth, exhausted, seconds}`; the test asserts `states`, `depth` and `exhausted`. `seconds` is recorded in `implementor/S26-report.md` for both profiles and is not asserted.
+    - The checker asserts R1–R10 and S26-GF1 (e16) with a positive oracle each, a no-stuck oracle (R9 with its exempt rows), a never-returns oracle (R8), the F1–F7 start and end events, and the control row in each reached state. Each event of the alphabet occurs in at least one path.
+    - `tests/client/spending-form.test.mjs` runs the default profile and 25 mutations: one for each of R1–R10 (M01–M10) and one for each fact end e1–e15 (M11–M25). `tests/client/spending-form-gf1.test.mjs` adds the mutation M26 for e16 (S26-GF1) and asserts that a transition of the default profile exercises the S26-GF1 oracle. Each mutation fails the checker.
+    - Default profile: depth 8, at most 2,000,000 states. `exhausted` is true when each state below depth 8 had each event of the alphabet applied. Deep profile: depth 12. The checker returns `{states, transitions, depth, exhausted, seconds, rules}` (`rules`: the oracle rules that a transition exercised); the test asserts `states`, `depth` and `exhausted`. `seconds` is recorded in `implementor/S26-report.md` for both profiles and is not asserted.
 18. **AC18 — Freshness.** (S26 §UI; S26-A05; S26-Q3)
     - Each S1 read goes through the S04 freshness utility with one key for each open read: `spending` (SR1), `spending-operations:` followed by the JSON text of `[scope, cursor]` (one SR2 page; `scope` and `cursor` are null for all scopes and the first page), `spending-operation:<operation_id>` (SR3), `spending-task:<task_id>` (SR4). Two different `(scope, cursor)` pairs give two different keys (G31). The reducer `read` effect of R6 is the only read outside a key.
     - SR2 pages (S26-G30): when a revalidation of the first page gives another `next_cursor`, the client drops the later pages and loads them again in order, up to the count of pages that were open.
@@ -386,6 +386,7 @@ An authorized operator sees actuals, commitments, forecasts and meter health and
 | E159 | C6.12 | One open `overview` view, fake clock, 5 intervals, 1 focus | `spending` key 6 reads; no other `fetch` | AC18 |
 | E160 | C6.10 | AC13 barrier: both workers wait after the operation insert | 1 adapter call; outcomes {`dispatched`, `cost_allowance_exhausted`} in either order | AC13 |
 | E161 | C6.3 | SR4 for a task of this workspace with no operation, and for an unknown task | 200 `operations` `[]`, `coverage` `unknown`; 404 `cost_task_attribution_not_found` with 0 cost owner calls | AC5 |
+| E162 | C6.13 | Operator; select `alpha` (digest `aaa…`), `submit`, 409 `cost_scope_conflict` (then the same with `cost_scope_request_conflict`); then an applied SR1 read with `alpha` digest `ccc…`, state `differs`. Controls: the read with the same digest `aaa…`; an F5 of `cost_definition_changed` and a read with another digest | before the read: row C6, `acceptCurrent` not offered; after: F5 `{reason: CHANGED_READ, current_digest: ccc…}`, row C5, offers `select`, `clearSelection`, `acceptCurrent`, F2 stays `{alpha, aaa…}`; `acceptCurrent` sets F2 to `ccc…` and sends nothing. Controls: F5 and row C6 stay; the `cost_definition_changed` F5 stays in row C5 | AC16, AC17 |
 
 - C7 not applicable: S26 adds no program launcher and no tool entry point.
 - C1.1, C1.2 and C1.8 not applicable: S26 matches no text inside text.
