@@ -148,3 +148,15 @@ Inputs: `reviews/S26-contract-gaps.md` (G1–G45, 12 items that cannot be tested
 - The Answerer decided option (a) (`answers/S26-gf1-decisions.md`, `reviews/S26-constraints.md` S26-GF1): such a read replaces F5 with the changed-read F5, the row becomes C5, and the draft F2 stays. A scope that still conflicts is refused again on submit.
 - Contract changes: AC16 F5 end event e16, rows C5 and C6; AC17 world with three file versions, the S26-GF1 oracle, M26 and the `rules` result; edge row E162.
 - Counts after the fix: 22 ACs; 162 edge rows (E01–E162); 60 parity rows (P01–P60); 26 mutations.
+
+## Gate fix 2
+
+Decision lines S26-GF2 to S26-GF5 of `reviews/S26-constraints.md` bind.
+
+- Item 2 (AC6, E33): `ledger.allowance_figures` gives the blocked reason `UNREADABLE` when the resolved IDs or the open commitments are `UNREADABLE`, for each classification. Before, a scope with no unknown entry, or a forecast-only scope, gave `None`.
+- Item 4 (AC15, E56, E126, E97): the `COST_CODES` texts move from `spending.costCode.*` to `spending.code.*` in EN and KO; the map is `SPENDING_MAPS.code`. The `spending.*` key count stays 768.
+- Item 5 (AC15 G17, E60, E127): `spending-display.mjs` exports `GUARD_REASONS`, which is the map `SPENDING_MAPS.guardReason` (one list).
+- Item 6 (S26-GF3, AC4, E15, new E163): `reply.CappedList` accepts a path from the top of `data` for its count and truncated flag. SR3 declares each `unresolved` list as a capped list with its count in `unresolved_counts` and its flag in `unresolved_truncated`, so the budget cuts IDs from the end of each list and the `unresolved` object never becomes the marker. The shapes of other reads do not change (a key form gives the same paths as before).
+- S26-GF4 (E59, new E164): contract sentence only; no product change.
+- Contract: AC4 capped-list sentence (S26-GF3), the E59 sentence (S26-GF4), rows E163 and E164.
+- Items 1 and 3 are not done: each needs an owner choice (see the result QUESTION).

@@ -61,13 +61,25 @@ class CappedList:
 
     ``path`` names the list from the top of ``data``, for example ``('campaign',
     'interpretations')``. ``count`` and ``truncated`` are keys of the object that holds the
-    list. The ``identity`` keys of an item never become unreadable.
+    list, or paths from the top of ``data`` when another object holds them (the SR3
+    ``unresolved`` lists of S26 keep their counts in ``unresolved_counts``). The ``identity``
+    keys of an item never become unreadable.
     """
 
     path: tuple[str, ...]
     identity: frozenset[str]
-    count: str
-    truncated: str
+    count: str | tuple[str, ...]
+    truncated: str | tuple[str, ...]
+
+    @property
+    def count_at(self) -> tuple[str, ...]:
+        """The path of the count from the top of ``data``."""
+        return self.count if isinstance(self.count, tuple) else self.path[:-1] + (self.count,)
+
+    @property
+    def truncated_at(self) -> tuple[str, ...]:
+        """The path of the truncated flag from the top of ``data``."""
+        return self.truncated if isinstance(self.truncated, tuple) else self.path[:-1] + (self.truncated,)
 
 
 @dataclass(frozen=True)
@@ -102,34 +114,48 @@ def _located(data: dict, capped: CappedList) -> tuple[dict, list] | None:
     return (holder, items) if isinstance(items, list) else None
 
 
+def _owned(result: dict, parents: tuple[str, ...]) -> dict | None:
+    """The object at ``parents`` below ``result``, each object on the way replaced by a copy; None when one is not an object."""
+    holder = result
+    for key in parents:
+        if not isinstance(holder.get(key), dict):
+            return None
+        holder[key] = holder = dict(holder[key])
+    return holder
+
+
 def _copied(value: dict, lists: tuple[CappedList, ...]) -> dict:
-    """A copy of ``value`` that ``_fit`` can change: the top object, each parent of a capped list, the list and its items."""
+    """A copy of ``value`` that ``_fit`` can change: the top object, each parent of a capped list or of its flag, the list and its items."""
     result = dict(value)
     for capped in lists:
-        holder = result
-        for key in capped.path[:-1]:
-            if not isinstance(holder.get(key), dict):
-                break
-            holder[key] = holder = dict(holder[key])
-        else:
-            if isinstance(holder.get(capped.path[-1]), list):
-                holder[capped.path[-1]] = [dict(item) if isinstance(item, dict) else item for item in holder[capped.path[-1]]]
+        _owned(result, capped.truncated_at[:-1])
+        holder = _owned(result, capped.path[:-1])
+        if holder is not None and isinstance(holder.get(capped.path[-1]), list):
+            holder[capped.path[-1]] = [dict(item) if isinstance(item, dict) else item for item in holder[capped.path[-1]]]
     return result
+
+
+def _at(data: dict, path: tuple[str, ...]) -> tuple[dict, str] | None:
+    """The object that holds the last key of ``path`` and that key, or None when a parent is not an object."""
+    holder: Any = data
+    for key in path[:-1]:
+        holder = holder.get(key) if isinstance(holder, dict) else None
+    return (holder, path[-1]) if isinstance(holder, dict) else None
 
 
 def _flagged(value: dict, lists: tuple[CappedList, ...]) -> None:
     """Set each truncated flag from the list as it is now: true when it holds fewer items than its count."""
     for capped in lists:
-        found = _located(value, capped)
-        if found is not None and type(found[0].get(capped.count)) is int:
-            found[0][capped.truncated] = len(found[1]) < found[0][capped.count]
+        found, count, flag = _located(value, capped), _at(value, capped.count_at), _at(value, capped.truncated_at)
+        if found is not None and count is not None and flag is not None and type(count[0].get(count[1])) is int:
+            flag[0][flag[1]] = len(found[1]) < count[0][count[1]]
 
 
 def _slots(value: dict, lists: tuple[CappedList, ...], keep: frozenset[str]) -> list[tuple[int, dict, str]]:
     """Each value that may become unreadable, with its size: the item values of a capped list except identity keys, and each other value."""
     lists_at = {capped.path: capped for capped in lists}
-    parents = {capped.path[:index] for capped in lists for index in range(1, len(capped.path))}
-    fixed = {capped.path[:-1] + (key,) for capped in lists for key in (capped.count, capped.truncated)}
+    fixed = {path for capped in lists for path in (capped.count_at, capped.truncated_at)}
+    parents = {path[:index] for capped in lists for path in (capped.path, *fixed) for index in range(1, len(path))}
     slots: list[tuple[int, dict, str]] = []
 
     def walk(holder: dict, prefix: tuple[str, ...]) -> None:

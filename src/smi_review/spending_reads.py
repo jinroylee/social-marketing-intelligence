@@ -243,7 +243,11 @@ SHAPES = {
                                                         _capped(('reconciliations',), 'reconciliation_id', 'reconciliation_count',
                                                                 'reconciliations_truncated'),
                                                         _capped(('meter_recoveries',), 'recovery_id', 'meter_recovery_count',
-                                                                'meter_recoveries_truncated'))),
+                                                                'meter_recoveries_truncated'),
+                                                        # S26-GF3: each `unresolved` ID list is cut on its own; its count and flag
+                                                        # are in `unresolved_counts` and `unresolved_truncated`.
+                                                        *(reply.CappedList(('unresolved', name), frozenset(), ('unresolved_counts', name),
+                                                                           ('unresolved_truncated', name)) for name in _UNRESOLVED))),
     'task': reply.ReplyShape(VALUE_UNREADABLE, lists=(_capped(('operations',), 'operation_id', 'operation_count', 'operations_truncated'),
                                                    _capped(('allowances',), 'scope_id', 'allowance_count', 'allowances_truncated'))),
 }

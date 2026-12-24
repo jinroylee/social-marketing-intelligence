@@ -136,7 +136,7 @@ def owner_sets() -> dict[str, set[str]]:
     return {
         'reason': set(S1_REASONS), 'classification': set(ledger.CLASSIFICATIONS), 'measurementBasis': set(ledger.MEASUREMENT_BASES),
         'entryKind': set(ledger.ENTRY_KINDS), 'admissionState': set(ledger.ADMISSION_STATES), 'outcome': set(ledger.OUTCOMES),
-        'reportBasis': set(ledger.REPORT_BASES), 'actorKind': set(ledger.ACTOR_KINDS), 'costCode': set(cost_codes.COST_CODES),
+        'reportBasis': set(ledger.REPORT_BASES), 'actorKind': set(ledger.ACTOR_KINDS), 'code': set(cost_codes.COST_CODES),
         'trustedOperation': set(TRUSTED_OPERATIONS),
         'coverageStatus': assigned(figures, 'operation_figures', {'status'}),
         'boundStatus': assigned(figures, 'operation_figures', {'bound_status'}),
