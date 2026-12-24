@@ -187,7 +187,7 @@ def missing_prerequisites() -> set[str]:
     (secrets,) = _functions('smi_review/configuration/credentials.py')['secret_errors']
     secret_codes = {node.args[0].value for node in ast.walk(secrets) if isinstance(node, ast.Call)
                     and getattr(node.func, 'id', None) == 'ConfigurationError'}
-    (allowance,) = _functions('smi_costs/store.py')['_allowance']
+    (allowance,) = _functions('smi_costs/ledger.py')['allowance_figures']
     blocked = {getattr(cost_codes, node.attr) for statement in ast.walk(allowance) if isinstance(statement, ast.Assign)
                and any(isinstance(t, ast.Name) and t.id == 'reason' for t in statement.targets)
                for node in ast.walk(statement.value) if isinstance(node, ast.Attribute) and isinstance(node.value, ast.Name)
