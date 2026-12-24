@@ -17,12 +17,12 @@
     "agent": "claude"
   },
   "validator": {
-    "handle": "t7m",
+    "handle": "t7p",
     "where": "smi / Validator",
     "agent": "claude"
   },
   "review_lead": {
-    "handle": "t7k",
+    "handle": "t7n",
     "where": "smi / Reviewer",
     "agent": "codex"
   }
