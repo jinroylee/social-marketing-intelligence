@@ -22,7 +22,8 @@
  *   - An edit after the send of a save stays, also when it equals the older stored settings (R7). `untouched` compares the form with
  *     the settings of the open save, and with `known`, the settings of an accepted save that no read shows yet.
  *   - A receipt starts one MR2 read. A read that started before that read is older and changes nothing (R1), so `base_version` never
- *     goes below the version of the receipt.
+ *     goes below the version of the receipt. An older read of a control ends its check as `failed`, so the control is offered again; the
+ *     step of the control (its proof, its settings, its command, its view) does not start.
  *   - `offers(state, topic)` is the one rule for the controls. The screen shows a control only when it is offered, and the reducer
  *     ignores a control event that it does not offer.
  */
@@ -175,10 +176,15 @@ function save(step, topic, requestId) {
   return true;
 }
 
-/** Apply one read by R1 and R2. Returns false for an older read, which changes nothing. */
+/** R1: no newer read of the topic has applied, and no receipt started a newer one. Ask before the read applies. */
+function isFresh(step, topic, seq) {
+  const form = step.get(topic);
+  return seq >= Math.max(form?.last_read ?? 0, form?.receipt_seq ?? 0);
+}
+
+/** Apply one fresh read by R2. */
 function apply(step, topic, seq, read) {
   const form = step.get(topic) ?? blank(topic);
-  if (seq < form.last_read || seq < form.receipt_seq) return false;
   const changes = {stored: {version: read.version, settings: read.settings}, allowed: read.allowed, suggested: read.suggested, activation: read.activation,
     last_read: seq, known: null};
   if (untouched(form, topic) || sameSettings(form.edited, read.settings)) Object.assign(changes, {edited: read.settings, base_version: read.version});
@@ -188,10 +194,9 @@ function apply(step, topic, seq, read) {
     step.effects.push({kind: 'confirmationClosed', topic});
   }
   step.set(topic, changes);
-  return true;
 }
 
-/** Take the newest applied read as the form: the edits end. */
+/** Take the stored settings as the form: the edits end. */
 function takeStored(step, topic) {
   const {stored} = step.get(topic);
   step.set(topic, {edited: stored.settings, base_version: stored.version, known: null});
@@ -238,23 +243,23 @@ function receipt(step, event) {
   step.set(target, {receipt_seq: seq});
 }
 
-/** End the check of `topic` that the read `seq` belongs to; `read` is null when the topic does not exist, undefined when it failed. */
-function resolveCheck(step, topic, seq, read, applied) {
+/** End the check of `topic` that the read `seq` belongs to; `read` is null when the topic does not exist, undefined when it failed. A read
+ * that is not `fresh` (R1) starts the step of no purpose. */
+function resolveCheck(step, topic, seq, read, fresh) {
   const form = step.get(topic);
   if (form === undefined || form.check.state !== 'pending' || form.check.seq !== seq) return;
   const {purpose, requestId, key} = form.check;
   const failed = () => step.set(topic, {check: {...IDLE, state: 'failed', purpose}});
+  if (read === undefined || !fresh) return failed();
   step.set(topic, {check: IDLE});
   if (purpose === 'checkSaved') {
-    if (read === undefined || read !== null && !applied) return failed();
     const unknown = form.uncertain;
     const version = read === null ? undefined : proof(unknown, read);
     if (version === undefined) return step.set(topic, {uncertain: {...unknown, checked: true}});
     step.set(topic, {uncertain: null});
     return result(step, unknown.kind === 'save' ? saved(step, topic, unknown, version, null) : topic, unknown.kind, 'proved', {version});
   }
-  if (read === undefined || read === null) return failed();
-  // A recovery takes the newest applied read: when its own read is older, a newer one has already applied (R1).
+  if (read === null) return failed();
   if (purpose === 'openExisting') {
     step.set(topic, {conflict: null});
     takeStored(step, key);
@@ -358,9 +363,10 @@ const ANSWERS = {
 const OTHER_EVENTS = {
   readStarted(step) { step.draft.next_seq += 1; },
   loaded(step, {topic, seq, read}) {
-    const applied = read !== null && apply(step, topic, seq, read);
-    resolveCheck(step, topic, seq, read, applied);
-    if (topic !== NEW_TOPIC) resolveCheck(step, NEW_TOPIC, seq, read, applied);
+    const fresh = isFresh(step, topic, seq);
+    if (fresh && read !== null) apply(step, topic, seq, read);
+    resolveCheck(step, topic, seq, read, fresh);
+    if (topic !== NEW_TOPIC) resolveCheck(step, NEW_TOPIC, seq, read, fresh);
   },
   readFailed(step, {topic, seq}) {
     resolveCheck(step, topic, seq, undefined, false);
