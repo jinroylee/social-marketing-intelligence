@@ -151,6 +151,19 @@ def test_user_guide_states_m1_pages_not_retired_pages():
     assert _limited({}, 100) == 25
 
 
+def test_composition_interface_named_as_snapshot():
+    alerts, semantic, recent = (read(f'src/smi_monitoring/{name}/AGENTS.md') for name in ('alerts', 'semantic', 'recent'))
+    monitoring = read('docs/monitoring.md')
+    for text in (alerts, semantic):
+        assert 'RecentMonitoring.snapshot(connection)' in text and 'read_window_in_transaction' not in text
+    assert '`read_window_in_transaction` stays for `../promotion/`' in recent and 'alert and semantic owners compose `snapshot(connection)`' in recent
+    [interface] = [text for text in monitoring.split('\n\n') if 'local composition interface' in text]
+    assert interface.startswith('`RecentMonitoring.snapshot(connection)`') and '`read_window_in_transaction` stays for the promotion owner' in interface
+    # The code agrees: only the promotion owner calls the older read.
+    callers = [path.relative_to(ROOT / 'src').as_posix() for path in (ROOT / 'src').rglob('*.py') if 'recent.read_window_in_transaction(' in path.read_text(encoding='utf-8')]
+    assert callers == ['smi_monitoring/promotion/store.py']
+
+
 def test_e54_no_changed_section_makes_a_claim_without_its_bound():
     text = section(REVIEW, M1_HEADING) + section(REVIEW, '## Periodic recent-X collection status')
     for claim in ('never dispatches twice', 'every window', 'all assessments', 'every assessment', 'all windows', 'all attempts', 'every attempt'):
