@@ -1,6 +1,7 @@
 """S21 interval rows over the real owners: H1, runs, gaps, joins and the stop time (AC1, AC2)."""
 
 import threading
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta
 
 import psycopg
@@ -294,21 +295,15 @@ def test_e75_a_stop_and_a_run_at_the_same_time_give_one_order(history, monkeypat
     history.activate(at('10:00'), 'one')
     history.recent.clock.at = moment_of('10:00:40')
     simulate(monkeypatch, [live_reply(posts_in(at('10:00'), 1))])
-    barrier, errors = threading.Barrier(2), []
+    barrier = threading.Barrier(2)
 
     def call(operation):
         barrier.wait(10)
-        try:
-            operation()
-        except Exception as error:  # the assertion below shows it
-            errors.append(error)
-    threads = [threading.Thread(target=call, args=(operation,)) for operation in
-               (lambda: history.polling.run_due(WORKER), lambda: history.polling.deactivate('cushion', OPERATOR))]
-    for thread in threads:
-        thread.start()
-    for thread in threads:
-        thread.join(30)
-    assert errors == []
+        return operation()
+    with ThreadPoolExecutor(2) as pool:
+        calls = [pool.submit(call, operation) for operation in (lambda: history.polling.run_due(WORKER), lambda: history.polling.deactivate('cushion', OPERATOR))]
+        for running in calls:
+            running.result(30)
     rows = history.rows()
     with history.db.connect() as connection:
         stored = connection.execute('SELECT enabled,disabled_at FROM monitoring_poll_activations').fetchall()
