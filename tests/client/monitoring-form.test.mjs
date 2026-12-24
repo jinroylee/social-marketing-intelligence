@@ -176,7 +176,7 @@ test('S20-GF4, R1: a read of a control that arrives after a newer read ends only
       const before = tab.state;
       assert.deepEqual(tab.load('a', late, read.seq), [], purpose);
       const failed = {...before.topics[topic], check: {...before.topics[topic].check, state: 'failed', seq: null, requestId: null, key: null}};
-      assert.deepEqual(tab.state, {...before, topics: {...before.topics, [topic]: failed}}, purpose);
+      assert.deepEqual(tab.state, {...before, topics: Object.assign(Object.create(null), before.topics, {[topic]: failed})}, purpose);
       // The control can start again, and its new read applies.
       const [again] = reads(tab.send(purpose, topic, {requestId: 'r3'}));
       assert.ok(again.seq > read.seq);
