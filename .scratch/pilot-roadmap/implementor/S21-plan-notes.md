@@ -1,6 +1,6 @@
 # S21 plan notes
 
-Contract: `contracts/S21-contract.md`. Plan checked against `d397cf1c`; gap merge checked against `c21ee710` (section "Gap merge"). No code or test was changed or run for this plan. Each statement about an existing test comes from reading.
+Contract: `contracts/S21-contract.md`. Plan checked against `d397cf1c`; gap merge checked against `c21ee710` (section "Gap merge"); refreshed against the S20 final head `fe4e1f94d8b8c570a54328fad08f84791480286f` (section "Refresh against the final S20 code"). Where an older section and the refresh differ, the refresh applies. No code or test was changed or run for this plan. Each statement about an existing test comes from reading.
 
 ## Inputs read
 
@@ -23,7 +23,7 @@ IMPLEM-004, 011, 014, 015, 016, 017, 019, 020, 021, 022, 023: one row per focus 
 6. (The frontier of this item is replaced by S21-G11, see "Gap merge".) `validity()` depends on the values that the read returned, so its frontier is different on each page. A cursor cannot bind it. The contract adds a history frontier for the topic: the policy texts and the count of purged captures. A new collection does not expire a cursor. A withdrawal, a purge or a policy change does.
 7. Retention is at most 720 hours. After that, a window keeps its times and coverage and loses its captures, so its count is withheld. The chart shows older intervals with no value. A retained count would be a copied claim, which the spec does not permit. `docs/monitoring.md` must say this.
 8. When a retention end purges a capture, an open older page restarts at the newest page. With a short retention this can occur one time in each cadence. The spec asks for this restart. The notice explains it.
-9. MR10 in a new adapter module keeps the S20 pins for 15 routes, 9 shapes and 54 reasons unchanged. The history display module does the same for the S20 code maps.
+9. MR10 in a new adapter module keeps the S20 pins for 15 routes, 9 shapes and 53 reasons unchanged. The history display module does the same for the S20 code maps.
 10. S20 already retired the topic, capture and assessment pages. No English page shows a metric over time. S21 replaces no page, so the contract has no parity map.
 
 ## Design options
@@ -42,9 +42,9 @@ A change of one of these in a S20 correction needs a new check of the contract.
 | Module | Name | Use in S21 |
 |---|---|---|
 | `smi_monitoring/recent/store.py` | `RecentMonitoring.moment(actor)` | the one moment of MR10 |
-| `smi_monitoring/recent/snapshot.py` | `RecentSnapshot`: `topic`, `window`, `window_facts`, `allows`, `policy`, `validity`, `now`, `connection`; `allows` and `policy` also for each member; `position` in microseconds; `imported_at` of a window | points, support, envelope, cursor position |
+| `smi_monitoring/recent/snapshot.py` | `RecentSnapshot`: `topic`, `window`, `window_facts`, `allows`, `policy`, `validity`, `now`, `connection`; `allows` and `policy` also for each member; `position` in microseconds; `imported_at` of a window. S21 reads through `moment.window(...)` with `as_text` False (the default) and never through `read_window` | points, support, envelope, cursor position |
 | `smi_monitoring/recent/sample.py` | `live_page_sample`, `receipt_projection`, `SAMPLE_CLASSES` | status, bound, receipt time |
-| `smi_monitoring/recent/documents.py` | `window_readable`, `iso`, `window_document` keys `current_permissions`, `support_permitted`, `observations` | damage and support |
+| `smi_monitoring/recent/documents.py` | `window_readable` (false also for a damaged member time), `iso` (it also passes a text), `window_document` keys `current_permissions`, `support_permitted`, `observations` | damage and support |
 | `smi_monitoring/polling/store.py` | `deactivate(..., activation_id=)`, `_installed`, `read`, `window_lineage`, `INDEXING_DELAY`, the activation and occurrence columns and states | `disabled_at`, `schedule`, the due rule, `activation_id` of a window row |
 | `smi_monitoring/alerts/store.py` | `assessment(moment, id)`: `current_support`, `outcome`, `windows`, `limitations`; `PRODUCT_METHOD_VERSION` | comparison state |
 | `smi_monitoring/semantic/store.py` | `assessment(moment, id)`: `usable`, `status`, `method`, `input_observation_ids`, `judgments`, `recorded_at`; `METHOD_VERSIONS`; `CONTROVERSY_STATUSES` | `controversy_inputs` |
@@ -111,7 +111,7 @@ Inputs: `reviews/S21-constraints.md`, `reviews/S21-contract-gaps.md`, and the DE
 | Decision | Change in the contract |
 |---|---|
 | Q1 to Q4, Q6 | the stated options are binding; no change of their text |
-| Q5 | the six test entries and the seven `AGENTS.md` files stay the full list |
+| Q5 | the six test entries and the seven `AGENTS.md` files stay the full list (S21-Q5b, S21-Q5c and S21-Q5d later added three test entries, so the list has nine) |
 | G1 | `prepared` is `attempt_waiting`; new reason `attempt_state_unreadable`; E39, E124 |
 | G2 | due bound is the read time minus `INDEXING_DELAY`; E29 and E30 have new times; E125 |
 | G3 | E126; one docs sentence in AC17 and E104 |
@@ -162,10 +162,50 @@ I ran the literal expectations that need no product code: the ticks of E99 and E
 
 ### Existing tests traced again
 
-No new edit of an existing test is necessary. The table "Expected without change" has the added files: the tests that read each file of `src`, the literal scan, the tests that read `RecentPolling.read`, the callers of `deactivate`, and the client tests that count rows or notes by attribute. The panel must not use `data-window-row`, `data-monitoring-state` or `data-monitoring-note`, because `tests/client/monitoring.test.mjs` counts them.
+(This result was not complete: see "Refresh against the final S20 code".) No new edit of an existing test is necessary. The table "Expected without change" has the added files: the tests that read each file of `src`, the literal scan, the tests that read `RecentPolling.read`, the callers of `deactivate`, and the client tests that count rows or notes by attribute. The panel must not use `data-window-row`, `data-monitoring-state` or `data-monitoring-note`, because `tests/client/monitoring.test.mjs` counts them.
 
 `tools/registry_literal_exceptions.toml` needs no entry. The scan reads string literals only and compares them with the API registry, where `unavailable` is the only word that S21 also uses. The client modules use it as a property key, compare the metric state with `available`, and take the withhold reason from the export `UNAVAILABLE` of `freshness.mjs`.
 
 ### Lessons applied in the merge
 
 IMPLEM-004, 011, 014, 015, 016, 017, 019, 020, 021, 022, 023.
+
+## Refresh against the final S20 code
+
+Ticket S21-regm. S20 final head: `fe4e1f94d8b8c570a54328fad08f84791480286f`. Its `src`, `tests`, `docs` and `tools` are those of `bb0b95d26110`. Inputs: `reviews/S21-drift.md` (12 rows, checked at `670c6fd7`), S21-Q5b and S21-D1. S20 round 2 changed code after that drift check, so each citation was checked again at the new head. The contract now has 17 ACs and 172 rows.
+
+### Drift rows
+
+| Row | Change |
+|---|---|
+| 1 | 53 reasons in AC4, E106, the table "Expected without change" and fact 9 of these notes |
+| 2, 3 | holdout tests; not changed here |
+| 4 | the status line defines "S20 final head"; E71, E76, E137 and the table heading use it |
+| 5 | the repeated stop is at `tests/test_s20_polling_owner.py:295-303`, with the test name |
+| 6 | `,f,` is at `tests/test_s20_docs.py:303`: E170 and the table |
+| 7 | seventh test entry: `tests/client/monitoring.test.mjs:571-572` (S21-Q5b). The drift check cites `:551-552`; round 2 of S20 moved the lines by 20 |
+| 8 | AC8, E62 and the new row E172 |
+| 9 | E69 defines "before S21"; MR2 has `blocking_attempt` |
+| 10 | E76 also checks the **Assess volume** links of the four kept pages |
+| 11 | AC17 names the pinned sentences; constraint S21-D2 |
+| 12 | the interface table of these notes: `as_text`, `read_window`, `iso` |
+
+Other moved lines in `tests/client/monitoring.test.mjs`: `:449` is now `:469`, `:67-94` is `:87-114`, `:195-211` is `:215-231`. `:55-64` did not move. These citations are still exact: `test_task_reads_http.py:485-488`, `test_graph_pages.py:1268` and `:1836`, `test_conversation_docs.py:41`, `test_s19_live_windows.py:95` and `:222-240`, `test_s19_live_volume.py:435-448`, `test_s20_enablement.py:86-101`, `test_workspace_inspector.py:912-922`, `test_pilot_configuration.py:235-241`, `test_decisions_commands.py:711-725`, `test_discovery_rows.py:369-385`, `test_task_parity.py:460-515`, `test_task_callers.py:571`, `graph.test.mjs:683-699`.
+
+### Existing tests that the plan missed
+
+I put a small mock of the panel in a copy of the client outside the repository: two enabled `select` elements, one MR10 read, the text "at least 10 posts" and a failure state with a retry. Then I ran `monitoring.test.mjs` and `monitoring-parity.test.mjs` on it. This check uses a mock and not the S21 implementation.
+
+- Five tests fail. Three have an entry in the contract (`:55`, `:464`, `:557`). Two do not:
+  - `:137-149`, the assertion at `:141`: each shown `select` must be disabled without the operator role. The metric and size selectors are enabled for each reader.
+  - `:354-380`: after a revocation, "at least 10" must be in no element. The test changes the answers of MR4 and MR5 and not the answer of MR10.
+- Both tests were the same at `c21ee710`. The first plan missed them; S20 did not cause this.
+- When the retry of the panel has `data-action="retry"`, the test at `:589` also fails, because the panel is before the panel with the MR2 retry. AC10 now excludes this attribute value.
+- In the copy, these edits made the two tests pass: at `:141`, assert that exactly the two selectors are enabled and that each other field is disabled; at `:354-380`, also give the MR10 answer after the revocation. Neither edit makes an assertion weaker.
+- The coordinator approved both as S21-Q5c and S21-Q5d. In S21-Q5c, "change no state" means the state of the topic form and the stored state: a selector does change the metric or the size of the panel (HF1, HF2) and starts one MR10 read.
+
+### Note for the implementation
+
+S20-R2-C1: a plain object inherits `constructor` and `__proto__`. The key pattern of a registered series also admits `constructor`. Look up metric keys, topic keys and window IDs in a `Map`, in an object with no prototype, or after `Object.hasOwn`.
+
+Lessons applied in the refresh: IMPLEM-001, 014, 017, 019, 022.
