@@ -126,7 +126,7 @@ def test_e52_each_number_in_the_changed_docs_equals_the_code():
     stub: Any = object()
     routes = MonitoringReads(stub, stub, stub, stub, stub, lambda: OPERATOR, monitoring_operator=False).routes()
     assert f'serves the {len(routes)} routes below' in text and len(routes) == 15
-    assert f'`M1_REASONS` ({len(M1_REASONS)} codes)' in text and len(M1_REASONS) == 54
+    assert f'`M1_REASONS` ({len(M1_REASONS)} codes)' in text and len(M1_REASONS) == 53
     listed = re.findall(r'`([a-z_0-9]+)`', '\n'.join(line for line in subsection('M1 reasons').splitlines() if line.startswith('- ')))
     kinds = {'not_found', 'conflict', 'invalid_request', 'configuration_required', 'expected_head', 'current_head'}
     assert [code for code in listed if code not in kinds] == list(M1_REASONS)

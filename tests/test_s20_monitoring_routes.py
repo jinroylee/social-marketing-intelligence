@@ -96,8 +96,9 @@ def test_ac8_the_paged_shapes_and_the_capped_lists():
     assert {shape.code for shape in SHAPES.values()} == {'monitoring_value_unreadable'}
 
 
-def test_e55_the_closed_reason_list_has_54_codes():
-    assert len(M1_REASONS) == len(set(M1_REASONS)) == 54
+def test_e55_the_closed_reason_list_has_53_codes():
+    assert len(M1_REASONS) == len(set(M1_REASONS)) == 53
+    assert 'invalid_recent_x_policy' not in M1_REASONS
     assert DEFAULT_SETTINGS == SETTINGS
 
 
