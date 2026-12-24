@@ -2,7 +2,7 @@
 
 Lane: full — public /api/v1 change, additive DDL, protected files.
 
-Status: gap merge. Checked against `c21ee710` (S18, S19 and S20 installed; S20 product code head `3989a70f`). Source spec: `implementation-roadmap/specs/21-monitoring-history.md`, cited as "S21 §<section>" (§Scope is "Scope and non-goals", §Owners is "Owners, interfaces and data shapes", §Data is "Data migration and documentation", §UI is "UI reads, commands and agent integration", §Invariants is "Invariants and authorization", §Failure is "Failure and recovery", §Acceptance holds S21-A01 to S21-A06). Shared contract: `implementation-roadmap/architecture-target.md#shared-contract`, cited as "AT §Shared contract". Design: `.scratch/product-design-2026-11/task3/r2/design-spec.md`, R2-STREAM, cited as "R2-STREAM". The marks S21-Q1 to S21-Q6 and S21-G1 to S21-G32 name the binding decisions of `reviews/S21-constraints.md`. A mark S21-G with no line in that file names the expected output of the same gap in `reviews/S21-contract-gaps.md`.
+Status: gap merge, refreshed against the final S20 code. Checked against the **S20 final head** `fe4e1f94d8b8c570a54328fad08f84791480286f` (S18, S19 and S20 installed; its `src`, `tests`, `docs` and `tools` are those of `bb0b95d26110`). Each row that names the S20 final head means this commit. Source spec: `implementation-roadmap/specs/21-monitoring-history.md`, cited as "S21 §<section>" (§Scope is "Scope and non-goals", §Owners is "Owners, interfaces and data shapes", §Data is "Data migration and documentation", §UI is "UI reads, commands and agent integration", §Invariants is "Invariants and authorization", §Failure is "Failure and recovery", §Acceptance holds S21-A01 to S21-A06). Shared contract: `implementation-roadmap/architecture-target.md#shared-contract`, cited as "AT §Shared contract". Design: `.scratch/product-design-2026-11/task3/r2/design-spec.md`, R2-STREAM, cited as "R2-STREAM". The marks S21-Q1 to S21-Q6, S21-Q5b, S21-D1, S21-D2 and S21-G1 to S21-G32 name the binding decisions of `reviews/S21-constraints.md`. A mark S21-G with no line in that file names the expected output of the same gap in `reviews/S21-contract-gaps.md`.
 
 ## Objective
 
@@ -92,7 +92,7 @@ A marketer sees the stream over time, recognizes the latest interval and inspect
    - The check order is: query keys, topic key pattern, `limit`, `from`, `to`, `from` earlier than `to`, `metric`, `cursor` form, topic, cursor digest. Only the first failure is returned (E145).
    - `from` and `to` accept each spelling that `instant()` of the recent owner accepts, in at most 64 characters. Digits of the fraction after the sixth are cut. Equal instants give the same echo and the same cursor. (S21-G12)
    - An unknown or repeated query key, a bad `limit`, `from` or `to`, and an unregistered `metric` are 400 `invalid_request`, reason null. A bad or unknown topic key is 404 `monitoring_topic_not_found`.
-   - MR10 adds no reason code. `M1_REASONS` keeps 54 codes. A database failure is 503 `unavailable`, reason null.
+   - MR10 adds no reason code. `M1_REASONS` keeps 53 codes (S21-D1). A database failure is 503 `unavailable`, reason null.
 5. **AC5 — Metric `posts`.** (S21 §UI, §Invariants; S21-A01, S21-A03; S21-Q6)
    - Version `window-distinct-posts-v1`, unit `posts`. `value` and `numerator` are the number of distinct native posts of the window. `denominator` is the number of member captures. `support_ids` are the observation IDs of the members in member order.
    - `bound` is `lower_bound` for a row with status `partial` and for the class `saturated_sample`. If not, it is `exact`.
@@ -122,6 +122,7 @@ A marketer sees the stream over time, recognizes the latest interval and inspect
    - A registered series appears in the selector, chart, summary and table with its own unit, denominator and support. No client module changes. Only catalog entries give its name; without an entry, the name is the unknown-code text with the key.
 8. **AC8 — Damage.** (AT §Shared contract; S21 §Invariants)
    - Each stored JSON value that MR10 decodes (settings, coverage, acquisition, policy, method, judgments, capture body) can be damaged in one row, and MR10 stays 200. The damaged window has status `unavailable` and reason `window_unreadable`, or the point reason of its method. The rows that pin the damaged revision or name the damaged policy follow the same rules. The other rows are unchanged. (S21-G6)
+   - A member time (`captured_at`, `published_at` or `imported_at` of a member capture) that is not finite also makes `window_readable` false. The window then has status `unavailable` and reason `window_unreadable`. (E172)
    - A cadence that is not usable gives no due end for its activation and `joins_previous` false. A window end that is not finite gives no row. A row with `interval_start` null shows the unreadable text as its start in the table. (S21-G5, S21-G8)
 9. **AC9 — Lifecycle.** (S21 §Failure; S21-A04, S21-A06; PROP-27)
    - After a withdrawal, a revoked, expired or changed policy or a retention end, the next MR10 gives no value, count or support ID that depends on the lost input. The rows, their times and the other values stay.
@@ -135,7 +136,7 @@ A marketer sees the stream over time, recognizes the latest interval and inspect
     - A line joins two consecutive loaded rows only when both have a value and the newer has `joins_previous` true. No line crosses a missing, not scheduled, unavailable, unloaded or nonadjacent interval. No value is interpolated.
     - Markers have different shapes: exact value, exact zero, lower bound, no value, missing, not scheduled. The legend names each shape that the page holds. The points are drawn from the oldest to the newest, so the newest is on top. The click target of a point is its marker element. (S21-G25)
     - The SVG has the role `group` and an accessible name. Each text of the SVG (axis unit, "UTC", status lane, legend, "Latest", "Selected"), each `<title>` and `<desc>`, each accessible name and the text for no row come from the catalog in EN and KO. (S21-G29)
-    - The elements of the panel use attributes that start with `data-history`. They do not use `data-window-row`, `data-monitoring-state` or `data-monitoring-note`.
+    - The elements of the panel use attributes that start with `data-history`. They do not use `data-window-row`, `data-monitoring-state` or `data-monitoring-note`, and no control of the panel has `data-action="retry"`.
     - The latest window has the text "Latest" and a `#E6002A` marker with a dashed outline. The selected window has the text "Selected" and an `#F4ABAF` band from its start to its end. Both show when one window is latest and selected.
     - The only colours are `#E6002A`, `#F4ABAF`, `#3E3A39` and `#FFFFFF`. No inline style, script, image, animation or library is used.
 11. **AC11 — Values in text.** (S21 §UI, §Invariants; S21-A01, S21-A05; UD-03)
@@ -196,6 +197,10 @@ A marketer sees the stream over time, recognizes the latest interval and inspect
 17. **AC17 — Composition, compatibility and documents.** (S21 §Data, §UI)
     - S21 replaces no legacy route. This is a deviation from S21 §UI and S21-A06, which remove the legacy form routes that the screen replaces. The window page `/monitoring/windows/{id}` and the two alert pages `/monitoring/alerts/{id}` and `/monitoring/semantic-alerts/{id}` stay until S22 for their forms. The installed routes stay, and MR10 is the only new route. (S21-G30)
     - `docs/monitoring.md`, `docs/local-review.md`, `docs/architecture.md`, `docs/data-model.md`, `docs/roadmap.md`, `docs/user-guide.md`, `docs/client-review-checklist.md` and the named `AGENTS.md` files describe the installed behavior. The rows E103 to E109 are the full check of this item. The table count stays 97. `docs/monitoring.md` says in one sentence that a blocking attempt stops later ends until a new activation (S21-G3).
+    - Each S21 edit of a document or an `AGENTS.md` file starts from its text at the S20 final head and keeps the sentences that `tests/test_s20_docs.py` checks (S21-D2):
+      - `docs/user-guide.md`: the name **Market monitoring**, and the paragraph on the window list and the capture list with one page of 25 by default.
+      - `docs/local-review.md`: `M1_REASONS` with 53 codes, the MC4 mapping sentence, the MR2 row with `blocking_attempt`, the sentence with the count of each M1 read, and the sentence that **Assess volume** on a kept page opens the topic view.
+      - `docs/monitoring.md` and the `AGENTS.md` files of `recent`, `alerts` and `semantic`: `RecentMonitoring.snapshot(connection)` as the composition interface. `alerts` and `semantic` do not name `read_window_in_transaction`.
     - The human checklist of S21 has the state "not run", names one existing Node test for each step, and is not a gate.
 
 ## Edge-case table
@@ -265,21 +270,21 @@ Times without a date are of the UTC day of H1. "H1" as input means MR10 of H1 fo
 | E59 | C3.11 | Cursor position of 21 digits, of 4,300 digits, `Infinity`; read time of 21 digits; digest of 63 characters; two parts only; empty cursor; then position -1 with the digest that belongs to it | each one 400 `invalid_monitoring_cursor`; the last one 200 with `intervals` `[]` | AC3, AC4 |
 | E60 | C3.5 | `metric` two times; key `metric_key`; `metric=` empty; `metric=unknown` | each 400 `invalid_request`, reason null | AC4 |
 | E61 | C3.5 | Topic keys `A`, 81 characters, unknown | each 404 `monitoring_topic_not_found` | AC4 |
-| E62 | C3.7 | SQL damage of `coverage`, `acquisition`, the revision `document`, the policy `document`, the capture `body`, the assessment `method` and `judgments`: 5,000-digit integer (control 4,300), `10**400`, `1e400`, depth 10,000 (control 5,000), boolean and string in place of a number, the two times outside the UTC range | 200 for each; the damaged window or point as AC8; the rows that pin the damaged revision or name the damaged policy as AC8 (S21-G6); damaged `judgments` give `assessment_not_usable`, a damaged `method` gives `method_version_unsupported`; every other row equal to the row before the damage | AC8 |
+| E62 | C3.7 | SQL damage of `coverage`, `acquisition`, the revision `document`, the policy `document`, the capture `body`, the assessment `method` and `judgments`: 5,000-digit integer (control 4,300), `10**400`, `1e400`, depth 10,000 (control 5,000), boolean and string in place of a number, the two times outside the UTC range; and the member times `captured_at`, `published_at` and `imported_at` as `infinity` and `-infinity` (E172) | 200 for each; the damaged window or point as AC8; the rows that pin the damaged revision or name the damaged policy as AC8 (S21-G6); damaged `judgments` give `assessment_not_usable`, a damaged `method` gives `method_version_unsupported`; every other row equal to the row before the damage | AC8 |
 | E63 | C3.7 | The revision `cadence_minutes` as 0, `true`, `"60"`, 1441 and `10**13` | no due end of that activation; `joins_previous` false | AC8 |
 | E64 | C3.7 | `next_window_end` of an activation as `infinity` and `-infinity` | 200; no run row of that activation | AC8 |
 | E65 | S21-G19, C5.1 | Each code of the new sets, the three `VOLUME_OUTCOMES`, the two `sample_kind` values and each metric key, unit, version and bound, in EN and KO | the catalog text at the chart, table and summary leaf; no code token in a visible text | AC11 |
 | E66 | C5.2 | `status` `future_status`, `reason` a number, `value` a string, `point` a list | the unknown-code or unreadable text; no exception; no number drawn | AC11 |
 | E67 | C5.5 | Class and bound of the 08:00 and 12:00 windows of H1 | equal to `live_page_sample` of the recent owner; no second rule in the history owner | AC5 |
 | E68 | C5.6 | Every leaf of the MR10 data, with `interval_count` and `activation_id` null and not null | one kind in one display schema; each catalog key of S21 exists in EN and KO | AC11 |
-| E69 | C6.1 | MR1 to MR9, MC1 to MC6 and `RecentPolling.read` over H1 before and after S21 | the same bodies and keys | AC17 |
+| E69 | C6.1 | MR1 to MR9, MC1 to MC6 and `RecentPolling.read` over H1 before and after S21 | the same bodies and keys. "Before S21" means the S20 final head: MR2 has its key `blocking_attempt`, and `RecentPolling.read` has its S20 keys | AC17 |
 | E70 | C6.2 | Two MR10 reads over H1 with no lost support | no row changes in any table | AC1 |
-| E71 | C6.1 | Run `migrate` two times over a database of `d397cf1c` with stopped and enabled activations | one new nullable column; each old value unchanged; 97 tables | AC2, AC17 |
+| E71 | C6.1 | Run `migrate` two times over a database of the S20 final head with stopped and enabled activations | one new nullable column; each old value unchanged; 97 tables | AC2, AC17 |
 | E72 | C6.6 | Status paths: rows, no row, unavailable metric, all support lost | the same `data` keys in each | AC1, AC7 |
 | E73 | C6.7 | Point `value` for a window against MR5 of the same window | the number of distinct `native_id` over all member pages | AC5 |
 | E74 | C6.8 | Process clock 10 ms and 1 s behind the database clock, and 1 s ahead | governed with data; no exception | AC1 |
 | E75 | C6.10 | `deactivate` and `run_due` at the same time (barrier) | one order; `disabled_at` is set one time; the read shows the collected window or the missed end, not both | AC2 |
-| E76 | S21-G30, C6.11 | The routes and pages of `d397cf1c` | each one installed with the same answer; MR10 is the only added route; the window page and the two alert pages still have their forms | AC17 |
+| E76 | S21-G30, C6.11 | The routes and pages of the S20 final head | each one installed with the same answer; MR10 is the only added route; the window page and the two alert pages still have their forms; each **Assess volume** link of the window page, the two alert pages and the alert investigation page still opens `/monitoring/topics/{topic_key}` | AC17 |
 | E77 | C6.13, HF1, HF3 | Page 2 open; choose another metric | cursor cleared; one read of the newest page of that metric; the old page is not shown | AC13 |
 | E78 | C6.13, HF4 | Read of `posts` pending; choose `controversy_inputs`; the answers arrive in both orders | only the answer of the current key shows | AC13 |
 | E79 | C6.13, HF3, HF7 | Page 2 open; a revalidation gives 400 | the page goes away; one read of the newest page; the notice shows; it goes away with the next choice of a control | AC13 |
@@ -309,7 +314,7 @@ Times without a date are of the UTC day of H1. "H1" as input means MR10 of H1 fo
 | E103 | C4.1 | `docs/local-review.md` | a section for MR10 and the panel outside the section of S20; the S21 row of the later-consumer table says "Installed in S21" | AC17 |
 | E104 | C4.1 | `docs/monitoring.md` | the interval rules, the 30-second delay, the sentence on a blocking attempt, the two metric definitions, the registration contract, `disabled_at` | AC17 |
 | E105 | C4.1 | `docs/data-model.md` | `disabled_at` in the diagram and in the table row; the sentence on what changes in an activation names it; "all 97 installed tables" stays | AC17 |
-| E106 | C4.2, C4.6 | The numbers 50, 12, 6, 24, 200 and 54 in the changed docs | equal to the constants of the code | AC17 |
+| E106 | C4.2, C4.6 | The numbers 50, 12, 6, 24, 200 and 53 in the changed docs | equal to the constants of the code | AC17 |
 | E107 | C4.4 | `git grep` for "no metric history projection" and for text that calls the monitoring history a target | each hit has the installed text, or it is a spec or planning snapshot that stays | AC17 |
 | E108 | C4.5 | The documented `curl` line for MR10 and each checklist step | the line runs as written; each step names one existing Node test and has the state "not run" | AC17 |
 | E109 | C4.8 | Docs sentences with "every", "all" or "never" on intervals | the docs say that values need retained and permitted captures, that a stop before S21 has no recorded time, and that a chart is not a census | AC17 |
@@ -340,7 +345,7 @@ Times without a date are of the UTC day of H1. "H1" as input means MR10 of H1 fo
 | E134 | S21-G8, C3.7 | `window_end` of the 12:00 window of H1 as `infinity`, then as `-infinity` | 200; no row with its ID; `latest_window_id` is the 08:00 window | AC3, AC8 |
 | E135 | S21-G9, C3.7 | Stopped activation, `next_window_end` 10:00, cadence 60 minutes, read at 14:30, `disabled_at` as `infinity`, `-infinity`, and earlier than `activated_at` | 200; no due end for each | AC2, AC8 |
 | E136 | S21-G9 | The same with `disabled_at` 16:00 (later than the read); then `enabled` true with `disabled_at` 11:00 | one run with `interval_count` 5 for each | AC2, AC8 |
-| E137 | S21-G10, C6.1 | `RecentPolling.read` after a stop, over a topic with activations | the keys of an activation are those of `d397cf1c`; no `disabled_at` | AC2 |
+| E137 | S21-G10, C6.1 | `RecentPolling.read` after a stop, over a topic with activations | the keys of an activation are those of the S20 final head; no `disabled_at` | AC2 |
 | E138 | S21-G11, C2.9 | Page 1 of H1 (`limit=3`); `configure` the topic with another source policy; collect a window 13:00; import an offline window 04:00 of the new policy that does not permit display; follow `next_cursor` | 200; rows 4–6 of H1 | AC3 |
 | E139 | S21-G11 | Page 1 of H1 (`limit=3`); withdraw a post that only the 12:00 window holds; follow `next_cursor` | 200; rows 4–6 of H1 | AC3 |
 | E140 | S21-G11 | Page 1 of H1 (`limit=3`); revoke the policy of the 08:00 window; follow `next_cursor` | 400 `invalid_request`, `invalid_monitoring_cursor` | AC3 |
@@ -373,8 +378,9 @@ Times without a date are of the UTC day of H1. "H1" as input means MR10 of H1 fo
 | E167 | S21-G28 | Focus on a chart point: ArrowUp, ArrowDown, PageUp, PageDown, Tab, Shift+Tab, Escape, a letter; then Shift+ArrowLeft | no effect and the default action is not stopped; Shift+ArrowLeft moves as ArrowLeft | AC15 |
 | E168 | S21-G29, C5.6 | The chart of H1 and the text for no row, in KO | each text, `<title>`, `<desc>` and accessible name of the SVG is a KO catalog text with numbers, times and `UTC`; no EN catalog text that differs from its KO text | AC10, AC11 |
 | E169 | S21-G31, C4.7 | The scan of `tests/h3_registry_scan.py` over the three new client modules | no finding; `tools/registry_literal_exceptions.toml` is unchanged | AC17 |
-| E170 | S21-G31 | The text of an activation row after `deactivate` | `disabled_at` is the last column; the text has `,f,` (`tests/test_s20_docs.py:247`) | AC2, AC17 |
+| E170 | S21-G31 | The text of an activation row after `deactivate` | `disabled_at` is the last column; the text has `,f,` (`tests/test_s20_docs.py:303`) | AC2, AC17 |
 | E171 | S21-G32, C6.5 | H1 with `disabled_at` of A set to null with SQL | rows 1, 2, 5, 6, 7 and 8 of H1 and one gap row 09:00–11:00, `stop_time_not_recorded`; no row 09:00–10:00 `missing` | AC2 |
+| E172 | C3.7, S21-G7 | H1 with a usable controversy assessment of the 08:00 window. With SQL, one member of only that window gets `captured_at`, `published_at` or `imported_at` as `infinity`, then as `-infinity` (six cases). Then a second post of that window is withdrawn | 200 for each case; row 6: `unavailable`, `window_unreadable`, the same times and `joins_previous`; its point for `posts` and for `controversy_inputs`: `value` null, `support_ids` `[]`, reason `window_unreadable`; the other seven rows equal to H1; `latest_window_id` is the 12:00 window; no judgment is removed. After the withdrawal: `support_unavailable` | AC2, AC8 |
 
 C1 not applicable: S21 matches, splits, normalizes and indexes no human text.
 C2.6 not applicable: no graph or seed input.
@@ -416,7 +422,7 @@ C8.5 applies when an answer or a constraint changes a row.
 - **Migration/DDL**: yes. One nullable column, the last one, on `monitoring_poll_activations`. The installed-table count stays 97.
 - **Auth, secrets, credentials, live provider**: no.
 - **Public `/api/v1` change**: yes. One new governed read.
-- **`tools/check.py`, CI, agent configuration, protected file**: `tools/`, CI and agent configuration no. `tools/registry_literal_exceptions.toml` gets no entry: the new client modules have no string literal that equals a code of the API registry (E169). An entry is a new owner question. Protected: the seven `AGENTS.md` files above and the existing tests below (S21-Q5).
+- **`tools/check.py`, CI, agent configuration, protected file**: `tools/`, CI and agent configuration no. `tools/registry_literal_exceptions.toml` gets no entry: the new client modules have no string literal that equals a code of the API registry (E169). An entry is a new owner question. Protected: the seven `AGENTS.md` files above and the existing tests below (S21-Q5, S21-Q5b).
 - **Owner behavior for other callers**: `deactivate` writes one more column. Its results and the keys of `RecentPolling.read` do not change (E33, E69, E137). `INDEXING_DELAY`, `run_due`, `window_lineage`, `validity`, `nav` and the assessment documents do not change. The new owner methods are read by the history owner only.
 - **Spec deviation**: S21 replaces no legacy form route (AC17, S21-G30). The registration signature is that of S21-Q3 and not that of the spec.
 - **Expected product diff size**: about 1,900 added lines in `src/`, about 3,400 lines of tests and fixtures, about 250 lines of docs. These numbers are estimates.
@@ -430,30 +436,40 @@ C8.5 applies when an answer or a constraint changes a row.
 | `tests/test_task_reads_http.py:485-488` | count 7 → 8; add `smi_review/history_reads.py` |
 | `tests/client/monitoring-harness.mjs` | add the MR10 route with the recorded answer to the stub routes |
 | `tests/client/monitoring.test.mjs:55-64` | add the MR10 read to the exact list of reads; add `stream` after `attempts` in the exact list of panels |
-| `tests/client/monitoring.test.mjs:449` | read count 8 → 9 |
+| `tests/client/monitoring.test.mjs:469` | read count 8 → 9 |
+| `tests/client/monitoring.test.mjs:571-572`, test `R13: an accepted or duplicate new-topic save makes exactly one MR2 read of the new key` (`:557-587`) | add the one MR10 read of `lip-tint` to the exact list of calls (S21-Q5b) |
 
 No assertion becomes weaker.
 
-Expected without change (read at `c21ee710`, not run for this plan):
+Two more existing tests fail with the panel of AC10 and have no entry yet. Each needs an owner decision before the implementation:
+
+| Test | Cause |
+|---|---|
+| `tests/client/monitoring.test.mjs:141`, test `AC11: a control shows only with its action; without the operator role no form control is enabled` | it requires that each shown `select` is disabled; the metric and size selectors are enabled for each reader (AC13, E118) |
+| `tests/client/monitoring.test.mjs:354-380`, test `E107, E108: a revocation removes every governed value, …` | it requires that "at least 10" is in no element after the revocation; it changes the answers of MR4 and MR5 only, so the stub of MR10 still gives H1 row 6 |
+
+Expected without change (read at the S20 final head):
 
 | Test | Reach of S21 |
 |---|---|
-| `tests/test_s20_monitoring_routes.py`, `tests/test_s20_docs.py` | `MonitoringReads` keeps 15 routes, 9 shapes and 54 reasons; the documents of S20 keep their section and tables |
+| `tests/test_s20_monitoring_routes.py`, `tests/test_s20_docs.py` | `MonitoringReads` keeps 15 routes, 9 shapes and 53 reasons; the documents of S20 keep their section, tables and pinned sentences (AC17, S21-D2) |
 | `tests/test_s20_client_display.py`, `tests/client/monitoring-maps.mjs` | the S21 maps are in their own module |
 | `tests/test_s20_client_values.py`, `tests/client/monitoring-parity.test.mjs` | the S20 recordings stay; MR10 has its own recording |
-| `tests/test_s20_polling_owner.py`, `tests/test_s20_monitoring_commands.py`, `tests/test_s20_monitoring_limits.py`, `tests/test_s20_monitoring_reads.py` | the results of `deactivate` stay; the test of a repeated stop (`test_s20_polling_owner.py:257-263`) compares each activation row, and a repeated stop writes nothing |
+| `tests/test_s20_polling_owner.py`, `tests/test_s20_monitoring_commands.py`, `tests/test_s20_monitoring_limits.py`, `tests/test_s20_monitoring_reads.py` | the results of `deactivate` stay; the test of a repeated stop (`test_s20_polling_owner.py:295-303`, `test_e76_a_late_pause_of_an_old_activation_leaves_the_new_one_enabled`) compares each activation row, and a repeated stop writes nothing |
 | `tests/test_s19_live_windows.py:222-240` | the columns are equal before and after a repeated migration |
 | `tests/test_graph_pages.py:1268`, `:1836`, `tests/test_conversation_docs.py:41` | 97 tables |
 | `tests/test_h3_registry_golden.py`, `tests/test_h3_registries.py` | the covered registries keep their sets |
 | `tests/test_graph_docs.py` | the pinned phrases and file set stay |
-| `tests/test_s20_docs.py:247` | `disabled_at` is the last column; the row text keeps `,f,` (E170) |
+| `tests/test_s20_docs.py:303` | `disabled_at` is the last column; the row text keeps `,f,` (E170) |
 | `tests/h3_registry_scan.py`, `tests/test_h3_registries.py` | the scan reads each client module; no new literal of the API registry and no new exception (E169) |
 | `tests/test_live_recent.py`, `tests/test_operator_commands.py`, `tests/test_pilot_configuration.py:235-241`, `tests/test_h3_registries_db.py` | `RecentPolling.read` keeps its keys |
 | `tests/test_runtime_acceptance.py`, `tests/test_runtime_monitoring.py`, `tests/test_verification_clock.py`, `tests/test_s19_live_windows.py:95` | `deactivate` keeps its results |
 | `tests/test_s19_live_volume.py:435-448` | the history owner gets the owners as arguments and builds none; no new module has the text of a live-page version |
 | `tests/test_s20_enablement.py:86-101`, `tests/test_workspace_inspector.py:912-922` | no stale phrase in the new modules and docs |
 | `tests/test_decisions_commands.py:711-725`, `tests/test_discovery_rows.py:369-385`, `tests/test_task_parity.py:460-515`, `tests/test_task_callers.py:571` | these read each Python file of `src`; the new modules add no owner code literal, task writer or tool module |
-| `tests/client/monitoring.test.mjs:67-94`, `:195-211` | the panel uses its own attributes (AC10) and shows no failure text for the stub answer; the read counts of `:195-211` come from the open reads |
+| `tests/client/monitoring.test.mjs:87-114`, `:215-231` | the panel uses its own attributes (AC10) and shows no failure text for the stub answer; the read counts of `:215-231` come from the open reads |
+| `tests/client/monitoring.test.mjs:67-85`, `:589-601` | the stub has no MR10 route for the topics `constructor`, `__proto__` and `lip-tint`, so the panel shows its failure state there; the tests find no `data-monitoring-state` and no `data-action="retry"` of the panel (AC10) |
+| `tests/test_s20_registries.py`, `tests/test_s20_retirement.py`, `tests/client/monitoring-form.test.mjs` | S21 changes no runtime registry, kept page or form reducer |
 | `tests/client/graph.test.mjs:683-699` | reads the graph rules of `review.css` only |
 
 A needed edit of an existing test that is not in the first table is a new owner question.
