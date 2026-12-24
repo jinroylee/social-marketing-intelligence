@@ -21,7 +21,7 @@ BUNDLED_ASSETS = {'/static/review.css': ('review.css', 'text/css'),
                                    'decision-results.mjs', 'tasks.mjs', 'research.mjs',
                                    'conversations.mjs', 'composer.mjs', 'discovery.mjs', 'schedule-form.mjs', 'graph.mjs',
                                    'graph-state.mjs', 'graph-layout.mjs', 'graph-display.mjs', 'monitoring.mjs', 'monitoring-form.mjs',
-                                   'monitoring-display.mjs')}}
+                                   'monitoring-display.mjs', 'spending.mjs', 'spending-form.mjs', 'spending-display.mjs')}}
 
 
 def asset_response(path: str) -> Response:

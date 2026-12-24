@@ -17,6 +17,7 @@
  * `offers(state)` is the one rule for the controls (the AC16 control table). The screen shows a control only when it is offered, and
  * the reducer ignores a control event that it does not offer. `controlRow(state)` names the table row that applies.
  */
+import {ERROR} from './registry.mjs';
 
 /** AC16 names this event and the fact F5 `conflict`; the spelling equals an API error code (`tools/registry_literal_exceptions.toml`). */
 export const CONFLICT_EVENT = 'conflict';
@@ -153,4 +154,28 @@ function step(state, event) {
 export function reduceSpending(state, event) {
   const result = step(state, event);
   return result === SAME ? {state, effects: []} : {state: result.state, effects: result.effects ?? []};
+}
+
+/** The reducer event of one SC1 answer (S26-G20), without `requestId`.
+ *
+ * A receipt gives `accepted` (`configured`), `unchanged` or `duplicate`. An error with a reason of `CONFLICT_REASONS` gives the
+ * conflict event with the `current_digest` of the error envelope `data`. Another error with a reason, or a router refusal with reason null (`csrf_required`,
+ * `invalid_request`, `not_found`, `configuration_required`, the conflict code), gives `refused`. An error that does not prove that the
+ * command had no effect (`unavailable`, which also stands for a network failure and a timeout, `response_too_large`, an unknown code)
+ * gives `uncertain`. */
+export function spendingEvent(response) {
+  if (response?.kind === 'command') {
+    const status = response.data?.status;
+    const type = Object.keys(RECEIPT_STATUS).find(name => RECEIPT_STATUS[name] === status);
+    return type === undefined ? {type: 'uncertain'} : {type};
+  }
+  const error = response?.error ?? {};
+  const reason = typeof error.reason === 'string' ? error.reason : null;
+  if (reason !== null && CONFLICT_REASONS.includes(reason)) {
+    const current = response?.data?.current_digest;
+    return {type: CONFLICT_EVENT, reason, currentDigest: typeof current === 'string' ? current : null};
+  }
+  if (reason !== null) return {type: 'refused', reason, code: error.code ?? null};
+  const refusals = [ERROR.CSRF_REQUIRED, ERROR.INVALID_REQUEST, ERROR.NOT_FOUND, ERROR.CONFIGURATION_REQUIRED, ERROR.CONFLICT];
+  return refusals.includes(error.code) ? {type: 'refused', reason: null, code: error.code} : {type: 'uncertain'};
 }

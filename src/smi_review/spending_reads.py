@@ -103,10 +103,9 @@ def s1_fault(reason: str, current_digest: str | None = None) -> ApiFault:
     if reason in NOT_FOUND_REASONS:
         return ApiFault(api_codes.NOT_FOUND, 404, api_codes.RETRY_SAME_READ, detail={'reason': reason})
     if reason in REQUEST_CONFLICT_REASONS:
-        detail: dict[str, Any] = {'reason': reason}
-        if reason == COST_DEFINITION_CHANGED:
-            detail['current_digest'] = current_digest
-        return ApiFault(api_codes.CONFLICT, 409, api_codes.RETRY_NEW_HUMAN_REQUEST, detail=detail)
+        # The current digest is the error envelope `data`, so the `error` object keeps its fixed keys.
+        data = {'current_digest': current_digest} if reason == COST_DEFINITION_CHANGED and current_digest is not None else None
+        return ApiFault(api_codes.CONFLICT, 409, api_codes.RETRY_NEW_HUMAN_REQUEST, detail={'reason': reason}, data=data)
     if reason in RECONCILIATION_REASONS:
         return ApiFault(api_codes.CONFLICT, 409, api_codes.RETRY_OPERATOR_RECONCILIATION, detail={'reason': reason})
     if reason in INVALID_REASONS:
