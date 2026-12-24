@@ -19,3 +19,4 @@
 - S26-G35 (Answerer, decision a): A definition that differs from its stored scope shows the trusted-file fields and the stored allowance side by side, each labelled "trusted file" or "stored", with the stored currency and period beside the allowance.
 - S26-G38 (Answerer, decision a): While F4 and F5 are both set, only `resend` and `discardUncertain` are offered, and the changed digest shows as text.
 - S26-G45 (Answerer, decision a): `cost_scope_requests` has no row limit, and the contract states this choice and its reason.
+- S26-GF1 (Answerer, decision a): An applied read in which the stored digest of the selected definition changed replaces F5 with the "digest changed" notice and row C5 (`acceptCurrent`), and the draft stays.
