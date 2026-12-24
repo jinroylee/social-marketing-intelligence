@@ -76,3 +76,68 @@ Recommendation: (a). The ADR number 0026 is free at `c04585b2`; the S21 and S22 
 - The `store.py` refactor touches the admission path. E57, E62 and E63 guard it, and the full cost test files run before the first S1 code commit.
 - SR4 shows up to 100 summaries plus one allowance view for each scope. Each summary needs one owner view (the base `list` already reads 100 operations one at a time). No new performance bound is claimed.
 - The display schema must enumerate the keys of the Responses token usage entries. The producer key-tree test of AC15 finds any missing key.
+
+## Gap merge
+
+Inputs: `reviews/S26-contract-gaps.md` (G1–G45, 12 items that cannot be tested, 10 missing existing tests), `reviews/S26-constraints.md` and `answers/S26-g1-decisions.md`. Base `c30ef027`; `src/`, `tests/`, `docs/` and `tools/` equal `c04585b2`. Lessons applied: IMPLEM-001 (read the code before each claim), IMPLEM-011 and IMPLEM-017 (checker alphabet and mutations), IMPLEM-019 (driver-level damage), IMPLEM-022 (stubs from one recorded response).
+
+### Questions of intent (each follows its constraint line)
+
+- G4 → AC7 step 3 and `scope_request`: a claim that cannot be read gives 409 `cost_scope_request_conflict`, no write (E114).
+- G11 → AC6 text, currency and cross-currency readers (E121).
+- G13 → AC6 stored decimal: only the `amount()` spelling (E123).
+- G15 → AC6 last bullet, Risk flags, Out of scope: TR4 stays strict (E125).
+- G16 → AC6 and AC15 kind `codeOrText` (E126). The same kind now covers `admission.reason` (G17), because a guard may store any text of 1–200 code points (`admission.py:110-116`).
+- G19 → the S1 reason table in Definitions (E129).
+- G20 → AC16 outcome-to-event mapping (E130).
+- G30 → AC18 SR2 page rule (E140).
+- G32 → AC12 allowance view keys and statement keys with scope names (E142).
+- G33 → AC12 `decision` order, which copies the order of `admission.py:90-104` (paused, period, blocked, exhausted) (E143).
+- G35 → AC2 labelled sides (E145).
+- G38 → AC16 row C2 (E148).
+- G45 → AC7 and Risk flags: no row limit, with the reason (E155).
+
+### Other gaps (the expected output is now binding)
+
+- G1: `ReviewApp(cost_scopes=...)` from `compose`; default `()` (E111).
+- G2: `spending_operator` joins `effective` (`settings.py:356`) only when true, so the digest stays (E112).
+- G3: independent flags; E113 is the 2×2.
+- G5–G9: one fetch rule in AC6. Tolerant reads select each field with `jsonb_typeof` and `#>>`, numbers as text and times with `isfinite`; Python decodes no stored JSON. SC1 compares the stored document with the jsonb `=` in SQL, so a damaged document is a `cost_scope_conflict`, not a 503 (E115–E119).
+- G10: readers for counts (digit string) and actor records (E120).
+- G12: null by classification (E122). G14: the 37-digit bound is for stored fields only (E124).
+- G17: `GUARD_REASONS` with an AST drift test; values outside it show as stored text (E127).
+- G18: the premise is removed. `cost_scope_request_conflict` is an S1 code in `spending_reads.py`, not a `COST_CODES` value. The owner returns `held` with the saved claim, and `apply_cost_definition` decides the conflict. `COST_CODES`, `STORED_REASONS`, `CONTROVERSY_REASONS` and the `discovery.runtimeReason` and `monitoring.storedReason` maps stay unchanged (E128). This also removes the `test_h3_registry_golden.py` edit and the `codes.py` edit, and it keeps S26 out of the monitoring maps of the first writer.
+- G21: SC1 before the migration (E131). G22: two definitions, one scope (E132). G23: one `REPEATABLE READ, READ ONLY` snapshot per read, no row lock (E133).
+- G24–G27: exact forms of `scope`, `limit`, cursor, digest (E134–E137). The cursor is now defined: base64url JSON `[t, id]` with microseconds or `±infinity`, at most 160 characters, and it must name a stored operation.
+- G28: `COLLATE "C"` (E138). G29: paged reply shape and SR4 caps (E139). G31: JSON key `[scope, cursor]` (E141).
+- G34: zero against unknown (E144).
+- G36: summaries gain `provider`, `service`, `known_charge_bound`, `enforcement_basis`; parity rows P54–P58 map the task page (E146).
+- G37: the shell canonicalizes the spellings that `uuid.UUID` reads (the legacy `identifier()` rule); SR4 now calls the task owner read, so an unknown or foreign task stays a 404 (`cost_task_attribution_not_found`). This keeps `test_task_retirement.py:125` and `docs/costs.md:88` true (E147, E161).
+- G39: control rows C3, C4, C9 and the R9 exemption (E149). G40: focus rule (E150). G41: AST rule, `configure_scope` and `configure_scope_request` in the list (E151).
+- G42: doc lines (E152). G43: table count rows of S21 and S22 (E153, Risk flags). G44: `cost.allowance` takes `{scope_id}` only (E154).
+
+### Items that could not be tested
+
+- AC16 table: rows C1–C10, first match applies. R9 names its exempt rows.
+- AC17: fixed alphabet of 21 labels; `exhausted` defined; 25 named mutations (R1–R10, fact ends e1–e15); `seconds` recorded, not asserted.
+- AC4: `unresolved_counts` and `unresolved_truncated`; each list at most 200.
+- AC12: each statement value names its source field; one test compares them.
+- AC6: E156 (one damaged and two good entries, with a near-miss).
+- AC13: barrier after the operation insert; two task attempts; the test asserts the count, not the order (E160).
+- AC18: `fetch` probe over a fake clock (E159).
+- AC20: generator script and `MANIFEST.sha256` (E158); no history claim.
+- AC21: key sets, list shapes and JSON types; run values by type only (E157).
+- AC9: AST rule with near-miss rows (E151).
+
+### Existing tests
+
+- Added to the change table: `tests/test_discovery_display.py::missing_prerequisites` (it reads `allowance_figures` in `ledger.py`). Removed: `tests/test_h3_registry_golden.py` (G18). The table still has 17 entries; S26-Q5 approved "the 17 entries as the contract lists them", so the coordinator should confirm that the swap is covered.
+- Extended entries: `test_costs.py` lines 239-242 and 249-252; `test_task_retirement.py` lines 108-113 and 125; `test_h3_registries_db.py` import at :67 and the `'y' * 5000` case (now the marker, above the producer bound). Each entry names the fact that it keeps.
+- Added to the unchanged table: the golden test, the two code-map tests, the repository docs check, and the digest comparisons of `test_conversation_configuration.py`, `test_pilot_configuration.py` and `test_operator_commands.py`.
+- `tests/test_task_retirement.py:94` names `cost_views` only in a docstring.
+
+### Statements fixed
+
+- Status line: the S26-Q and S26-G marks are binding (they were "binding after the answer").
+- AC1: legacy spellings, statuses and page titles. AC5: the task owner read. AC7: owner returns `held`; no new owner code; check order names the server checks. AC9: forbidden list and AST rule. AC14: modules take API codes from `registry.mjs`. Interfaces: `codes.py` no longer changes; `cost_scopes` argument; `CostDefinitionRefusal`. Risk flags: driver-level damage, TR4 limit, registry scan, table count rows; size estimate raised.
+- Counts: 22 ACs; 161 edge rows (E01–E161); 60 parity rows (P01–P60).
