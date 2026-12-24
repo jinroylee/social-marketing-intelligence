@@ -71,3 +71,74 @@ Additive edits only: `app.py` (a route tuple entry and three shell branches; I a
 - The full-lane row count is 153 E rows and 46 parity items. The ticket gives no row limit for a product ticket (the 40-row limit applies to harness tickets).
 - The size is M in the spec. The owner changes (PO1, QO1–QO4, `shortlist_owners`) and the reducer make it a large M.
 - The S20 and S26 parity tests use recorded fixtures with the base navigation. I expect them to pass after the navigation change, but I did not run them for this plan.
+
+## Gap merge
+
+Inputs: `reviews/S30-contract-gaps.md` (G1–G45, 14 questions of intent, the items that cannot be tested, 12 existing tests that the contract did not list), `reviews/S30-constraints.md` and `answers/S30-g1a-decisions.md`, `answers/S30-g1b-decisions.md`. I copied the 14 decisions into `reviews/S30-constraints.md` as `S30-G<n> (Answerer, decision <x>): <RULE>` lines. Base for the code check: `cb89eb7a`.
+
+### Changes for each decision line
+
+- S30-G4: definition "P1 field bounds" and E157: `""` and blank optional text give 400; only null means unknown; the form sends null.
+- S30-G6: definition "Request rule": owner reads `request_holder` in the planning and the quality owner, a `guard` keyword on the owner writes, run inside the campaign lock (LC1, LC2) or the workspace advisory lock (LC3). I added a request lock (`learning-request:<workspace>:<request_id>`), because the campaign lock and the workspace lock do not serialize two commands on two targets (E159).
+- S30-G16: AC3 `export_offered` (generated, current-KB, `selected_count` above 0); `add_note` stays coarse; E170.
+- S30-G23: AC10: null leaves for lost permission; withheld only for broken metadata or an expired lease; the client shows `learning.withheld` and no attribution; AC23 docs; E177.
+- S30-G24: AC5 synthetic owner entry; E178.
+- S30-G27: AC14, R12, F8 `confirmed` and the `confirmExport` control; LR1 `packet_count`; E181.
+- S30-G28: LR4 hides synthetic packets; cursor and count ignore them; E182.
+- S30-G32: AC10 third bullet follows the owner `assessment`; E186.
+- S30-G33: AC14, R8, AC23; E187.
+- S30-G38: `checkSaved` removed from AC16 and AC18; E113 is now the resend row.
+- S30-G39: the `learningEvent` table of AC16; E192.
+- S30-G41: R4 drops the later pages; E194.
+- S30-G43: AC16 keeps the state for each campaign across views and Back; E196.
+- S30-G44: parity decision rows P63, P64, P65; E197.
+
+### Changes for the other gaps (gap table output made binding, with the code facts)
+
+- G1, G2: definition "Router-first refusals" from `api/contracts.py` (`parse_json`, `request_identity`). Code fact: the router admits the envelope key `target`, so `target` reaches the P1 parser and gives 400 `invalid_learning_payload` (the gap table said `invalid_request`). E154, E155; E55 and E56 no longer hold router cases.
+- G3: definition "Admission check" (`reply.storable` with the route reason); E53 names reason `invalid_learning_payload`; E156 for GET values.
+- G5: definitions "Length" and "Blank text" (the 29 code points of Python `str.isspace`; the S15 client list `BLANK_CODE_POINTS` of `composer.mjs` holds U+200B and U+FEFF, so S30 has its own list); E158.
+- G7: definition "Check order of each command". Winners: actor before request holder (LC3: 503); request holder before head (LC1: `learning_request_conflict`); LC3 result existence before the request holder (404), because the holder read runs inside the workspace lock after `_view` (S30-G6 and the installed lock order). E160.
+- G8: LC3 reads its own saved request before `_view`, so a changed-body replay is 409 `review_request_conflict` and a replay over an unreadable result is `duplicate`. `export` keeps its order for the CLI. E161.
+- G9: E36 and E37 also pass at the base; E162 and E163 prove PO1 (base order gives `planning_reference_mismatch` or `shortlist_not_found`).
+- G10, G11, G12: AC12 and AC7; E164, E165, E166.
+- G13: new owner change PO2 and owner code `planning_state_unreadable` (brief document, catalog document, missing catalog); damaged shortlist rows read by campaign-owner reads stay 503 (out of scope). E167.
+- G14: QO4 covers every packet and record fetch; `record` raises `operational_review_state_unreadable`. E168.
+- G15, G17, G18: LR1 is one planning-owner read `context` over a new campaign read `learning_context` in one transaction; `packet_count` is a quality-owner read in a second transaction. E169, E171, E172.
+- G19: definition "Document reader" and the tolerant fetch rule with `marked_loads` and `bounded`; E23 has one result for each input; E173.
+- G20: AC4: stored values in full; the form shows `learning.form.tooLong`. E174.
+- G21: E175 client parse rule (the base parse plus `\r\n`).
+- G22: definition of LC1–LC3 value forms; E176.
+- G25: risk flag "Lock order"; E179.
+- G26: AC9 `sources` holds every query member; AC21 fixtures from the real producers with NFC and NFD forms; E180.
+- G29: LR4 item keys, `packet_count` with the filter, the tie (`packet_id` descending), the damaged filter value; E183.
+- G30, G31: AC9 capped lists and `truncated_fields`, cut of review text at 2,000; semantic text keys; E184, E185.
+- G34: AC15 leaf kinds and seven more maps; E188.
+- G35: help text kept with its reason (the `/learning` view lists campaigns); `/learningx` follows the installed prefix rule. E189.
+- G36: AC1 other paths. Code facts: the page application does not percent-decode a path, and the 8,192-byte target bound applies only to `/api/v1` (the gap table said 400 for a shell path); a 7,000-character segment gets the shell. `HEAD` gives 501 (no `do_HEAD`), as at the base. E190; E06 has one result for each input.
+- G37: index campaign list: key `learning-campaigns:<cursor>`, `limit=20`, "more"; E191.
+- G40: R11; E193. G42: export form facts F2, F3, F4, F8; E195.
+- G45: AC23 lists the four edited lines and the two kept lines; E198.
+
+### Items that could not be tested as written
+
+- AC10 withheld attribution: now a client rule (no attribution) and E177.
+- AC10 incomplete review: follows the owner (S30-G32).
+- AC15, E130–E132: four reasons are safety codes (`campaign_brief_not_found`, `measurement_plan_requires_gaps`, `invalid_measurement_plan`, `invalid_decision_note`), each with an adapter unit test (E199); the P1 reason table has a "Reached by" column.
+- AC11 `learning_state_unreadable`: producers PO2 and QO4.
+- AC14, E139: the number probe with its allowed places.
+- AC15 leaves: the leaf-kind list.
+- AC16 F5 and F6: ends listed one by one (e1–e20); "read number" defined as send order; R5 compares read numbers.
+- AC17: alphabet of 30 labels, 32 mutations (R1–R12, e1–e20).
+- AC18: focus rows listed, with the rule for a removed control.
+- AC19: the fetch-count probe with a fake clock.
+- AC22, E133: the compare ignores values.
+- E23, E60: one result for each input. E84: owner `checked_at` is database time.
+
+### Existing tests
+
+All 12 tests of the gap file are in the new table "Existing tests that S30 reaches, with no edit", each with the fact that stays. `test_planning_concurrency_conflicts_invalid_refs_and_human_only_writes` keeps each asserted code under PO1 (call-by-call trace in the table). `graph.test.mjs:1137` keeps its fact because `entry.mjs` line 45 stays byte-equal. No new edit of an existing test is needed, so the S30-Q6 set stays at 5.
+
+### Counts after the merge
+
+23 ACs; 199 edge rows (E01–E199); 74 parity items (P01–P74); 45 of 45 gaps mapped to rows (table "Gap coverage"); 0 open questions.
