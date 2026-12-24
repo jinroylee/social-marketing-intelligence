@@ -597,6 +597,23 @@ test('E20: interval_blocked shows the state and the cost link of a blocking atte
   assert.equal(clear.within(clear.panel('polling-state'), '[data-monitoring-value="state"]').length, 0);
 });
 
+test('AC16: the KO topic view shows no English capability label', async () => {
+  const label = recorded('capability').data.label, route = '/source-capabilities/x-recent-search';
+  assert.equal(label, 'Official X recent search for monitoring topics');
+  for (const [locale, tr] of [['ko', KO], ['en', EN]]) {
+    const m = await mounted({locale});
+    assert.ok(!m.visible().includes(label), locale);
+    const shown = m.within(m.panel('capability'), '[data-monitoring-value="label"]');
+    assert.deepEqual(shown.map(node => node.textContent), [tr.t('monitoring.route.x-recent-search')], locale);
+    assert.equal(shown[0].getAttribute('data-value'), 'x-recent-search');
+    for (const id of ['future-route', 'constructor', null]) {
+      const other = await mounted({locale, server: {[route]: recorded('capability', data => { data.route_id = id; })}});
+      assert.deepEqual(other.within(other.panel('capability'), '[data-monitoring-value="label"]').map(node => node.textContent),
+        [tr.t('monitoring.value.unreadable')], `${locale} ${id}`);
+    }
+  }
+});
+
 test('E146: the confirmation shows the version and the first interval as text and sends exactly them', async () => {
   const m = await mounted({command: result('activated')});
   await m.click('[data-action="openActivation"]');
