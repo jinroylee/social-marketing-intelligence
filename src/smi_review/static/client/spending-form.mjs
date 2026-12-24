@@ -12,7 +12,8 @@
  * The facts F1-F7 and the rules R1-R10 are those of AC16. The state keeps them in screen memory only:
  *   F1 `stored`, F2 `selected`, F3 `in_flight`, F4 `uncertain`, F5 `conflict`, F6 `receipt`, F7 `last_read` (0 before the first read).
  * `refusal` holds the reason of the last `refused` result for the status text (R5); `failed` is true when a read failed before F1.
- * A read that changes the digest of the selected definition starts F5 with the reason `CHANGED_READ` (null).
+ * A read that changes the digest of the selected definition starts F5 with the reason `CHANGED_READ` (null), or replaces an F5 of row
+ * C6 with it (S26-GF1: the newer server fact offers `acceptCurrent`, and the draft F2 stays).
  *
  * `offers(state)` is the one rule for the controls (the AC16 control table). The screen shows a control only when it is offered, and
  * the reducer ignores a control event that it does not offer. `controlRow(state)` names the table row that applies.
@@ -24,6 +25,8 @@ export const CONFLICT_EVENT = 'conflict';
 export const CONTROLS = Object.freeze(['select', 'clearSelection', 'acceptCurrent', 'submit', 'resend', 'discardUncertain']);
 /** The SC1 reasons that start F5. */
 export const CONFLICT_REASONS = Object.freeze(['cost_definition_changed', 'cost_scope_conflict', 'cost_scope_request_conflict']);
+/** The F5 reasons of row C6. A read with a changed digest replaces such an F5 (S26-GF1). */
+const C6_REASONS = Object.freeze(['cost_scope_conflict', 'cost_scope_request_conflict']);
 /** The F5 reason of an applied read in which the digest of the selected definition differs from F2. */
 export const CHANGED_READ = null;
 /** The receipt status of each successful result event. */
@@ -84,7 +87,8 @@ function loaded(state, {seq, read}) {
   const next = put(state, {stored: {definitions: read.definitions, allowed: read.allowed}, last_read: seq, failed: false});
   if (state.receipt !== null && seq >= state.receipt.read_floor) next.receipt = null;  // e15
   const row = state.selected === null ? undefined : read.definitions.find(item => item.definition === state.selected.definition);
-  if (state.conflict === null && row !== undefined && row.digest !== state.selected.definition_digest) {
+  const changed = row !== undefined && row.digest !== state.selected.definition_digest;
+  if (changed && (state.conflict === null || C6_REASONS.includes(state.conflict.reason))) {
     next.conflict = {reason: CHANGED_READ, current_digest: row.digest};
   }
   return {state: next};

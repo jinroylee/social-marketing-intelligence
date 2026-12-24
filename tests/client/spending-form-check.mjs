@@ -1,11 +1,12 @@
 /** Bounded check of the S26 scope form reducer (contract AC17): each order of the events up to a depth, against a model world.
  *
  * `checkSpending(module, {depth, limit, most, firstOnly})` explores breadth first and returns
- * `{states, transitions, depth, exhausted, seconds, violations, paths, seen}`. `violations` maps a broken rule to the number of
- * transitions that broke it, `paths` maps it to a shortest list of events, and `seen` lists the alphabet labels that occurred.
+ * `{states, transitions, depth, exhausted, seconds, violations, paths, seen, rules}`. `violations` maps a broken rule to the number of
+ * transitions that broke it, `paths` maps it to a shortest list of events, `seen` lists the alphabet labels that occurred, and `rules`
+ * lists the oracle rules that a transition exercised (`S26-GF1` included).
  *
- * World: the trusted file holds the definitions `alpha` and `beta`; `fileChanged` moves it from version 1 to version 2, which changes
- * the digest of `alpha`. The owner stores a scope for each configured definition with the digest it was configured from. A second tab
+ * World: the trusted file holds the definitions `alpha` and `beta`; `fileChanged` moves it to the next version (1 to 2, then 2 to 3), and
+ * each move changes the digest of `alpha`. The second move lets a read change the digest after a `cost_scope_conflict` (S26-GF1). The owner stores a scope for each configured definition with the digest it was configured from. A second tab
  * (`otherTabConfigures`) configures a definition from the file as it read it, at version 1. The tab under test is the reducer. A command can be applied or lost before the owner,
  * and its answer can arrive or be lost (both give `uncertain`). A late answer (`lateResult`) names a request ID that is not in flight.
  * A read shows the owner at its delivery (`loaded(newer)`), and a read with a number below the newest applied read is delivered with the
@@ -26,7 +27,7 @@ const CONTROLS = ['select', 'clearSelection', 'acceptCurrent', 'submit', 'resend
 const DEFINITIONS = ['alpha', 'beta'];
 
 /** The event budget of the deep profile (depth 12): a sequence holds each of these events at most this number of times. */
-export const DEEP = Object.freeze({'loaded(newer)': 3, readFailed: 1, refused: 1, uncertain: 2, lateResult: 1, fileChanged: 1, otherTabConfigures: 1,
+export const DEEP = Object.freeze({'loaded(newer)': 3, readFailed: 1, refused: 1, uncertain: 2, lateResult: 1, fileChanged: 2, otherTabConfigures: 1,
   'loaded(older)': 1, submit: 2, resend: 1, discardUncertain: 1, clearSelection: 1, acceptCurrent: 1, 'select(alpha)': 2, 'select(beta)': 1});
 
 // The model owner.
@@ -87,7 +88,14 @@ function oracle(o, event) {
       f.F1 = event.read; f.F7 = event.seq; f.failed = false;  // R2: F1 is replaced, F2 stays.
       if (o.F6 !== null && event.seq >= o.F6.read_floor) f.F6 = null;  // e15
       const row = o.F2 === null ? undefined : event.read.definitions.find(item => item.definition === o.F2.definition);
-      if (o.F5 === null && row !== undefined && row.digest !== o.F2.definition_digest) f.F5 = {reason: null, current_digest: row.digest};
+      const changed = row !== undefined && row.digest !== o.F2.definition_digest;
+      if (changed && o.F5 === null) f.F5 = {reason: null, current_digest: row.digest};
+      // S26-GF1: a read in which the stored digest of the selected definition changed replaces an F5 of row C6 (reason
+      // `cost_scope_conflict` or `cost_scope_request_conflict`) with the "digest changed" notice; the row becomes C5 and F2 stays.
+      if (changed && ['cost_scope_conflict', 'cost_scope_request_conflict'].includes(o.F5?.reason)) {
+        f.F5 = {reason: null, current_digest: row.digest};
+        return {facts: f, effects, rule: 'S26-GF1'};
+      }
       return {facts: f, effects, rule: 'R2'};
     }
     case 'readFailed': if (o.F1 === null) f.failed = true; return {facts: f, effects, rule: 'R7'};
@@ -155,13 +163,13 @@ const asFacts = st => ({F1: st.stored, F2: st.selected, F3: st.in_flight, F4: st
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 
 /** The fact that differs first, as the rule that it breaks: each fact names the end events and rules that own it. */
-const FACT_RULES = {F1: 'R1, R2 (F1)', F2: 'R2, R5, R10, e1-e3 (F2)', F3: 'R3, R4, e4-e9 (F3)', F4: 'R4, e10, e11 (F4)', F5: 'R5, e12-e14 (F5)',
+const FACT_RULES = {F1: 'R1, R2 (F1)', F2: 'R2, R5, R10, e1-e3 (F2)', F3: 'R3, R4, e4-e9 (F3)', F4: 'R4, e10, e11 (F4)', F5: 'R5, e12-e14, e16 (F5)',
   F6: 'R6, e15 (F6)', F7: 'R1 (F7)', numbers: 'R6 (read numbers)', refusal: 'R5 (reason text)', failed: 'C3 (read failure)'};
 
 export function checkSpending(module, {depth = 8, limit = 2_000_000, most = {}, firstOnly = false} = {}) {
   const {reduceSpending, initialSpending, offers, controlRow} = module;
   const started = process.hrtime.bigint();
-  const violations = {}, paths = {}, seen = new Set();
+  const violations = {}, paths = {}, seen = new Set(), rules = new Set();
   let transitions = 0;
 
   /** Dispatch one event to the reducer and to the oracle; `name` is its alphabet label. Breaks are written to `w.broken`. */
@@ -170,6 +178,7 @@ export function checkSpending(module, {depth = 8, limit = 2_000_000, most = {}, 
     const before = w.st, known = w.facts;
     const {state, effects} = reduceSpending(before, event);
     const expected = oracle(w.facts, event);
+    rules.add(expected.rule);
     w.st = Object.freeze(state);
     w.facts = expected.facts;
     if (w.broken !== null) return;
@@ -227,7 +236,7 @@ export function checkSpending(module, {depth = 8, limit = 2_000_000, most = {}, 
     });
     const late = [...w.sent].reverse().find(id => id !== w.st.in_flight?.request_id) ?? 'r0';
     add('lateResult', next => dispatch(next, {type: 'accepted', requestId: late}, 'lateResult'));
-    if (w.world.file === 1) add('fileChanged', next => { seen.add('fileChanged'); next.world = {...next.world, file: 2}; });
+    if (w.world.file < 3) add('fileChanged', next => { seen.add('fileChanged'); next.world = {...next.world, file: next.world.file + 1}; });
     for (const definition of DEFINITIONS) {
       if (w.world.scopes[definition] !== undefined) continue;
       add('otherTabConfigures', next => {
@@ -292,7 +301,7 @@ export function checkSpending(module, {depth = 8, limit = 2_000_000, most = {}, 
     return true;
   };
   const done = (level, exhausted) => ({states, transitions, depth: level, exhausted, seconds: Number(process.hrtime.bigint() - started) / 1e9,
-    violations, paths, seen: [...seen].sort()});
+    violations, paths, seen: [...seen].sort(), rules: [...rules].sort()});
 
   let frontier = [start(true), start(false)];
   for (const w of frontier) {
