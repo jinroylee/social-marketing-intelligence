@@ -83,9 +83,13 @@ export function newTopicRead(data, allowed) {
   return {version: 0, settings: formSettings(data.defaults), allowed: [...allowed], suggested: null, activation: null, revisions: [], activations: []};
 }
 
+/** A copy of the topic states with no prototype. The key grammar admits `constructor` and `__proto__`, which a plain object inherits; a
+ * spread copy is a plain object, so it must not be used here (S20-R2-C1). */
+const copyTopics = topics => Object.assign(Object.create(null), topics);
+
 /** The state before the first read. */
 export function initialMonitoring() {
-  return {open: null, next_seq: 0, topics: {}};
+  return {open: null, next_seq: 0, topics: copyTopics({})};
 }
 
 function blank(topic) {
@@ -147,7 +151,7 @@ function offered(form, topic) {
 /** One mutable step: `forms` replaces only the topic states that the event changes. */
 function draftOf(state) {
   const effects = [];
-  const draft = {...state, topics: {...state.topics}};
+  const draft = {...state, topics: copyTopics(state.topics)};
   return {draft, effects,
     get: topic => draft.topics[topic],
     set: (topic, changes) => { draft.topics[topic] = {...(draft.topics[topic] ?? blank(topic)), ...changes}; },

@@ -64,6 +64,26 @@ test('AC11, AC13: the topic view opens exactly one read for each of its keys', a
   assert.equal(m.visible().includes(EN.t('monitoring.view.loading')), false);
 });
 
+for (const key of ['constructor', '__proto__']) {
+  test(`S20-R2-C1: the topic view mounts and loads for the key ${key}`, async () => {
+    const path = `/monitoring/topics/${key}`;
+    const m = await mounted({path, server: {[path]: recorded('topic', data => { data.topic_key = key; }),
+      [`${path}/windows`]: recorded('windows', data => { data.topic_key = key; }), [`${path}/captures`]: recorded('captures', data => { data.topic_key = key; }),
+      [`/monitoring/assessments?method=volume&topic=${key}`]: recorded('historyVolume', data => { data.topic_key = key; }),
+      [`/monitoring/assessments?method=controversy&topic=${key}`]: recorded('historyControversy', data => { data.topic_key = key; })}});
+    assert.equal(count(m, `GET ${path}`), 1);
+    assert.equal(m.all('[data-monitoring-state]').length, 0);
+    const query = m.one('[data-monitoring-panel="settings"] [name="query"]'), save = () => m.one('[data-monitoring-panel="settings"] [data-action="save"]');
+    assert.deepEqual([query.value, query.disabled], ['cushion', false]);
+    assert.equal(save().getAttribute('aria-disabled'), 'true');
+    m.type('[data-monitoring-panel="settings"] [name="query"]', 'changed');
+    assert.equal(save().getAttribute('aria-disabled'), null);
+    await m.click('[data-monitoring-panel="settings"] [data-action="save"]');
+    assert.deepEqual(m.commands.map(({path: route, body}) => [route, body.expected_head, body.payload.query]), [[`${path}/revisions`, recorded('topic').data.version, 'changed']]);
+    assert.notEqual(m.text('[data-monitoring-panel="settings"] [data-monitoring-result]'), null);
+  });
+}
+
 test('AC10, AC16: each view shows no failure text in EN and KO, and each text of an element comes from the catalog of its language', async () => {
   for (const [path, locale] of ['/monitoring/topics', `${TOPIC}?window=${IDS.window}`, `${TOPIC}?assessment=controversy:${IDS.controversy}`, `/monitoring/assessments/${IDS.volume}`,
     `/monitoring/observations/${IDS.capture}`, '/monitoring/semantic-assessments', '/monitoring/assessments'].flatMap(item => [[item, 'en'], [item, 'ko']])) {
