@@ -1,0 +1,9 @@
+# S30 constraints (binding decisions; every line binds)
+- S30-Q1 (coordinator, option a): no browser review-record form; a reviewer submits through `tools/operational_quality.py record`; P1 shows the packet, the pending verdict and the fixed instruction text.
+- S30-Q2 (coordinator, option a): "original language" shows `not_recorded` for each text; the text stays unchanged; no guess of a language.
+- S30-Q3 (coordinator, option a): the bounds of plans and notes (plan text 2,000, gaps 20 x 500, products 50 x 200, note 4,000, support IDs 100) live in the P1 parser only; the owner keeps its rules for Python callers; old long rows show through the reply rule.
+- S30-Q4 (coordinator, option a): the server human actor may export a packet (LC3), as for LC1 and LC2; no new setting.
+- S30-Q5 (coordinator, option a): LC2 accepts `support_ids`; the P1 form sends `[]` and has no picker.
+- S30-Q6 (coordinator under the owner's delegation): S30 may edit the 5 existing-test entries and the protected AGENTS.md files exactly as the contract lists them (two planning HTTP tests, one retirement test, the route union and `STATIC_FILES`); the Implementor lists each edit in the sign-off prep; no assertion becomes weaker; the product owner approves them at sign-off (pre-approved).
+- S30-Q7 (coordinator, option a): LC3 accepts all three result kinds that the owner supports; the P1 screen offers the export only for a generated shortlist of the campaign.
+- S30-Q8 (coordinator): the two writers share files (app.py, views.py, http.py, entry.mjs, catalogs.mjs, navigation.json, AGENTS.md files, docs, four existing tests). Each edit is additive. The ticket that merges second adds both changes; the coordinator resolves merge conflicts; the Implementor of the second ticket re-runs the touched tests after the merge. ADR number 0027 belongs to S30 (0026 to S26).
