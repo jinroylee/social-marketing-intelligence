@@ -1,0 +1,1882 @@
+{
+ "allowance": {
+  "fixture-oct": {
+   "actual_amount": "0.25",
+   "available_amount": "0.5",
+   "blocked_reason": "cost_coverage_unavailable",
+   "ceiling_amount": "1",
+   "classification": "metered",
+   "currency": "USD",
+   "declared_commitment_amount": "0.25",
+   "enforced_monetary_control": true,
+   "operator_id": "task-marketer",
+   "outstanding_amount": "0.25",
+   "over_ceiling_amount": "0",
+   "paused": false,
+   "period_end": "<time>",
+   "period_start": "<time>",
+   "scope_id": "fixture-oct",
+   "updated_at": "<time>"
+  },
+  "forecast-krw": {
+   "actual_amount": "0",
+   "available_amount": null,
+   "blocked_reason": null,
+   "ceiling_amount": null,
+   "classification": "forecast_only",
+   "currency": "KRW",
+   "declared_commitment_amount": "0",
+   "enforced_monetary_control": false,
+   "operator_id": null,
+   "outstanding_amount": "0",
+   "over_ceiling_amount": null,
+   "paused": false,
+   "period_end": "<time>",
+   "period_start": "<time>",
+   "scope_id": "forecast-krw",
+   "updated_at": null
+  },
+  "plain-usd": {
+   "actual_amount": "0",
+   "available_amount": null,
+   "blocked_reason": "cost_control_missing",
+   "ceiling_amount": null,
+   "classification": "metered",
+   "currency": "USD",
+   "declared_commitment_amount": "0",
+   "enforced_monetary_control": false,
+   "operator_id": null,
+   "outstanding_amount": "0",
+   "over_ceiling_amount": null,
+   "paused": false,
+   "period_end": "<time>",
+   "period_start": "<time>",
+   "scope_id": "plain-usd",
+   "updated_at": null
+  },
+  "provider-usd": {
+   "actual_amount": "0.002",
+   "available_amount": "4.998",
+   "blocked_reason": null,
+   "ceiling_amount": "5",
+   "classification": "metered",
+   "currency": "USD",
+   "declared_commitment_amount": "0",
+   "enforced_monetary_control": true,
+   "operator_id": "task-marketer",
+   "outstanding_amount": "0",
+   "over_ceiling_amount": "0",
+   "paused": false,
+   "period_end": "<time>",
+   "period_start": "<time>",
+   "scope_id": "provider-usd",
+   "updated_at": "<time>"
+  }
+ },
+ "list": [
+  {
+   "actor": {
+    "actor_id": "offline-task-worker",
+    "kind": "automation"
+   },
+   "actuals": {
+    "amount": null,
+    "commercial_charge": false,
+    "synthetic": true
+   },
+   "admission": {
+    "max_units": "1",
+    "reason": "cost_control_missing",
+    "reserved_amount": "0.125",
+    "state": "refused"
+   },
+   "allowance": {
+    "actual_amount": "0",
+    "available_amount": null,
+    "blocked_reason": "cost_control_missing",
+    "ceiling_amount": null,
+    "classification": "metered",
+    "currency": "USD",
+    "declared_commitment_amount": "0",
+    "enforced_monetary_control": false,
+    "operator_id": null,
+    "outstanding_amount": "0",
+    "over_ceiling_amount": null,
+    "paused": false,
+    "period_end": "<time>",
+    "period_start": "<time>",
+    "scope_id": "plain-usd",
+    "updated_at": null
+   },
+   "attempt_id": "<uuid7>",
+   "commitments": {
+    "amount": null
+   },
+   "coverage": {
+    "status": "unmeasured",
+    "unknown_cost": true
+   },
+   "created_at": "<time>",
+   "enforced_monetary_control": false,
+   "entries": [],
+   "forecasts": {
+    "amount": null
+   },
+   "limits": {
+    "billing_lag_bound": null,
+    "billing_state": "no_final_report_recorded",
+    "bound_status": "declared",
+    "enforcement_basis": "no_enforced_monetary_ceiling",
+    "known_charge_bound": "0.125",
+    "known_unit_bound": "1",
+    "meter_health": "no_failure_recorded",
+    "zero_overshoot_guaranteed": false
+   },
+   "meter_recoveries": [],
+   "method": "fixture-read-v1",
+   "operation_id": "<uuid3>",
+   "reconciliations": [],
+   "request_id": "refused",
+   "scope": {
+    "classification": "metered",
+    "configured_at": "<time>",
+    "currency": "USD",
+    "operator_id": "task-marketer",
+    "period_end": "<time>",
+    "period_start": "<time>",
+    "provider": "synthetic-local",
+    "rate_version": "synthetic-v1",
+    "scope_id": "plain-usd",
+    "service": "plain-meter",
+    "synthetic": true,
+    "unit": "fixture-unit",
+    "unit_rate": "0.125"
+   },
+   "task_id": "<uuid6>",
+   "unresolved": {
+    "commitment_ids": [],
+    "meter_failure_ids": [],
+    "uncertainty_ids": []
+   },
+   "workspace_id": "local"
+  },
+  {
+   "actor": {
+    "actor_id": "offline-task-worker",
+    "kind": "automation"
+   },
+   "actuals": {
+    "amount": null,
+    "commercial_charge": false,
+    "synthetic": true
+   },
+   "admission": null,
+   "allowance": {
+    "actual_amount": "0",
+    "available_amount": null,
+    "blocked_reason": null,
+    "ceiling_amount": null,
+    "classification": "forecast_only",
+    "currency": "KRW",
+    "declared_commitment_amount": "0",
+    "enforced_monetary_control": false,
+    "operator_id": null,
+    "outstanding_amount": "0",
+    "over_ceiling_amount": null,
+    "paused": false,
+    "period_end": "<time>",
+    "period_start": "<time>",
+    "scope_id": "forecast-krw",
+    "updated_at": null
+   },
+   "attempt_id": null,
+   "commitments": {
+    "amount": null
+   },
+   "coverage": {
+    "status": "forecast_only",
+    "unknown_cost": true
+   },
+   "created_at": "<time>",
+   "enforced_monetary_control": false,
+   "entries": [
+    {
+     "amount": "12000",
+     "assumptions": "monthly estimate",
+     "currency": "KRW",
+     "kind": "forecast",
+     "measured_at": "<time>",
+     "measurement_id": "forecast-krw-1",
+     "provenance": "simulated-plan-v1",
+     "recorded_at": "<time>",
+     "recorder": {
+      "actor_id": "offline-task-worker",
+      "kind": "automation"
+     }
+    }
+   ],
+   "forecasts": {
+    "amount": "12000"
+   },
+   "limits": {
+    "billing_lag_bound": null,
+    "billing_state": "forecast_only",
+    "bound_status": "not_recorded",
+    "enforcement_basis": "no_enforced_monetary_ceiling",
+    "known_charge_bound": null,
+    "known_unit_bound": null,
+    "meter_health": "no_failure_recorded",
+    "zero_overshoot_guaranteed": false
+   },
+   "meter_recoveries": [],
+   "method": "planning-v1",
+   "operation_id": "<uuid1>",
+   "reconciliations": [],
+   "request_id": "forecast",
+   "scope": {
+    "classification": "forecast_only",
+    "configured_at": "<time>",
+    "currency": "KRW",
+    "operator_id": "task-marketer",
+    "period_end": "<time>",
+    "period_start": "<time>",
+    "provider": "synthetic-local",
+    "rate_version": null,
+    "scope_id": "forecast-krw",
+    "service": "planning",
+    "synthetic": false,
+    "unit": null,
+    "unit_rate": null
+   },
+   "task_id": null,
+   "unresolved": {
+    "commitment_ids": [],
+    "meter_failure_ids": [],
+    "uncertainty_ids": []
+   },
+   "workspace_id": "local"
+  },
+  {
+   "actor": {
+    "actor_id": "offline-task-worker",
+    "kind": "automation"
+   },
+   "actuals": {
+    "amount": "0.002",
+    "commercial_charge": null,
+    "synthetic": false
+   },
+   "admission": {
+    "max_units": "5",
+    "reason": null,
+    "reserved_amount": "0.005",
+    "state": "settled"
+   },
+   "allowance": {
+    "actual_amount": "0.002",
+    "available_amount": "4.998",
+    "blocked_reason": null,
+    "ceiling_amount": "5",
+    "classification": "metered",
+    "currency": "USD",
+    "declared_commitment_amount": "0",
+    "enforced_monetary_control": true,
+    "operator_id": "task-marketer",
+    "outstanding_amount": "0",
+    "over_ceiling_amount": "0",
+    "paused": false,
+    "period_end": "<time>",
+    "period_start": "<time>",
+    "scope_id": "provider-usd",
+    "updated_at": "<time>"
+   },
+   "attempt_id": null,
+   "commitments": {
+    "amount": null
+   },
+   "coverage": {
+    "status": "provider_reported",
+    "unknown_cost": false
+   },
+   "created_at": "<time>",
+   "enforced_monetary_control": true,
+   "entries": [
+    {
+     "amount": "0.002",
+     "kind": "usage",
+     "measured_at": "<time>",
+     "measurement_basis": "provider_reported",
+     "measurement_id": "admission:<uuid2>",
+     "provenance": "openai-responses-reported-usage-v1",
+     "rate_version": "provider-v1",
+     "recorded_at": "<time>",
+     "recorder": {
+      "actor_id": "offline-task-worker",
+      "kind": "automation"
+     },
+     "synthetic": false,
+     "token_usage": {
+      "cache_write_tokens": 50,
+      "cached_tokens": 100,
+      "input_tokens": 1000,
+      "output_tokens": 200,
+      "reasoning_tokens": 20,
+      "total_tokens": 1200
+     },
+     "unit": "request",
+     "unit_rate": "0.001",
+     "units": "2"
+    }
+   ],
+   "forecasts": {
+    "amount": null
+   },
+   "limits": {
+    "billing_lag_bound": null,
+    "billing_state": "final_measurement_recorded",
+    "bound_status": "within_bound",
+    "enforcement_basis": "declared_bounded_provider_contract",
+    "known_charge_bound": "0.005",
+    "known_unit_bound": "5",
+    "meter_health": "no_failure_recorded",
+    "zero_overshoot_guaranteed": false
+   },
+   "meter_recoveries": [],
+   "method": "responses-v1",
+   "operation_id": "<uuid2>",
+   "reconciliations": [],
+   "request_id": "provider",
+   "scope": {
+    "classification": "metered",
+    "configured_at": "<time>",
+    "currency": "USD",
+    "measurement_basis": "provider_reported",
+    "operator_id": "task-marketer",
+    "period_end": "<time>",
+    "period_start": "<time>",
+    "provider": "openai",
+    "rate_version": "provider-v1",
+    "scope_id": "provider-usd",
+    "service": "responses",
+    "synthetic": false,
+    "unit": "request",
+    "unit_rate": "0.001"
+   },
+   "task_id": null,
+   "unresolved": {
+    "commitment_ids": [],
+    "meter_failure_ids": [],
+    "uncertainty_ids": []
+   },
+   "workspace_id": "local"
+  },
+  {
+   "actor": {
+    "actor_id": "offline-task-worker",
+    "kind": "automation"
+   },
+   "actuals": {
+    "amount": null,
+    "commercial_charge": false,
+    "synthetic": true
+   },
+   "admission": null,
+   "allowance": {
+    "actual_amount": "0.25",
+    "available_amount": "0.5",
+    "blocked_reason": "cost_coverage_unavailable",
+    "ceiling_amount": "1",
+    "classification": "metered",
+    "currency": "USD",
+    "declared_commitment_amount": "0.25",
+    "enforced_monetary_control": true,
+    "operator_id": "task-marketer",
+    "outstanding_amount": "0.25",
+    "over_ceiling_amount": "0",
+    "paused": false,
+    "period_end": "<time>",
+    "period_start": "<time>",
+    "scope_id": "fixture-oct",
+    "updated_at": "<time>"
+   },
+   "attempt_id": null,
+   "commitments": {
+    "amount": "0.25"
+   },
+   "coverage": {
+    "status": "unknown",
+    "unknown_cost": true
+   },
+   "created_at": "<time>",
+   "enforced_monetary_control": true,
+   "entries": [
+    {
+     "amount": "0.25",
+     "currency": "USD",
+     "kind": "commitment",
+     "measured_at": "<time>",
+     "measurement_id": "commitment-1",
+     "provenance": "simulated-order-v1",
+     "recorded_at": "<time>",
+     "recorder": {
+      "actor_id": "offline-task-worker",
+      "kind": "automation"
+     }
+    },
+    {
+     "amount": "0.5",
+     "assumptions": "two requests",
+     "currency": "USD",
+     "kind": "forecast",
+     "measured_at": "<time>",
+     "measurement_id": "forecast-1",
+     "provenance": "simulated-plan-v1",
+     "recorded_at": "<time>",
+     "recorder": {
+      "actor_id": "offline-task-worker",
+      "kind": "automation"
+     }
+    },
+    {
+     "kind": "unknown",
+     "measured_at": "<time>",
+     "measurement_id": "unknown-1",
+     "provenance": "simulated-counter-v1",
+     "reason": "counter_unavailable",
+     "recorded_at": "<time>",
+     "recorder": {
+      "actor_id": "offline-task-worker",
+      "kind": "automation"
+     }
+    }
+   ],
+   "forecasts": {
+    "amount": "0.5"
+   },
+   "limits": {
+    "billing_lag_bound": null,
+    "billing_state": "awaiting_final_measurement",
+    "bound_status": "not_recorded",
+    "enforcement_basis": "bounded_synthetic_service_contract_only",
+    "known_charge_bound": null,
+    "known_unit_bound": null,
+    "meter_health": "no_failure_recorded",
+    "zero_overshoot_guaranteed": false
+   },
+   "meter_recoveries": [],
+   "method": "fixture-plan-v1",
+   "operation_id": "<uuid0>",
+   "reconciliations": [],
+   "request_id": "declared",
+   "scope": {
+    "classification": "metered",
+    "configured_at": "<time>",
+    "currency": "USD",
+    "operator_id": "task-marketer",
+    "period_end": "<time>",
+    "period_start": "<time>",
+    "provider": "synthetic-local",
+    "rate_version": "synthetic-v1",
+    "scope_id": "fixture-oct",
+    "service": "fixture-meter",
+    "synthetic": true,
+    "unit": "fixture-unit",
+    "unit_rate": "0.125"
+   },
+   "task_id": null,
+   "unresolved": {
+    "commitment_ids": [
+     "commitment-1"
+    ],
+    "meter_failure_ids": [],
+    "uncertainty_ids": [
+     "unknown-1"
+    ]
+   },
+   "workspace_id": "local"
+  },
+  {
+   "actor": {
+    "actor_id": "offline-task-worker",
+    "kind": "automation"
+   },
+   "actuals": {
+    "amount": "0.125",
+    "commercial_charge": false,
+    "synthetic": true
+   },
+   "admission": {
+    "max_units": "1",
+    "reason": null,
+    "reserved_amount": "0.125",
+    "state": "settled"
+   },
+   "allowance": {
+    "actual_amount": "0.25",
+    "available_amount": "0.5",
+    "blocked_reason": "cost_coverage_unavailable",
+    "ceiling_amount": "1",
+    "classification": "metered",
+    "currency": "USD",
+    "declared_commitment_amount": "0.25",
+    "enforced_monetary_control": true,
+    "operator_id": "task-marketer",
+    "outstanding_amount": "0.25",
+    "over_ceiling_amount": "0",
+    "paused": false,
+    "period_end": "<time>",
+    "period_start": "<time>",
+    "scope_id": "fixture-oct",
+    "updated_at": "<time>"
+   },
+   "attempt_id": null,
+   "commitments": {
+    "amount": null
+   },
+   "coverage": {
+    "status": "synthetic_measured",
+    "unknown_cost": false
+   },
+   "created_at": "<time>",
+   "enforced_monetary_control": true,
+   "entries": [
+    {
+     "kind": "meter_failure",
+     "measured_at": "<time>",
+     "measurement_id": "admission-meter:<uuid5>",
+     "provenance": "bounded-synthetic-adapter-v1",
+     "reason": "synthetic_service_bound_violated",
+     "recorded_at": "<time>",
+     "recorder": {
+      "actor_id": "offline-task-worker",
+      "kind": "automation"
+     }
+    },
+    {
+     "amount": "0.125",
+     "kind": "usage",
+     "measured_at": "<time>",
+     "measurement_id": "bill-violated",
+     "provenance": "simulated-final-meter-v1",
+     "rate_version": "synthetic-v1",
+     "recorded_at": "<time>",
+     "recorder": {
+      "actor_id": "task-marketer",
+      "kind": "human"
+     },
+     "synthetic": true,
+     "unit": "fixture-unit",
+     "unit_rate": "0.125",
+     "units": "1"
+    }
+   ],
+   "forecasts": {
+    "amount": null
+   },
+   "limits": {
+    "billing_lag_bound": null,
+    "billing_state": "final_measurement_recorded",
+    "bound_status": "within_bound",
+    "enforcement_basis": "bounded_synthetic_service_contract_only",
+    "known_charge_bound": "0.125",
+    "known_unit_bound": "1",
+    "meter_health": "recovered",
+    "zero_overshoot_guaranteed": false
+   },
+   "meter_recoveries": [
+    {
+     "evidence_id": "simulated-health-report-1",
+     "failure_ids": [
+      "admission-meter:<uuid5>"
+     ],
+     "operator": {
+      "actor_id": "task-marketer",
+      "kind": "human"
+     },
+     "provenance": "simulated-health-check-v1",
+     "recorded_at": "<time>",
+     "recovered_at": "<time>",
+     "recovery_id": "recovery-violated"
+    }
+   ],
+   "method": "fixture-read-v1",
+   "operation_id": "<uuid5>",
+   "reconciliations": [
+    {
+     "commitment_ids": [],
+     "evidence_id": "simulated-final-report-1",
+     "measurement_id": "bill-violated",
+     "operator": {
+      "actor_id": "task-marketer",
+      "kind": "human"
+     },
+     "outcome": "succeeded",
+     "provenance": "simulated-final-meter-v1",
+     "reconciled_at": "<time>",
+     "reconciliation_id": "final-violated",
+     "recorded_at": "<time>",
+     "settle_admission": true,
+     "uncertainty_ids": [
+      "admission-meter:<uuid5>"
+     ]
+    }
+   ],
+   "request_id": "violated",
+   "scope": {
+    "classification": "metered",
+    "configured_at": "<time>",
+    "currency": "USD",
+    "operator_id": "task-marketer",
+    "period_end": "<time>",
+    "period_start": "<time>",
+    "provider": "synthetic-local",
+    "rate_version": "synthetic-v1",
+    "scope_id": "fixture-oct",
+    "service": "fixture-meter",
+    "synthetic": true,
+    "unit": "fixture-unit",
+    "unit_rate": "0.125"
+   },
+   "task_id": null,
+   "unresolved": {
+    "commitment_ids": [],
+    "meter_failure_ids": [],
+    "uncertainty_ids": []
+   },
+   "workspace_id": "local"
+  },
+  {
+   "actor": {
+    "actor_id": "offline-task-worker",
+    "kind": "automation"
+   },
+   "actuals": {
+    "amount": "0.125",
+    "commercial_charge": false,
+    "synthetic": true
+   },
+   "admission": {
+    "max_units": "1",
+    "reason": null,
+    "reserved_amount": "0.125",
+    "state": "settled"
+   },
+   "allowance": {
+    "actual_amount": "0.25",
+    "available_amount": "0.5",
+    "blocked_reason": "cost_coverage_unavailable",
+    "ceiling_amount": "1",
+    "classification": "metered",
+    "currency": "USD",
+    "declared_commitment_amount": "0.25",
+    "enforced_monetary_control": true,
+    "operator_id": "task-marketer",
+    "outstanding_amount": "0.25",
+    "over_ceiling_amount": "0",
+    "paused": false,
+    "period_end": "<time>",
+    "period_start": "<time>",
+    "scope_id": "fixture-oct",
+    "updated_at": "<time>"
+   },
+   "attempt_id": "<uuid7>",
+   "commitments": {
+    "amount": null
+   },
+   "coverage": {
+    "status": "synthetic_measured",
+    "unknown_cost": false
+   },
+   "created_at": "<time>",
+   "enforced_monetary_control": true,
+   "entries": [
+    {
+     "amount": "0.125",
+     "kind": "usage",
+     "measured_at": "<time>",
+     "measurement_id": "admission:<uuid4>",
+     "provenance": "bounded-synthetic-adapter-v1",
+     "rate_version": "synthetic-v1",
+     "recorded_at": "<time>",
+     "recorder": {
+      "actor_id": "offline-task-worker",
+      "kind": "automation"
+     },
+     "synthetic": true,
+     "unit": "fixture-unit",
+     "unit_rate": "0.125",
+     "units": "1"
+    }
+   ],
+   "forecasts": {
+    "amount": null
+   },
+   "limits": {
+    "billing_lag_bound": null,
+    "billing_state": "final_measurement_recorded",
+    "bound_status": "within_bound",
+    "enforcement_basis": "bounded_synthetic_service_contract_only",
+    "known_charge_bound": "0.125",
+    "known_unit_bound": "1",
+    "meter_health": "no_failure_recorded",
+    "zero_overshoot_guaranteed": false
+   },
+   "meter_recoveries": [],
+   "method": "fixture-read-v1",
+   "operation_id": "<uuid4>",
+   "reconciliations": [],
+   "request_id": "settled",
+   "scope": {
+    "classification": "metered",
+    "configured_at": "<time>",
+    "currency": "USD",
+    "operator_id": "task-marketer",
+    "period_end": "<time>",
+    "period_start": "<time>",
+    "provider": "synthetic-local",
+    "rate_version": "synthetic-v1",
+    "scope_id": "fixture-oct",
+    "service": "fixture-meter",
+    "synthetic": true,
+    "unit": "fixture-unit",
+    "unit_rate": "0.125"
+   },
+   "task_id": "<uuid6>",
+   "unresolved": {
+    "commitment_ids": [],
+    "meter_failure_ids": [],
+    "uncertainty_ids": []
+   },
+   "workspace_id": "local"
+  }
+ ],
+ "list_task": [
+  {
+   "actor": {
+    "actor_id": "offline-task-worker",
+    "kind": "automation"
+   },
+   "actuals": {
+    "amount": null,
+    "commercial_charge": false,
+    "synthetic": true
+   },
+   "admission": {
+    "max_units": "1",
+    "reason": "cost_control_missing",
+    "reserved_amount": "0.125",
+    "state": "refused"
+   },
+   "allowance": {
+    "actual_amount": "0",
+    "available_amount": null,
+    "blocked_reason": "cost_control_missing",
+    "ceiling_amount": null,
+    "classification": "metered",
+    "currency": "USD",
+    "declared_commitment_amount": "0",
+    "enforced_monetary_control": false,
+    "operator_id": null,
+    "outstanding_amount": "0",
+    "over_ceiling_amount": null,
+    "paused": false,
+    "period_end": "<time>",
+    "period_start": "<time>",
+    "scope_id": "plain-usd",
+    "updated_at": null
+   },
+   "attempt_id": "<uuid7>",
+   "commitments": {
+    "amount": null
+   },
+   "coverage": {
+    "status": "unmeasured",
+    "unknown_cost": true
+   },
+   "created_at": "<time>",
+   "enforced_monetary_control": false,
+   "entries": [],
+   "forecasts": {
+    "amount": null
+   },
+   "limits": {
+    "billing_lag_bound": null,
+    "billing_state": "no_final_report_recorded",
+    "bound_status": "declared",
+    "enforcement_basis": "no_enforced_monetary_ceiling",
+    "known_charge_bound": "0.125",
+    "known_unit_bound": "1",
+    "meter_health": "no_failure_recorded",
+    "zero_overshoot_guaranteed": false
+   },
+   "meter_recoveries": [],
+   "method": "fixture-read-v1",
+   "operation_id": "<uuid3>",
+   "reconciliations": [],
+   "request_id": "refused",
+   "scope": {
+    "classification": "metered",
+    "configured_at": "<time>",
+    "currency": "USD",
+    "operator_id": "task-marketer",
+    "period_end": "<time>",
+    "period_start": "<time>",
+    "provider": "synthetic-local",
+    "rate_version": "synthetic-v1",
+    "scope_id": "plain-usd",
+    "service": "plain-meter",
+    "synthetic": true,
+    "unit": "fixture-unit",
+    "unit_rate": "0.125"
+   },
+   "task_id": "<uuid6>",
+   "unresolved": {
+    "commitment_ids": [],
+    "meter_failure_ids": [],
+    "uncertainty_ids": []
+   },
+   "workspace_id": "local"
+  },
+  {
+   "actor": {
+    "actor_id": "offline-task-worker",
+    "kind": "automation"
+   },
+   "actuals": {
+    "amount": "0.125",
+    "commercial_charge": false,
+    "synthetic": true
+   },
+   "admission": {
+    "max_units": "1",
+    "reason": null,
+    "reserved_amount": "0.125",
+    "state": "settled"
+   },
+   "allowance": {
+    "actual_amount": "0.25",
+    "available_amount": "0.5",
+    "blocked_reason": "cost_coverage_unavailable",
+    "ceiling_amount": "1",
+    "classification": "metered",
+    "currency": "USD",
+    "declared_commitment_amount": "0.25",
+    "enforced_monetary_control": true,
+    "operator_id": "task-marketer",
+    "outstanding_amount": "0.25",
+    "over_ceiling_amount": "0",
+    "paused": false,
+    "period_end": "<time>",
+    "period_start": "<time>",
+    "scope_id": "fixture-oct",
+    "updated_at": "<time>"
+   },
+   "attempt_id": "<uuid7>",
+   "commitments": {
+    "amount": null
+   },
+   "coverage": {
+    "status": "synthetic_measured",
+    "unknown_cost": false
+   },
+   "created_at": "<time>",
+   "enforced_monetary_control": true,
+   "entries": [
+    {
+     "amount": "0.125",
+     "kind": "usage",
+     "measured_at": "<time>",
+     "measurement_id": "admission:<uuid4>",
+     "provenance": "bounded-synthetic-adapter-v1",
+     "rate_version": "synthetic-v1",
+     "recorded_at": "<time>",
+     "recorder": {
+      "actor_id": "offline-task-worker",
+      "kind": "automation"
+     },
+     "synthetic": true,
+     "unit": "fixture-unit",
+     "unit_rate": "0.125",
+     "units": "1"
+    }
+   ],
+   "forecasts": {
+    "amount": null
+   },
+   "limits": {
+    "billing_lag_bound": null,
+    "billing_state": "final_measurement_recorded",
+    "bound_status": "within_bound",
+    "enforcement_basis": "bounded_synthetic_service_contract_only",
+    "known_charge_bound": "0.125",
+    "known_unit_bound": "1",
+    "meter_health": "no_failure_recorded",
+    "zero_overshoot_guaranteed": false
+   },
+   "meter_recoveries": [],
+   "method": "fixture-read-v1",
+   "operation_id": "<uuid4>",
+   "reconciliations": [],
+   "request_id": "settled",
+   "scope": {
+    "classification": "metered",
+    "configured_at": "<time>",
+    "currency": "USD",
+    "operator_id": "task-marketer",
+    "period_end": "<time>",
+    "period_start": "<time>",
+    "provider": "synthetic-local",
+    "rate_version": "synthetic-v1",
+    "scope_id": "fixture-oct",
+    "service": "fixture-meter",
+    "synthetic": true,
+    "unit": "fixture-unit",
+    "unit_rate": "0.125"
+   },
+   "task_id": "<uuid6>",
+   "unresolved": {
+    "commitment_ids": [],
+    "meter_failure_ids": [],
+    "uncertainty_ids": []
+   },
+   "workspace_id": "local"
+  }
+ ],
+ "read": {
+  "declared": {
+   "actor": {
+    "actor_id": "offline-task-worker",
+    "kind": "automation"
+   },
+   "actuals": {
+    "amount": null,
+    "commercial_charge": false,
+    "synthetic": true
+   },
+   "admission": null,
+   "allowance": {
+    "actual_amount": "0.25",
+    "available_amount": "0.5",
+    "blocked_reason": "cost_coverage_unavailable",
+    "ceiling_amount": "1",
+    "classification": "metered",
+    "currency": "USD",
+    "declared_commitment_amount": "0.25",
+    "enforced_monetary_control": true,
+    "operator_id": "task-marketer",
+    "outstanding_amount": "0.25",
+    "over_ceiling_amount": "0",
+    "paused": false,
+    "period_end": "<time>",
+    "period_start": "<time>",
+    "scope_id": "fixture-oct",
+    "updated_at": "<time>"
+   },
+   "attempt_id": null,
+   "commitments": {
+    "amount": "0.25"
+   },
+   "coverage": {
+    "status": "unknown",
+    "unknown_cost": true
+   },
+   "created_at": "<time>",
+   "enforced_monetary_control": true,
+   "entries": [
+    {
+     "amount": "0.25",
+     "currency": "USD",
+     "kind": "commitment",
+     "measured_at": "<time>",
+     "measurement_id": "commitment-1",
+     "provenance": "simulated-order-v1",
+     "recorded_at": "<time>",
+     "recorder": {
+      "actor_id": "offline-task-worker",
+      "kind": "automation"
+     }
+    },
+    {
+     "amount": "0.5",
+     "assumptions": "two requests",
+     "currency": "USD",
+     "kind": "forecast",
+     "measured_at": "<time>",
+     "measurement_id": "forecast-1",
+     "provenance": "simulated-plan-v1",
+     "recorded_at": "<time>",
+     "recorder": {
+      "actor_id": "offline-task-worker",
+      "kind": "automation"
+     }
+    },
+    {
+     "kind": "unknown",
+     "measured_at": "<time>",
+     "measurement_id": "unknown-1",
+     "provenance": "simulated-counter-v1",
+     "reason": "counter_unavailable",
+     "recorded_at": "<time>",
+     "recorder": {
+      "actor_id": "offline-task-worker",
+      "kind": "automation"
+     }
+    }
+   ],
+   "forecasts": {
+    "amount": "0.5"
+   },
+   "limits": {
+    "billing_lag_bound": null,
+    "billing_state": "awaiting_final_measurement",
+    "bound_status": "not_recorded",
+    "enforcement_basis": "bounded_synthetic_service_contract_only",
+    "known_charge_bound": null,
+    "known_unit_bound": null,
+    "meter_health": "no_failure_recorded",
+    "zero_overshoot_guaranteed": false
+   },
+   "meter_recoveries": [],
+   "method": "fixture-plan-v1",
+   "operation_id": "<uuid0>",
+   "reconciliations": [],
+   "request_id": "declared",
+   "scope": {
+    "classification": "metered",
+    "configured_at": "<time>",
+    "currency": "USD",
+    "operator_id": "task-marketer",
+    "period_end": "<time>",
+    "period_start": "<time>",
+    "provider": "synthetic-local",
+    "rate_version": "synthetic-v1",
+    "scope_id": "fixture-oct",
+    "service": "fixture-meter",
+    "synthetic": true,
+    "unit": "fixture-unit",
+    "unit_rate": "0.125"
+   },
+   "task_id": null,
+   "unresolved": {
+    "commitment_ids": [
+     "commitment-1"
+    ],
+    "meter_failure_ids": [],
+    "uncertainty_ids": [
+     "unknown-1"
+    ]
+   },
+   "workspace_id": "local"
+  },
+  "forecast": {
+   "actor": {
+    "actor_id": "offline-task-worker",
+    "kind": "automation"
+   },
+   "actuals": {
+    "amount": null,
+    "commercial_charge": false,
+    "synthetic": true
+   },
+   "admission": null,
+   "allowance": {
+    "actual_amount": "0",
+    "available_amount": null,
+    "blocked_reason": null,
+    "ceiling_amount": null,
+    "classification": "forecast_only",
+    "currency": "KRW",
+    "declared_commitment_amount": "0",
+    "enforced_monetary_control": false,
+    "operator_id": null,
+    "outstanding_amount": "0",
+    "over_ceiling_amount": null,
+    "paused": false,
+    "period_end": "<time>",
+    "period_start": "<time>",
+    "scope_id": "forecast-krw",
+    "updated_at": null
+   },
+   "attempt_id": null,
+   "commitments": {
+    "amount": null
+   },
+   "coverage": {
+    "status": "forecast_only",
+    "unknown_cost": true
+   },
+   "created_at": "<time>",
+   "enforced_monetary_control": false,
+   "entries": [
+    {
+     "amount": "12000",
+     "assumptions": "monthly estimate",
+     "currency": "KRW",
+     "kind": "forecast",
+     "measured_at": "<time>",
+     "measurement_id": "forecast-krw-1",
+     "provenance": "simulated-plan-v1",
+     "recorded_at": "<time>",
+     "recorder": {
+      "actor_id": "offline-task-worker",
+      "kind": "automation"
+     }
+    }
+   ],
+   "forecasts": {
+    "amount": "12000"
+   },
+   "limits": {
+    "billing_lag_bound": null,
+    "billing_state": "forecast_only",
+    "bound_status": "not_recorded",
+    "enforcement_basis": "no_enforced_monetary_ceiling",
+    "known_charge_bound": null,
+    "known_unit_bound": null,
+    "meter_health": "no_failure_recorded",
+    "zero_overshoot_guaranteed": false
+   },
+   "meter_recoveries": [],
+   "method": "planning-v1",
+   "operation_id": "<uuid1>",
+   "reconciliations": [],
+   "request_id": "forecast",
+   "scope": {
+    "classification": "forecast_only",
+    "configured_at": "<time>",
+    "currency": "KRW",
+    "operator_id": "task-marketer",
+    "period_end": "<time>",
+    "period_start": "<time>",
+    "provider": "synthetic-local",
+    "rate_version": null,
+    "scope_id": "forecast-krw",
+    "service": "planning",
+    "synthetic": false,
+    "unit": null,
+    "unit_rate": null
+   },
+   "task_id": null,
+   "unresolved": {
+    "commitment_ids": [],
+    "meter_failure_ids": [],
+    "uncertainty_ids": []
+   },
+   "workspace_id": "local"
+  },
+  "provider": {
+   "actor": {
+    "actor_id": "offline-task-worker",
+    "kind": "automation"
+   },
+   "actuals": {
+    "amount": "0.002",
+    "commercial_charge": null,
+    "synthetic": false
+   },
+   "admission": {
+    "max_units": "5",
+    "reason": null,
+    "reserved_amount": "0.005",
+    "state": "settled"
+   },
+   "allowance": {
+    "actual_amount": "0.002",
+    "available_amount": "4.998",
+    "blocked_reason": null,
+    "ceiling_amount": "5",
+    "classification": "metered",
+    "currency": "USD",
+    "declared_commitment_amount": "0",
+    "enforced_monetary_control": true,
+    "operator_id": "task-marketer",
+    "outstanding_amount": "0",
+    "over_ceiling_amount": "0",
+    "paused": false,
+    "period_end": "<time>",
+    "period_start": "<time>",
+    "scope_id": "provider-usd",
+    "updated_at": "<time>"
+   },
+   "attempt_id": null,
+   "commitments": {
+    "amount": null
+   },
+   "coverage": {
+    "status": "provider_reported",
+    "unknown_cost": false
+   },
+   "created_at": "<time>",
+   "enforced_monetary_control": true,
+   "entries": [
+    {
+     "amount": "0.002",
+     "kind": "usage",
+     "measured_at": "<time>",
+     "measurement_basis": "provider_reported",
+     "measurement_id": "admission:<uuid2>",
+     "provenance": "openai-responses-reported-usage-v1",
+     "rate_version": "provider-v1",
+     "recorded_at": "<time>",
+     "recorder": {
+      "actor_id": "offline-task-worker",
+      "kind": "automation"
+     },
+     "synthetic": false,
+     "token_usage": {
+      "cache_write_tokens": 50,
+      "cached_tokens": 100,
+      "input_tokens": 1000,
+      "output_tokens": 200,
+      "reasoning_tokens": 20,
+      "total_tokens": 1200
+     },
+     "unit": "request",
+     "unit_rate": "0.001",
+     "units": "2"
+    }
+   ],
+   "forecasts": {
+    "amount": null
+   },
+   "limits": {
+    "billing_lag_bound": null,
+    "billing_state": "final_measurement_recorded",
+    "bound_status": "within_bound",
+    "enforcement_basis": "declared_bounded_provider_contract",
+    "known_charge_bound": "0.005",
+    "known_unit_bound": "5",
+    "meter_health": "no_failure_recorded",
+    "zero_overshoot_guaranteed": false
+   },
+   "meter_recoveries": [],
+   "method": "responses-v1",
+   "operation_id": "<uuid2>",
+   "reconciliations": [],
+   "request_id": "provider",
+   "scope": {
+    "classification": "metered",
+    "configured_at": "<time>",
+    "currency": "USD",
+    "measurement_basis": "provider_reported",
+    "operator_id": "task-marketer",
+    "period_end": "<time>",
+    "period_start": "<time>",
+    "provider": "openai",
+    "rate_version": "provider-v1",
+    "scope_id": "provider-usd",
+    "service": "responses",
+    "synthetic": false,
+    "unit": "request",
+    "unit_rate": "0.001"
+   },
+   "task_id": null,
+   "unresolved": {
+    "commitment_ids": [],
+    "meter_failure_ids": [],
+    "uncertainty_ids": []
+   },
+   "workspace_id": "local"
+  },
+  "refused": {
+   "actor": {
+    "actor_id": "offline-task-worker",
+    "kind": "automation"
+   },
+   "actuals": {
+    "amount": null,
+    "commercial_charge": false,
+    "synthetic": true
+   },
+   "admission": {
+    "max_units": "1",
+    "reason": "cost_control_missing",
+    "reserved_amount": "0.125",
+    "state": "refused"
+   },
+   "allowance": {
+    "actual_amount": "0",
+    "available_amount": null,
+    "blocked_reason": "cost_control_missing",
+    "ceiling_amount": null,
+    "classification": "metered",
+    "currency": "USD",
+    "declared_commitment_amount": "0",
+    "enforced_monetary_control": false,
+    "operator_id": null,
+    "outstanding_amount": "0",
+    "over_ceiling_amount": null,
+    "paused": false,
+    "period_end": "<time>",
+    "period_start": "<time>",
+    "scope_id": "plain-usd",
+    "updated_at": null
+   },
+   "attempt_id": "<uuid7>",
+   "commitments": {
+    "amount": null
+   },
+   "coverage": {
+    "status": "unmeasured",
+    "unknown_cost": true
+   },
+   "created_at": "<time>",
+   "enforced_monetary_control": false,
+   "entries": [],
+   "forecasts": {
+    "amount": null
+   },
+   "limits": {
+    "billing_lag_bound": null,
+    "billing_state": "no_final_report_recorded",
+    "bound_status": "declared",
+    "enforcement_basis": "no_enforced_monetary_ceiling",
+    "known_charge_bound": "0.125",
+    "known_unit_bound": "1",
+    "meter_health": "no_failure_recorded",
+    "zero_overshoot_guaranteed": false
+   },
+   "meter_recoveries": [],
+   "method": "fixture-read-v1",
+   "operation_id": "<uuid3>",
+   "reconciliations": [],
+   "request_id": "refused",
+   "scope": {
+    "classification": "metered",
+    "configured_at": "<time>",
+    "currency": "USD",
+    "operator_id": "task-marketer",
+    "period_end": "<time>",
+    "period_start": "<time>",
+    "provider": "synthetic-local",
+    "rate_version": "synthetic-v1",
+    "scope_id": "plain-usd",
+    "service": "plain-meter",
+    "synthetic": true,
+    "unit": "fixture-unit",
+    "unit_rate": "0.125"
+   },
+   "task_id": "<uuid6>",
+   "unresolved": {
+    "commitment_ids": [],
+    "meter_failure_ids": [],
+    "uncertainty_ids": []
+   },
+   "workspace_id": "local"
+  },
+  "settled": {
+   "actor": {
+    "actor_id": "offline-task-worker",
+    "kind": "automation"
+   },
+   "actuals": {
+    "amount": "0.125",
+    "commercial_charge": false,
+    "synthetic": true
+   },
+   "admission": {
+    "max_units": "1",
+    "reason": null,
+    "reserved_amount": "0.125",
+    "state": "settled"
+   },
+   "allowance": {
+    "actual_amount": "0.25",
+    "available_amount": "0.5",
+    "blocked_reason": "cost_coverage_unavailable",
+    "ceiling_amount": "1",
+    "classification": "metered",
+    "currency": "USD",
+    "declared_commitment_amount": "0.25",
+    "enforced_monetary_control": true,
+    "operator_id": "task-marketer",
+    "outstanding_amount": "0.25",
+    "over_ceiling_amount": "0",
+    "paused": false,
+    "period_end": "<time>",
+    "period_start": "<time>",
+    "scope_id": "fixture-oct",
+    "updated_at": "<time>"
+   },
+   "attempt_id": "<uuid7>",
+   "commitments": {
+    "amount": null
+   },
+   "coverage": {
+    "status": "synthetic_measured",
+    "unknown_cost": false
+   },
+   "created_at": "<time>",
+   "enforced_monetary_control": true,
+   "entries": [
+    {
+     "amount": "0.125",
+     "kind": "usage",
+     "measured_at": "<time>",
+     "measurement_id": "admission:<uuid4>",
+     "provenance": "bounded-synthetic-adapter-v1",
+     "rate_version": "synthetic-v1",
+     "recorded_at": "<time>",
+     "recorder": {
+      "actor_id": "offline-task-worker",
+      "kind": "automation"
+     },
+     "synthetic": true,
+     "unit": "fixture-unit",
+     "unit_rate": "0.125",
+     "units": "1"
+    }
+   ],
+   "forecasts": {
+    "amount": null
+   },
+   "limits": {
+    "billing_lag_bound": null,
+    "billing_state": "final_measurement_recorded",
+    "bound_status": "within_bound",
+    "enforcement_basis": "bounded_synthetic_service_contract_only",
+    "known_charge_bound": "0.125",
+    "known_unit_bound": "1",
+    "meter_health": "no_failure_recorded",
+    "zero_overshoot_guaranteed": false
+   },
+   "meter_recoveries": [],
+   "method": "fixture-read-v1",
+   "operation_id": "<uuid4>",
+   "reconciliations": [],
+   "request_id": "settled",
+   "scope": {
+    "classification": "metered",
+    "configured_at": "<time>",
+    "currency": "USD",
+    "operator_id": "task-marketer",
+    "period_end": "<time>",
+    "period_start": "<time>",
+    "provider": "synthetic-local",
+    "rate_version": "synthetic-v1",
+    "scope_id": "fixture-oct",
+    "service": "fixture-meter",
+    "synthetic": true,
+    "unit": "fixture-unit",
+    "unit_rate": "0.125"
+   },
+   "task_id": "<uuid6>",
+   "unresolved": {
+    "commitment_ids": [],
+    "meter_failure_ids": [],
+    "uncertainty_ids": []
+   },
+   "workspace_id": "local"
+  },
+  "violated": {
+   "actor": {
+    "actor_id": "offline-task-worker",
+    "kind": "automation"
+   },
+   "actuals": {
+    "amount": "0.125",
+    "commercial_charge": false,
+    "synthetic": true
+   },
+   "admission": {
+    "max_units": "1",
+    "reason": null,
+    "reserved_amount": "0.125",
+    "state": "settled"
+   },
+   "allowance": {
+    "actual_amount": "0.25",
+    "available_amount": "0.5",
+    "blocked_reason": "cost_coverage_unavailable",
+    "ceiling_amount": "1",
+    "classification": "metered",
+    "currency": "USD",
+    "declared_commitment_amount": "0.25",
+    "enforced_monetary_control": true,
+    "operator_id": "task-marketer",
+    "outstanding_amount": "0.25",
+    "over_ceiling_amount": "0",
+    "paused": false,
+    "period_end": "<time>",
+    "period_start": "<time>",
+    "scope_id": "fixture-oct",
+    "updated_at": "<time>"
+   },
+   "attempt_id": null,
+   "commitments": {
+    "amount": null
+   },
+   "coverage": {
+    "status": "synthetic_measured",
+    "unknown_cost": false
+   },
+   "created_at": "<time>",
+   "enforced_monetary_control": true,
+   "entries": [
+    {
+     "kind": "meter_failure",
+     "measured_at": "<time>",
+     "measurement_id": "admission-meter:<uuid5>",
+     "provenance": "bounded-synthetic-adapter-v1",
+     "reason": "synthetic_service_bound_violated",
+     "recorded_at": "<time>",
+     "recorder": {
+      "actor_id": "offline-task-worker",
+      "kind": "automation"
+     }
+    },
+    {
+     "amount": "0.125",
+     "kind": "usage",
+     "measured_at": "<time>",
+     "measurement_id": "bill-violated",
+     "provenance": "simulated-final-meter-v1",
+     "rate_version": "synthetic-v1",
+     "recorded_at": "<time>",
+     "recorder": {
+      "actor_id": "task-marketer",
+      "kind": "human"
+     },
+     "synthetic": true,
+     "unit": "fixture-unit",
+     "unit_rate": "0.125",
+     "units": "1"
+    }
+   ],
+   "forecasts": {
+    "amount": null
+   },
+   "limits": {
+    "billing_lag_bound": null,
+    "billing_state": "final_measurement_recorded",
+    "bound_status": "within_bound",
+    "enforcement_basis": "bounded_synthetic_service_contract_only",
+    "known_charge_bound": "0.125",
+    "known_unit_bound": "1",
+    "meter_health": "recovered",
+    "zero_overshoot_guaranteed": false
+   },
+   "meter_recoveries": [
+    {
+     "evidence_id": "simulated-health-report-1",
+     "failure_ids": [
+      "admission-meter:<uuid5>"
+     ],
+     "operator": {
+      "actor_id": "task-marketer",
+      "kind": "human"
+     },
+     "provenance": "simulated-health-check-v1",
+     "recorded_at": "<time>",
+     "recovered_at": "<time>",
+     "recovery_id": "recovery-violated"
+    }
+   ],
+   "method": "fixture-read-v1",
+   "operation_id": "<uuid5>",
+   "reconciliations": [
+    {
+     "commitment_ids": [],
+     "evidence_id": "simulated-final-report-1",
+     "measurement_id": "bill-violated",
+     "operator": {
+      "actor_id": "task-marketer",
+      "kind": "human"
+     },
+     "outcome": "succeeded",
+     "provenance": "simulated-final-meter-v1",
+     "reconciled_at": "<time>",
+     "reconciliation_id": "final-violated",
+     "recorded_at": "<time>",
+     "settle_admission": true,
+     "uncertainty_ids": [
+      "admission-meter:<uuid5>"
+     ]
+    }
+   ],
+   "request_id": "violated",
+   "scope": {
+    "classification": "metered",
+    "configured_at": "<time>",
+    "currency": "USD",
+    "operator_id": "task-marketer",
+    "period_end": "<time>",
+    "period_start": "<time>",
+    "provider": "synthetic-local",
+    "rate_version": "synthetic-v1",
+    "scope_id": "fixture-oct",
+    "service": "fixture-meter",
+    "synthetic": true,
+    "unit": "fixture-unit",
+    "unit_rate": "0.125"
+   },
+   "task_id": null,
+   "unresolved": {
+    "commitment_ids": [],
+    "meter_failure_ids": [],
+    "uncertainty_ids": []
+   },
+   "workspace_id": "local"
+  }
+ },
+ "scope": {
+  "fixture-oct": {
+   "classification": "metered",
+   "configured_at": "<time>",
+   "currency": "USD",
+   "operator_id": "task-marketer",
+   "period_end": "<time>",
+   "period_start": "<time>",
+   "provider": "synthetic-local",
+   "rate_version": "synthetic-v1",
+   "scope_id": "fixture-oct",
+   "service": "fixture-meter",
+   "synthetic": true,
+   "unit": "fixture-unit",
+   "unit_rate": "0.125"
+  },
+  "forecast-krw": {
+   "classification": "forecast_only",
+   "configured_at": "<time>",
+   "currency": "KRW",
+   "operator_id": "task-marketer",
+   "period_end": "<time>",
+   "period_start": "<time>",
+   "provider": "synthetic-local",
+   "rate_version": null,
+   "scope_id": "forecast-krw",
+   "service": "planning",
+   "synthetic": false,
+   "unit": null,
+   "unit_rate": null
+  },
+  "plain-usd": {
+   "classification": "metered",
+   "configured_at": "<time>",
+   "currency": "USD",
+   "operator_id": "task-marketer",
+   "period_end": "<time>",
+   "period_start": "<time>",
+   "provider": "synthetic-local",
+   "rate_version": "synthetic-v1",
+   "scope_id": "plain-usd",
+   "service": "plain-meter",
+   "synthetic": true,
+   "unit": "fixture-unit",
+   "unit_rate": "0.125"
+  },
+  "provider-usd": {
+   "classification": "metered",
+   "configured_at": "<time>",
+   "currency": "USD",
+   "measurement_basis": "provider_reported",
+   "operator_id": "task-marketer",
+   "period_end": "<time>",
+   "period_start": "<time>",
+   "provider": "openai",
+   "rate_version": "provider-v1",
+   "scope_id": "provider-usd",
+   "service": "responses",
+   "synthetic": false,
+   "unit": "request",
+   "unit_rate": "0.001"
+  }
+ },
+ "task_operations": {
+  "coverage": "recorded_attribution_only",
+  "limit": 100,
+  "operations": [
+   {
+    "actor": {
+     "actor_id": "offline-task-worker",
+     "kind": "automation"
+    },
+    "actuals": {
+     "amount": null,
+     "commercial_charge": false,
+     "synthetic": true
+    },
+    "admission": {
+     "max_units": "1",
+     "reason": "cost_control_missing",
+     "reserved_amount": "0.125",
+     "state": "refused"
+    },
+    "allowance": {
+     "actual_amount": "0",
+     "available_amount": null,
+     "blocked_reason": "cost_control_missing",
+     "ceiling_amount": null,
+     "classification": "metered",
+     "currency": "USD",
+     "declared_commitment_amount": "0",
+     "enforced_monetary_control": false,
+     "operator_id": null,
+     "outstanding_amount": "0",
+     "over_ceiling_amount": null,
+     "paused": false,
+     "period_end": "<time>",
+     "period_start": "<time>",
+     "scope_id": "plain-usd",
+     "updated_at": null
+    },
+    "attempt_id": "<uuid7>",
+    "commitments": {
+     "amount": null
+    },
+    "coverage": {
+     "status": "unmeasured",
+     "unknown_cost": true
+    },
+    "created_at": "<time>",
+    "enforced_monetary_control": false,
+    "entries": [],
+    "forecasts": {
+     "amount": null
+    },
+    "limits": {
+     "billing_lag_bound": null,
+     "billing_state": "no_final_report_recorded",
+     "bound_status": "declared",
+     "enforcement_basis": "no_enforced_monetary_ceiling",
+     "known_charge_bound": "0.125",
+     "known_unit_bound": "1",
+     "meter_health": "no_failure_recorded",
+     "zero_overshoot_guaranteed": false
+    },
+    "meter_recoveries": [],
+    "method": "fixture-read-v1",
+    "operation_id": "<uuid3>",
+    "reconciliations": [],
+    "request_id": "refused",
+    "scope": {
+     "classification": "metered",
+     "configured_at": "<time>",
+     "currency": "USD",
+     "operator_id": "task-marketer",
+     "period_end": "<time>",
+     "period_start": "<time>",
+     "provider": "synthetic-local",
+     "rate_version": "synthetic-v1",
+     "scope_id": "plain-usd",
+     "service": "plain-meter",
+     "synthetic": true,
+     "unit": "fixture-unit",
+     "unit_rate": "0.125"
+    },
+    "task_id": "<uuid6>",
+    "unresolved": {
+     "commitment_ids": [],
+     "meter_failure_ids": [],
+     "uncertainty_ids": []
+    },
+    "workspace_id": "local"
+   },
+   {
+    "actor": {
+     "actor_id": "offline-task-worker",
+     "kind": "automation"
+    },
+    "actuals": {
+     "amount": "0.125",
+     "commercial_charge": false,
+     "synthetic": true
+    },
+    "admission": {
+     "max_units": "1",
+     "reason": null,
+     "reserved_amount": "0.125",
+     "state": "settled"
+    },
+    "allowance": {
+     "actual_amount": "0.25",
+     "available_amount": "0.5",
+     "blocked_reason": "cost_coverage_unavailable",
+     "ceiling_amount": "1",
+     "classification": "metered",
+     "currency": "USD",
+     "declared_commitment_amount": "0.25",
+     "enforced_monetary_control": true,
+     "operator_id": "task-marketer",
+     "outstanding_amount": "0.25",
+     "over_ceiling_amount": "0",
+     "paused": false,
+     "period_end": "<time>",
+     "period_start": "<time>",
+     "scope_id": "fixture-oct",
+     "updated_at": "<time>"
+    },
+    "attempt_id": "<uuid7>",
+    "commitments": {
+     "amount": null
+    },
+    "coverage": {
+     "status": "synthetic_measured",
+     "unknown_cost": false
+    },
+    "created_at": "<time>",
+    "enforced_monetary_control": true,
+    "entries": [
+     {
+      "amount": "0.125",
+      "kind": "usage",
+      "measured_at": "<time>",
+      "measurement_id": "admission:<uuid4>",
+      "provenance": "bounded-synthetic-adapter-v1",
+      "rate_version": "synthetic-v1",
+      "recorded_at": "<time>",
+      "recorder": {
+       "actor_id": "offline-task-worker",
+       "kind": "automation"
+      },
+      "synthetic": true,
+      "unit": "fixture-unit",
+      "unit_rate": "0.125",
+      "units": "1"
+     }
+    ],
+    "forecasts": {
+     "amount": null
+    },
+    "limits": {
+     "billing_lag_bound": null,
+     "billing_state": "final_measurement_recorded",
+     "bound_status": "within_bound",
+     "enforcement_basis": "bounded_synthetic_service_contract_only",
+     "known_charge_bound": "0.125",
+     "known_unit_bound": "1",
+     "meter_health": "no_failure_recorded",
+     "zero_overshoot_guaranteed": false
+    },
+    "meter_recoveries": [],
+    "method": "fixture-read-v1",
+    "operation_id": "<uuid4>",
+    "reconciliations": [],
+    "request_id": "settled",
+    "scope": {
+     "classification": "metered",
+     "configured_at": "<time>",
+     "currency": "USD",
+     "operator_id": "task-marketer",
+     "period_end": "<time>",
+     "period_start": "<time>",
+     "provider": "synthetic-local",
+     "rate_version": "synthetic-v1",
+     "scope_id": "fixture-oct",
+     "service": "fixture-meter",
+     "synthetic": true,
+     "unit": "fixture-unit",
+     "unit_rate": "0.125"
+    },
+    "task_id": "<uuid6>",
+    "unresolved": {
+     "commitment_ids": [],
+     "meter_failure_ids": [],
+     "uncertainty_ids": []
+    },
+    "workspace_id": "local"
+   }
+  ],
+  "truncated": false
+ }
+}
