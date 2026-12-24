@@ -293,6 +293,7 @@ def test_e102_e103_e150_lower_bounds_and_saturated_baselines(m1, pair):
     for detection, baseline, limitations in ((pair[0], later, ['collection_saturated']), (later, None, ['baseline_missing', 'collection_saturated'])):
         data, found = statement(m1, 'volume', m1.assess(detection, baseline)['assessment_id'])
         assert (data['outcome'], data['comparison'], found['evidence']) == ('not_assessable', None, 'counts_unavailable')
+        assert len(data['limitations']) == len(limitations)
         assert data['limitations'] == limitations and set(data['result_statement']['evidence']['data'].values()) == {None}
     assert found['time_window'] == 'detection_only' and data['windows']['baseline'] is None
 
