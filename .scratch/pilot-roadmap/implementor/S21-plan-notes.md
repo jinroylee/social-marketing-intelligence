@@ -209,3 +209,18 @@ I put a small mock of the panel in a copy of the client outside the repository: 
 S20-R2-C1: a plain object inherits `constructor` and `__proto__`. The key pattern of a registered series also admits `constructor`. Look up metric keys, topic keys and window IDs in a `Map`, in an object with no prototype, or after `Object.hasOwn`.
 
 Lessons applied in the refresh: IMPLEM-001, 014, 017, 019, 022.
+
+## Decisions D2 and D3
+
+Two decisions of the coordinator (`reviews/S21-constraints.md`, 2026-12-25) close the conflict that ticket S21-r1 returned. The mark S21-D2 has two lines in that file. This section is about the line on E132. The contract writes it as "S21-D2 on E132".
+
+| Decision | Place in the contract | Change |
+|---|---|---|
+| D2 | Definition "A document that cannot be read" | a third clause: the settings of the pinned revision are not readable (`settings_readable` false); only the history read uses it |
+| D2 | AC8 | one more rule: a value that the installed reader accepts follows the class rule; the damage of a method is in `method.version` |
+| D2 | E62 | names the damaged field and each value, and needs a new assessment for each value |
+| D2 | Table "Damage values of E62" | new; it names the owner flag that is false for each value, as measured with the real owners |
+| D2 | E63 | the windows that pin the revision are also `window_unreadable` |
+| D2 | E132 | the result stays; the row names the two flags |
+| D2 | E129 | names the flag; the result stays, because its one window pins another revision |
+| D3 | AC17, E71, E105, Risk flags, table "Expected without change" | 97 tables becomes 98 (S26 added `cost_scope_requests`) |
