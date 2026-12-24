@@ -1,6 +1,7 @@
 /** S26 AC14, AC15, AC18: the S1 screen over a stub server. The bodies are the recorded real responses of `spending-values.mjs`; the
  * clock is fake, the freshness controller and the API client are real. */
 import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
 import {test} from 'node:test';
 
 import {createApi} from '../../src/smi_review/static/client/api.mjs';
@@ -37,7 +38,9 @@ function setup({view = 'overview', id = null, routes = {}, command = () => recor
       if (body !== null) commands.push(body);
       const found = body !== null ? server.command(body) : server.routes[route];
       if (found === null) throw new TypeError('network');
-      const value = typeof found === 'function' ? found() : found ?? recorded('operationNotFound');
+      // A route function can answer later (a promise) or with a raw `Response` (a 502 page).
+      const value = typeof found === 'function' ? await found() : found ?? recorded('operationNotFound');
+      if (value instanceof Response) return value;
       const stamped = {...value, checked_at: new Date(time.wall()).toISOString(), ...(body !== null && 'request_id' in value ? {request_id: body.request_id} : {})};
       return new Response(JSON.stringify(stamped), {status: value.kind === 'error' ? STATUS[value.error.code] : 200,
         headers: {'content-type': 'application/json'}});
@@ -178,7 +181,9 @@ test('S26-G20: each SC1 answer of the recording gives its event', () => {
   for (const [name, type] of Object.entries(names)) assert.equal(spendingEvent(recorded(name)).type, type, name);
 });
 
-test('AC18, S26-G30, G31: Load more opens the next page key; another first next_cursor reloads the later pages in order', async () => {
+test('AC18, E140, E141 (S26-G30, G31): Load more opens the next page key; another first next_cursor reloads the later pages in order', async () => {
+  // E141: (`*`, null), (null, null), (`a:b`, `c`) and (`a`, `b:c`) are four keys, so an answer of one never replaces another.
+  assert.equal(new Set([operationsKey('*', null), operationsKey(null, null), operationsKey('a:b', 'c'), operationsKey('a', 'b:c')]).size, 4);
   const first = recorded('operationsFirst'), next = recorded('operationsNext');
   const cursor = first.data.next_cursor;
   const t = setup({routes: {[`/spending/operations?cursor=${encodeURIComponent(cursor)}`]: next}});
@@ -193,6 +198,11 @@ test('AC18, S26-G30, G31: Load more opens the next page key; another first next_
   await t.time.tick(15_000);
   await t.settle();
   assert.equal(reads(t.calls, '/spending/operations?cursor=bW92ZWQ'), 1);
+  // E140: the dropped page 2 is read again from the new cursor; each operation row shows one time.
+  const hrefs = [...t.one('[data-spending-pages]').descendants()].map(node => node.getAttribute?.('href')).filter(href => href?.startsWith('/costs/'));
+  const ids = new Set([...first.data.operations, ...next.data.operations].map(row => `/costs/${row.operation_id}`));
+  assert.equal(hrefs.length, ids.size);
+  assert.deepEqual(new Set(hrefs), ids);
 });
 
 test('AC14: the task view opens the task_lineage inspector through history', async () => {
@@ -244,4 +254,121 @@ test('AC14, E150 (G40): a revalidation rebuilds the form and the focus stays on 
   assert.ok(reads(t.calls, '/spending') >= 2);
   assert.notEqual(rebuilt, first);
   assert.equal(t.document.activeElement, rebuilt);
+});
+
+test('AC18, E82: another process records a commitment; focus and then the timer show the new outstanding amount, one read each', async () => {
+  const t = setup();
+  await t.settle();
+  const before = reads(t.calls, '/spending');
+  assert.ok(!t.text().includes('0.375 USD'));
+  const changed = recorded('overview');
+  Object.assign(changed.data.definitions[1].allowance, {outstanding_amount: '0.375', declared_commitment_amount: '0.375', available_amount: '0.375'});
+  t.server.routes['/spending'] = changed;
+  t.events.dispatchEvent(new Event('focus'));
+  await t.settle();
+  assert.equal(reads(t.calls, '/spending'), before + 1);
+  assert.ok(t.text().includes('0.375 USD'));
+  await t.time.tick(15_000);
+  await t.settle();
+  assert.equal(reads(t.calls, '/spending'), before + 2);
+  assert.ok(t.calls.every(call => call === 'GET /spending' || call === 'GET /spending/operations'), 'no other poll');
+});
+
+test('AC10, AC18, E83: reconcile_usage settles the open operation; the timer shows the reconciliation with no page load', async () => {
+  const declared = recorded('operationDeclared'), id = declared.data.operation_id;
+  const reconciled = recorded('operationReconciled');
+  reconciled.data.operation_id = id;
+  const t = setup({view: 'operation', id, routes: {[`/spending/operations/${id}`]: declared}});
+  await t.settle();
+  assert.ok(t.text().includes('Awaiting the final measurement'));
+  assert.ok(!t.text().includes('Final measurement recorded'));
+  t.server.routes[`/spending/operations/${id}`] = reconciled;
+  await t.time.tick(15_000);
+  await t.settle();
+  assert.ok(t.text().includes('Final measurement recorded'));
+  assert.ok(t.text().includes(reconciled.data.reconciliations[0].reconciliation_id));
+  assert.deepEqual(t.pushed, []);
+});
+
+test('AC18, E84: SR1 read 1 sent, read 2 sent and answered, then read 1 answered: the overview keeps read 2', async () => {
+  const flush = async () => { for (let i = 0; i < 20; i++) await new Promise(resolve => setImmediate(resolve)); };
+  const t = setup();
+  await t.settle();
+  const one = recorded('overview'), two = recorded('overview');
+  one.data.definitions[1].allowance.outstanding_amount = '0.111';
+  two.data.definitions[1].allowance.outstanding_amount = '0.222';
+  await t.choose('MODEL');
+  let release;
+  t.server.routes['/spending'] = () => new Promise(resolve => { release = () => resolve(one); });
+  await t.time.tick(15_000);
+  await flush();
+  assert.equal(typeof release, 'function', 'read 1 is in flight');
+  // Read 2: the SR1 read after a receipt (the one SR1 read outside the freshness key).
+  t.server.routes['/spending'] = two;
+  t.one('[data-spending-control="submit"]').dispatchEvent(event('click', {button: 0}));
+  await flush();
+  assert.ok(t.text().includes('0.222 USD'));
+  release();
+  await t.settle();
+  assert.ok(t.text().includes('0.222 USD'));
+  assert.ok(!t.text().includes('0.111 USD'));
+});
+
+test('AC18, E85: with the lineage inspector open, the S1 task view stays and S1 itself sends no TR4 read', async () => {
+  // The shared inspector removes the support values on a withheld TR4 (tasks.test.mjs E47, discovery.test.mjs E113).
+  const taskRead = recorded('task'), id = taskRead.data.task_id;
+  const t = setup({view: 'task', id, routes: {[`/spending/tasks/${id}`]: taskRead}});
+  await t.settle();
+  await t.click('[data-spending-lineage]');
+  const shown = t.text();
+  await t.time.tick(15_000);
+  await t.settle();
+  assert.equal(t.text(), shown);
+  assert.equal(reads(t.calls, `/spending/tasks/${id}`), 2);
+  assert.ok(t.calls.every(call => !call.includes('/lineage')));
+});
+
+test('AC14, E93: S1 has no key handler; a key on each control sends nothing and changes nothing', async () => {
+  const source = readFileSync(new URL('../../src/smi_review/static/client/spending.mjs', import.meta.url), 'utf8');
+  assert.ok(!/['"]key(down|up|press)['"]/.test(source));
+  const t = setup();
+  await t.settle();
+  await t.choose('MODEL');
+  const calls = t.calls.length, shown = t.text();
+  for (const node of t.root.querySelectorAll('[data-spending-control]')) {
+    for (const key of ['Enter', ' ', 'Escape', 'ArrowDown']) node.dispatchEvent(event('keydown', {key}));
+  }
+  await t.settle();
+  assert.equal(t.calls.length, calls);
+  assert.equal(t.commands.length, 0);
+  assert.equal(t.text(), shown);
+});
+
+test('AC16, E130: a router refusal keeps F2 and the next submit has a new request ID; a 502 and a timeout are uncertain', async () => {
+  let answer = () => recorded('routerRefused');
+  const t = setup({command: () => answer()});
+  await t.settle();
+  await t.choose('MODEL');
+  await t.click('[data-spending-control="submit"]');
+  assert.equal(spendingEvent(recorded('routerRefused')).type, 'refused');
+  // F2 stays: the rebuilt select marks the MODEL option and the selected document shows.
+  assert.ok(t.one('[data-spending-control="select"] option[value="MODEL"][selected]') ?? [...t.one('[data-spending-control="select"]').descendants()]
+    .find(node => node.getAttribute?.('value') === 'MODEL' && node.hasAttribute?.('selected')));
+  assert.ok(t.one('[data-spending-document]'));
+  answer = () => recorded('configured');
+  await t.click('[data-spending-control="submit"]');
+  assert.equal(t.commands.length, 2);
+  assert.notEqual(t.commands[1].request_id, t.commands[0].request_id);
+  assert.deepEqual(spendingEvent(recorded('csrfRequired')), {type: 'refused', reason: null, code: 'csrf_required'});
+  const gateway = setup({command: () => new Response('<html>Bad gateway</html>', {status: 502, headers: {'content-type': 'text/html'}})});
+  await gateway.settle();
+  await gateway.choose('MODEL');
+  await gateway.click('[data-spending-control="submit"]');
+  assert.match(gateway.one('[data-spending-status]').textContent, /not known/);
+  assert.ok(gateway.one('[data-spending-control="resend"]'));
+  const hang = createApi({origin: ORIGIN, timeoutMs: 5, fetch: (url, init) => new Promise((resolve, reject) => {
+    init.signal.addEventListener('abort', () => reject(new DOMException('aborted', 'AbortError')));
+  })});
+  const timedOut = await hang.request(hang.command('/spending/scopes', {requestId: OPERATION, payload: {definition: 'MODEL', definition_digest: 'a'.repeat(64)}}));
+  assert.equal(spendingEvent(timedOut).type, 'uncertain');
 });

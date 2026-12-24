@@ -8,11 +8,15 @@ producer value without a client text fails here. The guard reasons (S26-G17) com
 from __future__ import annotations
 
 import ast
+import hashlib
 import importlib
 import json
+import re
 import shutil
 import subprocess
 from pathlib import Path
+
+import pytest
 
 from smi_costs import codes as cost_codes, ledger
 from smi_review.spending_reads import S1_REASONS, TRUSTED_OPERATIONS
@@ -168,3 +172,39 @@ def test_ac15_the_ast_reader_sees_a_new_producer_value(tmp_path, monkeypatch):
     (tmp_path / 'src' / 'f.py').write_text(source)
     monkeypatch.setattr(__import__(__name__), 'ROOT', tmp_path)
     assert assigned('src/f.py', 'operation_figures', {'status'}) == {'a', 'b', 'new_status'}
+
+
+def test_e127_the_drift_test_sees_a_new_guard_literal_in_a_copy_of_a_store(tmp_path, monkeypatch):
+    """S26-G17: in a copy of `src`, one new `dispatch_guard` literal in a store copy adds one code, so the equality test fails."""
+    shutil.copytree(ROOT / 'src', tmp_path / 'src', ignore=shutil.ignore_patterns('__pycache__', '*.mjs', '*.css', '*.json'))
+    store = tmp_path / 'src/smi_campaigns/store.py'
+    store.write_text(store.read_text() + "\n\ndef _drift():\n    return admit(dispatch_guard=lambda: 'new_guard_literal')\n")
+    monkeypatch.setattr(__import__(__name__), 'ROOT', tmp_path)
+    assert guard_reasons() - {'new_guard_literal'} == {'semantic_support_changed_before_dispatch', 'ranking_support_changed_before_dispatch',
+                                                        'answer_support_changed_before_dispatch', 'monitoring_poll_reactivation_required',
+                                                        'recent_x_collection_not_permitted', 'monitoring_poll_authority_changed',
+                                                        'live_x_source_cooldown'}
+    assert 'new_guard_literal' in guard_reasons()
+    with pytest.raises(AssertionError):
+        test_g17_the_guard_reasons_are_the_named_codes()
+
+
+# S26-G18: the digests of these sets at the ticket base 7987374 (sorted JSON, SHA-256; catalog keys of the EN and KO blocks).
+BASE_DIGESTS = {
+    'COST_CODES': ('3fa694fb330774a4530cfb755e304601b9bec2a407dacc9e8cd5ce6642e6e301', 62),
+    'STORED_REASONS': ('e97aef67fc9629369aa804e300ba1f44c53f670faae1ebb2adb91a82e8af66d9', 208),
+    'CONTROVERSY_REASONS': ('35da30b6e1e5dab7d4ce54c4c1b620d13e640e66b992a2abfbfcc4a066ceb7be', 87),
+    'discovery.runtimeReason.': ('29d3da401a9871471581d769229a7d7572e65b29de0858ab0ac19dddfd477a21', 416),
+    'monitoring.storedReason.': ('a9ad722fff8476e09bf8f2c74b0b4cbd077572c81e7856df77fa69f3b7e2be1f', 466),
+}
+
+
+def test_e128_cost_and_consumer_registries_and_their_client_maps_equal_the_base():
+    from smi_monitoring.semantic.codes import CONTROVERSY_REASONS
+    from smi_runtime.codes import STORED_REASONS
+    catalog = (ROOT / 'src/smi_review/static/client/catalogs.mjs').read_text()
+    values = {'COST_CODES': cost_codes.COST_CODES, 'STORED_REASONS': STORED_REASONS, 'CONTROVERSY_REASONS': CONTROVERSY_REASONS}
+    for prefix in ('discovery.runtimeReason.', 'monitoring.storedReason.'):
+        values[prefix] = re.findall(r"'(" + re.escape(prefix) + r"[a-z0-9_]+)':", catalog)
+    for name, members in values.items():
+        assert (hashlib.sha256(json.dumps(sorted(members)).encode()).hexdigest(), len(members)) == BASE_DIGESTS[name], name

@@ -245,6 +245,29 @@ def test_ac1_e147_the_shell_addresses_titles_spellings_and_base_statuses(ledger)
         assert app.handle('HEAD' if label.startswith('HEAD') else 'GET', path).status == statuses[label], label
 
 
+def test_e109_a_malformed_an_uppercase_and_an_unknown_task_address(ledger):
+    """E109: each shell is 200; a malformed ID reads nothing; an uppercase ID is canonical and SR3 shows; an unknown task is SR4 404."""
+    s1 = S1(ledger.costs.db)
+    malformed = s1.app.handle('GET', '/costs/not-a-uuid')
+    assert malformed.status == 200 and 'data-operation-id="not-a-uuid"' in malformed.body.decode()
+    page = render('operation', 'not-a-uuid', {})
+    assert page['reads'] == [] and 'This cost operation does not exist.' in page['text']
+    operation = ledger.operations['settled']
+    upper = s1.app.handle('GET', f'/costs/{operation.upper()}')
+    assert upper.status == 200 and f'data-operation-id="{operation}"' in upper.body.decode()
+    status, detail = s1.get(f'/spending/operations/{operation}')
+    assert status == 200
+    page = render('operation', operation, {f'/spending/operations/{operation}': detail})
+    assert page['reads'] == [f'/spending/operations/{operation}'] and 'This cost operation does not exist.' not in page['text']
+    assert ['known_charge_bound', '0.125 USD'] in page['rows']
+    unknown = str(uuid.uuid4())
+    assert s1.app.handle('GET', f'/tasks/{unknown}/costs').status == 200
+    status, missing = s1.get(f'/spending/tasks/{unknown}')
+    assert status == 404 and missing['error']['reason'] == 'cost_task_attribution_not_found'
+    page = render('task', unknown, {f'/spending/tasks/{unknown}': missing})
+    assert 'This task has no recorded cost attribution.' in page['text']
+
+
 def test_e81_every_parity_item_has_a_check():
     """Each item P01–P60 appears in a check of this file (the parity map has no unchecked row)."""
     source = Path(__file__).read_text(encoding='utf-8')

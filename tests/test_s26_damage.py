@@ -8,6 +8,8 @@ still read. The strict owner path raises for the same value before any adapter c
 from __future__ import annotations
 
 import json
+import re
+from pathlib import Path
 
 import pytest
 from psycopg import sql
@@ -17,7 +19,8 @@ from smi_costs import ledger as cost_ledger
 from smi_ingestion.evidence import EvidenceError
 
 from s26_ledger import END, MEASURED, SCOPES, START, build
-from s26_support import S1
+from s26_support import S1, render
+from test_s26_client_display import guard_reasons
 from test_tasks import HUMAN, WORKER
 
 pytestmark = pytest.mark.clock_sensitive
@@ -381,3 +384,20 @@ def test_e56_every_cost_code_stored_as_a_reason_comes_back(ledger):
         assert detail(ledger, 'refused')['admission']['reason'] == code
         assert next(e for e in detail(ledger, 'violated')['entries'] if e['kind'] == 'meter_failure')['reason'] == code
 
+
+
+def _catalog_text(key: str) -> str:
+    """The EN text of one catalog key, read from `catalogs.mjs` (the first, EN, block holds each key one time first)."""
+    source = (Path(__file__).resolve().parents[1] / 'src/smi_review/static/client/catalogs.mjs').read_text()
+    return re.search(rf"'{re.escape(key)}': '([^']*)'", source).group(1)
+
+
+@pytest.mark.parametrize('code', sorted(guard_reasons()))
+def test_e60_e127_each_guard_reason_stored_as_the_admission_reason_comes_back_and_shows_its_text(ledger, code):
+    run(ledger, 'UPDATE cost_admissions SET reason=%s WHERE operation_id=%s', code, ledger.operations['refused'])
+    path = '/spending/operations/' + ledger.operations['refused']
+    status, envelope = S1(ledger.costs.db).get(path)
+    assert status == 200 and envelope['data']['admission']['reason'] == code
+    page = render('operation', ledger.operations['refused'], {path: envelope})
+    assert _catalog_text('spending.guardReason.' + code) in page['text']
+    assert all(code not in text for text in page['text'])
