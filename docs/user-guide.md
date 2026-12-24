@@ -791,7 +791,7 @@ For successors, use the exact current versions of the policy and topic. The word
 uv run --locked smi-review --actor local-marketer --monitoring-operator --recent-x-fixture examples/monitoring/recent-x.json
 ```
 
-Open **Recent X**, `/monitoring/topics` or `/monitoring/topics/cushion` (the [M1 screen](local-review.md#monitoring-workspace-and-the-m1-screen)). Enter the settings and select **Save topic revision**. Each save appends an immutable revision and changes no activation. The topic settings need these values:
+Open **Market monitoring**, `/monitoring/topics` or `/monitoring/topics/cushion` (the [M1 screen](local-review.md#monitoring-workspace-and-the-m1-screen)). Enter the settings and select **Save topic revision**. Each save appends an immutable revision and changes no activation. The topic settings need these values:
 
 - a literal query of 1–200 characters
 - a cadence of 1–1,440 minutes
