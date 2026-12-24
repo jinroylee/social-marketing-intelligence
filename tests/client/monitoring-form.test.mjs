@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {test} from 'node:test';
-import {ALPHABET, checkMonitoring} from './monitoring-form-check.mjs';
+import {ALPHABET, LATE_ORDERS, checkMonitoring} from './monitoring-form-check.mjs';
 import * as form from '../../src/smi_review/static/client/monitoring-form.mjs';
 
 const SOURCE = readFileSync(new URL('../../src/smi_review/static/client/monitoring-form.mjs', import.meta.url), 'utf8');
@@ -19,7 +19,7 @@ test('AC15, E87: the default profile explores each order of events to depth 8 wi
 
 /** `[rule or fact, old text, new text]`: each mutation breaks one rule R1-R14 or drops one end event of F2-F7. */
 const MUTATIONS = [
-  ['R1', '  if (seq < form.last_read || seq < form.receipt_seq) return false;\n', ''],
+  ['R1', 'return seq >= Math.max(form?.last_read ?? 0, form?.receipt_seq ?? 0);', 'return true;'],
   ['R2', 'if (untouched(form, topic) || sameSettings(form.edited, read.settings)) Object', 'if (form !== null) Object'],
   ['R3', "if (form.in_flight !== null || form.check.state === 'pending') return ['edit'];", "if (form.check.state === 'pending') return ['edit'];"],
   ['R4', 'key: command.topic_key, body: command.body});', "key: command.topic_key, body: {...command.body, request_id: command.request_id + '-again'}});"],
@@ -33,6 +33,8 @@ const MUTATIONS = [
   ['R11', "    result(step, topic, command.kind, 'uncertain');", "    result(step, topic, command.kind, 'uncertain');\n    CONTROL_EVENTS.resend(step, {topic});"],
   ['R12', "    step.set(topic, {in_flight: null});\n    result(step, topic, kind, 'refused'", "    step.set(topic, {in_flight: null, inputs: NO_INPUTS});\n    result(step, topic, kind, 'refused'"],
   ['R13', "    result(step, topic, kind, 'refused', {reason});", "    result(step, topic, kind, 'refused', {reason});\n    step.read(topic);"],
+  ...['loadCurrent', 'keepMine', 'checkSaved', 'openExisting'].map(purpose => ['R1 ' + purpose, 'if (read === undefined || !fresh) return failed();',
+    `if (read === undefined || !fresh && purpose !== '${purpose}') return failed();`]),
   ['R14', "form.conflict.reason === VERSION_CONFLICT ? 'openExisting' : 'save'", "'save'"],
   ['F2', '    takeStored(step, topic);\n    return step.set', '    return step.set'],
   ['F3', "    step.set(topic, {in_flight: null});\n    result(step, topic, kind, 'refused'", "    result(step, topic, kind, 'refused'"],
@@ -42,7 +44,8 @@ const MUTATIONS = [
   ['F7', 'step.set(topic, {confirming: null, check: IDLE});\n  }};', 'step.set(topic, {confirming: null});\n  }};']];
 
 test('AC15: each mutation of a rule or of an end event fails the checker', async () => {
-  assert.deepEqual(MUTATIONS.map(([name]) => name), [...Array.from({length: 14}, (_, i) => 'R' + (i + 1)), 'F2', 'F3', 'F4', 'F5', 'F6', 'F7']);
+  assert.deepEqual(MUTATIONS.map(([name]) => name), [...Array.from({length: 13}, (_, i) => 'R' + (i + 1)),
+    'R1 loadCurrent', 'R1 keepMine', 'R1 checkSaved', 'R1 openExisting', 'R14', 'F2', 'F3', 'F4', 'F5', 'F6', 'F7']);
   for (const [name, from, to] of MUTATIONS) {
     assert.equal(SOURCE.split(from).length, 2, `${name}: the text to change occurs one time`);
     const mutated = await import('data:text/javascript;base64,' + Buffer.from(SOURCE.replace(from, to)).toString('base64'));
@@ -85,6 +88,68 @@ function session() {
 const commands = effects => effects.filter(effect => effect.kind === 'command');
 const reads = effects => effects.filter(effect => effect.kind === 'read');
 const results = effects => effects.filter(effect => effect.kind === 'result').map(effect => effect.result);
+
+test('S20-GF4, R1: a read of a control that arrives after a newer read ends only its check, for each read purpose', () => {
+  const stored = {...SETTINGS, query: 'stored'}, dirty = () => {
+    const tab = session();
+    tab.load('a', mr2(1));
+    tab.send('openTopic', 'a');
+    tab.edit('a', 'query', 'mine');
+    return tab;
+  };
+  const save = (tab, answer, more = {}) => {
+    tab.send('save', 'a', {requestId: 'r1'});
+    tab.send(answer, 'a', {requestId: 'r1', ...more});
+    return tab;
+  };
+  const conflicted = () => save(dirty(), 'conflict', {reason: form.VERSION_CONFLICT, currentVersion: 2});
+  const fresh = () => {
+    const tab = session();
+    tab.load(NEW_TOPIC, newTopicRead({defaults: SETTINGS}, ['configure_topic']));
+    tab.send('openTopic', NEW_TOPIC);
+    tab.edit(NEW_TOPIC, 'topic_key', 'a');
+    tab.send('save', NEW_TOPIC, {requestId: 'r1'});
+    tab.send('conflict', NEW_TOPIC, {requestId: 'r1', reason: form.VERSION_CONFLICT, currentVersion: 2});
+    return tab;
+  };
+  const cases = [['loadCurrent', dirty, 'a'], ['loadCurrent', conflicted, 'a'], ['keepMine', conflicted, 'a'], ['checkSaved', () => save(dirty(), 'uncertain'), 'a'],
+    ['openExisting', fresh, NEW_TOPIC]];
+  assert.deepEqual([...new Set(cases.map(([purpose]) => purpose))].sort(), Object.keys(LATE_ORDERS).sort());
+  for (const [purpose, make, topic] of cases) {
+    // The late answer is a stored version, also the one that proves the save, or a missing topic.
+    for (const late of [mr2(2, stored), mr2(2, stored, {request: 'm1:configure:r1'}), null]) {
+      const tab = make(), [read] = reads(tab.send(purpose, topic, {requestId: 'r2'}));
+      assert.equal(read.topic, 'a');
+      tab.load('a', mr2(3, {...SETTINGS, query: 'newest'}));
+      const before = tab.state;
+      assert.deepEqual(tab.load('a', late, read.seq), [], purpose);
+      const failed = {...before.topics[topic], check: {...before.topics[topic].check, state: 'failed', seq: null, requestId: null, key: null}};
+      assert.deepEqual(tab.state, {...before, topics: {...before.topics, [topic]: failed}}, purpose);
+      // The control can start again, and its new read applies.
+      const [again] = reads(tab.send(purpose, topic, {requestId: 'r3'}));
+      assert.ok(again.seq > read.seq);
+      tab.load('a', mr2(3, {...SETTINGS, query: 'newest'}), again.seq);
+      assert.equal(tab.form(topic).check.state === 'failed', false, purpose);
+    }
+  }
+});
+
+test('S20-GF4: a control read that is older than the read of a receipt ends only its check', () => {
+  const tab = session();
+  tab.load('a', mr2(1));
+  tab.edit('a', 'query', 'saved');
+  tab.send('save', 'a', {requestId: 'r0'});
+  tab.load(NEW_TOPIC, newTopicRead({defaults: SETTINGS}, ['configure_topic']));
+  tab.send('openTopic', NEW_TOPIC);
+  tab.edit(NEW_TOPIC, 'topic_key', 'a');
+  tab.send('save', NEW_TOPIC, {requestId: 'r1'});
+  tab.send('conflict', NEW_TOPIC, {requestId: 'r1', reason: form.VERSION_CONFLICT, currentVersion: 1});
+  const [read] = reads(tab.send('openExisting', NEW_TOPIC));
+  tab.send('accepted', 'a', {requestId: 'r0', receipt: {version: 2}});
+  const saved = tab.form('a');
+  assert.deepEqual(tab.load('a', mr2(1), read.seq), []);
+  assert.deepEqual([tab.form('a'), tab.state.open, tab.form(NEW_TOPIC).check.state, tab.on(NEW_TOPIC)], [saved, NEW_TOPIC, 'failed', ['edit', 'openExisting']]);
+});
 
 test('E88: a lost save of topic A stays unknown while topic B is saved, and nothing of A is sent again', () => {
   const tab = session();

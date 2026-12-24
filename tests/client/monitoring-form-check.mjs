@@ -9,6 +9,9 @@
  * applied or lost before the owner, and its answer can arrive or be lost. A read shows the owner at its delivery, or the older
  * owner state at its start. One read of the freshness view is open for each topic; the reads of the reducer are separate.
  *
+ * `LATE_ORDERS` holds one order of events for each read purpose in which the read of the control arrives after a newer read (R1). The
+ * checker runs them before the exploration, with the same oracle; the order of `openExisting` is longer than the default depth.
+ *
  * The oracle (`ORACLE`) computes each fact F1-F8 and each effect from the events and the text of AC14. It never reads the reducer state.
  * After each transition the facts, the effects and the control table must be equal, and each control that is not offered must change
  * nothing. Two worlds are one state when they differ only in the names of request IDs and activations and in the size of the read
@@ -35,7 +38,16 @@ const ALL_CONTROLS = ['edit', 'save', 'loadCurrent', 'keepMine', 'reload', 'open
   'pause', 'collect', 'assessVolume', 'assessControversy', 'resend', 'checkSaved', 'discardUncertain'];
 export const ALPHABET = Object.freeze(['editDifferent', 'editEqual', 'editInvalid', 'editInput', 'editKey', ...ALL_CONTROLS.filter(name => name !== 'edit'),
   'accepted', 'duplicate', 'refused', 'conflict', 'lostRequest', 'lostResponse', 'loaded', 'loadedOlder', 'loadedMissing', 'readFailed', 'timerRead',
-  'openTopic', 'leaveTopic', 'localeChanged', 'writerRevision', 'writerActivation', 'writerPause', 'writerCreate']);
+  'openTopic', 'leaveTopic', 'localeChanged', 'writerRevision', 'writerActivation', 'writerPause', 'writerCreate',
+  'lateLoadCurrent', 'lateKeepMine', 'lateCheckSaved', 'lateOpenExisting']);
+
+/** `name:n` is the event `name` number `n` of a state, from 0. The last event of each order delivers the read of the control. */
+export const LATE_ORDERS = Object.freeze({
+  loadCurrent: ['editDifferent', 'loadCurrent', 'timerRead', 'writerRevision', 'loaded:1', 'loadedOlder'],
+  keepMine: ['editDifferent', 'save', 'writerRevision', 'conflict', 'keepMine', 'timerRead', 'loaded:1', 'loaded'],
+  checkSaved: ['editDifferent', 'save', 'lostResponse', 'checkSaved', 'timerRead', 'loaded:1', 'loaded'],
+  openExisting: ['leaveTopic', 'openTopic:1', 'editDifferent', 'save', 'leaveTopic', 'openTopic:2', 'editKey', 'save', 'conflict', 'openExisting', 'accepted',
+    'loadedOlder']});
 
 /** The event budget of the deep profile (depth 12): a sequence holds each of these events at most this number of times. An event with 0
  * occurs in the default profile only; it changes no fact that the other events of a long sequence need. */
@@ -120,7 +132,7 @@ function table(o, topic) {
 }
 
 class Oracle {
-  constructor(facts) { Object.assign(this, facts, {topics: {...facts.topics}, effects: [], rule: null}); }
+  constructor(facts) { Object.assign(this, facts, {topics: {...facts.topics}, effects: [], rule: null, late: null}); }
 
   facts() { return {open: this.open, number: this.number, topics: this.topics}; }
 
@@ -141,10 +153,12 @@ class Oracle {
     return true;
   }
 
-  /** R1 and R2 for one read. */
+  /** R1: no newer read of the topic has applied, and no receipt started a newer one. */
+  fresh(topic, seq) { return seq >= Math.max(this.topics[topic]?.last ?? 0, this.topics[topic]?.older ?? 0); }
+
+  /** R2 for one read that is not older. */
   applied(topic, seq, read) {
     const o = this.topics[topic] ?? {...FACTS0, key: topic, edited: settings('')};
-    if (seq < o.last || seq < o.older) { this.rule = 'R1'; return false; }
     const pending = openSave(o);
     // R7: an edit after the send of a save, or after its receipt until a read shows the save, is an edit of the marketer.
     const editedSince = pending !== null && cadence(pending.body.payload) !== cadence(o.edited)
@@ -159,7 +173,6 @@ class Oracle {
       this.set(topic, {confirming: null});
       this.effects.push({kind: 'confirmationClosed', topic});
     }
-    return true;
   }
 
   /** A save of `command` took effect at `version`; `shown` is true when a read already shows it. */
@@ -179,15 +192,19 @@ class Oracle {
     this.effects.push({kind: 'result', topic, result: {kind, status, reason: null, version: null, activation: null, ...more}});
   }
 
-  /** F7: the read `seq` ends the check that it belongs to. */
-  checked(topic, seq, read, applied) {
+  /** F7: the read `seq` ends the check that it belongs to. A failed read and an older read (R1) end it as failed and change nothing else. */
+  checked(topic, seq, read, fresh) {
     const o = this.topics[topic];
     if (!o || o.check === null || o.check.seq !== seq) return;
     const {purpose, id, key} = o.check;
     this.set(topic, {check: null, failed: false});
+    if (read === undefined || !fresh) {
+      if (read !== undefined) this.late = 'late' + purpose[0].toUpperCase() + purpose.slice(1);
+      this.set(topic, {failed: true});
+      return;
+    }
     if (purpose === 'checkSaved') {
       this.rule = 'F4';
-      if (read === undefined || read !== null && !applied) { this.set(topic, {failed: true}); return; }
       const {kind, id: sent, body} = o.unknown;
       const row = read === null ? undefined : kind === 'save' ? read.revisions.find(item => item.id === 'm1:configure:' + sent)
         : kind === 'activate' ? read.activations.find(item => item.request === 'm1:activation:' + sent)
@@ -197,7 +214,7 @@ class Oracle {
       this.result(kind === 'save' ? this.effect(topic, o.unknown, row.version, true) : topic, kind, 'proved', {version: kind === 'save' ? row.version : null});
       return;
     }
-    if (!read) { this.set(topic, {failed: true}); return; }
+    if (read === null) { this.set(topic, {failed: true}); return; }
     const source = this.topics[key];
     if (purpose === 'keepMine') {
       this.rule = 'R5';
@@ -220,9 +237,11 @@ function check(oracle, topic, purpose, id = null, key = oracle.topics[topic].key
 const ORACLE = {
   readStarted(o) { o.number += 1; },
   loaded(o, {topic, seq, read}) {
-    const applied = read !== null && o.applied(topic, seq, read);
-    o.checked(topic, seq, read, applied);
-    if (topic !== NEW) o.checked(NEW, seq, read, applied);
+    const fresh = o.fresh(topic, seq);
+    if (!fresh) o.rule = 'R1';
+    else if (read !== null) o.applied(topic, seq, read);
+    o.checked(topic, seq, read, fresh);
+    if (topic !== NEW) o.checked(NEW, seq, read, fresh);
   },
   readFailed(o, {topic, seq}) { o.checked(topic, seq, undefined, false); if (topic !== NEW) o.checked(NEW, seq, undefined, false); },
   edit(o, {topic, field, value}) {
@@ -380,6 +399,7 @@ export function checkMonitoring(form, {depth = 8, limit = 2_000_000, firstOnly =
     w.st = state;
     w.facts = facts;
     seen.add(name);
+    if (oracle.late !== null) seen.add(oracle.late);
   }
 
   /** The checks of one reached state: the control table (R3, R10, R14), the controls that are not offered, and R10. */
@@ -500,6 +520,23 @@ export function checkMonitoring(form, {depth = 8, limit = 2_000_000, firstOnly =
   };
   const done = (level, exhausted) => ({states, transitions, depth: level, exhausted, seconds: Number(process.hrtime.bigint() - started) / 1e9,
     violations, paths, seen: [...seen].sort()});
+  for (const [purpose, order] of Object.entries(LATE_ORDERS)) {
+    let w = start(false);
+    for (const step of order) {
+      const [name, at = '0'] = step.split(':');
+      const make = moves(w).filter(move => move[0] === name)[Number(at)]?.[1];
+      const next = {...w, broken: make === undefined ? `order ${purpose}: ${step} is not possible` : null, trail: {name: step, from: w.trail}};
+      make?.(next);
+      transitions += 1;
+      const text = next.broken ?? inspect(next);
+      if (text) {
+        report(text, w, step);
+        if (firstOnly) return done(0, false);
+        break;
+      }
+      w = next;
+    }
+  }
   let frontier = [start(false), start(true)];
   for (const w of frontier) {
     enter(w);
