@@ -164,6 +164,14 @@ def test_composition_interface_named_as_snapshot():
     assert callers == ['smi_monitoring/promotion/store.py']
 
 
+def test_user_guide_names_the_navigation_label():
+    [label] = re.findall(r"'nav\.monitoring': '([A-Za-z ]+)'", read('src/smi_review/static/client/catalogs.mjs'))
+    assert label == 'Market monitoring'
+    for path in (GUIDE, REVIEW):
+        text = read(path)
+        assert f'**{label}**' in text and '**Recent X**' not in text, path
+
+
 def test_e54_no_changed_section_makes_a_claim_without_its_bound():
     text = section(REVIEW, M1_HEADING) + section(REVIEW, '## Periodic recent-X collection status')
     for claim in ('never dispatches twice', 'every window', 'all assessments', 'every assessment', 'all windows', 'all attempts', 'every attempt'):
