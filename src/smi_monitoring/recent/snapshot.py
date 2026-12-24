@@ -151,6 +151,38 @@ class RecentSnapshot:
         return self._rows(_WINDOW + 'AND w.topic_id=%s AND (%s::text IS NULL OR trunc(extract(epoch FROM w.window_end)*1000000)<%s::numeric) '
                           'ORDER BY w.window_end DESC LIMIT %s', self.workspace_id, topic['id'], before, before, limit)
 
+    def window_spans(self, topic: dict) -> list[dict]:
+        """Return the lineage of every window of the topic, oldest end first, with no capture and no permission.
+
+        Each row has `window_id`, `topic_version`, `window_start`, `window_end`, the pinned
+        `cadence_minutes`, and the stored `synthetic` flag and `route` of the acquisition. A
+        value that cannot be read is `DAMAGED`. The window limit of the topic bounds the list.
+        """
+        return self._rows("SELECT w.id::text AS window_id,r.version AS topic_version,w.window_start,w.window_end,r.document->'cadence_minutes' AS cadence_minutes,"
+                          "w.acquisition->'synthetic' AS synthetic,w.acquisition->'route' AS route FROM monitoring_windows w "
+                          "JOIN monitoring_topic_revisions r ON r.id=w.revision_id WHERE w.topic_id=%s ORDER BY w.window_end", topic['id'])
+
+    def history_frontier(self, topic: dict, position: str, read_time: str) -> str:
+        """Return the SHA-256 of what can change in the windows that a history cursor still has to show.
+
+        `position` and `read_time` are microseconds from the epoch. The covered windows end
+        before `position` and were imported at or before `read_time`. The digest holds the
+        stored text of each source policy that they name and the count of their distinct
+        captures with no body. Thus a new window or a new policy does not change it, and a
+        withdrawal, a purge or a policy change in the covered windows does.
+        """
+        covered = self._rows('SELECT w.id,w.revision_id FROM monitoring_windows w WHERE w.topic_id=%s AND isfinite(w.window_end) '
+                             'AND trunc(extract(epoch FROM w.window_end)*1000000)<%s::numeric AND trunc(extract(epoch FROM w.imported_at)*1000000)<=%s::numeric',
+                             topic['id'], position, read_time)
+        contexts = self._rows("SELECT DISTINCT document->>'source_policy_id' AS context_id FROM monitoring_topic_revisions "
+                              "WHERE id=ANY(%s) AND jsonb_typeof(document->'source_policy_id')='string' ORDER BY 1", [row['revision_id'] for row in covered])
+        policies = [(row['context_id'], self.policy(row['context_id'])) for row in contexts]
+        purged = self._count('SELECT count(DISTINCT o.id) AS n FROM recent_x_observations o JOIN monitoring_window_members m ON m.observation_id=o.id '
+                             'WHERE m.window_id=ANY(%s) AND o.body IS NULL', [row['id'] for row in covered])
+        text = json.dumps({'policies': [[context, row and row['stored']] for context, row in policies], 'purged': purged},
+                          sort_keys=True, ensure_ascii=False, separators=(',', ':'))
+        return hashlib.sha256(text.encode()).hexdigest()
+
     def last_window(self, topic: dict) -> dict | None:
         """Return the row of the window with the latest import, then the latest end, or None."""
         rows = self._rows(_WINDOW + 'AND w.topic_id=%s ORDER BY w.imported_at DESC,w.window_end DESC LIMIT 1', self.workspace_id, topic['id'])

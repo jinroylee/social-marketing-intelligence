@@ -32,6 +32,8 @@ CREATE TABLE IF NOT EXISTS monitoring_poll_occurrences (
     UNIQUE (workspace_id, topic_key, window_end),
     activation_id UUID NOT NULL REFERENCES monitoring_poll_activations(id)
 );
+-- The time of the stop, written by `deactivate`. A row that was stopped before S21 keeps null.
+ALTER TABLE monitoring_poll_activations ADD COLUMN IF NOT EXISTS disabled_at TIMESTAMPTZ;
 CREATE UNIQUE INDEX IF NOT EXISTS monitoring_one_active_poll ON monitoring_poll_activations(workspace_id,topic_key) WHERE enabled;
 CREATE TABLE IF NOT EXISTS monitoring_source_cooldowns (
     route TEXT PRIMARY KEY,

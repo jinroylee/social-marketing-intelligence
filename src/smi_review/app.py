@@ -27,6 +27,7 @@ from smi_knowledge import KnowledgePublications, KnowledgeQueries, KnowledgeStor
 from smi_knowledge.graph import KnowledgeGraph
 from smi_monitoring import MonitoringStore
 from smi_monitoring.context import AlertInvestigations
+from smi_monitoring.history import MonitoringHistory
 from smi_monitoring.promotion import MonitoringPromotion
 from smi_monitoring.recent import OfflineXRoute, RecentMonitoring
 from smi_monitoring.polling import RecentPolling
@@ -43,6 +44,7 @@ from .http import Response, BUNDLED_ASSETS, asset_response
 from .api import ApiRouter, PresentationSettings, is_api_target
 from .decisions import DecisionWorkspace
 from .conversation_reads import ConversationReads
+from .history_reads import HistoryReads
 from .monitoring_reads import MonitoringReads
 from .spending_reads import SpendingReads
 from .schedule_reads import ScheduleReads
@@ -89,6 +91,7 @@ class ReviewApp:
         self.alerts = QuantitativeAlerts(self.recent, threshold=monitoring_threshold, clock=monitoring_clock, method_version=alerts.PRODUCT_METHOD_VERSION)
         self.semantic_alerts = SemanticAlerts(self.recent, threshold=monitoring_controversy_threshold, model_route=model_route if semantic_model_enabled else None,
             model_transport=model_transport, model_credential=model_credential, clock=monitoring_clock, method_version=semantic.PRODUCT_METHOD_VERSION)
+        self.history = MonitoringHistory(self.recent, self.recent_polling, self.alerts, self.semantic_alerts)
         self.alert_investigations = AlertInvestigations(self.recent)
         self.promotions = MonitoringPromotion(self.recent, EvidenceStore(db, None))
         self.monitoring_operator = monitoring_operator
@@ -118,6 +121,7 @@ class ReviewApp:
                                    schedule_operator=schedule_operator).routes(),
                     *MonitoringReads(self.recent, self.recent_polling, self.alerts, self.semantic_alerts, self.monitoring, lambda: self.actor,
                                      monitoring_operator=monitoring_operator, topic_defaults=topic_defaults).routes(),
+                    *HistoryReads(self.history, lambda: self.actor).routes(),
                     *SpendingReads(self.costs, self.tasks, lambda: self.actor, cost_scopes=cost_scopes,
                                    spending_operator=spending_operator).routes()),
             preferences=self.preferences,

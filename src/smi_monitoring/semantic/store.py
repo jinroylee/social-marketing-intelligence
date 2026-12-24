@@ -271,6 +271,33 @@ class SemanticAlerts:
         """Return the `read_assessment` document at the moment of a recent snapshot; `moment.validity()` then covers it."""
         return self._read(moment, assessment_id)
 
+    def newest_for_windows(self, moment, window_ids) -> dict[str, dict]:
+        """Return `{window_id: assessment document}` with the newest usable record of each window, else the newest finished one.
+
+        Newest is the latest `recorded_at`, then the greatest ID. Usable is a true `usable`
+        with judgments that can be read. A record in progress does not count. A window with no
+        finished record, and each window when this optional owner is not installed, has no key.
+        """
+        if moment.connection.execute("SELECT to_regclass('monitoring_semantic_assessments') AS relation").fetchone()['relation'] is None:
+            return {}
+        rows = moment.connection.execute('SELECT id,window_id::text AS window_id,status=%s AND NOT support_purged AS candidate FROM monitoring_semantic_assessments '
+                                         'WHERE workspace_id=%s AND window_id=ANY(%s::uuid[]) AND status<>%s ORDER BY recorded_at DESC,id DESC',
+                                         (codes.SUCCEEDED, self.workspace_id, list(window_ids), codes.IN_PROGRESS)).fetchall()
+        newest: dict[str, dict] = {}
+        usable = set()
+        for row in rows:
+            window_id = row['window_id']
+            # Only a succeeded record with its judgments can be usable; another one is read only when it is the newest.
+            if window_id in usable or window_id in newest and not row['candidate']:
+                continue
+            document = self._read(moment, row['id'])
+            if document['usable'] and document['judgments'] is not DAMAGED and DAMAGED not in document['judgments']:
+                newest[window_id] = document
+                usable.add(window_id)
+            else:
+                newest.setdefault(window_id, document)
+        return newest
+
     def page(self, moment, *, topic=None, before=None, limit: int = 25) -> tuple[list[dict], int]:
         """Return one page of the full history, newest first, and the count of the rows that the filter keeps.
 

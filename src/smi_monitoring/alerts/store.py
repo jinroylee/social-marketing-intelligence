@@ -355,6 +355,19 @@ class QuantitativeAlerts:
         """Return the `read_assessment` document at the moment of a recent snapshot; `moment.validity()` then covers it."""
         return self._read(moment, assessment_id)
 
+    def newest_for_windows(self, moment, window_ids):
+        """Return `{window_id: assessment document}` with the newest record of each detection window.
+
+        Newest is the latest `recorded_at`, then the greatest ID. A window with no record, and
+        each window when this optional owner is not installed, has no key.
+        """
+        if moment.connection.execute("SELECT to_regclass('monitoring_volume_assessments') AS relation").fetchone()['relation'] is None:
+            return {}
+        rows = moment.connection.execute('SELECT DISTINCT ON (detection_window_id) id,detection_window_id::text AS window_id FROM monitoring_volume_assessments '
+                                         'WHERE workspace_id=%s AND detection_window_id=ANY(%s::uuid[]) ORDER BY detection_window_id,recorded_at DESC,id DESC',
+                                         (self.workspace_id, list(window_ids))).fetchall()
+        return {row['window_id']: self._read(moment, row['id']) for row in rows}
+
     def page(self, moment, *, topic=None, before=None, limit=25):
         """Return one page of the full history, newest first, and the count of the rows that the filter keeps.
 
