@@ -232,3 +232,16 @@ test('AC15, E98: each key of each recorded S1 body and SC1 answer has a leaf in 
   for (const [name, value] of Object.entries(RECORDED)) if (value.kind === 'error') walk(SPENDING_DISPLAY.error, {...value.data, reason: value.error.reason}, name);
   assert.deepEqual(missing, []);
 });
+
+test('AC14, E150 (G40): a revalidation rebuilds the form and the focus stays on the rebuilt select control', async () => {
+  const t = setup();
+  await t.settle();
+  const first = t.one('[data-spending-control="select"]');
+  first.focus();
+  await t.time.tick(15_000);
+  await t.settle();
+  const rebuilt = t.one('[data-spending-control="select"]');
+  assert.ok(reads(t.calls, '/spending') >= 2);
+  assert.notEqual(rebuilt, first);
+  assert.equal(t.document.activeElement, rebuilt);
+});

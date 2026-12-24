@@ -9,6 +9,7 @@ from __future__ import annotations
 import ast
 import json
 import threading
+from concurrent.futures import ThreadPoolExecutor
 from datetime import timedelta
 from pathlib import Path
 
@@ -343,23 +344,19 @@ def test_e133_concurrent_reads_never_deadlock_and_count_each_liability_once(db_c
         costs.configure_ceiling(name, HUMAN, amount='100', currency='USD', period_start=START, period_end=END)
     alpha = costs.begin_operation('alpha', WORKER, request_id='a', method='m')['operation_id']
     beta = costs.begin_operation('beta', WORKER, request_id='b', method='m')['operation_id']
-    statuses, totals, errors = [], [], []
+    statuses, totals = [], []
 
     def reads(order):
-        try:
-            s1 = S1(costs.db)
-            for _ in range(20):
-                for name in order:
-                    statuses.append(s1.get('/spending')[0])
-                    statuses.append(s1.get('/spending/operations?scope=' + name)[0])
-        except Exception as error:  # a thread reports any failure to the test
-            errors.append(repr(error))
-    threads = [threading.Thread(target=reads, args=(order,)) for order in (('alpha', 'beta'), ('beta', 'alpha'))]
-    for thread in threads:
-        thread.start()
-    for thread in threads:
-        thread.join(timeout=120)
-    assert errors == [] and set(statuses) == {200}
+        s1 = S1(costs.db)
+        for _ in range(20):
+            for name in order:
+                statuses.append(s1.get('/spending')[0])
+                statuses.append(s1.get('/spending/operations?scope=' + name)[0])
+    # `result()` raises the failure of a worker thread in the test.
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        for done in [pool.submit(reads, order) for order in (('alpha', 'beta'), ('beta', 'alpha'))]:
+            done.result(timeout=120)
+    assert set(statuses) == {200}
     entered, release = threading.Event(), threading.Event()
 
     def call(bound):
