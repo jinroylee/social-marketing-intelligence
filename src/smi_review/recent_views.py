@@ -21,7 +21,7 @@ def observation(record):
 
 
 def window(record, csrf=None, operator=False, submitted=None, error=None):
-    content = f'<p><a href="/monitoring/topics/{e(record["topic_key"])}">← Topic</a></p><h1>Recent X collection window</h1><p>Window ID: {e(record["window_id"])} · <a href="/monitoring/assessments">Assess volume</a></p><p>{e(record["window_start"])} → {e(record["window_end"])}</p><p>Market coverage: {e(record["coverage"]["market_coverage"])}</p>'
+    content = f'<p><a href="/monitoring/topics/{e(record["topic_key"])}">← Topic</a></p><h1>Recent X collection window</h1><p>Window ID: {e(record["window_id"])} · <a href="/monitoring/topics/{e(record["topic_key"])}">Assess volume</a></p><p>{e(record["window_start"])} → {e(record["window_end"])}</p><p>Market coverage: {e(record["coverage"]["market_coverage"])}</p>'
     content += '<pre>' + e(json.dumps({'coverage': record['coverage'], 'acquisition': record['acquisition'], 'topic_revision_id': record['topic_revision_id'], 'collected_by': record['collected_by'], 'imported_at': record['imported_at']}, indent=2)) + '</pre>'
     if error:
         content += error_message(error)
