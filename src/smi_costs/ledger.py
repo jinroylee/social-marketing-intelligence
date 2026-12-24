@@ -416,7 +416,8 @@ def allowance_figures(classification: Any, control: Mapping[str, Any] | None, en
     open_failures = unresolved(entries, frozenset({'meter_failure'}), recovered)
     uncovered: Any = (UNREADABLE if _any_unreadable(open_uncertainty, open_failures)
                       else bool(open_uncertainty) or bool(open_failures))
-    if metered is UNREADABLE:
+    if metered is UNREADABLE or _any_unreadable(open_commitments, resolved):
+        # A damaged reconciliation list leaves open liabilities unknown, so no block state is shown (E33).
         reason = UNREADABLE
     elif metered and not control:
         reason = cost_codes.COST_CONTROL_MISSING

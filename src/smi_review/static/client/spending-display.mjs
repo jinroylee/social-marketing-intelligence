@@ -15,11 +15,13 @@ const {DATA, COUNT, FLAG, TIME, code, record, list} = DISPLAY_KINDS;
 export const LEAF_KINDS = Object.freeze(['code', 'codeOrText', 'id', 'time', 'amount', 'count', 'flag', 'text', 'record', 'list']);
 const NAMES = ['reason', 'classification', 'measurementBasis', 'entryKind', 'admissionState', 'coverageStatus', 'boundStatus', 'billingState',
   'meterHealth', 'enforcementBasis', 'definitionState', 'receipt', 'decision', 'trustedOperation', 'actorKind', 'outcome', 'reportBasis',
-  'taskCoverage', 'coverageScope', 'costCode', 'guardReason'];
+  'taskCoverage', 'coverageScope', 'code', 'guardReason'];
 /** The code maps of S1 by namespace name. */
 // `spending.reason.unknown` is the text of a reason that the screen does not know, not a code of S1_REASONS.
 const withoutUnknown = (name, map) => (name === 'reason' ? Object.fromEntries(Object.entries(map).filter(([code]) => code !== 'unknown')) : map);
 export const SPENDING_MAPS = Object.freeze(Object.fromEntries(NAMES.map(name => [name, Object.freeze(withoutUnknown(name, catalogMap(`spending.${name}.`)))])));
+/** The guard reasons of AC15 (G17): the map `SPENDING_MAPS.guardReason`, the one list of the guard codes. */
+export const GUARD_REASONS = SPENDING_MAPS.guardReason;
 /** The field labels: one `spending.field.<key>` text for each record key of the schema. */
 export const SPENDING_FIELDS = catalogMap('spending.field.');
 
@@ -80,7 +82,7 @@ const ALLOWANCE = rec({
   scope_id: ID, currency: TEXT, period_start: WHEN, period_end: WHEN, classification: required('classification'),
   ceiling_amount: none(MONEY, 'noCeiling'), paused: YES_NO, operator_id: none(ID, 'notRecorded'), updated_at: none(WHEN, 'notRecorded'),
   actual_amount: MONEY, outstanding_amount: MONEY, declared_commitment_amount: MONEY, available_amount: none(MONEY, 'notApplicable'),
-  over_ceiling_amount: none(MONEY, 'notApplicable'), enforced_monetary_control: YES_NO, blocked_reason: none(codes('costCode'), 'notBlocked'),
+  over_ceiling_amount: none(MONEY, 'notApplicable'), enforced_monetary_control: YES_NO, blocked_reason: none(codes('code'), 'notBlocked'),
   rate_version: TEXT, measurement_basis: codes('measurementBasis'), enforcement_basis: required('enforcementBasis'), operation_count: N,
   entry_count: N, reconciliation_count: N, meter_recovery_count: N, unresolved_commitment_count: N, unresolved_uncertainty_count: N,
   unrecovered_meter_failure_count: N, unknown_cost: YES_NO, checked_at: WHEN, result_statement: STATEMENT});
@@ -96,13 +98,13 @@ const SUMMARY = rec({
   operation_id: ID, scope_id: ID, provider: TEXT, service: TEXT, method: TEXT, actor_kind: required('actorKind'), task_id: none(ID, 'noTask'),
   attempt_id: ID, created_at: WHEN, currency: TEXT, actual_amount: none(MONEY, 'notMeasured'), forecast_amount: MONEY,
   commitment_amount: MONEY, coverage_status: required('coverageStatus'), unknown_cost: YES_NO,
-  admission_state: none(codes('admissionState'), 'notRecorded'), admission_reason: codeOrText('costCode', 'guardReason'),
+  admission_state: none(codes('admissionState'), 'notRecorded'), admission_reason: codeOrText('code', 'guardReason'),
   bound_status: required('boundStatus'), billing_state: required('billingState'), meter_health: required('meterHealth'),
   known_charge_bound: none(MONEY, 'unknown'), enforcement_basis: required('enforcementBasis')});
 const ENTRY = rec({
   measurement_id: ID, kind: required('entryKind'), units: AMOUNT, unit: TEXT, unit_rate: AMOUNT, rate_version: TEXT, amount: MONEY,
   currency: TEXT, measured_at: WHEN, provenance: TEXT, synthetic: YES_NO, measurement_basis: codes('measurementBasis'),
-  report_basis: codes('reportBasis'), assumptions: TEXT, reason: codeOrText('costCode', 'guardReason'),
+  report_basis: codes('reportBasis'), assumptions: TEXT, reason: codeOrText('code', 'guardReason'),
   token_usage: rec({input_tokens: TOKENS, output_tokens: TOKENS, total_tokens: TOKENS, cached_tokens: TOKENS, cache_write_tokens: TOKENS,
     reasoning_tokens: TOKENS}),
   recorder: ACTOR, recorded_at: WHEN});
@@ -126,7 +128,7 @@ export const SPENDING_DISPLAY = Object.freeze({
     reconciliation_count: N, reconciliations_truncated: YES_NO, meter_recoveries: many(RECOVERY), meter_recovery_count: N,
     meter_recoveries_truncated: YES_NO,
     admission: none(rec({max_units: AMOUNT, reserved_amount: MONEY, state: required('admissionState'),
-      reason: codeOrText('costCode', 'guardReason')}), 'noAdmission'),
+      reason: codeOrText('code', 'guardReason')}), 'noAdmission'),
     actuals: rec({amount: none(MONEY, 'unknown'), synthetic: YES_NO, commercial_charge: none(AMOUNT, 'notVerified')}),
     forecasts: rec({amount: none(MONEY, 'unknown')}), commitments: rec({amount: none(MONEY, 'unknown')}),
     coverage: rec({status: required('coverageStatus'), unknown_cost: YES_NO}),
