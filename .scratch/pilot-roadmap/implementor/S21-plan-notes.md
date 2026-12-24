@@ -1,6 +1,6 @@
 # S21 plan notes
 
-Contract: `contracts/S21-contract.md`. Checked against `d397cf1c`. No code or test was changed or run for this plan. Each statement about an existing test comes from reading.
+Contract: `contracts/S21-contract.md`. Plan checked against `d397cf1c`; gap merge checked against `c21ee710` (section "Gap merge"). No code or test was changed or run for this plan. Each statement about an existing test comes from reading.
 
 ## Inputs read
 
@@ -20,7 +20,7 @@ IMPLEM-004, 011, 014, 015, 016, 017, 019, 020, 021, 022, 023: one row per focus 
 3. The time of a stop is not stored. A worker that was off for five hours before a pause and a topic that was paused for five hours give the same rows. This is the only case that history cannot separate. The spec permits metadata exactly for such a case (S21-Q1).
 4. With cadence 1 minute, a stopped worker can miss 10,080 ends in seven days. The contract gives one row for each run, with a count. The number of rows then depends on stored records only.
 5. `last_window` of the recent owner sorts by import time. An offline import of an old interval would become "latest". MR10 uses the greatest window end.
-6. `validity()` depends on the values that the read returned, so its frontier is different on each page. A cursor cannot bind it. The contract adds a history frontier for the topic: the policy texts and the count of purged captures. A new collection does not expire a cursor. A withdrawal, a purge or a policy change does.
+6. (The frontier of this item is replaced by S21-G11, see "Gap merge".) `validity()` depends on the values that the read returned, so its frontier is different on each page. A cursor cannot bind it. The contract adds a history frontier for the topic: the policy texts and the count of purged captures. A new collection does not expire a cursor. A withdrawal, a purge or a policy change does.
 7. Retention is at most 720 hours. After that, a window keeps its times and coverage and loses its captures, so its count is withheld. The chart shows older intervals with no value. A retained count would be a copied claim, which the spec does not permit. `docs/monitoring.md` must say this.
 8. When a retention end purges a capture, an open older page restarts at the newest page. With a short retention this can occur one time in each cadence. The spec asks for this restart. The notice explains it.
 9. MR10 in a new adapter module keeps the S20 pins for 15 routes, 9 shapes and 54 reasons unchanged. The history display module does the same for the S20 code maps.
@@ -42,14 +42,14 @@ A change of one of these in a S20 correction needs a new check of the contract.
 | Module | Name | Use in S21 |
 |---|---|---|
 | `smi_monitoring/recent/store.py` | `RecentMonitoring.moment(actor)` | the one moment of MR10 |
-| `smi_monitoring/recent/snapshot.py` | `RecentSnapshot`: `topic`, `window`, `window_facts`, `allows`, `policy`, `validity`, `now`, `connection`; `position` in microseconds | points, support, envelope, cursor position |
+| `smi_monitoring/recent/snapshot.py` | `RecentSnapshot`: `topic`, `window`, `window_facts`, `allows`, `policy`, `validity`, `now`, `connection`; `allows` and `policy` also for each member; `position` in microseconds; `imported_at` of a window | points, support, envelope, cursor position |
 | `smi_monitoring/recent/sample.py` | `live_page_sample`, `receipt_projection`, `SAMPLE_CLASSES` | status, bound, receipt time |
 | `smi_monitoring/recent/documents.py` | `window_readable`, `iso`, `window_document` keys `current_permissions`, `support_permitted`, `observations` | damage and support |
-| `smi_monitoring/polling/store.py` | `deactivate(..., activation_id=)`, `_installed`, `read`, the activation and occurrence columns | `disabled_at`, `schedule` |
+| `smi_monitoring/polling/store.py` | `deactivate(..., activation_id=)`, `_installed`, `read`, `window_lineage`, `INDEXING_DELAY`, the activation and occurrence columns and states | `disabled_at`, `schedule`, the due rule, `activation_id` of a window row |
 | `smi_monitoring/alerts/store.py` | `assessment(moment, id)`: `current_support`, `outcome`, `windows`, `limitations`; `PRODUCT_METHOD_VERSION` | comparison state |
-| `smi_monitoring/semantic/store.py` | `assessment(moment, id)`: `usable`, `status`, `method`, `input_observation_ids`; `METHOD_VERSIONS` | `controversy_inputs` |
-| `smi_monitoring/alerts/codes.py`, `semantic/codes.py` | outcomes, `METHOD_VERSION_UNSUPPORTED` | outcome and point reason |
-| `smi_review/monitoring_reads.py` | `OWNER_REFUSALS`, `m1_fault`, `not_found`, `VALUE_UNREADABLE`, `sample_kind`, `time`, `version`, `_query` and `_limited` (these two become public or get an equal public name) | request rules and faults of MR10 |
+| `smi_monitoring/semantic/store.py` | `assessment(moment, id)`: `usable`, `status`, `method`, `input_observation_ids`, `judgments`, `recorded_at`; `METHOD_VERSIONS`; `CONTROVERSY_STATUSES` | `controversy_inputs` |
+| `smi_monitoring/alerts/codes.py`, `semantic/codes.py` | `VOLUME_OUTCOMES`, controversy statuses and outcomes, `METHOD_VERSION_UNSUPPORTED` | outcome and point reason |
+| `smi_review/monitoring_reads.py` | `OWNER_REFUSALS`, `m1_fault`, `not_found`, `VALUE_UNREADABLE`, `sample_kind` (its two values, E151), `unreadable`, `time`, `version`, `_query` and `_limited` (these two become public or get an equal public name) | request rules and faults of MR10 |
 | `smi_review/decisions/reply.py` | `read`, `ReplyShape` | route registration |
 | `smi_review/api/contracts.py` | `compose_governed`, `ApiRead`; owner key `recent_x` | envelope |
 | Routes | MR2, MR5 (`/monitoring/windows/{id}`), MR8 | topic state, evidence, comparison numbers |
@@ -57,8 +57,9 @@ A change of one of these in a S20 correction needs a new check of the contract.
 | Inspector kinds | `monitoring_window` (`?window=`), `monitoring_alert` (`?assessment=<method>:<id>`) | evidence of a selection |
 | Freshness keys | `monitoring-window:<id>:<cursor>` | the separate lease of the evidence |
 | `monitoring-display.mjs` | `MONITORING_MAPS` (`outcome`, `sampleKind`, `methodVersion`), `monitoringDisplayAttributes`; engine `createDisplay`, `catalogMap`, `DISPLAY_KINDS` in `catalogs.mjs` | texts |
-| Catalog keys | `monitoring.value.none`, `.unreadable`, `.unknown`, `.notRecorded`, `.unknownTime`; `monitoring.outcome.*`; `monitoring.sampleKind.*`; `monitoring.view.*`; `monitoring.page.*` | shared texts |
+| Catalog keys | `monitoring.value.time`, `monitoring.value.atLeast`, `monitoring.value.none`, `.unreadable`, `.unknown`, `.notRecorded`, `.unknownTime`; `monitoring.outcome.*`; `monitoring.sampleKind.*`; `monitoring.view.*`; `monitoring.page.*` | shared texts |
 | `freshness.mjs`, `api.mjs`, `workspace.mjs` | `createFreshness().open`, `UNAVAILABLE`, `api.read`, `registerInspectorKind` | view, read, evidence |
+| `catalogs.mjs` | `discoveryTime(value, 'UTC')` | the time text |
 | Tests | `tests/s20_support.py` (`M1`, `live_topic`), `tests/client/monitoring-harness.mjs`, `monitoring-values.mjs`, `tests/live_x_support.py` | the H1 fixture and the client stub |
 
 ## Risks
@@ -100,3 +101,71 @@ A change of one of these in a S20 correction needs a new check of the contract.
 - (a) Show the count as "at least N" with the status "partial".
 - (b) Show no count.
 - Recommendation: (a). The count is a true lower bound, and the status is visible.
+
+## Gap merge
+
+Inputs: `reviews/S21-constraints.md`, `reviews/S21-contract-gaps.md`, and the DECISION and RULE lines of the two answer files. The six questions above are answered as recommended. `git diff d397cf1c c21ee710` has no change in `src`, `tests`, `tools` or `docs`. The contract now has 17 ACs and 171 rows. Each of the 32 gaps has at least one row.
+
+### Changes from the constraint lines
+
+| Decision | Change in the contract |
+|---|---|
+| Q1 to Q4, Q6 | the stated options are binding; no change of their text |
+| Q5 | the six test entries and the seven `AGENTS.md` files stay the full list |
+| G1 | `prepared` is `attempt_waiting`; new reason `attempt_state_unreadable`; E39, E124 |
+| G2 | due bound is the read time minus `INDEXING_DELAY`; E29 and E30 have new times; E125 |
+| G3 | E126; one docs sentence in AC17 and E104 |
+| G4 | the gap rule uses the enabled time of the activations; E127, E128 |
+| G5 | null start, x range and table text; E129, E130, E131 |
+| G7 | order of the two `unavailable` reasons and a definition of lost support; E133 |
+| G11 | new history frontier and a cursor with the read time; E54, E57, E138, E139, E140 |
+| G15 | newest usable assessment; E144, E146, E147 |
+| G16 | order and IDs of the comparison; E148, E149 |
+| G17 | `joins_previous` needs one `sample_kind` and one route; E150 |
+| G18 | the two values and null; E151 |
+| G20 | failure of a series; E152, E153, E154 |
+| G24 | start and end labels; E160 |
+| G25 | drawing order and click target; E161, E162 |
+| G26 | HF5, the summary control and two window cases; E163, E164 |
+| G30 | AC17 says that no legacy route is replaced and records the deviation; E76 |
+| G32 | closed gap with the start included; E171 |
+
+### Changes from the gap table
+
+G6: exception in AC8 and E62, E132. G8: greatest finite end, E134. G9: "usable stop time", E135, E136. G10: `read` leaves the column out, E137. G12: E141. G13: E142, E143. G14: E145. G19: AC11, E65, E68. G21: AC7, E114, E155. G22: time text, E156. G23: number and age text, tick rule, E157, E158, E159. G27: FR1 to FR4, E165, E166. G28: E162, E167. G29: AC10, E168. G31: E169, E170.
+
+### Statements that changed for another reason
+
+1. H1 stopped A at 10:30 and had no activation time for B. With G4, row 3 would then be 10:30–11:00. H1 now stops A at 10:00:00 and activates B at 11:00:00. The eight rows of the table stay. E128 has the 10:30 case.
+2. A pause in the middle of an interval leaves a part of that interval with no row (10:00–10:30 in E128). The activation was enabled in that time, so G4 permits no `not_scheduled` row, and the interval did not end, so it is not due. The line breaks there because the ends are not one cadence apart.
+3. An offline import can save an older window after the first page. The policies and captures of that window would change a frontier that covers each older window. The cursor therefore has the read time, and the frontier covers only windows that were saved at or before it.
+4. An end that passed less than 30 seconds before a stop is due, as in S21-Q1: the stop time is the bound of a stopped activation.
+5. E116 had a point for a window outside the page and kept the other points. G20 makes such a key a failure of the whole result, so that part is now E154.
+6. A `succeeded` controversy assessment can have the outcome `not_assessable` (saturated page). The owner key `usable` is true for it, and the model read the posts, so it gives a count (E147).
+7. `smi_monitoring` cannot import `smi_review` (import contract I7). The two `sample_kind` values are in the registry of the history owner, and E151 compares them with the S20 function.
+
+### Items that were not testable
+
+| Item | Definition now |
+|---|---|
+| AC1 one clock value | a clock that moves at each call, E122 |
+| AC2, E30 no list of ends | exact count over ten years and an equal number of SQL statements, E123 |
+| AC9, E91 closures | sentinel search in a closed list of places, E91 |
+| E14 "10" | the unique text "at least 10" and the attribute `data-history-value` |
+| AC10, E04 rounding | one decimal, `Math.round(v * 10) / 10` |
+| AC7 key set | "Registered point" and the list of rules in AC7 |
+| AC11, E02 same text | time, number and age text in the definitions; `sample_kind` values |
+| AC4 first failure | rows with two failures, E145 |
+| AC16, AC17 | the rule list is HF1 to HF8, FR1 to FR4, the other-key rule and `offers`; E103 to E109 are the full check of the docs |
+
+I ran the literal expectations that need no product code: the ticks of E99 and E157, the ages of E159, the x and y values of E04 and the number texts of E158 with Node, and the time spellings of E141 with `instant()`.
+
+### Existing tests traced again
+
+No new edit of an existing test is necessary. The table "Expected without change" has the added files: the tests that read each file of `src`, the literal scan, the tests that read `RecentPolling.read`, the callers of `deactivate`, and the client tests that count rows or notes by attribute. The panel must not use `data-window-row`, `data-monitoring-state` or `data-monitoring-note`, because `tests/client/monitoring.test.mjs` counts them.
+
+`tools/registry_literal_exceptions.toml` needs no entry. The scan reads string literals only and compares them with the API registry, where `unavailable` is the only word that S21 also uses. The client modules use it as a property key, compare the metric state with `available`, and take the withhold reason from the export `UNAVAILABLE` of `freshness.mjs`.
+
+### Lessons applied in the merge
+
+IMPLEM-004, 011, 014, 015, 016, 017, 019, 020, 021, 022, 023.
