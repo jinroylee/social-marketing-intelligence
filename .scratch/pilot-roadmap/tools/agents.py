@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Status, tab tidy-up and recovery of the four pipeline agents (see ORCHESTRATION.md at the repository root).
+"""Status, tab tidy-up and recovery of the pipeline agents (see ORCHESTRATION.md at the repository root).
 
 Usage (from anywhere):
   python3 .scratch/pilot-roadmap/tools/agents.py status
@@ -9,7 +9,7 @@ Usage (from anywhere):
   python3 .scratch/pilot-roadmap/tools/agents.py postreboot
 
 status  Read-only. One line per role: herdr terminal, what runs in it, banner model, Codex usage limit, Orca tab, roles.json handle.
-tabs    Lists the Orca tabs of this project. With --apply closes every tab that is not the orchestrator or one of the four
+tabs    Lists the Orca tabs of this project. With --apply closes every tab that is not the orchestrator or one of the
         role tabs (they are leftovers: dead shells and old scrollback). Never touches tabs of other worktrees.
 ensure  For each missing or dead role (or those named by --role): start its launcher in a new herdr terminal, skip Codex's
         update and hooks prompts, check the banner model, type /poteto-mode for the Implementor, send the role brief, replace the Orca
@@ -20,12 +20,17 @@ ensure  For each missing or dead role (or those named by --role): start its laun
 postreboot  Read-only. One line per check: Docker, the PostgreSQL container health, prunable git worktrees, each
         roles.json terminal alive with its label, and the managed generations of implementor, review and validator
         ready. Exit 1 when a check fails. It starts, stops and respawns nothing.
-Roles: answerer, implementor, review_lead, validator. The orchestrator (this session) is never started or stopped by this tool.
+Roles: answerer, implementor, implementor2, review_lead, validator. `implementor2` is the second writer (not managed): its
+terminal record is in harness/roles-writer2.json, which ensure creates; roles.json never gets it.
+The orchestrator (this session) is never started or stopped by this tool.
 """
 from __future__ import annotations
 
 import argparse, json, re, subprocess, sys, time
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import second_writer  # noqa: E402
 
 REPO = Path(__file__).resolve().parents[3]
 PILOT = REPO / ".scratch/pilot-roadmap"
@@ -34,6 +39,7 @@ LAUNCH = Path.home() / "smilaunch"
 ROLES = {  # order = tab order
     "answerer": dict(launcher="ra", title="Answerer (fable)", label="smi / Answerer", brief="answerer", expect=r"Fable 5\.2", kind="claude"),
     "implementor": dict(launcher="ri", title="Implementor (opus)", label="smi / Implementor", brief="implementor", expect=r"Opus 5\.5", kind="claude", poteto=True),
+    second_writer.ROLE: dict(launcher="ri2", title="Implementor 2", label="smi / Implementor 2", brief="implementor", expect=r"Opus 5\.5", kind="claude", poteto=True),
     "review_lead": dict(launcher="rr", title="Reviewer (sol)", label="smi / Reviewer", brief="reviewer", expect=r"GPT-6\.1-Sol", kind="codex"),
     "validator": dict(launcher="rv", title="Validator (opus)", label="smi / Validator", brief="validator", expect=r"Opus 5\.5", kind="claude"),
 }
@@ -128,11 +134,32 @@ def role_tab(role, tabs=None):
 
 
 def roles_json():
-    return json.loads((PILOT / "harness/roles.json").read_text())
+    """The terminal records of all roles, from roles.json and roles-writer2.json. Never write this result to a file."""
+    roles = json.loads((PILOT / "harness/roles.json").read_text())
+    try:
+        return {**roles, **second_writer.record(PILOT / "harness")}
+    except ValueError as exc:  # a damaged record of the second writer must not hide the other roles
+        print(f"{second_writer.ROLE}: {exc}", file=sys.stderr)
+        return roles
+
+
+def save_handle(role, addr):
+    """Write the new handle into the one file that holds the record of `role`. Returns the old handle."""
+    path = second_writer.roles_file(role, PILOT / "harness")
+    if role == second_writer.ROLE:
+        rj = second_writer.record(PILOT / "harness") or {role: {"handle": None, "where": ROLES[role]["label"], "agent": ROLES[role]["kind"]}}
+    else:
+        rj = json.loads(path.read_text())
+    old = rj[role].get("handle"); rj[role]["handle"] = addr
+    path.write_text(json.dumps(rj, indent=2) + "\n")
+    return old
 
 
 def launcher_tree(role):
-    t = (LAUNCH / ROLES[role]["launcher"]).read_text()
+    path = LAUNCH / ROLES[role]["launcher"]
+    if not path.exists():
+        return None
+    t = path.read_text()
     m = re.search(r"cd (\S+)", t)
     return Path(m.group(1)) if m else None
 
@@ -180,7 +207,7 @@ def cmd_tabs(a):
 
 
 def cmd_titles(_):
-    """Re-apply the four role titles (Claude Code and Codex rewrite their own tab titles while they work)."""
+    """Re-apply the role titles (Claude Code and Codex rewrite their own tab titles while they work)."""
     tabs = orca_tabs()
     for role, cfg in ROLES.items():
         tab = role_tab(role, tabs)
@@ -241,6 +268,9 @@ def send_brief(role, addr):
         extra = ("Reply with at most 4 lines and do nothing else: your role name, your exact model id, 'brief understood', and whether you CAN start "
                  "independent fresh subagents in this environment (yes or no, and the exact mechanism). Do not start any subagent now, do not run tools "
                  "and do not change files.")
+    if role == second_writer.ROLE:
+        extra = (f"CORRECTION for you: you are `{role}`, the second writer. Your worktree is {second_writer.TREE} on {second_writer.BRANCH}. It is not a "
+                 "managed worktree. Your tickets name your database wrapper and your result file; they have no generation line.\n\n" + extra)
     hc("send", addr, (base / "COMMON.md").read_text() + "\n" + (base / f"{ROLES[role]['brief']}.md").read_text() + "\n\n" + extra)
 
 
@@ -249,6 +279,11 @@ def ensure_role(role, dry, brief, force=False):
     tree = launcher_tree(role)
     if tree is None or not tree.exists():
         return f"{role}: launcher {cfg['launcher']} points to a missing directory ({tree}); fix the generation in the launcher first"
+    if role == second_writer.ROLE:
+        try:
+            second_writer.record(PILOT / "harness")
+        except ValueError as exc:
+            return f"{role}: {exc}; correct or remove the file first"
     addr = role_terminal(role)
     if addr and not force:
         fg = foreground(addr)
@@ -274,8 +309,7 @@ def ensure_role(role, dry, brief, force=False):
     text = wait_banner(addr, cfg["expect"])
     lim = usage_limit(text)
     msg = f"{role}: started at {addr}, {banner(text) or 'no banner yet'}"
-    rj = roles_json(); old = rj[role].get("handle"); rj[role]["handle"] = addr
-    (PILOT / "harness/roles.json").write_text(json.dumps(rj, indent=2) + "\n")
+    old = save_handle(role, addr)
     for line in respawn_followup(role, old, addr):
         print(line)
     msg += "; tab " + ("ok" if make_tab(role, addr) else "NOT attached")
@@ -313,10 +347,11 @@ def respawn_followup(role, old, new, tickets=None):
     """Lines to print after a respawn: the rewritten routes and the git command the operator runs."""
     routes = retarget_routes(old, new, tickets)
     rel = [str(p.relative_to(REPO)) if p.is_relative_to(REPO) else str(p) for p in routes]
-    files = " ".join(["'.scratch/pilot-roadmap/harness/roles.json'", *(f"'{r}'" for r in rel)])
+    name = second_writer.roles_file(role).name
+    files = " ".join([f"'.scratch/pilot-roadmap/harness/{name}'", *(f"'{r}'" for r in rel)])
     return [f"{role}: {len(routes)} open route file(s) now name {new} instead of {old}" + (": " + ", ".join(rel) if rel else ""),
-            f"{role}: commit now (the preflight holds on an uncommitted roles.json): git -C '{REPO}' add {files} && "
-            f"git -C '{REPO}' commit -m 'chore(scratch): roles.json {role} handle {new} after respawn'"]
+            f"{role}: commit now (the preflight holds on an uncommitted {name}): git -C '{REPO}' add {files} && "
+            f"git -C '{REPO}' commit -m 'chore(scratch): {name} {role} handle {new} after respawn'"]
 
 
 def postreboot_checks(run=run, terminals=herdr_terminals, roles=roles_json, managed_status=None, repo=REPO):
