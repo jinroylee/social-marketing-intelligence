@@ -85,6 +85,20 @@ CREATE TABLE IF NOT EXISTS cost_meter_recoveries (
     PRIMARY KEY (workspace_id, recovery_id),
     FOREIGN KEY (workspace_id, operation_id) REFERENCES cost_operations(workspace_id, id)
 );
+-- One operator form request (S26): the request ID is idempotent and a changed body with the same ID is a conflict.
+-- No row limit: one trusted local operator writes rows of under 1 KB. The readers check each column, so no CHECK here.
+CREATE TABLE IF NOT EXISTS cost_scope_requests (
+    workspace_id text NOT NULL,
+    request_id text NOT NULL,
+    scope_id text NOT NULL,
+    definition text NOT NULL,
+    definition_digest text NOT NULL,
+    request_digest text NOT NULL,
+    outcome text NOT NULL,
+    operator_id text NOT NULL,
+    recorded_at timestamptz NOT NULL DEFAULT now(),
+    PRIMARY KEY (workspace_id, request_id)
+);
 
 -- Preserve historical one-unit bindings while admitting the fixed ten-post X page.
 ALTER TABLE cost_route_controls DROP CONSTRAINT IF EXISTS cost_route_controls_max_units_check;

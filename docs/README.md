@@ -48,6 +48,7 @@ Start with the [complete user and operator guide](user-guide.md). It gives the s
 - explicit enrichment scope
 - inheritance of the monitoring lifecycle
 - [graph layout and client state](adr/0025-graph-layout-and-client-state.md)
+- [operator scope selection and tolerant spending reads](adr/0026-operator-scope-selection-and-tolerant-spending-reads.md)
 
 For a specific decision, follow the links from the related feature contract.
 

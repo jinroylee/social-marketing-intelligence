@@ -1,0 +1,11 @@
+{
+ "/costs/": 404,
+ "/costs/{id}/": 404,
+ "/costs/{id}?x=1": 200,
+ "/costs?x=1": 200,
+ "/tasks/{id}/costs/": 404,
+ "/tasks/{id}/costs?x=1": 200,
+ "HEAD /costs": 405,
+ "HEAD /costs/{id}": 405,
+ "HEAD /tasks/{id}/costs": 405
+}

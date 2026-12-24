@@ -267,7 +267,7 @@ An HTTP boundary error tells the user that the server did not save the request. 
 | --- | --- |
 | `GET /proposals/new`, `POST /proposals` | Supply an immutable scope (purpose, intent, subject, search and configuration) before acquisition; the save redirects to the A1 address |
 | `GET /proposals`, `GET /proposals/{id}`, `GET /knowledge/answers/{id}/enrichment/new`, `GET /assistant-enrichments/{id}` | Shell with the A1 screen: proposal list, scope review, approval, submission and the journey ([A1](#research-proposals-and-the-a1-screen)) |
-| `GET /costs`, `GET /costs/{id}`, `GET /tasks/{id}/costs` | Source-free detail of synthetic usage, forecasts, unresolved commitments, final reconciliations and meter recovery. `GET /tasks/{id}/costs` also shows the current cost control and each operation detail of the task ([task cost page](#task-cost-page)) |
+| `GET /costs`, `GET /costs/{id}`, `GET /tasks/{id}/costs` | Shell with the S1 spending screen: the overview with the scope selection, the operation view and the task view ([S1](#spending-and-the-s1-screen)). An unknown, foreign or malformed ID also gets the shell (HTTP 200), and the screen shows the not-found text |
 | `GET /inbox`, `GET /inbox/{id}` | Durable completion messages in the workspace scope, actual coverage and publication links under the current policy. A regeneration offer links to the offer screen |
 | `GET /knowledge/questions`, `GET /knowledge/conversations/{id}`, `GET /knowledge/answers/{id}` | Shell with the conversation screen: the rail, the log, the composer, the sources of each turn and the standalone answer ([conversations](#conversations-and-the-k1-screen)). An unknown or malformed ID also gets the shell (HTTP 200), and the screen shows the not-found text |
 | CR1 to CR4: `GET /api/v1/conversations`, `GET /api/v1/conversations/{conversation_id}`, `GET /api/v1/conversation-turns/{turn_id}`, `GET /api/v1/answers/{answer_id}` | S15 conversation reads ([K1 reads](#k1-reads)) |
@@ -352,15 +352,29 @@ After a restart, A1 and the task screen keep the exact attribution and the links
 Saved conversations are installed (S15, see [conversations](#conversations-and-the-k1-screen)). Each turn answer is a bounded extractive selection. Fluent synthesis, generated factual prose, streaming and inferred executable scope stay future work.
 
 
-## Synthetic cost detail
+## Spending and the S1 screen
 
-**Costs** lists the newest 100 recorded workspace operations. After a restart, direct detail is available by operation identity. Each task links to its own cost list, after the task owner reopens the exact task. The details show the provider and service, the fixed classification (metered or forecast-only), the currency and period, the actual actor and method of the operation, the optional exact task and attempt, the units and versioned rate, and the provenance and time of the measurement. The values are escaped, and they are independent of restricted source values.
+S26 replaces the legacy cost pages with the S1 screen. `GET /costs`, `GET /costs/{id}` and `GET /tasks/{id}/costs` serve the shell `views.spending_shell` (`[data-spending]` with `data-spending-view` `overview`, `operation` or `task` and the ID attribute of the view). The shell reads the path segment with `uuid.UUID`, so an uppercase, braced, 32-hex or `urn:uuid:` spelling gives the canonical lowercase ID. Another segment stays escaped, and the screen shows the not-found text without a read. The page titles stay "Usage and costs", "Cost detail" and "Task costs". `/costs/`, `/costs/{id}/`, `/tasks/{id}/costs/` and `HEAD` keep the statuses that they had before S26. The shell holds no cost value.
 
-The page labels synthetic measured amounts as development measurements with **No commercial charge**. Forecasts, assumptions and declared outstanding commitments have separate amounts. Missing amounts show **Unknown**. Explicit unknown coverage and meter failures stay visible, and they do not change the classification. Controlled metered details report **Enforced synthetic monetary ceiling**, with the authoritative scope allowance and the status of the one-use operation admission. Forecast and uncontrolled details report **No enforced monetary ceiling**.
+| Route | Result |
+|---|---|
+| `GET /api/v1/spending` (SR1) | The trusted definitions with their state and allowance, the other stored scopes and `spending_operator` |
+| `GET /api/v1/spending/operations` (SR2) | Pages of operation summaries of all scopes, newest first (`scope`, `cursor`, `limit` 1–100, default 25) |
+| `GET /api/v1/spending/operations/{operation_id}` (SR3) | One operation with its entries, reconciliations, meter recoveries, unresolved identities, allowance view and result statement |
+| `GET /api/v1/spending/tasks/{task_id}` (SR4) | The newest 100 operation summaries of one existing task and the allowance view of each scope |
+| `POST /api/v1/spending/scopes` (SC1) | Select one named trusted definition (spending operator only) |
 
-Cost detail and the relevant task detail reopen the known charge bounds, the current billing state and the meter health. They give no zero-overshoot guarantee for delayed or unbounded charges. Cost detail keeps the original entries, the named final reconciliations, the unresolved identities and the separate attestations of health recovery. Task waiting progress is historical. An accounting resolution alone does not recover a missing response and does not complete the task.
+[Usage and spending control](costs.md#the-s1-reads-and-the-scope-selection) gives the fields, bounds, reasons and the SC1 check order.
 
-These pages have no browser forms for configuration, measurement or recovery, and they start no paid calls or worker execution. Configure and record through the trusted public [accounting operations](costs.md). Migration installs their schema.
+The overview view shows each definition with its state, its allowance and its result statement, the other stored scopes and the first SR2 page with **Load more**. The scope form shows only for the spending operator: one choice of a definition with `can_configure` true, the definition document as read-only text and one submit control. Without the role, the form shows that only the spending operator can select a definition. The operation view shows SR3: the provider and service, the classification, the currency and period, the actor and method, the optional exact task and attempt, the units and versioned rate, and the provenance and time of each measurement. The task view shows SR4 and a link that opens the `task_lineage` inspector (`?lineage=<task_id>`). Each value shows as text through `spendingDisplay`.
+
+The operation view labels synthetic measured amounts with **No commercial charge**. A provider-reported operation shows **Provider-reported usage valued at explicit configured rates. Final commercial charge is not established by this report.** Forecasts, assumptions and declared outstanding commitments have separate amounts. Missing amounts show **Unknown**. Explicit unknown coverage and meter failures stay visible, and they do not change the classification. Controlled metered operations show **Enforced synthetic monetary ceiling**, with the authoritative scope allowance and the status of the one-use operation admission. Forecast and uncontrolled operations show **No enforced monetary ceiling**.
+
+The operation view and the task view show the known charge bounds, the current billing state and the meter health. They give no zero-overshoot guarantee for delayed or unbounded charges. The operation view keeps the original entries, the named final reconciliations, the unresolved identities and the separate attestations of health recovery. Task waiting progress is historical. An accounting resolution alone does not recover a missing response and does not complete the task.
+
+The one browser form is the S1 scope selection, which records one named trusted definition. There is no rate, ceiling or measurement form and no recovery form, and the screen starts no paid calls or worker execution. Configure and record through the trusted public [accounting operations](costs.md). Migration installs their schema.
+
+The reads go through the shared freshness controller: one key for SR1, one key for each open SR2 page, one for SR3 and one for SR4. The pure reducer `reduceSpending` of `spending-form.mjs` and its `offers` give the form state. An SC1 result that is not known keeps its request ID and body until the operator sends the same request again or discards it.
 
 ## Bounded campaign criteria
 
@@ -809,7 +823,7 @@ The screen shows each value through one display schema (`RESEARCH_DISPLAY`) and 
 
 `smi_review.tools.AgentTools` is an in-process adapter for agents. `describe()` returns the tool descriptors (name, description, JSON Schema `inputSchema`). `call(context, name, arguments)` returns one result in the MCP shape (`isError`, `structuredContent`) and never raises. Trusted host code builds the `ToolContext`: the agent (an automation), the human requester, the workspace, a correlation ID and the exact scope that the requester entered. No `/api/v1` route serves a tool.
 
-- Tool list: `knowledge.search`, `knowledge.read`, `campaign.recommend`, `enrichment.propose`, `enrichment.submit`, `proposal.read`, `task.status`, `task.events`, `graph.read`.
+- Tool list: `knowledge.search`, `knowledge.read`, `campaign.recommend`, `enrichment.propose`, `enrichment.submit`, `proposal.read`, `task.status`, `task.events`, `graph.read`, `cost.allowance`.
 - Human-only names: `proposal.approve`, `campaign.regenerate`.
 - Tool errors: `tool_not_found`, `human_action_required`, `invalid_tool_arguments`, `agent_scope_not_human_supplied`, `not_found`, `conflict`, `refused`, `tool_result_too_large`, `unavailable`.
 
@@ -954,7 +968,7 @@ Null shows `task.fact.none`. The unreadable value and a value of a wrong JSON ty
 T1 has these links:
 
 - **Open lineage** opens the shared inspector with the `task_lineage` kind ([task lineage in the inspector](#task-lineage-in-the-inspector)).
-- The costs link goes to `/tasks/{task_id}/costs`.
+- The costs link goes to `/tasks/{task_id}/costs`, which serves the task view of the S1 shell.
 - The completion link goes to `/inbox/{event_id}`.
 - The regeneration offer link goes to `/?view=offer&offer=<event_id>`, only when `regeneration_offered` is true. T1 does not accept or change the offer.
 
@@ -966,7 +980,7 @@ S13 adds the selection kind `task_lineage` to the shared inspector of `workspace
 
 ### Task cost page
 
-`GET /tasks/{id}/costs` stays a legacy HTML page. It shows the cost operations of the task (`cost_views.index`). It also shows the current cost control of each operation (`cost_views.task_summary`) and each operation detail (`cost_views.task_operations`): the newest 100 exact task operations from `UsageAccounting.task_operations`, with the truncation note. The retired task and lineage pages showed these items before. A missing cost is unknown, never zero.
+`GET /tasks/{id}/costs` serves the S1 shell with the task view ([S1](#spending-and-the-s1-screen)). SR4 gives the newest 100 exact task operations from `UsageAccounting.task_operations`, with `truncated`, and the allowance view of each scope. The task view shows the current cost control of each operation and links each operation to its operation view. The retired task and lineage pages showed these items before. A missing cost is unknown, never zero.
 
 ### Task routes retired by S13
 
@@ -976,7 +990,7 @@ S13 adds the selection kind `task_lineage` to the shared inspector of `workspace
 | Legacy HTML of `GET /tasks/{id}` | Replaced: the route serves the T1 shell | T1 timeline with TR2 and TR3 |
 | `GET /tasks/{id}/lineage`, also with `?include_synthetic=yes` | 404 `record_not_found`, writes nothing | The `task_lineage` inspector kind (`?lineage=<id>`, `&synthetic=true`) with TR4 |
 
-`GET /tasks/{id}/costs`, `GET /campaigns/{id}/tasks/new`, `POST /campaigns/{id}/tasks`, the inbox pages and the proposal pages stay.
+`GET /campaigns/{id}/tasks/new`, `POST /campaigns/{id}/tasks`, the inbox pages and the proposal pages stay. `GET /tasks/{id}/costs` stays as an address; since S26 it serves the S1 shell.
 
 ### T1 browser checklist
 

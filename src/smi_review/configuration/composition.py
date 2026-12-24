@@ -135,6 +135,7 @@ def compose(config: PilotConfig, *, environ=None, dsn=None, legacy_profile_crede
         live_discovery_enabled=keyword.enabled and keyword.mode == 'provider', schedule_operator=config.schedule_operator,
         recent_x_route=OfflineXRoute(x.fixture) if x.enabled and x.mode == 'simulated' and x.fixture is not None else None,
         monitoring_operator=config.monitoring_operator, monitoring_threshold=config.volume_threshold,
+        spending_operator=config.spending_operator, cost_scopes=config.cost_scopes,
         monitoring_controversy_threshold=config.controversy_threshold,
         model_route=route, model_transport=transport, model_credential=credential,
         default_catalog_id=config.catalog_id, topic_defaults=dict(config.topic_defaults), semantic_model_enabled=model.mode != 'simulated', display_max_age_seconds=config.display_max_age_seconds,

@@ -256,13 +256,6 @@ reason = "Uppercase placeholder that the guide tells the reader to replace."
 [[allow]]
 document = "docs/user-guide.md"
 kind = "name"
-item = "MANIFEST"
-category = "example"
-reason = "Uppercase placeholder for the manifest path in the table row."
-
-[[allow]]
-document = "docs/user-guide.md"
-kind = "name"
 item = "OPENAI_API_KEY"
 category = "example"
 reason = "Example name of an operator-chosen secret variable."

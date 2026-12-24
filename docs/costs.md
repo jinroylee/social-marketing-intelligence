@@ -85,9 +85,27 @@ A measured amount is the known portion. Reconciliations and meter recoveries cha
 
 Accounting stores only source-free operational metadata. It never stores source payloads, captions, URLs, prompts, responses, credentials or unrestricted explanations. Callers supply sanitized identifiers for provenance, reasons and methods. Thus a revocation of source support does not erase the measured historical resource usage. It also does not show denied source values.
 
-**Costs**, `GET /costs`, `GET /costs/OPERATION_ID` and the task detail route `GET /tasks/TASK_ID/costs` use these public interfaces. The task route first reopens the owning task. The pages escape metadata. They show the exact attribution and provenance, separate amounts, the synthetic basis and the exact configured state of the monetary control. If records are missing, the page shows unknown coverage. Task detail also reopens the current cost-control summary, independently of its saved waiting progress.
+**Spending**, the S1 screen, uses these public interfaces through the reads SR1–SR4 (see [the S1 reads](#the-s1-reads-and-the-scope-selection)). `GET /costs`, `GET /costs/OPERATION_ID` and the task detail route `GET /tasks/TASK_ID/costs` serve the S1 shell. SR4 first reopens the owning task. The screen shows each value as text, never as markup. It shows the exact attribution and provenance, separate amounts, the synthetic basis and the exact configured state of the monetary control. If records are missing, the screen shows unknown coverage. The task view also shows the current cost-control summary of each operation, independently of its saved waiting progress.
 
-Configuration, usage records, final reconciliation and meter recovery stay trusted Python operations. No browser form can configure a rate, assert a measurement or grant spending authority.
+Rates, ceilings, usage records, final reconciliation and meter recovery stay trusted Python operations. The one browser form is the S1 scope selection: SC1 selects one named definition of the trusted configuration file, with a request ID, for the configured spending operator. No browser form can configure a rate or a ceiling, assert a measurement or grant spending authority.
+
+### The S1 reads and the scope selection
+
+S26 adds five routes under `/api/v1`. `smi_review.spending_reads.SpendingReads` registers each route through `smi_review.decisions.reply`. It holds no SQL. It calls only the public reads of `UsageAccounting` and `AcquisitionTasks`.
+
+| Route | Result |
+|---|---|
+| `GET /spending` (SR1) | Each named definition of the trusted `[cost_scopes]` file (at most 50) with its digest, its state (`not_configured`, `configured` or `differs`), `can_configure` and the allowance view of its stored scope; at most 50 other stored scopes; `spending_operator` |
+| `GET /spending/operations` (SR2) | A page of operation summaries of all scopes, newest first. Query keys `scope`, `cursor` (at most 160 characters) and `limit` (1–100, default 25). `operation_count` is the count of all operations, so no operation is out of reach |
+| `GET /spending/operations/{operation_id}` (SR3) | One operation with its entries (at most 200), reconciliations (at most 50), meter recoveries (at most 50), unresolved identities (at most 200 of each kind), each with its count and truncated flag; the allowance view, `result_statement`, `trusted_operations` and `task_wait` |
+| `GET /spending/tasks/{task_id}` (SR4) | The newest 100 operation summaries of one existing task, `truncated`, the coverage and the allowance view of each scope that they name |
+| `POST /spending/scopes` (SC1) | `{request_id, payload: {definition, definition_digest}}`. For the spending operator only. The receipt is `{status, definition, scope_id, definition_digest, recorded_at}` with the status `configured`, `unchanged` or `duplicate` |
+
+The reads are tolerant. A stored value that its producer does not write reads as the marker `{"state": "unreadable", "code": "spending_value_unreadable"}`, and the rest of the record stays readable. [`src/smi_costs/ledger.py`](../src/smi_costs/ledger.py) holds the arithmetic of the strict and the tolerant reads, so both give the same figures for undamaged rows. A tolerant read never fetches a whole JSON column: SQL extracts each key, and Python decodes each value. Each read fits the reply budget of `reply`; a list that does not fit drops its oldest items and sets its truncated flag. The reasons of an S1 error are the 11 codes of `S1_REASONS`.
+
+SC1 calls `smi_review.spending_scopes.apply_cost_definition`, the same function as `configure-cost-scope --section NAME`. After the shared router checks and the writer rule, the checks are in this order: (1) the spending operator (`[review].spending_operator` or `--spending-operator`, else 503 `spending_operator_required`); (2) the payload keys and types (400 `invalid_spending_payload`); (3) the saved claim of the request ID: the same body gives the saved receipt with `duplicate`, another body gives 409 `cost_scope_request_conflict`; (4) the definition name (404 `cost_definition_not_found`); (5) the definition digest (409 `cost_definition_changed`; the error envelope `data` holds `current_digest`). Thus an exact replay is `duplicate` also after the definition changed. `UsageAccounting.configure_scope_request` then writes one claim row in `cost_scope_requests` and the scope in one transaction. A stored scope with other values gives 409 `cost_scope_conflict`. The claim table has no row limit. SC1 never sets a rate, a ceiling, a route binding or a measurement.
+
+The agent tool `cost.allowance` gives the allowance view and the decision of one scope to an in-process agent. It is a read; it records nothing.
 
 ## Extension boundary
 
@@ -102,7 +120,7 @@ The original synthetic adapter enables only the bounded fake-service contract. T
 
 The operator can change the ceiling or the pause state. The operator can also lower the ceiling below the current liabilities. In that case, the current obligations stay and the available allowance is zero. Forecast-only scopes reject ceilings.
 
-`allowance(scope_id, actor)` reads every operation in that workspace and scope. This includes identities that are older than the newest-100 presentation list. It shows these values:
+`allowance(scope_id, actor)` reads every operation in that workspace and scope. This includes identities that are older than the newest-100 presentation list and the operations on later SR2 pages (1–100 summaries for each page). It shows these values:
 
 - the currency and the period
 - the classification and the ceiling
@@ -170,7 +188,7 @@ Admission and settlement use `TaskExecution.transaction` on the ownership connec
 
 Forecast-only bindings execute with no monetary ceiling and no derivation of actual cost. Their one-use operation identity still prevents repeated calls under one dispatch. The runner independently enforces request, record and byte limits. Unbound offline routes stay purely local fixture reads, with no declared metered service. The installation of a binding enables the guarded simulation for all workers of that workspace. This does not enable a real paid route, model or provider.
 
-A trusted local operator configures these values through the public Python boundary. There is no browser control form:
+A trusted local operator configures these values through the public Python boundary. The one browser form is the S1 scope selection of one named trusted definition; there is no rate, ceiling or measurement form:
 
 ```python
 costs.configure_scope(CostScope('simulation-oct', 'synthetic-local', 'fixture-simulation',
@@ -181,7 +199,7 @@ costs.configure_ceiling('simulation-oct', operator, amount='1', currency='USD',
 costs.configure_route('fixture-json', 'simulation-oct', operator, max_units='1')
 ```
 
-These are explicitly supplied simulation figures, not a researched commercial rate. Cost detail shows **Enforced synthetic monetary ceiling** only with configured metered control. It also shows the exact scope allowance and the admission status of the operation. Forecast details and uncontrolled details keep **No enforced monetary ceiling**. Every detail keeps **No commercial charge**.
+These are explicitly supplied simulation figures, not a researched commercial rate. Cost detail shows **Enforced synthetic monetary ceiling** only with configured metered control. It also shows the exact scope allowance and the admission status of the operation. Forecast details and uncontrolled details keep **No enforced monetary ceiling**. Every synthetic detail keeps **No commercial charge**. A provider-reported detail shows **Provider-reported usage valued at explicit configured rates. Final commercial charge is not established by this report.**
 
 ## Final synthetic reconciliation and meter recovery
 
@@ -223,7 +241,7 @@ The recovery clears only those named health failures. It releases no liability a
 
 There is no finite deadline for a final report and no automatic expiry of a liability. Final billing can be complete while meter health still blocks the scope. A violated historical bound stays visible after health recovery. A declaration is not a proven bound.
 
-Cost detail and the related task detail show the known charge bounds, the current billing lag and state and the limit of strict enforcement: **No zero-overshoot guarantee for delayed or unbounded charges.** Overshoot is spending above the ceiling. Every amount stays synthetic, and every detail keeps **No commercial charge**.
+Cost detail and the related task detail show the known charge bounds, the current billing lag and state and the limit of strict enforcement: **No zero-overshoot guarantee for delayed or unbounded charges.** Overshoot is spending above the ceiling. Every synthetic detail keeps **No commercial charge**. A provider-reported detail shows **Provider-reported usage valued at explicit configured rates. Final commercial charge is not established by this report.**
 
 ## Responses token measurement and provider provenance
 

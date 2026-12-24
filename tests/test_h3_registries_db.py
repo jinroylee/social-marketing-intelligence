@@ -5,7 +5,6 @@ Rows R53, R54, R55, R66 and R69. Hostile values are written with SQL (IMPLEM-015
 
 from __future__ import annotations
 
-import html
 from pathlib import Path
 
 import pytest
@@ -64,7 +63,8 @@ def test_tampered_admission_reason_is_shown_as_stored_text_escaped(stack, tmp_pa
     """R54, R69: a refusal stores its registry code; a tampered stored reason is shown unchanged and escaped."""
     from smi_costs import SyntheticOperationAdapter, SyntheticResult
     from smi_costs import codes
-    from smi_review import cost_views
+    from smi_review.spending_reads import VALUE_UNREADABLE
+    from s26_support import S1, render
     from test_cost_admission import ceiling
     from test_costs import accounting
     from test_tasks import HUMAN, WORKER, setup_task
@@ -83,9 +83,13 @@ def test_tampered_admission_reason_is_shown_as_stored_text_escaped(stack, tmp_pa
     assert changed == 1
     operation = costs.read(refused['operation_id'], HUMAN)
     assert operation['admission']['reason'] == value
-    page = cost_views.detail(operation)
-    assert html.escape(value, quote=True) in page or html.escape(value) in page
-    assert '<b>cost_scope_paused</b>' not in page
+    path = f"/spending/operations/{refused['operation_id']}"
+    status, detail = S1(db).get(path)
+    stored = len(value) <= 200
+    assert status == 200 and detail['data']['admission']['reason'] == (value if stored else {'state': 'unreadable', 'code': VALUE_UNREADABLE})
+    page = render('operation', refused['operation_id'], {path: detail})
+    assert (value if stored else 'The stored value cannot be read') in page['text']
+    assert not any('<b>' in tag for tag, _ in page['links'])
 
 
 def test_each_refusal_reason_of_a_paused_scope_and_a_repeat(stack, tmp_path):

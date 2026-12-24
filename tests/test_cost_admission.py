@@ -135,8 +135,9 @@ def test_campaign_and_approved_assistant_workers_share_guard_and_http_reason(sta
     from smi_ingestion.adapters.local import LocalFileCollector
     from smi_review import ReviewApp
     from smi_tasks import EnrichmentProposal
+    from s26_support import api_get
     from task_page_support import task_page
-    from test_review import request, running
+    from test_review import running
 
     tasks, campaign, evidence, _ = setup_task(stack, tmp_path)
     costs = accounting(tasks)
@@ -171,9 +172,9 @@ def test_campaign_and_approved_assistant_workers_share_guard_and_http_reason(sta
     with running(ReviewApp(tasks.db)) as url:
         status, _, page = task_page(url, f'/tasks/{assistant_id}')
         assert status == 200 and 'cost_allowance_exhausted' in page
-        status, _, page = request(url, path=f'/costs/{operations[0]["operation_id"]}')
-        assert status == 200 and 'Enforced synthetic monetary ceiling' in page
-        assert '0.125 USD' in page
+        status, detail = api_get(url, f'/spending/operations/{operations[0]["operation_id"]}')
+        assert status == 200 and detail['data']['limits']['enforcement_basis'] == 'bounded_synthetic_service_contract_only'
+        assert (detail['data']['actuals']['amount'], detail['data']['scope']['currency']) == ('0.125', 'USD')
 
 
 def test_lost_worker_response_retains_commitment_and_successor_never_reissues(stack, tmp_path):

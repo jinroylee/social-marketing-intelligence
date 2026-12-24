@@ -16,7 +16,7 @@ import psycopg
 from smi_assistant import KnowledgeAssistant
 from smi_assistant.conversations import ConversationSettings, Conversations
 from smi_tasks.assistant import AssistantEnrichment
-from smi_costs import UsageAccounting
+from smi_costs import CostScope, UsageAccounting
 from smi_campaigns import CampaignStore
 from smi_campaigns.interpretation import ResponsesRoute, ResponsesTransport
 from smi_campaigns.planning import CampaignPlanning, DecisionNote, MeasurementPlan
@@ -37,13 +37,14 @@ from smi_runtime import RuntimeStore
 from smi_tasks.schedules import ScheduledDiscovery
 from smi_tasks import AcquisitionTasks, TaskLineage, CampaignRecommendations, CompletionInbox, EnrichmentProposal, OfflineRoute, TaskAuthority, ProfileSupplement
 
-from . import context_views, semantic_views, alert_views, recent_views, cost_views, inbox_views, monitoring_views, planning_views, proposal_views, publication_views, query_views, task_views, views
+from . import context_views, semantic_views, alert_views, recent_views, inbox_views, monitoring_views, planning_views, proposal_views, publication_views, query_views, task_views, views
 from .forms import identifier, one
 from .http import Response, BUNDLED_ASSETS, asset_response
 from .api import ApiRouter, PresentationSettings, is_api_target
 from .decisions import DecisionWorkspace
 from .conversation_reads import ConversationReads
 from .monitoring_reads import MonitoringReads
+from .spending_reads import SpendingReads
 from .schedule_reads import ScheduleReads
 from .research_reads import ResearchReads
 from .task_reads import TaskReads
@@ -64,7 +65,7 @@ class ReviewApp:
                  recent_x_route: OfflineXRoute | None = None, monitoring_operator: bool = False, monitoring_clock: Callable[[], datetime] | None = None, monitoring_threshold: VolumeThreshold | None = None, monitoring_controversy_threshold: ControversyThreshold | None = None,
                  model_route: ResponsesRoute | None = None, model_transport: ResponsesTransport | None = None, model_credential: str | None = None, default_catalog_id: str | None = None, topic_defaults: dict | None = None, semantic_model_enabled: bool = True,
                  display_max_age_seconds: int = 30, revalidation_interval_seconds: int = 15, conversations: ConversationSettings | None = None,
-                 runtime_interval_seconds: int = 60):
+                 runtime_interval_seconds: int = 60, spending_operator: bool = False, cost_scopes: tuple[tuple[str, CostScope], ...] = ()):
         # S16 AC9: the D1 shell gives the client the configured runtime tick interval (1 to 3,600 s, as `LocalRuntime`) and the
         # revalidation interval, so the screen stale bound of the runtime health panel is 3 x runtime + revalidation.
         if type(runtime_interval_seconds) is not int or not 1 <= runtime_interval_seconds <= 3600:
@@ -116,10 +117,13 @@ class ReviewApp:
                     *ScheduleReads(self.schedules, self.tasks, RuntimeStore(db, workspace_id), lambda: self.actor,
                                    schedule_operator=schedule_operator).routes(),
                     *MonitoringReads(self.recent, self.recent_polling, self.alerts, self.semantic_alerts, self.monitoring, lambda: self.actor,
-                                     monitoring_operator=monitoring_operator, topic_defaults=topic_defaults).routes()),
+                                     monitoring_operator=monitoring_operator, topic_defaults=topic_defaults).routes(),
+                    *SpendingReads(self.costs, self.tasks, lambda: self.actor, cost_scopes=cost_scopes,
+                                   spending_operator=spending_operator).routes()),
             preferences=self.preferences,
             capabilities=frozenset(name for name, enabled in (
-                ('schedule_operator', schedule_operator), ('monitoring_operator', monitoring_operator)) if enabled),
+                ('schedule_operator', schedule_operator), ('monitoring_operator', monitoring_operator),
+                ('spending_operator', spending_operator)) if enabled),
             presentation=PresentationSettings(display_max_age_seconds, revalidation_interval_seconds))
 
     def page(self, title: str, content: str, status: int = 200, *, translated: bool = False) -> Response:
@@ -243,19 +247,14 @@ class ReviewApp:
             # S16 AC13: the discovery operations screen D1; the retired settings page and its form POSTs are removed (404).
             return self.page("Scheduled discovery", views.discovery_shell(self.runtime_interval_seconds, self.revalidation_interval_seconds),
                              translated=True)
-        if path == "/costs":
-            return self.page("Usage and costs", cost_views.index(self.costs.list(self.actor)))
-        match = re.fullmatch(r"/costs/([^/]+)", path)
-        if match:
-            return self.page("Cost detail", cost_views.detail(self.costs.read(identifier(match[1]), self.actor)))
+        spending = views.spending_mount(path)
+        if spending is not None:
+            # S26 AC1: the spending screen S1; an unknown, foreign or malformed ID also gets the shell (the screen shows not found).
+            title, *mount = spending
+            return self.page(title, views.spending_shell(*mount), translated=True)
         if re.fullmatch(r"/tasks/[^/]+/lineage", path):
             # S13 AC12: the legacy lineage page is retired; TR4 and the shared inspector show the task lineage.
             raise EvidenceError("record_not_found")
-        match = re.fullmatch(r"/tasks/([^/]+)/costs", path)
-        if match:
-            task = self.tasks.read(identifier(match[1]), self.actor)
-            return self.page("Task costs", cost_views.index(self.costs.list(self.actor, task_id=task['task_id']))
-                             + cost_views.task_operations(self.costs.task_operations(task['task_id'], self.actor)))
         if path == "/inbox":
             return self.page("Completion inbox", inbox_views.index(self.inbox.list(self.actor), self.alerts.notifications(self.actor) + self.semantic_alerts.notifications(self.actor)))
         match = re.fullmatch(r"/inbox/([^/]+)", path)

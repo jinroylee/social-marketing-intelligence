@@ -91,8 +91,9 @@ def test_e61_task_addresses_are_unchanged_and_the_shell_answers_them(stack, tmp_
 
 
 def test_ac12_the_task_cost_page_shows_the_cost_control_and_each_operation_detail(stack, tmp_path):
-    """The facts of ``cost_views.task_summary`` (old task page) and ``cost_views.detail`` (old lineage page)."""
+    """The facts of the retired ``cost_views.task_summary`` (old task page) and ``cost_views.detail`` (old lineage page), now SR4."""
     from smi_costs import UsageAccounting
+    from s26_support import api_get, render
     from test_costs import accounting, START, END
 
     tasks, _, evidence, task_id = campaign_task(stack, tmp_path)
@@ -102,24 +103,29 @@ def test_ac12_the_task_cost_page_shows_the_cost_control_and_each_operation_detai
     run(tasks, evidence, task_id)
     [operation] = UsageAccounting(tasks.db).list(HUMAN, task_id=task_id)
     with running(review_app(tasks)) as url:
-        status, _, page = request(url, path=f'/tasks/{task_id}/costs')
+        status, body = api_get(url, f'/spending/tasks/{task_id}')
+        page = request(url, path=f'/tasks/{task_id}/costs')[2]
     assert status == 200
     oid = operation['operation_id']
-    for text in ('Current cost control', 'Known charge bound: 0.125 USD', f'Bound status: {operation["limits"]["bound_status"]}',
-                 f'Billing state: {operation["limits"]["billing_state"]}', 'Billing lag bound: Unknown. Unresolved charges have no automatic expiry.',
-                 'No zero-overshoot guarantee for delayed or unbounded charges.', f'href="/costs/{oid}"', 'Cost detail',
-                 'Newest 100 exact task operations', operation['scope']['provider'], operation['scope']['service']):
-        assert text in page, text
-    assert page.count('Cost detail') == 1
-    assert 'test-account' not in page and str(tmp_path) not in page
+    (summary,) = body['data']['operations']
+    assert (summary['operation_id'], summary['known_charge_bound'], summary['currency']) == (oid, '0.125', 'USD')
+    assert (summary['bound_status'], summary['billing_state']) == (operation['limits']['bound_status'], operation['limits']['billing_state'])
+    assert (summary['provider'], summary['service']) == (operation['scope']['provider'], operation['scope']['service'])
+    assert len(body['data']['allowances']) == 1
+    shown = render('task', task_id, {f'/spending/tasks/{task_id}': body})
+    assert {'billingLag', 'noZeroOvershoot', 'taskNote'} <= set(shown['notes']) and [f'/costs/{oid}', operation['scope']['service']] in shown['links']
+    assert shown['rows'].count(['known_charge_bound', '0.125 USD']) == len(body['data']['operations']) == 1
+    assert 'test-account' not in page + json.dumps(body) and str(tmp_path) not in page + json.dumps(body)
 
 
 def test_ac12_the_task_cost_page_of_a_task_without_operations_states_unknown_cost(stack, tmp_path):
+    from s26_support import api_get
     tasks, _, evidence, task_id = campaign_task(stack, tmp_path)
     run(tasks, evidence, task_id)
     with running(review_app(tasks)) as url:
-        status, _, page = request(url, path=f'/tasks/{task_id}/costs')
+        status, body = api_get(url, f'/spending/tasks/{task_id}')
         assert status == 200
-        assert 'No recorded attributable operation. Cost is unknown.' in page
-        assert 'Current cost control' not in page
-        assert request(url, path=f'/tasks/{uuid.uuid4()}/costs')[0] == 404
+        assert (body['data']['operations'], body['data']['coverage']) == ([], 'unknown')
+        assert body['data']['allowances'] == []
+        status, refused = api_get(url, f'/spending/tasks/{uuid.uuid4()}')
+        assert (status, refused['error']['reason']) == (404, 'cost_task_attribution_not_found')

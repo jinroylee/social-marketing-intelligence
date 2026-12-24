@@ -318,8 +318,8 @@ def test_http_semantic_journey_inbox_restart_and_current_policy_are_distinct_fro
         assert 'synthetic-model-revision-v1' in json.dumps(read['data'])
         operation_id = owner.history(READER)[0]['operation_id']
         assert read['data']['operation_id'] == operation_id
-        status, _, costs_page = request(client.url, path='/costs/' + operation_id)
-        assert status == 200 and '0.175' in costs_page
+        status, _, costs_page = request(client.url, path='/api/v1/spending/operations/' + operation_id)
+        assert status == 200 and json.loads(costs_page)['data']['actuals']['amount'] == '0.175'
         _, _, page = request(client.url, path='/inbox')
         assert 'Semantic X alert' in page and 'Provisional automated' in page
         assert 'cushion quality' not in page

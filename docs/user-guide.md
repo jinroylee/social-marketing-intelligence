@@ -1096,6 +1096,8 @@ Retries with the same request reopen the original. Changed or stale saves cause 
 
 ### 22.1 Explicit scope, rates, binding and allowance
 
+[22.2](#222-select-a-trusted-scope-in-the-s1-screen) gives the browser alternative to `configure-cost-scope`.
+
 The CLI setup uses the same validated pilot file as the server. Add a named definition to that file. The rate below is fictional synthetic usage. Replace the example period with your explicit current accounting interval.
 
 ```toml
@@ -1138,13 +1140,31 @@ Every new control needs `--config`. The human identity comes only from its effec
 
 `set-cost-ceiling` always needs exactly one of `--paused` / `--no-paused`, and every monetary and period field. A repeat of it can refresh mutable metadata. `read-allowance` always reads the current state. A higher or unpaused ceiling does not settle commitments, clear meter-health failures or restore missing responses.
 
-The commands return JSON statuses without source content, and selected accounting metadata. They omit echoed section, topic, source and provider data, and raw diagnostics. Inspect the original attribution and configuration through the public owners or the read-only cost views. Fixed errors include `configuration_required`, `configuration_error`, `database_error`, immutable conflict codes and `invalid_arguments`. Unknown owner text becomes `operator_command_failed`.
+The commands return JSON statuses without source content, and selected accounting metadata. They omit echoed section, topic, source and provider data, and raw diagnostics. Inspect the original attribution and configuration through the public owners or the S1 screen. Fixed errors include `configuration_required`, `configuration_error`, `database_error`, immutable conflict codes and `invalid_arguments`. Unknown owner text becomes `operator_command_failed`.
 
 A failure exits 1. Parse errors and uncertain dispatch exit 2. `not_due`, `busy` and `waiting` stay distinct outcomes without dispatch. Do not conclude from exit 0 alone that a request was successful. A file load, a server start or a readiness read never applies a definition or activation.
 
+### 22.2 Select a trusted scope in the S1 screen
+
+The S1 screen (`/costs`) can apply one named definition of the trusted file, as `configure-cost-scope --section NAME` does. Only the spending operator can do this. Set `spending_operator = true` in `[review]` of the file, or start the server with `--spending-operator`:
+
+```bash
+uv run --locked smi-review --config pilot.toml --spending-operator
+```
+
+1. Open `/costs`. The overview shows each definition of `[cost_scopes]` with its state: not configured, configured, or different from the stored scope. A different definition shows the trusted-file fields and the stored scope under separate headings.
+2. Select a definition. The screen shows the definition document as read-only text.
+3. Select the submit control. The status shows the receipt: configured, unchanged or already applied.
+4. If the status says that the result is not known, send the same request again or discard it. Do not make a new selection for the same intent before you know the result.
+5. If the status says that the definition changed, use the current definition, examine it and submit again.
+
+The selection records one claim row with the request ID, the definition name and digest, the operator and the time. It never sets a rate, a ceiling, a route binding or a measurement. Use `set-cost-ceiling` and `bind-cost-route` for those. Without the role, the form shows that only the spending operator can select a definition; the reads stay available.
+
+### 22.3 Python equivalents
+
 The Python equivalents below are still available.
 
-**Status/entry point.** Accounting configuration has explicit CLI controls from the file configuration and trusted Python interfaces. Reconciliation and recovery still use trusted Python. **Costs**, `/costs`, `/costs/OPERATION_ID` and `/tasks/TASK_ID/costs` are read-only views. The browser has no mutation forms for these controls. Migrate first. These simulation figures are deliberately fictional, **not current commercial prices**. This setup writes local accounting configuration, but it dispatches nothing:
+**Status/entry point.** Accounting configuration has explicit CLI controls from the file configuration and trusted Python interfaces. Reconciliation and recovery still use trusted Python. **Spending**, `/costs`, `/costs/OPERATION_ID` and `/tasks/TASK_ID/costs`, is the S1 screen. Its one form is the scope selection of [22.2](#222-select-a-trusted-scope-in-the-s1-screen); the browser has no form for rates, ceilings, bindings, measurements, reconciliation or recovery. Migrate first. These simulation figures are deliberately fictional, **not current commercial prices**. This setup writes local accounting configuration, but it dispatches nothing:
 
 ```python
 from datetime import datetime, timedelta, timezone
@@ -1179,7 +1199,7 @@ Admission commits a one-use reservation before I/O. A valid final measurement re
 
 In that case, the task status stays waiting with the exact reason, operation and allowance. An increase of the ceiling does not clear a failed meter or an uncertain dispatch. Approval and source permission are independent of money.
 
-### 22.2 Usage, forecasts, declared commitments and unknowns
+### 22.4 Usage, forecasts, declared commitments and unknowns
 
 For a local simulation that an operator records, create an operation first. Then record its actual, estimate and unknown portions separately:
 
@@ -1204,7 +1224,7 @@ Record the operation, entry and measurement IDs, the separate actuals, forecasts
 
 Cost metadata contains no source content: no prompt, caption, response or credential. A source withdrawal does not erase historical resource usage. Do not total different scopes, currencies or periods. Do not treat a forecast as an actual.
 
-### 22.3 Final evidence and separate meter-health recovery
+### 22.5 Final evidence and separate meter-health recovery
 
 If an operation is uncertain, inspect `costs.read(operation_id, human)["unresolved"]`. Get actual identified **final** measurement evidence. A failed call can still cost money. Only an explicit final measured zero can establish zero. A later `record_usage` does not settle earlier liabilities by itself. Use:
 

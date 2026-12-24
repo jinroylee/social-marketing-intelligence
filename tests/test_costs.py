@@ -212,6 +212,7 @@ def test_invalid_or_nonfinite_money_rate_currency_period_and_missing_configurati
 
 def test_cost_detail_http_reopens_separate_synthetic_amounts_and_escapes_metadata(stack, tmp_path):
     from smi_review import ReviewApp
+    from s26_support import api_get, render
     from test_review import request, running
 
     tasks, campaign, evidence, _ = setup_task(stack, tmp_path)
@@ -226,20 +227,24 @@ def test_cost_detail_http_reopens_separate_synthetic_amounts_and_escapes_metadat
                           provenance='operator-v1', assumptions='<script>assumption</script>')
     for _ in range(2):
         with running(ReviewApp(tasks.db)) as url:
-            status, _, page = request(url, path=f'/costs/{oid}')
+            status, detail = api_get(url, f'/spending/operations/{oid}')
+            data = detail['data']
             assert status == 200
-            assert 'Synthetic measured amount: 0.375 USD' in page
-            assert 'Forecasts: 2 USD' in page
-            assert 'Outstanding commitments: Unknown' in page
-            assert 'No commercial charge' in page
-            assert 'No enforced monetary ceiling' in page
-            assert '&lt;script&gt;assumption&lt;/script&gt;' in page
-            assert '<script>assumption</script>' not in page
-            assert f'/tasks/{completed["task_id"]}' in page
-            status, _, page = request(url, path='/costs')
-            assert status == 200 and f'/costs/{oid}' in page
-            status, _, page = request(url, path=f'/tasks/{completed["task_id"]}/costs')
-            assert status == 200 and f'/costs/{oid}' in page
+            assert (data['actuals']['amount'], data['actuals']['synthetic'], data['scope']['currency']) == ('0.375', True, 'USD')
+            assert (data['forecasts']['amount'], data['scope']['currency']) == ('2', 'USD')
+            assert data['commitments']['amount'] is None
+            assert data['actuals']['commercial_charge'] is False
+            assert data['enforced_monetary_control'] is False and data['limits']['enforcement_basis'] == 'no_enforced_monetary_ceiling'
+            assert '<script>assumption</script>' in [entry.get('assumptions') for entry in data['entries']]
+            shown = render('operation', oid, {f'/spending/operations/{oid}': detail})
+            assert '<script>assumption</script>' in shown['text'] and not any('<script' in tag for tag, _ in shown['links'])
+            assert data['task_id'] == completed['task_id'] and [f'/tasks/{completed["task_id"]}', 'Exact task'] in shown['links']
+            status, page = api_get(url, '/spending/operations')
+            assert status == 200 and oid in [row['operation_id'] for row in page['data']['operations']]
+            assert [f'/costs/{oid}', 'fixture-meter'] in render('overview', None, {'/spending': api_get(url, '/spending')[1], '/spending/operations': page})['links']
+            status, page = api_get(url, f'/spending/tasks/{completed["task_id"]}')
+            assert status == 200 and oid in [row['operation_id'] for row in page['data']['operations']]
+            assert [f'/costs/{oid}', oid] in render('task', completed['task_id'], {f'/spending/tasks/{completed["task_id"]}': page})['links']
             assert request(url, path=f'/tasks/{completed["task_id"]}')[0] == 200
     publication_id = completed['publication_ids'][0]
     from smi_knowledge import KnowledgePublications
@@ -247,9 +252,12 @@ def test_cost_detail_http_reopens_separate_synthetic_amounts_and_escapes_metadat
     evidence.revoke(publication['members'][0]['observation_id'])
     assert costs.read(oid, HUMAN)['actuals']['amount'] == '0.375'
     with running(ReviewApp(tasks.db, workspace_id='foreign')) as url:
-        assert request(url, path=f'/costs/{oid}')[0] == 404
-        assert request(url, path=f'/tasks/{completed["task_id"]}/costs')[0] == 404
-        assert f'/costs/{oid}' not in request(url, path='/costs')[2]
+        status, refused = api_get(url, f'/spending/operations/{oid}')
+        assert (status, refused['error']['reason']) == (404, 'cost_operation_not_found')
+        status, refused = api_get(url, f'/spending/tasks/{completed["task_id"]}')
+        assert (status, refused['error']['reason']) == (404, 'cost_task_attribution_not_found')
+        assert oid not in [row['operation_id'] for row in api_get(url, '/spending/operations')[1]['data']['operations']]
+        assert not any('0.375' in request(url, path=path)[2] for path in (f'/costs/{oid}', f'/tasks/{completed["task_id"]}/costs', '/costs'))
 
 
 def test_exact_decimal_totals_survive_low_ambient_precision_and_explicit_zero(stack, tmp_path):
@@ -316,7 +324,8 @@ def test_concurrent_conflicting_retry_is_visible_and_preserves_original_measurem
 def test_http_exposes_forecast_only_and_meter_failure_without_zero_or_control_claim(stack, tmp_path):
     from smi_costs import CostScope
     from smi_review import ReviewApp
-    from test_review import request, running
+    from s26_support import api_get
+    from test_review import running
 
     tasks, _, _, _ = setup_task(stack, tmp_path)
     costs = accounting(tasks)
@@ -329,13 +338,15 @@ def test_http_exposes_forecast_only_and_meter_failure_without_zero_or_control_cl
                              measured_at=MEASURED, provenance='synthetic-v1', reason='meter_offline')
     with running(ReviewApp(tasks.db)) as url:
         for operation, word in ((forecast, 'forecast_only'), (failure, 'meter_failure')):
-            status, _, page = request(url, path=f'/costs/{operation["operation_id"]}')
+            status, page = api_get(url, f'/spending/operations/{operation["operation_id"]}')
+            data = page['data']
             assert status == 200
-            assert word in page
-            assert 'Synthetic measured amount: Unknown' in page
-            assert 'Unknown cost: True' in page
-            assert 'No enforced monetary ceiling' in page
-        assert 'Forecasts: 5 USD' in request(url, path=f'/costs/{forecast["operation_id"]}')[2]
+            assert data['coverage']['status'] == word
+            assert data['actuals']['amount'] is None
+            assert data['coverage']['unknown_cost'] is True
+            assert data['enforced_monetary_control'] is False and data['limits']['enforcement_basis'] == 'no_enforced_monetary_ceiling'
+        forecasts = api_get(url, f'/spending/operations/{forecast["operation_id"]}')[1]['data']
+        assert (forecasts['forecasts']['amount'], forecasts['scope']['currency']) == ('5', 'USD')
 
 
 @pytest.mark.process_clock

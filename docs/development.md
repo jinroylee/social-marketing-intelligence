@@ -289,6 +289,7 @@ catalog_id = "my-catalog"
 port = 8765
 schedule_operator = false
 monitoring_operator = false
+spending_operator = false
 
 [routes.model]
 mode = "simulated"
@@ -330,7 +331,7 @@ The fixture model does not understand prose, judge relevance or establish the qu
 | `database` | `url_env` (optional exact environment reference), `schema` (optional existing schema). If there is no URL reference and no explicit DSN, use the documented local development connection |
 | `local` | `actor_id = "local-marketer"`, `workspace_id = "local"`, `evidence_dir = ".evidence"`, optional registered `catalog_id` |
 | `cost_scopes.NAME` | Optional named `CostScope` definition. The loader validates it also when no command selects it. Required strings: `scope_id`, `provider`, `service`, `classification`, `currency`, `period_start`, `period_end`. Metered definitions also need `unit`, `rate_version` and an exact `unit_rate` string or integer. The optional `measurement_basis` has the default `synthetic`. Unknown keys, floats and implicit application are not permitted |
-| `review` | `port = 8765` (0–65535: zero selects a free local port), `schedule_operator = false`, `monitoring_operator = false`, `display_max_age_seconds = 30`, `revalidation_interval_seconds = 15` (strict 1..300, and the interval must not be greater than the maximum age) |
+| `review` | `port = 8765` (0–65535: zero selects a free local port), `schedule_operator = false`, `monitoring_operator = false`, `spending_operator = false` (S26: the S1 scope selection; the flag `--spending-operator` sets it), `display_max_age_seconds = 30`, `revalidation_interval_seconds = 15` (strict 1..300, and the interval must not be greater than the maximum age) |
 | `routes` | Exactly `model`, `x_recent`, `brightdata_keyword`, `brightdata_profile`, `email` |
 | Each route | `mode` is `simulated` or `provider`. `enabled`, `operation_authorized` and `source_use_authorized` are independent strict booleans with the default false. Optional keys: `credential_env`, `scope_id`, `fixture` |
 | `routes.model` | Also `contract` with the existing `ResponsesRoute` fields, except `execution_mode`, which comes from `mode`. For enabled fixture simulation, `criteria` is 1–20 valid criteria that are fully specified. It needs the fixture model and revision names above |

@@ -27,15 +27,22 @@ class ApiFault(Exception):
 
     ``detail`` is ``None`` or a dict with keys from ``DETAIL_KEYS`` only: a closed
     reason code and, for a head conflict, the two integer heads.
+
+    ``data`` is ``None`` or a source-free dict of string keys and string values that becomes the ``data`` of the
+    error envelope (S26: the ``current_digest`` of an S1 ``cost_definition_changed`` refusal). The shared client
+    reads the error ``data`` as it reads the ``data`` of any envelope, so the ``error`` object keeps its fixed keys.
     """
 
-    def __init__(self, code=api_codes.INVALID_REQUEST, status=400, retry_kind=api_codes.RETRY_NEW_HUMAN_REQUEST, detail=None):
+    def __init__(self, code=api_codes.INVALID_REQUEST, status=400, retry_kind=api_codes.RETRY_NEW_HUMAN_REQUEST, detail=None,
+                 data=None):
         self.code = code if code in ERROR_CODES else api_codes.UNAVAILABLE
         self.status = status
         self.retry_kind = retry_kind if retry_kind in RETRY_KINDS else api_codes.RETRY_UNKNOWN_EXTERNAL_RESPONSE
         if detail is not None and (not isinstance(detail, dict) or not detail.keys() <= DETAIL_KEYS):
             raise ValueError('invalid fault detail')
-        self.detail = detail
+        if data is not None and (not isinstance(data, dict) or not all(isinstance(k, str) and isinstance(v, str) for k, v in data.items())):
+            raise ValueError('invalid fault data')
+        self.detail, self.data = detail, data
         super().__init__(self.code)
 
 
@@ -217,10 +224,10 @@ def envelope(result: ApiRead, context: RequestContext, *, now: datetime,
 def error_envelope(fault: ApiFault, context: RequestContext, now: datetime, *, request_id=None, reasons=False) -> dict:
     """Return only fixed error vocabulary; no submitted text or raw owner exception.
 
-    The fault ``detail`` keys join the ``error`` object. With ``reasons`` the
-    ``error`` object always has ``reason`` (null when the fault has none).
+    The fault ``detail`` keys join the ``error`` object, and the fault ``data`` (else ``{}``) is the envelope
+    ``data``. With ``reasons`` the ``error`` object always has ``reason`` (null when the fault has none).
     """
-    result = envelope(ApiRead({}), context, now=now, settings=PresentationSettings(), request_id=request_id)
+    result = envelope(ApiRead(dict(fault.data or {})), context, now=now, settings=PresentationSettings(), request_id=request_id)
     result['kind'] = 'error'
     result['error'] = {'code': fault.code, 'phase': 'command' if request_id else 'request',
         'retry_kind': fault.retry_kind, 'next_action': NEXT_ACTION[fault.retry_kind]}
