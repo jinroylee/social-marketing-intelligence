@@ -10,7 +10,7 @@ from smi_ingestion.evidence import EvidenceError
 from smi_monitoring.polling.store import ActivationNotFound, IntervalAttempted
 from smi_monitoring.recent.rules import StateUnreadable, TopicVersionConflict
 from live_x_support import live_reply, posts_in, save_live_window
-from s20_support import copy_rows, digest, fill_attempts, fill_observations, fill_windows, live_topic, next_end, set_stored
+from s20_support import M1, copy_rows, digest, fill_attempts, fill_observations, fill_windows, live_topic, next_end, set_stored
 from test_recent_monitoring import OPERATOR, POLICY, READER, SETTINGS, fixture_route, no_external_io as recent_no_external_io
 from test_s19_live_windows import WORKER, polling, simulate
 
@@ -77,22 +77,58 @@ def test_the_state_follows_activation_pause_revision_and_attempts(poller, monkey
     assert state(poller) == ('interval_blocked', None)
 
 
-def test_e20_the_state_reads_the_attempt_of_the_next_end_and_not_only_the_newest_hundred(poller, monkeypatch):
+def blocked_behind_a_hundred(poller, monkeypatch):
+    """Give an uncertain attempt at the next end of the enabled activation, and 104 later attempts."""
     activate(poller)
     poller.recent.clock.advance(hours=2)
     simulate(monkeypatch, [(500, b'{}', {})])
     poller.run_due(WORKER)
+    [blocking] = view(poller)['attempts']
     with poller.db.connect() as connection:
         # The producer of the copied attempt is `run_due`; the 104 later attempts are made by the test.
         connection.execute("INSERT INTO monitoring_poll_occurrences(id,activation_id,workspace_id,topic_key,window_end,topic_revision_id,state,acquisition,"
                            "initiated_by,actor_kind,recorded_at) SELECT gen_random_uuid(),activation_id,workspace_id,topic_key,window_end+make_interval(hours=>n),"
                            "topic_revision_id,'uncertain','{}',initiated_by,actor_kind,recorded_at FROM monitoring_poll_occurrences, generate_series(1,104) n")
+    return blocking
+
+
+def test_e20_the_state_reads_the_attempt_of_the_next_end_and_not_only_the_newest_hundred(poller, monkeypatch):
+    blocked_behind_a_hundred(poller, monkeypatch)
     shown = view(poller)
     assert len(shown['attempts']) == 100 and shown['attempt_count'] == 105
     assert ELEVEN not in [row['window_end'] for row in shown['attempts']]
     assert shown['polling_state'] == 'interval_blocked'
     # The next boundary has no attempt: 105 boundaries from 11:00 are used.
     assert shown['suggested_first_window_end'] == '2026-11-01T20:00:00+00:00'
+
+
+def test_e20_mr2_carries_the_blocking_attempt_beyond_the_newest_hundred(poller, monkeypatch):
+    blocking = blocked_behind_a_hundred(poller, monkeypatch)
+    assert (blocking['window_end'], blocking['state']) == (ELEVEN, 'uncertain') and blocking['operation_id']
+    shown = view(poller)
+    assert len(shown['attempts']) == 100
+    assert blocking['occurrence_id'] not in [row['occurrence_id'] for row in shown['attempts']]
+    assert shown['blocking_attempt'] == blocking
+    m1 = M1(poller.recent)
+    data = m1.data('/topics/cushion')
+    assert data['polling_state'] == 'interval_blocked' and data['blocking_attempt'] == blocking
+
+
+def test_e20_the_blocking_attempt_can_belong_to_an_earlier_activation(poller, monkeypatch):
+    assert view(poller)['blocking_attempt'] is None
+    first = activate(poller)['activation_id']
+    assert view(poller)['blocking_attempt'] is None
+    poller.recent.clock.advance(hours=2)
+    simulate(monkeypatch, [(500, b'{}', {})])
+    poller.run_due(WORKER)
+    poller.deactivate('cushion', OPERATOR, activation_id=first)
+    shown = view(poller)
+    assert (shown['polling_state'], shown['blocking_attempt']) == ('paused', None)
+    # The CLI form of the activation permits an end that has an attempt of the first activation.
+    second = activate(poller, request_id='second', runnable=False)['activation_id']
+    shown = view(poller)
+    assert shown['polling_state'] == 'interval_blocked' and first != second
+    assert (shown['blocking_attempt']['activation_id'], shown['blocking_attempt']['window_end']) == (first, ELEVEN)
 
 
 def test_e118_an_end_older_than_seven_days_stalls_the_activation(poller):

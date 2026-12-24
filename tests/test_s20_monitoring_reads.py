@@ -65,7 +65,7 @@ def test_ac1_one_topic_before_and_after_an_activation(m1):
     assert {key: value for key, value in data.items() if key not in ('current', 'revisions', 'policy', 'methods')} == {
         'topic_key': 'cushion', 'version': 1, 'revision_count': 1, 'revisions_truncated': False, 'polling_state': 'not_activated', 'stalled_reason': None,
         'activations': [], 'activation_count': 0, 'activations_truncated': False, 'attempts': [], 'attempt_count': 0, 'attempts_truncated': False,
-        'last_collection': None, 'suggested_first_window_end': ELEVEN, 'activation_blockers': [], 'window_count': 0}
+        'blocking_attempt': None, 'last_collection': None, 'suggested_first_window_end': ELEVEN, 'activation_blockers': [], 'window_count': 0}
     listed = m1.data('/topics')
     assert len(listed['policies']) == 1 and data['policy'] == listed['policies'][0] and data['methods'] == listed['methods']
     assert body['allowed_actions'] == ['configure_topic', 'activate_topic', 'collect_offline', 'assess_volume', 'assess_controversy']

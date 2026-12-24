@@ -534,6 +534,23 @@ test('AC14: a new topic opens its topic view with one history entry', async () =
   assert.equal(m.one('[name="topic_key"]').value, '');
 });
 
+test('E20: interval_blocked shows the state and the cost link of a blocking attempt older than the newest 100', async () => {
+  const blocking = recorded('topicActive').data.attempts[0], cost = `/costs/${blocking.operation_id}`;
+  assert.equal(blocking.operation_id.slice(0, 8), 'f6a2be5d');
+  const later = Array.from({length: 100}, (_, index) => ({...copy(blocking), occurrence_id: `00000000-0000-4000-9000-${String(index).padStart(12, '0')}`,
+    operation_id: null, state: 'discarded', window_end: new Date(Date.parse('2026-10-29T00:00:00Z') + (100 - index) * 3_600_000).toISOString().replace('.000Z', '+00:00')}));
+  const cases = {newest: {}, older: {attempts: later, attempt_count: 105, attempts_truncated: true}};
+  for (const [name, change] of Object.entries(cases)) {
+    const m = await mounted({server: {[TOPIC]: recorded('topicActive', data => Object.assign(data, {blocking_attempt: blocking}, change))}});
+    const panel = m.panel('polling-state'), states = m.within(panel, '[data-monitoring-value="state"]'), links = m.within(panel, `[href="${cost}"]`);
+    assert.deepEqual([states.length, links.length], [1, 1], name);
+    assert.equal(states[0].getAttribute('data-value'), 'uncertain', name);
+    assert.equal(links[0].textContent, EN.t('monitoring.attempt.costLink'), name);
+  }
+  const clear = await mounted({server: {[TOPIC]: recorded('topicActive', data => Object.assign(data, {polling_state: 'active', blocking_attempt: null}))}});
+  assert.equal(clear.within(clear.panel('polling-state'), '[data-monitoring-value="state"]').length, 0);
+});
+
 test('E146: the confirmation shows the version and the first interval as text and sends exactly them', async () => {
   const m = await mounted({command: result('activated')});
   await m.click('[data-action="openActivation"]');
