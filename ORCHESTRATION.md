@@ -154,6 +154,19 @@ transcript persistence; Codex agents do not and need their launcher). The reposi
 - **Approvals:** see section 1; the existing approvals are the branches `approval/*` and the trust-store entries.
 - **Verification habit:** after every agent report, check the claim with a script or a file read (tally lines against ledger rows, hashes against git objects, counts against manifests, diffs against the base). Agents have been wrong in small ways every ticket.
 
+### Second writer (implementor2)
+
+The owner decided on 2026-12-24 to run a second Implementor in parallel, for another ticket. It is an exception to the managed flow:
+
+- **Not managed.** `implementor2` works in the plain git worktree `/Users/makinarocks/smi-b` on the branch `integration/pilot-roadmap-b`. Its launcher is `~/smilaunch/ri2`. The first Implementor keeps its managed flow.
+- **Terminal record.** Its handle is in `P/harness/roles-writer2.json`, never in `roles.json`: the managed tool refuses a `roles.json` with one more terminal, and then all three managed roles stop. `agents.py ensure --role implementor2` creates the file and prints the commit command. `agents.py` keeps its Orca tab `Implementor 2`.
+- **Unrouted tickets.** Render with `render.py --writer2 …`, never with `--route`. Dispatch with `P/tools/dispatch.sh implementor2 <ticket> <phase>` and wait with `wait_role.sh` (`wait.sh` does not know this role). The result is `P/dispatch/<name>.result.md` in the control checkout.
+- **Own database.** It uses `smi_h2_implementor2` through `P/tools/dbtest_lock.sh --env-db H2_IMPLEMENTOR2_DB -- COMMAND`, with no global lock. The variable is in `~/.config/smi/h2-db.env`.
+- **Merge rule.** Both branches start from the coord head. You merge them into coord one at a time. After each merge, each writer runs `git merge --ff-only coord/pilot-roadmap` at the start of its next ticket. A branch with commits that are not in coord cannot fast-forward: merge that branch into coord first.
+- **Disjoint files.** The two open tickets must not name the same file. Compare their file lists before each dispatch. A writer that needs a file of the other ticket returns QUESTION.
+- **Shared trust store.** Both worktrees use one `.git`, thus one trust store. Install approval entries one at a time.
+- **Reviews stay serial.** One Reviewer and one Validator serve both writers. Start the review of one ticket after the review of the other ticket ends.
+
 ### Answerer cards (light role, since 2026-11-23)
 
 The owner wants the Answerer to be a decider with product intuition who knows the requirements and the proposals, not the implementation. A heavy Answerer once read the whole contract (90 KB) and its old decision files for two small questions and hit the Codex 5-hour limit before it wrote anything. Since 2026-11-23 the Answerer runs on Claude Code (Fable 5.2, high effort; launcher `ra`, preflight phase `answer` costs no Codex), so its dispatches no longer need Codex quota. The brief, the cards and the rules stay the same.
