@@ -14,7 +14,7 @@ import {ERROR, RETRY} from './registry.mjs';
 import {UNAVAILABLE} from './freshness.mjs';
 import {staleBoundMs} from './discovery.mjs';
 import {registerInspectorKind} from './workspace.mjs';
-import {METRIC_MEANING, MONITORING_DISPLAY as M, MONITORING_FIELD_TEXT as LABEL, STATEMENT_ITEMS, countDisplay, monitoringDisplay, monitoringDisplayAt,
+import {METRIC_MEANING, MONITORING_DISPLAY as M, MONITORING_FIELD_TEXT as LABEL, MONITORING_MAPS, STATEMENT_ITEMS, countDisplay, monitoringDisplay, monitoringDisplayAt,
   monitoringDisplayAttributes} from './monitoring-display.mjs';
 import {CONFLICT_EVENT, INTEGER_SETTINGS, NEW_TOPIC, SETTINGS, fieldErrors, initialMonitoring, isDirty, newTopicRead, newerVersion, offers,
   reduceMonitoring, topicRead} from './monitoring-form.mjs';
@@ -1013,7 +1013,9 @@ export function mountMonitoring({document, api, translator, freshness, inspector
   function capabilityNodes(k, entry) {
     const nodes = [k.text('h2', tr => tr.t('monitoring.capability.title'))], kind = M.capability;
     if (entry.state !== 'shown') return [...nodes, ...stateNodes(k, entry.state, retry('source-capability:x-recent-search'))];
-    return [...nodes, ...k.fields(kind, entry.data, 'route_id', 'label', 'operations', 'task_integration'),
+    // The registry label is an English sentence, so the label is the catalog text of the route (AC16).
+    const route = entry.data.route_id, label = Object.hasOwn(MONITORING_MAPS.route, String(route)) ? route : null;
+    return [...nodes, ...k.fields(kind, {...entry.data, label}, 'route_id', 'label', 'operations', 'task_integration'),
       ...k.fields(kind.fields.readiness, entry.data.readiness, 'installed', 'configuration', 'permission', 'access', 'activation', 'manifest_check', 'missing_prerequisites')];
   }
   function revisionNodes(k, data) {

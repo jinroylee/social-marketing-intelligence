@@ -136,7 +136,7 @@ export const MONITORING_DISPLAY = Object.freeze({
     owner_id: DATA, created_at: TIME, truncated_fields: IDS})), investigation_count: COUNT, investigations_truncated: FLAG}),
   health: record({instances: list(record({instance_id: DATA, state: required('instanceState'), heartbeat_at: TIME,
     components: record({polling: COMPONENT, volume: COMPONENT})})), instance_count: COUNT, instances_truncated: FLAG, checked_at: TIME}),
-  capability: record({route_id: DATA, label: DATA, operations: list(required('operation')), task_integration: required('taskIntegration'),
+  capability: record({route_id: DATA, label: required('route'), operations: list(required('operation')), task_integration: required('taskIntegration'),
     readiness: record({installed: FLAG, configuration: required('configuration'), permission: required('permission'), access: required('access'),
       activation: required('activationFacet'), manifest_check: required('manifestCheck'),
       missing_prerequisites: list(Object.freeze({kind: 'prerequisite', maps: Object.freeze([MONITORING_MAPS.prerequisite])}))})}),
