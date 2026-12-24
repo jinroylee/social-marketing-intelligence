@@ -397,6 +397,21 @@ test('E101: a window that is latest and selected has both marks, also in the sta
   assert.equal(m.all('[data-history-field="marks"]')[1].textContent, 'Latest, Selected');
 });
 
+test('E131, AC15: a window with no start has no marker: the keys pass over it, the chart keeps one tab stop, and the table selects it', async () => {
+  for (const clock of ['12:00', '07:00', '06:00']) {
+    const m = await mounted({server: {[POSTS]: answer('page', data => { data.intervals.find(row => row.interval_key === key(clock)).interval_start = null; })}});
+    const drawn = ['06:00', '07:00', '08:00', '12:00'].filter(item => item !== clock);
+    assert.equal(m.point(clock), null);
+    assert.deepEqual(m.tabStops(), [key(drawn.at(-1))], clock);
+    m.point(drawn.at(-1)).focus();
+    m.send(m.active(), 'Home');
+    focused(m, m.point(drawn[0]), clock);
+    for (const next of drawn.slice(1)) { m.send(m.active(), 'ArrowRight'); focused(m, m.point(next), next); }
+    await m.press(m.all('[data-history-action="select"]').find(node => node.getAttribute('aria-label')?.includes(clock) || node.textContent.includes(clock)));
+    assert.deepEqual([m.place.search, m.tabStops()], [`?window=${id(clock)}`, [key(drawn.at(-1))]]);
+  }
+});
+
 test('E121: an accepted collection starts no read of the history before the timer', async () => {
   const m = await mounted({command: () => recorded('collected')});
   m.type('[name="window_end"]', '2026-10-28T09:00:00Z');

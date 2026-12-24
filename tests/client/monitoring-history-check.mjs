@@ -21,11 +21,14 @@ import {createHash} from 'node:crypto';
 import {pathToFileURL} from 'node:url';
 
 const id = number => `00000000-0000-4000-8000-${String(number).padStart(12, '0')}`;
-const window = number => ({interval_key: `window:${number}`, window_id: id(number)});
+const TIMES = {interval_start: '2026-10-28T05:00:00+00:00', interval_end: '2026-10-28T06:00:00+00:00'};
+const window = number => ({interval_key: `window:${number}`, window_id: id(number), ...TIMES});
+/** A window whose stored start cannot be read (E131): the table can select it, and the chart has no point for it. */
+const noStart = number => ({...window(number), interval_start: null});
 const missed = number => ({interval_key: `missed:${number}`, window_id: null});
-/** The pages of the server before and after the second writer. Page 1 holds the latest window, page 2 does not, page 3 has no window. */
-const PAGES = [[[missed(90), window(9), window(8)], [window(7), missed(60), window(5)], [missed(20), missed(10)]],
-  [[window(10), missed(90), window(9)], [window(8), window(7), missed(60)], [window(5), missed(20)]]];
+/** The pages of the server before and after the second writer. Page 1 holds the latest window, page 2 does not, page 3 has no window at first. */
+const PAGES = [[[missed(90), window(9), window(8)], [noStart(7), missed(60), window(5)], [missed(20), missed(10)]],
+  [[noStart(10), missed(90), window(9)], [window(8), noStart(7), missed(60)], [window(5), missed(20)]]];
 const REASONS = ['expired', 'withheld', 'invalid_metadata'];
 export const ALPHABET = ['openA', 'openB', 'leave', 'selectAddress', 'clearAddress', 'metric', 'size', 'older', 'newest', 'retry', 'tableOpen', 'tableClose', 'focus', 'moveOlder',
   'moveNewer', 'moveOldest', 'moveNewest', 'select', 'timer', 'writer', 'policy', 'restart', 'fault', 'answer', 'refused', 'lost', 'otherAnswer', 'otherRefused', 'otherLost',
@@ -43,11 +46,12 @@ function serve(server, read) {
 const FRESH = {metric: 'posts', size: 12, cursor: null, page: null, failed: false, selection: null, focus: null, notice: false, table: false};
 const keyOf = facts => (facts.topic === null ? null : ['monitoring-history', facts.topic, facts.metric, facts.size, facts.cursor ?? ''].join(':'));
 const windowsOf = facts => (facts.page === null ? [] : facts.page.intervals.filter(row => row.window_id !== null));
+const pointsOf = facts => windowsOf(facts).filter(row => row.interval_start !== null);
 const ENDED = {page: null, focus: null};
 
 /** The facts of AC13 after one event, and the effects that the event must have. */
 function expected(before, event) {
-  const facts = {...before}, effects = [], rows = windowsOf(before).map(row => row.interval_key), at = rows.indexOf(before.focus);
+  const facts = {...before}, effects = [], rows = pointsOf(before).map(row => row.interval_key), at = rows.indexOf(before.focus);
   const read = change => {
     const old = keyOf(facts);
     Object.assign(facts, change);
@@ -73,12 +77,15 @@ function expected(before, event) {
     case 'focus': if (rows.includes(event.row)) facts.focus = event.row; break;
     case 'move': move({older: Math.min(at + 1, rows.length - 1), newer: Math.max(at - 1, 0), oldest: rows.length - 1, newest: 0}[event.to]); break;
     case 'select':
-      if (rows.includes(event.row)) { facts.focus = event.row; effects.push({kind: 'select', window: before.page.intervals.find(row => row.interval_key === event.row).window_id}); }
+      for (const row of windowsOf(before).filter(item => item.interval_key === event.row)) {
+        if (rows.includes(event.row)) facts.focus = event.row;
+        effects.push({kind: 'select', window: row.window_id});
+      }
       break;
     case 'answer': {
       facts.page = event.page;
       facts.failed = false;
-      const shown = windowsOf(facts), latest = shown.find(row => row.window_id === event.page.latest_window_id);
+      const shown = pointsOf(facts), latest = shown.find(row => row.window_id === event.page.latest_window_id);
       if (!shown.some(row => row.interval_key === before.focus)) facts.focus = (latest ?? shown[0])?.interval_key ?? null;
       break;
     }
@@ -100,7 +107,7 @@ function expected(before, event) {
 
 /** The control table of AC13 for the facts. */
 const table = facts => ({metric: facts.topic !== null, size: facts.topic !== null, table: facts.topic !== null, older: facts.page !== null && facts.page.next_cursor !== null,
-  newest: facts.topic !== null && facts.cursor !== null, retry: facts.failed, rows: windowsOf(facts).map(row => row.interval_key)});
+  newest: facts.topic !== null && facts.cursor !== null, retry: facts.failed, rows: windowsOf(facts).map(row => row.interval_key), points: pointsOf(facts).map(row => row.interval_key)});
 
 export function checkHistory({reduceHistory, initialHistory, offers, readKey}, {depth = 9, limit = 400_000, firstOnly = false} = {}) {
   const started = process.hrtime.bigint(), violations = {}, paths = {}, seen = new Set(), controls = {};
@@ -146,9 +153,9 @@ export function checkHistory({reduceHistory, initialHistory, offers, readKey}, {
       act('size', {type: 'size', size: facts.size === 12 ? 6 : 12});
       act(facts.table ? 'tableClose' : 'tableOpen', {type: 'table', open: !facts.table});
       for (const name of ['older', 'newest', 'retry']) if (offered[name]) act(name, {type: name});
-      if (offered.rows.length) {
-        act('focus', {type: 'focus', row: offered.rows.at(-1)});
-        act('select', {type: 'select', row: offered.rows.at(-1)});
+      for (const row of offered.rows) act('select', {type: 'select', row});
+      if (offered.points.length) {
+        act('focus', {type: 'focus', row: offered.points.at(-1)});
         for (const to of ['older', 'newer', 'oldest', 'newest']) act(`move${to[0].toUpperCase()}${to.slice(1)}`, {type: 'move', to});
       }
       // The timer of the freshness controller: one more read of the shown key.
@@ -177,8 +184,8 @@ export function checkHistory({reduceHistory, initialHistory, offers, readKey}, {
     const offered = table(w.facts);
     for (const [name, on] of Object.entries(offered)) if (on === true || Array.isArray(on) && on.length) controls[name] = (controls[name] ?? 0) + 1;
     const events = [...['older', 'newest', 'retry'].filter(name => !offered[name]).map(type => ({type})), ...(offered.metric ? [] : [{type: 'metric', metric: 'stub'}, {type: 'size', size: 6}, {type: 'table', open: true}]),
-      {type: 'size', size: 7}, {type: 'select', row: 'missed:90'}, {type: 'focus', row: 'missed:90'}, {type: 'select', row: 'window:99'},
-      ...(offered.rows.length ? [] : ['older', 'newer', 'oldest', 'newest'].map(to => ({type: 'move', to})))];
+      {type: 'size', size: 7}, {type: 'select', row: 'missed:90'}, {type: 'focus', row: 'missed:90'}, {type: 'select', row: 'window:99'}, {type: 'focus', row: 'window:7'}, {type: 'focus', row: 'window:10'},
+      ...(offered.points.length ? [] : ['older', 'newer', 'oldest', 'newest'].map(to => ({type: 'move', to})))];
     for (const event of events) {
       const result = reduceHistory(w.state, event);
       if (result.state !== w.state || result.effects.length) return `not offered: ${event.type}`;

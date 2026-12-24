@@ -20,13 +20,14 @@ const copy = value => structuredClone(value);
 const clock = row => new Date(row.end).toISOString().slice(11, 16);
 const DAY = '2026-10-28';
 
-test('AC16, E87: each order of the events to the default depth keeps each rule', () => {
-  const report = checkHistory(history);
+test('AC16, E87: each order of the events to the default depth keeps each rule', t => {
+  const report = checkHistory(history), {states, transitions, depth, seconds, controls} = report;
+  t.diagnostic(`interval history checker: ${JSON.stringify({states, transitions, depth, seconds, controls})}`);
   assert.deepEqual(report.violations, {});
   assert.deepEqual(ALPHABET.filter(name => !report.seen.includes(name)), []);
   assert.deepEqual([report.depth, report.exhausted], [9, true]);
   assert.ok(report.states > 100_000, String(report.states));
-  for (const name of ['metric', 'size', 'table', 'older', 'newest', 'retry', 'rows']) assert.ok(report.controls[name] > 100, name);
+  for (const name of ['metric', 'size', 'table', 'older', 'newest', 'retry', 'rows', 'points']) assert.ok(report.controls[name] > 100, name);
 });
 
 const TURN = 'return turn(state, {metric, cursor: null, notice: false});', SIZE = 'return turn(state, {size, cursor: null, notice: false});';
@@ -60,8 +61,11 @@ const MUTATIONS = [
   ['HF6 the row leaves the page', 'HF6', 'if (rows.some(item => item.row === before)) return before;', 'if (before !== null) return before;'],
   ['HF6 move', 'HF6', 'older: Math.min(at + 1, last), newer: Math.max(at - 1, 0)', 'older: Math.max(at - 1, 0), newer: Math.min(at + 1, last)'],
   ['HF6 Home and End', 'HF6', 'oldest: last, newest: 0', 'oldest: 0, newest: last'],
-  ['HF6 focus', 'HF6', 'offers(state).rows.includes(row) ? changed(state, {focus: row}) : state', 'state'],
-  ['HF6 select', 'HF6', "step(changed(state, {focus: row}), {kind: 'select'", "step(state, {kind: 'select'"],
+  ['HF6 focus', 'HF6', 'offers(state).points.includes(row) ? changed(state, {focus: row}) : state', 'state'],
+  ['HF6 select', 'HF6', "step(changed(state, {focus: item.drawn ? row : state.focus}), {kind: 'select'", "step(state, {kind: 'select'"],
+  ['HF6 select of a row with no point', 'HF6', 'item.drawn ? row : state.focus', 'row'],
+  ['HF6 focus of a row with no point', 'not offered: focus', 'offers(state).points.includes(row)', 'offers(state).rows.includes(row)'],
+  ['HF6 page with a row with no point', 'HF6', 'selectable(page).filter(item => item.drawn)', 'selectable(page)'],
   ['HF6 page entry ended', 'HF6', ENDED, 'return step(changed(state, {page: null, failure: reason}));'],
   ['HF7 restart notice', 'HF7', 'turn(state, {cursor: null, notice: true})', 'turn(state, {cursor: null})'],
   ['HF7 metric chosen', 'HF7', TURN, 'return turn(state, {metric, cursor: null});'],
@@ -86,6 +90,7 @@ const MUTATIONS = [
   ['offers older', 'offers older', "older: typeof state.page?.next_cursor === 'string'", 'older: state.page !== null'],
   ['offers newest', 'offers newest', 'newest: open && state.cursor !== null', 'newest: open'],
   ['offers retry', 'offers retry', 'retry: open && state.failure !== null', 'retry: open && state.page === null'],
+  ['offers points', 'offers points', 'filter(item => item.drawn).map(item => item.row)};', 'map(item => item.row)};'],
   ['offers rows', 'offers rows', 'rows: selectable(state.page).map(item => item.row)', 'rows: items(state.page?.intervals).map(item => item.interval_key)'],
 ];
 /** Import the reducer with one text changed. The module comes from memory, so its relative imports get absolute addresses. */
@@ -241,7 +246,7 @@ test('E113: a line needs a value at both ends and `joins_previous` of the newer 
   assert.equal(layoutOf(...rows).lines.length, 0);
 });
 
-test('E41, E135: one row fills the range; a row with no start has no point, and no start at all gives no chart', () => {
+test('E41, E129, E130: one row fills the range; a row with no start has no point, and no start at all gives no chart', () => {
   const [point] = layoutOf(row(at('05:00'), at('06:00'), 3)).points;
   assert.deepEqual([point.x, point.y], [704, 16]);
   assert.equal(layoutOf(row(null, at('06:00'), 3), row(at('04:00'), at('05:00'), 1)).points.length, 1);
