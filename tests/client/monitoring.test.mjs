@@ -765,3 +765,46 @@ test('AC14: a wrong number stops the save, names its field and moves no text', a
   assert.equal(m.one('[name="cadence_minutes"]').value, '1.5');
   assert.equal(m.all('[data-field-error]').length, 1);
 });
+
+test('sign-off: a stored unknown reason with markup makes no element and shows no raw text', async () => {
+  const bad = '<script>live_x_unavailable</script>';
+  const m = await mounted({server: {[TOPIC]: recorded('topicActive', data => { data.attempts[0].reason = bad; })}});
+  const reasons = m.all('[data-attempt-id] [data-monitoring-value="reason"]');
+  assert.equal(reasons.length, recorded('topicActive').data.attempts.length);
+  assert.deepEqual([reasons[0].textContent, reasons[0].getAttribute('data-value')], ['Unrecognized value', bad]);
+  assert.equal(m.document.elements().filter(node => node.tagName === 'SCRIPT').length, 0);
+  assert.equal(m.visible().includes('<script>'), false);
+});
+
+test('sign-off: the controversy list names its results provisional, and lost support shows no position', async () => {
+  const list = await mounted({path: '/monitoring/semantic-assessments'});
+  assert.ok(list.visible().toLowerCase().includes('provisional'));
+  const path = `/monitoring/semantic-assessments/${IDS.controversy}`, positions = m => m.all('[data-judgment] [data-monitoring-value="position"]').length;
+  assert.equal(positions(await mounted({path})), 10);
+  const lost = await mounted({path, server: {[`/monitoring/assessments/controversy/${IDS.controversy}`]: recorded('controversyLost')}});
+  assert.equal(positions(lost), 0);
+  for (const name of ['quality_concern', 'quality_counterposition']) assert.equal(lost.text(`[data-monitoring-value="${name}"]`), 'None', name);
+  assert.equal(lost.document.elements().some(node => node.getAttribute('data-value') === 'quality_concern'), false);
+});
+
+test('sign-off: a refused assessment keeps the window IDs, shows its reason, and the next command has a new request ID', async () => {
+  const forms = [['assessVolume', {detection_window_id: IDS.periodic, baseline_window_id: IDS.window}, 'detection_request_conflict'],
+    ['assessControversy', {window_id: IDS.window}, 'semantic_request_conflict']];
+  for (const [action, values, used] of forms) for (const [code, reason] of [['invalid_request', 'invalid_monitoring_request'], ['conflict', used]]) {
+    const m = await mounted({command: () => recorded('versionConflict', (_, envelope) => {
+      Object.assign(envelope.error, {code, reason});
+      delete envelope.error.expected_head;
+      delete envelope.error.current_head;
+    })});
+    for (const [name, value] of Object.entries(values)) m.type(`[name="${name}"]`, value);
+    for (let sent = 1; sent <= 2; sent += 1) {
+      await m.click(`[data-action="${action}"]`);
+      assert.equal(m.commands.length, sent, `${action} ${reason}`);
+      assert.equal(m.text('[data-monitoring-result]'), EN.t('monitoring.result.refused', {reason: EN.t(`monitoring.reason.${reason}`)}), `${action} ${reason}`);
+      for (const [name, value] of Object.entries(values)) assert.equal(m.one(`[name="${name}"]`).value, value, name);
+      if (code === 'conflict') await m.click('[data-action="reload"]');
+    }
+    assert.deepEqual(m.commands.map(command => command.body.payload), [values, values]);
+    assert.notEqual(m.commands[0].body.request_id, m.commands[1].body.request_id);
+  }
+});
