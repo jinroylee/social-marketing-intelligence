@@ -111,6 +111,17 @@ def alerts(served_app):
                 'controversy': '/monitoring/semantic-alerts/' + m1.judge(second)['alert_id']}, second
 
 
+def test_s20_r1_c3_the_assess_volume_link_of_each_kept_page_opens_the_topic_view(served_app, alerts):
+    _, app, client = served_app
+    _, paths, window = alerts
+    investigation = app.alert_investigations.investigate('quantitative', paths['volume'].rsplit('/', 1)[1], OPERATOR, request_id='c3')['investigation_id']
+    # The volume pages embed the baseline and the detection window, each other page one window.
+    for path, windows in (('/monitoring/windows/' + window, 1), (paths['volume'], 2), (paths['controversy'], 1), ('/monitoring/alert-investigations/' + investigation, 2)):
+        status, _, page = request(client.url, path=path)
+        assert status == 200
+        assert re.findall(r'<a href="([^"]*)">Assess volume</a>', page) == ['/monitoring/topics/cushion'] * windows, path
+
+
 def test_s20_r1_c4_the_kept_alert_pages_render_damaged_values(served_app, alerts):
     recent, app, client = served_app
     _, paths, window = alerts
