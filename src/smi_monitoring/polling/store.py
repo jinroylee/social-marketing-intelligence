@@ -218,8 +218,8 @@ class RecentPolling:
         attempts = cursor.execute(_ATTEMPTS + 'ORDER BY o.window_end DESC LIMIT 100', (self.workspace_id, key)).fetchall()
         state, blocking = self.topic_state(moment, topic), None
         if state['polling_state'] == 'interval_blocked':
-            blocking = cursor.execute(_ATTEMPTS + 'AND o.window_end=(SELECT next_window_end FROM monitoring_poll_activations WHERE workspace_id=%s AND topic_key=%s AND enabled)',
-                                      (self.workspace_id, key, self.workspace_id, key)).fetchone()
+            end = self._enabled(connection, key)['next_window_end']
+            blocking = cursor.execute(_ATTEMPTS + 'AND o.window_end=%s', (self.workspace_id, key, end)).fetchone()
         settings = moment.settings(topic)
         boundary = None if settings is None else self._next_boundary(moment, key, settings['cadence_minutes'])
         return {**state,

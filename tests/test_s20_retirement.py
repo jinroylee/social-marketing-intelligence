@@ -11,6 +11,7 @@ from s20_support import M1, digest, live_topic
 from smi_ingestion.evidence import EvidenceError
 from smi_monitoring.alerts import QuantitativeAlerts, VolumeThreshold
 from test_recent_monitoring import OPERATOR, SETTINGS, no_external_io as recent_no_external_io
+from test_monitoring_promotion import prepared
 from test_review import request
 from test_s19_live_volume import offline_window, review_app
 from test_s19_r2_fixes import tamper_sql
@@ -126,19 +127,20 @@ def test_s20_r1_c4_the_kept_alert_pages_render_damaged_values(served_app, alerts
         connection.execute("UPDATE monitoring_semantic_assessments SET recorded_at='infinity',limitations='7',judgments='7'")
     for path in pages:
         status, _, page = request(client.url, path=path)
-        assert status == 200 and 'DAMAGED' not in page and 'infinity' in page, path
+        assert status == 200 and 'DAMAGED' not in page, path
+        assert ('infinity' if path != '/inbox' else '&lt;unreadable stored json&gt;') in page, path
 
 
-def test_s20_r1_c4_a_promotion_keeps_the_digits_and_refuses_an_unreadable_time(served_app):
-    recent, app, _ = served_app
-    window = save_live_window(recent, OPERATOR, DETECTION_END, posts_in(DETECTION_END, 2))
-    first, second = [row['observation_id'] for row in recent.read_window(window, OPERATOR)['observations']]
+@pytest.mark.clock_sensitive
+def test_s20_r1_c4_a_promotion_keeps_the_digits_and_refuses_an_unreadable_time(stack, tmp_path):
+    recent, promotion, window = prepared(stack, tmp_path)
+    first, second = [row['observation_id'] for row in window['observations']]
     with recent.db.connect() as connection:
-        # The rows are made by `save_live_window`; the test writes values that the readers refuse.
+        # The rows are made by `RecentMonitoring.poll`; the test writes values that the readers refuse.
         connection.execute("UPDATE recent_x_observations SET acquisition=jsonb_set(acquisition,'{bytes_read}',repeat('9',5000)::jsonb) WHERE id=%s", (first,))
         connection.execute("UPDATE recent_x_observations SET captured_at='infinity' WHERE id=%s", (second,))
-    assert app.promotions.promote(window, (first,), OPERATOR, request_id='digits')['status'] == 'published'
+    assert promotion.promote(window['window_id'], (first,), OPERATOR, request_id='digits')['status'] == 'published'
     before = digest(recent.db)
-    with pytest.raises(EvidenceError):
-        app.promotions.promote(window, (second,), OPERATOR, request_id='time')
-    assert digest(recent.db) == before
+    with pytest.raises(EvidenceError) as refused:
+        promotion.promote(window['window_id'], (second,), OPERATOR, request_id='time')
+    assert str(refused.value) == 'invalid_recent_x_time' and digest(recent.db) == before

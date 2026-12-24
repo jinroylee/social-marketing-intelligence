@@ -169,6 +169,8 @@ In one M1 screen, a marketer configures and explicitly activates an independent 
    - A read makes no source, model or KB call. The installed removal of expired, withdrawn or denied bodies and judgments during a read stays.
 7. **AC7 — Damaged stored values.** (S20 §Failure and recovery; AT §Shared contract)
    - Each M1 read answers 200 when one stored JSON document, number or time on its path is damaged, and the damaged field is the M1 unreadable value. The other fields of the body keep their values.
+   - A window with a member whose `captured_at`, `published_at` or `imported_at` cannot be read supports no finding, and the read purges no judgment (S20-R1-C4).
+   - The older reads (`read_window`, `read_window_in_transaction`, `read_observation`, `timeline`, `read_alert`, `read_assessment`, `history` and `notifications`) hold text in place of a damaged value: the digits of an integer of more than 4,300 digits, and the stored text of a window or capture time that Python cannot hold. The kept window and alert pages show this text and answer 200 (S20-R1-C4).
    - A policy document that cannot be read permits no purpose, is never reconciled and purges no body. Each capture under it has `state` `permission_denied`.
    - A topic whose current settings, or an activation whose `configuration`, cannot be read offers no `activate_topic` and no `collect_offline`. MC2 and MC4 for it are 409 `monitoring_state_unreadable` and write nothing. MC1 and MC3 stay offered. `run_due` for it returns `waiting` with reason `monitoring_poll_reactivation_required` and makes no request.
    - An assessment with a damaged `method` keeps the installed `method_version_unsupported` result.

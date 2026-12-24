@@ -1,7 +1,8 @@
 """The public documents of one stored capture and one stored window; pure projections of a loaded row.
 
 A row that a marked cursor loaded can hold `DAMAGED` in place of a value. The document then
-holds the same marker, and the reader shows that field as unreadable.
+holds the same marker, and the reader shows that field as unreadable. A row of a text cursor
+holds text in that place, for the older reads that the English pages show.
 """
 
 from typing import Any
@@ -20,8 +21,8 @@ _CONFIGURATION = ('query', 'cadence_minutes', 'max_records', 'source_policy_id')
 
 
 def iso(value: Any) -> Any:
-    """Return the ISO text of a stored time, None, or `DAMAGED`."""
-    return value if value is None or value is DAMAGED else value.isoformat()
+    """Return the ISO text of a stored time, None, `DAMAGED`, or the stored text of a time that Python cannot hold."""
+    return value if value is None or value is DAMAGED or isinstance(value, str) else value.isoformat()
 
 
 def observation_document(row: dict, permitted: bool) -> dict:
@@ -50,6 +51,8 @@ def window_readable(window: dict) -> bool:
     if not set(_CONFIGURATION) <= set(configuration) or not isinstance(coverage.get('collection_status'), str):
         return False
     if DAMAGED in (window['window_start'], window['window_end'], window['imported_at']):
+        return False
+    if any(DAMAGED in (row['captured_at'], row['published_at'], row['imported_at']) for row in window['observations']):
         return False
     return all(row['body'] is None or body_readable(row['body']) for row in window['observations'])
 

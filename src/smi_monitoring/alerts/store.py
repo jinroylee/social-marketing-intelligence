@@ -10,7 +10,7 @@ from psycopg import sql
 from psycopg.types.json import Jsonb
 
 from smi_ingestion.evidence import EvidenceError
-from smi_ingestion.stored_json import DAMAGED, bounded, marked_cursor
+from smi_ingestion.stored_json import DAMAGED, as_text, bounded, marked_cursor
 from smi_monitoring.contracts import require
 from smi_monitoring.recent import RecentMonitoring, live_page_sample
 from smi_monitoring.recent.documents import iso, recorded_window, window_readable
@@ -210,8 +210,8 @@ class QuantitativeAlerts:
         with self.db.connect() as connection:
             connection.execute(Path(__file__).with_name('schema.sql').read_text())
 
-    def _windows(self, moment, row, purpose):
-        return {name: moment.window(row[name + '_window_id'], purpose) if row[name + '_window_id'] else None for name in ('baseline', 'detection')}
+    def _windows(self, moment, row, purpose, *, as_text=False):
+        return {name: moment.window(row[name + '_window_id'], purpose, as_text=as_text) if row[name + '_window_id'] else None for name in ('baseline', 'detection')}
 
     def _count(self, connection, table):
         return connection.execute(sql.SQL('SELECT count(*) AS n FROM {} WHERE workspace_id=%s').format(sql.Identifier(table)), (self.workspace_id,)).fetchone()['n']
@@ -259,7 +259,7 @@ class QuantitativeAlerts:
             previous = connection.execute('SELECT * FROM monitoring_detection_requests WHERE workspace_id=%s AND request_id=%s', (self.workspace_id, request_id)).fetchone()
             if previous:
                 require(previous['request_digest'] == request_digest, codes.DETECTION_REQUEST_CONFLICT)
-                return {'status': 'duplicate', 'assessment': self._read(moment, previous['assessment_id'])}
+                return {'status': 'duplicate', 'assessment': self._text(moment, previous['assessment_id'])}
             row = connection.execute('SELECT id FROM monitoring_volume_assessments WHERE workspace_id=%s AND pair_digest=%s', (self.workspace_id, pair)).fetchone()
             if row:
                 assessment_id = row['id']
@@ -277,7 +277,7 @@ class QuantitativeAlerts:
                     connection.execute('INSERT INTO monitoring_alerts(id,assessment_id,notification_id,created_at) VALUES (%s,%s,%s,%s)', (uuid.uuid4(), assessment_id, uuid.uuid4(), now))
             require(self._request_available(connection), codes.MONITORING_DETECTION_REQUEST_LIMIT)
             connection.execute('INSERT INTO monitoring_detection_requests(workspace_id,request_id,request_digest,assessment_id) VALUES (%s,%s,%s,%s)', (self.workspace_id, request_id, request_digest, assessment_id))
-            return {'status': 'duplicate' if row else 'assessed', 'assessment': self._read(moment, assessment_id)}
+            return {'status': 'duplicate' if row else 'assessed', 'assessment': self._text(moment, assessment_id)}
 
     def requested(self, request_ids, actor):
         """Return the subset of exact detection request IDs that already have an assessment."""
@@ -292,7 +292,13 @@ class QuantitativeAlerts:
                                       (self.workspace_id, ids)).fetchall()
         return frozenset(r['request_id'] for r in rows)
 
-    def _read(self, moment, assessment_id):
+    def _text(self, moment, assessment_id):
+        """Return the document of `_read` for the older reads and the English pages: text in place of each damaged value."""
+        document = self._read(moment, assessment_id, text_windows=True)
+        limitations = document['limitations']
+        return as_text({**document, 'limitations': [limitations] if limitations is DAMAGED else limitations})
+
+    def _read(self, moment, assessment_id, *, text_windows=False):
         row = marked_cursor(moment.connection).execute('SELECT a.*,l.id AS alert_id,l.notification_id FROM monitoring_volume_assessments a LEFT JOIN monitoring_alerts l ON l.assessment_id=a.id WHERE a.id=%s AND a.workspace_id=%s', (assessment_id, self.workspace_id)).fetchone()
         require(row is not None, codes.MONITORING_ASSESSMENT_NOT_FOUND)
         windows, processing = self._windows(moment, row, 'display'), self._windows(moment, row, 'process')
@@ -314,6 +320,8 @@ class QuantitativeAlerts:
             unavailable = codes.SOURCE_SUPPORT_UNAVAILABLE in limitations
         if unavailable or row['outcome'] == codes.NOT_ASSESSABLE:
             comparison = None
+        if text_windows:
+            windows = self._windows(moment, row, 'display', as_text=True)
         # Alert evidence requires both purposes. Independent recent display reads
         # retain their own narrower permission contract.
         for name, window in windows.items():
@@ -341,7 +349,7 @@ class QuantitativeAlerts:
         """Reopen exact original assessment and current permitted window evidence."""
         actor.require_workspace(self.workspace_id)
         with self.db.connect() as connection:
-            return self._read(self.recent.snapshot(connection), assessment_id)
+            return self._text(self.recent.snapshot(connection), assessment_id)
 
     def assessment(self, moment, assessment_id):
         """Return the `read_assessment` document at the moment of a recent snapshot; `moment.validity()` then covers it."""
@@ -370,7 +378,7 @@ class QuantitativeAlerts:
         with nullcontext(connection) if connection is not None else self.db.connect() as connection:
             row = connection.execute('SELECT a.id FROM monitoring_volume_assessments a JOIN monitoring_alerts l ON l.assessment_id=a.id WHERE l.id=%s AND a.workspace_id=%s', (alert_id, self.workspace_id)).fetchone()
             require(row is not None, codes.MONITORING_ALERT_NOT_FOUND)
-            return self._read(self.recent.snapshot(connection), row['id'])
+            return self._text(self.recent.snapshot(connection), row['id'])
 
     def history(self, actor):
         """List latest 100 assessments including explicit non-alert limitations."""
@@ -378,7 +386,7 @@ class QuantitativeAlerts:
         with self.db.connect() as connection:
             rows = connection.execute('SELECT id FROM monitoring_volume_assessments WHERE workspace_id=%s ORDER BY recorded_at DESC,id DESC LIMIT 100', (self.workspace_id,)).fetchall()
             moment = self.recent.snapshot(connection)
-            return [self._read(moment, r['id']) for r in rows]
+            return [self._text(moment, r['id']) for r in rows]
 
     def notifications(self, actor):
         """Read latest 100 local notifications; an uninstalled optional owner is empty."""
@@ -389,7 +397,7 @@ class QuantitativeAlerts:
             rows = connection.execute('SELECT a.id FROM monitoring_volume_assessments a JOIN monitoring_alerts l ON l.assessment_id=a.id WHERE a.workspace_id=%s ORDER BY l.created_at DESC,l.id DESC LIMIT 100', (self.workspace_id,)).fetchall()
             result, moment = [], self.recent.snapshot(connection)
             for row in rows:
-                assessment = self._read(moment, row['id'])
+                assessment = self._text(moment, row['id'])
                 message = _message(assessment)
                 result.append({'notification_id': assessment['notification_id'], 'alert_id': assessment['alert_id'],
                     'created_at': assessment['recorded_at'], 'href': '/monitoring/alerts/' + assessment['alert_id'],
