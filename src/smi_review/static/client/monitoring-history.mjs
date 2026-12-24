@@ -30,14 +30,16 @@ export function readKey(state) {
   return state.topic === null ? null : `monitoring-history:${state.topic}:${state.metric}:${state.size}:${state.cursor ?? ''}`;
 }
 
-/** The rows with a window, newest first: `{row, window}`. */
-const selectable = page => items(page?.intervals).filter(row => plain(row) && UUID.test(row.window_id)).map(row => ({row: row.interval_key, window: row.window_id}));
+/** Whether the chart has a marker for the row: a row with no readable start or end has none, and only the table shows it. */
+const isDrawn = row => instantOf(row.interval_start) !== null && instantOf(row.interval_end) !== null;
+/** The rows with a window, newest first: `{row, window, drawn}`. */
+const selectable = page => items(page?.intervals).filter(row => plain(row) && UUID.test(row.window_id)).map(row => ({row: row.interval_key, window: row.window_id, drawn: isDrawn(row)}));
 
-/** The enabled controls. `rows` holds the row keys that a selection, a focus and a move can use. */
+/** The enabled controls. `rows` holds the row keys that can be selected; `points` holds those with a marker, which can also have the focus. */
 export function offers(state) {
   const open = state.topic !== null;
   return {metric: open, size: open, table: open, older: typeof state.page?.next_cursor === 'string', newest: open && state.cursor !== null,
-    retry: open && state.failure !== null, rows: selectable(state.page).map(item => item.row)};
+    retry: open && state.failure !== null, rows: selectable(state.page).map(item => item.row), points: selectable(state.page).filter(item => item.drawn).map(item => item.row)};
 }
 
 const changed = (state, patch) => (Object.keys(patch).every(name => Object.is(state[name], patch[name])) ? state : {...state, ...patch});
@@ -49,9 +51,9 @@ function turn(state, patch) {
   const loading = changed(next, {page: null, failure: null, focus: null});
   return step(loading, {kind: 'read', key: readKey(loading)});
 }
-/** The focus row of a page: the row before when the page holds it, else the latest selectable row, else the newest one (HF6). */
+/** The focus row of a page: the row before when the page has a point for it, else the latest row with a point, else the newest one (HF6). */
 function focusRow(page, before) {
-  const rows = selectable(page);
+  const rows = selectable(page).filter(item => item.drawn);
   if (rows.some(item => item.row === before)) return before;
   return (rows.find(item => item.window === page.latest_window_id) ?? rows[0])?.row ?? null;
 }
@@ -75,16 +77,16 @@ const EVENTS = {
   newest(state) { return offers(state).newest ? turn(state, {cursor: null, notice: false}) : step(state); },
   retry(state) { return offers(state).retry ? step(changed(state, {failure: null}), {kind: 'read', key: readKey(state)}) : step(state); },
   table(state, {open}) { return step(offers(state).table ? changed(state, {table: open === true}) : state); },
-  focus(state, {row}) { return step(offers(state).rows.includes(row) ? changed(state, {focus: row}) : state); },
+  focus(state, {row}) { return step(offers(state).points.includes(row) ? changed(state, {focus: row}) : state); },
   move(state, {to}) {
-    const {rows} = offers(state), at = rows.indexOf(state.focus), last = rows.length - 1;
+    const {points: rows} = offers(state), at = rows.indexOf(state.focus), last = rows.length - 1;
     if (at < 0) return step(state);
     const target = {older: Math.min(at + 1, last), newer: Math.max(at - 1, 0), oldest: last, newest: 0}[to];
     return target === undefined ? step(state) : step(changed(state, {focus: rows[target]}), {kind: 'focus', row: rows[target]});
   },
   select(state, {row}) {
     const item = selectable(state.page).find(value => value.row === row);
-    return item === undefined ? step(state) : step(changed(state, {focus: row}), {kind: 'select', window: item.window});
+    return item === undefined ? step(state) : step(changed(state, {focus: item.drawn ? row : state.focus}), {kind: 'select', window: item.window});
   },
   answer(state, {page}) {
     const shown = state.page !== null && JSON.stringify(state.page) === JSON.stringify(page) ? state.page : page;
