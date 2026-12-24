@@ -193,7 +193,7 @@ def test_a_head_in_a_command_without_one_is_refused(path):
 def test_e35_the_body_shape(path):
     head = VALID[path][0]
     known = {} if head is None else {'head': head}
-    assert send('POST', path, b'')[:2] == (413, 'invalid_request') or send('POST', path, b'')[0] == 400
+    assert send('POST', path, b'') == (413, 'invalid_request', None)
     assert post(path, **known) == post(path, **known, payload=[]) == post(path, **known, payload=None) == bad('invalid_monitoring_request')
     assert post(path, **known, payload=VALID[path][1], target={}) == bad('invalid_monitoring_request')
     assert send('POST', path, b'{"request_id":"' + R.encode() + b'","payload":{},"payload":{}}') == bad(None)

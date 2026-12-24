@@ -496,7 +496,10 @@ test('E144, E145: an existing key keeps the draft and offers to open the topic; 
   assert.equal(m.one('[name="topic_key"]').hasAttribute('readonly'), false);
   assert.deepEqual(m.all('[data-monitoring-panel="status-save"] button').map(node => node.getAttribute('data-action')), ['openExisting']);
   m.server.routes[TOPIC] = revised(3, {query: 'version three'});
+  assert.equal(count(m, `GET ${TOPIC}`), 0);
   await m.click('[data-action="openExisting"]');
+  assert.equal(count(m, `GET ${TOPIC}`), 2);         // the recovery read and the navigation revalidation read (S20-GF2)
+  assert.equal(m.commands.length, 1);
   assert.equal(m.place.pathname, TOPIC);
   assert.equal(m.place.history.entries.length, 2);
   assert.equal(m.one('[name="query"]').value, 'version three');
@@ -504,6 +507,18 @@ test('E144, E145: an existing key keeps the draft and offers to open the topic; 
   assert.equal(m.place.pathname, '/monitoring/topics');
   assert.deepEqual([m.one('[name="topic_key"]').value, m.one('[name="query"]').value], ['cushion', 'my draft']);
   assert.equal(m.commands.length, 1);
+});
+
+test('S20-GF2: the opened topic shows the settings of the newer of the two reads, and no command is sent', async () => {
+  const m = await mounted({path: '/monitoring/topics', command: () => conflict(3, 0)});
+  m.type('[name="topic_key"]', 'cushion');
+  m.type('[name="query"]', 'my draft');
+  await m.click('[data-action="save"]');
+  const answers = [revised(3, {query: 'version three'}), revised(4, {query: 'version four'})];
+  m.server.routes[TOPIC] = () => answers.shift();
+  await m.click('[data-action="openExisting"]');
+  assert.equal(answers.length, 0);
+  assert.deepEqual([count(m, `GET ${TOPIC}`), m.commands.length, m.place.pathname, m.one('[name="query"]').value], [2, 1, TOPIC, 'version four']);
 });
 
 test('AC14: a new topic opens its topic view with one history entry', async () => {
