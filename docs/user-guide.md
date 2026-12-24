@@ -877,7 +877,7 @@ Keep the generated dates and the file as provenance for this demonstration. Anot
 
 Missing or invalid eligibility, an unknown capture, a withdrawal or a truncation makes a nominally complete sample partial. An empty complete local selection does not establish that the content is absent from the market. Market coverage is always unknown.
 
-Window, detail and timeline pages label the publication, capture, measurement, import and deadline times separately. They keep the original meanings of the source metrics. Counts that the fixture does not have are unknown, not zero. The timeline default is 50 captures, with a bound of 100 for each page. Topic pages show the latest 100 windows. Exact older IDs reopen older windows.
+The M1 screen and the kept window page label the publication, capture, measurement, import and deadline times separately. They keep the original meanings of the source metrics. Counts that the fixture does not have are unknown, not zero. The window list and the capture list of a topic each show one page of 25 by default (`limit` 1–100). **Next** and **First page** replace the page. Each saved window and capture stays reachable through `next_cursor`.
 
 The audit caps include 50 topics, 100 revisions for each topic, 1,000 windows for each topic and 20,000 observations for each workspace. If an operation goes above a cap, it fails. It does not silently erase history.
 
