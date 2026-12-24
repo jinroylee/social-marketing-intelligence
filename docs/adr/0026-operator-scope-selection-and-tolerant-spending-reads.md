@@ -20,7 +20,7 @@ The browser can select one named definition of the trusted `[cost_scopes]` file 
 
 ### Tolerant fetch rule
 
-SR1–SR4 use tolerant reads of `smi_costs`. A tolerant read never fetches a whole JSON column: SQL extracts each key as text, and Python decodes each value with the decoder of its field. A value that its producer does not write becomes the sentinel `UNREADABLE` in the owner and the marker `{"state": "unreadable", "code": "spending_value_unreadable"}` in the reply. The other values of the record stay readable. The arithmetic of the strict and the tolerant reads is one module, `smi_costs/ledger.py`, so the two give the same figures for undamaged rows. An unreadable value propagates: an amount that depends on it is unreadable, never zero.
+SR1–SR4 use tolerant reads of `smi_costs`. A tolerant read never fetches a whole JSON column: SQL extracts each key as text, and Python decodes each value with the decoder of its field. A value that its producer does not write becomes the sentinel `UNREADABLE` in the owner and the marker `{"state": "unreadable", "code": "spending_value_unreadable"}` in the reply. The other values of the record stay readable. The arithmetic of the strict and the tolerant reads is one module, [`ledger.py`](../../src/smi_costs/ledger.py), so the two give the same figures for undamaged rows. An unreadable value propagates: an amount that depends on it is unreadable, never zero.
 
 ### TR4 limit
 
@@ -35,4 +35,4 @@ The `task_lineage` inspector reads TR4, which uses the strict cost reads of the 
 
 ## Consequences
 
-`cost_views.py` is removed; `/costs`, `/costs/{id}` and `/tasks/{id}/costs` serve the S1 shell. The installed table count is 98. The S1 reasons are a separate set of 11 codes; `COST_CODES` does not change.
+The server module of the legacy cost pages is removed; `/costs`, `/costs/{id}` and `/tasks/{id}/costs` serve the S1 shell. The installed table count is 98. The S1 reasons are a separate set of 11 codes; `COST_CODES` does not change.
