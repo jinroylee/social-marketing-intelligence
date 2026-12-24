@@ -331,7 +331,7 @@ def test_e68_e69_both_versions_stay_and_an_unknown_version_is_reported(m1, pair)
     set_stored(m1.db, 'monitoring_volume_assessments', 'method', json.dumps(method), {'id': second['assessment_id']})
     data, found = statement(m1, 'volume', second['assessment_id'])
     assert (data['outcome'], data['comparison'], data['current_support']) == ('significant_change', None, 'unavailable')
-    assert 'method_version_unsupported' in data['limitations'] and found['method_versions'] == 'method_version_unsupported'
+    assert data['limitations'] == ['collection_saturated', 'method_version_unsupported'] and found['method_versions'] == 'method_version_unsupported'
     assert data['method_document']['uncertainty'] == data['method_document']['metric'] == UNREADABLE
 
 
