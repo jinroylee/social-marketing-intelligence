@@ -48,6 +48,8 @@ const text = key => VALUE_TEXT[key];
 const leaf = (kind, name, none) => Object.freeze({...kind, leaf: name, ...(none ? {none: text(none)} : {})});
 const ID = leaf(DATA, 'id'), TEXT = leaf(DATA, 'text'), AMOUNT = leaf(DATA, 'amount'), WHEN = leaf(TIME, 'time'), N = leaf(COUNT, 'count');
 const YES_NO = leaf(FLAG, 'flag');
+/** A money amount: the screen shows it with the currency of its record (`spending.value.money`); units and rates stay AMOUNT. */
+const MONEY = Object.freeze({...AMOUNT, money: true});
 /** A token count: the owner writes it as a decimal string. */
 const TOKENS = leaf(DATA, 'count');
 const codes = (...names) => leaf(code(...names.map(name => SPENDING_MAPS[name])), 'code');
@@ -76,9 +78,9 @@ const STATEMENT = rec({
   limits: rec({zero_overshoot_guaranteed: YES_NO, billing_lag_bound: none(TEXT, 'notBounded'), commercial_charge_verified: YES_NO})});
 const ALLOWANCE = rec({
   scope_id: ID, currency: TEXT, period_start: WHEN, period_end: WHEN, classification: required('classification'),
-  ceiling_amount: none(AMOUNT, 'noCeiling'), paused: YES_NO, operator_id: none(ID, 'notRecorded'), updated_at: none(WHEN, 'notRecorded'),
-  actual_amount: AMOUNT, outstanding_amount: AMOUNT, declared_commitment_amount: AMOUNT, available_amount: none(AMOUNT, 'notApplicable'),
-  over_ceiling_amount: none(AMOUNT, 'notApplicable'), enforced_monetary_control: YES_NO, blocked_reason: none(codes('costCode'), 'notBlocked'),
+  ceiling_amount: none(MONEY, 'noCeiling'), paused: YES_NO, operator_id: none(ID, 'notRecorded'), updated_at: none(WHEN, 'notRecorded'),
+  actual_amount: MONEY, outstanding_amount: MONEY, declared_commitment_amount: MONEY, available_amount: none(MONEY, 'notApplicable'),
+  over_ceiling_amount: none(MONEY, 'notApplicable'), enforced_monetary_control: YES_NO, blocked_reason: none(codes('costCode'), 'notBlocked'),
   rate_version: TEXT, measurement_basis: codes('measurementBasis'), enforcement_basis: required('enforcementBasis'), operation_count: N,
   entry_count: N, reconciliation_count: N, meter_recovery_count: N, unresolved_commitment_count: N, unresolved_uncertainty_count: N,
   unrecovered_meter_failure_count: N, unknown_cost: YES_NO, checked_at: WHEN, result_statement: STATEMENT});
@@ -92,13 +94,13 @@ const DEFINITION = rec({
   unit_rate: AMOUNT, state: required('definitionState'), can_configure: YES_NO, allowance: none(ALLOWANCE, 'notConfigured')});
 const SUMMARY = rec({
   operation_id: ID, scope_id: ID, provider: TEXT, service: TEXT, method: TEXT, actor_kind: required('actorKind'), task_id: none(ID, 'noTask'),
-  attempt_id: ID, created_at: WHEN, currency: TEXT, actual_amount: none(AMOUNT, 'notMeasured'), forecast_amount: AMOUNT,
-  commitment_amount: AMOUNT, coverage_status: required('coverageStatus'), unknown_cost: YES_NO,
+  attempt_id: ID, created_at: WHEN, currency: TEXT, actual_amount: none(MONEY, 'notMeasured'), forecast_amount: MONEY,
+  commitment_amount: MONEY, coverage_status: required('coverageStatus'), unknown_cost: YES_NO,
   admission_state: none(codes('admissionState'), 'notRecorded'), admission_reason: codeOrText('costCode', 'guardReason'),
   bound_status: required('boundStatus'), billing_state: required('billingState'), meter_health: required('meterHealth'),
-  known_charge_bound: none(AMOUNT, 'unknown'), enforcement_basis: required('enforcementBasis')});
+  known_charge_bound: none(MONEY, 'unknown'), enforcement_basis: required('enforcementBasis')});
 const ENTRY = rec({
-  measurement_id: ID, kind: required('entryKind'), units: AMOUNT, unit: TEXT, unit_rate: AMOUNT, rate_version: TEXT, amount: AMOUNT,
+  measurement_id: ID, kind: required('entryKind'), units: AMOUNT, unit: TEXT, unit_rate: AMOUNT, rate_version: TEXT, amount: MONEY,
   currency: TEXT, measured_at: WHEN, provenance: TEXT, synthetic: YES_NO, measurement_basis: codes('measurementBasis'),
   report_basis: codes('reportBasis'), assumptions: TEXT, reason: codeOrText('costCode', 'guardReason'),
   token_usage: rec({input_tokens: TOKENS, output_tokens: TOKENS, total_tokens: TOKENS, cached_tokens: TOKENS, cache_write_tokens: TOKENS,
@@ -123,12 +125,12 @@ export const SPENDING_DISPLAY = Object.freeze({
     attempt_id: ID, created_at: WHEN, entries: many(ENTRY), entry_count: N, entries_truncated: YES_NO, reconciliations: many(RECONCILIATION),
     reconciliation_count: N, reconciliations_truncated: YES_NO, meter_recoveries: many(RECOVERY), meter_recovery_count: N,
     meter_recoveries_truncated: YES_NO,
-    admission: none(rec({max_units: AMOUNT, reserved_amount: AMOUNT, state: required('admissionState'),
+    admission: none(rec({max_units: AMOUNT, reserved_amount: MONEY, state: required('admissionState'),
       reason: codeOrText('costCode', 'guardReason')}), 'noAdmission'),
-    actuals: rec({amount: none(AMOUNT, 'unknown'), synthetic: YES_NO, commercial_charge: none(AMOUNT, 'notVerified')}),
-    forecasts: rec({amount: none(AMOUNT, 'unknown')}), commitments: rec({amount: none(AMOUNT, 'unknown')}),
+    actuals: rec({amount: none(MONEY, 'unknown'), synthetic: YES_NO, commercial_charge: none(AMOUNT, 'notVerified')}),
+    forecasts: rec({amount: none(MONEY, 'unknown')}), commitments: rec({amount: none(MONEY, 'unknown')}),
     coverage: rec({status: required('coverageStatus'), unknown_cost: YES_NO}),
-    limits: rec({known_unit_bound: none(AMOUNT, 'notBounded'), known_charge_bound: none(AMOUNT, 'unknown'), bound_status: required('boundStatus'),
+    limits: rec({known_unit_bound: none(AMOUNT, 'notBounded'), known_charge_bound: none(MONEY, 'unknown'), bound_status: required('boundStatus'),
       billing_lag_bound: none(TEXT, 'notBounded'), billing_state: required('billingState'), meter_health: required('meterHealth'),
       enforcement_basis: required('enforcementBasis'), zero_overshoot_guaranteed: YES_NO}),
     unresolved: UNRESOLVED(IDS), unresolved_counts: UNRESOLVED(N), unresolved_truncated: UNRESOLVED(YES_NO),

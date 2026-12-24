@@ -91,20 +91,24 @@ export function mountSpending({document, api, translator, freshness, history, ne
   let pages = [], wanted = 1;
 
   // Rendering -------------------------------------------------------------------------------------------------------------
-  const valueNode = (kind, value, tag = 'span') => {
+  /** One value through `spendingDisplay`; a money amount shows with `currency`, the currency of its record (P18, P26, P28). */
+  const valueNode = (kind, value, currency = null) => {
     const shown = spendingDisplay(kind, value);
-    return make(tag, {'data-value': shown.codes.join(' ')}, shown.text(tr));
+    const money = kind.money === true && typeof value === 'string' && /^-?\d+(\.\d+)?$/.test(value) && typeof currency === 'string' && currency !== '';
+    return make('span', {'data-value': shown.codes.join(' ')}, money ? tr.t('spending.value.money', {amount: shown.text(tr), currency}) : shown.text(tr));
   };
   const label = key => (Object.hasOwn(SPENDING_FIELDS, key) ? SPENDING_FIELDS[key](tr) : tr.t('spending.value.unknown'));
   const nested = kind => kind.kind === 'record' || kind.kind === 'list' && kind.item.kind === 'record';
 
   /** One record below its schema kind: a scalar field is a row "label: value"; a record or a list of records is a nested section. */
-  function recordNode(kind, value, extra = () => []) {
+  function recordNode(kind, value, extra = () => [], currency = null) {
     const node = make('div', {'data-spending-record': ''});
     if (value === null || typeof value !== 'object' || Array.isArray(value) || value.state === 'unreadable') {
       node.append(valueNode(kind, value));
       return node;
     }
+    // A record with its own currency (an allowance view, a summary, an entry) gives it to its amounts; else the outer currency holds.
+    const here = typeof value.currency === 'string' ? value.currency : currency;
     // A definition that differs from its stored scope (G35): the trusted-file fields first, the stored allowance under its own heading.
     const differs = value.state === 'differs' && Object.hasOwn(value, 'definition_digest');
     if (differs) node.append(note('trustedFile'));
@@ -114,25 +118,25 @@ export function mountSpending({document, api, translator, freshness, history, ne
         const section = make('section', {'data-spending-field': key});
         section.append(make('h3', differs && key === 'allowance' ? {'data-spending-side': 'stored'} : {},
           differs && key === 'allowance' ? tr.t('spending.side.stored') : label(key)));
-        if (field.kind === 'record') section.append(recordNode(field, value[key], extra));
-        else section.append(listNode(key, field, value[key], value, extra));
+        if (field.kind === 'record') section.append(recordNode(field, value[key], extra, here));
+        else section.append(listNode(key, field, value[key], value, extra, here));
         node.append(section);
         continue;
       }
       const row = make('div', {'data-spending-field': key});
-      row.append(make('span', {}, label(key)), make('span', {}, ': '), valueNode(field, value[key]));
+      row.append(make('span', {}, label(key)), make('span', {}, ': '), valueNode(field, value[key], here));
       node.append(row);
     }
     node.append(...extra(value));
     return node;
   }
-  function listNode(key, kind, items, holder, extra) {
+  function listNode(key, kind, items, holder, extra, currency = null) {
     const node = make('ul', {'data-spending-list': key});
     if (!Array.isArray(items)) return valueNode(kind, items);
     if (!items.length) node.append(make('li', {}, EMPTY_TEXT[key !== 'operations' ? 'other' : view === 'task' ? 'task' : 'operations'](tr)));
     for (const item of items) {
       const li = make('li');
-      li.append(recordNode(kind.item, item, extra));
+      li.append(recordNode(kind.item, item, extra, currency));
       node.append(li);
     }
     const [countKey, flagKey] = LIST_KEYS[key] ?? [];
@@ -162,7 +166,7 @@ export function mountSpending({document, api, translator, freshness, history, ne
       out.push(note(!control ? 'ceilingNone' : synthetic ? 'ceilingSynthetic' : 'ceilingProvider'));
       const row = make('div', {'data-spending-actual': ''});
       row.append(make('span', {}, ACTUAL_TEXT[synthetic ? 'synthetic' : 'provider'](tr)), make('span', {}, ': '),
-        valueNode(SPENDING_DISPLAY.operation.fields.actuals.fields.amount, data.actuals.amount));
+        valueNode(SPENDING_DISPLAY.operation.fields.actuals.fields.amount, data.actuals.amount, data.scope?.currency));
       out.push(row);
     }
     out.push(note('billingLag'), note('noZeroOvershoot'), note('commitments'));
@@ -217,7 +221,7 @@ export function mountSpending({document, api, translator, freshness, history, ne
       if (data.truncated === true) content.append(note('taskTruncated'));
       content.append(note('billingLag'), note('noZeroOvershoot'));
     }
-    content.append(recordNode(root, data, after));
+    content.append(recordNode(root, data, after, view === 'operation' ? data.scope?.currency ?? null : null));
   }
   function renderPages() {
     pagesRegion.replaceChildren();
