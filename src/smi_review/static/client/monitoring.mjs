@@ -416,6 +416,8 @@ export function mountMonitoring({document, api, translator, freshness, inspector
   const bound = staleBoundMs(positive(mount.getAttribute('data-runtime-interval-seconds'), 60),
     positive(mount.getAttribute('data-revalidation-interval-seconds'), 15));
   let form = initialMonitoring(), address = {view: null}, selection = null, filter = null, closed = false, depth = 0, lastReceipt = null, focusNext = null;
+  // `receiptRead` is a receipt read that an opening view can take; `openedSeq` is the last one that a view took.
+  let receiptRead = null, openedSeq = null;
   const resources = new Map(), cursors = new Map(), topicData = new Map(), results = new Map(), handles = new Map(), acted = new Map();
   let health = {data: null, okAt: null, failed: false};
 
@@ -541,11 +543,14 @@ export function mountMonitoring({document, api, translator, freshness, inspector
   function openRead(key, path) {
     const entry = {view: null, state: 'loading', data: undefined}, topic = topicOf(key);
     resources.set(key, entry);
+    let receipt = null;
+    if (topic !== null && receiptRead?.topic === topic) { receipt = receiptRead.seq; receiptRead = null; }
     const current = () => !closed && resources.get(key) === entry;
     entry.view = freshness.open({key,
       async read({signal}) {
-        let seq = null;
-        if (topic !== null) { dispatch({type: 'readStarted', topic}); seq = form.next_seq; }
+        let seq = receipt;
+        receipt = null;
+        if (topic !== null && seq === null) { dispatch({type: 'readStarted', topic}); seq = form.next_seq; }
         const response = await api.read(path, {signal});
         if (closed) return response;
         if (seq !== null) answerRead(topic, seq, response);
@@ -579,7 +584,7 @@ export function mountMonitoring({document, api, translator, freshness, inspector
     if (step.state === form && !step.effects.length) return;
     form = step.state;
     depth += 1;
-    for (const effect of step.effects) EFFECTS[effect.kind](effect);
+    for (const effect of step.effects) EFFECTS[effect.kind](effect, step.effects);
     depth -= 1;
     if (depth === 0) render();
   }
@@ -601,8 +606,15 @@ export function mountMonitoring({document, api, translator, freshness, inspector
         lastReceipt = null;
       });
     },
-    read({topic, seq}) { readTopic(topic, seq); },
-    open({topic}) { go(`/monitoring/topics/${topic}`, {focus: true}); },
+    read({topic, seq}) { if (seq !== openedSeq) readTopic(topic, seq); },
+    /** Open the topic view. After the receipt of a new topic, the first read of the opened key is the read of the receipt (R13). */
+    open({topic}, effects) {
+      const read = effects.find(effect => effect.kind === 'read' && effect.topic === topic) ?? null;
+      receiptRead = read;
+      go(`/monitoring/topics/${topic}`, {focus: true});
+      if (read !== null && receiptRead === null) openedSeq = read.seq;
+      receiptRead = null;
+    },
     result({topic, result}) {
       const shown = {...result, receipt: lastReceipt};
       results.set(`${topic}|${result.kind}`, shown);
