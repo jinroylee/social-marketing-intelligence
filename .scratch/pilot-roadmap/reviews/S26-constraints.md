@@ -1,0 +1,8 @@
+# S26 constraints (binding decisions; every line binds)
+- S26-Q1 (coordinator under the owner's delegation, recommended option a): add the owner table `cost_scope_requests` in `smi_costs/schema.sql` (installed tables 97 to 98) so that each operator form request ID is idempotent and a changed body with the same ID is a conflict.
+- S26-Q2 (coordinator, option a): add the boolean `[review].spending_operator` with the flag `--spending-operator`, the pattern of `monitoring_operator`; no reuse of `monitoring_operator`.
+- S26-Q3 (coordinator, option a): the "source-dependent view of this screen" in the spec is the governed `task_lineage` inspector that the S1 task view opens; revocation removes it at the next revalidation.
+- S26-Q4 (coordinator, option a): add the read tool `cost.allowance` (AC19); `AgentTools` gets an optional keyword argument so that the six-argument callers stay valid.
+- S26-Q5 (coordinator under the owner's delegation): S26 may edit the 17 existing test entries and the protected `AGENTS.md` files exactly as the contract lists them; the Implementor lists each edit in the sign-off prep; no assertion becomes weaker; the product owner approves them at sign-off (pre-approved).
+- S26-Q6 (coordinator, option a): the two writers share files (app.py, http.py, catalogs.mjs, composition.py, AGENTS.md files, docs, four existing tests). Each edit is additive. The ticket that merges second adds both changes; the coordinator resolves merge conflicts and the Implementor of the second ticket re-runs the touched tests after the merge. ADR number 0026 belongs to S26.
+- W02 (owner decision D8) does not apply to S26.
