@@ -1,6 +1,6 @@
 # S22 plan notes
 
-Contract: `contracts/S22-contract.md`. Checked against `4a3df164`. No code or test was changed or run for this plan. Each statement about an existing test comes from reading.
+Contract: `contracts/S22-contract.md`. First checked against `4a3df164`, and again against `d51020e7` for the gap merge. No code or test was changed. Each statement about an existing test comes from reading. The section "Gap merge" names the two probe runs.
 
 ## Inputs read
 
@@ -60,7 +60,11 @@ A change of one of these in a S20 correction needs a new check of the contract.
 | `monitoring-display.mjs` | `MONITORING_DISPLAY`, `MONITORING_MAPS` (`outcome`, `captureState`, `currentSupport`, `methodVersion`, `actorKind`), `monitoringDisplay`, `monitoringDisplayAt`, `countDisplay` | texts of alert and capture values |
 | Catalog keys | `monitoring.window.*`, `monitoring.capture.*`, `monitoring.captureState.*`, `monitoring.value.*`, `monitoring.view.*`, `monitoring.page.*`, `monitoring.command.*`, `monitoring.operatorRequired`, `monitoring.alert.investigateLink` | shared texts; two texts change |
 | `app.py` | `MONITORING_ADDRESS`, `views.monitoring_shell` | the five addresses |
-| Tests | `tests/s20_support.py`, `tests/live_x_support.py`, `tests/client/monitoring-harness.mjs`, `monitoring-values.mjs`, `monitoring-form-check.mjs` | fixtures, stub and checker form |
+| `smi_monitoring/recent/documents.py` | `window_readable`, `body_readable`, `recorded_window`, `observation_document` | neighbours of the new predicates for a readable capture and a damaged window |
+| `smi_monitoring/recent/rules.py`, `route.py` | `policy_readable`, `METRICS`, `instant` | the written form of a policy and of a capture |
+| `smi_monitoring/semantic/store.py` | `_read`, `context` | the correction for a damaged capture time |
+| `app.py`, `server.py` | `_post` (CSRF check, `request_id`), `do_GET`, `do_POST` | the statuses of E141 and E142 |
+| Tests | `tests/s20_support.py` (`set_stored`, `TAMPER_VALUES`), `tests/live_x_support.py`, `tests/client/monitoring-harness.mjs` (`setup` with `server` and `command`), `monitoring-values.mjs`, `monitoring-form-check.mjs` | fixtures, stub and checker form |
 
 From other tickets: S15 `ConversationReads._owners` (composition of `ingestion` and `knowledge` validity) and the missing-information kind of `catalogs.mjs`; S04 `freshness.mjs`; `KnowledgeQueries.validity`; `IngestedEvidence.validity`.
 
@@ -79,9 +83,11 @@ From other tickets: S15 `ConversationReads._owners` (composition of `ingestion` 
 3. M2 adapter, routes, reply bounds, envelope.
 4. Reducer and checker, then the display schema and the catalogs.
 5. Views, focus, inspector links, addresses. Parity tests pass.
-6. Remove the English pages and migrate the 17 test entries. Documents and `AGENTS.md`.
+6. Remove the English pages and migrate the 18 test entries. Documents and `AGENTS.md`.
 
-## Questions for the product owner
+## Questions for the product owner (answered)
+
+S22-Q1: A. S22-Q2: the 17 entries and the four `AGENTS.md` files. The binding text is in `reviews/S22-constraints.md`.
 
 ### S22-Q1 — Which English pages retire, and what do the old addresses do?
 
@@ -101,3 +107,78 @@ S22 changes 17 existing test entries (contract, "Existing tests that S22 changes
 - B: Keep the old pages until a later ticket and approve no test edit. S22-A03 then stays open.
 
 Recommendation: A.
+
+## Gap merge
+
+Inputs: `reviews/S22-constraints.md`, `reviews/S22-contract-gaps.md`, the DECISION and RULE lines of the two answer files, the lessons and the code at `d51020e7`. `git diff ffb90a11 HEAD -- src tests docs tools` is empty, so the code is the same as for the plan.
+
+### Changes from the constraints
+
+| Constraint | Contract change |
+|---|---|
+| S22-Q1 | AC15 names the five pages and the five addresses. The mark is now binding |
+| S22-Q2 | The 17 entries stay. Entry 18 is a separate table |
+| S22-G3 | AC5, AC6; E128 |
+| S22-G4 | AC5 note, AC6; E129 |
+| S22-G6 | Definitions "Readable capture" and "Damaged window"; AC1, AC2, AC6; E134, E135 |
+| S22-G8 | AC4 order of the states; E139 |
+| S22-G13 | Alert summary, AC1, AC9 lease table; E145, E146, E147 |
+| S22-G14 | AC2, AC3 `diagnostics` and `unknowns`, AC13, the C1.8 note, P53; E148, E149 |
+| S22-G15 | AC10, AC11 F5 and R6; E150; E81 changed |
+
+### Changes from the other gaps
+
+| Gap | Contract change |
+|---|---|
+| G1 | AC2, AC6; E126 |
+| G2 | AC8; E127 |
+| G5 | E130, E131, E132, E133; E30 changed |
+| G7 | AC2 and AC6 order; E136, E137, E138 |
+| G9 | E140 |
+| G10 | AC15; E141, E142 |
+| G11 | E143 |
+| G12 | AC10; E144 |
+| G16 | AC11 F2, R2; AC12 stays oracle; E151 |
+| G17 | AC10; E152 |
+
+### The nine items that could not be tested
+
+1. Offer table: the first matching row applies.
+2. R10 names the controls that need F7 or F8. `resend` does not need them.
+3. F2: a page without the ID changes nothing for it. AC12 has a stays oracle.
+4. AC12: 55 mutations (12 rules, 34 ends, 9 offer rows). The time limit is now a limit of 3,000,000 transitions. The S20 default profile has 2,604,869.
+5. AC10: the probe walks the property `state`, the label functions and the document. E75 uses it.
+6. AC14: a `data-key` for each control.
+7. AC15: a `git merge-base --is-ancestor` check; E154.
+8. AC16: `docs/knowledge.md` and row T27 of `docs/implementation-spec.md` are in the list. `docs/development.md` has no sentence about these pages.
+9. AC9: E153 has three different owner check times.
+
+Added for exact tests: canonical ID, ties of `recorded_at` (E155), order of the flat lists (E156).
+
+### Facts from the check against the code
+
+Two probe runs in the managed test database, with files outside the repository (28 cases, all completed). One run of the server with no database gave the statuses.
+
+- **G5, G6**: `promote` publishes a capture with `body.text` `5`. An integer of 5,000 digits or a time in the year 10000 raises `TypeError`. `investigate` of a volume alert saves a row over a capture with `body` `5`. The refusal of S22-G6 is thus an owner change.
+- **G7**: the gap file says that a damaged value raises before the saved-request check. For most values this is not so: the S20 readers return a marker, and the replay gives the saved row. Two cases are different. `SemanticAlerts.read_alert` raises `TypeError` for a damaged capture time. A replay of `investigate` over a damaged policy stores the withheld flag.
+- **G8**: the flag for damage alone must go for `read` and `investigate` also. One function gives the order for all three methods.
+- **G10**: `HEAD`, `PUT` and `DELETE` give 501 for each address, from the Python base server. The gap file offers 404 or 405. S22 does not change the server, so the contract has 501. A missing or repeated token gives 422, not 403.
+- **G1**: IC2 from an actor that is not human gives `monitoring_operator_required`. The role check comes before the saved request (E62). A second operator gives the conflict.
+- **G5**: `metric_definitions` is a constant. It has no stored value and no case.
+- **G14**: `🙂`, `!!!`, `show posts`, `aster -asterisk` and `not aster` are literal searches. They give no insufficient diagnostic, and they match a caption that has the full text. The only insufficient case without a brief is text of single CJK characters, for example `신`. E148 has the wordings of the constraint with their real result. E149 has the diagnostic. The owner stores the diagnostic in `coverage` only, so the adapter adds it to `unknowns`.
+- **G4**: with display denied, the promotion is `published` and a reader with purpose display gets the member as `unavailable`.
+
+### Existing tests
+
+- New entry 18: `tests/test_s20_monitoring_limits.py:203`, 15 → 21. The S22-Q2 line does not name it. It goes to the owner with the other entries at sign-off.
+- `tests/client/monitoring-harness.mjs` needs no edit. Its `setup` takes stub routes and a command function. A new harness file calls it.
+- `tests/test_alert_investigations.py`, `test_monitoring_promotion.py`, `test_quantitative_alerts.py`, `test_semantic_alerts.py`: no test stores a damaged value, so the refusals do not reach them. `tests/test_s20_alert_owners.py` pins the results of the alert owners for damaged documents; the new predicate is separate and does not change them.
+- `tests/test_s20_monitoring_routes.py` and `tests/test_decisions_reply_budget.py` stay, because `InvestigationReads` is its own class beside `MonitoringReads`.
+
+### Parity
+
+P84 to P125 are new. They list the alert detail of the two alert pages, the error page with its recovery steps, the empty form and the page frame. The contract has the list of rows for each page. The parity test fails for a legacy item with no row.
+
+### Lessons applied
+
+IMPLEM-008 and IMPLEM-021 (written form and bounds of each stored value), IMPLEM-010 and IMPLEM-020 (saved request before state), IMPLEM-011 (counts of oracles and mutations), IMPLEM-014 and IMPLEM-015 (test pins and documents), IMPLEM-016 and IMPLEM-017 (one row for each gap), IMPLEM-019 (sibling callers `read` and `investigate`), IMPLEM-022 (real owner results), IMPLEM-023 (one predicate for a damaged window).
