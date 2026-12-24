@@ -89,6 +89,58 @@ const commands = effects => effects.filter(effect => effect.kind === 'command');
 const reads = effects => effects.filter(effect => effect.kind === 'read');
 const results = effects => effects.filter(effect => effect.kind === 'result').map(effect => effect.result);
 
+/** Each name of `Object.prototype` that the topic key grammar admits: a plain object already "has" a value for these keys. */
+const INHERITED = Object.getOwnPropertyNames(Object.prototype).filter(name => /^[a-z0-9_-]{1,80}$/.test(name)).sort();
+
+test('S20-R2-C1: inherited topic keys have their own form state', () => {
+  assert.deepEqual(INHERITED, ['__proto__', 'constructor']);
+  for (const key of INHERITED) {
+    const tab = session(), prototype = Object.getPrototypeOf(tab.state.topics);
+    assert.equal(tab.form(key), undefined, key);
+    assert.deepEqual(tab.on(key), [], key);
+    tab.send('openTopic', key);
+    assert.equal(tab.form(key), undefined, key);
+    tab.send('loaded', key, {seq: 1, read: mr2(1)});
+    assert.equal(Object.hasOwn(tab.state.topics, key), true, key);
+    assert.equal(tab.form(key).stored.version, 1, key);
+    assert.equal(offers(tab.state, key).edit, true, key);
+    assert.equal(Object.getPrototypeOf(tab.state.topics), prototype, key);
+    const loaded = tab.form(key);
+    assert.equal(tab.form('cushion'), undefined, key);
+    tab.load('cushion', mr2(4));
+    assert.deepEqual([tab.form('cushion').stored.version, Object.keys(tab.state.topics).sort()], [4, [key, 'cushion'].sort()], key);
+    assert.equal(tab.form(key), loaded, key);
+  }
+});
+
+test('S20-R2-C1: a topic with an inherited key is created, saved, activated and paused as each other topic', () => {
+  for (const key of [...INHERITED, 'cushion-control']) {
+    const tab = session();
+    tab.load(NEW_TOPIC, newTopicRead({defaults: SETTINGS}, ['configure_topic']));
+    tab.send('openTopic', NEW_TOPIC);
+    tab.edit(NEW_TOPIC, 'topic_key', key);
+    assert.equal(commands(tab.send('save', NEW_TOPIC, {requestId: 'r1'}))[0].key, key);
+    const [read] = reads(tab.send('accepted', NEW_TOPIC, {requestId: 'r1', receipt: {version: 1}}));
+    assert.deepEqual([read.topic, tab.state.open, tab.form(key).base_version], [key, key, 1], key);
+    tab.load(key, mr2(1, SETTINGS, {request: 'm1:configure:r1'}), read.seq);
+    tab.edit(key, 'query', 'second');
+    assert.ok(tab.on(key).includes('save'), key);
+    assert.deepEqual(commands(tab.send('save', key, {requestId: 'r2'})).map(({key: path, body}) => [path, body.expected_head, body.payload.query]), [[key, 1, 'second']]);
+    tab.send('uncertain', key, {requestId: 'r2'});
+    const [check] = reads(tab.send('checkSaved', key));
+    tab.load(key, mr2(2, {...SETTINGS, query: 'second'}, {request: 'm1:configure:r2'}), check.seq);
+    assert.deepEqual(results(tab.effects).map(({status, version}) => [status, version]), [['proved', 2]], key);
+    tab.send('openActivation', key);
+    assert.deepEqual(tab.on(key), ['confirmActivation', 'cancelActivation'], key);
+    assert.equal(commands(tab.send('confirmActivation', key, {requestId: 'r3'}))[0].body.expected_head, 2);
+    const [after] = reads(tab.send('accepted', key, {requestId: 'r3', receipt: {version: 2}}));
+    tab.load(key, mr2(2, {...SETTINGS, query: 'second'}, {allowed: ACTIVE, activations: [activation('A', 2, true)]}), after.seq);
+    assert.deepEqual(commands(tab.send('pause', key, {requestId: 'r4'}))[0].body.payload, {activation_id: 'A'}, key);
+    tab.send('leaveTopic', key);
+    assert.deepEqual([tab.state.open, Object.keys(tab.state.topics).sort()], [null, [NEW_TOPIC, key].sort()], key);
+  }
+});
+
 test('S20-GF4, R1: a read of a control that arrives after a newer read ends only its check, for each read purpose', () => {
   const stored = {...SETTINGS, query: 'stored'}, dirty = () => {
     const tab = session();
