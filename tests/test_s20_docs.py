@@ -1,6 +1,7 @@
 """S20 AC17: the documents state the installed M1 behavior, and their commands run (rows E32, E46, E47, E51, E52, E54, E65, E95, E106)."""
 
 import json
+import ast
 import os
 import re
 import shlex
@@ -177,6 +178,12 @@ def test_local_review_states_the_mc4_fixture_mapping():
     mapping = ('The listed codes map first. MC4 maps `recent_x_route_unavailable`, `invalid_recent_x_source_time` and each code that the offline file read raises '
                'to 503 `recent_x_fixture_unavailable`.')
     assert mapping in reasons and reasons.index(mapping) < reasons.index('another code that starts with `invalid_`')
+
+
+def test_no_test_module_says_that_w02_is_open():
+    stale = [path.name for path in sorted((ROOT / 'tests').glob('test_*.py'))
+             if 'W02 is open' in ' '.join((ast.get_docstring(ast.parse(path.read_text(encoding='utf-8'))) or '').split())]
+    assert stale == []
 
 
 def test_local_review_does_not_claim_a_count_for_mr4():
