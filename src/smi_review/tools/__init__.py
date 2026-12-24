@@ -23,6 +23,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from smi_campaigns import CampaignStore
+from smi_costs import UsageAccounting
 from smi_campaigns import reads as campaign_reads
 from smi_ingestion.evidence import EvidenceError
 from smi_ingestion.evidence_sets import ActorContext
@@ -33,9 +34,10 @@ from smi_tasks.assistant import AssistantEnrichment
 
 from ..api.contracts import encoded
 from ..research_reads import scope_review
+from ..spending_reads import marked
 
 TOOLS = ('knowledge.search', 'knowledge.read', 'campaign.recommend', 'enrichment.propose', 'enrichment.submit', 'proposal.read',
-         'task.status', 'task.events', 'graph.read')
+         'task.status', 'task.events', 'graph.read', 'cost.allowance')
 HUMAN_ONLY = ('proposal.approve', 'campaign.regenerate')
 TOOL_ERRORS = ('tool_not_found', 'human_action_required', 'invalid_tool_arguments', 'agent_scope_not_human_supplied', 'not_found',
                'conflict', 'refused', 'tool_result_too_large', 'unavailable')
@@ -74,6 +76,7 @@ SCHEMAS = {
     'task.events': _schema({'task_id': _UUID}, {'after': {'type': 'integer', 'minimum': 0, 'maximum': MAX_CURSOR},
                                                 'limit': {'type': 'integer', 'minimum': 1, 'maximum': 100}}),
     'graph.read': _schema({'search_id': _UUID}, {'entity_id': {'type': 'string', 'maxLength': 500}}),
+    'cost.allowance': _schema({'scope_id': {'type': 'string', 'minLength': 1, 'maxLength': 200}}),
 }
 DESCRIPTIONS = {
     'knowledge.search': 'Search published knowledge with explicit text and a limit; saves one read-only query result for this request ID.',
@@ -88,6 +91,8 @@ DESCRIPTIONS = {
     'task.status': 'Read the status of one acquisition task.',
     'task.events': 'Read the retained progress events of one acquisition task after a sequence number.',
     'graph.read': 'Reopen one saved knowledge graph search, optionally for one entity.',
+    'cost.allowance': 'Read the allowance of one stored cost scope: actual, outstanding and available amounts, the block and its limits. '
+                      'It records no usage, evidence or setting.',
 }
 
 
@@ -148,7 +153,8 @@ def _fits(schema: dict, value: Any) -> bool:
     """Whether ``value`` matches one property schema of the closed subset that ``SCHEMAS`` uses; walks no nesting it does not declare."""
     kind = schema['type']
     if kind == 'string':
-        if not isinstance(value, str) or len(value) > schema.get('maxLength', 1000) or not _storable(value):
+        if (not isinstance(value, str) or not schema.get('minLength', 0) <= len(value) <= schema.get('maxLength', 1000)
+                or not _storable(value)):
             return False
         if 'enum' in schema and value not in schema['enum']:
             return False
@@ -179,13 +185,13 @@ class AgentTools:
     """The tool adapter over the public owners that trusted host code composes."""
 
     def __init__(self, tasks: AcquisitionTasks, enrichment: AssistantEnrichment, queries: KnowledgeQueries, graph: KnowledgeGraph,
-                 campaigns: CampaignStore, recommendations: CampaignRecommendations):
+                 campaigns: CampaignStore, recommendations: CampaignRecommendations, *, costs: UsageAccounting | None = None):
         self.tasks, self.enrichment, self.queries, self.graph = tasks, enrichment, queries, graph
-        self.campaigns, self.recommendations = campaigns, recommendations
+        self.campaigns, self.recommendations, self.costs = campaigns, recommendations, costs
         self._tools: dict[str, Callable[[ToolContext, dict], dict]] = {
             'knowledge.search': self._search, 'knowledge.read': self._read, 'campaign.recommend': self._recommend,
             'enrichment.propose': self._propose, 'enrichment.submit': self._submit, 'proposal.read': self._proposal,
-            'task.status': self._status, 'task.events': self._events, 'graph.read': self._graph}
+            'task.status': self._status, 'task.events': self._events, 'graph.read': self._graph, 'cost.allowance': self._allowance}
 
     @staticmethod
     def describe() -> list[dict]:
@@ -231,6 +237,12 @@ class AgentTools:
     def _events(self, context: ToolContext, arguments: dict) -> dict:
         return {'data': self.tasks.events(arguments['task_id'], context.agent, after_sequence=arguments.get('after', 0),
                                           limit=arguments.get('limit', 50))}
+
+    def _allowance(self, context: ToolContext, arguments: dict) -> dict:
+        """The S1 allowance view of one stored scope (S26 AC19); an unreadable value is the S1 marker in a success result."""
+        if self.costs is None:
+            raise ToolFault('unavailable')
+        return {'data': marked(self.costs.allowance_view(arguments['scope_id'], context.agent))}
 
     def _synthetic(self, proposal_id: str, actor: ActorContext) -> None:
         """Refuse a proposal of a journey saved with ``include_synthetic`` true (S14-G4)."""
