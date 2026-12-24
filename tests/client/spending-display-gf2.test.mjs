@@ -37,3 +37,16 @@ test('G17: GUARD_REASONS is exported and is the map SPENDING_MAPS.guardReason (o
   assert.deepEqual(Object.keys(display.GUARD_REASONS).sort(), keys('en', 'spending.guardReason.').map(key => key.slice('spending.guardReason.'.length)));
   assert.ok(Object.isFrozen(display.GUARD_REASONS));
 });
+
+test('E164 (S26-GF4): each trusted operation shows its catalog text in EN and KO; the text may name the CLI command and differs from the code', () => {
+  const operations = Object.keys(display.SPENDING_MAPS.trustedOperation);
+  assert.ok(operations.length > 0);
+  for (const locale of ['en', 'ko']) {
+    const tr = createI18n(catalogs, locale);
+    for (const code of operations) {
+      const shown = display.spendingDisplay(display.SPENDING_DISPLAY.overview.fields.trusted_operations, [code]).text(tr);
+      assert.ok(shown.includes(catalogs[locale]['spending.trustedOperation.' + code]), `${locale} ${code}: ${shown}`);
+      assert.notEqual(shown, code);
+    }
+  }
+});
