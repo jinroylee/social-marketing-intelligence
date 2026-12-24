@@ -69,7 +69,7 @@ INVALID_REASONS = ('invalid_monitoring_request', 'invalid_monitoring_head', rece
                    recent_codes.INVALID_MONITORING_TOPIC, recent_codes.INVALID_MONITORING_TOPIC_QUERY,
                    recent_codes.INVALID_MONITORING_TOPIC_CADENCE_MINUTES, recent_codes.INVALID_MONITORING_TOPIC_WINDOW_MINUTES,
                    recent_codes.INVALID_MONITORING_TOPIC_MAX_RECORDS, recent_codes.INVALID_MONITORING_TOPIC_RETENTION_HOURS,
-                   recent_codes.INVALID_RECENT_X_POLICY, recent_codes.MONITORING_SOURCE_POLICY_NOT_FOUND, recent_codes.INVALID_RECENT_X_WINDOW,
+                   recent_codes.MONITORING_SOURCE_POLICY_NOT_FOUND, recent_codes.INVALID_RECENT_X_WINDOW,
                    recent_codes.INVALID_RECENT_X_TIME, recent_codes.RECENT_X_TIMEZONE_REQUIRED, 'monitoring_activation_confirmation_required',
                    polling_codes.LIVE_X_LITERAL_QUERY_REQUIRED, polling_codes.LIVE_X_RECENT_TIME_LIMIT, polling_codes.LIVE_X_REQUEST_BYTE_LIMIT,
                    volume_codes.INVALID_MONITORING_WINDOW_ID, 'invalid_monitoring_cursor')
