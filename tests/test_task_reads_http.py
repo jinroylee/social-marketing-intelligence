@@ -482,9 +482,9 @@ def test_r4_c1_every_governed_read_passes_the_owner_request_time():
     calls = [(path.relative_to(root).as_posix(), node.lineno, {k.arg for k in node.keywords})
              for path in sorted(root.rglob('*.py')) for node in ast.walk(ast.parse(path.read_text(), filename=str(path)))
              if isinstance(node, ast.Call) and getattr(node.func, 'id', getattr(node.func, 'attr', None)) == 'compose_governed']
-    assert len(calls) == 8, calls
+    assert len(calls) == 9, calls
     assert {path for path, _, _ in calls} == {'smi_review/decisions/governed.py', 'smi_review/graph_routes.py', 'smi_review/workspace.py',
                                               'smi_review/task_reads.py', 'smi_review/research_reads.py',
                                               'smi_review/conversation_reads.py', 'smi_review/monitoring_reads.py',
-                                              'smi_review/history_reads.py'}
+                                              'smi_review/history_reads.py', 'smi_review/learning_reads.py'}
     assert [(path, line) for path, line, keywords in calls if 'request_time' not in keywords] == []
