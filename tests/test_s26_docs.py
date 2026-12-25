@@ -35,3 +35,12 @@ def test_e153_the_installed_table_count_equals_the_tables_of_the_schema_files():
         tables |= {name.lower() for name in re.findall(r'(?i)create table (?:if not exists )?([a-z_.]+)', path.read_text(encoding='utf-8'))}
     assert 'cost_scope_requests' in tables
     assert f'The diagrams cover all {len(tables)} installed tables.' in doc('data-model.md')
+
+
+def test_ac17_the_client_instructions_state_the_number_of_mutations():
+    client = ROOT / 'tests' / 'client'
+    names = re.findall(r"\['(M\d\d)',", (client / 'spending-form.test.mjs').read_text(encoding='utf-8'))
+    names += re.findall(r"^test\('AC17, S26-GF1: the mutation (M\d\d) ", (client / 'spending-form-gf1.test.mjs').read_text(encoding='utf-8'), re.M)
+    assert sorted(names) == [f'M{number:02}' for number in range(1, 27)]
+    instructions = (ROOT / 'src/smi_review/static/client/AGENTS.md').read_text(encoding='utf-8')
+    assert re.findall(r'(\d+) mutations', next(line for line in instructions.splitlines() if line.startswith('S26 adds'))) == [str(len(names))]
