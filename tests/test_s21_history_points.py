@@ -251,6 +251,25 @@ def test_e152_e153_e154_a_series_that_fails(filled, name):
     assert GOOD not in json.dumps(body) and digest(filled.db) == before and filled.rows() == posts and 'changed' not in json.dumps(before)
 
 
+def test_e152_a_write_with_an_invalid_point_rolls_back(filled):
+    """S21-R1-C4: a point that `valid_point` refuses is a failure of the series, so its write does not stay; the valid points do."""
+    windows = [row['window_id'] for row in filled.rows() if row['window_id']]
+    before, chosen = digest(filled.db), {}
+
+    def writes(moment, topic, window_ids):
+        moment.connection.execute("UPDATE monitoring_topics SET topic_key='changed'")
+        return chosen
+
+    stub(filled, writes)
+    results = [('each point a list', {window: [] for window in windows}, [None] * 4),
+               *((name, {windows[0]: bad, windows[1]: stub_point(25)}, [None, 25, None, None]) for name, bad in BAD_POINTS.items())]
+    assert len(results) == 38 and 'changed' not in json.dumps(before)
+    for name, chosen, values in results:
+        points = [row['point'] for row in filled.rows(metric='stub_metric') if row['window_id']]
+        assert ([point['value'] for point in points], points[0]['reason']) == (values, 'point_unreadable'), name
+        assert digest(filled.db) == before, name
+
+
 def test_a_lost_connection_in_a_series_is_unavailable(filled):
     stub(filled, lambda moment, topic, window_ids: moment.connection.close())
     assert filled.error(filled.path(metric='stub_metric')) == (503, None)
