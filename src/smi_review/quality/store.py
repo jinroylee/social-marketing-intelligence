@@ -18,7 +18,7 @@ from smi_monitoring.recent import RecentMonitoring
 from smi_monitoring.semantic import SemanticAlerts
 
 from .sources import answer_findings, permitted, query_sources, require
-from .records import LABELS, assessment, template, validate
+from .records import LABELS, assessment, template, timestamp, validate
 
 BOUNDS = {'record_limit': 50, 'workspace_packet_limit': 5000, 'review_byte_limit': 262144}
 STATE_UNREADABLE = 'operational_review_state_unreadable'
@@ -61,15 +61,50 @@ def manifest(raw):
     return result
 
 
-def _body(raw):
-    """A stored review body that ``assessment`` can read, else None."""
+def _reviewed(value, membership):
+    """Whether ``value`` names each reviewed item one time and only members of the packet (the rule of ``records.validate``)."""
+    return _ids(value) and 0 < len(set(value)) == len(value) and (not isinstance(membership, list) or set(value) <= set(membership))
+
+
+def _translator(value):
+    return (isinstance(value, dict) and set(value) == {'actor_id', 'kind', 'method_version', 'model_version'}
+            and isinstance(value['actor_id'], str) and isinstance(value['method_version'], str)
+            and (value['kind'] == 'human' and value['model_version'] is None or value['kind'] == 'automation' and isinstance(value['model_version'], str)))
+
+
+def _item(value):
+    return (isinstance(value, dict) and set(value) == {'item_id', 'translation', 'translator', 'label', 'ambiguity', 'material_error', 'error', 'correction'}
+            and value['label'] in LABELS and isinstance(value['translation'], str) and type(value['material_error']) is bool
+            and all(value[key] is None or isinstance(value[key], str) for key in ('ambiguity', 'error', 'correction'))
+            and (not value['material_error'] or value['error'] is not None) and _translator(value['translator']))
+
+
+def _usefulness(value):
+    return value is None or (isinstance(value, dict) and set(value) == {'useful', 'rationale', 'task_seconds', 'inspected_posts'}
+                             and type(value['useful']) is bool and isinstance(value['rationale'], str)
+                             and type(value['task_seconds']) in (int, float) and type(value['inspected_posts']) is int)
+
+
+def _body(raw, membership):
+    """A stored review body in the shape that ``records.validate`` writes, else None. It applies no length limit of its own."""
     body = _stored(raw)
-    items = body.get('items') if isinstance(body, dict) else None
-    usefulness = body.get('marketer_usefulness') if isinstance(body, dict) else None
-    readable = (isinstance(items, list) and all(isinstance(i, dict) and i.get('label') in LABELS and type(i.get('material_error')) is bool
-                                                and (i.get('correction') is None or isinstance(i.get('correction'), str)) for i in items)
-                and (usefulness is None or isinstance(usefulness, dict) and type(usefulness.get('useful')) is bool))
+    readable = (isinstance(body, dict) and set(body) == {'reviewer', 'attested', 'reviewed_at', 'method_version', 'denominator', 'items', 'marketer_usefulness'}
+                and isinstance(body['reviewer'], str) and body['attested'] is True and timestamp(body['reviewed_at'])
+                and isinstance(body['method_version'], str) and type(body['denominator']) is int
+                and isinstance(body['items'], list) and all(_item(item) for item in body['items'])
+                and _reviewed([item['item_id'] for item in body['items']], membership) and _usefulness(body['marketer_usefulness']))
     return body if readable else None
+
+
+def _attribution(raw, membership):
+    """The attribution of one stored record; a key that ``records.validate`` does not write so is the owner marker at that key."""
+    stored = _stored(raw)
+    if not isinstance(stored, dict):
+        return unreadable()
+    readable = {'reviewer': lambda v: isinstance(v, str), 'reviewed_at': timestamp, 'method_version': lambda v: isinstance(v, str),
+                'reviewed_item_ids': lambda v: _reviewed(v, membership), 'denominator': lambda v: type(v) is int,
+                'translators': lambda v: isinstance(v, list) and all(_translator(item) for item in v)}
+    return {key: stored[key] if key in stored and check(stored[key]) else unreadable() for key, check in readable.items()}
 
 
 def _instant(value):
@@ -252,10 +287,9 @@ class OperationalReviews:
         membership = pinned['membership']
         selected = len(membership) if isinstance(membership, list) else unreadable()
         latest = records[-1] if records else None
-        attributions = [_stored(r['attribution']) for r in records]
-        attributions = [a if isinstance(a, dict) else unreadable() for a in attributions]
+        attributions = [_attribution(r['attribution'], membership) for r in records]
         raw = latest['body'] if latest and view['available'] and not latest['purged'] else None
-        body = _body(raw) if raw is not None else None
+        body = _body(raw, membership) if raw is not None else None
         damaged = raw is not None and body is None
         quality, counts = assessment(body, selected)
         if damaged:
@@ -263,8 +297,8 @@ class OperationalReviews:
             counts = {label: unreadable() for label in counts}
         submitted = 0
         if latest:
-            reviewed = attributions[-1].get('reviewed_item_ids') if 'state' not in attributions[-1] else None
-            submitted = len(reviewed) if _ids(reviewed) else unreadable()
+            reviewed = attributions[-1].get('reviewed_item_ids')
+            submitted = len(reviewed) if isinstance(reviewed, list) else unreadable()
         return {'packet_id': str(row['id']), 'rubric': 'operational-result-review-v1',
             'bounds': dict(BOUNDS),
             'result_kind': row['result_kind'], 'result_id': str(row['result_id']), **pinned,
