@@ -7,7 +7,7 @@
  *
  * Output on stdout: `text` (the own text of each element, in order), `links` (`[href, text]`), `controls` (the
  * `data-learning-control` values), `states`, `notes`, `values` (`data-value` of each element that has one), `fields` (the value of
- * each form control), `reads` (each GET path), `commands` (each POST `[path, body]`) and `focus` (the `data-learning-control` or the
+ * each form control), `attributes` (`[name, value]` of every attribute of every element), `reads` (each GET path), `commands` (each POST `[path, body]`) and `focus` (the `data-learning-control` or the
  * `data-learning-status` mark of the focused element). The clock and the element tree are the stubs of `graph-dom.mjs`; the API client,
  * the freshness controller and the translator are real. */
 import {createApi} from '../../src/smi_review/static/client/api.mjs';
@@ -102,6 +102,7 @@ export function setupLearning({view, id = null, locale = 'en', routes = {}, star
       values: marked('data-value').filter(Boolean),
       fields: Object.fromEntries(nodes.filter(node => ['TEXTAREA', 'INPUT', 'SELECT'].includes(node.tagName))
         .map(node => [node.getAttribute('data-learning-control'), node.value])),
+      attributes: nodes.flatMap(node => Object.entries(node.attributes)),
       reads: [...reads],
       commands: commands.map(([route, body]) => [route, body]),
       focus: active?.getAttribute?.('data-learning-control') ?? (active?.hasAttribute?.('data-learning-status') ? 'status'
