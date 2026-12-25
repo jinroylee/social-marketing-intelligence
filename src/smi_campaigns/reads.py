@@ -17,6 +17,7 @@ from typing import TYPE_CHECKING, Any
 
 from smi_ingestion.evidence import EvidenceError
 from smi_ingestion.evidence_sets import ActorContext, EvidenceSetReader
+from smi_ingestion.stored_json import DAMAGED, cut_deep, marked_loads
 from smi_ingestion.support import IngestedEvidence, SupportReference
 from smi_knowledge import KnowledgeQueries, KnowledgeStore
 
@@ -1296,3 +1297,101 @@ def read_shortlist_view(store: CampaignStore, shortlist_id: str, actor: ActorCon
     shortlist.update(selected=page, selected_count=len(selected),
                      next_after=start + limit - 1 if len(selected) > start + limit else None)
     return {'outcome': 'governed', 'checked_at': checked_at, 'owners': view['owners'], 'shortlist': shortlist, 'statement': statement}
+
+
+# S30 learning reads. Each returns ``stored_json.DAMAGED`` in place of a stored value that its producer does not write;
+# only the P1 adapter (``smi_review.learning_reads``) turns it into the P1 unreadable marker.
+
+def _decoded(raw: Any) -> Any:
+    """Decode stored JSON text with ``marked_loads``; a container deeper than the decode bound damages only its own field."""
+    return DAMAGED if raw is None else marked_loads(cut_deep(raw))
+
+
+def _text_list(value: Any) -> bool:
+    return isinstance(value, list) and all(isinstance(item, str) for item in value)
+
+
+def learning_brief(raw: Any) -> tuple[dict[str, Any], bool]:
+    """The P1 fields of one stored brief document (``objective``, ``product_ids``) and whether the plan check can read it.
+
+    A field that is not of its type is ``DAMAGED``. The plan check needs a readable ``objective``, ``brand_id``,
+    ``catalog_id`` and ``product_ids``.
+    """
+    document = _decoded(raw)
+    if not isinstance(document, dict):
+        return {'objective': DAMAGED, 'product_ids': DAMAGED}, False
+    objective = document.get('objective')
+    products = document.get('product_ids')
+    fields = {'objective': objective if isinstance(objective, str) else DAMAGED,
+              'product_ids': list(products) if _text_list(products) else DAMAGED}
+    readable = (DAMAGED not in fields.values() and isinstance(document.get('brand_id'), str)
+                and isinstance(document.get('catalog_id'), str))
+    return fields, readable
+
+
+def _selected_count(raw: Any, rows: int) -> Any:
+    """The ``selected_count`` of a saved ``selection_summary``; a legacy null summary counts the saved selection rows."""
+    if raw is None:
+        return rows
+    summary = _decoded(raw)
+    count = summary.get('selected_count') if isinstance(summary, dict) else None
+    return count if readable_count(count) else DAMAGED
+
+
+def learning_context(store: CampaignStore, campaign_id: str, actor: ActorContext, *, connection, limit: int = 50) -> dict[str, Any]:
+    """Return the source-free P1 campaign context (S30 LR1) in the caller transaction; no write and no validity port.
+
+    Keys: ``campaign_id``, ``brief`` (``brief_id``, ``version``, ``objective``, ``product_ids`` of the current brief),
+    ``brief_readable``, ``shortlists`` (the ``limit`` newest by version: ``shortlist_id``, ``version``, ``status``,
+    ``brief_id``, ``actor_kind``, ``method_version``, ``source_mode`` and ``selected_count``), ``shortlist_count``
+    (every shortlist of the campaign) and ``current_brief_shortlist`` (a shortlist of any age has the current brief).
+    An unknown or malformed ID raises ``campaign_not_found``.
+    """
+    actor.require_workspace(store.workspace_id)
+    row = connection.execute(
+        'SELECT b.id AS brief_id,b.version,b.document::text AS document,'
+        '(SELECT count(*) FROM shortlist_revisions r WHERE r.campaign_id=c.id) AS shortlist_count,'
+        'EXISTS(SELECT 1 FROM shortlist_revisions r WHERE r.campaign_id=c.id AND r.brief_id=b.id) AS current_shortlist '
+        'FROM campaigns c JOIN campaign_briefs b ON b.campaign_id=c.id AND b.version=c.brief_version '
+        'WHERE c.id=%s AND c.workspace_id=%s', (campaign_id, store.workspace_id)).fetchone() if _uuid(campaign_id) else None
+    if row is None:
+        raise EvidenceError('campaign_not_found')
+    rows = connection.execute(
+        'SELECT r.id,r.version,r.status,r.brief_id,r.actor_kind,r.method_version,d.knowledge_query_result_id IS NOT NULL AS current,'
+        'r.selection_summary::text AS summary,(SELECT count(*) FROM shortlist_selections s WHERE s.revision_id=r.id) AS selections '
+        'FROM shortlist_revisions r JOIN comparison_drafts d ON d.id=r.comparison_id WHERE r.campaign_id=%s '
+        'ORDER BY r.version DESC LIMIT %s', (campaign_id, limit)).fetchall()
+    fields, readable = learning_brief(row['document'])
+    return {'campaign_id': campaign_id, 'brief': {'brief_id': str(row['brief_id']), 'version': row['version'], **fields},
+            'brief_readable': readable,
+            'shortlists': [{'shortlist_id': str(r['id']), 'version': r['version'], 'status': r['status'], 'brief_id': str(r['brief_id']),
+                            'actor_kind': r['actor_kind'], 'method_version': r['method_version'],
+                            'source_mode': 'current_knowledge' if r['current'] else 'frozen_dataset',
+                            'selected_count': _selected_count(r['summary'], r['selections'])} for r in rows],
+            'shortlist_count': row['shortlist_count'], 'current_brief_shortlist': row['current_shortlist']}
+
+
+def shortlist_owners(store: CampaignStore, connection, shortlist_id: str, actor: ActorContext) -> dict[str, Any] | None:
+    """Return the validity metadata of every support row of one shortlist, in the caller transaction (S30 LR3).
+
+    The owners are those of ``read_candidate_evidence`` (``campaigns``, ``ingestion`` or the frozen dataset, ``knowledge``)
+    over the support rows of the selected candidates. A shortlist with no support row gives one entry
+    ``{"support": {checked_at: transaction time, frontier: "none", expiries: []}}``. ``None`` means that an owner
+    refused the support (a synthetic or incomplete dataset): the caller withholds the read.
+    """
+    actor.require_workspace(store.workspace_id)
+    draft = connection.execute('SELECT d.id,d.dataset_id,d.knowledge_query_result_id FROM shortlist_revisions r '
+                               'JOIN comparison_drafts d ON d.id=r.comparison_id JOIN campaigns c ON c.id=r.campaign_id '
+                               'WHERE r.id=%s AND c.workspace_id=%s', (shortlist_id, store.workspace_id)).fetchone() if _uuid(shortlist_id) else None
+    if draft is None:
+        raise EvidenceError('shortlist_not_found')
+    supports = connection.execute('SELECT DISTINCT s.observation_id,s.source_assertion_id,s.interpretation_id FROM comparison_support s '
+                                  'JOIN shortlist_selections selected ON selected.candidate_id=s.candidate_id WHERE selected.revision_id=%s '
+                                  'ORDER BY s.observation_id,s.source_assertion_id,s.interpretation_id', (shortlist_id,)).fetchall()
+    if not supports:
+        checked_at = connection.execute('SELECT now() AS now').fetchone()['now']
+        return {'support': {'checked_at': checked_at, 'frontier': 'none', 'expiries': []}}
+    try:
+        return _support_owners(store, connection, draft, supports, actor, False)
+    except _Withheld:
+        return None

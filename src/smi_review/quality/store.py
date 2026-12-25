@@ -5,19 +5,71 @@ import json
 import uuid
 from pathlib import Path
 
+from psycopg import sql
 from psycopg.types.json import Jsonb
 
 from smi_assistant import KnowledgeAssistant
 from smi_campaigns import CampaignStore
 from smi_ingestion.evidence_sets import ActorContext
+from smi_ingestion.stored_json import bounded, cut_deep, marked_loads
+from smi_ingestion.support import IngestedEvidence
 from smi_knowledge import KnowledgeQueries
 from smi_monitoring.recent import RecentMonitoring
 from smi_monitoring.semantic import SemanticAlerts
 
 from .sources import answer_findings, permitted, query_sources, require
-from .records import assessment, template, validate
+from .records import LABELS, assessment, template, validate
 
 BOUNDS = {'record_limit': 50, 'workspace_packet_limit': 5000, 'review_byte_limit': 262144}
+STATE_UNREADABLE = 'operational_review_state_unreadable'
+# The P1 owner request ID of a packet export (S30 "Owner request ID"); `request_holder` reads it.
+PACKET_REQUEST = 'p1:packet:'
+MANIFEST_KEYS = ('membership', 'input_support_ids', 'dependencies', 'versions', 'result_context')
+# Tolerant fetches (S30 QO4): JSON columns as text and times only when finite, so a damaged row never raises in the driver.
+_PACKET = ('SELECT id,request_digest,result_kind,result_id,include_synthetic,manifest::text AS manifest,exported_by,'
+           'CASE WHEN isfinite(exported_at) THEN exported_at END AS exported_at FROM operational_review_packets ')
+_RECORDS = ('SELECT id,version,attribution::text AS attribution,body::text AS body,purged,'
+            'CASE WHEN isfinite(recorded_at) THEN recorded_at END AS recorded_at FROM operational_review_records WHERE packet_id=%s ORDER BY version')
+
+
+def unreadable():
+    """The owner marker of one stored value that its producer does not write; the CLI prints it, the P1 adapter maps it."""
+    return {'state': 'unreadable', 'code': STATE_UNREADABLE}
+
+
+def _stored(raw):
+    """A decoded stored JSON value, or None when it does not decode or is deeper than the stored bound."""
+    value = marked_loads(cut_deep(raw))
+    return value if bounded(value) else None
+
+
+def _ids(value):
+    return isinstance(value, list) and all(isinstance(item, str) for item in value)
+
+
+def manifest(raw):
+    """The five manifest keys of one stored packet; a key that cannot be read is the owner marker (``membership`` must hold strings)."""
+    document = _stored(raw)
+    document = document if isinstance(document, dict) else {}
+    result = {key: document[key] if key in document else unreadable() for key in MANIFEST_KEYS}
+    if not _ids(result['membership']):
+        result['membership'] = unreadable()
+    return result
+
+
+def _body(raw):
+    """A stored review body that ``assessment`` can read, else None."""
+    body = _stored(raw)
+    items = body.get('items') if isinstance(body, dict) else None
+    usefulness = body.get('marketer_usefulness') if isinstance(body, dict) else None
+    readable = (isinstance(items, list) and all(isinstance(i, dict) and i.get('label') in LABELS and type(i.get('material_error')) is bool
+                                                and (i.get('correction') is None or isinstance(i.get('correction'), str)) for i in items)
+                and (usefulness is None or isinstance(usefulness, dict) and type(usefulness.get('useful')) is bool))
+    return body if readable else None
+
+
+def _instant(value):
+    return value.isoformat() if value is not None else unreadable()
 
 
 def digest(document):
@@ -107,6 +159,38 @@ class OperationalReviews:
             'sources': sources, 'available': result['usable'],
             'can_retain': window['current_permissions']['retain'] and all(o['body'] is not None for o in window['observations'])}
 
+    def _start(self, kind, result_id, actor, request_id, include_synthetic):
+        actor.require_workspace(self.workspace_id)
+        require(isinstance(request_id, str) and 1 <= len(request_id) <= 200 and '\x00' not in request_id, 'invalid_review_request')
+        require(type(include_synthetic) is bool, 'invalid_synthetic_selection')
+        require(kind in {'answer', 'recommendation', 'semantic_alert'}, 'invalid_operational_review_kind')
+        result_id = identity(result_id)
+        return result_id, digest({'kind': kind, 'result_id': result_id, 'actor': actor.actor_id,
+            'actor_kind': actor.kind, 'synthetic': include_synthetic})
+
+    def _saved(self, connection, request_id, request_digest):
+        row = connection.execute(_PACKET + 'WHERE workspace_id=%s AND request_id=%s', (self.workspace_id, request_id)).fetchone()
+        if row:
+            require(row['request_digest'] == request_digest, 'review_request_conflict')
+        return row
+
+    def _create(self, connection, kind, result_id, actor, view, request_id, request_digest, include_synthetic):
+        """Purge on retention loss and return None when the result support is not available; else write and return the packet row."""
+        if not view['available']:
+            if not view['can_retain']:
+                connection.execute('UPDATE operational_review_records SET body=NULL,purged=TRUE WHERE packet_id IN '
+                    '(SELECT id FROM operational_review_packets WHERE workspace_id=%s AND result_kind=%s AND result_id=%s)',
+                    (self.workspace_id, kind, result_id))
+            return None
+        require(bool(view['membership']), 'review_result_support_unavailable_or_empty')
+        count = connection.execute('SELECT count(*) AS n FROM operational_review_packets WHERE workspace_id=%s', (self.workspace_id,)).fetchone()['n']
+        require(count < BOUNDS['workspace_packet_limit'], 'operational_review_packet_limit')
+        record = {key: view[key] for key in MANIFEST_KEYS}
+        packet_id = str(uuid.uuid4())
+        connection.execute('INSERT INTO operational_review_packets(id,workspace_id,request_id,request_digest,result_kind,result_id,include_synthetic,manifest,exported_by) VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s)',
+            (packet_id, self.workspace_id, request_id, request_digest, kind, result_id, include_synthetic, Jsonb(record), actor.actor_id))
+        return connection.execute(_PACKET + 'WHERE id=%s', (packet_id,)).fetchone()
+
     def export(self, kind, result_id, actor: ActorContext, *, request_id, include_synthetic=False):
         """Pin one result's exact membership; fresh original text and unanswered human fields.
 
@@ -114,37 +198,41 @@ class OperationalReviews:
         manage external copies; retain them only within the source-permitted review
         environment and reopen before use. Missing support grants no quality pass.
         """
-        actor.require_workspace(self.workspace_id)
-        require(isinstance(request_id, str) and 1 <= len(request_id) <= 200 and '\x00' not in request_id, 'invalid_review_request')
-        require(type(include_synthetic) is bool, 'invalid_synthetic_selection')
-        require(kind in {'answer', 'recommendation', 'semantic_alert'}, 'invalid_operational_review_kind')
-        result_id = identity(result_id)
-        request_digest = digest({'kind': kind, 'result_id': result_id, 'actor': actor.actor_id,
-            'actor_kind': actor.kind, 'synthetic': include_synthetic})
+        result_id, request_digest = self._start(kind, result_id, actor, request_id, include_synthetic)
         with self.db.connect() as connection:
             view = self._view(connection, kind, result_id, actor, include_synthetic)
             connection.execute('SELECT pg_advisory_xact_lock(hashtext(%s))', (f'operational-review:{self.workspace_id}',))
-            row = connection.execute('SELECT * FROM operational_review_packets WHERE workspace_id=%s AND request_id=%s', (self.workspace_id, request_id)).fetchone()
-            if row:
-                require(row['request_digest'] == request_digest, 'review_request_conflict')
-            else:
-                if not view['available']:
-                    if not view['can_retain']:
-                        connection.execute('UPDATE operational_review_records SET body=NULL,purged=TRUE WHERE packet_id IN '
-                            '(SELECT id FROM operational_review_packets WHERE workspace_id=%s AND result_kind=%s AND result_id=%s)',
-                            (self.workspace_id, kind, result_id))
+            row = self._saved(connection, request_id, request_digest)
+            if not row:
+                row = self._create(connection, kind, result_id, actor, view, request_id, request_digest, include_synthetic)
+                if row is None:
                     return {'packet_id': None, 'result_kind': kind, 'result_id': result_id,
                         'recording_status': 'support_unavailable', 'available': False, 'sources': [], 'result': None,
                         'bounds': dict(BOUNDS), 'quality': assessment(None, 0)[0]}
-                require(bool(view['membership']), 'review_result_support_unavailable_or_empty')
-                count = connection.execute('SELECT count(*) AS n FROM operational_review_packets WHERE workspace_id=%s', (self.workspace_id,)).fetchone()['n']
-                require(count < BOUNDS['workspace_packet_limit'], 'operational_review_packet_limit')
-                manifest = {key: view[key] for key in ('membership', 'input_support_ids', 'dependencies', 'versions', 'result_context')}
-                packet_id = str(uuid.uuid4())
-                connection.execute('INSERT INTO operational_review_packets(id,workspace_id,request_id,request_digest,result_kind,result_id,include_synthetic,manifest,exported_by) VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s)',
-                    (packet_id, self.workspace_id, request_id, request_digest, kind, result_id, include_synthetic, Jsonb(manifest), actor.actor_id))
-                row = connection.execute('SELECT * FROM operational_review_packets WHERE id=%s', (packet_id,)).fetchone()
             return self._read(connection, row, view)
+
+    def export_with_disposition(self, kind, result_id, actor: ActorContext, *, request_id, include_synthetic=False, guard=None):
+        """Export one packet and return ``{disposition, packet_id}`` with ``exported``, ``duplicate`` or ``support_unavailable`` (S30 QO1).
+
+        Order: the forms, the saved request of ``request_id`` (read before any result read, so an exact replay is
+        ``duplicate`` after the result changed), the result (``_view``), the workspace lock, ``guard(connection)`` when
+        given, the saved request again (a concurrent first request), the availability, the membership and the limit.
+        ``support_unavailable`` commits the retention cleanup and writes no packet. ``export`` keeps its own order.
+        """
+        result_id, request_digest = self._start(kind, result_id, actor, request_id, include_synthetic)
+        with self.db.connect() as connection:
+            row = self._saved(connection, request_id, request_digest)
+            if row:
+                return {'disposition': 'duplicate', 'packet_id': str(row['id'])}
+            view = self._view(connection, kind, result_id, actor, include_synthetic)
+            connection.execute('SELECT pg_advisory_xact_lock(hashtext(%s))', (f'operational-review:{self.workspace_id}',))
+            if guard is not None:
+                guard(connection)
+            row = self._saved(connection, request_id, request_digest)
+            if row:
+                return {'disposition': 'duplicate', 'packet_id': str(row['id'])}
+            row = self._create(connection, kind, result_id, actor, view, request_id, request_digest, include_synthetic)
+            return {'disposition': 'support_unavailable', 'packet_id': None} if row is None else {'disposition': 'exported', 'packet_id': str(row['id'])}
 
     def _read(self, connection, row, view):
         # Source locks acquired by the owning reader precede packet/record locks.
@@ -152,27 +240,40 @@ class OperationalReviews:
         connection.execute('SELECT id FROM operational_review_packets WHERE id=%s FOR UPDATE', (row['id'],))
         if not view['can_retain']:
             connection.execute('UPDATE operational_review_records SET body=NULL,purged=TRUE WHERE packet_id=%s', (row['id'],))
-        records = connection.execute('SELECT * FROM operational_review_records WHERE packet_id=%s ORDER BY version', (row['id'],)).fetchall()
+        records = connection.execute(_RECORDS, (row['id'],)).fetchall()
+        pinned = manifest(row['manifest'])
+        membership = pinned['membership']
+        selected = len(membership) if isinstance(membership, list) else unreadable()
         latest = records[-1] if records else None
-        body = latest['body'] if latest and view['available'] and not latest['purged'] else None
-        quality, counts = assessment(body, len(row['manifest']['membership']))
+        attributions = [_stored(r['attribution']) for r in records]
+        attributions = [a if isinstance(a, dict) else unreadable() for a in attributions]
+        raw = latest['body'] if latest and view['available'] and not latest['purged'] else None
+        body = _body(raw) if raw is not None else None
+        damaged = raw is not None and body is None
+        quality, counts = assessment(body, selected)
+        if damaged:
+            quality.update(translation_assisted=unreadable(), marketer_usefulness=unreadable())
+            counts = {label: unreadable() for label in counts}
+        submitted = 0
+        if latest:
+            reviewed = attributions[-1].get('reviewed_item_ids') if 'state' not in attributions[-1] else None
+            submitted = len(reviewed) if _ids(reviewed) else unreadable()
         return {'packet_id': str(row['id']), 'rubric': 'operational-result-review-v1',
             'bounds': dict(BOUNDS),
-            'result_kind': row['result_kind'], 'result_id': str(row['result_id']), **row['manifest'],
-            'exported_by': row['exported_by'], 'exported_at': row['exported_at'].isoformat(),
+            'result_kind': row['result_kind'], 'result_id': str(row['result_id']), **pinned,
+            'exported_by': row['exported_by'], 'exported_at': _instant(row['exported_at']),
             'available': view['available'], 'sources': view['sources'],
-            'recording_status': 'recorded' if body else 'pending' if view['available'] else 'support_unavailable',
-            'result': view['result'] if view['available'] else None, 'review': body,
-            'review_template': template(row['manifest']['membership']),
-            'records': [{'record_id': str(r['id']), 'version': r['version'], 'attribution': r['attribution'],
-                'recorded_at': r['recorded_at'].isoformat(), 'purged': r['purged']} for r in records],
+            'recording_status': 'recorded' if body or damaged else 'pending' if view['available'] else 'support_unavailable',
+            'result': view['result'] if view['available'] else None, 'review': unreadable() if damaged else body,
+            'review_template': template(membership) if isinstance(membership, list) else unreadable(),
+            'records': [{'record_id': str(r['id']), 'version': r['version'], 'attribution': a,
+                'recorded_at': _instant(r['recorded_at']), 'purged': r['purged']} for r, a in zip(records, attributions, strict=True)],
             'pending_fields': {'translation': None, 'translator': None, 'reviewer': None, 'reviewed_at': None,
                 'label': None, 'material_error': None, 'correction': None, 'marketer_usefulness': None},
             'quality': quality, 'label_counts': counts,
-            'denominators': {'selected': len(row['manifest']['membership']),
-                'submitted': len(latest['attribution']['reviewed_item_ids']) if latest else 0,
-                'countable': len(body['items']) if body else 0,
-                'unavailable': 0 if view['available'] else len(row['manifest']['membership'])}}
+            'denominators': {'selected': selected, 'submitted': submitted,
+                'countable': unreadable() if damaged else len(body['items']) if body else 0,
+                'unavailable': 0 if view['available'] else selected}}
 
     def record(self, packet_id, review, actor: ActorContext, *, request_id, include_synthetic=False):
         """Append an explicitly attributed translation-assisted review under current policy.
@@ -182,6 +283,7 @@ class OperationalReviews:
         append corrections without rewriting earlier receipts. Retention loss
         purges all source-dependent copies on export/record/read; safe attribution
         and exact reviewed membership remain. External exports are operator-owned.
+        A packet whose stored membership cannot be read raises ``operational_review_state_unreadable`` and writes nothing.
         """
         actor.require_workspace(self.workspace_id)
         require(actor.kind == 'human', 'human_action_required')
@@ -189,14 +291,16 @@ class OperationalReviews:
         packet_id = identity(packet_id)
         require(isinstance(request_id, str) and 1 <= len(request_id) <= 200 and '\x00' not in request_id, 'invalid_review_request')
         with self.db.connect() as connection:
-            row = connection.execute('SELECT * FROM operational_review_packets WHERE id=%s AND workspace_id=%s', (packet_id, self.workspace_id)).fetchone()
+            row = connection.execute(_PACKET + 'WHERE id=%s AND workspace_id=%s', (packet_id, self.workspace_id)).fetchone()
             require(row is not None, 'operational_review_not_found')
             require(not row['include_synthetic'] or include_synthetic, 'synthetic_evidence_excluded')
             view = self._view(connection, row['result_kind'], str(row['result_id']), actor, include_synthetic)
             current = self._read(connection, row, view)
             if not view['available']:
                 return current
-            attribution = validate(review, row['manifest']['membership'], actor)
+            membership = current['membership']
+            require(isinstance(membership, list), STATE_UNREADABLE)
+            attribution = validate(review, membership, actor)
             require(len(json.dumps(review, ensure_ascii=False, allow_nan=False).encode()) <= BOUNDS['review_byte_limit'], 'invalid_review_size')
             request_digest = digest(review)
             prior = connection.execute('SELECT request_digest FROM operational_review_records WHERE packet_id=%s AND request_id=%s', (packet_id, request_id)).fetchone()
@@ -209,14 +313,101 @@ class OperationalReviews:
                 current = self._read(connection, row, view)
             return current
 
+    def _packet(self, connection, packet_id, include_synthetic):
+        row = connection.execute(_PACKET + 'WHERE id=%s AND workspace_id=%s', (packet_id, self.workspace_id)).fetchone()
+        require(row is not None, 'operational_review_not_found')
+        require(not row['include_synthetic'] or include_synthetic, 'synthetic_evidence_excluded')
+        return row
+
     def read(self, packet_id, actor: ActorContext, *, include_synthetic=False):
         """Recheck every original result input before reopening text or annotations."""
         actor.require_workspace(self.workspace_id)
         require(type(include_synthetic) is bool, 'invalid_synthetic_selection')
         packet_id = identity(packet_id)
         with self.db.connect() as connection:
-            row = connection.execute('SELECT * FROM operational_review_packets WHERE id=%s AND workspace_id=%s', (packet_id, self.workspace_id)).fetchone()
-            require(row is not None, 'operational_review_not_found')
-            require(not row['include_synthetic'] or include_synthetic, 'synthetic_evidence_excluded')
+            row = self._packet(connection, packet_id, include_synthetic)
             view = self._view(connection, row['result_kind'], str(row['result_id']), actor, include_synthetic)
             return self._read(connection, row, view)
+
+    def preview(self, packet_id, actor: ActorContext):
+        """Return ``{packet, owners}``: the ``read`` projection and the validity metadata of its inputs, in one transaction (S30 QO2).
+
+        ``owners`` holds ``support`` and ``knowledge`` for an answer or a recommendation (a ``knowledge`` or ``support``
+        entry with no input is ``{checked_at: transaction time, frontier: "none", expiries: []}``) and ``recent_x`` for a
+        semantic alert. A packet exported with synthetic evidence is ``synthetic_evidence_excluded``. The source locks
+        of the result readers come before the packet row lock, as in ``read``.
+        """
+        actor.require_workspace(self.workspace_id)
+        packet_id = identity(packet_id)
+        with self.db.connect() as connection:
+            row = self._packet(connection, packet_id, False)
+            view = self._view(connection, row['result_kind'], str(row['result_id']), actor, False)
+            owners = self._owners(connection, row['result_kind'], view, actor)
+            return {'packet': self._read(connection, row, view), 'owners': owners}
+
+    def _owners(self, connection, kind, view, actor):
+        if kind == 'semantic_alert':
+            moment = self.semantic.recent.snapshot(connection)
+            for observation_id in view['input_support_ids']:
+                moment.capture(observation_id)
+            return {'recent_x': moment.validity()}
+        none = {'checked_at': connection.execute('SELECT now() AS now').fetchone()['now'], 'frontier': 'none', 'expiries': []}
+        pairs = list(dict.fromkeys((s['observation_id'], s['derivation_id']) for s in view['sources']))
+        interpretations = list(dict.fromkeys(i for m in view['dependencies'] for i in m['interpretation_ids']))
+        owners = {'support': none, 'knowledge': none}
+        if pairs:
+            found = IngestedEvidence(self.db, self.workspace_id).validity(pairs, actor, include_synthetic=False, connection=connection)
+            owners['support'] = {key: found[key] for key in ('checked_at', 'frontier', 'expiries')}
+        if interpretations:
+            found = self.queries.validity(interpretations, actor, include_synthetic=False, connection=connection)
+            owners['knowledge'] = {key: found[key] for key in ('checked_at', 'frontier', 'expiries')}
+        return owners
+
+    def packet_page(self, actor: ActorContext, *, campaign_id=None, before=None, limit=20):
+        """Return the packets of the workspace that were not exported with synthetic evidence, newest first by ``(exported_at, id)`` (S30 QO3).
+
+        ``campaign_id`` keeps the packets whose stored ``manifest #>> '{result_context,campaign_id}'`` equals it (text).
+        ``before`` is the packet ID of the last item of the previous page; ``None`` is returned when the same query does
+        not list it. Keys: ``packets`` (each ``packet_id``, ``result_kind``, ``result_id``, ``campaign_id`` (null for an
+        answer or an alert, the owner marker when damaged), ``exported_by``, ``exported_at``, ``membership_count``,
+        ``record_count``), ``packet_count`` and ``more``. No write; JSON values are read in SQL.
+        """
+        actor.require_workspace(self.workspace_id)
+        values = {'w': self.workspace_id, 'campaign': campaign_id, 'cursor': before, 'limit': limit + 1}
+        keep = sql.SQL("p.workspace_id=%(w)s AND NOT p.include_synthetic AND (%(campaign)s::text IS NULL "
+                       "OR p.manifest #>> '{result_context,campaign_id}' = %(campaign)s::text)")
+        with self.db.connect() as connection:
+            connection.execute('SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY')
+            if before is not None and connection.execute(sql.SQL('SELECT 1 FROM operational_review_packets p WHERE p.id=%(cursor)s::uuid AND ') + keep,
+                                                         values).fetchone() is None:
+                return None
+            rows = connection.execute(sql.SQL(
+                "SELECT p.id,p.result_kind,p.result_id,p.exported_by,CASE WHEN isfinite(p.exported_at) THEN p.exported_at END AS exported_at,"
+                "jsonb_typeof(p.manifest #> '{result_context,campaign_id}') AS campaign_type,p.manifest #>> '{result_context,campaign_id}' AS campaign_id,"
+                "CASE WHEN jsonb_typeof(p.manifest->'membership')='array' THEN jsonb_array_length(p.manifest->'membership') END AS membership_count,"
+                "(SELECT count(*) FROM operational_review_records r WHERE r.packet_id=p.id) AS record_count "
+                "FROM operational_review_packets p WHERE ") + keep + sql.SQL(" AND (%(cursor)s::uuid IS NULL OR (p.exported_at,p.id) < "
+                "(SELECT c.exported_at,c.id FROM operational_review_packets c WHERE c.id=%(cursor)s::uuid)) "
+                "ORDER BY p.exported_at DESC,p.id DESC LIMIT %(limit)s"), values).fetchall()
+            count = connection.execute(sql.SQL('SELECT count(*) AS n FROM operational_review_packets p WHERE ') + keep, values).fetchone()['n']
+        packets = [{'packet_id': str(r['id']), 'result_kind': r['result_kind'], 'result_id': str(r['result_id']),
+                    'campaign_id': (r['campaign_id'] if r['campaign_type'] == 'string' else unreadable()) if r['result_kind'] == 'recommendation' else None,
+                    'exported_by': r['exported_by'], 'exported_at': _instant(r['exported_at']),
+                    'membership_count': r['membership_count'] if r['membership_count'] is not None else unreadable(),
+                    'record_count': r['record_count']} for r in rows[:limit]]
+        return {'packets': packets, 'packet_count': count, 'more': len(rows) > limit}
+
+    def packet_counts(self, kind, result_ids, actor: ActorContext):
+        """Count the packets of each result ID of one kind that were not exported with synthetic evidence; a result with none is absent."""
+        actor.require_workspace(self.workspace_id)
+        with self.db.connect() as connection:
+            rows = connection.execute('SELECT result_id::text AS result_id,count(*) AS n FROM operational_review_packets WHERE workspace_id=%s '
+                                      'AND result_kind=%s AND result_id=ANY(%s::uuid[]) AND NOT include_synthetic GROUP BY result_id',
+                                      (self.workspace_id, kind, list(result_ids))).fetchall()
+        return {row['result_id']: row['n'] for row in rows}
+
+    def request_holder(self, request_id, *, connection):
+        """Return ``{("packet", None)}`` when a packet of this workspace holds the owner request ID ``p1:packet:<request_id>``, else an empty set."""
+        row = connection.execute('SELECT 1 FROM operational_review_packets WHERE workspace_id=%s AND request_id=%s',
+                                 (self.workspace_id, PACKET_REQUEST + request_id)).fetchone()
+        return frozenset({('packet', None)}) if row else frozenset()
