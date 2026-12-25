@@ -1,0 +1,16 @@
+# S23 constraints (binding decisions; every line binds)
+- W02 (owner decision D8, 2026-12-02): accepted; no more is needed for S23.
+- S23-Q0 (coordinator under the owner's delegation): S23 may edit the existing test entries and the AGENTS.md files exactly as the contract lists them (the Implementor lists each edit in the sign-off prep; no assertion becomes weaker; the product owner approves at sign-off).
+- S23-Q1 (Answerer, decision a): The statistic is the median of the configured metric over the distinct posts in the age band of each window, and the result is `significant_change` when detection ≥ baseline + `minimum_increase` and detection ≥ `minimum_ratio` × baseline (integer comparisons on 2× medians), else `no_change`.
+- S23-Q2 (Answerer, decision a): This version supports only `like_count` (platform `x`, native name `like_count`, unit `likes`), and the history series is `matched_age_likes`.
+- S23-Q3 (Answerer, decision a): A post counts when |age − `reference_age_seconds`| ≤ `age_tolerance_seconds`, and both windows use the same band.
+- S23-Q3b (Answerer, decision a): When `age_tolerance_seconds` is greater than the topic `cadence_minutes` × 60 + the configured `indexing_delay_seconds` for either window, the result is not assessable with `age_tolerance_exceeds_cadence`.
+- S23-Q4 (Answerer, decision a): The significance policy is `configured_threshold_signal` with no statistical test, and the uncertainty text says that a sample comparison does not establish population growth.
+- S23-Q5 (Answerer, decision a): A saturated detection or baseline window is not assessable with `collection_saturated`.
+- S23-Q6 (Answerer, decision a): The missing-value policy key is required with no default and takes `exclude` (the post leaves the sample and `missing` counts it) or `withhold` (any missing value in the band gives `metric_value_missing`, not assessable).
+- S23-Q7 (Answerer, decision a): v1 needs `metric_measured_at` on each member of both windows (a null gives `measurement_time_unknown`), the live-page version uses `metrics_retrieved_at` for a `complete_sample` live window and the v1 rule for a `not_live` window, and a metric absent from the S11 capability `metrics` of a registered route gives `metric_capability_absent`.
+- S23-Q8 (Answerer, decision a): The engagement notification links to `/monitoring/engagement-assessments/{assessment_id}` (the M1 detail view with both windows), and M2 stays at two methods.
+- S23-Q9 (Answerer, decision a): The definition comes from the constructor configuration `[monitoring.engagement]`, and the pinned method document holds it.
+- S23-Q10 (Answerer, decision a): MC7 and MR8 reuse `monitoring_assessment_not_found`, `detection_request_conflict`, `monitoring_assessment_limit` and `monitoring_detection_request_limit`, and add only `engagement_definition_unconfigured` (M1_REASONS 54).
+- S23-Q11 (Answerer, decision a): The engagement step runs for each new complete supported window after the volume step with the previous window as baseline, and a refusal is recorded as the component state and does not stop the volume step.
+- S23-Q12 (Answerer, decision a): The history point of a window that does not meet the sample rule has value null with the point reason `assessment_not_usable`, and `POINT_REASONS` does not change.
