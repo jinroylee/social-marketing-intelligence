@@ -91,36 +91,57 @@ def test_alert_context_pins_bounded_existing_kb_separately_from_recent_evidence(
 
 
 def test_http_alert_opens_bounded_investigation_and_preserves_restart_and_errors(alert_case, forbidden_transports, stack, campaigns):
+    import uuid
     from smi_monitoring.context import AlertInvestigations
     from smi_review import ReviewApp
-    from test_review import form, request, running
+    from decisions_support import HttpApi
+    from s22_support import tables
+    from test_review import request, running
     kind, recent, alert = alert_case
     owner = AlertInvestigations(recent)
     owner.migrate()
     publish_account(stack, 'context', native_id='cushion-<unsafe>')
     prefix = '/monitoring/alerts/' if kind == 'quantitative' else '/monitoring/semantic-alerts/'
     path = prefix + alert['alert_id']
-    action = path + '/investigations'
+    # S22 AC15: the alert address serves the shell; IR1 reads the alert and IC1 saves the investigation.
+    action = f"/monitoring/alerts/{'volume' if kind == 'quantitative' else 'controversy'}/{alert['alert_id']}/investigations"
+    request_id = str(uuid.uuid4())
     app = ReviewApp(stack[0], READER.actor_id, monitoring_clock=recent.clock)
     with running(app) as url:
+        client = HttpApi(app, url)
         status, _, page = request(url, path=path)
-        assert status == 200
-        fields = form(page, action)
-        fields['request_id'] = ['browser-context']
+        assert status == 200 and '<section data-monitoring ' in page
+        status, offer = client.get(action)
+        assert status == 200 and offer['allowed_actions'] == ['investigate_alert']
+        before = tables(recent.db)
         for authority in ('actor_id', 'query', 'campaign_id', 'topic_key', 'enrichment', 'model', 'search_query'):
-            status, _, page = request(url, 'POST', action, {**fields, authority: ['forged']})
-            assert status == 422 and 'invalid_form' in page and 'browser-context' in page
-        status, headers, page = request(url, 'POST', action, fields)
-        assert status == 303, page
-        saved_path = headers['Location']
-        status, retry, _ = request(url, 'POST', action, fields)
-        assert status == 303 and retry['Location'] == saved_path
-    with running(ReviewApp(stack[0], READER.actor_id, monitoring_clock=recent.clock)) as url:
-        status, _, page = request(url, path=saved_path)
+            status, body = client.post(action, {'request_id': request_id, 'payload': {'include_synthetic': False, authority: 'forged'}})
+            # The shared router refuses an actor key before the parser, with reason null.
+            assert (status, body['error']['reason']) == (400, None if authority == 'actor_id' else 'invalid_monitoring_request'), authority
+        assert tables(recent.db) == before
+        # The refused bodies did not take the request ID: the same ID saves the investigation, and its exact resend replays it.
+        status, body = client.post(action, {'request_id': request_id, 'payload': {'include_synthetic': False}})
+        assert status == 200 and body['data']['status'] == 'recorded', body
+        saved = body['data']['investigation_id']
+        status, retry = client.post(action, {'request_id': request_id, 'payload': {'include_synthetic': False}})
+        assert status == 200 and retry['data'] == {**body['data'], 'status': 'duplicate'}
+    restarted = ReviewApp(stack[0], READER.actor_id, monitoring_clock=recent.clock)
+    with running(restarted) as url:
+        status, _, page = request(url, path='/monitoring/alert-investigations/' + saved)
+        assert status == 200 and '<section data-monitoring ' in page
+        # The server page holds no source value, so neither the raw nor the escaped native ID.
+        assert 'cushion-<unsafe>' not in page and 'cushion-&lt;unsafe&gt;' not in page
+        status, body = HttpApi(restarted, url).get('/monitoring/alert-investigations/' + saved)
         assert status == 200
-        assert 'Recent monitoring evidence' in page and 'Existing KB context' in page and 'Derived explanation' in page
-        assert 'cushion-&lt;unsafe&gt;' in page and 'cushion-<unsafe>' not in page
-        assert '2026-10-01' in page and '2026-10-28' in page and 'causation' in page
+        record = body['data']
+        # The three parts of the old page: the recent monitoring evidence, the existing KB context and the derived explanation.
+        assert record['alert']['alert_id'] == alert['alert_id'] and record['recent_dependencies']
+        assert record['knowledge']['member_count'] == 1 and record['explanation_state'] == 'shown'
+        assert 'cushion-<unsafe>' in [item['native_id'] for item in record['knowledge']['assertions']]
+        assert record['knowledge']['members'][0]['captured_at'].startswith('2026-10-01')
+        assert record['alert']['recorded_at'].startswith('2026-10-28')
+        # The literal context uncertainty (no causation, no entity equivalence) is the code of the catalog text.
+        assert record['uncertainty'] == 'literal_context_only'
     from smi_tasks import AcquisitionTasks
     assert AcquisitionTasks(stack[0]).list(READER) == []
     assert campaigns[0].list_campaigns(READER) == []

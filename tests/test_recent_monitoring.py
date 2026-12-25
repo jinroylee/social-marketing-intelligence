@@ -240,8 +240,9 @@ def test_http_topic_poll_restart_and_current_policy_detail(stack, tmp_path):
         status, read = client.get(window_path)
         assert status == 200 and read['data']['members'][0]['body']['text'] == 'A cushion <sample>'
         assert read['data']['coverage']['market_coverage'] == 'unknown'
+        # S22 AC15: the window address serves the shell; MR5 (above) has the capture text and the market coverage.
         _, _, html = request(client.url, path=window_path)
-        assert 'A cushion &lt;sample&gt;' in html and 'Market coverage: unknown' in html
+        assert '<section data-monitoring ' in html and 'A cushion' not in html
         observation_id = store.read_window(window_id, READER)['observations'][0]['observation_id']
         observation_path = '/monitoring/observations/' + observation_id
         capture_path = '/monitoring/captures/' + observation_id
@@ -259,7 +260,10 @@ def test_http_topic_poll_restart_and_current_policy_detail(stack, tmp_path):
     restarted = ReviewApp(stack[0], OPERATOR.actor_id)
     with served(restarted) as client:
         status, _, html = request(client.url, path=window_path)
-        assert status == 200 and 'A cushion' not in html and 'source_retention_unavailable' in html
+        assert status == 200 and 'A cushion' not in html
+        status, read = client.get(window_path)
+        assert status == 200 and 'A cushion' not in json.dumps(read)
+        assert read['data']['members'][0]['state'] == 'source_retention_unavailable' and read['data']['members'][0]['body'] is None
         status, read = client.get(topic_path + '/windows')
         assert status == 200 and [window['window_id'] for window in read['data']['windows']] == [window_id]
         assert client.get(topic_path)[1]['data']['last_collection']['window_id'] == window_id

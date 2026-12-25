@@ -101,6 +101,7 @@ def test_empty_window_denied_policy_cannot_be_claimed_as_zero_activity(stack, tm
 
 
 def test_process_denial_withholds_nested_alert_evidence_and_http_but_preserves_standalone_display(stack, tmp_path, campaigns):
+    from smi_monitoring.context import AlertInvestigations
     from smi_review import ReviewApp
     from decisions_support import served
     from test_recent_monitoring import POLICY
@@ -128,14 +129,20 @@ def test_process_denial_withholds_nested_alert_evidence_and_http_but_preserves_s
             status, _, page = request(client.url, path=path)
             assert status == 200
             assert 'A cushion' not in page and '1 → 4' not in page
-        assert 'unavailable' in page.lower()
-        assert 'A cushion &lt;sample&gt;' in request(client.url, path='/monitoring/windows/' + detection)[2]
+        # S22 AC15: the alert address serves the shell; IR1 reads the alert (with the investigation list of the context owner) and MR5 the window.
+        AlertInvestigations(recent).migrate()
+        status, read = client.get(f"/monitoring/alerts/volume/{saved['alert_id']}/investigations")
+        assert status == 200 and read['data']['alert']['current_support'] == 'unavailable'
+        assert 'A cushion' not in json.dumps(read) and '1 → 4' not in json.dumps(read)
+        status, read = client.get('/monitoring/windows/' + detection)
+        assert status == 200 and read['data']['members'][0]['body']['text'] == 'A cushion <sample>'
         capture = recent.read_window(detection, READER)['observations'][0]['observation_id']
         status, read = client.get('/monitoring/captures/' + capture)
         assert status == 200 and read['data']['body']['text'] == 'A cushion <sample>'
 
 
 def test_http_detection_inbox_restart_and_withdrawal_keep_current_evidence_governed(stack, tmp_path, campaigns):
+    from smi_monitoring.context import AlertInvestigations
     from smi_review import ReviewApp
     from decisions_support import served
     from test_review import request
@@ -168,7 +175,13 @@ def test_http_detection_inbox_restart_and_withdrawal_keep_current_evidence_gover
             status, _, page = request(client.url, path=path)
             assert status == 200
             assert '1 → 4' not in page
-            assert 'unavailable' in page.lower()
+        # S22 AC15: the alert address serves the shell; IR1 reads the alert (with the investigation list of the context owner) and MR8 its assessment.
+        AlertInvestigations(recent).migrate()
+        status, _, page = request(client.url, path='/inbox')
+        assert 'unavailable' in page.lower()
+        status, read = client.get(f'/monitoring/alerts/volume/{alert_id}/investigations')
+        assert status == 200 and read['data']['alert']['current_support'] == 'unavailable'
+        assert read['data']['alert']['assessment_id'] == assessment_id and '1 → 4' not in json.dumps(read)
         status, _, page = request(client.url, path=assessment_path)
         assert status == 200 and '1 → 4' not in page
         status, read = client.get('/monitoring/assessments/volume/' + assessment_id)

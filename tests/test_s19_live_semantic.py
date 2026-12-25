@@ -363,14 +363,16 @@ def test_r40_r90_unknown_stored_version_uses_fallback_and_clears_nothing(stack, 
 # --- R33 consumers, R62 token -------------------------------------------------------------------
 
 def test_r33_semantic_consumers_show_collection_saturated(stack, tmp_path):
-    from smi_review import semantic_views
+    from decisions_support import api
     from smi_review.quality.store import OperationalReviews
     recent = live_store(stack, tmp_path)
     owner, _, model = semantic(recent, LIVE)
     model.output = positions(2, 2)
     result = detect(owner, window(recent, 4, saturated=True), 'r33')
-    review_app(stack, recent)
-    assert 'collection_saturated' in semantic_views.detail(owner.read_assessment(result['assessment_id'], READER))
+    app = review_app(stack, recent)
+    # S22 AC15: the retired alert page showed the limitations of the assessment; MR8 gives them to the alert view.
+    status, read = api(app).get('/monitoring/assessments/controversy/' + result['assessment_id'])
+    assert status == 200 and 'collection_saturated' in read['data']['limitations']
     reviews = OperationalReviews(stack[0], recent=recent)
     reviews.migrate()
     packet = reviews.export('semantic_alert', result['alert_id'], OPERATOR, request_id='r33-packet')
