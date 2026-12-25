@@ -1092,7 +1092,7 @@ Historical published counts stay after a policy loss. Current navigation needs p
 4. In the note form, select a shortlist and write the feedback or learning. Select **Record decision note**. The note history shows the note as human supplied.
 5. To export a review packet of a generated current-KB shortlist, select its export control. If the shortlist has packets, the control lists them; confirm before you export another one. The status says that no review is recorded. Open the packet to see its preview at `/learning/packets/PACKET_ID`.
 6. If the status says that the result is not known, select **Send the same request again** or **Discard**. Do not make a new save for the same intent before you know the result.
-7. If the status shows a conflict, for example because another tab saved a plan first, your draft stays. Read the current history, then save again.
+7. If the status shows a conflict, for example because another tab saved a plan first, your draft stays, but the form still uses the old history. Copy the text that you want to keep, then select **Discard**. Let the screen read the campaign again: go to another window and return, or wait for the next refresh. Write the text again, then save. You can also load the page again in place of the discard, but a page load removes the drafts of both forms.
 
 For a new plan, the gap field shows two default gap sentences in the language of the screen. If you do not edit them, they change with the language. The saved gap text is the text that the field shows at the save. Saved text is original human input, and the system does not translate it later.
 
