@@ -196,7 +196,10 @@ class CampaignPlanning:
             connection.execute("INSERT INTO decision_note_revisions(id,campaign_id,shortlist_id,version,text,support_ids,request_id,request_digest,recorded_by) "
                                "VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s)",
                                (note_id, campaign_id, shortlist_id, version, note.text, list(document["support_ids"]), request_id, hashed_request, actor.actor_id))
-            for d in reference["dependencies"]:
+            # The key check of each row locks its `knowledge_assertions` row: take them in ID order, the order of every other
+            # locker of those rows (E179, G25). A row without an interpretation locks none.
+            for d in sorted(reference["dependencies"], key=lambda d: (d["interpretation_id"] is None, d["interpretation_id"] or "",
+                                                                       d["observation_id"], d["source_assertion_id"] or "")):
                 connection.execute("INSERT INTO decision_note_support(note_id,observation_id,source_assertion_id,interpretation_id) VALUES (%s,%s,%s,%s)",
                                    (note_id, d["observation_id"], d["source_assertion_id"], d["interpretation_id"]))
         return {"status": "recorded", "note_id": note_id, "version": version}
@@ -220,13 +223,21 @@ class CampaignPlanning:
         return connection.execute(f"SELECT id,version,request_digest,recorded_by FROM {table} WHERE campaign_id=%s AND request_id=%s",
                                   (campaign_id, request_id)).fetchone()
 
+    def request_lock(self, request_id, *, connection):
+        """Take the P1 request lock ``learning-request:<workspace>:<request_id>`` until the caller transaction ends; no read.
+
+        LC3 takes it first in its transaction, before the source locks of its result read (S30-GF2, G25); a second call in
+        the same transaction does not wait.
+        """
+        connection.execute("SELECT pg_advisory_xact_lock(hashtext(%s))", (f"learning-request:{self.workspace_id}:{request_id}",))
+
     def request_holder(self, request_id, *, connection):
         """Take the P1 request lock and return each ``(kind, campaign_id)`` of this workspace that holds the P1 request ID.
 
         ``kind`` is ``plan`` (owner request ID ``p1:plan:<request_id>``) or ``note`` (``p1:note:<request_id>``). The lock
         ``learning-request:<workspace>:<request_id>`` lasts until the caller transaction ends (S30-G6).
         """
-        connection.execute("SELECT pg_advisory_xact_lock(hashtext(%s))", (f"learning-request:{self.workspace_id}:{request_id}",))
+        self.request_lock(request_id, connection=connection)
         rows = connection.execute(
             "SELECT 'plan' AS kind,p.campaign_id::text AS campaign_id FROM measurement_plan_revisions p JOIN campaigns c ON c.id=p.campaign_id "
             "WHERE c.workspace_id=%(w)s AND p.request_id=%(plan)s UNION ALL "

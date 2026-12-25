@@ -316,6 +316,8 @@ test('P26-P32, P64: the empty plan state and the note form', async () => {
 test('P33-P46, P59: the plan and note histories', async () => {
   const base = legacy('history'), none = legacy('no-shortlist'), page = await open();
   const plans = RECORDED.plans.data.plans, notes = RECORDED.notes.data.notes;
+  assert.equal(plans.length, 2);
+  assert.equal(notes.length, 2);
   await item('P33 P34', base, ['<h2>Plan revision history</h2>', /<h3>Plan 2 · proposed<\/h3>.*<h3>Plan 1 · proposed<\/h3>/s], () => {
     assert.ok(headings(page, 'h2').includes('Plan revision history'));
     assert.deepEqual(qa(page, '[data-learning-plan]').map(node => node.children[0].textContent), ['Plan 2 · proposed', 'Plan 1 · proposed']);

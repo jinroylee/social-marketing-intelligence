@@ -48,10 +48,14 @@ def _ids(value):
 
 
 def manifest(raw):
-    """The five manifest keys of one stored packet; a key that cannot be read is the owner marker (``membership`` must hold strings)."""
-    document = _stored(raw)
+    """The five manifest keys of one stored packet; a key that cannot be read is the owner marker (``membership`` must hold strings).
+
+    Each key is read alone (S30-GF1): ``bounded`` applies to the value of each key, so a damaged or too deep value is the
+    marker at that key only and the other keys stay readable.
+    """
+    document = marked_loads(cut_deep(raw))
     document = document if isinstance(document, dict) else {}
-    result = {key: document[key] if key in document else unreadable() for key in MANIFEST_KEYS}
+    result = {key: document[key] if key in document and bounded(document[key]) else unreadable() for key in MANIFEST_KEYS}
     if not _ids(result['membership']):
         result['membership'] = unreadable()
     return result
@@ -211,16 +215,19 @@ class OperationalReviews:
                         'bounds': dict(BOUNDS), 'quality': assessment(None, 0)[0]}
             return self._read(connection, row, view)
 
-    def export_with_disposition(self, kind, result_id, actor: ActorContext, *, request_id, include_synthetic=False, guard=None):
+    def export_with_disposition(self, kind, result_id, actor: ActorContext, *, request_id, include_synthetic=False, guard=None, lock=None):
         """Export one packet and return ``{disposition, packet_id}`` with ``exported``, ``duplicate`` or ``support_unavailable`` (S30 QO1).
 
-        Order: the forms, the saved request of ``request_id`` (read before any result read, so an exact replay is
-        ``duplicate`` after the result changed), the result (``_view``), the workspace lock, ``guard(connection)`` when
-        given, the saved request again (a concurrent first request), the availability, the membership and the limit.
+        Order: the forms, ``lock(connection)`` when given (the caller's lock only, first in the transaction, so it comes
+        before every source lock; S30-GF2), the saved request of ``request_id`` (read before any result read, so an exact
+        replay is ``duplicate`` after the result changed), the result (``_view``), the workspace lock, ``guard(connection)``
+        when given, the saved request again (a concurrent first request), the availability, the membership and the limit.
         ``support_unavailable`` commits the retention cleanup and writes no packet. ``export`` keeps its own order.
         """
         result_id, request_digest = self._start(kind, result_id, actor, request_id, include_synthetic)
         with self.db.connect() as connection:
+            if lock is not None:
+                lock(connection)
             row = self._saved(connection, request_id, request_digest)
             if row:
                 return {'disposition': 'duplicate', 'packet_id': str(row['id'])}

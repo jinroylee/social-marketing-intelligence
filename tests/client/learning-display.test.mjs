@@ -71,6 +71,10 @@ const WIRE = {
 };
 
 test('E129: the schema leaves equal the wire leaves of the recording, and each leaf shows null, the marker and a wrong type as catalog text', () => {
+  // E135: each walk below covers the exact recorded lists, never an empty one.
+  assert.deepEqual(Object.fromEntries(Object.entries(WIRE).map(([root, values]) => [root, values.length])),
+    {campaign: 2, plan: 2, note: 4, packetSummary: 1, packet: 2, receipt: 3, error: 1, campaignRow: 1});
+  assert.deepEqual(WIRE.packet.map(value => value.sources.map(source => source.texts.length)), [[3, 2], [3, 2]]);
   for (const [root, values] of Object.entries(WIRE)) {
     const schema = schemaLeaves(LEARNING_DISPLAY[root], '', new Map());
     const wire = new Set();
