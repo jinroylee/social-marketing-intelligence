@@ -372,3 +372,18 @@ test('AC16, E130: a router refusal keeps F2 and the next submit has a new reques
   const timedOut = await hang.request(hang.command('/spending/scopes', {requestId: OPERATION, payload: {definition: 'MODEL', definition_digest: 'a'.repeat(64)}}));
   assert.equal(spendingEvent(timedOut).type, 'uncertain');
 });
+
+test('sign-off: stored markup in an assumption or an admission reason shows as text and makes no element', async () => {
+  const script = '<script>assumption</script>', bold = '<b>cost_scope_paused</b>';
+  const detail = recorded('operationReconciled'), list = recorded('task');
+  detail.data.entries[0].assumptions = script;
+  detail.data.admission.reason = bold;
+  list.data.operations[0].admission_reason = bold;
+  for (const [view, path, body, texts] of [['operation', 'operations', detail, [script, bold]], ['task', 'tasks', list, [bold]]]) {
+    const t = setup({view, id: OPERATION, routes: {[`/spending/${path}/${OPERATION}`]: body}});
+    await t.settle();
+    const nodes = [...t.root.descendants()];
+    for (const text of texts) assert.equal(nodes.filter(node => node.ownText === text).length, 1, `${view} ${text}`);
+    assert.deepEqual(nodes.filter(node => ['SCRIPT', 'B'].includes(node.tagName?.toUpperCase())), [], view);
+  }
+});
