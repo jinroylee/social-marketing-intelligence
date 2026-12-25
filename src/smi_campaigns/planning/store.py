@@ -26,6 +26,10 @@ PLANNING_STATE_UNREADABLE = "planning_state_unreadable"
 PLAN_REQUEST = "p1:plan:"
 NOTE_REQUEST = "p1:note:"
 CONTEXT_SHORTLISTS = 50
+# The refusals of `KnowledgeStore.catalog` for a catalog that is gone or that `Catalog.from_document` does not accept, without the
+# `invalid_catalog*` codes of the same function.
+CATALOG_REFUSALS = frozenset({"knowledge_catalog_not_found", "unsupported_catalog_version", "duplicate_catalog_reference", "catalog_brand_not_found",
+                              "invalid_product_specificity"})
 PLAN_TEXT_FIELDS = ("objective", "outcome_definition", "intended_source", "source_owner", "listing", "currency", "period", "baseline",
                     "matching_approach", "attribution_assumptions")
 REQUIRED_PLAN_FIELDS = ("objective", "outcome_definition")
@@ -153,8 +157,8 @@ class CampaignPlanning:
         try:
             catalog = self.knowledge.catalog(brief["catalog_id"], actor).document
         except EvidenceError as error:
-            # A missing catalog or a stored catalog that `Catalog.from_document` refuses (the `invalid_catalog*` codes) cannot be read.
-            require(error.code != "knowledge_catalog_not_found" and not error.code.startswith("invalid_catalog"), PLANNING_STATE_UNREADABLE)
+            # A missing catalog or a stored catalog that `Catalog.from_document` refuses cannot be read.
+            require(error.code not in CATALOG_REFUSALS and not error.code.startswith("invalid_catalog"), PLANNING_STATE_UNREADABLE)
             raise
         except (psycopg.DataError, ValueError, TypeError, KeyError):
             raise EvidenceError(PLANNING_STATE_UNREADABLE) from None
