@@ -1,6 +1,6 @@
 # S30-r1 implementation report (implementor2)
 
-Base `e55f11b819a1cb3c94ef3bdf931d0ca009f772c8`. Branch `integration/pilot-roadmap-b` in `/Users/makinarocks/smi-b`. Code head (the record head) `4c9b1c83788e8d638e71cb27145159ee7596e8b8`. The commit of this report and of the summary comes after it and changes `.scratch` only.
+Base `e55f11b819a1cb3c94ef3bdf931d0ca009f772c8`. Branch `integration/pilot-roadmap-b` in `/Users/makinarocks/smi-b`. Round 1 code head `4c9b1c83788e8d638e71cb27145159ee7596e8b8`. After the decisions S30-Q9 and S30-Q10 (tickets S30-r1c and S30-r1d), the branch fast-forwarded to coord `758f9020`. Coord already held the S30 commits and the S21 merges. The final record head is `a245360c163a2d972d083f44068eaf0ab3177982`. The commit of this report and of the summary comes after it and changes `.scratch` only.
 
 ## Commits (base..code head, oldest first, S30 only)
 
@@ -27,6 +27,11 @@ Base `e55f11b819a1cb3c94ef3bdf931d0ca009f772c8`. Branch `integration/pilot-roadm
 | 5f260a7d | docs(s30): P1 screen, LR1-LR5, LC1-LC3, retired routes and ADR 0027 (AC23) |
 | 10f37cb9 | docs(s30): remove the stale P1 freshness allowance |
 | 4c9b1c83 | test(s30): no skip, type ignore or broad except in the S30 tests |
+| bab67978 | docs(s30): draft round 1 report and neutral summary |
+| 65bda063 | test(s30): S30-Q9 and S30-Q10 for the governed-call scan and the client literal scan |
+| a245360c | chore(scratch): S30 contract and plan notes take decisions Q9 and Q10 |
+
+Coord merged 4c9b1c83 (52f49f52) and bab67978 (2f7a7afe) and resolved two conflicts: the static file list of `src/smi_review/http.py` and the route union of `tests/test_decisions_commands.py` keep the S21, S26 and S30 entries together. After the fast-forward, `tests/test_decisions_commands.py` with `tests/test_graph_screen.py` gave 200 passed; `tests/test_conversation_retirement.py` with `tests/test_discovery_retirement.py` gave 9 passed; `tests/client/graph.test.mjs` with `tests/client/decisions.test.mjs` gave 100 passed.
 
 083525db and 62bfd17b are superseded by 75431052 and bcc428e8: the first test asked for the owner connection, and that premise was wrong (see Known limits, item 1).
 
@@ -42,7 +47,7 @@ Base `e55f11b819a1cb3c94ef3bdf931d0ca009f772c8`. Branch `integration/pilot-roadm
   - Docs: `docs/README.md`, `architecture.md`, `client-review-checklist.md`, `evaluation.md`, `local-review.md`, `planning.md`, `user-guide.md`, `implementation-roadmap/traceability.md`.
   - Instruction files (protected): `src/smi_campaigns/AGENTS.md`, `src/smi_campaigns/planning/AGENTS.md`, `src/smi_review/AGENTS.md`, `src/smi_review/api/AGENTS.md`, `src/smi_review/quality/AGENTS.md`, `src/smi_review/static/client/AGENTS.md`. Each CLAUDE.md symlink is unchanged.
   - Tools (protected): `tools/registry_literal_exceptions.toml`, `tools/docs_freshness_allowlist.toml`.
-  - Existing tests (S30-Q6): `tests/test_decisions_commands.py`, `tests/test_decisions_retirement.py`, `tests/test_graph_screen.py`, `tests/test_monitoring_planning.py`.
+  - Existing tests (S30-Q6): `tests/test_decisions_commands.py`, `tests/test_decisions_retirement.py`, `tests/test_graph_screen.py`, `tests/test_monitoring_planning.py`, `tests/test_task_reads_http.py` (S30-Q9).
 
 ## Build order
 
@@ -82,46 +87,70 @@ Owner tests, then owner changes; API tests, then the adapter, shell and navigati
 - `tests/test_decisions_retirement.py`: `@@ -107,0 +108,6 @@` (LR1–LR4 over HTTP with `client.get` and the client render; `app.reviews.migrate()`, because LR1 reads the packet counts of the quality owner and this fixture does not migrate it), `@@ -112 +118,3 @@` (the planning link assertions now check the P1 render links). The loop over `detail`, `planning`, `task_form` stays.
 - `tests/test_graph_screen.py`: `@@ -476,0 +477 @@` (`STATIC_FILES` gets the three learning modules).
 - `tests/test_monitoring_planning.py`: `@@ -320,11 +320,21 @@` (LC1 and LC2 over HTTP; LR2/LR3 facts; the render holds "Outcome access: not verified · No measured results"), `@@ -338,5 +348,8 @@` and `@@ -346,4 +359,11 @@` (LC2, revoke, LC2 with a new request ID: 409 `decision_note_support_unavailable`; no sentinel in the error body or in the shown screen; LR3 keeps `recorded_by` `marketer-reviewer`). Base lines 318–330 and 333–349.
-- The guard lists 5 TEST_CHANGE and 10 ASSERTION_CHANGE lines, all inside these ranges. Every call stays HTTP.
+- `tests/test_task_reads_http.py` (S30-Q9, commit 65bda063): `@@ -485 +485 @@` (`len(calls) == 8` becomes `== 9`) and `@@ -489 +489 @@` (`'smi_review/learning_reads.py'` joins the path set beside `'smi_review/history_reads.py'` of S21). The `request_time` assertion (:490) is unchanged.
+- Against coord before the S30 merge (67d1388e), the guard lists 6 TEST_CHANGE and 12 ASSERTION_CHANGE lines, all inside these ranges. Every call stays HTTP.
 
 ## Protected paths changed
 
 - Six AGENTS.md files (contract "Interfaces touched"): `src/smi_review/`, `src/smi_review/static/client/`, `src/smi_review/api/`, `src/smi_review/quality/`, `src/smi_campaigns/`, `src/smi_campaigns/planning/`.
-- `tools/registry_literal_exceptions.toml`: one entry for the literal `conflict` of `learning-form.mjs` (the AC16 form event).
+- `tools/registry_literal_exceptions.toml`: two entries. The literal `conflict` of `learning-form.mjs` (the AC16 form event). The literal `unavailable` of `learning-display.mjs` (S30-Q10, the LR5 `denominators.unavailable` key of the quality owner).
 - `tools/docs_freshness_allowlist.toml`: one entry removed (`docs/data-model.md`, name `P1`). The P1 code made `P1` a real token, so the entry was unused and `tools/check_docs.py` failed. This narrows the allowlist, as the S26 commit f2d24732 did for `MANIFEST`. It needs product-owner approval like the other protected changes.
 
 ## Static check
 
-`SMI_CHECK_BASE=e55f11b… uv run --locked python tools/check.py --static`: exit 1 at the guard with only 8 PROTECTED_CHANGE, 5 TEST_CHANGE and 10 ASSERTION_CHANGE (the paths above). The first run also gave 1 BROAD_EXCEPT_ADDED and 2 SUPPRESSION_ADDED in new S30 tests; commit 4c9b1c83 removed them.
-With the default base (`HEAD~1`, then 10f37cb9 with the tree equal to it): exit 0. The stages after the guard all pass: ruff ("All checks passed!"), mypy, import-linter (11 contracts kept, 0 broken), `check_docs.py` (links, ERD, symlinks, freshness), `check_client.mjs` (3995 keys in EN/KO, 1484 references) and the Node stage.
+At the final head `a245360c`:
+
+- `SMI_CHECK_BASE=e55f11b…`: exit 1 at the guard with 15 PROTECTED_CHANGE, 16 TEST_CHANGE and 19 ASSERTION_CHANGE. The base is older than the S21 and S26 merges of coord, so this list also holds their lines: the `src/smi_monitoring/**/AGENTS.md` files, `tests/client/monitoring*.mjs`, `tests/test_s19_regression_docs.py`, `tests/test_s20_monitoring_limits.py`, `tests/test_s26_reads.py`, `tests/test_s26_scope_command.py` and the S21 line 475 of `tests/test_task_reads_http.py`.
+- `SMI_CHECK_BASE=67d1388e` (coord before the S30 merge, so only S30): exit 1 at the guard with 8 PROTECTED_CHANGE (the six AGENTS.md files and the two TOML files), 6 TEST_CHANGE and 12 ASSERTION_CHANGE, the paths above.
+- Default base (`HEAD~1` = 65bda063, tree equal to the head except `.scratch`): exit 0. Ruff ("All checks passed!"), mypy, import-linter (11 kept, 0 broken), `check_docs.py`, `check_client.mjs` (4126 keys in EN/KO, 1567 references) and the Node stage (837 tests, 837 pass, 0 skipped) pass.
+
+In round 1, the first run also gave 1 BROAD_EXCEPT_ADDED and 2 SUPPRESSION_ADDED in new S30 tests; commit 4c9b1c83 removed them.
 
 ## Record
 
-`dbtest_lock.sh --env-db H2_IMPLEMENTOR2_DB -- uv run --locked python tools/check_record.py --base e55f11b… --label S30-r1` at `4c9b1c83`: `check_record: CHECK_FAILED`, exit 1, at the guard with the same 23 expected diagnostics. Record: `/Users/makinarocks/workspace/personal/social-marketing-intelligence/.scratch/pilot-roadmap/harness/check-records/4c9b1c83788e-1798168637864766000-1f7c304c75d34fb782b4e11630f840f2.json`.
+- Final: `dbtest_lock.sh --env-db H2_IMPLEMENTOR2_DB -- uv run --locked python tools/check_record.py --base e55f11b… --label S30-r1b` at `a245360c`: `check_record: CHECK_FAILED`, exit 1, at the guard with the 50 diagnostics of the e55f11b base above. Record: `/Users/makinarocks/workspace/personal/social-marketing-intelligence/.scratch/pilot-roadmap/harness/check-records/a245360c163a-1798177713173626000-e242eff8adf341838cf608f89840a357.json`.
+- Round 1 (label S30-r1, at `4c9b1c83`): `CHECK_FAILED`, exit 1, 23 diagnostics. Record: `…/check-records/4c9b1c83788e-1798168637864766000-1f7c304c75d34fb782b4e11630f840f2.json`.
 
 ## Full suite
 
 One full run at `4c9b1c83` (`dbtest_lock.sh --env-db H2_IMPLEMENTOR2_DB -- uv run --locked pytest -q --tb=short`, Python 3.13.9): **13 failed, 7876 passed, 282 errors in 6303.64 s**, exit 1.
 
-- 2 failures come from S30 and are OPEN (see the QUESTION in `dispatch/S30-r1.result.md`):
+- 2 failures came from S30. The decisions S30-Q9 and S30-Q10 closed them (commit 65bda063). After the edit, `test_r4_c1` with `tests/test_h3_registries.py` and `tests/test_h3_registries_db.py` gave 389 passed:
   - `tests/test_h3_registries.py::test_no_client_literal_equals_an_api_code_outside_the_registry_module`: `src/smi_review/static/client/learning-display.mjs:71` holds the object key `unavailable` (the QO2/LR5 `denominators.unavailable` wire key). The scan counts it as the API code `unavailable`. The fix is a second entry in the protected `tools/registry_literal_exceptions.toml`. The contract allows one conditional entry only.
   - `tests/test_task_reads_http.py::test_r4_c1_every_governed_read_passes_the_owner_request_time` (:485-488): the test pins 7 `compose_governed` sites and their path set. `learning_reads.py` adds the eighth (LR3/LR5, contract AC5/AC9), and it passes `request_time`. The test is not in the S30-Q6 set, and the contract says such an edit is a new owner question.
-- The other 11 failures and all 282 errors have one cause: `psycopg.OperationalError: connection failed: connection to server at "127.0.0.1", port 6543 failed: server closed the connection unexpectedly` (288 tracebacks), or a 503 or timeout in the same windows. The database server dropped its connections. Evidence that they are not S30:
+- **Database drops.** The other 11 failures and all 282 errors have one cause: `psycopg.OperationalError: connection failed: connection to server at "127.0.0.1", port 6543 failed: server closed the connection unexpectedly` (288 tracebacks), or a 503 or timeout in the same windows. The database server dropped its connections. Evidence that they are not S30:
   - `pytest --lf` (the 295 failed or errored tests): 4 failed, 259 passed, 23 errors. The 23 errors were again the same connection error, after `test_b3_r15` answered 503.
   - Alone: `test_decisions_regeneration.py::test_b3_r15_…` 1 passed (304 s); `tests/test_operational_reviews.py` with `tests/test_operational_reviews_isolation.py` (A4, A7 and the 21 errored tests) 35 passed.
-  - So only the 2 scan tests fail outside a connection drop.
+  - So only the 2 scan tests failed outside a connection drop. No second full run: this round changed only the two approved lines of tests and the exceptions file (no product code), as the ticket says.
+  - The 11 failures that were drops: `test_conversations.py::test_e01_…` (503), `test_decisions_commands.py::test_e41_…` and `::test_commands_refuse_nul_…`, `test_decisions_governed.py::test_e14_…` and `::test_e24_…` (503), `test_decisions_governed_bounds.py::test_e69_…`, `test_decisions_regeneration.py::test_b3_r15_…` (503), `test_operational_reviews.py::test_unselected_answer_input_loss_…`, `test_operational_reviews_isolation.py::test_A7_…` (timeout of 10 s while the server dropped), `test_research_commands.py::test_ac5_…` and `test_research_r1_display.py::test_c2_c5_…` (`KeyError: 'receipt'`). Each of these 11 passed in the `--lf` rerun or alone.
 - The seven tests that fail only under Python 3.14 do not fail here (Python 3.13.9).
 
 ## Node
 
-`node --test` of every `tests/client/*.test.mjs`, as `check.py` runs it (Node v25.2.1):
+At the final head `a245360c` (inside the static check, after the merge with S21): 837 tests, 837 pass, 0 fail, 0 cancelled, 0 skipped.
+
+Round 1: `node --test` of every `tests/client/*.test.mjs`, as `check.py` runs it (Node v25.2.1):
 
 - At 10f37cb9 (twice, standalone and inside the static check): 789 tests, 788 pass, 0 fail, 0 cancelled, 1 skipped. The skip was the old `--deep` test, which 4c9b1c83 replaced.
 - At 4c9b1c83 the one changed file `tests/client/learning-form.test.mjs`: 36 pass, 0 fail, 0 skipped. No other Node file changed. So the stage at the code head is 789 tests, 789 pass, 0 skipped.
 
 ## mypy
 
-`uv run --locked mypy` on the changed Python files under `src/` and `tools/` (`src/smi_campaigns/planning/store.py`, `src/smi_campaigns/reads.py`, `src/smi_review/app.py`, `http.py`, `learning_reads.py`, `quality/store.py`, `views.py`): "Success: no issues found in 7 source files". No file under `tools/` changed except the two TOML files.
+`uv run --locked mypy` on the S30 Python files of `src/` and the edited test, after the merge with S21 (`src/smi_campaigns/planning/store.py`, `src/smi_campaigns/reads.py`, `src/smi_review/app.py`, `http.py`, `learning_reads.py`, `quality/store.py`, `views.py`, `tests/test_task_reads_http.py`): "Success: no issues found in 8 source files". This round changed no Python file under `src/` or `tools/`.
+
+## Targeted tests at the final head
+
+- `tests/test_s30_*.py` (9 files) with `tests/test_monitoring_planning.py` and `tests/test_decisions_retirement.py`: 277 passed.
+- `test_r4_c1`, `tests/test_h3_registries.py`, `tests/test_h3_registries_db.py`: 389 passed.
+- `tools/check_docs.py`: passed.
+
+## Coverage counts
+
+- 23 ACs. AC1–AC22 each have tests. AC23 (documents) has the docs commit, `tools/check_docs.py` and the contract-names script; no test names it.
+- 199 edge rows. 186 are named by an S30 test or an edited planning test. Six more have a test that does not name them: E90 (`test_qo4_read_gives_markers_…`), E131 (`test_e127_each_code_map_equals_its_owner_set`, `quality_values`), E140 (`test_e66_e81_e185_lr5_recommendation_envelope`, `submission`), E143 (`tests/test_operational_reviews.py`, 35 passed, and `test_qo1_export_with_disposition_and_export_kept`), E186 (`test_e71_e72_e73_e74_lr5_after_cli_style_records`, `test_s30_governed.py:233`, `:256`, `:260`) and E188 (`learning-display.test.mjs` E129). Total 192 of 199 with a test.
+- The documentation rows E144–E148 and E198 (AC23) have no test. The docs check, the docs review and `git grep` cover them.
+- **E179 has no test.** It asks for 20 barrier pairs each of LR5 with the CLI `record`, LR5 with a retention revoke, LR3 with LC2, and LR3 with LR5 (no deadlock, no 503, one consistent state). The nearest tests are sequential: `test_lc2_and_lr3_on_a_frozen_knowledge_run_answer_after_a_revoke` (with a 5 s lock timeout) and `test_e149_lr3_lr5_write_only_installed_purges`. This is an open gap of round 1.
+- 74 parity items: P01–P74 each have a test (70 Node items, 4 server items).
 
 ## Contract names (gate lesson 1)
 
@@ -136,4 +165,5 @@ A script read the 856 backticked names of the contract and searched the tree. Ev
 5. **Form model notes** (no SPEC CONFLICT): e20 cannot be reached, because e18 ends F8 at submit, so M32 breaks it another way; a tab with a draft and a stale head gets the version conflict until discard (R3, R10, E103); E158 holds for the trimmed value that is sent; e3 does not end F5; an untouched form is hidden when LR1 does not offer its action.
 6. **Deep profile.** The depth 12 run is the checker command (`node tests/client/learning-form-check.mjs --deep`): 1.87 M states, exhausted, about 310 s on this machine (not asserted). The default profile in the Node stage: depth 8, 452,246 states, exhausted, about 85 s.
 7. **Python 3.14.** Seven old tests fail only under Python 3.14 (`tests/test_graph_pages.py` x2, `tests/test_task_status.py` x4, `tests/test_role_worktrees_round3.py` x1). They are not S30. This run used Python 3.13.9, and they passed.
-8. Element stubs prove state and DOM contracts only. The human browser check (EN/KO, focus, IME) stays in the "not run" checklist section for S25/S35.
+8. E179 (the concurrent read and write pairs) has no test (see Coverage counts).
+9. Element stubs prove state and DOM contracts only. The human browser check (EN/KO, focus, IME) stays in the "not run" checklist section for S25/S35.

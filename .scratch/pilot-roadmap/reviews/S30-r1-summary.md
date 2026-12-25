@@ -1,6 +1,6 @@
 # S30 round 1 summary
 
-Base `e55f11b819a1cb3c94ef3bdf931d0ca009f772c8`. Code head `4c9b1c83788e8d638e71cb27145159ee7596e8b8` on integration/pilot-roadmap-b.
+Base `e55f11b819a1cb3c94ef3bdf931d0ca009f772c8`. Round 1 code head `4c9b1c83`; final head `a245360c` on integration/pilot-roadmap-b, after a fast-forward to coord `758f9020` (coord holds S30 and S21 together).
 
 ## Files
 
@@ -12,7 +12,7 @@ Product code:
 - `src/smi_review/app.py`, `views.py`, `http.py`: the P1 shell for `/campaigns/{id}/planning`, `/learning` and `/learning/packets/{id}`, the P1 routes and the three bundled modules.
 - `src/smi_review/static/client/`: new `learning.mjs`, `learning-form.mjs` and `learning-display.mjs`; changed `catalogs.mjs` (the `learning.*` block in EN and KO), `entry.mjs` and `navigation.json`.
 - `src/smi_review/planning_views.py`: removed.
-- `tools/registry_literal_exceptions.toml` (protected): one entry. `tools/docs_freshness_allowlist.toml` (protected): one entry removed.
+- `tools/registry_literal_exceptions.toml` (protected): two entries (`conflict` in `learning-form.mjs`; `unavailable` in `learning-display.mjs`, S30-Q10). `tools/docs_freshness_allowlist.toml` (protected): one entry removed.
 
 Documentation:
 - `docs/`: `README.md`, `architecture.md`, `client-review-checklist.md`, `evaluation.md`, `local-review.md`, `planning.md`, `user-guide.md`, new ADR 0027.
@@ -21,7 +21,7 @@ Documentation:
 
 Tests:
 - New: `tests/test_s30_*.py` (9 files), `tests/s30_support.py`, `tests/client/learning*` (8 files), `tests/fixtures/s30/` (12 files).
-- Changed: `tests/test_decisions_commands.py`, `tests/test_decisions_retirement.py`, `tests/test_graph_screen.py`, `tests/test_monitoring_planning.py`. `implementor/S30-r1-report.md` gives the exact lines.
+- Changed: `tests/test_decisions_commands.py`, `tests/test_decisions_retirement.py`, `tests/test_graph_screen.py`, `tests/test_monitoring_planning.py`, `tests/test_task_reads_http.py` (S30-Q9: 9 `compose_governed` calls, `learning_reads.py` in the path set). `implementor/S30-r1-report.md` gives the exact lines.
 
 ## Behaviour
 
@@ -32,9 +32,13 @@ Tests:
 - **No browser review record.** P1 exports and previews packets. Records stay with `tools/operational_quality.py`.
 - **Retired.** The server planning page. `POST /campaigns/{id}/plans` and `POST /campaigns/{id}/notes` answer 404 and write no row. Each item P01–P74 of the parity map has a parity test against the recorded base pages in `tests/fixtures/s30/`.
 
-## Checks at the code head
+## Checks at the final head
 
-- Static check, default base: exit 0 (ruff, mypy, import-linter 11/11, docs, client catalogs, Node).
-- Static check and recorder, base e55f11b: exit 1 at the guard; 8 PROTECTED_CHANGE, 5 TEST_CHANGE, 10 ASSERTION_CHANGE.
-- Node: 789 tests, 789 pass at the code head.
-- Full pytest: 13 failed, 7876 passed, 282 errors. Open: `test_h3_registries` (client literal `unavailable` in `learning-display.mjs:71`) and `test_task_reads_http::test_r4_c1` (8 `compose_governed` sites, 7 expected). The other failures and errors are database connection drops (port 6543) and pass when run again.
+- Static check:
+  - Base 67d1388e (coord before S30): exit 1 at the guard; 8 PROTECTED_CHANGE, 6 TEST_CHANGE, 12 ASSERTION_CHANGE.
+  - Base e55f11b: exit 1 at the guard; 15, 16 and 19 (these also hold the S21 and S26 lines).
+  - Default base: exit 0 (ruff, mypy, import-linter 11/11, docs, client catalogs 4126 keys, Node 837 of 837).
+- Recorder S30-r1b: `CHECK_FAILED`, exit 1, at the guard.
+- Full pytest (round 1, at 4c9b1c83, one run): 13 failed, 7876 passed, 282 errors. Two failures were the scan tests of S30-Q9 and S30-Q10; they pass now. The other 11 failures and the 282 errors were database connection drops (port 6543). They passed in a `--lf` rerun or alone.
+- Targeted at the final head: S30 tests and the edited planning tests 277 passed; the scan and registry tests 389 passed; the merge-touched tests 200, 9 and 100 (Node) passed.
+- Coverage: 23 ACs; 192 of 199 edge rows have a test. The six documentation rows have the docs check. E179 has no test. All 74 parity items have a test.
