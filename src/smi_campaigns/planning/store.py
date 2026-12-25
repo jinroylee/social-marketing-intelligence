@@ -55,6 +55,13 @@ def plan_fields(raw):
     return fields
 
 
+def _known(read):
+    """The shortlist read of ``_shortlist_read``; its owner refusal is raised here."""
+    if isinstance(read, Exception):
+        raise read
+    return read
+
+
 def _instant(value):
     """The ISO text of a finite stored time; a time that SQL gave as null (not finite) is ``DAMAGED``."""
     return value.isoformat() if value is not None else DAMAGED
@@ -159,9 +166,11 @@ class CampaignPlanning:
         """Append feedback with cited selected-set support and conservative copied-text policy.
 
         Order (S30 PO1): the campaign lock, ``guard(connection)`` when given, the saved request, the shortlist reference,
-        the head, the support state, then the citations.
+        the head, the support state, then the citations. The shortlist read itself comes before the transaction
+        (``_shortlist_read``); its refusal is raised at its place in this order.
         """
         self._write_context(actor, expected_version, request_id)
+        read = self._shortlist_read(shortlist_id, actor)
         document = note.document()
         hashed_request = hashed({"shortlist_id": shortlist_id, "note": document, "expected_version": expected_version})
         with self.db.connect() as connection:
@@ -179,7 +188,7 @@ class CampaignPlanning:
             for dependency in reference["dependencies"]:
                 state = statuses[dependency["observation_id"]]
                 require(state["can_process"] and state["can_display"] and state["can_retain"] and state["current"], "decision_note_support_unavailable")
-            shortlist = self.campaigns.read_shortlist(shortlist_id, actor, connection=connection)
+            shortlist = _known(read)
             require(not shortlist["review_required"], "decision_note_support_unavailable")
             allowed = {claim["id"] for selected in shortlist["selected"] for claim in selected["evidence"]}
             require(set(note.support_ids) <= allowed, "invalid_decision_note_support")
@@ -191,6 +200,18 @@ class CampaignPlanning:
                 connection.execute("INSERT INTO decision_note_support(note_id,observation_id,source_assertion_id,interpretation_id) VALUES (%s,%s,%s,%s)",
                                    (note_id, d["observation_id"], d["source_assertion_id"], d["interpretation_id"]))
         return {"status": "recorded", "note_id": note_id, "version": version}
+
+    def _shortlist_read(self, shortlist_id, actor):
+        """``CampaignStore.read_shortlist`` on its own connection, or the owner refusal to raise at the place of the read.
+
+        A frozen knowledge-run shortlist reads through knowledge and ingestion owners that open their own connections. In
+        a transaction that holds the support locks and the installed retention purge of a revoke, those reads would wait for
+        it forever; before the transaction they commit their own purge, as the read of the base page did.
+        """
+        try:
+            return self.campaigns.read_shortlist(shortlist_id, actor)
+        except (EvidenceError, ValueError) as error:
+            return error
 
     @staticmethod
     def _prior(connection, table, campaign_id, request_id):
@@ -259,10 +280,17 @@ class CampaignPlanning:
         Keys: ``notes`` (each ``note_id``, ``version``, ``shortlist_id``, ``basis``, ``support_state``, ``text`` (only when
         ``available``), ``support_ids``, ``recorded_by``, ``recorded_at``), ``note_count``, ``more`` and ``owners``
         (``shortlist:<id>`` to the ``shortlist_owners`` entry of each shortlist of the page, ``None`` for a refused one).
-        The installed retention purge stays: a retention loss sets the stored text to NULL. One transaction; the source
-        locks of the shortlist reads come before the note row update.
+        The installed retention purge stays: a retention loss sets the stored text to NULL. One transaction holds the
+        support reads, the owners and the note rows; the source locks of the support reads come before the note row
+        update. The shortlist read of each shortlist of the page comes before it (``_shortlist_read``), and a shortlist
+        that a note of a later version adds between the two reads counts as one that requires review.
         """
         actor.require_workspace(self.workspace_id)
+        with self.db.connect() as connection:
+            self._campaign_row(connection, campaign_id)
+            page = connection.execute("SELECT shortlist_id FROM decision_note_revisions WHERE campaign_id=%s AND (%s::int IS NULL OR version<%s) "
+                                      "ORDER BY version DESC LIMIT %s", (campaign_id, before, before, limit)).fetchall()
+        reads = {shortlist_id: self._shortlist_read(shortlist_id, actor) for shortlist_id in dict.fromkeys(str(r["shortlist_id"]) for r in page)}
         with self.db.connect() as connection:
             self._campaign_row(connection, campaign_id)
             rows = connection.execute(
@@ -276,7 +304,7 @@ class CampaignPlanning:
             for shortlist_id in dict.fromkeys(str(r["shortlist_id"]) for r in rows):
                 statuses = self.campaigns.shortlist_support(shortlist_id, actor, connection=connection)["statuses"]
                 owners["shortlist:" + shortlist_id] = campaign_reads.shortlist_owners(self.campaigns, connection, shortlist_id, actor)
-                review = self.campaigns.read_shortlist(shortlist_id, actor, connection=connection)["review_required"]
+                review = _known(reads[shortlist_id])["review_required"] if shortlist_id in reads else True
                 shortlists[shortlist_id] = (statuses, review)
             notes = []
             for note in rows:
