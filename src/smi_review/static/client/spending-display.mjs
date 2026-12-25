@@ -83,8 +83,7 @@ const ALLOWANCE = rec({
   ceiling_amount: none(MONEY, 'noCeiling'), paused: YES_NO, operator_id: none(ID, 'notRecorded'), updated_at: none(WHEN, 'notRecorded'),
   actual_amount: MONEY, outstanding_amount: MONEY, declared_commitment_amount: MONEY, available_amount: none(MONEY, 'notApplicable'),
   over_ceiling_amount: none(MONEY, 'notApplicable'), enforced_monetary_control: YES_NO, blocked_reason: none(codes('code'), 'notBlocked'),
-  rate_version: TEXT, measurement_basis: codes('measurementBasis'), enforcement_basis: required('enforcementBasis'), operation_count: N,
-  entry_count: N, reconciliation_count: N, meter_recovery_count: N, unresolved_commitment_count: N, unresolved_uncertainty_count: N,
+  operation_count: N, entry_count: N, reconciliation_count: N, meter_recovery_count: N, unresolved_commitment_count: N, unresolved_uncertainty_count: N,
   unrecovered_meter_failure_count: N, unknown_cost: YES_NO, checked_at: WHEN, result_statement: STATEMENT});
 const CONFIGURATION = rec({
   scope_id: ID, provider: TEXT, service: TEXT, classification: required('classification'), currency: TEXT, period_start: WHEN, period_end: WHEN,

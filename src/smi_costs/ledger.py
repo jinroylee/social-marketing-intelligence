@@ -597,14 +597,17 @@ def decision(view: Mapping[str, Any], scope: Mapping[str, Any], at: datetime) ->
     return 'allowance_exhausted'
 
 
-def scope_statement(view: Mapping[str, Any], decided: Any) -> dict[str, Any]:
-    """The ten result items of one allowance view; each value is the view field that its key names."""
+def scope_statement(view: Mapping[str, Any], decided: Any, versions: Mapping[str, Any]) -> dict[str, Any]:
+    """The ten result items of one allowance view; each value is the view field that its key names.
+
+    ``versions`` holds ``rate_version``, ``measurement_basis`` and ``enforcement_basis`` of the scope configuration, which
+    are not keys of the view (S26-GF7).
+    """
     return {'decision': decided,
             'observed_population': {'scope_operation_count': view['operation_count']},
             'market_coverage': 'not_applicable', 'source_coverage': 'not_applicable',
             'time_window': {'period_start': view['period_start'], 'period_end': view['period_end']},
-            'versions': {'rate_version': view['rate_version'], 'measurement_basis': view['measurement_basis'],
-                         'enforcement_basis': view['enforcement_basis']},
+            'versions': dict(versions),
             'evidence': {'scope_entry_count': view['entry_count'], 'scope_reconciliation_count': view['reconciliation_count'],
                          'scope_meter_recovery_count': view['meter_recovery_count']},
             'uncertainty': {'unknown_cost': view['unknown_cost'],
@@ -625,7 +628,8 @@ def operation_statement(view: Mapping[str, Any]) -> dict[str, Any]:
     statement['observed_population']['operation_entry_count'] = entries
     statement['evidence'].update(operation_entry_count=entries, operation_reconciliation_count=len(view['reconciliations']),
                                  operation_meter_recovery_count=len(view['meter_recoveries']))
-    statement['versions'] = {'rate_version': view['scope']['rate_version'], 'measurement_basis': view['allowance']['measurement_basis'],
+    statement['versions'] = {'rate_version': view['scope']['rate_version'],
+                             'measurement_basis': statement['versions']['measurement_basis'],
                              'enforcement_basis': view['limits']['enforcement_basis']}
     statement['uncertainty'].update(operation_unknown_cost=view['coverage']['unknown_cost'],
                                     operation_unresolved_commitment_count=count_of(view['unresolved']['commitment_ids']),

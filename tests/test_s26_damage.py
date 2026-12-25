@@ -228,7 +228,7 @@ def test_e119_body_not_an_object_or_empty(ledger, value):
 
 def test_e122_forecast_nulls_are_unknown_not_the_marker(ledger):
     scope = overview(ledger)['forecast-krw']
-    assert scope['state'] == 'configured' and scope['unit_rate'] is None and scope['allowance']['rate_version'] is None
+    assert scope['state'] == 'configured' and scope['unit_rate'] is None and scope['allowance']['result_statement']['versions']['rate_version'] is None
     view = detail(ledger, 'forecast')
     assert view['scope']['unit_rate'] is None and 'spending_value_unreadable' not in json.dumps(view)
     run(ledger, 'UPDATE cost_admissions SET reserved_amount=NULL WHERE operation_id=%s', ledger.operations['settled'])

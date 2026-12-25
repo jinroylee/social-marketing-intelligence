@@ -227,8 +227,13 @@ def test_e142_each_statement_value_equals_the_field_its_key_names(ledger):
     statement = view['result_statement']
     assert statement['observed_population'] == {'scope_operation_count': view['operation_count']} and view['operation_count'] == 3
     assert statement['time_window'] == {'period_start': view['period_start'], 'period_end': view['period_end']}
-    assert statement['versions'] == {'rate_version': view['rate_version'], 'measurement_basis': view['measurement_basis'],
-                                     'enforcement_basis': view['enforcement_basis']}
+    # S26-GF7: `versions` names the scope configuration of the same SR1 row, not keys of the allowance view.
+    configuration = next(row['configuration'] for row in S1(ledger.costs.db, definitions=()).get('/spending')[1]['data']['other_scopes']
+                         if row['scope_id'] == 'fixture-oct')
+    assert view['enforced_monetary_control'] is True
+    assert statement['versions'] == {'rate_version': configuration['rate_version'],
+                                     'measurement_basis': configuration.get('measurement_basis', 'synthetic'),
+                                     'enforcement_basis': 'bounded_synthetic_service_contract_only'}
     assert statement['evidence'] == {'scope_entry_count': view['entry_count'], 'scope_reconciliation_count': view['reconciliation_count'],
                                      'scope_meter_recovery_count': view['meter_recovery_count']}
     assert statement['uncertainty'] == {'unknown_cost': True, 'scope_unresolved_commitment_count': view['unresolved_commitment_count'],
