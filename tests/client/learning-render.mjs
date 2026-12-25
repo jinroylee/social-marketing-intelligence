@@ -19,9 +19,9 @@ import {clockAt, createGraphDocument, event} from './graph-dom.mjs';
 export const STATUS = Object.freeze({invalid_request: 400, not_found: 404, csrf_required: 403, unavailable: 503, conflict: 409,
   configuration_required: 503, payload_too_large: 413});
 
-/** Mount the screen over the stub server `routes`; returns the screen, the root, the recorded calls and the helpers of the tests. */
+/** Mount the screen (`mount`, by default the real `mountLearning`) over the stub server `routes`; returns the screen, the root, the recorded calls and the helpers of the tests. */
 export function setupLearning({view, id = null, locale = 'en', routes = {}, start = Date.parse('2026-12-24T18:00:00Z'), path = null,
-  intervalMs = 15_000}) {
+  intervalMs = 15_000, mount = mountLearning, held = () => 0}) {
   const document = createGraphDocument(['data-learning']);
   const root = document.querySelector('[data-learning]');
   root.setAttribute('data-learning-view', view);
@@ -62,12 +62,12 @@ export function setupLearning({view, id = null, locale = 'en', routes = {}, star
   const controller = createFreshness({clock: time, timers: time, events, intervalMs});
   // The real controller is frozen; this copy records the key of each view that the screen opens.
   const freshness = Object.freeze({...controller, open: options => { keys.push(options.key); return controller.open(options); }});
-  const screen = mountLearning({document, api: createApi({origin: 'http://127.0.0.1:1', fetch}), translator,
+  const screen = mount({document, api: createApi({origin: 'http://127.0.0.1:1', fetch}), translator,
     freshness, history, location, window,
     newId: () => `00000000-0000-4000-8000-${String(++sequence).padStart(12, '0')}`});
-  // A deferred answer of a test keeps a request in flight, so the wait also ends after a bounded count of turns.
+  // A deferred answer of a test keeps a request in flight: `held` counts them, and the wait also ends after a bounded count of turns.
   const settle = async () => {
-    for (let quiet = 0, turns = 0; quiet < 6 && turns < 300; turns++) { await new Promise(resolve => setImmediate(resolve)); quiet = inFlight === 0 ? quiet + 1 : 0; }
+    for (let quiet = 0, turns = 0; quiet < 6 && turns < 300; turns++) { await new Promise(resolve => setImmediate(resolve)); quiet = inFlight === held() ? quiet + 1 : 0; }
   };
   const control = name => root.querySelectorAll('[data-learning-control]').find(node => node.getAttribute('data-learning-control') === name) ?? null;
   async function act(step) {
