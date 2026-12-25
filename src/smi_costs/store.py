@@ -2,7 +2,7 @@
 
 from collections.abc import Callable
 from contextlib import contextmanager
-from datetime import UTC
+from datetime import UTC, datetime
 from decimal import Context, Decimal, localcontext
 from pathlib import Path
 from typing import Any
@@ -294,15 +294,15 @@ class UsageAccounting:
         return {'outcome': 'configured' if inserted is not None else 'unchanged', 'claim': claim}
 
     def _claim(self, connection, request_id):
-        row = connection.execute('SELECT request_id, scope_id, definition, definition_digest, request_digest, outcome, operator_id, '
-                                 'CASE WHEN isfinite(recorded_at) THEN recorded_at END AS recorded_at, isfinite(recorded_at) AS recorded_finite '
-                                 'FROM cost_scope_requests WHERE workspace_id=%s AND request_id=%s', (self.workspace_id, request_id)).fetchone()
+        row = connection.execute(sql.SQL('SELECT request_id, scope_id, definition, definition_digest, request_digest, outcome, operator_id, {} '
+                                         'FROM cost_scope_requests WHERE workspace_id=%s AND request_id=%s').format(_time('recorded_at')),
+                                 (self.workspace_id, request_id)).fetchone()
         if row is None:
             return None
         values = {name: ledger.text(('string', row[name])) for name in ('scope_id', 'definition', 'operator_id')}
         values.update({name: row[name] if _DIGEST.fullmatch(row[name]) else ledger.UNREADABLE for name in ('definition_digest', 'request_digest')})
         values['outcome'] = ledger.closed(frozenset({'configured', 'unchanged'}))(('string', row['outcome']))
-        values['recorded_at'] = row['recorded_at'].isoformat() if row['recorded_finite'] else ledger.UNREADABLE
+        values['recorded_at'] = _time_value(row, 'recorded_at')
         if any(value is ledger.UNREADABLE for value in values.values()):
             return ledger.UNREADABLE
         return {'request_id': row['request_id'], **values}
@@ -835,13 +835,16 @@ def _json_fields(row, alias, scalars=(), lists=(), actors=()):
 
 
 def _time(column):
-    """A time column as itself when finite (else NULL) and its ``<column>_finite`` flag: an infinite time never reaches the driver."""
-    return sql.SQL('CASE WHEN isfinite({c}) THEN {c} END AS {c}, isfinite({c}) AS {f}').format(c=sql.Identifier(column),
-                                                                                            f=sql.Identifier(column + '_finite'))
+    """A time column as its text ``<column>_text``: the driver never decodes a stored time that Python cannot hold.
+
+    The other name keeps ``ORDER BY <column>`` on the stored time, so a damaged row stays at its place.
+    """
+    return sql.SQL('{c}::text AS {t}').format(c=sql.Identifier(column), t=sql.Identifier(column + '_text'))
 
 
 def _time_value(row, column):
-    return row[column].isoformat() if row[f'{column}_finite'] else ledger.UNREADABLE
+    found = ledger.time(_column(row[column + '_text']))
+    return found if found is ledger.UNREADABLE else datetime.fromisoformat(found).isoformat()
 
 
 def _column(value):
