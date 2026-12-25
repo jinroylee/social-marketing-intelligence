@@ -1,7 +1,5 @@
 """S21 composition: the installed application serves MR10 beside the unchanged M1 routes and pages (AC1, AC17)."""
 
-import re
-
 from decisions_support import exchange, served
 from s21_support import DATA_KEYS, H1_TABLE, brief, h1
 from smi_review.history_reads import HistoryReads
@@ -18,14 +16,16 @@ def test_e01_e76_the_application_serves_mr10_and_keeps_the_installed_pages(stack
     routes = [(route.method, route.pattern) for route in app.api.routes]
     [added] = HistoryReads(app.history, lambda: OPERATOR).routes()
     assert routes.count((added.method, added.pattern)) == 1 and added.method == 'GET' and added.reasons
-    assert len([pattern for _, pattern in routes if pattern.startswith('/monitoring')]) == 16
+    assert len([pattern for _, pattern in routes if pattern.startswith('/monitoring')]) == 22
     window = history.rows()[5]['window_id']
     with served(app) as client:
         status, body = client.get('/monitoring/topics/cushion/history')
         assert status == 200 and set(body['data']) == DATA_KEYS and [brief(row) for row in body['data']['intervals']] == H1_TABLE
         status, _, raw = exchange(client.url, 'GET', '/monitoring/windows/' + window)
         page = raw.decode()
-    assert status == 200 and '<form' in page and re.search(r'href="/monitoring/topics/cushion"', page)
+        read_status, read = client.get('/monitoring/windows/' + window)
+    assert status == 200 and '<section data-monitoring ' in page
+    assert read_status == 200 and read['data']['topic_key'] == 'cushion'
 
 
 def test_a_withheld_answer_names_the_topic_only(stack, tmp_path, monkeypatch):
