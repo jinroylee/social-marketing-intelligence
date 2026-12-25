@@ -37,13 +37,6 @@ category = "example"
 reason = "Shortcut label for a database UUID in the sample."
 
 [[allow]]
-document = "docs/data-model.md"
-kind = "name"
-item = "P1"
-category = "example"
-reason = "Shortcut label for a database UUID in the sample."
-
-[[allow]]
 document = "docs/development.md"
 kind = "name"
 item = "VARIABLE_NAME"
