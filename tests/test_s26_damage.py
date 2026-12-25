@@ -469,3 +469,23 @@ def test_c37_an_out_of_range_entry_time_keeps_the_stored_order(ledger, value, pl
     assert len(entries) == 2 and 'bill-violated' in entries
     run(ledger, "UPDATE cost_entries SET recorded_at=%s::timestamptz WHERE measurement_id='bill-violated'", value)
     assert detail(ledger, 'violated')['entries'][place]['measurement_id'] == 'bill-violated'
+
+
+# S26 round 1 correction C3: a stored unit bound outside the domain of `contracts.decimal`.
+
+@pytest.mark.parametrize('value', ['10000000000000000000', '1000000000000000001', '0.0000000000001'])
+def test_e117_max_units_outside_the_producer_domain(ledger, value):
+    run(ledger, 'UPDATE cost_admissions SET max_units=%s::numeric WHERE operation_id=%s', value, ledger.operations['settled'])
+    view = detail(ledger, 'settled')
+    assert view['admission']['max_units'] == MARK and view['limits']['known_unit_bound'] == MARK
+    assert view['limits']['bound_status'] == MARK and summary(ledger, 'settled')['bound_status'] == MARK
+    assert view['admission']['reserved_amount'] == '0.125' == view['limits']['known_charge_bound'] and view['actuals']['amount'] == '0.125'
+
+
+@pytest.mark.parametrize(('value', 'shown', 'bound'), [('1', '1', 'within_bound'), ('1.0000000000000', '1', 'within_bound'),
+                                                       ('1000000000000000000', '1000000000000000000', 'within_bound'),
+                                                       ('0.000000000001', '0.000000000001', 'violated')])
+def test_e117_controls_max_units_in_the_producer_domain(ledger, value, shown, bound):
+    run(ledger, 'UPDATE cost_admissions SET max_units=%s::numeric WHERE operation_id=%s', value, ledger.operations['settled'])
+    view = detail(ledger, 'settled')
+    assert view['admission']['max_units'] == shown == view['limits']['known_unit_bound'] and view['limits']['bound_status'] == bound
