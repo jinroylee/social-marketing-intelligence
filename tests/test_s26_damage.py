@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import json
 import re
+from datetime import datetime
 from pathlib import Path
 
 import pytest
@@ -401,3 +402,70 @@ def test_e60_e127_each_guard_reason_stored_as_the_admission_reason_comes_back_an
     page = render('operation', ledger.operations['refused'], {path: envelope})
     assert _catalog_text('spending.guardReason.' + code) in page['text']
     assert all(code not in text for text in page['text'])
+
+
+# S26 round 1 correction C1: a finite time that a Python datetime cannot hold.
+
+OUT_OF_RANGE = ('9999-12-31T23:59:59-05:00', '0001-01-01T00:00:00+05:00', '10000-01-01 00:00:00+00', '0001-01-01 00:00:00+00 BC')
+TIME_COLUMNS = {
+    'cost_entries.recorded_at': ("UPDATE cost_entries SET recorded_at=%s::timestamptz WHERE operation_id=%s AND kind='usage'", 'settled'),
+    'cost_operations.created_at': ('UPDATE cost_operations SET created_at=%s::timestamptz WHERE id=%s', 'settled'),
+    'cost_reconciliations.recorded_at': ('UPDATE cost_reconciliations SET recorded_at=%s::timestamptz WHERE operation_id=%s', 'violated'),
+    'cost_meter_recoveries.recorded_at': ('UPDATE cost_meter_recoveries SET recorded_at=%s::timestamptz WHERE operation_id=%s', 'violated'),
+    'cost_scopes.created_at': ("UPDATE cost_scopes SET created_at=%s::timestamptz WHERE scope_id='fixture-oct' AND %s::uuid IS NOT NULL", 'settled'),
+    'cost_ceilings.updated_at': ("UPDATE cost_ceilings SET updated_at=%s::timestamptz WHERE scope_id='fixture-oct' AND %s::uuid IS NOT NULL", 'settled'),
+}
+
+
+def shown_time(ledger, column):
+    """The field that shows the time ``column``, from the read that holds it."""
+    if column == 'cost_ceilings.updated_at':
+        return allowance(ledger, 'fixture-oct')['updated_at']
+    view = detail(ledger, TIME_COLUMNS[column][1])
+    return {'cost_entries.recorded_at': lambda: usage(view)['recorded_at'], 'cost_operations.created_at': lambda: view['created_at'],
+            'cost_reconciliations.recorded_at': lambda: view['reconciliations'][0]['recorded_at'],
+            'cost_meter_recoveries.recorded_at': lambda: view['meter_recoveries'][0]['recorded_at'],
+            'cost_scopes.created_at': lambda: view['scope']['configured_at']}[column]()
+
+
+@pytest.mark.parametrize('value', OUT_OF_RANGE)
+@pytest.mark.parametrize('column', TIME_COLUMNS)
+def test_c37_out_of_range_finite_times_are_the_marker(ledger, column, value):
+    statement, name = TIME_COLUMNS[column]
+    run(ledger, statement, value, ledger.operations[name])
+    s1 = S1(ledger.costs.db, definitions=DEFINITIONS)
+    paths = ('/spending', '/spending/operations?limit=100', '/spending/operations/' + ledger.operations['settled'],
+             '/spending/operations/' + ledger.operations['violated'], f'/spending/tasks/{ledger.task_id}')
+    assert [s1.get(path)[0] for path in paths] == [200] * len(paths)
+    assert shown_time(ledger, column) == MARK
+    # Only the time is the marker: each figure still reads.
+    assert usage(detail(ledger, 'settled'))['amount'] == '0.125' and allowance(ledger, 'fixture-oct')['actual_amount'] == '0.25'
+
+
+@pytest.mark.parametrize('value', ['9999-12-30T00:00:00+00:00', '0001-01-03T00:00:00+00:00', '2026-10-28T00:00:00.5+00:00'])
+@pytest.mark.parametrize('column', TIME_COLUMNS)
+def test_c37_controls_a_time_in_range_is_shown_as_the_same_instant(ledger, column, value):
+    statement, name = TIME_COLUMNS[column]
+    run(ledger, statement, value, ledger.operations[name])
+    assert datetime.fromisoformat(shown_time(ledger, column)) == datetime.fromisoformat(value)
+
+
+def test_c37_an_out_of_range_operation_time_keeps_the_page_order_and_the_cursor(ledger):
+    run(ledger, "UPDATE cost_operations SET created_at='10000-01-01 00:00:00+00' WHERE id=%s", ledger.operations['settled'])
+    run(ledger, "UPDATE cost_operations SET created_at='0001-01-01 00:00:00+00 BC' WHERE id=%s", ledger.operations['provider'])
+    s1, seen, cursor = S1(ledger.costs.db), [], ''
+    while cursor is not None:
+        status, envelope = s1.get('/spending/operations?limit=1' + (f'&cursor={cursor}' if cursor else ''))
+        assert status == 200, envelope
+        seen.append(envelope['data']['operations'][0]['operation_id'])
+        cursor = envelope['data']['next_cursor']
+    assert len(seen) == len(ledger.operations) and set(seen) == set(ledger.operations.values())
+    assert (seen[0], seen[-1]) == (ledger.operations['settled'], ledger.operations['provider'])
+
+
+@pytest.mark.parametrize(('value', 'place'), [('10000-01-01 00:00:00+00', -1), ('0001-01-01 00:00:00+00 BC', 0)])
+def test_c37_an_out_of_range_entry_time_keeps_the_stored_order(ledger, value, place):
+    entries = [entry['measurement_id'] for entry in detail(ledger, 'violated')['entries']]
+    assert len(entries) == 2 and 'bill-violated' in entries
+    run(ledger, "UPDATE cost_entries SET recorded_at=%s::timestamptz WHERE measurement_id='bill-violated'", value)
+    assert detail(ledger, 'violated')['entries'][place]['measurement_id'] == 'bill-violated'
