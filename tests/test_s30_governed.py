@@ -460,6 +460,16 @@ def test_e78_e80_e184_cut_and_reply_budget(case):
     assert fitted.data['source_count'] == 101 and fitted.data['sources_truncated'] is True
 
 
+def test_e78_ambiguity_is_not_a_cut_field(case):
+    packet = scaled(case, items=1, item_text='e' * 2001)
+    packet['review']['items'][0].update(ambiguity='a' * 2001, translation='t' * 2001)
+    data = packet_data(packet)
+    item = data['review_items'][0]
+    assert item['ambiguity'] == 'a' * 2001
+    assert (len(item['translation']), len(item['error']), len(item['correction'])) == (2000, 2000, 2000)
+    assert data['truncated_fields'] == [f'review_items[0].{name}' for name in ('correction', 'error', 'translation')]
+
+
 def test_e75_e76_e77_original_text_is_unchanged(case):
     for text in ('\u1112\u1161\u11ab', 'ＣＵＳＨＩＯＮ ｸｯｼｮﾝ', '쿠', '肌'):
         data = packet_data(scaled(case, text=text))
