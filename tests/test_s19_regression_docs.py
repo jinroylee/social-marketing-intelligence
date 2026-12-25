@@ -26,6 +26,7 @@ MONITORING_HEADINGS = ['# Independent monitoring', '## Scope and preparation', '
     '## Bounded offline recent X evidence', '### Topic and policy operations', '### Poll identity, source times and coverage',
     '### Reopen and lifecycle', '## Configured quantitative volume assessments', '## Bounded provisional quality-controversy assessments',
     '## Existing-KB alert investigations', '## Selected recent evidence promotion', '## Accepted future X anomaly path',
+    '## Interval history', '### Interval rows', '### Metrics and points', '### Registration of a series', '### Page position',
     '## Gated periodic live recent X']
 DECISION_HEADINGS = ['# Decide live X window comparability and receipt-time semantics', '## Question', '## Evidence and assets', '## Comments']
 
