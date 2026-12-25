@@ -31,6 +31,8 @@ from test_publications import HUMAN, WORKER, ingest_account
 ROOT = Path(__file__).parents[1]
 NODE = shutil.which('node') or 'node'
 MARKER = {'state': 'unreadable', 'code': 'learning_value_unreadable'}
+# Stored times that PostgreSQL accepts and the driver cannot decode: not finite, or outside the years 1 to 9999.
+UNREADABLE_TIMES = ('infinity', '-infinity', '10000-01-01 00:00:00+00', '0001-01-01 00:00:00+00 BC', '9999-12-31 23:59:59-05')
 
 
 def publish_posts(stack, native_id: str, captions: tuple[str, ...] = (), *, captured_at=datetime(2026, 10, 1, tzinfo=UTC)):
@@ -184,5 +186,5 @@ def render(view: str, identifier: str | None, routes: dict, locale: str = 'en', 
     return json.loads(process.stdout)
 
 
-__all__ = ['AUTOMATION', 'HUMAN', 'MARKER', 'P1', 'Statements', 'build', 'counts', 'curate', 'current', 'note_body', 'packet_body', 'plan_body', 'plan_document',
+__all__ = ['AUTOMATION', 'HUMAN', 'MARKER', 'P1', 'Statements', 'UNREADABLE_TIMES', 'build', 'counts', 'curate', 'current', 'note_body', 'packet_body', 'plan_body', 'plan_document',
            'planning', 'publish_posts', 'reason', 'recommend', 'render', 'reviews', 'revoke']

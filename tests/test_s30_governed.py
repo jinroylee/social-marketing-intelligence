@@ -25,7 +25,7 @@ from smi_review.api.contracts import ApiRead, encoded
 from smi_review.decisions import reply
 from smi_review.learning_reads import SHAPES, packet_data
 
-from s30_support import HUMAN, MARKER, Statements, build, current, note_body, packet_body, recommend, reviews, revoke
+from s30_support import HUMAN, MARKER, UNREADABLE_TIMES, Statements, build, current, note_body, packet_body, recommend, reviews, revoke
 from test_campaigns import campaigns as campaigns_fixture
 from test_operational_reviews import review
 
@@ -152,10 +152,11 @@ def test_e32_lr3_large_notes_fit_one_reply(case):
         assert body['data']['next_cursor'] == str(body['data']['notes'][-1]['version'])
 
 
-def test_e33_lr3_damaged_time(case):
+@pytest.mark.parametrize('time', UNREADABLE_TIMES)
+def test_e33_lr3_damaged_time(case, time):
     add_note(case)
     with case['db'].connect() as connection:
-        connection.execute("UPDATE decision_note_revisions SET recorded_at='infinity'")
+        connection.execute('UPDATE decision_note_revisions SET recorded_at=%s', (time,))
     status, body = notes(case)
     assert status == 200 and body['data']['notes'][0]['recorded_at'] == MARKER
 
@@ -280,6 +281,23 @@ def test_e86_lr5_damaged_record(case):
     data = body['data']
     assert status == 200 and data['denominators']['submitted'] == MARKER and data['records'][0]['recorded_at'] == MARKER
     assert data['records'][0]['reviewed_item_count'] == MARKER
+
+
+@pytest.mark.parametrize('time', UNREADABLE_TIMES)
+def test_e86_lr5_times_that_the_driver_cannot_decode(case, time):
+    owner = reviews(case['stack'])
+    request = packet_body(case['shortlist_id'])
+    packet_id = case['p1'].post('/learning/packets', request)[1]['data']['packet_id']
+    owner.record(packet_id, review(owner.read(packet_id, HUMAN)), HUMAN, request_id='review')
+    with case['db'].connect() as connection:
+        connection.execute('UPDATE operational_review_packets SET exported_at=%s', (time,))
+        connection.execute('UPDATE operational_review_records SET recorded_at=%s', (time,))
+    status, body = preview(case, packet_id)
+    assert status == 200 and body['data']['exported_at'] == MARKER and body['data']['records'][0]['recorded_at'] == MARKER
+    status, body = case['p1'].post('/learning/packets', request)
+    assert status == 200 and body['data'] == {'status': 'duplicate', 'packet_id': packet_id}
+    found = owner.read(packet_id, HUMAN)
+    assert found['exported_at'] == found['records'][0]['recorded_at'] == {'state': 'unreadable', 'code': 'operational_review_state_unreadable'}
 
 
 def test_e85_lr5_damaged_manifest(case):
