@@ -564,7 +564,7 @@ Parent writes use a public ingestion port to update the linked observation and t
 
 `monitoring_promotions` pins the exact ordered selection, the outcomes and the human attribution for each workspace and request. A monitoring promotion is a human selection of retained monitoring observations for the shared knowledge. Its `items` JSON stores only selected IDs, bounded state codes and links to sources, runs and publications. `monitoring_promoted_captures` owns one exact receipt for source and publication for each original recent capture.
 
-Later requests use the same receipt again, and the receipt cannot grant current usability. All new effects and result receipts commit atomically. See [the promotion contract](monitoring.md#selected-recent-evidence-promotion).
+Later requests use the same receipt again, and the receipt cannot grant current usability. All new effects and result receipts commit atomically. The [M2](local-review.md#alert-investigation-and-promotion-m2) reads IR3 and IR4 use these rows; a selection whose items all fail is a row with the outcome `unavailable`. See [the promotion contract](monitoring.md#selected-recent-evidence-promotion).
 
 ```mermaid
 erDiagram
@@ -784,7 +784,7 @@ The [alert-context schema](../src/smi_monitoring/context/schema.sql) keeps these
 
 Uniqueness on workspace and request binds the alert, actor, method and synthetic scope. Query writes and context writes use the same source-owner locks and one transaction. The original source facts and KB facts stay with their owners.
 
-The schema stores no copied source prose and no selected numeric explanation. New publications need a new investigation. A dependency loss withholds the explanation but does not replace the original membership. See [the context contract](monitoring.md#existing-kb-alert-investigations).
+The schema stores no copied source prose and no selected numeric explanation. New publications need a new investigation. A dependency loss withholds the explanation but does not replace the original membership. The [M2](local-review.md#alert-investigation-and-promotion-m2) reads IR1 and IR2 use these rows; a damaged stored value gives the unreadable state and sets no withheld flag. S22 adds no table and no column. See [the context contract](monitoring.md#existing-kb-alert-investigations).
 
 ## Periodic recent X collection tables
 
@@ -1914,7 +1914,7 @@ Owner: [`smi_ingestion`](../src/smi_ingestion/schema.sql), with [`evidence_sets`
 | Table | What one row stores | Example |
 | --- | --- | --- |
 | `ingestion_runs` | One acquisition or import job that a workspace owns: the adapter, input manifest, limits, resource use, checkpoint, optional provider wait reason and resumability, and status. | The offline job that imports all 19 sample observations. Its local run is different from the original collection runs of the export. |
-| `source_observation_dependencies` | For a promoted source observation: the one-way parent identity, native ID, policy context, earliest retention deadline and permanent purge state. | Independent KB reads enforce the original monitoring withdrawal and expiry. They do not open a promotion page for this. |
+| `source_observation_dependencies` | For a promoted source observation: the one-way parent identity, native ID, policy context, earliest retention deadline and permanent purge state. | Independent KB reads enforce the original monitoring withdrawal and expiry. They do not read the promotion receipt for this. |
 | `source_observations` | One captured source response or imported record, with the acquisition lineage, times, policy, payload hash and path, and coverage. | O1: the captured `guga9791` post record. |
 | `ingestion_issues` | A reported problem for a run and, optionally, for an observation. | An adapter failure code and a sanitized message. |
 | `canonical_entities` | A stable internal UUID for an account or a content item. It does not hold a complete mutable profile. | A1 is an account, and P1 is its post. This table has no implemented Creator or person entity. |
