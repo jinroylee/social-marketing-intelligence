@@ -224,3 +224,16 @@ Two decisions of the coordinator (`reviews/S21-constraints.md`, 2026-12-25) clos
 | D2 | E132 | the result stays; the row names the two flags |
 | D2 | E129 | names the flag; the result stays, because its one window pins another revision |
 | D3 | AC17, E71, E105, Risk flags, table "Expected without change" | 97 tables becomes 98 (S26 added `cost_scope_requests`) |
+
+## Decisions D4 and D5
+
+Two decisions of the coordinator (`reviews/S21-constraints.md`, 2026-12-25) answer the QUESTION of ticket S21-r1c. The first full pytest run found both subjects.
+
+| Decision | Place in the contract | Change |
+|---|---|---|
+| D4 | Risk flags, table "Existing tests that S21 changes" | the 10th entry: `tests/test_s20_monitoring_limits.py:203`, 15 to 16 routes |
+| D4 | the same table | the 11th entry: `tests/test_s19_regression_docs.py:28`, five more headings of `docs/monitoring.md` |
+| D4 | Risk flags, table "Expected without change" | line 203 of `tests/test_s20_monitoring_limits.py` is not in it |
+| D5 | E47 | the value with 300,000 digits: no key `reason` through the router, reason null in the MR10 parser |
+
+`src/smi_review/api/router.py` stays as at the ticket base (D5).
