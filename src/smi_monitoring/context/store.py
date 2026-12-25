@@ -19,7 +19,7 @@ from smi_monitoring.contracts import require
 from smi_monitoring.recent import RecentMonitoring
 from smi_monitoring.recent.documents import iso, window_damaged
 from smi_monitoring.recent.route import fingerprint
-from smi_monitoring.recent.rules import StateUnreadable
+from smi_monitoring.recent.rules import StateUnreadable, policy_readable
 from smi_monitoring.semantic import SemanticAlerts
 from smi_monitoring.semantic import codes as controversy_codes
 
@@ -38,6 +38,26 @@ _DAMAGE = (ValueError, TypeError, KeyError, AttributeError, RecursionError, psyc
 # The stored columns of one investigation that a read gives.
 _ROW = ('SELECT id,alert_kind,alert_id,query_result_id,recent_dependencies,method_version,include_synthetic,explanation_withheld,recorded_by,'
         'actor_kind,recorded_at FROM monitoring_alert_investigations WHERE id=%s AND workspace_id=%s FOR UPDATE')
+
+
+def _readable_loss(moment, window: dict) -> bool:
+    """Whether a snapshot window shows a loss of support that does not depend on a damaged value (S22-R1D1).
+
+    A readable loss is a capture whose body the recent owner removed with a stored reason (`state` is the
+    stored purge reason, for example `source_withdrawn`), or a source policy of the window or of a capture
+    that can be read and does not permit process, display or retain at the snapshot time. A policy that
+    cannot be read and a policy reference that is not text are damage, not loss.
+    """
+    captures = window['observations']
+    if any(capture['body'] is None and capture['state'] not in ('available', 'permission_denied') for capture in captures):
+        return True
+    configuration = window['configuration']
+    references = [configuration.get('source_policy_id') if isinstance(configuration, dict) else None, *(capture['policy_context_id'] for capture in captures)]
+    for reference in {reference for reference in references if isinstance(reference, str)}:
+        row = moment.policy(reference)
+        if row is not None and policy_readable(row['document'], row['context_id']) and not all(moment.allows(reference, purpose) for purpose in ('process', 'display', 'retain')):
+            return True
+    return False
 
 
 def explanation_state(withheld: bool, lost: bool, damaged: bool) -> str:
@@ -107,10 +127,17 @@ class AlertInvestigations:
         return {'assessment': assessment, 'windows': windows, 'damaged': damaged}
 
     @staticmethod
-    def _alert_lost(alert: dict) -> bool:
-        """Whether the alert lost support; the alert owner gives such values also for a damaged window, so damage is not loss (AC4)."""
-        assessment = alert['assessment']
-        return not alert['damaged'] and not (assessment['current_support'] == 'available' and assessment.get('usable', True) is True)
+    def _alert_lost(moment, alert: dict) -> bool:
+        """Whether one or more original dependencies of the alert lost support (S22 AC4, S22-R1D1).
+
+        When no alert window is damaged, `current_support` and `usable` of the alert owner decide. The alert
+        owner gives such values also for a damaged window, so for a damaged alert they are no evidence: then
+        only a readable loss in an alert window decides (`_readable_loss`). Damage alone is not loss.
+        """
+        if not alert['damaged']:
+            assessment = alert['assessment']
+            return not (assessment['current_support'] == 'available' and assessment.get('usable', True) is True)
+        return any(_readable_loss(moment, window) for window in alert['windows'].values() if window is not None)
 
     def save(self, kind: Literal['quantitative', 'semantic'], alert_id: str, actor: ActorContext, *, request_id: str,
              include_synthetic: bool = False, connection=None) -> tuple[str, bool]:
@@ -146,10 +173,11 @@ class AlertInvestigations:
             if row:
                 require(row['request_digest'] == digest, 'alert_investigation_request_conflict')
                 return str(row['id']), False
-            alert = self.alert(self.recent.snapshot(connection), kind, alert_id)
+            moment = self.recent.snapshot(connection)
+            alert = self.alert(moment, kind, alert_id)
             if alert['damaged']:
                 raise StateUnreadable
-            require(not self._alert_lost(alert), 'alert_context_support_unavailable')
+            require(not self._alert_lost(moment, alert), 'alert_context_support_unavailable')
             count = connection.execute('SELECT count(*) AS n FROM monitoring_alert_investigations WHERE workspace_id=%s', (self.workspace_id,)).fetchone()['n']
             require(count < MAX_INVESTIGATIONS, 'alert_investigation_limit')
             windows = alert['windows']
@@ -259,7 +287,7 @@ class AlertInvestigations:
         require(not row['include_synthetic'] or include_synthetic, 'synthetic_evidence_excluded')
         alert = self.alert(moment, row['alert_kind'], str(row['alert_id']))
         query, statuses = self._knowledge(connection, str(row['query_result_id']), actor, include_synthetic)
-        lost = self._alert_lost(alert)
+        lost = self._alert_lost(moment, alert)
         permitted: Any = DAMAGED
         if query is not DAMAGED:
             permitted = {key: all(status.get(p, False) for p in ('can_process', 'can_display', 'can_retain', 'current')) for key, status in statuses.items()}

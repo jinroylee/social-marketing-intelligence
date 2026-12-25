@@ -766,7 +766,7 @@ A read makes no source request, no model call and no new KB query. IR1 gives `in
 IR2 gives one of three explanation states, in this order:
 
 - `withheld`: the stored flag is set, or this read finds lost support of an original dependency (the alert windows, each pinned KB member and each pinned interpretation). Lost support is a permission, retention, withdrawal, expiry, derivation or interpretation state that denies the dependency. The read that finds it stores the flag, and the flag stays set after a permission returns.
-- `unreadable`: the read finds no lost support, but a damaged stored value of an alert window or of the pinned KB result stops the check. The read stores no flag, and the state is `shown` again after a repair of the value.
+- `unreadable`: the read finds no lost support, but a damaged stored value of an alert window or of the pinned KB result stops the check. The read stores no flag, and the state is `shown` again after a repair of the value. A readable loss beside the damage still gives `withheld`: for example, one capture of the alert window is withdrawn, or the source policy denies display, while another capture of the same window is damaged.
 - `shown`: the explanation is shown.
 
 A withheld or unreadable investigation keeps its ID, recorder, time, method version, alert summary, window and capture IDs, `result_id` and pinned support IDs. A record with `include_synthetic` true needs `synthetic=true`, else the read gives 409 `synthetic_evidence_excluded`. A read never searches again and never adds a newer publication.
