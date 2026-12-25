@@ -117,13 +117,17 @@ def window_damaged(window: dict, policy: Callable[[Any], dict | None]) -> bool:
     `window_readable(recorded_window(window))` is false (a damaged topic configuration, window time,
     `coverage.collection_status`, whole `configuration`, `coverage` or `acquisition` document, member
     time or body), when the policy of the window or of one capture cannot be read, or when one capture
-    is not `capture_readable`. A single damaged number inside `coverage` or `acquisition` of the window
-    does not count (`recorded_window` drops it).
+    is not `capture_readable`. A policy reference that is not text (for example `{}` or `[]` in place of
+    `source_policy_id`) is a policy that cannot be read; the check reads it before it builds the set of
+    references, so no stored value raises here (S22-R1 C2). A single damaged number inside `coverage` or
+    `acquisition` of the window does not count (`recorded_window` drops it).
     """
     configuration = window['configuration']
-    contexts = {configuration.get('source_policy_id') if isinstance(configuration, dict) else None,
-                *(capture['policy_context_id'] for capture in window['observations'])}
-    for context in contexts:
+    references = [configuration.get('source_policy_id') if isinstance(configuration, dict) else None,
+                  *(capture['policy_context_id'] for capture in window['observations'])]
+    if not all(reference is None or isinstance(reference, str) for reference in references):
+        return True
+    for context in set(references):
         row = policy(context)
         if row is None or not policy_readable(row['document'], row['context_id']):
             return True
