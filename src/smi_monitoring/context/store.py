@@ -208,6 +208,26 @@ class AlertInvestigations:
                   *(member.get(key) for member in query['members'] for key in ('coverage', 'assertions', 'metrics'))]
         return (query, statuses) if all(bounded(value) for value in needed) else (DAMAGED, DAMAGED)
 
+    def _lost_member(self, connection, result_id: str, actor: ActorContext, include_synthetic: bool) -> bool:
+        """Whether a readable member of an unreadable pinned KB result has lost support (S22-GF3, S22-GF4).
+
+        `KnowledgeQueries.member_support` checks each member alone, so a member whose stored policy
+        cannot be read is damaged only for itself. A readable member that is revoked or denied, is
+        superseded or has a claim that is not supported is lost support. A check that fails
+        finds no lost support: the result stays damage.
+        """
+        try:
+            with connection.transaction():
+                support = self.queries.member_support(result_id, actor, include_synthetic=include_synthetic, connection=connection)
+        except EvidenceError as error:
+            if error.code in _KNOWLEDGE_REFUSALS:
+                raise
+            return False
+        except (ValueError, TypeError, KeyError, AttributeError, RecursionError):
+            return False
+        names = ('can_process', 'can_display', 'can_retain', 'current', 'claims_supported')
+        return any(member['readable'] and not all(member[name] for name in names) for member in support.values())
+
     def record(self, moment, investigation_id: str, actor: ActorContext, include_synthetic: bool) -> dict:
         """Return one saved investigation at the moment of a recent snapshot, with the state of its explanation (S22 AC3, AC4).
 
@@ -234,6 +254,8 @@ class AlertInvestigations:
             required_claims = {identity for member in query['manifest'] for identity in member['interpretation_ids']}
             supported_claims = {claim['id'] for claim in query['interpretations'] if claim['state'] == 'supported'}
             lost = lost or not all(permitted.values()) or not required_claims <= supported_claims
+        else:
+            lost = lost or self._lost_member(connection, str(row['query_result_id']), actor, include_synthetic)
         state = explanation_state(row['explanation_withheld'], lost, alert['damaged'] or query is DAMAGED)
         if state == 'withheld' and not row['explanation_withheld']:
             connection.execute('UPDATE monitoring_alert_investigations SET explanation_withheld=TRUE WHERE id=%s', (row['id'],))

@@ -41,3 +41,10 @@ Tests:
 - Files of the drops, each run alone: 5 files pass in full. `test_b3_r15_…` and `test_every_s12_reply_fits_…` fail; they fail the same way at the base 1ca76ac7.
 - Node: 973 tests, 973 pass, 0 fail, 0 skipped, at `6b8a7760`.
 - Coverage: 17 of 17 ACs, 156 of 156 edge rows and 125 of 125 parity rows have a test.
+
+## Gate fix 1
+
+- **Change.** When the KB result of an investigation cannot be read because the stored policy of one member is damaged, each other member is now checked alone. A readable member that is revoked, denied, superseded or has a claim that is not supported gives `withheld`, and the flag is stored. A member with a damaged policy is damaged only for itself. With damage alone the state stays `unreadable` and no flag is stored. `knowledge` stays the unreadable marker.
+- **Files.** `src/smi_knowledge/queries/store.py` (new method `KnowledgeQueries.member_support`), `src/smi_monitoring/context/store.py` (`record` and `_lost_member`), `src/smi_knowledge/queries/AGENTS.md`, `docs/knowledge.md`, `src/smi_monitoring/context/AGENTS.md`, `docs/monitoring.md`, new test file `tests/test_s22_gate_fix.py` (14 tests).
+- **Commits.** `18c248aa` (failing tests), `5b8b26f4` (fix).
+- **Checks.** 502 passed, 0 failed (S22 tests, the tests that name the context owner, knowledge query tests). ruff, mypy and `tools/check_docs.py` pass.

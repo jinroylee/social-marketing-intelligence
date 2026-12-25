@@ -184,3 +184,39 @@ A script read the backticked names of the contract and searched `src/`. Every pl
 12. **Python 3.14.** Seven old tests fail only under Python 3.14. They are not S22. This run used Python 3.13.9.
 13. Element stubs prove state and DOM contracts only. The human browser check (EN/KO, focus, IME) stays in the "not run" checklist section for S25/S35.
 14. **Two S12 tests and the database drops.** `test_decisions_regeneration.py::test_b3_r15_…` and `test_decisions_reply_budget.py::test_every_s12_reply_fits_…` fail on this machine now, at the S22 base too (see Full suite). They are not S22.
+
+## Gate fix 1 (S22-gf1, S22-gf1b; decisions S22-GF3 and S22-GF4)
+
+Defect P-1 of the holdout gate (AC4, S22-G8): one KB member of the pinned result is revoked (readable) and the stored policy of another member is damaged (`true`, `9`×5000 or `{"a":1}`). IR2 gave `unreadable`, showed the marker for `knowledge` and stored no flag. Expected: `withheld`, and the owner stores the flag.
+
+Cause: `KnowledgeQueries.read` and `KnowledgeQueries.statuses` read each member through `IngestedEvidence.read`, which calls `policy_from_json` and raises for a damaged policy. One damaged member made the whole call raise, so `_knowledge` gave `(DAMAGED, DAMAGED)`, `permitted` was DAMAGED and no member was checked for lost support.
+
+Commits:
+- `18c248aa` test: failing tests first (`tests/test_s22_gate_fix.py`, 9 tests: 6 failed, 3 controls passed at that head).
+- `5b8b26f4` fix: the new method `KnowledgeQueries.member_support` and `AlertInvestigations._lost_member`; 5 more tests; the document lines.
+
+Fix:
+- `src/smi_knowledge/queries/store.py`: new method `member_support(result_id, actor, *, include_synthetic, connection)` only (no existing line changed, S22-GF4). It reads the pinned `(observation_id, derivation_id, interpretation_ids)` of each member (first member of each observation ID), then one `IngestedEvidence.validity` call (a policy that cannot be read gives `readable: false` for that member only; FOR SHARE locks as before) and one `KnowledgeQueries.validity` call for the pinned claims. Result per member: `readable`, `can_process`, `can_display`, `can_retain`, `current`, `claims_supported`. It reads no source or interpretation value.
+- `src/smi_monitoring/context/store.py`: `record` keeps `knowledge` as the unreadable marker (E27, E139 unchanged). When `knowledge` is DAMAGED, `lost` also takes `_lost_member`: a readable member that is revoked, denied, superseded or has a claim that is not supported is lost support. A member with an unreadable policy is damaged only for itself. `_lost_member` runs in a savepoint; a failure of the check finds no lost support (the state stays damage), and the not-found and synthetic refusals keep their meaning.
+
+Class check (every place that reads the pinned result as a whole for a damaged-versus-lost decision):
+- `AlertInvestigations.record`: fixed (the one decision point).
+- `AlertInvestigations.read`, `investigate` (the installed results through `_legacy`), IR2 `InvestigationReads.investigation`: take the state from `record`; fixed through it (tests for IR2 and `read`).
+- IR1 `alert_investigations` / `AlertInvestigations.page`: shows the stored flag only; it shows `withheld` after IR2 or `read` stores it (tested).
+- `InvestigationReads._knowledge_owners`: makes no damaged-versus-lost decision. When `knowledge` is DAMAGED the shown set is empty and it returns `{}`; no change.
+- The alert path (`_alert_lost`, `window_damaged`): already per dependency; the recent-capture variant of E139 passes unchanged.
+- IC1 (`save`): reads no KB member; IC2, IR3, IR4: read no KB result; no change.
+
+Tests (`tests/test_s22_gate_fix.py`, 14):
+- IR2 + IR1 row, three damaged values (3); installed `read`, three damaged values (3); control: the same damage beside a kept member gives `unreadable` and no flag (3).
+- Each kind of lost support beside a damaged member policy: revoked, display denied, superseded derivation, withdrawn claim (4). These 4 fail with the context store of `18c248aa` and pass with the fix (measured).
+- `member_support` checks each member alone, and `statuses` still raises for the same result (1).
+
+Documents (new lines only in the knowledge files, S22-GF4): `src/smi_knowledge/queries/AGENTS.md` (one paragraph after the alert-investigation paragraph), `docs/knowledge.md` (one paragraph after the `statuses` paragraph); `src/smi_monitoring/context/AGENTS.md` (the composition list and the damaged-window rule) and `docs/monitoring.md` (the damage paragraph). `src/smi_monitoring/context/AGENTS.md` is a protected path (PROTECTED_CHANGE expected at the next recorder run).
+
+Checks:
+- pytest through `dbtest_lock.sh --env-db H2_IMPLEMENTOR2_DB` at `5b8b26f4`: `tests/test_s22_*.py` (13 files, the new one included), `tests/test_alert_investigations.py`, `tests/test_lock_coordination_isolation.py`, `tests/test_quantitative_alerts.py`, `tests/test_s19_live_volume.py`, `tests/test_s19_r1_proofs.py`, `tests/test_s20_enablement.py`, `tests/test_semantic_alerts.py` (the tests that name the context owner) and `tests/test_knowledge_queries.py`: 502 passed, 0 failed, 0 errors in 493.48 s.
+- ruff on the 3 changed Python files: all passed. mypy on the same 3 files: no issues.
+- `tools/check_docs.py`: links, ERD coverage, symlinks and freshness passed.
+- No client file changed, so no Node run. No full-suite run and no recorder run (the sign-off prep ticket runs them).
+- No existing test changed.

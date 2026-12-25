@@ -9,8 +9,10 @@ member as lost support, give `withheld` and store the flag.
 
 import pytest
 
-from s22_support import READER, execute, kb_account, rows, volume_case
+from s22_support import READER, execute, kb_account, kb_post, rows, volume_case
+from smi_knowledge import KnowledgeQueries, QueryScope
 from test_recent_monitoring import no_external_io as recent_no_external_io
+from test_s22_lost_support import supersede, withdraw_claim
 
 no_external_io = recent_no_external_io
 
@@ -66,3 +68,51 @@ def test_gf1_damage_alone_in_one_member_policy_stays_unreadable(stack, tmp_path,
     data = m2.investigation(saved)
     assert (data['explanation_state'], data['explanation']) == ('unreadable', None)
     assert stored_flag(m2) is False
+
+
+def revoke(m2, stack, post, account):
+    execute(m2.db, "UPDATE source_observations SET policy=jsonb_set(policy,'{revoked}','true') WHERE id=%s", (account.id,))
+
+
+def deny_display(m2, stack, post, account):
+    execute(m2.db, "UPDATE source_observations SET policy=jsonb_set(policy,'{can_display}','false') WHERE id=%s", (account.id,))
+
+
+LOSSES = {'revoked': revoke, 'display_denied': deny_display, 'superseded': supersede, 'withdrawn_claim': withdraw_claim}
+
+
+@pytest.mark.parametrize('loss', list(LOSSES))
+def test_gf1_each_kind_of_lost_support_wins_over_a_damaged_member_policy(stack, tmp_path, loss):
+    """S22-GF4: a readable member that is revoked, denied, superseded or has a claim that is not supported is lost support."""
+    m2, alert, baseline, detection = volume_case(stack, tmp_path)
+    post = kb_post(stack, 'gf1-post', 'cushion Orbelle Lumen Serum routine')
+    _, account = kb_account(stack, 'gf1-account')
+    _, damaged = kb_account(stack, 'gf1-damaged', native_id='cushion-damaged')
+    saved = m2.investigate('volume', alert['alert_id'])['investigation_id']
+    before = m2.investigation(saved)
+    assert before['explanation_state'] == 'shown' and before['knowledge']['member_count'] == 3
+    LOSSES[loss](m2, stack, post, account)
+    execute(m2.db, 'UPDATE source_observations SET policy=%s::jsonb WHERE id=%s', ('{"a":1}', damaged.id))
+    data = m2.investigation(saved)
+    assert (data['explanation_state'], data['explanation']) == ('withheld', None)
+    assert stored_flag(m2) is True
+
+
+def test_gf1_member_support_checks_each_member_alone(stack, tmp_path):
+    m2, alert, baseline, detection = volume_case(stack, tmp_path)
+    post = kb_post(stack, 'gf1-post', 'cushion Orbelle Lumen Serum routine')
+    _, revoked = kb_account(stack, 'gf1-revoked')
+    _, damaged = kb_account(stack, 'gf1-damaged', native_id='cushion-damaged')
+    result = KnowledgeQueries(m2.db).search(QueryScope(text='cushion', limit=20), READER, request_id='gf1-members')['result_id']
+    queries = KnowledgeQueries(m2.db)
+    kept = {'readable': True, 'can_process': True, 'can_display': True, 'can_retain': True, 'current': True, 'claims_supported': True}
+    assert queries.member_support(result, READER) == {post['observation_id']: kept, revoked.id: kept, damaged.id: kept}
+    revoke(m2, stack, post, revoked)
+    execute(m2.db, 'UPDATE source_observations SET policy=%s::jsonb WHERE id=%s', ('true', damaged.id))
+    support = queries.member_support(result, READER)
+    assert support[post['observation_id']] == kept
+    assert support[revoked.id] == {**kept, 'can_process': False, 'can_display': False, 'can_retain': False}
+    assert support[damaged.id] == {**kept, 'readable': False, 'can_process': False, 'can_display': False, 'can_retain': False}
+    # The installed reads stop at the damaged member.
+    with pytest.raises(TypeError):
+        queries.statuses(result, READER)
