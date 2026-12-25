@@ -1,0 +1,110 @@
+"""Temporary measurement, not for commit: each other reader of the interpretation rows beside LR3 and LR5."""
+from dataclasses import replace
+
+import pytest
+
+from smi_campaigns import reads as campaign_reads
+from smi_campaigns.planning import CampaignPlanning
+from smi_knowledge import KnowledgePublications, KnowledgeQueries, QueryScope
+from smi_knowledge.graph import GraphScope, GraphTraversal, KnowledgeGraph
+from smi_monitoring.context import AlertInvestigations
+
+from s30_support import HUMAN, recommend
+from test_assistant import configured
+from test_campaigns import campaigns as campaigns_fixture
+from test_s30_gate import lr3
+from test_s30_lock_ask import answer_packet, attempt, beside, lr5, member_order
+from test_s30_lock_ask import saved as saved_fixture
+
+campaigns, saved = campaigns_fixture, saved_fixture
+
+
+def good(call):
+    return lambda case: attempt(lambda: 'good' if call(case) else 'empty')
+
+
+def graph(case, member_limit=100):
+    owner = KnowledgeGraph(case['db'])
+    owner.migrate()
+    case['graph'] = owner
+    case['search'] = owner.search(GraphScope(member_limit=member_limit), HUMAN, request_id=f'g{member_limit}')['search_id']
+    page = owner.page(case['search'], HUMAN)
+    case['root'] = page['nodes'][0]['entity_id']
+    while page['cursor']:
+        page = owner.page(case['search'], HUMAN, cursor=page['cursor'])
+    with case['db'].connect() as c:
+        case['ordinals'] = c.execute('SELECT count(*) AS n FROM knowledge_graph_seed_pages WHERE search_id=%s', (case['search'],)).fetchone()['n'] + 1
+
+
+def answer(case):
+    answer_packet(case)
+    with case['db'].connect() as c:
+        case['answer_id'] = str(c.execute('SELECT id FROM knowledge_answers').fetchone()['id'])
+
+
+def comparison(case):
+    case['comparison_id'] = case['store'].read_shortlist(case['shortlist_id'], HUMAN)['comparison_id']
+
+
+def nothing(case):
+    pass
+
+
+READERS = {
+    'plain query read': (nothing, good(lambda c: KnowledgeQueries(c['db']).read(c['result_id'], HUMAN)['members'])),
+    'comparison read': (comparison, good(lambda c: c['store'].read_comparison(c['comparison_id'], HUMAN)['candidates'])),
+    'shortlist read': (nothing, good(lambda c: c['store'].read_shortlist(c['shortlist_id'], HUMAN)['selected'])),
+    'R13 comparison page': (comparison, good(lambda c: campaign_reads.read_comparison_page(c['store'], c['comparison_id'], HUMAN))),
+    'R14 shortlist view': (nothing, good(lambda c: campaign_reads.read_shortlist_view(c['store'], c['shortlist_id'], HUMAN))),
+    'planning read': (nothing, good(lambda c: CampaignPlanning(c['db']).read(c['campaign_id'], HUMAN)['notes'])),
+    'answer read': (answer, good(lambda c: configured_reader(c).read(c['answer_id'], HUMAN)['findings'])),
+    'graph read': (graph, good(lambda c: c['graph'].read(c['search'], HUMAN)['entities'])),
+    'graph seed page': (graph, good(lambda c: c['graph'].page(c['search'], HUMAN)['nodes'])),
+    'graph branch over pinned results': (lambda c: graph(c, 1), good(lambda c: c['graph'].page(c['search'], HUMAN, root_id=c['root'], traversal=GraphTraversal(max_hops=3))['nodes'])),
+    'query search': (nothing, good(lambda c: KnowledgeQueries(c['db']).search(QueryScope(limit=20), HUMAN, request_id=fresh())['members'])),
+    'recommend': (nothing, good(lambda c: recommend_again(c))),
+    'publication read': (nothing, good(lambda c: KnowledgePublications(c['db']).read(first_publication(c), HUMAN)['members'])),
+}
+
+
+def fresh():
+    import uuid
+    return str(uuid.uuid4())
+
+
+def configured_reader(case):
+    from smi_assistant import KnowledgeAssistant
+    return KnowledgeAssistant(case['db'])
+
+
+def recommend_again(case):
+    with case['db'].connect() as c:
+        head = c.execute('SELECT shortlist_version AS v FROM campaigns WHERE id=%s', (case['campaign_id'],)).fetchone()['v']
+    return recommend(case['store'], case['campaign'], fresh(), head)
+
+
+def first_publication(case):
+    with case['db'].connect() as c:
+        return str(c.execute('SELECT publication_id FROM knowledge_query_members WHERE cardinality(interpretation_ids)>0 ORDER BY position').fetchone()['publication_id'])
+
+
+@pytest.mark.parametrize('name', READERS)
+def test_measure(saved, name, monkeypatch):
+    prepare, call = READERS[name]
+    with saved['db'].connect() as c:
+        row = c.execute('SELECT id,campaign_id FROM campaign_briefs').fetchone()
+    saved['campaign'] = {'campaign_id': str(row['campaign_id']), 'brief_id': str(row['id']), 'brief_version': 1}
+    try:
+        prepare(saved)
+        print('\nALONE', name, call(saved), 'ordinals', saved.get('ordinals'), flush=True)
+    except Exception as error:
+        print('\nSETUP', name, repr(error)[:300], flush=True)
+        return
+    for read in (lr3, lr5):
+        with monkeypatch.context() as patch:
+            rounds, last = 0, None
+            for last in beside(saved, patch, call, read):
+                rounds += 1
+                if last != ('good', 200):
+                    break
+            print('MEASURE', name, '|', read.__name__, '|', rounds, last, flush=True)

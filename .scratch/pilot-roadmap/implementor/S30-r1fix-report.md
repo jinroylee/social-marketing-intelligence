@@ -1,38 +1,47 @@
 # S30 fix F1 report: the ordered lock is opt-in
 
-Goal: `KnowledgeQueries.read` takes the ordered lock of E179 only when the caller asks. LR3, LR5 and LC2 ask (S30-D1).
+Goal: the P1 paths and each packet operation take the ordered lock of E179, and no reader of the same rows can deadlock with them (S30-D1, S30-D2).
 
-**State: F1 is fixed as decided. The decision conflicts with contract row E179.** See the next section.
+**State: the packet operations are fixed. 12 other readers can still deadlock with LR3 and need a decision.**
 
-## Conflict: S30-D1 and contract row E179
+## Measurement of the other readers
 
-E179 asks for no deadlock and no 503 for "LR5 and CLI `record`". S30-D1 says that only LR3, LR5 and LC2 ask. `record` and LC3 then lock the interpretations in member order, and LR3 and LR5 lock them in ID order. Over a result of several publications they deadlock.
+One reader stops after its first interpretation lock, and the P1 read then runs into it. At most 20 rounds; the run stops at the first 503. The saved query has several publications.
 
-I measured each pair with a barrier after the first lock, 20 rounds at most, stop at the first 503:
+| Reader | As it is now | When each `read` asks | Shared row locks (prototype) |
+|---|---|---|---|
+| plain query read (saved search page, agent tool, CLI) | 503 in round 1 | not run | 20 of 20 clean |
+| `read_comparison` | 503 in round 1 | not run | 20 of 20 clean |
+| `read_shortlist` | 503 in round 1 | not run | 20 of 20 clean |
+| comparison page R13 | 503 in round 1 | not run | 20 of 20 clean |
+| shortlist view R14 | 503 in round 1 | not run | 20 of 20 clean |
+| `CampaignPlanning.read` | 503 in round 1 | not run | 20 of 20 clean |
+| `KnowledgeAssistant.read` | 503 in round 1 | not run | 20 of 20 clean |
+| `KnowledgeGraph.read` | 503 in round 1 | not run | 20 of 20 clean |
+| graph seed page | 503 in round 1 | not possible: `test_e25` permits one `validity` call | 20 of 20 clean |
+| alert investigation | 503 in round 1 | 20 of 20 clean | 20 of 20 clean |
+| conversation log, answers over different posts | 503 in round 1 | **503 in round 1** | 20 of 20 clean |
+| graph branch over 19 pinned results | 503 in round 1 | **503 in round 1** | 20 of 20 clean |
+| `KnowledgeQueries.search`, `recommend`, one publication read | 20 of 20 clean | | 20 of 20 clean |
 
-| Pair | As decided | When each packet path asks |
-|---|---|---|
-| CLI `record` and LR5 (the E179 pair) | 503 of LR5 in round 1 | 20 of 20 without a 503 |
-| CLI `record` and LR3 | 503 of LR3 in round 1 | 20 of 20 without a 503 |
-| LC3 and LR5 | 503 of LR5 in round 1 | 20 of 20 without a 503 |
-| LC3 and LR3 | 503 of LR3 in round 1 | 20 of 20 without a 503 |
+- The first nine and the last row ran beside LR3 and LR5. The graph branch also ran beside LR5 as it is now. All other cells ran beside LR3 only.
+- Runs: `implementor-20261226024832-92606`, `implementor-20261226025244-94662`, `implementor-20261226025345-94923`, prototype `implementor-20261226025423-95165`. The tables are in `S30-r1fix-evidence/measure-*.txt`.
+- The conversation log and the graph branch open several saved results in one transaction. Each result is in ID order then, but the results are not in one order. Thus the ask cannot fix them.
+- Not measured: the dispatch check of an answer (`_inputs_permitted`), the ranking reads and `save_shortlist`. They use the same reads.
 
-- Runs: `implementor-20261226014654-73875` (as decided), `implementor-20261226014718-74057` (a temporary change of one default, `_view(..., ordered_locks=True)`, restored). `test_e25` and `tests/test_operational_reviews.py` also passed with that change.
-- An earlier probe with LC2, two LR3 and LC3 (or the CLI `read`) at the same time: LC2 and both LR3 gave 503 in round 1 (run `implementor-20261226014550-73571`).
-- PostgreSQL stops one side. No data was wrong in the probes. A retry can succeed.
-- Before this fix each reader took the ordered lock, so these pairs did not have this conflict. This fix opens it. My text of option A did not name it.
-- The same conflict is possible between a P1 path and each other reader that does not ask. I did not measure those readers.
+The cause is the lock mode. `read_interpretations` locks the rows `FOR UPDATE`, so two readers exclude each other. The readers only need to keep a purge out. `FOR SHARE` does that, and two readers do not wait for each other.
 
-The probe is `S30-r1fix-evidence/probe_e179_pairs.py.txt`. It is not a test of the tree, because it would fail as decided.
+The prototype changes two words: `FOR UPDATE OF a` to `FOR SHARE OF a` in `KnowledgeStore.read_interpretations` and in `KnowledgeQueries._lock_support` (`S30-r1fix-evidence/prototype-shared-locks.diff`). It is not in the tree. With it, 15 test files for knowledge, publications, packets, revocation, purge, graph pages, conversations and the E179 barrier gave 471 passed and 2 failed (run `implementor-20261226031010-97519`). The two failures are the known Python 3.14 ones.
 
 Options:
 
 | Option | Change | Result |
 |---|---|---|
-| A2 (recommended) | the packet owner always asks: `export`, LC3, CLI `read` and `record`, as LR5 does | E179 holds for its pairs; `test_e25` stays; the packet owner makes one more validity read for each `_view`. The row "review packet" of my new test changes |
-| A1 | keep S30-D1 as it is | E179 and the lock order text of the contract change; a 503 stays possible for these pairs |
+| S (recommended) | shared row locks, the two words above | each measured pair is clean; no more reads; `test_e25` stays. The lock mode changes for each reader of the knowledge owner. The ask is then not necessary against another reader and can go in the same step. The "Lock order" item of the contract (line 611) needs new words, because a plain read does not lock in ID order |
+| K | the readers of one saved result ask; the graph and the conversation log first lock all their results through a new lock method without `validity` | the contract words stay; more code in the ingestion, knowledge, graph and assistant owners. I did not try it |
+| N | nothing more | a 503 stays possible for the 12 readers beside a P1 path. A retry can succeed |
 
-I did not change the contract. Its "Lock order" item (line 611) still says that every `read` over several publications takes the ordered locks.
+I did not add the ask to the readers of one result. With option S that code would go again.
 
 ## Inputs
 
@@ -45,8 +54,11 @@ I did not change the contract. Its "Lock order" item (line 611) still says that 
 |---|---|
 | `de591786` | failing tests: `tests/test_s30_lock_ask.py` |
 | `ecf819fc` | the fix, the documents, and one more test row (LR5 of an answer packet) |
+| `e6134fa4` | failing tests: each packet operation beside LR3 and LR5 (S30-D2) |
+| `bc73360e` | the fix: `_view` always asks |
+| `275f0fb8` | the documents of S30-D2 |
 
-Interface: one keyword, `ordered_locks=False`, on `KnowledgeQueries.read`. `KnowledgeAssistant.read`, `CampaignStore.read_comparison`, `CampaignStore.read_shortlist` and `OperationalReviews._view` pass it on. Without the keyword, `read` runs the statements of the base.
+Interface: one keyword, `ordered_locks=False`, on `KnowledgeQueries.read`. `KnowledgeAssistant.read`, `CampaignStore.read_comparison`, and `CampaignStore.read_shortlist` pass it on. `OperationalReviews._view` always asks. Without the keyword, `read` runs the statements of the base.
 
 Documents: `docs/planning.md`, `docs/evaluation.md`, and one sentence each in `src/smi_campaigns/planning/AGENTS.md` and `src/smi_review/quality/AGENTS.md`. Both files are in the S30-Q6 list and in the old manifest. No existing test changed, and no client file changed.
 
@@ -55,9 +67,8 @@ Documents: `docs/planning.md`, `docs/evaluation.md`, and one sentence each in `s
 | Caller | Asks |
 |---|---|
 | `CampaignPlanning._shortlist_read`, for LC2 `add_note` and LR3 `note_page` (through `read_shortlist`, `read_comparison`) | **yes** |
-| `OperationalReviews.preview`, LR5 (through `_view`, then `read_shortlist` or `KnowledgeAssistant.read`) | **yes** |
-| `OperationalReviews.export_with_disposition` (LC3), `export`, `read`, `record` | no |
-| `OperationalReviews._view`, its second read `read_comparison` | no; for LR5 the first read of the same transaction holds the locks |
+| `OperationalReviews.preview` (LR5), `export_with_disposition` (LC3), `export`, `read`, `record` (through `_view`, then `read_shortlist` or `KnowledgeAssistant.read`) | **yes** |
+| `OperationalReviews._view`, its second read `read_comparison` | no; the first read of the same transaction holds the locks |
 | `KnowledgeQueries.search`, the read at its end | no |
 | `KnowledgeGraph._usable_support` (two reads) and the graph page `_display` | no |
 | `KnowledgeAssistant._inputs_permitted`, and `KnowledgeAssistant.read` for `ask`, the conversations (two calls) and `smi_tasks/assistant` | no |
@@ -71,14 +82,15 @@ Documents: `docs/planning.md`, `docs/evaluation.md`, and one sentence each in `s
 
 ## Tests
 
-`tests/test_s30_lock_ask.py`, 7 tests:
+`tests/test_s30_lock_ask.py`, 14 tests:
 
 - LR3, LC2, LR5 of a recommendation and LR5 of an answer: while the path waits for one claim, a claim with a higher ID that is earlier in member order is free.
-- A plain knowledge query read, a shortlist read and a CLI packet read make no `validity` call.
+- `export`, LC3, `read` and `record`, each beside LR3 and LR5: 20 rounds, no 503. Before the fix all 8 gave 503 in round 1 (run `implementor-20261226024148-90930`).
+- A plain knowledge query read and a shortlist read make no `validity` call. The row of the CLI packet read is removed from this S30 test, because S30-D2 says the opposite.
 
 | Mutation | Tests that fail |
 |---|---|
-| none | none, 8 passed with `test_e25` |
+| none (at `ecf819fc`) | none, 8 passed with `test_e25` |
 | LR3 and LC2 do not ask | the LR3 row and the LC2 row |
 | LR5 does not ask | both LR5 rows |
 | the assistant does not pass the ask on | the LR5 answer row |
@@ -86,7 +98,23 @@ Documents: `docs/planning.md`, `docs/evaluation.md`, and one sentence each in `s
 
 Before the fix (run `implementor-20261226013507-70150`): the three rows of the plain reads and `test_e25` failed.
 
-## Checks
+## Checks at `275f0fb8` (S30-r1fix3)
+
+The Python default is 3.14.9. The 72 files are the same as in S30-r1fix2, in four consecutive runs. No connection drop occurred.
+
+| Check | Run | Result |
+|---|---|---|
+| part 1 of 4 | `implementor-20261226032809-473` | exit 0: 424 passed |
+| part 2 of 4 | `implementor-20261226033452-2904` | **exit 1**: 1014 passed, 2 failed |
+| part 3 of 4 | `implementor-20261226035532-17338` | exit 0: 455 passed |
+| part 4 of 4 | `implementor-20261226040550-22351` | **exit 1**: 644 passed, 4 failed |
+| total | | 2537 passed, 6 failed, 0 errors |
+| ruff on `src tests tools`; mypy on the 6 changed Python files | | passed |
+| lint-imports; `tools/check_docs.py` | | 11 kept, 0 broken; passed |
+
+The 6 failures are the known ones of Python 3.14: `tests/test_graph_pages.py` 2 and `tests/test_task_status.py` 4, the same tests as below. No new failure appears. `test_e25` and all barrier tests passed.
+
+## Checks at `ecf819fc` (S30-r1fix2)
 
 All at `ecf819fc`. The Python default is 3.14.9.
 
@@ -108,6 +136,7 @@ No full suite, recorder or Node run, as the ticket says. The approval commit `f4
 
 ## Lessons applied
 
-- IMPLEM-001: each caller of the shared owner is listed. This list found the conflict.
+- IMPLEM-001: each caller of the shared owner is listed, and each kind of reader is measured.
 - IMPLEM-014: each document sentence about the lock order is corrected, except the contract.
+- IMPLEM-011: after the second correction of one class I looked for the cause that all readers share, the lock mode.
 - IMPLEM-017: each ask has a mutation that fails its row.

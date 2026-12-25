@@ -143,9 +143,11 @@ class OperationalReviews:
         with self.db.connect() as connection:
             connection.execute(Path(__file__).with_name('schema.sql').read_text())
 
-    def _view(self, connection, kind, result_id, actor, synthetic, *, ordered_locks=False):
+    def _view(self, connection, kind, result_id, actor, synthetic):
+        # Each packet operation asks for the ordered locks of the saved query, so none of them can deadlock with another
+        # packet operation or a P1 read of the same support (E179, S30-D2).
         if kind == 'answer':
-            result = self.assistant.read(result_id, actor, include_synthetic=synthetic, connection=connection, ordered_locks=ordered_locks)
+            result = self.assistant.read(result_id, actor, include_synthetic=synthetic, connection=connection, ordered_locks=True)
             query = result['knowledge_query']
             statuses = self.queries.statuses(query['result_id'], actor, include_synthetic=synthetic, connection=connection)
             return {'membership': result['selected_support_ids'], 'input_support_ids': result['input_support_ids'],
@@ -158,7 +160,7 @@ class OperationalReviews:
                 'can_retain': all(s['can_retain'] for s in statuses.values())}
         if kind == 'recommendation':
             # The first read takes the locks of the saved query for the whole transaction, so the second one does not ask.
-            result = self.campaigns.read_shortlist(result_id, actor, include_synthetic=synthetic, connection=connection, ordered_locks=ordered_locks)
+            result = self.campaigns.read_shortlist(result_id, actor, include_synthetic=synthetic, connection=connection, ordered_locks=True)
             comparison = self.campaigns.read_comparison(result['comparison_id'], actor, include_synthetic=synthetic, connection=connection)
             require(result['status'] == 'generated' and comparison['source_mode'] == 'current_knowledge', 'review_requires_current_kb_recommendation')
             query = comparison['knowledge_query']
@@ -377,14 +379,13 @@ class OperationalReviews:
         ``owners`` holds ``support`` and ``knowledge`` for an answer or a recommendation (a ``knowledge`` or ``support``
         entry with no input is ``{checked_at: transaction time, frontier: "none", expiries: []}``) and ``recent_x`` for a
         semantic alert. A packet exported with synthetic evidence is ``synthetic_evidence_excluded``. The source locks
-        of the result readers come before the packet row lock, as in ``read``, and the interpretation locks of a saved
-        query are in ID order (E179).
+        of the result readers come before the packet row lock, as in ``read``.
         """
         actor.require_workspace(self.workspace_id)
         packet_id = identity(packet_id)
         with self.db.connect() as connection:
             row = self._packet(connection, packet_id, False)
-            view = self._view(connection, row['result_kind'], str(row['result_id']), actor, False, ordered_locks=True)
+            view = self._view(connection, row['result_kind'], str(row['result_id']), actor, False)
             owners = self._owners(connection, row['result_kind'], view, actor)
             return {'packet': self._read(connection, row, view), 'owners': owners}
 
