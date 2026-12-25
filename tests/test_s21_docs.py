@@ -77,6 +77,13 @@ def test_registration_point_has_no_method_version():
     assert 'without `method_version`' in read('src/smi_monitoring/history/AGENTS.md')
 
 
+def test_client_agents_names_the_panel_marker():
+    """S21-R1-C8: the two attributes of S21-GF6 and S21-GF6b that do not start with `data-history`."""
+    [paragraph] = [line for line in read('src/smi_review/static/client/AGENTS.md').splitlines() if line.startswith('S21 adds the interval history panel')]
+    [sentence] = re.findall(r'[^.]*starts with `data-history`[^.]*\.', paragraph)
+    assert '`data-value`' in sentence and '`data-monitoring-panel`' in sentence and 'S21-GF6b' in sentence
+
+
 def test_e105_the_data_model_shows_the_stop_time():
     text = read('docs/data-model.md')
     [table] = re.findall(r'^    monitoring_poll_activations \{\n(.*?)^    \}', text, re.M | re.S)
