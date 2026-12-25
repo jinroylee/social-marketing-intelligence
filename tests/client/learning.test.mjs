@@ -242,6 +242,62 @@ test('E152: an R4 receipt read that answers after a newer LR1 read changes nothi
   assert.ok(!page.snapshot().links.some(([, label]) => label === 'Revision 1 · Generated'));
 });
 
+test('E102, R5: an LR1 read below the receipt floor changes nothing on the screen', async () => {
+  const start = async () => {
+    const pending = [];
+    let calls = 0;
+    const page = await campaign({[LR1]: () => { calls += 1; if (calls === 1) return R('campaign'); const next = later(); pending.push(next); return next.route(); }});
+    return {page, pending};
+  };
+  const other = () => {
+    const body = R('campaign');
+    body.data.brief = {...body.data.brief, brief_id: '77777777-2222-4333-8444-555555555555', objective: 'BRIEF TWO'};
+    body.data.shortlists = [{...body.data.shortlists[0], shortlist_id: '33333333-2222-4333-8444-555555555555', version: 77}, ...body.data.shortlists];
+    return body;
+  };
+  const revision = (page, version) => page.snapshot().links.some(([, label]) => label.startsWith(`Revision ${version} `));
+  const save = async (page, form) => {
+    await page.act(form === 'plan' ? {edit: 'plan.objective', value: 'Sent objective'} : {edit: 'note.text', value: 'Sent note'});
+    await page.act({click: `${form}.submit`});
+  };
+
+  const {page, pending} = await start();
+  const first = page.snapshot().fields['plan.objective'];
+  await page.act({focus: true});  // read 2
+  await save(page, 'plan');  // the receipt starts read 3
+  assert.equal(pending.length, 2);
+  pending[0].resolve(other());
+  await page.settle();
+  assert.ok(!revision(page, 77) && revision(page, 1), 'read 2 is below the floor');
+  assert.equal(page.snapshot().fields['plan.objective'], first);
+  pending[1].resolve(other());
+  await page.settle();
+  assert.ok(revision(page, 77), 'read 3 applies');
+  assert.equal(page.snapshot().fields['plan.objective'], 'BRIEF TWO');
+
+  const two = await start();
+  await save(two.page, 'plan');  // read 2
+  await save(two.page, 'note');  // read 3
+  two.pending[0].resolve(other());
+  await two.page.settle();
+  assert.ok(!revision(two.page, 77), 'the read of the plan receipt is below the floor of the note receipt');
+  two.pending[1].resolve(other());
+  await two.page.settle();
+  assert.ok(revision(two.page, 77));
+
+  const lost = await start();
+  await lost.page.act({focus: true});  // read 2
+  await save(lost.page, 'plan');  // read 3
+  lost.pending[1].resolve(R('unavailable'));
+  lost.pending[0].resolve(other());
+  await lost.page.settle();
+  assert.ok(!revision(lost.page, 77) && revision(lost.page, 1), 'the values of read 1 stay');
+  await lost.page.act({focus: true});  // read 4
+  lost.pending[2].resolve(other());
+  await lost.page.settle();
+  assert.ok(revision(lost.page, 77));
+});
+
 test('E187, S30-G33: untouched default gaps follow the locale and are stored as shown; an edited gap stays', async () => {
   const korean = await campaign({[LR2]: R('plansEmpty')}, {locale: 'ko'});
   await korean.act({edit: 'plan.outcome_definition', value: '주문 수'});
