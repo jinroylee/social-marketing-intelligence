@@ -18,7 +18,7 @@ If a retry has the same immutable scope and binding, it keeps the original attri
 
 A ceiling update does not clear failed-meter health, does not settle a liability and does not restore an uncertain response. A liability is an amount that the workspace can owe and that is not settled. The source-free output contains selected monetary metadata and fixed status values and reasons. The full authoritative records stay in the public accounting reads.
 
-`UsageAccounting(db, workspace_id='local', task_attribution=resolver)` owns eight tables. It has an independent idempotent `migrate()`. `smi-ingest migrate` installs it. `configure_scope(CostScope(...), human_actor)` needs a workspace human operator. It persists an immutable identity for the workspace and scope. A cost scope is the unit of cost control: see [Cost scope](../GLOSSARY.md). The configuration includes these items:
+`UsageAccounting(db, workspace_id='local', task_attribution=resolver)` owns nine tables. It has an independent idempotent `migrate()`. `smi-ingest migrate` installs it. `configure_scope(CostScope(...), human_actor)` needs a workspace human operator. It persists an immutable identity for the workspace and scope. A cost scope is the unit of cost control: see [Cost scope](../GLOSSARY.md). The configuration includes these items:
 
 - the provider and the service
 - the classification, `metered` or `forecast_only`
