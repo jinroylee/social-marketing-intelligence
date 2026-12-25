@@ -465,7 +465,7 @@ The function `read_points(moment, topic, window_ids)` gets only the window IDs o
 
 ### Page position
 
-The cursor holds the position, the read time and a digest of the scope and of the history frontier. A new window or a new, unrelated policy does not change it. The read refuses a cursor of another topic, metric or range. It also refuses a cursor when the source policy of an older window changed or a capture body of an older window is gone. The reason is `invalid_monitoring_cursor`, and the caller starts again at the newest interval.
+The cursor holds the position, the read time and a digest of the scope and of the history frontier. A new window or a new, unrelated policy does not change it. One known limit comes from the clock resolution: a window that is imported at the same clock value as the read of the cursor counts as covered. If this window is older than the position and names another policy, the read refuses the cursor. The read refuses a cursor of another topic, metric or range. It also refuses a cursor when the source policy of an older window changed or a capture body of an older window is gone. The reason is `invalid_monitoring_cursor`, and the caller starts again at the newest interval.
 
 ## Gated periodic live recent X
 

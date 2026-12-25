@@ -169,7 +169,9 @@ class RecentSnapshot:
         before `position` and were imported at or before `read_time`. The digest holds the
         stored text of each source policy that they name and the count of their distinct
         captures with no body. Thus a new window or a new policy does not change it, and a
-        withdrawal, a purge or a policy change in the covered windows does.
+        withdrawal, a purge or a policy change in the covered windows does. A window that is
+        imported after the read at the same clock value is also covered: the clock cannot
+        tell the two apart.
         """
         covered = self._rows('SELECT w.id,w.revision_id FROM monitoring_windows w WHERE w.topic_id=%s AND isfinite(w.window_end) '
                              'AND trunc(extract(epoch FROM w.window_end)*1000000)<%s::numeric AND trunc(extract(epoch FROM w.imported_at)*1000000)<=%s::numeric',
