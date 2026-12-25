@@ -10,7 +10,7 @@ Modules:
 - `store.py` composes the owners. `_sample` classifies one window with the rules of the recent owner (`live_page_sample`, `window_readable`, `policy_readable`, `settings_readable`). `valid_point` is the one check of a registered point.
 - `codes.py` is the registry: `HISTORY_STATUSES`, `HISTORY_REASONS`, `POINT_REASONS`, `COMPARISON_STATES` and the sets of units, bounds, metric states and sample kinds. Use its constants. `smi_review` maps the codes; this package imports no code of `smi_review`.
 
-`register(method_key, version, read_points, unit=...)` adds one series at composition time. `read_points(moment, topic, window_ids)` gets only the window IDs of the page and returns one point for each window that it can assess. It does no external I/O. It runs in a savepoint: an error or a result of another shape gives `point_unreadable` for its windows, and nothing that it wrote stays. A lost database connection goes on to the caller.
+`register(method_key, version, read_points, unit=...)` adds one series at composition time. `read_points(moment, topic, window_ids)` gets only the window IDs of the page and returns one point, without `method_version`, for each window that it can assess; this owner adds the registered version (S21-R1-C7). It does no external I/O. It runs in a savepoint: an error or a result of another shape gives `point_unreadable` for its windows, and nothing that it wrote stays. A point that `valid_point` refuses gives `point_unreadable` for its window only: the other points stay, and nothing that the series wrote stays (S21-R1-C4). A lost database connection goes on to the caller.
 
 Invariants:
 

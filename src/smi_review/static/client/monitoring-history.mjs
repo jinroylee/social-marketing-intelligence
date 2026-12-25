@@ -128,7 +128,7 @@ const known = (name, value) => typeof value === 'string' && Object.hasOwn(HISTOR
 const amount = value => typeof value === 'number' && Number.isFinite(value) && value >= 0;
 const joined = (first, second, text) => ({codes: [...first.codes, ...second.codes], text: tr => text(tr, first.text(tr), second.text(tr))});
 
-/** The value text and the drawn number of one row (AC11). A value that cannot be read gives no number. */
+/** The value text and the drawn number of one row (AC11). A value that cannot be read, and a row with an unknown status, give no number. */
 function valueOf(row, metric) {
   const point = row.point;
   if (point === null || point === undefined) {
@@ -138,7 +138,7 @@ function valueOf(row, metric) {
   if (!plain(point) || point.state !== undefined) return {number: null, shown: BROKEN};
   const {value, unit, bound, reason} = point;
   if (value === null || value === undefined) return {number: null, shown: reason === null || reason === undefined ? BROKEN : historyDisplay(POINT.reason, reason)};
-  if (!amount(value)) return {number: null, shown: BROKEN};
+  if (!amount(value) || !known('status', row.status)) return {number: null, shown: BROKEN};
   if (!known('bound', bound)) return {number: null, shown: bound === null || bound === undefined ? BROKEN : historyDisplay(POINT.bound, bound)};
   const shown = tr => unitText(tr, value, unit);
   if (bound === 'lower_bound') return {number: value, shown: {codes: [], text: tr => tr.t('monitoring.value.atLeast', {value: shown(tr)})}};
@@ -164,6 +164,8 @@ export function chartRows(data, selection = null) {
     const window = UUID.test(row.window_id) ? row.window_id : null, {number, shown} = valueOf(row, data.metric);
     const status = historyDisplay(ROW.status, row.status), hasPoint = row.point !== null && row.point !== undefined;
     const optional = (kind, value) => (hasPoint ? historyDisplay(kind, value) : NONE);
+    // E66: the numbers of the point have no meaning when the status is not known.
+    const counted = known('status', row.status), quantity = (kind, value) => (counted || value === null || value === undefined ? optional(kind, value) : BROKEN);
     const state = optional(POINT.comparison.fields.state, comparison.state);
     const received = historyDisplay(ROW.metrics_retrieved_at, row.metrics_retrieved_at);
     return {
@@ -176,18 +178,18 @@ export function chartRows(data, selection = null) {
         count: historyDisplay(ROW.interval_count, row.interval_count), status, reason: historyDisplay(ROW.reason, row.reason), value: shown,
         source: row.reason === null || row.reason === undefined ? status
           : joined(status, historyDisplay(ROW.reason, row.reason), (tr, first, second) => tr.t('monitoring.historyValue.withReason', {status: first, reason: second})),
-        numerator: optional(POINT.numerator, point.numerator), denominator: optional(POINT.denominator, point.denominator),
+        numerator: quantity(POINT.numerator, point.numerator), denominator: quantity(POINT.denominator, point.denominator),
         sample: historyDisplay(ROW.sample_kind, row.sample_kind), saturated: window === null ? NONE : historyDisplay(ROW.collection_saturated, row.collection_saturated),
         receipt: window === null ? NONE : typeof row.metrics_retrieved_at === 'string' && instantOf(row.metrics_retrieved_at) !== null
           ? {codes: [], text: tr => tr.t('monitoring.historyValue.notLater', {time: received.text(tr)})} : received,
         age: point.measurement_age_seconds === null || point.measurement_age_seconds === undefined ? {codes: [], text: tr => tr.t('monitoring.historySummary.noAge')}
-          : historyDisplay(POINT.measurement_age_seconds, point.measurement_age_seconds),
+          : quantity(POINT.measurement_age_seconds, point.measurement_age_seconds),
         comparison: !hasPoint ? historyDisplay(POINT.comparison.fields.state, 'not_assessed') : comparison.outcome === null || comparison.outcome === undefined ? state
           : joined(state, historyDisplay(POINT.comparison.fields.outcome, comparison.outcome), (tr, first, second) => tr.t('monitoring.historyValue.outcome', {state: first, outcome: second})),
         bound: optional(POINT.bound, point.bound),
         method: point.method_version === null || point.method_version === undefined ? {codes: [], text: tr => tr.t('monitoring.historySummary.noVersion')}
           : historyDisplay(POINT.method_version, point.method_version),
-        support: !hasPoint ? NONE : Array.isArray(point.support_ids) ? {codes: [], text: tr => tr.t('monitoring.historySummary.support', {count: numberText(point.support_ids.length)})} : BROKEN,
+        support: !hasPoint ? NONE : counted && Array.isArray(point.support_ids) ? {codes: [], text: tr => tr.t('monitoring.historySummary.support', {count: numberText(point.support_ids.length)})} : BROKEN,
       },
     };
   });

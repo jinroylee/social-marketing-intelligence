@@ -20,14 +20,40 @@ const copy = value => structuredClone(value);
 const clock = row => new Date(row.end).toISOString().slice(11, 16);
 const DAY = '2026-10-28';
 
+/** The one run of the checker at its default profile that the tests share. */
+let finished = null;
+const defaultRun = () => (finished ??= checkHistory(history));
+
 test('AC16, E87: each order of the events to the default depth keeps each rule', t => {
-  const report = checkHistory(history), {states, transitions, depth, seconds, controls} = report;
+  const report = defaultRun(), {states, transitions, depth, seconds, controls} = report;
   t.diagnostic(`interval history checker: ${JSON.stringify({states, transitions, depth, seconds, controls})}`);
   assert.deepEqual(report.violations, {});
   assert.deepEqual(ALPHABET.filter(name => !report.seen.includes(name)), []);
   assert.deepEqual([report.depth, report.exhausted], [9, true]);
   assert.ok(report.states > 100_000, String(report.states));
   for (const name of ['metric', 'size', 'table', 'older', 'newest', 'retry', 'rows', 'points']) assert.ok(report.controls[name] > 100, name);
+});
+
+test('AC16, S21-R1-C2: the run writes the controls offered for each class of state', t => {
+  const report = defaultRun(), rows = report.controlTable, open = ['metric', 'size', 'table'];
+  assert.ok(Array.isArray(rows) && rows.length > 0);
+  for (const {state, controls, states} of rows) t.diagnostic(`${state}: ${controls.join(', ') || 'none'}: ${states} states`);
+  assert.equal(new Set(rows.map(({state, controls}) => JSON.stringify([state, controls]))).size, rows.length, 'one line for each distinct set');
+  assert.equal(rows.reduce((sum, item) => sum + item.states, 0), report.states);
+  assert.deepEqual([...new Set(rows.map(item => item.state))].sort(), ['closed', 'failure', 'loading', 'page']);
+  for (const {state, controls, states} of rows) {
+    const has = name => controls.includes(name);
+    assert.ok(Number.isInteger(states) && states > 0);
+    // AC13: a closed panel offers nothing, retry needs the failure state, and Older and a selection need a shown page.
+    if (state === 'closed') assert.deepEqual(controls, []); else assert.ok(open.every(has), state);
+    assert.equal(has('retry'), state === 'failure');
+    if (state !== 'page') assert.ok(!has('older') && !has('rows') && !has('points'), state);
+    if (has('points')) assert.ok(has('rows'));
+  }
+  assert.ok(rows.some(item => item.state === 'page' && item.controls.includes('older') && !item.controls.includes('newest')));
+  for (const [name, count] of Object.entries(report.controls)) {
+    assert.equal(rows.filter(item => item.controls.includes(name)).reduce((sum, item) => sum + item.states, 0), count, name);
+  }
 });
 
 const TURN = 'return turn(state, {metric, cursor: null, notice: false});', SIZE = 'return turn(state, {size, cursor: null, notice: false});';
@@ -51,6 +77,7 @@ const MUTATIONS = [
   ['HF4 answer', 'HF4', '{page: shown, failure: null, focus: focusRow', '{failure: null, focus: focusRow'],
   ['HF4 another read key', 'HF4', 'changed(next, {page: null, failure: null, focus: null})', 'changed(next, {failure: null, focus: null})'],
   ['HF4 lease ended', 'HF4', ENDED, 'return step(changed(state, {focus: null, failure: reason}));'],
+  ['HF4 lease ended unavailable', 'HF4', 'ended(state, {reason}) {', 'ended(state, {reason}) { if (reason === UNAVAILABLE) return step(state);'],
   ['HF4 refused', 'HF4', REFUSED, "return step(changed(state, {focus: null, failure: UNAVAILABLE}), {kind: 'end', key: readKey(state)});"],
   ['HF4 topic left', 'HF4', OPENED, 'const next = {...initialHistory(), topic, selection, page: state.page};'],
   ['HF5 address with and without a window', 'HF5', 'return step(changed(state, {selection}));', 'return step(state);'],
@@ -239,6 +266,27 @@ test('E66, AC11: a damaged or an unknown value has its text and is never a numbe
   assert.deepEqual([row.texts.status.text(EN), row.texts.reason.text(EN), row.texts.start.text(EN), row.start], ['Unrecognized value', unreadable, unreadable, null]);
   for (const bad of [null, {}, {intervals: 7}, {intervals: {state: 'unreadable'}}]) assert.deepEqual(chartRows(bad), []);
   assert.equal(chartRows({intervals: [null, 5, []]}).length, 3);
+});
+
+test('E66, S21-R1-C5: an unknown status alone draws no number', () => {
+  const unreadable = EN.t('monitoring.value.unreadable'), known = chartRows(page('page'))[1];
+  assert.deepEqual([known.number, known.marker, known.texts.numerator.text(EN), known.texts.denominator.text(EN), known.texts.support.text(EN)], [2, 'lower', '2', '2', '2 captures support this value']);
+  for (const [status, text] of [['future_status', 'Unrecognized value'], ['constructor', 'Unrecognized value'], [7, unreadable], [{}, unreadable], [null, unreadable], [undefined, unreadable], [[], unreadable]]) {
+    const data = page('page'), name = JSON.stringify(status) ?? 'no status';
+    data.intervals[1].status = status;
+    data.intervals[1].point.measurement_age_seconds = 600;
+    const rows = chartRows(data), row = rows[1], {texts} = row;
+    assert.deepEqual([row.number, row.marker, texts.status.text(EN)], [null, 'none', text], name);
+    for (const field of ['value', 'numerator', 'denominator', 'support', 'age']) assert.equal(texts[field].text(EN), unreadable, `${name} ${field}`);
+    const layout = chartLayout(rows);
+    assert.equal(layout.points.find(point => point.row.key === row.key).y, 208, name);
+    assert.deepEqual(rows.filter((_, index) => index !== 1).map(item => item.number), [null, null, null, null, 10, 0, 3], name);
+    // A null point keeps its reason, and a row with no point keeps the reason of the row.
+    Object.assign(data.intervals[1].point, {value: null, bound: null, numerator: null, denominator: null, support_ids: [], measurement_age_seconds: null, reason: 'not_assessed'});
+    assert.equal(chartRows(data)[1].texts.value.text(EN), EN.t('monitoring.historyPointReason.not_assessed'), name);
+    data.intervals[0].status = status;
+    assert.equal(chartRows(data)[0].texts.value.text(EN), EN.t('monitoring.historyReason.due_not_attempted'), name);
+  }
 });
 
 test('E101, E113: latest and selected are facts of the window ID and not of the order', () => {

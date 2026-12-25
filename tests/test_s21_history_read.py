@@ -202,6 +202,23 @@ def test_e138_a_later_import_and_a_policy_change_of_the_topic(filled, tmp_path):
     assert page['intervals'] == full[3:6]
 
 
+@pytest.mark.parametrize('later', [0, 1])
+def test_e138_an_import_at_the_clock_value_of_the_cursor_is_covered(filled, tmp_path, later):
+    """S21-R1-C3: the frontier covers a window whose import time equals the read time of the cursor. This is the known limit of the clock resolution."""
+    full = filled.rows()
+    cursor = filled.page(limit=3)['data']['next_cursor']
+    filled.recent.clock.advance(microseconds=later)
+    filled.recent.set_policy({**POLICY, 'context_id': 'other-x', 'can_display': False}, OPERATOR, expected_version=0)
+    filled.recent.configure('cushion', {**HOUR, 'source_policy_id': 'other-x'}, OPERATOR, expected_version=1, request_id='other')
+    filled.offline(tmp_path, '04:00', 1, 600)
+    if later:
+        assert filled.rows(limit=3, cursor=cursor) == full[3:6]
+    else:
+        assert refused(filled, limit=3, cursor=cursor) == BAD_CURSOR
+    again = filled.page(limit=3)['data']
+    assert again['intervals'] == full[:3] and filled.rows(limit=3, cursor=again['next_cursor']) == full[3:6]
+
+
 def test_e139_e57_a_withdrawal_refuses_a_cursor_only_when_the_page_is_older(filled):
     full = filled.rows()
     cursor = filled.page(limit=3)['data']['next_cursor']

@@ -8,9 +8,9 @@ import subprocess
 from pathlib import Path
 
 from decisions_support import served
-from s21_support import h1
+from s21_support import h1, stub_point
 from smi_monitoring.history import codes
-from smi_monitoring.history.store import DEFAULT_LIMIT, MAX_LIMIT, MAX_SUPPORT_IDS
+from smi_monitoring.history.store import DEFAULT_LIMIT, MAX_LIMIT, MAX_SUPPORT_IDS, valid_point
 from smi_monitoring.polling.store import INDEXING_DELAY
 from smi_review.monitoring_reads import M1_REASONS
 from test_recent_monitoring import no_external_io as recent_no_external_io
@@ -44,6 +44,44 @@ def test_e104_monitoring_states_each_rule_code_metric_and_the_registration():
                    '`window-distinct-posts-v1`', '`controversy-input-posts-v1`', '`register(method_key, version, read_points, unit=...)`', '`read_points(moment, topic, window_ids)`'):
         assert phrase in text, phrase
     assert 'timestamp receipt' not in read(MONITORING)
+
+
+def test_the_frontier_states_the_limit_of_the_clock():
+    """S21-R1-C3."""
+    limit = 'the same clock value as the read of the cursor counts as covered'
+    position = section(MONITORING, '### Page position')
+    assert limit in position and 'known limit' in position
+
+
+def test_local_review_states_the_failure_rules():
+    """S21-R1-C6: FR1 to FR4 of AC13."""
+    text = section(REVIEW, HEADING)
+    assert 'A failed read while the lease is live removes nothing.' not in read(REVIEW)
+    [removal] = [line for line in text.splitlines() if line.startswith('- **Removal.**')]
+    [refusal] = [line for line in text.splitlines() if line.startswith('- **Refused read.**')]
+    assert 'A read that fails without a 400 answer removes nothing while the lease is live.' in removal
+    assert 'A 400 answer of the shown page ends it at once, also while the lease is live.' in refusal
+    for rule in ('With a page position, the panel goes to the newest intervals one time and says so.', 'With another metric, it goes to `posts`.',
+                 'With `posts` and no page position, it shows the failure state with a retry.'):
+        assert rule in refusal, rule
+
+
+def test_registration_point_has_no_method_version():
+    """S21-R1-C7: the documented point of a series is the point that `valid_point` accepts."""
+    text = section(MONITORING, '### Registration of a series')
+    [listed] = re.findall(r'A registered point has exactly these keys: ([^.]+)\.', text)
+    keys = set(re.findall(r'`(\w+)`', listed))
+    assert keys == set(stub_point()) and len(keys) == 10 and 'method_version' not in keys
+    assert 'It has no `method_version`: the history owner adds the registered version.' in text
+    assert valid_point(stub_point(), 'percent') and not valid_point({**stub_point(), 'method_version': 'stub-v1'}, 'percent')
+    assert 'without `method_version`' in read('src/smi_monitoring/history/AGENTS.md')
+
+
+def test_client_agents_names_the_panel_marker():
+    """S21-R1-C8: the two attributes of S21-GF6 and S21-GF6b that do not start with `data-history`."""
+    [paragraph] = [line for line in read('src/smi_review/static/client/AGENTS.md').splitlines() if line.startswith('S21 adds the interval history panel')]
+    [sentence] = re.findall(r'[^.]*starts with `data-history`[^.]*\.', paragraph)
+    assert '`data-value`' in sentence and '`data-monitoring-panel`' in sentence and 'S21-GF6b' in sentence
 
 
 def test_e105_the_data_model_shows_the_stop_time():
