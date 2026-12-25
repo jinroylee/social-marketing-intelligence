@@ -264,7 +264,8 @@ def test_e152_a_write_with_an_invalid_point_rolls_back(filled):
     results = [('each point a list', {window: [] for window in windows}, [None] * 4),
                *((name, {windows[0]: bad, windows[1]: stub_point(25)}, [None, 25, None, None]) for name, bad in BAD_POINTS.items())]
     assert len(results) == 38 and 'changed' not in json.dumps(before)
-    for name, chosen, values in results:
+    for name, given, values in results:
+        chosen = given
         points = [row['point'] for row in filled.rows(metric='stub_metric') if row['window_id']]
         assert ([point['value'] for point in points], points[0]['reason']) == (values, 'point_unreadable'), name
         assert digest(filled.db) == before, name
