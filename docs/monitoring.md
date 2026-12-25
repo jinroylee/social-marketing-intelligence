@@ -461,7 +461,7 @@ A point has `value`, `unit`, `bound`, `numerator`, `denominator`, `support_ids`,
 
 `register(method_key, version, read_points, unit=...)` adds one series when the application starts. The unit is `posts`, `likes` or `percent`, and a declared metric keeps its declared unit. A bad argument, or a key that already has a method, raises `ValueError` and changes nothing.
 
-The function `read_points(moment, topic, window_ids)` gets only the window IDs of the page. It returns `{window_id: point}` and does no external I/O. The history owner checks each point. A point of another shape becomes null with `point_unreadable`, and a window with no point becomes `not_assessed`. The call runs in a savepoint. The savepoint rolls back when the function fails and when one of its points has another shape, so nothing that the function wrote stays. No configuration key, query key or form field registers a series.
+The function `read_points(moment, topic, window_ids)` gets only the window IDs of the page. It returns `{window_id: registered point}` and does no external I/O. A registered point has exactly these keys: `value`, `unit`, `bound`, `numerator`, `denominator`, `support_ids`, `measurement_age_seconds`, `reason`, `assessment_id` and `comparison`. It has no `method_version`: the history owner adds the registered version. The history owner checks each point. A point of another shape becomes null with `point_unreadable`, and a window with no point becomes `not_assessed`. The call runs in a savepoint. The savepoint rolls back when the function fails and when one of its points has another shape, so nothing that the function wrote stays. No configuration key, query key or form field registers a series.
 
 ### Page position
 
