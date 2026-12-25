@@ -11,7 +11,7 @@ Goal: prepare the human sign-off of the protected-path changes and of the edits 
 ## Read this first
 
 1. **S30 breaks one existing test.** `tests/test_graph_pages.py::test_e25_frontier_comes_from_both_owner_validity_reads` fails in the full run and alone. See "Product defect".
-2. **Three old checks became weaker or empty** in two of the five edited test files. New tests hold them now. See "Lost checks".
+2. **Three old checks became weaker and one became empty** in two of the five edited test files. The contract (line 627) says that no assertion becomes weaker. New tests hold the four checks now. See "Lost checks".
 3. **One fact is dropped:** the raw reason code is no longer visible text. See "Dropped facts".
 4. **Two known issues stay open** (V1 and V2, both MINOR, `reviews/S30-known-issues.md`).
 5. This ticket changed no product code.
