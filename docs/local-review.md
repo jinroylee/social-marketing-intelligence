@@ -826,7 +826,7 @@ The five addresses serve the shell for each ID. An unknown or malformed ID shows
 - **Unknown result.** When a response is lost, the screen keeps the request ID and the body with their window or alert, also after the marketer leaves and returns, and offers to send the same request again. It never sends a command again by itself.
 - **Removal.** When the lease of IR1 or IR3 ends, the saved rows, the count and the IDs stay, and the alert wording, the current support and the controls that need them leave. When IR2 is withheld or its lease ends, all its values leave, and the investigation ID stays.
 
-The screen has no poll of its own. Each open read goes through the shared [freshness controller](#shared-client-foundation). The screen state holds IDs, codes, flags and numbers only, and the screen keeps no browser storage.
+The screen has no poll of its own. Each open read goes through the shared [freshness controller](#shared-client-foundation). The command and selection state holds IDs, codes, flags and numbers only. The screen also keeps the applied answers of the open view in memory: a withheld read removes all values of its answer, and the end of a lease removes the values that **Removal** names. The screen keeps no browser storage.
 
 ### Monitoring routes retired by S22
 
@@ -924,7 +924,7 @@ A configured monitoring operator opens the [M2](#alert-investigation-and-promoti
 | `GET /monitoring/windows/{id}` | The window view with the selection, the promote control (IC2) and the saved promotions of the window (IR3) |
 | `GET /monitoring/promotions/{id}` | Reopen one promotion result after a restart (IR4) |
 
-The screen state holds IDs and codes only, never a source value.
+The command and selection state holds IDs, codes, flags and numbers only. The screen also keeps the applied answers of the open view in memory. A withheld read removes all values of its answer, and the end of a lease removes the named values. The screen keeps no browser storage.
 
 An accepted or duplicate receipt opens the promotion view, `/monitoring/promotions/PROMOTION_ID`. It reopens a source-free original result after a restart. This does not depend on the route configuration or the operator role. The view shows the status `published`, `partial` or `unavailable` and one item state for each selected capture: `published`, `publication_reused`, `publication_unavailable`, `source_unavailable`, `quarantined` or `not_in_window`. It links to the window, to each capture and to each publication, and it shows the source run and observation IDs. New requests can reuse existing logical publications. The view labels denied earlier publications as unavailable, not as newly usable.
 
