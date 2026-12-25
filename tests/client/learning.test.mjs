@@ -349,6 +349,26 @@ test('E124, E195, R4: a receipt reads the first page again while an older read o
   assert.equal(count(page, LR2), 2);
 });
 
+test('E103, AC23: the conflict recovery of the user guide sends the current head', async () => {
+  const FORM = {plan: {post: POST_PLAN, conflict: 'planVersionConflict', saved: 'planProposed', field: 'plan.objective', head: 'plan_head'},
+    note: {post: POST_NOTE, conflict: 'noteVersionConflict', saved: 'noteRecorded', field: 'note.text', head: 'note_head'}};
+  for (const [name, form] of Object.entries(FORM)) {
+    for (const discard of [true, false]) {
+      const later_ = R('campaign');
+      later_.data[form.head] = 1;
+      const page = await campaign({[LR1]: [R('campaign'), later_], [form.post]: [R(form.conflict), R(form.saved)]});
+      await page.act({edit: form.field, value: 'Kept text'});
+      await page.act({click: `${name}.submit`});
+      assert.equal(page.commands[0][1].expected_head, 0);
+      if (discard) await page.act({click: `${name}.discard`});
+      await page.act({focus: true});
+      if (discard) await page.act({edit: form.field, value: 'Kept text'});
+      await page.act({click: `${name}.submit`});
+      assert.equal(page.commands[1][1].expected_head, discard ? 1 : 0, `${name}: ${discard ? 'after' : 'without'} a discard`);
+    }
+  }
+});
+
 test('E187, S30-G33: untouched default gaps follow the locale and are stored as shown; an edited gap stays', async () => {
   const korean = await campaign({[LR2]: R('plansEmpty')}, {locale: 'ko'});
   await korean.act({edit: 'plan.outcome_definition', value: '주문 수'});
